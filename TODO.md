@@ -2,19 +2,19 @@
 
 ## Phase 0: Foundation (Project Setup)
 
-- [ ] Initialize TypeScript project with `npm init` and configure `tsconfig.json`
-- [ ] Set up project structure: `src/`, `config/`, `docs/`, `.ai-office/` (runtime data)
-- [ ] Install core dependencies: `@mastra/core`, `@libsql/client`, `zod`, `commander`, `chalk`, `inquirer`
-- [ ] Configure ESLint and Prettier for code quality
-- [ ] Set up development script with hot reload (`tsx` or `ts-node-dev`)
-- [ ] Create `.gitignore` excluding `.ai-office/` and `node_modules/`
+- [x] Initialize TypeScript project with `npm init` and configure `tsconfig.json`
+- [x] Set up project structure: `src/`, `config/`, `docs/`, `.ai-office/` (runtime data)
+- [x] Install core dependencies: `@mastra/core`, `@libsql/client`, `zod`, `commander`, `chalk`, `inquirer`
+- [x] Configure ESLint and Prettier for code quality
+- [x] Set up development script with hot reload (`tsx` or `ts-node-dev`)
+- [x] Create `.gitignore` excluding `.ai-office/` and `node_modules/`
 
 ## Phase 1: Configuration & Schemas
 
-- [ ] Define Zod schemas for all YAML configurations (backends, positions, workers, teams)
-- [ ] Implement configuration loader with validation and helpful error messages
-- [ ] Create default `names.txt` with 100 common names
-- [ ] Implement name allocator (sequential from file, then numerical postfixes)
+- [x] Define Zod schemas for all YAML configurations (backends, positions, workers, teams)
+- [x] Implement configuration loader with validation and helpful error messages
+- [x] Create default `names.txt` with 100 common names
+- [x] Implement name allocator (sequential from file, then numerical postfixes)
 - [ ] Create hardcoded CEO position template with partial system prompt customization
 - [ ] Create sample position templates: `coder`, `designer`, `researcher`
 - [ ] Implement backend registry with support for: `ollama`, `openai`, `anthropic`, `openai-compatible`

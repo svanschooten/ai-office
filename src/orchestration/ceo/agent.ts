@@ -7,6 +7,11 @@
 
 import { AIOfficeError } from '../../shared/errors';
 import { TaskId, TeamId } from '../../shared/types';
+import { z } from 'zod';
+import { CEOPositionSchema } from '../../data/config/schemas';
+
+// Type for CEO configuration
+type CEOConfig = z.infer<typeof CEOPositionSchema>;
 
 /**
  * CEO Agent class
@@ -15,6 +20,15 @@ export class CEOAgent {
   private isActive: boolean = false;
   private currentTaskId: TaskId | null = null;
   private managedTeams: Set<TeamId> = new Set();
+  private config: CEOConfig;
+
+  /**
+   * Create a new CEO agent
+   * @param config CEO configuration
+   */
+  constructor(config: CEOConfig) {
+    this.config = config;
+  }
 
   /**
    * Start the CEO agent
@@ -26,7 +40,7 @@ export class CEOAgent {
 
     // Initialize the CEO agent
     this.isActive = true;
-    console.log('CEO agent started');
+    console.log(`CEO agent started with ${this.config.backend}:${this.config.model}`);
     
     // In a real implementation, this would initialize the Mastra agent
     // and set up the core system prompt
