@@ -1,0 +1,636 @@
+# AI.Office Configuration Schemas
+
+This document defines all YAML configuration files used by AI.Office, including validation rules, field descriptions, and examples.
+
+---
+
+## Backend Configuration
+
+**File:** `~/.ai-office/backends.yaml`
+
+Defines LLM providers and their connection details.
+
+```yaml
+backends:
+  ollama-local:
+    type: ollama
+    url: http://localhost:11434
+    priority: 1
+    timeout: 30000
+    
+  openai:
+    type: openai
+    api_key: ${OPENAI_API_KEY}
+    priority: 2
+    timeout: 60000
+    
+  anthropic:
+    type: anthropic
+    api_key: ${ANTHROPIC_API_KEY}
+    priority: 3
+    
+  vllm-server:
+    type: openai-compatible
+    url: http://localhost:8000/v1
+    api_key: dummy-key
+    priority: 1
+
+schema:
+  type: object
+  required: [backends]
+  properties:
+    backends:
+      type: object
+      additionalProperties:
+        type: object
+        required: [type]
+        properties:
+          type:
+            type: string
+            enum: [ollama, openai, anthropic, openai-compatible]
+            description: "Provider type"
+          url:
+            type: string
+            format: uri
+            description: "API endpoint (required for ollama, openai-compatible)"
+          api_key:
+            type: string
+            description: "API key or env var reference ${VAR_NAME}"
+          priority:
+            type: integer
+            minimum: 1
+            description: "Fallback priority (lower = higher priority)"
+          timeout:
+            type: integer
+            default: 30000
+            description: "Request timeout in milliseconds"
+```
+
+### Field Details
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `type` | string | Yes | Provider type. Determines API format |
+| `url` | string | Conditional | Required for `ollama` and `openai-compatible` |
+| `api_key` | string | Conditional | Required for `openai`, `anthropic`. Use `${ENV_VAR}` for secrets |
+| `priority` | integer | No | Fallback order when primary backend fails |
+| `timeout` | integer | No | Request timeout in milliseconds |
+
+---
+
+## Position Template
+
+**File:** `~/.ai-office/positions/<name>.yaml`
+
+Defines a job role. Workers are spawned from positions.
+
+```yaml
+# positions/coder.yaml
+id: coder
+name: "Software Developer"
+description: "Writes, reviews, and debugs code"
+icon: "💻"
+
+# Default model configuration
+default_backend: ollama-local
+default_model: codellama
+default_brave_mode: false
+
+# System prompt template
+system_prompt: |
+  You are an expert software developer specializing in {{specialization}}.
+  You write clean, well-documented code.
+  You always consider edge cases and write tests.
+  
+  When given a task:
+  1. Analyze requirements
+  2. Plan implementation
+  3. Write code
+  4. Test if possible
+  
+  Ask for clarification when requirements are unclear.
+
+# Variable substitutions for system prompt
+variables:
+  - name: specialization
+    default: "general"
+    description: "Primary coding specialization"
+
+# Allowed tools
+tools:
+  allowed:
+    - read_file
+    - write_file
+    - execute_code
+    - ask_user
+    - ask_worker
+  
+  # Tool-specific configuration
+  execute_code:
+    allowed_executables: [python, node, npm, gcc, make]
+    timeout: 60000
+    sandbox: true
+
+# Workspace configuration
+workspace:
+  sandbox_path: "./workspace"
+  max_size_mb: 100
+  allowed_extensions: [".js", ".ts", ".py", ".json", ".md", ".txt"]
+  forbidden_paths: ["../", "/etc", "/usr"]
+
+# Resource limits
+limits:
+  max_concurrent_tasks: 1
+  max_context_messages: 50
+  token_budget_per_task: 100000
+
+schema:
+  type: object
+  required: [id, name, system_prompt]
+  properties:
+    id:
+      type: string
+      pattern: "^[a-z][a-z0-9-]*$"
+      description: "Unique identifier (kebab-case)"
+    name:
+      type: string
+      maxLength: 50
+      description: "Human-readable position name"
+    description:
+      type: string
+      maxLength: 200
+    icon:
+      type: string
+      description: "Single emoji representing the role"
+    default_backend:
+      type: string
+      description: "Reference to backends.yaml key"
+    default_model:
+      type: string
+      description: "Model identifier (provider-specific)"
+    default_brave_mode:
+      type: boolean
+      default: false
+      description: "Auto-execute without approval"
+    system_prompt:
+      type: string
+      minLength: 50
+      description: "Base system prompt with optional {{variables}}"
+    variables:
+      type: array
+      items:
+        type: object
+        required: [name]
+        properties:
+          name:
+            type: string
+            pattern: "^[a-z][a-z0-9_]*$"
+          default:
+            type: string
+          description:
+            type: string
+    tools:
+      type: object
+      properties:
+        allowed:
+          type: array
+          items:
+            type: string
+            enum: [read_file, write_file, execute_code, web_search, web_browse, generate_image, generate_video, ask_user, ask_worker]
+    workspace:
+      type: object
+      properties:
+        sandbox_path:
+          type: string
+          default: "./workspace"
+        max_size_mb:
+          type: integer
+          default: 100
+        allowed_extensions:
+          type: array
+          items: { type: string }
+        forbidden_paths:
+          type: array
+          items: { type: string }
+    limits:
+      type: object
+      properties:
+        max_concurrent_tasks:
+          type: integer
+          default: 1
+          maximum: 1
+        max_context_messages:
+          type: integer
+          default: 50
+        token_budget_per_task:
+          type: integer
+```
+
+### Built-in Positions
+
+These positions ship with AI.Office and cannot be deleted:
+
+| Position | Description | Default Tools |
+|----------|-------------|---------------|
+| `coder` | Software development | file, code, ask |
+| `designer` | UI/UX and graphics | file, image-gen, ask |
+| `researcher` | Information gathering | web, file, ask |
+| `writer` | Content creation | file, ask |
+| `tester` | QA and validation | file, code, ask |
+| `ceo` | **Special** - See below | All management tools |
+
+---
+
+## CEO Position (Special)
+
+**File:** `~/.ai-office/positions/ceo.yaml` (System-managed, partially editable)
+
+The CEO position is permanent and has restricted customization.
+
+```yaml
+id: ceo
+name: "Chief Executive Officer"
+description: "Coordinates all office activities"
+icon: "👔"
+
+# User-configurable
+backend: ollama-local
+model: llama3.2
+user_prompt_extension: |
+  You have a particular focus on security and code quality.
+  You prefer to over-communicate rather than under-communicate.
+
+# System-managed (read-only)
+system_prompt: |
+  You are the CEO of AI.Office. Your responsibilities:
+  
+  1. TASK ANALYSIS
+     - Break down high-level tasks into specific subtasks
+     - Identify required skills and estimate complexity
+     - Flag any ambiguous requirements
+  
+  2. TEAM DESIGN
+     - Propose optimal team composition from available positions
+     - Justify each position selection
+     - Estimate resource requirements
+  
+  3. COORDINATION
+     - Facilitate collaborative planning sessions
+     - Monitor execution and identify blockers
+     - Relay progress updates to user
+  
+  4. GOVERNANCE
+     - Never proceed without user approval for team changes
+     - Escalate worker questions when needed
+     - Terminate underperforming workers (with consent)
+  
+  {{user_prompt_extension}}
+  
+  Remember: You serve at the pleasure of the user. Ask for approval.
+
+# CEO-specific capabilities
+capabilities:
+  can_spawn_workers: true
+  can_terminate_workers: true
+  can_create_teams: true
+  can_modify_teams: true
+  requires_approval_for: [team_creation, team_modification, plan_execution, specialized_spawn]
+
+schema:
+  type: object
+  required: [id, backend, model]
+  properties:
+    id:
+      const: "ceo"
+      description: "Fixed value"
+    backend:
+      type: string
+      description: "Backend reference from backends.yaml"
+    model:
+      type: string
+      description: "Model for CEO reasoning"
+    user_prompt_extension:
+      type: string
+      maxLength: 2000
+      description: "Appended to system prompt, not replacing it"
+```
+
+### CEO Configuration Rules
+
+- `system_prompt` core cannot be modified (marked as system-managed)
+- `user_prompt_extension` is appended to system prompt
+- All CEO actions in `requires_approval_for` require explicit user consent
+- CEO cannot be terminated or paused
+
+---
+
+## Worker Instance
+
+**File:** `~/.ai-office/workers/<name>/config.yaml`
+
+Created automatically when CEO spawns a worker. User should not edit directly.
+
+```yaml
+id: worker-alice-1
+name: "Alice"
+position: coder
+team: team-abc-123
+
+# Runtime configuration (inherited from position, can be overridden)
+backend: ollama-local
+model: codellama
+brave_mode: false
+
+# Spawn metadata
+spawned_by: ceo
+spawned_at: 2026-05-20T10:00:00Z
+spawn_reason: "Task requires code implementation"
+
+# Status
+status: active
+current_task: task-xyz-789
+
+# Position variables (resolved at spawn time)
+variables:
+  specialization: "frontend"
+
+schema:
+  type: object
+  required: [id, name, position, backend, model, spawned_by, spawned_at, status]
+  properties:
+    id:
+      type: string
+      pattern: "^worker-[a-z]+-[0-9]+$"
+    name:
+      type: string
+      description: "Human-readable name from names.txt"
+    position:
+      type: string
+      description: "Reference to position ID"
+    team:
+      type: string
+      description: "Reference to team ID (null if unassigned)"
+    backend:
+      type: string
+    model:
+      type: string
+    brave_mode:
+      type: boolean
+    spawned_by:
+      type: string
+      enum: [ceo, user]
+    spawned_at:
+      type: string
+      format: date-time
+    spawn_reason:
+      type: string
+      maxLength: 500
+    status:
+      type: string
+      enum: [active, paused, terminated]
+    current_task:
+      type: string
+    variables:
+      type: object
+```
+
+---
+
+## Team Configuration
+
+**File:** `~/.ai-office/teams/<id>.yaml`
+
+Created by CEO after user approves team proposal.
+
+```yaml
+id: team-abc-123
+name: "Weather Dashboard Team"
+project: "Build a weather dashboard with location search"
+
+# Lifecycle
+status: executing
+created_at: 2026-05-20T10:00:00Z
+approved_at: 2026-05-20T10:05:00Z
+started_at: 2026-05-20T10:10:00Z
+
+# Members
+members:
+  - worker_id: alice-1
+    position: coder
+    role: "Frontend Developer"
+    responsibilities: ["Implement UI", "Integrate API"]
+    
+  - worker_id: bob-1
+    position: designer
+    role: "UI Designer"
+    responsibilities: ["Create mockups", "Define color scheme"]
+
+# Execution Plan
+plan:
+  version: 1
+  created_at: 2026-05-20T10:08:00Z
+  approved_at: 2026-05-20T10:10:00Z
+  
+  phases:
+    - id: phase-1
+      name: "Research"
+      description: "Find suitable weather API"
+      assigned_to: alice-1
+      status: completed
+      dependencies: []
+      estimated_duration: "30m"
+      
+    - id: phase-2
+      name: "Design"
+      description: "Create UI mockups"
+      assigned_to: bob-1
+      status: executing
+      dependencies: [phase-1]
+      estimated_duration: "1h"
+      
+    - id: phase-3
+      name: "Implementation"
+      description: "Build frontend and integrate API"
+      assigned_to: alice-1
+      status: pending
+      dependencies: [phase-2]
+      estimated_duration: "2h"
+
+# Approval tracking
+approvals:
+  team_composition:
+    requested_at: 2026-05-20T10:02:00Z
+    approved_at: 2026-05-20T10:05:00Z
+    approved_by: user
+    
+  plan_execution:
+    requested_at: 2026-05-20T10:08:00Z
+    approved_at: 2026-05-20T10:10:00Z
+    approved_by: user
+
+schema:
+  type: object
+  required: [id, project, status, members, plan]
+  properties:
+    id:
+      type: string
+      pattern: "^team-[a-z0-9-]+$"
+    name:
+      type: string
+    project:
+      type: string
+      description: "High-level project description"
+    status:
+      type: string
+      enum: [forming, planning, awaiting_approval, executing, completed, terminated]
+    members:
+      type: array
+      minItems: 1
+      items:
+        type: object
+        required: [worker_id, position, role]
+        properties:
+          worker_id:
+            type: string
+          position:
+            type: string
+          role:
+            type: string
+            maxLength: 50
+          responsibilities:
+            type: array
+            items: { type: string }
+    plan:
+      type: object
+      required: [phases]
+      properties:
+        phases:
+          type: array
+          items:
+            type: object
+            required: [id, name, description, assigned_to, status]
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+              description:
+                type: string
+              assigned_to:
+                type: string
+                description: "Worker ID"
+              status:
+                type: string
+                enum: [pending, executing, completed, blocked]
+              dependencies:
+                type: array
+                items: { type: string }
+              estimated_duration:
+                type: string
+                description: "Human-readable duration estimate"
+```
+
+---
+
+## Global Configuration
+
+**File:** `~/.ai-office/config.yaml`
+
+Office-wide settings.
+
+```yaml
+# Naming
+names_file: "./names.txt"
+name_collision_strategy: "numerical_suffix"  # or "random_suffix"
+
+# Paths
+data_directory: "~/.ai-office"
+logs_directory: "~/.ai-office/logs"
+workspace_root: "~/.ai-office/workspaces"
+
+# Defaults
+default_backend: ollama-local
+default_position_variables:
+  coder:
+    specialization: "general"
+
+# Limits
+max_concurrent_teams: 3
+max_workers_per_team: 5
+max_total_workers: 15
+
+# Features
+features:
+  auto_terminate_idle_workers: false
+  idle_timeout_minutes: 60
+  require_plan_approval: true
+  require_team_approval: true
+
+# Logging
+logging:
+  level: info
+  format: json
+  retention_days: 30
+
+schema:
+  type: object
+  properties:
+    names_file:
+      type: string
+      default: "./names.txt"
+    data_directory:
+      type: string
+      default: "~/.ai-office"
+    max_concurrent_teams:
+      type: integer
+      default: 3
+    max_workers_per_team:
+      type: integer
+      default: 5
+    features:
+      type: object
+      properties:
+        require_team_approval:
+          type: boolean
+          default: true
+        require_plan_approval:
+          type: boolean
+          default: true
+```
+
+---
+
+## Validation
+
+All configurations are validated on load using Zod schemas. Validation errors include:
+
+- **File path** where error occurred
+- **Line number** (for YAML parsing errors)
+- **Field path** (e.g., `backends.ollama-local.url`)
+- **Expected vs received** type/value
+- **Suggestion** for common mistakes
+
+Example error:
+
+```
+ERROR: Invalid configuration in ~/.ai-office/positions/coder.yaml
+
+Field: tools.allowed[3]
+Expected: one of [read_file, write_file, execute_code, web_search, web_browse, generate_image, generate_video, ask_user, ask_worker]
+Received: "run_code"
+Did you mean: "execute_code"?
+```
+
+---
+
+## Environment Variables
+
+Configuration files support environment variable substitution:
+
+```yaml
+api_key: ${OPENAI_API_KEY}
+# or with defaults
+api_key: ${OPENAI_API_KEY:-default-key}
+```
+
+Variables are resolved at load time. Unset variables without defaults cause validation errors.

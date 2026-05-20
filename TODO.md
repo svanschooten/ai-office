@@ -1,0 +1,144 @@
+# AI.Office Development Roadmap
+
+## Phase 0: Foundation (Project Setup)
+
+- [ ] Initialize TypeScript project with `npm init` and configure `tsconfig.json`
+- [ ] Set up project structure: `src/`, `config/`, `docs/`, `.ai-office/` (runtime data)
+- [ ] Install core dependencies: `@mastra/core`, `@libsql/client`, `zod`, `commander`, `chalk`, `inquirer`
+- [ ] Configure ESLint and Prettier for code quality
+- [ ] Set up development script with hot reload (`tsx` or `ts-node-dev`)
+- [ ] Create `.gitignore` excluding `.ai-office/` and `node_modules/`
+
+## Phase 1: Configuration & Schemas
+
+- [ ] Define Zod schemas for all YAML configurations (backends, positions, workers, teams)
+- [ ] Implement configuration loader with validation and helpful error messages
+- [ ] Create default `names.txt` with 100 common names
+- [ ] Implement name allocator (sequential from file, then numerical postfixes)
+- [ ] Create hardcoded CEO position template with partial system prompt customization
+- [ ] Create sample position templates: `coder`, `designer`, `researcher`
+- [ ] Implement backend registry with support for: `ollama`, `openai`, `anthropic`, `openai-compatible`
+- [ ] Add model discovery for each backend type (list available models)
+
+## Phase 2: Core Data Layer
+
+- [ ] Set up Turso/libSQL integration with per-worker database creation
+- [ ] Design database schemas:
+  - [ ] Worker state table (status, current task, question if awaiting input)
+  - [ ] Conversation history with vector embeddings
+  - [ ] Task queue per worker
+  - [ ] Event log table (append-only, timestamped, hashed)
+- [ ] Implement event logging system with structured events
+- [ ] Create event log export functionality (JSON/YAML)
+- [ ] Implement state recovery on startup (read all worker states from DB)
+
+## Phase 3: The CEO (Permanent Agent)
+
+- [ ] Implement CEO agent with Mastra, fixed core system prompt
+- [ ] Add partial system prompt customization (user can append, not replace)
+- [ ] Implement task analysis capability (break down into subtasks, identify skills needed)
+- [ ] Implement team design logic (map skills to positions, propose team composition)
+- [ ] Create approval request system for team proposals
+- [ ] Implement team assembly (spawn workers from approved positions)
+- [ ] Implement plan creation coordination (CEO facilitates collaborative planning)
+- [ ] Add plan approval workflow with phase breakdown and dependency tracking
+- [ ] Implement CEO communication hub (relays updates, aggregates questions)
+
+## Phase 4: Worker Lifecycle
+
+- [ ] Implement worker spawning from position templates
+- [ ] Add worker initialization (create DB, workspace directory, load config)
+- [ ] Implement worker state machine: `idle` → `planning` → `awaiting_approval` → `executing` → `completed`
+- [ ] Add worker status tracking with `awaiting_input` detection
+- [ ] Implement worker termination (cleanup resources, archive state)
+- [ ] Implement worker pause/resume functionality
+- [ ] Add worker-to-CEO communication for questions
+- [ ] Implement direct worker-to-user question bypass (notification system)
+
+## Phase 5: Task Execution
+
+- [ ] Implement task queue with priority support
+- [ ] Create planning phase where worker generates checkpointed execution plan
+- [ ] Add HITL approval gates between checkpoints (if not in brave mode)
+- [ ] Implement tool system integration with Mastra tools:
+  - [ ] File operations (read/write/list in sandbox)
+  - [ ] Code execution (sandboxed, allowlist-based)
+  - [ ] Web search and browsing
+  - [ ] Media generation (if configured)
+  - [ ] Worker-to-worker communication
+  - [ ] User question tool
+- [ ] Add execution tracing and logging
+
+## Phase 6: CLI Interface (MVP)
+
+- [ ] Implement CLI entry point with `commander`
+- [ ] Add `ai-office start` / `stop` for daemon management
+- [ ] Implement `ai-office task create "<description>"` (primary entry point)
+- [ ] Add `ai-office status` showing CEO, teams, workers, and their states
+- [ ] Implement `ai-office approve <request-id>` and `reject` for approval gates
+- [ ] Add `ai-office answer <worker-name> "<response>"` for worker questions
+- [ ] Implement `ai-office team list`, `show`, `terminate`
+- [ ] Add `ai-office worker list`, `show`, `terminate`, `pause`, `resume`
+- [ ] Implement `ai-office position list`, `show`
+- [ ] Add `ai-office backend list`, `add`, `remove`, `test`
+- [ ] Implement `ai-office models list`, `inspect`
+- [ ] Add `ai-office log` with filtering by team, worker, time range
+
+## Phase 7: Inter-Agent Communication
+
+- [ ] Implement event bus for worker-to-worker messaging
+- [ ] Add `ask_worker` tool with blocking and non-blocking modes
+- [ ] Create request-response tracking with timeouts
+- [ ] Implement CEO mediation for cross-team communication
+- [ ] Add notification system for user when workers need input
+
+## Phase 8: Specialized Workers
+
+- [ ] Implement custom position creation flow (not from template)
+- [ ] Add specialized worker proposal by CEO (with user approval)
+- [ ] Create one-off worker lifecycle (no template, fully custom config)
+- [ ] Implement manual team modification by user (add/remove workers)
+
+## Phase 9: Resilience & Polish
+
+- [ ] Add graceful shutdown (save all states, pause execution)
+- [ ] Implement crash recovery (resume from last known state)
+- [ ] Add configuration hot-reload for positions and backends
+- [ ] Implement cost tracking (token usage per backend)
+- [ ] Add comprehensive error handling with user-friendly messages
+- [ ] Create example projects in `examples/` directory
+- [ ] Write integration tests for core workflows
+
+## Phase 10: Documentation
+
+- [ ] Complete ARCHITECTURE.md with component diagrams
+- [ ] Complete DESIGN.md with decision records
+- [ ] Complete SCHEMA.md with full YAML reference
+- [ ] Add inline help to all CLI commands
+- [ ] Create tutorial: "Your First AI.Office Project"
+
+## MVP Definition
+
+The MVP is complete when:
+
+1. User can run `ai-office start` and see CEO is active
+2. User can create a task with `ai-office task create`
+3. CEO analyzes and proposes a team (positions + names)
+4. User approves team via CLI
+5. CEO spawns workers and creates plan
+6. User approves plan via CLI
+7. Workers execute tasks with file operations and code execution
+8. Workers ask user questions when stuck (`ai-office answer`)
+9. User can view status and event logs
+10. Team completes and delivers output
+
+## Post-MVP (Future)
+
+- [ ] GUI with office floor visualization (Tauri/Electron)
+- [ ] Web server mode for remote access
+- [ ] Plugin system for custom tools
+- [ ] MCP (Model Context Protocol) server integration
+- [ ] Advanced monitoring and observability dashboard
+- [ ] Multi-user support with authentication
+- [ ] Worker learning/memory across projects
+- [ ] Automatic position suggestion based on task patterns

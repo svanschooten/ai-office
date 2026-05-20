@@ -1,0 +1,631 @@
+# AI.Office Design Decisions
+
+This document records the architectural decisions, patterns, and rationale behind AI.Office's design. Each decision includes context, the options considered, and the consequences of the chosen approach.
+
+---
+
+## ADR-001: CEO-Driven Governance Model
+
+**Status:** Accepted  
+**Date:** 2026-05-20
+
+### Context
+
+Multi-agent systems typically allow free spawning of agents, leading to:
+- Unclear responsibility chains
+- Resource exhaustion
+- Difficult debugging
+- User loss of control
+
+We needed a governance model that provides structure while maintaining flexibility.
+
+### Decision
+
+Implement a hierarchical model with a permanent CEO agent as the single entry point and governance authority.
+
+### Rationale
+
+- **Single point of contact:** Users interact with one entity, reducing cognitive load
+- **Approval gates:** CEO cannot proceed without user consent for major decisions
+- **Centralized coordination:** One agent has global visibility for optimal team design
+- **Accountability:** Clear chain of command for debugging and auditing
+
+### Consequences
+
+**Positive:**
+- Clear mental model: "I tell the CEO, CEO manages the team"
+- User remains in control through explicit approval gates
+- Easier to debug: CEO logs show decision rationale
+
+**Negative:**
+- CEO becomes a bottleneck (acceptable for single-user system)
+- CEO failure blocks entire system (mitigated by persistence)
+- More complex than peer-to-peer agent networks
+
+### Alternatives Considered
+
+| Approach | Rejected Because |
+|----------|-----------------|
+| Peer-to-peer agents | Too chaotic, no governance |
+| Static pre-defined teams | Not flexible enough for varying tasks |
+| Direct user team assembly | Too much manual work for user |
+| Market-based agent selection | Overly complex for single-user |
+
+---
+
+## ADR-002: Positions vs Workers Distinction
+
+**Status:** Accepted  
+**Date:** 2026-05-20
+
+### Context
+
+We need to distinguish between:
+- Role definitions (job descriptions)
+- Running instances (employees)
+
+This mirrors real-world organizations where you hire for a position.
+
+### Decision
+
+Separate "Positions" (templates) from "Workers" (instances):
+- Positions are YAML files defining capabilities
+- Workers are runtime instances spawned from positions
+- Workers have names, not just IDs
+
+### Rationale
+
+- **Familiar metaphor:** Users understand "hiring a coder named Alice"
+- **Reusability:** Same position can spawn multiple workers
+- **Configuration separation:** Position defines defaults, worker can override
+- **Audit trail:** Know which position a worker was spawned from
+
+### Consequences
+
+**Positive:**
+- Clear separation of concerns
+- Easy to create new workers from existing positions
+- Position templates can be shared/community-created
+
+**Negative:**
+- Additional abstraction layer to understand
+- More files to manage
+
+### Naming Convention
+
+Workers receive names from `names.txt` rather than auto-generated IDs:
+- More human-friendly in CLI output
+- Easier to remember and reference
+- Creates psychological connection (you're working with Alice, not worker-7)
+
+---
+
+## ADR-003: Human-in-the-Loop by Default
+
+**Status:** Accepted  
+**Date:** 2026-05-20
+
+### Context
+
+AI agents can make mistakes, hallucinate, or take unintended actions. We need to balance autonomy with safety.
+
+### Decision
+
+Require explicit user approval for:
+- Team formation
+- Plan execution
+- Specialized worker spawning
+- Team modifications
+
+Workers can be configured with "brAIve mode" to auto-execute within their plan, but this is opt-in per-worker.
+
+### Rationale
+
+- **Safety first:** User reviews before significant resource commitment
+- **Transparency:** User sees what the system is planning before it acts
+- **Trust building:** User learns system capabilities through proposals
+
+### Consequences
+
+**Positive:**
+- Prevents runaway agent scenarios
+- User maintains situational awareness
+- Mistakes caught before execution
+
+**Negative:**
+- Slower execution (approval latency)
+- User must be present for approvals
+- Risk of user becoming approval bottleneck
+
+### Mitigations
+
+- CEO can batch approvals: "Approve all phases?" vs step-by-step
+- Workers can ask clarifying questions to reduce approval rounds
+- brAIve mode available for trusted workers on well-understood tasks
+
+---
+
+## ADR-004: Turso/libSQL for Per-Worker Storage
+
+**Status:** Accepted  
+**Date:** 2026-05-20
+
+### Context
+
+Each worker needs:
+- Conversation history
+- Long-term memory (embeddings)
+- Task queue
+- State persistence
+
+Options: Shared PostgreSQL, SQLite files, in-memory only, or Turso/libSQL.
+
+### Decision
+
+Use Turso/libSQL with one database file per worker.
+
+### Rationale
+
+- **Isolation:** Worker data is completely separated
+- **Portability:** Single file per worker, easy to backup/inspect
+- **Vector search:** Native F32_BLOB support for embeddings
+- **Mastra integration:** Default storage for Mastra
+- **Serverless-ready:** Easy migration to Turso cloud later
+
+### Consequences
+
+**Positive:**
+- Strong data isolation between workers
+- Easy to query/debug individual worker memory
+- ACID compliance for state management
+- No external database server required
+
+**Negative:**
+- Many small files vs one big database
+- Harder to run cross-worker analytics
+- File descriptor limits at very high worker counts (not expected)
+
+### Schema Design
+
+Each worker database includes:
+- `conversations`: Chat history with vector embeddings
+- `tasks`: TODO queue
+- `memories`: Long-term RAG storage
+- `state`: Current status for crash recovery
+
+---
+
+## ADR-005: Event Log with Git-like Properties
+
+**Status:** Accepted  
+**Date:** 2026-05-20
+
+### Context
+
+We need an audit trail of everything that happens in the office for:
+- Debugging
+- Accountability
+- Crash recovery
+- User understanding
+
+### Decision
+
+Implement an append-only event log with optional git-based storage for tamper evidence.
+
+### Rationale
+
+- **Immutable history:** Events cannot be altered after the fact
+- **Replay capability:** Can reconstruct state from event stream
+- **Git integration:** Optional cryptographic verification via git hashes
+- **Structured:** JSON events are queryable and processable
+
+### Consequences
+
+**Positive:**
+- Complete audit trail
+- Debugging via event inspection
+- State recovery from any point in time
+
+**Negative:**
+- Storage growth (mitigated by rotation)
+- Slight write overhead
+
+### Implementation Options
+
+| Storage | Use Case |
+|---------|----------|
+| Git repository | Maximum auditability, tamper-evident |
+| SQLite with hash chaining | Performance, still verifiable |
+| Plain JSONL | Simplicity, no verification |
+
+Default: SQLite with optional git export for important milestones.
+
+---
+
+## ADR-006: Sandboxed Workspaces
+
+**Status:** Accepted  
+**Date:** 2026-05-20
+
+### Context
+
+Workers need file system access for:
+- Reading project files
+- Writing code
+- Storing temporary data
+
+But unrestricted access is dangerous (could delete user files, access secrets).
+
+### Decision
+
+Each worker gets a sandboxed workspace directory with:
+- Configurable allowlists for file operations
+- Forbidden path patterns
+- Size limits
+- Executable allowlists for code execution
+
+### Rationale
+
+- **Principle of least privilege:** Workers only access what they need
+- **Containment:** Damage limited to workspace if compromised
+- **Auditability:** All file operations logged
+
+### Consequences
+
+**Positive:**
+- Security boundary between workers and host system
+- Easy cleanup (delete workspace directory)
+- Workers can be given "full access" for specific trusted tasks
+
+**Negative:**
+- Workers cannot access arbitrary user files (must be explicitly shared)
+- Path translation complexity (workspace paths vs real paths)
+
+### Workspace Structure
+
+```
+~/.ai-office/workspaces/<worker-name>/
+├── workspace/          # Main working directory
+├── temp/              # Temporary files (auto-cleaned)
+├── scratch/           # Scratch space
+└── exports/           # Files marked for user access
+```
+
+---
+
+## ADR-007: TypeScript over Python
+
+**Status:** Accepted  
+**Date:** 2026-05-20
+
+### Context
+
+Most AI agent frameworks are Python-based (LangChain, CrewAI, AutoGen). We needed to choose a language for implementation.
+
+### Decision
+
+Use TypeScript despite Python's dominance in AI.
+
+### Rationale
+
+- **Mastra availability:** Modern TypeScript-native agent framework
+- **Developer experience:** Better IDE support, type safety
+- **Deployment:** Single Node.js binary, no Python environment hell
+- **Ubiquity:** "Almost everyone has Node.js installed"
+- **Future-proof:** Mastra is actively developed with Turso support
+
+### Consequences
+
+**Positive:**
+- Type safety across the entire codebase
+- Single runtime (Node.js vs Python + Node for GUI)
+- Easier to hire/find contributors (TypeScript is popular)
+
+**Negative:**
+- Smaller ecosystem of AI libraries vs Python
+- Some models/tools may lack TypeScript SDKs
+- Python interop if we need Python-specific tools
+
+### Mitigations
+
+- Mastra provides agent primitives
+- Most LLM APIs are HTTP-based (language-agnostic)
+- Can spawn Python subprocesses for specific tools if needed
+
+---
+
+## ADR-008: CLI-First, GUI-Later
+
+**Status:** Accepted  
+**Date:** 2026-05-20
+
+### Context
+
+We want both CLI and GUI interfaces. Need to decide which to build first.
+
+### Decision
+
+Build CLI first as the primary interface. GUI is a later wrapper around the core.
+
+### Rationale
+
+- **Core functionality:** CLI forces clean API design
+- **Power users:** CLI is faster for experienced users
+- **Remote access:** CLI over SSH is trivial
+- **Testing:** Easier to test CLI than GUI
+- **Foundation:** GUI will consume same APIs as CLI
+
+### Consequences
+
+**Positive:**
+- Solid foundation before adding complexity
+- CLI remains useful for automation/scripting
+- API design validated by real usage
+
+**Negative:**
+- Steeper learning curve for non-technical users
+- Delayed visual feedback (office floor visualization)
+
+---
+
+## ADR-009: Backend Abstraction for Multi-Provider
+
+**Status:** Accepted  
+**Date:** 2026-05-20
+
+### Context
+
+Users want flexibility in LLM providers (local Ollama, cloud OpenAI, self-hosted vLLM).
+
+### Decision
+
+Abstract LLM access through a common interface with provider-specific implementations.
+
+### Rationale
+
+- **Flexibility:** Users choose based on cost, privacy, performance
+- **Fallback:** Can fall back to secondary provider if primary fails
+- **Testing:** Easy to mock backends for testing
+
+### Consequences
+
+**Positive:**
+- Not locked into single provider
+- Can mix providers (CEO on GPT-4, workers on local model)
+- Easy to add new providers
+
+**Negative:**
+- Lowest common denominator (some provider features may not be exposed)
+- Configuration complexity
+
+### Supported Providers
+
+| Provider | Type | Use Case |
+|----------|------|----------|
+| Ollama | Local | Privacy, cost, development |
+| OpenAI | Cloud | Quality, speed |
+| Anthropic | Cloud | Quality, reasoning |
+| vLLM | Self-hosted | Scale, customization |
+
+---
+
+## ADR-010: Named Workers from Pool
+
+**Status:** Accepted  
+**Date:** 2026-05-20
+
+### Context
+
+Workers need identifiers. Options: UUIDs, sequential IDs, or names.
+
+### Decision
+
+Workers receive human names from a configurable pool (`names.txt`).
+
+### Rationale
+
+- **Psychological:** Easier to relate to "Alice" than "worker-7"
+- **Communication:** "Ask Alice" vs "ask worker with ID abc-123"
+- **Debugging:** Logs read like a story with named actors
+- **Culture:** Creates office metaphor consistency
+
+### Consequences
+
+**Positive:**
+- More engaging user experience
+- Easier to remember and reference
+- Fits the "office" metaphor
+
+**Negative:**
+- Name exhaustion (mitigated by numerical suffixes)
+- Potential for confusion if multiple workers have similar names
+
+### Name Management
+
+- Names taken from `names.txt` in order
+- When exhausted: `{name}-2`, `{name}-3`, etc.
+- Names are unique per office instance
+- Terminated worker names can be reused (optional config)
+
+---
+
+## ADR-011: Teams as Temporary Project Groups
+
+**Status:** Accepted  
+**Date:** 2026-05-20
+
+### Context
+
+Workers need to collaborate on projects. How do we group them?
+
+### Decision
+
+Teams are temporary groups created for specific projects and terminated when done.
+
+### Rationale
+
+- **Project-oriented:** Matches how real teams form around initiatives
+- **Resource management:** Teams and their workers can be cleaned up
+- **Isolation:** Projects don't interfere with each other
+- **Flexibility:** Different team compositions for different projects
+
+### Consequences
+
+**Positive:**
+- Clear project boundaries
+- Easy to terminate entire projects
+- Workers can participate in multiple teams over time (sequentially)
+
+**Negative:**
+- Overhead of team creation/destruction
+- Workers cannot be in multiple teams simultaneously (by design)
+
+### Lifecycle
+
+```
+Forming → Planning → Executing → Completed → Archived
+↑         ↑          ↑            ↑
+User      User       Auto         User
+approves  approves   execution    reviews
+team      plan                    output
+```
+
+---
+
+## ADR-012: Partial System Prompt Customization
+
+**Status:** Accepted  
+**Date:** 2026-05-20
+
+### Context
+
+The CEO has a fixed core system prompt defining its responsibilities. Users want some customization.
+
+### Decision
+
+CEO system prompt is hardcoded core + user-provided extension appended.
+
+### Rationale
+
+- **Consistency:** Core CEO behavior is guaranteed
+- **Flexibility:** Users can add domain-specific guidance
+- **Safety:** Cannot override critical safety instructions
+
+### Consequences
+
+**Positive:**
+- Predictable CEO behavior
+- Customization without breaking governance
+
+**Negative:**
+- Limited customization compared to full prompt editing
+- User must work within constraints
+
+### Example
+
+```yaml
+# System-managed (read-only)
+"You are the CEO of AI.Office. Your responsibilities: ..."
+
+# User extension (appended)
+"You have a particular focus on security and code quality.
+You prefer to over-communicate rather than under-communicate."
+```
+
+---
+
+## Patterns
+
+### The Office Metaphor
+
+We consistently apply the office/workplace metaphor:
+
+| Software Concept | Office Metaphor |
+|-----------------|---------------|
+| Position template | Job description |
+| Worker instance | Employee |
+| Team | Project team |
+| CEO | Chief Executive Officer |
+| Task assignment | Delegating work |
+| Worker resting | Employee idle between tasks |
+| Worker terminated | Employee let go |
+| Approval gate | Manager sign-off |
+| Worker question | Employee asking for clarification |
+
+This provides:
+- Intuitive mental model
+- Consistent vocabulary
+- Clear expectations
+
+### Event-Driven Architecture
+
+All significant actions emit events:
+- Loose coupling between components
+- Audit trail for free
+- Easy to add new observers (GUI, webhooks, etc.)
+
+### State Machine Pattern
+
+Workers and teams use explicit state machines:
+- Clear lifecycle understanding
+- Prevent invalid transitions
+- Easy to debug ("Alice is in state: awaiting_input")
+
+### Repository Pattern
+
+Data access abstracted behind repositories:
+- Easy to swap implementations
+- Testable with mocks
+- Consistent interface
+
+---
+
+## Anti-Patterns Avoided
+
+### ❌ Auto-Scaling Workers
+
+**Avoided:** Automatically spawning workers based on load  
+**Why:** Violates user control principle, could exhaust resources
+
+### ❌ Shared Memory Between Workers
+
+**Avoided:** Workers reading each other's databases  
+**Why:** Breaks isolation, creates coupling, hard to debug
+
+### ❌ Implicit Tool Access
+
+**Avoided:** Workers having access to all tools by default  
+**Why:** Principle of least privilege, explicit configuration
+
+### ❌ Mutable Event Log
+
+**Avoided:** Allowing events to be edited or deleted  
+**Why:** Destroys audit trail, breaks replay capability
+
+### ❌ Magic Auto-Recovery
+
+**Avoided:** Automatically resuming tasks after crash  
+**Why:** User should review state before continuing, safety first
+
+---
+
+## Future Considerations
+
+These decisions may be revisited in the future:
+
+| Decision | Future Trigger |
+|----------|--------------|
+| Single CEO | Multi-user requires multiple CEOs or hierarchy |
+| TypeScript | If Python ecosystem becomes unavoidable |
+| Per-worker DB | If cross-worker analytics becomes critical |
+| CLI-first | When GUI becomes primary interface |
+| Local-first | When cloud collaboration is needed |
+
+---
+
+## References
+
+- [Mastra Documentation](https://mastra.ai/docs)
+- [Turso Documentation](https://docs.turso.tech)
+- [Commander.js](https://github.com/tj/commander.js)
+- [Zod Documentation](https://zod.dev)
