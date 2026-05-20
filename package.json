@@ -1,0 +1,61 @@
+{
+  "name": "ai-office",
+  "version": "0.1.0",
+  "description": "A hierarchical multi-agent orchestration system that manages AI workers through a CEO-driven governance model",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "bin": {
+    "ai-office": "dist/cli/index.js"
+  },
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsx watch src/cli/index.ts",
+    "start": "node dist/cli/index.js",
+    "test": "vitest",
+    "test:watch": "vitest --watch",
+    "test:coverage": "vitest --coverage",
+    "lint": "eslint src --ext .ts",
+    "lint:fix": "eslint src --ext .ts --fix",
+    "format": "prettier --write src/",
+    "clean": "rm -rf dist/",
+    "prebuild": "npm run clean",
+    "postbuild": "echo 'Build completed'"
+  },
+  "keywords": [
+    "ai",
+    "agents",
+    "orchestration",
+    "multi-agent",
+    "llm"
+  ],
+  "author": "AI.Office Team",
+  "license": "MIT",
+  "dependencies": {
+    "@mastra/core": "^1.35.0",
+    "@libsql/client": "^0.17.3",
+    "zod": "^4.4.3",
+    "commander": "^14.0.3",
+    "inquirer": "^13.4.3",
+    "yaml": "^2.5.0"
+  },
+  "devDependencies": {
+    "@types/node": "^25.9.1",
+    "@types/inquirer": "^9.0.7",
+    "@typescript-eslint/eslint-plugin": "^8.59.4",
+    "@typescript-eslint/parser": "^8.59.4",
+    "eslint": "^10.4.0",
+    "prettier": "^3.3.2",
+    "tsx": "^4.15.7",
+    "typescript": "^6.0.3",
+    "vitest": "^4.1.7",
+    "@vitest/coverage-v8": "^4.1.7"
+  },
+  "engines": {
+    "node": "22"
+  },
+  "files": [
+    "dist/",
+    "README.md",
+    "LICENSE"
+  ]
+}

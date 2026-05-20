@@ -52,7 +52,7 @@ export interface Timestamped {
 /**
  * Represents the status of a worker
  */
-export type WorkerStatus = 'active' | 'paused' | 'terminated';
+export type WorkerStatus = 'active' | 'paused' | 'idle' | 'terminated';
 
 /**
  * Represents the status of a team
