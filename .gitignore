@@ -1,3 +1,39 @@
-.idea
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+.build/
+
+# Runtime data
+.ai-office/
+
+# Logs
+*.log
+
+# OS generated files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# IDE files
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Testing
+coverage/
+
+# Environment files
 .env
+.env.local
+.env.development
+.env.production
+
+# Aider files
 .aider*
