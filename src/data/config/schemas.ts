@@ -1,0 +1,186 @@
+/**
+ * Zod schemas for AI.Office configuration files
+ * 
+ * These schemas define the structure and validation rules for all YAML configurations.
+ */
+
+import { z } from 'zod';
+
+// Backend configuration schema
+export const BackendSchema = z.object({
+  type: z.enum(['ollama', 'openai', 'anthropic', 'openai-compatible']),
+  url: z.string().url().optional(),
+  api_key: z.string().optional(),
+  priority: z.number().int().min(1).optional(),
+  timeout: z.number().int().optional().default(30000),
+});
+
+export const BackendsConfigSchema = z.object({
+  backends: z.record(BackendSchema),
+});
+
+// Position template schema
+export const PositionVariableSchema = z.object({
+  name: z.string().regex(/^[a-z][a-z0-9_]*$/),
+  default: z.string().optional(),
+  description: z.string().optional(),
+});
+
+export const PositionToolsSchema = z.object({
+  allowed: z.array(z.enum([
+    'read_file', 
+    'write_file', 
+    'execute_code', 
+    'web_search', 
+    'web_browse', 
+    'generate_image', 
+    'generate_video', 
+    'ask_user', 
+    'ask_worker'
+  ])).optional(),
+  execute_code: z.object({
+    allowed_executables: z.array(z.string()).optional(),
+    timeout: z.number().int().optional().default(60000),
+    sandbox: z.boolean().optional().default(true),
+  }).optional(),
+}).optional();
+
+export const PositionWorkspaceSchema = z.object({
+  sandbox_path: z.string().optional().default('./workspace'),
+  max_size_mb: z.number().int().optional().default(100),
+  allowed_extensions: z.array(z.string()).optional(),
+  forbidden_paths: z.array(z.string()).optional(),
+}).optional();
+
+export const PositionLimitsSchema = z.object({
+  max_concurrent_tasks: z.number().int().max(1).optional().default(1),
+  max_context_messages: z.number().int().optional().default(50),
+  token_budget_per_task: z.number().int().optional(),
+}).optional();
+
+export const PositionSchema = z.object({
+  id: z.string().regex(/^[a-z][a-z0-9-]*$/),
+  name: z.string().max(50),
+  description: z.string().max(200).optional(),
+  icon: z.string().optional(),
+  default_backend: z.string().optional(),
+  default_model: z.string().optional(),
+  default_brave_mode: z.boolean().optional().default(false),
+  system_prompt: z.string().min(50),
+  variables: z.array(PositionVariableSchema).optional(),
+  tools: PositionToolsSchema,
+  workspace: PositionWorkspaceSchema,
+  limits: PositionLimitsSchema,
+});
+
+// CEO position schema (special case)
+export const CEOPositionSchema = z.object({
+  id: z.literal('ceo'),
+  name: z.string().max(50),
+  description: z.string().max(200).optional(),
+  icon: z.string().optional(),
+  backend: z.string(),
+  model: z.string(),
+  user_prompt_extension: z.string().max(2000).optional(),
+  system_prompt: z.string(), // This will be managed by the system
+  capabilities: z.object({
+    can_spawn_workers: z.boolean(),
+    can_terminate_workers: z.boolean(),
+    can_create_teams: z.boolean(),
+    can_modify_teams: z.boolean(),
+    requires_approval_for: z.array(z.string()),
+  }).optional(),
+});
+
+// Worker instance schema
+export const WorkerSchema = z.object({
+  id: z.string().regex(/^worker-[a-z]+-[0-9]+$/),
+  name: z.string(),
+  position: z.string(),
+  team: z.string().nullable().optional(),
+  backend: z.string(),
+  model: z.string(),
+  brave_mode: z.boolean().optional().default(false),
+  spawned_by: z.enum(['ceo', 'user']),
+  spawned_at: z.string().datetime(),
+  spawn_reason: z.string().max(500).optional(),
+  status: z.enum(['active', 'paused', 'terminated']),
+  current_task: z.string().optional(),
+  variables: z.record(z.string()).optional(),
+});
+
+// Team member schema
+export const TeamMemberSchema = z.object({
+  worker_id: z.string(),
+  position: z.string(),
+  role: z.string().max(50),
+  responsibilities: z.array(z.string()).optional(),
+});
+
+// Team phase schema
+export const TeamPhaseSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  description: z.string(),
+  assigned_to: z.string(), // Worker ID
+  status: z.enum(['pending', 'executing', 'completed', 'blocked']),
+  dependencies: z.array(z.string()).optional(),
+  estimated_duration: z.string().optional(), // Human-readable duration estimate
+});
+
+// Team plan schema
+export const TeamPlanSchema = z.object({
+  version: z.number().int(),
+  created_at: z.string().datetime(),
+  approved_at: z.string().datetime().optional(),
+  phases: z.array(TeamPhaseSchema),
+});
+
+// Team approval schema
+export const TeamApprovalSchema = z.object({
+  requested_at: z.string().datetime(),
+  approved_at: z.string().datetime().optional(),
+  approved_by: z.enum(['user']).optional(),
+});
+
+// Team configuration schema
+export const TeamSchema = z.object({
+  id: z.string().regex(/^team-[a-z0-9-]+$/),
+  name: z.string().optional(),
+  project: z.string(),
+  status: z.enum(['forming', 'planning', 'awaiting_approval', 'executing', 'completed', 'terminated']),
+  created_at: z.string().datetime(),
+  approved_at: z.string().datetime().optional(),
+  started_at: z.string().datetime().optional(),
+  members: z.array(TeamMemberSchema).min(1),
+  plan: TeamPlanSchema,
+  approvals: z.object({
+    team_composition: TeamApprovalSchema.optional(),
+    plan_execution: TeamApprovalSchema.optional(),
+  }).optional(),
+});
+
+// Global configuration schema
+export const GlobalConfigSchema = z.object({
+  names_file: z.string().optional().default('./names.txt'),
+  name_collision_strategy: z.enum(['numerical_suffix', 'random_suffix']).optional().default('numerical_suffix'),
+  data_directory: z.string().optional().default('~/.ai-office'),
+  logs_directory: z.string().optional().default('~/.ai-office/logs'),
+  workspace_root: z.string().optional().default('~/.ai-office/workspaces'),
+  default_backend: z.string().optional(),
+  default_position_variables: z.record(z.record(z.string())).optional(),
+  max_concurrent_teams: z.number().int().optional().default(3),
+  max_workers_per_team: z.number().int().optional().default(5),
+  max_total_workers: z.number().int().optional().default(15),
+  features: z.object({
+    auto_terminate_idle_workers: z.boolean().optional().default(false),
+    idle_timeout_minutes: z.number().int().optional().default(60),
+    require_plan_approval: z.boolean().optional().default(true),
+    require_team_approval: z.boolean().optional().default(true),
+  }).optional(),
+  logging: z.object({
+    level: z.enum(['error', 'warn', 'info', 'debug']).optional().default('info'),
+    format: z.enum(['json', 'text']).optional().default('json'),
+    retention_days: z.number().int().optional().default(30),
+  }).optional(),
+});

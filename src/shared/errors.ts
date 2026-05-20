@@ -1,0 +1,56 @@
+/**
+ * Custom error classes for AI.Office
+ * 
+ * Defines specific error types used throughout the application.
+ */
+
+/**
+ * Base error class for AI.Office
+ */
+export class AIOfficeError extends Error {
+  constructor(message: string, public readonly code?: string) {
+    super(message);
+    this.name = this.constructor.name;
+    
+    // Ensure proper stack trace
+    if (Error.captureStackTrace) {
+      Error.captureStackTrace(this, this.constructor);
+    }
+  }
+}
+
+/**
+ * Error thrown when configuration is invalid
+ */
+export class ConfigurationError extends AIOfficeError {
+  constructor(message: string) {
+    super(message, 'CONFIGURATION_ERROR');
+  }
+}
+
+/**
+ * Error thrown when a resource is not found
+ */
+export class NotFoundError extends AIOfficeError {
+  constructor(resource: string, identifier: string) {
+    super(`Resource '${resource}' with identifier '${identifier}' not found`, 'NOT_FOUND');
+  }
+}
+
+/**
+ * Error thrown when an operation is not permitted
+ */
+export class PermissionError extends AIOfficeError {
+  constructor(operation: string) {
+    super(`Operation '${operation}' is not permitted`, 'PERMISSION_DENIED');
+  }
+}
+
+/**
+ * Error thrown when a validation fails
+ */
+export class ValidationError extends AIOfficeError {
+  constructor(field: string, message: string) {
+    super(`Validation failed for field '${field}': ${message}`, 'VALIDATION_ERROR');
+  }
+}
