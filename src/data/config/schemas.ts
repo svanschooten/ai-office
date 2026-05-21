@@ -162,7 +162,7 @@ export const TeamSchema = z.object({
 
 // Global configuration schema
 export const GlobalConfigSchema = z.object({
-  names_file: z.string().optional().default('./names.txt'),
+  names_file: z.string().optional().default('./config/names.txt'),
   name_collision_strategy: z.enum(['numerical_suffix', 'random_suffix']).optional().default('numerical_suffix'),
   data_directory: z.string().optional().default('~/.ai-office'),
   logs_directory: z.string().optional().default('~/.ai-office/logs'),

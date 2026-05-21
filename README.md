@@ -36,7 +36,7 @@ ai-office task create "Build a personal blog with markdown support"
 1. **Submit Task** → CEO receives and analyzes
 2. **Team Proposal** → CEO designs team based on available positions
 3. **Your Approval** → Review positions, names, estimated costs
-4. **Team Assembly** → CEO spawns workers, assigns names from names.txt
+4. **Team Assembly** → CEO spawns workers, assigns names from config/names.txt
 5. **Plan Creation** → Team collaborates on execution plan
 6. **Plan Approval** → You review phases, dependencies, worker assignments
 7. **Execution** → Team works, CEO coordinates, workers ask questions when needed
