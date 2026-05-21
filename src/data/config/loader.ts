@@ -68,10 +68,10 @@ export function loadConfig<T extends z.ZodTypeAny>(
  * @returns Formatted error message
  */
 function formatZodErrors(error: z.ZodError): string {
-  return error.errors
+  return error.issues
     .map(e => {
       const path = e.path.join('.');
-      return `Field: ${path}\nExpected: ${e.message}\nReceived: ${JSON.stringify(e.received)}`;
+      return `Field: ${path}\nExpected: ${e.message}`;
     })
     .join('\n\n');
 }
@@ -101,6 +101,17 @@ export function loadPositionConfig(filePath: string) {
  */
 export function loadCEOConfig(filePath: string) {
   return loadConfig(filePath, CEOPositionSchema);
+}
+
+/**
+ * Ensure the CEO configuration is present and valid
+ * @param positionsDir Directory where position YAML files are stored
+ * @returns Validated CEO position configuration
+ * @throws ConfigurationError if CEO config is missing or invalid
+ */
+export function ensureCEOConfig(positionsDir: string) {
+  const ceoPath = path.join(positionsDir, 'ceo.yaml');
+  return loadCEOConfig(ceoPath);
 }
 
 /**

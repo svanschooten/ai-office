@@ -19,7 +19,7 @@ describe('Configuration Schemas', () => {
         default_backend: 'openai',
         default_model: 'gpt-4',
         default_brave_mode: false,
-        system_prompt: 'You are a helpful coding assistant...',
+        system_prompt: 'You are a helpful coding assistant that helps with various programming tasks and provides clean, efficient code.',
         variables: [
           {
             name: 'language',
@@ -46,6 +46,9 @@ describe('Configuration Schemas', () => {
       };
       
       const result = PositionSchema.safeParse(validPosition);
+      if (!result.success) {
+        console.error('Validation errors:', JSON.stringify(result.error.issues, null, 2));
+      }
       expect(result.success).toBe(true);
     });
     
@@ -82,13 +85,10 @@ describe('Configuration Schemas', () => {
         backend: 'openai',
         model: 'gpt-4',
         user_prompt_extension: 'Focus on security.',
-        system_prompt: 'You are the CEO...',
-        capabilities: {
-          can_spawn_workers: true,
-          can_terminate_workers: true,
-          can_create_teams: true,
-          can_modify_teams: true,
-          requires_approval_for: ['team_creation']
+        system_prompt: 'You are the CEO. Your responsibility is to manage the office and ensure all tasks are completed efficiently and correctly.',
+        tools: {
+          allowed: ['spawn_worker', 'create_team'],
+          approval_required: ['create_team']
         }
       };
       
@@ -102,7 +102,7 @@ describe('Configuration Schemas', () => {
         name: 'Fake CEO',
         backend: 'openai',
         model: 'gpt-4',
-        system_prompt: 'You are not the CEO...'
+        system_prompt: 'You are not the CEO. This prompt is now long enough to fail on ID instead of prompt length.'
       };
       
       const result = CEOPositionSchema.safeParse(invalidCEO);

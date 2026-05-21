@@ -5,7 +5,6 @@
  */
 
 import * as fs from 'fs';
-import * as path from 'path';
 import { ConfigurationError } from './errors';
 
 /**
@@ -67,7 +66,7 @@ export class NameAllocator {
       const name = this.names[this.currentIndex];
       this.currentIndex++;
       
-      if (!this.allocatedNames.has(name)) {
+      if (name !== undefined && !this.allocatedNames.has(name)) {
         this.allocatedNames.add(name);
         return name;
       }

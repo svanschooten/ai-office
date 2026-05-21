@@ -1,0 +1,101 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { CEOAgent } from '../../../src/orchestration/ceo/agent';
+import { AIOfficeError } from '../../../src/shared/errors';
+
+describe('CEOAgent', () => {
+  const mockCEOConfig = {
+    id: 'ceo',
+    name: 'CEO',
+    backend: 'openai',
+    model: 'gpt-4',
+    system_prompt: 'You are the CEO of AI.Office.'
+  };
+
+  const mockGlobalConfig = {
+    data_directory: './test-data',
+    names_file: './config/names.txt',
+    name_collision_strategy: 'numerical_suffix' as const,
+    max_concurrent_teams: 3,
+    max_workers_per_team: 5,
+    max_total_workers: 15,
+    features: {
+      auto_terminate_idle_workers: false,
+      idle_timeout_minutes: 60,
+      require_plan_approval: true,
+      require_team_approval: true
+    },
+    logging: {
+      level: 'info' as const,
+      format: 'text' as const,
+      retention_days: 30
+    }
+  };
+
+  let agent: CEOAgent;
+
+  beforeEach(() => {
+    agent = new CEOAgent(mockCEOConfig as any, mockGlobalConfig as any);
+  });
+
+  it('should initialize correctly', () => {
+    const status = agent.getStatus();
+    expect(status.isActive).toBe(false);
+    expect(status.currentTaskId).toBeNull();
+    expect(status.managedTeamsCount).toBe(0);
+  });
+
+  it('should start correctly', async () => {
+    await agent.start();
+    const status = agent.getStatus();
+    expect(status.isActive).toBe(true);
+  });
+
+  it('should throw error if starting when already active', async () => {
+    await agent.start();
+    await expect(agent.start()).rejects.toThrow(AIOfficeError);
+  });
+
+  it('should stop correctly', async () => {
+    await agent.start();
+    await agent.stop();
+    const status = agent.getStatus();
+    expect(status.isActive).toBe(false);
+  });
+
+  it('should throw error if stopping when not active', async () => {
+    await expect(agent.stop()).rejects.toThrow(AIOfficeError);
+  });
+
+  it('should submit a task', async () => {
+    await agent.start();
+    const taskId = await agent.submitTask('Build a website');
+    expect(taskId).toBeDefined();
+    expect(taskId).toMatch(/^task-/);
+    
+    const status = agent.getStatus();
+    expect(status.currentTaskId).toBe(taskId);
+  });
+
+  it('should throw error if submitting task when not active', async () => {
+    await expect(agent.submitTask('Build a website')).rejects.toThrow(AIOfficeError);
+  });
+
+  it('should approve a team', async () => {
+    await agent.start();
+    const teamId = 'team-123';
+    await agent.approveTeam(teamId);
+    
+    const status = agent.getStatus();
+    expect(status.managedTeamsCount).toBe(1);
+  });
+
+  it('should reject a team', async () => {
+    await agent.start();
+    const teamId = 'team-123';
+    // Rejecting doesn't add to managedTeams, just logs for now
+    await agent.rejectTeam(teamId);
+    
+    const status = agent.getStatus();
+    expect(status.managedTeamsCount).toBe(0);
+  });
+});

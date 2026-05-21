@@ -1,0 +1,20 @@
+# yaml-language-server: $schema=../schemas/config.schema.json
+# Global configuration for AI.Office
+names_file: "./config/names.txt"
+name_collision_strategy: "numerical_suffix"
+data_directory: "./.ai-office"
+logs_directory: "./.ai-office/logs"
+workspace_root: "./.ai-office/workspaces"
+default_backend: "ollama-local"
+max_concurrent_teams: 3
+max_workers_per_team: 5
+max_total_workers: 15
+features:
+  auto_terminate_idle_workers: false
+  idle_timeout_minutes: 60
+  require_plan_approval: true
+  require_team_approval: true
+logging:
+  level: "info"
+  format: "text"
+  retention_days: 30

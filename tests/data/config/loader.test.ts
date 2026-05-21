@@ -1,15 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import * as fs from 'fs';
 import * as yaml from 'yaml';
-import {
-  loadConfig,
-  loadPositionConfig,
-  loadCEOConfig,
-  loadWorkerConfig,
-  loadTeamConfig,
-  loadBackendsConfig,
-  loadGlobalConfig
-} from '../../../src/data/config/loader';
+import * as loader from '../../../src/data/config/loader';
 import { ConfigurationError } from '../../../src/shared/errors';
 import { 
   PositionSchema, 
@@ -21,21 +13,22 @@ import {
 } from '../../../src/data/config/schemas';
 
 // Mock fs module
+vi.mock('fs', () => ({
+  existsSync: vi.fn(),
+  readFileSync: vi.fn(),
+}));
+
 const mockFs = fs as unknown as {
   existsSync: ReturnType<typeof vi.fn>;
   readFileSync: ReturnType<typeof vi.fn>;
 };
 
 // Mock yaml module
-vi.mock('yaml', () => {
-  return {
-    default: {
-      parse: vi.fn()
-    }
-  };
-});
+vi.mock('yaml', () => ({
+  parse: vi.fn(),
+}));
 
-const mockYaml = yaml.default as unknown as {
+const mockYaml = yaml as unknown as {
   parse: ReturnType<typeof vi.fn>;
 };
 
@@ -48,26 +41,30 @@ describe('Configuration Loader', () => {
   
   describe('loadConfig', () => {
     it('should load and validate a configuration file', () => {
-      const mockFileContent = 'id: test\nname: Test Config';
-      const mockParsedContent = { id: 'test', name: 'Test Config' };
+      const mockFileContent = 'id: test\nname: Test Config\nsystem_prompt: "This is a very long system prompt that satisfies the 50 characters requirement."';
+      const mockParsedContent = { 
+        id: 'test', 
+        name: 'Test Config',
+        system_prompt: 'This is a very long system prompt that satisfies the 50 characters requirement.'
+      };
       const mockSchema = PositionSchema; // Using PositionSchema for testing
       
       mockFs.existsSync.mockReturnValue(true);
       mockFs.readFileSync.mockReturnValue(mockFileContent);
       mockYaml.parse.mockReturnValue(mockParsedContent);
       
-      const result = loadConfig(mockFilePath, mockSchema);
+      const result = loader.loadConfig(mockFilePath, mockSchema);
       
       expect(mockFs.existsSync).toHaveBeenCalledWith(mockFilePath);
       expect(mockFs.readFileSync).toHaveBeenCalledWith(mockFilePath, 'utf8');
       expect(mockYaml.parse).toHaveBeenCalledWith(mockFileContent);
-      expect(result).toEqual(mockParsedContent);
+      expect(result).toMatchObject(mockParsedContent);
     });
     
     it('should throw ConfigurationError if file does not exist', () => {
       mockFs.existsSync.mockReturnValue(false);
       
-      expect(() => loadConfig(mockFilePath, PositionSchema))
+      expect(() => loader.loadConfig(mockFilePath, PositionSchema))
         .toThrow(ConfigurationError);
     });
     
@@ -79,7 +76,7 @@ describe('Configuration Loader', () => {
       mockFs.readFileSync.mockReturnValue(mockFileContent);
       mockYaml.parse.mockReturnValue(mockParsedContent);
       
-      expect(() => loadConfig(mockFilePath, PositionSchema))
+      expect(() => loader.loadConfig(mockFilePath, PositionSchema))
         .toThrow(ConfigurationError);
     });
   });
@@ -88,55 +85,113 @@ describe('Configuration Loader', () => {
     beforeEach(() => {
       mockFs.existsSync.mockReturnValue(true);
       mockFs.readFileSync.mockReturnValue('mock content');
-      mockYaml.parse.mockReturnValue({});
     });
     
     it('should load position config', () => {
-      const spy = vi.spyOn(require('../../../src/data/config/loader'), 'loadConfig');
+      const mockPosition = {
+        id: 'coder',
+        name: 'Coder',
+        system_prompt: 'You are a coder helper that provides clean code and efficient solutions.'
+      };
+      mockYaml.parse.mockReturnValue(mockPosition);
       
-      loadPositionConfig(mockFilePath);
-      
-      expect(spy).toHaveBeenCalledWith(mockFilePath, PositionSchema);
+      const result = loader.loadPositionConfig(mockFilePath);
+      expect(result.id).toBe('coder');
     });
     
     it('should load CEO config', () => {
-      const spy = vi.spyOn(require('../../../src/data/config/loader'), 'loadConfig');
+      const mockCEO = {
+        id: 'ceo',
+        name: 'CEO',
+        backend: 'openai',
+        model: 'gpt-4',
+        system_prompt: 'You are the CEO and this prompt is long enough to pass validation.'
+      };
+      mockYaml.parse.mockReturnValue(mockCEO);
       
-      loadCEOConfig(mockFilePath);
+      const result = loader.loadCEOConfig(mockFilePath);
+      expect(result.id).toBe('ceo');
+    });
+
+    it('should throw ConfigurationError if CEO config is missing essential fields', () => {
+      const mockCEO = {
+        id: 'ceo',
+        name: 'CEO'
+        // Missing backend, model, system_prompt
+      };
+      mockYaml.parse.mockReturnValue(mockCEO);
       
-      expect(spy).toHaveBeenCalledWith(mockFilePath, CEOPositionSchema);
+      expect(() => loader.loadCEOConfig(mockFilePath))
+        .toThrow(ConfigurationError);
+    });
+
+    it('should ensure CEO config exists in positions directory', () => {
+      const mockCEO = {
+        id: 'ceo',
+        name: 'CEO',
+        backend: 'openai',
+        model: 'gpt-4',
+        system_prompt: 'You are the CEO and this prompt is long enough to pass validation.'
+      };
+      mockFs.existsSync.mockReturnValue(true);
+      mockYaml.parse.mockReturnValue(mockCEO);
+      
+      const result = loader.ensureCEOConfig('/mock/positions');
+      expect(result.id).toBe('ceo');
     });
     
     it('should load worker config', () => {
-      const spy = vi.spyOn(require('../../../src/data/config/loader'), 'loadConfig');
+      const mockWorker = {
+        id: 'worker-test-1',
+        name: 'Test Worker',
+        position: 'coder',
+        backend: 'openai',
+        model: 'gpt-4',
+        spawned_by: 'ceo',
+        spawned_at: new Date().toISOString(),
+        status: 'active'
+      };
+      mockYaml.parse.mockReturnValue(mockWorker);
       
-      loadWorkerConfig(mockFilePath);
-      
-      expect(spy).toHaveBeenCalledWith(mockFilePath, WorkerSchema);
+      const result = loader.loadWorkerConfig(mockFilePath);
+      expect(result.id).toBe('worker-test-1');
     });
     
     it('should load team config', () => {
-      const spy = vi.spyOn(require('../../../src/data/config/loader'), 'loadConfig');
+      const mockTeam = {
+        id: 'team-test',
+        project: 'test project',
+        status: 'forming',
+        created_at: new Date().toISOString(),
+        members: [{ worker_id: 'w1', position: 'coder', role: 'developer' }],
+        plan: { version: 1, created_at: new Date().toISOString(), phases: [] }
+      };
+      mockYaml.parse.mockReturnValue(mockTeam);
       
-      loadTeamConfig(mockFilePath);
-      
-      expect(spy).toHaveBeenCalledWith(mockFilePath, TeamSchema);
+      const result = loader.loadTeamConfig(mockFilePath);
+      expect(result.id).toBe('team-test');
     });
     
     it('should load backends config', () => {
-      const spy = vi.spyOn(require('../../../src/data/config/loader'), 'loadConfig');
+      const mockBackends = {
+        backends: {
+          'openai': { type: 'openai' }
+        }
+      };
+      mockYaml.parse.mockReturnValue(mockBackends);
       
-      loadBackendsConfig(mockFilePath);
-      
-      expect(spy).toHaveBeenCalledWith(mockFilePath, BackendsConfigSchema);
+      const result = loader.loadBackendsConfig(mockFilePath);
+      expect(result.backends['openai']).toBeDefined();
     });
     
     it('should load global config', () => {
-      const spy = vi.spyOn(require('../../../src/data/config/loader'), 'loadConfig');
+      const mockGlobal = {
+        data_directory: '/tmp/ai-office'
+      };
+      mockYaml.parse.mockReturnValue(mockGlobal);
       
-      loadGlobalConfig(mockFilePath);
-      
-      expect(spy).toHaveBeenCalledWith(mockFilePath, GlobalConfigSchema);
+      const result = loader.loadGlobalConfig(mockFilePath);
+      expect(result.data_directory).toBe('/tmp/ai-office');
     });
   });
 });

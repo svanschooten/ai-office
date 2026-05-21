@@ -2,6 +2,20 @@
 
 This document defines all YAML configuration files used by AI.Office, including validation rules, field descriptions, and examples.
 
+## IDE Support
+
+AI.Office provides JSON Schemas for all configuration files. You can get full IDE support (autocomplete, validation, tooltips) by adding a special comment to the top of your YAML files:
+
+- **Backends:** `# yaml-language-server: $schema=../schemas/backends.schema.json`
+- **Global Config:** `# yaml-language-server: $schema=../schemas/config.schema.json`
+- **Positions:** `# yaml-language-server: $schema=../schemas/position.schema.json`
+- **CEO Position:** `# yaml-language-server: $schema=../schemas/ceo-position.schema.json`
+
+The schemas are automatically generated from the source code. To regenerate them, run:
+```bash
+npm run generate:schemas
+```
+
 ---
 
 ## Backend Configuration

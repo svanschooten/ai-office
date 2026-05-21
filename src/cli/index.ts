@@ -9,9 +9,8 @@
 import { Command } from 'commander';
 import chalk from 'chalk';
 import { CEOAgent } from '../orchestration/ceo/agent';
-import { loadCEOConfig, loadGlobalConfig } from '../data/config/loader';
+import { loadGlobalConfig, ensureCEOConfig } from '../data/config/loader';
 import * as path from 'path';
-import * as fs from 'fs';
 
 // Create the main program
 const program = new Command();
@@ -36,18 +35,12 @@ program
         return;
       }
 
-      // Load configuration
-      const configPath = path.join(__dirname, '..', 'data', 'config');
-      const ceoConfigPath = path.join(configPath, 'positions', 'ceo.yaml');
-      const globalConfigPath = path.join(configPath, 'config.yaml');
+      // Load configuration from the project root config/ and positions/ directories
+      const projectRoot = path.join(__dirname, '..', '..');
+      const positionsDir = path.join(projectRoot, 'positions');
+      const globalConfigPath = path.join(projectRoot, 'config', 'config.yaml');
 
-      // Check if config files exist, if not create them
-      if (!fs.existsSync(ceoConfigPath)) {
-        console.log(chalk.yellow('CEO configuration not found, please run initialization first'));
-        return;
-      }
-
-      const ceoConfig = loadCEOConfig(ceoConfigPath);
+      const ceoConfig = ensureCEOConfig(positionsDir);
       const globalConfig = loadGlobalConfig(globalConfigPath);
 
       // Create and start CEO agent

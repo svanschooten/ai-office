@@ -1,0 +1,10 @@
+# yaml-language-server: $schema=../schemas/backends.schema.json
+backends:
+  ollama-local:
+    type: "ollama"
+    url: "http://localhost:11434"
+    timeout: 60000
+  openai-standard:
+    type: "openai"
+    api_key: "sk-..."
+    timeout: 30000

@@ -1,0 +1,142 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "names_file": {
+      "default": "./config/names.txt",
+      "type": "string"
+    },
+    "name_collision_strategy": {
+      "default": "numerical_suffix",
+      "type": "string",
+      "enum": [
+        "numerical_suffix",
+        "random_suffix"
+      ]
+    },
+    "data_directory": {
+      "default": "~/.ai-office",
+      "type": "string"
+    },
+    "logs_directory": {
+      "default": "~/.ai-office/logs",
+      "type": "string"
+    },
+    "workspace_root": {
+      "default": "~/.ai-office/workspaces",
+      "type": "string"
+    },
+    "default_backend": {
+      "type": "string"
+    },
+    "default_position_variables": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "propertyNames": {
+          "type": "string"
+        },
+        "additionalProperties": {
+          "type": "string"
+        }
+      }
+    },
+    "max_concurrent_teams": {
+      "default": 3,
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    },
+    "max_workers_per_team": {
+      "default": 5,
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    },
+    "max_total_workers": {
+      "default": 15,
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    },
+    "features": {
+      "type": "object",
+      "properties": {
+        "auto_terminate_idle_workers": {
+          "default": false,
+          "type": "boolean"
+        },
+        "idle_timeout_minutes": {
+          "default": 60,
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "require_plan_approval": {
+          "default": true,
+          "type": "boolean"
+        },
+        "require_team_approval": {
+          "default": true,
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "auto_terminate_idle_workers",
+        "idle_timeout_minutes",
+        "require_plan_approval",
+        "require_team_approval"
+      ],
+      "additionalProperties": false
+    },
+    "logging": {
+      "type": "object",
+      "properties": {
+        "level": {
+          "default": "info",
+          "type": "string",
+          "enum": [
+            "error",
+            "warn",
+            "info",
+            "debug"
+          ]
+        },
+        "format": {
+          "default": "json",
+          "type": "string",
+          "enum": [
+            "json",
+            "text"
+          ]
+        },
+        "retention_days": {
+          "default": 30,
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "level",
+        "format",
+        "retention_days"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "names_file",
+    "name_collision_strategy",
+    "data_directory",
+    "logs_directory",
+    "workspace_root",
+    "max_concurrent_teams",
+    "max_workers_per_team",
+    "max_total_workers"
+  ],
+  "additionalProperties": false
+}

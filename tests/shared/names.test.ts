@@ -1,7 +1,13 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import * as fs from 'fs';
 import { NameAllocator } from '../../src/shared/names';
-import { ConfigurationError } from '../../src/shared/errors';
+import { ConfigurationError } from '../../src';
+
+// Mock fs module
+vi.mock('fs', () => ({
+  existsSync: vi.fn(),
+  readFileSync: vi.fn(),
+}));
 
 // Cast to unknown then to our mocked version to avoid TypeScript errors
 const mockFs = fs as unknown as {

@@ -16,7 +16,7 @@ export const BackendSchema = z.object({
 });
 
 export const BackendsConfigSchema = z.object({
-  backends: z.record(BackendSchema),
+  backends: z.record(z.string(), BackendSchema),
 });
 
 // Position template schema
@@ -60,7 +60,7 @@ export const PositionLimitsSchema = z.object({
 
 export const PositionSchema = z.object({
   id: z.string().regex(/^[a-z][a-z0-9-]*$/),
-  name: z.string().max(50),
+  name: z.string().min(1).max(50),
   description: z.string().max(200).optional(),
   icon: z.string().optional(),
   default_backend: z.string().optional(),
@@ -76,19 +76,16 @@ export const PositionSchema = z.object({
 // CEO position schema (special case)
 export const CEOPositionSchema = z.object({
   id: z.literal('ceo'),
-  name: z.string().max(50),
+  name: z.string().min(1).max(50),
   description: z.string().max(200).optional(),
   icon: z.string().optional(),
-  backend: z.string(),
-  model: z.string(),
+  backend: z.string().min(1),
+  model: z.string().min(1),
   user_prompt_extension: z.string().max(2000).optional(),
-  system_prompt: z.string(), // This will be managed by the system
-  capabilities: z.object({
-    can_spawn_workers: z.boolean(),
-    can_terminate_workers: z.boolean(),
-    can_create_teams: z.boolean(),
-    can_modify_teams: z.boolean(),
-    requires_approval_for: z.array(z.string()),
+  system_prompt: z.string().min(50),
+  tools: z.object({
+    allowed: z.array(z.string()).optional(),
+    approval_required: z.array(z.string()).optional(),
   }).optional(),
 });
 
@@ -106,7 +103,7 @@ export const WorkerSchema = z.object({
   spawn_reason: z.string().max(500).optional(),
   status: z.enum(['active', 'paused', 'terminated']),
   current_task: z.string().optional(),
-  variables: z.record(z.string()).optional(),
+  variables: z.record(z.string(), z.string()).optional(),
 });
 
 // Team member schema
@@ -168,7 +165,7 @@ export const GlobalConfigSchema = z.object({
   logs_directory: z.string().optional().default('~/.ai-office/logs'),
   workspace_root: z.string().optional().default('~/.ai-office/workspaces'),
   default_backend: z.string().optional(),
-  default_position_variables: z.record(z.record(z.string())).optional(),
+  default_position_variables: z.record(z.string(), z.record(z.string(), z.string())).optional(),
   max_concurrent_teams: z.number().int().optional().default(3),
   max_workers_per_team: z.number().int().optional().default(5),
   max_total_workers: z.number().int().optional().default(15),

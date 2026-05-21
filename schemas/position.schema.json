@@ -1,0 +1,173 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*$"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 50
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 200
+    },
+    "icon": {
+      "type": "string"
+    },
+    "default_backend": {
+      "type": "string"
+    },
+    "default_model": {
+      "type": "string"
+    },
+    "default_brave_mode": {
+      "default": false,
+      "type": "boolean"
+    },
+    "system_prompt": {
+      "type": "string",
+      "minLength": 50
+    },
+    "variables": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "default": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "tools": {
+      "type": "object",
+      "properties": {
+        "allowed": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "read_file",
+              "write_file",
+              "execute_code",
+              "web_search",
+              "web_browse",
+              "generate_image",
+              "generate_video",
+              "ask_user",
+              "ask_worker"
+            ]
+          }
+        },
+        "execute_code": {
+          "type": "object",
+          "properties": {
+            "allowed_executables": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "timeout": {
+              "default": 60000,
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "sandbox": {
+              "default": true,
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "timeout",
+            "sandbox"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "workspace": {
+      "type": "object",
+      "properties": {
+        "sandbox_path": {
+          "default": "./workspace",
+          "type": "string"
+        },
+        "max_size_mb": {
+          "default": 100,
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "allowed_extensions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "forbidden_paths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "sandbox_path",
+        "max_size_mb"
+      ],
+      "additionalProperties": false
+    },
+    "limits": {
+      "type": "object",
+      "properties": {
+        "max_concurrent_tasks": {
+          "default": 1,
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 1
+        },
+        "max_context_messages": {
+          "default": 50,
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "token_budget_per_task": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "max_concurrent_tasks",
+        "max_context_messages"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "id",
+    "name",
+    "default_brave_mode",
+    "system_prompt"
+  ],
+  "additionalProperties": false
+}
