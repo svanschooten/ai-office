@@ -10,6 +10,7 @@ import { Command } from 'commander';
 import chalk from 'chalk';
 import { CEOAgent } from '../orchestration/ceo/agent';
 import { loadGlobalConfig, ensureCEOConfig } from '../data/config/loader';
+import { modelService } from '../orchestration/backends/service';
 import * as path from 'path';
 
 // Create the main program
@@ -146,6 +147,55 @@ program
       console.log(chalk.green(`Team ${teamId} rejected`));
     } catch (error) {
       console.error(chalk.red(`Failed to reject team: ${error instanceof Error ? error.message : String(error)}`));
+    }
+  });
+
+// Add models command
+const models = program.command('models').description('Manage models');
+
+models
+  .command('list')
+  .description('List available models in all backends')
+  .option('-b, --backend <backendId>', 'Filter by backend ID')
+  .action(async (options) => {
+    try {
+      const projectRoot = path.join(__dirname, '..', '..');
+      const backendsConfigPath = path.join(projectRoot, 'config', 'backends.yaml');
+      
+      modelService.initialize(backendsConfigPath);
+      
+      console.log(chalk.blue.bold('Available Models'));
+      console.log(chalk.gray('=================='));
+      
+      if (options.backend) {
+        const result = await modelService.discoverModels(options.backend);
+        if (result.success) {
+          console.log(chalk.cyan(`\nBackend: ${options.backend}`));
+          result.data.forEach(model => {
+            console.log(`  - ${chalk.yellow(model.id)} (${model.provider})${model.description ? `: ${model.description}` : ''}`);
+          });
+        } else {
+          console.error(chalk.red(`Failed to discover models for backend ${options.backend}: ${result.error.message}`));
+        }
+      } else {
+        const results = await modelService.discoverAllModels();
+        for (const [backendId, result] of results.entries()) {
+          console.log(chalk.cyan(`\nBackend: ${backendId}`));
+          if (result.success) {
+            if (result.data.length === 0) {
+              console.log(chalk.gray('  No models found'));
+            }
+            result.data.forEach(model => {
+              console.log(`  - ${chalk.yellow(model.id)} (${model.provider})${model.description ? `: ${model.description}` : ''}`);
+            });
+          } else {
+            console.log(chalk.red(`  Error: ${result.error.message}`));
+          }
+        }
+      }
+      console.log('');
+    } catch (error) {
+      console.error(chalk.red(`Failed to list models: ${error instanceof Error ? error.message : String(error)}`));
     }
   });
 

@@ -54,3 +54,12 @@ export class ValidationError extends AIOfficeError {
     super(`Validation failed for field '${field}': ${message}`, 'VALIDATION_ERROR');
   }
 }
+
+/**
+ * Error thrown when a backend operation fails
+ */
+export class BackendError extends AIOfficeError {
+  constructor(public readonly backend: string, message: string) {
+    super(message, 'BACKEND_ERROR');
+  }
+}

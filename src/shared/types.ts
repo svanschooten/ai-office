@@ -35,6 +35,18 @@ export type TaskId = string;
 export type BackendId = string;
 
 /**
+ * Represents a model available in a backend
+ */
+export interface ModelInfo {
+  id: string;
+  name: string;
+  provider: string;
+  description?: string;
+  contextWindow?: number;
+  capabilities?: string[];
+}
+
+/**
  * Base interface for entities with identifiers
  */
 export interface Identifiable {

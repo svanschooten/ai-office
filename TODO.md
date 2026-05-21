@@ -18,7 +18,7 @@
 - [x] Create hardcoded CEO position template with partial system prompt customization
 - [x] Create sample position templates: `coder`, `designer`, `researcher`
 - [x] Implement backend registry with support for: `ollama`, `openai`, `anthropic`, `openai-compatible` (Schemas and config files implemented)
-- [ ] Add model discovery for each backend type (list available models)
+- [x] Add model discovery for each backend type (list available models)
 
 ## Phase 2: Core Data Layer
 
