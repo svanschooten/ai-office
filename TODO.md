@@ -22,12 +22,12 @@
 
 ## Phase 2: Core Data Layer
 
-- [ ] Set up Turso/libSQL integration with per-worker database creation
-- [ ] Design database schemas:
-  - [ ] Worker state table (status, current task, question if awaiting input)
-  - [ ] Conversation history with vector embeddings
-  - [ ] Task queue per worker
-  - [ ] Event log table (append-only, timestamped, hashed)
+- [x] Set up Turso/libSQL integration with per-worker database creation
+- [x] Design database schemas:
+  - [x] Worker state table (status, current task, question if awaiting input)
+  - [x] Conversation history with vector embeddings
+  - [x] Task queue per worker
+  - [x] Event log table (append-only, timestamped, hashed)
 - [ ] Implement event logging system with structured events
 - [ ] Create event log export functionality (JSON/YAML)
 - [ ] Implement state recovery on startup (read all worker states from DB)
@@ -46,8 +46,8 @@
 
 ## Phase 4: Worker Lifecycle
 
-- [ ] Implement worker spawning from position templates
-- [ ] Add worker initialization (create DB, workspace directory, load config)
+- [x] Implement worker spawning from position templates
+- [x] Add worker initialization (create DB, workspace directory, load config)
 - [ ] Implement worker state machine: `idle` → `planning` → `awaiting_approval` → `executing` → `completed`
 - [ ] Add worker status tracking with `awaiting_input` detection
 - [ ] Implement worker termination (cleanup resources, archive state)
@@ -86,7 +86,7 @@
 
 ## Phase 7: Inter-Agent Communication
 
-- [ ] Implement event bus for worker-to-worker messaging
+- [x] Implement event bus for worker-to-worker messaging
 - [ ] Add `ask_worker` tool with blocking and non-blocking modes
 - [ ] Create request-response tracking with timeouts
 - [ ] Implement CEO mediation for cross-team communication

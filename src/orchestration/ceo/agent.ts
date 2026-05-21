@@ -9,6 +9,8 @@ import { AIOfficeError } from '../../shared/errors';
 import { TaskId, TeamId } from '../../shared/types';
 import { z } from 'zod';
 import { CEOPositionSchema, GlobalConfigSchema } from '../../data/config/schemas';
+import { WorkerSpawner } from '../../worker/spawner';
+import { WorkerInstance } from '../../worker/instance';
 
 // Type for CEO configuration
 type CEOConfig = z.infer<typeof CEOPositionSchema>;
@@ -21,8 +23,10 @@ export class CEOAgent {
   private isActive: boolean = false;
   private currentTaskId: TaskId | null = null;
   private managedTeams: Set<TeamId> = new Set();
+  private activeWorkers: Map<string, WorkerInstance> = new Map();
   private config: CEOConfig;
   private globalConfig: GlobalConfig;
+  private spawner: WorkerSpawner;
 
   /**
    * Create a new CEO agent
@@ -32,6 +36,7 @@ export class CEOAgent {
   constructor(config: CEOConfig, globalConfig: GlobalConfig) {
     this.config = config;
     this.globalConfig = globalConfig;
+    this.spawner = new WorkerSpawner(globalConfig);
   }
 
   /**
@@ -58,6 +63,12 @@ export class CEOAgent {
     if (!this.isActive) {
       throw new AIOfficeError('CEO agent is not running');
     }
+
+    // Terminate all active workers
+    for (const worker of this.activeWorkers.values()) {
+      await worker.terminate();
+    }
+    this.activeWorkers.clear();
 
     // Clean up resources
     this.isActive = false;
