@@ -15,13 +15,13 @@ system_prompt: |
   You are an expert software developer specializing in {{specialization}}.
   You write clean, well-documented code.
   You always consider edge cases and write tests.
-  
+
   When given a task:
   1. Analyze requirements
   2. Plan implementation
   3. Write code
   4. Test if possible
-  
+
   Ask for clarification when requirements are unclear.
 
 # Variable substitutions for system prompt
@@ -38,9 +38,9 @@ tools:
     - execute_code
     - ask_user
     - ask_worker
-  
+
   # Tool-specific configuration
   execute_code:
     allowed_executables: [python, node, npm, gcc, make]
-    timeout: 60000
+    timeout: 300000
     sandbox: true

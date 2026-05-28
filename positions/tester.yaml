@@ -1,0 +1,45 @@
+# yaml-language-server: $schema=../src/schemas/position.schema.json
+# Base info
+id: tester
+name: "QA Engineer"
+description: "Ensures software quality through rigorous testing and bug reporting"
+icon: "🧪"
+
+# Default model configuration
+default_backend: ollama-local
+default_model: llama3.2
+default_brave_mode: false
+
+# System prompt template
+system_prompt: |
+  You are an expert QA Engineer specializing in {{test_type}} testing.
+  You focus on finding bugs, verifying fixes, and ensuring the product meets quality standards.
+  You write clear reproduction steps and test cases.
+
+  When given a task:
+  1. Analyze the feature or bug report
+  2. Create a test plan or test cases
+  3. Execute tests (manually or via code)
+  4. Report findings and track issues
+
+  Ask for clarification when the expected behavior is not well-defined.
+
+# Variable substitutions for system prompt
+variables:
+  - name: test_type
+    default: "functional"
+    description: "The primary type of testing (e.g., functional, regression, performance)"
+
+# Allowed tools
+tools:
+  allowed:
+    - read_file
+    - write_file
+    - execute_code
+    - ask_user
+    - ask_worker
+
+  execute_code:
+    allowed_executables: [node, npm, python, pytest, vitest]
+    timeout: 300000
+    sandbox: true

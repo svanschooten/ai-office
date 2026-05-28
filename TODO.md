@@ -16,7 +16,7 @@
 - [x] Create default `names.txt` with 100 common names
 - [x] Implement name allocator (sequential from file, then numerical postfixes)
 - [x] Create hardcoded CEO position template with partial system prompt customization
-- [x] Create sample position templates: `coder`, `designer`, `researcher`
+- [x] Create sample position templates: `coder`, `designer`, `researcher`, `writer`, `tester`, `proofreader`, `analyst`, `architect`, `hr`, `legal`, `math`, `physicist`, `economist`, `civil-engineer`, `mechanical-engineer`, `marketer`
 - [x] Implement backend registry with support for: `ollama`, `openai`, `anthropic`, `openai-compatible` (Schemas and config files implemented)
 - [x] Add model discovery for each backend type (list available models)
 
@@ -146,7 +146,7 @@ The MVP is complete when:
 ## Critical Issues Identified
 
 ### Configuration System
-- [ ] Need to implement actual position template files (coder, designer, researcher) - currently only schemas exist
+- [x] Implement actual position template files (all major roles)
 - [ ] Missing implementation of backend registry despite having schemas
 - [ ] Configuration loading functions exist but actual backend integration is missing
 

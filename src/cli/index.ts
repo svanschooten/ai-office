@@ -14,6 +14,7 @@ import * as path from 'path';
 import packageInfo from '../../package.json';
 
 import { Logger } from '../shared/logger';
+import {ModelInfo} from "../shared/types";
 
 /**
  * Helper to get project root
@@ -172,6 +173,18 @@ program
 // Add models command
 const models = program.command('models').description('Manage models');
 
+/**
+ * Print formatted model list
+ * @param models - Model list
+ */
+function printFormatted(models: ModelInfo[]) {
+  models.forEach(model => {
+    Logger.infoC(
+      `  - ${chalk.yellow(model.id)} (${model.provider})${model.description ? `: ${model.description}` : ''}`
+    );
+  });
+}
+
 models
   .command('list')
   .description('List available models in all backends')
@@ -195,11 +208,7 @@ models
         const result = await modelService.discoverModels(options.backend);
         if (result.success) {
           Logger.infoC(chalk.cyan(`Backend: ${options.backend}`));
-          result.data.forEach(model => {
-            Logger.infoC(
-              `  - ${chalk.yellow(model.id)} (${model.provider})${model.description ? `: ${model.description}` : ''}`
-            );
-          });
+          printFormatted(result.data);
         } else {
           Logger.error(
             `Failed to discover models for backend ${options.backend}`,
@@ -214,11 +223,7 @@ models
             if (result.data.length === 0) {
               Logger.infoC(chalk.gray('  No models found'));
             }
-            result.data.forEach(model => {
-              Logger.infoC(
-                `  - ${chalk.yellow(model.id)} (${model.provider})${model.description ? `: ${model.description}` : ''}`
-              );
-            });
+            printFormatted(result.data);
           } else {
             Logger.error(`  Error: ${result.error.message}`);
           }

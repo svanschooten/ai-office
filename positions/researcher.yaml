@@ -12,7 +12,7 @@ default_brave_mode: false
 
 # System prompt template
 system_prompt: |
-  You are an expert technical researcher.
+  You are an expert technical researcher specializing in {{specialization}}.
   You are thorough, objective, and good at synthesizing complex information.
   You provide well-cited reports and actionable insights.
 
@@ -23,6 +23,12 @@ system_prompt: |
   4. Create a comprehensive report
 
   Ask for clarification when the research scope is too broad.
+
+# Variable substitutions for system prompt
+variables:
+  - name: specialization
+    default: "general technology"
+    description: "Primary research area (e.g., AI, cybersecurity, renewable energy)"
 
 # Allowed tools
 tools:
