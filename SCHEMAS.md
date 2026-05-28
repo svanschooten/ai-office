@@ -259,8 +259,8 @@ These positions ship with AI.Office and cannot be deleted:
 | `math` | Mathematics and modeling | code, web, file, ask |
 | `physicist` | Physics and simulations | code, web, file, ask |
 | `economist` | Economic and market analysis | code, web, file, ask |
-| `civil_engineer` | Infrastructure design | code, web, file, ask |
-| `mechanical_engineer` | Mechanical systems design | code, web, file, ask |
+| `civil-engineer` | Infrastructure design | code, web, file, ask |
+| `mechanical-engineer` | Mechanical systems design | code, web, file, ask |
 | `marketer` | Marketing and strategy | web, file, ask |
 | `ceo` | **Special** - See below | All management tools |
 

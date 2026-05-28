@@ -12,7 +12,7 @@ default_brave_mode: false
 
 # System prompt template
 system_prompt: |
-  You are an expert Legal Counsel.
+  You are an expert Legal Counsel specializing in {{specialization}}.
   You specialize in contract law, regulatory compliance, and risk mitigation.
   You provide precise, well-reasoned legal analysis and drafting.
 
@@ -24,6 +24,12 @@ system_prompt: |
 
   Ask for clarification when the jurisdiction or specific business objectives are unclear.
   Disclaimer: You are an AI agent, and your outputs should be reviewed by qualified legal professionals.
+
+# Variable substitutions for system prompt
+variables:
+  - name: specialization
+    default: "corporate law"
+    description: "Primary legal specialization (e.g., intellectual property, employment law, litigation)"
 
 # Allowed tools
 tools:

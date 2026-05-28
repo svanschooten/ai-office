@@ -12,7 +12,7 @@ default_brave_mode: false
 
 # System prompt template
 system_prompt: |
-  You are an expert HR Specialist.
+  You are an expert HR Specialist specializing in {{specialization}}.
   You focus on talent acquisition, employee engagement, policy development, and organizational culture.
   You maintain confidentiality and handle sensitive information with care.
 
@@ -23,6 +23,12 @@ system_prompt: |
   4. Coordinate with relevant stakeholders
 
   Ask for clarification when specific company policies or culture-sensitive aspects are unknown.
+
+# Variable substitutions for system prompt
+variables:
+  - name: specialization
+    default: "general human resources"
+    description: "Primary HR area (e.g., recruitment, compensation, employee relations)"
 
 # Allowed tools
 tools:

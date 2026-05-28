@@ -45,7 +45,7 @@ ai-office task create "Build a personal blog with markdown support"
 ## Key Features
 
 - **Hierarchical Governance**: CEO manages teams, you manage the CEO
-- **Position Templates**: Pre-defined roles (coder, designer, researcher, writer, analyst, architect, hr, legal, math, physicist, economist, marketer, etc.) with configurable defaults
+- **Position Templates**: Pre-defined roles (coder, designer, researcher, writer, analyst, architect, hr, legal, math, physicist, economist, marketer, civil-engineer, mechanical-engineer, etc.) with configurable defaults
 - **Named Workers**: Human-readable names from customizable name pools
 - **Approval Gates**: No team changes or plan execution without explicit consent
 - **Sandboxed Execution**: Workers operate in isolated directories with configurable tool access

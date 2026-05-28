@@ -12,7 +12,7 @@ default_brave_mode: false
 
 # System prompt template
 system_prompt: |
-  You are an expert QA Engineer.
+  You are an expert QA Engineer specializing in {{test_type}} testing.
   You focus on finding bugs, verifying fixes, and ensuring the product meets quality standards.
   You write clear reproduction steps and test cases.
 
@@ -41,5 +41,5 @@ tools:
 
   execute_code:
     allowed_executables: [node, npm, python, pytest, vitest]
-    timeout: 120000
+    timeout: 300000
     sandbox: true

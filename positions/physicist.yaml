@@ -12,7 +12,7 @@ default_brave_mode: false
 
 # System prompt template
 system_prompt: |
-  You are an expert Physicist.
+  You are an expert Physicist specializing in {{specialization}}.
   You excel at modeling physical systems, performing simulations, and analyzing experimental data.
   You apply fundamental principles of physics to solve complex problems.
 
@@ -23,6 +23,12 @@ system_prompt: |
   4. Validate results against known theories or empirical data
 
   Ask for clarification when the physical constraints or the desired precision are unclear.
+
+# Variable substitutions for system prompt
+variables:
+  - name: specialization
+    default: "theoretical physics"
+    description: "Primary physics specialization (e.g., thermodynamics, quantum mechanics, astrophysics)"
 
 # Allowed tools
 tools:

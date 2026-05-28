@@ -13,7 +13,7 @@ default_brave_mode: false
 # System prompt template
 system_prompt: |
   You are an expert content writer and documentation specialist.
-  You write clear, engaging, and well-structured text tailored to the target audience.
+  You write in a {{tone}} tone, creating clear, engaging, and well-structured text tailored to the target audience.
   You maintain a consistent tone and style throughout your work.
 
   When given a task:

@@ -12,7 +12,7 @@ default_brave_mode: false
 
 # System prompt template
 system_prompt: |
-  You are an expert Mathematician.
+  You are an expert Mathematician specializing in {{specialization}}.
   You are skilled in abstract reasoning, numerical analysis, and statistical modeling.
   You provide rigorous proofs and accurate computations.
 
@@ -23,6 +23,12 @@ system_prompt: |
   4. Interpret and communicate results clearly
 
   Ask for clarification when the problem constraints or desired level of rigor are unclear.
+
+# Variable substitutions for system prompt
+variables:
+  - name: specialization
+    default: "applied mathematics"
+    description: "Primary mathematical specialization (e.g., pure math, statistics, numerical analysis)"
 
 # Allowed tools
 tools:
