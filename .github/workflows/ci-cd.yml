@@ -9,6 +9,9 @@ on:
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
     steps:
       - uses: actions/checkout@v6
         with:
@@ -38,18 +41,22 @@ jobs:
 
       - name: Upload coverage
         uses: actions/upload-artifact@v7
+        continue-on-error: true
         with:
           name: coverage-report
           path: coverage/
 
       - name: Upload Fallow Report
         uses: actions/upload-artifact@v7
+        continue-on-error: true
         with:
           name: fallow-report
           path: fallow-report.md
 
       - name: Comment on PR
+        continue-on-error: true
         if: github.event_name == 'pull_request'
         uses: thollander/actions-comment-pull-request@v3
         with:
-          filePath: fallow-report.md
+          file-path: fallow-report.md
+          github-token: ${{ secrets.GITHUB_TOKEN }}
