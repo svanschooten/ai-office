@@ -51,6 +51,7 @@ export class CEOAgent {
   > = new Map();
   private config: CEOConfig;
   private globalConfig: GlobalConfig;
+  private backendType: string | null = null;
   // TODO: Use spawner when team management is implemented
   // private spawner: WorkerSpawner;
 
@@ -132,6 +133,8 @@ export class CEOAgent {
       );
     }
 
+    this.backendType = backendConfig.type;
+
     /**
      * Map to Mastra model config
      */
@@ -139,8 +142,8 @@ export class CEOAgent {
 
     if (backendConfig.type === 'ollama') {
       modelConfig = {
-        provider: 'ollama',
-        id: 'ollama/' + this.config.model,
+        provider: 'openai',
+        id: this.config.model,
         url: backendConfig.url
           ? `${backendConfig.url}/v1`
           : 'http://localhost:11434/v1',
@@ -148,7 +151,7 @@ export class CEOAgent {
     } else if (backendConfig.type === 'openai-compatible') {
       modelConfig = {
         provider: 'openai',
-        id: 'openai/' + this.config.model,
+        id: this.config.model,
         url: backendConfig.url,
         apiKey: backendConfig.api_key,
       };
@@ -229,6 +232,7 @@ export class CEOAgent {
       const result = await this.mastraAgent.generate(description, {
         structuredOutput: {
           schema: TaskAnalysisSchema,
+          jsonPromptInjection: this.backendType === 'ollama' || this.backendType === 'openai-compatible',
         },
       });
 
