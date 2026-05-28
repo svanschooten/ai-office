@@ -1,11 +1,18 @@
+import * as fs from 'fs';
 import * as path from 'path';
 import { homedir } from 'os';
 import { WorkerInstance } from './instance';
 import { WorkerDatabase } from '../data/database/connection';
 import { EventBus } from '../shared/event-bus';
 import { z } from 'zod';
-import { GlobalConfigSchema, PositionSchema, WorkerSchema } from '../data/config/schemas';
+import {
+  GlobalConfigSchema,
+  PositionSchema,
+  WorkerSchema,
+} from '../data/config/schemas';
 import { AIOfficeError } from '../shared/errors';
+import { loadPositionConfig } from '../data/config/loader';
+import { Logger } from '../shared/logger';
 
 type GlobalConfig = z.infer<typeof GlobalConfigSchema>;
 type PositionConfig = z.infer<typeof PositionSchema>;
@@ -13,7 +20,7 @@ type WorkerConfig = z.infer<typeof WorkerSchema>;
 
 /**
  * WorkerSpawner handles the creation and initialization of worker agents.
- * 
+ *
  * It ensures that each worker has its own database, proper configuration,
  * and is correctly connected to the system-wide event bus.
  */
@@ -44,41 +51,57 @@ export class WorkerSpawner {
     } = {}
   ): Promise<WorkerInstance> {
     const workerId = `worker-${name.toLowerCase().replace(/\s+/g, '-')}-${Date.now()}`;
-    
-    // Determine data directory
+
+    /**
+     * Determine data directory
+     */
     const dataDir = this.resolveDataDir(workerId);
     const dbPath = path.join(dataDir, 'worker.db');
 
-    // Create worker configuration
+    /**
+     * Create worker configuration
+     */
     const workerConfig: WorkerConfig = {
-      id: workerId as any, // Zod regex check might fail if name is weird, but we'll trust it for now
+      id: workerId as any, // TODO: Ensure worker ID matches Zod schema regex
       name,
       position: position.id,
       team: options.team,
-      backend: options.backend || position.default_backend || this.globalConfig.default_backend || 'ollama',
+      backend:
+        options.backend ||
+        position.default_backend ||
+        this.globalConfig.default_backend ||
+        'ollama',
       model: options.model || position.default_model || 'llama3',
       brave_mode: position.default_brave_mode || false,
-      spawned_by: 'ceo', // Defaulting to CEO for now
+      spawned_by: 'ceo',
       spawned_at: new Date().toISOString(),
       spawn_reason: options.spawnReason,
       status: 'active',
-      variables: options.variables
+      variables: options.variables,
     };
 
-    // Validate worker config
+    /**
+     * Validate worker configuration
+     */
     try {
       WorkerSchema.parse(workerConfig);
     } catch (error) {
       if (error instanceof z.ZodError) {
-        throw new AIOfficeError(`Invalid worker configuration: ${error.message}`);
+        throw new AIOfficeError(
+          `Invalid worker configuration: ${error.message}`
+        );
       }
       throw error;
     }
 
-    // Initialize worker database
+    /**
+     * Initialize worker database
+     */
     const db = new WorkerDatabase(dbPath);
 
-    // Create worker instance
+    /**
+     * Create worker instance
+     */
     const instance = new WorkerInstance(
       workerConfig,
       position,
@@ -86,7 +109,9 @@ export class WorkerSpawner {
       this.eventBus
     );
 
-    // Initialize instance
+    /**
+     * Initialize instance
+     */
     await instance.initialize();
 
     return instance;
@@ -97,12 +122,66 @@ export class WorkerSpawner {
    */
   private resolveDataDir(workerId: string): string {
     let root = this.globalConfig.data_directory;
-    
+
     // Handle tilde in path
     if (root.startsWith('~')) {
       root = path.join(homedir(), root.slice(1));
     }
 
     return path.join(root, 'workers', workerId);
+  }
+
+  /**
+   * Recover all workers from the data directory
+   * @param positionsDir Directory containing position templates
+   */
+  async recoverWorkers(positionsDir: string): Promise<WorkerInstance[]> {
+    const workersDir = this.resolveDataDir('');
+
+    if (!fs.existsSync(workersDir)) {
+      return [];
+    }
+
+    const workerDirs = fs.readdirSync(workersDir);
+    const instances: WorkerInstance[] = [];
+
+    for (const workerId of workerDirs) {
+      const dbPath = path.join(workersDir, workerId, 'worker.db');
+      if (fs.existsSync(dbPath)) {
+        try {
+          const db = new WorkerDatabase(dbPath);
+          const state = await db.getState(workerId);
+
+          if (state && state.config) {
+            const positionPath = path.join(
+              positionsDir,
+              `${state.config.position}.yaml`
+            );
+            const position = loadPositionConfig(positionPath);
+
+            const instance = new WorkerInstance(
+              state.config,
+              position,
+              db,
+              this.eventBus
+            );
+
+            // Re-initialize (subscribe to events, etc.)
+            await instance.initialize();
+            instances.push(instance);
+
+            Logger.info(`Recovered worker ${state.config.name} (${workerId})`);
+          } else {
+            await db.close();
+          }
+        } catch (error) {
+          Logger.error(`Failed to recover worker ${workerId}`, {
+            error: error instanceof Error ? error.message : String(error),
+          });
+        }
+      }
+    }
+
+    return instances;
   }
 }

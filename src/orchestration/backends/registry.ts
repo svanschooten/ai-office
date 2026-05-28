@@ -45,7 +45,7 @@ export class BackendRegistry {
    */
   async discoverModels(id: BackendId): Promise<ModelInfo[]> {
     const config = this.getBackend(id);
-    
+
     switch (config.type) {
       case 'ollama':
         return this.discoverOllamaModels(id, config);
@@ -55,100 +55,129 @@ export class BackendRegistry {
       case 'anthropic':
         return this.discoverAnthropicModels(id, config);
       default:
-        throw new BackendError(id, `Unsupported backend type: ${(config as any).type}`);
+        throw new BackendError(
+          id,
+          `Unsupported backend type: ${(config as any).type}`
+        );
     }
   }
 
-  private async discoverOllamaModels(id: BackendId, config: BackendConfig): Promise<ModelInfo[]> {
+  private async discoverOllamaModels(
+    id: BackendId,
+    config: BackendConfig
+  ): Promise<ModelInfo[]> {
     const url = config.url || 'http://localhost:11434';
     try {
       const response = await fetch(`${url}/api/tags`, {
-        signal: AbortSignal.timeout(config.timeout || 30000)
+        signal: AbortSignal.timeout(config.timeout || 30000),
       });
-      
+
       if (!response.ok) {
         throw new Error(`Failed to fetch models: ${response.statusText}`);
       }
-      
-      const data = await response.json() as { models: Array<{ name: string, details?: { parameter_size?: string } }> };
-      
-      return data.models.map(m => ({
-        id: m.name,
-        name: m.name,
-        provider: 'ollama',
-        description: m.details?.parameter_size ? `Size: ${m.details.parameter_size}` : undefined
-      }));
+
+      const data = (await response.json()) as {
+        models: Array<{ name: string; details?: { parameter_size?: string } }>;
+      };
+
+      return data.models.map(m => {
+        const modelInfo: ModelInfo = {
+          id: m.name,
+          name: m.name,
+          provider: 'ollama',
+        };
+
+        if (m.details?.parameter_size) {
+          modelInfo.description = `Size: ${m.details.parameter_size}`;
+        }
+
+        return modelInfo;
+      });
     } catch (error) {
       throw new BackendError(id, this.formatFetchError(error, url, 'Ollama'));
     }
   }
 
-  private async discoverOpenAICompatibleModels(id: BackendId, config: BackendConfig): Promise<ModelInfo[]> {
+  private async discoverOpenAICompatibleModels(
+    id: BackendId,
+    config: BackendConfig
+  ): Promise<ModelInfo[]> {
     const url = config.url || 'https://api.openai.com/v1';
     const apiKey = config.api_key;
-    
+
     if (config.type === 'openai' && !apiKey) {
       throw new BackendError(id, 'API key is required for OpenAI backend');
     }
 
     try {
       const response = await fetch(`${url}/models`, {
-        headers: apiKey ? { 'Authorization': `Bearer ${apiKey}` } : {},
-        signal: AbortSignal.timeout(config.timeout || 30000)
+        headers: apiKey ? { Authorization: `Bearer ${apiKey}` } : {},
+        signal: AbortSignal.timeout(config.timeout || 30000),
       });
-      
+
       if (!response.ok) {
         if (response.status === 401) {
           throw new Error('Authentication failed: Invalid API key');
         }
         throw new Error(`Failed to fetch models: ${response.statusText}`);
       }
-      
-      const data = await response.json() as { data: Array<{ id: string }> };
-      
+
+      const data = (await response.json()) as { data: Array<{ id: string }> };
+
       return data.data.map(m => ({
         id: m.id,
         name: m.id,
-        provider: config.type
+        provider: config.type,
       }));
     } catch (error) {
-      throw new BackendError(id, this.formatFetchError(error, url, config.type));
+      throw new BackendError(
+        id,
+        this.formatFetchError(error, url, config.type)
+      );
     }
   }
 
-  private async discoverAnthropicModels(id: BackendId, config: BackendConfig): Promise<ModelInfo[]> {
+  private async discoverAnthropicModels(
+    id: BackendId,
+    config: BackendConfig
+  ): Promise<ModelInfo[]> {
     const url = 'https://api.anthropic.com/v1/models';
     const apiKey = config.api_key;
-    
+
     if (!apiKey) {
       throw new BackendError(id, 'API key is required for Anthropic backend');
     }
 
     try {
       const response = await fetch(url, {
-        headers: { 
+        headers: {
           'x-api-key': apiKey,
-          'anthropic-version': '2023-06-01'
+          'anthropic-version': '2023-06-01',
         },
-        signal: AbortSignal.timeout(config.timeout || 30000)
+        signal: AbortSignal.timeout(config.timeout || 30000),
       });
-      
+
       if (!response.ok) {
         if (response.status === 401) {
           throw new Error('Authentication failed: Invalid API key');
         }
         throw new Error(`Failed to fetch models: ${response.statusText}`);
       }
-      
-      const data = await response.json() as { data: Array<{ id: string, display_name: string }> };
-      
+
+      const data = (await response.json()) as {
+        data: Array<{ id: string; display_name: string }>;
+      };
+
       return data.data.map(m => ({
         id: m.id,
         name: m.display_name || m.id,
-        provider: 'anthropic'
+        provider: 'anthropic',
       }));
     } catch (error) {
-      throw new BackendError(id, this.formatFetchError(error, url, 'Anthropic'));
+      throw new BackendError(
+        id,
+        this.formatFetchError(error, url, 'Anthropic')
+      );
     }
   }
 
@@ -161,20 +190,24 @@ export class BackendRegistry {
     }
 
     const message = error instanceof Error ? error.message : String(error);
-    
+
     // Check for common connection errors
     const cause = error?.cause;
     const code = cause?.code || error?.code;
-    
+
     if (code === 'ECONNREFUSED') {
       return `Could not connect to ${provider} at ${url}. Please ensure the service is running and accessible.`;
     }
-    
+
     if (code === 'ENOTFOUND' || code === 'EAI_AGAIN') {
       return `Could not resolve host for ${provider} at ${url}. Please check your internet connection and the URL.`;
     }
 
-    if (error.name === 'TimeoutError' || message.includes('timeout') || message.includes('timed out')) {
+    if (
+      error.name === 'TimeoutError' ||
+      message.includes('timeout') ||
+      message.includes('timed out')
+    ) {
       return `Request to ${provider} timed out. The service might be overloaded or slow.`;
     }
 

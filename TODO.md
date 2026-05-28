@@ -28,9 +28,9 @@
   - [x] Conversation history with vector embeddings
   - [x] Task queue per worker
   - [x] Event log table (append-only, timestamped, hashed)
-- [ ] Implement event logging system with structured events
-- [ ] Create event log export functionality (JSON/YAML)
-- [ ] Implement state recovery on startup (read all worker states from DB)
+- [x] Implement event logging system with structured events
+- [x] Create event log export functionality (JSON/YAML)
+- [x] Implement state recovery on startup (read all worker states from DB)
 
 ## Phase 3: The CEO (Permanent Agent)
 
@@ -71,17 +71,17 @@
 
 ## Phase 6: CLI Interface (MVP)
 
-- [ ] Implement CLI entry point with `commander`
-- [ ] Add `ai-office start` / `stop` for daemon management
-- [ ] Implement `ai-office task create "<description>"` (primary entry point)
-- [ ] Add `ai-office status` showing CEO, teams, workers, and their states
-- [ ] Implement `ai-office approve <request-id>` and `reject` for approval gates
+- [x] Implement CLI entry point with `commander`
+- [x] Add `ai-office start` / `stop` for daemon management
+- [x] Implement `ai-office task create "<description>"` (primary entry point)
+- [x] Add `ai-office status` showing CEO, teams, workers, and their states
+- [x] Implement `ai-office approve <request-id>` and `reject` for approval gates
 - [ ] Add `ai-office answer <worker-name> "<response>"` for worker questions
 - [ ] Implement `ai-office team list`, `show`, `terminate`
 - [ ] Add `ai-office worker list`, `show`, `terminate`, `pause`, `resume`
 - [ ] Implement `ai-office position list`, `show`
 - [ ] Add `ai-office backend list`, `add`, `remove`, `test`
-- [ ] Implement `ai-office models list`, `inspect`
+- [x] Implement `ai-office models list`, `inspect`
 - [ ] Add `ai-office log` with filtering by team, worker, time range
 
 ## Phase 7: Inter-Agent Communication
@@ -160,12 +160,12 @@ The MVP is complete when:
 - [ ] Missing implementation of core data structures for worker state, task queues, etc.
 
 ### CLI Interface
-- [ ] CLI entry point exists but no actual commands implemented
-- [ ] Missing all the core functionality for task management, worker control, etc.
+- [x] CLI entry point exists and basic commands implemented (start, stop, status, task create, approve, reject, models list)
+- [ ] Missing some core functionality for worker control and detailed status
 
 ### Critical Missing Components
 - [ ] Worker spawning and lifecycle management not implemented
 - [ ] Task execution engine missing
-- [ ] Inter-agent communication system not implemented
+- [ ] Inter-agent communication system (event bus implemented, but higher level tools missing)
 - [ ] Tool system integration missing
-- [ ] Event logging and monitoring not implemented
+- [x] Event logging and monitoring implemented via structured Logger

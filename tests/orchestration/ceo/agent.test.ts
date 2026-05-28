@@ -1,6 +1,17 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { CEOAgent } from '../../../src/orchestration/ceo/agent';
 import { AIOfficeError } from '../../../src/shared/errors';
+import * as loader from '../../../src/data/config/loader';
+
+vi.mock('../../../src/data/config/loader', () => ({
+  loadGlobalConfig: vi.fn(),
+  ensureCEOConfig: vi.fn(),
+  loadCEOConfig: vi.fn(),
+  loadBackendsConfig: vi.fn(),
+  loadPositionConfig: vi.fn(),
+  loadWorkerConfig: vi.fn(),
+  loadTeamConfig: vi.fn()
+}));
 
 describe('CEOAgent', () => {
   const mockCEOConfig = {
@@ -34,7 +45,8 @@ describe('CEOAgent', () => {
   let agent: CEOAgent;
 
   beforeEach(() => {
-    agent = new CEOAgent(mockCEOConfig as any, mockGlobalConfig as any);
+    CEOAgent.resetInstance();
+    agent = CEOAgent.getInstance(mockCEOConfig as any, mockGlobalConfig as any);
   });
 
   it('should initialize correctly', () => {
@@ -42,6 +54,18 @@ describe('CEOAgent', () => {
     expect(status.isActive).toBe(false);
     expect(status.currentTaskId).toBeNull();
     expect(status.managedTeamsCount).toBe(0);
+  });
+
+  it('should self-initialize with default configuration if none provided', () => {
+    CEOAgent.resetInstance();
+    
+    vi.mocked(loader.ensureCEOConfig).mockReturnValue(mockCEOConfig as any);
+    vi.mocked(loader.loadGlobalConfig).mockReturnValue(mockGlobalConfig as any);
+    
+    const newAgent = CEOAgent.getInstance();
+    expect(newAgent).toBeDefined();
+    expect(loader.ensureCEOConfig).toHaveBeenCalled();
+    expect(loader.loadGlobalConfig).toHaveBeenCalled();
   });
 
   it('should start correctly', async () => {

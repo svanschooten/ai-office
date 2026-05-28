@@ -1,6 +1,6 @@
 /**
  * Shared type definitions for AI.Office
- * 
+ *
  * Contains core interfaces and types used throughout the application.
  */
 
@@ -67,29 +67,37 @@ export interface Timestamped {
 export type WorkerStatus = 'active' | 'paused' | 'idle' | 'terminated';
 
 /**
+ * Represents the state of a worker stored in database
+ */
+export interface WorkerState {
+  id: Id;
+  status: WorkerStatus;
+  currentTask?: string | null | undefined;
+  awaitingInput: boolean;
+  lastQuestion?: string | null | undefined;
+  updatedAt: string;
+}
+
+/**
  * Represents the status of a team
  */
-export type TeamStatus = 
-  | 'forming' 
-  | 'planning' 
-  | 'awaiting_approval' 
-  | 'executing' 
-  | 'completed' 
+export type TeamStatus =
+  | 'forming'
+  | 'planning'
+  | 'awaiting_approval'
+  | 'executing'
+  | 'completed'
   | 'terminated';
 
 /**
  * Represents the status of a task phase
  */
-export type PhaseStatus = 
-  | 'pending' 
-  | 'executing' 
-  | 'completed' 
-  | 'blocked';
+export type PhaseStatus = 'pending' | 'executing' | 'completed' | 'blocked';
 
 /**
  * Generic result type for operations that can succeed or fail
  */
-export type Result<T, E = Error> = 
+export type Result<T, E = Error> =
   | { success: true; data: T }
   | { success: false; error: E };
 

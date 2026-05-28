@@ -1,6 +1,6 @@
 /**
  * Zod schemas for AI.Office configuration files
- * 
+ *
  * These schemas define the structure and validation rules for all YAML configurations.
  */
 
@@ -26,37 +26,49 @@ export const PositionVariableSchema = z.object({
   description: z.string().optional(),
 });
 
-export const PositionToolsSchema = z.object({
-  allowed: z.array(z.enum([
-    'read_file', 
-    'write_file', 
-    'execute_code', 
-    'web_search', 
-    'web_browse', 
-    'generate_image', 
-    'generate_video', 
-    'ask_user', 
-    'ask_worker'
-  ])).optional(),
-  execute_code: z.object({
-    allowed_executables: z.array(z.string()).optional(),
-    timeout: z.number().int().optional().default(60000),
-    sandbox: z.boolean().optional().default(true),
-  }).optional(),
-}).optional();
+export const PositionToolsSchema = z
+  .object({
+    allowed: z
+      .array(
+        z.enum([
+          'read_file',
+          'write_file',
+          'execute_code',
+          'web_search',
+          'web_browse',
+          'generate_image',
+          'generate_video',
+          'ask_user',
+          'ask_worker',
+        ])
+      )
+      .optional(),
+    execute_code: z
+      .object({
+        allowed_executables: z.array(z.string()).optional(),
+        timeout: z.number().int().optional().default(60000),
+        sandbox: z.boolean().optional().default(true),
+      })
+      .optional(),
+  })
+  .optional();
 
-export const PositionWorkspaceSchema = z.object({
-  sandbox_path: z.string().optional().default('./workspace'),
-  max_size_mb: z.number().int().optional().default(100),
-  allowed_extensions: z.array(z.string()).optional(),
-  forbidden_paths: z.array(z.string()).optional(),
-}).optional();
+export const PositionWorkspaceSchema = z
+  .object({
+    sandbox_path: z.string().optional().default('./workspace'),
+    max_size_mb: z.number().int().optional().default(100),
+    allowed_extensions: z.array(z.string()).optional(),
+    forbidden_paths: z.array(z.string()).optional(),
+  })
+  .optional();
 
-export const PositionLimitsSchema = z.object({
-  max_concurrent_tasks: z.number().int().max(1).optional().default(1),
-  max_context_messages: z.number().int().optional().default(50),
-  token_budget_per_task: z.number().int().optional(),
-}).optional();
+export const PositionLimitsSchema = z
+  .object({
+    max_concurrent_tasks: z.number().int().max(1).optional().default(1),
+    max_context_messages: z.number().int().optional().default(50),
+    token_budget_per_task: z.number().int().optional(),
+  })
+  .optional();
 
 export const PositionSchema = z.object({
   id: z.string().regex(/^[a-z][a-z0-9-]*$/),
@@ -83,10 +95,12 @@ export const CEOPositionSchema = z.object({
   model: z.string().min(1),
   user_prompt_extension: z.string().max(2000).optional(),
   system_prompt: z.string().min(50),
-  tools: z.object({
-    allowed: z.array(z.string()).optional(),
-    approval_required: z.array(z.string()).optional(),
-  }).optional(),
+  tools: z
+    .object({
+      allowed: z.array(z.string()).optional(),
+      approval_required: z.array(z.string()).optional(),
+    })
+    .optional(),
 });
 
 // Worker instance schema
@@ -145,39 +159,60 @@ export const TeamSchema = z.object({
   id: z.string().regex(/^team-[a-z0-9-]+$/),
   name: z.string().optional(),
   project: z.string(),
-  status: z.enum(['forming', 'planning', 'awaiting_approval', 'executing', 'completed', 'terminated']),
+  status: z.enum([
+    'forming',
+    'planning',
+    'awaiting_approval',
+    'executing',
+    'completed',
+    'terminated',
+  ]),
   created_at: z.string().datetime(),
   approved_at: z.string().datetime().optional(),
   started_at: z.string().datetime().optional(),
   members: z.array(TeamMemberSchema).min(1),
   plan: TeamPlanSchema,
-  approvals: z.object({
-    team_composition: TeamApprovalSchema.optional(),
-    plan_execution: TeamApprovalSchema.optional(),
-  }).optional(),
+  approvals: z
+    .object({
+      team_composition: TeamApprovalSchema.optional(),
+      plan_execution: TeamApprovalSchema.optional(),
+    })
+    .optional(),
 });
 
 // Global configuration schema
 export const GlobalConfigSchema = z.object({
   names_file: z.string().optional().default('./config/names.txt'),
-  name_collision_strategy: z.enum(['numerical_suffix', 'random_suffix']).optional().default('numerical_suffix'),
+  name_collision_strategy: z
+    .enum(['numerical_suffix', 'random_suffix'])
+    .optional()
+    .default('numerical_suffix'),
   data_directory: z.string().optional().default('~/.ai-office'),
   logs_directory: z.string().optional().default('~/.ai-office/logs'),
   workspace_root: z.string().optional().default('~/.ai-office/workspaces'),
   default_backend: z.string().optional(),
-  default_position_variables: z.record(z.string(), z.record(z.string(), z.string())).optional(),
+  default_position_variables: z
+    .record(z.string(), z.record(z.string(), z.string()))
+    .optional(),
   max_concurrent_teams: z.number().int().optional().default(3),
   max_workers_per_team: z.number().int().optional().default(5),
   max_total_workers: z.number().int().optional().default(15),
-  features: z.object({
-    auto_terminate_idle_workers: z.boolean().optional().default(false),
-    idle_timeout_minutes: z.number().int().optional().default(60),
-    require_plan_approval: z.boolean().optional().default(true),
-    require_team_approval: z.boolean().optional().default(true),
-  }).optional(),
-  logging: z.object({
-    level: z.enum(['error', 'warn', 'info', 'debug']).optional().default('info'),
-    format: z.enum(['json', 'text']).optional().default('json'),
-    retention_days: z.number().int().optional().default(30),
-  }).optional(),
+  features: z
+    .object({
+      auto_terminate_idle_workers: z.boolean().optional().default(false),
+      idle_timeout_minutes: z.number().int().optional().default(60),
+      require_plan_approval: z.boolean().optional().default(true),
+      require_team_approval: z.boolean().optional().default(true),
+    })
+    .optional(),
+  logging: z
+    .object({
+      level: z
+        .enum(['error', 'warn', 'info', 'debug'])
+        .optional()
+        .default('info'),
+      format: z.enum(['json', 'text']).optional().default('json'),
+      retention_days: z.number().int().optional().default(30),
+    })
+    .optional(),
 });

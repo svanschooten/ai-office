@@ -1,17 +1,38 @@
-import * as path from 'path';
-import { BackendId, ModelInfo, Result, success, failure } from '../../shared/types';
+import {
+  BackendId,
+  ModelInfo,
+  Result,
+  success,
+  failure,
+} from '../../shared/types';
 import { BackendRegistry } from './registry';
 import { loadBackendsConfig } from '../../data/config/loader';
-import { BackendError } from '../../shared/errors';
+
+import { Logger } from '../../shared/logger';
 
 /**
  * ModelService provides a high-level API for model discovery across backends.
  */
 export class ModelService {
+  private static instance: ModelService;
   private registry: BackendRegistry;
 
-  constructor(registry: BackendRegistry = new BackendRegistry()) {
+  /**
+   * Private constructor to enforce singleton pattern
+   * @param registry Backend registry instance
+   */
+  private constructor(registry: BackendRegistry = new BackendRegistry()) {
     this.registry = registry;
+  }
+
+  /**
+   * Get the singleton instance of ModelService
+   */
+  public static getInstance(): ModelService {
+    if (!this.instance) {
+      this.instance = new ModelService();
+    }
+    return this.instance;
   }
 
   /**
@@ -40,12 +61,18 @@ export class ModelService {
     const results = new Map<BackendId, Result<ModelInfo[]>>();
 
     await Promise.all(
-      backendIds.map(async (id) => {
+      backendIds.map(async id => {
         try {
           const models = await this.registry.discoverModels(id);
           results.set(id, success(models));
         } catch (error) {
-          results.set(id, failure(error instanceof Error ? error : new Error(String(error))));
+          Logger.error(`Failed to discover models for backend ${id}`, {
+            error: error instanceof Error ? error.message : String(error),
+          });
+          results.set(
+            id,
+            failure(error instanceof Error ? error : new Error(String(error)))
+          );
         }
       })
     );
@@ -67,5 +94,5 @@ export class ModelService {
   }
 }
 
-// Export a singleton instance for easy use
-export const modelService = new ModelService();
+// Export the singleton getter
+export const getModelService = () => ModelService.getInstance();

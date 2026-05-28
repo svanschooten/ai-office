@@ -1,6 +1,6 @@
 /**
  * Name allocator for AI.Office workers
- * 
+ *
  * Manages the allocation of human-readable names to workers from a name pool.
  */
 
@@ -43,7 +43,7 @@ export class NameAllocator {
         .split('\n')
         .map(name => name.trim())
         .filter(name => name.length > 0);
-      
+
       if (this.names.length === 0) {
         throw new ConfigurationError(`Names file is empty: ${filePath}`);
       }
@@ -51,7 +51,9 @@ export class NameAllocator {
       if (error instanceof ConfigurationError) {
         throw error;
       }
-      throw new ConfigurationError(`Failed to load names from ${filePath}: ${error instanceof Error ? error.message : String(error)}`);
+      throw new ConfigurationError(
+        `Failed to load names from ${filePath}: ${error instanceof Error ? error.message : String(error)}`
+      );
     }
   }
 
@@ -61,18 +63,22 @@ export class NameAllocator {
    * @returns A unique name
    */
   allocate(strategy: NameCollisionStrategy = 'numerical_suffix'): string {
-    // Try to get a name from the predefined list
+    /**
+     * Try to get a name from the predefined list
+     */
     if (this.currentIndex < this.names.length) {
       const name = this.names[this.currentIndex];
       this.currentIndex++;
-      
+
       if (name !== undefined && !this.allocatedNames.has(name)) {
         this.allocatedNames.add(name);
         return name;
       }
     }
 
-    // If we've exhausted the list or there's a collision, use the strategy
+    /**
+     * If we've exhausted the list or there's a collision, use the strategy
+     */
     return this.generateFallbackName(strategy);
   }
 
@@ -83,31 +89,35 @@ export class NameAllocator {
    */
   private generateFallbackName(strategy: NameCollisionStrategy): string {
     const baseName = 'Worker';
-    
+
     switch (strategy) {
-      case 'numerical_suffix':
+      case 'numerical_suffix': {
         let counter = 1;
         let candidateName: string;
         do {
           candidateName = `${baseName}-${counter}`;
           counter++;
         } while (this.allocatedNames.has(candidateName));
-        
+
         this.allocatedNames.add(candidateName);
         return candidateName;
-        
-      case 'random_suffix':
+      }
+
+      case 'random_suffix': {
         let randomCandidate: string;
         do {
           const randomSuffix = Math.random().toString(36).substring(2, 8);
           randomCandidate = `${baseName}-${randomSuffix}`;
         } while (this.allocatedNames.has(randomCandidate));
-        
+
         this.allocatedNames.add(randomCandidate);
         return randomCandidate;
-        
+      }
+
       default:
-        throw new ConfigurationError(`Unknown name collision strategy: ${strategy}`);
+        throw new ConfigurationError(
+          `Unknown name collision strategy: ${strategy}`
+        );
     }
   }
 

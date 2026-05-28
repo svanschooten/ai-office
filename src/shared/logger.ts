@@ -1,0 +1,141 @@
+/**
+ * Structured logger for AI.Office
+ *
+ * Provides level-based filtering and supports both JSON and text formats.
+ */
+
+import chalk from 'chalk';
+
+/**
+ * Log levels supported by the system
+ */
+export type LogLevel = 'error' | 'warn' | 'info' | 'debug';
+
+/**
+ * Log formats supported by the system
+ */
+export type LogFormat = 'json' | 'text';
+
+/**
+ * Log level priority mapping
+ */
+const LOG_LEVEL_PRIORITY: Record<LogLevel, number> = {
+  debug: 0,
+  info: 1,
+  warn: 2,
+  error: 3,
+};
+
+/**
+ * Logger class for structured logging
+ */
+export class Logger {
+  private static level: LogLevel = 'info';
+  private static format: LogFormat = 'text';
+
+  /**
+   * Configure the logger with global settings
+   * @param config Logging configuration from global config
+   */
+  public static configure(config?: {
+    level?: LogLevel;
+    format?: LogFormat;
+  }): void {
+    if (config?.level) {
+      this.level = config.level;
+    }
+    if (config?.format) {
+      this.format = config.format;
+    }
+  }
+
+  /**
+   * Log a debug message
+   * @param message Log message
+   * @param context Additional structured context
+   */
+  public static debug(message: string, context?: Record<string, unknown>): void {
+    this.log('debug', message, context);
+  }
+
+  /**
+   * Log an info message
+   * @param message Log message
+   * @param context Additional structured context
+   */
+  public static info(message: string, context?: Record<string, unknown>): void {
+    this.log('info', message, context);
+  }
+
+  /**
+   * Log a warning message
+   * @param message Log message
+   * @param context Additional structured context
+   */
+  public static warn(message: string, context?: Record<string, unknown>): void {
+    this.log('warn', message, context);
+  }
+
+  /**
+   * Log an error message
+   * @param message Log message
+   * @param context Additional structured context or error
+   */
+  public static error(message: string, context?: Record<string, unknown>): void {
+    this.log('error', message, context);
+  }
+
+  /**
+   * Internal logging implementation
+   * @param level Log level
+   * @param message Log message
+   * @param context Additional structured context
+   */
+  private static log(
+    level: LogLevel,
+    message: string,
+    context?: Record<string, unknown>
+  ): void {
+    if (LOG_LEVEL_PRIORITY[level] < LOG_LEVEL_PRIORITY[this.level]) {
+      return;
+    }
+
+    const timestamp = new Date().toISOString();
+
+    if (this.format === 'json') {
+      console.log(
+        JSON.stringify({
+          timestamp,
+          level,
+          message,
+          ...context,
+        })
+      );
+    } else {
+      const colorize = this.getColorizer(level);
+      const contextStr = context ? ` ${JSON.stringify(context)}` : '';
+      console.log(
+        `${chalk.gray(`[${timestamp}]`)} ${colorize(level.toUpperCase().padEnd(5))} ${message}${contextStr}`
+      );
+    }
+  }
+
+  /**
+   * Get colorizer function for a log level
+   * @param level Log level
+   */
+  private static getColorizer(level: LogLevel): (text: string) => string {
+    switch (level) {
+      case 'debug':
+        return chalk.magenta;
+      case 'info':
+        return chalk.cyan;
+      case 'warn':
+        return chalk.yellow;
+      case 'error':
+        return chalk.red;
+      default:
+        return chalk.white;
+    }
+  }
+}

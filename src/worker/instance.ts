@@ -4,13 +4,22 @@ import { WorkerDatabase } from '../data/database/connection';
 import { EventBus } from '../shared/event-bus';
 import { WorkerStatus } from '../shared/types';
 
+import { Logger } from '../shared/logger';
+
+/**
+ * Type for worker configuration
+ */
 type WorkerConfig = z.infer<typeof WorkerSchema>;
+
+/**
+ * Type for position configuration
+ */
 type PositionConfig = z.infer<typeof PositionSchema>;
 
 /**
  * Worker Instance class
- * 
- * Represents a spawned worker agent with its own database, 
+ *
+ * Represents a spawned worker agent with its own database,
  * position configuration, and connection to the event bus.
  */
 export class WorkerInstance {
@@ -19,6 +28,13 @@ export class WorkerInstance {
   private db: WorkerDatabase;
   private eventBus: EventBus;
 
+  /**
+   * Create a new worker instance
+   * @param config Worker configuration
+   * @param position Position configuration
+   * @param db Worker database connection
+   * @param eventBus System event bus
+   */
   constructor(
     config: WorkerConfig,
     position: PositionConfig,
@@ -35,33 +51,66 @@ export class WorkerInstance {
    * Initialize the worker instance
    */
   async initialize(): Promise<void> {
-    // Initialize database schema
+    /**
+     * Initialize database schema
+     */
     await this.db.initializeSchema();
 
-    // Subscribe to relevant events
-    this.eventBus.subscribe(`worker:${this.config.id}:task`, this.handleTask.bind(this));
-    this.eventBus.subscribe(`worker:${this.config.id}:terminate`, this.terminate.bind(this));
-    
-    // Log spawn event
+    /**
+     * Save initial state and config to DB
+     */
+    await this.db.updateState(
+      this.config.id,
+      {
+        status: this.config.status,
+        currentTask: this.config.current_task,
+        awaitingInput: false,
+      },
+      this.config
+    );
+
+    /**
+     * Subscribe to relevant events
+     */
+    this.eventBus.subscribe(
+      `worker:${this.config.id}:task`,
+      this.handleTask.bind(this)
+    );
+    this.eventBus.subscribe(
+      `worker:${this.config.id}:terminate`,
+      this.terminate.bind(this)
+    );
+
+    /**
+     * Log spawn event
+     */
     await this.eventBus.publish({
       type: 'worker:spawned',
       sender: this.config.id,
       payload: {
         workerId: this.config.id,
         name: this.config.name,
-        position: this.config.position
-      }
+        position: this.config.position,
+      },
     });
 
-    console.log(`Worker ${this.config.name} (${this.config.id}) initialized as ${this.config.position}`);
+    Logger.info(`Worker initialized`, {
+      name: this.config.name,
+      id: this.config.id,
+      position: this.config.position,
+    });
   }
 
   /**
    * Handle an assigned task
    */
   private async handleTask(event: any): Promise<void> {
-    console.log(`Worker ${this.config.id} received task:`, event.payload);
-    // Task handling logic will be implemented in Phase 5
+    Logger.info(`Worker received task`, {
+      workerId: this.config.id,
+      task: event.payload,
+    });
+
+    // TODO: Implement task handling logic (Phase 5)
   }
 
   /**
@@ -70,14 +119,17 @@ export class WorkerInstance {
   async terminate(): Promise<void> {
     this.config.status = 'terminated';
     await this.db.close();
-    
+
+    /**
+     * Notify about termination
+     */
     await this.eventBus.publish({
       type: 'worker:terminated',
       sender: this.config.id,
-      payload: { workerId: this.config.id }
+      payload: { workerId: this.config.id },
     });
-    
-    console.log(`Worker ${this.config.id} terminated`);
+
+    Logger.info(`Worker terminated`, { workerId: this.config.id });
   }
 
   /**

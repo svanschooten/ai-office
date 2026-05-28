@@ -1,6 +1,6 @@
 /**
  * Custom error classes for AI.Office
- * 
+ *
  * Defines specific error types used throughout the application.
  */
 
@@ -8,10 +8,13 @@
  * Base error class for AI.Office
  */
 export class AIOfficeError extends Error {
-  constructor(message: string, public readonly code?: string) {
+  constructor(
+    message: string,
+    public readonly code?: string
+  ) {
     super(message);
     this.name = this.constructor.name;
-    
+
     // Ensure proper stack trace
     if ((Error as any).captureStackTrace) {
       (Error as any).captureStackTrace(this, this.constructor);
@@ -33,7 +36,10 @@ export class ConfigurationError extends AIOfficeError {
  */
 export class NotFoundError extends AIOfficeError {
   constructor(resource: string, identifier: string) {
-    super(`Resource '${resource}' with identifier '${identifier}' not found`, 'NOT_FOUND');
+    super(
+      `Resource '${resource}' with identifier '${identifier}' not found`,
+      'NOT_FOUND'
+    );
   }
 }
 
@@ -51,7 +57,10 @@ export class PermissionError extends AIOfficeError {
  */
 export class ValidationError extends AIOfficeError {
   constructor(field: string, message: string) {
-    super(`Validation failed for field '${field}': ${message}`, 'VALIDATION_ERROR');
+    super(
+      `Validation failed for field '${field}': ${message}`,
+      'VALIDATION_ERROR'
+    );
   }
 }
 
@@ -59,7 +68,19 @@ export class ValidationError extends AIOfficeError {
  * Error thrown when a backend operation fails
  */
 export class BackendError extends AIOfficeError {
-  constructor(public readonly backend: string, message: string) {
+  constructor(
+    public readonly backend: string,
+    message: string
+  ) {
     super(message, 'BACKEND_ERROR');
+  }
+}
+
+/**
+ * Error thrown when a database operation fails
+ */
+export class DatabaseError extends AIOfficeError {
+  constructor(message: string) {
+    super(message, 'DATABASE_ERROR');
   }
 }

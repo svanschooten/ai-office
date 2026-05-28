@@ -120,5 +120,41 @@ describe('BackendRegistry', () => {
       await expect(promise).rejects.toThrow(BackendError);
       await expect(promise).rejects.toThrow(/Please ensure the service is running/);
     });
+
+    it('should throw BackendError for OpenAI without API key', async () => {
+      registry.register('openai', { type: 'openai' });
+      await expect(registry.discoverModels('openai')).rejects.toThrow(/API key is required/);
+    });
+
+    it('should throw BackendError for Anthropic without API key', async () => {
+      registry.register('anthropic', { type: 'anthropic' });
+      await expect(registry.discoverModels('anthropic')).rejects.toThrow(/API key is required/);
+    });
+
+    it('should handle timeout errors', async () => {
+      registry.register('ollama', { type: 'ollama' });
+      const error = new Error('The operation was aborted due to timeout');
+      error.name = 'TimeoutError';
+      vi.mocked(fetch).mockRejectedValue(error);
+
+      await expect(registry.discoverModels('ollama')).rejects.toThrow(/timed out/);
+    });
+
+    it('should handle authentication failure for OpenAI (401)', async () => {
+      registry.register('openai', { type: 'openai', api_key: 'invalid' });
+      vi.mocked(fetch).mockResolvedValue({
+        ok: false,
+        status: 401,
+        statusText: 'Unauthorized'
+      } as any);
+
+      await expect(registry.discoverModels('openai')).rejects.toThrow(/Authentication failed/);
+    });
+
+    it('should handle unsupported backend types', async () => {
+      // Use any to force invalid type
+      registry.register('invalid' as any, { type: 'unsupported' as any });
+      await expect(registry.discoverModels('invalid' as any)).rejects.toThrow(/Unsupported backend type/);
+    });
   });
 });

@@ -1,6 +1,6 @@
 /**
  * Configuration loader for AI.Office
- * 
+ *
  * Loads and validates YAML configuration files using Zod schemas.
  */
 
@@ -14,7 +14,7 @@ import {
   CEOPositionSchema,
   WorkerSchema,
   TeamSchema,
-  GlobalConfigSchema
+  GlobalConfigSchema,
 } from './schemas';
 import { ConfigurationError } from '../../shared/errors';
 
@@ -29,33 +29,41 @@ export function loadConfig<T extends z.ZodTypeAny>(
   schema: T
 ): z.infer<T> {
   try {
-    // Check if file exists
+    /**
+     * Check if file exists
+     */
     if (!fs.existsSync(filePath)) {
       throw new ConfigurationError(`Configuration file not found: ${filePath}`);
     }
 
-    // Read file content
+    /**
+     * Read file content
+     */
     const fileContent = fs.readFileSync(filePath, 'utf8');
-    
-    // Parse YAML
+
+    /**
+     * Parse YAML
+     */
     const parsed = yaml.parse(fileContent);
-    
-    // Validate against schema
+
+    /**
+     * Validate against schema
+     */
     const result = schema.safeParse(parsed);
-    
+
     if (!result.success) {
       const errorMessage = formatZodErrors(result.error);
       throw new ConfigurationError(
         `Invalid configuration in ${filePath}\n${errorMessage}`
       );
     }
-    
+
     return result.data;
   } catch (error) {
     if (error instanceof ConfigurationError) {
       throw error;
     }
-    
+
     throw new ConfigurationError(
       `Failed to load configuration from ${filePath}: ${error instanceof Error ? error.message : String(error)}`
     );
