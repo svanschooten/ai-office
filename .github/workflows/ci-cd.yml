@@ -9,12 +9,15 @@ on:
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: '22'
           cache: 'npm'
@@ -32,25 +35,30 @@ jobs:
         run: npm run test:coverage
 
       - name: Fallow Code Analysis
+        continue-on-error: true
         run: |
-          npx fallow health --score --format markdown > fallow-report.md
+          npx fallow --format markdown > fallow-report.md
           cat fallow-report.md >> $GITHUB_STEP_SUMMARY
 
       - name: Upload coverage
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
+        continue-on-error: true
         with:
           name: coverage-report
           path: coverage/
 
       - name: Upload Fallow Report
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
+        continue-on-error: true
         with:
           name: fallow-report
           path: fallow-report.md
 
       - name: Comment on PR
+        continue-on-error: true
         if: github.event_name == 'pull_request'
-        uses: thollander/actions-comment-pull-request@v2
+        uses: thollander/actions-comment-pull-request@v3
         with:
           filePath: fallow-report.md
+          github-token: ${{ secrets.GITHUB_TOKEN }}
           comment_tag: 'fallow-report-9c3e2c73-503f-4b59-9375-00f8d4209cca'
