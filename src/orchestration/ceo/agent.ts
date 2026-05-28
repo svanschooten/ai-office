@@ -29,6 +29,7 @@ type GlobalConfig = z.infer<typeof GlobalConfigSchema>;
 
 /**
  * CEO Agent class
+ *
  * Implemented as a singleton to ensure only one CEO governs the office.
  */
 export class CEOAgent {
