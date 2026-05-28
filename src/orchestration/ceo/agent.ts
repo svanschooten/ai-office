@@ -14,13 +14,11 @@ import * as path from 'path';
 import {
   CEOPositionSchema,
   GlobalConfigSchema,
-  BackendSchema,
 } from '../../data/config/schemas';
 import {
   loadGlobalConfig,
   ensureCEOConfig,
   loadBackendsConfig,
-  saveBackendsConfig,
 } from '../../data/config/loader';
 import { WorkerInstance } from '../../worker/instance';
 import { Logger } from '../../shared/logger';
@@ -39,8 +37,8 @@ type GlobalConfig = z.infer<typeof GlobalConfigSchema>;
  * CEO Agent class
  * Implemented as a singleton to ensure only one CEO governs the office.
  */
-export class CEOAgent {
-  private static instance: CEOAgent | null = null;
+export class CEOWorker {
+  private static instance: CEOWorker | null = null;
   private isActive: boolean = false;
   private currentTaskId: TaskId | null = null;
   private managedTeams: Set<TeamId> = new Set();
@@ -80,7 +78,7 @@ export class CEOAgent {
   public static getInstance(
     config?: CEOConfig,
     globalConfig?: GlobalConfig
-  ): CEOAgent {
+  ): CEOWorker {
     if (!this.instance) {
       /**
        * If configuration is not provided, load from default paths
@@ -98,7 +96,7 @@ export class CEOAgent {
         globalConfig = globalConfig || loadGlobalConfig(globalConfigPath);
       }
 
-      this.instance = new CEOAgent(config, globalConfig);
+      this.instance = new CEOWorker(config, globalConfig);
     }
     return this.instance;
   }
@@ -397,87 +395,6 @@ export class CEOAgent {
     }
 
     Logger.info('Team proposal rejected', { teamId });
-  }
-
-  /**
-   * List all backends
-   */
-  public listBackends() {
-    const projectRoot = path.join(__dirname, '..', '..', '..');
-    const backendsConfigPath = path.join(
-      projectRoot,
-      'config',
-      'backends.yaml'
-    );
-    const config = loadBackendsConfig(backendsConfigPath);
-    return Object.entries(config.backends).map(([id, backend]) => ({
-      id,
-      ...backend,
-    }));
-  }
-
-  /**
-   * Get a backend by ID
-   */
-  public getBackend(id: string) {
-    const projectRoot = path.join(__dirname, '..', '..', '..');
-    const backendsConfigPath = path.join(
-      projectRoot,
-      'config',
-      'backends.yaml'
-    );
-    const config = loadBackendsConfig(backendsConfigPath);
-    const backend = config.backends[id];
-    if (!backend) return undefined;
-    return { id, ...backend };
-  }
-
-  /**
-   * Add a new backend
-   */
-  public addBackend(id: string, backend: any) {
-    const projectRoot = path.join(__dirname, '..', '..', '..');
-    const backendsConfigPath = path.join(
-      projectRoot,
-      'config',
-      'backends.yaml'
-    );
-    const config = loadBackendsConfig(backendsConfigPath);
-
-    if (config.backends[id]) {
-      throw new AIOfficeError(`Backend already exists: ${id}`);
-    }
-
-    // Validate with schema
-    const validated = BackendSchema.parse(backend);
-    config.backends[id] = validated;
-
-    saveBackendsConfig(backendsConfigPath, config);
-    return { id, ...config.backends[id] };
-  }
-
-  /**
-   * Update a backend
-   */
-  public updateBackend(id: string, update: any) {
-    const projectRoot = path.join(__dirname, '..', '..', '..');
-    const backendsConfigPath = path.join(
-      projectRoot,
-      'config',
-      'backends.yaml'
-    );
-    const config = loadBackendsConfig(backendsConfigPath);
-
-    if (!config.backends[id]) {
-      throw new AIOfficeError(`Backend not found: ${id}`);
-    }
-
-    config.backends[id] = { ...config.backends[id], ...update };
-    // Validate with schema
-    BackendSchema.parse(config.backends[id]);
-
-    saveBackendsConfig(backendsConfigPath, config);
-    return { id, ...config.backends[id] };
   }
 
   /**

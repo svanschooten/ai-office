@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { CEOAgent } from '../../../src/orchestration/ceo/agent';
+import { CEOWorker } from '../../../src/orchestration/ceo/agent';
 import { AIOfficeError } from '../../../src/shared/errors';
 import * as loader from '../../../src/data/config/loader';
 import { Agent } from '@mastra/core/agent';
@@ -38,7 +38,7 @@ vi.mock('../../../src/data/config/loader', () => ({
   loadTeamConfig: vi.fn(),
 }));
 
-describe('CEOAgent', () => {
+describe('CEOWorker', () => {
   const mockCEOConfig = {
     id: 'ceo',
     name: 'CEO',
@@ -67,10 +67,10 @@ describe('CEOAgent', () => {
     },
   };
 
-  let agent: CEOAgent;
+  let agent: CEOWorker;
 
   beforeEach(() => {
-    CEOAgent.resetInstance();
+    CEOWorker.resetInstance();
     vi.mocked(loader.loadBackendsConfig).mockReturnValue({
       backends: {
         openai: {
@@ -79,7 +79,10 @@ describe('CEOAgent', () => {
         },
       },
     } as any);
-    agent = CEOAgent.getInstance(mockCEOConfig as any, mockGlobalConfig as any);
+    agent = CEOWorker.getInstance(
+      mockCEOConfig as any,
+      mockGlobalConfig as any
+    );
   });
 
   it('should initialize correctly', () => {
@@ -90,12 +93,12 @@ describe('CEOAgent', () => {
   });
 
   it('should self-initialize with default configuration if none provided', () => {
-    CEOAgent.resetInstance();
+    CEOWorker.resetInstance();
 
     vi.mocked(loader.ensureCEOConfig).mockReturnValue(mockCEOConfig as any);
     vi.mocked(loader.loadGlobalConfig).mockReturnValue(mockGlobalConfig as any);
 
-    const newAgent = CEOAgent.getInstance();
+    const newAgent = CEOWorker.getInstance();
     expect(newAgent).toBeDefined();
     expect(loader.ensureCEOConfig).toHaveBeenCalled();
     expect(loader.loadGlobalConfig).toHaveBeenCalled();
@@ -157,31 +160,6 @@ describe('CEOAgent', () => {
 
     const status = agent.getStatus();
     expect(status.managedTeamsCount).toBe(0);
-  });
-
-  it('should list and manage backends', async () => {
-    vi.mocked(loader.loadBackendsConfig).mockReturnValue({
-      backends: {
-        openai: { type: 'openai', api_key: 'test', timeout: 30000 },
-      },
-    } as any);
-
-    const backends = agent.listBackends();
-    expect(backends).toHaveLength(1);
-    expect(backends[0].id).toBe('openai');
-
-    const backend = agent.getBackend('openai');
-    expect(backend).toBeDefined();
-
-    const added = agent.addBackend('anthropic', {
-      type: 'anthropic',
-      api_key: 'test',
-    });
-    expect(added.id).toBe('anthropic');
-
-    const updated = agent.updateBackend('openai', { api_key: 'new-key' });
-    expect(updated.api_key).toBe('new-key');
-    expect(loader.saveBackendsConfig).toHaveBeenCalled();
   });
 
   it('should list and manage tasks', async () => {

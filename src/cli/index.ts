@@ -39,19 +39,19 @@ program
   .version(packageInfo.version);
 
 /**
- * Start command: Initializes and starts the CEO agent daemon
+ * Start command: Initializes and starts the AI.Office daemon
  */
 program
   .command('start')
-  .description('Start the CEO agent daemon')
+  .description('Start the AI.Office daemon')
   .action(async () => {
     try {
       const client = DaemonClient.getInstance();
       if (await client.isRunning()) {
-        return Logger.warn('CEO agent daemon is already running');
+        return Logger.warn('AI.Office daemon is already running');
       }
 
-      Logger.info('Starting CEO agent daemon...');
+      Logger.info('Starting AI.Office daemon...');
 
       // Find the daemon script path
       let daemonPath = path.join(__dirname, '..', 'daemon', 'server.js');
@@ -96,7 +96,7 @@ program
       while (retries > 0) {
         await new Promise(resolve => setTimeout(resolve, 1000));
         if (await client.isRunning()) {
-          Logger.info('CEO agent daemon is now running');
+          Logger.info('AI.Office daemon is now running');
           return;
         }
         retries--;
