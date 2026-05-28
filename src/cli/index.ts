@@ -14,6 +14,7 @@ import * as path from 'path';
 import packageInfo from '../../package.json';
 
 import { Logger } from '../shared/logger';
+import {ModelInfo} from "../shared/types";
 
 /**
  * Helper to get project root
@@ -174,10 +175,10 @@ const models = program.command('models').description('Manage models');
 
 /**
  * Print formatted model list
- * @param result - Model list result
+ * @param models - Model list
  */
-function printFormatted(result) {
-  result.data.forEach(model => {
+function printFormatted(models: ModelInfo[]) {
+  models.forEach(model => {
     Logger.infoC(
       `  - ${chalk.yellow(model.id)} (${model.provider})${model.description ? `: ${model.description}` : ''}`
     );
@@ -207,7 +208,7 @@ models
         const result = await modelService.discoverModels(options.backend);
         if (result.success) {
           Logger.infoC(chalk.cyan(`Backend: ${options.backend}`));
-          printFormatted(result);
+          printFormatted(result.data);
         } else {
           Logger.error(
             `Failed to discover models for backend ${options.backend}`,
@@ -222,7 +223,7 @@ models
             if (result.data.length === 0) {
               Logger.infoC(chalk.gray('  No models found'));
             }
-            printFormatted(result);
+            printFormatted(result.data);
           } else {
             Logger.error(`  Error: ${result.error.message}`);
           }
