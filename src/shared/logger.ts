@@ -59,12 +59,30 @@ export class Logger {
   }
 
   /**
+   * Log a colorized debug message, does not overwrite message color
+   * @param message Log message
+   * @param context Additional structured context
+   */
+  public static debugC(message: string, context?: Record<string, unknown>): void {
+    this.log('debug', message, context, false);
+  }
+
+  /**
    * Log an info message
    * @param message Log message
    * @param context Additional structured context
    */
   public static info(message: string, context?: Record<string, unknown>): void {
     this.log('info', message, context);
+  }
+
+  /**
+   * Log a colorized info message, does not overwrite message color
+   * @param message Log message
+   * @param context Additional structured context
+   */
+  public static infoC(message: string, context?: Record<string, unknown>): void {
+    this.log('info', message, context, false);
   }
 
   /**
@@ -77,6 +95,15 @@ export class Logger {
   }
 
   /**
+   * Log a colorized warning message, does not overwrite message color
+   * @param message Log message
+   * @param context Additional structured context
+   */
+  public static warnC(message: string, context?: Record<string, unknown>): void {
+    this.log('warn', message, context, false);
+  }
+
+  /**
    * Log an error message
    * @param message Log message
    * @param context Additional structured context or error
@@ -86,15 +113,26 @@ export class Logger {
   }
 
   /**
+   * Log a colorized error message, does not overwrite message color
+   * @param message Log message
+   * @param context Additional structured context or error
+   */
+  public static errorC(message: string, context?: Record<string, unknown>): void {
+    this.log('error', message, context, false);
+  }
+
+  /**
    * Internal logging implementation
    * @param level Log level
    * @param message Log message
    * @param context Additional structured context
+   * @param useLevelColor Whether to use level-specific color for a message, defaults to true
    */
   private static log(
     level: LogLevel,
     message: string,
-    context?: Record<string, unknown>
+    context?: Record<string, unknown>,
+    useLevelColor: boolean = true
   ): void {
     if (LOG_LEVEL_PRIORITY[level] < LOG_LEVEL_PRIORITY[this.level]) {
       return;
@@ -103,7 +141,7 @@ export class Logger {
     const timestamp = new Date().toISOString();
 
     if (this.format === 'json') {
-      console.log(
+      return console.log(
         JSON.stringify({
           timestamp,
           level,
@@ -111,13 +149,15 @@ export class Logger {
           ...context,
         })
       );
-    } else {
+    }
+    const contextStr = context ? ` ${JSON.stringify(context)}` : '';
+    if (useLevelColor) {
       const colorize = this.getColorizer(level);
-      const contextStr = context ? ` ${JSON.stringify(context)}` : '';
-      console.log(
+      return console.log(
         `${chalk.gray(`[${timestamp}]`)} ${colorize(level.toUpperCase().padEnd(5))} ${message}${contextStr}`
       );
     }
+    return console.log(`[${timestamp}] ${level.toUpperCase().padEnd(5)} ${message}${contextStr}`);
   }
 
   /**

@@ -43,17 +43,8 @@ program
   .description('Start the CEO agent')
   .action(async () => {
     try {
-      /**
-       * Get and start CEO agent singleton
-       * It will load its own configuration automatically
-       */
       const ceoAgent = CEOAgent.getInstance();
-
-      const status = ceoAgent.getStatus();
-      if (status.isActive) {
-        Logger.warn('CEO agent is already running');
-        return;
-      }
+      if (ceoAgent.getStatus().isActive) return Logger.warn('CEO agent is already running');
 
       await ceoAgent.start();
       Logger.info('CEO agent is now running');
@@ -73,12 +64,7 @@ program
   .action(async () => {
     try {
       const ceoAgent = CEOAgent.getInstance();
-      const status = ceoAgent.getStatus();
-
-      if (!status.isActive) {
-        Logger.warn('CEO agent is not running');
-        return;
-      }
+      if (!ceoAgent.getStatus().isActive) return Logger.warn('CEO agent is not running');
 
       await ceoAgent.stop();
       Logger.info('CEO agent has been stopped');
@@ -99,21 +85,17 @@ program
     try {
       const ceoAgent = CEOAgent.getInstance();
       const status = ceoAgent.getStatus();
+      if (!status.isActive) return Logger.warn('CEO agent is not running');
 
-      if (!status.isActive) {
-        Logger.warn('CEO agent is not running');
-        return;
-      }
-
-      console.log(chalk.blue.bold('\nAI.Office Status'));
-      console.log(chalk.gray('=================='));
-      console.log(
+      Logger.infoC(chalk.blue.bold('AI.Office Status'));
+      Logger.infoC(chalk.gray('=================='));
+      Logger.infoC(
         `CEO Agent: ${status.isActive ? chalk.green('Active') : chalk.red('Inactive')}`
       );
-      console.log(
+      Logger.infoC(
         `Current Task: ${status.currentTaskId || chalk.gray('None')}`
       );
-      console.log(`Managed Teams: ${status.managedTeamsCount}\n`);
+      Logger.info(`Managed Teams: ${status.managedTeamsCount}`);
     } catch (error) {
       Logger.error('Failed to get status', {
         error: error instanceof Error ? error.message : String(error),
@@ -135,19 +117,11 @@ taskCommand
   .action(async (description: string) => {
     try {
       const ceoAgent = CEOAgent.getInstance();
-      const status = ceoAgent.getStatus();
-
-      if (!status.isActive) {
-        Logger.warn('CEO agent is not running. Please start it first.');
-        return;
-      }
+      if (!ceoAgent.getStatus().isActive) return Logger.warn('CEO agent is not running. Please start it first');
 
       const taskId = await ceoAgent.submitTask(description);
-      Logger.info('Task created successfully', { taskId });
-      console.log(chalk.green(`Task created with ID: ${taskId}`));
-      console.log(
-        chalk.yellow('The CEO will analyze the task and propose a team.')
-      );
+      Logger.info(`Task created with ID: ${taskId}`);
+      Logger.info('The CEO will analyze the task and propose a team.');
     } catch (error) {
       Logger.error('Failed to create task', {
         error: error instanceof Error ? error.message : String(error),
@@ -164,16 +138,10 @@ program
   .action(async (teamId: string) => {
     try {
       const ceoAgent = CEOAgent.getInstance();
-      const status = ceoAgent.getStatus();
-
-      if (!status.isActive) {
-        Logger.warn('CEO agent is not running. Please start it first.');
-        return;
-      }
+      if (!ceoAgent.getStatus().isActive) return Logger.warn('CEO agent is not running. Please start it first');
 
       await ceoAgent.approveTeam(teamId);
-      Logger.info('Team approved', { teamId });
-      console.log(chalk.green(`Team ${teamId} approved`));
+      Logger.info(`Team ${teamId} approved`);
     } catch (error) {
       Logger.error('Failed to approve team', {
         error: error instanceof Error ? error.message : String(error),
@@ -190,16 +158,10 @@ program
   .action(async (teamId: string) => {
     try {
       const ceoAgent = CEOAgent.getInstance();
-      const status = ceoAgent.getStatus();
-
-      if (!status.isActive) {
-        Logger.warn('CEO agent is not running. Please start it first.');
-        return;
-      }
+      if (!ceoAgent.getStatus().isActive) return Logger.warn('CEO agent is not running. Please start it first');
 
       await ceoAgent.rejectTeam(teamId);
-      Logger.info('Team rejected', { teamId });
-      console.log(chalk.green(`Team ${teamId} rejected`));
+      Logger.info(`Team ${teamId} rejected`);
     } catch (error) {
       Logger.error('Failed to reject team', {
         error: error instanceof Error ? error.message : String(error),
@@ -226,15 +188,15 @@ models
       const modelService = getModelService();
       modelService.initialize(backendsConfigPath);
 
-      console.log(chalk.blue.bold('Available Models'));
-      console.log(chalk.gray('=================='));
+      Logger.infoC(chalk.blue.bold('Available Models'));
+      Logger.infoC(chalk.gray('=================='));
 
       if (options.backend) {
         const result = await modelService.discoverModels(options.backend);
         if (result.success) {
-          console.log(chalk.cyan(`\nBackend: ${options.backend}`));
+          Logger.infoC(chalk.cyan(`Backend: ${options.backend}`));
           result.data.forEach(model => {
-            console.log(
+            Logger.infoC(
               `  - ${chalk.yellow(model.id)} (${model.provider})${model.description ? `: ${model.description}` : ''}`
             );
           });
@@ -247,22 +209,21 @@ models
       } else {
         const results = await modelService.discoverAllModels();
         for (const [backendId, result] of results.entries()) {
-          console.log(chalk.cyan(`\nBackend: ${backendId}`));
+          Logger.infoC(chalk.cyan(`Backend: ${backendId}`));
           if (result.success) {
             if (result.data.length === 0) {
-              console.log(chalk.gray('  No models found'));
+              Logger.infoC(chalk.gray('  No models found'));
             }
             result.data.forEach(model => {
-              console.log(
+              Logger.infoC(
                 `  - ${chalk.yellow(model.id)} (${model.provider})${model.description ? `: ${model.description}` : ''}`
               );
             });
           } else {
-            console.log(chalk.red(`  Error: ${result.error.message}`));
+            Logger.error(`  Error: ${result.error.message}`);
           }
         }
       }
-      console.log('');
     } catch (error) {
       Logger.error('Failed to list models', {
         error: error instanceof Error ? error.message : String(error),
@@ -275,10 +236,9 @@ program
   .command('welcome')
   .description('Show welcome message')
   .action(() => {
-    console.log(chalk.blue.bold('Welcome to AI.Office!'));
-    console.log(chalk.gray('A hierarchical multi-agent orchestration system'));
-    console.log('');
-    console.log(chalk.green('Use --help to see available commands'));
+    Logger.infoC(chalk.blue.bold('Welcome to AI.Office!'));
+    Logger.infoC(chalk.gray('A hierarchical multi-agent orchestration system'));
+    Logger.infoC(chalk.green('Use --help to see available commands'));
   });
 
 // Parse command line arguments
