@@ -139,23 +139,23 @@ export class CEOAgent {
 
     if (backendConfig.type === 'ollama') {
       modelConfig = {
-        providerId: 'openai',
-        modelId: this.config.model,
+        provider: 'ollama',
+        id: 'ollama/' + this.config.model,
         url: backendConfig.url
           ? `${backendConfig.url}/v1`
           : 'http://localhost:11434/v1',
       };
     } else if (backendConfig.type === 'openai-compatible') {
       modelConfig = {
-        providerId: 'openai',
-        modelId: this.config.model,
+        provider: 'openai',
+        id: 'openai/' + this.config.model,
         url: backendConfig.url,
         apiKey: backendConfig.api_key,
       };
     } else {
       modelConfig = {
-        providerId: backendConfig.type,
-        modelId: this.config.model,
+        provider: backendConfig.type,
+        id: this.config.model,
         apiKey: backendConfig.api_key,
         url: backendConfig.url,
       };
