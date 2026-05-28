@@ -53,3 +53,4 @@ jobs:
         uses: thollander/actions-comment-pull-request@v2
         with:
           filePath: fallow-report.md
+          comment_tag: 'fallow-report-9c3e2c73-503f-4b59-9375-00f8d4209cca'
