@@ -75,7 +75,9 @@ describe('DaemonClient', () => {
 
     const result = await client.submitTask('test task');
     expect(result.taskId).toBe('task-123');
-    expect(mockReq.write).toHaveBeenCalledWith(JSON.stringify({ description: 'test task' }));
+    expect(mockReq.write).toHaveBeenCalledWith(
+      JSON.stringify({ description: 'test task' })
+    );
   });
 
   it('should approve a team', async () => {
@@ -96,6 +98,8 @@ describe('DaemonClient', () => {
 
     const result = await client.approveTeam('team-123');
     expect(result.success).toBe(true);
-    expect(mockReq.write).toHaveBeenCalledWith(JSON.stringify({ teamId: 'team-123' }));
+    expect(mockReq.write).toHaveBeenCalledWith(
+      JSON.stringify({ teamId: 'team-123' })
+    );
   });
 });

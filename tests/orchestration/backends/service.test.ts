@@ -17,16 +17,18 @@ describe('ModelService', () => {
     it('should load backends from config', () => {
       const mockConfig = {
         backends: {
-          'test-backend': { type: 'ollama' as const, url: 'http://localhost' }
-        }
+          'test-backend': { type: 'ollama' as const, url: 'http://localhost' },
+        },
       };
-      
+
       vi.spyOn(loader, 'loadBackendsConfig').mockReturnValue(mockConfig as any);
-      
+
       service.initialize('fake-path.yaml');
-      
+
       expect(service.listBackends()).toContain('test-backend');
-      expect(registry.getBackend('test-backend')).toEqual(mockConfig.backends['test-backend']);
+      expect(registry.getBackend('test-backend')).toEqual(
+        mockConfig.backends['test-backend']
+      );
     });
   });
 
@@ -37,7 +39,7 @@ describe('ModelService', () => {
       registry.register('test', { type: 'ollama' });
 
       const result = await service.discoverModels('test');
-      
+
       expect(result).toEqual(success(mockModels));
     });
 
@@ -47,7 +49,7 @@ describe('ModelService', () => {
       registry.register('test', { type: 'ollama' });
 
       const result = await service.discoverModels('test');
-      
+
       expect(result).toEqual(failure(error));
     });
   });
@@ -65,7 +67,7 @@ describe('ModelService', () => {
         .mockResolvedValueOnce(m2);
 
       const results = await service.discoverAllModels();
-      
+
       expect(results.get('b1')).toEqual(success(m1));
       expect(results.get('b2')).toEqual(success(m2));
     });

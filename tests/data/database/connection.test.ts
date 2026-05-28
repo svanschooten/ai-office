@@ -28,13 +28,15 @@ describe('WorkerDatabase', () => {
 
   it('should initialize schema without errors', async () => {
     await expect(db.initializeSchema()).resolves.not.toThrow();
-    
+
     const client = db.getClient();
-    
+
     // Check if tables exist
-    const tables = await client.execute("SELECT name FROM sqlite_master WHERE type='table'");
+    const tables = await client.execute(
+      "SELECT name FROM sqlite_master WHERE type='table'"
+    );
     const tableNames = tables.rows.map(row => row.name);
-    
+
     expect(tableNames).toContain('worker_state');
     expect(tableNames).toContain('conversation_history');
     expect(tableNames).toContain('task_queue');
@@ -55,7 +57,7 @@ describe('WorkerDatabase', () => {
       const state = {
         status: 'active' as const,
         currentTask: 'Running tests',
-        awaitingInput: false
+        awaitingInput: false,
       };
 
       await db.updateState(workerId, state);
@@ -65,22 +67,29 @@ describe('WorkerDatabase', () => {
         id: workerId,
         status: 'active',
         currentTask: 'Running tests',
-        awaitingInput: false
+        awaitingInput: false,
       });
       expect(retrieved?.updatedAt).toBeDefined();
     });
 
     it('should update existing worker state', async () => {
       const workerId = 'test-worker';
-      await db.updateState(workerId, { status: 'active', awaitingInput: false });
-      
-      await db.updateState(workerId, { status: 'paused', awaitingInput: true, lastQuestion: 'Ready?' });
+      await db.updateState(workerId, {
+        status: 'active',
+        awaitingInput: false,
+      });
+
+      await db.updateState(workerId, {
+        status: 'paused',
+        awaitingInput: true,
+        lastQuestion: 'Ready?',
+      });
       const retrieved = await db.getState(workerId);
 
       expect(retrieved).toMatchObject({
         status: 'paused',
         awaitingInput: true,
-        lastQuestion: 'Ready?'
+        lastQuestion: 'Ready?',
       });
     });
 

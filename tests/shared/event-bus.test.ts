@@ -60,45 +60,47 @@ describe('EventBus', () => {
 
   it('should handle errors in handlers and continue', async () => {
     const errorLogger = vi.spyOn(Logger, 'error').mockImplementation(() => {});
-    const handler1 = vi.fn().mockImplementation(() => { throw new Error('Test error'); });
+    const handler1 = vi.fn().mockImplementation(() => {
+      throw new Error('Test error');
+    });
     const handler2 = vi.fn();
     const eventType = 'test-event';
 
     eventBus.subscribe(eventType, handler1);
     eventBus.subscribe(eventType, handler2);
-    
+
     await eventBus.publish({ type: eventType, sender: 'test', payload: {} });
 
     expect(handler1).toHaveBeenCalled();
     expect(handler2).toHaveBeenCalled();
     expect(errorLogger).toHaveBeenCalledWith(
-        expect.stringContaining('Error in event handler for test-event'),
-        expect.objectContaining({ error: 'Test error' })
+      expect.stringContaining('Error in event handler for test-event'),
+      expect.objectContaining({ error: 'Test error' })
     );
-    
+
     errorLogger.mockRestore();
   });
 
   it('should handle async errors in handlers and continue', async () => {
     const errorLogger = vi.spyOn(Logger, 'error').mockImplementation(() => {});
-    const handler1 = async () => { 
-        await new Promise(resolve => setTimeout(resolve, 10));
-        throw new Error('Async error'); 
+    const handler1 = async () => {
+      await new Promise(resolve => setTimeout(resolve, 10));
+      throw new Error('Async error');
     };
     const handler2 = vi.fn();
     const eventType = 'test-event';
 
     eventBus.subscribe(eventType, handler1);
     eventBus.subscribe(eventType, handler2);
-    
+
     await eventBus.publish({ type: eventType, sender: 'test', payload: {} });
 
     expect(handler2).toHaveBeenCalled();
     expect(errorLogger).toHaveBeenCalledWith(
-        expect.stringContaining('Error in event handler for test-event'),
-        expect.objectContaining({ error: 'Async error' })
+      expect.stringContaining('Error in event handler for test-event'),
+      expect.objectContaining({ error: 'Async error' })
     );
-    
+
     errorLogger.mockRestore();
   });
 
@@ -108,10 +110,14 @@ describe('EventBus', () => {
       await new Promise(resolve => setTimeout(resolve, 10));
       completed = true;
     };
-    
+
     eventBus.subscribe('async-event', handler);
-    await eventBus.publish({ type: 'async-event', sender: 'test', payload: {} });
-    
+    await eventBus.publish({
+      type: 'async-event',
+      sender: 'test',
+      payload: {},
+    });
+
     expect(completed).toBe(true);
   });
 });

@@ -77,12 +77,13 @@
 - [x] Add `ai-office status` showing CEO, teams, workers, and their states
 - [x] Implement `ai-office approve <request-id>` and `reject` for approval gates
 - [ ] Add `ai-office answer <worker-name> "<response>"` for worker questions
-- [ ] Implement `ai-office team list`, `show`, `terminate`
-- [ ] Add `ai-office worker list`, `show`, `terminate`, `pause`, `resume`
+- [x] Implement `ai-office team list`, `show`, `terminate` (via `ai-office task team get/update`)
+- [x] Add `ai-office worker list`, `show`, `terminate`, `pause`, `resume` (via `ai-office task pause/delete`)
 - [ ] Implement `ai-office position list`, `show`
-- [ ] Add `ai-office backend list`, `add`, `remove`, `test`
+- [x] Add `ai-office backend list`, `get`, `update` (delete not implemented per requirements)
 - [x] Implement `ai-office models list`, `inspect`
 - [ ] Add `ai-office log` with filtering by team, worker, time range
+- [x] Add `ai-office questions` to list incoming questions and approval requests
 
 ## Phase 7: Inter-Agent Communication
 

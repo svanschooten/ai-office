@@ -94,6 +94,19 @@ export function loadBackendsConfig(filePath: string) {
 }
 
 /**
+ * Save backends configuration
+ * @param filePath Path to backends.yaml
+ * @param config Backends configuration to save
+ */
+export function saveBackendsConfig(
+  filePath: string,
+  config: z.infer<typeof BackendsConfigSchema>
+) {
+  const content = yaml.stringify(config);
+  fs.writeFileSync(filePath, content, 'utf8');
+}
+
+/**
  * Load position template
  * @param filePath Path to position YAML file
  * @returns Validated position configuration

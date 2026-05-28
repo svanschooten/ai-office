@@ -20,7 +20,9 @@ describe('Logger', () => {
   it('should log info messages by default', () => {
     Logger.info('test message');
     expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining('INFO'));
-    expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining('test message'));
+    expect(consoleSpy).toHaveBeenCalledWith(
+      expect.stringContaining('test message')
+    );
     // Verify that it contains ANSI escape codes for coloring
     const call = consoleSpy.mock.calls[0][0];
     expect(call).toContain('\u001b');
@@ -35,19 +37,25 @@ describe('Logger', () => {
     Logger.configure({ level: 'debug' });
     Logger.debug('debug message');
     expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining('DEBUG'));
-    expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining('debug message'));
+    expect(consoleSpy).toHaveBeenCalledWith(
+      expect.stringContaining('debug message')
+    );
   });
 
   it('should log warn messages', () => {
     Logger.warn('warn message');
     expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining('WARN'));
-    expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining('warn message'));
+    expect(consoleSpy).toHaveBeenCalledWith(
+      expect.stringContaining('warn message')
+    );
   });
 
   it('should log error messages', () => {
     Logger.error('error message');
     expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining('ERROR'));
-    expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining('error message'));
+    expect(consoleSpy).toHaveBeenCalledWith(
+      expect.stringContaining('error message')
+    );
   });
 
   it('should log in JSON format when configured', () => {
@@ -66,8 +74,12 @@ describe('Logger', () => {
 
   it('should include context in text format', () => {
     Logger.info('text message', { key: 'value' });
-    expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining('text message'));
-    expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining('{"key":"value"}'));
+    expect(consoleSpy).toHaveBeenCalledWith(
+      expect.stringContaining('text message')
+    );
+    expect(consoleSpy).toHaveBeenCalledWith(
+      expect.stringContaining('{"key":"value"}')
+    );
   });
 
   describe('Uncolored methods (*C)', () => {

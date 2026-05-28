@@ -6,7 +6,7 @@
  */
 
 import { AIOfficeError } from '../../shared/errors';
-import { TaskId, TeamId } from '../../shared/types';
+import { TaskId, TeamId, Task, Question } from '../../shared/types';
 import { z } from 'zod';
 import { Agent } from '@mastra/core/agent';
 import { TaskAnalysisSchema, TaskAnalysis } from './types';
@@ -14,11 +14,13 @@ import * as path from 'path';
 import {
   CEOPositionSchema,
   GlobalConfigSchema,
+  BackendSchema,
 } from '../../data/config/schemas';
 import {
   loadGlobalConfig,
   ensureCEOConfig,
   loadBackendsConfig,
+  saveBackendsConfig,
 } from '../../data/config/loader';
 import { WorkerInstance } from '../../worker/instance';
 import { Logger } from '../../shared/logger';
@@ -49,6 +51,7 @@ export class CEOAgent {
     TeamId,
     { taskId: TaskId; analysis: TaskAnalysis; status: string }
   > = new Map();
+  private tasks: Map<TaskId, Task> = new Map();
   private config: CEOConfig;
   private globalConfig: GlobalConfig;
   private backendType: string | null = null;
@@ -226,13 +229,24 @@ export class CEOAgent {
     const taskId = `task-${Date.now()}-${Math.random().toString(36).substring(2, 11)}`;
     this.currentTaskId = taskId;
 
+    const task: Task = {
+      id: taskId,
+      description,
+      status: 'analyzing',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    this.tasks.set(taskId, task);
+
     Logger.info('Task submitted, beginning analysis', { taskId, description });
 
     try {
       const result = await this.mastraAgent.generate(description, {
         structuredOutput: {
           schema: TaskAnalysisSchema,
-          jsonPromptInjection: this.backendType === 'ollama' || this.backendType === 'openai-compatible',
+          jsonPromptInjection:
+            this.backendType === 'ollama' ||
+            this.backendType === 'openai-compatible',
         },
       });
 
@@ -265,6 +279,13 @@ export class CEOAgent {
         analysis,
         status: 'awaiting_approval',
       });
+
+      const task = this.tasks.get(taskId);
+      if (task) {
+        task.status = 'proposed';
+        task.teamId = teamId;
+        task.updatedAt = new Date().toISOString();
+      }
 
       Logger.info(
         `CEO has proposed a team for task ${taskId}. Please approve team ${teamId}.`
@@ -331,6 +352,12 @@ export class CEOAgent {
     pendingTeam.status = 'forming';
     this.managedTeams.add(teamId);
 
+    const task = this.tasks.get(pendingTeam.taskId);
+    if (task) {
+      task.status = 'approved';
+      task.updatedAt = new Date().toISOString();
+    }
+
     // TODO: Implement actual worker spawning logic
 
     Logger.info('Team approved and assembly started', { teamId });
@@ -358,11 +385,237 @@ export class CEOAgent {
      * 4. Notify stakeholders
      */
 
+    const task = this.tasks.get(pendingTeam.taskId);
+    if (task) {
+      task.status = 'failed';
+      task.updatedAt = new Date().toISOString();
+    }
+
     this.pendingTeams.delete(teamId);
     if (this.currentTaskId === pendingTeam.taskId) {
       this.currentTaskId = null;
     }
 
     Logger.info('Team proposal rejected', { teamId });
+  }
+
+  /**
+   * List all backends
+   */
+  public listBackends() {
+    const projectRoot = path.join(__dirname, '..', '..', '..');
+    const backendsConfigPath = path.join(
+      projectRoot,
+      'config',
+      'backends.yaml'
+    );
+    const config = loadBackendsConfig(backendsConfigPath);
+    return Object.entries(config.backends).map(([id, backend]) => ({
+      id,
+      ...backend,
+    }));
+  }
+
+  /**
+   * Get a backend by ID
+   */
+  public getBackend(id: string) {
+    const projectRoot = path.join(__dirname, '..', '..', '..');
+    const backendsConfigPath = path.join(
+      projectRoot,
+      'config',
+      'backends.yaml'
+    );
+    const config = loadBackendsConfig(backendsConfigPath);
+    const backend = config.backends[id];
+    if (!backend) return undefined;
+    return { id, ...backend };
+  }
+
+  /**
+   * Add a new backend
+   */
+  public addBackend(id: string, backend: any) {
+    const projectRoot = path.join(__dirname, '..', '..', '..');
+    const backendsConfigPath = path.join(
+      projectRoot,
+      'config',
+      'backends.yaml'
+    );
+    const config = loadBackendsConfig(backendsConfigPath);
+
+    if (config.backends[id]) {
+      throw new AIOfficeError(`Backend already exists: ${id}`);
+    }
+
+    // Validate with schema
+    const validated = BackendSchema.parse(backend);
+    config.backends[id] = validated;
+
+    saveBackendsConfig(backendsConfigPath, config);
+    return { id, ...config.backends[id] };
+  }
+
+  /**
+   * Update a backend
+   */
+  public updateBackend(id: string, update: any) {
+    const projectRoot = path.join(__dirname, '..', '..', '..');
+    const backendsConfigPath = path.join(
+      projectRoot,
+      'config',
+      'backends.yaml'
+    );
+    const config = loadBackendsConfig(backendsConfigPath);
+
+    if (!config.backends[id]) {
+      throw new AIOfficeError(`Backend not found: ${id}`);
+    }
+
+    config.backends[id] = { ...config.backends[id], ...update };
+    // Validate with schema
+    BackendSchema.parse(config.backends[id]);
+
+    saveBackendsConfig(backendsConfigPath, config);
+    return { id, ...config.backends[id] };
+  }
+
+  /**
+   * List all tasks
+   */
+  public listTasks(): Task[] {
+    return Array.from(this.tasks.values());
+  }
+
+  /**
+   * Get a task by ID
+   */
+  public getTask(id: TaskId): Task | undefined {
+    return this.tasks.get(id);
+  }
+
+  /**
+   * Update a task
+   */
+  public updateTask(id: TaskId, update: Partial<Task>): Task {
+    const task = this.tasks.get(id);
+    if (!task) {
+      throw new AIOfficeError(`Task not found: ${id}`);
+    }
+
+    Object.assign(task, update);
+    task.updatedAt = new Date().toISOString();
+    return task;
+  }
+
+  /**
+   * Pause a task
+   */
+  public pauseTask(id: TaskId): Task {
+    const task = this.tasks.get(id);
+    if (!task) {
+      throw new AIOfficeError(`Task not found: ${id}`);
+    }
+    task.status = 'paused';
+    task.updatedAt = new Date().toISOString();
+    return task;
+  }
+
+  /**
+   * Delete a task
+   */
+  public deleteTask(id: TaskId): void {
+    const task = this.tasks.get(id);
+    if (!task) {
+      throw new AIOfficeError(`Task not found: ${id}`);
+    }
+    task.status = 'deleted';
+    this.tasks.delete(id);
+    // Also clean up pending analyses/teams if they exist
+    this.pendingAnalyses.delete(id);
+    if (task.teamId) {
+      this.pendingTeams.delete(task.teamId);
+    }
+  }
+
+  /**
+   * Get the team for a task
+   */
+  public getTaskTeam(taskId: TaskId) {
+    const task = this.tasks.get(taskId);
+    if (!task || !task.teamId) {
+      return undefined;
+    }
+    return this.pendingTeams.get(task.teamId);
+  }
+
+  /**
+   * Update the team for a task
+   */
+  public updateTaskTeam(taskId: TaskId, update: any) {
+    const team = this.getTaskTeam(taskId);
+    if (!team) {
+      throw new AIOfficeError(`Team for task ${taskId} not found`);
+    }
+    Object.assign(team, update);
+    return team;
+  }
+
+  /**
+   * List incoming questions
+   */
+  public async listIncomingQuestions(): Promise<Question[]> {
+    const questions: Question[] = [];
+
+    // 1. Worker questions
+    for (const [workerId, worker] of this.activeWorkers.entries()) {
+      if (await worker.isAwaitingInput()) {
+        const questionText = await worker.getLastQuestion();
+        const config = worker.getConfig();
+        const question: Question = {
+          id: `q-worker-${workerId}`,
+          senderId: workerId,
+          senderName: config.name,
+          text: questionText || 'Awaiting input...',
+          createdAt: new Date().toISOString(),
+        };
+
+        if (config.current_task) {
+          question.taskId = config.current_task;
+        }
+
+        questions.push(question);
+      }
+    }
+
+    // 2. CEO ambiguities
+    for (const [taskId, analysis] of this.pendingAnalyses.entries()) {
+      if (analysis.ambiguities && analysis.ambiguities.length > 0) {
+        questions.push({
+          id: `q-ceo-${taskId}`,
+          senderId: 'ceo',
+          senderName: 'CEO',
+          text: `Ambiguities in task ${taskId}: ${analysis.ambiguities.join(', ')}`,
+          taskId,
+          createdAt: new Date().toISOString(),
+        });
+      }
+    }
+
+    // 3. Team proposals awaiting approval
+    for (const [teamId, teamInfo] of this.pendingTeams.entries()) {
+      if (teamInfo.status === 'awaiting_approval') {
+        questions.push({
+          id: `q-approval-${teamId}`,
+          senderId: 'ceo',
+          senderName: 'CEO',
+          text: `Team proposal ${teamId} for task ${teamInfo.taskId} requires approval`,
+          taskId: teamInfo.taskId,
+          createdAt: new Date().toISOString(),
+        });
+      }
+    }
+
+    return questions;
   }
 }

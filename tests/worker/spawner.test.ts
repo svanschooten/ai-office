@@ -7,14 +7,14 @@ import * as path from 'path';
 
 vi.mock('../../src/data/config/loader', () => ({
   loadPositionConfig: vi.fn(),
-  loadGlobalConfig: vi.fn()
+  loadGlobalConfig: vi.fn(),
 }));
 
 describe('WorkerSpawner', () => {
   const testDataDir = path.join(process.cwd(), '.test-spawner-data');
   const globalConfig = {
     data_directory: testDataDir,
-    default_backend: 'ollama'
+    default_backend: 'ollama',
   };
 
   const mockPosition = {
@@ -25,7 +25,7 @@ describe('WorkerSpawner', () => {
     system_prompt: 'You are a coder.',
     tools: { allowed: ['read_file', 'write_file'] },
     workspace: { sandbox_path: './workspace' },
-    limits: { max_concurrent_tasks: 1 }
+    limits: { max_concurrent_tasks: 1 },
   };
 
   let spawner: WorkerSpawner;
@@ -36,10 +36,10 @@ describe('WorkerSpawner', () => {
       fs.rmSync(testDataDir, { recursive: true, force: true });
     }
     fs.mkdirSync(testDataDir, { recursive: true });
-    
+
     eventBus = EventBus.getInstance();
     eventBus.clearAll();
-    
+
     spawner = new WorkerSpawner(globalConfig as any);
     vi.mocked(loader.loadPositionConfig).mockReturnValue(mockPosition as any);
   });
@@ -53,11 +53,11 @@ describe('WorkerSpawner', () => {
 
   it('should spawn a new worker and create its database', async () => {
     const instance = await spawner.spawn('Test Worker', mockPosition as any);
-    
+
     expect(instance).toBeDefined();
     expect(instance.getConfig().name).toBe('Test Worker');
     expect(instance.getConfig().position).toBe('coder');
-    
+
     const workerId = instance.getConfig().id;
     const dbPath = path.join(testDataDir, 'workers', workerId, 'worker.db');
     expect(fs.existsSync(dbPath)).toBe(true);
@@ -65,15 +65,18 @@ describe('WorkerSpawner', () => {
 
   it('should recover workers from data directory', async () => {
     // First spawn a worker to create files
-    const instance = await spawner.spawn('Worker To Recover', mockPosition as any);
+    const instance = await spawner.spawn(
+      'Worker To Recover',
+      mockPosition as any
+    );
     const workerId = instance.getConfig().id;
-    
+
     // Close the instance to simulate system restart
     await instance.terminate();
-    
+
     // Now try to recover
     const recovered = await spawner.recoverWorkers('/mock/positions');
-    
+
     expect(recovered).toHaveLength(1);
     expect(recovered[0].getConfig().id).toBe(workerId);
     expect(recovered[0].getConfig().name).toBe('Worker To Recover');

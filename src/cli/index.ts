@@ -16,7 +16,7 @@ import { spawn } from 'child_process';
 import packageInfo from '../../package.json';
 
 import { Logger } from '../shared/logger';
-import {ModelInfo} from "../shared/types";
+import { ModelInfo } from '../shared/types';
 
 /**
  * Helper to get project root
@@ -233,6 +233,222 @@ program
       Logger.info(`Team ${teamId} rejected`);
     } catch (error) {
       Logger.error('Failed to reject team', {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  });
+
+/**
+ * Backend commands
+ */
+const backend = program.command('backend').description('Manage backends');
+
+backend
+  .command('list')
+  .description('List all configured backends')
+  .action(async () => {
+    try {
+      const client = DaemonClient.getInstance();
+      const backends = await client.listBackends();
+      console.table(backends);
+    } catch (error) {
+      Logger.error('Failed to list backends', {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  });
+
+backend
+  .command('add <id>')
+  .description('Add a new backend')
+  .option(
+    '--type <type>',
+    'Backend type (ollama, openai, anthropic, openai-compatible)'
+  )
+  .option('--url <url>', 'Backend URL')
+  .option('--api-key <key>', 'API key')
+  .action(async (id, options) => {
+    try {
+      const client = DaemonClient.getInstance();
+      const config: any = {
+        type: options.type,
+      };
+      if (options.url) config.url = options.url;
+      if (options.apiKey) config.api_key = options.apiKey;
+
+      const added = await client.addBackend(id, config);
+      Logger.info(`Backend ${id} added successfully`);
+      console.log(JSON.stringify(added, null, 2));
+    } catch (error) {
+      Logger.error('Failed to add backend', {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  });
+
+backend
+  .command('get <id>')
+  .description('Get backend details')
+  .action(async id => {
+    try {
+      const client = DaemonClient.getInstance();
+      const b = await client.getBackend(id);
+      console.log(JSON.stringify(b, null, 2));
+    } catch (error) {
+      Logger.error('Failed to get backend', {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  });
+
+backend
+  .command('update <id> <config>')
+  .description('Update backend configuration (JSON string)')
+  .action(async (id, configStr) => {
+    try {
+      const client = DaemonClient.getInstance();
+      const config = JSON.parse(configStr);
+      const updated = await client.updateBackend(id, config);
+      Logger.info('Backend updated successfully');
+      console.log(JSON.stringify(updated, null, 2));
+    } catch (error) {
+      Logger.error('Failed to update backend', {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  });
+
+/**
+ * Additional Task commands
+ */
+taskCommand
+  .command('list')
+  .description('List all tasks')
+  .action(async () => {
+    try {
+      const client = DaemonClient.getInstance();
+      const tasks = await client.listTasks();
+      console.table(tasks);
+    } catch (error) {
+      Logger.error('Failed to list tasks', {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  });
+
+taskCommand
+  .command('get <id>')
+  .description('Get task details')
+  .action(async id => {
+    try {
+      const client = DaemonClient.getInstance();
+      const t = await client.getTask(id);
+      console.log(JSON.stringify(t, null, 2));
+    } catch (error) {
+      Logger.error('Failed to get task', {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  });
+
+taskCommand
+  .command('update <id> <update>')
+  .description('Update task details (JSON string)')
+  .action(async (id, updateStr) => {
+    try {
+      const client = DaemonClient.getInstance();
+      const update = JSON.parse(updateStr);
+      const updated = await client.updateTask(id, update);
+      Logger.info('Task updated successfully');
+      console.log(JSON.stringify(updated, null, 2));
+    } catch (error) {
+      Logger.error('Failed to update task', {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  });
+
+taskCommand
+  .command('pause <id>')
+  .description('Pause a task')
+  .action(async id => {
+    try {
+      const client = DaemonClient.getInstance();
+      await client.pauseTask(id);
+      Logger.info(`Task ${id} paused`);
+    } catch (error) {
+      Logger.error('Failed to pause task', {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  });
+
+taskCommand
+  .command('delete <id>')
+  .description('Delete a task')
+  .action(async id => {
+    try {
+      const client = DaemonClient.getInstance();
+      await client.deleteTask(id);
+      Logger.info(`Task ${id} deleted`);
+    } catch (error) {
+      Logger.error('Failed to delete task', {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  });
+
+const teamGroup = taskCommand.command('team').description('Manage task team');
+
+teamGroup
+  .command('get <taskId>')
+  .description('Get the team for a task')
+  .action(async taskId => {
+    try {
+      const client = DaemonClient.getInstance();
+      const t = await client.getTaskTeam(taskId);
+      console.log(JSON.stringify(t, null, 2));
+    } catch (error) {
+      Logger.error('Failed to get task team', {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  });
+
+teamGroup
+  .command('update <taskId> <update>')
+  .description('Update the team for a task (JSON string)')
+  .action(async (taskId, updateStr) => {
+    try {
+      const client = DaemonClient.getInstance();
+      const update = JSON.parse(updateStr);
+      const updated = await client.updateTaskTeam(taskId, update);
+      Logger.info('Task team updated successfully');
+      console.log(JSON.stringify(updated, null, 2));
+    } catch (error) {
+      Logger.error('Failed to update task team', {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  });
+
+/**
+ * Questions command
+ */
+program
+  .command('questions')
+  .description('List incoming questions and approval requests')
+  .action(async () => {
+    try {
+      const client = DaemonClient.getInstance();
+      const questions = await client.listQuestions();
+      if (questions.length === 0) {
+        Logger.info('No incoming questions or approval requests.');
+      } else {
+        console.table(questions);
+      }
+    } catch (error) {
+      Logger.error('Failed to list questions', {
         error: error instanceof Error ? error.message : String(error),
       });
     }

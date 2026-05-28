@@ -12,12 +12,7 @@
         "properties": {
           "type": {
             "type": "string",
-            "enum": [
-              "ollama",
-              "openai",
-              "anthropic",
-              "openai-compatible"
-            ]
+            "enum": ["ollama", "openai", "anthropic", "openai-compatible"]
           },
           "url": {
             "type": "string",
@@ -38,16 +33,11 @@
             "maximum": 9007199254740991
           }
         },
-        "required": [
-          "type",
-          "timeout"
-        ],
+        "required": ["type", "timeout"],
         "additionalProperties": false
       }
     }
   },
-  "required": [
-    "backends"
-  ],
+  "required": ["backends"],
   "additionalProperties": false
 }

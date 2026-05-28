@@ -43,6 +43,7 @@ async function startServer() {
 
   const server = http.createServer(async (req, res) => {
     const { method, url } = req;
+    const pathname = url || '';
 
     // Helper to send JSON responses
     const sendJSON = (status: number, data: any) => {
@@ -68,21 +69,88 @@ async function startServer() {
     };
 
     try {
-      if (method === 'GET' && url === '/status') {
+      if (method === 'GET' && pathname === '/status') {
         sendJSON(200, ceoAgent.getStatus());
-      } else if (method === 'POST' && url === '/task') {
+      } else if (method === 'POST' && pathname === '/task') {
         const body = await getBody();
         const taskId = await ceoAgent.submitTask(body.description);
         sendJSON(200, { taskId });
-      } else if (method === 'POST' && url === '/approve') {
+      } else if (method === 'POST' && pathname === '/approve') {
         const body = await getBody();
         await ceoAgent.approveTeam(body.teamId);
         sendJSON(200, { success: true });
-      } else if (method === 'POST' && url === '/reject') {
+      } else if (method === 'POST' && pathname === '/reject') {
         const body = await getBody();
         await ceoAgent.rejectTeam(body.teamId);
         sendJSON(200, { success: true });
-      } else if (method === 'POST' && url === '/stop') {
+      } else if (method === 'GET' && pathname === '/backends') {
+        sendJSON(200, ceoAgent.listBackends());
+      } else if (method === 'POST' && pathname === '/backends') {
+        const body = await getBody();
+        const { id, ...config } = body;
+        sendJSON(200, ceoAgent.addBackend(id, config));
+      } else if (method === 'GET' && pathname.startsWith('/backends/')) {
+        const id = pathname.split('/')[2];
+        if (!id) {
+          sendJSON(400, { error: 'Backend ID is required' });
+        } else {
+          sendJSON(200, ceoAgent.getBackend(id));
+        }
+      } else if (method === 'PATCH' && pathname.startsWith('/backends/')) {
+        const id = pathname.split('/')[2];
+        if (!id) {
+          sendJSON(400, { error: 'Backend ID is required' });
+        } else {
+          const body = await getBody();
+          sendJSON(200, ceoAgent.updateBackend(id, body));
+        }
+      } else if (method === 'GET' && pathname === '/tasks') {
+        sendJSON(200, ceoAgent.listTasks());
+      } else if (method === 'GET' && pathname.startsWith('/tasks/')) {
+        const parts = pathname.split('/');
+        const id = parts[2];
+        if (!id) {
+          sendJSON(400, { error: 'Task ID is required' });
+        } else if (parts.length === 4 && parts[3] === 'team') {
+          sendJSON(200, ceoAgent.getTaskTeam(id));
+        } else {
+          sendJSON(200, ceoAgent.getTask(id));
+        }
+      } else if (method === 'PATCH' && pathname.startsWith('/tasks/')) {
+        const parts = pathname.split('/');
+        const id = parts[2];
+        if (!id) {
+          sendJSON(400, { error: 'Task ID is required' });
+        } else {
+          const body = await getBody();
+          if (parts.length === 4 && parts[3] === 'team') {
+            sendJSON(200, ceoAgent.updateTaskTeam(id, body));
+          } else {
+            sendJSON(200, ceoAgent.updateTask(id, body));
+          }
+        }
+      } else if (
+        method === 'POST' &&
+        pathname.startsWith('/tasks/') &&
+        pathname.endsWith('/pause')
+      ) {
+        const id = pathname.split('/')[2];
+        if (!id) {
+          sendJSON(400, { error: 'Task ID is required' });
+        } else {
+          sendJSON(200, ceoAgent.pauseTask(id));
+        }
+      } else if (method === 'DELETE' && pathname.startsWith('/tasks/')) {
+        const id = pathname.split('/')[2];
+        if (!id) {
+          sendJSON(400, { error: 'Task ID is required' });
+        } else {
+          ceoAgent.deleteTask(id);
+          sendJSON(200, { success: true });
+        }
+      } else if (method === 'GET' && pathname === '/questions') {
+        sendJSON(200, await ceoAgent.listIncomingQuestions());
+      } else if (method === 'POST' && pathname === '/stop') {
         sendJSON(200, { message: 'Stopping daemon...' });
         Logger.info('Daemon: Stop requested');
 

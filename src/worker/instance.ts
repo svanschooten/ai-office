@@ -152,4 +152,20 @@ export class WorkerInstance {
   getPosition(): PositionConfig {
     return this.position;
   }
+
+  /**
+   * Check if worker is awaiting input
+   */
+  async isAwaitingInput(): Promise<boolean> {
+    const state = await this.db.getState(this.config.id);
+    return state?.awaitingInput || false;
+  }
+
+  /**
+   * Get the last question from worker
+   */
+  async getLastQuestion(): Promise<string | null> {
+    const state = await this.db.getState(this.config.id);
+    return state?.lastQuestion || null;
+  }
 }

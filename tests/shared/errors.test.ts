@@ -1,10 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { 
-  AIOfficeError, 
-  ConfigurationError, 
-  ValidationError, 
-  DatabaseError, 
-  BackendError 
+import {
+  AIOfficeError,
+  ConfigurationError,
+  ValidationError,
+  DatabaseError,
+  BackendError,
 } from '../../src/shared/errors';
 
 describe('Errors', () => {

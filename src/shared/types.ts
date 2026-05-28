@@ -95,6 +95,43 @@ export type TeamStatus =
 export type PhaseStatus = 'pending' | 'executing' | 'completed' | 'blocked';
 
 /**
+ * Represents the status of a task
+ */
+export type TaskStatus =
+  | 'analyzing'
+  | 'proposed'
+  | 'approved'
+  | 'executing'
+  | 'completed'
+  | 'paused'
+  | 'failed'
+  | 'deleted';
+
+/**
+ * Represents a task in the system
+ */
+export interface Task {
+  id: TaskId;
+  description: string;
+  status: TaskStatus;
+  teamId?: TeamId;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/**
+ * Represents an incoming question
+ */
+export interface Question {
+  id: string;
+  senderId: string;
+  senderName: string;
+  text: string;
+  taskId?: TaskId;
+  createdAt: string;
+}
+
+/**
  * Generic result type for operations that can succeed or fail
  */
 export type Result<T, E = Error> =

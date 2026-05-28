@@ -29,6 +29,12 @@ ai-office start
 # Assign your first task
 ai-office task create "Build a personal blog with markdown support"
 # The CEO will analyze, propose a team, and wait for your approval before starting the project
+
+# Check for questions or approval requests
+ai-office questions
+
+# List all tasks
+ai-office task list
 ```
 
 ## Core Workflow
@@ -41,6 +47,97 @@ ai-office task create "Build a personal blog with markdown support"
 6. **Plan Approval** → You review phases, dependencies, worker assignments
 7. **Execution** → Team works, CEO coordinates, workers ask questions when needed
 8. **Completion** → Team delivers, you review, workers rest or are terminated
+
+## CLI Reference
+
+The `ai-office` command provides several subcommands to manage the office, backends, and tasks.
+
+### General Commands
+- `ai-office start`: Starts the CEO agent daemon in the background.
+- `ai-office stop`: Stops the running CEO agent daemon.
+- `ai-office status`: Displays the current status of the office (active tasks, teams, and workers).
+- `ai-office welcome`: Shows a welcome message.
+
+### Task Management
+- `ai-office task create <description>`: Submits a new high-level task to the CEO.
+- `ai-office task list`: Lists all tasks and their current status.
+- `ai-office task get <id>`: Shows detailed information about a specific task in JSON format.
+- `ai-office task update <id> <json>`: Updates task properties (requires a JSON string).
+- `ai-office task pause <id>`: Pauses execution of a task.
+- `ai-office task delete <id>`: Removes a task from the system.
+
+### Team Management
+- `ai-office task team get <taskId>`: Shows the team assigned to a task.
+- `ai-office task team update <taskId> <json>`: Updates the team composition for an active task.
+- `ai-office approve <teamId>`: Approves a proposed team so execution can begin.
+- `ai-office reject <teamId>`: Rejects a proposed team.
+
+### Backend Management
+- `ai-office backend list`: Lists all configured LLM backends.
+- `ai-office backend add <id> --type <type> [--url <url>] [--api-key <key>]`: Adds a new backend. Supported types: `ollama`, `openai`, `anthropic`, `openai-compatible`.
+- `ai-office backend get <id>`: Shows backend configuration.
+- `ai-office backend update <id> <json>`: Updates backend configuration.
+
+### Inquiries & Models
+- `ai-office questions`: Lists all pending questions from workers or approval requests from the CEO.
+- `ai-office models list [-b <backendId>]`: Discovers and lists available models from your configured backends.
+
+## Configuration
+
+AI.Office stores its configuration in the `config/` directory (or `~/.ai-office/` if installed globally).
+
+### Global Config (`config.yaml`)
+This file controls the general behavior of the office:
+- `names_file`: Path to the file containing worker names.
+- `default_backend`: The backend used by default if not specified in a position.
+- `max_concurrent_teams`: Limit on how many projects can run at once.
+- `features`: Toggle requirements like `require_team_approval` or `require_plan_approval`.
+
+### Backends (`backends.yaml`)
+Defines the LLM providers available to the office. You can configure multiple backends (e.g., a local Ollama for coding and OpenAI for complex reasoning).
+- **Ollama**: Requires `url`.
+- **OpenAI/Anthropic**: Requires `api_key`.
+- **OpenAI-Compatible**: Requires `url` and `api_key`.
+
+### Name Pool (`names.txt`)
+A simple text file with one name per line. When the CEO hires a worker, it picks a name from this pool to give the agent a human-like identity. If the pool is exhausted, it uses a collision strategy (like adding a numerical suffix).
+
+## Positions & Workers
+
+### The Idea
+Positions are "job descriptions" for agents. They define what an agent is capable of, what tools they can use, and how they should behave. Workers are "employees" hired by the CEO to fill these positions for a specific task.
+
+### Basic Definition
+A position is defined in a YAML file in the `positions/` directory. Core fields include:
+- `id`: Unique identifier (e.g., `coder`).
+- `name`: Human-readable title (e.g., `Senior Developer`).
+- `system_prompt`: The core instructions for the LLM.
+- `tools`: List of allowed capabilities (e.g., `read_file`, `web_search`).
+
+### Customization Options & Limits
+You can highly customize positions:
+- **Variables**: Define placeholders in the `system_prompt` (e.g., `{{specialization}}`) that the CEO can fill when spawning a worker.
+- **Model Defaults**: Specify which backend and model this position should prefer.
+- **Workspace Limits**: Define which file extensions the worker can touch or the maximum size of their sandbox.
+- **Resource Limits**: Control token budgets and context window sizes.
+
+### Example: Custom Position
+Create a `positions/researcher.yaml`:
+```yaml
+id: researcher
+name: "Lead Researcher"
+system_prompt: |
+  You are an expert researcher. Your goal is to find accurate information 
+  about {{topic}} and summarize it.
+variables:
+  - name: topic
+    default: "general subjects"
+tools:
+  allowed:
+    - web_search
+    - read_file
+    - ask_user
+```
 
 ## Key Features
 

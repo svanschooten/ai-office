@@ -69,6 +69,90 @@ export class DaemonClient {
   }
 
   /**
+   * List all backends
+   */
+  async listBackends(): Promise<any[]> {
+    return this.request('GET', '/backends');
+  }
+
+  /**
+   * Add a new backend
+   */
+  async addBackend(id: string, config: any): Promise<any> {
+    return this.request('POST', '/backends', { id, ...config });
+  }
+
+  /**
+   * Get a backend by ID
+   */
+  async getBackend(id: string): Promise<any> {
+    return this.request('GET', `/backends/${id}`);
+  }
+
+  /**
+   * Update a backend
+   */
+  async updateBackend(id: string, update: any): Promise<any> {
+    return this.request('PATCH', `/backends/${id}`, update);
+  }
+
+  /**
+   * List all tasks
+   */
+  async listTasks(): Promise<any[]> {
+    return this.request('GET', '/tasks');
+  }
+
+  /**
+   * Get a task by ID
+   */
+  async getTask(id: TaskId): Promise<any> {
+    return this.request('GET', `/tasks/${id}`);
+  }
+
+  /**
+   * Update a task
+   */
+  async updateTask(id: TaskId, update: any): Promise<any> {
+    return this.request('PATCH', `/tasks/${id}`, update);
+  }
+
+  /**
+   * Pause a task
+   */
+  async pauseTask(id: TaskId): Promise<any> {
+    return this.request('POST', `/tasks/${id}/pause`);
+  }
+
+  /**
+   * Delete a task
+   */
+  async deleteTask(id: TaskId): Promise<{ success: boolean }> {
+    return this.request('DELETE', `/tasks/${id}`);
+  }
+
+  /**
+   * Get the team for a task
+   */
+  async getTaskTeam(taskId: TaskId): Promise<any> {
+    return this.request('GET', `/tasks/${taskId}/team`);
+  }
+
+  /**
+   * Update the team for a task
+   */
+  async updateTaskTeam(taskId: TaskId, update: any): Promise<any> {
+    return this.request('PATCH', `/tasks/${taskId}/team`, update);
+  }
+
+  /**
+   * List incoming questions
+   */
+  async listQuestions(): Promise<any[]> {
+    return this.request('GET', '/questions');
+  }
+
+  /**
    * Helper to make HTTP requests to the daemon
    */
   private request(method: string, path: string, body?: any): Promise<any> {
