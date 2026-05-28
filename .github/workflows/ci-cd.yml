@@ -59,6 +59,6 @@ jobs:
         if: github.event_name == 'pull_request'
         uses: thollander/actions-comment-pull-request@v3
         with:
-          filePath: fallow-report.md
+          file-path: fallow-report.md
           github-token: ${{ secrets.GITHUB_TOKEN }}
-          comment_tag: 'fallow-report-9c3e2c73-503f-4b59-9375-00f8d4209cca'
+          comment-tag: 'fallow-report-9c3e2c73-503f-4b59-9375-00f8d4209cca'
