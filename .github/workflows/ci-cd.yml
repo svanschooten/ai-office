@@ -36,7 +36,7 @@ jobs:
 
       - name: Fallow Code Analysis
         run: |
-          npx fallow health --score --format markdown > fallow-report.md
+          npx fallow --format markdown > fallow-report.md
           cat fallow-report.md >> $GITHUB_STEP_SUMMARY
 
       - name: Upload coverage

@@ -37,3 +37,6 @@ coverage/
 
 # Aider files
 .aider*
+
+# Fallow files
+.fallow
