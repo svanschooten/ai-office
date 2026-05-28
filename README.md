@@ -28,7 +28,7 @@ ai-office start
 
 # Assign your first task
 ai-office task create "Build a personal blog with markdown support"
-# The CEO will analyze, propose a team, and wait for your approval
+# The CEO will analyze, propose a team, and wait for your approval before starting the project
 ```
 
 ## Core Workflow
