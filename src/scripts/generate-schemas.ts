@@ -1,5 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
+import { Logger } from '../shared/logger';
 import {
   BackendsConfigSchema,
   PositionSchema,
@@ -27,13 +28,11 @@ for (const { name, schema } of schemas) {
     : null;
 
   if (!jsonSchema) {
-    console.error(
-      `Failed to generate JSON schema for ${name}: toJSONSchema method not found. Check Zod version.`
-    );
+    Logger.error(`Failed to generate JSON schema for ${name}: toJSONSchema method not found. Check Zod version.`);
     continue;
   }
 
   const filePath = path.join(SCHEMAS_DIR, `${name}.schema.json`);
   fs.writeFileSync(filePath, JSON.stringify(jsonSchema, null, 2));
-  console.log(`Generated ${filePath}`);
+  Logger.info(`Generated ${filePath}`);
 }
