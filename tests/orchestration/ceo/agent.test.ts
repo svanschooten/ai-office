@@ -2,6 +2,21 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { CEOAgent } from '../../../src/orchestration/ceo/agent';
 import { AIOfficeError } from '../../../src/shared/errors';
 import * as loader from '../../../src/data/config/loader';
+import { Agent } from '@mastra/core/agent';
+
+vi.mock('@mastra/core/agent', () => {
+  return {
+    Agent: class {
+      generate = vi.fn().mockResolvedValue({
+        object: {
+          subtasks: [{ id: '1', title: 'Test', description: 'Test', required_skills: [] }],
+          team_composition: [{ position_id: 'coder', count: 1, reason: 'Test' }],
+          complexity_estimate: 'low',
+        },
+      });
+    },
+  };
+});
 
 vi.mock('../../../src/data/config/loader', () => ({
   loadGlobalConfig: vi.fn(),
@@ -46,6 +61,14 @@ describe('CEOAgent', () => {
 
   beforeEach(() => {
     CEOAgent.resetInstance();
+    vi.mocked(loader.loadBackendsConfig).mockReturnValue({
+      backends: {
+        openai: {
+          type: 'openai',
+          api_key: 'test-key',
+        },
+      },
+    } as any);
     agent = CEOAgent.getInstance(mockCEOConfig as any, mockGlobalConfig as any);
   });
 
@@ -58,10 +81,10 @@ describe('CEOAgent', () => {
 
   it('should self-initialize with default configuration if none provided', () => {
     CEOAgent.resetInstance();
-    
+
     vi.mocked(loader.ensureCEOConfig).mockReturnValue(mockCEOConfig as any);
     vi.mocked(loader.loadGlobalConfig).mockReturnValue(mockGlobalConfig as any);
-    
+
     const newAgent = CEOAgent.getInstance();
     expect(newAgent).toBeDefined();
     expect(loader.ensureCEOConfig).toHaveBeenCalled();
@@ -95,7 +118,7 @@ describe('CEOAgent', () => {
     const taskId = await agent.submitTask('Build a website');
     expect(taskId).toBeDefined();
     expect(taskId).toMatch(/^task-/);
-    
+
     const status = agent.getStatus();
     expect(status.currentTaskId).toBe(taskId);
   });
@@ -106,19 +129,20 @@ describe('CEOAgent', () => {
 
   it('should approve a team', async () => {
     await agent.start();
-    const teamId = 'team-123';
+    const taskId = await agent.submitTask('Build a website');
+    const teamId = `team-${taskId}`;
     await agent.approveTeam(teamId);
-    
+
     const status = agent.getStatus();
     expect(status.managedTeamsCount).toBe(1);
   });
 
   it('should reject a team', async () => {
     await agent.start();
-    const teamId = 'team-123';
-    // Rejecting doesn't add to managedTeams, just logs for now
+    const taskId = await agent.submitTask('Build a website');
+    const teamId = `team-${taskId}`;
     await agent.rejectTeam(teamId);
-    
+
     const status = agent.getStatus();
     expect(status.managedTeamsCount).toBe(0);
   });

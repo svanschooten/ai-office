@@ -54,7 +54,10 @@ export class Logger {
    * @param message Log message
    * @param context Additional structured context
    */
-  public static debug(message: string, context?: Record<string, unknown>): void {
+  public static debug(
+    message: string,
+    context?: Record<string, unknown>
+  ): void {
     this.log('debug', message, context);
   }
 
@@ -63,7 +66,10 @@ export class Logger {
    * @param message Log message
    * @param context Additional structured context
    */
-  public static debugC(message: string, context?: Record<string, unknown>): void {
+  public static debugC(
+    message: string,
+    context?: Record<string, unknown>
+  ): void {
     this.log('debug', message, context, false);
   }
 
@@ -81,7 +87,10 @@ export class Logger {
    * @param message Log message
    * @param context Additional structured context
    */
-  public static infoC(message: string, context?: Record<string, unknown>): void {
+  public static infoC(
+    message: string,
+    context?: Record<string, unknown>
+  ): void {
     this.log('info', message, context, false);
   }
 
@@ -99,7 +108,10 @@ export class Logger {
    * @param message Log message
    * @param context Additional structured context
    */
-  public static warnC(message: string, context?: Record<string, unknown>): void {
+  public static warnC(
+    message: string,
+    context?: Record<string, unknown>
+  ): void {
     this.log('warn', message, context, false);
   }
 
@@ -108,7 +120,10 @@ export class Logger {
    * @param message Log message
    * @param context Additional structured context or error
    */
-  public static error(message: string, context?: Record<string, unknown>): void {
+  public static error(
+    message: string,
+    context?: Record<string, unknown>
+  ): void {
     this.log('error', message, context);
   }
 
@@ -117,7 +132,10 @@ export class Logger {
    * @param message Log message
    * @param context Additional structured context or error
    */
-  public static errorC(message: string, context?: Record<string, unknown>): void {
+  public static errorC(
+    message: string,
+    context?: Record<string, unknown>
+  ): void {
     this.log('error', message, context, false);
   }
 
@@ -157,7 +175,9 @@ export class Logger {
         `${chalk.gray(`[${timestamp}]`)} ${colorize(level.toUpperCase().padEnd(5))} ${message}${contextStr}`
       );
     }
-    return console.log(`[${timestamp}] ${level.toUpperCase().padEnd(5)} ${message}${contextStr}`);
+    return console.log(
+      `[${timestamp}] ${level.toUpperCase().padEnd(5)} ${message}${contextStr}`
+    );
   }
 
   /**

@@ -97,19 +97,25 @@ AI.Office is a TypeScript-based hierarchical multi-agent orchestration system bu
 
 ### 1. CLI Layer
 
-**Responsibility:** User interface, command parsing, output formatting
+**Responsibility:** User interface, command parsing, output formatting, and daemon management.
 
 **Key Components:**
 - `CommandRouter`: Parses CLI arguments using Commander.js
+- `DaemonClient`: Communicates with the background `DaemonServer` via HTTP
 - `StatusDisplay`: Renders worker states, team progress, and waiting questions
 - `TaskManager`: Handles task submission and approval workflows
 - `ConfigurationCommands`: Backend and position management
 
+**Architecture:**
+The CLI operates in a Client-Server model:
+- **CLI Client:** The short-lived script executed by the user. It translates commands into HTTP requests.
+- **Daemon Server:** A persistent background process that hosts the `CEOAgent`. It ensures state is maintained even when the CLI exits.
+
 **Data Flow:**
 ```
-User Input → CommandRouter → Orchestration Layer
-↓
-StatusDisplay ← Event Stream
+User Input → CommandRouter → DaemonClient → DaemonServer (CEOAgent)
+                                               ↓
+User Feedback ← StatusDisplay ← DaemonClient ← DaemonServer
 ```
 
 ### 2. Orchestration Layer

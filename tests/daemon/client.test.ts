@@ -1,0 +1,101 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { DaemonClient } from '../../src/daemon/client';
+import * as http from 'http';
+import { EventEmitter } from 'events';
+
+vi.mock('http');
+
+describe('DaemonClient', () => {
+  let client: DaemonClient;
+
+  beforeEach(() => {
+    client = DaemonClient.getInstance();
+    vi.clearAllMocks();
+  });
+
+  it('should be a singleton', () => {
+    const instance1 = DaemonClient.getInstance();
+    const instance2 = DaemonClient.getInstance();
+    expect(instance1).toBe(instance2);
+  });
+
+  it('should check if daemon is running', async () => {
+    const mockReq = new EventEmitter() as any;
+    mockReq.end = vi.fn();
+
+    vi.mocked(http.request).mockImplementation((options, callback) => {
+      const mockRes = new EventEmitter() as any;
+      mockRes.statusCode = 200;
+      setTimeout(() => {
+        callback!(mockRes);
+        mockRes.emit('data', JSON.stringify({ isActive: true }));
+        mockRes.emit('end');
+      }, 0);
+      return mockReq;
+    });
+
+    const isRunning = await client.isRunning();
+    expect(isRunning).toBe(true);
+    expect(http.request).toHaveBeenCalledWith(
+      expect.objectContaining({ path: '/status', method: 'GET' }),
+      expect.any(Function)
+    );
+  });
+
+  it('should return false if daemon is not running', async () => {
+    const mockReq = new EventEmitter() as any;
+    mockReq.end = vi.fn();
+
+    vi.mocked(http.request).mockImplementation(() => {
+      setTimeout(() => {
+        mockReq.emit('error', new Error('Connection refused'));
+      }, 0);
+      return mockReq;
+    });
+
+    const isRunning = await client.isRunning();
+    expect(isRunning).toBe(false);
+  });
+
+  it('should submit a task', async () => {
+    const mockReq = new EventEmitter() as any;
+    mockReq.end = vi.fn();
+    mockReq.write = vi.fn();
+
+    vi.mocked(http.request).mockImplementation((options, callback) => {
+      const mockRes = new EventEmitter() as any;
+      mockRes.statusCode = 200;
+      setTimeout(() => {
+        callback!(mockRes);
+        mockRes.emit('data', JSON.stringify({ taskId: 'task-123' }));
+        mockRes.emit('end');
+      }, 0);
+      return mockReq;
+    });
+
+    const result = await client.submitTask('test task');
+    expect(result.taskId).toBe('task-123');
+    expect(mockReq.write).toHaveBeenCalledWith(JSON.stringify({ description: 'test task' }));
+  });
+
+  it('should approve a team', async () => {
+    const mockReq = new EventEmitter() as any;
+    mockReq.end = vi.fn();
+    mockReq.write = vi.fn();
+
+    vi.mocked(http.request).mockImplementation((options, callback) => {
+      const mockRes = new EventEmitter() as any;
+      mockRes.statusCode = 200;
+      setTimeout(() => {
+        callback!(mockRes);
+        mockRes.emit('data', JSON.stringify({ success: true }));
+        mockRes.emit('end');
+      }, 0);
+      return mockReq;
+    });
+
+    const result = await client.approveTeam('team-123');
+    expect(result.success).toBe(true);
+    expect(mockReq.write).toHaveBeenCalledWith(JSON.stringify({ teamId: 'team-123' }));
+  });
+});

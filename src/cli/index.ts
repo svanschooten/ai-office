@@ -8,9 +8,11 @@
 
 import { Command } from 'commander';
 import chalk from 'chalk';
-import { CEOAgent } from '../orchestration/ceo/agent';
+import { DaemonClient } from '../daemon/client';
 import { getModelService } from '../orchestration/backends/service';
 import * as path from 'path';
+import * as fs from 'fs';
+import { spawn } from 'child_process';
 import packageInfo from '../../package.json';
 
 import { Logger } from '../shared/logger';
@@ -37,18 +39,72 @@ program
   .version(packageInfo.version);
 
 /**
- * Start command: Initializes and starts the CEO agent
+ * Start command: Initializes and starts the CEO agent daemon
  */
 program
   .command('start')
-  .description('Start the CEO agent')
+  .description('Start the CEO agent daemon')
   .action(async () => {
     try {
-      const ceoAgent = CEOAgent.getInstance();
-      if (ceoAgent.getStatus().isActive) return Logger.warn('CEO agent is already running');
+      const client = DaemonClient.getInstance();
+      if (await client.isRunning()) {
+        return Logger.warn('CEO agent daemon is already running');
+      }
 
-      await ceoAgent.start();
-      Logger.info('CEO agent is now running');
+      Logger.info('Starting CEO agent daemon...');
+
+      // Find the daemon script path
+      let daemonPath = path.join(__dirname, '..', 'daemon', 'server.js');
+      if (!fs.existsSync(daemonPath)) {
+        // Fallback for development mode (using tsx)
+        daemonPath = path.join(__dirname, '..', 'daemon', 'server.ts');
+      }
+
+      const isTS = daemonPath.endsWith('.ts');
+
+      // Ensure data directory exists
+      if (!fs.existsSync(path.join(getProjectRoot(), '.ai-office'))) {
+        fs.mkdirSync(path.join(getProjectRoot(), '.ai-office'), {
+          recursive: true,
+        });
+      }
+
+      const out = fs.openSync(
+        path.join(getProjectRoot(), '.ai-office', 'daemon.log'),
+        'a'
+      );
+      const err = fs.openSync(
+        path.join(getProjectRoot(), '.ai-office', 'daemon.log'),
+        'a'
+      );
+
+      const subprocess = spawn(
+        isTS ? 'npx' : 'node',
+        isTS ? ['tsx', daemonPath] : [daemonPath],
+        {
+          detached: true,
+          stdio: ['ignore', out, err],
+          cwd: getProjectRoot(),
+          shell: true, // Needed for npx on some systems
+        }
+      );
+
+      subprocess.unref();
+
+      // Wait a bit for the server to start
+      let retries = 5;
+      while (retries > 0) {
+        await new Promise(resolve => setTimeout(resolve, 1000));
+        if (await client.isRunning()) {
+          Logger.info('CEO agent daemon is now running');
+          return;
+        }
+        retries--;
+      }
+
+      Logger.error(
+        'Daemon started but could not verify status. Check .ai-office/daemon.log for details.'
+      );
     } catch (error) {
       Logger.error('Failed to start CEO agent', {
         error: error instanceof Error ? error.message : String(error),
@@ -57,18 +113,20 @@ program
   });
 
 /**
- * Stop command: Stops the CEO agent and cleans up resources
+ * Stop command: Stops the CEO agent daemon
  */
 program
   .command('stop')
-  .description('Stop the CEO agent')
+  .description('Stop the CEO agent daemon')
   .action(async () => {
     try {
-      const ceoAgent = CEOAgent.getInstance();
-      if (!ceoAgent.getStatus().isActive) return Logger.warn('CEO agent is not running');
+      const client = DaemonClient.getInstance();
+      if (!(await client.isRunning())) {
+        return Logger.warn('CEO agent daemon is not running');
+      }
 
-      await ceoAgent.stop();
-      Logger.info('CEO agent has been stopped');
+      const result = await client.stopDaemon();
+      Logger.info(result.message || 'CEO agent daemon has been stopped');
     } catch (error) {
       Logger.error('Failed to stop CEO agent', {
         error: error instanceof Error ? error.message : String(error),
@@ -82,11 +140,14 @@ program
 program
   .command('status')
   .description('Show office status')
-  .action(() => {
+  .action(async () => {
     try {
-      const ceoAgent = CEOAgent.getInstance();
-      const status = ceoAgent.getStatus();
-      if (!status.isActive) return Logger.warn('CEO agent is not running');
+      const client = DaemonClient.getInstance();
+      if (!(await client.isRunning())) {
+        return Logger.warn('CEO agent is not running');
+      }
+
+      const status = await client.getStatus();
 
       Logger.infoC(chalk.blue.bold('AI.Office Status'));
       Logger.infoC(chalk.gray('=================='));
@@ -96,7 +157,8 @@ program
       Logger.infoC(
         `Current Task: ${status.currentTaskId || chalk.gray('None')}`
       );
-      Logger.info(`Managed Teams: ${status.managedTeamsCount}`);
+      Logger.infoC(`Managed Teams: ${status.managedTeamsCount}`);
+      Logger.infoC(`Active Workers: ${status.activeWorkersCount}`);
     } catch (error) {
       Logger.error('Failed to get status', {
         error: error instanceof Error ? error.message : String(error),
@@ -117,10 +179,12 @@ taskCommand
   .description('Create a new task')
   .action(async (description: string) => {
     try {
-      const ceoAgent = CEOAgent.getInstance();
-      if (!ceoAgent.getStatus().isActive) return Logger.warn('CEO agent is not running. Please start it first');
+      const client = DaemonClient.getInstance();
+      if (!(await client.isRunning())) {
+        return Logger.warn('CEO agent is not running. Please start it first');
+      }
 
-      const taskId = await ceoAgent.submitTask(description);
+      const { taskId } = await client.submitTask(description);
       Logger.info(`Task created with ID: ${taskId}`);
       Logger.info('The CEO will analyze the task and propose a team.');
     } catch (error) {
@@ -138,10 +202,12 @@ program
   .description('Approve a team proposal')
   .action(async (teamId: string) => {
     try {
-      const ceoAgent = CEOAgent.getInstance();
-      if (!ceoAgent.getStatus().isActive) return Logger.warn('CEO agent is not running. Please start it first');
+      const client = DaemonClient.getInstance();
+      if (!(await client.isRunning())) {
+        return Logger.warn('CEO agent is not running. Please start it first');
+      }
 
-      await ceoAgent.approveTeam(teamId);
+      await client.approveTeam(teamId);
       Logger.info(`Team ${teamId} approved`);
     } catch (error) {
       Logger.error('Failed to approve team', {
@@ -158,10 +224,12 @@ program
   .description('Reject a team proposal')
   .action(async (teamId: string) => {
     try {
-      const ceoAgent = CEOAgent.getInstance();
-      if (!ceoAgent.getStatus().isActive) return Logger.warn('CEO agent is not running. Please start it first');
+      const client = DaemonClient.getInstance();
+      if (!(await client.isRunning())) {
+        return Logger.warn('CEO agent is not running. Please start it first');
+      }
 
-      await ceoAgent.rejectTeam(teamId);
+      await client.rejectTeam(teamId);
       Logger.info(`Team ${teamId} rejected`);
     } catch (error) {
       Logger.error('Failed to reject team', {

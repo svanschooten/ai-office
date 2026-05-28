@@ -662,3 +662,49 @@ Use Node.js's native `events.EventEmitter` as the foundation for the `EventBus`.
 - Native `emit` is synchronous; our `EventBus` wrapper adds async support to maintain existing API expectations.
 
 ---
+
+## ADR-014: Persistent Daemon for CLI State
+
+**Status:** Accepted  
+**Date:** 2026-05-28
+
+### Context
+
+The AI.Office CLI is a short-lived process. When a user runs `ai-office start`, the CEO agent is initialized in memory, but once the command finishes, the process exits and the agent's state is lost. Subsequent commands like `ai-office status` create new, uninitialized instances.
+
+### Decision
+
+Implement a persistent background daemon process that hosts the `CEOAgent`. The CLI will act as a client communicating with this daemon via a local HTTP server.
+
+### Rationale
+
+- **State Persistence:** The CEO agent can maintain its memory, active tasks, and team state across multiple CLI invocations.
+- **Background Execution:** Long-running tasks (like team analysis or worker management) can continue even when the user is not actively interacting with the CLI.
+- **Centralization:** A single daemon ensures only one CEO is running per office, preventing conflicts.
+- **Simplicity:** Using a local HTTP server provides a cross-platform way for the CLI to interact with the daemon.
+
+### Consequences
+
+**Positive:**
+- `ai-office status` accurately reflects the state of the running office.
+- Tasks can continue in the background.
+- Clear separation between the UI (CLI) and the business logic (CEO/Daemon).
+
+**Negative:**
+- Additional complexity (Client-Server communication).
+- Requires managing the lifecycle of the daemon process (start/stop).
+- Potential for port conflicts (defaulting to 5300).
+
+### Communication Protocol
+
+- **Protocol:** HTTP over localhost
+- **Default Port:** 5300
+- **Format:** JSON
+
+### Daemon Lifecycle
+
+- **Start:** `ai-office start` spawns the daemon process detached.
+- **Stop:** `ai-office stop` sends a request to the daemon to shut down gracefully.
+- **Auto-start:** Any command could potentially auto-start the daemon if it's not running (optional).
+
+---

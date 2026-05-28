@@ -68,7 +68,10 @@ export class EventBus {
    * @param type Event type to subscribe to
    * @param handler Function to call when event is published
    */
-  public subscribe<T = unknown>(type: EventType, handler: EventHandler<T>): void {
+  public subscribe<T = unknown>(
+    type: EventType,
+    handler: EventHandler<T>
+  ): void {
     this.emitter.on(type, handler);
   }
 
@@ -77,7 +80,10 @@ export class EventBus {
    * @param type Event type to unsubscribe from
    * @param handler Handler to remove
    */
-  public unsubscribe<T = unknown>(type: EventType, handler: EventHandler<T>): void {
+  public unsubscribe<T = unknown>(
+    type: EventType,
+    handler: EventHandler<T>
+  ): void {
     this.emitter.off(type, handler);
   }
 

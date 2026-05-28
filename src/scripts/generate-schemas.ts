@@ -28,7 +28,9 @@ for (const { name, schema } of schemas) {
     : null;
 
   if (!jsonSchema) {
-    Logger.error(`Failed to generate JSON schema for ${name}: toJSONSchema method not found. Check Zod version.`);
+    Logger.error(
+      `Failed to generate JSON schema for ${name}: toJSONSchema method not found. Check Zod version.`
+    );
     continue;
   }
 
