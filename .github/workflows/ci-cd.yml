@@ -61,3 +61,4 @@ jobs:
         with:
           file-path: fallow-report.md
           github-token: ${{ secrets.GITHUB_TOKEN }}
+          comment-tag: 'fallow-report'
