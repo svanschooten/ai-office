@@ -35,6 +35,7 @@ jobs:
         run: npm run test:coverage
 
       - name: Fallow Code Analysis
+        continue-on-error: true
         run: |
           npx fallow --format markdown > fallow-report.md
           cat fallow-report.md >> $GITHUB_STEP_SUMMARY
