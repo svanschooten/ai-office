@@ -16,7 +16,7 @@
 - [x] Create default `names.txt` with 100 common names
 - [x] Implement name allocator (sequential from file, then numerical postfixes)
 - [x] Create hardcoded CEO position template with partial system prompt customization
-- [x] Create sample position templates: `coder`, `designer`, `researcher`, `writer`, `tester`, `proofreader`, `analyst`, `architect`
+- [x] Create sample position templates: `coder`, `designer`, `researcher`, `writer`, `tester`, `proofreader`, `analyst`, `architect`, `hr`, `legal`, `math`, `physicist`
 - [x] Implement backend registry with support for: `ollama`, `openai`, `anthropic`, `openai-compatible` (Schemas and config files implemented)
 - [x] Add model discovery for each backend type (list available models)
 

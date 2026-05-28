@@ -254,6 +254,10 @@ These positions ship with AI.Office and cannot be deleted:
 | `proofreader` | Editing and grammar | file, web, ask |
 | `analyst` | Data analysis | file, code, web, ask |
 | `architect` | System design | file, web, ask |
+| `hr` | HR and recruitment | web, file, ask |
+| `legal` | Legal and compliance | web, file, ask |
+| `math` | Mathematics and modeling | code, web, file, ask |
+| `physicist` | Physics and simulations | code, web, file, ask |
 | `ceo` | **Special** - See below | All management tools |
 
 ---
