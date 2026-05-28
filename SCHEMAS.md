@@ -249,8 +249,11 @@ These positions ship with AI.Office and cannot be deleted:
 | `coder` | Software development | file, code, ask |
 | `designer` | UI/UX and graphics | file, image-gen, ask |
 | `researcher` | Information gathering | web, file, ask |
-| `writer` | Content creation | file, ask |
+| `writer` | Content creation | file, web, ask |
 | `tester` | QA and validation | file, code, ask |
+| `proofreader` | Editing and grammar | file, web, ask |
+| `analyst` | Data analysis | file, code, web, ask |
+| `architect` | System design | file, web, ask |
 | `ceo` | **Special** - See below | All management tools |
 
 ---
