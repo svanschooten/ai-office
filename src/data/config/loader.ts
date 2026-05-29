@@ -161,3 +161,31 @@ export function loadTeamConfig(filePath: string) {
 export function loadGlobalConfig(filePath: string) {
   return loadConfig(filePath, GlobalConfigSchema);
 }
+
+/**
+ * List all available position IDs and their basic info
+ * @param positionsDir Directory where position YAML files are stored
+ * @returns Array of position configurations
+ */
+export function listAvailablePositions(positionsDir: string) {
+  if (!fs.existsSync(positionsDir)) {
+    return [];
+  }
+
+  const files = fs.readdirSync(positionsDir);
+  const positions = [];
+
+  for (const file of files) {
+    if (file.endsWith('.yaml') && file !== 'ceo.yaml') {
+      try {
+        const position = loadPositionConfig(path.join(positionsDir, file));
+        positions.push(position);
+      } catch (error) {
+        // Skip invalid position files
+        continue;
+      }
+    }
+  }
+
+  return positions;
+}

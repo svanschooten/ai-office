@@ -39,6 +39,9 @@ vi.mock('../../../src/data/config/loader', () => ({
   loadPositionConfig: vi.fn(),
   loadWorkerConfig: vi.fn(),
   loadTeamConfig: vi.fn(),
+  listAvailablePositions: vi.fn().mockReturnValue([
+    { id: 'coder', name: 'Coder', description: 'Writes code' }
+  ]),
 }));
 
 describe('CEOWorker', () => {
@@ -85,6 +88,7 @@ describe('CEOWorker', () => {
     agent = CEOWorker.getInstance(
       mockCEOConfig as any,
       mockGlobalConfig as any,
+      undefined,
       ':memory:'
     );
   });

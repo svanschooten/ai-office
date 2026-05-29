@@ -32,6 +32,7 @@ import {
   loadGlobalConfig,
   ensureCEOConfig,
   loadBackendsConfig,
+  listAvailablePositions,
 } from '../../data/config/loader';
 import { WorkerInstance } from '../../worker/instance';
 import { WorkerSpawner } from '../../worker/spawner';
@@ -66,6 +67,7 @@ export class CEOWorker extends BaseAgent {
   private projects: Map<ProjectId, Project> = new Map();
   private config: CEOConfig;
   private globalConfig: GlobalConfig;
+  private positionsDir: string;
   private backendType: string | null = null;
   private spawner: WorkerSpawner;
 
@@ -77,6 +79,7 @@ export class CEOWorker extends BaseAgent {
   private constructor(
     config: CEOConfig,
     globalConfig: GlobalConfig,
+    positionsDir: string,
     dbPath?: string
   ) {
     const ceoDb = new CEODatabase(dbPath);
@@ -87,6 +90,7 @@ export class CEOWorker extends BaseAgent {
     });
     this.config = config;
     this.globalConfig = globalConfig;
+    this.positionsDir = positionsDir;
     this.ceoDb = ceoDb;
     this.spawner = new WorkerSpawner(globalConfig);
 
@@ -103,26 +107,29 @@ export class CEOWorker extends BaseAgent {
   public static getInstance(
     config?: CEOConfig,
     globalConfig?: GlobalConfig,
+    positionsDir?: string,
     dbPath?: string
   ): CEOWorker {
     if (!this.instance) {
+      const projectRoot = path.join(__dirname, '..', '..', '..');
+      const defaultPositionsDir = path.join(projectRoot, 'positions');
+      const actualPositionsDir = positionsDir || defaultPositionsDir;
+
       /**
        * If configuration is not provided, load from default paths
        */
       if (!config || !globalConfig) {
-        const projectRoot = path.join(__dirname, '..', '..', '..');
-        const positionsDir = path.join(projectRoot, 'positions');
         const globalConfigPath = path.join(
           projectRoot,
           'config',
           'config.yaml'
         );
 
-        config = config || ensureCEOConfig(positionsDir);
+        config = config || ensureCEOConfig(actualPositionsDir);
         globalConfig = globalConfig || loadGlobalConfig(globalConfigPath);
       }
 
-      this.instance = new CEOWorker(config, globalConfig, dbPath);
+      this.instance = new CEOWorker(config, globalConfig, actualPositionsDir, dbPath);
     }
     return this.instance;
   }
@@ -378,22 +385,65 @@ export class CEOWorker extends BaseAgent {
 
 
 
+  private async generateAnalysis(
+    prompt: string,
+    maxRetries: number = 3
+  ): Promise<ProjectAnalysis> {
+    let currentPrompt = prompt;
+    let attempts = 0;
+
+    const positionsInfo = this.getAvailablePositionsInfo();
+    const systemInstruction = `Available positions you can use for the team:\n${positionsInfo}\n\nPlease ensure the "position_id" in "team_composition" matches one of the available position IDs.`;
+
+    while (attempts < maxRetries) {
+      attempts++;
+      try {
+        const result = await this.mastraAgent!.generate(
+          `${systemInstruction}\n\n${currentPrompt}`,
+          {
+            structuredOutput: {
+              schema: ProjectAnalysisSchema,
+              jsonPromptInjection:
+                this.backendType === 'ollama' ||
+                this.backendType === 'openai-compatible',
+            },
+          }
+        );
+
+        const analysis = result.object as ProjectAnalysis;
+        const validation = this.validateTeamComposition(analysis);
+
+        if (validation.valid) {
+          return analysis;
+        }
+
+        Logger.warn(`Invalid team composition proposed (attempt ${attempts}):`, {
+          feedback: validation.feedback,
+        });
+
+        currentPrompt = `${prompt}\n\nYour previous proposal was invalid. Feedback: ${validation.feedback}. Please try again.`;
+      } catch (error) {
+        if (attempts >= maxRetries) {
+          throw error;
+        }
+        Logger.warn(`Error generating analysis (attempt ${attempts}):`, {
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+    }
+
+    throw new AIOfficeError(
+      'Failed to generate a valid project analysis after multiple attempts'
+    );
+  }
+
   private async handleAnalyzeProject(projectId: ProjectId): Promise<void> {
     this.currentProjectId = projectId;
     const project = this.projects.get(projectId);
     if (!project || !this.mastraAgent) return;
 
     try {
-      const result = await this.mastraAgent.generate(project.description, {
-        structuredOutput: {
-          schema: ProjectAnalysisSchema,
-          jsonPromptInjection:
-            this.backendType === 'ollama' ||
-            this.backendType === 'openai-compatible',
-        },
-      });
-
-      const analysis = result.object as ProjectAnalysis;
+      const analysis = await this.generateAnalysis(project.description);
 
       if (!project.name) {
         project.name = analysis.formal_name;
@@ -436,7 +486,11 @@ export class CEOWorker extends BaseAgent {
     try {
       // For re-evaluation, we might want to read the project.md file again if it exists
       let content = project.description;
-      const projectMdPath = path.join(project.rootDirectory, '.ai-office', 'project.md');
+      const projectMdPath = path.join(
+        project.rootDirectory,
+        '.ai-office',
+        'project.md'
+      );
       if (fs.existsSync(projectMdPath)) {
         content = fs.readFileSync(projectMdPath, 'utf8');
       }
@@ -451,16 +505,7 @@ ${content}
 \`\`\`
 `;
 
-      const result = await this.mastraAgent.generate(prompt, {
-        structuredOutput: {
-          schema: ProjectAnalysisSchema,
-          jsonPromptInjection:
-            this.backendType === 'ollama' ||
-            this.backendType === 'openai-compatible',
-        },
-      });
-
-      const analysis = result.object as ProjectAnalysis;
+      const analysis = await this.generateAnalysis(prompt);
 
       project.name = analysis.formal_name || project.name;
       project.details = analysis.details;
@@ -536,6 +581,50 @@ ${content}
     fs.writeFileSync(projectMdPath, content);
 
     return path.relative(process.cwd(), projectMdPath);
+  }
+
+  /**
+   * Get formatted information about available positions for the LLM
+   */
+  private getAvailablePositionsInfo(): string {
+    const positions = listAvailablePositions(this.positionsDir);
+    return positions
+      .map(p => {
+        const tools = p.tools?.allowed?.join(', ') || 'No special tools';
+        return `- ID: ${p.id}\n  Name: ${p.name}\n  Description: ${p.description || 'No description'}\n  Capabilities (Tools): ${tools}`;
+      })
+      .join('\n');
+  }
+
+  /**
+   * Validate the proposed team composition against available positions
+   */
+  private validateTeamComposition(analysis: ProjectAnalysis): {
+    valid: boolean;
+    feedback?: string;
+  } {
+    const availablePositions = listAvailablePositions(this.positionsDir);
+    const availableIds = availablePositions.map(p => p.id);
+    const errors: string[] = [];
+
+    for (const member of analysis.team_composition) {
+      if (!availableIds.includes(member.position_id)) {
+        errors.push(`Position ID "${member.position_id}" is not available.`);
+      }
+    }
+
+    if (errors.length > 0) {
+      return {
+        valid: false,
+        feedback: `The following errors were found in the team proposal:\n${errors.join(
+          '\n'
+        )}\n\nAvailable position IDs are: ${availableIds.join(
+          ', '
+        )}. Please only use available positions.`,
+      };
+    }
+
+    return { valid: true };
   }
 
   /**
