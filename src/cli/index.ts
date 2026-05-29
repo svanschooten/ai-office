@@ -216,9 +216,9 @@ const projectCommand = program.command('project').description('Manage projects')
  */
 projectCommand
   .command('create <description>')
-  .description('Create a new project')
-  .option('--name <name>', 'Name of the project')
-  .option('--dir <dir>', 'Root directory for the project (defaults to CWD)')
+  .description('Create a new project by providing a high-level description')
+  .option('--name <name>', 'Formal name of the project (CEO will generate one if not provided)')
+  .option('--dir <dir>', 'Root directory for the project (defaults to current directory)')
   .action(async (description: string, options) => {
     try {
       const client = DaemonClient.getInstance();
@@ -253,7 +253,7 @@ projectCommand
  */
 program
   .command('approve [teamId]')
-  .description('Approve a team proposal')
+  .description('Approve a team proposal suggested by the CEO. If teamId is omitted, it attempts to find a project in the current directory.')
   .action(async (teamId?: string) => {
     try {
       const client = DaemonClient.getInstance();
@@ -321,7 +321,7 @@ program
  */
 program
   .command('approve-plan [projectId]')
-  .description('Approve the execution plan for a project')
+  .description('Approve the proposed execution plan for a project. Workers will begin execution after approval.')
   .action(async (id?: string) => {
     try {
       const projectId = id || getProjectIdFromCwd();
@@ -364,13 +364,13 @@ backend
 
 backend
   .command('add <id>')
-  .description('Add a new backend')
+  .description('Add a new LLM backend configuration')
   .option(
     '--type <type>',
-    'Backend type (ollama, openai, anthropic, openai-compatible)'
+    'Provider type: ollama, openai, anthropic, or openai-compatible'
   )
-  .option('--url <url>', 'Backend URL')
-  .option('--api-key <key>', 'API key')
+  .option('--url <url>', 'Base URL for the API (required for ollama and openai-compatible)')
+  .option('--api-key <key>', 'API key for authentication (required for openai, anthropic, and openai-compatible)')
   .action(async (id, options) => {
     try {
       const client = DaemonClient.getInstance();
@@ -427,7 +427,7 @@ backend
  */
 projectCommand
   .command('list')
-  .description('List all projects')
+  .description('List all projects managed by the office and their current statuses')
   .action(async () => {
     try {
       const client = DaemonClient.getInstance();
@@ -442,7 +442,7 @@ projectCommand
 
 projectCommand
   .command('get [id]')
-  .description('Get project details')
+  .description('Get detailed information about a project. Defaults to the project in the current directory if ID is omitted.')
   .action(async (id?: string) => {
     try {
       const projectId = id || getProjectIdFromCwd();
@@ -491,7 +491,7 @@ projectCommand
 
 projectCommand
   .command('pause [id]')
-  .description('Pause a project')
+  .description('Pause project execution. All active workers for this project will be paused.')
   .action(async (id?: string) => {
     try {
       const projectId = id || getProjectIdFromCwd();
@@ -698,11 +698,23 @@ models
 // Add a welcome command
 program
   .command('welcome')
-  .description('Show welcome message')
+  .description('Show welcome message and system overview')
   .action(() => {
     Logger.infoC(chalk.blue.bold('Welcome to AI.Office!'));
     Logger.infoC(chalk.gray('A hierarchical multi-agent orchestration system'));
     Logger.infoC(chalk.green('Use --help to see available commands'));
+  });
+
+// Add completion command
+program
+  .command('completion')
+  .description('Generate shell completion script (Bash/Zsh)')
+  .action(() => {
+    console.log(`
+# AI.Office shell completion
+# To enable, add 'source <(ai-office completion)' to your .bashrc or .zshrc
+complete -W "start stop status project approve reject approve-plan backend inbox models welcome" ai-office
+    `);
   });
 
 // Parse command line arguments

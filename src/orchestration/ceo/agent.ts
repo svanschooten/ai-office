@@ -12,10 +12,11 @@ import {
   Project,
   InboxItem,
   AgentMessage,
+  AgentMessageType,
   MessagePriority,
 } from '../../shared/types';
 import { CEODatabase } from '../../data/database/ceo';
-import { MessageQueue } from '../../shared/message-queue';
+import { BaseAgent } from '../../shared/base-agent';
 import { Logger } from '../../shared/logger';
 import { z } from 'zod';
 import { createTool } from '@mastra/core/tools';
@@ -49,7 +50,7 @@ type GlobalConfig = z.infer<typeof GlobalConfigSchema>;
  * CEO Agent class
  * Implemented as a singleton to ensure only one CEO governs the office.
  */
-export class CEOWorker {
+export class CEOWorker extends BaseAgent {
   private static instance: CEOWorker | null = null;
   private isActive: boolean = false;
   private currentProjectId: ProjectId | null = null;
@@ -67,8 +68,6 @@ export class CEOWorker {
   private globalConfig: GlobalConfig;
   private backendType: string | null = null;
   private spawner: WorkerSpawner;
-  private messageQueue: MessageQueue;
-  private isGenerating: boolean = false;
 
   /**
    * Private constructor to enforce singleton pattern
@@ -80,15 +79,16 @@ export class CEOWorker {
     globalConfig: GlobalConfig,
     dbPath?: string
   ) {
+    const ceoDb = new CEODatabase(dbPath);
+    super({
+      enqueueMessage: msg => ceoDb.enqueueMessage(msg),
+      dequeueMessage: id => ceoDb.dequeueMessage(id),
+      getMessages: () => ceoDb.getMessages(),
+    });
     this.config = config;
     this.globalConfig = globalConfig;
-    this.ceoDb = new CEODatabase(dbPath);
+    this.ceoDb = ceoDb;
     this.spawner = new WorkerSpawner(globalConfig);
-    this.messageQueue = new MessageQueue({
-      enqueueMessage: msg => this.ceoDb.enqueueMessage(msg),
-      dequeueMessage: id => this.ceoDb.dequeueMessage(id),
-      getMessages: () => this.ceoDb.getMessages(),
-    });
 
     Logger.configure(globalConfig.logging);
   }
@@ -245,11 +245,20 @@ export class CEOWorker {
     });
   }
 
-  /**
-   * Get the CEO's message queue for status overview
-   */
-  public getMessageQueue(): AgentMessage[] {
-    return this.messageQueue.getAll();
+  protected shouldProcess(): boolean {
+    return this.isActive;
+  }
+
+  protected getAgentIdentifier(): string {
+    return 'CEO';
+  }
+
+  protected async handleMessage(message: AgentMessage): Promise<void> {
+    if (message.type === AgentMessageType.ANALYZE_PROJECT || message.type === 'ANALYZE_PROJECT') {
+      await this.handleAnalyzeProject(message.payload.projectId);
+    } else if (message.type === AgentMessageType.REEVALUATE_PROJECT || message.type === 'REEVALUATE_PROJECT') {
+      await this.handleReEvaluateProject(message.payload.projectId);
+    }
   }
 
   /**
@@ -264,7 +273,7 @@ export class CEOWorker {
         messages: z.array(z.any()),
       }),
       execute: async () => {
-        return { messages: this.messageQueue.getAll() };
+        return { messages: this.getMessageQueue() };
       },
     });
   }
@@ -325,57 +334,10 @@ export class CEOWorker {
   }
 
   /**
-   * Submit a project to the CEO for analysis and execution
-   * @param params Project parameters
-   * @returns Project ID and document URL
+   * Add a project to the CEO's tracked projects
    */
-  async submitProject(params: {
-    description: string;
-    name?: string | undefined;
-    rootDirectory: string;
-  }): Promise<{ projectId: ProjectId; projectUrl: string }> {
-    const { description, name, rootDirectory } = params;
-
-    if (!this.isActive) {
-      throw new AIOfficeError('CEO agent is not running');
-    }
-
-    const projectId = `project-${Date.now()}-${Math.random().toString(36).substring(2, 11)}`;
-
-    const project: Project = {
-      id: projectId,
-      name,
-      description,
-      rootDirectory,
-      status: 'analyzing',
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    };
-    this.projects.set(projectId, project);
-    await this.persistProject(projectId);
-
-    const projectUrl = await this.createInitialProjectDocument(project);
-
-    Logger.info('Project submitted, enqueued for analysis', {
-      projectId,
-      description,
-      name,
-      rootDirectory,
-    });
-
-    await this.messageQueue.enqueue({
-      id: `msg-${Date.now()}-${Math.random().toString(36).substring(2, 5)}`,
-      type: 'ANALYZE_PROJECT',
-      sender: 'user',
-      payload: { projectId },
-      priority: MessagePriority.HIGH,
-      createdAt: new Date().toISOString(),
-    });
-
-    // Trigger processing (non-blocking)
-    this.processQueue();
-
-    return { projectId, projectUrl };
+  public addProject(project: Project): void {
+    this.projects.set(project.id, project);
   }
 
   /**
@@ -404,94 +366,17 @@ export class CEOWorker {
     project.updatedAt = new Date().toISOString();
     await this.persistProject(projectId);
 
-    Logger.info('Project re-evaluation requested, enqueued', { projectId });
-
-    await this.messageQueue.enqueue({
+    await this.enqueueMessage({
       id: `msg-${Date.now()}-${Math.random().toString(36).substring(2, 5)}`,
-      type: 'REEVALUATE_PROJECT',
+      type: AgentMessageType.REEVALUATE_PROJECT,
       sender: 'user',
       payload: { projectId },
       priority: MessagePriority.HIGH,
       createdAt: new Date().toISOString(),
     });
-
-    // Trigger processing (non-blocking)
-    this.processQueue();
   }
 
-  /**
-   * Create an initial project.md document while analysis is pending
-   */
-  private async createInitialProjectDocument(project: Project): Promise<string> {
-    const aiOfficeDir = path.join(project.rootDirectory, '.ai-office');
-    if (!fs.existsSync(aiOfficeDir)) {
-      fs.mkdirSync(aiOfficeDir, { recursive: true });
-    }
 
-    const projectMdPath = path.join(aiOfficeDir, 'project.md');
-
-    let content = `# Project: ${project.name || 'Analyzing...'}\n`;
-    content += `ID: ${project.id}\n`;
-    content += `Status: ${project.status}\n\n`;
-
-    content += `## Description\n${project.description}\n\n`;
-    content += `*Analysis in progress...*\n`;
-
-    fs.writeFileSync(projectMdPath, content);
-
-    return path.relative(process.cwd(), projectMdPath);
-  }
-
-  /**
-   * Wait for the message queue to be processed
-   * Useful for tests or synchronization
-   */
-  public async waitForQueue(): Promise<void> {
-    // Wait for at least one tick to let the queue start processing if it just got something
-    await new Promise(resolve => setTimeout(resolve, 0));
-    while (this.isGenerating || !this.messageQueue.isEmpty()) {
-      await new Promise(resolve => setTimeout(resolve, 50));
-    }
-  }
-
-  /**
-   * Background process to handle message queue
-   */
-  private async processQueue(): Promise<void> {
-    if (this.isGenerating || this.messageQueue.isEmpty() || !this.isActive) {
-      return;
-    }
-
-    this.isGenerating = true;
-
-    try {
-      const message = await this.messageQueue.peek();
-      if (!message) return;
-
-      Logger.debug('CEO processing message', { type: message.type, id: message.id });
-
-      if (message.type === 'ANALYZE_PROJECT') {
-        await this.handleAnalyzeProject(message.payload.projectId);
-      } else if (message.type === 'REEVALUATE_PROJECT') {
-        await this.handleReEvaluateProject(message.payload.projectId);
-      }
-
-      // Remove from queue after successful processing
-      await this.messageQueue.dequeue();
-    } catch (error) {
-      Logger.error('Error processing CEO message', {
-        error: error instanceof Error ? error.message : String(error),
-      });
-      // Dequeue to avoid infinite loops on bad messages
-      await this.messageQueue.dequeue();
-    } finally {
-      this.isGenerating = false;
-      // Continue processing if there are more messages
-      if (!this.messageQueue.isEmpty()) {
-        setTimeout(() => this.processQueue(), 100);
-      }
-    }
-  }
 
   private async handleAnalyzeProject(projectId: ProjectId): Promise<void> {
     this.currentProjectId = projectId;

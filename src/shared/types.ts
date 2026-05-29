@@ -120,11 +120,20 @@ export enum MessagePriority {
 }
 
 /**
+ * Types of messages that can be handled by agents
+ */
+export enum AgentMessageType {
+  ANALYZE_PROJECT = 'ANALYZE_PROJECT',
+  REEVALUATE_PROJECT = 'REEVALUATE_PROJECT',
+  EXECUTE_TASK = 'EXECUTE_TASK',
+}
+
+/**
  * Represents a message in an agent's internal queue
  */
 export interface AgentMessage<T = any> {
   id: string;
-  type: string;
+  type: AgentMessageType | string;
   sender: string;
   payload: T;
   priority: number;

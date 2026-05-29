@@ -2,8 +2,8 @@ import { z } from 'zod';
 import { WorkerSchema, PositionSchema } from '../data/config/schemas';
 import { WorkerDatabase } from '../data/database/connection';
 import {EventBus, OfficeEvent} from '../shared/event-bus';
-import { WorkerStatus, AgentMessage, MessagePriority } from '../shared/types';
-import { MessageQueue } from '../shared/message-queue';
+import { WorkerStatus, AgentMessage, AgentMessageType, MessagePriority } from '../shared/types';
+import { BaseAgent } from '../shared/base-agent';
 import { Logger } from '../shared/logger';
 
 /**
@@ -22,13 +22,11 @@ type PositionConfig = z.infer<typeof PositionSchema>;
  * Represents a spawned worker agent with its own database,
  * position configuration, and connection to the event bus.
  */
-export class WorkerInstance {
+export class WorkerInstance extends BaseAgent {
   private config: WorkerConfig;
   private position: PositionConfig;
   private db: WorkerDatabase;
   private eventBus: EventBus;
-  private messageQueue: MessageQueue;
-  private isGenerating: boolean = false;
 
   /**
    * Create a new worker instance
@@ -43,21 +41,21 @@ export class WorkerInstance {
     db: WorkerDatabase,
     eventBus: EventBus
   ) {
+    super({
+      enqueueMessage: msg => db.enqueueMessage(msg),
+      dequeueMessage: id => db.dequeueMessage(id),
+      getMessages: () => db.getMessages(),
+    });
     this.config = config;
     this.position = position;
     this.db = db;
     this.eventBus = eventBus;
-    this.messageQueue = new MessageQueue({
-      enqueueMessage: msg => this.db.enqueueMessage(msg),
-      dequeueMessage: id => this.db.dequeueMessage(id),
-      getMessages: () => this.db.getMessages(),
-    });
   }
 
   /**
    * Initialize the worker instance
    */
-  async initialize(): Promise<void> {
+  override async initialize(): Promise<void> {
     /**
      * Initialize database schema
      */
@@ -114,6 +112,21 @@ export class WorkerInstance {
     });
   }
 
+  protected shouldProcess(): boolean {
+    return this.config.status !== 'terminated';
+  }
+
+  protected getAgentIdentifier(): string {
+    return `Worker ${this.config.name}`;
+  }
+
+  protected async handleMessage(message: AgentMessage): Promise<void> {
+    // TODO: Implement actual LLM task execution here
+    // For now, we just simulate processing
+    Logger.info(`Worker ${this.config.name} is executing task: ${message.type}`);
+    await new Promise(resolve => setTimeout(resolve, 1000));
+  }
+
   /**
    * Handle an assigned project
    */
@@ -123,71 +136,16 @@ export class WorkerInstance {
       project: event.payload,
     });
 
-    await this.messageQueue.enqueue({
+    await this.enqueueMessage({
       id: `msg-${Date.now()}-${Math.random().toString(36).substring(2, 5)}`,
-      type: 'EXECUTE_TASK',
+      type: AgentMessageType.EXECUTE_TASK,
       sender: event.sender ?? 'ceo',
       payload: event.payload,
       priority: event.payload?.priority ?? MessagePriority.NORMAL,
       createdAt: new Date().toISOString(),
     });
-
-    this.processQueue();
   }
 
-  /**
-   * Wait for the message queue to be processed
-   */
-  public async waitForQueue(): Promise<void> {
-    await new Promise(resolve => setTimeout(resolve, 0));
-    while (this.isGenerating || !this.messageQueue.isEmpty()) {
-      await new Promise(resolve => setTimeout(resolve, 50));
-    }
-  }
-
-  /**
-   * Background process to handle message queue
-   */
-  private async processQueue(): Promise<void> {
-    if (this.isGenerating || this.messageQueue.isEmpty() || this.config.status === 'terminated') {
-      return;
-    }
-
-    this.isGenerating = true;
-
-    try {
-      const message = await this.messageQueue.peek();
-      if (!message) return;
-
-      Logger.debug(`Worker ${this.config.name} processing message`, { type: message.type, id: message.id });
-
-      // TODO: Implement actual LLM task execution here
-      // For now, we just simulate processing
-      Logger.info(`Worker ${this.config.name} is executing task: ${message.type}`);
-      await new Promise(resolve => setTimeout(resolve, 1000));
-
-      // Remove from queue after successful processing
-      await this.messageQueue.dequeue();
-    } catch (error) {
-      Logger.error(`Error processing worker message`, {
-        workerId: this.config.id,
-        error: error instanceof Error ? error.message : String(error),
-      });
-      await this.messageQueue.dequeue();
-    } finally {
-      this.isGenerating = false;
-      if (!this.messageQueue.isEmpty()) {
-        setTimeout(() => this.processQueue(), 100);
-      }
-    }
-  }
-
-  /**
-   * Get the worker's message queue for status overview
-   */
-  public getMessageQueue(): AgentMessage[] {
-    return this.messageQueue.getAll();
-  }
 
   /**
    * Terminate the worker

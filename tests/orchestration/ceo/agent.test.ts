@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { CEOWorker } from '../../../src/orchestration/ceo/agent';
 import { AIOfficeError } from '../../../src/shared/errors';
+import { AgentMessageType, MessagePriority } from '../../../src/shared/types';
 import * as loader from '../../../src/data/config/loader';
 import { Agent } from '@mastra/core/agent';
 
@@ -88,6 +89,30 @@ describe('CEOWorker', () => {
     );
   });
 
+  async function simulateSubmitProject(
+    description: string = 'Build a website',
+    rootDirectory: string = process.cwd()
+  ) {
+    const projectId = `project-${Date.now()}`;
+    agent.addProject({
+      id: projectId,
+      description,
+      rootDirectory,
+      status: 'analyzing',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    });
+    await agent.enqueueMessage({
+      id: `msg-${Date.now()}`,
+      type: AgentMessageType.ANALYZE_PROJECT,
+      sender: 'SYSTEM',
+      payload: { projectId },
+      priority: MessagePriority.HIGH,
+      createdAt: new Date().toISOString(),
+    });
+    return { projectId };
+  }
+
   it('should initialize correctly', () => {
     const status = agent.getStatus();
     expect(status.isActive).toBe(false);
@@ -131,10 +156,7 @@ describe('CEOWorker', () => {
 
   it('should submit a project', async () => {
     await agent.start();
-    const { projectId } = await agent.submitProject({
-      description: 'Build a website',
-      rootDirectory: process.cwd(),
-    });
+    const { projectId } = await simulateSubmitProject();
     await agent.waitForQueue();
     expect(projectId).toBeDefined();
     expect(projectId).toMatch(/^project-/);
@@ -144,20 +166,17 @@ describe('CEOWorker', () => {
   });
 
   it('should throw error if submitting project when not active', async () => {
+    // Note: CEOWorker doesn't have submitProject anymore, it's in Daemon.
+    // We test that enqueueMessage still works or simply skip/remove this if it's purely a Daemon responsibility.
+    // However, CEOWorker.reEvaluateProject still has this check.
     await expect(
-      agent.submitProject({
-        description: 'Build a website',
-        rootDirectory: process.cwd(),
-      })
+      agent.reEvaluateProject('test')
     ).rejects.toThrow(AIOfficeError);
   });
 
   it('should approve a team', async () => {
     await agent.start();
-    const { projectId } = await agent.submitProject({
-      description: 'Build a website',
-      rootDirectory: process.cwd(),
-    });
+    const { projectId } = await simulateSubmitProject();
     await agent.waitForQueue();
     const teamId = `team-${projectId}`;
     await agent.approveTeam(teamId);
@@ -168,10 +187,7 @@ describe('CEOWorker', () => {
 
   it('should reject a team', async () => {
     await agent.start();
-    const { projectId } = await agent.submitProject({
-      description: 'Build a website',
-      rootDirectory: process.cwd(),
-    });
+    const { projectId } = await simulateSubmitProject();
     await agent.waitForQueue();
     const teamId = `team-${projectId}`;
     await agent.rejectTeam(teamId);
@@ -182,10 +198,7 @@ describe('CEOWorker', () => {
 
   it('should list and manage projects', async () => {
     await agent.start();
-    const { projectId } = await agent.submitProject({
-      description: 'Build a website',
-      rootDirectory: process.cwd(),
-    });
+    const { projectId } = await simulateSubmitProject();
 
     const projects = agent.listProjects();
     expect(projects).toHaveLength(1);
@@ -207,10 +220,7 @@ describe('CEOWorker', () => {
 
   it('should manage project teams', async () => {
     await agent.start();
-    const { projectId } = await agent.submitProject({
-      description: 'Build a website',
-      rootDirectory: process.cwd(),
-    });
+    const { projectId } = await simulateSubmitProject();
     await agent.waitForQueue();
 
     const team = agent.getProjectTeam(projectId);
@@ -225,10 +235,7 @@ describe('CEOWorker', () => {
     await agent.start();
 
     // 1. Submit a project to create a pending analysis and team proposal
-    const { projectId } = await agent.submitProject({
-      description: 'Build a website',
-      rootDirectory: process.cwd(),
-    });
+    const { projectId } = await simulateSubmitProject();
     await agent.waitForQueue();
 
     const questions = await agent.listInbox();
@@ -245,10 +252,7 @@ describe('CEOWorker', () => {
     await agent.start();
 
     // 1. Submit a project
-    const { projectId } = await agent.submitProject({
-      description: 'Test project',
-      rootDirectory: process.cwd(),
-    });
+    const { projectId } = await simulateSubmitProject('Test project');
 
     // 2. Stop the agent (this persists the project with 'analyzing' status)
     await agent.stop();
@@ -285,10 +289,7 @@ describe('CEOWorker', () => {
     await agent.start();
 
     // 1. Submit a project and move it to executing
-    const { projectId } = await agent.submitProject({
-      description: 'Test project',
-      rootDirectory: process.cwd(),
-    });
+    const { projectId } = await simulateSubmitProject('Test project');
 
     const project = agent.getProject(projectId);
     if (project) {

@@ -1,4 +1,3 @@
-import * as http from 'http';
 import * as fs from 'fs';
 import * as path from 'path';
 import { CEOWorker } from '../orchestration/ceo/agent';
@@ -6,14 +5,16 @@ import { Logger } from '../shared/logger';
 import { loadGlobalConfig } from '../data/config/loader';
 import { Office } from '../orchestration/office';
 import { getAIOfficeHome, resolvePath } from '../shared/paths';
+import { HttpServer, DaemonInterface } from './http-server';
+import { Project, ProjectId, AgentMessageType, MessagePriority } from '../shared/types';
 
-export class Daemon {
-  private server: http.Server;
+export class Daemon implements DaemonInterface {
   private office: Office;
   private ceoWorker: CEOWorker;
   private port: number;
   private pidFile: string;
   private projectRoot: string;
+  private apiServer: HttpServer | null = null;
 
   constructor() {
     this.projectRoot = path.join(__dirname, '..', '..');
@@ -29,8 +30,6 @@ export class Daemon {
 
     this.office = new Office(this.projectRoot);
     this.ceoWorker = CEOWorker.getInstance(undefined, globalConfig);
-
-    this.server = http.createServer(this.handleRequest.bind(this));
   }
 
   /**
@@ -55,9 +54,14 @@ export class Daemon {
       process.exit(1);
     }
 
-    this.server.listen(this.port, () => {
-      Logger.info(`Daemon: Server listening on port ${this.port}`);
-    });
+    // Start API Server
+    this.apiServer = new HttpServer(
+      this,
+      this.office,
+      this.ceoWorker,
+      this.port
+    );
+    this.apiServer.listen();
 
     // Handle termination
     process.on('SIGTERM', async () => {
@@ -73,15 +77,91 @@ export class Daemon {
   /**
    * Stop the daemon
    */
-  public async stop() {
+  public async stop(): Promise<void> {
     Logger.info('Daemon: Stopping...');
+    if (this.apiServer) {
+      this.apiServer.close();
+    }
     if (this.ceoWorker.getStatus().isActive) {
       await this.ceoWorker.stop();
     }
-    this.server.close();
     this.cleanup();
     Logger.info('Daemon: Stopped');
     process.exit(0);
+  }
+
+  /**
+   * Submit a project to the office
+   */
+  public async submitProject(params: {
+    description: string;
+    name?: string;
+    rootDirectory: string;
+  }): Promise<{ projectId: ProjectId; projectUrl: string }> {
+    const { description, name, rootDirectory } = params;
+
+    if (!this.ceoWorker.getStatus().isActive) {
+      throw new Error('CEO agent is not running');
+    }
+
+    const projectId = `project-${Date.now()}-${Math.random().toString(36).substring(2, 11)}`;
+
+    const project: Project = {
+      id: projectId,
+      name,
+      description,
+      rootDirectory,
+      status: 'analyzing',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+
+    // Add to office state
+    this.office.addProject(project);
+
+    // Also add to CEO's projects (for now, until we refactor further)
+    this.ceoWorker.addProject(project);
+
+    // Create the initial project.md
+    const projectUrl = await this.createInitialProjectDocument(project);
+
+    // Queue analysis in CEO
+    await this.ceoWorker.enqueueMessage({
+      id: `msg-${Date.now()}-${Math.random().toString(36).substring(2, 5)}`,
+      type: AgentMessageType.ANALYZE_PROJECT,
+      sender: 'SYSTEM',
+      payload: { projectId },
+      priority: MessagePriority.HIGH,
+      createdAt: new Date().toISOString(),
+    });
+
+    return {
+      projectId,
+      projectUrl,
+    };
+  }
+
+  /**
+   * Create an initial project.md document while analysis is pending
+   */
+  private async createInitialProjectDocument(project: Project): Promise<string> {
+    const aiOfficeDir = path.join(project.rootDirectory, '.ai-office');
+    if (!fs.existsSync(aiOfficeDir)) {
+      fs.mkdirSync(aiOfficeDir, { recursive: true });
+    }
+
+    const projectMdPath = path.join(aiOfficeDir, 'project.md');
+
+    let content = `# Project: ${project.name || 'Analyzing...'}\n`;
+    content += `ID: ${project.id}\n`;
+    content += `Status: ${project.status}\n\n`;
+
+    content += `## Description\n${project.description}\n\n`;
+    content += `*Analysis in progress...*\n`;
+
+    fs.writeFileSync(projectMdPath, content);
+
+    return path.relative(process.cwd(), projectMdPath);
   }
 
   private checkPID() {
@@ -135,233 +215,4 @@ export class Daemon {
     }
   }
 
-  private async handleRequest(
-    req: http.IncomingMessage,
-    res: http.ServerResponse
-  ) {
-    const { method, url } = req;
-    const pathname = url ?? '';
-
-    const sendJSON = (status: number, data: unknown) => {
-      res.writeHead(status, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify(data));
-    };
-
-    const getBody = (): Promise<Record<string, unknown>> => {
-      return new Promise((resolve, reject) => {
-        let body = '';
-        req.on('data', chunk => {
-          body += chunk.toString();
-        });
-        req.on('end', () => {
-          try {
-            resolve(JSON.parse(body || '{}'));
-          } catch (e) {
-            reject(e);
-          }
-        });
-      });
-    };
-
-    try {
-      // Status
-      if (method === 'GET' && pathname === '/status') {
-        const status = this.ceoWorker.getStatus();
-        // Enrich status with Office data if needed
-        sendJSON(200, status);
-      }
-      // Queues
-      else if (method === 'GET' && pathname === '/ceo/queue') {
-        sendJSON(200, this.ceoWorker.getMessageQueue());
-      } else if (method === 'GET' && pathname.startsWith('/workers/')) {
-        const parts = pathname.split('/');
-        const id = parts[2];
-        const subAction = parts[3];
-
-        if (!id) {
-          sendJSON(400, { error: 'Worker ID required' });
-          return;
-        }
-
-        const worker = this.ceoWorker.getActiveWorkers().get(id);
-        if (!worker) {
-          sendJSON(404, { error: 'Worker not found' });
-          return;
-        }
-
-        if (subAction === 'queue') {
-          sendJSON(200, worker.getMessageQueue());
-        } else {
-          sendJSON(200, worker.getConfig());
-        }
-      }
-      // Stop
-      else if (method === 'POST' && pathname === '/stop') {
-        Logger.info('Daemon: Received stop request via HTTP');
-        sendJSON(200, { message: 'Stopping daemon...' });
-        // Give it a small delay to ensure response is sent
-        setTimeout(() => this.stop(), 100);
-      }
-      // Projects
-      else if (method === 'POST' && pathname === '/project') {
-        const body = await getBody();
-        if (typeof body.description !== 'string') {
-          sendJSON(400, { error: 'Description must be a string' });
-          return;
-        }
-        const result = await this.ceoWorker.submitProject({
-          description: body.description,
-          name: body.name as string | undefined,
-          rootDirectory: body.rootDirectory as string,
-        });
-        sendJSON(200, result);
-      } else if (method === 'POST' && pathname === '/approve') {
-        const body = await getBody();
-        if (typeof body.teamId !== 'string') {
-          sendJSON(400, { error: 'Team ID must be a string' });
-          return;
-        }
-        await this.ceoWorker.approveTeam(body.teamId);
-        sendJSON(200, { success: true });
-      } else if (method === 'POST' && pathname === '/reject') {
-        const body = await getBody();
-        if (typeof body.teamId !== 'string') {
-          sendJSON(400, { error: 'Team ID must be a string' });
-          return;
-        }
-        await this.ceoWorker.rejectTeam(body.teamId);
-        sendJSON(200, { success: true });
-      } else if (method === 'GET' && pathname === '/projects') {
-        sendJSON(200, this.ceoWorker.listProjects());
-      } else if (method === 'GET' && pathname.startsWith('/projects/')) {
-        const parts = pathname.split('/');
-        const id = parts[2];
-        const subAction = parts[3];
-
-        if (id === undefined || id === '') {
-          sendJSON(400, { error: 'Project ID required' });
-          return;
-        }
-
-        if (subAction === 'team') {
-          sendJSON(200, this.ceoWorker.getProjectTeam(id));
-        } else {
-          sendJSON(200, this.ceoWorker.getProject(id));
-        }
-      } else if (method === 'PATCH' && pathname.startsWith('/projects/')) {
-        const parts = pathname.split('/');
-        const id = parts[2];
-        const subAction = parts[3];
-        const body = await getBody();
-
-        if (id === undefined || id === '') {
-          sendJSON(400, { error: 'Project ID required' });
-          return;
-        }
-
-        if (subAction === 'team') {
-          sendJSON(200, this.ceoWorker.updateProjectTeam(id, body));
-        } else {
-          sendJSON(200, this.ceoWorker.updateProject(id, body));
-        }
-      } else if (
-        method === 'POST' &&
-        pathname.startsWith('/projects/') &&
-        pathname.endsWith('/pause')
-      ) {
-        const id = pathname.split('/')[2];
-        if (id === undefined || id === '') {
-          sendJSON(400, { error: 'Project ID required' });
-          return;
-        }
-        sendJSON(200, this.ceoWorker.pauseProject(id));
-      } else if (
-        method === 'POST' &&
-        pathname.startsWith('/projects/') &&
-        pathname.endsWith('/resume')
-      ) {
-        const id = pathname.split('/')[2];
-        if (id === undefined || id === '') {
-          sendJSON(400, { error: 'Project ID required' });
-          return;
-        }
-        await this.ceoWorker.resumeProject(id);
-        sendJSON(200, { success: true });
-      } else if (
-        method === 'POST' &&
-        pathname.startsWith('/projects/') &&
-        pathname.endsWith('/re-evaluate')
-      ) {
-        const id = pathname.split('/')[2];
-        if (id === undefined || id === '') {
-          sendJSON(400, { error: 'Project ID required' });
-          return;
-        }
-        await this.ceoWorker.reEvaluateProject(id);
-        sendJSON(200, { success: true });
-      } else if (
-        method === 'POST' &&
-        pathname.startsWith('/projects/') &&
-        pathname.endsWith('/approve-plan')
-      ) {
-        const id = pathname.split('/')[2];
-        if (id === undefined || id === '') {
-          sendJSON(400, { error: 'Project ID required' });
-          return;
-        }
-        await this.ceoWorker.approveProjectPlan(id);
-        sendJSON(200, { success: true });
-      } else if (method === 'DELETE' && pathname.startsWith('/projects/')) {
-        const id = pathname.split('/')[2];
-        if (id === undefined || id === '') {
-          sendJSON(400, { error: 'Project ID required' });
-          return;
-        }
-        this.ceoWorker.deleteProject(id);
-        sendJSON(200, { success: true });
-      }
-      // Backends
-      else if (method === 'GET' && pathname === '/backends') {
-        sendJSON(200, this.office.listBackends());
-      } else if (method === 'POST' && pathname === '/backends') {
-        const body = await getBody();
-        const { id, ...config } = body;
-        if (typeof id !== 'string') {
-          sendJSON(400, { error: 'Backend ID must be a string' });
-          return;
-        }
-        sendJSON(200, this.office.addBackend(id, config));
-      } else if (method === 'GET' && pathname.startsWith('/backends/')) {
-        const id = pathname.split('/')[2];
-        if (id === undefined || id === '') {
-          sendJSON(400, { error: 'Backend ID required' });
-          return;
-        }
-        sendJSON(200, this.office.getBackend(id));
-      } else if (method === 'PATCH' && pathname.startsWith('/backends/')) {
-        const id = pathname.split('/')[2];
-        if (id === undefined || id === '') {
-          sendJSON(400, { error: 'Backend ID required' });
-          return;
-        }
-        const body = await getBody();
-        sendJSON(200, this.office.updateBackend(id, body));
-      }
-      // Inbox
-      else if (method === 'GET' && pathname === '/inbox') {
-        sendJSON(200, await this.ceoWorker.listInbox());
-      } else {
-        sendJSON(404, { error: 'Not Found' });
-      }
-    } catch (error) {
-      Logger.error('Daemon: Request error', {
-        method,
-        pathname,
-        error: error instanceof Error ? error.message : String(error),
-      });
-      sendJSON(500, {
-        error: error instanceof Error ? error.message : 'Internal Server Error',
-      });
-    }
-  }
 }
