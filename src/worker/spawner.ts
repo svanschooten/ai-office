@@ -46,9 +46,10 @@ export class WorkerSpawner {
       backend?: string;
       model?: string;
       team?: string;
+      rootDirectory: string;
       spawnReason?: string;
       variables?: Record<string, string>;
-    } = {}
+    }
   ): Promise<WorkerInstance> {
     const workerId = `worker-${name.toLowerCase().replace(/\s+/g, '-')}-${Date.now()}`;
 
@@ -66,6 +67,7 @@ export class WorkerSpawner {
       name,
       position: position.id,
       team: options.team,
+      root_directory: options.rootDirectory,
       backend:
         options.backend ||
         position.default_backend ||

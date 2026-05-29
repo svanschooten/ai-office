@@ -52,7 +52,9 @@ describe('WorkerSpawner', () => {
   });
 
   it('should spawn a new worker and create its database', async () => {
-    const instance = await spawner.spawn('Test Worker', mockPosition as any);
+    const instance = await spawner.spawn('Test Worker', mockPosition as any, {
+      rootDirectory: process.cwd(),
+    });
 
     expect(instance).toBeDefined();
     expect(instance.getConfig().name).toBe('Test Worker');
@@ -67,7 +69,8 @@ describe('WorkerSpawner', () => {
     // First spawn a worker to create files
     const instance = await spawner.spawn(
       'Worker To Recover',
-      mockPosition as any
+      mockPosition as any,
+      { rootDirectory: process.cwd() }
     );
     const workerId = instance.getConfig().id;
 

@@ -26,6 +26,48 @@ function getProjectRoot() {
 }
 
 /**
+ * Helper to find task root directory
+ */
+function findTaskRoot(startPath: string = process.cwd()): string | null {
+  let currentPath = startPath;
+  const root = path.parse(currentPath).root;
+  while (currentPath !== root) {
+    const taskMdPath = path.join(currentPath, '.ai-office', 'task.md');
+    if (fs.existsSync(taskMdPath)) {
+      return currentPath;
+    }
+    currentPath = path.dirname(currentPath);
+  }
+  // Check root as well
+  const taskMdPath = path.join(currentPath, '.ai-office', 'task.md');
+  if (fs.existsSync(taskMdPath)) {
+    return currentPath;
+  }
+  return null;
+}
+
+/**
+ * Helper to get task ID from task root
+ */
+function getTaskIdFromRoot(taskRoot: string): string | null {
+  const taskMdPath = path.join(taskRoot, '.ai-office', 'task.md');
+  if (fs.existsSync(taskMdPath)) {
+    const content = fs.readFileSync(taskMdPath, 'utf8');
+    const match = content.match(/ID:\s*([^\n\r]+)/);
+    if (match && match[1]) return match[1].trim();
+  }
+  return null;
+}
+
+/**
+ * Helper to get task ID from CWD
+ */
+function getTaskIdFromCwd(): string | null {
+  const root = findTaskRoot();
+  return root ? getTaskIdFromRoot(root) : null;
+}
+
+/**
  * Main command-line interface for AI.Office
  */
 const program = new Command();
@@ -177,15 +219,29 @@ const taskCommand = program.command('task').description('Manage tasks');
 taskCommand
   .command('create <description>')
   .description('Create a new task')
-  .action(async (description: string) => {
+  .option('--name <name>', 'Name of the task')
+  .option('--dir <dir>', 'Root directory for the task (defaults to CWD)')
+  .action(async (description: string, options) => {
     try {
       const client = DaemonClient.getInstance();
       if (!(await client.isRunning())) {
         return Logger.warn('CEO agent is not running. Please start it first');
       }
 
-      const { taskId } = await client.submitTask(description);
+      const rootDirectory = options.dir
+        ? path.resolve(options.dir)
+        : process.cwd();
+
+      const { taskId, taskUrl } = await client.submitTask({
+        description,
+        name: options.name,
+        rootDirectory,
+      });
+
       Logger.info(`Task created with ID: ${taskId}`);
+      if (taskUrl) {
+        Logger.info(`Task document created at: ${taskUrl}`);
+      }
       Logger.info('The CEO will analyze the task and propose a team.');
     } catch (error) {
       Logger.error('Failed to create task', {
@@ -198,17 +254,29 @@ taskCommand
  * Team approval command: Approves a team proposal
  */
 program
-  .command('approve <teamId>')
+  .command('approve [teamId]')
   .description('Approve a team proposal')
-  .action(async (teamId: string) => {
+  .action(async (teamId?: string) => {
     try {
       const client = DaemonClient.getInstance();
       if (!(await client.isRunning())) {
         return Logger.warn('CEO agent is not running. Please start it first');
       }
 
-      await client.approveTeam(teamId);
-      Logger.info(`Team ${teamId} approved`);
+      let actualTeamId = teamId;
+      if (!actualTeamId) {
+        const taskId = getTaskIdFromCwd();
+        if (taskId) {
+          actualTeamId = `team-${taskId}`;
+        }
+      }
+
+      if (!actualTeamId) {
+        return Logger.error('Team ID required (not in a task root directory)');
+      }
+
+      await client.approveTeam(actualTeamId);
+      Logger.info(`Team ${actualTeamId} approved`);
     } catch (error) {
       Logger.error('Failed to approve team', {
         error: error instanceof Error ? error.message : String(error),
@@ -220,19 +288,57 @@ program
  * Team rejection command: Rejects a team proposal
  */
 program
-  .command('reject <teamId>')
+  .command('reject [teamId]')
   .description('Reject a team proposal')
-  .action(async (teamId: string) => {
+  .action(async (teamId?: string) => {
     try {
       const client = DaemonClient.getInstance();
       if (!(await client.isRunning())) {
         return Logger.warn('CEO agent is not running. Please start it first');
       }
 
-      await client.rejectTeam(teamId);
-      Logger.info(`Team ${teamId} rejected`);
+      let actualTeamId = teamId;
+      if (!actualTeamId) {
+        const taskId = getTaskIdFromCwd();
+        if (taskId) {
+          actualTeamId = `team-${taskId}`;
+        }
+      }
+
+      if (!actualTeamId) {
+        return Logger.error('Team ID required (not in a task root directory)');
+      }
+
+      await client.rejectTeam(actualTeamId);
+      Logger.info(`Team ${actualTeamId} rejected`);
     } catch (error) {
       Logger.error('Failed to reject team', {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  });
+
+/**
+ * Plan approval command: Approves a task plan
+ */
+program
+  .command('approve-plan [taskId]')
+  .description('Approve the execution plan for a task')
+  .action(async (id?: string) => {
+    try {
+      const taskId = id || getTaskIdFromCwd();
+      if (!taskId) {
+        return Logger.error('Task ID required (not in a task root directory)');
+      }
+      const client = DaemonClient.getInstance();
+      if (!(await client.isRunning())) {
+        return Logger.warn('CEO agent is not running. Please start it first');
+      }
+
+      await client.approvePlan(taskId);
+      Logger.info(`Plan for task ${taskId} approved`);
+    } catch (error) {
+      Logger.error('Failed to approve plan', {
         error: error instanceof Error ? error.message : String(error),
       });
     }
@@ -337,12 +443,16 @@ taskCommand
   });
 
 taskCommand
-  .command('get <id>')
+  .command('get [id]')
   .description('Get task details')
-  .action(async id => {
+  .action(async (id?: string) => {
     try {
+      const taskId = id || getTaskIdFromCwd();
+      if (!taskId) {
+        return Logger.error('Task ID required (not in a task root directory)');
+      }
       const client = DaemonClient.getInstance();
-      const t = await client.getTask(id);
+      const t = await client.getTask(taskId);
       console.log(JSON.stringify(t, null, 2));
     } catch (error) {
       Logger.error('Failed to get task', {
@@ -352,13 +462,26 @@ taskCommand
   });
 
 taskCommand
-  .command('update <id> <update>')
+  .command('update [id] <update>')
   .description('Update task details (JSON string)')
-  .action(async (id, updateStr) => {
+  .action(async (id?: string, updateStr?: string) => {
     try {
+      // Handle the case where id is omitted and run in task root
+      let actualId = id;
+      let actualUpdateStr = updateStr;
+
+      if (id && !updateStr && getTaskIdFromCwd()) {
+        actualUpdateStr = id;
+        actualId = getTaskIdFromCwd()!;
+      }
+
+      if (!actualId || !actualUpdateStr) {
+        return Logger.error('Task ID and update JSON are required');
+      }
+
       const client = DaemonClient.getInstance();
-      const update = JSON.parse(updateStr);
-      const updated = await client.updateTask(id, update);
+      const update = JSON.parse(actualUpdateStr);
+      const updated = await client.updateTask(actualId, update);
       Logger.info('Task updated successfully');
       console.log(JSON.stringify(updated, null, 2));
     } catch (error) {
@@ -369,13 +492,17 @@ taskCommand
   });
 
 taskCommand
-  .command('pause <id>')
+  .command('pause [id]')
   .description('Pause a task')
-  .action(async id => {
+  .action(async (id?: string) => {
     try {
+      const taskId = id || getTaskIdFromCwd();
+      if (!taskId) {
+        return Logger.error('Task ID required (not in a task root directory)');
+      }
       const client = DaemonClient.getInstance();
-      await client.pauseTask(id);
-      Logger.info(`Task ${id} paused`);
+      await client.pauseTask(taskId);
+      Logger.info(`Task ${taskId} paused`);
     } catch (error) {
       Logger.error('Failed to pause task', {
         error: error instanceof Error ? error.message : String(error),
@@ -384,15 +511,43 @@ taskCommand
   });
 
 taskCommand
-  .command('delete <id>')
+  .command('delete [id]')
   .description('Delete a task')
-  .action(async id => {
+  .action(async (id?: string) => {
     try {
+      const taskId = id || getTaskIdFromCwd();
+      if (!taskId) {
+        return Logger.error('Task ID required (not in a task root directory)');
+      }
       const client = DaemonClient.getInstance();
-      await client.deleteTask(id);
-      Logger.info(`Task ${id} deleted`);
+      await client.deleteTask(taskId);
+      Logger.info(`Task ${taskId} deleted`);
     } catch (error) {
       Logger.error('Failed to delete task', {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  });
+
+taskCommand
+  .command('re-evaluate [id]')
+  .description(
+    'Tell the CEO to re-evaluate the task and team proposal based on the updated task.md'
+  )
+  .action(async (id?: string) => {
+    try {
+      const taskId = id || getTaskIdFromCwd();
+      if (!taskId) {
+        return Logger.error('Task ID required (not in a task root directory)');
+      }
+      const client = DaemonClient.getInstance();
+      if (!(await client.isRunning())) {
+        return Logger.warn('CEO agent is not running. Please start it first');
+      }
+      await client.reEvaluateTask(taskId);
+      Logger.info(`Task ${taskId} re-evaluation started`);
+    } catch (error) {
+      Logger.error('Failed to re-evaluate task', {
         error: error instanceof Error ? error.message : String(error),
       });
     }

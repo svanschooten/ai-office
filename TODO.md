@@ -39,15 +39,17 @@
 - [x] Implement task analysis capability (break down into subtasks, identify skills needed)
 - [x] Implement team design logic (map skills to positions, propose team composition)
 - [x] Create approval request system for team proposals
+- [x] Implement task.md generation and re-evaluation flow
 - [ ] Implement team assembly (spawn workers from approved positions)
 - [ ] Implement plan creation coordination (CEO facilitates collaborative planning)
-- [ ] Add plan approval workflow with phase breakdown and dependency tracking
+- [x] Add plan approval workflow with phase breakdown and dependency tracking
 - [ ] Implement CEO communication hub (relays updates, aggregates questions)
 
 ## Phase 4: Worker Lifecycle
 
 - [x] Implement worker spawning from position templates
 - [x] Add worker initialization (create DB, workspace directory, load config)
+- [x] Add root_directory and sandboxing support
 - [ ] Implement worker state machine: `idle` → `planning` → `awaiting_approval` → `executing` → `completed`
 - [ ] Add worker status tracking with `awaiting_input` detection
 - [ ] Implement worker termination (cleanup resources, archive state)
@@ -60,13 +62,14 @@
 - [ ] Implement task queue with priority support
 - [ ] Create planning phase where worker generates checkpointed execution plan
 - [ ] Add HITL approval gates between checkpoints (if not in brave mode)
-- [ ] Implement tool system integration with Mastra tools:
-  - [ ] File operations (read/write/list in sandbox)
+- [x] Implement tool system integration with Mastra tools:
+  - [x] File operations (read/write/list in sandbox)
   - [ ] Code execution (sandboxed, allowlist-based)
   - [ ] Web search and browsing
   - [ ] Media generation (if configured)
   - [ ] Worker-to-worker communication
   - [ ] User question tool
+  - [x] Task document management tool
 - [ ] Add execution tracing and logging
 
 ## Phase 6: CLI Interface (MVP)
@@ -76,6 +79,9 @@
 - [x] Implement `ai-office task create "<description>"` (primary entry point)
 - [x] Add `ai-office status` showing CEO, teams, workers, and their states
 - [x] Implement `ai-office approve <request-id>` and `reject` for approval gates
+- [x] Add `ai-office approve-plan <taskId>` for plan approval
+- [x] Implement `ai-office task re-evaluate <taskId>`
+- [x] Add automatic taskId detection from CWD
 - [ ] Add `ai-office answer <worker-name> "<response>"` for worker questions
 - [x] Implement `ai-office team list`, `show`, `terminate` (via `ai-office task team get/update`)
 - [x] Add `ai-office worker list`, `show`, `terminate`, `pause`, `resume` (via `ai-office task pause/delete`)

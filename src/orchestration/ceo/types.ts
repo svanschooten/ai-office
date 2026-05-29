@@ -4,6 +4,16 @@ import { z } from 'zod';
  * Structured output for task analysis
  */
 export const TaskAnalysisSchema = z.object({
+  formal_name: z
+    .string()
+    .describe(
+      'A formal, concise name for the project based on the description'
+    ),
+  details: z
+    .string()
+    .describe(
+      'A detailed technical breakdown of the project requirements and scope'
+    ),
   subtasks: z
     .array(
       z.object({
@@ -40,6 +50,12 @@ export const TaskAnalysisSchema = z.object({
   complexity_estimate: z
     .enum(['low', 'medium', 'high'])
     .describe('Estimated overall complexity of the task'),
+  questions: z
+    .array(z.string())
+    .optional()
+    .describe(
+      'Specific questions for the user to clarify requirements before proceeding'
+    ),
   ambiguities: z
     .array(z.string())
     .optional()

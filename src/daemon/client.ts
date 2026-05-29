@@ -43,8 +43,26 @@ export class DaemonClient {
   /**
    * Submit a task to the daemon
    */
-  async submitTask(description: string): Promise<{ taskId: TaskId }> {
-    return this.request('POST', '/task', { description });
+  async submitTask(params: {
+    description: string;
+    name?: string;
+    rootDirectory: string;
+  }): Promise<{ taskId: TaskId; taskUrl: string }> {
+    return this.request('POST', '/task', params);
+  }
+
+  /**
+   * Re-evaluate a task based on the task.md file
+   */
+  async reEvaluateTask(taskId: TaskId): Promise<{ success: boolean }> {
+    return this.request('POST', `/tasks/${taskId}/re-evaluate`);
+  }
+
+  /**
+   * Approve a plan for a task
+   */
+  async approvePlan(taskId: TaskId): Promise<{ success: boolean }> {
+    return this.request('POST', `/tasks/${taskId}/approve-plan`);
   }
 
   /**

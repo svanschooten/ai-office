@@ -1,0 +1,154 @@
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import * as fs from 'fs';
+import * as path from 'path';
+import {
+  createReadFileTool,
+  createWriteFileTool,
+  createListFilesTool,
+  createTaskDocTool,
+} from '../../../src/worker/tools/fileTools';
+
+describe('File Tools (Sandboxed)', () => {
+  const sandboxRoot = path.join(process.cwd(), '.test-sandbox');
+
+  beforeEach(() => {
+    if (fs.existsSync(sandboxRoot)) {
+      fs.rmSync(sandboxRoot, { recursive: true, force: true });
+    }
+    fs.mkdirSync(sandboxRoot, { recursive: true });
+  });
+
+  afterEach(() => {
+    if (fs.existsSync(sandboxRoot)) {
+      fs.rmSync(sandboxRoot, { recursive: true, force: true });
+    }
+  });
+
+  describe('read_file', () => {
+    it('should read a file within the sandbox', async () => {
+      const tool = createReadFileTool(sandboxRoot);
+      const filePath = path.join(sandboxRoot, 'test.txt');
+      fs.writeFileSync(filePath, 'hello world');
+
+      const result = await tool.execute({ path: 'test.txt' });
+      expect(result.content).toBe('hello world');
+    });
+
+    it('should throw error if file is outside sandbox', async () => {
+      const tool = createReadFileTool(sandboxRoot);
+      await expect(tool.execute({ path: '../outside.txt' })).rejects.toThrow(
+        'Access denied'
+      );
+    });
+
+    it('should throw error if file does not exist', async () => {
+      const tool = createReadFileTool(sandboxRoot);
+      await expect(tool.execute({ path: 'nonexistent.txt' })).rejects.toThrow(
+        'File not found'
+      );
+    });
+  });
+
+  describe('write_file', () => {
+    it('should write a file within the sandbox', async () => {
+      const tool = createWriteFileTool(sandboxRoot);
+      await tool.execute({ path: 'new.txt', content: 'new content' });
+
+      const filePath = path.join(sandboxRoot, 'new.txt');
+      expect(fs.readFileSync(filePath, 'utf8')).toBe('new content');
+    });
+
+    it('should create directories if they do not exist', async () => {
+      const tool = createWriteFileTool(sandboxRoot);
+      await tool.execute({ path: 'subdir/test.txt', content: 'content' });
+
+      const filePath = path.join(sandboxRoot, 'subdir', 'test.txt');
+      expect(fs.existsSync(filePath)).toBe(true);
+      expect(fs.readFileSync(filePath, 'utf8')).toBe('content');
+    });
+
+    it('should throw error if path is outside sandbox', async () => {
+      const tool = createWriteFileTool(sandboxRoot);
+      await expect(
+        tool.execute({ path: '../../outside.txt', content: 'bad' })
+      ).rejects.toThrow('Access denied');
+    });
+  });
+
+  describe('list_files', () => {
+    it('should list files in sandbox root', async () => {
+      const tool = createListFilesTool(sandboxRoot);
+      fs.writeFileSync(path.join(sandboxRoot, 'file1.txt'), '1');
+      fs.writeFileSync(path.join(sandboxRoot, 'file2.txt'), '2');
+
+      const result = await tool.execute({});
+      expect(result.files).toContain('file1.txt');
+      expect(result.files).toContain('file2.txt');
+    });
+
+    it('should list files in a subdirectory', async () => {
+      const tool = createListFilesTool(sandboxRoot);
+      const subdir = path.join(sandboxRoot, 'subdir');
+      fs.mkdirSync(subdir);
+      fs.writeFileSync(path.join(subdir, 'file3.txt'), '3');
+
+      const result = await tool.execute({ path: 'subdir' });
+      expect(result.files).toEqual(['file3.txt']);
+    });
+
+    it('should throw error if path is outside sandbox', async () => {
+      const tool = createListFilesTool(sandboxRoot);
+      await expect(tool.execute({ path: '..' })).rejects.toThrow(
+        'Access denied'
+      );
+    });
+
+    it('should throw error if directory does not exist', async () => {
+      const tool = createListFilesTool(sandboxRoot);
+      await expect(tool.execute({ path: 'nonexistent' })).rejects.toThrow(
+        'Directory not found'
+      );
+    });
+  });
+
+  describe('manage_task_doc', () => {
+    const taskMdPath = path.join(sandboxRoot, 'task.md');
+    const initialContent = `# Task\nID: 1\nStatus: proposed\n\n## Description\nTest\n\n## Plan\nInitial Plan\n\n## TODO\nInitial TODO`;
+
+    beforeEach(() => {
+      fs.writeFileSync(taskMdPath, initialContent);
+    });
+
+    it('should read the task document', async () => {
+      const tool = createTaskDocTool(taskMdPath);
+      const result = await tool.execute({ action: 'read' });
+      expect(result.content).toBe(initialContent);
+    });
+
+    it('should update the plan section', async () => {
+      const tool = createTaskDocTool(taskMdPath);
+      const newPlan = '- Phase 1\n- Phase 2';
+      await tool.execute({ action: 'update_plan', content: newPlan });
+
+      const updatedContent = fs.readFileSync(taskMdPath, 'utf8');
+      expect(updatedContent).toContain(`## Plan\n${newPlan}\n\n## TODO`);
+    });
+
+    it('should update the todo section', async () => {
+      const tool = createTaskDocTool(taskMdPath);
+      const newTodo = '- [ ] Task 1\n- [ ] Task 2';
+      await tool.execute({ action: 'update_todo', content: newTodo });
+
+      const updatedContent = fs.readFileSync(taskMdPath, 'utf8');
+      expect(updatedContent).toContain(`## TODO\n${newTodo}`);
+    });
+
+    it('should throw error if task.md does not exist', async () => {
+      fs.unlinkSync(taskMdPath);
+      const tool = createTaskDocTool(taskMdPath);
+      await expect(tool.execute({ action: 'read' })).rejects.toThrow(
+        'Task document not found'
+      );
+    });
+  });
+});

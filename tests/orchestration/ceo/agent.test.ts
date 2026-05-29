@@ -128,7 +128,10 @@ describe('CEOWorker', () => {
 
   it('should submit a task', async () => {
     await agent.start();
-    const taskId = await agent.submitTask('Build a website');
+    const { taskId } = await agent.submitTask({
+      description: 'Build a website',
+      rootDirectory: process.cwd(),
+    });
     expect(taskId).toBeDefined();
     expect(taskId).toMatch(/^task-/);
 
@@ -137,14 +140,20 @@ describe('CEOWorker', () => {
   });
 
   it('should throw error if submitting task when not active', async () => {
-    await expect(agent.submitTask('Build a website')).rejects.toThrow(
-      AIOfficeError
-    );
+    await expect(
+      agent.submitTask({
+        description: 'Build a website',
+        rootDirectory: process.cwd(),
+      })
+    ).rejects.toThrow(AIOfficeError);
   });
 
   it('should approve a team', async () => {
     await agent.start();
-    const taskId = await agent.submitTask('Build a website');
+    const { taskId } = await agent.submitTask({
+      description: 'Build a website',
+      rootDirectory: process.cwd(),
+    });
     const teamId = `team-${taskId}`;
     await agent.approveTeam(teamId);
 
@@ -154,7 +163,10 @@ describe('CEOWorker', () => {
 
   it('should reject a team', async () => {
     await agent.start();
-    const taskId = await agent.submitTask('Build a website');
+    const { taskId } = await agent.submitTask({
+      description: 'Build a website',
+      rootDirectory: process.cwd(),
+    });
     const teamId = `team-${taskId}`;
     await agent.rejectTeam(teamId);
 
@@ -164,7 +176,10 @@ describe('CEOWorker', () => {
 
   it('should list and manage tasks', async () => {
     await agent.start();
-    const taskId = await agent.submitTask('Build a website');
+    const { taskId } = await agent.submitTask({
+      description: 'Build a website',
+      rootDirectory: process.cwd(),
+    });
 
     const tasks = agent.listTasks();
     expect(tasks).toHaveLength(1);
@@ -186,7 +201,10 @@ describe('CEOWorker', () => {
 
   it('should manage task teams', async () => {
     await agent.start();
-    const taskId = await agent.submitTask('Build a website');
+    const { taskId } = await agent.submitTask({
+      description: 'Build a website',
+      rootDirectory: process.cwd(),
+    });
 
     const team = agent.getTaskTeam(taskId);
     expect(team).toBeDefined();
@@ -198,10 +216,20 @@ describe('CEOWorker', () => {
 
   it('should list incoming questions', async () => {
     await agent.start();
-    // 1. CEO ambiguities (mocked in Agent mock)
-    // Wait, the mock in Agent doesn't have ambiguities.
-    // Let's manually set it in pendingAnalyses if possible,
-    // but pendingAnalyses is private.
-    // I can trigger it by submitting a task that the mocked agent will return ambiguities for.
+
+    // 1. Submit a task to create a pending analysis and team proposal
+    const { taskId } = await agent.submitTask({
+      description: 'Build a website',
+      rootDirectory: process.cwd(),
+    });
+
+    const questions = await agent.listIncomingQuestions();
+
+    // Should have a question about team approval
+    const approvalQuestion = questions.find(q =>
+      q.id.startsWith('q-approval-')
+    );
+    expect(approvalQuestion).toBeDefined();
+    expect(approvalQuestion?.taskId).toBe(taskId);
   });
 });

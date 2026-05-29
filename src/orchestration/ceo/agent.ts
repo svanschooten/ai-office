@@ -11,6 +11,7 @@ import { z } from 'zod';
 import { Agent } from '@mastra/core/agent';
 import { TaskAnalysisSchema, TaskAnalysis } from './types';
 import * as path from 'path';
+import * as fs from 'fs';
 import {
   CEOPositionSchema,
   GlobalConfigSchema,
@@ -216,10 +217,16 @@ export class CEOWorker {
 
   /**
    * Submit a task to the CEO for analysis and execution
-   * @param description Task description
-   * @returns Task ID
+   * @param params Task parameters
+   * @returns Task ID and document URL
    */
-  async submitTask(description: string): Promise<TaskId> {
+  async submitTask(params: {
+    description: string;
+    name?: string | undefined;
+    rootDirectory: string;
+  }): Promise<{ taskId: TaskId; taskUrl: string }> {
+    const { description, name, rootDirectory } = params;
+
     if (!this.isActive || !this.mastraAgent) {
       throw new AIOfficeError('CEO agent is not running');
     }
@@ -229,14 +236,21 @@ export class CEOWorker {
 
     const task: Task = {
       id: taskId,
+      name,
       description,
+      rootDirectory,
       status: 'analyzing',
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
     this.tasks.set(taskId, task);
 
-    Logger.info('Task submitted, beginning analysis', { taskId, description });
+    Logger.info('Task submitted, beginning analysis', {
+      taskId,
+      description,
+      name,
+      rootDirectory,
+    });
 
     try {
       const result = await this.mastraAgent.generate(description, {
@@ -249,6 +263,14 @@ export class CEOWorker {
       });
 
       const analysis = result.object as TaskAnalysis;
+
+      if (!task.name) {
+        task.name = analysis.formal_name;
+      }
+      task.details = analysis.details;
+      task.questions = analysis.questions;
+
+      const taskUrl = await this.createTaskDocument(task, analysis);
 
       Logger.info('Task analysis complete', {
         taskId,
@@ -266,9 +288,6 @@ export class CEOWorker {
         });
       }
 
-      /**
-       * Store analysis and propose a team
-       */
       this.pendingAnalyses.set(taskId, analysis);
 
       const teamId = `team-${taskId}`;
@@ -278,18 +297,15 @@ export class CEOWorker {
         status: 'awaiting_approval',
       });
 
-      const task = this.tasks.get(taskId);
-      if (task) {
-        task.status = 'proposed';
-        task.teamId = teamId;
-        task.updatedAt = new Date().toISOString();
-      }
+      task.status = 'proposed';
+      task.teamId = teamId;
+      task.updatedAt = new Date().toISOString();
 
       Logger.info(
         `CEO has proposed a team for task ${taskId}. Please approve team ${teamId}.`
       );
 
-      return taskId;
+      return { taskId, taskUrl };
     } catch (error) {
       Logger.error('Task analysis failed', {
         taskId,
@@ -299,6 +315,224 @@ export class CEOWorker {
         `Failed to analyze task: ${error instanceof Error ? error.message : String(error)}`
       );
     }
+  }
+
+  /**
+   * Re-evaluate a task based on updated task.md
+   * @param taskId Task ID to re-evaluate
+   */
+  async reEvaluateTask(taskId: TaskId): Promise<void> {
+    const task = this.tasks.get(taskId);
+    if (!task) throw new AIOfficeError(`Task not found: ${taskId}`);
+
+    const taskMdPath = path.join(task.rootDirectory, '.ai-office', 'task.md');
+    if (!fs.existsSync(taskMdPath)) {
+      throw new AIOfficeError(`Task document not found at ${taskMdPath}`);
+    }
+
+    const content = fs.readFileSync(taskMdPath, 'utf8');
+
+    Logger.info(`Re-evaluating task ${taskId} based on task.md`);
+
+    task.status = 'analyzing';
+
+    const prompt = `
+Re-evaluate the following task based on the current state of the task document.
+Pay special attention to the "Answers" section if the user has provided clarification.
+
+Task Document:
+\`\`\`markdown
+${content}
+\`\`\`
+`;
+
+    try {
+      const result = await this.mastraAgent!.generate(prompt, {
+        structuredOutput: {
+          schema: TaskAnalysisSchema,
+          jsonPromptInjection:
+            this.backendType === 'ollama' ||
+            this.backendType === 'openai-compatible',
+        },
+      });
+
+      const analysis = result.object as TaskAnalysis;
+
+      task.name = analysis.formal_name || task.name;
+      task.details = analysis.details;
+      task.questions = analysis.questions;
+
+      await this.updateTaskDocument(task, analysis);
+
+      this.pendingAnalyses.set(taskId, analysis);
+
+      const teamId = `team-${taskId}`;
+      this.pendingTeams.set(teamId, {
+        taskId,
+        analysis,
+        status: 'awaiting_approval',
+      });
+
+      task.status = 'proposed';
+      task.updatedAt = new Date().toISOString();
+
+      Logger.info(`Task ${taskId} re-evaluation complete`);
+    } catch (error) {
+      Logger.error('Task re-evaluation failed', {
+        taskId,
+        error: error instanceof Error ? error.message : String(error),
+      });
+      throw new AIOfficeError(
+        `Failed to re-evaluate task: ${error instanceof Error ? error.message : String(error)}`
+      );
+    }
+  }
+
+  /**
+   * Create the task.md document
+   */
+  private async createTaskDocument(
+    task: Task,
+    analysis: TaskAnalysis
+  ): Promise<string> {
+    const aiOfficeDir = path.join(task.rootDirectory, '.ai-office');
+    if (!fs.existsSync(aiOfficeDir)) {
+      fs.mkdirSync(aiOfficeDir, { recursive: true });
+    }
+
+    const taskMdPath = path.join(aiOfficeDir, 'task.md');
+
+    let content = `# Task: ${task.name || analysis.formal_name}\n`;
+    content += `ID: ${task.id}\n`;
+    content += `Status: ${task.status}\n\n`;
+
+    content += `## Description\n${task.description}\n\n`;
+
+    content += `## Details (Generated by CEO)\n${analysis.details}\n\n`;
+
+    if (analysis.questions && analysis.questions.length > 0) {
+      content += `## Questions (Generated by CEO)\n`;
+      content += `Please answer these questions to clarify the task:\n\n`;
+      for (const q of analysis.questions) {
+        content += `- [ ] ${q}\n`;
+      }
+      content += `\n`;
+    }
+
+    content += `## Answers (Fill in here)\n\n`;
+
+    content += `## Team Proposal\n`;
+    for (const pos of analysis.team_composition) {
+      content += `- **${pos.position_id}** (x${pos.count}): ${pos.reason}\n`;
+    }
+    content += `\n`;
+
+    content += `## Plan\n*Plan will be generated after team approval.*\n\n`;
+
+    content += `## TODO\n- [ ] Approve team\n- [ ] Generate execution plan\n- [ ] Execute task\n`;
+
+    fs.writeFileSync(taskMdPath, content);
+
+    return path.relative(process.cwd(), taskMdPath);
+  }
+
+  /**
+   * Update the task.md document
+   */
+  private async updateTaskDocument(
+    task: Task,
+    analysis: TaskAnalysis
+  ): Promise<void> {
+    const taskMdPath = path.join(task.rootDirectory, '.ai-office', 'task.md');
+    if (!fs.existsSync(taskMdPath)) return;
+
+    const content = fs.readFileSync(taskMdPath, 'utf8');
+
+    // Update Name, Status, Details, Questions
+    // We try to preserve existing Answers if possible
+    // For now, let's just regenerate it but keep it simple
+
+    let newContent = `# Task: ${task.name}\n`;
+    newContent += `ID: ${task.id}\n`;
+    newContent += `Status: ${task.status}\n\n`;
+
+    newContent += `## Description\n${task.description}\n\n`;
+
+    newContent += `## Details (Generated by CEO)\n${analysis.details}\n\n`;
+
+    if (analysis.questions && analysis.questions.length > 0) {
+      newContent += `## Questions (Generated by CEO)\n`;
+      newContent += `Please answer these questions to clarify the task:\n\n`;
+      for (const q of analysis.questions) {
+        newContent += `- [ ] ${q}\n`;
+      }
+      newContent += `\n`;
+    }
+
+    // Try to extract existing answers
+    const answersMatch = content.match(
+      /## Answers \(Fill in here\)\n([\s\S]*?)\n## Team Proposal/
+    );
+    const existingAnswers = answersMatch?.[1]?.trim() ?? '';
+
+    newContent += `## Answers (Fill in here)\n${existingAnswers}\n\n`;
+
+    newContent += `## Team Proposal\n`;
+    for (const pos of analysis.team_composition) {
+      newContent += `- **${pos.position_id}** (x${pos.count}): ${pos.reason}\n`;
+    }
+    newContent += `\n`;
+
+    // Preserve Plan and TODO if they exist
+    const planMatch = content.match(/## Plan\n([\s\S]*?)\n## TODO/);
+    const existingPlan =
+      planMatch?.[1]?.trim() ?? '*Plan will be generated after team approval.*';
+
+    newContent += `## Plan\n${existingPlan}\n\n`;
+
+    const todoMatch = content.match(/## TODO\n([\s\S]*)$/);
+    const existingTodo = todoMatch?.[1]?.trim() ?? '';
+
+    newContent += `## TODO\n${existingTodo || '- [ ] Approve team\n- [ ] Generate execution plan\n- [ ] Execute task'}\n`;
+
+    fs.writeFileSync(taskMdPath, newContent);
+  }
+
+  /**
+   * Approve a plan for a task
+   * @param taskId Task ID to approve plan for
+   */
+  async approvePlan(taskId: TaskId): Promise<void> {
+    if (!this.isActive) {
+      throw new AIOfficeError('CEO agent is not running');
+    }
+
+    const task = this.tasks.get(taskId);
+    if (!task) {
+      throw new AIOfficeError(`Task not found: ${taskId}`);
+    }
+
+    if (task.status !== 'awaiting_plan_approval') {
+      throw new AIOfficeError(
+        `Task is not awaiting plan approval: ${task.status}`
+      );
+    }
+
+    Logger.info('Approving task plan', { taskId });
+
+    task.status = 'executing';
+    task.updatedAt = new Date().toISOString();
+
+    // Update task.md
+    const taskMdPath = path.join(task.rootDirectory, '.ai-office', 'task.md');
+    if (fs.existsSync(taskMdPath)) {
+      let content = fs.readFileSync(taskMdPath, 'utf8');
+      content = content.replace(/Status: .*/, `Status: ${task.status}`);
+      content = content.replace(/- \[ \] Execute task/, '- [x] Execute task');
+      fs.writeFileSync(taskMdPath, content);
+    }
+
+    Logger.info(`Plan for task ${taskId} approved. Execution begins.`);
   }
 
   /**
@@ -352,8 +586,17 @@ export class CEOWorker {
 
     const task = this.tasks.get(pendingTeam.taskId);
     if (task) {
-      task.status = 'approved';
+      task.status = 'planning';
       task.updatedAt = new Date().toISOString();
+
+      // Update task.md
+      const taskMdPath = path.join(task.rootDirectory, '.ai-office', 'task.md');
+      if (fs.existsSync(taskMdPath)) {
+        let content = fs.readFileSync(taskMdPath, 'utf8');
+        content = content.replace(/Status: .*/, `Status: ${task.status}`);
+        content = content.replace(/- \[ \] Approve team/, '- [x] Approve team');
+        fs.writeFileSync(taskMdPath, content);
+      }
     }
 
     // TODO: Implement actual worker spawning logic

@@ -122,6 +122,7 @@ describe('Configuration Schemas', () => {
         id: 'worker-coder-123',
         name: 'Alice',
         position: 'coder',
+        root_directory: '/tmp/workspace',
         team: 'team-abc-456',
         backend: 'openai',
         model: 'gpt-4',

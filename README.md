@@ -27,50 +27,39 @@ ai-office backend add ollama-local --type=ollama --url=http://localhost:11434
 ai-office start
 
 # Assign your first task
-ai-office task create "Build a personal blog with markdown support"
-# The CEO will analyze, propose a team, and wait for your approval before starting the project
+ai-office task create "Build a personal blog with markdown support" --name "MyBlog" --dir ./my-blog
+# The CEO will analyze, create .ai-office/task.md, and propose a team
 
-# Check for questions or approval requests
-ai-office questions
-
-# List all tasks
-ai-office task list
+# If you are in the task directory, you don't need to specify taskId
+cd my-blog
+ai-office approve
 ```
 
 ## Core Workflow
 
-1. **Submit Task** → CEO receives and analyzes
-2. **Team Proposal** → CEO designs team based on available positions
-3. **Your Approval** → Review positions, names, estimated costs
-4. **Team Assembly** → CEO spawns workers, assigns names from config/names.txt
-5. **Plan Creation** → Team collaborates on execution plan
-6. **Plan Approval** → You review phases, dependencies, worker assignments
-7. **Execution** → Team works, CEO coordinates, workers ask questions when needed
-8. **Completion** → Team delivers, you review, workers rest or are terminated
+1. **Submit Task** → CEO receives, analyzes, and creates `.ai-office/task.md`.
+2. **Refine (Optional)** → User edits `task.md` and runs `ai-office task re-evaluate`.
+3. **Team Approval** → Review and approve team via `ai-office approve`.
+4. **Team Assembly** → CEO spawns workers in the task root sandbox.
+5. **Plan Creation** → Team collaborates on execution plan in `task.md`.
+6. **Plan Approval** → User reviews and approves plan via `ai-office approve-plan`.
+7. **Execution** → Team works, strictly sandboxed to the task root.
+8. **Completion** → Team delivers, you review, workers rest.
 
 ## CLI Reference
 
-The `ai-office` command provides several subcommands to manage the office, backends, and tasks.
-
-### General Commands
-- `ai-office start`: Starts the CEO agent daemon in the background.
-- `ai-office stop`: Stops the running CEO agent daemon.
-- `ai-office status`: Displays the current status of the office (active tasks, teams, and workers).
-- `ai-office welcome`: Shows a welcome message.
-
 ### Task Management
-- `ai-office task create <description>`: Submits a new high-level task to the CEO.
-- `ai-office task list`: Lists all tasks and their current status.
-- `ai-office task get <id>`: Shows detailed information about a specific task in JSON format.
-- `ai-office task update <id> <json>`: Updates task properties (requires a JSON string).
-- `ai-office task pause <id>`: Pauses execution of a task.
-- `ai-office task delete <id>`: Removes a task from the system.
+- `ai-office task create <description> [--name <name>] [--dir <dir>]`: Submits a new task. `dir` defaults to CWD.
+- `ai-office task re-evaluate [id]`: Triggers CEO to re-read `task.md` and update proposal.
+- `ai-office task list`: Lists all tasks.
+- `ai-office task get [id]`: Shows task details.
+- `ai-office task pause [id]`: Pauses a task.
+- `ai-office task delete [id]`: Removes a task.
 
-### Team Management
-- `ai-office task team get <taskId>`: Shows the team assigned to a task.
-- `ai-office task team update <taskId> <json>`: Updates the team composition for an active task.
-- `ai-office approve <teamId>`: Approves a proposed team so execution can begin.
-- `ai-office reject <teamId>`: Rejects a proposed team.
+### Approval Commands
+- `ai-office approve [teamId]`: Approves a proposed team. Defaults to current directory's team.
+- `ai-office reject [teamId]`: Rejects a proposed team.
+- `ai-office approve-plan [taskId]`: Approves the execution plan. Defaults to current directory's task.
 
 ### Backend Management
 - `ai-office backend list`: Lists all configured LLM backends.

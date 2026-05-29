@@ -175,10 +175,12 @@ export class Daemon {
           sendJSON(400, { error: 'Description must be a string' });
           return;
         }
-        const taskId = await this.ceoWorker.submitTask(body.description);
-        // Sync task to office if CEOWorker doesn't do it itself
-        // Actually CEOWorker currently has its own tasks map
-        sendJSON(200, { taskId });
+        const result = await this.ceoWorker.submitTask({
+          description: body.description,
+          name: body.name as string | undefined,
+          rootDirectory: body.rootDirectory as string,
+        });
+        sendJSON(200, result);
       } else if (method === 'POST' && pathname === '/approve') {
         const body = await getBody();
         if (typeof body.teamId !== 'string') {
@@ -240,6 +242,30 @@ export class Daemon {
           return;
         }
         sendJSON(200, this.ceoWorker.pauseTask(id));
+      } else if (
+        method === 'POST' &&
+        pathname.startsWith('/tasks/') &&
+        pathname.endsWith('/re-evaluate')
+      ) {
+        const id = pathname.split('/')[2];
+        if (id === undefined || id === '') {
+          sendJSON(400, { error: 'Task ID required' });
+          return;
+        }
+        await this.ceoWorker.reEvaluateTask(id);
+        sendJSON(200, { success: true });
+      } else if (
+        method === 'POST' &&
+        pathname.startsWith('/tasks/') &&
+        pathname.endsWith('/approve-plan')
+      ) {
+        const id = pathname.split('/')[2];
+        if (id === undefined || id === '') {
+          sendJSON(400, { error: 'Task ID required' });
+          return;
+        }
+        await this.ceoWorker.approvePlan(id);
+        sendJSON(200, { success: true });
       } else if (method === 'DELETE' && pathname.startsWith('/tasks/')) {
         const id = pathname.split('/')[2];
         if (id === undefined || id === '') {

@@ -101,6 +101,8 @@ export type TaskStatus =
   | 'analyzing'
   | 'proposed'
   | 'approved'
+  | 'planning'
+  | 'awaiting_plan_approval'
   | 'executing'
   | 'completed'
   | 'paused'
@@ -112,9 +114,14 @@ export type TaskStatus =
  */
 export interface Task {
   id: TaskId;
+  name?: string | undefined;
   description: string;
+  rootDirectory: string;
+  details?: string | undefined;
+  questions?: string[] | undefined;
+  answers?: Record<string, string> | undefined;
   status: TaskStatus;
-  teamId?: TeamId;
+  teamId?: TeamId | undefined;
   createdAt: string;
   updatedAt: string;
 }

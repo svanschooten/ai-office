@@ -153,6 +153,7 @@ describe('Configuration Loader', () => {
         id: 'worker-test-1',
         name: 'Test Worker',
         position: 'coder',
+        root_directory: '/tmp/workspace',
         backend: 'openai',
         model: 'gpt-4',
         spawned_by: 'ceo',

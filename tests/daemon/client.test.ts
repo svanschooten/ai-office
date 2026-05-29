@@ -73,10 +73,16 @@ describe('DaemonClient', () => {
       return mockReq;
     });
 
-    const result = await client.submitTask('test task');
+    const result = await client.submitTask({
+      description: 'test task',
+      rootDirectory: process.cwd(),
+    });
     expect(result.taskId).toBe('task-123');
     expect(mockReq.write).toHaveBeenCalledWith(
-      JSON.stringify({ description: 'test task' })
+      JSON.stringify({
+        description: 'test task',
+        rootDirectory: process.cwd(),
+      })
     );
   });
 
