@@ -25,7 +25,7 @@ describe('WorkerSpawner', () => {
     system_prompt: 'You are a coder.',
     tools: { allowed: ['read_file', 'write_file'] },
     workspace: { sandbox_path: './workspace' },
-    limits: { max_concurrent_tasks: 1 },
+    limits: { max_concurrent_projects: 1 },
   };
 
   let spawner: WorkerSpawner;

@@ -10,9 +10,9 @@ vi.mock('../../src/orchestration/ceo/agent', () => ({
       start: vi.fn().mockResolvedValue(undefined),
       stop: vi.fn().mockResolvedValue(undefined),
       getStatus: vi.fn().mockReturnValue({ isActive: true }),
-      submitTask: vi.fn().mockResolvedValue('task-1'),
-      listTasks: vi.fn().mockReturnValue([]),
-      listIncomingQuestions: vi.fn().mockResolvedValue([]),
+      submitProject: vi.fn().mockResolvedValue('task-1'),
+      listProjects: vi.fn().mockReturnValue([]),
+      listInbox: vi.fn().mockResolvedValue([]),
     }),
   },
 }));

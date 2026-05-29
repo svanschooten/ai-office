@@ -5,6 +5,7 @@ import { CEOWorker } from '../orchestration/ceo/agent';
 import { Logger } from '../shared/logger';
 import { loadGlobalConfig } from '../data/config/loader';
 import { Office } from '../orchestration/office';
+import { getAIOfficeHome, resolvePath } from '../shared/paths';
 
 export class Daemon {
   private server: http.Server;
@@ -21,7 +22,7 @@ export class Daemon {
       process.env.AI_OFFICE_PORT !== ''
         ? parseInt(process.env.AI_OFFICE_PORT)
         : 5300;
-    this.pidFile = path.join(this.projectRoot, '.ai-office', 'daemon.pid');
+    this.pidFile = path.join(getAIOfficeHome(), 'daemon.pid');
 
     const configPath = path.join(this.projectRoot, 'config', 'config.yaml');
     const globalConfig = loadGlobalConfig(configPath);
@@ -59,8 +60,14 @@ export class Daemon {
     });
 
     // Handle termination
-    process.on('SIGTERM', () => this.stop());
-    process.on('SIGINT', () => this.stop());
+    process.on('SIGTERM', async () => {
+      Logger.info('Daemon: Received SIGTERM');
+      await this.stop();
+    });
+    process.on('SIGINT', async () => {
+      Logger.info('Daemon: Received SIGINT');
+      await this.stop();
+    });
   }
 
   /**
@@ -116,7 +123,7 @@ export class Daemon {
 
     const configPath = path.join(this.projectRoot, 'config', 'config.yaml');
     const globalConfig = loadGlobalConfig(configPath);
-    const dataDir = globalConfig.data_directory;
+    const dataDir = resolvePath(globalConfig.data_directory);
     if (!fs.existsSync(dataDir)) {
       fs.mkdirSync(dataDir, { recursive: true });
     }
@@ -165,17 +172,19 @@ export class Daemon {
       }
       // Stop
       else if (method === 'POST' && pathname === '/stop') {
+        Logger.info('Daemon: Received stop request via HTTP');
         sendJSON(200, { message: 'Stopping daemon...' });
-        this.stop();
+        // Give it a small delay to ensure response is sent
+        setTimeout(() => this.stop(), 100);
       }
-      // Tasks
-      else if (method === 'POST' && pathname === '/task') {
+      // Projects
+      else if (method === 'POST' && pathname === '/project') {
         const body = await getBody();
         if (typeof body.description !== 'string') {
           sendJSON(400, { error: 'Description must be a string' });
           return;
         }
-        const result = await this.ceoWorker.submitTask({
+        const result = await this.ceoWorker.submitProject({
           description: body.description,
           name: body.name as string | undefined,
           rootDirectory: body.rootDirectory as string,
@@ -197,82 +206,93 @@ export class Daemon {
         }
         await this.ceoWorker.rejectTeam(body.teamId);
         sendJSON(200, { success: true });
-      } else if (method === 'GET' && pathname === '/tasks') {
-        // Move this to Office
-        sendJSON(200, this.ceoWorker.listTasks());
-      } else if (method === 'GET' && pathname.startsWith('/tasks/')) {
+      } else if (method === 'GET' && pathname === '/projects') {
+        sendJSON(200, this.ceoWorker.listProjects());
+      } else if (method === 'GET' && pathname.startsWith('/projects/')) {
         const parts = pathname.split('/');
         const id = parts[2];
         const subAction = parts[3];
 
         if (id === undefined || id === '') {
-          sendJSON(400, { error: 'Task ID required' });
+          sendJSON(400, { error: 'Project ID required' });
           return;
         }
 
         if (subAction === 'team') {
-          sendJSON(200, this.ceoWorker.getTaskTeam(id));
+          sendJSON(200, this.ceoWorker.getProjectTeam(id));
         } else {
-          sendJSON(200, this.ceoWorker.getTask(id));
+          sendJSON(200, this.ceoWorker.getProject(id));
         }
-      } else if (method === 'PATCH' && pathname.startsWith('/tasks/')) {
+      } else if (method === 'PATCH' && pathname.startsWith('/projects/')) {
         const parts = pathname.split('/');
         const id = parts[2];
         const subAction = parts[3];
         const body = await getBody();
 
         if (id === undefined || id === '') {
-          sendJSON(400, { error: 'Task ID required' });
+          sendJSON(400, { error: 'Project ID required' });
           return;
         }
 
         if (subAction === 'team') {
-          sendJSON(200, this.ceoWorker.updateTaskTeam(id, body));
+          sendJSON(200, this.ceoWorker.updateProjectTeam(id, body));
         } else {
-          sendJSON(200, this.ceoWorker.updateTask(id, body));
+          sendJSON(200, this.ceoWorker.updateProject(id, body));
         }
       } else if (
         method === 'POST' &&
-        pathname.startsWith('/tasks/') &&
+        pathname.startsWith('/projects/') &&
         pathname.endsWith('/pause')
       ) {
         const id = pathname.split('/')[2];
         if (id === undefined || id === '') {
-          sendJSON(400, { error: 'Task ID required' });
+          sendJSON(400, { error: 'Project ID required' });
           return;
         }
-        sendJSON(200, this.ceoWorker.pauseTask(id));
+        sendJSON(200, this.ceoWorker.pauseProject(id));
       } else if (
         method === 'POST' &&
-        pathname.startsWith('/tasks/') &&
+        pathname.startsWith('/projects/') &&
+        pathname.endsWith('/resume')
+      ) {
+        const id = pathname.split('/')[2];
+        if (id === undefined || id === '') {
+          sendJSON(400, { error: 'Project ID required' });
+          return;
+        }
+        await this.ceoWorker.resumeProject(id);
+        sendJSON(200, { success: true });
+      } else if (
+        method === 'POST' &&
+        pathname.startsWith('/projects/') &&
         pathname.endsWith('/re-evaluate')
       ) {
         const id = pathname.split('/')[2];
         if (id === undefined || id === '') {
-          sendJSON(400, { error: 'Task ID required' });
+          sendJSON(400, { error: 'Project ID required' });
           return;
         }
-        await this.ceoWorker.reEvaluateTask(id);
+        await this.ceoWorker.reEvaluateProject(id);
         sendJSON(200, { success: true });
       } else if (
         method === 'POST' &&
-        pathname.startsWith('/tasks/') &&
+        pathname.startsWith('/projects/') &&
         pathname.endsWith('/approve-plan')
       ) {
         const id = pathname.split('/')[2];
         if (id === undefined || id === '') {
-          sendJSON(400, { error: 'Task ID required' });
+          sendJSON(400, { error: 'Project ID required' });
           return;
         }
-        await this.ceoWorker.approvePlan(id);
+        await this.ceoWorker.approveProjectPlan(id);
         sendJSON(200, { success: true });
-      } else if (method === 'DELETE' && pathname.startsWith('/tasks/')) {
+      } else if (method === 'DELETE' && pathname.startsWith('/projects/')) {
         const id = pathname.split('/')[2];
         if (id === undefined || id === '') {
-          sendJSON(400, { error: 'Task ID required' });
+          sendJSON(400, { error: 'Project ID required' });
           return;
         }
-        this.ceoWorker.deleteTask(id);
+        this.ceoWorker.deleteProject(id);
         sendJSON(200, { success: true });
       }
       // Backends
@@ -302,9 +322,9 @@ export class Daemon {
         const body = await getBody();
         sendJSON(200, this.office.updateBackend(id, body));
       }
-      // Questions
-      else if (method === 'GET' && pathname === '/questions') {
-        sendJSON(200, await this.ceoWorker.listIncomingQuestions());
+      // Inbox
+      else if (method === 'GET' && pathname === '/inbox') {
+        sendJSON(200, await this.ceoWorker.listInbox());
       } else {
         sendJSON(404, { error: 'Not Found' });
       }

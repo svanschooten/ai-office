@@ -9,7 +9,9 @@ vi.mock('@mastra/core/agent', () => {
     Agent: class {
       generate = vi.fn().mockResolvedValue({
         object: {
-          subtasks: [
+          formal_name: 'Test Project',
+          details: 'Test Details',
+          subprojects: [
             {
               id: '1',
               title: 'Test',
@@ -81,14 +83,15 @@ describe('CEOWorker', () => {
     } as any);
     agent = CEOWorker.getInstance(
       mockCEOConfig as any,
-      mockGlobalConfig as any
+      mockGlobalConfig as any,
+      ':memory:'
     );
   });
 
   it('should initialize correctly', () => {
     const status = agent.getStatus();
     expect(status.isActive).toBe(false);
-    expect(status.currentTaskId).toBeNull();
+    expect(status.currentProjectId).toBeNull();
     expect(status.managedTeamsCount).toBe(0);
   });
 
@@ -98,7 +101,7 @@ describe('CEOWorker', () => {
     vi.mocked(loader.ensureCEOConfig).mockReturnValue(mockCEOConfig as any);
     vi.mocked(loader.loadGlobalConfig).mockReturnValue(mockGlobalConfig as any);
 
-    const newAgent = CEOWorker.getInstance();
+    const newAgent = CEOWorker.getInstance(undefined, undefined, ':memory:');
     expect(newAgent).toBeDefined();
     expect(loader.ensureCEOConfig).toHaveBeenCalled();
     expect(loader.loadGlobalConfig).toHaveBeenCalled();
@@ -126,22 +129,22 @@ describe('CEOWorker', () => {
     await expect(agent.stop()).rejects.toThrow(AIOfficeError);
   });
 
-  it('should submit a task', async () => {
+  it('should submit a project', async () => {
     await agent.start();
-    const { taskId } = await agent.submitTask({
+    const { projectId } = await agent.submitProject({
       description: 'Build a website',
       rootDirectory: process.cwd(),
     });
-    expect(taskId).toBeDefined();
-    expect(taskId).toMatch(/^task-/);
+    expect(projectId).toBeDefined();
+    expect(projectId).toMatch(/^project-/);
 
     const status = agent.getStatus();
-    expect(status.currentTaskId).toBe(taskId);
+    expect(status.currentProjectId).toBe(projectId);
   });
 
-  it('should throw error if submitting task when not active', async () => {
+  it('should throw error if submitting project when not active', async () => {
     await expect(
-      agent.submitTask({
+      agent.submitProject({
         description: 'Build a website',
         rootDirectory: process.cwd(),
       })
@@ -150,11 +153,11 @@ describe('CEOWorker', () => {
 
   it('should approve a team', async () => {
     await agent.start();
-    const { taskId } = await agent.submitTask({
+    const { projectId } = await agent.submitProject({
       description: 'Build a website',
       rootDirectory: process.cwd(),
     });
-    const teamId = `team-${taskId}`;
+    const teamId = `team-${projectId}`;
     await agent.approveTeam(teamId);
 
     const status = agent.getStatus();
@@ -163,73 +166,151 @@ describe('CEOWorker', () => {
 
   it('should reject a team', async () => {
     await agent.start();
-    const { taskId } = await agent.submitTask({
+    const { projectId } = await agent.submitProject({
       description: 'Build a website',
       rootDirectory: process.cwd(),
     });
-    const teamId = `team-${taskId}`;
+    const teamId = `team-${projectId}`;
     await agent.rejectTeam(teamId);
 
     const status = agent.getStatus();
     expect(status.managedTeamsCount).toBe(0);
   });
 
-  it('should list and manage tasks', async () => {
+  it('should list and manage projects', async () => {
     await agent.start();
-    const { taskId } = await agent.submitTask({
+    const { projectId } = await agent.submitProject({
       description: 'Build a website',
       rootDirectory: process.cwd(),
     });
 
-    const tasks = agent.listTasks();
-    expect(tasks).toHaveLength(1);
-    expect(tasks[0].id).toBe(taskId);
+    const projects = agent.listProjects();
+    expect(projects).toHaveLength(1);
+    expect(projects[0].id).toBe(projectId);
 
-    const task = agent.getTask(taskId);
-    expect(task).toBeDefined();
-    expect(task?.description).toBe('Build a website');
+    const project = agent.getProject(projectId);
+    expect(project).toBeDefined();
+    expect(project?.description).toBe('Build a website');
 
-    agent.updateTask(taskId, { description: 'Updated' });
-    expect(agent.getTask(taskId)?.description).toBe('Updated');
+    await agent.updateProject(projectId, { description: 'Updated' });
+    expect(agent.getProject(projectId)?.description).toBe('Updated');
 
-    agent.pauseTask(taskId);
-    expect(agent.getTask(taskId)?.status).toBe('paused');
+    await agent.pauseProject(projectId);
+    expect(agent.getProject(projectId)?.status).toBe('paused');
 
-    agent.deleteTask(taskId);
-    expect(agent.listTasks()).toHaveLength(0);
+    await agent.deleteProject(projectId);
+    expect(agent.listProjects()).toHaveLength(0);
   });
 
-  it('should manage task teams', async () => {
+  it('should manage project teams', async () => {
     await agent.start();
-    const { taskId } = await agent.submitTask({
+    const { projectId } = await agent.submitProject({
       description: 'Build a website',
       rootDirectory: process.cwd(),
     });
 
-    const team = agent.getTaskTeam(taskId);
+    const team = agent.getProjectTeam(projectId);
     expect(team).toBeDefined();
-    expect(team?.taskId).toBe(taskId);
+    expect(team?.projectId).toBe(projectId);
 
-    agent.updateTaskTeam(taskId, { status: 'executing' });
-    expect(agent.getTaskTeam(taskId)?.status).toBe('executing');
+    agent.updateProjectTeam(projectId, { status: 'executing' });
+    expect(agent.getProjectTeam(projectId)?.status).toBe('executing');
   });
 
-  it('should list incoming questions', async () => {
+  it('should list inbox items', async () => {
     await agent.start();
 
-    // 1. Submit a task to create a pending analysis and team proposal
-    const { taskId } = await agent.submitTask({
+    // 1. Submit a project to create a pending analysis and team proposal
+    const { projectId } = await agent.submitProject({
       description: 'Build a website',
       rootDirectory: process.cwd(),
     });
 
-    const questions = await agent.listIncomingQuestions();
+    const questions = await agent.listInbox();
 
     // Should have a question about team approval
     const approvalQuestion = questions.find(q =>
       q.id.startsWith('q-approval-')
     );
     expect(approvalQuestion).toBeDefined();
-    expect(approvalQuestion?.taskId).toBe(taskId);
+    expect(approvalQuestion?.projectId).toBe(projectId);
+  });
+
+  it('should detect interrupted projects in inbox', async () => {
+    await agent.start();
+
+    // 1. Submit a project
+    const { projectId } = await agent.submitProject({
+      description: 'Test project',
+      rootDirectory: process.cwd(),
+    });
+
+    // 2. Stop the agent (this persists the project with 'analyzing' status)
+    await agent.stop();
+
+    // 3. Start a NEW agent instance with the SAME database
+    CEOWorker.resetInstance();
+    const newAgent = CEOWorker.getInstance(
+      mockCEOConfig as any,
+      mockGlobalConfig as any,
+      ':memory:'
+    );
+
+    await newAgent.start();
+
+    // Manually add an interrupted project to simulate DB load
+    // @ts-ignore - accessing private for testing
+    newAgent.projects.set(projectId, {
+      id: projectId,
+      name: 'Test project',
+      status: 'executing',
+      rootDirectory: process.cwd(),
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    });
+
+    const items = await newAgent.listInbox();
+    const resumeItem = items.find(item => item.id === `resume-${projectId}`);
+
+    expect(resumeItem).toBeDefined();
+    expect(resumeItem?.text).toContain('was interrupted');
+  });
+
+  it('should recover workers during project resumption', async () => {
+    await agent.start();
+
+    // 1. Submit a project and move it to executing
+    const { projectId } = await agent.submitProject({
+      description: 'Test project',
+      rootDirectory: process.cwd(),
+    });
+
+    const project = agent.getProject(projectId);
+    if (project) {
+      project.status = 'executing';
+      project.teamId = 'test-team';
+    }
+
+    // Mock worker recovery
+    // @ts-ignore
+    vi.spyOn(agent.spawner, 'recoverWorkers').mockResolvedValue([
+      {
+        getConfig: () => ({
+          id: 'worker-1',
+          name: 'Worker 1',
+          current_project: projectId,
+          team: 'test-team'
+        }),
+        initialize: vi.fn(),
+      } as any
+    ]);
+
+    // 2. Resume the project
+    await agent.resumeProject(projectId);
+
+    const status = agent.getStatus();
+    expect(status.activeWorkersCount).toBe(1);
+    // @ts-ignore
+    expect(agent.activeWorkers.has('worker-1')).toBe(true);
   });
 });

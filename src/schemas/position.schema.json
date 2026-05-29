@@ -130,7 +130,7 @@
     "limits": {
       "type": "object",
       "properties": {
-        "max_concurrent_tasks": {
+        "max_concurrent_projects": {
           "default": 1,
           "type": "integer",
           "minimum": -9007199254740991,
@@ -142,13 +142,13 @@
           "minimum": -9007199254740991,
           "maximum": 9007199254740991
         },
-        "token_budget_per_task": {
+        "token_budget_per_project": {
           "type": "integer",
           "minimum": -9007199254740991,
           "maximum": 9007199254740991
         }
       },
-      "required": ["max_concurrent_tasks", "max_context_messages"],
+      "required": ["max_concurrent_projects", "max_context_messages"],
       "additionalProperties": false
     }
   },

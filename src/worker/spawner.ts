@@ -1,6 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
-import { homedir } from 'os';
+import { resolvePath } from '../shared/paths';
 import { WorkerInstance } from './instance';
 import { WorkerDatabase } from '../data/database/connection';
 import { EventBus } from '../shared/event-bus';
@@ -123,13 +123,7 @@ export class WorkerSpawner {
    * Resolve the data directory for a worker
    */
   private resolveDataDir(workerId: string): string {
-    let root = this.globalConfig.data_directory;
-
-    // Handle tilde in path
-    if (root.startsWith('~')) {
-      root = path.join(homedir(), root.slice(1));
-    }
-
+    const root = resolvePath(this.globalConfig.data_directory);
     return path.join(root, 'workers', workerId);
   }
 

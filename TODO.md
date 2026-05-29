@@ -24,9 +24,9 @@
 
 - [x] Set up Turso/libSQL integration with per-worker database creation
 - [x] Design database schemas:
-  - [x] Worker state table (status, current task, question if awaiting input)
+  - [x] Worker state table (status, current project, question if awaiting input)
   - [x] Conversation history with vector embeddings
-  - [x] Task queue per worker
+  - [x] Project queue per worker
   - [x] Event log table (append-only, timestamped, hashed)
 - [x] Implement event logging system with structured events
 - [x] Create event log export functionality (JSON/YAML)
@@ -36,10 +36,10 @@
 
 - [x] Implement CEO agent with Mastra, fixed core system prompt
 - [x] Add partial system prompt customization (user can append, not replace)
-- [x] Implement task analysis capability (break down into subtasks, identify skills needed)
+- [x] Implement project analysis capability (break down into subprojects, identify skills needed)
 - [x] Implement team design logic (map skills to positions, propose team composition)
 - [x] Create approval request system for team proposals
-- [x] Implement task.md generation and re-evaluation flow
+- [x] Implement project.md generation and re-evaluation flow
 - [ ] Implement team assembly (spawn workers from approved positions)
 - [ ] Implement plan creation coordination (CEO facilitates collaborative planning)
 - [x] Add plan approval workflow with phase breakdown and dependency tracking
@@ -57,9 +57,9 @@
 - [ ] Add worker-to-CEO communication for questions
 - [ ] Implement direct worker-to-user question bypass (notification system)
 
-## Phase 5: Task Execution
+## Phase 5: Project Execution
 
-- [ ] Implement task queue with priority support
+- [ ] Implement project queue with priority support
 - [ ] Create planning phase where worker generates checkpointed execution plan
 - [ ] Add HITL approval gates between checkpoints (if not in brave mode)
 - [x] Implement tool system integration with Mastra tools:
@@ -69,27 +69,28 @@
   - [ ] Media generation (if configured)
   - [ ] Worker-to-worker communication
   - [ ] User question tool
-  - [x] Task document management tool
+  - [x] Project document management tool
 - [ ] Add execution tracing and logging
 
 ## Phase 6: CLI Interface (MVP)
 
 - [x] Implement CLI entry point with `commander`
 - [x] Add `ai-office start` / `stop` for daemon management (Implemented Client-Server model)
-- [x] Implement `ai-office task create "<description>"` (primary entry point)
+- [x] Implement `ai-office project create "<description>"` (primary entry point)
 - [x] Add `ai-office status` showing CEO, teams, workers, and their states
 - [x] Implement `ai-office approve <request-id>` and `reject` for approval gates
-- [x] Add `ai-office approve-plan <taskId>` for plan approval
-- [x] Implement `ai-office task re-evaluate <taskId>`
-- [x] Add automatic taskId detection from CWD
+- [x] Add `ai-office approve-plan <projectId>` for plan approval
+- [x] Implement `ai-office project re-evaluate <projectId>`
+- [x] Add automatic projectId detection from CWD
+- [ ] Add `ai-office project resume [projectId]` to resume paused projects
 - [ ] Add `ai-office answer <worker-name> "<response>"` for worker questions
-- [x] Implement `ai-office team list`, `show`, `terminate` (via `ai-office task team get/update`)
-- [x] Add `ai-office worker list`, `show`, `terminate`, `pause`, `resume` (via `ai-office task pause/delete`)
+- [x] Implement `ai-office team list`, `show`, `terminate` (via `ai-office project team get/update`)
+- [x] Add `ai-office worker list`, `show`, `terminate`, `pause`, `resume` (via `ai-office project pause/delete`)
 - [ ] Implement `ai-office position list`, `show`
 - [x] Add `ai-office backend list`, `get`, `update` (delete not implemented per requirements)
 - [x] Implement `ai-office models list`, `inspect`
 - [ ] Add `ai-office log` with filtering by team, worker, time range
-- [x] Add `ai-office questions` to list incoming questions and approval requests
+- [x] Add `ai-office inbox` to list incoming questions, approval requests, and resumption prompts
 
 ## Phase 7: Inter-Agent Communication
 
@@ -129,12 +130,12 @@
 The MVP is complete when:
 
 1. User can run `ai-office start` and see CEO is active
-2. User can create a task with `ai-office task create`
+2. User can create a project with `ai-office project create`
 3. CEO analyzes and proposes a team (positions + names)
 4. User approves team via CLI
 5. CEO spawns workers and creates plan
 6. User approves plan via CLI
-7. Workers execute tasks with file operations and code execution
+7. Workers execute projects with file operations and code execution
 8. Workers ask user questions when stuck (`ai-office answer`)
 9. User can view status and event logs
 10. Team completes and delivers output
@@ -148,7 +149,7 @@ The MVP is complete when:
 - [ ] Advanced monitoring and observability dashboard
 - [ ] Multi-user support with authentication
 - [ ] Worker learning/memory across projects
-- [ ] Automatic position suggestion based on task patterns
+- [ ] Automatic position suggestion based on project patterns
 
 ## Critical Issues Identified
 
@@ -159,20 +160,20 @@ The MVP is complete when:
 
 ### CEO Agent Implementation
 - [x] CEO agent class exists but most methods are stubbed with "In a real implementation" comments
-- [x] Task submission and team management functions need actual implementation
+- [x] Project submission and team management functions need actual implementation
 - [x] Missing integration with Mastra for actual AI capabilities
 
 ### Data Layer
 - [ ] No actual database integration despite having schemas
-- [ ] Missing implementation of core data structures for worker state, task queues, etc.
+- [ ] Missing implementation of core data structures for worker state, project queues, etc.
 
 ### CLI Interface
-- [x] CLI entry point exists and basic commands implemented (start, stop, status, task create, approve, reject, models list)
+- [x] CLI entry point exists and basic commands implemented (start, stop, status, project create, approve, reject, models list)
 - [ ] Missing some core functionality for worker control and detailed status
 
 ### Critical Missing Components
 - [ ] Worker spawning and lifecycle management not implemented
-- [ ] Task execution engine missing
+- [ ] Project execution engine missing
 - [ ] Inter-agent communication system (event bus implemented, but higher level tools missing)
 - [ ] Tool system integration missing
 - [x] Event logging and monitoring implemented via structured Logger

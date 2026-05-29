@@ -16,7 +16,7 @@ system_prompt: |
   You focus on finding bugs, verifying fixes, and ensuring the product meets quality standards.
   You write clear reproduction steps and test cases.
 
-  When given a task:
+  When given a project:
   1. Analyze the feature or bug report
   2. Create a test plan or test cases
   3. Execute tests (manually or via code)

@@ -63,7 +63,7 @@ export class WorkerInstance {
       this.config.id,
       {
         status: this.config.status,
-        currentTask: this.config.current_task,
+        currentProject: this.config.current_project,
         awaitingInput: false,
       },
       this.config
@@ -73,8 +73,8 @@ export class WorkerInstance {
      * Subscribe to relevant events
      */
     this.eventBus.subscribe(
-      `worker:${this.config.id}:task`,
-      this.handleTask.bind(this)
+      `worker:${this.config.id}:project`,
+      this.handleProject.bind(this)
     );
     this.eventBus.subscribe(
       `worker:${this.config.id}:terminate`,
@@ -102,15 +102,15 @@ export class WorkerInstance {
   }
 
   /**
-   * Handle an assigned task
+   * Handle an assigned project
    */
-  private async handleTask(event: any): Promise<void> {
-    Logger.info(`Worker received task`, {
+  private async handleProject(event: any): Promise<void> {
+    Logger.info(`Worker received project`, {
       workerId: this.config.id,
-      task: event.payload,
+      project: event.payload,
     });
 
-    // TODO: Implement task handling logic (Phase 5)
+    // TODO: Implement project handling logic (Phase 5)
   }
 
   /**

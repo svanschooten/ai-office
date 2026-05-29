@@ -10,7 +10,7 @@ AI.Office is a TypeScript-based hierarchical multi-agent orchestration system bu
 ┌─────────────────────────────────────────────────────────────────────────┐
 │                              CLI LAYER                                   │
 │  ┌─────────────┐  ┌─────────────┐  ┌─────────────┐  ┌─────────────────┐   │
-│  │  Command    │  │   Status    │  │   Task      │  │  Configuration  │   │
+│  │  Command    │  │   Status    │  │   Project      │  │  Configuration  │   │
 │  │  Router     │  │   Display   │  │   Manager   │  │   Commands      │   │
 │  └──────┬──────┘  └──────┬──────┘  └──────┬──────┘  └────────┬────────┘   │
 │         └─────────────────┴─────────────────┴─────────────────┘        │
@@ -23,7 +23,7 @@ AI.Office is a TypeScript-based hierarchical multi-agent orchestration system bu
 │  ┌─────────────────────────────────▼─────────────────────────────────┐   │
 │  │                         CEO AGENT                                  │   │
 │  │  ┌──────────────┐  ┌──────────────┐  ┌──────────────────────────┐   │   │
-│  │  │   Task       │  │   Team       │  │   Communication        │   │   │
+│  │  │   Project       │  │   Team       │  │   Communication        │   │   │
 │  │  │   Analyzer   │  │   Manager    │  │   Hub                  │   │   │
 │  │  └──────────────┘  └──────────────┘  └──────────────────────────┘   │   │
 │  │                                                                    │   │
@@ -102,8 +102,8 @@ AI.Office is a TypeScript-based hierarchical multi-agent orchestration system bu
 **Key Components:**
 - `CommandRouter`: Parses CLI arguments using Commander.js
 - `DaemonClient`: Communicates with the background `DaemonServer` via HTTP
-- `StatusDisplay`: Renders worker states, team progress, and waiting questions
-- `TaskManager`: Handles task submission and approval workflows
+- `StatusDisplay`: Renders worker states, team progress, and the user inbox
+- `ProjectManager`: Handles project submission and approval workflows
 - `ConfigurationCommands`: Backend and position management
 
 **Architecture:**
@@ -128,16 +128,16 @@ User Feedback ← StatusDisplay ← DaemonClient ← DaemonServer
 
 | Component | Responsibility |
 |-----------|--------------|
-| TaskAnalyzer | Breaks down high-level tasks, identifies required skills |
+| ProjectAnalyzer | Breaks down high-level projects, identifies required skills |
 | TeamManager | Designs teams, proposes compositions, manages lifecycle |
-| CommunicationHub | Relays updates, aggregates worker questions, reports to user |
+| CommunicationHub | Relays updates, aggregates inbox items (questions, approvals, resumption requests), reports to user |
 | PlanValidator | Reviews team-created plans for feasibility and completeness |
 | WorkerSpawner | Creates worker instances from position templates |
 | ApprovalCoordinator | Manages approval gates, tracks user decisions |
 
 **State Machine:**
 ```
-IDLE → ANALYZING_TASK → DESIGNING_TEAM → AWAITING_TEAM_APPROVAL
+IDLE → ANALYZING_PROJECT → DESIGNING_TEAM → AWAITING_TEAM_APPROVAL
 ↓ (approved)
 ASSEMBLING_TEAM → CREATING_PLAN
 ↓
@@ -169,7 +169,7 @@ interface TeamRegistry {
 
 #### 3.1 Worker Instance
 
-**Responsibility:** Execute assigned tasks, maintain context, communicate
+**Responsibility:** Execute assigned projects, maintain context, communicate
 
 **Architecture:**
 ```
@@ -192,7 +192,7 @@ interface TeamRegistry {
 │  └───────────────────────────────┘  │
 │  ┌───────────────────────────────┐  │
 │  │      State Manager            │  │
-│  │  - currentTask                │  │
+│  │  - currentProject                │  │
 │  │  - status                     │  │
 │  │  - question (if waiting)      │  │
 │  └───────────────────────────────┘  │
@@ -206,7 +206,7 @@ interface TeamRegistry {
 │  │  - message history            │  │
 │  │  - vector embeddings          │  │
 │  ├───────────────────────────────┤  │
-│  │  tasks table                  │  │
+│  │  projects table                  │  │
 │  │  - todo queue                 │  │
 │  │  - execution state            │  │
 │  ├───────────────────────────────┤  │
@@ -223,7 +223,7 @@ interface TeamRegistry {
 #### 3.2 Worker State Machine
 
 ```
-┌─────────┐    assign task     ┌───────────┐
+┌─────────┐    assign project     ┌───────────┐
 │  IDLE   │ ─────────────────→ │ PLANNING  │
 └─────────┘                    └─────┬─────┘
                                    │
@@ -280,7 +280,7 @@ CREATE TABLE events (
 ```
 
 **Event Types:**
-- `task_created`: User submits task to CEO
+- `project_created`: User submits project to CEO
 - `team_proposed`: CEO proposes team composition
 - `team_approved`: User approves team
 - `worker_spawned`: Worker instance created
@@ -305,8 +305,8 @@ CREATE TABLE conversations (
   timestamp DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 
--- Task queue
-CREATE TABLE tasks (
+-- Project queue
+CREATE TABLE projects (
   id TEXT PRIMARY KEY,
   description TEXT,
   status TEXT CHECK (status IN ('pending', 'executing', 'completed', 'blocked')),
@@ -398,13 +398,13 @@ interface Model {
 
 ## Data Flows
 
-### Flow 1: Task Submission to Execution
+### Flow 1: Project Submission to Execution
 
 ```
-1. User: ai-office task create "Build weather app"
+1. User: ai-office project create "Build weather app"
    │
    ▼
-2. CLI Layer → CEO.TaskAnalyzer
+2. CLI Layer → CEO.ProjectAnalyzer
    │
    ▼
 3. CEO analyzes: requires [coder, designer]
@@ -499,7 +499,7 @@ Alice (coder) needs icon from Bob (designer)
 3. CEO routes to Bob
    │
    ▼
-4. Bob receives request, adds to task queue
+4. Bob receives request, adds to project queue
    │
    ▼
 5. Bob's status: awaiting_worker_request
@@ -556,7 +556,7 @@ Orchestrator crashes mid-execution
 src/
 ├── cli/                          # CLI Layer
 │   ├── commands/                 # Command implementations
-│   │   ├── task.ts
+│   │   ├── project.ts
 │   │   ├── worker.ts
 │   │   ├── team.ts
 │   │   ├── ceo.ts
@@ -571,7 +571,7 @@ src/
 ├── orchestration/                # Orchestration Layer
 │   ├── ceo/                      # CEO Agent
 │   │   ├── agent.ts              # Mastra agent setup
-│   │   ├── task-analyzer.ts
+│   │   ├── project-analyzer.ts
 │   │   ├── team-manager.ts
 │   │   ├── plan-validator.ts
 │   │   ├── worker-spawner.ts

@@ -39,7 +39,7 @@ describe('WorkerDatabase', () => {
 
     expect(tableNames).toContain('worker_state');
     expect(tableNames).toContain('conversation_history');
-    expect(tableNames).toContain('task_queue');
+    expect(tableNames).toContain('project_queue');
     expect(tableNames).toContain('event_log');
   });
 
@@ -56,7 +56,7 @@ describe('WorkerDatabase', () => {
       const workerId = 'test-worker';
       const state = {
         status: 'active' as const,
-        currentTask: 'Running tests',
+        currentProject: 'Running tests',
         awaitingInput: false,
       };
 
@@ -66,7 +66,7 @@ describe('WorkerDatabase', () => {
       expect(retrieved).toMatchObject({
         id: workerId,
         status: 'active',
-        currentTask: 'Running tests',
+        currentProject: 'Running tests',
         awaitingInput: false,
       });
       expect(retrieved?.updatedAt).toBeDefined();

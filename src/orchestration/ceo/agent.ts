@@ -1,15 +1,17 @@
 /**
  * CEO Agent for AI.Office
  *
- * The central governing agent responsible for task analysis, team management,
+ * The central governing agent responsible for project analysis, team management,
  * and coordination of all office activities.
  */
 
 import { AIOfficeError } from '../../shared/errors';
-import { TaskId, TeamId, Task, Question } from '../../shared/types';
+import { ProjectId, TeamId, Project, InboxItem } from '../../shared/types';
+import { CEODatabase } from '../../data/database/ceo';
+import { Logger } from '../../shared/logger';
 import { z } from 'zod';
 import { Agent } from '@mastra/core/agent';
-import { TaskAnalysisSchema, TaskAnalysis } from './types';
+import { ProjectAnalysisSchema, ProjectAnalysis } from './types';
 import * as path from 'path';
 import * as fs from 'fs';
 import {
@@ -22,7 +24,7 @@ import {
   loadBackendsConfig,
 } from '../../data/config/loader';
 import { WorkerInstance } from '../../worker/instance';
-import { Logger } from '../../shared/logger';
+import { WorkerSpawner } from '../../worker/spawner';
 
 /**
  * Type for CEO configuration
@@ -41,31 +43,36 @@ type GlobalConfig = z.infer<typeof GlobalConfigSchema>;
 export class CEOWorker {
   private static instance: CEOWorker | null = null;
   private isActive: boolean = false;
-  private currentTaskId: TaskId | null = null;
+  private currentProjectId: ProjectId | null = null;
   private managedTeams: Set<TeamId> = new Set();
   private activeWorkers: Map<string, WorkerInstance> = new Map();
   private mastraAgent: Agent | null = null;
-  private pendingAnalyses: Map<TaskId, TaskAnalysis> = new Map();
+  private ceoDb: CEODatabase;
+  private pendingAnalyses: Map<ProjectId, ProjectAnalysis> = new Map();
   private pendingTeams: Map<
     TeamId,
-    { taskId: TaskId; analysis: TaskAnalysis; status: string }
+    { projectId: ProjectId; analysis: ProjectAnalysis; status: string }
   > = new Map();
-  private tasks: Map<TaskId, Task> = new Map();
+  private projects: Map<ProjectId, Project> = new Map();
   private config: CEOConfig;
   private globalConfig: GlobalConfig;
   private backendType: string | null = null;
-  // TODO: Use spawner when team management is implemented
-  // private spawner: WorkerSpawner;
+  private spawner: WorkerSpawner;
 
   /**
    * Private constructor to enforce singleton pattern
    * @param config CEO configuration
    * @param globalConfig Global configuration
    */
-  private constructor(config: CEOConfig, globalConfig: GlobalConfig) {
+  private constructor(
+    config: CEOConfig,
+    globalConfig: GlobalConfig,
+    dbPath?: string
+  ) {
     this.config = config;
     this.globalConfig = globalConfig;
-    // this.spawner = new WorkerSpawner(globalConfig);
+    this.ceoDb = new CEODatabase(dbPath);
+    this.spawner = new WorkerSpawner(globalConfig);
 
     Logger.configure(globalConfig.logging);
   }
@@ -74,11 +81,13 @@ export class CEOWorker {
    * Get the singleton instance of the CEO agent
    * @param config CEO configuration (optional, will be loaded from default paths if not provided)
    * @param globalConfig Global configuration (optional, will be loaded from default paths if not provided)
+   * @param dbPath Optional path to the CEO database
    * @returns The CEO agent instance
    */
   public static getInstance(
     config?: CEOConfig,
-    globalConfig?: GlobalConfig
+    globalConfig?: GlobalConfig,
+    dbPath?: string
   ): CEOWorker {
     if (!this.instance) {
       /**
@@ -97,7 +106,7 @@ export class CEOWorker {
         globalConfig = globalConfig || loadGlobalConfig(globalConfigPath);
       }
 
-      this.instance = new CEOWorker(config, globalConfig);
+      this.instance = new CEOWorker(config, globalConfig, dbPath);
     }
     return this.instance;
   }
@@ -115,6 +124,27 @@ export class CEOWorker {
   async start(): Promise<void> {
     if (this.isActive) {
       throw new AIOfficeError('CEO agent is already running');
+    }
+
+    /**
+     * Initialize database
+     */
+    await this.ceoDb.initializeSchema();
+
+    /**
+     * Load projects from database
+     */
+    const records = await this.ceoDb.getAllProjects();
+    for (const record of records) {
+      this.projects.set(record.id, {
+        id: record.id,
+        name: record.name,
+        description: record.description,
+        status: record.status,
+        rootDirectory: record.path,
+        createdAt: record.updatedAt,
+        updatedAt: record.updatedAt,
+      });
     }
 
     /**
@@ -190,11 +220,40 @@ export class CEOWorker {
   }
 
   /**
+   * Persist a project to the central database
+   */
+  private async persistProject(projectId: ProjectId): Promise<void> {
+    const project = this.projects.get(projectId);
+    if (project) {
+      await this.ceoDb.upsertProject({
+        id: project.id,
+        name: project.name || 'Unnamed Project',
+        description: project.description || '',
+        status: project.status,
+        path: project.rootDirectory,
+      });
+    }
+  }
+
+  /**
    * Stop the CEO agent
    */
   async stop(): Promise<void> {
     if (!this.isActive) {
       throw new AIOfficeError('CEO agent is not running');
+    }
+
+    /**
+     * Persist all active projects
+     */
+    for (const project of this.projects.values()) {
+      if (
+        project.status !== 'completed' &&
+        project.status !== 'failed' &&
+        project.status !== 'deleted'
+      ) {
+        await this.persistProject(project.id);
+      }
     }
 
     /**
@@ -209,33 +268,33 @@ export class CEOWorker {
      * Clean up resources
      */
     this.isActive = false;
-    this.currentTaskId = null;
+    this.currentProjectId = null;
     this.managedTeams.clear();
 
     Logger.info('CEO agent stopped');
   }
 
   /**
-   * Submit a task to the CEO for analysis and execution
-   * @param params Task parameters
-   * @returns Task ID and document URL
+   * Submit a project to the CEO for analysis and execution
+   * @param params Project parameters
+   * @returns Project ID and document URL
    */
-  async submitTask(params: {
+  async submitProject(params: {
     description: string;
     name?: string | undefined;
     rootDirectory: string;
-  }): Promise<{ taskId: TaskId; taskUrl: string }> {
+  }): Promise<{ projectId: ProjectId; projectUrl: string }> {
     const { description, name, rootDirectory } = params;
 
     if (!this.isActive || !this.mastraAgent) {
       throw new AIOfficeError('CEO agent is not running');
     }
 
-    const taskId = `task-${Date.now()}-${Math.random().toString(36).substring(2, 11)}`;
-    this.currentTaskId = taskId;
+    const projectId = `project-${Date.now()}-${Math.random().toString(36).substring(2, 11)}`;
+    this.currentProjectId = projectId;
 
-    const task: Task = {
-      id: taskId,
+    const project: Project = {
+      id: projectId,
       name,
       description,
       rootDirectory,
@@ -243,10 +302,11 @@ export class CEOWorker {
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
-    this.tasks.set(taskId, task);
+    this.projects.set(projectId, project);
+    await this.persistProject(projectId);
 
-    Logger.info('Task submitted, beginning analysis', {
-      taskId,
+    Logger.info('Project submitted, beginning analysis', {
+      projectId,
       description,
       name,
       rootDirectory,
@@ -255,26 +315,26 @@ export class CEOWorker {
     try {
       const result = await this.mastraAgent.generate(description, {
         structuredOutput: {
-          schema: TaskAnalysisSchema,
+          schema: ProjectAnalysisSchema,
           jsonPromptInjection:
             this.backendType === 'ollama' ||
             this.backendType === 'openai-compatible',
         },
       });
 
-      const analysis = result.object as TaskAnalysis;
+      const analysis = result.object as ProjectAnalysis;
 
-      if (!task.name) {
-        task.name = analysis.formal_name;
+      if (!project.name) {
+        project.name = analysis.formal_name;
       }
-      task.details = analysis.details;
-      task.questions = analysis.questions;
+      project.details = analysis.details;
+      project.questions = analysis.questions;
 
-      const taskUrl = await this.createTaskDocument(task, analysis);
+      const projectUrl = await this.createProjectDocument(project, analysis);
 
-      Logger.info('Task analysis complete', {
-        taskId,
-        subtasksCount: analysis.subtasks.length,
+      Logger.info('Project analysis complete', {
+        projectId,
+        subprojectsCount: analysis.subprojects.length,
         teamSize: analysis.team_composition.reduce(
           (acc: number, curr: { count: number }) => acc + curr.count,
           0
@@ -282,65 +342,81 @@ export class CEOWorker {
       });
 
       if (analysis.ambiguities && analysis.ambiguities.length > 0) {
-        Logger.warn('CEO identified ambiguities in task', {
-          taskId,
+        Logger.warn('CEO identified ambiguities in project', {
+          projectId,
           ambiguities: analysis.ambiguities,
         });
       }
 
-      this.pendingAnalyses.set(taskId, analysis);
+      this.pendingAnalyses.set(projectId, analysis);
 
-      const teamId = `team-${taskId}`;
+      const teamId = `team-${projectId}`;
       this.pendingTeams.set(teamId, {
-        taskId,
+        projectId,
         analysis,
         status: 'awaiting_approval',
       });
 
-      task.status = 'proposed';
-      task.teamId = teamId;
-      task.updatedAt = new Date().toISOString();
+      project.status = 'proposed';
+      project.teamId = teamId;
+      project.updatedAt = new Date().toISOString();
+
+      await this.persistProject(projectId);
 
       Logger.info(
-        `CEO has proposed a team for task ${taskId}. Please approve team ${teamId}.`
+        `CEO has proposed a team for project ${projectId}. Please approve team ${teamId}.`
       );
 
-      return { taskId, taskUrl };
+      return { projectId, projectUrl };
     } catch (error) {
-      Logger.error('Task analysis failed', {
-        taskId,
+      Logger.error('Project analysis failed', {
+        projectId,
         error: error instanceof Error ? error.message : String(error),
       });
       throw new AIOfficeError(
-        `Failed to analyze task: ${error instanceof Error ? error.message : String(error)}`
+        `Failed to analyze project: ${error instanceof Error ? error.message : String(error)}`
       );
     }
   }
 
   /**
-   * Re-evaluate a task based on updated task.md
-   * @param taskId Task ID to re-evaluate
+   * Re-evaluate a project based on updated project.md or a new description
+   * @param projectId Project ID to re-evaluate
+   * @param description Optional description if project.md is missing
    */
-  async reEvaluateTask(taskId: TaskId): Promise<void> {
-    const task = this.tasks.get(taskId);
-    if (!task) throw new AIOfficeError(`Task not found: ${taskId}`);
+  async reEvaluateProject(
+    projectId: ProjectId,
+    description?: string
+  ): Promise<void> {
+    const project = this.projects.get(projectId);
+    if (!project) throw new AIOfficeError(`Project not found: ${projectId}`);
 
-    const taskMdPath = path.join(task.rootDirectory, '.ai-office', 'task.md');
-    if (!fs.existsSync(taskMdPath)) {
-      throw new AIOfficeError(`Task document not found at ${taskMdPath}`);
+    let content = description || '';
+    const projectMdPath = path.join(project.rootDirectory, '.ai-office', 'project.md');
+
+    if (fs.existsSync(projectMdPath)) {
+      content = fs.readFileSync(projectMdPath, 'utf8');
+    } else if (!description) {
+      // Fallback to project.md if project.md doesn't exist yet
+      const oldProjectMdPath = path.join(project.rootDirectory, '.ai-office', 'project.md');
+      if (fs.existsSync(oldProjectMdPath)) {
+        content = fs.readFileSync(oldProjectMdPath, 'utf8');
+      } else {
+        throw new AIOfficeError(
+          `Project document not found at ${projectMdPath} and no description provided`
+        );
+      }
     }
 
-    const content = fs.readFileSync(taskMdPath, 'utf8');
+    Logger.info(`Re-evaluating project ${projectId}`);
 
-    Logger.info(`Re-evaluating task ${taskId} based on task.md`);
-
-    task.status = 'analyzing';
+    project.status = 'analyzing';
 
     const prompt = `
-Re-evaluate the following task based on the current state of the task document.
+Re-evaluate the following project based on the current state of the project document.
 Pay special attention to the "Answers" section if the user has provided clarification.
 
-Task Document:
+Project Document:
 \`\`\`markdown
 ${content}
 \`\`\`
@@ -349,70 +425,70 @@ ${content}
     try {
       const result = await this.mastraAgent!.generate(prompt, {
         structuredOutput: {
-          schema: TaskAnalysisSchema,
+          schema: ProjectAnalysisSchema,
           jsonPromptInjection:
             this.backendType === 'ollama' ||
             this.backendType === 'openai-compatible',
         },
       });
 
-      const analysis = result.object as TaskAnalysis;
+      const analysis = result.object as ProjectAnalysis;
 
-      task.name = analysis.formal_name || task.name;
-      task.details = analysis.details;
-      task.questions = analysis.questions;
+      project.name = analysis.formal_name || project.name;
+      project.details = analysis.details;
+      project.questions = analysis.questions;
 
-      await this.updateTaskDocument(task, analysis);
+      await this.updateProjectDocument(project, analysis);
 
-      this.pendingAnalyses.set(taskId, analysis);
+      this.pendingAnalyses.set(projectId, analysis);
 
-      const teamId = `team-${taskId}`;
+      const teamId = `team-${projectId}`;
       this.pendingTeams.set(teamId, {
-        taskId,
+        projectId,
         analysis,
         status: 'awaiting_approval',
       });
 
-      task.status = 'proposed';
-      task.updatedAt = new Date().toISOString();
+      project.status = 'proposed';
+      project.updatedAt = new Date().toISOString();
 
-      Logger.info(`Task ${taskId} re-evaluation complete`);
+      Logger.info(`Project ${projectId} re-evaluation complete`);
     } catch (error) {
-      Logger.error('Task re-evaluation failed', {
-        taskId,
+      Logger.error('Project re-evaluation failed', {
+        projectId,
         error: error instanceof Error ? error.message : String(error),
       });
       throw new AIOfficeError(
-        `Failed to re-evaluate task: ${error instanceof Error ? error.message : String(error)}`
+        `Failed to re-evaluate project: ${error instanceof Error ? error.message : String(error)}`
       );
     }
   }
 
   /**
-   * Create the task.md document
+   * Create the project.md document
    */
-  private async createTaskDocument(
-    task: Task,
-    analysis: TaskAnalysis
+  private async createProjectDocument(
+    project: Project,
+    analysis: ProjectAnalysis
   ): Promise<string> {
-    const aiOfficeDir = path.join(task.rootDirectory, '.ai-office');
+    const aiOfficeDir = path.join(project.rootDirectory, '.ai-office');
     if (!fs.existsSync(aiOfficeDir)) {
       fs.mkdirSync(aiOfficeDir, { recursive: true });
     }
 
-    const taskMdPath = path.join(aiOfficeDir, 'task.md');
+    const projectMdPath = path.join(aiOfficeDir, 'project.md');
 
-    let content = `# Task: ${task.name || analysis.formal_name}\n`;
-    content += `ID: ${task.id}\n`;
-    content += `Status: ${task.status}\n\n`;
+    let content = `# Project: ${project.name || analysis.formal_name}\n`;
+    content += `ID: ${project.id}\n`;
+    content += `Status: ${project.status}\n\n`;
 
-    content += `## Description\n${task.description}\n\n`;
+    content += `## Description\n${project.description}\n\n`;
 
     content += `## Details (Generated by CEO)\n${analysis.details}\n\n`;
 
     if (analysis.questions && analysis.questions.length > 0) {
       content += `## Questions (Generated by CEO)\n`;
-      content += `Please answer these questions to clarify the task:\n\n`;
+      content += `Please answer these questions to clarify the project:\n\n`;
       for (const q of analysis.questions) {
         content += `- [ ] ${q}\n`;
       }
@@ -429,40 +505,49 @@ ${content}
 
     content += `## Plan\n*Plan will be generated after team approval.*\n\n`;
 
-    content += `## TODO\n- [ ] Approve team\n- [ ] Generate execution plan\n- [ ] Execute task\n`;
+    content += `## TODO\n- [ ] Approve team\n- [ ] Generate execution plan\n- [ ] Execute project\n`;
 
-    fs.writeFileSync(taskMdPath, content);
+    fs.writeFileSync(projectMdPath, content);
 
-    return path.relative(process.cwd(), taskMdPath);
+    return path.relative(process.cwd(), projectMdPath);
   }
 
   /**
-   * Update the task.md document
+   * Update the project.md document
    */
-  private async updateTaskDocument(
-    task: Task,
-    analysis: TaskAnalysis
+  private async updateProjectDocument(
+    project: Project,
+    analysis: ProjectAnalysis
   ): Promise<void> {
-    const taskMdPath = path.join(task.rootDirectory, '.ai-office', 'task.md');
-    if (!fs.existsSync(taskMdPath)) return;
+    const projectMdPath = path.join(project.rootDirectory, '.ai-office', 'project.md');
+    const oldProjectMdPath = path.join(project.rootDirectory, '.ai-office', 'project.md');
 
-    const content = fs.readFileSync(taskMdPath, 'utf8');
+    let activePath = projectMdPath;
+    if (!fs.existsSync(projectMdPath)) {
+      if (fs.existsSync(oldProjectMdPath)) {
+        activePath = oldProjectMdPath;
+      } else {
+        return;
+      }
+    }
+
+    const content = fs.readFileSync(activePath, 'utf8');
 
     // Update Name, Status, Details, Questions
     // We try to preserve existing Answers if possible
     // For now, let's just regenerate it but keep it simple
 
-    let newContent = `# Task: ${task.name}\n`;
-    newContent += `ID: ${task.id}\n`;
-    newContent += `Status: ${task.status}\n\n`;
+    let newContent = `# Project: ${project.name}\n`;
+    newContent += `ID: ${project.id}\n`;
+    newContent += `Status: ${project.status}\n\n`;
 
-    newContent += `## Description\n${task.description}\n\n`;
+    newContent += `## Description\n${project.description}\n\n`;
 
     newContent += `## Details (Generated by CEO)\n${analysis.details}\n\n`;
 
     if (analysis.questions && analysis.questions.length > 0) {
       newContent += `## Questions (Generated by CEO)\n`;
-      newContent += `Please answer these questions to clarify the task:\n\n`;
+      newContent += `Please answer these questions to clarify the project:\n\n`;
       for (const q of analysis.questions) {
         newContent += `- [ ] ${q}\n`;
       }
@@ -493,46 +578,51 @@ ${content}
     const todoMatch = content.match(/## TODO\n([\s\S]*)$/);
     const existingTodo = todoMatch?.[1]?.trim() ?? '';
 
-    newContent += `## TODO\n${existingTodo || '- [ ] Approve team\n- [ ] Generate execution plan\n- [ ] Execute task'}\n`;
+    newContent += `## TODO\n${existingTodo || '- [ ] Approve team\n- [ ] Generate execution plan\n- [ ] Execute project'}\n`;
 
-    fs.writeFileSync(taskMdPath, newContent);
+    fs.writeFileSync(projectMdPath, newContent);
+
+    // Cleanup old file if we moved to project.md
+    if (activePath === oldProjectMdPath) {
+      fs.unlinkSync(oldProjectMdPath);
+    }
   }
 
   /**
-   * Approve a plan for a task
-   * @param taskId Task ID to approve plan for
+   * Approve a plan for a project
+   * @param projectId Project ID to approve plan for
    */
-  async approvePlan(taskId: TaskId): Promise<void> {
+  async approveProjectPlan(projectId: ProjectId): Promise<void> {
     if (!this.isActive) {
       throw new AIOfficeError('CEO agent is not running');
     }
 
-    const task = this.tasks.get(taskId);
-    if (!task) {
-      throw new AIOfficeError(`Task not found: ${taskId}`);
+    const project = this.projects.get(projectId);
+    if (!project) {
+      throw new AIOfficeError(`Project not found: ${projectId}`);
     }
 
-    if (task.status !== 'awaiting_plan_approval') {
+    if (project.status !== 'awaiting_plan_approval') {
       throw new AIOfficeError(
-        `Task is not awaiting plan approval: ${task.status}`
+        `Project is not awaiting plan approval: ${project.status}`
       );
     }
 
-    Logger.info('Approving task plan', { taskId });
+    Logger.info('Approving project plan', { projectId });
 
-    task.status = 'executing';
-    task.updatedAt = new Date().toISOString();
+    project.status = 'executing';
+    project.updatedAt = new Date().toISOString();
 
-    // Update task.md
-    const taskMdPath = path.join(task.rootDirectory, '.ai-office', 'task.md');
-    if (fs.existsSync(taskMdPath)) {
-      let content = fs.readFileSync(taskMdPath, 'utf8');
-      content = content.replace(/Status: .*/, `Status: ${task.status}`);
-      content = content.replace(/- \[ \] Execute task/, '- [x] Execute task');
-      fs.writeFileSync(taskMdPath, content);
+    // Update project.md
+    const projectMdPath = path.join(project.rootDirectory, '.ai-office', 'project.md');
+    if (fs.existsSync(projectMdPath)) {
+      let content = fs.readFileSync(projectMdPath, 'utf8');
+      content = content.replace(/Status: .*/, `Status: ${project.status}`);
+      content = content.replace(/- \[ \] Execute project/, '- [x] Execute project');
+      fs.writeFileSync(projectMdPath, content);
     }
 
-    Logger.info(`Plan for task ${taskId} approved. Execution begins.`);
+    Logger.info(`Plan for project ${projectId} approved. Execution begins.`);
   }
 
   /**
@@ -541,13 +631,13 @@ ${content}
    */
   getStatus(): {
     isActive: boolean;
-    currentTaskId: TaskId | null;
+    currentProjectId: ProjectId | null;
     managedTeamsCount: number;
     activeWorkersCount: number;
   } {
     return {
       isActive: this.isActive,
-      currentTaskId: this.currentTaskId,
+      currentProjectId: this.currentProjectId,
       managedTeamsCount: this.managedTeams.size,
       activeWorkersCount: this.activeWorkers.size,
     };
@@ -569,7 +659,7 @@ ${content}
 
     Logger.info('Approving team proposal', {
       teamId,
-      taskId: pendingTeam.taskId,
+      projectId: pendingTeam.projectId,
     });
 
     /*
@@ -584,18 +674,18 @@ ${content}
     pendingTeam.status = 'forming';
     this.managedTeams.add(teamId);
 
-    const task = this.tasks.get(pendingTeam.taskId);
-    if (task) {
-      task.status = 'planning';
-      task.updatedAt = new Date().toISOString();
+    const project = this.projects.get(pendingTeam.projectId);
+    if (project) {
+      project.status = 'planning';
+      project.updatedAt = new Date().toISOString();
 
-      // Update task.md
-      const taskMdPath = path.join(task.rootDirectory, '.ai-office', 'task.md');
-      if (fs.existsSync(taskMdPath)) {
-        let content = fs.readFileSync(taskMdPath, 'utf8');
-        content = content.replace(/Status: .*/, `Status: ${task.status}`);
+      // Update project.md
+      const projectMdPath = path.join(project.rootDirectory, '.ai-office', 'project.md');
+      if (fs.existsSync(projectMdPath)) {
+        let content = fs.readFileSync(projectMdPath, 'utf8');
+        content = content.replace(/Status: .*/, `Status: ${project.status}`);
         content = content.replace(/- \[ \] Approve team/, '- [x] Approve team');
-        fs.writeFileSync(taskMdPath, content);
+        fs.writeFileSync(projectMdPath, content);
       }
     }
 
@@ -626,96 +716,159 @@ ${content}
      * 4. Notify stakeholders
      */
 
-    const task = this.tasks.get(pendingTeam.taskId);
-    if (task) {
-      task.status = 'failed';
-      task.updatedAt = new Date().toISOString();
+    const project = this.projects.get(pendingTeam.projectId);
+    if (project) {
+      project.status = 'failed';
+      project.updatedAt = new Date().toISOString();
     }
 
     this.pendingTeams.delete(teamId);
-    if (this.currentTaskId === pendingTeam.taskId) {
-      this.currentTaskId = null;
+    if (this.currentProjectId === pendingTeam.projectId) {
+      this.currentProjectId = null;
     }
 
     Logger.info('Team proposal rejected', { teamId });
   }
 
   /**
-   * List all tasks
+   * List all projects
    */
-  public listTasks(): Task[] {
-    return Array.from(this.tasks.values());
+  public listProjects(): Project[] {
+    return Array.from(this.projects.values());
   }
 
   /**
-   * Get a task by ID
+   * Get a project by ID
    */
-  public getTask(id: TaskId): Task | undefined {
-    return this.tasks.get(id);
+  public getProject(id: ProjectId): Project | undefined {
+    return this.projects.get(id);
   }
 
   /**
-   * Update a task
+   * Update a project
    */
-  public updateTask(id: TaskId, update: Partial<Task>): Task {
-    const task = this.tasks.get(id);
-    if (!task) {
-      throw new AIOfficeError(`Task not found: ${id}`);
+  public async updateProject(id: ProjectId, update: Partial<Project>): Promise<Project> {
+    const project = this.projects.get(id);
+    if (!project) {
+      throw new AIOfficeError(`Project not found: ${id}`);
     }
 
-    Object.assign(task, update);
-    task.updatedAt = new Date().toISOString();
-    return task;
+    Object.assign(project, update);
+    project.updatedAt = new Date().toISOString();
+    await this.persistProject(id);
+    return project;
   }
 
   /**
-   * Pause a task
+   * Pause a project
    */
-  public pauseTask(id: TaskId): Task {
-    const task = this.tasks.get(id);
-    if (!task) {
-      throw new AIOfficeError(`Task not found: ${id}`);
+  public async pauseProject(id: ProjectId): Promise<Project> {
+    const project = this.projects.get(id);
+    if (!project) {
+      throw new AIOfficeError(`Project not found: ${id}`);
     }
-    task.status = 'paused';
-    task.updatedAt = new Date().toISOString();
-    return task;
+    project.status = 'paused';
+    project.updatedAt = new Date().toISOString();
+    await this.persistProject(id);
+    return project;
   }
 
   /**
-   * Delete a task
+   * Delete a project
    */
-  public deleteTask(id: TaskId): void {
-    const task = this.tasks.get(id);
-    if (!task) {
-      throw new AIOfficeError(`Task not found: ${id}`);
+  public async deleteProject(id: ProjectId): Promise<void> {
+    const project = this.projects.get(id);
+    if (!project) {
+      throw new AIOfficeError(`Project not found: ${id}`);
     }
-    task.status = 'deleted';
-    this.tasks.delete(id);
+    project.status = 'deleted';
+    await this.ceoDb.deleteProject(id);
+    this.projects.delete(id);
     // Also clean up pending analyses/teams if they exist
     this.pendingAnalyses.delete(id);
-    if (task.teamId) {
-      this.pendingTeams.delete(task.teamId);
+    if (project.teamId) {
+      this.pendingTeams.delete(project.teamId);
     }
   }
 
   /**
-   * Get the team for a task
+   * Resume a paused or interrupted project
+   * @param projectId Project ID to resume
    */
-  public getTaskTeam(taskId: TaskId) {
-    const task = this.tasks.get(taskId);
-    if (!task || !task.teamId) {
+  async resumeProject(projectId: ProjectId): Promise<void> {
+    if (!this.isActive) {
+      throw new AIOfficeError('CEO agent is not running');
+    }
+
+    const project = this.projects.get(projectId);
+    if (!project) {
+      throw new AIOfficeError(`Project not found: ${projectId}`);
+    }
+
+    Logger.info(`Resuming project ${projectId} (current status: ${project.status})`, {
+      projectId,
+    });
+
+    const projectMdPath = path.join(project.rootDirectory, '.ai-office', 'project.md');
+
+    /**
+     * If the project was already executing, we try to recover workers
+     */
+    if (project.status === 'executing') {
+      const teamId = project.teamId || `team-${projectId}`;
+
+      // 1. Recover workers
+      const projectRoot = path.join(__dirname, '..', '..', '..');
+      const positionsDir = path.join(projectRoot, 'positions');
+      const recoveredWorkers = await this.spawner.recoverWorkers(positionsDir);
+
+      const projectWorkers = recoveredWorkers.filter(
+        w => w.getConfig().current_project === projectId || w.getConfig().team === teamId
+      );
+
+      if (projectWorkers.length > 0) {
+        Logger.info(`Recovered ${projectWorkers.length} workers for project ${projectId}`);
+        for (const worker of projectWorkers) {
+          this.activeWorkers.set(worker.getConfig().id, worker);
+        }
+        this.managedTeams.add(teamId);
+      } else {
+        Logger.warn(`No workers found to recover for project ${projectId} in executing state.`);
+      }
+    }
+
+    /**
+     * Re-hydrate memory state from project.md if it exists
+     */
+    if (fs.existsSync(projectMdPath)) {
+      await this.reEvaluateProject(projectId);
+    } else {
+      // Fallback: re-evaluate based on description if project document is missing
+      await this.reEvaluateProject(projectId, project.description);
+    }
+
+    await this.persistProject(projectId);
+    Logger.info(`Project ${projectId} resumption process initiated`);
+  }
+
+  /**
+   * Get the team for a project
+   */
+  public getProjectTeam(projectId: ProjectId) {
+    const project = this.projects.get(projectId);
+    if (!project || !project.teamId) {
       return undefined;
     }
-    return this.pendingTeams.get(task.teamId);
+    return this.pendingTeams.get(project.teamId);
   }
 
   /**
-   * Update the team for a task
+   * Update the team for a project
    */
-  public updateTaskTeam(taskId: TaskId, update: any) {
-    const team = this.getTaskTeam(taskId);
+  public updateProjectTeam(projectId: ProjectId, update: any) {
+    const team = this.getProjectTeam(projectId);
     if (!team) {
-      throw new AIOfficeError(`Team for task ${taskId} not found`);
+      throw new AIOfficeError(`Team for project ${projectId} not found`);
     }
     Object.assign(team, update);
     return team;
@@ -724,39 +877,41 @@ ${content}
   /**
    * List incoming questions
    */
-  public async listIncomingQuestions(): Promise<Question[]> {
-    const questions: Question[] = [];
+  public async listInbox(): Promise<InboxItem[]> {
+    const questionsMap = new Map<string, InboxItem>();
 
     // 1. Worker questions
     for (const [workerId, worker] of this.activeWorkers.entries()) {
       if (await worker.isAwaitingInput()) {
         const questionText = await worker.getLastQuestion();
         const config = worker.getConfig();
-        const question: Question = {
-          id: `q-worker-${workerId}`,
+        const id = `q-worker-${workerId}`;
+        const question: InboxItem = {
+          id,
           senderId: workerId,
           senderName: config.name,
           text: questionText || 'Awaiting input...',
           createdAt: new Date().toISOString(),
         };
 
-        if (config.current_task) {
-          question.taskId = config.current_task;
+        if (config.current_project) {
+          question.projectId = config.current_project;
         }
 
-        questions.push(question);
+        questionsMap.set(id, question);
       }
     }
 
     // 2. CEO ambiguities
-    for (const [taskId, analysis] of this.pendingAnalyses.entries()) {
+    for (const [projectId, analysis] of this.pendingAnalyses.entries()) {
       if (analysis.ambiguities && analysis.ambiguities.length > 0) {
-        questions.push({
-          id: `q-ceo-${taskId}`,
+        const id = `q-ceo-${projectId}`;
+        questionsMap.set(id, {
+          id,
           senderId: 'ceo',
           senderName: 'CEO',
-          text: `Ambiguities in task ${taskId}: ${analysis.ambiguities.join(', ')}`,
-          taskId,
+          text: `Ambiguities in project ${projectId}: ${analysis.ambiguities.join(', ')}`,
+          projectId,
           createdAt: new Date().toISOString(),
         });
       }
@@ -765,17 +920,48 @@ ${content}
     // 3. Team proposals awaiting approval
     for (const [teamId, teamInfo] of this.pendingTeams.entries()) {
       if (teamInfo.status === 'awaiting_approval') {
-        questions.push({
-          id: `q-approval-${teamId}`,
+        const id = `q-approval-${teamId}`;
+        questionsMap.set(id, {
+          id,
           senderId: 'ceo',
           senderName: 'CEO',
-          text: `Team proposal ${teamId} for task ${teamInfo.taskId} requires approval`,
-          taskId: teamInfo.taskId,
+          text: `Team proposal ${teamId} for project ${teamInfo.projectId} requires approval`,
+          projectId: teamInfo.projectId,
           createdAt: new Date().toISOString(),
         });
       }
     }
 
-    return questions;
+    // 4. Resumption prompts for paused or interrupted projects
+    for (const project of this.projects.values()) {
+      const isInterrupted =
+        [
+          'analyzing',
+          'proposed',
+          'approved',
+          'planning',
+          'awaiting_plan_approval',
+          'executing',
+        ].includes(project.status) &&
+        this.currentProjectId !== project.id &&
+        !Array.from(this.activeWorkers.values()).some(
+          w => w.getConfig().current_project === project.id
+        );
+
+      if (project.status === 'paused' || isInterrupted) {
+        const id = `resume-${project.id}`;
+        const reason = project.status === 'paused' ? 'is paused' : 'was interrupted';
+        questionsMap.set(id, {
+          id,
+          senderId: 'ceo',
+          senderName: 'CEO',
+          text: `Project '${project.name || project.id}' ${reason}. Run 'ai-office project resume ${project.id}' to continue.`,
+          projectId: project.id,
+          createdAt: project.updatedAt,
+        });
+      }
+    }
+
+    return Array.from(questionsMap.values());
   }
 }

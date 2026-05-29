@@ -1,9 +1,9 @@
 import { z } from 'zod';
 
 /**
- * Structured output for task analysis
+ * Structured output for project analysis
  */
-export const TaskAnalysisSchema = z.object({
+export const ProjectAnalysisSchema = z.object({
   formal_name: z
     .string()
     .describe(
@@ -14,22 +14,22 @@ export const TaskAnalysisSchema = z.object({
     .describe(
       'A detailed technical breakdown of the project requirements and scope'
     ),
-  subtasks: z
+  subprojects: z
     .array(
       z.object({
-        id: z.string().describe('Unique identifier for the subtask'),
-        title: z.string().describe('Short title of the subtask'),
+        id: z.string().describe('Unique identifier for the subproject'),
+        title: z.string().describe('Short title of the subproject'),
         description: z
           .string()
           .describe('Detailed description of what needs to be done'),
         required_skills: z
           .array(z.string())
           .describe(
-            'Skills needed for this subtask (e.g., typescript, design, research)'
+            'Skills needed for this subproject (e.g., typescript, design, research)'
           ),
       })
     )
-    .describe('Breakdown of the main task into smaller, manageable subtasks'),
+    .describe('Breakdown of the main project into smaller, manageable subprojects'),
   team_composition: z
     .array(
       z.object({
@@ -43,13 +43,13 @@ export const TaskAnalysisSchema = z.object({
           .int()
           .min(1)
           .describe('Number of workers needed for this position'),
-        reason: z.string().describe('Why this position is needed for the task'),
+        reason: z.string().describe('Why this position is needed for the project'),
       })
     )
     .describe('Proposed team members based on required skills'),
   complexity_estimate: z
     .enum(['low', 'medium', 'high'])
-    .describe('Estimated overall complexity of the task'),
+    .describe('Estimated overall complexity of the project'),
   questions: z
     .array(z.string())
     .optional()
@@ -64,4 +64,4 @@ export const TaskAnalysisSchema = z.object({
     ),
 });
 
-export type TaskAnalysis = z.infer<typeof TaskAnalysisSchema>;
+export type ProjectAnalysis = z.infer<typeof ProjectAnalysisSchema>;

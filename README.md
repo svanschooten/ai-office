@@ -1,6 +1,6 @@
 # AI.Office
 
-A hierarchical multi-agent orchestration system that manages AI workers through a CEO-driven governance model. Users assign high-level tasks to the office; the CEO analyzes requirements, assembles optimal teams from position templates, and coordinates execution with human-in-the-loop approval at critical decision points.
+A hierarchical multi-agent orchestration system that manages AI workers through a CEO-driven governance model. Users assign high-level projects to the office; the CEO analyzes requirements, assembles optimal teams from position templates, and coordinates execution with human-in-the-loop approval at critical decision points.
 
 ## Philosophy
 
@@ -8,7 +8,7 @@ Most agent frameworks let you spawn agents freely, leading to chaos. AI.Office t
 
 - **Positions define capabilities** (job descriptions)
 - **Workers are spawned instances** (hires)
-- **Teams are temporary project groups** (task forces)
+- **Teams are temporary project groups** (project forces)
 - **The CEO governs everything** (management)
 - **You remain in control** (board of directors)
 
@@ -26,40 +26,41 @@ ai-office backend add ollama-local --type=ollama --url=http://localhost:11434
 # Start the CEO
 ai-office start
 
-# Assign your first task
-ai-office task create "Build a personal blog with markdown support" --name "MyBlog" --dir ./my-blog
-# The CEO will analyze, create .ai-office/task.md, and propose a team
+# Assign your first project
+ai-office project create "Build a personal blog with markdown support" --name "MyBlog" --dir ./my-blog
+# The CEO will analyze, create .ai-office/project.md, and propose a team
 
-# If you are in the task directory, you don't need to specify taskId
+# If you are in the project directory, you don't need to specify projectId
 cd my-blog
 ai-office approve
 ```
 
 ## Core Workflow
 
-1. **Submit Task** → CEO receives, analyzes, and creates `.ai-office/task.md`.
-2. **Refine (Optional)** → User edits `task.md` and runs `ai-office task re-evaluate`.
+1. **Submit Project** → CEO receives, analyzes, and creates `.ai-office/project.md`.
+2. **Refine (Optional)** → User edits `project.md` and runs `ai-office project re-evaluate`.
 3. **Team Approval** → Review and approve team via `ai-office approve`.
-4. **Team Assembly** → CEO spawns workers in the task root sandbox.
-5. **Plan Creation** → Team collaborates on execution plan in `task.md`.
+4. **Team Assembly** → CEO spawns workers in the project root sandbox.
+5. **Plan Creation** → Team collaborates on execution plan in `project.md`.
 6. **Plan Approval** → User reviews and approves plan via `ai-office approve-plan`.
-7. **Execution** → Team works, strictly sandboxed to the task root.
+7. **Execution** → Team works, strictly sandboxed to the project root.
 8. **Completion** → Team delivers, you review, workers rest.
 
 ## CLI Reference
 
-### Task Management
-- `ai-office task create <description> [--name <name>] [--dir <dir>]`: Submits a new task. `dir` defaults to CWD.
-- `ai-office task re-evaluate [id]`: Triggers CEO to re-read `task.md` and update proposal.
-- `ai-office task list`: Lists all tasks.
-- `ai-office task get [id]`: Shows task details.
-- `ai-office task pause [id]`: Pauses a task.
-- `ai-office task delete [id]`: Removes a task.
+### Project Management
+- `ai-office project create <description> [--name <name>] [--dir <dir>]`: Submits a new project. `dir` defaults to CWD.
+- `ai-office project re-evaluate [id]`: Triggers CEO to re-read `project.md` and update proposal.
+- `ai-office project resume [id]`: Resumes a paused or interrupted project.
+- `ai-office project list`: Lists all projects.
+- `ai-office project get [id]`: Shows project details.
+- `ai-office project pause [id]`: Pauses a project.
+- `ai-office project delete [id]`: Removes a project.
 
 ### Approval Commands
 - `ai-office approve [teamId]`: Approves a proposed team. Defaults to current directory's team.
 - `ai-office reject [teamId]`: Rejects a proposed team.
-- `ai-office approve-plan [taskId]`: Approves the execution plan. Defaults to current directory's task.
+- `ai-office approve-plan [projectId]`: Approves the execution plan. Defaults to current directory's project.
 
 ### Backend Management
 - `ai-office backend list`: Lists all configured LLM backends.
@@ -68,7 +69,7 @@ ai-office approve
 - `ai-office backend update <id> <json>`: Updates backend configuration.
 
 ### Inquiries & Models
-- `ai-office questions`: Lists all pending questions from workers or approval requests from the CEO.
+- `ai-office inbox`: Lists all pending questions from workers, approval requests, and interrupted projects needing resumption.
 - `ai-office models list [-b <backendId>]`: Discovers and lists available models from your configured backends.
 
 ## Configuration
@@ -94,7 +95,7 @@ A simple text file with one name per line. When the CEO hires a worker, it picks
 ## Positions & Workers
 
 ### The Idea
-Positions are "job descriptions" for agents. They define what an agent is capable of, what tools they can use, and how they should behave. Workers are "employees" hired by the CEO to fill these positions for a specific task.
+Positions are "job descriptions" for agents. They define what an agent is capable of, what tools they can use, and how they should behave. Workers are "employees" hired by the CEO to fill these positions for a specific project.
 
 ### Basic Definition
 A position is defined in a YAML file in the `positions/` directory. Core fields include:

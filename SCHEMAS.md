@@ -116,7 +116,7 @@ system_prompt: |
   You write clean, well-documented code.
   You always consider edge cases and write tests.
   
-  When given a task:
+  When given a project:
   1. Analyze requirements
   2. Plan implementation
   3. Write code
@@ -154,9 +154,9 @@ workspace:
 
 # Resource limits
 limits:
-  max_concurrent_tasks: 1
+  max_concurrent_projects: 1
   max_context_messages: 50
-  token_budget_per_task: 100000
+  token_budget_per_project: 100000
 
 schema:
   type: object
@@ -229,14 +229,14 @@ schema:
     limits:
       type: object
       properties:
-        max_concurrent_tasks:
+        max_concurrent_projects:
           type: integer
           default: 1
           maximum: 1
         max_context_messages:
           type: integer
           default: 50
-        token_budget_per_task:
+        token_budget_per_project:
           type: integer
 ```
 
@@ -290,7 +290,7 @@ system_prompt: |
   You are the CEO of AI.Office. Your responsibilities:
   
   1. TASK ANALYSIS
-     - Break down high-level tasks into specific subtasks
+     - Break down high-level projects into specific subprojects
      - Identify required skills and estimate complexity
      - Flag any ambiguous requirements
   
@@ -369,11 +369,11 @@ brave_mode: false
 # Spawn metadata
 spawned_by: ceo
 spawned_at: 2026-05-20T10:00:00Z
-spawn_reason: "Task requires code implementation"
+spawn_reason: "Project requires code implementation"
 
 # Status
 status: active
-current_task: task-xyz-789
+current_project: project-xyz-789
 
 # Position variables (resolved at spawn time)
 variables:
@@ -413,7 +413,7 @@ schema:
     status:
       type: string
       enum: [active, paused, terminated]
-    current_task:
+    current_project:
       type: string
     variables:
       type: object

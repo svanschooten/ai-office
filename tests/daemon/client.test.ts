@@ -57,7 +57,7 @@ describe('DaemonClient', () => {
     expect(isRunning).toBe(false);
   });
 
-  it('should submit a task', async () => {
+  it('should submit a project', async () => {
     const mockReq = new EventEmitter() as any;
     mockReq.end = vi.fn();
     mockReq.write = vi.fn();
@@ -67,20 +67,20 @@ describe('DaemonClient', () => {
       mockRes.statusCode = 200;
       setTimeout(() => {
         callback!(mockRes);
-        mockRes.emit('data', JSON.stringify({ taskId: 'task-123' }));
+        mockRes.emit('data', JSON.stringify({ projectId: 'project-123' }));
         mockRes.emit('end');
       }, 0);
       return mockReq;
     });
 
-    const result = await client.submitTask({
-      description: 'test task',
+    const result = await client.submitProject({
+      description: 'test project',
       rootDirectory: process.cwd(),
     });
-    expect(result.taskId).toBe('task-123');
+    expect(result.projectId).toBe('project-123');
     expect(mockReq.write).toHaveBeenCalledWith(
       JSON.stringify({
-        description: 'test task',
+        description: 'test project',
         rootDirectory: process.cwd(),
       })
     );

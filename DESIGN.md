@@ -47,7 +47,7 @@ Implement a hierarchical model with a permanent CEO agent as the single entry po
 | Approach | Rejected Because |
 |----------|-----------------|
 | Peer-to-peer agents | Too chaotic, no governance |
-| Static pre-defined teams | Not flexible enough for varying tasks |
+| Static pre-defined teams | Not flexible enough for varying projects |
 | Direct user team assembly | Too much manual work for user |
 | Market-based agent selection | Overly complex for single-user |
 
@@ -141,7 +141,7 @@ Workers can be configured with "brAIve mode" to auto-execute within their plan, 
 
 - CEO can batch approvals: "Approve all phases?" vs step-by-step
 - Workers can ask clarifying questions to reduce approval rounds
-- brAIve mode available for trusted workers on well-understood tasks
+- brAIve mode available for trusted workers on well-understood projects
 
 ---
 
@@ -155,7 +155,7 @@ Workers can be configured with "brAIve mode" to auto-execute within their plan, 
 Each worker needs:
 - Conversation history
 - Long-term memory (embeddings)
-- Task queue
+- Project queue
 - State persistence
 
 Options: Shared PostgreSQL, SQLite files, in-memory only, or Turso/libSQL.
@@ -189,7 +189,7 @@ Use Turso/libSQL with one database file per worker.
 
 Each worker database includes:
 - `conversations`: Chat history with vector embeddings
-- `tasks`: TODO queue
+- `projects`: TODO queue
 - `memories`: Long-term RAG storage
 - `state`: Current status for crash recovery
 
@@ -275,7 +275,7 @@ Each worker gets a sandboxed workspace directory with:
 **Positive:**
 - Security boundary between workers and host system
 - Easy cleanup (delete workspace directory)
-- Workers can be given "full access" for specific trusted tasks
+- Workers can be given "full access" for specific trusted projects
 
 **Negative:**
 - Workers cannot access arbitrary user files (must be explicitly shared)
@@ -546,8 +546,8 @@ We consistently apply the office/workplace metaphor:
 | Worker instance | Employee |
 | Team | Project team |
 | CEO | Chief Executive Officer |
-| Task assignment | Delegating work |
-| Worker resting | Employee idle between tasks |
+| Project assignment | Delegating work |
+| Worker resting | Employee idle between projects |
 | Worker terminated | Employee let go |
 | Approval gate | Manager sign-off |
 | Worker question | Employee asking for clarification |
@@ -604,7 +604,7 @@ Data access abstracted behind repositories:
 
 ### ❌ Magic Auto-Recovery
 
-**Avoided:** Automatically resuming tasks after crash  
+**Avoided:** Automatically resuming projects after crash  
 **Why:** User should review state before continuing, safety first
 
 ---
@@ -678,8 +678,8 @@ Implement a persistent background daemon process that hosts the `CEOAgent`. The 
 
 ### Rationale
 
-- **State Persistence:** The CEO agent can maintain its memory, active tasks, and team state across multiple CLI invocations.
-- **Background Execution:** Long-running tasks (like team analysis or worker management) can continue even when the user is not actively interacting with the CLI.
+- **State Persistence:** The CEO agent can maintain its memory, active projects, and team state across multiple CLI invocations.
+- **Background Execution:** Long-running projects (like team analysis or worker management) can continue even when the user is not actively interacting with the CLI.
 - **Centralization:** A single daemon ensures only one CEO is running per office, preventing conflicts.
 - **Simplicity:** Using a local HTTP server provides a cross-platform way for the CLI to interact with the daemon.
 
@@ -687,7 +687,7 @@ Implement a persistent background daemon process that hosts the `CEOAgent`. The 
 
 **Positive:**
 - `ai-office status` accurately reflects the state of the running office.
-- Tasks can continue in the background.
+- Projects can continue in the background.
 - Clear separation between the UI (CLI) and the business logic (CEO/Daemon).
 
 **Negative:**

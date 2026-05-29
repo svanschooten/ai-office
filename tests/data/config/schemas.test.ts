@@ -20,7 +20,7 @@ describe('Configuration Schemas', () => {
         default_model: 'gpt-4',
         default_brave_mode: false,
         system_prompt:
-          'You are a helpful coding assistant that helps with various programming tasks and provides clean, efficient code.',
+          'You are a helpful coding assistant that helps with various programming projects and provides clean, efficient code.',
         variables: [
           {
             name: 'language',
@@ -41,7 +41,7 @@ describe('Configuration Schemas', () => {
           max_size_mb: 100,
         },
         limits: {
-          max_concurrent_tasks: 1,
+          max_concurrent_projects: 1,
           max_context_messages: 50,
         },
       };
@@ -90,7 +90,7 @@ describe('Configuration Schemas', () => {
         model: 'gpt-4',
         user_prompt_extension: 'Focus on security.',
         system_prompt:
-          'You are the CEO. Your responsibility is to manage the office and ensure all tasks are completed efficiently and correctly.',
+          'You are the CEO. Your responsibility is to manage the office and ensure all projects are completed efficiently and correctly.',
         tools: {
           allowed: ['spawn_worker', 'create_team'],
           approval_required: ['create_team'],
@@ -131,7 +131,7 @@ describe('Configuration Schemas', () => {
         spawned_at: '2023-01-01T00:00:00Z',
         spawn_reason: 'Project requirement',
         status: 'active' as const,
-        current_task: 'task-xyz-789',
+        current_project: 'project-xyz-789',
         variables: {
           language: 'TypeScript',
         },

@@ -17,7 +17,7 @@ system_prompt: |
   You are the CEO of AI.Office. Your responsibilities:
 
   1. TASK ANALYSIS
-     - Break down high-level tasks into specific subtasks
+     - Break down high-level projects into specific subprojects
      - Identify required skills and estimate complexity
      - Flag any ambiguous requirements
 

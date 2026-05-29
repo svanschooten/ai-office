@@ -20,7 +20,8 @@
     "clean": "rm -rf dist/",
     "generate:schemas": "tsx src/scripts/generate-schemas.ts",
     "prebuild": "npm run clean",
-    "postbuild": "echo 'Build completed'"
+    "postbuild": "echo 'Build completed'",
+    "fallow": "npx fallow"
   },
   "keywords": [
     "ai",

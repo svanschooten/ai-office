@@ -9,7 +9,7 @@ import * as path from 'path';
  */
 export const createReadFileTool = (rootDirectory: string) => {
   const inputSchema = z.object({
-    path: z.string().describe('Relative path to the file from the task root'),
+    path: z.string().describe('Relative path to the file from the project root'),
   });
 
   return createTool({
@@ -39,7 +39,7 @@ export const createReadFileTool = (rootDirectory: string) => {
  */
 export const createWriteFileTool = (rootDirectory: string) => {
   const inputSchema = z.object({
-    path: z.string().describe('Relative path to the file from the task root'),
+    path: z.string().describe('Relative path to the file from the project root'),
     content: z.string().describe('Content to write to the file'),
   });
 
@@ -80,7 +80,7 @@ export const createListFilesTool = (rootDirectory: string) => {
       .string()
       .optional()
       .default('.')
-      .describe('Relative path to the directory from the task root'),
+      .describe('Relative path to the directory from the project root'),
   });
 
   return createTool({
@@ -106,10 +106,10 @@ export const createListFilesTool = (rootDirectory: string) => {
 };
 
 /**
- * Creates a tool for workers to read/update the central task document (task.md)
- * @param taskMdPath Path to the task.md file
+ * Creates a tool for workers to read/update the central project document (project.md)
+ * @param projectMdPath Path to the project.md file
  */
-export const createTaskDocTool = (taskMdPath: string) => {
+export const createProjectDocTool = (projectMdPath: string) => {
   const inputSchema = z.object({
     action: z.enum(['read', 'update_plan', 'update_todo']),
     content: z
@@ -119,19 +119,19 @@ export const createTaskDocTool = (taskMdPath: string) => {
   });
 
   return createTool({
-    id: 'manage_task_doc',
-    description: 'Read or update the central task document (task.md)',
+    id: 'manage_project_doc',
+    description: 'Read or update the central project document (project.md)',
     inputSchema,
     outputSchema: z.object({
       content: z.string().optional(),
       success: z.boolean().optional(),
     }),
     execute: async ({ action, content }: z.infer<typeof inputSchema>) => {
-      if (!fs.existsSync(taskMdPath)) {
-        throw new Error(`Task document not found at ${taskMdPath}`);
+      if (!fs.existsSync(projectMdPath)) {
+        throw new Error(`Project document not found at ${projectMdPath}`);
       }
 
-      let fileContent = fs.readFileSync(taskMdPath, 'utf8');
+      let fileContent = fs.readFileSync(projectMdPath, 'utf8');
 
       if (action === 'read') {
         return { content: fileContent };
@@ -149,7 +149,7 @@ export const createTaskDocTool = (taskMdPath: string) => {
         );
       }
 
-      fs.writeFileSync(taskMdPath, fileContent);
+      fs.writeFileSync(projectMdPath, fileContent);
       return { success: true };
     },
   });

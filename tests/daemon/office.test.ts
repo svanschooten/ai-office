@@ -68,22 +68,22 @@ describe('Office', () => {
     });
   });
 
-  describe('Tasks', () => {
-    it('should manage tasks', () => {
-      const task: any = { id: 'task-1', description: 'test' };
-      office.addTask(task);
+  describe('Projects', () => {
+    it('should manage projects', () => {
+      const project: any = { id: 'project-1', description: 'test' };
+      office.addProject(project);
 
-      expect(office.listTasks()).toHaveLength(1);
-      expect(office.getTask('task-1')).toEqual(task);
+      expect(office.listProjects()).toHaveLength(1);
+      expect(office.getProject('project-1')).toEqual(project);
 
-      office.updateTask('task-1', { description: 'updated' });
-      expect(office.getTask('task-1')?.description).toBe('updated');
+      office.updateProject('project-1', { description: 'updated' });
+      expect(office.getProject('project-1')?.description).toBe('updated');
 
-      office.pauseTask('task-1');
-      expect(office.getTask('task-1')?.status).toBe('paused');
+      office.pauseProject('project-1');
+      expect(office.getProject('project-1')?.status).toBe('paused');
 
-      office.deleteTask('task-1');
-      expect(office.listTasks()).toHaveLength(0);
+      office.deleteProject('project-1');
+      expect(office.listProjects()).toHaveLength(0);
     });
   });
 });

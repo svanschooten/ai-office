@@ -25,9 +25,9 @@ export type TeamId = string;
 export type PositionId = string;
 
 /**
- * Represents a task identifier
+ * Represents a project identifier
  */
-export type TaskId = string;
+export type ProjectId = string;
 
 /**
  * Represents a backend identifier
@@ -72,7 +72,7 @@ export type WorkerStatus = 'active' | 'paused' | 'idle' | 'terminated';
 export interface WorkerState {
   id: Id;
   status: WorkerStatus;
-  currentTask?: string | null | undefined;
+  currentProject?: string | null | undefined;
   awaitingInput: boolean;
   lastQuestion?: string | null | undefined;
   updatedAt: string;
@@ -90,14 +90,14 @@ export type TeamStatus =
   | 'terminated';
 
 /**
- * Represents the status of a task phase
+ * Represents the status of a project phase
  */
 export type PhaseStatus = 'pending' | 'executing' | 'completed' | 'blocked';
 
 /**
- * Represents the status of a task
+ * Represents the status of a project
  */
-export type TaskStatus =
+export type ProjectStatus =
   | 'analyzing'
   | 'proposed'
   | 'approved'
@@ -110,17 +110,17 @@ export type TaskStatus =
   | 'deleted';
 
 /**
- * Represents a task in the system
+ * Represents a project in the system
  */
-export interface Task {
-  id: TaskId;
+export interface Project {
+  id: ProjectId;
   name?: string | undefined;
   description: string;
   rootDirectory: string;
   details?: string | undefined;
   questions?: string[] | undefined;
   answers?: Record<string, string> | undefined;
-  status: TaskStatus;
+  status: ProjectStatus;
   teamId?: TeamId | undefined;
   createdAt: string;
   updatedAt: string;
@@ -129,12 +129,12 @@ export interface Task {
 /**
  * Represents an incoming question
  */
-export interface Question {
+export interface InboxItem {
   id: string;
   senderId: string;
   senderName: string;
   text: string;
-  taskId?: TaskId;
+  projectId?: ProjectId;
   createdAt: string;
 }
 

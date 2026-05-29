@@ -5,7 +5,7 @@ import {
   createReadFileTool,
   createWriteFileTool,
   createListFilesTool,
-  createTaskDocTool,
+  createProjectDocTool,
 } from '../../../src/worker/tools/fileTools';
 
 describe('File Tools (Sandboxed)', () => {
@@ -111,43 +111,43 @@ describe('File Tools (Sandboxed)', () => {
     });
   });
 
-  describe('manage_task_doc', () => {
-    const taskMdPath = path.join(sandboxRoot, 'task.md');
-    const initialContent = `# Task\nID: 1\nStatus: proposed\n\n## Description\nTest\n\n## Plan\nInitial Plan\n\n## TODO\nInitial TODO`;
+  describe('manage_project_doc', () => {
+    const projectMdPath = path.join(sandboxRoot, 'project.md');
+    const initialContent = `# Project\nID: 1\nStatus: proposed\n\n## Description\nTest\n\n## Plan\nInitial Plan\n\n## TODO\nInitial TODO`;
 
     beforeEach(() => {
-      fs.writeFileSync(taskMdPath, initialContent);
+      fs.writeFileSync(projectMdPath, initialContent);
     });
 
-    it('should read the task document', async () => {
-      const tool = createTaskDocTool(taskMdPath);
+    it('should read the project document', async () => {
+      const tool = createProjectDocTool(projectMdPath);
       const result = await tool.execute({ action: 'read' });
       expect(result.content).toBe(initialContent);
     });
 
     it('should update the plan section', async () => {
-      const tool = createTaskDocTool(taskMdPath);
+      const tool = createProjectDocTool(projectMdPath);
       const newPlan = '- Phase 1\n- Phase 2';
       await tool.execute({ action: 'update_plan', content: newPlan });
 
-      const updatedContent = fs.readFileSync(taskMdPath, 'utf8');
+      const updatedContent = fs.readFileSync(projectMdPath, 'utf8');
       expect(updatedContent).toContain(`## Plan\n${newPlan}\n\n## TODO`);
     });
 
     it('should update the todo section', async () => {
-      const tool = createTaskDocTool(taskMdPath);
-      const newTodo = '- [ ] Task 1\n- [ ] Task 2';
+      const tool = createProjectDocTool(projectMdPath);
+      const newTodo = '- [ ] Project 1\n- [ ] Project 2';
       await tool.execute({ action: 'update_todo', content: newTodo });
 
-      const updatedContent = fs.readFileSync(taskMdPath, 'utf8');
+      const updatedContent = fs.readFileSync(projectMdPath, 'utf8');
       expect(updatedContent).toContain(`## TODO\n${newTodo}`);
     });
 
-    it('should throw error if task.md does not exist', async () => {
-      fs.unlinkSync(taskMdPath);
-      const tool = createTaskDocTool(taskMdPath);
+    it('should throw error if project.md does not exist', async () => {
+      fs.unlinkSync(projectMdPath);
+      const tool = createProjectDocTool(projectMdPath);
       await expect(tool.execute({ action: 'read' })).rejects.toThrow(
-        'Task document not found'
+        'Project document not found'
       );
     });
   });

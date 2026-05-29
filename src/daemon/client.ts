@@ -1,5 +1,5 @@
 import * as http from 'http';
-import { TaskId } from '../shared/types';
+import { ProjectId } from '../shared/types';
 import { RequestOptions } from 'node:http';
 
 const PORT = process.env.AI_OFFICE_PORT
@@ -41,28 +41,28 @@ export class DaemonClient {
   }
 
   /**
-   * Submit a task to the daemon
+   * Submit a project to the daemon
    */
-  async submitTask(params: {
+  async submitProject(params: {
     description: string;
     name?: string;
     rootDirectory: string;
-  }): Promise<{ taskId: TaskId; taskUrl: string }> {
-    return this.request('POST', '/task', params);
+  }): Promise<{ projectId: ProjectId; projectUrl: string }> {
+    return this.request('POST', '/project', params);
   }
 
   /**
-   * Re-evaluate a task based on the task.md file
+   * Re-evaluate a project based on the project.md file
    */
-  async reEvaluateTask(taskId: TaskId): Promise<{ success: boolean }> {
-    return this.request('POST', `/tasks/${taskId}/re-evaluate`);
+  async reEvaluateProject(projectId: ProjectId): Promise<{ success: boolean }> {
+    return this.request('POST', `/projects/${projectId}/re-evaluate`);
   }
 
   /**
-   * Approve a plan for a task
+   * Approve a plan for a project
    */
-  async approvePlan(taskId: TaskId): Promise<{ success: boolean }> {
-    return this.request('POST', `/tasks/${taskId}/approve-plan`);
+  async approveProjectPlan(projectId: ProjectId): Promise<{ success: boolean }> {
+    return this.request('POST', `/projects/${projectId}/approve-plan`);
   }
 
   /**
@@ -115,59 +115,66 @@ export class DaemonClient {
   }
 
   /**
-   * List all tasks
+   * List all projects
    */
-  async listTasks(): Promise<any[]> {
-    return this.request('GET', '/tasks');
+  async listProjects(): Promise<any[]> {
+    return this.request('GET', '/projects');
   }
 
   /**
-   * Get a task by ID
+   * Get a project by ID
    */
-  async getTask(id: TaskId): Promise<any> {
-    return this.request('GET', `/tasks/${id}`);
+  async getProject(id: ProjectId): Promise<any> {
+    return this.request('GET', `/projects/${id}`);
   }
 
   /**
-   * Update a task
+   * Update a project
    */
-  async updateTask(id: TaskId, update: any): Promise<any> {
-    return this.request('PATCH', `/tasks/${id}`, update);
+  async updateProject(id: ProjectId, update: any): Promise<any> {
+    return this.request('PATCH', `/projects/${id}`, update);
   }
 
   /**
-   * Pause a task
+   * Pause a project
    */
-  async pauseTask(id: TaskId): Promise<any> {
-    return this.request('POST', `/tasks/${id}/pause`);
+  async pauseProject(id: ProjectId): Promise<any> {
+    return this.request('POST', `/projects/${id}/pause`);
   }
 
   /**
-   * Delete a task
+   * Resume a project
    */
-  async deleteTask(id: TaskId): Promise<{ success: boolean }> {
-    return this.request('DELETE', `/tasks/${id}`);
+  async resumeProject(id: ProjectId): Promise<{ success: boolean }> {
+    return this.request('POST', `/projects/${id}/resume`);
   }
 
   /**
-   * Get the team for a task
+   * Delete a project
    */
-  async getTaskTeam(taskId: TaskId): Promise<any> {
-    return this.request('GET', `/tasks/${taskId}/team`);
+  async deleteProject(id: ProjectId): Promise<{ success: boolean }> {
+    return this.request('DELETE', `/projects/${id}`);
   }
 
   /**
-   * Update the team for a task
+   * Get the team for a project
    */
-  async updateTaskTeam(taskId: TaskId, update: any): Promise<any> {
-    return this.request('PATCH', `/tasks/${taskId}/team`, update);
+  async getProjectTeam(projectId: ProjectId): Promise<any> {
+    return this.request('GET', `/projects/${projectId}/team`);
+  }
+
+  /**
+   * Update the team for a project
+   */
+  async updateProjectTeam(projectId: ProjectId, update: any): Promise<any> {
+    return this.request('PATCH', `/projects/${projectId}/team`, update);
   }
 
   /**
    * List incoming questions
    */
-  async listQuestions(): Promise<any[]> {
-    return this.request('GET', '/questions');
+  async listInbox(): Promise<any[]> {
+    return this.request('GET', '/inbox');
   }
 
   /**

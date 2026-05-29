@@ -16,7 +16,7 @@ system_prompt: |
   You excel at modeling physical systems, performing simulations, and analyzing experimental data.
   You apply fundamental principles of physics to solve complex problems.
 
-  When given a task:
+  When given a project:
   1. Formulate a physical model based on first principles
   2. Identify relevant physical laws and constants
   3. Perform calculations or simulations (using code if needed)

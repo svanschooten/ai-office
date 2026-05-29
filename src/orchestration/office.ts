@@ -1,15 +1,15 @@
 import * as path from 'path';
-import { Task, TaskId } from '../shared/types';
+import { Project, ProjectId } from '../shared/types';
 import { loadBackendsConfig, saveBackendsConfig } from '../data/config/loader';
 import { BackendSchema } from '../data/config/schemas';
 import { AIOfficeError } from '../shared/errors';
 
 /**
  * Office class manages the administrative state of AI.Office
- * including backends, tasks, and questions.
+ * including backends, projects, and questions.
  */
 export class Office {
-  private tasks: Map<TaskId, Task> = new Map();
+  private projects: Map<ProjectId, Project> = new Map();
   private backendsConfigPath: string;
 
   constructor(projectRoot: string) {
@@ -73,57 +73,57 @@ export class Office {
   }
 
   /**
-   * List all tasks
+   * List all projects
    */
-  public listTasks(): Task[] {
-    return Array.from(this.tasks.values());
+  public listProjects(): Project[] {
+    return Array.from(this.projects.values());
   }
 
   /**
-   * Get a task by ID
+   * Get a project by ID
    */
-  public getTask(id: TaskId): Task | undefined {
-    return this.tasks.get(id);
+  public getProject(id: ProjectId): Project | undefined {
+    return this.projects.get(id);
   }
 
   /**
-   * Add a new task
+   * Add a new project
    */
-  public addTask(task: Task): void {
-    this.tasks.set(task.id, task);
+  public addProject(project: Project): void {
+    this.projects.set(project.id, project);
   }
 
   /**
-   * Update a task
+   * Update a project
    */
-  public updateTask(id: TaskId, update: Partial<Task>): Task {
-    const task = this.tasks.get(id);
-    if (!task) {
-      throw new AIOfficeError(`Task not found: ${id}`);
+  public updateProject(id: ProjectId, update: Partial<Project>): Project {
+    const project = this.projects.get(id);
+    if (!project) {
+      throw new AIOfficeError(`Project not found: ${id}`);
     }
 
-    Object.assign(task, update);
-    task.updatedAt = new Date().toISOString();
-    return task;
+    Object.assign(project, update);
+    project.updatedAt = new Date().toISOString();
+    return project;
   }
 
   /**
-   * Pause a task
+   * Pause a project
    */
-  public pauseTask(id: TaskId): Task {
-    const task = this.tasks.get(id);
-    if (!task) {
-      throw new AIOfficeError(`Task not found: ${id}`);
+  public pauseProject(id: ProjectId): Project {
+    const project = this.projects.get(id);
+    if (!project) {
+      throw new AIOfficeError(`Project not found: ${id}`);
     }
-    task.status = 'paused';
-    task.updatedAt = new Date().toISOString();
-    return task;
+    project.status = 'paused';
+    project.updatedAt = new Date().toISOString();
+    return project;
   }
 
   /**
-   * Delete a task
+   * Delete a project
    */
-  public deleteTask(id: TaskId): void {
-    this.tasks.delete(id);
+  public deleteProject(id: ProjectId): void {
+    this.projects.delete(id);
   }
 }

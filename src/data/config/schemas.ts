@@ -64,9 +64,9 @@ export const PositionWorkspaceSchema = z
 
 export const PositionLimitsSchema = z
   .object({
-    max_concurrent_tasks: z.number().int().max(1).optional().default(1),
+    max_concurrent_projects: z.number().int().max(1).optional().default(1),
     max_context_messages: z.number().int().optional().default(50),
-    token_budget_per_task: z.number().int().optional(),
+    token_budget_per_project: z.number().int().optional(),
   })
   .optional();
 
@@ -117,7 +117,7 @@ export const WorkerSchema = z.object({
   spawned_at: z.string().datetime(),
   spawn_reason: z.string().max(500).optional(),
   status: z.enum(['active', 'paused', 'idle', 'terminated']),
-  current_task: z.string().optional(),
+  current_project: z.string().optional(),
   variables: z.record(z.string(), z.string()).optional(),
 });
 

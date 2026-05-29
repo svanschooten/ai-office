@@ -43,6 +43,13 @@ export class WorkerDatabase {
    * Initialize the database schema
    */
   async initializeSchema(): Promise<void> {
+    // Enable WAL mode for better concurrency
+    await this.client.execute('PRAGMA journal_mode=WAL');
+    // Recommended settings for WAL mode
+    await this.client.execute('PRAGMA synchronous=NORMAL');
+    // Set a busy timeout to avoid immediate SQLITE_BUSY errors
+    await this.client.execute('PRAGMA busy_timeout=5000');
+
     await this.client.batch(
       [
         /**
@@ -51,7 +58,7 @@ export class WorkerDatabase {
         `CREATE TABLE IF NOT EXISTS worker_state (
         id TEXT PRIMARY KEY,
         status TEXT NOT NULL,
-        current_task TEXT,
+        current_project TEXT,
         awaiting_input BOOLEAN DEFAULT 0,
         last_question TEXT,
         config TEXT,
@@ -68,9 +75,9 @@ export class WorkerDatabase {
         metadata TEXT
       )`,
         /**
-         * Task queue
+         * Project queue
          */
-        `CREATE TABLE IF NOT EXISTS task_queue (
+        `CREATE TABLE IF NOT EXISTS project_queue (
         id TEXT PRIMARY KEY,
         description TEXT NOT NULL,
         priority INTEGER DEFAULT 0,
@@ -114,12 +121,12 @@ export class WorkerDatabase {
     if (!currentState) {
       // Insert new state
       await this.client.execute({
-        sql: `INSERT INTO worker_state (id, status, current_task, awaiting_input, last_question, config) 
+        sql: `INSERT INTO worker_state (id, status, current_project, awaiting_input, last_question, config)
               VALUES (?, ?, ?, ?, ?, ?)`,
         args: [
           id,
           state.status || 'active',
-          state.currentTask || null,
+          state.currentProject || null,
           state.awaitingInput ? 1 : 0,
           state.lastQuestion || null,
           config ? JSON.stringify(config) : null,
@@ -134,9 +141,9 @@ export class WorkerDatabase {
         updates.push('status = ?');
         args.push(state.status);
       }
-      if (state.currentTask !== undefined) {
-        updates.push('current_task = ?');
-        args.push(state.currentTask);
+      if (state.currentProject !== undefined) {
+        updates.push('current_project = ?');
+        args.push(state.currentProject);
       }
       if (state.awaitingInput !== undefined) {
         updates.push('awaiting_input = ?');
@@ -186,7 +193,7 @@ export class WorkerDatabase {
     return {
       id: row.id as string,
       status: row.status as WorkerStatus,
-      currentTask: row.current_task as string,
+      currentProject: row.current_project as string,
       awaitingInput: row.awaiting_input === 1,
       lastQuestion: row.last_question as string,
       config: row.config ? JSON.parse(row.config as string) : undefined,
