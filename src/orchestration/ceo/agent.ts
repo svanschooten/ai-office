@@ -36,6 +36,7 @@ import {
 } from '../../data/config/loader';
 import { WorkerInstance } from '../../worker/instance';
 import { WorkerSpawner } from '../../worker/spawner';
+import { getConfigDir, getPositionsDir } from '../../shared/paths';
 
 /**
  * Type for CEO configuration
@@ -112,16 +113,15 @@ export class CEOWorker extends BaseAgent {
   ): CEOWorker {
     if (!this.instance) {
       const projectRoot = path.join(__dirname, '..', '..', '..');
-      const defaultPositionsDir = path.join(projectRoot, 'positions');
-      const actualPositionsDir = positionsDir || defaultPositionsDir;
+      const actualPositionsDir = positionsDir || getPositionsDir(projectRoot);
 
       /**
        * If configuration is not provided, load from default paths
        */
       if (!config || !globalConfig) {
+        const configDir = getConfigDir(projectRoot);
         const globalConfigPath = path.join(
-          projectRoot,
-          'config',
+          configDir,
           'config.yaml'
         );
 
@@ -175,8 +175,7 @@ export class CEOWorker extends BaseAgent {
      */
     const projectRoot = path.join(__dirname, '..', '..', '..');
     const backendsConfigPath = path.join(
-      projectRoot,
-      'config',
+      getConfigDir(projectRoot),
       'backends.yaml'
     );
     const backendsConfig = loadBackendsConfig(backendsConfigPath);
@@ -590,8 +589,8 @@ ${content}
     const positions = listAvailablePositions(this.positionsDir);
     return positions
       .map(p => {
-        const tools = p.tools?.allowed?.join(', ') || 'No special tools';
-        return `- ID: ${p.id}\n  Name: ${p.name}\n  Description: ${p.description || 'No description'}\n  Capabilities (Tools): ${tools}`;
+        const tools = p.tools?.allowed?.join(', ') ?? 'No special tools';
+        return `- ID: ${p.id}\n  Name: ${p.name}\n  Description: ${p.description ?? 'No description'}\n  Capabilities (Tools): ${tools}`;
       })
       .join('\n');
   }
@@ -945,7 +944,7 @@ ${content}
 
       // 1. Recover workers
       const projectRoot = path.join(__dirname, '..', '..', '..');
-      const positionsDir = path.join(projectRoot, 'positions');
+      const positionsDir = getPositionsDir(projectRoot);
       const recoveredWorkers = await this.spawner.recoverWorkers(positionsDir);
 
       const projectWorkers = recoveredWorkers.filter(
@@ -982,7 +981,7 @@ ${content}
    */
   public getProjectTeam(projectId: ProjectId) {
     const project = this.projects.get(projectId);
-    if (!project || !project.teamId) {
+    if (!project?.teamId) {
       return undefined;
     }
     return this.pendingTeams.get(project.teamId);

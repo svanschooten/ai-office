@@ -180,7 +180,7 @@ export function listAvailablePositions(positionsDir: string) {
       try {
         const position = loadPositionConfig(path.join(positionsDir, file));
         positions.push(position);
-      } catch (error) {
+      } catch {
         // Skip invalid position files
         continue;
       }

@@ -4,6 +4,8 @@ import { loadBackendsConfig, saveBackendsConfig } from '../data/config/loader';
 import { BackendSchema } from '../data/config/schemas';
 import { AIOfficeError } from '../shared/errors';
 
+import { getConfigDir } from '../shared/paths';
+
 /**
  * Office class manages the administrative state of AI.Office
  * including backends, projects, and questions.
@@ -13,7 +15,7 @@ export class Office {
   private backendsConfigPath: string;
 
   constructor(projectRoot: string) {
-    this.backendsConfigPath = path.join(projectRoot, 'config', 'backends.yaml');
+    this.backendsConfigPath = path.join(getConfigDir(projectRoot), 'backends.yaml');
   }
 
   /**

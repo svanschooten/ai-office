@@ -4,7 +4,7 @@ import { CEOWorker } from '../orchestration/ceo/agent';
 import { Logger } from '../shared/logger';
 import { loadGlobalConfig } from '../data/config/loader';
 import { Office } from '../orchestration/office';
-import { getAIOfficeHome, resolvePath } from '../shared/paths';
+import { getAIOfficeHome, resolvePath, getConfigDir, getPositionsDir, getLogsDir } from '../shared/paths';
 import { HttpServer, DaemonInterface } from './http-server';
 import { Project, ProjectId, AgentMessageType, MessagePriority } from '../shared/types';
 
@@ -18,6 +18,10 @@ export class Daemon implements DaemonInterface {
 
   constructor() {
     this.projectRoot = path.join(__dirname, '..', '..');
+
+    // Initialize user home directory with default configs and positions
+    this.initializeUserHome();
+
     this.port =
       process.env.AI_OFFICE_PORT !== undefined &&
       process.env.AI_OFFICE_PORT !== ''
@@ -25,11 +29,12 @@ export class Daemon implements DaemonInterface {
         : 5300;
     this.pidFile = path.join(getAIOfficeHome(), 'daemon.pid');
 
-    const configPath = path.join(this.projectRoot, 'config', 'config.yaml');
+    const configDir = getConfigDir(this.projectRoot);
+    const configPath = path.join(configDir, 'config.yaml');
     const globalConfig = loadGlobalConfig(configPath);
 
     this.office = new Office(this.projectRoot);
-    this.ceoWorker = CEOWorker.getInstance(undefined, globalConfig);
+    this.ceoWorker = CEOWorker.getInstance(undefined, globalConfig, getPositionsDir(this.projectRoot));
   }
 
   /**
@@ -152,7 +157,7 @@ export class Daemon implements DaemonInterface {
 
     const projectMdPath = path.join(aiOfficeDir, 'project.md');
 
-    let content = `# Project: ${project.name || 'Analyzing...'}\n`;
+    let content = `# Project: ${project.name ?? 'Analyzing...'}\n`;
     content += `ID: ${project.id}\n`;
     content += `Status: ${project.status}\n\n`;
 
@@ -196,16 +201,81 @@ export class Daemon implements DaemonInterface {
   }
 
   private ensureDirectories() {
-    const aiOfficeDir = path.dirname(this.pidFile);
+    const aiOfficeDir = getAIOfficeHome();
     if (!fs.existsSync(aiOfficeDir)) {
       fs.mkdirSync(aiOfficeDir, { recursive: true });
     }
 
-    const configPath = path.join(this.projectRoot, 'config', 'config.yaml');
+    const logsDir = getLogsDir();
+    if (!fs.existsSync(logsDir)) {
+      fs.mkdirSync(logsDir, { recursive: true });
+    }
+
+    const configDir = getConfigDir(this.projectRoot);
+    const configPath = path.join(configDir, 'config.yaml');
     const globalConfig = loadGlobalConfig(configPath);
     const dataDir = resolvePath(globalConfig.data_directory);
     if (!fs.existsSync(dataDir)) {
       fs.mkdirSync(dataDir, { recursive: true });
+    }
+  }
+
+  /**
+   * Initialize the user's home directory (~/.ai-office) with default
+   * configuration and positions if they don't already exist.
+   */
+  private initializeUserHome() {
+    const aiOfficeHome = getAIOfficeHome();
+    const userConfigDir = path.join(aiOfficeHome, 'config');
+    const userPositionsDir = path.join(aiOfficeHome, 'positions');
+    const userLogsDir = getLogsDir();
+
+    // Ensure base directories exist
+    if (!fs.existsSync(aiOfficeHome)) {
+      fs.mkdirSync(aiOfficeHome, { recursive: true });
+    }
+
+    if (!fs.existsSync(userLogsDir)) {
+      fs.mkdirSync(userLogsDir, { recursive: true });
+    }
+
+    // Copy default config if it doesn't exist
+    if (!fs.existsSync(userConfigDir)) {
+      const defaultConfigDir = path.join(this.projectRoot, 'config');
+      if (fs.existsSync(defaultConfigDir)) {
+        Logger.info(`Initializing default configuration in ${userConfigDir}`);
+        this.copyRecursiveSync(defaultConfigDir, userConfigDir);
+      }
+    }
+
+    // Copy default positions if they don't exist
+    if (!fs.existsSync(userPositionsDir)) {
+      const defaultPositionsDir = path.join(this.projectRoot, 'positions');
+      if (fs.existsSync(defaultPositionsDir)) {
+        Logger.info(`Initializing default positions in ${userPositionsDir}`);
+        this.copyRecursiveSync(defaultPositionsDir, userPositionsDir);
+      }
+    }
+  }
+
+  /**
+   * Recursively copy a directory
+   */
+  private copyRecursiveSync(src: string, dest: string) {
+    if (!fs.existsSync(src)) return;
+
+    fs.mkdirSync(dest, { recursive: true });
+    const entries = fs.readdirSync(src, { withFileTypes: true });
+
+    for (const entry of entries) {
+      const srcPath = path.join(src, entry.name);
+      const destPath = path.join(dest, entry.name);
+
+      if (entry.isDirectory()) {
+        this.copyRecursiveSync(srcPath, destPath);
+      } else {
+        fs.copyFileSync(srcPath, destPath);
+      }
     }
   }
 

@@ -3,7 +3,7 @@
   "type": "object",
   "properties": {
     "names_file": {
-      "default": "./config/names.txt",
+      "default": "~/.ai-office/config/names.txt",
       "type": "string"
     },
     "name_collision_strategy": {

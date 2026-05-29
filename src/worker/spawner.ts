@@ -148,7 +148,7 @@ export class WorkerSpawner {
           const db = new WorkerDatabase(dbPath);
           const state = await db.getState(workerId);
 
-          if (state && state.config) {
+          if (state?.config) {
             const positionPath = path.join(
               positionsDir,
               `${state.config.position}.yaml`

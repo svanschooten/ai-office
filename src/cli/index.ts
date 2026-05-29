@@ -17,7 +17,7 @@ import packageInfo from '../../package.json';
 
 import { Logger } from '../shared/logger';
 import { ModelInfo } from '../shared/types';
-import { getAIOfficeHome } from '../shared/paths';
+import { getAIOfficeHome, getConfigDir } from '../shared/paths';
 
 /**
  * Helper to get project root
@@ -56,7 +56,7 @@ function getProjectIdFromRoot(projectRoot: string): string | null {
   if (fs.existsSync(projectMdPath)) {
     const content = fs.readFileSync(projectMdPath, 'utf8');
     const match = content.match(/ID:\s*([^\n\r]+)/);
-    if (match && match[1]) return match[1].trim();
+    if (match?.[1]) return match[1].trim();
   }
   return null;
 }
@@ -114,7 +114,7 @@ program
         });
       }
 
-      const logPath = path.join(aiOfficeHome, 'daemon.log');
+      const logPath = path.join(aiOfficeHome, 'log');
       const out = fs.openSync(logPath, 'a');
       const err = fs.openSync(logPath, 'a');
 
@@ -143,7 +143,7 @@ program
       }
 
       Logger.error(
-        'Daemon started but could not verify status. Check ~/.ai-office/daemon.log for details.'
+        'Daemon started but could not verify status. Check ~/.ai-office/log for details.'
       );
     } catch (error) {
       Logger.error('Failed to start CEO agent', {
@@ -652,8 +652,7 @@ models
     try {
       const projectRoot = getProjectRoot();
       const backendsConfigPath = path.join(
-        projectRoot,
-        'config',
+        getConfigDir(projectRoot),
         'backends.yaml'
       );
 
