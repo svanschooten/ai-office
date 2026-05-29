@@ -135,6 +135,7 @@ describe('CEOWorker', () => {
       description: 'Build a website',
       rootDirectory: process.cwd(),
     });
+    await agent.waitForQueue();
     expect(projectId).toBeDefined();
     expect(projectId).toMatch(/^project-/);
 
@@ -157,6 +158,7 @@ describe('CEOWorker', () => {
       description: 'Build a website',
       rootDirectory: process.cwd(),
     });
+    await agent.waitForQueue();
     const teamId = `team-${projectId}`;
     await agent.approveTeam(teamId);
 
@@ -170,6 +172,7 @@ describe('CEOWorker', () => {
       description: 'Build a website',
       rootDirectory: process.cwd(),
     });
+    await agent.waitForQueue();
     const teamId = `team-${projectId}`;
     await agent.rejectTeam(teamId);
 
@@ -208,6 +211,7 @@ describe('CEOWorker', () => {
       description: 'Build a website',
       rootDirectory: process.cwd(),
     });
+    await agent.waitForQueue();
 
     const team = agent.getProjectTeam(projectId);
     expect(team).toBeDefined();
@@ -225,6 +229,7 @@ describe('CEOWorker', () => {
       description: 'Build a website',
       rootDirectory: process.cwd(),
     });
+    await agent.waitForQueue();
 
     const questions = await agent.listInbox();
 

@@ -2,7 +2,7 @@ import { createClient, Client } from '@libsql/client';
 import * as path from 'path';
 import * as fs from 'fs';
 import * as YAML from 'yaml';
-import { WorkerState, WorkerStatus } from '../../shared/types';
+import { WorkerState, WorkerStatus, AgentMessage } from '../../shared/types';
 import { WorkerSchema } from '../config/schemas';
 import { z } from 'zod';
 
@@ -82,6 +82,17 @@ export class WorkerDatabase {
         description TEXT NOT NULL,
         priority INTEGER DEFAULT 0,
         status TEXT NOT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      )`,
+        /**
+         * Agent message queue
+         */
+        `CREATE TABLE IF NOT EXISTS message_queue (
+        id TEXT PRIMARY KEY,
+        type TEXT NOT NULL,
+        sender TEXT NOT NULL,
+        payload TEXT NOT NULL,
+        priority INTEGER NOT NULL DEFAULT 50,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       )`,
         /**
@@ -261,5 +272,50 @@ export class WorkerDatabase {
     } else {
       return YAML.stringify(logs);
     }
+  }
+
+  /**
+   * Add a message to the queue
+   */
+  async enqueueMessage(message: AgentMessage): Promise<void> {
+    await this.client.execute({
+      sql: `INSERT INTO message_queue (id, type, sender, payload, priority, created_at)
+            VALUES (?, ?, ?, ?, ?, ?)`,
+      args: [
+        message.id,
+        message.type,
+        message.sender,
+        JSON.stringify(message.payload),
+        message.priority,
+        message.createdAt,
+      ],
+    });
+  }
+
+  /**
+   * Get all messages in the queue, sorted by priority and creation time
+   */
+  async getMessages(): Promise<AgentMessage[]> {
+    const result = await this.client.execute(
+      'SELECT * FROM message_queue ORDER BY priority DESC, created_at ASC'
+    );
+    return result.rows.map(row => ({
+      id: row['id'] as string,
+      type: row['type'] as string,
+      sender: row['sender'] as string,
+      payload: JSON.parse(row['payload'] as string),
+      priority: row['priority'] as number,
+      createdAt: row['created_at'] as string,
+    }));
+  }
+
+  /**
+   * Remove a message from the queue
+   */
+  async dequeueMessage(id: string): Promise<void> {
+    await this.client.execute({
+      sql: 'DELETE FROM message_queue WHERE id = ?',
+      args: [id],
+    });
   }
 }

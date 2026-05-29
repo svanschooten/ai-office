@@ -110,6 +110,28 @@ export type ProjectStatus =
   | 'deleted';
 
 /**
+ * Priority levels for messages
+ */
+export enum MessagePriority {
+  LOW = 10,
+  NORMAL = 50,
+  HIGH = 80,
+  CRITICAL = 100,
+}
+
+/**
+ * Represents a message in an agent's internal queue
+ */
+export interface AgentMessage<T = any> {
+  id: string;
+  type: string;
+  sender: string;
+  payload: T;
+  priority: number;
+  createdAt: string;
+}
+
+/**
  * Represents a project in the system
  */
 export interface Project {

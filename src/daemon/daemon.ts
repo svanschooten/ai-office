@@ -170,6 +170,31 @@ export class Daemon {
         // Enrich status with Office data if needed
         sendJSON(200, status);
       }
+      // Queues
+      else if (method === 'GET' && pathname === '/ceo/queue') {
+        sendJSON(200, this.ceoWorker.getMessageQueue());
+      } else if (method === 'GET' && pathname.startsWith('/workers/')) {
+        const parts = pathname.split('/');
+        const id = parts[2];
+        const subAction = parts[3];
+
+        if (!id) {
+          sendJSON(400, { error: 'Worker ID required' });
+          return;
+        }
+
+        const worker = this.ceoWorker.getActiveWorkers().get(id);
+        if (!worker) {
+          sendJSON(404, { error: 'Worker not found' });
+          return;
+        }
+
+        if (subAction === 'queue') {
+          sendJSON(200, worker.getMessageQueue());
+        } else {
+          sendJSON(200, worker.getConfig());
+        }
+      }
       // Stop
       else if (method === 'POST' && pathname === '/stop') {
         Logger.info('Daemon: Received stop request via HTTP');

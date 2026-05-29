@@ -6,10 +6,19 @@
  */
 
 import { AIOfficeError } from '../../shared/errors';
-import { ProjectId, TeamId, Project, InboxItem } from '../../shared/types';
+import {
+  ProjectId,
+  TeamId,
+  Project,
+  InboxItem,
+  AgentMessage,
+  MessagePriority,
+} from '../../shared/types';
 import { CEODatabase } from '../../data/database/ceo';
+import { MessageQueue } from '../../shared/message-queue';
 import { Logger } from '../../shared/logger';
 import { z } from 'zod';
+import { createTool } from '@mastra/core/tools';
 import { Agent } from '@mastra/core/agent';
 import { ProjectAnalysisSchema, ProjectAnalysis } from './types';
 import * as path from 'path';
@@ -58,6 +67,8 @@ export class CEOWorker {
   private globalConfig: GlobalConfig;
   private backendType: string | null = null;
   private spawner: WorkerSpawner;
+  private messageQueue: MessageQueue;
+  private isGenerating: boolean = false;
 
   /**
    * Private constructor to enforce singleton pattern
@@ -73,6 +84,11 @@ export class CEOWorker {
     this.globalConfig = globalConfig;
     this.ceoDb = new CEODatabase(dbPath);
     this.spawner = new WorkerSpawner(globalConfig);
+    this.messageQueue = new MessageQueue({
+      enqueueMessage: msg => this.ceoDb.enqueueMessage(msg),
+      dequeueMessage: id => this.ceoDb.dequeueMessage(id),
+      getMessages: () => this.ceoDb.getMessages(),
+    });
 
     Logger.configure(globalConfig.logging);
   }
@@ -207,15 +223,49 @@ export class CEOWorker {
         this.config.user_prompt_extension || ''
       ),
       model: modelConfig,
+      tools: {
+        get_message_queue: this.createGetQueueTool(),
+      },
     });
 
     this.isActive = true;
+
+    /**
+     * Initialize message queue and start processing
+     */
+    await this.messageQueue.initialize();
+    this.processQueue();
+
     Logger.info('CEO agent started', {
       backend: this.config.backend,
       model: this.config.model,
     });
     Logger.debug('CEO initialization details', {
       dataDirectory: this.globalConfig.data_directory,
+    });
+  }
+
+  /**
+   * Get the CEO's message queue for status overview
+   */
+  public getMessageQueue(): AgentMessage[] {
+    return this.messageQueue.getAll();
+  }
+
+  /**
+   * Create a tool for the agent to inspect its own queue
+   */
+  private createGetQueueTool() {
+    return createTool({
+      id: 'get_message_queue',
+      description: 'Get the current list of pending messages in the CEO queue',
+      inputSchema: z.object({}),
+      outputSchema: z.object({
+        messages: z.array(z.any()),
+      }),
+      execute: async () => {
+        return { messages: this.messageQueue.getAll() };
+      },
     });
   }
 
@@ -286,12 +336,11 @@ export class CEOWorker {
   }): Promise<{ projectId: ProjectId; projectUrl: string }> {
     const { description, name, rootDirectory } = params;
 
-    if (!this.isActive || !this.mastraAgent) {
+    if (!this.isActive) {
       throw new AIOfficeError('CEO agent is not running');
     }
 
     const projectId = `project-${Date.now()}-${Math.random().toString(36).substring(2, 11)}`;
-    this.currentProjectId = projectId;
 
     const project: Project = {
       id: projectId,
@@ -305,15 +354,152 @@ export class CEOWorker {
     this.projects.set(projectId, project);
     await this.persistProject(projectId);
 
-    Logger.info('Project submitted, beginning analysis', {
+    const projectUrl = await this.createInitialProjectDocument(project);
+
+    Logger.info('Project submitted, enqueued for analysis', {
       projectId,
       description,
       name,
       rootDirectory,
     });
 
+    await this.messageQueue.enqueue({
+      id: `msg-${Date.now()}-${Math.random().toString(36).substring(2, 5)}`,
+      type: 'ANALYZE_PROJECT',
+      sender: 'user',
+      payload: { projectId },
+      priority: MessagePriority.HIGH,
+      createdAt: new Date().toISOString(),
+    });
+
+    // Trigger processing (non-blocking)
+    this.processQueue();
+
+    return { projectId, projectUrl };
+  }
+
+  /**
+   * Re-evaluate a project based on updated project.md or a new description
+   * @param projectId Project ID to re-evaluate
+   * @param description Optional description if project.md is missing
+   */
+  async reEvaluateProject(
+    projectId: ProjectId,
+    description?: string
+  ): Promise<void> {
+    if (!this.isActive) {
+      throw new AIOfficeError('CEO agent is not running');
+    }
+
+    const project = this.projects.get(projectId);
+    if (!project) {
+      throw new AIOfficeError(`Project not found: ${projectId}`);
+    }
+
+    if (description) {
+      project.description = description;
+    }
+
+    project.status = 'analyzing';
+    project.updatedAt = new Date().toISOString();
+    await this.persistProject(projectId);
+
+    Logger.info('Project re-evaluation requested, enqueued', { projectId });
+
+    await this.messageQueue.enqueue({
+      id: `msg-${Date.now()}-${Math.random().toString(36).substring(2, 5)}`,
+      type: 'REEVALUATE_PROJECT',
+      sender: 'user',
+      payload: { projectId },
+      priority: MessagePriority.HIGH,
+      createdAt: new Date().toISOString(),
+    });
+
+    // Trigger processing (non-blocking)
+    this.processQueue();
+  }
+
+  /**
+   * Create an initial project.md document while analysis is pending
+   */
+  private async createInitialProjectDocument(project: Project): Promise<string> {
+    const aiOfficeDir = path.join(project.rootDirectory, '.ai-office');
+    if (!fs.existsSync(aiOfficeDir)) {
+      fs.mkdirSync(aiOfficeDir, { recursive: true });
+    }
+
+    const projectMdPath = path.join(aiOfficeDir, 'project.md');
+
+    let content = `# Project: ${project.name || 'Analyzing...'}\n`;
+    content += `ID: ${project.id}\n`;
+    content += `Status: ${project.status}\n\n`;
+
+    content += `## Description\n${project.description}\n\n`;
+    content += `*Analysis in progress...*\n`;
+
+    fs.writeFileSync(projectMdPath, content);
+
+    return path.relative(process.cwd(), projectMdPath);
+  }
+
+  /**
+   * Wait for the message queue to be processed
+   * Useful for tests or synchronization
+   */
+  public async waitForQueue(): Promise<void> {
+    // Wait for at least one tick to let the queue start processing if it just got something
+    await new Promise(resolve => setTimeout(resolve, 0));
+    while (this.isGenerating || !this.messageQueue.isEmpty()) {
+      await new Promise(resolve => setTimeout(resolve, 50));
+    }
+  }
+
+  /**
+   * Background process to handle message queue
+   */
+  private async processQueue(): Promise<void> {
+    if (this.isGenerating || this.messageQueue.isEmpty() || !this.isActive) {
+      return;
+    }
+
+    this.isGenerating = true;
+
     try {
-      const result = await this.mastraAgent.generate(description, {
+      const message = await this.messageQueue.peek();
+      if (!message) return;
+
+      Logger.debug('CEO processing message', { type: message.type, id: message.id });
+
+      if (message.type === 'ANALYZE_PROJECT') {
+        await this.handleAnalyzeProject(message.payload.projectId);
+      } else if (message.type === 'REEVALUATE_PROJECT') {
+        await this.handleReEvaluateProject(message.payload.projectId);
+      }
+
+      // Remove from queue after successful processing
+      await this.messageQueue.dequeue();
+    } catch (error) {
+      Logger.error('Error processing CEO message', {
+        error: error instanceof Error ? error.message : String(error),
+      });
+      // Dequeue to avoid infinite loops on bad messages
+      await this.messageQueue.dequeue();
+    } finally {
+      this.isGenerating = false;
+      // Continue processing if there are more messages
+      if (!this.messageQueue.isEmpty()) {
+        setTimeout(() => this.processQueue(), 100);
+      }
+    }
+  }
+
+  private async handleAnalyzeProject(projectId: ProjectId): Promise<void> {
+    this.currentProjectId = projectId;
+    const project = this.projects.get(projectId);
+    if (!project || !this.mastraAgent) return;
+
+    try {
+      const result = await this.mastraAgent.generate(project.description, {
         structuredOutput: {
           schema: ProjectAnalysisSchema,
           jsonPromptInjection:
@@ -330,23 +516,7 @@ export class CEOWorker {
       project.details = analysis.details;
       project.questions = analysis.questions;
 
-      const projectUrl = await this.createProjectDocument(project, analysis);
-
-      Logger.info('Project analysis complete', {
-        projectId,
-        subprojectsCount: analysis.subprojects.length,
-        teamSize: analysis.team_composition.reduce(
-          (acc: number, curr: { count: number }) => acc + curr.count,
-          0
-        ),
-      });
-
-      if (analysis.ambiguities && analysis.ambiguities.length > 0) {
-        Logger.warn('CEO identified ambiguities in project', {
-          projectId,
-          ambiguities: analysis.ambiguities,
-        });
-      }
+      await this.createProjectDocument(project, analysis);
 
       this.pendingAnalyses.set(projectId, analysis);
 
@@ -366,53 +536,27 @@ export class CEOWorker {
       Logger.info(
         `CEO has proposed a team for project ${projectId}. Please approve team ${teamId}.`
       );
-
-      return { projectId, projectUrl };
     } catch (error) {
-      Logger.error('Project analysis failed', {
-        projectId,
-        error: error instanceof Error ? error.message : String(error),
-      });
-      throw new AIOfficeError(
-        `Failed to analyze project: ${error instanceof Error ? error.message : String(error)}`
-      );
+      project.status = 'failed';
+      await this.persistProject(projectId);
+      throw error;
     }
   }
 
-  /**
-   * Re-evaluate a project based on updated project.md or a new description
-   * @param projectId Project ID to re-evaluate
-   * @param description Optional description if project.md is missing
-   */
-  async reEvaluateProject(
-    projectId: ProjectId,
-    description?: string
-  ): Promise<void> {
+  private async handleReEvaluateProject(projectId: ProjectId): Promise<void> {
+    this.currentProjectId = projectId;
     const project = this.projects.get(projectId);
-    if (!project) throw new AIOfficeError(`Project not found: ${projectId}`);
+    if (!project || !this.mastraAgent) return;
 
-    let content = description || '';
-    const projectMdPath = path.join(project.rootDirectory, '.ai-office', 'project.md');
-
-    if (fs.existsSync(projectMdPath)) {
-      content = fs.readFileSync(projectMdPath, 'utf8');
-    } else if (!description) {
-      // Fallback to project.md if project.md doesn't exist yet
-      const oldProjectMdPath = path.join(project.rootDirectory, '.ai-office', 'project.md');
-      if (fs.existsSync(oldProjectMdPath)) {
-        content = fs.readFileSync(oldProjectMdPath, 'utf8');
-      } else {
-        throw new AIOfficeError(
-          `Project document not found at ${projectMdPath} and no description provided`
-        );
+    try {
+      // For re-evaluation, we might want to read the project.md file again if it exists
+      let content = project.description;
+      const projectMdPath = path.join(project.rootDirectory, '.ai-office', 'project.md');
+      if (fs.existsSync(projectMdPath)) {
+        content = fs.readFileSync(projectMdPath, 'utf8');
       }
-    }
 
-    Logger.info(`Re-evaluating project ${projectId}`);
-
-    project.status = 'analyzing';
-
-    const prompt = `
+      const prompt = `
 Re-evaluate the following project based on the current state of the project document.
 Pay special attention to the "Answers" section if the user has provided clarification.
 
@@ -422,8 +566,7 @@ ${content}
 \`\`\`
 `;
 
-    try {
-      const result = await this.mastraAgent!.generate(prompt, {
+      const result = await this.mastraAgent.generate(prompt, {
         structuredOutput: {
           schema: ProjectAnalysisSchema,
           jsonPromptInjection:
@@ -452,15 +595,13 @@ ${content}
       project.status = 'proposed';
       project.updatedAt = new Date().toISOString();
 
+      await this.persistProject(projectId);
+
       Logger.info(`Project ${projectId} re-evaluation complete`);
     } catch (error) {
-      Logger.error('Project re-evaluation failed', {
-        projectId,
-        error: error instanceof Error ? error.message : String(error),
-      });
-      throw new AIOfficeError(
-        `Failed to re-evaluate project: ${error instanceof Error ? error.message : String(error)}`
-      );
+      project.status = 'failed';
+      await this.persistProject(projectId);
+      throw error;
     }
   }
 
@@ -634,13 +775,24 @@ ${content}
     currentProjectId: ProjectId | null;
     managedTeamsCount: number;
     activeWorkersCount: number;
+    ceoQueueSize: number;
+    isGenerating: boolean;
   } {
     return {
       isActive: this.isActive,
       currentProjectId: this.currentProjectId,
       managedTeamsCount: this.managedTeams.size,
       activeWorkersCount: this.activeWorkers.size,
+      ceoQueueSize: this.messageQueue.getAll().length,
+      isGenerating: this.isGenerating,
     };
+  }
+
+  /**
+   * Get all active workers
+   */
+  public getActiveWorkers(): Map<string, WorkerInstance> {
+    return this.activeWorkers;
   }
 
   /**
