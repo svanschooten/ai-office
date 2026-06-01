@@ -1,5 +1,5 @@
 import { Router, Request, Response } from 'express';
-import { CEOWorker } from '../../orchestration/ceo/agent';
+import { Office } from '../../orchestration/office';
 import { DaemonInterface } from '../http-server';
 
 /**
@@ -8,7 +8,7 @@ import { DaemonInterface } from '../http-server';
 export class ProjectResource {
   constructor(
     private daemon: DaemonInterface,
-    private ceoWorker: CEOWorker
+    private office: Office
   ) {}
 
   public getRouter(): Router {
@@ -40,7 +40,7 @@ export class ProjectResource {
     router.post('/', submitProject);
 
     router.get('/', (_req: Request, res: Response) => {
-      res.json(this.ceoWorker.listProjects());
+      res.json(this.office.listProjects());
     });
 
     /**
@@ -54,15 +54,15 @@ export class ProjectResource {
      *     summary: Delete project
      */
     router.get('/:id', (req: Request, res: Response) => {
-      res.json(this.ceoWorker.getProject(req.params.id as string));
+      res.json(this.office.getProject(req.params.id as string));
     });
 
-    router.patch('/:id', (req: Request, res: Response) => {
-      res.json(this.ceoWorker.updateProject(req.params.id as string, req.body));
+    router.patch('/:id', async (req: Request, res: Response) => {
+      res.json(await this.office.updateProject(req.params.id as string, req.body));
     });
 
-    router.delete('/:id', (req: Request, res: Response) => {
-      this.ceoWorker.deleteProject(req.params.id as string);
+    router.delete('/:id', async (req: Request, res: Response) => {
+      await this.office.deleteProject(req.params.id as string);
       res.json({ success: true });
     });
 
@@ -75,11 +75,11 @@ export class ProjectResource {
      *     summary: Update project team
      */
     router.get('/:id/team', (req: Request, res: Response) => {
-      res.json(this.ceoWorker.getProjectTeam(req.params.id as string));
+      res.json(this.office.getProjectTeam(req.params.id as string));
     });
 
     router.patch('/:id/team', (req: Request, res: Response) => {
-      res.json(this.ceoWorker.updateProjectTeam(req.params.id as string, req.body));
+      res.json(this.office.updateProjectTeam(req.params.id as string, req.body));
     });
 
     /**
@@ -88,8 +88,8 @@ export class ProjectResource {
      *   post:
      *     summary: Pause project
      */
-    router.post('/:id/pause', (req: Request, res: Response) => {
-      res.json(this.ceoWorker.pauseProject(req.params.id as string));
+    router.post('/:id/pause', async (req: Request, res: Response) => {
+      res.json(await this.office.pauseProject(req.params.id as string));
     });
 
     /**
@@ -99,7 +99,7 @@ export class ProjectResource {
      *     summary: Resume project
      */
     router.post('/:id/resume', async (req: Request, res: Response) => {
-      await this.ceoWorker.resumeProject(req.params.id as string);
+      await this.office.resumeProject(req.params.id as string);
       res.json({ success: true });
     });
 
@@ -110,7 +110,7 @@ export class ProjectResource {
      *     summary: Re-evaluate project description/document
      */
     router.post('/:id/re-evaluate', async (req: Request, res: Response) => {
-      await this.ceoWorker.reEvaluateProject(req.params.id as string);
+      await this.office.reEvaluateProject(req.params.id as string);
       res.json({ success: true });
     });
 
@@ -121,7 +121,7 @@ export class ProjectResource {
      *     summary: Approve project execution plan
      */
     router.post('/:id/approve-plan', async (req: Request, res: Response) => {
-      await this.ceoWorker.approveProjectPlan(req.params.id as string);
+      await this.office.approveProjectPlan(req.params.id as string);
       res.json({ success: true });
     });
 

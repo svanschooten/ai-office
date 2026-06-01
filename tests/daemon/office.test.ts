@@ -69,20 +69,25 @@ describe('Office', () => {
   });
 
   describe('Projects', () => {
-    it('should manage projects', () => {
-      const project: any = { id: 'project-1', description: 'test' };
-      office.addProject(project);
+    it('should manage projects', async () => {
+      const project: any = {
+        id: 'project-1',
+        description: 'test',
+        status: 'analyzing',
+        rootDirectory: '/tmp/test'
+      };
+      await office.addProject(project);
 
       expect(office.listProjects()).toHaveLength(1);
       expect(office.getProject('project-1')).toEqual(project);
 
-      office.updateProject('project-1', { description: 'updated' });
+      await office.updateProject('project-1', { description: 'updated' });
       expect(office.getProject('project-1')?.description).toBe('updated');
 
-      office.pauseProject('project-1');
+      await office.pauseProject('project-1');
       expect(office.getProject('project-1')?.status).toBe('paused');
 
-      office.deleteProject('project-1');
+      await office.deleteProject('project-1');
       expect(office.listProjects()).toHaveLength(0);
     });
   });

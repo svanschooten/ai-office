@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { CEOWorker } from '../../../src/orchestration/ceo/agent';
+import { Office } from '../../../src/orchestration/office';
 import { AIOfficeError } from '../../../src/shared/errors';
 import { AgentMessageType, MessagePriority } from '../../../src/shared/types';
 import * as loader from '../../../src/data/config/loader';
@@ -74,9 +75,11 @@ describe('CEOWorker', () => {
   };
 
   let agent: CEOWorker;
+  let office: Office;
 
   beforeEach(() => {
     CEOWorker.resetInstance();
+    office = new Office(process.cwd(), ':memory:');
     vi.mocked(loader.loadBackendsConfig).mockReturnValue({
       backends: {
         openai: {
@@ -86,10 +89,9 @@ describe('CEOWorker', () => {
       },
     } as any);
     agent = CEOWorker.getInstance(
+      office,
       mockCEOConfig as any,
-      mockGlobalConfig as any,
-      undefined,
-      ':memory:'
+      mockGlobalConfig as any
     );
   });
 
@@ -130,7 +132,7 @@ describe('CEOWorker', () => {
     vi.mocked(loader.ensureCEOConfig).mockReturnValue(mockCEOConfig as any);
     vi.mocked(loader.loadGlobalConfig).mockReturnValue(mockGlobalConfig as any);
 
-    const newAgent = CEOWorker.getInstance(undefined, undefined, ':memory:');
+    const newAgent = CEOWorker.getInstance(office);
     expect(newAgent).toBeDefined();
     expect(loader.ensureCEOConfig).toHaveBeenCalled();
     expect(loader.loadGlobalConfig).toHaveBeenCalled();
@@ -264,18 +266,17 @@ describe('CEOWorker', () => {
     // 3. Start a NEW agent instance with the SAME database
     CEOWorker.resetInstance();
     const newAgent = CEOWorker.getInstance(
+      office,
       mockCEOConfig as any,
-      mockGlobalConfig as any,
-      ':memory:'
+      mockGlobalConfig as any
     );
 
     await newAgent.start();
 
-    // Manually add an interrupted project to simulate DB load
-    // @ts-ignore - accessing private for testing
-    newAgent.projects.set(projectId, {
+    await newAgent.office.addProject({
       id: projectId,
       name: 'Test project',
+      description: 'Test project',
       status: 'executing',
       rootDirectory: process.cwd(),
       createdAt: new Date().toISOString(),
@@ -320,7 +321,6 @@ describe('CEOWorker', () => {
 
     const status = agent.getStatus();
     expect(status.activeWorkersCount).toBe(1);
-    // @ts-ignore
-    expect(agent.activeWorkers.has('worker-1')).toBe(true);
+    expect(agent.office.getActiveWorkers().has('worker-1')).toBe(true);
   });
 });

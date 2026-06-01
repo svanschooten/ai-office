@@ -16,6 +16,9 @@ describe('HttpServer', () => {
     };
     mockOffice = {
       listBackends: vi.fn().mockReturnValue([]),
+      approveTeam: vi.fn().mockResolvedValue({ success: true }),
+      getActiveWorkers: vi.fn().mockReturnValue(new Map()),
+      listInbox: vi.fn().mockResolvedValue([]),
     };
     mockCEOWorker = {
       getStatus: vi.fn().mockReturnValue({ isActive: true }),
@@ -72,7 +75,7 @@ describe('HttpServer', () => {
     const body = await response.json();
     expect(response.status).toBe(200);
     expect(body).toEqual({ success: true });
-    expect(mockCEOWorker.approveTeam).toHaveBeenCalledWith('team1');
+    expect(mockOffice.approveTeam).toHaveBeenCalledWith('team1');
   });
 
   it('should handle worker queue request', async () => {
@@ -80,7 +83,7 @@ describe('HttpServer', () => {
       getMessageQueue: vi.fn().mockReturnValue([{ id: 'm1' }]),
       getConfig: vi.fn().mockReturnValue({ id: 'w1' }),
     };
-    mockCEOWorker.getActiveWorkers.mockReturnValue(new Map([['w1', mockWorker]]));
+    mockOffice.getActiveWorkers.mockReturnValue(new Map([['w1', mockWorker]]));
 
     const response = await fetch(`${BASE_URL}/workers/w1/queue`);
     const body = await response.json();
@@ -91,7 +94,7 @@ describe('HttpServer', () => {
   it('should handle inbox request', async () => {
     const response = await fetch(`${BASE_URL}/inbox`);
     expect(response.status).toBe(200);
-    expect(mockCEOWorker.listInbox).toHaveBeenCalled();
+    expect(mockOffice.listInbox).toHaveBeenCalled();
   });
 
   it('should handle 404', async () => {

@@ -34,7 +34,8 @@ export class Daemon implements DaemonInterface {
     const globalConfig = loadGlobalConfig(configPath);
 
     this.office = new Office(this.projectRoot);
-    this.ceoWorker = CEOWorker.getInstance(undefined, globalConfig, getPositionsDir(this.projectRoot));
+    this.ceoWorker = CEOWorker.getInstance(this.office, undefined, globalConfig, getPositionsDir(this.projectRoot));
+    this.office.setCEO(this.ceoWorker);
   }
 
   /**

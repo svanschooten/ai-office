@@ -57,10 +57,10 @@ export class HttpServer {
   private setupRoutes(): void {
     const officeResource = new OfficeResource(this.daemon, this.office, this.ceoWorker);
     const ceoResource = new CeoResource(this.ceoWorker);
-    const projectResource = new ProjectResource(this.daemon, this.ceoWorker);
-    const inboxResource = new InboxResource(this.ceoWorker);
-    const teamResource = new TeamResource(this.ceoWorker);
-    const workerResource = new WorkerResource(this.ceoWorker);
+    const projectResource = new ProjectResource(this.daemon, this.office);
+    const inboxResource = new InboxResource(this.office);
+    const teamResource = new TeamResource(this.office);
+    const workerResource = new WorkerResource(this.office);
 
     // Mount resources
     this.app.use('/office', officeResource.getRouter());

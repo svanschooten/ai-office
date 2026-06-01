@@ -15,8 +15,8 @@ import {
   AgentMessageType,
   MessagePriority,
 } from '../../shared/types';
-import { CEODatabase } from '../../data/database/ceo';
 import { BaseAgent } from '../../shared/base-agent';
+import { Office } from '../office';
 import { Logger } from '../../shared/logger';
 import { z } from 'zod';
 import { createTool } from '@mastra/core/tools';
@@ -57,15 +57,8 @@ export class CEOWorker extends BaseAgent {
   private isActive: boolean = false;
   private currentProjectId: ProjectId | null = null;
   private managedTeams: Set<TeamId> = new Set();
-  private activeWorkers: Map<string, WorkerInstance> = new Map();
   private mastraAgent: Agent | null = null;
-  private ceoDb: CEODatabase;
-  private pendingAnalyses: Map<ProjectId, ProjectAnalysis> = new Map();
-  private pendingTeams: Map<
-    TeamId,
-    { projectId: ProjectId; analysis: ProjectAnalysis; status: string }
-  > = new Map();
-  private projects: Map<ProjectId, Project> = new Map();
+  private office: Office;
   private config: CEOConfig;
   private globalConfig: GlobalConfig;
   private positionsDir: string;
@@ -74,25 +67,26 @@ export class CEOWorker extends BaseAgent {
 
   /**
    * Private constructor to enforce singleton pattern
+   * @param office Office instance
    * @param config CEO configuration
    * @param globalConfig Global configuration
    */
   private constructor(
+    office: Office,
     config: CEOConfig,
     globalConfig: GlobalConfig,
-    positionsDir: string,
-    dbPath?: string
+    positionsDir: string
   ) {
-    const ceoDb = new CEODatabase(dbPath);
+    const db = office.getDatabase();
     super({
-      enqueueMessage: msg => ceoDb.enqueueMessage(msg),
-      dequeueMessage: id => ceoDb.dequeueMessage(id),
-      getMessages: () => ceoDb.getMessages(),
+      enqueueMessage: msg => db.enqueueMessage(msg),
+      dequeueMessage: id => db.dequeueMessage(id),
+      getMessages: () => db.getMessages(),
     });
+    this.office = office;
     this.config = config;
     this.globalConfig = globalConfig;
     this.positionsDir = positionsDir;
-    this.ceoDb = ceoDb;
     this.spawner = new WorkerSpawner(globalConfig);
 
     Logger.configure(globalConfig.logging);
@@ -100,16 +94,16 @@ export class CEOWorker extends BaseAgent {
 
   /**
    * Get the singleton instance of the CEO agent
+   * @param office Office instance
    * @param config CEO configuration (optional, will be loaded from default paths if not provided)
    * @param globalConfig Global configuration (optional, will be loaded from default paths if not provided)
-   * @param dbPath Optional path to the CEO database
    * @returns The CEO agent instance
    */
   public static getInstance(
+    office: Office,
     config?: CEOConfig,
     globalConfig?: GlobalConfig,
-    positionsDir?: string,
-    dbPath?: string
+    positionsDir?: string
   ): CEOWorker {
     if (!this.instance) {
       const projectRoot = path.join(__dirname, '..', '..', '..');
@@ -129,7 +123,7 @@ export class CEOWorker extends BaseAgent {
         globalConfig = globalConfig || loadGlobalConfig(globalConfigPath);
       }
 
-      this.instance = new CEOWorker(config, globalConfig, actualPositionsDir, dbPath);
+      this.instance = new CEOWorker(office, config, globalConfig, actualPositionsDir);
     }
     return this.instance;
   }
@@ -150,25 +144,9 @@ export class CEOWorker extends BaseAgent {
     }
 
     /**
-     * Initialize database
+     * Initialize office (loads projects)
      */
-    await this.ceoDb.initializeSchema();
-
-    /**
-     * Load projects from database
-     */
-    const records = await this.ceoDb.getAllProjects();
-    for (const record of records) {
-      this.projects.set(record.id, {
-        id: record.id,
-        name: record.name,
-        description: record.description,
-        status: record.status,
-        rootDirectory: record.path,
-        createdAt: record.updatedAt,
-        updatedAt: record.updatedAt,
-      });
-    }
+    await this.office.initialize();
 
     /**
      * Resolve backend configuration
@@ -285,18 +263,12 @@ export class CEOWorker extends BaseAgent {
   }
 
   /**
-   * Persist a project to the central database
+   * Persist a project state (delegate to Office)
    */
   private async persistProject(projectId: ProjectId): Promise<void> {
-    const project = this.projects.get(projectId);
+    const project = this.office.getProject(projectId);
     if (project) {
-      await this.ceoDb.upsertProject({
-        id: project.id,
-        name: project.name || 'Unnamed Project',
-        description: project.description || '',
-        status: project.status,
-        path: project.rootDirectory,
-      });
+      await this.office.updateProject(projectId, project);
     }
   }
 
@@ -311,7 +283,7 @@ export class CEOWorker extends BaseAgent {
     /**
      * Persist all active projects
      */
-    for (const project of this.projects.values()) {
+    for (const project of this.office.listProjects()) {
       if (
         project.status !== 'completed' &&
         project.status !== 'failed' &&
@@ -324,10 +296,10 @@ export class CEOWorker extends BaseAgent {
     /**
      * Terminate all active workers
      */
-    for (const worker of this.activeWorkers.values()) {
+    for (const worker of this.office.getActiveWorkers().values()) {
       await worker.terminate();
     }
-    this.activeWorkers.clear();
+    this.office.getActiveWorkers().clear();
 
     /**
      * Clean up resources
@@ -340,10 +312,10 @@ export class CEOWorker extends BaseAgent {
   }
 
   /**
-   * Add a project to the CEO's tracked projects
+   * Add a project to the office
    */
-  public addProject(project: Project): void {
-    this.projects.set(project.id, project);
+  public async addProject(project: Project): Promise<void> {
+    await this.office.addProject(project);
   }
 
   /**
@@ -359,7 +331,7 @@ export class CEOWorker extends BaseAgent {
       throw new AIOfficeError('CEO agent is not running');
     }
 
-    const project = this.projects.get(projectId);
+    const project = this.office.getProject(projectId);
     if (!project) {
       throw new AIOfficeError(`Project not found: ${projectId}`);
     }
@@ -438,7 +410,7 @@ export class CEOWorker extends BaseAgent {
 
   private async handleAnalyzeProject(projectId: ProjectId): Promise<void> {
     this.currentProjectId = projectId;
-    const project = this.projects.get(projectId);
+    const project = this.office.getProject(projectId);
     if (!project || !this.mastraAgent) return;
 
     try {
@@ -452,10 +424,10 @@ export class CEOWorker extends BaseAgent {
 
       await this.createProjectDocument(project, analysis);
 
-      this.pendingAnalyses.set(projectId, analysis);
+      this.office.getPendingAnalyses().set(projectId, analysis);
 
       const teamId = `team-${projectId}`;
-      this.pendingTeams.set(teamId, {
+      this.office.getPendingTeams().set(teamId, {
         projectId,
         analysis,
         status: 'awaiting_approval',
@@ -479,7 +451,7 @@ export class CEOWorker extends BaseAgent {
 
   private async handleReEvaluateProject(projectId: ProjectId): Promise<void> {
     this.currentProjectId = projectId;
-    const project = this.projects.get(projectId);
+    const project = this.office.getProject(projectId);
     if (!project || !this.mastraAgent) return;
 
     try {
@@ -512,10 +484,10 @@ ${content}
 
       await this.updateProjectDocument(project, analysis);
 
-      this.pendingAnalyses.set(projectId, analysis);
+      this.office.getPendingAnalyses().set(projectId, analysis);
 
       const teamId = `team-${projectId}`;
-      this.pendingTeams.set(teamId, {
+      this.office.getPendingTeams().set(teamId, {
         projectId,
         analysis,
         status: 'awaiting_approval',
@@ -711,7 +683,7 @@ ${content}
       throw new AIOfficeError('CEO agent is not running');
     }
 
-    const project = this.projects.get(projectId);
+    const project = this.office.getProject(projectId);
     if (!project) {
       throw new AIOfficeError(`Project not found: ${projectId}`);
     }
@@ -755,7 +727,7 @@ ${content}
       isActive: this.isActive,
       currentProjectId: this.currentProjectId,
       managedTeamsCount: this.managedTeams.size,
-      activeWorkersCount: this.activeWorkers.size,
+      activeWorkersCount: this.office.getActiveWorkers().size,
       ceoQueueSize: this.messageQueue.getAll().length,
       isGenerating: this.isGenerating,
     };
@@ -765,7 +737,7 @@ ${content}
    * Get all active workers
    */
   public getActiveWorkers(): Map<string, WorkerInstance> {
-    return this.activeWorkers;
+    return this.office.getActiveWorkers();
   }
 
   /**
@@ -777,7 +749,7 @@ ${content}
       throw new AIOfficeError('CEO agent is not running');
     }
 
-    const pendingTeam = this.pendingTeams.get(teamId);
+    const pendingTeam = this.office.getPendingTeams().get(teamId);
     if (!pendingTeam) {
       throw new AIOfficeError(`Team proposal not found: ${teamId}`);
     }
@@ -799,7 +771,7 @@ ${content}
     pendingTeam.status = 'forming';
     this.managedTeams.add(teamId);
 
-    const project = this.projects.get(pendingTeam.projectId);
+    const project = this.office.getProject(pendingTeam.projectId);
     if (project) {
       project.status = 'planning';
       project.updatedAt = new Date().toISOString();
@@ -828,7 +800,7 @@ ${content}
       throw new AIOfficeError('CEO agent is not running');
     }
 
-    const pendingTeam = this.pendingTeams.get(teamId);
+    const pendingTeam = this.office.getPendingTeams().get(teamId);
     if (!pendingTeam) {
       throw new AIOfficeError(`Team proposal not found: ${teamId}`);
     }
@@ -841,13 +813,13 @@ ${content}
      * 4. Notify stakeholders
      */
 
-    const project = this.projects.get(pendingTeam.projectId);
+    const project = this.office.getProject(pendingTeam.projectId);
     if (project) {
       project.status = 'failed';
       project.updatedAt = new Date().toISOString();
     }
 
-    this.pendingTeams.delete(teamId);
+    this.office.getPendingTeams().delete(teamId);
     if (this.currentProjectId === pendingTeam.projectId) {
       this.currentProjectId = null;
     }
@@ -859,60 +831,41 @@ ${content}
    * List all projects
    */
   public listProjects(): Project[] {
-    return Array.from(this.projects.values());
+    return this.office.listProjects();
   }
 
   /**
    * Get a project by ID
    */
   public getProject(id: ProjectId): Project | undefined {
-    return this.projects.get(id);
+    return this.office.getProject(id);
   }
 
   /**
    * Update a project
    */
   public async updateProject(id: ProjectId, update: Partial<Project>): Promise<Project> {
-    const project = this.projects.get(id);
-    if (!project) {
-      throw new AIOfficeError(`Project not found: ${id}`);
-    }
-
-    Object.assign(project, update);
-    project.updatedAt = new Date().toISOString();
-    await this.persistProject(id);
-    return project;
+    return await this.office.updateProject(id, update);
   }
 
   /**
    * Pause a project
    */
   public async pauseProject(id: ProjectId): Promise<Project> {
-    const project = this.projects.get(id);
-    if (!project) {
-      throw new AIOfficeError(`Project not found: ${id}`);
-    }
-    project.status = 'paused';
-    project.updatedAt = new Date().toISOString();
-    await this.persistProject(id);
-    return project;
+    return await this.office.pauseProject(id);
   }
 
   /**
    * Delete a project
    */
   public async deleteProject(id: ProjectId): Promise<void> {
-    const project = this.projects.get(id);
-    if (!project) {
-      throw new AIOfficeError(`Project not found: ${id}`);
-    }
-    project.status = 'deleted';
-    await this.ceoDb.deleteProject(id);
-    this.projects.delete(id);
-    // Also clean up pending analyses/teams if they exist
-    this.pendingAnalyses.delete(id);
-    if (project.teamId) {
-      this.pendingTeams.delete(project.teamId);
+    await this.office.deleteProject(id);
+    this.office.getPendingAnalyses().delete(id);
+    // Also clean up pending teams if they exist
+    for (const [teamId, team] of this.office.getPendingTeams().entries()) {
+      if (team.projectId === id) {
+        this.office.getPendingTeams().delete(teamId);
+      }
     }
   }
 
@@ -925,7 +878,7 @@ ${content}
       throw new AIOfficeError('CEO agent is not running');
     }
 
-    const project = this.projects.get(projectId);
+    const project = this.office.getProject(projectId);
     if (!project) {
       throw new AIOfficeError(`Project not found: ${projectId}`);
     }
@@ -954,7 +907,7 @@ ${content}
       if (projectWorkers.length > 0) {
         Logger.info(`Recovered ${projectWorkers.length} workers for project ${projectId}`);
         for (const worker of projectWorkers) {
-          this.activeWorkers.set(worker.getConfig().id, worker);
+          this.office.addWorker(worker.getConfig().id, worker);
         }
         this.managedTeams.add(teamId);
       } else {
@@ -980,11 +933,11 @@ ${content}
    * Get the team for a project
    */
   public getProjectTeam(projectId: ProjectId) {
-    const project = this.projects.get(projectId);
+    const project = this.office.getProject(projectId);
     if (!project?.teamId) {
       return undefined;
     }
-    return this.pendingTeams.get(project.teamId);
+    return this.office.getPendingTeams().get(project.teamId);
   }
 
   /**
@@ -1006,7 +959,7 @@ ${content}
     const questionsMap = new Map<string, InboxItem>();
 
     // 1. Worker questions
-    for (const [workerId, worker] of this.activeWorkers.entries()) {
+    for (const [workerId, worker] of this.office.getActiveWorkers().entries()) {
       if (await worker.isAwaitingInput()) {
         const questionText = await worker.getLastQuestion();
         const config = worker.getConfig();
@@ -1028,7 +981,7 @@ ${content}
     }
 
     // 2. CEO ambiguities
-    for (const [projectId, analysis] of this.pendingAnalyses.entries()) {
+    for (const [projectId, analysis] of this.office.getPendingAnalyses().entries()) {
       if (analysis.ambiguities && analysis.ambiguities.length > 0) {
         const id = `q-ceo-${projectId}`;
         questionsMap.set(id, {
@@ -1043,7 +996,7 @@ ${content}
     }
 
     // 3. Team proposals awaiting approval
-    for (const [teamId, teamInfo] of this.pendingTeams.entries()) {
+    for (const [teamId, teamInfo] of this.office.getPendingTeams().entries()) {
       if (teamInfo.status === 'awaiting_approval') {
         const id = `q-approval-${teamId}`;
         questionsMap.set(id, {
@@ -1058,7 +1011,7 @@ ${content}
     }
 
     // 4. Resumption prompts for paused or interrupted projects
-    for (const project of this.projects.values()) {
+    for (const project of this.office.listProjects()) {
       const isInterrupted =
         [
           'analyzing',
@@ -1069,7 +1022,7 @@ ${content}
           'executing',
         ].includes(project.status) &&
         this.currentProjectId !== project.id &&
-        !Array.from(this.activeWorkers.values()).some(
+        !Array.from(this.office.getActiveWorkers().values()).some(
           w => w.getConfig().current_project === project.id
         );
 

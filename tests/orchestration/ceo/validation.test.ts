@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { CEOWorker } from '../../../src/orchestration/ceo/agent';
+import { Office } from '../../../src/orchestration/office';
 import { AgentMessageType, MessagePriority } from '../../../src/shared/types';
 import * as loader from '../../../src/data/config/loader';
 import { Agent } from '@mastra/core/agent';
@@ -41,10 +42,12 @@ describe('CEOWorker Validation', () => {
   };
 
   let agent: CEOWorker;
+  let office: Office;
   let mockMastraInstance: any;
 
   beforeEach(async () => {
     CEOWorker.resetInstance();
+    office = new Office(process.cwd(), ':memory:');
     vi.mocked(loader.loadBackendsConfig).mockReturnValue({
       backends: {
         openai: { type: 'openai', api_key: 'test-key' },
@@ -67,10 +70,9 @@ describe('CEOWorker Validation', () => {
     ] as any);
 
     agent = CEOWorker.getInstance(
+      office,
       mockCEOConfig as any,
-      mockGlobalConfig as any,
-      undefined,
-      ':memory:'
+      mockGlobalConfig as any
     );
 
     // Start the agent to initialize mastraAgent

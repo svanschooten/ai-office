@@ -19,7 +19,7 @@ export interface CEOProjectRecord {
 /**
  * Database manager for the central CEO database (~/.ai-office/ceo.db)
  */
-export class CEODatabase {
+export class OfficeDatabase {
   private client: Client;
 
   /**

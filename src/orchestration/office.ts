@@ -1,8 +1,12 @@
 import * as path from 'path';
-import { Project, ProjectId } from '../shared/types';
+import { Project, ProjectId, TeamId } from '../shared/types';
 import { loadBackendsConfig, saveBackendsConfig } from '../data/config/loader';
 import { BackendSchema } from '../data/config/schemas';
 import { AIOfficeError } from '../shared/errors';
+import { WorkerInstance } from '../worker/instance';
+import { ProjectAnalysis } from './ceo/types';
+import { OfficeDatabase } from '../data/database/office';
+import { Logger } from '../shared/logger';
 
 import { getConfigDir } from '../shared/paths';
 
@@ -13,9 +17,52 @@ import { getConfigDir } from '../shared/paths';
 export class Office {
   private projects: Map<ProjectId, Project> = new Map();
   private backendsConfigPath: string;
+  private activeWorkers: Map<string, WorkerInstance> = new Map();
+  private pendingAnalyses: Map<ProjectId, ProjectAnalysis> = new Map();
+  private pendingTeams: Map<
+    TeamId,
+    { projectId: ProjectId; analysis: ProjectAnalysis; status: string }
+  > = new Map();
+  private database: OfficeDatabase;
+  private ceo: any; // Type as any to avoid circular dependency, or use an interface
 
-  constructor(projectRoot: string) {
+  constructor(projectRoot: string, dbPath?: string) {
     this.backendsConfigPath = path.join(getConfigDir(projectRoot), 'backends.yaml');
+    this.database = new OfficeDatabase(dbPath);
+  }
+
+  /**
+   * Set the CEO agent for the office
+   */
+  public setCEO(ceo: any): void {
+    this.ceo = ceo;
+  }
+
+  /**
+   * Initialize the office state
+   */
+  public async initialize(): Promise<void> {
+    await this.database.initializeSchema();
+    const records = await this.database.getAllProjects();
+    for (const record of records) {
+      this.projects.set(record.id, {
+        id: record.id,
+        name: record.name,
+        description: record.description,
+        status: record.status,
+        rootDirectory: record.path,
+        createdAt: record.updatedAt,
+        updatedAt: record.updatedAt,
+      });
+    }
+    Logger.info('Office initialized with projects from database', { count: records.length });
+  }
+
+  /**
+   * Get the database instance
+   */
+  public getDatabase(): OfficeDatabase {
+    return this.database;
   }
 
   /**
@@ -91,14 +138,21 @@ export class Office {
   /**
    * Add a new project
    */
-  public addProject(project: Project): void {
+  public async addProject(project: Project): Promise<void> {
     this.projects.set(project.id, project);
+    await this.database.upsertProject({
+      id: project.id,
+      name: project.name || '',
+      description: project.description || '',
+      status: project.status || 'analyzing',
+      path: project.rootDirectory || '',
+    });
   }
 
   /**
    * Update a project
    */
-  public updateProject(id: ProjectId, update: Partial<Project>): Project {
+  public async updateProject(id: ProjectId, update: Partial<Project>): Promise<Project> {
     const project = this.projects.get(id);
     if (!project) {
       throw new AIOfficeError(`Project not found: ${id}`);
@@ -106,26 +160,136 @@ export class Office {
 
     Object.assign(project, update);
     project.updatedAt = new Date().toISOString();
+
+    await this.database.upsertProject({
+      id: project.id,
+      name: project.name || '',
+      description: project.description || '',
+      status: project.status || 'analyzing',
+      path: project.rootDirectory || '',
+    });
+
     return project;
   }
 
   /**
    * Pause a project
    */
-  public pauseProject(id: ProjectId): Project {
+  public async pauseProject(id: ProjectId): Promise<Project> {
     const project = this.projects.get(id);
     if (!project) {
       throw new AIOfficeError(`Project not found: ${id}`);
     }
     project.status = 'paused';
     project.updatedAt = new Date().toISOString();
+
+    await this.database.upsertProject({
+      id: project.id,
+      name: project.name || '',
+      description: project.description || '',
+      status: project.status || 'paused',
+      path: project.rootDirectory || '',
+    });
+
     return project;
   }
 
   /**
    * Delete a project
    */
-  public deleteProject(id: ProjectId): void {
+  public async deleteProject(id: ProjectId): Promise<void> {
     this.projects.delete(id);
+    await this.database.deleteProject(id);
+  }
+
+  /**
+   * Get all active workers
+   */
+  public getActiveWorkers(): Map<string, WorkerInstance> {
+    return this.activeWorkers;
+  }
+
+  /**
+   * Add an active worker
+   */
+  public addWorker(id: string, worker: WorkerInstance): void {
+    this.activeWorkers.set(id, worker);
+  }
+
+  /**
+   * Remove an active worker
+   */
+  public removeWorker(id: string): void {
+    this.activeWorkers.delete(id);
+  }
+
+  /**
+   * Get all pending analyses
+   */
+  public getPendingAnalyses(): Map<ProjectId, ProjectAnalysis> {
+    return this.pendingAnalyses;
+  }
+
+  /**
+   * Get all pending teams
+   */
+  public getPendingTeams() {
+    return this.pendingTeams;
+  }
+
+  /**
+   * Approve a team proposal
+   */
+  public async approveTeam(teamId: TeamId): Promise<void> {
+    return this.ceo.approveTeam(teamId);
+  }
+
+  /**
+   * Reject a team proposal
+   */
+  public async rejectTeam(teamId: TeamId): Promise<void> {
+    return this.ceo.rejectTeam(teamId);
+  }
+
+  /**
+   * Approve a project plan
+   */
+  public async approveProjectPlan(id: ProjectId): Promise<void> {
+    return this.ceo.approveProjectPlan(id);
+  }
+
+  /**
+   * Re-evaluate a project
+   */
+  public async reEvaluateProject(id: ProjectId, description?: string): Promise<void> {
+    return this.ceo.reEvaluateProject(id, description);
+  }
+
+  /**
+   * Resume a project
+   */
+  public async resumeProject(id: ProjectId): Promise<void> {
+    return this.ceo.resumeProject(id);
+  }
+
+  /**
+   * Get a project team
+   */
+  public getProjectTeam(id: ProjectId) {
+    return this.ceo.getProjectTeam(id);
+  }
+
+  /**
+   * Update a project team
+   */
+  public updateProjectTeam(id: ProjectId, update: any) {
+    return this.ceo.updateProjectTeam(id, update);
+  }
+
+  /**
+   * List inbox
+   */
+  public async listInbox() {
+    return this.ceo.listInbox();
   }
 }
