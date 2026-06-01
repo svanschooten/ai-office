@@ -37,7 +37,7 @@ describe('DaemonClient', () => {
     const isRunning = await client.isRunning();
     expect(isRunning).toBe(true);
     expect(http.request).toHaveBeenCalledWith(
-      expect.objectContaining({ path: '/status', method: 'GET' }),
+      expect.objectContaining({ path: '/office/status', method: 'GET' }),
       expect.any(Function)
     );
   });
@@ -78,6 +78,10 @@ describe('DaemonClient', () => {
       rootDirectory: process.cwd(),
     });
     expect(result.projectId).toBe('project-123');
+    expect(http.request).toHaveBeenCalledWith(
+      expect.objectContaining({ path: '/projects/project', method: 'POST' }),
+      expect.any(Function)
+    );
     expect(mockReq.write).toHaveBeenCalledWith(
       JSON.stringify({
         description: 'test project',
@@ -104,6 +108,10 @@ describe('DaemonClient', () => {
 
     const result = await client.approveTeam('team-123');
     expect(result.success).toBe(true);
+    expect(http.request).toHaveBeenCalledWith(
+      expect.objectContaining({ path: '/teams/approve', method: 'POST' }),
+      expect.any(Function)
+    );
     expect(mockReq.write).toHaveBeenCalledWith(
       JSON.stringify({ teamId: 'team-123' })
     );

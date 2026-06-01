@@ -125,6 +125,17 @@
 - [ ] Add inline help to all CLI commands
 - [ ] Create tutorial: "Your First AI.Office Project"
 
+## Phase 11: HTTP API & Modernization
+
+- [x] Refactor bare Node.js HTTP server to Express.js ✓
+- [x] Extract routes into resource-based components (CeoResource, OfficeResource, etc.) ✓
+- [x] Optimize resource organization with path prefixes (e.g., `/office/`, `/projects/`) ✓
+- [x] Move team and worker interactions to dedicated resource components ✓
+- [x] Prepare for OpenAPI documentation ✓
+- [x] Clean up and modernize daemon communication ✓
+- [x] Replace `supertest` with native `fetch` API in tests ✓
+- [x] Set up automated OpenAPI specification generation ✓
+
 ## MVP Definition
 
 The MVP is complete when:

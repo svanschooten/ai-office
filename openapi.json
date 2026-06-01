@@ -1,0 +1,136 @@
+{
+  "openapi": "3.0.0",
+  "info": {
+    "title": "AI.Office Daemon API",
+    "version": "0.1.0",
+    "description": "API for interacting with the AI.Office daemon, managing projects, workers, and the office status."
+  },
+  "servers": [
+    {
+      "url": "http://localhost:5300",
+      "description": "Default daemon server"
+    }
+  ],
+  "paths": {
+    "/workers": {
+      "get": {
+        "summary": "List all active workers"
+      }
+    },
+    "/workers/{id}": {
+      "get": {
+        "summary": "Get worker configuration"
+      }
+    },
+    "/workers/{id}/queue": {
+      "get": {
+        "summary": "Get worker message queue"
+      }
+    },
+    "/teams/approve": {
+      "post": {
+        "summary": "Approve a team proposal"
+      }
+    },
+    "/teams/reject": {
+      "post": {
+        "summary": "Reject a team proposal"
+      }
+    },
+    "/projects": {
+      "post": {
+        "summary": "Submit a new project"
+      },
+      "get": {
+        "summary": "List all projects"
+      }
+    },
+    "/projects/{id}": {
+      "get": {
+        "summary": "Get project details"
+      },
+      "patch": {
+        "summary": "Update project details"
+      },
+      "delete": {
+        "summary": "Delete project"
+      }
+    },
+    "/projects/{id}/team": {
+      "get": {
+        "summary": "Get project team"
+      },
+      "patch": {
+        "summary": "Update project team"
+      }
+    },
+    "/projects/{id}/pause": {
+      "post": {
+        "summary": "Pause project"
+      }
+    },
+    "/projects/{id}/resume": {
+      "post": {
+        "summary": "Resume project"
+      }
+    },
+    "/projects/{id}/re-evaluate": {
+      "post": {
+        "summary": "Re-evaluate project description/document"
+      }
+    },
+    "/projects/{id}/approve-plan": {
+      "post": {
+        "summary": "Approve project execution plan"
+      }
+    },
+    "/office/status": {
+      "get": {
+        "summary": "Get office status",
+        "responses": {
+          "200": {
+            "description": "Current status of the office and CEO"
+          }
+        }
+      }
+    },
+    "/office/stop": {
+      "post": {
+        "summary": "Stop the daemon",
+        "responses": {
+          "200": {
+            "description": "Stopping message"
+          }
+        }
+      }
+    },
+    "/office/backends": {
+      "get": {
+        "summary": "List configured backends"
+      },
+      "post": {
+        "summary": "Add a new backend"
+      }
+    },
+    "/office/backends/{id}": {
+      "get": {
+        "summary": "Get backend configuration"
+      },
+      "patch": {
+        "summary": "Update backend configuration"
+      }
+    },
+    "/inbox": {
+      "get": {
+        "summary": "List all pending items in the inbox"
+      }
+    },
+    "/ceo/queue": {
+      "get": {
+        "summary": "Get CEO message queue"
+      }
+    }
+  },
+  "components": {},
+  "tags": []
+}

@@ -1,12 +1,13 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { HttpServer } from '../../src/daemon/http-server';
-import * as http from 'http';
 
 describe('HttpServer', () => {
   let mockDaemon: any;
   let mockOffice: any;
   let mockCEOWorker: any;
   let server: HttpServer;
+  const PORT = 5301;
+  const BASE_URL = `http://localhost:${PORT}`;
 
   beforeEach(() => {
     mockDaemon = {
@@ -23,7 +24,12 @@ describe('HttpServer', () => {
       listProjects: vi.fn().mockReturnValue([]),
       listInbox: vi.fn().mockResolvedValue([]),
     };
-    server = new HttpServer(mockDaemon, mockOffice, mockCEOWorker, 5301);
+    server = new HttpServer(mockDaemon, mockOffice, mockCEOWorker, PORT);
+    server.listen();
+  });
+
+  afterEach(() => {
+    server.close();
   });
 
   it('should initialize correctly', () => {
@@ -31,41 +37,67 @@ describe('HttpServer', () => {
   });
 
   it('should handle status request', async () => {
-    const mockReq = { method: 'GET', url: '/status' } as http.IncomingMessage;
-    const mockRes = {
-      writeHead: vi.fn(),
-      end: vi.fn(),
-    } as unknown as http.ServerResponse;
+    const response = await fetch(`${BASE_URL}/office/status`);
+    const body = await response.json();
 
-    // @ts-ignore
-    await server.handleRequest(mockReq, mockRes);
-
+    expect(response.status).toBe(200);
+    expect(body).toEqual({ isActive: true });
     expect(mockCEOWorker.getStatus).toHaveBeenCalled();
-    expect(mockRes.writeHead).toHaveBeenCalledWith(200, { 'Content-Type': 'application/json' });
   });
 
   it('should handle project submission', async () => {
-    const mockReq = {
-        method: 'POST',
-        url: '/project',
-        on: vi.fn((event, cb) => {
-            if (event === 'data') cb(Buffer.from(JSON.stringify({ description: 'test', rootDirectory: '/tmp' })));
-            if (event === 'end') cb();
-        })
-    } as unknown as http.IncomingMessage;
-    const mockRes = {
-      writeHead: vi.fn(),
-      end: vi.fn(),
-    } as unknown as http.ServerResponse;
+    const response = await fetch(`${BASE_URL}/projects/project`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ description: 'test', rootDirectory: '/tmp' }),
+    });
+    const body = await response.json();
 
-    // @ts-ignore
-    await server.handleRequest(mockReq, mockRes);
-
+    expect(response.status).toBe(200);
+    expect(body).toEqual({ projectId: '123', projectUrl: 'url' });
     expect(mockDaemon.submitProject).toHaveBeenCalledWith({
       description: 'test',
       name: undefined,
       rootDirectory: '/tmp',
     });
-    expect(mockRes.writeHead).toHaveBeenCalledWith(200, { 'Content-Type': 'application/json' });
+  });
+
+  it('should handle team approval', async () => {
+    mockCEOWorker.approveTeam = vi.fn().mockResolvedValue({ success: true });
+    const response = await fetch(`${BASE_URL}/teams/approve`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ teamId: 'team1' }),
+    });
+    const body = await response.json();
+    expect(response.status).toBe(200);
+    expect(body).toEqual({ success: true });
+    expect(mockCEOWorker.approveTeam).toHaveBeenCalledWith('team1');
+  });
+
+  it('should handle worker queue request', async () => {
+    const mockWorker = {
+      getMessageQueue: vi.fn().mockReturnValue([{ id: 'm1' }]),
+      getConfig: vi.fn().mockReturnValue({ id: 'w1' }),
+    };
+    mockCEOWorker.getActiveWorkers.mockReturnValue(new Map([['w1', mockWorker]]));
+
+    const response = await fetch(`${BASE_URL}/workers/w1/queue`);
+    const body = await response.json();
+    expect(response.status).toBe(200);
+    expect(body).toEqual([{ id: 'm1' }]);
+  });
+
+  it('should handle inbox request', async () => {
+    const response = await fetch(`${BASE_URL}/inbox`);
+    expect(response.status).toBe(200);
+    expect(mockCEOWorker.listInbox).toHaveBeenCalled();
+  });
+
+  it('should handle 404', async () => {
+    const response = await fetch(`${BASE_URL}/non-existent`);
+    const body = await response.json();
+    expect(response.status).toBe(404);
+    expect(body).toEqual({ error: 'Not Found' });
   });
 });

@@ -37,7 +37,7 @@ export class DaemonClient {
    * Get the current status from the daemon
    */
   async getStatus(): Promise<any> {
-    return this.request('GET', '/status');
+    return this.request('GET', '/office/status');
   }
 
   /**
@@ -48,7 +48,7 @@ export class DaemonClient {
     name?: string;
     rootDirectory: string;
   }): Promise<{ projectId: ProjectId; projectUrl: string }> {
-    return this.request('POST', '/project', params);
+    return this.request('POST', '/projects/project', params);
   }
 
   /**
@@ -69,49 +69,49 @@ export class DaemonClient {
    * Approve a team proposal
    */
   async approveTeam(teamId: string): Promise<{ success: boolean }> {
-    return this.request('POST', '/approve', { teamId });
+    return this.request('POST', '/teams/approve', { teamId });
   }
 
   /**
    * Reject a team proposal
    */
   async rejectTeam(teamId: string): Promise<{ success: boolean }> {
-    return this.request('POST', '/reject', { teamId });
+    return this.request('POST', '/teams/reject', { teamId });
   }
 
   /**
    * Stop the daemon
    */
   async stopDaemon(): Promise<{ message: string }> {
-    return this.request('POST', '/stop');
+    return this.request('POST', '/office/stop');
   }
 
   /**
    * List all backends
    */
   async listBackends(): Promise<any[]> {
-    return this.request('GET', '/backends');
+    return this.request('GET', '/office/backends');
   }
 
   /**
    * Add a new backend
    */
   async addBackend(id: string, config: any): Promise<any> {
-    return this.request('POST', '/backends', { id, ...config });
+    return this.request('POST', '/office/backends', { id, ...config });
   }
 
   /**
    * Get a backend by ID
    */
   async getBackend(id: string): Promise<any> {
-    return this.request('GET', `/backends/${id}`);
+    return this.request('GET', `/office/backends/${id}`);
   }
 
   /**
    * Update a backend
    */
   async updateBackend(id: string, update: any): Promise<any> {
-    return this.request('PATCH', `/backends/${id}`, update);
+    return this.request('PATCH', `/office/backends/${id}`, update);
   }
 
   /**
