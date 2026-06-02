@@ -28,6 +28,7 @@ Thumbs.db
 
 # Testing
 coverage/
+test-data/
 
 # Environment files
 .env
@@ -35,9 +36,6 @@ coverage/
 .env.development
 .env.production
 
-# Aider files
-.aider*
-
 # Fallow files
 .fallow
-test-data/
+
