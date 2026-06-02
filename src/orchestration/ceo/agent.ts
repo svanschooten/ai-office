@@ -325,6 +325,10 @@ Start by analyzing the requirements and drafting your part of the plan.`;
     return 'CEO';
   }
 
+  public getMessageBus(): MessageBus {
+    return this.messageBus;
+  }
+
   protected async handleMessage(message: AgentMessage): Promise<void> {
     if (
       message.type === AgentMessageType.ANALYZE_PROJECT ||
@@ -375,6 +379,15 @@ Start by analyzing the requirements and drafting your part of the plan.`;
     }
 
     /**
+     * Terminate all active workers first
+     * This ensures they can still send termination notifications to 'ceo' address
+     */
+    for (const worker of this.office.getActiveWorkers().values()) {
+      await worker.terminate();
+    }
+    this.office.getActiveWorkers().clear();
+
+    /**
      * Unregister from message bus
      */
     this.messageBus.unregister('ceo', this.messageHandler);
@@ -397,14 +410,6 @@ Start by analyzing the requirements and drafting your part of the plan.`;
         await this.persistProject(project.id);
       }
     }
-
-    /**
-     * Terminate all active workers
-     */
-    for (const worker of this.office.getActiveWorkers().values()) {
-      await worker.terminate();
-    }
-    this.office.getActiveWorkers().clear();
 
     /**
      * Clean up resources
@@ -925,17 +930,23 @@ ${content}
 
       // Notify workers to start planning
       const projectTitle = project.name || project.id;
-      const planningInstruction = renderTemplate(
-        CEOWorker.PLANNING_INSTRUCTION_TEMPLATE,
-        {
-          teamId,
-          projectTitle,
-          description: project.description,
-          teamMembers,
-        }
-      );
 
       for (const worker of workers) {
+        // Filter out the current worker from team members to avoid self-questioning
+        const otherMembers = teamMembers.filter(
+          m => m.id !== worker.getConfig().id
+        );
+
+        const planningInstruction = renderTemplate(
+          CEOWorker.PLANNING_INSTRUCTION_TEMPLATE,
+          {
+            teamId,
+            projectTitle,
+            description: project.description,
+            teamMembers: otherMembers,
+          }
+        );
+
         await this.messageBus.publish({
           id: `msg-${Date.now()}-${Math.random().toString(36).substring(2, 5)}`,
           from: 'ceo',

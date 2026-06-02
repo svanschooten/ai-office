@@ -355,6 +355,26 @@ export class WorkerInstance extends BaseAgent {
       }
     }
 
+    /**
+     * Handle Direct Messages (peer-to-peer) immediately to avoid deadlocks
+     * during collaborative phases like planning.
+     */
+    if (message.intent === 'request' && message.subject === 'Direct Message') {
+      await this.handlePeerMessage({
+        id: message.id,
+        type: AgentMessageType.PEER_MESSAGE,
+        sender: message.from,
+        payload: {
+          text: message.markdown,
+          requestId: message.id,
+        },
+        priority: message.priority || MessagePriority.NORMAL,
+        createdAt: message.createdAt,
+      });
+      await this.db.updateInboxMessageStatus(message.id, 'completed');
+      return;
+    }
+
     // Map Message Bus intent to AgentMessageType
     let agentMessageType = AgentMessageType.PEER_MESSAGE;
     if (message.intent === 'request' || message.intent === 'delegate') {

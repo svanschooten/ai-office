@@ -241,4 +241,30 @@ describe('WorkerInstance', () => {
     const queue = worker.getMessageQueue();
     expect(queue.some(m => m.id === 'pos-msg')).toBe(true);
   });
+
+  it('should handle Direct Message immediately bypassing the queue', async () => {
+    await worker.initialize();
+
+    // Mock handlePeerMessage to verify it's called
+    // @ts-ignore
+    const peerSpy = vi
+      .spyOn(worker, 'handlePeerMessage')
+      .mockResolvedValue(undefined);
+
+    // Spy on enqueueMessage to ensure it's NOT called for Direct Messages
+    const enqueueSpy = vi.spyOn(worker, 'enqueueMessage');
+
+    await messageBus.publish({
+      id: 'dm-1',
+      from: 'worker-2' as any,
+      to: 'worker:worker-1' as any,
+      intent: 'request',
+      subject: 'Direct Message',
+      markdown: 'What are you doing?',
+      createdAt: new Date().toISOString(),
+    });
+
+    expect(peerSpy).toHaveBeenCalled();
+    expect(enqueueSpy).not.toHaveBeenCalled();
+  });
 });

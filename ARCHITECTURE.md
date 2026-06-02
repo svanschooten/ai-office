@@ -496,28 +496,22 @@ Alice (coder) needs icon from Bob (designer)
 2. Event: worker_request_sent → Event Log
    │
    ▼
-3. CEO routes to Bob
+3. Message Bus routes to Bob (position or ID)
    │
    ▼
-4. Bob receives request, adds to project queue
+4. Bob receives request, handles IMMEDIATELY (bypasses queue)
    │
    ▼
-5. Bob's status: awaiting_worker_request
+5. Bob's Mastra Agent generates response
    │
    ▼
-6. Bob generates icon, saves to workspace
+6. Bob sends response back to Alice
    │
    ▼
-7. Bob sends response with file path
+7. Event: worker_response_sent → Event Log
    │
    ▼
-8. Event: worker_response_sent → Event Log
-   │
-   ▼
-9. CEO routes to Alice
-   │
-   ▼
-10. Alice receives response, continues execution
+8. Alice receives response, continues execution
 ```
 
 ### Flow 3: Crash Recovery

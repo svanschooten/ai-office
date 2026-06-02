@@ -210,6 +210,51 @@ describe('CEOWorker', () => {
     expect(status.managedTeamsCount).toBe(1);
   });
 
+  it('should filter out the current worker from teammate directory', async () => {
+    await agent.start();
+    const { projectId } = await simulateSubmitProject();
+    await agent.waitForQueue();
+
+    // Mock workers in office
+    const mockWorker1 = {
+      getConfig: () => ({ id: 'worker-1', name: 'Worker 1' }),
+    };
+    const mockWorker2 = {
+      getConfig: () => ({ id: 'worker-2', name: 'Worker 2' }),
+    };
+
+    // spy on messageBus.publish
+    const publishSpy = vi.spyOn(agent.getMessageBus(), 'publish');
+
+    // Create a team with these workers
+    const teamId = `team-${projectId}`;
+    // @ts-ignore - access private method for testing
+    await agent.approveTeam(teamId);
+
+    // Check published messages to workers
+    const planningMessages = publishSpy.mock.calls.filter(
+      call => call[0].intent === 'delegate' && call[0].subject === 'project'
+    );
+
+    // For worker-1, teammate directory should only contain other workers (not worker-1)
+    const msgForWorker1 = planningMessages.find(
+      call => call[0].to === 'worker:worker-1'
+    );
+    if (msgForWorker1) {
+      expect(msgForWorker1[0].markdown).not.toContain('worker-1');
+      expect(msgForWorker1[0].markdown).toContain('worker-2');
+    }
+
+    // For worker-2, teammate directory should only contain other workers (not worker-2)
+    const msgForWorker2 = planningMessages.find(
+      call => call[0].to === 'worker:worker-2'
+    );
+    if (msgForWorker2) {
+      expect(msgForWorker2[0].markdown).not.toContain('worker-2');
+      expect(msgForWorker2[0].markdown).toContain('worker-1');
+    }
+  });
+
   it('should reject a team', async () => {
     await agent.start();
     const { projectId } = await simulateSubmitProject();

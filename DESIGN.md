@@ -623,7 +623,7 @@ These decisions may be revisited in the future:
 
 ---
 
-## ADR-009: Agent Communication and Addressing
+## ADR-015: Agent Communication and Addressing
 
 **Status:** Accepted  
 **Date:** 2026-06-02
@@ -642,6 +642,9 @@ Implement an enhanced communication system:
 - **Dual Addressing:** Support both unique `worker:${id}` and position-based `position:${position}` addressing on the Message Bus.
 - **Smart Routing:** The `ask_worker` tool automatically resolves whether to use ID-based or position-based addressing.
 - **Explicit Responses:** Both workers (via the `respond` tool) and human users (via the `ai-office respond` CLI command) can reply to any message in their inbox, linking the response via `replyTo`.
+- **Self-Filtering:** The CEO filters out each worker from their own teammate directory to prevent agents from asking themselves questions.
+- **Immediate Message Handling:** Critical messages like peer-to-peer requests (Direct Messages) bypass the worker's internal task queue and are handled immediately to prevent deadlocks during collaborative phases.
+- **Ordered Shutdown:** The CEO agent ensures all workers are terminated before unregistering the `ceo` address from the Message Bus, allowing workers to send final notifications during shutdown.
 
 ### Rationale
 
@@ -653,8 +656,10 @@ Implement an enhanced communication system:
 
 **Positive:**
 - Significantly reduced "No endpoint registered" errors.
-- More natural collaboration patterns between agents.
-- Better support for multiple workers in the same position (broadcast to position).
+- **Natural Collaboration:** More intuitive interaction patterns between agents.
+- **Deadlock Prevention:** Immediate handling of peer messages allows agents to collaborate even when they are busy with long-running tasks.
+- **Clean Shutdown:** Reduced warnings and race conditions during system stop.
+- **Better support for multiple workers in the same position (broadcast to position).
 
 **Negative:**
 - Position-based broadcast might lead to duplicate work if not managed by the agents.
