@@ -267,4 +267,31 @@ describe('WorkerInstance', () => {
     expect(peerSpy).toHaveBeenCalled();
     expect(enqueueSpy).not.toHaveBeenCalled();
   });
+
+  it('should not enqueue or respond to unsolicited responses', async () => {
+    mockDb.addConversationMessage = vi.fn().mockResolvedValue(undefined);
+    await worker.initialize();
+
+    // @ts-ignore
+    const peerSpy = vi.spyOn(worker, 'handlePeerMessage');
+    const enqueueSpy = vi.spyOn(worker, 'enqueueMessage');
+
+    await messageBus.publish({
+      id: 'resp-1',
+      from: 'worker-2' as any,
+      to: 'worker:worker-1' as any,
+      intent: 'response',
+      subject: 'Re: test',
+      markdown: 'Some answer',
+      replyTo: 'unknown-id',
+      createdAt: new Date().toISOString(),
+    });
+
+    expect(peerSpy).not.toHaveBeenCalled();
+    expect(enqueueSpy).not.toHaveBeenCalled();
+    expect(mockDb.addConversationMessage).toHaveBeenCalledWith(
+      'user',
+      expect.stringContaining('Response from worker-2')
+    );
+  });
 });

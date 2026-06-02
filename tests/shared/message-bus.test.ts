@@ -134,6 +134,36 @@ describe('MessageBus', () => {
     expect(successEndpoint).toHaveBeenCalledWith(message);
   });
 
+  it('should deliver messages asynchronously and not wait for endpoints', async () => {
+    const bus = new DefaultMessageBus();
+    let handlerFinished = false;
+    const slowEndpoint = vi.fn().mockImplementation(async () => {
+      await new Promise(resolve => setTimeout(resolve, 50));
+      handlerFinished = true;
+    });
+
+    bus.register('worker:alice', slowEndpoint);
+
+    const message: Message = {
+      id: '1',
+      from: 'user',
+      to: 'worker:alice',
+      intent: 'request',
+      subject: 'Hello',
+      markdown: 'Hi Alice!',
+      createdAt: new Date().toISOString(),
+    };
+
+    await bus.publish(message);
+
+    // publish should have finished before the endpoint handler
+    expect(handlerFinished).toBe(false);
+
+    // Wait for the handler to actually finish to avoid leaking promises
+    await new Promise(resolve => setTimeout(resolve, 100));
+    expect(handlerFinished).toBe(true);
+  });
+
   it('should support position-based addressing', async () => {
     const bus = new DefaultMessageBus();
     const endpoint = vi.fn().mockResolvedValue(undefined);

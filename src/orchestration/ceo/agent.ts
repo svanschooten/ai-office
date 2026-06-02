@@ -119,12 +119,15 @@ Your team members are:
 {{/teamMembers}}
 
 Please collaborate with your team to create a detailed execution plan in project.md.
+CRITICAL: You MUST use the manage_project_doc tool with action 'update_plan' to update the 'Plan' section in project.md with your proposed steps.
+Do not just talk about the plan; actually write it to project.md.
+
 You should:
 1. Discuss the technical approach with your peers if needed using the ask_worker tool.
-2. Use manage_project_doc tool to update the 'Plan' section in project.md.
-3. Once the plan is ready and agreed upon, the user will be asked for approval.
+2. Use manage_project_doc tool with action 'update_plan' to update the 'Plan' section in project.md.
+3. Once the plan is ready and agreed upon, use the submit_plan tool to ask for user approval.
 
-Start by analyzing the requirements and drafting your part of the plan.`;
+Start by analyzing the requirements and drafting your part of the plan and writing it to project.md immediately. If you have any questions for the user, use the user_question tool, but also proceed with a draft plan based on available information.`;
 
   /**
    * Private constructor to enforce singleton pattern
@@ -802,6 +805,23 @@ ${content}
       fs.writeFileSync(projectMdPath, content);
     }
 
+    // Notify workers to start execution
+    const workers = Array.from(this.office.getActiveWorkers().values()).filter(
+      w => w.getConfig().current_project === projectId
+    );
+
+    for (const worker of workers) {
+      await this.messageBus.publish({
+        id: `msg-${Date.now()}-${Math.random().toString(36).substring(2, 5)}`,
+        from: 'ceo',
+        to: `worker:${worker.getConfig().id}` as Address,
+        intent: 'request',
+        subject: 'Start Execution',
+        markdown: `The plan for project ${projectId} has been approved. Please begin executing your tasks according to the plan in project.md.`,
+        createdAt: new Date().toISOString(),
+      });
+    }
+
     Logger.info(`Plan for project ${projectId} approved. Execution begins.`);
   }
 
@@ -846,6 +866,12 @@ ${content}
     const pendingTeam = this.office.getPendingTeams().get(teamId);
     if (!pendingTeam) {
       throw new AIOfficeError(`Team proposal not found: ${teamId}`);
+    }
+
+    if (pendingTeam.status !== 'awaiting_approval') {
+      throw new AIOfficeError(
+        `Team ${teamId} is already in status: ${pendingTeam.status}`
+      );
     }
 
     Logger.info('Approving team proposal', {
@@ -954,7 +980,10 @@ ${content}
           intent: 'delegate',
           subject: 'project',
           markdown: planningInstruction,
-          metadata: { projectId: project.id },
+          metadata: {
+            projectId: project.id,
+            teamMembers: otherMembers,
+          },
           priority: MessagePriority.HIGH,
           createdAt: new Date().toISOString(),
         });
@@ -1395,6 +1424,37 @@ ${content}
         text: message.markdown,
         projectId: message.metadata?.projectId as string,
       });
+    }
+
+    // Handle Submit Plan from worker
+    if (message.intent === 'request' && message.subject === 'Submit Plan') {
+      const projectId = message.metadata?.projectId as string;
+      if (projectId) {
+        const project = this.office.getProject(projectId);
+        if (project && project.status === 'planning') {
+          Logger.info(`CEO received plan submission for project ${projectId}`, {
+            from: message.from,
+          });
+          project.status = 'awaiting_plan_approval';
+          project.updatedAt = new Date().toISOString();
+          await this.office.updateProject(projectId, project);
+
+          // Update project.md
+          const projectMdPath = path.join(
+            project.rootDirectory,
+            '.ai-office',
+            'project.md'
+          );
+          if (fs.existsSync(projectMdPath)) {
+            let content = fs.readFileSync(projectMdPath, 'utf8');
+            content = content.replace(
+              /Status: .*/,
+              `Status: ${project.status}`
+            );
+            fs.writeFileSync(projectMdPath, content);
+          }
+        }
+      }
     }
 
     // Map Message Bus intent to AgentMessageType

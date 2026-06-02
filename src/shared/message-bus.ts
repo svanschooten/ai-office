@@ -110,7 +110,7 @@ export class DefaultMessageBus implements MessageBus {
       return;
     }
 
-    const deliveryPromises = Array.from(endpoints).map(async endpoint => {
+    Array.from(endpoints).forEach(async endpoint => {
       try {
         await endpoint(message);
       } catch (error) {
@@ -121,7 +121,8 @@ export class DefaultMessageBus implements MessageBus {
       }
     });
 
-    await Promise.all(deliveryPromises);
+    // Do not await delivery to avoid deadlocks and coupling sender/receiver processing time.
+    // The promises are already running and will catch their own errors.
   }
 
   register(address: Address, endpoint: MessageEndpoint): void {

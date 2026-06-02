@@ -15,6 +15,6 @@ features:
   require_plan_approval: true
   require_team_approval: true
 logging:
-  level: "info"
+  level: "debug"
   format: "text"
   retention_days: 30

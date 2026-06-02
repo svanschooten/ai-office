@@ -143,7 +143,7 @@ export const createProjectDocTool = (projectMdPath: string) => {
 
       if (action === 'update_plan' && content) {
         fileContent = fileContent.replace(
-          /## Plan\n([\s\S]*?)\n## TODO/,
+          /## Plan\n([\s\S]*?)(\n## TODO|$)/,
           `## Plan\n${content}\n\n## TODO`
         );
       } else if (action === 'update_todo' && content) {

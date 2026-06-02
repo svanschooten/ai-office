@@ -52,6 +52,7 @@ export class WorkerInstance extends BaseAgent {
   private pendingRequests: Map<string, (response: string) => void> = new Map();
   private mastraAgent: Agent | null = null;
   private messageHandler = this.handleIncomingMessage.bind(this);
+  private teamMembers: Array<{ id: string; name: string; position: string }> = [];
 
   /**
    * Create a new worker instance
@@ -185,6 +186,7 @@ export class WorkerInstance extends BaseAgent {
           manage_project_doc: createProjectDocTool(projectMdPath),
           ask_worker: this.createAskWorkerTool(),
           respond: this.createRespondTool(),
+          submit_plan: this.createSubmitPlanTool(),
           user_question: this.createUserQuestionTool(),
         },
       });
@@ -266,9 +268,49 @@ export class WorkerInstance extends BaseAgent {
 
       if (isFromMessageBus) {
         await this.db.updateInboxMessageStatus(message.id, 'processing');
+
+        // Store team members from metadata if available
+        const busMsg = message.payload as Message;
+        if (busMsg.metadata?.teamMembers && Array.isArray(busMsg.metadata.teamMembers)) {
+          this.teamMembers = busMsg.metadata.teamMembers;
+        }
       }
 
-      const response = await this.mastraAgent!.generate(taskDescription);
+      const history = await this.getHistory();
+
+      let response;
+      let retries = 3;
+      let lastError;
+
+      while (retries > 0) {
+        try {
+          response = await this.mastraAgent!.generate([...history, taskDescription], {
+            maxSteps: 10,
+          });
+          break;
+        } catch (error) {
+          lastError = error;
+          const isRetryable = error instanceof Error &&
+            (error.message.includes('500') ||
+             error.message.includes('Internal Server Error') ||
+             error.message.includes('rate limit') ||
+             error.message.includes('timeout'));
+
+          if (isRetryable) {
+            retries--;
+            Logger.warn(`Worker ${this.config.name} encountered retryable error, retrying... (${retries} left)`, {
+              error: error.message
+            });
+            await new Promise(resolve => setTimeout(resolve, 2000 * (3 - retries)));
+          } else {
+            throw error;
+          }
+        }
+      }
+
+      if (!response) {
+        throw lastError || new Error('Failed to generate response after retries');
+      }
 
       // Save to conversation history
       await this.db.addConversationMessage('user', taskDescription);
@@ -352,6 +394,14 @@ export class WorkerInstance extends BaseAgent {
 
         await this.db.updateInboxMessageStatus(message.id, 'completed');
         return;
+      } else {
+        // If it's a response but not in pendingRequests, just add to history and don't respond
+        await this.db.addConversationMessage(
+          'user',
+          `Response from ${message.from}: ${message.markdown}`
+        );
+        await this.db.updateInboxMessageStatus(message.id, 'completed');
+        return;
       }
     }
 
@@ -392,6 +442,24 @@ export class WorkerInstance extends BaseAgent {
   }
 
   /**
+   * Get conversation history formatted for Mastra Agent
+   */
+  private async getHistory(): Promise<any[]> {
+    try {
+      const history = await this.db.getConversationHistory();
+      return history.map(m => ({
+        role: m.role,
+        content: m.content,
+      }));
+    } catch (error) {
+      Logger.error(`Worker ${this.config.name} failed to get history`, {
+        error: error instanceof Error ? error.message : String(error),
+      });
+      return [];
+    }
+  }
+
+  /**
    * Handle message from another worker
    */
   private async handlePeerMessage(message: AgentMessage): Promise<void> {
@@ -406,8 +474,42 @@ export class WorkerInstance extends BaseAgent {
     );
 
     try {
+      const history = await this.getHistory();
       const prompt = `Message from ${message.sender}: ${text}\n\nPlease provide a response to this message.`;
-      const response = await this.mastraAgent!.generate(prompt);
+
+      let response;
+      let retries = 3;
+      let lastError;
+
+      while (retries > 0) {
+        try {
+          response = await this.mastraAgent!.generate([...history, prompt], {
+            maxSteps: 5,
+          });
+          break;
+        } catch (error) {
+          lastError = error;
+          const isRetryable = error instanceof Error &&
+            (error.message.includes('500') ||
+             error.message.includes('Internal Server Error') ||
+             error.message.includes('rate limit') ||
+             error.message.includes('timeout'));
+
+          if (isRetryable) {
+            retries--;
+            Logger.warn(`Worker ${this.config.name} encountered retryable error during peer message handling, retrying... (${retries} left)`, {
+              error: error.message
+            });
+            await new Promise(resolve => setTimeout(resolve, 2000 * (3 - retries)));
+          } else {
+            throw error;
+          }
+        }
+      }
+
+      if (!response) {
+        throw lastError || new Error('Failed to generate peer response after retries');
+      }
 
       // Save to conversation history
       await this.db.addConversationMessage(
@@ -454,6 +556,18 @@ export class WorkerInstance extends BaseAgent {
         response: z.string(),
       }),
       execute: async ({ workerId, message: text }) => {
+        // Validate workerId/position if we have team information
+        if (this.teamMembers.length > 0) {
+          const isValid = this.teamMembers.some(
+            m => m.id === workerId || m.position === workerId
+          );
+          if (!isValid) {
+            return {
+              response: `Error: Worker or position '${workerId}' not found in your team. Your team members are: ${this.teamMembers.map(m => `${m.name} (${m.position})`).join(', ')}.`,
+            };
+          }
+        }
+
         const requestId = `msg-${Date.now()}-${Math.random().toString(36).substring(2, 5)}`;
 
         Logger.info(`Worker ${this.config.name} is asking ${workerId}`, {
@@ -462,17 +576,26 @@ export class WorkerInstance extends BaseAgent {
         });
 
         // Subscribe to response using pendingRequests map
+        let timeout: NodeJS.Timeout;
         const responsePromise = new Promise<string>((resolve, reject) => {
-          const timeout = setTimeout(() => {
+          timeout = setTimeout(() => {
             this.pendingRequests.delete(requestId);
-            reject(new Error(`Timeout waiting for response from ${workerId}`));
-          }, 30000);
+            const error = new Error(`Timeout waiting for response from ${workerId}`);
+            Logger.warn(`Worker ${this.config.name}: ${error.message}`);
+            reject(error);
+          }, 60000); // 60s timeout
 
           this.pendingRequests.set(requestId, response => {
-            clearTimeout(timeout);
+            if (timeout) {
+              clearTimeout(timeout);
+            }
             resolve(response);
           });
         });
+
+        // Attach a catch to the promise immediately to avoid unhandled rejection crash
+        // if the execute function is abandoned by Mastra
+        responsePromise.catch(() => {});
 
         const toAddress = workerId.startsWith('worker-')
           ? (`worker:${workerId}` as Address)
@@ -488,8 +611,14 @@ export class WorkerInstance extends BaseAgent {
           createdAt: new Date().toISOString(),
         });
 
-        const response = await responsePromise;
-        return { response };
+        try {
+          const response = await responsePromise;
+          return { response };
+        } catch (error) {
+          return {
+            response: `Error: ${error instanceof Error ? error.message : String(error)}. You might want to try again later or contact another peer.`,
+          };
+        }
       },
     });
   }
@@ -537,6 +666,51 @@ export class WorkerInstance extends BaseAgent {
         return {
           success: true,
           message: 'Response sent successfully',
+        };
+      },
+    });
+  }
+
+  /**
+   * Create submit_plan tool
+   */
+  private createSubmitPlanTool() {
+    return createTool({
+      id: 'submit_plan',
+      description:
+        'Submit the completed project plan for user approval. Use this when the Plan section in project.md is ready.',
+      inputSchema: z.object({
+        planSummary: z
+          .string()
+          .describe('A brief summary of the plan you are submitting'),
+      }),
+      outputSchema: z.object({
+        success: z.boolean(),
+        message: z.string(),
+      }),
+      execute: async ({ planSummary }) => {
+        Logger.info(`Worker ${this.config.name} is submitting plan`, {
+          planSummary,
+        });
+
+        await this.messageBus.publish({
+          id: `msg-${Date.now()}-${Math.random().toString(36).substring(2, 5)}`,
+          from: `worker:${this.config.id}` as Address,
+          to: 'ceo',
+          intent: 'request',
+          subject: 'Submit Plan',
+          markdown: `I have completed the project plan. Summary: ${planSummary}. Please review it for approval.`,
+          metadata: {
+            projectId: this.config.current_project,
+            workerName: this.config.name,
+          },
+          createdAt: new Date().toISOString(),
+        });
+
+        return {
+          success: true,
+          message:
+            'Plan submitted to CEO for user approval. The project status will be updated to awaiting_plan_approval.',
         };
       },
     });

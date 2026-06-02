@@ -13,7 +13,7 @@ npm install -g .
 for arg in "$@"; do
   if [ "$arg" == "--clean" ]; then
     echo "Cleaning ~/.ai-office directory..."
-    rm -rf "$HOME/.ai-office"
+    rm -rf "$HOME/.ai-office/*"
     break
   fi
 done
