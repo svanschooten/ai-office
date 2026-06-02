@@ -40,3 +40,4 @@ coverage/
 
 # Fallow files
 .fallow
+test-data/
