@@ -8,6 +8,7 @@ import * as path from 'path';
 vi.mock('../../src/data/config/loader', () => ({
   loadPositionConfig: vi.fn(),
   loadGlobalConfig: vi.fn(),
+  loadBackendsConfig: vi.fn(),
 }));
 
 describe('WorkerSpawner', () => {
@@ -42,6 +43,12 @@ describe('WorkerSpawner', () => {
 
     spawner = new WorkerSpawner(globalConfig as any);
     vi.mocked(loader.loadPositionConfig).mockReturnValue(mockPosition as any);
+    vi.mocked(loader.loadBackendsConfig).mockReturnValue({
+      backends: {
+        openai: { type: 'openai', apiKey: 'test' },
+        ollama: { type: 'ollama', url: 'http://localhost:11434' },
+      },
+    } as any);
   });
 
   afterEach(() => {

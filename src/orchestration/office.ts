@@ -27,7 +27,10 @@ export class Office {
   private ceo: any; // Type as any to avoid circular dependency, or use an interface
 
   constructor(projectRoot: string, dbPath?: string) {
-    this.backendsConfigPath = path.join(getConfigDir(projectRoot), 'backends.yaml');
+    this.backendsConfigPath = path.join(
+      getConfigDir(projectRoot),
+      'backends.yaml'
+    );
     this.database = new OfficeDatabase(dbPath);
   }
 
@@ -55,7 +58,9 @@ export class Office {
         updatedAt: record.updatedAt,
       });
     }
-    Logger.info('Office initialized with projects from database', { count: records.length });
+    Logger.info('Office initialized with projects from database', {
+      count: records.length,
+    });
   }
 
   /**
@@ -152,7 +157,10 @@ export class Office {
   /**
    * Update a project
    */
-  public async updateProject(id: ProjectId, update: Partial<Project>): Promise<Project> {
+  public async updateProject(
+    id: ProjectId,
+    update: Partial<Project>
+  ): Promise<Project> {
     const project = this.projects.get(id);
     if (!project) {
       throw new AIOfficeError(`Project not found: ${id}`);
@@ -261,7 +269,10 @@ export class Office {
   /**
    * Re-evaluate a project
    */
-  public async reEvaluateProject(id: ProjectId, description?: string): Promise<void> {
+  public async reEvaluateProject(
+    id: ProjectId,
+    description?: string
+  ): Promise<void> {
     return this.ceo.reEvaluateProject(id, description);
   }
 

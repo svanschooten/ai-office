@@ -58,7 +58,9 @@ export class ProjectResource {
     });
 
     router.patch('/:id', async (req: Request, res: Response) => {
-      res.json(await this.office.updateProject(req.params.id as string, req.body));
+      res.json(
+        await this.office.updateProject(req.params.id as string, req.body)
+      );
     });
 
     router.delete('/:id', async (req: Request, res: Response) => {
@@ -79,7 +81,9 @@ export class ProjectResource {
     });
 
     router.patch('/:id/team', (req: Request, res: Response) => {
-      res.json(this.office.updateProjectTeam(req.params.id as string, req.body));
+      res.json(
+        this.office.updateProjectTeam(req.params.id as string, req.body)
+      );
     });
 
     /**

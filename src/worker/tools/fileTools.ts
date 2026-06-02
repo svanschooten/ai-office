@@ -9,7 +9,9 @@ import * as path from 'path';
  */
 export const createReadFileTool = (rootDirectory: string) => {
   const inputSchema = z.object({
-    path: z.string().describe('Relative path to the file from the project root'),
+    path: z
+      .string()
+      .describe('Relative path to the file from the project root'),
   });
 
   return createTool({
@@ -39,7 +41,9 @@ export const createReadFileTool = (rootDirectory: string) => {
  */
 export const createWriteFileTool = (rootDirectory: string) => {
   const inputSchema = z.object({
-    path: z.string().describe('Relative path to the file from the project root'),
+    path: z
+      .string()
+      .describe('Relative path to the file from the project root'),
     content: z.string().describe('Content to write to the file'),
   });
 

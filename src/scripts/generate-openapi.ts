@@ -9,7 +9,8 @@ const options: swaggerJsdoc.Options = {
     info: {
       title: 'AI.Office Daemon API',
       version: '0.1.0',
-      description: 'API for interacting with the AI.Office daemon, managing projects, workers, and the office status.',
+      description:
+        'API for interacting with the AI.Office daemon, managing projects, workers, and the office status.',
     },
     servers: [
       {

@@ -74,7 +74,7 @@ describe('Office', () => {
         id: 'project-1',
         description: 'test',
         status: 'analyzing',
-        rootDirectory: '/tmp/test'
+        rootDirectory: '/tmp/test',
       };
       await office.addProject(project);
 

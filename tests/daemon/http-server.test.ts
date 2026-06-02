@@ -11,7 +11,9 @@ describe('HttpServer', () => {
 
   beforeEach(() => {
     mockDaemon = {
-      submitProject: vi.fn().mockResolvedValue({ projectId: '123', projectUrl: 'url' }),
+      submitProject: vi
+        .fn()
+        .mockResolvedValue({ projectId: '123', projectUrl: 'url' }),
       stop: vi.fn(),
     };
     mockOffice = {

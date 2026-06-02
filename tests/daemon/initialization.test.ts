@@ -10,7 +10,10 @@ describe('Daemon Initialization', () => {
 
   beforeEach(() => {
     originalEnv = process.env;
-    testHome = path.join(os.tmpdir(), `ai-office-test-${Math.random().toString(36).slice(2)}`);
+    testHome = path.join(
+      os.tmpdir(),
+      `ai-office-test-${Math.random().toString(36).slice(2)}`
+    );
     process.env = { ...originalEnv, AI_OFFICE_HOME: testHome };
 
     if (fs.existsSync(testHome)) {
@@ -49,11 +52,17 @@ describe('Daemon Initialization', () => {
   it('should not overwrite existing configuration', () => {
     fs.mkdirSync(path.join(testHome, 'config'), { recursive: true });
     const customConfig = 'custom: config';
-    fs.writeFileSync(path.join(testHome, 'config', 'config.yaml'), customConfig);
+    fs.writeFileSync(
+      path.join(testHome, 'config', 'config.yaml'),
+      customConfig
+    );
 
     new Daemon();
 
-    const content = fs.readFileSync(path.join(testHome, 'config', 'config.yaml'), 'utf8');
+    const content = fs.readFileSync(
+      path.join(testHome, 'config', 'config.yaml'),
+      'utf8'
+    );
     expect(content).toBe(customConfig);
   });
 });

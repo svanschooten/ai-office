@@ -1,5 +1,8 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { MessageQueue, MessageQueuePersistence } from '../../src/shared/message-queue';
+import {
+  MessageQueue,
+  MessageQueuePersistence,
+} from '../../src/shared/message-queue';
 import { AgentMessage, MessagePriority } from '../../src/shared/types';
 
 describe('MessageQueue', () => {

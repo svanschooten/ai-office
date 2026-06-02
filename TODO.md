@@ -40,35 +40,35 @@
 - [x] Implement team design logic (map skills to positions, propose team composition)
 - [x] Create approval request system for team proposals
 - [x] Implement project.md generation and re-evaluation flow
-- [ ] Implement team assembly (spawn workers from approved positions)
-- [ ] Implement plan creation coordination (CEO facilitates collaborative planning)
+- [x] Implement team assembly (spawn workers from approved positions)
+- [x] Implement plan creation coordination (CEO facilitates collaborative planning)
 - [x] Add plan approval workflow with phase breakdown and dependency tracking
-- [ ] Implement CEO communication hub (relays updates, aggregates questions)
+- [x] Implement CEO communication hub (relays updates, aggregates questions)
 
 ## Phase 4: Worker Lifecycle
 
 - [x] Implement worker spawning from position templates
 - [x] Add worker initialization (create DB, workspace directory, load config)
 - [x] Add root_directory and sandboxing support
-- [ ] Implement worker state machine: `idle` → `planning` → `awaiting_approval` → `executing` → `completed`
-- [ ] Add worker status tracking with `awaiting_input` detection
+- [x] Implement worker state machine: `idle` → `planning` → `awaiting_approval` → `executing` → `completed`
+- [x] Add worker status tracking with `awaiting_input` detection
 - [ ] Implement worker termination (cleanup resources, archive state)
 - [ ] Implement worker pause/resume functionality
-- [ ] Add worker-to-CEO communication for questions
+- [x] Add worker-to-CEO communication for questions
 - [ ] Implement direct worker-to-user question bypass (notification system)
 
 ## Phase 5: Project Execution
 
 - [ ] Implement project queue with priority support
-- [ ] Create planning phase where worker generates checkpointed execution plan
+- [x] Create planning phase where worker generates checkpointed execution plan
 - [ ] Add HITL approval gates between checkpoints (if not in brave mode)
 - [x] Implement tool system integration with Mastra tools:
   - [x] File operations (read/write/list in sandbox)
   - [ ] Code execution (sandboxed, allowlist-based)
   - [ ] Web search and browsing
   - [ ] Media generation (if configured)
-  - [ ] Worker-to-worker communication
-  - [ ] User question tool
+  - [x] Worker-to-worker communication
+  - [x] User question tool
   - [x] Project document management tool
 - [ ] Add execution tracing and logging
 
@@ -95,8 +95,8 @@
 ## Phase 7: Inter-Agent Communication
 
 - [x] Implement event bus for worker-to-worker messaging
-- [ ] Add `ask_worker` tool with blocking and non-blocking modes
-- [ ] Create request-response tracking with timeouts
+- [x] Add `ask_worker` tool with blocking and non-blocking modes
+- [x] Create request-response tracking with timeouts
 - [ ] Implement CEO mediation for cross-team communication
 - [ ] Add notification system for user when workers need input
 
@@ -183,8 +183,8 @@ The MVP is complete when:
 - [ ] Missing some core functionality for worker control and detailed status
 
 ### Critical Missing Components
-- [ ] Worker spawning and lifecycle management not implemented
+- [x] Worker spawning and lifecycle management implemented
 - [ ] Project execution engine missing
-- [ ] Inter-agent communication system (event bus implemented, but higher level tools missing)
-- [ ] Tool system integration missing
+- [x] Inter-agent communication system (event bus implemented, and higher level tools implemented)
+- [x] Tool system integration implemented
 - [x] Event logging and monitoring implemented via structured Logger

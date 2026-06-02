@@ -29,7 +29,9 @@ function getProjectRoot() {
 /**
  * Helper to find project root directory
  */
-function findAIOfficeProjectRoot(startPath: string = process.cwd()): string | null {
+function findAIOfficeProjectRoot(
+  startPath: string = process.cwd()
+): string | null {
   let currentPath = startPath;
   const root = path.parse(currentPath).root;
   while (currentPath !== root) {
@@ -209,7 +211,9 @@ program
 /**
  * Project command: Group for project management
  */
-const projectCommand = program.command('project').description('Manage projects');
+const projectCommand = program
+  .command('project')
+  .description('Manage projects');
 
 /**
  * Project create command: Submits a new project to the CEO
@@ -217,8 +221,14 @@ const projectCommand = program.command('project').description('Manage projects')
 projectCommand
   .command('create <description>')
   .description('Create a new project by providing a high-level description')
-  .option('--name <name>', 'Formal name of the project (CEO will generate one if not provided)')
-  .option('--dir <dir>', 'Root directory for the project (defaults to current directory)')
+  .option(
+    '--name <name>',
+    'Formal name of the project (CEO will generate one if not provided)'
+  )
+  .option(
+    '--dir <dir>',
+    'Root directory for the project (defaults to current directory)'
+  )
   .action(async (description: string, options) => {
     try {
       const client = DaemonClient.getInstance();
@@ -253,7 +263,9 @@ projectCommand
  */
 program
   .command('approve [teamId]')
-  .description('Approve a team proposal suggested by the CEO. If teamId is omitted, it attempts to find a project in the current directory.')
+  .description(
+    'Approve a team proposal suggested by the CEO. If teamId is omitted, it attempts to find a project in the current directory.'
+  )
   .action(async (teamId?: string) => {
     try {
       const client = DaemonClient.getInstance();
@@ -270,7 +282,9 @@ program
       }
 
       if (!actualTeamId) {
-        return Logger.error('Team ID required (not in a project root directory)');
+        return Logger.error(
+          'Team ID required (not in a project root directory)'
+        );
       }
 
       await client.approveTeam(actualTeamId);
@@ -304,7 +318,9 @@ program
       }
 
       if (!actualTeamId) {
-        return Logger.error('Team ID required (not in a project root directory)');
+        return Logger.error(
+          'Team ID required (not in a project root directory)'
+        );
       }
 
       await client.rejectTeam(actualTeamId);
@@ -321,12 +337,16 @@ program
  */
 program
   .command('approve-plan [projectId]')
-  .description('Approve the proposed execution plan for a project. Workers will begin execution after approval.')
+  .description(
+    'Approve the proposed execution plan for a project. Workers will begin execution after approval.'
+  )
   .action(async (id?: string) => {
     try {
       const projectId = id || getProjectIdFromCwd();
       if (!projectId) {
-        return Logger.error('Project ID required (not in a project root directory)');
+        return Logger.error(
+          'Project ID required (not in a project root directory)'
+        );
       }
       const client = DaemonClient.getInstance();
       if (!(await client.isRunning())) {
@@ -369,8 +389,14 @@ backend
     '--type <type>',
     'Provider type: ollama, openai, anthropic, or openai-compatible'
   )
-  .option('--url <url>', 'Base URL for the API (required for ollama and openai-compatible)')
-  .option('--api-key <key>', 'API key for authentication (required for openai, anthropic, and openai-compatible)')
+  .option(
+    '--url <url>',
+    'Base URL for the API (required for ollama and openai-compatible)'
+  )
+  .option(
+    '--api-key <key>',
+    'API key for authentication (required for openai, anthropic, and openai-compatible)'
+  )
   .action(async (id, options) => {
     try {
       const client = DaemonClient.getInstance();
@@ -427,7 +453,9 @@ backend
  */
 projectCommand
   .command('list')
-  .description('List all projects managed by the office and their current statuses')
+  .description(
+    'List all projects managed by the office and their current statuses'
+  )
   .action(async () => {
     try {
       const client = DaemonClient.getInstance();
@@ -442,12 +470,16 @@ projectCommand
 
 projectCommand
   .command('get [id]')
-  .description('Get detailed information about a project. Defaults to the project in the current directory if ID is omitted.')
+  .description(
+    'Get detailed information about a project. Defaults to the project in the current directory if ID is omitted.'
+  )
   .action(async (id?: string) => {
     try {
       const projectId = id || getProjectIdFromCwd();
       if (!projectId) {
-        return Logger.error('Project ID required (not in a project root directory)');
+        return Logger.error(
+          'Project ID required (not in a project root directory)'
+        );
       }
       const client = DaemonClient.getInstance();
       const p = await client.getProject(projectId);
@@ -491,12 +523,16 @@ projectCommand
 
 projectCommand
   .command('pause [id]')
-  .description('Pause project execution. All active workers for this project will be paused.')
+  .description(
+    'Pause project execution. All active workers for this project will be paused.'
+  )
   .action(async (id?: string) => {
     try {
       const projectId = id || getProjectIdFromCwd();
       if (!projectId) {
-        return Logger.error('Project ID required (not in a project root directory)');
+        return Logger.error(
+          'Project ID required (not in a project root directory)'
+        );
       }
       const client = DaemonClient.getInstance();
       await client.pauseProject(projectId);
@@ -515,7 +551,9 @@ projectCommand
     try {
       const projectId = id || getProjectIdFromCwd();
       if (!projectId) {
-        return Logger.error('Project ID required (not in a project root directory)');
+        return Logger.error(
+          'Project ID required (not in a project root directory)'
+        );
       }
       const client = DaemonClient.getInstance();
       await client.deleteProject(projectId);
@@ -536,7 +574,9 @@ projectCommand
     try {
       const projectId = id || getProjectIdFromCwd();
       if (!projectId) {
-        return Logger.error('Project ID required (not in a project root directory)');
+        return Logger.error(
+          'Project ID required (not in a project root directory)'
+        );
       }
       const client = DaemonClient.getInstance();
       if (!(await client.isRunning())) {
@@ -558,7 +598,9 @@ projectCommand
     try {
       const projectId = id || getProjectIdFromCwd();
       if (!projectId) {
-        return Logger.error('Project ID required (not in a project root directory)');
+        return Logger.error(
+          'Project ID required (not in a project root directory)'
+        );
       }
       const client = DaemonClient.getInstance();
       if (!(await client.isRunning())) {
@@ -573,7 +615,9 @@ projectCommand
     }
   });
 
-const teamGroup = projectCommand.command('team').description('Manage project team');
+const teamGroup = projectCommand
+  .command('team')
+  .description('Manage project team');
 
 teamGroup
   .command('get <projectId>')
@@ -612,7 +656,9 @@ teamGroup
  */
 program
   .command('inbox')
-  .description('List incoming questions, approval requests, and resumption prompts')
+  .description(
+    'List incoming questions, approval requests, and resumption prompts'
+  )
   .action(async () => {
     try {
       const client = DaemonClient.getInstance();

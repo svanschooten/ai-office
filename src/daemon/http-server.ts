@@ -55,7 +55,11 @@ export class HttpServer {
    * Set up API routes by mounting resource components.
    */
   private setupRoutes(): void {
-    const officeResource = new OfficeResource(this.daemon, this.office, this.ceoWorker);
+    const officeResource = new OfficeResource(
+      this.daemon,
+      this.office,
+      this.ceoWorker
+    );
     const ceoResource = new CeoResource(this.ceoWorker);
     const projectResource = new ProjectResource(this.daemon, this.office);
     const inboxResource = new InboxResource(this.office);
@@ -86,19 +90,21 @@ export class HttpServer {
     });
 
     // Global error handler
-    this.app.use((err: any, req: Request, res: Response, _next: NextFunction) => {
-      Logger.error('API Server: Request error', {
-        method: req.method,
-        pathname: req.path,
-        error: err instanceof Error ? err.message : String(err),
-      });
-
-      if (!res.headersSent) {
-        res.status(500).json({
-          error: err instanceof Error ? err.message : 'Internal Server Error',
+    this.app.use(
+      (err: any, req: Request, res: Response, _next: NextFunction) => {
+        Logger.error('API Server: Request error', {
+          method: req.method,
+          pathname: req.path,
+          error: err instanceof Error ? err.message : String(err),
         });
+
+        if (!res.headersSent) {
+          res.status(500).json({
+            error: err instanceof Error ? err.message : 'Internal Server Error',
+          });
+        }
       }
-    });
+    );
   }
 
   /**

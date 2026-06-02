@@ -4,9 +4,20 @@ import { CEOWorker } from '../orchestration/ceo/agent';
 import { Logger } from '../shared/logger';
 import { loadGlobalConfig } from '../data/config/loader';
 import { Office } from '../orchestration/office';
-import { getAIOfficeHome, resolvePath, getConfigDir, getPositionsDir, getLogsDir } from '../shared/paths';
+import {
+  getAIOfficeHome,
+  resolvePath,
+  getConfigDir,
+  getPositionsDir,
+  getLogsDir,
+} from '../shared/paths';
 import { HttpServer, DaemonInterface } from './http-server';
-import { Project, ProjectId, AgentMessageType, MessagePriority } from '../shared/types';
+import {
+  Project,
+  ProjectId,
+  AgentMessageType,
+  MessagePriority,
+} from '../shared/types';
 
 export class Daemon implements DaemonInterface {
   private office: Office;
@@ -34,7 +45,12 @@ export class Daemon implements DaemonInterface {
     const globalConfig = loadGlobalConfig(configPath);
 
     this.office = new Office(this.projectRoot);
-    this.ceoWorker = CEOWorker.getInstance(this.office, undefined, globalConfig, getPositionsDir(this.projectRoot));
+    this.ceoWorker = CEOWorker.getInstance(
+      this.office,
+      undefined,
+      globalConfig,
+      getPositionsDir(this.projectRoot)
+    );
     this.office.setCEO(this.ceoWorker);
   }
 
@@ -150,7 +166,9 @@ export class Daemon implements DaemonInterface {
   /**
    * Create an initial project.md document while analysis is pending
    */
-  private async createInitialProjectDocument(project: Project): Promise<string> {
+  private async createInitialProjectDocument(
+    project: Project
+  ): Promise<string> {
     const aiOfficeDir = path.join(project.rootDirectory, '.ai-office');
     if (!fs.existsSync(aiOfficeDir)) {
       fs.mkdirSync(aiOfficeDir, { recursive: true });
@@ -285,5 +303,4 @@ export class Daemon implements DaemonInterface {
       fs.unlinkSync(this.pidFile);
     }
   }
-
 }

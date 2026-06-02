@@ -39,7 +39,11 @@ export abstract class BaseAgent {
    * Background process to handle message queue
    */
   protected async processQueue(): Promise<void> {
-    if (this.isGenerating || this.messageQueue.isEmpty() || !this.shouldProcess()) {
+    if (
+      this.isGenerating ||
+      this.messageQueue.isEmpty() ||
+      !this.shouldProcess()
+    ) {
       return;
     }
 
@@ -51,7 +55,7 @@ export abstract class BaseAgent {
 
       Logger.debug(`${this.getAgentIdentifier()} processing message`, {
         type: message.type,
-        id: message.id
+        id: message.id,
       });
 
       await this.handleMessage(message);

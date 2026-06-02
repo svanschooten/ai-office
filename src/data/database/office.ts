@@ -91,6 +91,17 @@ export class OfficeDatabase {
       )
     `);
 
+    await this.client.execute(`
+      CREATE TABLE IF NOT EXISTS questions (
+        id TEXT PRIMARY KEY,
+        sender_id TEXT NOT NULL,
+        sender_name TEXT NOT NULL,
+        text TEXT NOT NULL,
+        project_id TEXT,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+
     // Migration: Add description column if it doesn't exist
     const tableInfo = await this.client.execute('PRAGMA table_info(projects)');
     const hasDescription = tableInfo.rows.some(
@@ -114,7 +125,9 @@ export class OfficeDatabase {
   /**
    * Upsert a project record
    */
-  async upsertProject(project: Omit<CEOProjectRecord, 'updatedAt'>): Promise<void> {
+  async upsertProject(
+    project: Omit<CEOProjectRecord, 'updatedAt'>
+  ): Promise<void> {
     await this.client.execute({
       sql: `INSERT INTO projects (id, name, description, status, path, updated_at)
             VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
@@ -124,7 +137,13 @@ export class OfficeDatabase {
               status = excluded.status,
               path = excluded.path,
               updated_at = CURRENT_TIMESTAMP`,
-      args: [project.id, project.name, project.description, project.status, project.path],
+      args: [
+        project.id,
+        project.name,
+        project.description,
+        project.status,
+        project.path,
+      ],
     });
   }
 
@@ -218,6 +237,56 @@ export class OfficeDatabase {
   async dequeueMessage(id: string): Promise<void> {
     await this.client.execute({
       sql: 'DELETE FROM message_queue WHERE id = ?',
+      args: [id],
+    });
+  }
+
+  /**
+   * Add a question to the inbox
+   */
+  async addQuestion(question: {
+    id: string;
+    senderId: string;
+    senderName: string;
+    text: string;
+    projectId?: string;
+  }): Promise<void> {
+    await this.client.execute({
+      sql: `INSERT INTO questions (id, sender_id, sender_name, text, project_id)
+            VALUES (?, ?, ?, ?, ?)`,
+      args: [
+        question.id,
+        question.senderId,
+        question.senderName,
+        question.text,
+        question.projectId || null,
+      ],
+    });
+  }
+
+  /**
+   * Get all questions
+   */
+  async getQuestions(): Promise<any[]> {
+    const result = await this.client.execute(
+      'SELECT * FROM questions ORDER BY created_at DESC'
+    );
+    return result.rows.map(row => ({
+      id: row['id'] as string,
+      senderId: row['sender_id'] as string,
+      senderName: row['sender_name'] as string,
+      text: row['text'] as string,
+      projectId: row['project_id'] as string,
+      createdAt: row['created_at'] as string,
+    }));
+  }
+
+  /**
+   * Delete a question
+   */
+  async deleteQuestion(id: string): Promise<void> {
+    await this.client.execute({
+      sql: 'DELETE FROM questions WHERE id = ?',
       args: [id],
     });
   }

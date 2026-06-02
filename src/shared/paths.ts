@@ -6,7 +6,10 @@ import * as fs from 'fs';
  * Get the AI.Office home directory (~/.ai-office)
  */
 export function getAIOfficeHome(): string {
-  if (process.env.AI_OFFICE_HOME !== undefined && process.env.AI_OFFICE_HOME !== '') {
+  if (
+    process.env.AI_OFFICE_HOME !== undefined &&
+    process.env.AI_OFFICE_HOME !== ''
+  ) {
     return resolvePath(process.env.AI_OFFICE_HOME);
   }
   return path.join(homedir(), '.ai-office');

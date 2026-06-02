@@ -40,9 +40,11 @@ vi.mock('../../../src/data/config/loader', () => ({
   loadPositionConfig: vi.fn(),
   loadWorkerConfig: vi.fn(),
   loadTeamConfig: vi.fn(),
-  listAvailablePositions: vi.fn().mockReturnValue([
-    { id: 'coder', name: 'Coder', description: 'Writes code' }
-  ]),
+  listAvailablePositions: vi
+    .fn()
+    .mockReturnValue([
+      { id: 'coder', name: 'Coder', description: 'Writes code' },
+    ]),
 }));
 
 describe('CEOWorker', () => {
@@ -87,6 +89,14 @@ describe('CEOWorker', () => {
           api_key: 'test-key',
         },
       },
+    } as any);
+    vi.mocked(loader.loadPositionConfig).mockReturnValue({
+      id: 'coder',
+      name: 'Coder',
+      description: 'Writes code',
+      system_prompt: 'You are a coder',
+      default_backend: 'openai',
+      default_model: 'gpt-4',
     } as any);
     agent = CEOWorker.getInstance(
       office,
@@ -175,9 +185,9 @@ describe('CEOWorker', () => {
     // Note: CEOWorker doesn't have submitProject anymore, it's in Daemon.
     // We test that enqueueMessage still works or simply skip/remove this if it's purely a Daemon responsibility.
     // However, CEOWorker.reEvaluateProject still has this check.
-    await expect(
-      agent.reEvaluateProject('test')
-    ).rejects.toThrow(AIOfficeError);
+    await expect(agent.reEvaluateProject('test')).rejects.toThrow(
+      AIOfficeError
+    );
   });
 
   it('should approve a team', async () => {
@@ -310,10 +320,10 @@ describe('CEOWorker', () => {
           id: 'worker-1',
           name: 'Worker 1',
           current_project: projectId,
-          team: 'test-team'
+          team: 'test-team',
         }),
         initialize: vi.fn(),
-      } as any
+      } as any,
     ]);
 
     // 2. Resume the project

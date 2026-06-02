@@ -29,7 +29,9 @@ export const ProjectAnalysisSchema = z.object({
           ),
       })
     )
-    .describe('Breakdown of the main project into smaller, manageable subprojects'),
+    .describe(
+      'Breakdown of the main project into smaller, manageable subprojects'
+    ),
   team_composition: z
     .array(
       z.object({
@@ -43,7 +45,9 @@ export const ProjectAnalysisSchema = z.object({
           .int()
           .min(1)
           .describe('Number of workers needed for this position'),
-        reason: z.string().describe('Why this position is needed for the project'),
+        reason: z
+          .string()
+          .describe('Why this position is needed for the project'),
       })
     )
     .describe('Proposed team members based on required skills'),

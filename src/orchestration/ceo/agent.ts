@@ -18,6 +18,7 @@ import {
 import { BaseAgent } from '../../shared/base-agent';
 import { Office } from '../office';
 import { Logger } from '../../shared/logger';
+import { EventBus, OfficeEvent } from '../../shared/event-bus';
 import { z } from 'zod';
 import { createTool } from '@mastra/core/tools';
 import { Agent } from '@mastra/core/agent';
@@ -33,10 +34,12 @@ import {
   ensureCEOConfig,
   loadBackendsConfig,
   listAvailablePositions,
+  loadPositionConfig,
 } from '../../data/config/loader';
 import { WorkerInstance } from '../../worker/instance';
 import { WorkerSpawner } from '../../worker/spawner';
-import { getConfigDir, getPositionsDir } from '../../shared/paths';
+import { getConfigDir, getPositionsDir, resolvePath } from '../../shared/paths';
+import { NameAllocator } from '../../shared/names';
 
 /**
  * Type for CEO configuration
@@ -64,6 +67,7 @@ export class CEOWorker extends BaseAgent {
   private positionsDir: string;
   private backendType: string | null = null;
   private spawner: WorkerSpawner;
+  private nameAllocator: NameAllocator;
 
   /**
    * Private constructor to enforce singleton pattern
@@ -88,6 +92,15 @@ export class CEOWorker extends BaseAgent {
     this.globalConfig = globalConfig;
     this.positionsDir = positionsDir;
     this.spawner = new WorkerSpawner(globalConfig);
+    this.nameAllocator = new NameAllocator(
+      resolvePath(
+        globalConfig.names_file ||
+          path.join(
+            getConfigDir(path.join(__dirname, '..', '..', '..')),
+            'names.txt'
+          )
+      )
+    );
 
     Logger.configure(globalConfig.logging);
   }
@@ -114,16 +127,18 @@ export class CEOWorker extends BaseAgent {
        */
       if (!config || !globalConfig) {
         const configDir = getConfigDir(projectRoot);
-        const globalConfigPath = path.join(
-          configDir,
-          'config.yaml'
-        );
+        const globalConfigPath = path.join(configDir, 'config.yaml');
 
         config = config || ensureCEOConfig(actualPositionsDir);
         globalConfig = globalConfig || loadGlobalConfig(globalConfigPath);
       }
 
-      this.instance = new CEOWorker(office, config, globalConfig, actualPositionsDir);
+      this.instance = new CEOWorker(
+        office,
+        config,
+        globalConfig,
+        actualPositionsDir
+      );
     }
     return this.instance;
   }
@@ -220,6 +235,12 @@ export class CEOWorker extends BaseAgent {
     await this.messageQueue.initialize();
     this.processQueue();
 
+    // Subscribe to worker questions
+    EventBus.getInstance().subscribe(
+      'worker:question',
+      this.handleWorkerQuestion.bind(this)
+    );
+
     Logger.info('CEO agent started', {
       backend: this.config.backend,
       model: this.config.model,
@@ -238,9 +259,15 @@ export class CEOWorker extends BaseAgent {
   }
 
   protected async handleMessage(message: AgentMessage): Promise<void> {
-    if (message.type === AgentMessageType.ANALYZE_PROJECT || message.type === 'ANALYZE_PROJECT') {
+    if (
+      message.type === AgentMessageType.ANALYZE_PROJECT ||
+      message.type === 'ANALYZE_PROJECT'
+    ) {
       await this.handleAnalyzeProject(message.payload.projectId);
-    } else if (message.type === AgentMessageType.REEVALUATE_PROJECT || message.type === 'REEVALUATE_PROJECT') {
+    } else if (
+      message.type === AgentMessageType.REEVALUATE_PROJECT ||
+      message.type === 'REEVALUATE_PROJECT'
+    ) {
       await this.handleReEvaluateProject(message.payload.projectId);
     }
   }
@@ -354,8 +381,6 @@ export class CEOWorker extends BaseAgent {
     });
   }
 
-
-
   private async generateAnalysis(
     prompt: string,
     maxRetries: number = 3
@@ -388,9 +413,12 @@ export class CEOWorker extends BaseAgent {
           return analysis;
         }
 
-        Logger.warn(`Invalid team composition proposed (attempt ${attempts}):`, {
-          feedback: validation.feedback,
-        });
+        Logger.warn(
+          `Invalid team composition proposed (attempt ${attempts}):`,
+          {
+            feedback: validation.feedback,
+          }
+        );
 
         currentPrompt = `${prompt}\n\nYour previous proposal was invalid. Feedback: ${validation.feedback}. Please try again.`;
       } catch (error) {
@@ -605,8 +633,16 @@ ${content}
     project: Project,
     analysis: ProjectAnalysis
   ): Promise<void> {
-    const projectMdPath = path.join(project.rootDirectory, '.ai-office', 'project.md');
-    const oldProjectMdPath = path.join(project.rootDirectory, '.ai-office', 'project.md');
+    const projectMdPath = path.join(
+      project.rootDirectory,
+      '.ai-office',
+      'project.md'
+    );
+    const oldProjectMdPath = path.join(
+      project.rootDirectory,
+      '.ai-office',
+      'project.md'
+    );
 
     let activePath = projectMdPath;
     if (!fs.existsSync(projectMdPath)) {
@@ -700,11 +736,18 @@ ${content}
     project.updatedAt = new Date().toISOString();
 
     // Update project.md
-    const projectMdPath = path.join(project.rootDirectory, '.ai-office', 'project.md');
+    const projectMdPath = path.join(
+      project.rootDirectory,
+      '.ai-office',
+      'project.md'
+    );
     if (fs.existsSync(projectMdPath)) {
       let content = fs.readFileSync(projectMdPath, 'utf8');
       content = content.replace(/Status: .*/, `Status: ${project.status}`);
-      content = content.replace(/- \[ \] Execute project/, '- [x] Execute project');
+      content = content.replace(
+        /- \[ \] Execute project/,
+        '- [x] Execute project'
+      );
       fs.writeFileSync(projectMdPath, content);
     }
 
@@ -759,36 +802,110 @@ ${content}
       projectId: pendingTeam.projectId,
     });
 
-    /*
-     * Implementation plan for team assembly:
-     * 1. Mark the team as approved/forming
-     * 2. Allocate names for all requested workers
-     * 3. Spawn worker instances for each position
-     * 4. Initialize each worker (DB, workspace)
-     * 5. Notify the CEO that the team is ready
-     */
-
     pendingTeam.status = 'forming';
     this.managedTeams.add(teamId);
 
     const project = this.office.getProject(pendingTeam.projectId);
-    if (project) {
-      project.status = 'planning';
-      project.updatedAt = new Date().toISOString();
-
-      // Update project.md
-      const projectMdPath = path.join(project.rootDirectory, '.ai-office', 'project.md');
-      if (fs.existsSync(projectMdPath)) {
-        let content = fs.readFileSync(projectMdPath, 'utf8');
-        content = content.replace(/Status: .*/, `Status: ${project.status}`);
-        content = content.replace(/- \[ \] Approve team/, '- [x] Approve team');
-        fs.writeFileSync(projectMdPath, content);
-      }
+    if (!project) {
+      throw new AIOfficeError(`Project not found: ${pendingTeam.projectId}`);
     }
 
-    // TODO: Implement actual worker spawning logic
+    project.status = 'planning';
+    project.updatedAt = new Date().toISOString();
 
-    Logger.info('Team approved and assembly started', { teamId });
+    // Update project.md
+    const projectMdPath = path.join(
+      project.rootDirectory,
+      '.ai-office',
+      'project.md'
+    );
+    if (fs.existsSync(projectMdPath)) {
+      let content = fs.readFileSync(projectMdPath, 'utf8');
+      content = content.replace(/Status: .*/, `Status: ${project.status}`);
+      content = content.replace(/- \[ \] Approve team/, '- [x] Approve team');
+      fs.writeFileSync(projectMdPath, content);
+    }
+
+    // Actual worker spawning logic
+    try {
+      const teamComposition = pendingTeam.analysis.team_composition;
+      Logger.info(
+        `Spawning ${teamComposition.length} worker types for team ${teamId}`
+      );
+
+      for (const member of teamComposition) {
+        const positionId = member.position_id;
+        const count = member.count || 1;
+
+        // Load position config
+        const positionPath = path.join(this.positionsDir, `${positionId}.yaml`);
+        const positionConfig = loadPositionConfig(positionPath);
+
+        for (let i = 0; i < count; i++) {
+          const name = this.nameAllocator.allocate(
+            this.globalConfig.name_collision_strategy
+          );
+
+          Logger.info(`Spawning worker: ${name} (${positionId})`);
+
+          const worker = await this.spawner.spawn(name, positionConfig, {
+            team: teamId,
+            rootDirectory: project.rootDirectory,
+            spawnReason: member.reason,
+            backend: positionConfig.default_backend || this.config.backend,
+            model: positionConfig.default_model || this.config.model,
+          });
+
+          // Register in office
+          this.office.addWorker(worker.getConfig().id, worker);
+
+          // Set current project for worker
+          worker.getConfig().current_project = project.id;
+        }
+      }
+
+      pendingTeam.status = 'planning';
+      Logger.info('Team assembly complete', { teamId });
+
+      // Notify workers to start planning
+      const projectTitle = project.name || project.id;
+      const planningInstruction = `You are part of team ${teamId} for project "${projectTitle}".
+The project objective is: ${project.description}
+
+Please collaborate with your team to create a detailed execution plan in project.md.
+You should:
+1. Discuss the technical approach with your peers if needed using the ask_worker tool.
+2. Use manage_project_doc tool to update the 'Plan' section in project.md.
+3. Once the plan is ready and agreed upon, the user will be asked for approval.
+
+Start by analyzing the requirements and drafting your part of the plan.`;
+
+      const workers = Array.from(
+        this.office.getActiveWorkers().values()
+      ).filter(w => w.getConfig().team === teamId);
+
+      for (const worker of workers) {
+        await EventBus.getInstance().publish({
+          type: `worker:${worker.getConfig().id}:project`,
+          sender: 'ceo',
+          payload: {
+            projectId: project.id,
+            description: planningInstruction,
+            priority: MessagePriority.HIGH,
+          },
+        });
+      }
+    } catch (error) {
+      Logger.error('Failed to assemble team', {
+        teamId,
+        error: error instanceof Error ? error.message : String(error),
+      });
+      project.status = 'failed';
+      await this.persistProject(project.id);
+      throw error;
+    }
+
+    await this.persistProject(project.id);
   }
 
   /**
@@ -844,7 +961,10 @@ ${content}
   /**
    * Update a project
    */
-  public async updateProject(id: ProjectId, update: Partial<Project>): Promise<Project> {
+  public async updateProject(
+    id: ProjectId,
+    update: Partial<Project>
+  ): Promise<Project> {
     return await this.office.updateProject(id, update);
   }
 
@@ -883,11 +1003,18 @@ ${content}
       throw new AIOfficeError(`Project not found: ${projectId}`);
     }
 
-    Logger.info(`Resuming project ${projectId} (current status: ${project.status})`, {
-      projectId,
-    });
+    Logger.info(
+      `Resuming project ${projectId} (current status: ${project.status})`,
+      {
+        projectId,
+      }
+    );
 
-    const projectMdPath = path.join(project.rootDirectory, '.ai-office', 'project.md');
+    const projectMdPath = path.join(
+      project.rootDirectory,
+      '.ai-office',
+      'project.md'
+    );
 
     /**
      * If the project was already executing, we try to recover workers
@@ -901,17 +1028,23 @@ ${content}
       const recoveredWorkers = await this.spawner.recoverWorkers(positionsDir);
 
       const projectWorkers = recoveredWorkers.filter(
-        w => w.getConfig().current_project === projectId || w.getConfig().team === teamId
+        w =>
+          w.getConfig().current_project === projectId ||
+          w.getConfig().team === teamId
       );
 
       if (projectWorkers.length > 0) {
-        Logger.info(`Recovered ${projectWorkers.length} workers for project ${projectId}`);
+        Logger.info(
+          `Recovered ${projectWorkers.length} workers for project ${projectId}`
+        );
         for (const worker of projectWorkers) {
           this.office.addWorker(worker.getConfig().id, worker);
         }
         this.managedTeams.add(teamId);
       } else {
-        Logger.warn(`No workers found to recover for project ${projectId} in executing state.`);
+        Logger.warn(
+          `No workers found to recover for project ${projectId} in executing state.`
+        );
       }
     }
 
@@ -953,17 +1086,51 @@ ${content}
   }
 
   /**
+   * Handle worker questions by persisting them to DB
+   */
+  private async handleWorkerQuestion(event: OfficeEvent<any>): Promise<void> {
+    const { workerId, workerName, text, projectId } = event.payload;
+    const questionId = `q-worker-${workerId}-${Date.now()}`;
+
+    Logger.info(`CEO received question from worker ${workerName}`, {
+      workerId,
+      text,
+    });
+
+    await this.office.getDatabase().addQuestion({
+      id: questionId,
+      senderId: workerId,
+      senderName: workerName,
+      text,
+      projectId,
+    });
+  }
+
+  /**
    * List incoming questions
    */
   public async listInbox(): Promise<InboxItem[]> {
     const questionsMap = new Map<string, InboxItem>();
 
-    // 1. Worker questions
+    // 1. Worker questions from Database
+    const dbQuestions = await this.office.getDatabase().getQuestions();
+    for (const q of dbQuestions) {
+      questionsMap.set(q.id, {
+        id: q.id,
+        senderId: q.senderId,
+        senderName: q.senderName,
+        text: q.text,
+        projectId: q.projectId,
+        createdAt: q.createdAt,
+      });
+    }
+
+    // 2. Worker state (awaiting input)
     for (const [workerId, worker] of this.office.getActiveWorkers().entries()) {
       if (await worker.isAwaitingInput()) {
         const questionText = await worker.getLastQuestion();
         const config = worker.getConfig();
-        const id = `q-worker-${workerId}`;
+        const id = `q-worker-status-${workerId}`;
         const question: InboxItem = {
           id,
           senderId: workerId,
@@ -981,7 +1148,9 @@ ${content}
     }
 
     // 2. CEO ambiguities
-    for (const [projectId, analysis] of this.office.getPendingAnalyses().entries()) {
+    for (const [projectId, analysis] of this.office
+      .getPendingAnalyses()
+      .entries()) {
       if (analysis.ambiguities && analysis.ambiguities.length > 0) {
         const id = `q-ceo-${projectId}`;
         questionsMap.set(id, {
@@ -1028,7 +1197,8 @@ ${content}
 
       if (project.status === 'paused' || isInterrupted) {
         const id = `resume-${project.id}`;
-        const reason = project.status === 'paused' ? 'is paused' : 'was interrupted';
+        const reason =
+          project.status === 'paused' ? 'is paused' : 'was interrupted';
         questionsMap.set(id, {
           id,
           senderId: 'ceo',

@@ -2,6 +2,15 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { WorkerInstance } from '../../src/worker/instance';
 import { EventBus } from '../../src/shared/event-bus';
 import { MessagePriority } from '../../src/shared/types';
+import * as loader from '../../src/data/config/loader';
+
+vi.mock('../../src/data/config/loader', () => ({
+  loadBackendsConfig: vi.fn().mockReturnValue({
+    backends: {
+      ollama: { type: 'ollama' },
+    },
+  }),
+}));
 
 describe('WorkerInstance', () => {
   let worker: WorkerInstance;
@@ -49,6 +58,12 @@ describe('WorkerInstance', () => {
   it('should enqueue message when project event received', async () => {
     await worker.initialize();
 
+    // Prevent immediate processing so we can inspect the queue
+    // @ts-ignore
+    vi.spyOn(worker, 'processQueue').mockImplementation(() =>
+      Promise.resolve()
+    );
+
     // Simulate event
     await eventBus.publish({
       type: `worker:worker-1:project`,
@@ -56,7 +71,7 @@ describe('WorkerInstance', () => {
       payload: {
         projectId: 'project-1',
         task: 'Build something',
-      }
+      },
     });
 
     const queue = worker.getMessageQueue();
@@ -67,13 +82,19 @@ describe('WorkerInstance', () => {
   it('should handle priority in worker queue', async () => {
     await worker.initialize();
 
+    // Prevent immediate processing so we can inspect the queue
+    // @ts-ignore
+    vi.spyOn(worker, 'processQueue').mockImplementation(() =>
+      Promise.resolve()
+    );
+
     await eventBus.publish({
       type: `worker:worker-1:project`,
       sender: 'ceo',
       payload: {
         projectId: 'project-low',
         priority: MessagePriority.LOW,
-      }
+      },
     });
     await eventBus.publish({
       type: `worker:worker-1:project`,
@@ -81,7 +102,7 @@ describe('WorkerInstance', () => {
       payload: {
         projectId: 'project-high',
         priority: MessagePriority.HIGH,
-      }
+      },
     });
 
     const queue = worker.getMessageQueue();

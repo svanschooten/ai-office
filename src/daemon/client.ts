@@ -61,7 +61,9 @@ export class DaemonClient {
   /**
    * Approve a plan for a project
    */
-  async approveProjectPlan(projectId: ProjectId): Promise<{ success: boolean }> {
+  async approveProjectPlan(
+    projectId: ProjectId
+  ): Promise<{ success: boolean }> {
     return this.request('POST', `/projects/${projectId}/approve-plan`);
   }
 

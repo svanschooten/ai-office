@@ -95,13 +95,17 @@ describe('CEOWorker Validation', () => {
       .mockResolvedValueOnce({
         object: {
           formal_name: 'Test Project',
-          team_composition: [{ position_id: 'hacker', count: 1, reason: 'Bad' }],
+          team_composition: [
+            { position_id: 'hacker', count: 1, reason: 'Bad' },
+          ],
         },
       })
       .mockResolvedValueOnce({
         object: {
           formal_name: 'Test Project',
-          team_composition: [{ position_id: 'coder', count: 1, reason: 'Good' }],
+          team_composition: [
+            { position_id: 'coder', count: 1, reason: 'Good' },
+          ],
         },
       });
 
@@ -150,7 +154,9 @@ describe('CEOWorker Validation', () => {
       updatedAt: new Date().toISOString(),
     });
 
-    await expect((agent as any).handleAnalyzeProject(projectId)).rejects.toThrow(
+    await expect(
+      (agent as any).handleAnalyzeProject(projectId)
+    ).rejects.toThrow(
       'Failed to generate a valid project analysis after multiple attempts'
     );
 
@@ -181,9 +187,13 @@ describe('CEOWorker Validation', () => {
     await (agent as any).handleAnalyzeProject(projectId);
 
     const firstCallPrompt = mockMastraInstance.generate.mock.calls[0][0];
-    expect(firstCallPrompt).toContain('Available positions you can use for the team:');
+    expect(firstCallPrompt).toContain(
+      'Available positions you can use for the team:'
+    );
     expect(firstCallPrompt).toContain('ID: coder');
-    expect(firstCallPrompt).toContain('Capabilities (Tools): read_file, write_file');
+    expect(firstCallPrompt).toContain(
+      'Capabilities (Tools): read_file, write_file'
+    );
     expect(firstCallPrompt).toContain('ID: tester');
     expect(firstCallPrompt).toContain('Capabilities (Tools): execute_code');
   });
