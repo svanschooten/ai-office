@@ -26,6 +26,7 @@ import {
 import * as path from 'path';
 import { BaseAgent } from '../shared/base-agent';
 import { Logger } from '../shared/logger';
+import { renderTemplate } from '../shared/template-renderer';
 
 /**
  * Type for worker configuration
@@ -164,7 +165,13 @@ export class WorkerInstance extends BaseAgent {
       this.mastraAgent = new Agent({
         id: this.config.id,
         name: this.config.name,
-        instructions: this.position.system_prompt,
+        instructions: renderTemplate(this.position.system_prompt, {
+          ...this.config.variables,
+          name: this.config.name,
+          id: this.config.id,
+          team: this.config.team,
+          project: this.config.current_project,
+        }),
         model: modelConfig,
         tools: {
           read_file: createReadFileTool(this.config.root_directory),
@@ -228,7 +235,6 @@ export class WorkerInstance extends BaseAgent {
       );
     }
   }
-
 
   /**
    * Actual task execution using Mastra Agent
@@ -436,7 +442,7 @@ export class WorkerInstance extends BaseAgent {
             reject(new Error(`Timeout waiting for response from ${workerId}`));
           }, 30000);
 
-          this.pendingRequests.set(requestId, (response) => {
+          this.pendingRequests.set(requestId, response => {
             clearTimeout(timeout);
             resolve(response);
           });
@@ -500,7 +506,6 @@ export class WorkerInstance extends BaseAgent {
       },
     });
   }
-
 
   /**
    * Terminate the worker

@@ -625,6 +625,39 @@ schema:
 
 ---
 
+## Templating (Mustache)
+
+AI.Office uses [Mustache](https://mustache.github.io/) for logic-less templating in several areas to ensure consistent and flexible communication.
+
+### Supported Areas
+
+1.  **System Prompts:** Both `Position` and `CEO` configurations support Mustache variables in their `system_prompt` field.
+2.  **Project Documents:** The `.ai-office/project.md` file is generated and updated using a Mustache template.
+3.  **Team Communication:** Instructions delegated from the CEO to workers use templates.
+
+### Available Variables
+
+#### Worker System Prompts
+Workers have access to several built-in variables, plus any custom variables defined in their position:
+- `{{name}}`: The worker's assigned name (e.g., "Alice").
+- `{{id}}`: The worker's unique identifier (e.g., "worker-alice-1").
+- `{{team}}`: The ID of the team the worker belongs to.
+- `{{project}}`: The ID of the current project being worked on.
+- `{{variable_name}}`: Any custom variables defined in the `variables` section of the position YAML.
+
+#### CEO System Prompts
+- `{{user_prompt_extension}}`: Custom instructions provided by the user in `ceo.yaml`.
+
+### Example Usage
+
+```yaml
+system_prompt: |
+  You are {{name}}, an expert {{specialization}}.
+  You are working on project {{project}} as part of {{team}}.
+```
+
+---
+
 ## Validation
 
 All configurations are validated on load using Zod schemas. Validation errors include:

@@ -1,7 +1,9 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { Office } from '../../src/orchestration/office';
 import * as loader from '../../src/data/config/loader';
 import * as path from 'path';
+import * as fs from 'fs';
+import * as os from 'os';
 
 vi.mock('../../src/data/config/loader', () => ({
   loadBackendsConfig: vi.fn(),
@@ -11,10 +13,27 @@ vi.mock('../../src/data/config/loader', () => ({
 describe('Office', () => {
   const projectRoot = '/test-project';
   let office: Office;
+  let testHome: string;
+  let originalEnv: NodeJS.ProcessEnv;
 
-  beforeEach(() => {
+  beforeEach(async () => {
+    originalEnv = process.env;
+    testHome = path.join(
+      os.tmpdir(),
+      `ai-office-test-office-${Math.random().toString(36).slice(2)}`
+    );
+    process.env = { ...originalEnv, AI_OFFICE_HOME: testHome };
+
     office = new Office(projectRoot);
+    await office.initialize();
     vi.clearAllMocks();
+  });
+
+  afterEach(() => {
+    process.env = originalEnv;
+    if (fs.existsSync(testHome)) {
+      fs.rmSync(testHome, { recursive: true, force: true });
+    }
   });
 
   describe('Backends', () => {

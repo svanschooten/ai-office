@@ -19,7 +19,8 @@ for arg in "$@"; do
 done
 
 tmpDir=$(mktemp -d)
-pushd "$tmpDir"
+echo "$tmpDir"
+pushd "$tmpDir" || exit
 
 # test script
 ai-office status

@@ -15,7 +15,7 @@ describe('MessageBus', () => {
       intent: 'request',
       subject: 'Hello',
       markdown: 'Hi Alice!',
-      createdAt: new Date().toISOString()
+      createdAt: new Date().toISOString(),
     };
 
     await bus.publish(message);
@@ -33,7 +33,7 @@ describe('MessageBus', () => {
       intent: 'request',
       subject: 'Hello',
       markdown: 'Hi Bob!',
-      createdAt: new Date().toISOString()
+      createdAt: new Date().toISOString(),
     };
 
     await expect(bus.publish(message)).resolves.not.toThrow();
@@ -53,7 +53,7 @@ describe('MessageBus', () => {
       intent: 'request',
       subject: 'Hello',
       markdown: 'Hi Alice!',
-      createdAt: new Date().toISOString()
+      createdAt: new Date().toISOString(),
     };
 
     await bus.publish(message);

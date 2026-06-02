@@ -51,10 +51,15 @@ export function getLogsDir(): string {
 }
 
 /**
- * Resolve a path, handling the ~ symbol for home directory
+ * Resolve a path, handling the ~ symbol for home directory.
+ * If the path starts with ~/.ai-office, it will use getAIOfficeHome()
+ * to respect the AI_OFFICE_HOME environment variable.
  * @param p Path to resolve
  */
 export function resolvePath(p: string): string {
+  if (p.startsWith('~/.ai-office')) {
+    return path.join(getAIOfficeHome(), p.slice(12));
+  }
   if (p.startsWith('~')) {
     return path.join(homedir(), p.slice(1));
   }

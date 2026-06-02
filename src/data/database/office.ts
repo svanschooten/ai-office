@@ -347,7 +347,9 @@ export class OfficeDatabase {
       markdown: row['markdown'] as string,
       replyTo: (row['reply_to'] as string) || undefined,
       status: row['status'] as MessageStatus,
-      metadata: row['metadata'] ? JSON.parse(row['metadata'] as string) : undefined,
+      metadata: row['metadata']
+        ? JSON.parse(row['metadata'] as string)
+        : undefined,
       createdAt: row['created_at'] as string,
       receivedAt: row['received_at'] as string,
     }));
