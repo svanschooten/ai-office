@@ -4,6 +4,7 @@ import { CEOWorker } from '../orchestration/ceo/agent';
 import { Logger } from '../shared/logger';
 import { loadGlobalConfig } from '../data/config/loader';
 import { Office } from '../orchestration/office';
+import { MessageBus, DefaultMessageBus } from '../shared/message-bus';
 import {
   getAIOfficeHome,
   resolvePath,
@@ -22,6 +23,7 @@ import {
 export class Daemon implements DaemonInterface {
   private office: Office;
   private ceoWorker: CEOWorker;
+  private messageBus: MessageBus;
   private port: number;
   private pidFile: string;
   private projectRoot: string;
@@ -44,14 +46,32 @@ export class Daemon implements DaemonInterface {
     const configPath = path.join(configDir, 'config.yaml');
     const globalConfig = loadGlobalConfig(configPath);
 
+    this.messageBus = new DefaultMessageBus();
     this.office = new Office(this.projectRoot);
+    this.office.setMessageBus(this.messageBus);
     this.ceoWorker = CEOWorker.getInstance(
       this.office,
       undefined,
       globalConfig,
-      getPositionsDir(this.projectRoot)
+      getPositionsDir(this.projectRoot),
+      this.messageBus
     );
     this.office.setCEO(this.ceoWorker);
+
+    /**
+     * Register user address on the message bus
+     */
+    this.messageBus.register('user', async message => {
+      await this.office.getDatabase().addToInbox({
+        ...message,
+        status: 'pending',
+        receivedAt: new Date().toISOString(),
+      });
+      Logger.info(`Daemon: Message delivered to user inbox`, {
+        from: message.from,
+        subject: message.subject,
+      });
+    });
   }
 
   /**

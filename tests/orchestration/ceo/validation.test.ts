@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { CEOWorker } from '../../../src/orchestration/ceo/agent';
 import { Office } from '../../../src/orchestration/office';
-import { AgentMessageType, MessagePriority } from '../../../src/shared/types';
+import { DefaultMessageBus } from '../../../src/shared/message-bus';
 import * as loader from '../../../src/data/config/loader';
 import { Agent } from '@mastra/core/agent';
 
@@ -72,7 +72,9 @@ describe('CEOWorker Validation', () => {
     agent = CEOWorker.getInstance(
       office,
       mockCEOConfig as any,
-      mockGlobalConfig as any
+      mockGlobalConfig as any,
+      undefined,
+      new DefaultMessageBus()
     );
 
     // Start the agent to initialize mastraAgent

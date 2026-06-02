@@ -2,6 +2,7 @@ import { createClient, Client } from '@libsql/client';
 import * as path from 'path';
 import * as fs from 'fs';
 import { ProjectId, ProjectStatus, AgentMessage } from '../../shared/types';
+import { InboxMessage, MessageStatus } from '../../shared/message-bus';
 import { getAIOfficeHome } from '../../shared/paths';
 
 /**
@@ -99,6 +100,22 @@ export class OfficeDatabase {
         text TEXT NOT NULL,
         project_id TEXT,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+
+    await this.client.execute(`
+      CREATE TABLE IF NOT EXISTS inbox (
+        id TEXT PRIMARY KEY,
+        from_address TEXT NOT NULL,
+        to_address TEXT NOT NULL,
+        intent TEXT NOT NULL,
+        subject TEXT NOT NULL,
+        markdown TEXT NOT NULL,
+        reply_to TEXT,
+        status TEXT NOT NULL DEFAULT 'pending',
+        metadata TEXT,
+        created_at TEXT NOT NULL,
+        received_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       )
     `);
 
@@ -288,6 +305,64 @@ export class OfficeDatabase {
     await this.client.execute({
       sql: 'DELETE FROM questions WHERE id = ?',
       args: [id],
+    });
+  }
+
+  /**
+   * Add a message to the inbox
+   */
+  async addToInbox(message: InboxMessage): Promise<void> {
+    await this.client.execute({
+      sql: `INSERT INTO inbox (id, from_address, to_address, intent, subject, markdown, reply_to, status, metadata, created_at, received_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      args: [
+        message.id,
+        message.from,
+        message.to,
+        message.intent,
+        message.subject,
+        message.markdown,
+        message.replyTo || null,
+        message.status,
+        message.metadata ? JSON.stringify(message.metadata) : null,
+        message.createdAt,
+        message.receivedAt,
+      ],
+    });
+  }
+
+  /**
+   * Get all messages in the inbox
+   */
+  async getInbox(): Promise<InboxMessage[]> {
+    const result = await this.client.execute(
+      'SELECT * FROM inbox ORDER BY received_at DESC'
+    );
+    return result.rows.map(row => ({
+      id: row['id'] as string,
+      from: row['from_address'] as any,
+      to: row['to_address'] as any,
+      intent: row['intent'] as any,
+      subject: row['subject'] as string,
+      markdown: row['markdown'] as string,
+      replyTo: (row['reply_to'] as string) || undefined,
+      status: row['status'] as MessageStatus,
+      metadata: row['metadata'] ? JSON.parse(row['metadata'] as string) : undefined,
+      createdAt: row['created_at'] as string,
+      receivedAt: row['received_at'] as string,
+    }));
+  }
+
+  /**
+   * Update the status of an inbox message
+   */
+  async updateInboxMessageStatus(
+    id: string,
+    status: MessageStatus
+  ): Promise<void> {
+    await this.client.execute({
+      sql: 'UPDATE inbox SET status = ? WHERE id = ?',
+      args: [status, id],
     });
   }
 }

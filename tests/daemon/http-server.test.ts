@@ -99,6 +99,63 @@ describe('HttpServer', () => {
     expect(mockOffice.listInbox).toHaveBeenCalled();
   });
 
+  it('should handle inbox publish request', async () => {
+    const mockMessageBus = {
+      publish: vi.fn().mockResolvedValue(undefined),
+    };
+    mockOffice.getMessageBus = vi.fn().mockReturnValue(mockMessageBus);
+
+    const message = {
+      id: '1',
+      from: 'user',
+      to: 'ceo',
+      intent: 'inform',
+      subject: 'Test',
+      markdown: 'Test message',
+      createdAt: new Date().toISOString(),
+    };
+
+    const response = await fetch(`${BASE_URL}/inbox/publish`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(message),
+    });
+
+    expect(response.status).toBe(204);
+    expect(mockMessageBus.publish).toHaveBeenCalledWith(message);
+  });
+
+  it('should handle inbox publish request failure', async () => {
+    const mockMessageBus = {
+      publish: vi.fn().mockRejectedValue(new Error('Bus error')),
+    };
+    mockOffice.getMessageBus = vi.fn().mockReturnValue(mockMessageBus);
+
+    const response = await fetch(`${BASE_URL}/inbox/publish`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({}),
+    });
+
+    expect(response.status).toBe(400);
+    const body = await response.json();
+    expect(body.error).toBe('Bus error');
+  });
+
+  it('should handle inbox publish when bus is not initialized', async () => {
+    mockOffice.getMessageBus = vi.fn().mockReturnValue(undefined);
+
+    const response = await fetch(`${BASE_URL}/inbox/publish`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({}),
+    });
+
+    expect(response.status).toBe(500);
+    const body = await response.json();
+    expect(body.error).toBe('Message Bus not initialized');
+  });
+
   it('should handle 404', async () => {
     const response = await fetch(`${BASE_URL}/non-existent`);
     const body = await response.json();

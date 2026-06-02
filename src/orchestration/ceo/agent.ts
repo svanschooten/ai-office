@@ -15,10 +15,15 @@ import {
   AgentMessageType,
   MessagePriority,
 } from '../../shared/types';
+import {
+  MessageBus,
+  Address,
+  Message,
+  InboxMessage,
+} from '../../shared/message-bus';
 import { BaseAgent } from '../../shared/base-agent';
 import { Office } from '../office';
 import { Logger } from '../../shared/logger';
-import { EventBus, OfficeEvent } from '../../shared/event-bus';
 import { z } from 'zod';
 import { createTool } from '@mastra/core/tools';
 import { Agent } from '@mastra/core/agent';
@@ -67,6 +72,7 @@ export class CEOWorker extends BaseAgent {
   private positionsDir: string;
   private backendType: string | null = null;
   private spawner: WorkerSpawner;
+  private messageBus: MessageBus;
   private nameAllocator: NameAllocator;
 
   /**
@@ -74,12 +80,15 @@ export class CEOWorker extends BaseAgent {
    * @param office Office instance
    * @param config CEO configuration
    * @param globalConfig Global configuration
+   * @param positionsDir Directory for position templates
+   * @param messageBus System message bus
    */
   private constructor(
     office: Office,
     config: CEOConfig,
     globalConfig: GlobalConfig,
-    positionsDir: string
+    positionsDir: string,
+    messageBus: MessageBus
   ) {
     const db = office.getDatabase();
     super({
@@ -91,7 +100,8 @@ export class CEOWorker extends BaseAgent {
     this.config = config;
     this.globalConfig = globalConfig;
     this.positionsDir = positionsDir;
-    this.spawner = new WorkerSpawner(globalConfig);
+    this.messageBus = messageBus;
+    this.spawner = new WorkerSpawner(globalConfig, messageBus);
     this.nameAllocator = new NameAllocator(
       resolvePath(
         globalConfig.names_file ||
@@ -110,15 +120,22 @@ export class CEOWorker extends BaseAgent {
    * @param office Office instance
    * @param config CEO configuration (optional, will be loaded from default paths if not provided)
    * @param globalConfig Global configuration (optional, will be loaded from default paths if not provided)
+   * @param positionsDir Directory for position templates (optional)
+   * @param messageBus System message bus
    * @returns The CEO agent instance
    */
   public static getInstance(
     office: Office,
     config?: CEOConfig,
     globalConfig?: GlobalConfig,
-    positionsDir?: string
+    positionsDir?: string,
+    messageBus?: MessageBus
   ): CEOWorker {
     if (!this.instance) {
+      if (!messageBus) {
+        throw new Error('MessageBus is required to create CEO instance');
+      }
+
       const projectRoot = path.join(__dirname, '..', '..', '..');
       const actualPositionsDir = positionsDir || getPositionsDir(projectRoot);
 
@@ -137,7 +154,8 @@ export class CEOWorker extends BaseAgent {
         office,
         config,
         globalConfig,
-        actualPositionsDir
+        actualPositionsDir,
+        messageBus
       );
     }
     return this.instance;
@@ -162,6 +180,11 @@ export class CEOWorker extends BaseAgent {
      * Initialize office (loads projects)
      */
     await this.office.initialize();
+
+    /**
+     * Register with message bus
+     */
+    this.messageBus.register('ceo', this.handleIncomingMessage.bind(this));
 
     /**
      * Resolve backend configuration
@@ -234,12 +257,6 @@ export class CEOWorker extends BaseAgent {
      */
     await this.messageQueue.initialize();
     this.processQueue();
-
-    // Subscribe to worker questions
-    EventBus.getInstance().subscribe(
-      'worker:question',
-      this.handleWorkerQuestion.bind(this)
-    );
 
     Logger.info('CEO agent started', {
       backend: this.config.backend,
@@ -885,14 +902,16 @@ Start by analyzing the requirements and drafting your part of the plan.`;
       ).filter(w => w.getConfig().team === teamId);
 
       for (const worker of workers) {
-        await EventBus.getInstance().publish({
-          type: `worker:${worker.getConfig().id}:project`,
-          sender: 'ceo',
-          payload: {
-            projectId: project.id,
-            description: planningInstruction,
-            priority: MessagePriority.HIGH,
-          },
+        await this.messageBus.publish({
+          id: `msg-${Date.now()}-${Math.random().toString(36).substring(2, 5)}`,
+          from: 'ceo',
+          to: `worker:${worker.getConfig().id}` as Address,
+          intent: 'delegate',
+          subject: 'project',
+          markdown: planningInstruction,
+          metadata: { projectId: project.id },
+          priority: MessagePriority.HIGH,
+          createdAt: new Date().toISOString(),
         });
       }
     } catch (error) {
@@ -1085,26 +1104,6 @@ Start by analyzing the requirements and drafting your part of the plan.`;
     return team;
   }
 
-  /**
-   * Handle worker questions by persisting them to DB
-   */
-  private async handleWorkerQuestion(event: OfficeEvent<any>): Promise<void> {
-    const { workerId, workerName, text, projectId } = event.payload;
-    const questionId = `q-worker-${workerId}-${Date.now()}`;
-
-    Logger.info(`CEO received question from worker ${workerName}`, {
-      workerId,
-      text,
-    });
-
-    await this.office.getDatabase().addQuestion({
-      id: questionId,
-      senderId: workerId,
-      senderName: workerName,
-      text,
-      projectId,
-    });
-  }
 
   /**
    * List incoming questions
@@ -1112,7 +1111,19 @@ Start by analyzing the requirements and drafting your part of the plan.`;
   public async listInbox(): Promise<InboxItem[]> {
     const questionsMap = new Map<string, InboxItem>();
 
-    // 1. Worker questions from Database
+    // 1. Message Bus Inbox
+    const busInbox = await this.office.getDatabase().getInbox();
+    for (const msg of busInbox) {
+      questionsMap.set(msg.id, {
+        id: msg.id,
+        senderId: msg.from,
+        senderName: msg.from,
+        text: `[${msg.intent}] ${msg.subject}: ${msg.markdown.substring(0, 100)}${msg.markdown.length > 100 ? '...' : ''}`,
+        createdAt: msg.receivedAt,
+      });
+    }
+
+    // 2. Worker questions from Database
     const dbQuestions = await this.office.getDatabase().getQuestions();
     for (const q of dbQuestions) {
       questionsMap.set(q.id, {
@@ -1211,5 +1222,44 @@ Start by analyzing the requirements and drafting your part of the plan.`;
     }
 
     return Array.from(questionsMap.values());
+  }
+
+  /**
+   * Handle an incoming message from the Message Bus
+   */
+  async handleIncomingMessage(message: Message): Promise<void> {
+    const inboxMessage: InboxMessage = {
+      ...message,
+      status: 'pending',
+      receivedAt: new Date().toISOString(),
+    };
+
+    await this.office.getDatabase().addToInbox(inboxMessage);
+
+    // If it's a question from a worker, also add to questions table for backward compatibility/UI
+    if (message.intent === 'request' && message.subject === 'Question') {
+      await this.office.getDatabase().addQuestion({
+        id: message.id,
+        senderId: message.from,
+        senderName: (message.metadata?.workerName as string) || message.from,
+        text: message.markdown,
+        projectId: message.metadata?.projectId as string,
+      });
+    }
+
+    // Map Message Bus intent to AgentMessageType
+    let agentMessageType = AgentMessageType.PEER_MESSAGE;
+    if (message.intent === 'request' || message.intent === 'delegate') {
+      agentMessageType = AgentMessageType.EXECUTE_TASK;
+    }
+
+    await this.enqueueMessage({
+      id: message.id,
+      type: agentMessageType,
+      sender: message.from,
+      payload: message,
+      priority: message.priority || MessagePriority.NORMAL,
+      createdAt: message.createdAt,
+    });
   }
 }

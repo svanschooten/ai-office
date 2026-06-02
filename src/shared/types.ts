@@ -1,3 +1,5 @@
+import { Message, MessageIntent } from './message-bus';
+
 /**
  * Shared type definitions for AI.Office
  *
@@ -132,13 +134,32 @@ export enum AgentMessageType {
 /**
  * Represents a message in an agent's internal queue
  */
-export interface AgentMessage<T = any> {
+export interface AgentMessage<T = any> extends Partial<Message> {
   id: string;
   type: AgentMessageType | string;
   sender: string;
   payload: T;
   priority: number;
   createdAt: string;
+}
+
+/**
+ * Maps AgentMessageType to MessageBus intent
+ */
+export function mapAgentMessageTypeToIntent(
+  type: AgentMessageType | string
+): MessageIntent {
+  switch (type) {
+    case AgentMessageType.EXECUTE_TASK:
+      return 'delegate';
+    case AgentMessageType.ANALYZE_PROJECT:
+    case AgentMessageType.REEVALUATE_PROJECT:
+      return 'request';
+    case AgentMessageType.PEER_MESSAGE:
+      return 'inform';
+    default:
+      return 'inform';
+  }
 }
 
 /**

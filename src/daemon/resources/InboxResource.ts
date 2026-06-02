@@ -20,6 +20,28 @@ export class InboxResource {
       res.json(await this.office.listInbox());
     });
 
+    /**
+     * @openapi
+     * /inbox/publish:
+     *   post:
+     *     summary: Publish a message to the Message Bus
+     */
+    router.post('/publish', async (req: Request, res: Response) => {
+      const messageBus = this.office.getMessageBus();
+      if (!messageBus) {
+        return res.status(500).json({ error: 'Message Bus not initialized' });
+      }
+
+      try {
+        await messageBus.publish(req.body);
+        return res.status(204).send();
+      } catch (error) {
+        return res.status(400).json({
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+    });
+
     return router;
   }
 }

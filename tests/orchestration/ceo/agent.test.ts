@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { CEOWorker } from '../../../src/orchestration/ceo/agent';
 import { Office } from '../../../src/orchestration/office';
+import { DefaultMessageBus } from '../../../src/shared/message-bus';
 import { AIOfficeError } from '../../../src/shared/errors';
 import { AgentMessageType, MessagePriority } from '../../../src/shared/types';
 import * as loader from '../../../src/data/config/loader';
@@ -101,7 +102,9 @@ describe('CEOWorker', () => {
     agent = CEOWorker.getInstance(
       office,
       mockCEOConfig as any,
-      mockGlobalConfig as any
+      mockGlobalConfig as any,
+      undefined,
+      new DefaultMessageBus()
     );
   });
 
@@ -142,7 +145,13 @@ describe('CEOWorker', () => {
     vi.mocked(loader.ensureCEOConfig).mockReturnValue(mockCEOConfig as any);
     vi.mocked(loader.loadGlobalConfig).mockReturnValue(mockGlobalConfig as any);
 
-    const newAgent = CEOWorker.getInstance(office);
+    const newAgent = CEOWorker.getInstance(
+      office,
+      undefined,
+      undefined,
+      undefined,
+      new DefaultMessageBus()
+    );
     expect(newAgent).toBeDefined();
     expect(loader.ensureCEOConfig).toHaveBeenCalled();
     expect(loader.loadGlobalConfig).toHaveBeenCalled();
@@ -278,7 +287,9 @@ describe('CEOWorker', () => {
     const newAgent = CEOWorker.getInstance(
       office,
       mockCEOConfig as any,
-      mockGlobalConfig as any
+      mockGlobalConfig as any,
+      undefined,
+      new DefaultMessageBus()
     );
 
     await newAgent.start();

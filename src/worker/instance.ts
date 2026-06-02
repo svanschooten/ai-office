@@ -1,7 +1,6 @@
 import { z } from 'zod';
 import { WorkerSchema, PositionSchema } from '../data/config/schemas';
 import { WorkerDatabase } from '../data/database/connection';
-import { EventBus, OfficeEvent } from '../shared/event-bus';
 import { Agent } from '@mastra/core/agent';
 import { createTool } from '@mastra/core/tools';
 import { loadBackendsConfig } from '../data/config/loader';
@@ -18,6 +17,12 @@ import {
   AgentMessageType,
   MessagePriority,
 } from '../shared/types';
+import {
+  MessageBus,
+  Address,
+  Message,
+  InboxMessage,
+} from '../shared/message-bus';
 import * as path from 'path';
 import { BaseAgent } from '../shared/base-agent';
 import { Logger } from '../shared/logger';
@@ -36,13 +41,14 @@ type PositionConfig = z.infer<typeof PositionSchema>;
  * Worker Instance class
  *
  * Represents a spawned worker agent with its own database,
- * position configuration, and connection to the event bus.
+ * position configuration, and connection to the message bus.
  */
 export class WorkerInstance extends BaseAgent {
   private config: WorkerConfig;
   private position: PositionConfig;
   private db: WorkerDatabase;
-  private eventBus: EventBus;
+  private messageBus: MessageBus;
+  private pendingRequests: Map<string, (response: string) => void> = new Map();
   private mastraAgent: Agent | null = null;
 
   /**
@@ -50,13 +56,13 @@ export class WorkerInstance extends BaseAgent {
    * @param config Worker configuration
    * @param position Position configuration
    * @param db Worker database connection
-   * @param eventBus System event bus
+   * @param messageBus System message bus
    */
   constructor(
     config: WorkerConfig,
     position: PositionConfig,
     db: WorkerDatabase,
-    eventBus: EventBus
+    messageBus: MessageBus
   ) {
     super({
       enqueueMessage: msg => db.enqueueMessage(msg),
@@ -66,7 +72,7 @@ export class WorkerInstance extends BaseAgent {
     this.config = config;
     this.position = position;
     this.db = db;
-    this.eventBus = eventBus;
+    this.messageBus = messageBus;
   }
 
   /**
@@ -77,6 +83,14 @@ export class WorkerInstance extends BaseAgent {
      * Initialize database schema
      */
     await this.db.initializeSchema();
+
+    /**
+     * Register with message bus
+     */
+    this.messageBus.register(
+      `worker:${this.config.id}` as Address,
+      this.handleIncomingMessage.bind(this)
+    );
 
     /**
      * Resolve backend configuration
@@ -162,38 +176,8 @@ export class WorkerInstance extends BaseAgent {
     );
 
     /**
-     * Subscribe to relevant events
+     * Start processing
      */
-    this.eventBus.subscribe(
-      `worker:${this.config.id}:project`,
-      this.handleProject.bind(this)
-    );
-    this.eventBus.subscribe(
-      `worker:${this.config.id}:terminate`,
-      this.terminate.bind(this)
-    );
-    this.eventBus.subscribe(
-      `worker:${this.config.id}:message`,
-      this.handlePeerMessageEvent.bind(this)
-    );
-
-    /**
-     * Log spawn event
-     */
-    await this.eventBus.publish({
-      type: 'worker:spawned',
-      sender: this.config.id,
-      payload: {
-        workerId: this.config.id,
-        name: this.config.name,
-        position: this.config.position,
-      },
-    });
-
-    /**
-     * Initialize message queue and start processing
-     */
-    await this.messageQueue.initialize();
     this.processQueue();
 
     Logger.info(`Worker initialized`, {
@@ -230,28 +214,17 @@ export class WorkerInstance extends BaseAgent {
     }
   }
 
-  /**
-   * Handle message event from event bus by enqueuing it
-   */
-  private async handlePeerMessageEvent(event: OfficeEvent<any>): Promise<void> {
-    await this.enqueueMessage({
-      id: `msg-${Date.now()}-${Math.random().toString(36).substring(2, 5)}`,
-      type: AgentMessageType.PEER_MESSAGE,
-      sender: event.sender,
-      payload: event.payload,
-      priority: MessagePriority.NORMAL,
-      createdAt: new Date().toISOString(),
-    });
-  }
 
   /**
    * Actual task execution using Mastra Agent
    */
   private async handleExecuteTask(message: AgentMessage): Promise<void> {
-    const taskDescription =
-      message.payload.task ||
-      message.payload.description ||
-      String(message.payload);
+    const isFromMessageBus = !!message.payload.id && !!message.payload.intent;
+    const taskDescription = isFromMessageBus
+      ? (message.payload as Message).markdown
+      : message.payload.task ||
+        message.payload.description ||
+        String(message.payload);
 
     Logger.info(`Worker ${this.config.name} is executing task`, {
       taskId: message.id,
@@ -263,6 +236,10 @@ export class WorkerInstance extends BaseAgent {
       await this.db.updateState(this.config.id, {
         status: 'active',
       });
+
+      if (isFromMessageBus) {
+        await this.db.updateInboxMessageStatus(message.id, 'processing');
+      }
 
       const response = await this.mastraAgent!.generate(taskDescription);
 
@@ -279,14 +256,27 @@ export class WorkerInstance extends BaseAgent {
         status: 'idle',
       });
 
-      await this.eventBus.publish({
-        type: 'worker:task:completed',
-        sender: this.config.id,
-        payload: {
-          taskId: message.id,
-          response: response.text,
-          projectId: this.config.current_project,
-        },
+      if (isFromMessageBus) {
+        const busMsg = message.payload as Message;
+        await this.db.updateInboxMessageStatus(message.id, 'completed');
+
+        // Send response back via Message Bus if it was a request
+        if (busMsg.intent === 'request') {
+          await this.messageBus.publish({
+            id: `msg-${Date.now()}-${Math.random().toString(36).substring(2, 5)}`,
+            from: `worker:${this.config.id}` as Address,
+            to: busMsg.from,
+            intent: 'response',
+            subject: `Re: ${busMsg.subject}`,
+            markdown: response.text,
+            replyTo: busMsg.id,
+            createdAt: new Date().toISOString(),
+          });
+        }
+      }
+
+      await this.db.updateState(this.config.id, {
+        status: 'idle',
       });
     } catch (error) {
       Logger.error(`Worker ${this.config.name} failed to execute task`, {
@@ -294,10 +284,64 @@ export class WorkerInstance extends BaseAgent {
         error: error instanceof Error ? error.message : String(error),
       });
 
+      if (isFromMessageBus) {
+        await this.db.updateInboxMessageStatus(message.id, 'cancelled');
+      }
+
       await this.db.updateState(this.config.id, {
         status: 'idle',
       });
     }
+  }
+
+  /**
+   * Handle an incoming message from the Message Bus
+   */
+  async handleIncomingMessage(message: Message): Promise<void> {
+    const inboxMessage: InboxMessage = {
+      ...message,
+      status: 'pending',
+      receivedAt: new Date().toISOString(),
+    };
+
+    await this.db.addToInbox(inboxMessage);
+
+    /**
+     * Handle immediate actions based on subject or intent
+     */
+    if (message.subject === 'terminate') {
+      await this.terminate();
+      return;
+    }
+
+    /**
+     * Handle responses to pending requests
+     */
+    if (message.intent === 'response' && message.replyTo) {
+      const pendingRequest = this.pendingRequests.get(message.replyTo);
+      if (pendingRequest) {
+        pendingRequest(message.markdown);
+        this.pendingRequests.delete(message.replyTo);
+
+        await this.db.updateInboxMessageStatus(message.id, 'completed');
+        return;
+      }
+    }
+
+    // Map Message Bus intent to AgentMessageType
+    let agentMessageType = AgentMessageType.PEER_MESSAGE;
+    if (message.intent === 'request' || message.intent === 'delegate') {
+      agentMessageType = AgentMessageType.EXECUTE_TASK;
+    }
+
+    await this.enqueueMessage({
+      id: message.id,
+      type: agentMessageType,
+      sender: message.from,
+      payload: message,
+      priority: message.priority || MessagePriority.NORMAL,
+      createdAt: message.createdAt,
+    });
   }
 
   /**
@@ -326,13 +370,15 @@ export class WorkerInstance extends BaseAgent {
       await this.db.addConversationMessage('assistant', response.text);
 
       if (requestId) {
-        await this.eventBus.publish({
-          type: `worker:${message.sender}:response`,
-          sender: this.config.id,
-          payload: {
-            requestId,
-            response: response.text,
-          },
+        await this.messageBus.publish({
+          id: `msg-${Date.now()}-${Math.random().toString(36).substring(2, 5)}`,
+          from: `worker:${this.config.id}` as Address,
+          to: message.sender as Address,
+          intent: 'response',
+          subject: 'Re: Direct Message',
+          markdown: response.text,
+          replyTo: requestId,
+          createdAt: new Date().toISOString(),
         });
       }
     } catch (error) {
@@ -361,44 +407,34 @@ export class WorkerInstance extends BaseAgent {
         response: z.string(),
       }),
       execute: async ({ workerId, message: text }) => {
-        const requestId = `req-${Date.now()}-${Math.random().toString(36).substring(2, 5)}`;
+        const requestId = `msg-${Date.now()}-${Math.random().toString(36).substring(2, 5)}`;
 
         Logger.info(`Worker ${this.config.name} is asking ${workerId}`, {
           requestId,
           text,
         });
 
-        // Subscribe to response
+        // Subscribe to response using pendingRequests map
         const responsePromise = new Promise<string>((resolve, reject) => {
           const timeout = setTimeout(() => {
-            this.eventBus.unsubscribe(
-              `worker:${this.config.id}:response`,
-              handler
-            );
+            this.pendingRequests.delete(requestId);
             reject(new Error(`Timeout waiting for response from ${workerId}`));
           }, 30000);
 
-          const handler = (event: OfficeEvent<any>) => {
-            if (event.payload.requestId === requestId) {
-              clearTimeout(timeout);
-              this.eventBus.unsubscribe(
-                `worker:${this.config.id}:response`,
-                handler
-              );
-              resolve(event.payload.response);
-            }
-          };
-
-          this.eventBus.subscribe(`worker:${this.config.id}:response`, handler);
+          this.pendingRequests.set(requestId, (response) => {
+            clearTimeout(timeout);
+            resolve(response);
+          });
         });
 
-        await this.eventBus.publish({
-          type: `worker:${workerId}:message`,
-          sender: this.config.id,
-          payload: {
-            text,
-            requestId,
-          },
+        await this.messageBus.publish({
+          id: requestId,
+          from: `worker:${this.config.id}` as Address,
+          to: `worker:${workerId}` as Address,
+          intent: 'request',
+          subject: 'Direct Message',
+          markdown: text,
+          createdAt: new Date().toISOString(),
         });
 
         const response = await responsePromise;
@@ -427,15 +463,18 @@ export class WorkerInstance extends BaseAgent {
           question,
         });
 
-        await this.eventBus.publish({
-          type: 'worker:question',
-          sender: this.config.id,
-          payload: {
-            workerId: this.config.id,
-            workerName: this.config.name,
-            text: question,
+        await this.messageBus.publish({
+          id: `msg-${Date.now()}-${Math.random().toString(36).substring(2, 5)}`,
+          from: `worker:${this.config.id}` as Address,
+          to: 'ceo',
+          intent: 'request',
+          subject: 'Question',
+          markdown: question,
+          metadata: {
             projectId: this.config.current_project,
+            workerName: this.config.name,
           },
+          createdAt: new Date().toISOString(),
         });
 
         return {
@@ -447,24 +486,6 @@ export class WorkerInstance extends BaseAgent {
     });
   }
 
-  /**
-   * Handle an assigned project
-   */
-  private async handleProject(event: OfficeEvent<any>): Promise<void> {
-    Logger.info(`Worker received project, enqueuing`, {
-      workerId: this.config.id,
-      project: event.payload,
-    });
-
-    await this.enqueueMessage({
-      id: `msg-${Date.now()}-${Math.random().toString(36).substring(2, 5)}`,
-      type: AgentMessageType.EXECUTE_TASK,
-      sender: event.sender ?? 'ceo',
-      payload: event.payload,
-      priority: event.payload?.priority ?? MessagePriority.NORMAL,
-      createdAt: new Date().toISOString(),
-    });
-  }
 
   /**
    * Terminate the worker
@@ -476,10 +497,14 @@ export class WorkerInstance extends BaseAgent {
     /**
      * Notify about termination
      */
-    await this.eventBus.publish({
-      type: 'worker:terminated',
-      sender: this.config.id,
-      payload: { workerId: this.config.id },
+    await this.messageBus.publish({
+      id: `msg-${Date.now()}-${Math.random().toString(36).substring(2, 5)}`,
+      from: `worker:${this.config.id}` as Address,
+      to: 'ceo',
+      intent: 'notification',
+      subject: 'Worker Terminated',
+      markdown: `Worker ${this.config.name} (${this.config.id}) has terminated.`,
+      createdAt: new Date().toISOString(),
     });
 
     Logger.info(`Worker terminated`, { workerId: this.config.id });

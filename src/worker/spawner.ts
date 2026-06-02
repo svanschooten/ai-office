@@ -3,7 +3,7 @@ import * as path from 'path';
 import { resolvePath } from '../shared/paths';
 import { WorkerInstance } from './instance';
 import { WorkerDatabase } from '../data/database/connection';
-import { EventBus } from '../shared/event-bus';
+import { MessageBus } from '../shared/message-bus';
 import { z } from 'zod';
 import {
   GlobalConfigSchema,
@@ -22,15 +22,15 @@ type WorkerConfig = z.infer<typeof WorkerSchema>;
  * WorkerSpawner handles the creation and initialization of worker agents.
  *
  * It ensures that each worker has its own database, proper configuration,
- * and is correctly connected to the system-wide event bus.
+ * correct configuration, and is correctly connected to the system-wide message bus.
  */
 export class WorkerSpawner {
   private globalConfig: GlobalConfig;
-  private eventBus: EventBus;
+  private messageBus: MessageBus;
 
-  constructor(globalConfig: GlobalConfig) {
+  constructor(globalConfig: GlobalConfig, messageBus: MessageBus) {
     this.globalConfig = globalConfig;
-    this.eventBus = EventBus.getInstance();
+    this.messageBus = messageBus;
   }
 
   /**
@@ -108,7 +108,7 @@ export class WorkerSpawner {
       workerConfig,
       position,
       db,
-      this.eventBus
+      this.messageBus
     );
 
     /**
@@ -159,7 +159,7 @@ export class WorkerSpawner {
               state.config,
               position,
               db,
-              this.eventBus
+              this.messageBus
             );
 
             // Re-initialize (subscribe to events, etc.)

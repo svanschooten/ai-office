@@ -1,5 +1,6 @@
 import * as path from 'path';
 import { Project, ProjectId, TeamId } from '../shared/types';
+import { MessageBus } from '../shared/message-bus';
 import { loadBackendsConfig, saveBackendsConfig } from '../data/config/loader';
 import { BackendSchema } from '../data/config/schemas';
 import { AIOfficeError } from '../shared/errors';
@@ -24,6 +25,7 @@ export class Office {
     { projectId: ProjectId; analysis: ProjectAnalysis; status: string }
   > = new Map();
   private database: OfficeDatabase;
+  private messageBus: MessageBus | undefined;
   private ceo: any; // Type as any to avoid circular dependency, or use an interface
 
   constructor(projectRoot: string, dbPath?: string) {
@@ -39,6 +41,20 @@ export class Office {
    */
   public setCEO(ceo: any): void {
     this.ceo = ceo;
+  }
+
+  /**
+   * Set the Message Bus for the office
+   */
+  public setMessageBus(messageBus: MessageBus): void {
+    this.messageBus = messageBus;
+  }
+
+  /**
+   * Get the Message Bus
+   */
+  public getMessageBus(): MessageBus | undefined {
+    return this.messageBus;
   }
 
   /**

@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { WorkerSpawner } from '../../src/worker/spawner';
-import { EventBus } from '../../src/shared/event-bus';
+import { DefaultMessageBus } from '../../src/shared/message-bus';
 import * as loader from '../../src/data/config/loader';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -30,7 +30,7 @@ describe('WorkerSpawner', () => {
   };
 
   let spawner: WorkerSpawner;
-  let eventBus: EventBus;
+  let messageBus: DefaultMessageBus;
 
   beforeEach(() => {
     if (fs.existsSync(testDataDir)) {
@@ -38,10 +38,9 @@ describe('WorkerSpawner', () => {
     }
     fs.mkdirSync(testDataDir, { recursive: true });
 
-    eventBus = EventBus.getInstance();
-    eventBus.clearAll();
+    messageBus = new DefaultMessageBus();
 
-    spawner = new WorkerSpawner(globalConfig as any);
+    spawner = new WorkerSpawner(globalConfig as any, messageBus);
     vi.mocked(loader.loadPositionConfig).mockReturnValue(mockPosition as any);
     vi.mocked(loader.loadBackendsConfig).mockReturnValue({
       backends: {
