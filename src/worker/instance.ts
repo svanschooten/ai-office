@@ -50,6 +50,7 @@ export class WorkerInstance extends BaseAgent {
   private messageBus: MessageBus;
   private pendingRequests: Map<string, (response: string) => void> = new Map();
   private mastraAgent: Agent | null = null;
+  private messageHandler = this.handleIncomingMessage.bind(this);
 
   /**
    * Create a new worker instance
@@ -89,8 +90,22 @@ export class WorkerInstance extends BaseAgent {
      */
     this.messageBus.register(
       `worker:${this.config.id}` as Address,
-      this.handleIncomingMessage.bind(this)
+      this.messageHandler
     );
+
+    if (this.config.team) {
+      this.messageBus.register(
+        `team:${this.config.team}` as Address,
+        this.messageHandler
+      );
+    }
+
+    if (this.config.current_project) {
+      this.messageBus.register(
+        `project:${this.config.current_project}` as Address,
+        this.messageHandler
+      );
+    }
 
     /**
      * Resolve backend configuration
@@ -492,6 +507,29 @@ export class WorkerInstance extends BaseAgent {
    */
   async terminate(): Promise<void> {
     this.config.status = 'terminated';
+
+    /**
+     * Unregister from message bus
+     */
+    this.messageBus.unregister(
+      `worker:${this.config.id}` as Address,
+      this.messageHandler
+    );
+
+    if (this.config.team) {
+      this.messageBus.unregister(
+        `team:${this.config.team}` as Address,
+        this.messageHandler
+      );
+    }
+
+    if (this.config.current_project) {
+      this.messageBus.unregister(
+        `project:${this.config.current_project}` as Address,
+        this.messageHandler
+      );
+    }
+
     await this.db.close();
 
     /**

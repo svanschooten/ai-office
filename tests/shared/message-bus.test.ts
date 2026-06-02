@@ -61,23 +61,76 @@ describe('MessageBus', () => {
     expect(endpoint).not.toHaveBeenCalled();
   });
 
-  it('should throw and log when an endpoint fails', async () => {
+  it('should deliver a message to multiple registered endpoints', async () => {
     const bus = new DefaultMessageBus();
-    const error = new Error('Delivery failed');
-    const endpoint = vi.fn().mockRejectedValue(error);
+    const endpoint1 = vi.fn().mockResolvedValue(undefined);
+    const endpoint2 = vi.fn().mockResolvedValue(undefined);
 
-    bus.register('worker:alice', endpoint);
+    bus.register('project:weather-app', endpoint1);
+    bus.register('project:weather-app', endpoint2);
 
     const message: Message = {
       id: '1',
       from: 'user',
-      to: 'worker:alice',
-      intent: 'request',
-      subject: 'Hello',
-      markdown: 'Hi Alice!',
-      createdAt: new Date().toISOString()
+      to: 'project:weather-app',
+      intent: 'notification',
+      subject: 'Build Status',
+      markdown: 'Build succeeded',
+      createdAt: new Date().toISOString(),
     };
 
-    await expect(bus.publish(message)).rejects.toThrow('Delivery failed');
+    await bus.publish(message);
+
+    expect(endpoint1).toHaveBeenCalledWith(message);
+    expect(endpoint2).toHaveBeenCalledWith(message);
+  });
+
+  it('should allow unregistering a specific endpoint', async () => {
+    const bus = new DefaultMessageBus();
+    const endpoint1 = vi.fn().mockResolvedValue(undefined);
+    const endpoint2 = vi.fn().mockResolvedValue(undefined);
+
+    bus.register('team:backend', endpoint1);
+    bus.register('team:backend', endpoint2);
+
+    bus.unregister('team:backend', endpoint1);
+
+    const message: Message = {
+      id: '1',
+      from: 'ceo',
+      to: 'team:backend',
+      intent: 'delegate',
+      subject: 'New Task',
+      markdown: 'Fix bug #123',
+      createdAt: new Date().toISOString(),
+    };
+
+    await bus.publish(message);
+
+    expect(endpoint1).not.toHaveBeenCalled();
+    expect(endpoint2).toHaveBeenCalledWith(message);
+  });
+
+  it('should not throw and should deliver to other endpoints when one endpoint fails', async () => {
+    const bus = new DefaultMessageBus();
+    const error = new Error('Delivery failed');
+    const failingEndpoint = vi.fn().mockRejectedValue(error);
+    const successEndpoint = vi.fn().mockResolvedValue(undefined);
+
+    bus.register('project:weather-app', failingEndpoint);
+    bus.register('project:weather-app', successEndpoint);
+
+    const message: Message = {
+      id: '1',
+      from: 'user',
+      to: 'project:weather-app',
+      intent: 'request',
+      subject: 'Hello',
+      markdown: 'Hi!',
+      createdAt: new Date().toISOString(),
+    };
+
+    await expect(bus.publish(message)).resolves.not.toThrow();
+    expect(successEndpoint).toHaveBeenCalledWith(message);
   });
 });

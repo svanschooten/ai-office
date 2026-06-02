@@ -344,4 +344,71 @@ describe('CEOWorker', () => {
     expect(status.activeWorkersCount).toBe(1);
     expect(agent.office.getActiveWorkers().has('worker-1')).toBe(true);
   });
+
+  it('should register for project addresses when started', async () => {
+    await office.initialize();
+    await office.addProject({
+      id: 'active-project',
+      name: 'Active Project',
+      description: 'Active',
+      status: 'analyzing',
+      rootDirectory: '/tmp/active',
+      createdAt: new Date().toISOString(),
+    });
+
+    await office.addProject({
+      id: 'paused-project',
+      name: 'Paused Project',
+      description: 'Paused',
+      status: 'paused',
+      rootDirectory: '/tmp/paused',
+      createdAt: new Date().toISOString(),
+    });
+
+    // @ts-ignore
+    const messageBus = agent.messageBus;
+    const registerSpy = vi.spyOn(messageBus, 'register');
+    const unregisterSpy = vi.spyOn(messageBus, 'unregister');
+
+    await agent.start();
+
+    expect(registerSpy).toHaveBeenCalledWith('ceo', expect.any(Function));
+    expect(registerSpy).toHaveBeenCalledWith(
+      'project:active-project',
+      expect.any(Function)
+    );
+    expect(unregisterSpy).toHaveBeenCalledWith(
+      'project:paused-project',
+      expect.any(Function)
+    );
+  });
+
+  it('should update subscriptions when project state changes', async () => {
+    await agent.start();
+
+    // @ts-ignore
+    const messageBus = agent.messageBus;
+    const registerSpy = vi.spyOn(messageBus, 'register');
+    const unregisterSpy = vi.spyOn(messageBus, 'unregister');
+
+    await agent.addProject({
+      id: 'new-project',
+      name: 'New Project',
+      description: 'New',
+      status: 'analyzing',
+      rootDirectory: '/tmp/new',
+      createdAt: new Date().toISOString(),
+    });
+
+    expect(registerSpy).toHaveBeenCalledWith(
+      'project:new-project',
+      expect.any(Function)
+    );
+
+    await agent.pauseProject('new-project');
+    expect(unregisterSpy).toHaveBeenCalledWith(
+      'project:new-project',
+      expect.any(Function)
+    );
+  });
 });

@@ -126,4 +126,96 @@ describe('WorkerInstance', () => {
     await worker.terminate();
     expect(worker.getStatus()).toBe('terminated');
   });
+
+  it('should register for team and project addresses if provided', async () => {
+    const configWithTeam = {
+      ...mockConfig,
+      team: 'team-alpha',
+      current_project: 'project-x',
+    };
+    const workerWithTeam = new WorkerInstance(
+      configWithTeam as any,
+      mockPosition as any,
+      mockDb,
+      messageBus
+    );
+
+    await workerWithTeam.initialize();
+
+    // Prevent immediate processing
+    // @ts-ignore
+    vi.spyOn(workerWithTeam, 'processQueue').mockImplementation(() =>
+      Promise.resolve()
+    );
+
+    // Test team address
+    await messageBus.publish({
+      id: 'team-msg',
+      from: 'ceo',
+      to: 'team:team-alpha',
+      intent: 'inform',
+      subject: 'Team Update',
+      markdown: 'Hello team',
+      createdAt: new Date().toISOString(),
+    });
+
+    // Test project address
+    await messageBus.publish({
+      id: 'project-msg',
+      from: 'ceo',
+      to: 'project:project-x',
+      intent: 'inform',
+      subject: 'Project Update',
+      markdown: 'Hello project',
+      createdAt: new Date().toISOString(),
+    });
+
+    const queue = workerWithTeam.getMessageQueue();
+    expect(queue).toHaveLength(2);
+    expect(queue.some(m => m.id === 'team-msg')).toBe(true);
+    expect(queue.some(m => m.id === 'project-msg')).toBe(true);
+  });
+
+  it('should unregister from all addresses on terminate', async () => {
+    const configWithTeam = {
+      ...mockConfig,
+      team: 'team-alpha',
+      current_project: 'project-x',
+    };
+    const workerWithTeam = new WorkerInstance(
+      configWithTeam as any,
+      mockPosition as any,
+      mockDb,
+      messageBus
+    );
+
+    await workerWithTeam.initialize();
+
+    // @ts-ignore
+    const spy = vi.spyOn(workerWithTeam, 'handleIncomingMessage');
+
+    await workerWithTeam.terminate();
+
+    await messageBus.publish({
+      id: 'msg-after-terminate',
+      from: 'ceo',
+      to: 'worker:worker-1',
+      intent: 'inform',
+      subject: 'test',
+      markdown: 'test',
+      createdAt: new Date().toISOString(),
+    });
+
+    await messageBus.publish({
+      id: 'team-msg-after',
+      from: 'ceo',
+      to: 'team:team-alpha',
+      intent: 'inform',
+      subject: 'test',
+      markdown: 'test',
+      createdAt: new Date().toISOString(),
+    });
+
+    expect(spy).not.toHaveBeenCalled();
+  });
 });

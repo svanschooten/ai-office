@@ -74,6 +74,7 @@ export class CEOWorker extends BaseAgent {
   private spawner: WorkerSpawner;
   private messageBus: MessageBus;
   private nameAllocator: NameAllocator;
+  private messageHandler = this.handleIncomingMessage.bind(this);
 
   /**
    * Private constructor to enforce singleton pattern
@@ -181,10 +182,12 @@ export class CEOWorker extends BaseAgent {
      */
     await this.office.initialize();
 
+    this.isActive = true;
+
     /**
      * Register with message bus
      */
-    this.messageBus.register('ceo', this.handleIncomingMessage.bind(this));
+    this.updateProjectSubscriptions();
 
     /**
      * Resolve backend configuration
@@ -249,8 +252,6 @@ export class CEOWorker extends BaseAgent {
         get_message_queue: this.createGetQueueTool(),
       },
     });
-
-    this.isActive = true;
 
     /**
      * Initialize message queue and start processing
@@ -325,6 +326,17 @@ export class CEOWorker extends BaseAgent {
     }
 
     /**
+     * Unregister from message bus
+     */
+    this.messageBus.unregister('ceo', this.messageHandler);
+    for (const project of this.office.listProjects()) {
+      this.messageBus.unregister(
+        `project:${project.id}` as Address,
+        this.messageHandler
+      );
+    }
+
+    /**
      * Persist all active projects
      */
     for (const project of this.office.listProjects()) {
@@ -360,6 +372,7 @@ export class CEOWorker extends BaseAgent {
    */
   public async addProject(project: Project): Promise<void> {
     await this.office.addProject(project);
+    this.updateProjectSubscriptions();
   }
 
   /**
@@ -984,20 +997,25 @@ Start by analyzing the requirements and drafting your part of the plan.`;
     id: ProjectId,
     update: Partial<Project>
   ): Promise<Project> {
-    return await this.office.updateProject(id, update);
+    const project = await this.office.updateProject(id, update);
+    this.updateProjectSubscriptions();
+    return project;
   }
 
   /**
    * Pause a project
    */
   public async pauseProject(id: ProjectId): Promise<Project> {
-    return await this.office.pauseProject(id);
+    const project = await this.office.pauseProject(id);
+    this.updateProjectSubscriptions();
+    return project;
   }
 
   /**
    * Delete a project
    */
   public async deleteProject(id: ProjectId): Promise<void> {
+    this.messageBus.unregister(`project:${id}` as Address, this.messageHandler);
     await this.office.deleteProject(id);
     this.office.getPendingAnalyses().delete(id);
     // Also clean up pending teams if they exist
@@ -1261,5 +1279,30 @@ Start by analyzing the requirements and drafting your part of the plan.`;
       priority: message.priority || MessagePriority.NORMAL,
       createdAt: message.createdAt,
     });
+  }
+
+  /**
+   * Update message bus subscriptions for active projects
+   */
+  private updateProjectSubscriptions(): void {
+    if (!this.isActive) return;
+
+    // Register for 'ceo' address
+    this.messageBus.register('ceo', this.messageHandler);
+
+    const projects = this.office.listProjects();
+    for (const project of projects) {
+      const address = `project:${project.id}` as Address;
+      const isActive =
+        project.status !== 'completed' &&
+        project.status !== 'paused' &&
+        project.status !== 'failed';
+
+      if (isActive) {
+        this.messageBus.register(address, this.messageHandler);
+      } else {
+        this.messageBus.unregister(address, this.messageHandler);
+      }
+    }
   }
 }

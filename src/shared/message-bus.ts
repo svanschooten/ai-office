@@ -83,49 +83,84 @@ export interface MessageBus {
 
   /**
    * Unregister a participant address
+   * @param address Address to unregister
+   * @param endpoint Optional specific endpoint to unregister. If not provided, all endpoints for the address are removed.
    */
-  unregister(address: Address): void;
+  unregister(address: Address, endpoint?: MessageEndpoint): void;
 }
 
 /**
  * In-memory implementation of the Message Bus
  */
 export class DefaultMessageBus implements MessageBus {
-  private endpoints: Map<Address, MessageEndpoint> = new Map();
+  private endpoints: Map<Address, Set<MessageEndpoint>> = new Map();
 
   async publish(message: Message): Promise<void> {
-    const endpoint = this.endpoints.get(message.to);
+    const endpoints = this.endpoints.get(message.to);
 
-    if (!endpoint) {
-      Logger.warn(`MessageBus: No endpoint registered for address: ${message.to}`, {
-        messageId: message.id,
-        from: message.from,
-      });
+    if (!endpoints || endpoints.size === 0) {
+      Logger.warn(
+        `MessageBus: No endpoint registered for address: ${message.to}`,
+        {
+          messageId: message.id,
+          from: message.from,
+        }
+      );
       return;
     }
 
-    try {
-      await endpoint(message);
-    } catch (error) {
-      Logger.error(`MessageBus: Error delivering message to ${message.to}`, {
-        messageId: message.id,
-        error: error instanceof Error ? error.message : String(error),
-      });
-      throw error;
-    }
+    const deliveryPromises = Array.from(endpoints).map(async endpoint => {
+      try {
+        await endpoint(message);
+      } catch (error) {
+        Logger.error(`MessageBus: Error delivering message to ${message.to}`, {
+          messageId: message.id,
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+    });
+
+    await Promise.all(deliveryPromises);
   }
 
   register(address: Address, endpoint: MessageEndpoint): void {
-    if (this.endpoints.has(address)) {
-      Logger.warn(`MessageBus: Overwriting existing endpoint for address: ${address}`);
+    let endpoints = this.endpoints.get(address);
+
+    if (!endpoints) {
+      endpoints = new Set();
+      this.endpoints.set(address, endpoints);
     }
-    this.endpoints.set(address, endpoint);
+
+    // For unique addresses, warn if multiple endpoints are registered
+    const isUnique =
+      address === 'ceo' || address === 'user' || address.startsWith('worker:');
+
+    if (isUnique && endpoints.size > 0 && !endpoints.has(endpoint)) {
+      Logger.warn(
+        `MessageBus: Multiple endpoints registered for unique address: ${address}`
+      );
+    }
+
+    endpoints.add(endpoint);
     Logger.debug(`MessageBus: Registered endpoint for ${address}`);
   }
 
-  unregister(address: Address): void {
-    if (this.endpoints.delete(address)) {
-      Logger.debug(`MessageBus: Unregistered endpoint for ${address}`);
+  unregister(address: Address, endpoint?: MessageEndpoint): void {
+    if (!endpoint) {
+      if (this.endpoints.delete(address)) {
+        Logger.debug(`MessageBus: Unregistered all endpoints for ${address}`);
+      }
+      return;
+    }
+
+    const endpoints = this.endpoints.get(address);
+    if (endpoints) {
+      if (endpoints.delete(endpoint)) {
+        Logger.debug(`MessageBus: Unregistered endpoint for ${address}`);
+        if (endpoints.size === 0) {
+          this.endpoints.delete(address);
+        }
+      }
     }
   }
 }
