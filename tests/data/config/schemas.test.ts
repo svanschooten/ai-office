@@ -233,7 +233,6 @@ describe('Configuration Schemas', () => {
         name_collision_strategy: 'numerical_suffix' as const,
         data_directory: '~/.ai-office',
         logs_directory: '~/.ai-office/logs',
-        workspace_root: '~/.ai-office/workspaces',
         default_backend: 'openai',
         max_concurrent_teams: 3,
         max_workers_per_team: 5,

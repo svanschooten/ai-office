@@ -48,7 +48,9 @@
             "type": "string"
           }
         },
-        "required": ["name"],
+        "required": [
+          "name"
+        ],
         "additionalProperties": false
       }
     },
@@ -92,7 +94,10 @@
               "type": "boolean"
             }
           },
-          "required": ["timeout", "sandbox"],
+          "required": [
+            "timeout",
+            "sandbox"
+          ],
           "additionalProperties": false
         }
       },
@@ -124,7 +129,10 @@
           }
         }
       },
-      "required": ["sandbox_path", "max_size_mb"],
+      "required": [
+        "sandbox_path",
+        "max_size_mb"
+      ],
       "additionalProperties": false
     },
     "limits": {
@@ -148,10 +156,18 @@
           "maximum": 9007199254740991
         }
       },
-      "required": ["max_concurrent_projects", "max_context_messages"],
+      "required": [
+        "max_concurrent_projects",
+        "max_context_messages"
+      ],
       "additionalProperties": false
     }
   },
-  "required": ["id", "name", "default_brave_mode", "system_prompt"],
+  "required": [
+    "id",
+    "name",
+    "default_brave_mode",
+    "system_prompt"
+  ],
   "additionalProperties": false
 }

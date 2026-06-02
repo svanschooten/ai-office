@@ -190,7 +190,6 @@ export const GlobalConfigSchema = z.object({
     .default('numerical_suffix'),
   data_directory: z.string().optional().default('~/.ai-office'),
   logs_directory: z.string().optional().default('~/.ai-office/logs'),
-  workspace_root: z.string().optional().default('~/.ai-office/workspaces'),
   default_backend: z.string().optional(),
   default_position_variables: z
     .record(z.string(), z.record(z.string(), z.string()))

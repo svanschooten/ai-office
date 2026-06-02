@@ -125,6 +125,16 @@
         "summary": "List all pending items in the inbox"
       }
     },
+    "/inbox/publish": {
+      "post": {
+        "summary": "Publish a message to the Message Bus"
+      }
+    },
+    "/inbox/respond": {
+      "post": {
+        "summary": "Respond to an inbox item"
+      }
+    },
     "/ceo/queue": {
       "get": {
         "summary": "Get CEO message queue"

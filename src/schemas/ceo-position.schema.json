@@ -53,6 +53,12 @@
       "additionalProperties": false
     }
   },
-  "required": ["id", "name", "backend", "model", "system_prompt"],
+  "required": [
+    "id",
+    "name",
+    "backend",
+    "model",
+    "system_prompt"
+  ],
   "additionalProperties": false
 }

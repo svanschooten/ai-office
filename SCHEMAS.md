@@ -573,7 +573,6 @@ name_collision_strategy: "numerical_suffix"  # or "random_suffix"
 # Paths
 data_directory: "~/.ai-office"
 logs_directory: "~/.ai-office/logs"
-workspace_root: "~/.ai-office/workspaces"
 
 # Defaults
 default_backend: ollama-local
