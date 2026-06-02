@@ -218,4 +218,27 @@ describe('WorkerInstance', () => {
 
     expect(spy).not.toHaveBeenCalled();
   });
+
+  it('should register for position address', async () => {
+    await worker.initialize();
+
+    // Prevent immediate processing so we can inspect the queue
+    // @ts-ignore
+    vi.spyOn(worker, 'processQueue').mockImplementation(() =>
+      Promise.resolve()
+    );
+
+    await messageBus.publish({
+      id: 'pos-msg',
+      from: 'ceo',
+      to: `position:${mockPosition.id}` as any,
+      intent: 'inform',
+      subject: 'Position Update',
+      markdown: 'Hello researchers',
+      createdAt: new Date().toISOString(),
+    });
+
+    const queue = worker.getMessageQueue();
+    expect(queue.some(m => m.id === 'pos-msg')).toBe(true);
+  });
 });

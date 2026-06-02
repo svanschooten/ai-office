@@ -113,6 +113,11 @@ Please answer these questions to clarify the project:
   private static PLANNING_INSTRUCTION_TEMPLATE = `You are part of team {{teamId}} for project "{{projectTitle}}".
 The project objective is: {{description}}
 
+Your team members are:
+{{#teamMembers}}
+- {{name}} ({{position}}): Use '{{id}}' or '{{position}}' to contact
+{{/teamMembers}}
+
 Please collaborate with your team to create a detailed execution plan in project.md.
 You should:
 1. Discuss the technical approach with your peers if needed using the ask_worker tool.
@@ -908,6 +913,16 @@ ${content}
       pendingTeam.status = 'planning';
       Logger.info('Team assembly complete', { teamId });
 
+      const workers = Array.from(
+        this.office.getActiveWorkers().values()
+      ).filter(w => w.getConfig().team === teamId);
+
+      const teamMembers = workers.map(w => ({
+        id: w.getConfig().id,
+        name: w.getConfig().name,
+        position: w.getPosition().id,
+      }));
+
       // Notify workers to start planning
       const projectTitle = project.name || project.id;
       const planningInstruction = renderTemplate(
@@ -916,12 +931,9 @@ ${content}
           teamId,
           projectTitle,
           description: project.description,
+          teamMembers,
         }
       );
-
-      const workers = Array.from(
-        this.office.getActiveWorkers().values()
-      ).filter(w => w.getConfig().team === teamId);
 
       for (const worker of workers) {
         await this.messageBus.publish({
@@ -1140,13 +1152,15 @@ ${content}
     // 1. Message Bus Inbox
     const busInbox = await this.office.getDatabase().getInbox();
     for (const msg of busInbox) {
-      questionsMap.set(msg.id, {
-        id: msg.id,
-        senderId: msg.from,
-        senderName: msg.from,
-        text: `[${msg.intent}] ${msg.subject}: ${msg.markdown.substring(0, 100)}${msg.markdown.length > 100 ? '...' : ''}`,
-        createdAt: msg.receivedAt,
-      });
+      if (msg.status === 'pending') {
+        questionsMap.set(msg.id, {
+          id: msg.id,
+          senderId: msg.from,
+          senderName: msg.from,
+          text: `[${msg.intent}] ${msg.subject}: ${msg.markdown.substring(0, 100)}${msg.markdown.length > 100 ? '...' : ''}`,
+          createdAt: msg.receivedAt,
+        });
+      }
     }
 
     // 2. Worker questions from Database
@@ -1248,6 +1262,105 @@ ${content}
     }
 
     return Array.from(questionsMap.values());
+  }
+
+  /**
+   * Respond to an inbox item
+   * @param messageId Message ID to respond to
+   * @param response Response text
+   */
+  public async respondToInbox(
+    messageId: string,
+    response: string
+  ): Promise<void> {
+    if (!this.isActive) {
+      throw new AIOfficeError('CEO agent is not running');
+    }
+
+    // 1. Try to find the message in the Message Bus inbox
+    const busInbox = await this.office.getDatabase().getInbox();
+    const originalMessage = busInbox.find(m => m.id === messageId);
+
+    if (originalMessage) {
+      Logger.info(`CEO is responding to message ${messageId}`, {
+        to: originalMessage.from,
+      });
+
+      await this.messageBus.publish({
+        id: `msg-${Date.now()}-${Math.random().toString(36).substring(2, 5)}`,
+        from: 'ceo',
+        to: originalMessage.from,
+        intent: 'response',
+        subject: `Re: ${originalMessage.subject}`,
+        markdown: response,
+        replyTo: messageId,
+        createdAt: new Date().toISOString(),
+      });
+
+      await this.office
+        .getDatabase()
+        .updateInboxMessageStatus(messageId, 'completed');
+
+      // Also update questions table if it was a question
+      if (
+        originalMessage.intent === 'request' &&
+        originalMessage.subject === 'Question'
+      ) {
+        // Find if there is a matching question in the questions table
+        const questions = await this.office.getDatabase().getQuestions();
+        const question = questions.find(q => q.id === messageId);
+        if (question) {
+          await this.office.getDatabase().deleteQuestion(messageId);
+        }
+      }
+
+      return;
+    }
+
+    // 2. Check if it's a legacy question from the questions table
+    const questions = await this.office.getDatabase().getQuestions();
+    const question = questions.find(q => q.id === messageId);
+
+    if (question) {
+      Logger.info(`CEO is responding to legacy question ${messageId}`, {
+        to: question.senderId,
+      });
+
+      await this.messageBus.publish({
+        id: `msg-${Date.now()}-${Math.random().toString(36).substring(2, 5)}`,
+        from: 'ceo',
+        to: question.senderId as Address,
+        intent: 'response',
+        subject: 'Re: Question',
+        markdown: response,
+        replyTo: messageId,
+        createdAt: new Date().toISOString(),
+      });
+
+      await this.office.getDatabase().deleteQuestion(messageId);
+      return;
+    }
+
+    // 3. Handle synthetic IDs
+    if (messageId.startsWith('q-approval-')) {
+      throw new AIOfficeError(
+        `This is a team approval request. Please use 'ai-office approve ${messageId.replace('q-approval-', '')}' instead.`
+      );
+    }
+
+    if (messageId.startsWith('resume-')) {
+      throw new AIOfficeError(
+        `This is a project resumption prompt. Please use 'ai-office project resume ${messageId.replace('resume-', '')}' instead.`
+      );
+    }
+
+    if (messageId.startsWith('q-ceo-')) {
+      throw new AIOfficeError(
+        `This is a CEO ambiguity prompt. Please use 'ai-office project re-evaluate ${messageId.replace('q-ceo-', '')}' instead.`
+      );
+    }
+
+    throw new AIOfficeError(`Message ${messageId} not found in inbox`);
   }
 
   /**

@@ -116,4 +116,30 @@ describe('DaemonClient', () => {
       JSON.stringify({ teamId: 'team-123' })
     );
   });
+
+  it('should respond to an inbox message', async () => {
+    const mockReq = new EventEmitter() as any;
+    mockReq.end = vi.fn();
+    mockReq.write = vi.fn();
+
+    vi.mocked(http.request).mockImplementation((options, callback) => {
+      const mockRes = new EventEmitter() as any;
+      mockRes.statusCode = 204;
+      setTimeout(() => {
+        callback!(mockRes);
+        mockRes.emit('end');
+      }, 0);
+      return mockReq;
+    });
+
+    const result = await client.respondToInbox('msg-123', 'Response text');
+    expect(result.success).toBe(true);
+    expect(http.request).toHaveBeenCalledWith(
+      expect.objectContaining({ path: '/inbox/respond', method: 'POST' }),
+      expect.any(Function)
+    );
+    expect(mockReq.write).toHaveBeenCalledWith(
+      JSON.stringify({ messageId: 'msg-123', response: 'Response text' })
+    );
+  });
 });

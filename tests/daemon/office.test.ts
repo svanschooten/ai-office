@@ -110,4 +110,15 @@ describe('Office', () => {
       expect(office.listProjects()).toHaveLength(0);
     });
   });
+
+  describe('Inbox', () => {
+    it('should delegate respondToInbox to CEO', async () => {
+      const mockCEO = {
+        respondToInbox: vi.fn().mockResolvedValue(undefined),
+      };
+      office.setCEO(mockCEO);
+      await office.respondToInbox('msg-1', 'Response');
+      expect(mockCEO.respondToInbox).toHaveBeenCalledWith('msg-1', 'Response');
+    });
+  });
 });

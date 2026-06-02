@@ -345,6 +345,47 @@ describe('CEOWorker', () => {
     expect(agent.office.getActiveWorkers().has('worker-1')).toBe(true);
   });
 
+  it('should respond to an inbox message', async () => {
+    await agent.start();
+
+    // 1. Simulate an incoming message that ends up in the inbox
+    // @ts-ignore
+    const messageBus = agent.messageBus;
+    const incomingMessage = {
+      id: 'msg-123',
+      from: 'worker:alice',
+      to: 'ceo',
+      intent: 'request',
+      subject: 'Question',
+      markdown: 'What should I do?',
+      createdAt: new Date().toISOString(),
+    };
+
+    await agent.handleIncomingMessage(incomingMessage as any);
+
+    // Verify it's in the inbox
+    const inbox = await agent.listInbox();
+    expect(inbox.some(item => item.id === 'msg-123')).toBe(true);
+
+    // 2. Respond to the message
+    const publishSpy = vi.spyOn(messageBus, 'publish');
+    await agent.respondToInbox('msg-123', 'Please proceed with step 1.');
+
+    // Verify response was published
+    expect(publishSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        to: 'worker:alice',
+        intent: 'response',
+        markdown: 'Please proceed with step 1.',
+        replyTo: 'msg-123',
+      })
+    );
+
+    // Verify it's removed/marked as completed in inbox
+    const updatedInbox = await agent.listInbox();
+    expect(updatedInbox.some(item => item.id === 'msg-123')).toBe(false);
+  });
+
   it('should register for project addresses when started', async () => {
     await office.initialize();
     await office.addProject({

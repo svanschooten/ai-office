@@ -94,6 +94,11 @@ export class WorkerInstance extends BaseAgent {
       this.messageHandler
     );
 
+    this.messageBus.register(
+      `position:${this.position.id}` as Address,
+      this.messageHandler
+    );
+
     if (this.config.team) {
       this.messageBus.register(
         `team:${this.config.team}` as Address,
@@ -179,6 +184,7 @@ export class WorkerInstance extends BaseAgent {
           list_files: createListFilesTool(this.config.root_directory),
           manage_project_doc: createProjectDocTool(projectMdPath),
           ask_worker: this.createAskWorkerTool(),
+          respond: this.createRespondTool(),
           user_question: this.createUserQuestionTool(),
         },
       });
@@ -448,10 +454,14 @@ export class WorkerInstance extends BaseAgent {
           });
         });
 
+        const toAddress = workerId.startsWith('worker-')
+          ? (`worker:${workerId}` as Address)
+          : (`position:${workerId}` as Address);
+
         await this.messageBus.publish({
           id: requestId,
           from: `worker:${this.config.id}` as Address,
-          to: `worker:${workerId}` as Address,
+          to: toAddress,
           intent: 'request',
           subject: 'Direct Message',
           markdown: text,
@@ -460,6 +470,54 @@ export class WorkerInstance extends BaseAgent {
 
         const response = await responsePromise;
         return { response };
+      },
+    });
+  }
+
+  /**
+   * Create respond tool
+   */
+  private createRespondTool() {
+    return createTool({
+      id: 'respond',
+      description: 'Respond to a message in your inbox',
+      inputSchema: z.object({
+        messageId: z
+          .string()
+          .describe('ID of the message you are responding to'),
+        response: z.string().describe('Your response message'),
+      }),
+      outputSchema: z.object({
+        success: z.boolean(),
+        message: z.string(),
+      }),
+      execute: async ({ messageId, response }) => {
+        const inbox = await this.db.getInbox();
+        const originalMessage = inbox.find(m => m.id === messageId);
+
+        if (!originalMessage) {
+          throw new Error(`Message ${messageId} not found in inbox`);
+        }
+
+        Logger.info(`Worker ${this.config.name} is responding to ${messageId}`);
+
+        await this.messageBus.publish({
+          id: `msg-${Date.now()}-${Math.random().toString(36).substring(2, 5)}`,
+          from: `worker:${this.config.id}` as Address,
+          to: originalMessage.from,
+          intent: 'response',
+          subject: `Re: ${originalMessage.subject}`,
+          markdown: response,
+          replyTo: messageId,
+          createdAt: new Date().toISOString(),
+        });
+
+        await this.db.updateInboxMessageStatus(messageId, 'completed');
+
+        return {
+          success: true,
+          message: 'Response sent successfully',
+        };
       },
     });
   }
@@ -518,6 +576,11 @@ export class WorkerInstance extends BaseAgent {
      */
     this.messageBus.unregister(
       `worker:${this.config.id}` as Address,
+      this.messageHandler
+    );
+
+    this.messageBus.unregister(
+      `position:${this.position.id}` as Address,
       this.messageHandler
     );
 

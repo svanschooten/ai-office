@@ -25,7 +25,7 @@ pushd "$tmpDir" || exit
 # test script
 ai-office status
 ai-office start
-sleep 2
+sleep 5
 ai-office status
 ai-office inbox
 ai-office project create --name "testProject" "Create a 500 word short essay on the current status of AI agentic software development in Java specifically"
@@ -37,4 +37,4 @@ sleep 5
 cat .ai-office/project.md
 ai-office project delete
 ai-office stop
-popd
+popd || exit

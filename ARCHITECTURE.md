@@ -641,7 +641,7 @@ src/
 │   ├── types.ts                  # TypeScript interfaces
 │   ├── errors.ts
 │   ├── names.ts                  # Name allocator
-│   └── event-bus.ts              # Event Bus implementation
+│   └── message-bus.ts            # Message Bus implementation
 │
 └── index.ts                      # Public API exports
 ```
@@ -655,7 +655,7 @@ src/
 | Database | Turso/libSQL | Per-worker isolation, vector search, embedded |
 | CLI Framework | Commander.js | Industry standard, plugin-friendly |
 | Validation | Zod | Runtime type checking, great errors |
-| Message Bus | Node.js EventEmitter | Native, lightweight, well-understood |
+| Message Bus | Custom Implementation | Direct addressing, position-based routing, durable inboxes |
 | Process Manager | PM2 or native | Daemon mode, auto-restart |
 | Testing | Vitest | Fast, native TS support |
 

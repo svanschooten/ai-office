@@ -42,6 +42,31 @@ export class InboxResource {
       }
     });
 
+    /**
+     * @openapi
+     * /inbox/respond:
+     *   post:
+     *     summary: Respond to an inbox item
+     */
+    router.post('/respond', async (req: Request, res: Response) => {
+      const { messageId, response } = req.body;
+
+      if (!messageId || !response) {
+        return res
+          .status(400)
+          .json({ error: 'messageId and response are required' });
+      }
+
+      try {
+        await this.office.respondToInbox(messageId, response);
+        return res.status(204).send();
+      } catch (error) {
+        return res.status(400).json({
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+    });
+
     return router;
   }
 }

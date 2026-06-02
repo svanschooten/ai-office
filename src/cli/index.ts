@@ -652,6 +652,24 @@ teamGroup
   });
 
 /**
+ * Respond command
+ */
+program
+  .command('respond <messageId> <response>')
+  .description('Respond to a message in your inbox')
+  .action(async (messageId, response) => {
+    try {
+      const client = DaemonClient.getInstance();
+      await client.respondToInbox(messageId, response);
+      Logger.info(`Response sent for message ${messageId}`);
+    } catch (error) {
+      Logger.error('Failed to respond to message', {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  });
+
+/**
  * Inbox command
  */
 program
@@ -758,7 +776,7 @@ program
     console.log(`
 # AI.Office shell completion
 # To enable, add 'source <(ai-office completion)' to your .bashrc or .zshrc
-complete -W "start stop status project approve reject approve-plan backend inbox models welcome" ai-office
+complete -W "start stop status project approve reject approve-plan backend inbox respond models welcome" ai-office
     `);
   });
 

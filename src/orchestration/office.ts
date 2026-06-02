@@ -319,4 +319,11 @@ export class Office {
   public async listInbox() {
     return this.ceo.listInbox();
   }
+
+  /**
+   * Respond to an inbox item
+   */
+  public async respondToInbox(messageId: string, response: string) {
+    return this.ceo.respondToInbox(messageId, response);
+  }
 }

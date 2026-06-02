@@ -180,6 +180,17 @@ export class DaemonClient {
   }
 
   /**
+   * Respond to an inbox item
+   */
+  async respondToInbox(
+    messageId: string,
+    response: string
+  ): Promise<{ success: boolean }> {
+    await this.request('POST', '/inbox/respond', { messageId, response });
+    return { success: true };
+  }
+
+  /**
    * Helper to make HTTP requests to the daemon
    */
   private request(method: string, path: string, body?: any): Promise<any> {

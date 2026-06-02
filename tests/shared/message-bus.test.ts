@@ -133,4 +133,25 @@ describe('MessageBus', () => {
     await expect(bus.publish(message)).resolves.not.toThrow();
     expect(successEndpoint).toHaveBeenCalledWith(message);
   });
+
+  it('should support position-based addressing', async () => {
+    const bus = new DefaultMessageBus();
+    const endpoint = vi.fn().mockResolvedValue(undefined);
+
+    bus.register('position:researcher' as any, endpoint);
+
+    const message: Message = {
+      id: '1',
+      from: 'worker:alice' as any,
+      to: 'position:researcher' as any,
+      intent: 'request',
+      subject: 'Hello',
+      markdown: 'Hi Researcher!',
+      createdAt: new Date().toISOString(),
+    };
+
+    await bus.publish(message);
+
+    expect(endpoint).toHaveBeenCalledWith(message);
+  });
 });

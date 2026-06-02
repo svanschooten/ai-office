@@ -8,7 +8,8 @@ export type Address =
   | 'user'
   | `project:${string}`
   | `team:${string}`
-  | `worker:${string}`;
+  | `worker:${string}`
+  | `position:${string}`;
 
 /**
  * Message intents for high-level reasoning
