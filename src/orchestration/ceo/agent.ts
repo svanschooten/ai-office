@@ -95,6 +95,9 @@ Please answer these questions to clarify the project:
 {{/questions}}
 
 {{/hasQuestions}}
+## Worker Questions
+*Workers can list their questions for the user here.*
+
 ## Answers (Fill in here)
 {{{existingAnswers}}}
 
@@ -125,9 +128,13 @@ Do not just talk about the plan; actually write it to project.md.
 You should:
 1. Discuss the technical approach with your peers if needed using the ask_worker tool.
 2. Use manage_project_doc tool with action 'update_plan' to update the 'Plan' section in project.md.
-3. Once the plan is ready and agreed upon, use the submit_plan tool to ask for user approval.
+3. If you have questions for the user:
+   a. Check '## Worker Questions' in project.md using manage_project_doc(action='read') to see if the question was already asked.
+   b. If not, add your question to '## Worker Questions' section.
+   c. Use the user_question tool to actually send the question to the user.
+4. Once the plan is ready and agreed upon, use the submit_plan tool to ask for user approval.
 
-Start by analyzing the requirements and drafting your part of the plan and writing it to project.md immediately. If you have any questions for the user, use the user_question tool, but also proceed with a draft plan based on available information.`;
+Start by analyzing the requirements and drafting your part of the plan and writing it to project.md immediately. Proceed with a draft plan based on available information even if you have questions.`;
 
   /**
    * Private constructor to enforce singleton pattern
@@ -318,6 +325,64 @@ Start by analyzing the requirements and drafting your part of the plan and writi
     Logger.debug('CEO initialization details', {
       dataDirectory: this.globalConfig.data_directory,
     });
+
+    /**
+     * Start project progress monitor
+     */
+    this.startProgressMonitor();
+  }
+
+  /**
+   * Monitor project progress and poke idle workers if needed
+   */
+  private startProgressMonitor(): void {
+    setInterval(async () => {
+      if (!this.isActive) return;
+
+      try {
+        const projects = this.office.listProjects();
+        for (const project of projects) {
+          if (project.status === 'executing') {
+            await this.checkProjectProgress(project.id);
+          }
+        }
+      } catch (error) {
+        Logger.error('Error in CEO progress monitor', { error });
+      }
+    }, 60000); // Check every minute
+  }
+
+  /**
+   * Check if a project is stalled and poke workers
+   */
+  private async checkProjectProgress(projectId: ProjectId): Promise<void> {
+    const activeWorkers = Array.from(
+      this.office.getActiveWorkers().values()
+    ).filter(w => w.getConfig().current_project === projectId);
+
+    if (activeWorkers.length === 0) return;
+
+    const allIdle = activeWorkers.every(w => w.getStatus() === 'idle');
+
+    if (allIdle && activeWorkers.length > 0) {
+      Logger.info(
+        `Project ${projectId} is executing but all workers are idle. Poking first worker...`
+      );
+
+      const worker = activeWorkers[0];
+      if (worker) {
+        await this.messageBus.publish({
+          id: `poke-${Date.now()}`,
+          from: 'ceo',
+          to: `worker:${worker.getConfig().id}` as Address,
+          intent: 'request',
+          subject: 'Continue Execution',
+          markdown: `The project is still in progress. Please check project.md and continue with the next tasks. If the project is complete, please update the status in project.md and notify me.`,
+          metadata: { projectId },
+          createdAt: new Date().toISOString(),
+        });
+      }
+    }
   }
 
   protected shouldProcess(): boolean {
@@ -343,6 +408,32 @@ Start by analyzing the requirements and drafting your part of the plan and writi
       message.type === 'REEVALUATE_PROJECT'
     ) {
       await this.handleReEvaluateProject(message.payload.projectId);
+    } else if (message.type === AgentMessageType.PEER_MESSAGE) {
+      // Handle progress reports or completion notifications from workers
+      await this.handleWorkerMessage(message);
+    }
+  }
+
+  /**
+   * Handle messages from workers (progress, questions, etc.)
+   */
+  private async handleWorkerMessage(message: AgentMessage): Promise<void> {
+    const busMsg = message.payload as Message;
+    const projectId = busMsg.metadata?.projectId as string;
+
+    if (!projectId) return;
+
+    const project = this.office.getProject(projectId);
+    if (!project) return;
+
+    // If a worker says they finished something during execution
+    if (project.status === 'executing' && busMsg.intent === 'response') {
+      Logger.info(`CEO received progress report from ${message.sender} for project ${projectId}`);
+
+      // We could potentially re-evaluate the project here to see if it's done
+      // or if next tasks should be assigned.
+      // For now, let's just log it. In a more advanced version, we could have the CEO
+      // check project.md and prompt other workers.
     }
   }
 
@@ -817,7 +908,15 @@ ${content}
         to: `worker:${worker.getConfig().id}` as Address,
         intent: 'request',
         subject: 'Start Execution',
-        markdown: `The plan for project ${projectId} has been approved. Please begin executing your tasks according to the plan in project.md.`,
+        markdown: `The plan for project ${projectId} has been approved. You are now in the EXECUTION phase.
+
+CRITICAL: You MUST now proceed with execution of your assigned tasks.
+1. Read project.md to find your assigned tasks in the 'Plan' section.
+2. Start working on your first task immediately using your available tools (write_file, read_file, etc.).
+3. Update the 'TODO' section in project.md as you make progress.
+4. Do NOT just acknowledge this message; you MUST show progress in this turn by performing actual work.
+
+Keep working until your part of the project is complete.`,
         createdAt: new Date().toISOString(),
       });
     }

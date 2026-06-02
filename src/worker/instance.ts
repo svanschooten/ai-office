@@ -53,6 +53,7 @@ export class WorkerInstance extends BaseAgent {
   private mastraAgent: Agent | null = null;
   private messageHandler = this.handleIncomingMessage.bind(this);
   private teamMembers: Array<{ id: string; name: string; position: string }> = [];
+  private askedQuestions: Set<string> = new Set();
 
   /**
    * Create a new worker instance
@@ -285,7 +286,7 @@ export class WorkerInstance extends BaseAgent {
       while (retries > 0) {
         try {
           response = await this.mastraAgent!.generate([...history, taskDescription], {
-            maxSteps: 10,
+            maxSteps: 20,
           });
           break;
         } catch (error) {
@@ -723,7 +724,7 @@ export class WorkerInstance extends BaseAgent {
     return createTool({
       id: 'user_question',
       description:
-        'Ask the user a question when you need clarification or approval',
+        'Ask the user a question when you need clarification or approval. Use this ONCE for each unique question. Your question will be shown to the user, and their answer will eventually appear in your inbox.',
       inputSchema: z.object({
         question: z.string().describe('The question for the user'),
       }),
@@ -735,6 +736,18 @@ export class WorkerInstance extends BaseAgent {
         Logger.info(`Worker ${this.config.name} is asking user a question`, {
           question,
         });
+
+        // Check if this question was already asked recently to avoid loops
+        const normalizedQuestion = question.toLowerCase().trim();
+        if (this.askedQuestions.has(normalizedQuestion)) {
+          return {
+            success: true,
+            message:
+              'You already sent this question to the user. Please wait for a response or proceed with other tasks.',
+          };
+        }
+
+        this.askedQuestions.add(normalizedQuestion);
 
         await this.messageBus.publish({
           id: `msg-${Date.now()}-${Math.random().toString(36).substring(2, 5)}`,

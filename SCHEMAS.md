@@ -262,6 +262,7 @@ These positions ship with AI.Office and cannot be deleted:
 | `civil-engineer` | Infrastructure design | code, web, file, ask |
 | `mechanical-engineer` | Mechanical systems design | code, web, file, ask |
 | `marketer` | Marketing and strategy | web, file, ask |
+| `manager` | Team coordination | file, web, ask |
 | `ceo` | **Special** - See below | All management tools |
 
 ---
@@ -297,6 +298,7 @@ system_prompt: |
   2. TEAM DESIGN
      - Propose optimal team composition from available positions
      - Justify each position selection
+     - For larger teams (3+ workers), consider adding a 'manager' to help with coordination and offload work from you
      - Estimate resource requirements
   
   3. COORDINATION

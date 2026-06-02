@@ -115,7 +115,7 @@ export const createListFilesTool = (rootDirectory: string) => {
  */
 export const createProjectDocTool = (projectMdPath: string) => {
   const inputSchema = z.object({
-    action: z.enum(['read', 'update_plan', 'update_todo']),
+    action: z.enum(['read', 'update_plan', 'update_todo', 'update_questions', 'update_answers']),
     content: z
       .string()
       .optional()
@@ -141,15 +141,29 @@ export const createProjectDocTool = (projectMdPath: string) => {
         return { content: fileContent };
       }
 
-      if (action === 'update_plan' && content) {
+      if (!content) {
+        throw new Error(`Content is required for action: ${action}`);
+      }
+
+      if (action === 'update_plan') {
         fileContent = fileContent.replace(
           /## Plan\n([\s\S]*?)(\n## TODO|$)/,
           `## Plan\n${content}\n\n## TODO`
         );
-      } else if (action === 'update_todo' && content) {
+      } else if (action === 'update_todo') {
         fileContent = fileContent.replace(
           /## TODO\n([\s\S]*)$/,
           `## TODO\n${content}`
+        );
+      } else if (action === 'update_questions') {
+        fileContent = fileContent.replace(
+          /## Worker Questions\n([\s\S]*?)(\n## Answers|$)/,
+          `## Worker Questions\n${content}\n\n## Answers`
+        );
+      } else if (action === 'update_answers') {
+        fileContent = fileContent.replace(
+          /## Answers \(Fill in here\)\n([\s\S]*?)(\n## Team Proposal|$)/,
+          `## Answers (Fill in here)\n${content}\n\n## Team Proposal`
         );
       }
 
