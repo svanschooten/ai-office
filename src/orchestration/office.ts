@@ -8,6 +8,10 @@ import { WorkerInstance } from '../worker/instance';
 import { ProjectAnalysis } from './ceo/types';
 import { OfficeDatabase } from '../data/database/office';
 import { Logger } from '../shared/logger';
+import { EmbeddingService } from '../shared/embedding-service';
+import { SyncEngine } from './sync-engine';
+import { VectorStore } from '../shared/vector-store';
+import { ProjectDatabase } from '../data/database/project';
 
 import { getConfigDir } from '../shared/paths';
 
@@ -17,6 +21,8 @@ import { getConfigDir } from '../shared/paths';
  */
 export class Office {
   private projects: Map<ProjectId, Project> = new Map();
+  private projectEngines: Map<ProjectId, SyncEngine> = new Map();
+  private initializationPromises: Map<ProjectId, Promise<void>> = new Map();
   private backendsConfigPath: string;
   private activeWorkers: Map<string, WorkerInstance> = new Map();
   private pendingAnalyses: Map<ProjectId, ProjectAnalysis> = new Map();
@@ -27,6 +33,7 @@ export class Office {
   private database: OfficeDatabase;
   private messageBus: MessageBus | undefined;
   private ceo: any; // Type as any to avoid circular dependency, or use an interface
+  private embeddingService: EmbeddingService;
 
   constructor(projectRoot: string, dbPath?: string) {
     this.backendsConfigPath = path.join(
@@ -34,6 +41,7 @@ export class Office {
       'backends.yaml'
     );
     this.database = new OfficeDatabase(dbPath);
+    this.embeddingService = EmbeddingService.getInstance();
   }
 
   /**
@@ -168,6 +176,46 @@ export class Office {
       status: project.status || 'analyzing',
       path: project.rootDirectory || '',
     });
+
+    if (project.rootDirectory) {
+      await this.initializeProjectEngine(project);
+    }
+  }
+
+  private async initializeProjectEngine(project: Project): Promise<void> {
+    if (!project.rootDirectory) return;
+
+    // If already initializing, wait for it
+    if (this.initializationPromises.has(project.id)) {
+      return this.initializationPromises.get(project.id);
+    }
+
+    // If already started, do nothing
+    if (this.projectEngines.has(project.id)) {
+      return;
+    }
+
+    const initPromise = (async () => {
+      const projectDb = new ProjectDatabase(project.rootDirectory!);
+      const vectorStore = new VectorStore(project.rootDirectory!);
+      const engine = new SyncEngine(
+        project.rootDirectory!,
+        projectDb,
+        vectorStore,
+        this.embeddingService
+      );
+
+      await engine.start();
+      this.projectEngines.set(project.id, engine);
+      Logger.info(`Project engine initialized for project: ${project.id}`);
+    })();
+
+    this.initializationPromises.set(project.id, initPromise);
+    try {
+      await initPromise;
+    } finally {
+      this.initializationPromises.delete(project.id);
+    }
   }
 
   /**
@@ -182,6 +230,7 @@ export class Office {
       throw new AIOfficeError(`Project not found: ${id}`);
     }
 
+    const oldPath = project.rootDirectory;
     Object.assign(project, update);
     project.updatedAt = new Date().toISOString();
 
@@ -192,6 +241,15 @@ export class Office {
       status: project.status || 'analyzing',
       path: project.rootDirectory || '',
     });
+
+    if (project.rootDirectory && project.rootDirectory !== oldPath) {
+      // Stop old engine if path changed
+      const oldEngine = this.projectEngines.get(id);
+      if (oldEngine) {
+        await oldEngine.stop();
+      }
+      await this.initializeProjectEngine(project);
+    }
 
     return project;
   }
@@ -222,6 +280,11 @@ export class Office {
    * Delete a project
    */
   public async deleteProject(id: ProjectId): Promise<void> {
+    const engine = this.projectEngines.get(id);
+    if (engine) {
+      await engine.stop();
+      this.projectEngines.delete(id);
+    }
     this.projects.delete(id);
     await this.database.deleteProject(id);
   }

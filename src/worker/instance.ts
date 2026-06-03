@@ -11,6 +11,7 @@ import {
   createListFilesTool,
   createProjectDocTool,
 } from './tools/fileTools';
+import { createSearchWikiTool } from './tools/wikiTools';
 import {
   WorkerStatus,
   AgentMessage,
@@ -184,6 +185,7 @@ export class WorkerInstance extends BaseAgent {
           read_file: createReadFileTool(this.config.root_directory),
           write_file: createWriteFileTool(this.config.root_directory),
           list_files: createListFilesTool(this.config.root_directory),
+          search_wiki: createSearchWikiTool(this.config.root_directory),
           manage_project_doc: createProjectDocTool(projectMdPath),
           ask_worker: this.createAskWorkerTool(),
           respond: this.createRespondTool(),

@@ -191,6 +191,7 @@ export const GlobalConfigSchema = z.object({
   data_directory: z.string().optional().default('~/.ai-office'),
   logs_directory: z.string().optional().default('~/.ai-office/logs'),
   default_backend: z.string().optional(),
+  embedding_model: z.string().optional().default('Xenova/all-MiniLM-L6-v2'),
   default_position_variables: z
     .record(z.string(), z.record(z.string(), z.string()))
     .optional(),

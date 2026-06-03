@@ -25,6 +25,10 @@
     "default_backend": {
       "type": "string"
     },
+    "embedding_model": {
+      "default": "Xenova/all-MiniLM-L6-v2",
+      "type": "string"
+    },
     "default_position_variables": {
       "type": "object",
       "propertyNames": {
@@ -129,6 +133,7 @@
     "name_collision_strategy",
     "data_directory",
     "logs_directory",
+    "embedding_model",
     "max_concurrent_teams",
     "max_workers_per_team",
     "max_total_workers"

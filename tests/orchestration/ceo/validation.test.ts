@@ -4,6 +4,18 @@ import { Office } from '../../../src/orchestration/office';
 import { DefaultMessageBus } from '../../../src/shared/message-bus';
 import * as loader from '../../../src/data/config/loader';
 import { Agent } from '@mastra/core/agent';
+import * as fs from 'fs';
+import * as path from 'path';
+import { tmpdir } from 'os';
+
+// Mock EmbeddingService
+vi.mock('../../../src/shared/embedding-service', () => ({
+  EmbeddingService: {
+    getInstance: vi.fn().mockReturnValue({
+      embed: vi.fn().mockResolvedValue(new Array(384).fill(0)),
+    }),
+  },
+}));
 
 // Mock Mastra Agent
 vi.mock('@mastra/core/agent', () => {
@@ -44,10 +56,13 @@ describe('CEOWorker Validation', () => {
   let agent: CEOWorker;
   let office: Office;
   let mockMastraInstance: any;
+  let testDir: string;
 
   beforeEach(async () => {
     CEOWorker.resetInstance();
-    office = new Office(process.cwd(), ':memory:');
+    testDir = path.join(tmpdir(), `ai-office-validation-${Math.random().toString(36).slice(2)}`);
+    fs.mkdirSync(testDir, { recursive: true });
+    office = new Office(testDir, ':memory:');
     vi.mocked(loader.loadBackendsConfig).mockReturnValue({
       backends: {
         openai: { type: 'openai', api_key: 'test-key' },
@@ -87,6 +102,9 @@ describe('CEOWorker Validation', () => {
   afterEach(async () => {
     if (agent && (agent as any).isActive) {
       await agent.stop();
+    }
+    if (testDir && fs.existsSync(testDir)) {
+      fs.rmSync(testDir, { recursive: true, force: true });
     }
   });
 

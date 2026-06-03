@@ -158,11 +158,8 @@ export class Daemon implements DaemonInterface {
       updatedAt: new Date().toISOString(),
     };
 
-    // Add to office state
-    this.office.addProject(project);
-
-    // Also add to CEO's projects (for now, until we refactor further)
-    this.ceoWorker.addProject(project);
+    // Add project to office and CEO
+    await this.ceoWorker.addProject(project);
 
     // Create the initial project.md
     const projectUrl = await this.createInitialProjectDocument(project);

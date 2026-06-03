@@ -5,6 +5,7 @@ name_collision_strategy: "numerical_suffix"
 data_directory: "~/.ai-office"
 logs_directory: "~/.ai-office/logs"
 default_backend: "ollama-local"
+embedding_model: "Xenova/all-MiniLM-L6-v2"
 max_concurrent_teams: 3
 max_workers_per_team: 5
 max_total_workers: 15

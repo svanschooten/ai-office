@@ -1530,7 +1530,7 @@ Keep working until your part of the project is complete.`,
       const projectId = message.metadata?.projectId as string;
       if (projectId) {
         const project = this.office.getProject(projectId);
-        if (project && project.status === 'planning') {
+        if (project?.status === 'planning') {
           Logger.info(`CEO received plan submission for project ${projectId}`, {
             from: message.from,
           });

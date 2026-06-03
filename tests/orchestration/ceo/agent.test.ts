@@ -7,6 +7,14 @@ import { AgentMessageType, MessagePriority } from '../../../src/shared/types';
 import * as loader from '../../../src/data/config/loader';
 import { Agent } from '@mastra/core/agent';
 
+vi.mock('../../../src/shared/embedding-service', () => ({
+  EmbeddingService: {
+    getInstance: vi.fn().mockReturnValue({
+      embed: vi.fn().mockResolvedValue(new Array(384).fill(0)),
+    }),
+  },
+}));
+
 vi.mock('@mastra/core/agent', () => {
   return {
     Agent: class {
