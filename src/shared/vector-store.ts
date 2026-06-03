@@ -1,6 +1,7 @@
 import * as lancedb from '@lancedb/lancedb';
 import * as path from 'path';
 import * as fs from 'fs';
+import {Logger} from "./logger";
 
 export interface VectorDocument {
   id: string;
@@ -81,6 +82,7 @@ export class VectorStore {
       const table = await this.getTable(db);
       await table.delete(`id = '${id}'`);
     } catch (error) {
+      Logger.error(`Error deleting document with ID ${id}: ${error}`);
       // If table doesn't exist, nothing to delete
       return;
     }
@@ -93,6 +95,7 @@ export class VectorStore {
       const results = await table.search(vector).limit(limit).toArray();
       return results as unknown as VectorDocument[];
     } catch (error) {
+      Logger.error(`Error searching document: ${error}`);
       // If table doesn't exist, no results
       return [];
     }

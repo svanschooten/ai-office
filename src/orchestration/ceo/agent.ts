@@ -428,12 +428,93 @@ Start by analyzing the requirements and drafting your part of the plan and writi
 
     // If a worker says they finished something during execution
     if (project.status === 'executing' && busMsg.intent === 'response') {
-      Logger.info(`CEO received progress report from ${message.sender} for project ${projectId}`);
+      Logger.info(
+        `CEO received progress report from ${message.sender} for project ${projectId}`
+      );
 
-      // We could potentially re-evaluate the project here to see if it's done
-      // or if next tasks should be assigned.
-      // For now, let's just log it. In a more advanced version, we could have the CEO
-      // check project.md and prompt other workers.
+      // Check if the project is now completed
+      await this.checkProjectCompletion(projectId);
+    }
+  }
+
+  /**
+   * Check if a project is completed by looking at project.md
+   * @param projectId Project ID to check
+   */
+  private async checkProjectCompletion(projectId: ProjectId): Promise<void> {
+    const project = this.office.getProject(projectId);
+    if (!project || project.status !== 'executing') {
+      return;
+    }
+
+    const projectMdPath = path.join(
+      project.rootDirectory,
+      '.ai-office',
+      'project.md'
+    );
+
+    if (!fs.existsSync(projectMdPath)) {
+      return;
+    }
+
+    try {
+      const content = fs.readFileSync(projectMdPath, 'utf8');
+
+      // Find TODO section
+      const todoMatch = content.match(/## TODO\n([\s\S]*)$/);
+      if (!todoMatch) {
+        return;
+      }
+
+      const todoContent = todoMatch[1]?.trim();
+      if (!todoContent) {
+        return;
+      }
+
+      // Check if there are any unfinished tasks
+      const hasUnfinishedTasks = todoContent.includes('- [ ]');
+      const hasFinishedTasks = todoContent.includes('- [x]');
+
+      // If all tasks are finished (and there was at least one task)
+      if (!hasUnfinishedTasks && hasFinishedTasks) {
+        Logger.info(`Project ${projectId} completion detected`, { projectId });
+
+        project.status = 'completed';
+        project.updatedAt = new Date().toISOString();
+
+        // Update database
+        await this.office.getDatabase().upsertProject({
+          id: project.id,
+          name: project.name || '',
+          description: project.description || '',
+          status: project.status,
+          path: project.rootDirectory,
+        });
+
+        // Update project.md status
+        let updatedContent = content.replace(/Status: .*/, `Status: completed`);
+        fs.writeFileSync(projectMdPath, updatedContent);
+
+        // Notify user via inbox
+        const completionMessage: InboxMessage = {
+          id: `msg-${Date.now()}-${Math.random().toString(36).substring(2, 5)}`,
+          from: 'ceo' as Address,
+          to: 'user' as Address,
+          intent: 'notification',
+          subject: 'Project Completed',
+          markdown: `Project '${project.name || project.id}' has been completed successfully. All tasks in the TODO list are finished.`,
+          status: 'pending',
+          receivedAt: new Date().toISOString(),
+          createdAt: new Date().toISOString(),
+          metadata: { projectId },
+        };
+
+        await this.office.getDatabase().addToInbox(completionMessage);
+      }
+    } catch (error) {
+      Logger.error(`Error checking project completion for ${projectId}`, {
+        error: error instanceof Error ? error.message : String(error),
+      });
     }
   }
 
@@ -1387,13 +1468,20 @@ Keep working until your part of the project is complete.`,
 
       if (project.status === 'paused' || isInterrupted) {
         const id = `resume-${project.id}`;
-        const reason =
+        let reason =
           project.status === 'paused' ? 'is paused' : 'was interrupted';
+        let action = `Run 'ai-office project resume ${project.id}' to continue.`;
+
+        if (project.status === 'awaiting_plan_approval') {
+          reason = 'is awaiting plan approval';
+          action = `Run 'ai-office approve ${project.id}' to approve the plan and start execution.`;
+        }
+
         questionsMap.set(id, {
           id,
           senderId: 'ceo',
           senderName: 'CEO',
-          text: `Project '${project.name || project.id}' ${reason}. Run 'ai-office project resume ${project.id}' to continue.`,
+          text: `Project '${project.name || project.id}' ${reason}. ${action}`,
           projectId: project.id,
           createdAt: project.updatedAt,
         });
@@ -1506,9 +1594,14 @@ Keep working until your part of the project is complete.`,
    * Handle an incoming message from the Message Bus
    */
   async handleIncomingMessage(message: Message): Promise<void> {
+    // Only mark as pending if it's a question for the user
+    // Other internal messages like acknowledgments or automated requests should be marked as completed
+    const isUserRelevant =
+      message.intent === 'request' && message.subject === 'Question';
+
     const inboxMessage: InboxMessage = {
       ...message,
-      status: 'pending',
+      status: isUserRelevant ? 'pending' : 'completed',
       receivedAt: new Date().toISOString(),
     };
 

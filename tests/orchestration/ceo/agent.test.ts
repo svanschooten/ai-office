@@ -1,4 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import * as fs from 'fs';
+import * as path from 'path';
 import { CEOWorker } from '../../../src/orchestration/ceo/agent';
 import { Office } from '../../../src/orchestration/office';
 import { DefaultMessageBus } from '../../../src/shared/message-bus';
@@ -88,9 +90,10 @@ describe('CEOWorker', () => {
   let agent: CEOWorker;
   let office: Office;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     CEOWorker.resetInstance();
     office = new Office(process.cwd(), ':memory:');
+    await office.initialize();
     vi.mocked(loader.loadBackendsConfig).mockReturnValue({
       backends: {
         openai: {
@@ -504,5 +507,113 @@ describe('CEOWorker', () => {
       'project:new-project',
       expect.any(Function)
     );
+  });
+
+  describe('New Features', () => {
+    it('should mark internal messages as completed in handleIncomingMessage', async () => {
+      const internalMessage = {
+        id: 'msg-internal',
+        from: 'worker:worker-1',
+        to: 'ceo',
+        intent: 'response',
+        subject: 'Re: Start Execution',
+        markdown: 'Acknowledge',
+        createdAt: new Date().toISOString(),
+      };
+
+      await agent.handleIncomingMessage(internalMessage as any);
+
+      const db = office.getDatabase();
+      const inbox = await db.getInbox();
+      const savedMsg = inbox.find(m => m.id === 'msg-internal');
+
+      expect(savedMsg).toBeDefined();
+      expect(savedMsg?.status).toBe('completed');
+    });
+
+    it('should handle Submit Plan and transition project status', async () => {
+      const projectId = 'project-planning';
+      const projectDir = path.join(process.cwd(), 'test-data', projectId);
+      if (!fs.existsSync(projectDir)) {
+        fs.mkdirSync(projectDir, { recursive: true });
+      }
+      fs.mkdirSync(path.join(projectDir, '.ai-office'), { recursive: true });
+
+      const project = {
+        id: projectId,
+        name: 'Planning Project',
+        description: 'Test',
+        status: 'planning',
+        rootDirectory: projectDir,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      };
+
+      await office.addProject(project as any);
+
+      const projectMdPath = path.join(projectDir, '.ai-office', 'project.md');
+      fs.writeFileSync(projectMdPath, `# Project: Planning Project\nStatus: planning\n`);
+
+      const submitPlanMessage = {
+        id: 'msg-submit-plan',
+        from: 'worker:worker-1',
+        to: 'ceo',
+        intent: 'request',
+        subject: 'Submit Plan',
+        markdown: 'Here is the plan',
+        metadata: { projectId },
+        createdAt: new Date().toISOString(),
+      };
+
+      await agent.handleIncomingMessage(submitPlanMessage as any);
+
+      const updatedProject = office.getProject(projectId);
+      expect(updatedProject?.status).toBe('awaiting_plan_approval');
+
+      const content = fs.readFileSync(projectMdPath, 'utf8');
+      expect(content).toContain('Status: awaiting_plan_approval');
+
+      // Cleanup
+      fs.rmSync(projectDir, { recursive: true, force: true });
+    });
+
+    it('should complete project when all tasks are done', async () => {
+      const projectId = 'project-done';
+      const projectDir = path.join(process.cwd(), 'test-data', projectId);
+      if (!fs.existsSync(projectDir)) {
+        fs.mkdirSync(projectDir, { recursive: true });
+      }
+      fs.mkdirSync(path.join(projectDir, '.ai-office'), { recursive: true });
+
+      const project = {
+        id: projectId,
+        name: 'Done Project',
+        description: 'Test',
+        status: 'executing',
+        rootDirectory: projectDir,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      };
+
+      await office.addProject(project as any);
+
+      const projectMdPath = path.join(projectDir, '.ai-office', 'project.md');
+      fs.writeFileSync(projectMdPath, `# Project: Done Project\nStatus: executing\n\n## TODO\n- [x] Task 1\n- [x] Task 2\n`);
+
+      // @ts-ignore
+      await agent.checkProjectCompletion(projectId);
+
+      const updatedProject = office.getProject(projectId);
+      expect(updatedProject?.status).toBe('completed');
+
+      const content = fs.readFileSync(projectMdPath, 'utf8');
+      expect(content).toContain('Status: completed');
+
+      const inbox = await agent.listInbox();
+      expect(inbox.some(m => m.text.includes('Project Completed'))).toBe(true);
+
+      // Cleanup
+      fs.rmSync(projectDir, { recursive: true, force: true });
+    });
   });
 });

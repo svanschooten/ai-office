@@ -94,7 +94,7 @@ export class SyncEngine {
         }
       } catch (err) {
         // File might have been deleted between readdir and stat (common for temp files)
-        Logger.debug(`SyncEngine: Skipping file that could not be accessed: ${fullPath}`);
+        Logger.debug(`SyncEngine: Skipping file that could not be accessed: ${fullPath}\n:${err}`);
       }
     });
     return results;
