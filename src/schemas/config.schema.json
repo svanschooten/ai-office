@@ -18,8 +18,8 @@
       "default": "~/.ai-office",
       "type": "string"
     },
-    "logs_directory": {
-      "default": "~/.ai-office/logs",
+    "log_directory": {
+      "default": "~/.ai-office/log",
       "type": "string"
     },
     "default_backend": {
@@ -132,7 +132,7 @@
     "names_file",
     "name_collision_strategy",
     "data_directory",
-    "logs_directory",
+    "log_directory",
     "embedding_model",
     "max_concurrent_teams",
     "max_workers_per_team",

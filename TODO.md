@@ -63,7 +63,8 @@
 - [x] Create planning phase where worker generates checkpointed execution plan
 - [ ] Add HITL approval gates between checkpoints (if not in brave mode)
 - [x] Implement tool system integration with Mastra tools:
-  - [x] File operations (read/write/list in sandbox)
+  - [x] File operations (read/write/list in project sandbox)
+  - [ ] Project vector db searching 
   - [ ] Code execution (sandboxed, allowlist-based)
   - [ ] Web search and browsing
   - [ ] Media generation (if configured)
@@ -84,6 +85,7 @@
 - [x] Add automatic projectId detection from CWD
 - [ ] Add `ai-office project resume [projectId]` to resume paused projects
 - [ ] Add `ai-office answer <worker-name> "<response>"` for worker questions
+- [ ] Add `ai-office dismiss <message-id>` to dismiss/cleanup incoming messages
 - [x] Implement `ai-office team list`, `show`, `terminate` (via `ai-office project team get/update`)
 - [x] Add `ai-office worker list`, `show`, `terminate`, `pause`, `resume` (via `ai-office project pause/delete`)
 - [ ] Implement `ai-office position list`, `show`

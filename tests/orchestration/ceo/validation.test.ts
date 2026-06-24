@@ -139,8 +139,8 @@ describe('CEOWorker Validation', () => {
       updatedAt: new Date().toISOString(),
     });
 
-    // We need to call the private handleAnalyzeProject or simulate it
-    await (agent as any).handleAnalyzeProject(projectId);
+    // We need to call the projectManager.handleAnalyzeProject or simulate it
+    await (agent as any).projectManager.handleAnalyzeProject(projectId);
 
     // Should have called generate twice
     expect(mockMastraInstance.generate).toHaveBeenCalledTimes(2);
@@ -175,7 +175,7 @@ describe('CEOWorker Validation', () => {
     });
 
     await expect(
-      (agent as any).handleAnalyzeProject(projectId)
+      (agent as any).projectManager.handleAnalyzeProject(projectId)
     ).rejects.toThrow(
       'Failed to generate a valid project analysis after multiple attempts'
     );
@@ -204,7 +204,7 @@ describe('CEOWorker Validation', () => {
       updatedAt: new Date().toISOString(),
     });
 
-    await (agent as any).handleAnalyzeProject(projectId);
+    await (agent as any).projectManager.handleAnalyzeProject(projectId);
 
     const firstCallPrompt = mockMastraInstance.generate.mock.calls[0][0];
     expect(firstCallPrompt).toContain(

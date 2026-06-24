@@ -1,0 +1,81 @@
+import { Command } from 'commander';
+import chalk from 'chalk';
+import { DaemonClient } from '../../daemon/client';
+import { getProjectIdFromCwd } from '../utils';
+
+export function registerTeamCommands(program: Command, client: DaemonClient) {
+  program
+    .command('approve')
+    .description('Approve a team proposal or a project plan')
+    .argument('[id]', 'Team ID or Project ID (optional if in project directory)')
+    .action(async (id) => {
+      try {
+        const effectiveId = id || getProjectIdFromCwd();
+        if (!effectiveId) {
+          console.error(chalk.red('Error: ID required or must be in a project directory'));
+          process.exit(1);
+        }
+
+        // 1. If it starts with team-, it's definitely a team
+        if (effectiveId.startsWith('team-')) {
+          await client.approveTeam(effectiveId);
+          console.log(chalk.green(`Team ${effectiveId} approved.`));
+          return;
+        }
+
+        // 2. Check if it's a project ID
+        try {
+          const project = await client.getProject(effectiveId);
+          if (project.status === 'proposed') {
+            const teamId = project.teamId || `team-${effectiveId}`;
+            await client.approveTeam(teamId);
+            console.log(chalk.green(`Team ${teamId} for project ${effectiveId} approved.`));
+          } else if (project.status === 'awaiting_plan_approval') {
+            await client.approveProjectPlan(effectiveId);
+            console.log(chalk.green(`Plan for project ${effectiveId} approved. Execution started.`));
+          } else {
+            console.log(chalk.yellow(`Project ${effectiveId} is in status "${project.status}" and doesn't require approval.`));
+          }
+        // eslint-disable-next-line @typescript-eslint/no-unused-vars
+        } catch (error) {
+          // If not a project, maybe it's a team ID without prefix?
+          const teamId = effectiveId.startsWith('team-') ? effectiveId : `team-${effectiveId}`;
+          await client.approveTeam(teamId);
+          console.log(chalk.green(`Team ${teamId} approved.`));
+        }
+      } catch (error) {
+        console.error(chalk.red(`Error: ${error instanceof Error ? error.message : String(error)}`));
+        process.exit(1);
+      }
+    });
+
+  program
+    .command('reject')
+    .description('Reject a proposed team')
+    .argument('[id]', 'Team ID or Project ID')
+    .action(async (id) => {
+      try {
+        const effectiveId = id || getProjectIdFromCwd();
+        if (!effectiveId) {
+          console.error(chalk.red('Error: ID required or must be in a project directory'));
+          process.exit(1);
+        }
+
+        let teamId = effectiveId;
+        if (!effectiveId.startsWith('team-')) {
+          try {
+             const project = await client.getProject(effectiveId);
+             teamId = project.teamId || `team-${effectiveId}`;
+          } catch {
+             teamId = `team-${effectiveId}`;
+          }
+        }
+
+        await client.rejectTeam(teamId);
+        console.log(chalk.green(`Team ${teamId} rejected.`));
+      } catch (error) {
+        console.error(chalk.red(`Error: ${error instanceof Error ? error.message : String(error)}`));
+        process.exit(1);
+      }
+    });
+}

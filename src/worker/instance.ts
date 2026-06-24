@@ -1,10 +1,7 @@
 import { z } from 'zod';
 import { WorkerSchema, PositionSchema } from '../data/config/schemas';
 import { WorkerDatabase } from '../data/database/connection';
-import { Agent } from '@mastra/core/agent';
 import { createTool } from '@mastra/core/tools';
-import { loadBackendsConfig } from '../data/config/loader';
-import { getConfigDir } from '../shared/paths';
 import {
   createReadFileTool,
   createWriteFileTool,
@@ -51,7 +48,6 @@ export class WorkerInstance extends BaseAgent {
   private db: WorkerDatabase;
   private messageBus: MessageBus;
   private pendingRequests: Map<string, (response: string) => void> = new Map();
-  private mastraAgent: Agent | null = null;
   private messageHandler = this.handleIncomingMessage.bind(this);
   private teamMembers: Array<{ id: string; name: string; position: string }> = [];
   private askedQuestions: Set<string> = new Set();
@@ -97,14 +93,10 @@ export class WorkerInstance extends BaseAgent {
       this.messageHandler
     );
 
-    this.messageBus.register(
-      `position:${this.position.id}` as Address,
-      this.messageHandler
-    );
-
-    if (this.config.team) {
+    // Also register for position-based address to allow addressing by role
+    if (this.position.id && this.position.id !== this.config.id) {
       this.messageBus.register(
-        `team:${this.config.team}` as Address,
+        `worker:${this.position.id}` as Address,
         this.messageHandler
       );
     }
@@ -117,83 +109,40 @@ export class WorkerInstance extends BaseAgent {
     }
 
     /**
-     * Resolve backend configuration
+     * Resolve Mastra agent
      */
-    const projectRoot = path.join(__dirname, '..', '..', '..');
-    const backendsConfigPath = path.join(
-      getConfigDir(projectRoot),
-      'backends.yaml'
+    const projectMdPath = path.join(
+      this.config.root_directory,
+      '.ai-office',
+      'project.md'
     );
-    const backendsConfig = loadBackendsConfig(backendsConfigPath);
-    const backendConfig = backendsConfig.backends[this.config.backend];
 
-    if (!backendConfig) {
-      Logger.error(
-        `Backend configuration not found for worker: ${this.config.backend}`
-      );
-    } else {
-      /**
-       * Map to Mastra model config
-       */
-      let modelConfig: any;
-
-      if (backendConfig.type === 'ollama') {
-        modelConfig = {
-          provider: 'openai',
-          id: this.config.model,
-          url: backendConfig.url
-            ? `${backendConfig.url}/v1`
-            : 'http://localhost:11434/v1',
-        };
-      } else if (backendConfig.type === 'openai-compatible') {
-        modelConfig = {
-          provider: 'openai',
-          id: this.config.model,
-          url: backendConfig.url,
-          apiKey: backendConfig.api_key,
-        };
-      } else {
-        modelConfig = {
-          provider: backendConfig.type,
-          id: this.config.model,
-          apiKey: backendConfig.api_key,
-          url: backendConfig.url,
-        };
-      }
-
-      /**
-       * Initialize the Mastra agent
-       */
-      const projectMdPath = path.join(
-        this.config.root_directory,
-        '.ai-office',
-        'project.md'
-      );
-
-      this.mastraAgent = new Agent({
-        id: this.config.id,
+    this.setupMastraAgent({
+      id: this.config.id,
+      name: this.config.name,
+      instructions: renderTemplate(this.position.system_prompt, {
+        ...this.config.variables,
         name: this.config.name,
-        instructions: renderTemplate(this.position.system_prompt, {
-          ...this.config.variables,
-          name: this.config.name,
-          id: this.config.id,
-          team: this.config.team,
-          project: this.config.current_project,
-        }),
-        model: modelConfig,
-        tools: {
-          read_file: createReadFileTool(this.config.root_directory),
-          write_file: createWriteFileTool(this.config.root_directory),
-          list_files: createListFilesTool(this.config.root_directory),
-          search_wiki: createSearchWikiTool(this.config.root_directory),
-          manage_project_doc: createProjectDocTool(projectMdPath),
-          ask_worker: this.createAskWorkerTool(),
-          respond: this.createRespondTool(),
-          submit_plan: this.createSubmitPlanTool(),
-          user_question: this.createUserQuestionTool(),
-        },
-      });
-    }
+        id: this.config.id,
+        team: this.config.team,
+        project: this.config.current_project,
+      }),
+      model: {
+        backend: this.config.backend,
+        id: this.config.model,
+      },
+      tools: {
+        read_file: createReadFileTool(this.config.root_directory),
+        write_file: createWriteFileTool(this.config.root_directory),
+        list_files: createListFilesTool(this.config.root_directory),
+        search_wiki: createSearchWikiTool(this.config.root_directory),
+        manage_project_doc: createProjectDocTool(projectMdPath),
+        ask_worker: this.createAskWorkerTool(),
+        respond: this.createRespondTool(),
+        submit_plan: this.createSubmitPlanTool(),
+        user_question: this.createUserQuestionTool(),
+      },
+    });
 
     /**
      * Save initial state and config to DB
@@ -600,9 +549,12 @@ export class WorkerInstance extends BaseAgent {
         // if the execute function is abandoned by Mastra
         responsePromise.catch(() => {});
 
-        const toAddress = workerId.startsWith('worker-')
-          ? (`worker:${workerId}` as Address)
-          : (`position:${workerId}` as Address);
+        const toAddress =
+          workerId === 'ceo'
+            ? 'ceo'
+            : workerId.startsWith('worker:')
+              ? (workerId as Address)
+              : (`worker:${workerId}` as Address);
 
         await this.messageBus.publish({
           id: requestId,
@@ -788,14 +740,9 @@ export class WorkerInstance extends BaseAgent {
       this.messageHandler
     );
 
-    this.messageBus.unregister(
-      `position:${this.position.id}` as Address,
-      this.messageHandler
-    );
-
-    if (this.config.team) {
+    if (this.position.id && this.position.id !== this.config.id) {
       this.messageBus.unregister(
-        `team:${this.config.team}` as Address,
+        `worker:${this.position.id}` as Address,
         this.messageHandler
       );
     }

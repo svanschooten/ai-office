@@ -3,7 +3,7 @@
 names_file: "~/.ai-office/config/names.txt"
 name_collision_strategy: "numerical_suffix"
 data_directory: "~/.ai-office"
-logs_directory: "~/.ai-office/logs"
+log_directory: "~/.ai-office/log"
 default_backend: "ollama-local"
 embedding_model: "Xenova/all-MiniLM-L6-v2"
 max_concurrent_teams: 3

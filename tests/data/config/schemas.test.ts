@@ -232,7 +232,7 @@ describe('Configuration Schemas', () => {
         names_file: './config/names.txt',
         name_collision_strategy: 'numerical_suffix' as const,
         data_directory: '~/.ai-office',
-        logs_directory: '~/.ai-office/logs',
+        log_directory: '~/.ai-office/log',
         default_backend: 'openai',
         max_concurrent_teams: 3,
         max_workers_per_team: 5,

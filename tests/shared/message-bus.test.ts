@@ -90,15 +90,15 @@ describe('MessageBus', () => {
     const endpoint1 = vi.fn().mockResolvedValue(undefined);
     const endpoint2 = vi.fn().mockResolvedValue(undefined);
 
-    bus.register('team:backend', endpoint1);
-    bus.register('team:backend', endpoint2);
+    bus.register('project:backend' as any, endpoint1);
+    bus.register('project:backend' as any, endpoint2);
 
-    bus.unregister('team:backend', endpoint1);
+    bus.unregister('project:backend' as any, endpoint1);
 
     const message: Message = {
       id: '1',
       from: 'ceo',
-      to: 'team:backend',
+      to: 'project:backend' as any,
       intent: 'delegate',
       subject: 'New Task',
       markdown: 'Fix bug #123',
@@ -164,16 +164,16 @@ describe('MessageBus', () => {
     expect(handlerFinished).toBe(true);
   });
 
-  it('should support position-based addressing', async () => {
+  it('should support project-based addressing', async () => {
     const bus = new DefaultMessageBus();
     const endpoint = vi.fn().mockResolvedValue(undefined);
 
-    bus.register('position:researcher' as any, endpoint);
+    bus.register('project:researcher' as any, endpoint);
 
     const message: Message = {
       id: '1',
       from: 'worker:alice' as any,
-      to: 'position:researcher' as any,
+      to: 'project:researcher' as any,
       intent: 'request',
       subject: 'Hello',
       markdown: 'Hi Researcher!',

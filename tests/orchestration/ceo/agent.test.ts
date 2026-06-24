@@ -601,7 +601,7 @@ describe('CEOWorker', () => {
       fs.writeFileSync(projectMdPath, `# Project: Done Project\nStatus: executing\n\n## TODO\n- [x] Task 1\n- [x] Task 2\n`);
 
       // @ts-ignore
-      await agent.checkProjectCompletion(projectId);
+      await (agent as any).projectManager.checkProjectCompletion(projectId);
 
       const updatedProject = office.getProject(projectId);
       expect(updatedProject?.status).toBe('completed');

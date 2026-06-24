@@ -1,6 +1,9 @@
 import { AgentMessage } from './types';
 import { MessageQueue, MessageQueuePersistence } from './message-queue';
 import { Logger } from './logger';
+import { Agent } from '@mastra/core/agent';
+import * as path from 'path';
+import { resolveModelConfig } from './agent-utils';
 
 /**
  * Base abstract class for agents that use a message queue
@@ -8,6 +11,8 @@ import { Logger } from './logger';
 export abstract class BaseAgent {
   protected messageQueue: MessageQueue;
   protected isGenerating: boolean = false;
+  protected mastraAgent: Agent | null = null;
+  protected backendType: string | null = null;
 
   constructor(persistence?: MessageQueuePersistence) {
     this.messageQueue = new MessageQueue(persistence);
@@ -93,6 +98,38 @@ export abstract class BaseAgent {
    */
   public getMessageQueue(): AgentMessage[] {
     return this.messageQueue.getAll();
+  }
+
+  /**
+   * Initialize the Mastra agent
+   * @param options Mastra agent configuration options
+   */
+  protected setupMastraAgent(options: {
+    id: string;
+    name: string;
+    instructions: string;
+    model: {
+      backend: string;
+      id: string;
+    };
+    tools?: any;
+  }): void {
+    const projectRoot = path.join(__dirname, '..', '..');
+    const { modelConfig, type } = resolveModelConfig(
+      options.model.backend,
+      options.model.id,
+      projectRoot
+    );
+
+    this.backendType = type;
+
+    this.mastraAgent = new Agent({
+      id: options.id,
+      name: options.name,
+      instructions: options.instructions,
+      model: modelConfig,
+      tools: options.tools,
+    });
   }
 
   /**

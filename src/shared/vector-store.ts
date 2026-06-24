@@ -38,7 +38,7 @@ export class VectorStore {
   private async getTable(
     db: lancedb.Connection,
     initialDoc?: VectorDocument
-  ): Promise<lancedb.Table> {
+  ): Promise<lancedb.Table | null> {
     if (this.tablePromise) return this.tablePromise;
 
     const tableNames = await db.tableNames();
@@ -47,7 +47,7 @@ export class VectorStore {
     }
 
     if (!initialDoc) {
-      throw new Error(`Table ${this.tableName} does not exist and no initial document provided`);
+      return null;
     }
 
     this.tablePromise = (async () => {
@@ -70,6 +70,10 @@ export class VectorStore {
     const db = await this.getDb();
     const table = await this.getTable(db, doc);
 
+    if (!table) {
+      throw new Error(`Failed to create or open table ${this.tableName}`);
+    }
+
     // LanceDB doesn't have a direct upsert by ID in the same way,
     // typically you delete and add or use merge if supported.
     await table.delete(`id = '${doc.id}'`);
@@ -80,7 +84,9 @@ export class VectorStore {
     const db = await this.getDb();
     try {
       const table = await this.getTable(db);
-      await table.delete(`id = '${id}'`);
+      if (table) {
+        await table.delete(`id = '${id}'`);
+      }
     } catch (error) {
       Logger.error(`Error deleting document with ID ${id}: ${error}`);
       // If table doesn't exist, nothing to delete
@@ -92,6 +98,9 @@ export class VectorStore {
     const db = await this.getDb();
     try {
       const table = await this.getTable(db);
+      if (!table) {
+        return [];
+      }
       const results = await table.search(vector).limit(limit).toArray();
       return results as unknown as VectorDocument[];
     } catch (error) {

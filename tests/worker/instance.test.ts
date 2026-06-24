@@ -21,12 +21,16 @@ describe('WorkerInstance', () => {
     id: 'worker-1',
     name: 'Worker 1',
     status: 'idle' as const,
+    root_directory: '.',
+    backend: 'ollama',
+    model: 'llama3',
   };
 
   const mockPosition = {
     id: 'coder',
     title: 'Coder',
     description: 'Writes code',
+    system_prompt: 'You are a coder.',
   };
 
   beforeEach(() => {
@@ -127,37 +131,25 @@ describe('WorkerInstance', () => {
     expect(worker.getStatus()).toBe('terminated');
   });
 
-  it('should register for team and project addresses if provided', async () => {
-    const configWithTeam = {
+  it('should register for project address if provided', async () => {
+    const configWithProject = {
       ...mockConfig,
-      team: 'team-alpha',
       current_project: 'project-x',
     };
-    const workerWithTeam = new WorkerInstance(
-      configWithTeam as any,
+    const workerWithProject = new WorkerInstance(
+      configWithProject as any,
       mockPosition as any,
       mockDb,
       messageBus
     );
 
-    await workerWithTeam.initialize();
+    await workerWithProject.initialize();
 
     // Prevent immediate processing
     // @ts-ignore
-    vi.spyOn(workerWithTeam, 'processQueue').mockImplementation(() =>
+    vi.spyOn(workerWithProject, 'processQueue').mockImplementation(() =>
       Promise.resolve()
     );
-
-    // Test team address
-    await messageBus.publish({
-      id: 'team-msg',
-      from: 'ceo',
-      to: 'team:team-alpha',
-      intent: 'inform',
-      subject: 'Team Update',
-      markdown: 'Hello team',
-      createdAt: new Date().toISOString(),
-    });
 
     // Test project address
     await messageBus.publish({
@@ -170,31 +162,29 @@ describe('WorkerInstance', () => {
       createdAt: new Date().toISOString(),
     });
 
-    const queue = workerWithTeam.getMessageQueue();
-    expect(queue).toHaveLength(2);
-    expect(queue.some(m => m.id === 'team-msg')).toBe(true);
+    const queue = workerWithProject.getMessageQueue();
+    expect(queue).toHaveLength(1);
     expect(queue.some(m => m.id === 'project-msg')).toBe(true);
   });
 
   it('should unregister from all addresses on terminate', async () => {
-    const configWithTeam = {
+    const configWithProject = {
       ...mockConfig,
-      team: 'team-alpha',
       current_project: 'project-x',
     };
-    const workerWithTeam = new WorkerInstance(
-      configWithTeam as any,
+    const workerWithProject = new WorkerInstance(
+      configWithProject as any,
       mockPosition as any,
       mockDb,
       messageBus
     );
 
-    await workerWithTeam.initialize();
+    await workerWithProject.initialize();
 
     // @ts-ignore
-    const spy = vi.spyOn(workerWithTeam, 'handleIncomingMessage');
+    const spy = vi.spyOn(workerWithProject, 'handleIncomingMessage');
 
-    await workerWithTeam.terminate();
+    await workerWithProject.terminate();
 
     await messageBus.publish({
       id: 'msg-after-terminate',
@@ -207,9 +197,9 @@ describe('WorkerInstance', () => {
     });
 
     await messageBus.publish({
-      id: 'team-msg-after',
+      id: 'project-msg-after',
       from: 'ceo',
-      to: 'team:team-alpha',
+      to: 'project:project-x',
       intent: 'inform',
       subject: 'test',
       markdown: 'test',
@@ -219,28 +209,6 @@ describe('WorkerInstance', () => {
     expect(spy).not.toHaveBeenCalled();
   });
 
-  it('should register for position address', async () => {
-    await worker.initialize();
-
-    // Prevent immediate processing so we can inspect the queue
-    // @ts-ignore
-    vi.spyOn(worker, 'processQueue').mockImplementation(() =>
-      Promise.resolve()
-    );
-
-    await messageBus.publish({
-      id: 'pos-msg',
-      from: 'ceo',
-      to: `position:${mockPosition.id}` as any,
-      intent: 'inform',
-      subject: 'Position Update',
-      markdown: 'Hello researchers',
-      createdAt: new Date().toISOString(),
-    });
-
-    const queue = worker.getMessageQueue();
-    expect(queue.some(m => m.id === 'pos-msg')).toBe(true);
-  });
 
   it('should handle Direct Message immediately bypassing the queue', async () => {
     await worker.initialize();

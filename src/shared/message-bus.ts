@@ -7,9 +7,7 @@ export type Address =
   | 'ceo'
   | 'user'
   | `project:${string}`
-  | `team:${string}`
-  | `worker:${string}`
-  | `position:${string}`;
+  | `worker:${string}`;
 
 /**
  * Message intents for high-level reasoning
