@@ -24,6 +24,15 @@ vi.mock('../../src/data/config/loader', () => ({
   loadBackendsConfig: vi.fn().mockReturnValue({ backends: {} }),
 }));
 
+vi.mock('../../src/data/database/office', () => ({
+  OfficeDatabase: class {
+    initializeSchema = vi.fn().mockResolvedValue(undefined);
+    addToInbox = vi.fn().mockResolvedValue(undefined);
+    getAllProjects = vi.fn().mockResolvedValue([]);
+    close = vi.fn().mockResolvedValue(undefined);
+  },
+}));
+
 vi.mock('fs', () => ({
   existsSync: vi.fn(),
   mkdirSync: vi.fn(),
