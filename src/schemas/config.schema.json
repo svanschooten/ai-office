@@ -9,10 +9,7 @@
     "name_collision_strategy": {
       "default": "numerical_suffix",
       "type": "string",
-      "enum": [
-        "numerical_suffix",
-        "random_suffix"
-      ]
+      "enum": ["numerical_suffix", "random_suffix"]
     },
     "data_directory": {
       "default": "~/.ai-office",
@@ -98,20 +95,12 @@
         "level": {
           "default": "info",
           "type": "string",
-          "enum": [
-            "error",
-            "warn",
-            "info",
-            "debug"
-          ]
+          "enum": ["error", "warn", "info", "debug"]
         },
         "format": {
           "default": "json",
           "type": "string",
-          "enum": [
-            "json",
-            "text"
-          ]
+          "enum": ["json", "text"]
         },
         "retention_days": {
           "default": 30,
@@ -120,11 +109,7 @@
           "maximum": 9007199254740991
         }
       },
-      "required": [
-        "level",
-        "format",
-        "retention_days"
-      ],
+      "required": ["level", "format", "retention_days"],
       "additionalProperties": false
     }
   },

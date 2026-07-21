@@ -28,7 +28,7 @@ export class SyncEngine {
 
     this.watcher = chokidar.watch(`${aiOfficePath}/**/*.md`, {
       ignored: /(^|[/\\])\../, // ignore dotfiles
-      persistent: true
+      persistent: true,
     });
 
     this.watcher
@@ -94,7 +94,9 @@ export class SyncEngine {
         }
       } catch (err) {
         // File might have been deleted between readdir and stat (common for temp files)
-        Logger.debug(`SyncEngine: Skipping file that could not be accessed: ${fullPath}\n:${err}`);
+        Logger.debug(
+          `SyncEngine: Skipping file that could not be accessed: ${fullPath}\n:${err}`
+        );
       }
     });
     return results;
@@ -107,15 +109,18 @@ export class SyncEngine {
 
     if (hash !== storedHash) {
       Logger.debug(`SyncEngine: Indexing ${filePath}`);
-      const vector = await this.embeddingService.embed(content, this.modelOverride);
+      const vector = await this.embeddingService.embed(
+        content,
+        this.modelOverride
+      );
       await this.vectorStore.upsert({
         id: filePath,
         text: content,
         vector,
         metadata: {
           path: filePath,
-          updatedAt: new Date().toISOString()
-        }
+          updatedAt: new Date().toISOString(),
+        },
       });
       await this.db.updateHash(filePath, hash);
     }

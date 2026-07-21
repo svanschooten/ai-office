@@ -33,7 +33,11 @@ export const PositionToolsSchema = z
         z.enum([
           'read_file',
           'write_file',
+          'list_files',
+          'search_wiki',
+          'manage_project_doc',
           'execute_code',
+          'execute_command',
           'web_search',
           'web_browse',
           'generate_image',
@@ -48,6 +52,12 @@ export const PositionToolsSchema = z
         allowed_executables: z.array(z.string()).optional(),
         timeout: z.number().int().optional().default(60000),
         sandbox: z.boolean().optional().default(true),
+      })
+      .optional(),
+    execute_command: z
+      .object({
+        allowed_commands: z.array(z.string()).optional(),
+        timeout: z.number().int().optional().default(60000),
       })
       .optional(),
   })

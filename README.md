@@ -49,28 +49,30 @@ ai-office approve
 ## CLI Reference
 
 ### Project Management
-- `ai-office project create <description> [--name <name>] [--dir <dir>]`: Submits a new project. `dir` defaults to CWD.
+- `ai-office project create <description> [--name <name>]`: Submits a new project in current directory.
 - `ai-office project re-evaluate [id]`: Triggers CEO to re-read `project.md` and update proposal.
 - `ai-office project resume [id]`: Resumes a paused or interrupted project.
 - `ai-office project list`: Lists all projects.
-- `ai-office project get [id]`: Shows project details.
+- `ai-office project show [id]`: Shows project details.
+- `ai-office project status [id]`: Shows current status of a project.
 - `ai-office project pause [id]`: Pauses a project.
 - `ai-office project delete [id]`: Removes a project.
 
 ### Approval Commands
-- `ai-office approve [teamId]`: Approves a proposed team. Defaults to current directory's team.
-- `ai-office reject [teamId]`: Rejects a proposed team.
-- `ai-office approve-plan [projectId]`: Approves the execution plan. Defaults to current directory's project.
+- `ai-office approve [id]`: Approves a proposed team or execution plan. Defaults to current directory's project.
+- `ai-office reject [id]`: Rejects a proposed team.
 
 ### Backend Management
 - `ai-office backend list`: Lists all configured LLM backends.
-- `ai-office backend add <id> --type <type> [--url <url>] [--api-key <key>]`: Adds a new backend. Supported types: `ollama`, `openai`, `anthropic`, `openai-compatible`.
-- `ai-office backend get <id>`: Shows backend configuration.
-- `ai-office backend update <id> <json>`: Updates backend configuration.
-
-### Inquiries & Models
-- `ai-office inbox`: Lists all pending questions from workers, approval requests, and interrupted projects needing resumption.
+- `ai-office backend add <id> --type <type> [--url <url>] [--api-key <key>]`: Adds a new backend.
 - `ai-office models list [-b <backendId>]`: Discovers and lists available models from your configured backends.
+
+### Inquiries
+- `ai-office inbox`: Lists all pending questions, approval requests, and resumption prompts.
+- `ai-office inbox show <id>`: Shows full details of an inbox item.
+- `ai-office inbox dismiss <id>`: Dismisses an inbox item.
+- `ai-office respond <id> <text>`: Respond to a question or request in your inbox.
+- `ai-office dismiss <id>`: Dismisses an inbox message.
 
 ## Configuration
 
@@ -125,6 +127,7 @@ variables:
 tools:
   allowed:
     - web_search
+    - execute_command
     - read_file
     - ask_user
 ```

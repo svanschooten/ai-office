@@ -34,7 +34,11 @@ export function registerConfigCommands(program: Command, client: DaemonClient) {
 
         console.log(chalk.bold('\nSystem check complete.'));
       } catch (error) {
-        console.error(chalk.red(`\nError during check: ${error instanceof Error ? error.message : String(error)}`));
+        console.error(
+          chalk.red(
+            `\nError during check: ${error instanceof Error ? error.message : String(error)}`
+          )
+        );
         process.exit(1);
       }
     });

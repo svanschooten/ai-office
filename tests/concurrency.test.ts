@@ -11,7 +11,7 @@ vi.mock('../src/orchestration/sync-engine', () => {
     SyncEngine: class {
       start = vi.fn().mockResolvedValue(undefined);
       stop = vi.fn().mockResolvedValue(undefined);
-    }
+    },
   };
 });
 
@@ -23,7 +23,7 @@ vi.mock('../src/data/database/office', () => {
       listProjects = vi.fn().mockResolvedValue([]);
       getAllProjects = vi.fn().mockResolvedValue([]);
       initializeSchema = vi.fn().mockResolvedValue(undefined);
-    }
+    },
   };
 });
 
@@ -55,7 +55,7 @@ describe('Office Concurrency', () => {
     await Promise.all([
       office.addProject(project),
       office.addProject(project),
-      office.addProject(project)
+      office.addProject(project),
     ]);
 
     // Check how many times "Project engine initialized" was logged

@@ -48,9 +48,7 @@
             "type": "string"
           }
         },
-        "required": [
-          "name"
-        ],
+        "required": ["name"],
         "additionalProperties": false
       }
     },
@@ -64,7 +62,11 @@
             "enum": [
               "read_file",
               "write_file",
+              "list_files",
+              "search_wiki",
+              "manage_project_doc",
               "execute_code",
+              "execute_command",
               "web_search",
               "web_browse",
               "generate_image",
@@ -94,10 +96,26 @@
               "type": "boolean"
             }
           },
-          "required": [
-            "timeout",
-            "sandbox"
-          ],
+          "required": ["timeout", "sandbox"],
+          "additionalProperties": false
+        },
+        "execute_command": {
+          "type": "object",
+          "properties": {
+            "allowed_commands": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "timeout": {
+              "default": 60000,
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["timeout"],
           "additionalProperties": false
         }
       },
@@ -129,10 +147,7 @@
           }
         }
       },
-      "required": [
-        "sandbox_path",
-        "max_size_mb"
-      ],
+      "required": ["sandbox_path", "max_size_mb"],
       "additionalProperties": false
     },
     "limits": {
@@ -156,18 +171,10 @@
           "maximum": 9007199254740991
         }
       },
-      "required": [
-        "max_concurrent_projects",
-        "max_context_messages"
-      ],
+      "required": ["max_concurrent_projects", "max_context_messages"],
       "additionalProperties": false
     }
   },
-  "required": [
-    "id",
-    "name",
-    "default_brave_mode",
-    "system_prompt"
-  ],
+  "required": ["id", "name", "default_brave_mode", "system_prompt"],
   "additionalProperties": false
 }

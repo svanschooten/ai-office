@@ -276,7 +276,6 @@ Start by analyzing the requirements and drafting your part of the plan and writi
     }, 60000); // Check every minute
   }
 
-
   protected shouldProcess(): boolean {
     return this.isActive;
   }
@@ -332,7 +331,6 @@ Start by analyzing the requirements and drafting your part of the plan and writi
       await this.projectManager.checkProjectCompletion(projectId);
     }
   }
-
 
   /**
    * Create a tool for the agent to inspect its own queue
@@ -455,10 +453,6 @@ Start by analyzing the requirements and drafting your part of the plan and writi
       createdAt: new Date().toISOString(),
     });
   }
-
-
-
-
 
   /**
    * Approve a plan for a project
@@ -1047,6 +1041,74 @@ Start by analyzing the requirements and drafting your part of the plan and writi
     if (messageId.startsWith('q-ceo-')) {
       throw new AIOfficeError(
         `This is a CEO ambiguity prompt. Please use 'ai-office project re-evaluate ${messageId.replace('q-ceo-', '')}' instead.`
+      );
+    }
+
+    throw new AIOfficeError(`Message ${messageId} not found in inbox`);
+  }
+
+  /**
+   * Dismiss an inbox item
+   * @param messageId Message ID to dismiss
+   */
+  public async dismissInboxItem(messageId: string): Promise<void> {
+    if (!this.isActive) {
+      throw new AIOfficeError('CEO agent is not running');
+    }
+
+    // 1. Try to find the message in the Message Bus inbox
+    const busInbox = await this.office.getDatabase().getInbox();
+    const originalMessage = busInbox.find(m => m.id === messageId);
+
+    if (originalMessage) {
+      Logger.info(`CEO is dismissing message ${messageId}`);
+
+      await this.office
+        .getDatabase()
+        .updateInboxMessageStatus(messageId, 'completed');
+
+      // Also update questions table if it was a question
+      if (
+        originalMessage.intent === 'request' &&
+        originalMessage.subject === 'Question'
+      ) {
+        // Find if there is a matching question in the questions table
+        const questions = await this.office.getDatabase().getQuestions();
+        const question = questions.find(q => q.id === messageId);
+        if (question) {
+          await this.office.getDatabase().deleteQuestion(messageId);
+        }
+      }
+
+      return;
+    }
+
+    // 2. Check if it's a legacy question from the questions table
+    const questions = await this.office.getDatabase().getQuestions();
+    const question = questions.find(q => q.id === messageId);
+
+    if (question) {
+      Logger.info(`CEO is dismissing legacy question ${messageId}`);
+      await this.office.getDatabase().deleteQuestion(messageId);
+      return;
+    }
+
+    // 3. Handle synthetic IDs
+    if (messageId.startsWith('q-approval-')) {
+      throw new AIOfficeError(
+        `This is a team approval request. Use 'ai-office approve' to approve or it will stay in the inbox.`
+      );
+    }
+
+    if (messageId.startsWith('resume-')) {
+      throw new AIOfficeError(
+        `This is a project resumption prompt. Use 'ai-office project resume' to continue.`
+      );
+    }
+
+    if (messageId.startsWith('q-ceo-')) {
+      throw new AIOfficeError(
+        `This is a CEO ambiguity prompt. Use 'ai-office project re-evaluate' to resolve.`
       );
     }
 

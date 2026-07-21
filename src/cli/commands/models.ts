@@ -61,7 +61,11 @@ export function registerModelCommands(program: Command) {
           }
         }
       } catch (error) {
-        console.error(chalk.red(`Error: ${error instanceof Error ? error.message : String(error)}`));
+        console.error(
+          chalk.red(
+            `Error: ${error instanceof Error ? error.message : String(error)}`
+          )
+        );
       }
     });
 }

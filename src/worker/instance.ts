@@ -9,6 +9,9 @@ import {
   createProjectDocTool,
 } from './tools/fileTools';
 import { createSearchWikiTool } from './tools/wikiTools';
+import { createWebSearchTool, createWebBrowseTool } from './tools/webTools';
+import { createExecuteCodeTool } from './tools/codeTools';
+import { createExecuteCommandTool } from './tools/shellTools';
 import {
   WorkerStatus,
   AgentMessage,
@@ -49,7 +52,8 @@ export class WorkerInstance extends BaseAgent {
   private messageBus: MessageBus;
   private pendingRequests: Map<string, (response: string) => void> = new Map();
   private messageHandler = this.handleIncomingMessage.bind(this);
-  private teamMembers: Array<{ id: string; name: string; position: string }> = [];
+  private teamMembers: Array<{ id: string; name: string; position: string }> =
+    [];
   private askedQuestions: Set<string> = new Set();
 
   /**
@@ -136,6 +140,17 @@ export class WorkerInstance extends BaseAgent {
         write_file: createWriteFileTool(this.config.root_directory),
         list_files: createListFilesTool(this.config.root_directory),
         search_wiki: createSearchWikiTool(this.config.root_directory),
+        web_search: createWebSearchTool(),
+        web_browse: createWebBrowseTool(),
+        execute_code: createExecuteCodeTool(
+          ['path', 'util', 'os', 'crypto'],
+          this.position.tools?.execute_code?.timeout
+        ),
+        execute_command: createExecuteCommandTool(
+          this.position.tools?.execute_command?.allowed_commands,
+          this.position.tools?.execute_command?.timeout,
+          this.config.root_directory
+        ),
         manage_project_doc: createProjectDocTool(projectMdPath),
         ask_worker: this.createAskWorkerTool(),
         respond: this.createRespondTool(),
@@ -223,7 +238,10 @@ export class WorkerInstance extends BaseAgent {
 
         // Store team members from metadata if available
         const busMsg = message.payload as Message;
-        if (busMsg.metadata?.teamMembers && Array.isArray(busMsg.metadata.teamMembers)) {
+        if (
+          busMsg.metadata?.teamMembers &&
+          Array.isArray(busMsg.metadata.teamMembers)
+        ) {
           this.teamMembers = busMsg.metadata.teamMembers;
         }
       }
@@ -236,24 +254,33 @@ export class WorkerInstance extends BaseAgent {
 
       while (retries > 0) {
         try {
-          response = await this.mastraAgent!.generate([...history, taskDescription], {
-            maxSteps: 20,
-          });
+          response = await this.mastraAgent!.generate(
+            [...history, taskDescription],
+            {
+              maxSteps: 20,
+            }
+          );
           break;
         } catch (error) {
           lastError = error;
-          const isRetryable = error instanceof Error &&
+          const isRetryable =
+            error instanceof Error &&
             (error.message.includes('500') ||
-             error.message.includes('Internal Server Error') ||
-             error.message.includes('rate limit') ||
-             error.message.includes('timeout'));
+              error.message.includes('Internal Server Error') ||
+              error.message.includes('rate limit') ||
+              error.message.includes('timeout'));
 
           if (isRetryable) {
             retries--;
-            Logger.warn(`Worker ${this.config.name} encountered retryable error, retrying... (${retries} left)`, {
-              error: error.message
-            });
-            await new Promise(resolve => setTimeout(resolve, 2000 * (3 - retries)));
+            Logger.warn(
+              `Worker ${this.config.name} encountered retryable error, retrying... (${retries} left)`,
+              {
+                error: error.message,
+              }
+            );
+            await new Promise(resolve =>
+              setTimeout(resolve, 2000 * (3 - retries))
+            );
           } else {
             throw error;
           }
@@ -261,7 +288,9 @@ export class WorkerInstance extends BaseAgent {
       }
 
       if (!response) {
-        throw lastError || new Error('Failed to generate response after retries');
+        throw (
+          lastError || new Error('Failed to generate response after retries')
+        );
       }
 
       // Save to conversation history
@@ -441,18 +470,24 @@ export class WorkerInstance extends BaseAgent {
           break;
         } catch (error) {
           lastError = error;
-          const isRetryable = error instanceof Error &&
+          const isRetryable =
+            error instanceof Error &&
             (error.message.includes('500') ||
-             error.message.includes('Internal Server Error') ||
-             error.message.includes('rate limit') ||
-             error.message.includes('timeout'));
+              error.message.includes('Internal Server Error') ||
+              error.message.includes('rate limit') ||
+              error.message.includes('timeout'));
 
           if (isRetryable) {
             retries--;
-            Logger.warn(`Worker ${this.config.name} encountered retryable error during peer message handling, retrying... (${retries} left)`, {
-              error: error.message
-            });
-            await new Promise(resolve => setTimeout(resolve, 2000 * (3 - retries)));
+            Logger.warn(
+              `Worker ${this.config.name} encountered retryable error during peer message handling, retrying... (${retries} left)`,
+              {
+                error: error.message,
+              }
+            );
+            await new Promise(resolve =>
+              setTimeout(resolve, 2000 * (3 - retries))
+            );
           } else {
             throw error;
           }
@@ -460,7 +495,10 @@ export class WorkerInstance extends BaseAgent {
       }
 
       if (!response) {
-        throw lastError || new Error('Failed to generate peer response after retries');
+        throw (
+          lastError ||
+          new Error('Failed to generate peer response after retries')
+        );
       }
 
       // Save to conversation history
@@ -532,7 +570,9 @@ export class WorkerInstance extends BaseAgent {
         const responsePromise = new Promise<string>((resolve, reject) => {
           timeout = setTimeout(() => {
             this.pendingRequests.delete(requestId);
-            const error = new Error(`Timeout waiting for response from ${workerId}`);
+            const error = new Error(
+              `Timeout waiting for response from ${workerId}`
+            );
             Logger.warn(`Worker ${this.config.name}: ${error.message}`);
             reject(error);
           }, 60000); // 60s timeout

@@ -49,7 +49,9 @@ async function checkStatus(client: DaemonClient, showProject: boolean = false) {
       try {
         const projectData = await client.getProject(projectId);
         if (projectData?.id) {
-          console.log(chalk.blue(`\nCurrent Project: ${projectData.name || 'Unnamed'}`));
+          console.log(
+            chalk.blue(`\nCurrent Project: ${projectData.name || 'Unnamed'}`)
+          );
           console.log(`ID: ${projectData.id}`);
           console.log(`Status: ${chalk.cyan(projectData.status)}`);
         }
@@ -61,7 +63,9 @@ async function checkStatus(client: DaemonClient, showProject: boolean = false) {
 }
 
 export function registerDaemonCommands(program: Command, client: DaemonClient) {
-  const daemon = program.command('daemon').description('Manage AI.Office daemon');
+  const daemon = program
+    .command('daemon')
+    .description('Manage AI.Office daemon');
 
   daemon
     .command('start')
@@ -81,7 +85,11 @@ export function registerDaemonCommands(program: Command, client: DaemonClient) {
         const response = await client.stopDaemon();
         console.log(chalk.green(response.message));
       } catch (error) {
-        console.error(chalk.red(`Error: ${error instanceof Error ? error.message : String(error)}`));
+        console.error(
+          chalk.red(
+            `Error: ${error instanceof Error ? error.message : String(error)}`
+          )
+        );
         process.exit(1);
       }
     });
@@ -105,7 +113,11 @@ export function registerDaemonCommands(program: Command, client: DaemonClient) {
         const response = await client.stopDaemon();
         console.log(chalk.green(response.message));
       } catch (error) {
-        console.error(chalk.red(`Error: ${error instanceof Error ? error.message : String(error)}`));
+        console.error(
+          chalk.red(
+            `Error: ${error instanceof Error ? error.message : String(error)}`
+          )
+        );
         process.exit(1);
       }
     });

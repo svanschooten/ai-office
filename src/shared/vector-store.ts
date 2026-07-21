@@ -1,7 +1,7 @@
 import * as lancedb from '@lancedb/lancedb';
 import * as path from 'path';
 import * as fs from 'fs';
-import {Logger} from "./logger";
+import { Logger } from './logger';
 
 export interface VectorDocument {
   id: string;

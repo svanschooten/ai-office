@@ -2,7 +2,10 @@ import { Command } from 'commander';
 import chalk from 'chalk';
 import { DaemonClient } from '../../daemon/client';
 
-export function registerBackendCommands(program: Command, client: DaemonClient) {
+export function registerBackendCommands(
+  program: Command,
+  client: DaemonClient
+) {
   const backend = program.command('backend').description('Manage backends');
 
   backend
@@ -13,7 +16,11 @@ export function registerBackendCommands(program: Command, client: DaemonClient) 
         const backends = await client.listBackends();
         console.table(backends);
       } catch (error) {
-        console.error(chalk.red(`Error: ${error instanceof Error ? error.message : String(error)}`));
+        console.error(
+          chalk.red(
+            `Error: ${error instanceof Error ? error.message : String(error)}`
+          )
+        );
         process.exit(1);
       }
     });
@@ -30,7 +37,11 @@ export function registerBackendCommands(program: Command, client: DaemonClient) 
         await client.addBackend(id, options);
         console.log(chalk.green(`Backend ${id} added.`));
       } catch (error) {
-        console.error(chalk.red(`Error: ${error instanceof Error ? error.message : String(error)}`));
+        console.error(
+          chalk.red(
+            `Error: ${error instanceof Error ? error.message : String(error)}`
+          )
+        );
         process.exit(1);
       }
     });

@@ -191,6 +191,14 @@ export class DaemonClient {
   }
 
   /**
+   * Dismiss an inbox item
+   */
+  async dismissInboxItem(messageId: string): Promise<{ success: boolean }> {
+    await this.request('POST', '/inbox/dismiss', { messageId });
+    return { success: true };
+  }
+
+  /**
    * Helper to make HTTP requests to the daemon
    */
   private request(method: string, path: string, body?: any): Promise<any> {

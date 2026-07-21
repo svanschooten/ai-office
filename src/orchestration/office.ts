@@ -389,4 +389,11 @@ export class Office {
   public async respondToInbox(messageId: string, response: string) {
     return this.ceo.respondToInbox(messageId, response);
   }
+
+  /**
+   * Dismiss an inbox item
+   */
+  public async dismissInboxItem(messageId: string) {
+    return this.ceo.dismissInboxItem(messageId);
+  }
 }

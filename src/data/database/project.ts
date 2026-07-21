@@ -54,7 +54,9 @@ export class ProjectDatabase {
   }
 
   async getAllStoredFiles(): Promise<string[]> {
-    const result = await this.client.execute('SELECT file_path FROM file_hashes');
+    const result = await this.client.execute(
+      'SELECT file_path FROM file_hashes'
+    );
     return result.rows.map(row => row.file_path as string);
   }
 }

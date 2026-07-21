@@ -4,7 +4,10 @@ import { Logger } from '../shared/logger';
 import { Office } from '../orchestration/office';
 import { MessageBus, Address, InboxMessage } from '../shared/message-bus';
 import { ProjectId, Project } from '../shared/types';
-import { ProjectAnalysis, ProjectAnalysisSchema } from '../orchestration/ceo/types';
+import {
+  ProjectAnalysis,
+  ProjectAnalysisSchema,
+} from '../orchestration/ceo/types';
 import { AIOfficeError } from '../shared/errors';
 import { renderTemplate } from '../shared/template-renderer';
 import { WorkerSpawner } from '../worker/spawner';
@@ -254,7 +257,8 @@ ${content}
     const positions = listAvailablePositions(this.positionsDir);
     return positions
       .map(p => {
-        const tools = (p as any).tools?.allowed?.join(', ') ?? 'No special tools';
+        const tools =
+          (p as any).tools?.allowed?.join(', ') ?? 'No special tools';
         return `- ID: ${p.id}\n  Name: ${p.name}\n  Description: ${p.description ?? 'No description'}\n  Capabilities (Tools): ${tools}`;
       })
       .join('\n');
@@ -289,7 +293,10 @@ ${content}
         '- [ ] Approve team\n- [ ] Generate execution plan\n- [ ] Execute project',
     };
 
-    const content = renderTemplate(ProjectManager.PROJECT_DOCUMENT_TEMPLATE, view);
+    const content = renderTemplate(
+      ProjectManager.PROJECT_DOCUMENT_TEMPLATE,
+      view
+    );
 
     fs.writeFileSync(projectMdPath, content);
 
@@ -501,7 +508,10 @@ Keep working until your part of the project is complete.`,
         });
 
         // Update project.md status
-        const updatedContent = content.replace(/Status: .*/, `Status: completed`);
+        const updatedContent = content.replace(
+          /Status: .*/,
+          `Status: completed`
+        );
         fs.writeFileSync(projectMdPath, updatedContent);
 
         // Notify user via inbox

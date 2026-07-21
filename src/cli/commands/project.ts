@@ -3,7 +3,10 @@ import chalk from 'chalk';
 import { DaemonClient } from '../../daemon/client';
 import { getProjectRoot, getProjectIdFromCwd } from '../utils';
 
-export function registerProjectCommands(program: Command, client: DaemonClient) {
+export function registerProjectCommands(
+  program: Command,
+  client: DaemonClient
+) {
   const project = program.command('project').description('Manage projects');
 
   project
@@ -22,12 +25,20 @@ export function registerProjectCommands(program: Command, client: DaemonClient) 
         });
         console.log(chalk.green(`Project initialized: ${result.projectId}`));
         if (result.projectUrl) {
-           console.log(chalk.blue(`Project document created at: ${result.projectUrl}`));
+          console.log(
+            chalk.blue(`Project document created at: ${result.projectUrl}`)
+          );
         }
-        console.log(chalk.yellow('CEO is analyzing your project and proposing a team...'));
+        console.log(
+          chalk.yellow('CEO is analyzing your project and proposing a team...')
+        );
         console.log(chalk.yellow('Use "ai-office status" to check progress.'));
       } catch (error) {
-        console.error(chalk.red(`Error: ${error instanceof Error ? error.message : String(error)}`));
+        console.error(
+          chalk.red(
+            `Error: ${error instanceof Error ? error.message : String(error)}`
+          )
+        );
         process.exit(1);
       }
     });
@@ -36,11 +47,15 @@ export function registerProjectCommands(program: Command, client: DaemonClient) 
     .command('status')
     .description('Show status of the current project')
     .argument('[id]', 'Project ID (optional if in project directory)')
-    .action(async (id) => {
+    .action(async id => {
       try {
         const projectId = id || getProjectIdFromCwd();
         if (!projectId) {
-          console.error(chalk.red('Error: Project ID required or must be in a project directory'));
+          console.error(
+            chalk.red(
+              'Error: Project ID required or must be in a project directory'
+            )
+          );
           process.exit(1);
         }
 
@@ -52,11 +67,19 @@ export function registerProjectCommands(program: Command, client: DaemonClient) 
         console.log(`\nDescription: ${projectData.description}`);
 
         if (projectData.status === 'proposed') {
-          console.log(chalk.yellow(`\nA team has been proposed: ${projectData.teamId}`));
-          console.log(`Use "ai-office approve ${projectData.teamId.replace('team-', '')}" to approve.`);
+          console.log(
+            chalk.yellow(`\nA team has been proposed: ${projectData.teamId}`)
+          );
+          console.log(
+            `Use "ai-office approve ${projectData.teamId.replace('team-', '')}" to approve.`
+          );
         }
       } catch (error) {
-        console.error(chalk.red(`Error: ${error instanceof Error ? error.message : String(error)}`));
+        console.error(
+          chalk.red(
+            `Error: ${error instanceof Error ? error.message : String(error)}`
+          )
+        );
         process.exit(1);
       }
     });
@@ -81,7 +104,11 @@ export function registerProjectCommands(program: Command, client: DaemonClient) 
           }))
         );
       } catch (error) {
-        console.error(chalk.red(`Error: ${error instanceof Error ? error.message : String(error)}`));
+        console.error(
+          chalk.red(
+            `Error: ${error instanceof Error ? error.message : String(error)}`
+          )
+        );
         process.exit(1);
       }
     });
@@ -90,11 +117,15 @@ export function registerProjectCommands(program: Command, client: DaemonClient) 
     .command('show')
     .description('Show full details of a project')
     .argument('[id]', 'Project ID (optional if in project directory)')
-    .action(async (id) => {
+    .action(async id => {
       try {
         const projectId = id || getProjectIdFromCwd();
         if (!projectId) {
-          console.error(chalk.red('Error: Project ID required or must be in a project directory'));
+          console.error(
+            chalk.red(
+              'Error: Project ID required or must be in a project directory'
+            )
+          );
           process.exit(1);
         }
 
@@ -116,7 +147,9 @@ export function registerProjectCommands(program: Command, client: DaemonClient) 
 
         if (projectData.questions && projectData.questions.length > 0) {
           console.log(chalk.blue('\nCEO Questions:'));
-          projectData.questions.forEach((q: string, i: number) => console.log(`${i + 1}. ${q}`));
+          projectData.questions.forEach((q: string, i: number) =>
+            console.log(`${i + 1}. ${q}`)
+          );
         }
 
         if (projectData.teamId) {
@@ -125,7 +158,11 @@ export function registerProjectCommands(program: Command, client: DaemonClient) 
         }
         console.log('');
       } catch (error) {
-        console.error(chalk.red(`Error: ${error instanceof Error ? error.message : String(error)}`));
+        console.error(
+          chalk.red(
+            `Error: ${error instanceof Error ? error.message : String(error)}`
+          )
+        );
         process.exit(1);
       }
     });
@@ -134,18 +171,30 @@ export function registerProjectCommands(program: Command, client: DaemonClient) 
     .command('approve-plan')
     .description('Approve the project plan in project.md')
     .argument('[id]', 'Project ID (optional if in project directory)')
-    .action(async (id) => {
+    .action(async id => {
       try {
         const projectId = id || getProjectIdFromCwd();
         if (!projectId) {
-          console.error(chalk.red('Error: Project ID required or must be in a project directory'));
+          console.error(
+            chalk.red(
+              'Error: Project ID required or must be in a project directory'
+            )
+          );
           process.exit(1);
         }
 
         await client.approveProjectPlan(projectId);
-        console.log(chalk.green(`Plan approved for project ${projectId}. Execution started.`));
+        console.log(
+          chalk.green(
+            `Plan approved for project ${projectId}. Execution started.`
+          )
+        );
       } catch (error) {
-        console.error(chalk.red(`Error: ${error instanceof Error ? error.message : String(error)}`));
+        console.error(
+          chalk.red(
+            `Error: ${error instanceof Error ? error.message : String(error)}`
+          )
+        );
         process.exit(1);
       }
     });
@@ -154,18 +203,26 @@ export function registerProjectCommands(program: Command, client: DaemonClient) 
     .command('re-evaluate')
     .description('Ask CEO to re-evaluate the project')
     .argument('[id]', 'Project ID (optional if in project directory)')
-    .action(async (id) => {
+    .action(async id => {
       try {
         const projectId = id || getProjectIdFromCwd();
         if (!projectId) {
-          console.error(chalk.red('Error: Project ID required or must be in a project directory'));
+          console.error(
+            chalk.red(
+              'Error: Project ID required or must be in a project directory'
+            )
+          );
           process.exit(1);
         }
 
         await client.reEvaluateProject(projectId);
         console.log(chalk.green(`Project ${projectId} re-evaluation started.`));
       } catch (error) {
-        console.error(chalk.red(`Error: ${error instanceof Error ? error.message : String(error)}`));
+        console.error(
+          chalk.red(
+            `Error: ${error instanceof Error ? error.message : String(error)}`
+          )
+        );
         process.exit(1);
       }
     });
@@ -174,18 +231,26 @@ export function registerProjectCommands(program: Command, client: DaemonClient) 
     .command('resume')
     .description('Resume a paused project')
     .argument('[id]', 'Project ID (optional if in project directory)')
-    .action(async (id) => {
+    .action(async id => {
       try {
         const projectId = id || getProjectIdFromCwd();
         if (!projectId) {
-          console.error(chalk.red('Error: Project ID required or must be in a project directory'));
+          console.error(
+            chalk.red(
+              'Error: Project ID required or must be in a project directory'
+            )
+          );
           process.exit(1);
         }
 
         await client.resumeProject(projectId);
         console.log(chalk.green(`Project ${projectId} resumed.`));
       } catch (error) {
-        console.error(chalk.red(`Error: ${error instanceof Error ? error.message : String(error)}`));
+        console.error(
+          chalk.red(
+            `Error: ${error instanceof Error ? error.message : String(error)}`
+          )
+        );
         process.exit(1);
       }
     });
@@ -194,18 +259,26 @@ export function registerProjectCommands(program: Command, client: DaemonClient) 
     .command('pause')
     .description('Pause a project')
     .argument('[id]', 'Project ID (optional if in project directory)')
-    .action(async (id) => {
+    .action(async id => {
       try {
         const projectId = id || getProjectIdFromCwd();
         if (!projectId) {
-          console.error(chalk.red('Error: Project ID required or must be in a project directory'));
+          console.error(
+            chalk.red(
+              'Error: Project ID required or must be in a project directory'
+            )
+          );
           process.exit(1);
         }
 
         await client.pauseProject(projectId);
         console.log(chalk.green(`Project ${projectId} paused.`));
       } catch (error) {
-        console.error(chalk.red(`Error: ${error instanceof Error ? error.message : String(error)}`));
+        console.error(
+          chalk.red(
+            `Error: ${error instanceof Error ? error.message : String(error)}`
+          )
+        );
         process.exit(1);
       }
     });
@@ -214,18 +287,26 @@ export function registerProjectCommands(program: Command, client: DaemonClient) 
     .command('delete')
     .description('Delete a project')
     .argument('[id]', 'Project ID (optional if in project directory)')
-    .action(async (id) => {
+    .action(async id => {
       try {
         const projectId = id || getProjectIdFromCwd();
         if (!projectId) {
-          console.error(chalk.red('Error: Project ID required or must be in a project directory'));
+          console.error(
+            chalk.red(
+              'Error: Project ID required or must be in a project directory'
+            )
+          );
           process.exit(1);
         }
 
         await client.deleteProject(projectId);
         console.log(chalk.green(`Project ${projectId} deleted.`));
       } catch (error) {
-        console.error(chalk.red(`Error: ${error instanceof Error ? error.message : String(error)}`));
+        console.error(
+          chalk.red(
+            `Error: ${error instanceof Error ? error.message : String(error)}`
+          )
+        );
         process.exit(1);
       }
     });

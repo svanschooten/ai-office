@@ -553,8 +553,10 @@ src/
 │   │   ├── project.ts
 │   │   ├── worker.ts
 │   │   ├── team.ts
-│   │   ├── ceo.ts
+│   │   ├── daemon.ts
+│   │   ├── inbox.ts
 │   │   ├── backend.ts
+│   │   ├── models.ts
 │   │   └── config.ts
 │   ├── display/                  # Output formatting
 │   │   ├── status-table.ts

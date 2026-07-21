@@ -115,7 +115,13 @@ export const createListFilesTool = (rootDirectory: string) => {
  */
 export const createProjectDocTool = (projectMdPath: string) => {
   const inputSchema = z.object({
-    action: z.enum(['read', 'update_plan', 'update_todo', 'update_questions', 'update_answers']),
+    action: z.enum([
+      'read',
+      'update_plan',
+      'update_todo',
+      'update_questions',
+      'update_answers',
+    ]),
     content: z
       .string()
       .optional()

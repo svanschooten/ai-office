@@ -3,11 +3,7 @@ import { Logger } from './logger';
 /**
  * Address types for Message Bus participants
  */
-export type Address =
-  | 'ceo'
-  | 'user'
-  | `project:${string}`
-  | `worker:${string}`;
+export type Address = 'ceo' | 'user' | `project:${string}` | `worker:${string}`;
 
 /**
  * Message intents for high-level reasoning

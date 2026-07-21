@@ -19,21 +19,21 @@ describe('wikiTools', () => {
     const mockSearch = vi.fn().mockResolvedValue([
       {
         text: 'Result 1',
-        metadata: { path: 'file1.md' }
+        metadata: { path: 'file1.md' },
       },
       {
         text: 'Result 2',
-        metadata: { path: 'file2.md' }
-      }
+        metadata: { path: 'file2.md' },
+      },
     ]);
 
     vi.mocked(EmbeddingService.getInstance).mockReturnValue({
-      embed: mockEmbed
+      embed: mockEmbed,
     } as any);
 
-    vi.mocked(VectorStore).mockImplementation(function() {
+    vi.mocked(VectorStore).mockImplementation(function () {
       return {
-        search: mockSearch
+        search: mockSearch,
       } as any;
     });
 
@@ -45,7 +45,7 @@ describe('wikiTools', () => {
     expect(result[0]).toEqual({
       text: 'Result 1',
       path: 'file1.md',
-      relevance: 1
+      relevance: 1,
     });
   });
 });

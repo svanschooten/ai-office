@@ -5,7 +5,9 @@ export function getProjectRoot(): string {
   return process.cwd();
 }
 
-export function findAIOfficeProjectRoot(startPath: string = process.cwd()): string | null {
+export function findAIOfficeProjectRoot(
+  startPath: string = process.cwd()
+): string | null {
   let currentPath = path.resolve(startPath);
 
   while (currentPath !== path.parse(currentPath).root) {

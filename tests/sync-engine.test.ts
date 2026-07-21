@@ -52,9 +52,15 @@ describe('SyncEngine', () => {
 
     await engine.start();
 
-    expect(mockEmbeddingService.embed).toHaveBeenCalledWith('# Test Content', undefined);
+    expect(mockEmbeddingService.embed).toHaveBeenCalledWith(
+      '# Test Content',
+      undefined
+    );
     expect(mockVectorStore.upsert).toHaveBeenCalled();
-    expect(mockDb.updateHash).toHaveBeenCalledWith(testFile, expect.any(String));
+    expect(mockDb.updateHash).toHaveBeenCalledWith(
+      testFile,
+      expect.any(String)
+    );
   });
 
   it('should skip indexing if hash matches', async () => {
@@ -100,7 +106,10 @@ describe('SyncEngine', () => {
     // We need to wait for the async processPending to complete
     await vi.runAllTimersAsync();
 
-    expect(mockEmbeddingService.embed).toHaveBeenCalledWith('initial content', undefined);
+    expect(mockEmbeddingService.embed).toHaveBeenCalledWith(
+      'initial content',
+      undefined
+    );
     vi.useRealTimers();
   });
 });

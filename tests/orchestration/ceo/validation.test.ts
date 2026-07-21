@@ -60,7 +60,10 @@ describe('CEOWorker Validation', () => {
 
   beforeEach(async () => {
     CEOWorker.resetInstance();
-    testDir = path.join(tmpdir(), `ai-office-validation-${Math.random().toString(36).slice(2)}`);
+    testDir = path.join(
+      tmpdir(),
+      `ai-office-validation-${Math.random().toString(36).slice(2)}`
+    );
     fs.mkdirSync(testDir, { recursive: true });
     office = new Office(testDir, ':memory:');
     vi.mocked(loader.loadBackendsConfig).mockReturnValue({

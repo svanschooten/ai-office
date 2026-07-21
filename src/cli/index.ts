@@ -42,7 +42,11 @@ async function main() {
   try {
     await program.parseAsync(process.argv);
   } catch (error) {
-    console.error(chalk.red(`Error: ${error instanceof Error ? error.message : String(error)}`));
+    console.error(
+      chalk.red(
+        `Error: ${error instanceof Error ? error.message : String(error)}`
+      )
+    );
     process.exit(1);
   }
 }

@@ -552,7 +552,10 @@ describe('CEOWorker', () => {
       await office.addProject(project as any);
 
       const projectMdPath = path.join(projectDir, '.ai-office', 'project.md');
-      fs.writeFileSync(projectMdPath, `# Project: Planning Project\nStatus: planning\n`);
+      fs.writeFileSync(
+        projectMdPath,
+        `# Project: Planning Project\nStatus: planning\n`
+      );
 
       const submitPlanMessage = {
         id: 'msg-submit-plan',
@@ -598,7 +601,10 @@ describe('CEOWorker', () => {
       await office.addProject(project as any);
 
       const projectMdPath = path.join(projectDir, '.ai-office', 'project.md');
-      fs.writeFileSync(projectMdPath, `# Project: Done Project\nStatus: executing\n\n## TODO\n- [x] Task 1\n- [x] Task 2\n`);
+      fs.writeFileSync(
+        projectMdPath,
+        `# Project: Done Project\nStatus: executing\n\n## TODO\n- [x] Task 1\n- [x] Task 2\n`
+      );
 
       // @ts-ignore
       await (agent as any).projectManager.checkProjectCompletion(projectId);

@@ -136,14 +136,19 @@ tools:
     - read_file
     - write_file
     - execute_code
+    - execute_command
     - ask_user
     - ask_worker
   
   # Tool-specific configuration
   execute_code:
-    allowed_executables: [python, node, npm, gcc, make]
+    allowed_executables: [python, node, npm, gcc, make] # Note: Currently JS-only via node:vm sandbox
     timeout: 60000
     sandbox: true
+
+  execute_command:
+    allowed_commands: [ls, git, dir, npm]
+    timeout: 60000
 
 # Workspace configuration
 workspace:
@@ -210,7 +215,7 @@ schema:
           type: array
           items:
             type: string
-            enum: [read_file, write_file, execute_code, web_search, web_browse, generate_image, generate_video, ask_user, ask_worker]
+            enum: [read_file, write_file, execute_code, execute_command, web_search, web_browse, generate_image, generate_video, ask_user, ask_worker]
     workspace:
       type: object
       properties:
@@ -242,28 +247,30 @@ schema:
 
 ### Built-in Positions
 
-These positions ship with AI.Office and cannot be deleted:
+These positions ship with AI.Office and cannot be deleted. All positions have access to `read_file`, `write_file`, `list_files`, `manage_project_doc`, and `ask_worker` by default (if not restricted).
 
 | Position | Description | Default Tools |
 |----------|-------------|---------------|
-| `coder` | Software development | file, code, ask |
-| `designer` | UI/UX and graphics | file, image-gen, ask |
-| `researcher` | Information gathering | web, file, ask |
-| `writer` | Content creation | file, web, ask |
-| `tester` | QA and validation | file, code, ask |
-| `proofreader` | Editing and grammar | file, web, ask |
-| `analyst` | Data analysis | file, code, web, ask |
-| `architect` | System design | file, web, ask |
-| `hr` | HR and recruitment | web, file, ask |
-| `legal` | Legal and compliance | web, file, ask |
-| `math` | Mathematics and modeling | code, web, file, ask |
-| `physicist` | Physics and simulations | code, web, file, ask |
-| `economist` | Economic and market analysis | code, web, file, ask |
-| `civil-engineer` | Infrastructure design | code, web, file, ask |
-| `mechanical-engineer` | Mechanical systems design | code, web, file, ask |
-| `marketer` | Marketing and strategy | web, file, ask |
-| `manager` | Team coordination | file, web, ask |
+| `coder` | Software development | `read_file`, `write_file`, `execute_code`*, `ask_user` |
+| `designer` | UI/UX and graphics | `read_file`, `write_file`, `generate_image`*, `ask_user` |
+| `researcher` | Information gathering | `web_search`, `web_browse`, `read_file`, `ask_user` |
+| `writer` | Content creation | `read_file`, `write_file`, `web_search`, `ask_user` |
+| `tester` | QA and validation | `read_file`, `write_file`, `execute_code`*, `ask_user` |
+| `proofreader` | Editing and grammar | `read_file`, `write_file`, `ask_user` |
+| `analyst` | Data analysis | `read_file`, `execute_code`*, `web_search`, `ask_user` |
+| `architect` | System design | `read_file`, `web_search`, `ask_user` |
+| `hr` | HR and recruitment | `web_search`, `read_file`, `ask_user` |
+| `legal` | Legal and compliance | `web_search`, `read_file`, `ask_user` |
+| `math` | Mathematics and modeling | `execute_code`*, `web_search`, `read_file`, `ask_user` |
+| `physicist` | Physics and simulations | `execute_code`*, `web_search`, `read_file`, `ask_user` |
+| `economist` | Economic and market analysis | `execute_code`*, `web_search`, `read_file`, `ask_user` |
+| `civil-engineer` | Infrastructure design | `execute_code`*, `web_search`, `read_file`, `ask_user` |
+| `mechanical-engineer` | Mechanical systems design | `execute_code`*, `web_search`, `read_file`, `ask_user` |
+| `marketer` | Marketing and strategy | `web_search`, `read_file`, `ask_user` |
+| `manager` | Team coordination | `read_file`, `ask_user` |
 | `ceo` | **Special** - See below | All management tools |
+
+*\* Note: Tools marked with asterisk are planned but implementation may be missing or partial.*
 
 ---
 
@@ -675,7 +682,7 @@ Example error:
 ERROR: Invalid configuration in ~/.ai-office/positions/coder.yaml
 
 Field: tools.allowed[3]
-Expected: one of [read_file, write_file, execute_code, web_search, web_browse, generate_image, generate_video, ask_user, ask_worker]
+Expected: one of [read_file, write_file, execute_code, execute_command, web_search, web_browse, generate_image, generate_video, ask_user, ask_worker]
 Received: "run_code"
 Did you mean: "execute_code"?
 ```

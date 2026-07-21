@@ -209,7 +209,6 @@ describe('WorkerInstance', () => {
     expect(spy).not.toHaveBeenCalled();
   });
 
-
   it('should handle Direct Message immediately bypassing the queue', async () => {
     await worker.initialize();
 

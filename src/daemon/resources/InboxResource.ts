@@ -67,6 +67,29 @@ export class InboxResource {
       }
     });
 
+    /**
+     * @openapi
+     * /inbox/dismiss:
+     *   post:
+     *     summary: Dismiss an inbox item
+     */
+    router.post('/dismiss', async (req: Request, res: Response) => {
+      const { messageId } = req.body;
+
+      if (!messageId) {
+        return res.status(400).json({ error: 'messageId is required' });
+      }
+
+      try {
+        await this.office.dismissInboxItem(messageId);
+        return res.status(204).send();
+      } catch (error) {
+        return res.status(400).json({
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+    });
+
     return router;
   }
 }

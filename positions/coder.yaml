@@ -35,7 +35,9 @@ tools:
   allowed:
     - read_file
     - write_file
+    - list_files
     - execute_code
+    - execute_command
     - ask_user
     - ask_worker
 
@@ -44,3 +46,7 @@ tools:
     allowed_executables: [python, node, npm, gcc, make]
     timeout: 300000
     sandbox: true
+
+  execute_command:
+    allowed_commands: [ls, git, dir, npm, node]
+    timeout: 300000

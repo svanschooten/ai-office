@@ -11,9 +11,17 @@ export function registerWorkerCommands(program: Command, client: DaemonClient) {
     .action(async () => {
       try {
         await client.getStatus();
-        console.log(chalk.yellow('Detailed worker list not fully implemented in client yet. Check "ai-office status" for counts.'));
+        console.log(
+          chalk.yellow(
+            'Detailed worker list not fully implemented in client yet. Check "ai-office status" for counts.'
+          )
+        );
       } catch (error) {
-        console.error(chalk.red(`Error: ${error instanceof Error ? error.message : String(error)}`));
+        console.error(
+          chalk.red(
+            `Error: ${error instanceof Error ? error.message : String(error)}`
+          )
+        );
         process.exit(1);
       }
     });
