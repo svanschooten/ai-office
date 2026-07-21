@@ -29,7 +29,10 @@ export const createExecuteCommandTool = (
       stderr: z.string(),
       exitCode: z.number().nullable(),
     }),
-    execute: async ({ command, args = [] }: z.infer<typeof inputSchema>) => {
+    execute: async ({
+      command,
+      args = [],
+    }: z.infer<typeof inputSchema>) => {
       // Check if the base command is in the allowlist
       if (!allowedCommands.includes(command)) {
         return {
@@ -39,7 +42,11 @@ export const createExecuteCommandTool = (
         };
       }
 
-      return new Promise(resolve => {
+      return new Promise<{
+        stdout: string;
+        stderr: string;
+        exitCode: number | null;
+      }>(resolve => {
         const child = spawn(command, args, {
           shell: false,
           cwd: defaultCwd || process.cwd(),

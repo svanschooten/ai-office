@@ -18,7 +18,7 @@ function cleanHtml(html: string): string {
  */
 function extractTitle(html: string): string {
   const match = html.match(/<title>(.*?)<\/title>/i);
-  return match ? match[1].trim() : '';
+  return match && match[1] ? match[1].trim() : '';
 }
 
 /**
@@ -65,13 +65,14 @@ export function createWebSearchTool() {
           /<p class="result__snippet">([\s\S]*?)<\/p>/
         );
 
-        if (titleMatch) {
+        if (titleMatch && titleMatch[1] && titleMatch[2]) {
           results.push({
             url: titleMatch[1],
             title: titleMatch[2].replace(/<[^>]+>/g, '').trim(),
-            description: snippetMatch
-              ? snippetMatch[1].replace(/<[^>]+>/g, '').trim()
-              : '',
+            description:
+              snippetMatch && snippetMatch[1]
+                ? snippetMatch[1].replace(/<[^>]+>/g, '').trim()
+                : '',
           });
         }
       }
