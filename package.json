@@ -58,14 +58,14 @@
     "@types/node": "^26.1.1",
     "@types/swagger-jsdoc": "^6.0.4",
     "@typescript-eslint/eslint-plugin": "^8.65.0",
-    "@typescript-eslint/parser": "^8.59.4",
+    "@typescript-eslint/parser": "^8.65.0",
     "@vitest/coverage-v8": "^4.1.10",
     "eslint": "^10.4.1",
     "prettier": "^3.9.5",
     "swagger-jsdoc": "^6.3.0",
     "tsx": "^4.15.7",
     "typescript": "^6.0.3",
-    "typescript-eslint": "^8.63.0",
+    "typescript-eslint": "^8.65.0",
     "vitest": "^4.1.7"
   },
   "engines": {
