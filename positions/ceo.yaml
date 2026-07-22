@@ -7,7 +7,7 @@ icon: "👔"
 
 # User-configurable
 backend: ollama-local
-model: ollama/qwen3-coder:480b-cloud
+model: ollama/gemma4:cloud
 user_prompt_extension: |
   You have a particular focus on security and code quality.
   You prefer to over-communicate rather than under-communicate.
