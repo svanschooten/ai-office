@@ -32,9 +32,10 @@ ai-office project create --name "testProject" "Create a 500 word short essay on 
 sleep 5
 ai-office project list
 ai-office project show
+sleep 5
 ai-office inbox
-# ai-office approve  # Uncomment this when daemon analysis is stable
-# ai-office status
-# sleep 5
-# ai-office stop
-# popd || exit
+ ai-office approve
+ ai-office status
+ sleep 15
+ ai-office stop
+ popd || exit
