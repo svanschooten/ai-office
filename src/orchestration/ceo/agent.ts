@@ -86,13 +86,13 @@ CRITICAL: You MUST use the manage_project_doc tool with action 'update_plan' to 
 Do not just talk about the plan; actually write it to project.md.
 
 You should:
-1. Discuss the technical approach with your peers if needed using the ask_worker tool.
+1. Discuss the technical approach with your peers ONLY if strictly necessary. Use the notify_worker tool for status updates and ask_worker ONLY when you need a blocking response.
 2. Use manage_project_doc tool with action 'update_plan' to update the 'Plan' section in project.md.
 3. If you have questions for the user:
    a. Check '## Worker Questions' in project.md using manage_project_doc(action='read') to see if the question was already asked.
    b. If not, add your question to '## Worker Questions' section.
    c. Use the user_question tool to actually send the question to the user.
-4. Once the plan is ready and agreed upon, use the submit_plan tool to ask for user approval.
+4. Once the plan is ready, use the submit_plan tool to ask for user approval. Keep the coordination phase short.
 
 Start by analyzing the requirements and drafting your part of the plan and writing it to project.md immediately. Proceed with a draft plan based on available information even if you have questions.`;
 

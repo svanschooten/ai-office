@@ -416,10 +416,11 @@ ${content}
 CRITICAL: You MUST now proceed with execution of your assigned tasks.
 1. Read project.md to find your assigned tasks in the 'Plan' section.
 2. Start working on your first task immediately using your available tools (write_file, read_file, etc.).
-3. Update the 'TODO' section in project.md as you make progress.
+3. Update the 'TODO' section in project.md as you make progress. You MUST mark tasks as completed using [x].
 4. Do NOT just acknowledge this message; you MUST show progress in this turn by performing actual work.
+5. Use the notify_worker tool to inform your peers of your progress instead of asking for permission.
 
-Keep working until your part of the project is complete.`,
+Keep working until all tasks assigned to you in project.md are complete and marked with [x].`,
         createdAt: new Date().toISOString(),
       });
     }
@@ -477,7 +478,7 @@ Keep working until your part of the project is complete.`,
       const content = fs.readFileSync(projectMdPath, 'utf8');
 
       // Find TODO section
-      const todoMatch = content.match(/## TODO\n([\s\S]*)$/);
+      const todoMatch = content.match(/## TODO\r?\n([\s\S]*)$/);
       if (!todoMatch) {
         return;
       }
@@ -488,8 +489,10 @@ Keep working until your part of the project is complete.`,
       }
 
       // Check if there are any unfinished tasks
-      const hasUnfinishedTasks = todoContent.includes('- [ ]');
-      const hasFinishedTasks = todoContent.includes('- [x]');
+      const lines = todoContent.split(/\r?\n/);
+      const tasks = lines.filter((line) => line.trim().startsWith('- ['));
+      const hasUnfinishedTasks = tasks.some((task) => task.includes('[ ]'));
+      const hasFinishedTasks = tasks.some((task) => task.includes('[x]'));
 
       // If all tasks are finished (and there was at least one task)
       if (!hasUnfinishedTasks && hasFinishedTasks) {

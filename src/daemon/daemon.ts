@@ -46,6 +46,11 @@ export class Daemon implements DaemonInterface {
     const configPath = path.join(configDir, 'config.yaml');
     const globalConfig = loadGlobalConfig(configPath);
 
+    // Configure logger with settings from global config
+    if (globalConfig.logging) {
+      Logger.configure(globalConfig.logging);
+    }
+
     this.messageBus = new DefaultMessageBus();
     this.office = new Office(this.projectRoot);
     this.office.setMessageBus(this.messageBus);

@@ -152,25 +152,41 @@ export const createProjectDocTool = (projectMdPath: string) => {
       }
 
       if (action === 'update_plan') {
-        fileContent = fileContent.replace(
-          /## Plan\n([\s\S]*?)(\n## TODO|$)/,
-          `## Plan\n${content}\n\n## TODO`
-        );
+        if (fileContent.includes('## Plan')) {
+          fileContent = fileContent.replace(
+            /## Plan\r?\n([\s\S]*?)(\r?\n## TODO|$)/,
+            `## Plan\n${content}\n\n## TODO`
+          );
+        } else {
+          fileContent += `\n\n## Plan\n${content}`;
+        }
       } else if (action === 'update_todo') {
-        fileContent = fileContent.replace(
-          /## TODO\n([\s\S]*)$/,
-          `## TODO\n${content}`
-        );
+        if (fileContent.includes('## TODO')) {
+          fileContent = fileContent.replace(
+            /## TODO\r?\n([\s\S]*)$/,
+            `## TODO\n${content}`
+          );
+        } else {
+          fileContent += `\n\n## TODO\n${content}`;
+        }
       } else if (action === 'update_questions') {
-        fileContent = fileContent.replace(
-          /## Worker Questions\n([\s\S]*?)(\n## Answers|$)/,
-          `## Worker Questions\n${content}\n\n## Answers`
-        );
+        if (fileContent.includes('## Worker Questions')) {
+          fileContent = fileContent.replace(
+            /## Worker Questions\r?\n([\s\S]*?)(\r?\n## Answers|$)/,
+            `## Worker Questions\n${content}\n\n## Answers`
+          );
+        } else {
+          fileContent += `\n\n## Worker Questions\n${content}`;
+        }
       } else if (action === 'update_answers') {
-        fileContent = fileContent.replace(
-          /## Answers \(Fill in here\)\n([\s\S]*?)(\n## Team Proposal|$)/,
-          `## Answers (Fill in here)\n${content}\n\n## Team Proposal`
-        );
+        if (fileContent.includes('## Answers (Fill in here)')) {
+          fileContent = fileContent.replace(
+            /## Answers \(Fill in here\)\r?\n([\s\S]*?)(\r?\n## Team Proposal|$)/,
+            `## Answers (Fill in here)\n${content}\n\n## Team Proposal`
+          );
+        } else {
+          fileContent += `\n\n## Answers (Fill in here)\n${content}`;
+        }
       }
 
       fs.writeFileSync(projectMdPath, fileContent);

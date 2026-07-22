@@ -29,13 +29,17 @@ sleep 5
 ai-office status
 ai-office inbox
 ai-office project create --name "testProject" "Create a 500 word short essay on the current status of AI agentic software development in Java specifically"
-sleep 5
+sleep 15
 ai-office project list
 ai-office project show
-sleep 5
+ai-office approve
+sleep 15
 ai-office inbox
- ai-office approve
- ai-office status
- sleep 15
- ai-office stop
- popd || exit
+ai-office project show
+ai-office approve
+sleep 15
+ai-office project show
+#echo "Sleeping for a minute, cancel if you don't want to stop the server..."
+#sleep 60
+#ai-office stop
+popd || exit

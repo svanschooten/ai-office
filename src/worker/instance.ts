@@ -23,6 +23,7 @@ import {
   Address,
   Message,
   InboxMessage,
+  MessageIntent,
 } from '../shared/message-bus';
 import * as path from 'path';
 import { BaseAgent } from '../shared/base-agent';
@@ -121,42 +122,113 @@ export class WorkerInstance extends BaseAgent {
       'project.md'
     );
 
+    const rawTools = {
+      read_file: createReadFileTool(this.config.root_directory),
+      write_file: createWriteFileTool(this.config.root_directory),
+      list_files: createListFilesTool(this.config.root_directory),
+      search_wiki: createSearchWikiTool(this.config.root_directory),
+      web_search: createWebSearchTool(),
+      web_browse: createWebBrowseTool(),
+      execute_code: createExecuteCodeTool(
+        ['path', 'util', 'os', 'crypto'],
+        this.position.tools?.execute_code?.timeout
+      ),
+      execute_command: createExecuteCommandTool(
+        this.position.tools?.execute_command?.allowed_commands,
+        this.position.tools?.execute_command?.timeout,
+        this.config.root_directory
+      ),
+      manage_project_doc: createProjectDocTool(projectMdPath),
+      ask_worker: this.createAskWorkerTool(),
+      notify_worker: this.createNotifyWorkerTool(),
+      respond: this.createRespondTool(),
+      submit_plan: this.createSubmitPlanTool(),
+      user_question: this.createUserQuestionTool(),
+    };
+
+    // Wrap tools with logging
+    const wrappedTools: Record<string, any> = {};
+    for (const [toolId, tool] of Object.entries(rawTools)) {
+      const originalExecute = (tool as any).execute;
+      wrappedTools[toolId] = {
+        ...tool,
+        execute: async (args: any, context: any) => {
+          Logger.info(`Worker ${this.config.name} is using tool: ${toolId}`, {
+            args,
+          });
+          try {
+            if (!originalExecute) {
+              throw new Error(`Tool ${toolId} has no execute function`);
+            }
+            const result = await originalExecute(args, context);
+            Logger.debug(
+              `Worker ${this.config.name} tool ${toolId} completed successfully`
+            );
+            return result;
+          } catch (error: any) {
+            const errorDetails: any = {
+              message: error instanceof Error ? error.message : String(error),
+              name: error instanceof Error ? error.name : 'Error',
+            };
+
+            if (error instanceof Error && error.stack) {
+              errorDetails.stack = error.stack;
+            }
+
+            // Capture any other properties
+            if (error && typeof error === 'object') {
+              for (const key of Object.getOwnPropertyNames(error)) {
+                if (!['message', 'stack', 'name'].includes(key)) {
+                  const value = error[key];
+                  if (value instanceof Error) {
+                    errorDetails[key] = {
+                      message: value.message,
+                      name: value.name,
+                      stack: value.stack,
+                    };
+                  } else {
+                    errorDetails[key] = value;
+                  }
+                }
+              }
+            }
+
+            Logger.error(`Worker ${this.config.name} tool ${toolId} failed`, {
+              error: errorDetails,
+            });
+            throw error;
+          }
+        },
+      };
+    }
+
+    const baseInstructions = renderTemplate(this.position.system_prompt, {
+      ...this.config.variables,
+      name: this.config.name,
+      id: this.config.id,
+      team: this.config.team,
+      project: this.config.current_project,
+    });
+
+    const extraInstructions = `
+CRITICAL COMMUNICATION GUIDELINES:
+- Minimize direct communication with other workers.
+- Use 'notify_worker' ONLY for essential status updates (e.g., when you complete a task others depend on).
+- Do NOT send "thank you", "okay", "received", or "confirmed" messages.
+- Do NOT ask for permission to start a task that is already in the approved plan.
+- Rely on project.md (Plan and TODO sections) to track team progress.
+- If you receive a notification via 'notify_worker', do NOT respond unless you have a critical technical question.
+`;
+
     this.setupMastraAgent({
       id: this.config.id,
       name: this.config.name,
-      instructions: renderTemplate(this.position.system_prompt, {
-        ...this.config.variables,
-        name: this.config.name,
-        id: this.config.id,
-        team: this.config.team,
-        project: this.config.current_project,
-      }),
+      instructions: baseInstructions + extraInstructions,
       model: {
         backend: this.config.backend,
         id: this.config.model,
       },
-      tools: {
-        read_file: createReadFileTool(this.config.root_directory),
-        write_file: createWriteFileTool(this.config.root_directory),
-        list_files: createListFilesTool(this.config.root_directory),
-        search_wiki: createSearchWikiTool(this.config.root_directory),
-        web_search: createWebSearchTool(),
-        web_browse: createWebBrowseTool(),
-        execute_code: createExecuteCodeTool(
-          ['path', 'util', 'os', 'crypto'],
-          this.position.tools?.execute_code?.timeout
-        ),
-        execute_command: createExecuteCommandTool(
-          this.position.tools?.execute_command?.allowed_commands,
-          this.position.tools?.execute_command?.timeout,
-          this.config.root_directory
-        ),
-        manage_project_doc: createProjectDocTool(projectMdPath),
-        ask_worker: this.createAskWorkerTool(),
-        respond: this.createRespondTool(),
-        submit_plan: this.createSubmitPlanTool(),
-        user_question: this.createUserQuestionTool(),
-      },
+      tools: wrappedTools,
     });
 
     /**
@@ -390,11 +462,15 @@ export class WorkerInstance extends BaseAgent {
      * Handle Direct Messages (peer-to-peer) immediately to avoid deadlocks
      * during collaborative phases like planning.
      */
-    if (message.intent === 'request' && message.subject === 'Direct Message') {
+    if (
+      (message.intent === 'request' || message.intent === 'inform') &&
+      message.subject === 'Direct Message'
+    ) {
       await this.handlePeerMessage({
         id: message.id,
         type: AgentMessageType.PEER_MESSAGE,
         sender: message.from,
+        intent: message.intent,
         payload: {
           text: message.markdown,
           requestId: message.id,
@@ -444,19 +520,24 @@ export class WorkerInstance extends BaseAgent {
    * Handle message from another worker
    */
   private async handlePeerMessage(message: AgentMessage): Promise<void> {
-    const { text, requestId } = message.payload;
+    const payload = message.payload;
+    const text =
+      payload.text ||
+      payload.markdown ||
+      (typeof payload === 'string' ? payload : '');
+    const requestId = payload.requestId || (payload.id !== message.id ? payload.id : undefined) || message.id;
 
     Logger.info(
       `Worker ${this.config.name} received message from ${message.sender}`,
       {
         requestId,
-        text,
+        text: text.length > 100 ? text.substring(0, 100) + '...' : text,
       }
     );
 
     try {
       const history = await this.getHistory();
-      const prompt = `Message from ${message.sender}: ${text}\n\nPlease provide a response to this message.`;
+      const prompt = `Message ID: ${message.id}\nFrom: ${message.sender}\nMessage: ${text}\n\nPlease provide a response to this message using the 'respond' tool with the Message ID provided above if you need to reply.`;
 
       let response;
       let retries = 3;
@@ -508,7 +589,9 @@ export class WorkerInstance extends BaseAgent {
       );
       await this.db.addConversationMessage('assistant', response.text);
 
-      if (requestId) {
+      const intent = message.intent || (payload.intent as MessageIntent);
+
+      if (requestId && intent === 'request') {
         await this.messageBus.publish({
           id: `msg-${Date.now()}-${Math.random().toString(36).substring(2, 5)}`,
           from: `worker:${this.config.id}` as Address,
@@ -537,7 +620,8 @@ export class WorkerInstance extends BaseAgent {
   private createAskWorkerTool() {
     return createTool({
       id: 'ask_worker',
-      description: 'Ask another worker a question or give them a task',
+      description:
+        'Ask another worker a technical question and WAIT for a response. Use this ONLY when you are blocked and cannot proceed without the answer.',
       inputSchema: z.object({
         workerId: z.string().describe('ID of the worker to ask'),
         message: z.string().describe('Message or question for the worker'),
@@ -619,16 +703,56 @@ export class WorkerInstance extends BaseAgent {
   }
 
   /**
+   * Create notify_worker tool
+   */
+  private createNotifyWorkerTool() {
+    return createTool({
+      id: 'notify_worker',
+      description:
+        'Send a non-blocking status update to another worker. Use this ONLY when you complete a task or have essential info to share. Do NOT expect a response.',
+      inputSchema: z.object({
+        workerId: z.string().describe('ID of the worker to notify'),
+        message: z.string().describe('Message for the worker'),
+      }),
+      outputSchema: z.object({
+        success: z.boolean(),
+      }),
+      execute: async ({ workerId, message: text }) => {
+        const toAddress =
+          workerId === 'ceo'
+            ? 'ceo'
+            : workerId.startsWith('worker:')
+              ? (workerId as Address)
+              : (`worker:${workerId}` as Address);
+
+        await this.messageBus.publish({
+          id: `msg-${Date.now()}-${Math.random().toString(36).substring(2, 5)}`,
+          from: `worker:${this.config.id}` as Address,
+          to: toAddress,
+          intent: 'inform',
+          subject: 'Direct Message',
+          markdown: text,
+          createdAt: new Date().toISOString(),
+        });
+
+        return { success: true };
+      },
+    });
+  }
+
+  /**
    * Create respond tool
    */
   private createRespondTool() {
     return createTool({
       id: 'respond',
-      description: 'Respond to a message in your inbox',
+      description: 'Respond to a specific message from your inbox.',
       inputSchema: z.object({
         messageId: z
           .string()
-          .describe('ID of the message you are responding to'),
+          .describe(
+            'The ID of the message you are responding to (e.g., msg-123...). Do NOT use a worker ID.'
+          ),
         response: z.string().describe('Your response message'),
       }),
       outputSchema: z.object({

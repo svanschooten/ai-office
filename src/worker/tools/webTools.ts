@@ -22,8 +22,111 @@ function extractTitle(html: string): string {
 }
 
 /**
+ * Helper for fetch with retry and timeout
+ */
+async function fetchWithTimeout(
+  url: string,
+  options: any = {},
+  timeout = 30000
+) {
+  const controller = new AbortController();
+  const id = setTimeout(() => controller.abort(), timeout);
+
+  try {
+    const response = await fetch(url, {
+      ...options,
+      signal: controller.signal,
+    });
+    clearTimeout(id);
+    return response;
+  } catch (error: any) {
+    clearTimeout(id);
+    if (error.name === 'AbortError') {
+      const timeoutError = new Error(`Request to ${url} timed out after ${timeout}ms`);
+      timeoutError.name = 'TimeoutError';
+      (timeoutError as any).url = url;
+      throw timeoutError;
+    }
+    throw error;
+  }
+}
+
+async function fetchWithRetry(
+  url: string,
+  options: any = {},
+  retries = 3,
+  backoff = 3000
+) {
+  let lastError;
+  for (let i = 0; i < retries; i++) {
+    try {
+      const currentOptions = { ...options };
+      // Rotate User-Agent on retry if headers are present
+      if (i > 0 && currentOptions.headers && currentOptions.headers['User-Agent']) {
+        currentOptions.headers['User-Agent'] = getRandomUserAgent();
+      }
+
+      const response = await fetchWithTimeout(url, currentOptions);
+      if (response.status === 429) {
+        throw new Error('Rate limited');
+      }
+      return response;
+    } catch (error: any) {
+      lastError = error;
+      if (i < retries - 1) {
+        // Longer delay for rate limits or connection timeouts
+        const isRateLimit = error.message === 'Rate limited' || (error.status === 429);
+        const baseDelay = isRateLimit ? backoff * 3 : backoff;
+        const delay = baseDelay * Math.pow(2, i) + Math.random() * 2000;
+        await new Promise((resolve) => setTimeout(resolve, delay));
+      }
+    }
+  }
+  throw lastError;
+}
+
+const USER_AGENTS = [
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36',
+  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36',
+  'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36',
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:122.0) Gecko/20100101 Firefox/122.0',
+  'Mozilla/5.0 (X11; Ubuntu; Linux x86_64; rv:122.0) Gecko/20100101 Firefox/122.0',
+  'Mozilla/5.0 (iPhone; CPU iPhone OS 17_3 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.2 Mobile/15E148 Safari/604.1',
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36 Edg/121.0.0.0',
+];
+
+// Global semaphore for web requests to prevent rate limiting
+let activeWebRequests = 0;
+const MAX_CONCURRENT_WEB_REQUESTS = 1;
+const semaphoreQueue: Array<() => void> = [];
+
+async function acquireLock() {
+  if (activeWebRequests < MAX_CONCURRENT_WEB_REQUESTS) {
+    activeWebRequests++;
+    return;
+  }
+  return new Promise<void>((resolve) => {
+    semaphoreQueue.push(resolve);
+  });
+}
+
+function releaseLock() {
+  activeWebRequests--;
+  const next = semaphoreQueue.shift();
+  if (next) {
+    activeWebRequests++;
+    next();
+  }
+}
+
+function getRandomUserAgent() {
+  return USER_AGENTS[Math.floor(Math.random() * USER_AGENTS.length)];
+}
+
+/**
  * Web Search Tool
- * Uses DuckDuckGo HTML interface to search without an API key
+ * Uses DuckDuckGo HTML/Lite interface to search without an API key
  */
 export function createWebSearchTool() {
   return createTool({
@@ -33,51 +136,133 @@ export function createWebSearchTool() {
       query: z.string().describe('The search query'),
     }),
     execute: async ({ query }) => {
-      const url = `https://duckduckgo.com/html/?q=${encodeURIComponent(query)}`;
-      const response = await fetch(url, {
-        headers: {
-          'User-Agent':
-            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36',
-        },
-      });
+      // Add a small random initial delay to de-synchronize multiple workers
+      // and then acquire the global lock
+      await new Promise((resolve) =>
+        setTimeout(resolve, Math.random() * 2000)
+      );
 
-      if (!response.ok) {
-        throw new Error(`Search failed: ${response.statusText}`);
-      }
+      await acquireLock();
 
-      const html = await response.text();
-      const results: Array<{
-        title: string;
-        url: string;
-        description: string;
-      }> = [];
+      try {
+        // Try HTML interface first, then Lite, then Bing as fallback
+        const endpoints = [
+          `https://duckduckgo.com/html/?q=${encodeURIComponent(query)}`,
+          `https://duckduckgo.com/lite/?q=${encodeURIComponent(query)}`,
+          `https://www.bing.com/search?q=${encodeURIComponent(query)}`,
+        ];
 
-      // Regex to find result blocks
-      // <div class="result__body">...</div>
-      const resultBlocks =
-        html.match(/<div class="result__body">([\s\S]*?)<\/div>/g) || [];
+        let lastError;
+        for (const url of endpoints) {
+          try {
+            const response = await fetchWithRetry(url, {
+              headers: {
+                'User-Agent': getRandomUserAgent(),
+                Accept:
+                  'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8',
+                'Accept-Language': 'en-US,en;q=0.5',
+              },
+            });
 
-      for (const block of resultBlocks) {
-        const titleMatch = block.match(
-          /<a class="result__a" href="(.*?)">([\s\S]*?)<\/a>/
-        );
-        const snippetMatch = block.match(
-          /<p class="result__snippet">([\s\S]*?)<\/p>/
-        );
+            if (!response.ok) {
+              continue;
+            }
 
-        if (titleMatch && titleMatch[1] && titleMatch[2]) {
-          results.push({
-            url: titleMatch[1],
-            title: titleMatch[2].replace(/<[^>]+>/g, '').trim(),
-            description:
-              snippetMatch && snippetMatch[1]
-                ? snippetMatch[1].replace(/<[^>]+>/g, '').trim()
-                : '',
-          });
+            const html = await response.text();
+            const results: Array<{
+              title: string;
+              url: string;
+              description: string;
+            }> = [];
+
+            if (url.includes('duckduckgo.com/html/')) {
+              // Regex for /html/ interface
+              const resultBlocks =
+                html.match(/<div class="result__body">([\s\S]*?)<\/div>/g) || [];
+
+              for (const block of resultBlocks) {
+                const titleMatch = block.match(
+                  /<a class="result__a" href="(.*?)">([\s\S]*?)<\/a>/
+                );
+                const snippetMatch = block.match(
+                  /<p class="result__snippet">([\s\S]*?)<\/p>/
+                );
+
+                if (titleMatch && titleMatch[1] && titleMatch[2]) {
+                  results.push({
+                    url: titleMatch[1],
+                    title: titleMatch[2].replace(/<[^>]+>/g, '').trim(),
+                    description:
+                      snippetMatch && snippetMatch[1]
+                        ? snippetMatch[1].replace(/<[^>]+>/g, '').trim()
+                        : '',
+                  });
+                }
+              }
+            } else if (url.includes('duckduckgo.com/lite/')) {
+              // Regex for /lite/ interface
+              const resultLinks =
+                html.match(/<a class="result-link" href="(.*?)">([\s\S]*?)<\/a>/g) || [];
+              const snippets =
+                html.match(/<td class="result-snippet">([\s\S]*?)<\/td>/g) || [];
+
+              for (let i = 0; i < resultLinks.length; i++) {
+                const link = resultLinks[i];
+                if (!link) continue;
+                const linkMatch = link.match(
+                  /<a class="result-link" href="(.*?)">([\s\S]*?)<\/a>/
+                );
+                const snippetHtml = snippets[i];
+                const snippet = snippetHtml
+                  ? snippetHtml
+                      .replace(/<td class="result-snippet">/, '')
+                      .replace(/<\/td>/, '')
+                      .replace(/<[^>]+>/g, '')
+                      .trim()
+                  : '';
+
+                if (linkMatch && linkMatch[1] && linkMatch[2]) {
+                  results.push({
+                    url: linkMatch[1],
+                    title: linkMatch[2].replace(/<[^>]+>/g, '').trim(),
+                    description: snippet,
+                  });
+                }
+              }
+            } else if (url.includes('bing.com')) {
+              // Regex for Bing
+              const resultBlocks = html.match(/<li class="b_algo">([\s\S]*?)<\/li>/g) || [];
+              for (const block of resultBlocks) {
+                const linkMatch = block.match(/<h2><a href="(.*?)"/);
+                const titleMatch = block.match(/<h2><a .*?>([\s\S]*?)<\/a><\/h2>/);
+                const snippetMatch = block.match(/<p>([\s\S]*?)<\/p>/);
+
+                if (linkMatch && linkMatch[1] && titleMatch && titleMatch[1]) {
+                  const snippet = snippetMatch && snippetMatch[1] ? snippetMatch[1].replace(/<[^>]+>/g, '').trim() : '';
+                  results.push({
+                    url: linkMatch[1],
+                    title: titleMatch[1].replace(/<[^>]+>/g, '').trim(),
+                    description: snippet,
+                  });
+                }
+              }
+            }
+
+            if (results.length > 0) {
+              return results;
+            }
+          } catch (error: any) {
+            lastError = error;
+            if (error && typeof error === 'object') {
+              error.url = url;
+            }
+          }
         }
-      }
 
-      return results;
+        throw lastError || new Error('Search returned no results or failed');
+      } finally {
+        releaseLock();
+      }
     },
   });
 }
@@ -94,24 +279,33 @@ export function createWebBrowseTool() {
       url: z.string().url().describe('The URL to browse'),
     }),
     execute: async ({ url }) => {
-      const response = await fetch(url, {
-        headers: {
-          'User-Agent':
-            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36',
-        },
-      });
+      await acquireLock();
+      try {
+        const response = await fetchWithRetry(url, {
+          headers: {
+            'User-Agent': getRandomUserAgent(),
+            Accept:
+              'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8',
+          },
+        });
 
-      if (!response.ok) {
-        throw new Error(`Failed to browse ${url}: ${response.statusText}`);
+        if (!response.ok) {
+          const error = new Error(`Failed to browse ${url}: ${response.status} ${response.statusText}`);
+          (error as any).status = response.status;
+          (error as any).url = url;
+          throw error;
+        }
+
+        const html = await response.text();
+
+        return {
+          title: extractTitle(html),
+          content: cleanHtml(html),
+          url: url,
+        };
+      } finally {
+        releaseLock();
       }
-
-      const html = await response.text();
-
-      return {
-        title: extractTitle(html),
-        content: cleanHtml(html),
-        url: url,
-      };
     },
   });
 }

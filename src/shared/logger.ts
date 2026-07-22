@@ -139,6 +139,31 @@ export class Logger {
     this.log('error', message, context, false);
   }
 
+  private static formatContext(context?: Record<string, unknown>): string {
+    if (!context) {
+      return '';
+    }
+
+    try {
+      return (
+        ' ' +
+        JSON.stringify(context, (_key, value) => {
+          if (value instanceof Error) {
+            return {
+              name: value.name,
+              message: value.message,
+              stack: value.stack,
+              ...(value as any),
+            };
+          }
+          return value;
+        })
+      );
+    } catch (e) {
+      return ` [Serialization error: ${String(e)}]`;
+    }
+  }
+
   /**
    * Internal logging implementation
    * @param level Log level
@@ -159,16 +184,22 @@ export class Logger {
     const timestamp = new Date().toISOString();
 
     if (this.format === 'json') {
-      return console.log(
-        JSON.stringify({
-          timestamp,
-          level,
-          message,
-          ...context,
-        })
-      );
+      const logObj: any = {
+        timestamp,
+        level,
+        message,
+      };
+
+      if (context) {
+        // Deep copy/transform for JSON format too
+        const processedContext = JSON.parse(this.formatContext(context).trim());
+        Object.assign(logObj, processedContext);
+      }
+
+      return console.log(JSON.stringify(logObj));
     }
-    const contextStr = context ? ` ${JSON.stringify(context)}` : '';
+
+    const contextStr = this.formatContext(context);
     if (useLevelColor) {
       const colorize = this.getColorizer(level);
       return console.log(
