@@ -101,10 +101,16 @@ let activeWebRequests = 0;
 const MAX_CONCURRENT_WEB_REQUESTS = 1;
 const semaphoreQueue: Array<() => void> = [];
 
-async function acquireLock() {
+async function acquireLock(label?: string) {
   if (activeWebRequests < MAX_CONCURRENT_WEB_REQUESTS) {
     activeWebRequests++;
+    if (label) {
+      console.log(`[DEBUG] Web lock acquired immediately by ${label}`);
+    }
     return;
+  }
+  if (label) {
+    console.log(`[DEBUG] Web lock queued for ${label}`);
   }
   return new Promise<void>((resolve) => {
     semaphoreQueue.push(resolve);
@@ -142,14 +148,15 @@ export function createWebSearchTool() {
         setTimeout(resolve, Math.random() * 2000)
       );
 
-      await acquireLock();
+      await acquireLock(`search:${query.substring(0, 20)}`);
 
       try {
-        // Try HTML interface first, then Lite, then Bing as fallback
+        // Try HTML interface first, then Lite, then Bing, then Google as fallback
         const endpoints = [
           `https://duckduckgo.com/html/?q=${encodeURIComponent(query)}`,
           `https://duckduckgo.com/lite/?q=${encodeURIComponent(query)}`,
           `https://www.bing.com/search?q=${encodeURIComponent(query)}`,
+          `https://www.google.com/search?q=${encodeURIComponent(query)}&gbv=1`,
         ];
 
         let lastError;
@@ -246,6 +253,19 @@ export function createWebSearchTool() {
                   });
                 }
               }
+            } else if (url.includes('google.com')) {
+              // Simple regex for Google NoJS
+              const links = html.match(/<a href="\/url\?q=(.*?)&amp;.*?">([\s\S]*?)<\/a>/g) || [];
+              for (const link of links) {
+                const m = link.match(/<a href="\/url\?q=(.*?)&amp;.*?">([\s\S]*?)<\/a>/);
+                if (m && m[1] && m[2] && !m[1].includes('google.com/')) {
+                  results.push({
+                    url: decodeURIComponent(m[1]),
+                    title: m[2].replace(/<[^>]+>/g, '').trim(),
+                    description: '',
+                  });
+                }
+              }
             }
 
             if (results.length > 0) {
@@ -279,7 +299,7 @@ export function createWebBrowseTool() {
       url: z.string().url().describe('The URL to browse'),
     }),
     execute: async ({ url }) => {
-      await acquireLock();
+      await acquireLock(`browse:${url.substring(0, 30)}`);
       try {
         const response = await fetchWithRetry(url, {
           headers: {

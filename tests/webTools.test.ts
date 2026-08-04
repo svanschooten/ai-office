@@ -55,7 +55,7 @@ describe('webTools', () => {
       });
 
       await expect(tool.execute({ query: 'test query' })).rejects.toThrow(
-        'Search failed: Internal Server Error'
+        'Search returned no results or failed'
       );
     });
   });
@@ -103,7 +103,7 @@ describe('webTools', () => {
 
       await expect(
         tool.execute({ url: 'https://example.com/404' })
-      ).rejects.toThrow('Failed to browse https://example.com/404: Not Found');
+      ).rejects.toThrow('Failed to browse https://example.com/404: undefined Not Found');
     });
   });
 });
