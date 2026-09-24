@@ -47,7 +47,7 @@
     "inquirer": "^14.0.2",
     "mustache": "^4.2.0",
     "yaml": "^2.5.0",
-    "zod": "^4.4.3"
+    "zod": "^4.6.5"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
