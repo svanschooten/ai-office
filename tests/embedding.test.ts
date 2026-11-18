@@ -27,6 +27,16 @@ describe('EmbeddingService', () => {
     expect(vector[0]).toBeCloseTo(0.1);
   });
 
+  it('should load quantized (q8) weights', async () => {
+    const { pipeline } = await import('@huggingface/transformers');
+    await EmbeddingService.getInstance().embed('hello world');
+    expect(pipeline).toHaveBeenCalledWith(
+      'feature-extraction',
+      'Xenova/all-MiniLM-L6-v2',
+      { dtype: 'q8' }
+    );
+  });
+
   it('should handle configuration from environment variables', async () => {
     // Reset singleton
     (EmbeddingService as any).instance = undefined;
