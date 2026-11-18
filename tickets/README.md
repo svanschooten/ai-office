@@ -25,7 +25,40 @@ The MVP is done when [073 · MVP acceptance](073-mvp-acceptance.md) is checked o
 | Size | **S** ≤ 2 days · **M** ≤ 1 week · **L** > 1 week |
 | Findings | IDs from the audit (see [Findings index](#findings-index)) |
 
-Every ticket has the same sections: Problem, Goal, Tasks (a checklist), Acceptance criteria and Related. Update the checklist as work progresses. When a ticket is finished, add `Status: done (<PR link>)` under its title.
+Every ticket has the same sections: Problem, Goal, Tasks (a checklist), Acceptance criteria and Related. Tick the ticket's own task checklist as the work progresses.
+
+The checkboxes in [Waves](#waves) below track which tickets have been picked up. A checked box means the ticket is claimed. Its draft or merged PR shows whether it is still in progress or done.
+
+## Workflow
+
+How to pick up and finish a ticket:
+
+1. **Create a branch** named after the ticket file, without the `.md` extension:
+
+   ```bash
+   git switch master && git pull
+   git switch -c feature/<ticket number>-<ticket name>   # e.g. feature/010-sandbox-path-guard
+   ```
+
+2. **Claim the ticket.** Check its box in this README (`- [ ]` → `- [x]`), then commit, push and open a **draft** PR:
+
+   ```bash
+   git commit -am "docs(tickets): start 010-sandbox-path-guard"
+   git push -u origin feature/010-sandbox-path-guard
+   gh pr create --draft --title "010 · Sandbox path guard for file tools" --body "Implements tickets/010-sandbox-path-guard.md"
+   ```
+
+   The checked box on the branch, together with the open draft PR, tells others the ticket is taken.
+
+3. **Do the work** in small, organised commits, one logical change each (for example: tests for the bug, the fix, docs). Tick the ticket's task checklist in the same commits as the work it describes.
+
+4. **Mark the PR ready** once CI has passed, every acceptance criterion is met and the ticket's checklist is complete:
+
+   ```bash
+   gh pr ready
+   ```
+
+Before claiming a ticket, check that the tickets under **Depends on** are merged, or that their work is far enough along that yours won't block on them.
 
 ## Waves
 
@@ -35,100 +68,84 @@ Waves are ordered by dependency and risk. Within a wave, tickets can mostly be w
 
 Establish a clean, reproducible starting point.
 
-| # | Ticket | Priority | Size |
-|---|---|---|---|
-| 001 | [Dependency refresh and vulnerability fixes](001-dependency-refresh.md) | P0 | S |
-| 002 | [Test suite stability](002-test-suite-stability.md) | P0 | S |
-| 003 | [Lint hardening and dead-code removal](003-lint-and-dead-code.md) | P1 | M |
+- [ ] 001 · [Dependency refresh and vulnerability fixes](001-dependency-refresh.md) · P0 · S
+- [ ] 002 · [Test suite stability](002-test-suite-stability.md) · P0 · S
+- [ ] 003 · [Lint hardening and dead-code removal](003-lint-and-dead-code.md) · P1 · M
 
 ### Wave 1 · Security
 
 Close the critical holes before building more on top. Several were reproduced against the current code.
 
-| # | Ticket | Priority | Size |
-|---|---|---|---|
-| 010 | [Sandbox path guard for file tools](010-sandbox-path-guard.md) | P0 | S |
-| 011 | [Enforce position tool allowlists](011-enforce-position-tool-allowlist.md) | P0 | S |
-| 012 | [Isolated execution runner](012-isolated-execution-runner.md) | P0 | L |
-| 013 | [SSRF guard for web tools](013-web-tools-ssrf-guard.md) | P1 | S |
-| 014 | [Secrets handling](014-secrets-handling.md) | P0 | S |
-| 015 | [Network lockdown](015-network-lockdown.md) | P0 | S |
+- [ ] 010 · [Sandbox path guard for file tools](010-sandbox-path-guard.md) · P0 · S
+- [ ] 011 · [Enforce position tool allowlists](011-enforce-position-tool-allowlist.md) · P0 · S
+- [ ] 012 · [Isolated execution runner](012-isolated-execution-runner.md) · P0 · L
+- [ ] 013 · [SSRF guard for web tools](013-web-tools-ssrf-guard.md) · P1 · S
+- [ ] 014 · [Secrets handling](014-secrets-handling.md) · P0 · S
+- [ ] 015 · [Network lockdown](015-network-lockdown.md) · P0 · S
 
 ### Wave 2 · Foundation
 
 Restructure the core so the runtime and API are built once, on solid ground.
 
-| # | Ticket | Priority | Size |
-|---|---|---|---|
-| 020 | [Composition root and typed configuration](020-composition-root-and-config.md) | P0 | M |
-| 021 | [Single office database with migrations](021-single-office-database.md) | P0 | L |
-| 022 | [Event log as the system backbone](022-event-log.md) | P0 | M |
-| 023 | [Unified message model and store](023-unified-message-model-and-store.md) | P0 | M |
-| 024 | [Backend service consolidation](024-backend-service.md) | P1 | M |
-| 025 | [Explicit lifecycle state machines](025-lifecycle-state-machines.md) | P0 | M |
-| 026 | [Project document module](026-project-document-module.md) | P1 | M |
+- [ ] 020 · [Composition root and typed configuration](020-composition-root-and-config.md) · P0 · M
+- [ ] 021 · [Single office database with migrations](021-single-office-database.md) · P0 · L
+- [ ] 022 · [Event log as the system backbone](022-event-log.md) · P0 · M
+- [ ] 023 · [Unified message model and store](023-unified-message-model-and-store.md) · P0 · M
+- [ ] 024 · [Backend service consolidation](024-backend-service.md) · P1 · M
+- [ ] 025 · [Explicit lifecycle state machines](025-lifecycle-state-machines.md) · P0 · M
+- [ ] 026 · [Project document module](026-project-document-module.md) · P1 · M
 
 ### Wave 3 · Worker cycles
 
 The turn-based runtime: safe, managed and controlled worker cycles.
 
-| # | Ticket | Priority | Size |
-|---|---|---|---|
-| 030 | [Turn runner and message leasing](030-turn-runner-and-message-leasing.md) | P0 | L |
-| 031 | [Scheduler and backend limiter](031-scheduler-and-backend-limiter.md) | P0 | L |
-| 032 | [Usage tracking and budgets](032-usage-tracking-and-budgets.md) | P0 | M |
-| 033 | [Interrupts and control messages](033-interrupts-and-control-messages.md) | P1 | M |
-| 034 | [Asynchronous worker communication](034-async-worker-communication.md) | P0 | M |
-| 035 | [Context and history management](035-context-and-history-management.md) | P1 | M |
-| 036 | [LLM error handling and retries](036-llm-error-handling.md) | P1 | S |
+- [ ] 030 · [Turn runner and message leasing](030-turn-runner-and-message-leasing.md) · P0 · L
+- [ ] 031 · [Scheduler and backend limiter](031-scheduler-and-backend-limiter.md) · P0 · L
+- [ ] 032 · [Usage tracking and budgets](032-usage-tracking-and-budgets.md) · P0 · M
+- [ ] 033 · [Interrupts and control messages](033-interrupts-and-control-messages.md) · P1 · M
+- [ ] 034 · [Asynchronous worker communication](034-async-worker-communication.md) · P0 · M
+- [ ] 035 · [Context and history management](035-context-and-history-management.md) · P1 · M
+- [ ] 036 · [LLM error handling and retries](036-llm-error-handling.md) · P1 · S
 
 ### Wave 4 · Teams and projects
 
 Project managers, the task board, templates and a reliable project lifecycle.
 
-| # | Ticket | Priority | Size |
-|---|---|---|---|
-| 040 | [Project manager role](040-project-manager-role.md) | P0 | M |
-| 041 | [Task board and completion detection](041-task-board-and-completion.md) | P0 | M |
-| 042 | [Template registry and hot reload](042-template-registry-and-hot-reload.md) | P1 | M |
-| 043 | [Team approval with template overrides](043-team-approval-overrides.md) | P1 | M |
-| 044 | [Project lifecycle persistence and recovery](044-project-lifecycle-persistence.md) | P0 | M |
-| 045 | [Message templates](045-message-templates.md) | P2 | S |
-| 046 | [Project wiki indexing](046-project-wiki-indexing.md) | P1 | M |
+- [ ] 040 · [Project manager role](040-project-manager-role.md) · P0 · M
+- [ ] 041 · [Task board and completion detection](041-task-board-and-completion.md) · P0 · M
+- [ ] 042 · [Template registry and hot reload](042-template-registry-and-hot-reload.md) · P1 · M
+- [ ] 043 · [Team approval with template overrides](043-team-approval-overrides.md) · P1 · M
+- [ ] 044 · [Project lifecycle persistence and recovery](044-project-lifecycle-persistence.md) · P0 · M
+- [ ] 045 · [Message templates](045-message-templates.md) · P2 · S
+- [ ] 046 · [Project wiki indexing](046-project-wiki-indexing.md) · P1 · M
 
 ### Wave 5 · API
 
 A secure, versioned API that any frontend can use: HTTPS, SSE and WebSocket.
 
-| # | Ticket | Priority | Size |
-|---|---|---|---|
-| 050 | [API v1 contract](050-api-v1-contract.md) | P0 | L |
-| 051 | [Authentication: tokens, sessions and stream tickets](051-authentication.md) | P0 | M |
-| 052 | [Authorization scopes and audit](052-authorization-and-audit.md) | P0 | S |
-| 053 | [HTTPS and remote mode](053-https-and-remote-mode.md) | P0 | M |
-| 054 | [Event stream (SSE and WebSocket)](054-event-stream.md) | P0 | M |
+- [ ] 050 · [API v1 contract](050-api-v1-contract.md) · P0 · L
+- [ ] 051 · [Authentication: tokens, sessions and stream tickets](051-authentication.md) · P0 · M
+- [ ] 052 · [Authorization scopes and audit](052-authorization-and-audit.md) · P0 · S
+- [ ] 053 · [HTTPS and remote mode](053-https-and-remote-mode.md) · P0 · M
+- [ ] 054 · [Event stream (SSE and WebSocket)](054-event-stream.md) · P0 · M
 
 ### Wave 6 · CLI
 
 A complete CLI on the generated API client, working locally and remotely.
 
-| # | Ticket | Priority | Size |
-|---|---|---|---|
-| 060 | [CLI foundation](060-cli-foundation.md) | P0 | M |
-| 061 | [CLI command structure](061-cli-command-structure.md) | P0 | M |
-| 062 | [CLI live commands](062-cli-live-commands.md) | P1 | M |
-| 063 | [Daemon lifecycle and operations](063-daemon-lifecycle.md) | P1 | M |
+- [ ] 060 · [CLI foundation](060-cli-foundation.md) · P0 · M
+- [ ] 061 · [CLI command structure](061-cli-command-structure.md) · P0 · M
+- [ ] 062 · [CLI live commands](062-cli-live-commands.md) · P1 · M
+- [ ] 063 · [Daemon lifecycle and operations](063-daemon-lifecycle.md) · P1 · M
 
 ### Wave 7 · MVP readiness
 
 Prove it works, prove it's safe, document it, ship it.
 
-| # | Ticket | Priority | Size |
-|---|---|---|---|
-| 070 | [End-to-end tests with a fake model backend](070-e2e-tests-with-fake-backend.md) | P0 | M |
-| 071 | [Security test suite](071-security-test-suite.md) | P0 | M |
-| 072 | [Documentation refresh](072-documentation-refresh.md) | P1 | M |
-| 073 | [MVP acceptance and release](073-mvp-acceptance.md) | P0 | S |
+- [ ] 070 · [End-to-end tests with a fake model backend](070-e2e-tests-with-fake-backend.md) · P0 · M
+- [ ] 071 · [Security test suite](071-security-test-suite.md) · P0 · M
+- [ ] 072 · [Documentation refresh](072-documentation-refresh.md) · P1 · M
+- [ ] 073 · [MVP acceptance and release](073-mvp-acceptance.md) · P0 · S
 
 ## Work order
 
