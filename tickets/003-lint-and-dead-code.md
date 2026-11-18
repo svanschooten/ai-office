@@ -29,11 +29,11 @@ Lint becomes a real gate, and the codebase only contains code that runs.
 
 ## Tasks
 
-- [ ] Enable `@typescript-eslint/no-floating-promises` and `no-misused-promises` as errors and fix the 13 hits (`void` with a `.catch` handler, or await).
-- [ ] Add `--max-warnings <current count>` to `npm run lint` and lower it as warnings are fixed (ratchet).
-- [ ] Remove the unused dependencies and dead code listed above. Keep schemas that [040](040-project-manager-role.md), [042](042-template-registry-and-hot-reload.md) or [032](032-usage-tracking-and-budgets.md) will enforce.
-- [ ] Move `DaemonInterface` to `src/daemon/types.ts` to break the cycle.
-- [ ] Add a fallow config with `src/daemon/server.ts` and `src/cli/index.ts` as entry points.
+- [x] Enable `@typescript-eslint/no-floating-promises` and `no-misused-promises` as errors and fix the 13 hits (`void` with a `.catch` handler, or await).
+- [x] Add `--max-warnings <current count>` to `npm run lint` and lower it as warnings are fixed (ratchet).
+- [x] Remove the unused dependencies and dead code listed above. Keep schemas that [040](040-project-manager-role.md), [042](042-template-registry-and-hot-reload.md) or [032](032-usage-tracking-and-budgets.md) will enforce.
+- [x] Move `DaemonInterface` to `src/daemon/types.ts` to break the cycle.
+- [x] Add a fallow config with `src/daemon/server.ts` and `src/cli/index.ts` as entry points.
 
 ## Acceptance criteria
 
