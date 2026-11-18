@@ -240,7 +240,7 @@ Start by analyzing the requirements and drafting your part of the plan and writi
      * Initialize message queue and start processing
      */
     await this.messageQueue.initialize();
-    this.processQueue();
+    this.kickQueue();
 
     Logger.info('CEO agent started', {
       backend: this.config.backend,
@@ -260,20 +260,24 @@ Start by analyzing the requirements and drafting your part of the plan and writi
    * Monitor project progress and poke idle workers if needed
    */
   private startProgressMonitor(): void {
-    setInterval(async () => {
-      if (!this.isActive) return;
-
-      try {
-        const projects = this.office.listProjects();
-        for (const project of projects) {
-          if (project.status === 'executing') {
-            await this.projectManager.checkProjectProgress(project.id);
-          }
-        }
-      } catch (error) {
-        Logger.error('Error in CEO progress monitor', { error });
-      }
+    setInterval(() => {
+      void this.checkProgress();
     }, 60000); // Check every minute
+  }
+
+  private async checkProgress(): Promise<void> {
+    if (!this.isActive) return;
+
+    try {
+      const projects = this.office.listProjects();
+      for (const project of projects) {
+        if (project.status === 'executing') {
+          await this.projectManager.checkProjectProgress(project.id);
+        }
+      }
+    } catch (error) {
+      Logger.error('Error in CEO progress monitor', { error });
+    }
   }
 
   protected shouldProcess(): boolean {

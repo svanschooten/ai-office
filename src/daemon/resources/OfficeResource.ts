@@ -43,7 +43,7 @@ export class OfficeResource {
     router.post('/stop', (_req: Request, res: Response) => {
       Logger.info('API Server: Received stop request via HTTP');
       res.json({ message: 'Stopping daemon...' });
-      setTimeout(() => this.daemon.stop(), 100);
+      setTimeout(() => void this.daemon.stop(), 100);
     });
 
     /**

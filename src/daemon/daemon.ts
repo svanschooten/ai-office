@@ -111,13 +111,13 @@ export class Daemon implements DaemonInterface {
     this.apiServer.listen();
 
     // Handle termination
-    process.on('SIGTERM', async () => {
+    process.on('SIGTERM', () => {
       Logger.info('Daemon: Received SIGTERM');
-      await this.stop();
+      void this.stop();
     });
-    process.on('SIGINT', async () => {
+    process.on('SIGINT', () => {
       Logger.info('Daemon: Received SIGINT');
-      await this.stop();
+      void this.stop();
     });
   }
 

@@ -37,7 +37,9 @@ export class SyncEngine {
     this.watcher
       .on('add', filePath => this.onFileChange(filePath))
       .on('change', filePath => this.onFileChange(filePath))
-      .on('unlink', filePath => this.onFileDelete(filePath));
+      .on('unlink', filePath => {
+        void this.onFileDelete(filePath);
+      });
 
     Logger.info(`SyncEngine started for project at ${this.projectRoot}`);
   }
