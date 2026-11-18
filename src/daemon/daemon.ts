@@ -127,15 +127,25 @@ export class Daemon implements DaemonInterface {
    */
   public async stop(): Promise<void> {
     Logger.info('Daemon: Stopping...');
-    if (this.apiServer) {
-      this.apiServer.close();
-    }
-    if (this.ceoWorker.getStatus().isActive) {
-      await this.ceoWorker.stop();
+    // Callers (signal handlers, POST /office/stop) fire and forget this, so it
+    // must never reject: always remove the PID file and exit.
+    let exitCode = 0;
+    try {
+      if (this.apiServer) {
+        this.apiServer.close();
+      }
+      if (this.ceoWorker.getStatus().isActive) {
+        await this.ceoWorker.stop();
+      }
+      Logger.info('Daemon: Stopped');
+    } catch (error) {
+      exitCode = 1;
+      Logger.error('Daemon: Failed to stop cleanly', {
+        error: error instanceof Error ? error.message : String(error),
+      });
     }
     this.cleanup();
-    Logger.info('Daemon: Stopped');
-    process.exit(0);
+    process.exit(exitCode);
   }
 
   /**
