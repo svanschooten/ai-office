@@ -65,6 +65,9 @@ export abstract class BaseAgent {
 
       await this.handleMessage(message);
 
+      // The agent may have been terminated (and its storage closed) mid-message
+      if (!this.shouldProcess()) return;
+
       // Remove from queue after successful processing
       await this.messageQueue.dequeue();
     } catch (error) {
@@ -72,11 +75,13 @@ export abstract class BaseAgent {
         error: error instanceof Error ? error.message : String(error),
       });
       // Dequeue to avoid infinite loops on bad messages
-      await this.messageQueue.dequeue();
+      if (this.shouldProcess()) {
+        await this.messageQueue.dequeue();
+      }
     } finally {
       this.isGenerating = false;
       // Continue processing if there are more messages
-      if (!this.messageQueue.isEmpty()) {
+      if (this.shouldProcess() && !this.messageQueue.isEmpty()) {
         setTimeout(() => this.processQueue(), 100);
       }
     }
