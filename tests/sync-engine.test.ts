@@ -22,11 +22,13 @@ describe('SyncEngine', () => {
       updateHash: vi.fn().mockResolvedValue(undefined),
       removeHash: vi.fn().mockResolvedValue(undefined),
       getAllStoredFiles: vi.fn().mockResolvedValue([]),
+      close: vi.fn().mockResolvedValue(undefined),
     };
 
     mockVectorStore = {
       upsert: vi.fn().mockResolvedValue(undefined),
       delete: vi.fn().mockResolvedValue(undefined),
+      close: vi.fn().mockResolvedValue(undefined),
     };
 
     mockEmbeddingService = {

@@ -29,7 +29,8 @@ describe('Office', () => {
     vi.clearAllMocks();
   });
 
-  afterEach(() => {
+  afterEach(async () => {
+    await office.close();
     process.env = originalEnv;
     if (fs.existsSync(testHome)) {
       fs.rmSync(testHome, { recursive: true, force: true });

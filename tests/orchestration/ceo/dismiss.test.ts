@@ -1,5 +1,6 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import * as fs from 'fs';
+import * as os from 'os';
 import * as path from 'path';
 import { CEOWorker } from '../../../src/orchestration/ceo/agent';
 import { Office } from '../../../src/orchestration/office';
@@ -10,7 +11,8 @@ describe('CEOWorker Dismiss', () => {
   let office: Office;
   let agent: CEOWorker;
   let messageBus: DefaultMessageBus;
-  const testDbPath = 'test-dismiss.db';
+  let tmpDir: string;
+  let testDbPath: string;
 
   beforeEach(async () => {
     CEOWorker.resetInstance();
@@ -22,11 +24,10 @@ describe('CEOWorker Dismiss', () => {
         } as any,
       },
     });
-    if (fs.existsSync(testDbPath)) {
-      fs.unlinkSync(testDbPath);
-    }
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-dismiss-'));
+    testDbPath = path.join(tmpDir, 'office.db');
 
-    office = new Office(process.cwd(), testDbPath);
+    office = new Office(tmpDir, testDbPath);
     await office.initialize();
     messageBus = new DefaultMessageBus();
     office.setMessageBus(messageBus);
@@ -57,6 +58,12 @@ describe('CEOWorker Dismiss', () => {
     );
     office.setCEO(agent);
     await agent.start();
+  });
+
+  afterEach(async () => {
+    await agent.stop();
+    await office.close();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
   });
 
   it('should dismiss a message from the bus inbox', async () => {

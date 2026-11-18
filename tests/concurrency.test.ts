@@ -1,8 +1,9 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { Office } from '../src/orchestration/office';
 import { Project } from '../src/orchestration/ceo/types';
 import { Logger } from '../src/shared/logger';
 import * as fs from 'fs';
+import * as os from 'os';
 import * as path from 'path';
 
 // Mock SyncEngine to avoid actual file system watching and model loading
@@ -23,13 +24,14 @@ vi.mock('../src/data/database/office', () => {
       listProjects = vi.fn().mockResolvedValue([]);
       getAllProjects = vi.fn().mockResolvedValue([]);
       initializeSchema = vi.fn().mockResolvedValue(undefined);
+      close = vi.fn().mockResolvedValue(undefined);
     },
   };
 });
 
 describe('Office Concurrency', () => {
   let office: Office;
-  const projectRoot = path.join(process.cwd(), 'test-project-concurrency');
+  const projectRoot = path.join(os.tmpdir(), `ai-office-concurrency-${process.pid}`);
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -37,6 +39,11 @@ describe('Office Concurrency', () => {
       fs.mkdirSync(projectRoot, { recursive: true });
     }
     office = new Office(process.cwd(), ':memory:');
+  });
+
+  afterEach(async () => {
+    await office.close();
+    fs.rmSync(projectRoot, { recursive: true, force: true });
   });
 
   it('should not initialize multiple project engines for the same project', async () => {

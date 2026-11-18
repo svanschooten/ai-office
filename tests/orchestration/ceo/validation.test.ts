@@ -106,6 +106,7 @@ describe('CEOWorker Validation', () => {
     if (agent && (agent as any).isActive) {
       await agent.stop();
     }
+    await office.close();
     if (testDir && fs.existsSync(testDir)) {
       fs.rmSync(testDir, { recursive: true, force: true });
     }
