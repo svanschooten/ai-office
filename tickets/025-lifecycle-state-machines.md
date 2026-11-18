@@ -1,0 +1,38 @@
+# 025 · Explicit lifecycle state machines
+
+| Wave | Priority | Category | Size | Findings |
+|---|---|---|---|---|
+| 2 · Foundation | P0 | Architecture | M | O4, O5, O7, scattered status logic |
+
+## Problem
+
+- `project.status = '…'` is assigned in 15 or more places with no rule about which transitions are allowed:
+  - `resumeProject` on an executing project sends it back to `analyzing` (O5)
+  - `rejectTeam` sets the project to `failed` but never saves it (O7)
+- Worker status is stored in two places. `config.status` stays `active` forever, while the database state switches between `active` and `idle`. `checkProjectProgress` reads the stale one.
+- There is no `archived` state (needed for the archive floor later) and no `blocked` or `waiting` state for workers.
+
+## Goal
+
+Projects, teams and workers have explicit transition tables. Every transition is validated, saved and emitted as an event in one place.
+
+## Tasks
+
+- [ ] `src/core/lifecycle/`: transition tables and a `transition(entity, event)` function that returns the new state or throws `InvalidTransition`.
+- [ ] Project states: `draft → analyzing → proposed → staffing → planning → awaiting_plan_approval → executing → completed → archived`. From most states: `paused`, `failed`, `cancelled`.
+- [ ] Team states: `proposed → approved → active → disbanded`.
+- [ ] Worker states: `hired → idle ⇄ working`, plus `waiting` (blocked on a reply or a capacity slot), `paused`, `terminated`.
+- [ ] One `LifecycleService` applies the transition, saves it and emits the event in a single database transaction.
+- [ ] Remove every direct status assignment. Worker status lives only in the `workers` table.
+- [ ] `resume` returns the project to its saved pre-pause state.
+
+## Acceptance criteria
+
+- `grep -rn "status = '" src` only matches the lifecycle module.
+- Resuming an executing project continues execution and doesn't re-run analysis.
+- An invalid transition returns a 409 from the API.
+
+## Related
+
+- Depends on: [021](021-single-office-database.md), [022](022-event-log.md)
+- Blocks: [044](044-project-lifecycle-persistence.md), [031](031-scheduler-and-backend-limiter.md)
