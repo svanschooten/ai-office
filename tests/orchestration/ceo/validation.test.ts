@@ -137,7 +137,7 @@ describe('CEOWorker Validation', () => {
     agent.addProject({
       id: projectId,
       description: 'Test',
-      rootDirectory: '.',
+      rootDirectory: testDir,
       status: 'analyzing',
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
@@ -172,7 +172,7 @@ describe('CEOWorker Validation', () => {
     agent.addProject({
       id: projectId,
       description: 'Test',
-      rootDirectory: '.',
+      rootDirectory: testDir,
       status: 'analyzing',
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
@@ -202,7 +202,7 @@ describe('CEOWorker Validation', () => {
     agent.addProject({
       id: projectId,
       description: 'Test',
-      rootDirectory: '.',
+      rootDirectory: testDir,
       status: 'analyzing',
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),

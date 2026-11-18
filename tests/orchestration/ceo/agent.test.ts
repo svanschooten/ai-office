@@ -469,7 +469,7 @@ describe('CEOWorker', () => {
       name: 'Active Project',
       description: 'Active',
       status: 'analyzing',
-      rootDirectory: '/tmp/active',
+      rootDirectory: path.join(tmpRoot, 'active'),
       createdAt: new Date().toISOString(),
     });
 
@@ -478,7 +478,7 @@ describe('CEOWorker', () => {
       name: 'Paused Project',
       description: 'Paused',
       status: 'paused',
-      rootDirectory: '/tmp/paused',
+      rootDirectory: path.join(tmpRoot, 'paused'),
       createdAt: new Date().toISOString(),
     });
 
@@ -513,7 +513,7 @@ describe('CEOWorker', () => {
       name: 'New Project',
       description: 'New',
       status: 'analyzing',
-      rootDirectory: '/tmp/new',
+      rootDirectory: path.join(tmpRoot, 'new'),
       createdAt: new Date().toISOString(),
     });
 
