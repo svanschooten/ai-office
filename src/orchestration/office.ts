@@ -277,6 +277,16 @@ export class Office {
   }
 
   /**
+   * Stop all project engines and close databases.
+   */
+  public async close(): Promise<void> {
+    const engines = Array.from(this.projectEngines.values());
+    this.projectEngines.clear();
+    await Promise.all(engines.map(engine => engine.stop()));
+    await this.database.close();
+  }
+
+  /**
    * Delete a project
    */
   public async deleteProject(id: ProjectId): Promise<void> {

@@ -17,6 +17,10 @@ export class ProjectDatabase {
     });
   }
 
+  async close(): Promise<void> {
+    this.client.close();
+  }
+
   async initializeSchema(): Promise<void> {
     await this.client.execute(`
       CREATE TABLE IF NOT EXISTS file_hashes (

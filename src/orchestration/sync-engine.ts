@@ -11,6 +11,9 @@ export class SyncEngine {
   private watcher: chokidar.FSWatcher | null = null;
   private debounceTimer: NodeJS.Timeout | null = null;
   private pendingFiles: Set<string> = new Set();
+  /** Serializes index mutations so LanceDB never sees concurrent writes. */
+  private work: Promise<void> = Promise.resolve();
+  private stopped = false;
 
   constructor(
     private projectRoot: string,
@@ -40,10 +43,27 @@ export class SyncEngine {
   }
 
   async stop() {
+    this.stopped = true;
+    if (this.debounceTimer) {
+      clearTimeout(this.debounceTimer);
+      this.debounceTimer = null;
+    }
     if (this.watcher) {
       await this.watcher.close();
       this.watcher = null;
     }
+    this.pendingFiles.clear();
+    await this.work;
+    await this.vectorStore.close();
+    await this.db.close();
+  }
+
+  private enqueue(task: () => Promise<void>): Promise<void> {
+    const next = this.work.then(task).catch(err => {
+      Logger.error(`SyncEngine: task failed: ${err}`);
+    });
+    this.work = next;
+    return next;
   }
 
   private async coldBoot() {
@@ -131,7 +151,11 @@ export class SyncEngine {
     this.triggerDebounce();
   }
 
-  private async onFileDelete(filePath: string) {
+  private onFileDelete(filePath: string): Promise<void> {
+    return this.enqueue(() => this.deleteFromIndex(filePath));
+  }
+
+  private async deleteFromIndex(filePath: string) {
     Logger.debug(`SyncEngine: Deleting ${filePath} from index`);
     await this.vectorStore.delete(filePath);
     await this.db.removeHash(filePath);
@@ -141,15 +165,18 @@ export class SyncEngine {
     if (this.debounceTimer) {
       clearTimeout(this.debounceTimer);
     }
-    this.debounceTimer = setTimeout(() => this.processPending(), 500);
+    this.debounceTimer = setTimeout(() => {
+      void this.enqueue(() => this.processPending());
+    }, 500);
   }
 
   private async processPending() {
+    if (this.stopped) return;
     const files = Array.from(this.pendingFiles);
     this.pendingFiles.clear();
 
     for (const file of files) {
-      if (fs.existsSync(file)) {
+      if (!this.stopped && fs.existsSync(file)) {
         await this.indexFileIfNeeded(file);
       }
     }
