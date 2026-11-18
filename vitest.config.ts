@@ -3,6 +3,7 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   test: {
     watch: false,
+    dangerouslyIgnoreUnhandledErrors: false,
     globals: true,
     environment: 'node',
     setupFiles: ['./tests/setup.ts'],

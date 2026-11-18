@@ -43,11 +43,7 @@ export interface Message {
  * Status of a message in an inbox
  */
 export type MessageStatus =
-  | 'pending'
-  | 'reserved'
-  | 'processing'
-  | 'completed'
-  | 'cancelled';
+  'pending' | 'reserved' | 'processing' | 'completed' | 'cancelled';
 
 /**
  * Message stored in a participant's inbox
@@ -104,16 +100,19 @@ export class DefaultMessageBus implements MessageBus {
       return;
     }
 
-    Array.from(endpoints).forEach(async endpoint => {
+    const onError = (error: unknown): void => {
+      Logger.error(`MessageBus: Error delivering message to ${message.to}`, {
+        messageId: message.id,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    };
+    for (const endpoint of Array.from(endpoints)) {
       try {
-        await endpoint(message);
+        Promise.resolve(endpoint(message)).catch(onError);
       } catch (error) {
-        Logger.error(`MessageBus: Error delivering message to ${message.to}`, {
-          messageId: message.id,
-          error: error instanceof Error ? error.message : String(error),
-        });
+        onError(error);
       }
-    });
+    }
 
     // Do not await delivery to avoid deadlocks and coupling sender/receiver processing time.
     // The promises are already running and will catch their own errors.

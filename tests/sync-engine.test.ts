@@ -22,11 +22,13 @@ describe('SyncEngine', () => {
       updateHash: vi.fn().mockResolvedValue(undefined),
       removeHash: vi.fn().mockResolvedValue(undefined),
       getAllStoredFiles: vi.fn().mockResolvedValue([]),
+      close: vi.fn().mockResolvedValue(undefined),
     };
 
     mockVectorStore = {
       upsert: vi.fn().mockResolvedValue(undefined),
       delete: vi.fn().mockResolvedValue(undefined),
+      close: vi.fn().mockResolvedValue(undefined),
     };
 
     mockEmbeddingService = {
@@ -61,6 +63,39 @@ describe('SyncEngine', () => {
       testFile,
       expect.any(String)
     );
+  });
+
+  it('should wait for the cold boot before closing stores on stop', async () => {
+    fs.writeFileSync(path.join(projectRoot, '.ai-office', 'a.md'), '# A');
+    fs.writeFileSync(path.join(projectRoot, '.ai-office', 'b.md'), '# B');
+
+    const calls: string[] = [];
+    let releaseEmbed!: () => void;
+    mockEmbeddingService.embed.mockImplementation(
+      () =>
+        new Promise(resolve => {
+          releaseEmbed = () => resolve([0.1, 0.2, 0.3]);
+        })
+    );
+    mockVectorStore.upsert.mockImplementation(async () => {
+      calls.push('upsert');
+    });
+    mockVectorStore.close.mockImplementation(async () => {
+      calls.push('close');
+    });
+
+    const starting = engine.start();
+    await vi.waitFor(() =>
+      expect(mockEmbeddingService.embed).toHaveBeenCalled()
+    );
+    const stopping = engine.stop();
+    releaseEmbed();
+    await Promise.all([starting, stopping]);
+
+    // The in-flight file finished before close; the second file was skipped
+    expect(calls).toEqual(['upsert', 'close']);
+    expect(mockEmbeddingService.embed).toHaveBeenCalledTimes(1);
+    expect((engine as any).watcher).toBeNull();
   });
 
   it('should skip indexing if hash matches', async () => {

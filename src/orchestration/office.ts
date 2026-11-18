@@ -246,6 +246,8 @@ export class Office {
       // Stop old engine if path changed
       const oldEngine = this.projectEngines.get(id);
       if (oldEngine) {
+        // Remove it first, or initializeProjectEngine sees it and skips the new path
+        this.projectEngines.delete(id);
         await oldEngine.stop();
       }
       await this.initializeProjectEngine(project);
@@ -274,6 +276,18 @@ export class Office {
     });
 
     return project;
+  }
+
+  /**
+   * Stop all project engines and close databases.
+   */
+  public async close(): Promise<void> {
+    // Engines still starting are added to the map when they finish
+    await Promise.allSettled(this.initializationPromises.values());
+    const engines = Array.from(this.projectEngines.values());
+    this.projectEngines.clear();
+    await Promise.all(engines.map(engine => engine.stop()));
+    await this.database.close();
   }
 
   /**

@@ -29,7 +29,8 @@ describe('Office', () => {
     vi.clearAllMocks();
   });
 
-  afterEach(() => {
+  afterEach(async () => {
+    await office.close();
     process.env = originalEnv;
     if (fs.existsSync(testHome)) {
       fs.rmSync(testHome, { recursive: true, force: true });
@@ -93,7 +94,7 @@ describe('Office', () => {
         id: 'project-1',
         description: 'test',
         status: 'analyzing',
-        rootDirectory: '/tmp/test',
+        rootDirectory: path.join(testHome, 'project'),
       };
       await office.addProject(project);
 

@@ -66,6 +66,15 @@ export class VectorStore {
     return this.tablePromise;
   }
 
+  /** Wait for in-flight connection setup and release the connection. */
+  async close(): Promise<void> {
+    const db = this.db ?? (await this.dbPromise?.catch(() => null)) ?? null;
+    this.db = null;
+    this.dbPromise = null;
+    this.tablePromise = null;
+    db?.close();
+  }
+
   async upsert(doc: VectorDocument): Promise<void> {
     const db = await this.getDb();
     const table = await this.getTable(db, doc);

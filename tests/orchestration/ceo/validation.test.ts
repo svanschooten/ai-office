@@ -1,4 +1,12 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import {
+  describe,
+  it,
+  expect,
+  beforeEach,
+  afterEach,
+  afterAll,
+  vi,
+} from 'vitest';
 import { CEOWorker } from '../../../src/orchestration/ceo/agent';
 import { Office } from '../../../src/orchestration/office';
 import { DefaultMessageBus } from '../../../src/shared/message-bus';
@@ -48,8 +56,12 @@ describe('CEOWorker Validation', () => {
     system_prompt: 'You are the CEO of AI.Office.',
   };
 
+  // Worker databases go here; removed after the suite
+  const dataDir = fs.mkdtempSync(path.join(tmpdir(), 'ai-office-data-'));
+  afterAll(() => fs.rmSync(dataDir, { recursive: true, force: true }));
+
   const mockGlobalConfig = {
-    data_directory: './test-data',
+    data_directory: dataDir,
     logging: { level: 'info', format: 'text' },
   };
 
@@ -106,6 +118,7 @@ describe('CEOWorker Validation', () => {
     if (agent && (agent as any).isActive) {
       await agent.stop();
     }
+    await office.close();
     if (testDir && fs.existsSync(testDir)) {
       fs.rmSync(testDir, { recursive: true, force: true });
     }
@@ -136,7 +149,7 @@ describe('CEOWorker Validation', () => {
     agent.addProject({
       id: projectId,
       description: 'Test',
-      rootDirectory: '.',
+      rootDirectory: testDir,
       status: 'analyzing',
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
@@ -171,7 +184,7 @@ describe('CEOWorker Validation', () => {
     agent.addProject({
       id: projectId,
       description: 'Test',
-      rootDirectory: '.',
+      rootDirectory: testDir,
       status: 'analyzing',
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
@@ -201,7 +214,7 @@ describe('CEOWorker Validation', () => {
     agent.addProject({
       id: projectId,
       description: 'Test',
-      rootDirectory: '.',
+      rootDirectory: testDir,
       status: 'analyzing',
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),

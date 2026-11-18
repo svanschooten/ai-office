@@ -17,11 +17,11 @@ A clean install with no high or critical advisories in production dependencies.
 
 ## Tasks
 
-- [ ] `npm ci`, then run build, lint and tests to establish a baseline on the locked versions.
-- [ ] `npm audit fix`. Bump `zod` to >= 4.6.6 and `@mastra/core` to the latest 1.x.
-- [ ] Replace `@xenova/transformers` with `@huggingface/transformers` (same pipeline API), or remove it if [021](021-single-office-database.md) / [046](046-project-wiki-indexing.md) move embeddings elsewhere first.
-- [ ] Relax `engines.node` to `>=22.12 <23` (or `>=22`) and keep CI on the exact version.
-- [ ] Add `npm audit --omit=dev --audit-level=high` as a CI step.
+- [x] `npm ci`, then run build, lint and tests to establish a baseline on the locked versions.
+- [x] `npm audit fix`. Bump `zod` to >= 4.6.6 and `@mastra/core` to the latest 1.x.
+- [x] Replace `@xenova/transformers` with `@huggingface/transformers` (same pipeline API), or remove it if [021](021-single-office-database.md) / [046](046-project-wiki-indexing.md) move embeddings elsewhere first.
+- [x] Relax `engines.node` to `>=22.12 <23` (or `>=22`) and keep CI on the exact version.
+- [x] Add `npm audit --omit=dev --audit-level=high` as a CI step.
 
 ## Acceptance criteria
 

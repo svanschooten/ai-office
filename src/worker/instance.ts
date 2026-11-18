@@ -247,7 +247,7 @@ CRITICAL COMMUNICATION GUIDELINES:
     /**
      * Start processing
      */
-    this.processQueue();
+    this.kickQueue();
 
     Logger.info(`Worker initialized`, {
       name: this.config.name,

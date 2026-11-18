@@ -1,5 +1,14 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import {
+  describe,
+  it,
+  expect,
+  beforeEach,
+  afterEach,
+  afterAll,
+  vi,
+} from 'vitest';
 import * as fs from 'fs';
+import * as os from 'os';
 import * as path from 'path';
 import { CEOWorker } from '../../../src/orchestration/ceo/agent';
 import { Office } from '../../../src/orchestration/office';
@@ -67,8 +76,12 @@ describe('CEOWorker', () => {
     system_prompt: 'You are the CEO of AI.Office.',
   };
 
+  // Worker databases go here; removed after the suite
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-data-'));
+  afterAll(() => fs.rmSync(dataDir, { recursive: true, force: true }));
+
   const mockGlobalConfig = {
-    data_directory: './test-data',
+    data_directory: dataDir,
     names_file: './config/names.txt',
     name_collision_strategy: 'numerical_suffix' as const,
     max_concurrent_teams: 3,
@@ -90,9 +103,18 @@ describe('CEOWorker', () => {
   let agent: CEOWorker;
   let office: Office;
 
+  let tmpRoot: string;
+
+  afterEach(async () => {
+    if ((agent as any)?.isActive) await agent.stop();
+    await office.close();
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  });
+
   beforeEach(async () => {
     CEOWorker.resetInstance();
-    office = new Office(process.cwd(), ':memory:');
+    tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-ceo-'));
+    office = new Office(tmpRoot, ':memory:');
     await office.initialize();
     vi.mocked(loader.loadBackendsConfig).mockReturnValue({
       backends: {
@@ -121,7 +143,7 @@ describe('CEOWorker', () => {
 
   async function simulateSubmitProject(
     description: string = 'Build a website',
-    rootDirectory: string = process.cwd()
+    rootDirectory: string = tmpRoot
   ) {
     const projectId = `project-${Date.now()}`;
     agent.addProject({
@@ -332,8 +354,17 @@ describe('CEOWorker', () => {
   it('should detect interrupted projects in inbox', async () => {
     await agent.start();
 
-    // 1. Submit a project
-    const { projectId } = await simulateSubmitProject('Test project');
+    // 1. Add a project without queueing analysis (a persisted ANALYZE message
+    // would be picked up by the new agent and make the project "current")
+    const projectId = `project-${Date.now()}`;
+    agent.addProject({
+      id: projectId,
+      description: 'Test project',
+      rootDirectory: tmpRoot,
+      status: 'analyzing',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    });
 
     // 2. Stop the agent (this persists the project with 'analyzing' status)
     await agent.stop();
@@ -355,7 +386,7 @@ describe('CEOWorker', () => {
       name: 'Test project',
       description: 'Test project',
       status: 'executing',
-      rootDirectory: process.cwd(),
+      rootDirectory: tmpRoot,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     });
@@ -390,6 +421,7 @@ describe('CEOWorker', () => {
           team: 'test-team',
         }),
         initialize: vi.fn(),
+        terminate: vi.fn().mockResolvedValue(undefined),
       } as any,
     ]);
 
@@ -449,7 +481,7 @@ describe('CEOWorker', () => {
       name: 'Active Project',
       description: 'Active',
       status: 'analyzing',
-      rootDirectory: '/tmp/active',
+      rootDirectory: path.join(tmpRoot, 'active'),
       createdAt: new Date().toISOString(),
     });
 
@@ -458,7 +490,7 @@ describe('CEOWorker', () => {
       name: 'Paused Project',
       description: 'Paused',
       status: 'paused',
-      rootDirectory: '/tmp/paused',
+      rootDirectory: path.join(tmpRoot, 'paused'),
       createdAt: new Date().toISOString(),
     });
 
@@ -493,7 +525,7 @@ describe('CEOWorker', () => {
       name: 'New Project',
       description: 'New',
       status: 'analyzing',
-      rootDirectory: '/tmp/new',
+      rootDirectory: path.join(tmpRoot, 'new'),
       createdAt: new Date().toISOString(),
     });
 
@@ -533,7 +565,7 @@ describe('CEOWorker', () => {
 
     it('should handle Submit Plan and transition project status', async () => {
       const projectId = 'project-planning';
-      const projectDir = path.join(process.cwd(), 'test-data', projectId);
+      const projectDir = path.join(tmpRoot, 'test-data', projectId);
       if (!fs.existsSync(projectDir)) {
         fs.mkdirSync(projectDir, { recursive: true });
       }
@@ -582,7 +614,7 @@ describe('CEOWorker', () => {
 
     it('should complete project when all tasks are done', async () => {
       const projectId = 'project-done';
-      const projectDir = path.join(process.cwd(), 'test-data', projectId);
+      const projectDir = path.join(tmpRoot, 'test-data', projectId);
       if (!fs.existsSync(projectDir)) {
         fs.mkdirSync(projectDir, { recursive: true });
       }

@@ -1,0 +1,4 @@
+{
+  // The daemon entry point is started by the CLI, so it has no static importers
+  "entry": ["src/daemon/server.ts"]
+}

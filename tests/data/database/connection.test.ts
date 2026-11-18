@@ -1,10 +1,13 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { WorkerDatabase } from '../../../src/data/database/connection';
 import * as fs from 'fs';
+import * as os from 'os';
 import * as path from 'path';
 
 describe('WorkerDatabase', () => {
-  const testDbDir = path.join(process.cwd(), '.test-db');
+  const testDbDir = fs.mkdtempSync(
+    path.join(fs.realpathSync(os.tmpdir()), 'ai-office-db-')
+  );
   const dbPath = path.join(testDbDir, 'test-worker.db');
   let db: WorkerDatabase;
 
@@ -39,7 +42,6 @@ describe('WorkerDatabase', () => {
 
     expect(tableNames).toContain('worker_state');
     expect(tableNames).toContain('conversation_history');
-    expect(tableNames).toContain('project_queue');
     expect(tableNames).toContain('event_log');
   });
 

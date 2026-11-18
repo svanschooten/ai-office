@@ -20,13 +20,13 @@ export const BackendsConfigSchema = z.object({
 });
 
 // Position template schema
-export const PositionVariableSchema = z.object({
+const PositionVariableSchema = z.object({
   name: z.string().regex(/^[a-z][a-z0-9_]*$/),
   default: z.string().optional(),
   description: z.string().optional(),
 });
 
-export const PositionToolsSchema = z
+const PositionToolsSchema = z
   .object({
     allowed: z
       .array(
@@ -63,7 +63,7 @@ export const PositionToolsSchema = z
   })
   .optional();
 
-export const PositionWorkspaceSchema = z
+const PositionWorkspaceSchema = z
   .object({
     sandbox_path: z.string().optional().default('./workspace'),
     max_size_mb: z.number().int().optional().default(100),
@@ -72,7 +72,7 @@ export const PositionWorkspaceSchema = z
   })
   .optional();
 
-export const PositionLimitsSchema = z
+const PositionLimitsSchema = z
   .object({
     max_concurrent_projects: z.number().int().max(1).optional().default(1),
     max_context_messages: z.number().int().optional().default(50),
@@ -132,7 +132,7 @@ export const WorkerSchema = z.object({
 });
 
 // Team member schema
-export const TeamMemberSchema = z.object({
+const TeamMemberSchema = z.object({
   worker_id: z.string(),
   position: z.string(),
   role: z.string().max(50),
@@ -140,7 +140,7 @@ export const TeamMemberSchema = z.object({
 });
 
 // Team phase schema
-export const TeamPhaseSchema = z.object({
+const TeamPhaseSchema = z.object({
   id: z.string(),
   name: z.string(),
   description: z.string(),
@@ -151,7 +151,7 @@ export const TeamPhaseSchema = z.object({
 });
 
 // Team plan schema
-export const TeamPlanSchema = z.object({
+const TeamPlanSchema = z.object({
   version: z.number().int(),
   created_at: z.string().datetime(),
   approved_at: z.string().datetime().optional(),
@@ -159,7 +159,7 @@ export const TeamPlanSchema = z.object({
 });
 
 // Team approval schema
-export const TeamApprovalSchema = z.object({
+const TeamApprovalSchema = z.object({
   requested_at: z.string().datetime(),
   approved_at: z.string().datetime().optional(),
   approved_by: z.enum(['user']).optional(),

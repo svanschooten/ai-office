@@ -16,10 +16,10 @@ A deterministic test run that exits 0 and leaves the working tree clean.
 
 ## Tasks
 
-- [ ] Stop project engines (`SyncEngine.stop()`, vector store close) in test teardown. Add an `Office.close()` that stops all engines and closes databases.
-- [ ] Write all test databases to a temp directory (`fs.mkdtempSync(os.tmpdir())`), never the repo root.
-- [ ] Fix `test_full.sh` (`rm -rf "$HOME/.ai-office/"*`), or replace it with the e2e suite from [070](070-e2e-tests-with-fake-backend.md).
-- [ ] Set `dangerouslyIgnoreUnhandledErrors: false` explicitly and fail CI on unhandled errors.
+- [x] Stop project engines (`SyncEngine.stop()`, vector store close) in test teardown. Add an `Office.close()` that stops all engines and closes databases.
+- [x] Write all test databases to a temp directory (`fs.mkdtempSync(os.tmpdir())`), never the repo root.
+- [x] Fix `test_full.sh` (`rm -rf "$HOME/.ai-office/"*`), or replace it with the e2e suite from [070](070-e2e-tests-with-fake-backend.md).
+- [x] Set `dangerouslyIgnoreUnhandledErrors: false` explicitly and fail CI on unhandled errors.
 
 ## Acceptance criteria
 

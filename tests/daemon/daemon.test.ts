@@ -104,4 +104,21 @@ describe('Daemon', () => {
       expect.any(String)
     );
   });
+
+  it('should remove the PID file and exit 1 when stopping fails', async () => {
+    const ceo = CEOWorker.getInstance() as any;
+    ceo.stop.mockRejectedValueOnce(new Error('worker hung'));
+    vi.mocked(fs.existsSync).mockReturnValue(true);
+    const exitSpy = vi
+      .spyOn(process, 'exit')
+      .mockImplementation((() => undefined) as any);
+
+    await expect(daemon.stop()).resolves.toBeUndefined();
+
+    expect(fs.unlinkSync).toHaveBeenCalledWith(
+      expect.stringContaining('daemon.pid')
+    );
+    expect(exitSpy).toHaveBeenCalledWith(1);
+    exitSpy.mockRestore();
+  });
 });

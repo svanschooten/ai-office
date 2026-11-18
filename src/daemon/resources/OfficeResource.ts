@@ -2,7 +2,7 @@ import { Router, Request, Response } from 'express';
 import { Office } from '../../orchestration/office';
 import { CEOWorker } from '../../orchestration/ceo/agent';
 import { Logger } from '../../shared/logger';
-import { DaemonInterface } from '../http-server';
+import type { DaemonInterface } from '../types';
 
 /**
  * Resource for general office operations, status, and backend management.
@@ -43,7 +43,7 @@ export class OfficeResource {
     router.post('/stop', (_req: Request, res: Response) => {
       Logger.info('API Server: Received stop request via HTTP');
       res.json({ message: 'Stopping daemon...' });
-      setTimeout(() => this.daemon.stop(), 100);
+      setTimeout(() => void this.daemon.stop(), 100);
     });
 
     /**

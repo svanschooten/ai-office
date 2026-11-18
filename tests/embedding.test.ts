@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { EmbeddingService } from '../src/shared/embedding-service';
 
 // Mock transformers
-vi.mock('@xenova/transformers', () => ({
+vi.mock('@huggingface/transformers', () => ({
   pipeline: vi.fn().mockResolvedValue(async (text: string) => ({
     data: new Float32Array([0.1, 0.2, 0.3]),
   })),
@@ -27,11 +27,21 @@ describe('EmbeddingService', () => {
     expect(vector[0]).toBeCloseTo(0.1);
   });
 
+  it('should load quantized (q8) weights', async () => {
+    const { pipeline } = await import('@huggingface/transformers');
+    await EmbeddingService.getInstance().embed('hello world');
+    expect(pipeline).toHaveBeenCalledWith(
+      'feature-extraction',
+      'Xenova/all-MiniLM-L6-v2',
+      { dtype: 'q8' }
+    );
+  });
+
   it('should handle configuration from environment variables', async () => {
     // Reset singleton
     (EmbeddingService as any).instance = undefined;
 
-    const { env } = await import('@xenova/transformers');
+    const { env } = await import('@huggingface/transformers');
 
     process.env.AI_OFFICE_OFFLINE = 'true';
     process.env.AI_OFFICE_MODELS_PATH = '/custom/path';
