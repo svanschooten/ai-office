@@ -6,6 +6,12 @@ export class EmbeddingService {
   private defaultEmbedder: any = null;
   private projectEmbedders: Map<string, any> = new Map();
   private defaultModel = 'Xenova/all-MiniLM-L6-v2';
+  /**
+   * @xenova/transformers loaded quantized weights by default; @huggingface/transformers
+   * loads full precision. Pin q8 to keep model size, offline model folders and
+   * stored vectors compatible.
+   */
+  private readonly pipelineOptions = { dtype: 'q8' } as const;
 
   private constructor() {
     // Configure environment for Transformers.js
@@ -31,14 +37,22 @@ export class EmbeddingService {
     if (model === this.defaultModel) {
       if (!this.defaultEmbedder) {
         Logger.info(`Initializing shared embedding model: ${model}`);
-        this.defaultEmbedder = await pipeline('feature-extraction', model);
+        this.defaultEmbedder = await pipeline(
+          'feature-extraction',
+          model,
+          this.pipelineOptions
+        );
       }
       return this.defaultEmbedder;
     }
 
     if (!this.projectEmbedders.has(model)) {
       Logger.info(`Initializing project-specific embedding model: ${model}`);
-      const embedder = await pipeline('feature-extraction', model);
+      const embedder = await pipeline(
+        'feature-extraction',
+        model,
+        this.pipelineOptions
+      );
       this.projectEmbedders.set(model, embedder);
     }
     return this.projectEmbedders.get(model);

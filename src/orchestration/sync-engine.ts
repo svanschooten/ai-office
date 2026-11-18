@@ -24,8 +24,14 @@ export class SyncEngine {
   ) {}
 
   async start() {
-    await this.db.initializeSchema();
-    await this.coldBoot();
+    const boot = (async () => {
+      await this.db.initializeSchema();
+      await this.coldBoot();
+    })();
+    // stop() waits for the initial scan before it closes the stores
+    this.work = boot.catch(() => undefined);
+    await boot;
+    if (this.stopped) return;
 
     const aiOfficePath = path.join(this.projectRoot, '.ai-office');
 
@@ -80,14 +86,17 @@ export class SyncEngine {
 
     // Check for new or changed files
     for (const file of files) {
+      if (this.stopped) return;
       await this.indexFileIfNeeded(file);
     }
 
-    // Cleanup missing files
+    // Cleanup missing files. Call deleteFromIndex directly: the cold boot
+    // already holds the work queue, so enqueueing here would deadlock.
     const storedFiles = await this.db.getAllStoredFiles();
     for (const storedFile of storedFiles) {
+      if (this.stopped) return;
       if (!currentFiles.has(storedFile)) {
-        await this.onFileDelete(storedFile);
+        await this.deleteFromIndex(storedFile);
       }
     }
     Logger.info('SyncEngine: Cold boot complete.');

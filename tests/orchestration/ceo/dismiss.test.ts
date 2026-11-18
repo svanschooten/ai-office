@@ -61,9 +61,9 @@ describe('CEOWorker Dismiss', () => {
   });
 
   afterEach(async () => {
-    await agent.stop();
-    await office.close();
-    fs.rmSync(tmpDir, { recursive: true, force: true });
+    if ((agent as any)?.isActive) await agent.stop();
+    await office?.close();
+    if (tmpDir) fs.rmSync(tmpDir, { recursive: true, force: true });
   });
 
   it('should dismiss a message from the bus inbox', async () => {

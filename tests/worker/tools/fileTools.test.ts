@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import * as fs from 'fs';
+import * as os from 'os';
 import * as path from 'path';
 import {
   createReadFileTool,
@@ -9,7 +10,9 @@ import {
 } from '../../../src/worker/tools/fileTools';
 
 describe('File Tools (Sandboxed)', () => {
-  const sandboxRoot = path.join(process.cwd(), '.test-sandbox');
+  const sandboxRoot = fs.mkdtempSync(
+    path.join(fs.realpathSync(os.tmpdir()), 'ai-office-sandbox-')
+  );
 
   beforeEach(() => {
     if (fs.existsSync(sandboxRoot)) {
