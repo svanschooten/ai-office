@@ -3,6 +3,7 @@ import { WorkerSpawner } from '../../src/worker/spawner';
 import { DefaultMessageBus } from '../../src/shared/message-bus';
 import * as loader from '../../src/data/config/loader';
 import * as fs from 'fs';
+import * as os from 'os';
 import * as path from 'path';
 
 vi.mock('../../src/data/config/loader', () => ({
@@ -12,7 +13,9 @@ vi.mock('../../src/data/config/loader', () => ({
 }));
 
 describe('WorkerSpawner', () => {
-  const testDataDir = path.join(process.cwd(), '.test-spawner-data');
+  const testDataDir = fs.mkdtempSync(
+    path.join(fs.realpathSync(os.tmpdir()), 'ai-office-spawner-')
+  );
   const globalConfig = {
     data_directory: testDataDir,
     default_backend: 'ollama',
