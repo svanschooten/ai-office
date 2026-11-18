@@ -70,7 +70,7 @@ Establish a clean, reproducible starting point.
 
 - [x] 001 · [Dependency refresh and vulnerability fixes](001-dependency-refresh.md) · P0 · S
 - [x] 002 · [Test suite stability](002-test-suite-stability.md) · P0 · S
-- [ ] 003 · [Lint hardening and dead-code removal](003-lint-and-dead-code.md) · P1 · M
+- [x] 003 · [Lint hardening and dead-code removal](003-lint-and-dead-code.md) · P1 · M
 
 ### Wave 1 · Security
 
