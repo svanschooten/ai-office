@@ -12,7 +12,8 @@ import {
   getPositionsDir,
   getLogsDir,
 } from '../shared/paths';
-import { HttpServer, DaemonInterface } from './http-server';
+import { HttpServer } from './http-server';
+import type { DaemonInterface } from './types';
 import {
   Project,
   ProjectId,

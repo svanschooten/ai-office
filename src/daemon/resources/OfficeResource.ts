@@ -2,7 +2,7 @@ import { Router, Request, Response } from 'express';
 import { Office } from '../../orchestration/office';
 import { CEOWorker } from '../../orchestration/ceo/agent';
 import { Logger } from '../../shared/logger';
-import { DaemonInterface } from '../http-server';
+import type { DaemonInterface } from '../types';
 
 /**
  * Resource for general office operations, status, and backend management.

@@ -1,6 +1,6 @@
 import { Router, Request, Response } from 'express';
 import { Office } from '../../orchestration/office';
-import { DaemonInterface } from '../http-server';
+import type { DaemonInterface } from '../types';
 
 /**
  * Resource for project management and coordination.
