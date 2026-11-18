@@ -1,4 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import type { AddressInfo } from 'net';
+import type { Server } from 'http';
 import { HttpServer } from '../../src/daemon/http-server';
 
 describe('HttpServer', () => {
@@ -6,10 +8,11 @@ describe('HttpServer', () => {
   let mockOffice: any;
   let mockCEOWorker: any;
   let server: HttpServer;
-  const PORT = 5301;
-  const BASE_URL = `http://localhost:${PORT}`;
+  let httpServer: Server;
+  // Bound to a free port per test, so parallel runs never share a server
+  let BASE_URL: string;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     mockDaemon = {
       submitProject: vi
         .fn()
@@ -29,12 +32,16 @@ describe('HttpServer', () => {
       listProjects: vi.fn().mockReturnValue([]),
       listInbox: vi.fn().mockResolvedValue([]),
     };
-    server = new HttpServer(mockDaemon, mockOffice, mockCEOWorker, PORT);
-    server.listen();
+    server = new HttpServer(mockDaemon, mockOffice, mockCEOWorker);
+    httpServer = await new Promise<Server>(resolve => {
+      const s = server.getApp().listen(0, '127.0.0.1', () => resolve(s));
+    });
+    const { port } = httpServer.address() as AddressInfo;
+    BASE_URL = `http://127.0.0.1:${port}`;
   });
 
-  afterEach(() => {
-    server.close();
+  afterEach(async () => {
+    await new Promise<void>(resolve => httpServer.close(() => resolve()));
   });
 
   it('should initialize correctly', () => {
