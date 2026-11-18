@@ -103,20 +103,6 @@ export class DaemonClient {
   }
 
   /**
-   * Get a backend by ID
-   */
-  async getBackend(id: string): Promise<any> {
-    return this.request('GET', `/office/backends/${id}`);
-  }
-
-  /**
-   * Update a backend
-   */
-  async updateBackend(id: string, update: any): Promise<any> {
-    return this.request('PATCH', `/office/backends/${id}`, update);
-  }
-
-  /**
    * List all projects
    */
   async listProjects(): Promise<any[]> {
@@ -128,13 +114,6 @@ export class DaemonClient {
    */
   async getProject(id: ProjectId): Promise<any> {
     return this.request('GET', `/projects/${id}`);
-  }
-
-  /**
-   * Update a project
-   */
-  async updateProject(id: ProjectId, update: any): Promise<any> {
-    return this.request('PATCH', `/projects/${id}`, update);
   }
 
   /**
@@ -156,20 +135,6 @@ export class DaemonClient {
    */
   async deleteProject(id: ProjectId): Promise<{ success: boolean }> {
     return this.request('DELETE', `/projects/${id}`);
-  }
-
-  /**
-   * Get the team for a project
-   */
-  async getProjectTeam(projectId: ProjectId): Promise<any> {
-    return this.request('GET', `/projects/${projectId}/team`);
-  }
-
-  /**
-   * Update the team for a project
-   */
-  async updateProjectTeam(projectId: ProjectId, update: any): Promise<any> {
-    return this.request('PATCH', `/projects/${projectId}/team`, update);
   }
 
   /**

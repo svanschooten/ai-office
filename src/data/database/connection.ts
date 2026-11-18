@@ -76,16 +76,6 @@ export class WorkerDatabase {
         metadata TEXT
       )`,
         /**
-         * Project queue
-         */
-        `CREATE TABLE IF NOT EXISTS project_queue (
-        id TEXT PRIMARY KEY,
-        description TEXT NOT NULL,
-        priority INTEGER DEFAULT 0,
-        status TEXT NOT NULL,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-      )`,
-        /**
          * Agent message queue
          */
         `CREATE TABLE IF NOT EXISTS message_queue (

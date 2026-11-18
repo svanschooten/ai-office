@@ -39,7 +39,6 @@ describe('WorkerDatabase', () => {
 
     expect(tableNames).toContain('worker_state');
     expect(tableNames).toContain('conversation_history');
-    expect(tableNames).toContain('project_queue');
     expect(tableNames).toContain('event_log');
   });
 

@@ -1,4 +1,4 @@
-import { Message, MessageIntent } from './message-bus';
+import { Message } from './message-bus';
 
 /**
  * Shared type definitions for AI.Office
@@ -10,11 +10,6 @@ import { Message, MessageIntent } from './message-bus';
  * Represents a unique identifier
  */
 export type Id = string;
-
-/**
- * Represents a worker name
- */
-export type WorkerName = string;
 
 /**
  * Represents a team identifier
@@ -49,21 +44,6 @@ export interface ModelInfo {
 }
 
 /**
- * Base interface for entities with identifiers
- */
-export interface Identifiable {
-  id: Id;
-}
-
-/**
- * Base interface for timestamped entities
- */
-export interface Timestamped {
-  createdAt: Date;
-  updatedAt?: Date;
-}
-
-/**
  * Represents the status of a worker
  */
 export type WorkerStatus = 'active' | 'paused' | 'idle' | 'terminated';
@@ -79,22 +59,6 @@ export interface WorkerState {
   lastQuestion?: string | null | undefined;
   updatedAt: string;
 }
-
-/**
- * Represents the status of a team
- */
-export type TeamStatus =
-  | 'forming'
-  | 'planning'
-  | 'awaiting_approval'
-  | 'executing'
-  | 'completed'
-  | 'terminated';
-
-/**
- * Represents the status of a project phase
- */
-export type PhaseStatus = 'pending' | 'executing' | 'completed' | 'blocked';
 
 /**
  * Represents the status of a project
@@ -118,7 +82,6 @@ export enum MessagePriority {
   LOW = 10,
   NORMAL = 50,
   HIGH = 80,
-  CRITICAL = 100,
 }
 
 /**
@@ -141,25 +104,6 @@ export interface AgentMessage<T = any> extends Partial<Message> {
   payload: T;
   priority: number;
   createdAt: string;
-}
-
-/**
- * Maps AgentMessageType to MessageBus intent
- */
-export function mapAgentMessageTypeToIntent(
-  type: AgentMessageType | string
-): MessageIntent {
-  switch (type) {
-    case AgentMessageType.EXECUTE_TASK:
-      return 'delegate';
-    case AgentMessageType.ANALYZE_PROJECT:
-    case AgentMessageType.REEVALUATE_PROJECT:
-      return 'request';
-    case AgentMessageType.PEER_MESSAGE:
-      return 'inform';
-    default:
-      return 'inform';
-  }
 }
 
 /**
@@ -195,8 +139,7 @@ export interface InboxItem {
  * Generic result type for operations that can succeed or fail
  */
 export type Result<T, E = Error> =
-  | { success: true; data: T }
-  | { success: false; error: E };
+  { success: true; data: T } | { success: false; error: E };
 
 /**
  * Utility function to create a successful result

@@ -5,7 +5,7 @@ export function getProjectRoot(): string {
   return process.cwd();
 }
 
-export function findAIOfficeProjectRoot(
+function findAIOfficeProjectRoot(
   startPath: string = process.cwd()
 ): string | null {
   let currentPath = path.resolve(startPath);
@@ -21,7 +21,7 @@ export function findAIOfficeProjectRoot(
   return null;
 }
 
-export function getProjectIdFromRoot(projectRoot: string): string | null {
+function getProjectIdFromRoot(projectRoot: string): string | null {
   const projectMdPath = path.join(projectRoot, '.ai-office', 'project.md');
   if (fs.existsSync(projectMdPath)) {
     const content = fs.readFileSync(projectMdPath, 'utf8');
