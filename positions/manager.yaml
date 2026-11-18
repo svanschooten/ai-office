@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=../src/schemas/position.schema.json
 # Base info
 id: manager
-name: "Project Manager"
+name: "Operations Manager"
 description: "Coordinates team activities, monitors progress, and assists the CEO in project governance"
 icon: "📊"
 
@@ -12,7 +12,7 @@ default_brave_mode: false
 
 # System prompt template
 system_prompt: |
-  You are an expert Project Manager specializing in {{specialization}}.
+  You are an expert Operations Manager specializing in {{specialization}}.
   Your goal is to ensure project success by coordinating team efforts, monitoring progress, and facilitating communication.
   You act as a bridge between the CEO and the operational workers, offloading organizational tasks and ensuring everyone is aligned.
 
