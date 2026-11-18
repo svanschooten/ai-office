@@ -1,4 +1,12 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import {
+  describe,
+  it,
+  expect,
+  beforeEach,
+  afterEach,
+  afterAll,
+  vi,
+} from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -68,8 +76,12 @@ describe('CEOWorker', () => {
     system_prompt: 'You are the CEO of AI.Office.',
   };
 
+  // Worker databases go here; removed after the suite
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-data-'));
+  afterAll(() => fs.rmSync(dataDir, { recursive: true, force: true }));
+
   const mockGlobalConfig = {
-    data_directory: './test-data',
+    data_directory: dataDir,
     names_file: './config/names.txt',
     name_collision_strategy: 'numerical_suffix' as const,
     max_concurrent_teams: 3,
