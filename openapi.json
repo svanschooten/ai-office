@@ -94,6 +94,16 @@
         }
       }
     },
+    "/office/execution": {
+      "get": {
+        "summary": "Get the execution sandbox status",
+        "responses": {
+          "200": {
+            "description": "Which runner is used, or why execution is disabled"
+          }
+        }
+      }
+    },
     "/office/stop": {
       "post": {
         "summary": "Stop the daemon",
@@ -133,6 +143,11 @@
     "/inbox/respond": {
       "post": {
         "summary": "Respond to an inbox item"
+      }
+    },
+    "/inbox/dismiss": {
+      "post": {
+        "summary": "Dismiss an inbox item"
       }
     },
     "/ceo/queue": {
