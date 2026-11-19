@@ -18,6 +18,8 @@ export const createReadFileTool = (
   rootDirectory: string,
   policy?: FsPolicy
 ) => {
+  // The default forbidden paths apply even when no workspace policy is given.
+  const effective: FsPolicy = policy ?? {};
   const inputSchema = z.object({
     path: z
       .string()
@@ -35,10 +37,10 @@ export const createReadFileTool = (
       const fullPath = resolveInside(rootDirectory, filePath, {
         mustExist: true,
         notFoundMessage: `File not found: ${filePath}`,
-        policy,
+        policy: effective,
         checkExtension: true,
       });
-      const content = readFileGuarded(fullPath, policy);
+      const content = readFileGuarded(rootDirectory, fullPath, effective);
       return { content };
     },
   });
@@ -52,6 +54,8 @@ export const createWriteFileTool = (
   rootDirectory: string,
   policy?: FsPolicy
 ) => {
+  // The default forbidden paths apply even when no workspace policy is given.
+  const effective: FsPolicy = policy ?? {};
   const inputSchema = z.object({
     path: z
       .string()
@@ -71,16 +75,16 @@ export const createWriteFileTool = (
       content,
     }: z.infer<typeof inputSchema>) => {
       const fullPath = resolveInside(rootDirectory, filePath, {
-        policy,
+        policy: effective,
         checkExtension: true,
       });
       assertWriteAllowed(
         rootDirectory,
         fullPath,
         Buffer.byteLength(content),
-        policy
+        effective
       );
-      writeFileGuarded(fullPath, content);
+      writeFileGuarded(rootDirectory, fullPath, content);
       return { success: true };
     },
   });
@@ -94,6 +98,8 @@ export const createListFilesTool = (
   rootDirectory: string,
   policy?: FsPolicy
 ) => {
+  // The default forbidden paths apply even when no workspace policy is given.
+  const effective: FsPolicy = policy ?? {};
   const inputSchema = z.object({
     path: z
       .string()
@@ -114,14 +120,16 @@ export const createListFilesTool = (
       const fullPath = resolveInside(rootDirectory, resolvedPath, {
         mustExist: true,
         notFoundMessage: `Directory not found: ${resolvedPath}`,
-        policy,
+        policy: effective,
       });
       if (!fs.statSync(fullPath).isDirectory()) {
         throw new Error(`Not a directory: ${resolvedPath}`);
       }
       const files = fs.readdirSync(fullPath).filter(name => {
         try {
-          resolveInside(rootDirectory, path.join(fullPath, name), { policy });
+          resolveInside(rootDirectory, path.join(fullPath, name), {
+            policy: effective,
+          });
           return true;
         } catch {
           return false;
@@ -161,21 +169,22 @@ export const createProjectDocTool = (rootDirectory: string) => {
       success: z.boolean().optional(),
     }),
     execute: async ({ action, content }: z.infer<typeof inputSchema>) => {
-      if (!fs.existsSync(path.join(rootDirectory, projectDocRelativePath))) {
-        throw new Error(
-          `Project document not found at ${projectDocRelativePath}`
-        );
-      }
-      // Re-resolve on every call so a symlinked project.md cannot escape
+      // Re-resolve on every call so a symlinked project.md cannot escape.
+      // No policy: project.md is forbidden for the generic file tools.
       const projectMdPath = resolveInside(
         rootDirectory,
         projectDocRelativePath,
         {
           mustExist: true,
+          notFoundMessage: `Project document not found at ${projectDocRelativePath}`,
         }
       );
 
-      let fileContent = fs.readFileSync(projectMdPath, 'utf8');
+      let fileContent = readFileGuarded(
+        rootDirectory,
+        projectMdPath,
+        undefined
+      );
 
       if (action === 'read') {
         return { content: fileContent };
@@ -223,7 +232,7 @@ export const createProjectDocTool = (rootDirectory: string) => {
         }
       }
 
-      fs.writeFileSync(projectMdPath, fileContent);
+      writeFileGuarded(rootDirectory, projectMdPath, fileContent);
       return { success: true };
     },
   });
