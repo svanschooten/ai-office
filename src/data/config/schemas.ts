@@ -20,6 +20,34 @@ export const BackendsConfigSchema = z.object({
   backends: z.record(z.string(), BackendSchema),
 });
 
+// Code execution (see src/execution)
+const ExecutionNetworkSchema = z.enum(['none', 'egress']);
+const ExecutionLanguageSchema = z.enum(['javascript', 'python', 'bash']);
+
+export const ExecutionConfigSchema = z.object({
+  runner: z
+    .enum(['auto', 'docker', 'podman', 'bwrap', 'disabled'])
+    .optional()
+    .default('auto'),
+  network: ExecutionNetworkSchema.optional().default('none'),
+  image: z.string().min(1).optional().default('node:22-bookworm'),
+  memory_mb: z.number().int().positive().optional().default(512),
+  cpus: z.number().positive().optional().default(1),
+  pids: z.number().int().positive().optional().default(256),
+  max_output_bytes: z.number().int().positive().optional().default(1_000_000),
+  env: z
+    .record(z.string().regex(/^[A-Za-z_][A-Za-z0-9_]*$/), z.string())
+    .optional()
+    .default({}),
+});
+
+const PositionExecutionSchema = z
+  .object({
+    image: z.string().min(1).optional(),
+    network: ExecutionNetworkSchema.optional(),
+  })
+  .optional();
+
 // Position template schema
 const PositionVariableSchema = z.object({
   name: z.string().regex(/^[a-z][a-z0-9_]*$/),
@@ -32,20 +60,8 @@ const PositionToolsSchema = z
     allowed: z.array(z.enum(TOOL_IDS)).optional(),
     execute_code: z
       .object({
-        allowed_executables: z
-          .array(z.string())
-          .optional()
-          .describe(
-            'Runtimes execute_code may use. Only "node" (JavaScript) is supported until the isolated runner (ticket 012) lands.'
-          ),
-        allowed_modules: z
-          .array(z.string())
-          .optional()
-          .describe(
-            'Node built-in modules the code may require. Defaults to path, util, os and crypto.'
-          ),
+        languages: z.array(ExecutionLanguageSchema).optional(),
         timeout: z.number().int().optional().default(60000),
-        sandbox: z.boolean().optional().default(true),
       })
       .optional(),
     execute_command: z
@@ -99,6 +115,7 @@ export const PositionSchema = z.object({
   tools: PositionToolsSchema,
   workspace: PositionWorkspaceSchema,
   limits: PositionLimitsSchema,
+  execution: PositionExecutionSchema,
 });
 
 // CEO position schema (special case)
@@ -214,6 +231,7 @@ export const GlobalConfigSchema = z.object({
   max_concurrent_teams: z.number().int().optional().default(3),
   max_workers_per_team: z.number().int().optional().default(5),
   max_total_workers: z.number().int().optional().default(15),
+  execution: ExecutionConfigSchema.prefault({}),
   features: z
     .object({
       auto_terminate_idle_workers: z.boolean().optional().default(false),

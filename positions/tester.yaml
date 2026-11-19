@@ -43,10 +43,9 @@ tools:
     - ask_worker
 
   execute_code:
-    allowed_executables: [node]
+    languages: [javascript, python]
     timeout: 300000
-    sandbox: true
 
   execute_command:
-    allowed_commands: [ls, git, dir, npm, node, npx, vitest, pytest]
+    allowed_commands: [ls, git, npm, node, npx, vitest, pytest]
     timeout: 300000

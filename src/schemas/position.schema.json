@@ -80,18 +80,11 @@
         "execute_code": {
           "type": "object",
           "properties": {
-            "allowed_executables": {
-              "description": "Runtimes execute_code may use. Only \"node\" (JavaScript) is supported until the isolated runner (ticket 012) lands.",
+            "languages": {
               "type": "array",
               "items": {
-                "type": "string"
-              }
-            },
-            "allowed_modules": {
-              "description": "Node built-in modules the code may require. Defaults to path, util, os and crypto.",
-              "type": "array",
-              "items": {
-                "type": "string"
+                "type": "string",
+                "enum": ["javascript", "python", "bash"]
               }
             },
             "timeout": {
@@ -99,13 +92,9 @@
               "type": "integer",
               "minimum": -9007199254740991,
               "maximum": 9007199254740991
-            },
-            "sandbox": {
-              "default": true,
-              "type": "boolean"
             }
           },
-          "required": ["timeout", "sandbox"],
+          "required": ["timeout"],
           "additionalProperties": false
         },
         "execute_command": {
@@ -183,6 +172,20 @@
         }
       },
       "required": ["max_concurrent_projects", "max_context_messages"],
+      "additionalProperties": false
+    },
+    "execution": {
+      "type": "object",
+      "properties": {
+        "image": {
+          "type": "string",
+          "minLength": 1
+        },
+        "network": {
+          "type": "string",
+          "enum": ["none", "egress"]
+        }
+      },
       "additionalProperties": false
     }
   },

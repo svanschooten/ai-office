@@ -31,9 +31,8 @@ describe('Configuration Schemas', () => {
         tools: {
           allowed: ['read_file', 'write_file'],
           execute_code: {
-            allowed_executables: ['node'],
+            languages: ['javascript'],
             timeout: 60000,
-            sandbox: true,
           },
         },
         workspace: {
@@ -252,6 +251,30 @@ describe('Configuration Schemas', () => {
 
       const result = GlobalConfigSchema.safeParse(validGlobalConfig);
       expect(result.success).toBe(true);
+    });
+
+    it('should default execution to an isolated runner without network', () => {
+      const config = GlobalConfigSchema.parse({});
+      expect(config.execution).toEqual({
+        runner: 'auto',
+        network: 'none',
+        image: 'node:22-bookworm',
+        memory_mb: 512,
+        cpus: 1,
+        pids: 256,
+        max_output_bytes: 1_000_000,
+        env: {},
+      });
+    });
+
+    it('should reject unknown execution runners and bad env names', () => {
+      expect(
+        GlobalConfigSchema.safeParse({ execution: { runner: 'host' } }).success
+      ).toBe(false);
+      expect(
+        GlobalConfigSchema.safeParse({ execution: { env: { 'A-B': 'x' } } })
+          .success
+      ).toBe(false);
     });
   });
 });
