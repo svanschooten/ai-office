@@ -1,6 +1,7 @@
 import * as http from 'http';
 import { ProjectId } from '../shared/types';
 import { RequestOptions } from 'node:http';
+import type { ExecutionStatus } from '../execution/service';
 
 const PORT = process.env.AI_OFFICE_PORT
   ? parseInt(process.env.AI_OFFICE_PORT)
@@ -38,6 +39,13 @@ export class DaemonClient {
    */
   async getStatus(): Promise<any> {
     return this.request('GET', '/office/status');
+  }
+
+  /**
+   * Get the execution sandbox status from the daemon
+   */
+  async getExecutionStatus(): Promise<ExecutionStatus> {
+    return this.request('GET', '/office/execution');
   }
 
   /**

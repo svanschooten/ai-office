@@ -33,6 +33,19 @@ export class OfficeResource {
 
     /**
      * @openapi
+     * /office/execution:
+     *   get:
+     *     summary: Get the execution sandbox status
+     *     responses:
+     *       200:
+     *         description: Which runner is used, or why execution is disabled
+     */
+    router.get('/execution', async (_req: Request, res: Response) => {
+      res.json(await this.ceoWorker.getExecutionStatus());
+    });
+
+    /**
+     * @openapi
      * /office/stop:
      *   post:
      *     summary: Stop the daemon
