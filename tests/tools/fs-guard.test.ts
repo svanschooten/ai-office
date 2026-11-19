@@ -1,0 +1,381 @@
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
+import { execFileSync } from 'child_process';
+import {
+  FsGuardError,
+  resolveInside,
+  matchesForbidden,
+  policyFromWorkspace,
+} from '../../src/tools/fs-guard';
+import {
+  createReadFileTool,
+  createWriteFileTool,
+  createListFilesTool,
+  createProjectDocTool,
+} from '../../src/worker/tools/fileTools';
+
+describe('fs-guard', () => {
+  let base: string;
+  let root: string;
+  let sibling: string;
+  let outside: string;
+
+  beforeEach(() => {
+    base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'fsguard-')));
+    root = path.join(base, 'proj');
+    sibling = path.join(base, 'proj-secret');
+    outside = path.join(base, 'outside');
+    for (const dir of [root, sibling, outside]) fs.mkdirSync(dir);
+    fs.writeFileSync(path.join(sibling, 'key.txt'), 'SECRET');
+    fs.writeFileSync(path.join(outside, 'data.txt'), 'OUTSIDE');
+    fs.writeFileSync(path.join(root, 'ok.txt'), 'fine');
+  });
+
+  afterEach(() => {
+    fs.rmSync(base, { recursive: true, force: true });
+  });
+
+  describe('resolveInside', () => {
+    it('resolves a normal file', () => {
+      expect(resolveInside(root, 'ok.txt', { mustExist: true })).toBe(
+        path.join(root, 'ok.txt')
+      );
+    });
+
+    it('allows the root itself', () => {
+      expect(resolveInside(root, '.', { mustExist: true })).toBe(root);
+    });
+
+    it('denies a sibling folder sharing the root prefix', () => {
+      expect(() => resolveInside(root, '../proj-secret/key.txt')).toThrow(
+        'Access denied'
+      );
+    });
+
+    it('denies parent traversal', () => {
+      expect(() => resolveInside(root, '../outside/data.txt')).toThrow(
+        'Access denied'
+      );
+      expect(() => resolveInside(root, 'a/../../outside/data.txt')).toThrow(
+        'Access denied'
+      );
+    });
+
+    it('denies absolute paths outside the root', () => {
+      expect(() => resolveInside(root, path.join(outside, 'data.txt'))).toThrow(
+        'Access denied'
+      );
+      expect(() => resolveInside(root, '/etc/passwd')).toThrow('Access denied');
+    });
+
+    it('treats Windows-style separators as separators', () => {
+      expect(() => resolveInside(root, '..\\outside\\data.txt')).toThrow(
+        'Access denied'
+      );
+      expect(() => resolveInside(root, 'sub\\..\\..\\outside')).toThrow(
+        'Access denied'
+      );
+    });
+
+    it('rejects null bytes', () => {
+      expect(() => resolveInside(root, 'ok.txt\0.png')).toThrow(
+        'Access denied'
+      );
+    });
+
+    it('denies a symlinked file pointing outside', () => {
+      fs.symlinkSync(
+        path.join(outside, 'data.txt'),
+        path.join(root, 'link.txt')
+      );
+      expect(() =>
+        resolveInside(root, 'link.txt', { mustExist: true })
+      ).toThrow('Access denied');
+    });
+
+    it('denies a symlinked directory pointing outside, including new files in it', () => {
+      fs.symlinkSync(outside, path.join(root, 'linkdir'));
+      expect(() => resolveInside(root, 'linkdir/data.txt')).toThrow(
+        'Access denied'
+      );
+      expect(() => resolveInside(root, 'linkdir/new/file.txt')).toThrow(
+        'Access denied'
+      );
+    });
+
+    it('denies a dangling symlink', () => {
+      fs.symlinkSync(
+        path.join(outside, 'missing.txt'),
+        path.join(root, 'dangling.txt')
+      );
+      expect(() => resolveInside(root, 'dangling.txt')).toThrow(
+        'Access denied'
+      );
+    });
+
+    it('allows a symlink that stays inside the root', () => {
+      fs.symlinkSync(path.join(root, 'ok.txt'), path.join(root, 'alias.txt'));
+      expect(resolveInside(root, 'alias.txt', { mustExist: true })).toBe(
+        path.join(root, 'ok.txt')
+      );
+    });
+
+    it('works when the root itself is reached through a symlink', () => {
+      const alias = path.join(base, 'rootlink');
+      fs.symlinkSync(root, alias);
+      expect(resolveInside(alias, 'ok.txt', { mustExist: true })).toBe(
+        path.join(root, 'ok.txt')
+      );
+      expect(() => resolveInside(alias, '../outside/data.txt')).toThrow(
+        'Access denied'
+      );
+    });
+
+    it('allows a new file in a new folder', () => {
+      expect(resolveInside(root, 'new/deep/file.txt')).toBe(
+        path.join(root, 'new', 'deep', 'file.txt')
+      );
+    });
+
+    it('fails with a custom message when a required path is missing', () => {
+      expect(() =>
+        resolveInside(root, 'nope', {
+          mustExist: true,
+          notFoundMessage: 'File not found: nope',
+        })
+      ).toThrow('File not found: nope');
+    });
+  });
+
+  describe('policy', () => {
+    const policy = policyFromWorkspace({
+      allowed_extensions: ['.md', 'txt'],
+      forbidden_paths: ['secrets/', '*.pem'],
+    });
+
+    it('always forbids .git, .env files and office internals', () => {
+      for (const p of [
+        '.git/config',
+        '.git',
+        '.env',
+        '.env.local',
+        'sub/.env',
+        '.ai-office/office.db',
+        '.ai-office/project.db-wal',
+        '.ai-office/lancedb/data.lance',
+        '.ai-office/project.md',
+      ]) {
+        expect(() => resolveInside(root, p, { policy })).toThrow(FsGuardError);
+      }
+    });
+
+    it('does not forbid look-alikes', () => {
+      expect(() =>
+        resolveInside(root, 'environment.txt', { policy })
+      ).not.toThrow();
+      expect(() =>
+        resolveInside(root, '.ai-office/wiki/notes.md', { policy })
+      ).not.toThrow();
+      expect(() =>
+        resolveInside(root, 'src/.environment.md', { policy })
+      ).not.toThrow();
+      expect(() =>
+        resolveInside(root, 'src/.github/x.md', { policy })
+      ).not.toThrow();
+    });
+
+    it('enforces custom forbidden paths', () => {
+      expect(() => resolveInside(root, 'secrets/a.md', { policy })).toThrow(
+        'forbidden'
+      );
+      expect(() => resolveInside(root, 'a/b/cert.pem', { policy })).toThrow(
+        'forbidden'
+      );
+    });
+
+    it('enforces allowed extensions for files only', () => {
+      expect(() =>
+        resolveInside(root, 'a.sh', { policy, checkExtension: true })
+      ).toThrow('extension');
+      expect(() =>
+        resolveInside(root, 'a.MD', { policy, checkExtension: true })
+      ).not.toThrow();
+      expect(() => resolveInside(root, 'a.sh', { policy })).not.toThrow();
+    });
+
+    it('allows files without an extension only when "" is listed', () => {
+      expect(() =>
+        resolveInside(root, 'Dockerfile', { policy, checkExtension: true })
+      ).toThrow('extension');
+      const withBare = policyFromWorkspace({ allowed_extensions: ['md', ''] });
+      expect(() =>
+        resolveInside(root, 'Dockerfile', {
+          policy: withBare,
+          checkExtension: true,
+        })
+      ).not.toThrow();
+    });
+  });
+
+  describe('matchesForbidden', () => {
+    it('matches segments, anchored paths and globs', () => {
+      expect(matchesForbidden('a/.git/config', '.git/')).toBe(true);
+      expect(matchesForbidden('.ai-office/x.db', '.ai-office/*.db')).toBe(true);
+      expect(matchesForbidden('x/.ai-office/x.db', '.ai-office/*.db')).toBe(
+        false
+      );
+      expect(matchesForbidden('a/b', 'a/**')).toBe(true);
+    });
+  });
+
+  describe('file tools', () => {
+    it('read_file: the audit reproduction (sibling read) is denied', async () => {
+      const tool = createReadFileTool(root);
+      await expect(
+        tool.execute({ path: '../proj-secret/key.txt' })
+      ).rejects.toThrow('Access denied');
+    });
+
+    it('read_file and write_file refuse to go through a symlink', async () => {
+      fs.symlinkSync(
+        path.join(outside, 'data.txt'),
+        path.join(root, 'link.txt')
+      );
+      await expect(
+        createReadFileTool(root).execute({ path: 'link.txt' })
+      ).rejects.toThrow('Access denied');
+      await expect(
+        createWriteFileTool(root).execute({ path: 'link.txt', content: 'x' })
+      ).rejects.toThrow('Access denied');
+      expect(fs.readFileSync(path.join(outside, 'data.txt'), 'utf8')).toBe(
+        'OUTSIDE'
+      );
+    });
+
+    it('write_file creates files in new folders', async () => {
+      await createWriteFileTool(root).execute({
+        path: 'a/b/c.txt',
+        content: 'hi',
+      });
+      expect(fs.readFileSync(path.join(root, 'a/b/c.txt'), 'utf8')).toBe('hi');
+    });
+
+    it('write_file enforces per-file and total size limits', async () => {
+      const small = { maxFileBytes: 10, maxTotalBytes: 20 };
+      const tool = createWriteFileTool(root, small);
+      await expect(
+        tool.execute({ path: 'big.txt', content: 'x'.repeat(11) })
+      ).rejects.toThrow('limit');
+      // root already holds ok.txt (4 bytes) + sibling files are outside
+      await tool.execute({ path: 'a.txt', content: 'x'.repeat(10) });
+      await expect(
+        tool.execute({ path: 'b.txt', content: 'x'.repeat(10) })
+      ).rejects.toThrow('limit');
+    });
+
+    it('read_file enforces the size limit', async () => {
+      fs.writeFileSync(path.join(root, 'big.txt'), 'x'.repeat(50));
+      await expect(
+        createReadFileTool(root, { maxFileBytes: 10 }).execute({
+          path: 'big.txt',
+        })
+      ).rejects.toThrow('limit');
+    });
+
+    it('read_file and write_file honor the policy', async () => {
+      fs.writeFileSync(path.join(root, '.env'), 'KEY=1');
+      const policy = policyFromWorkspace(undefined);
+      await expect(
+        createReadFileTool(root, policy).execute({ path: '.env' })
+      ).rejects.toThrow('forbidden');
+      await expect(
+        createWriteFileTool(root, policy).execute({
+          path: '.git/hooks/pre-commit',
+          content: 'x',
+        })
+      ).rejects.toThrow('forbidden');
+    });
+
+    it('list_files hides forbidden entries and rejects escapes', async () => {
+      fs.writeFileSync(path.join(root, '.env'), 'KEY=1');
+      const tool = createListFilesTool(root, policyFromWorkspace(undefined));
+      const { files } = await tool.execute({ path: '.' });
+      expect(files).toContain('ok.txt');
+      expect(files).not.toContain('.env');
+      await expect(tool.execute({ path: '../proj-secret' })).rejects.toThrow(
+        'Access denied'
+      );
+    });
+
+    it('applies the default forbidden paths without a policy', async () => {
+      fs.writeFileSync(path.join(root, '.env'), 'KEY=1');
+      await expect(
+        createReadFileTool(root).execute({ path: '.env' })
+      ).rejects.toThrow('forbidden');
+      await expect(
+        createWriteFileTool(root).execute({
+          path: '.ai-office/project.md',
+          content: 'x',
+        })
+      ).rejects.toThrow('forbidden');
+    });
+
+    it('accepts an absolute path through a symlinked root', async () => {
+      const alias = path.join(base, 'alias');
+      fs.symlinkSync(root, alias);
+      const { content } = await createReadFileTool(alias).execute({
+        path: path.join(alias, 'ok.txt'),
+      });
+      expect(content).toBe('fine');
+    });
+
+    it.skipIf(process.platform === 'win32')(
+      'read_file rejects a FIFO without blocking',
+      async () => {
+        execFileSync('mkfifo', [path.join(root, 'pipe')]);
+        await expect(
+          createReadFileTool(root).execute({ path: 'pipe' })
+        ).rejects.toThrow('Not a regular file');
+        await expect(
+          createWriteFileTool(root).execute({ path: 'pipe', content: 'x' })
+        ).rejects.toThrow();
+      }
+    );
+
+    it('read_file and write_file refuse hard-linked files', async () => {
+      const target = path.join(outside, 'data.txt');
+      fs.linkSync(target, path.join(root, 'hard.txt'));
+      await expect(
+        createReadFileTool(root).execute({ path: 'hard.txt' })
+      ).rejects.toThrow('hard-linked');
+      await expect(
+        createWriteFileTool(root).execute({ path: 'hard.txt', content: 'x' })
+      ).rejects.toThrow('hard-linked');
+      expect(fs.readFileSync(target, 'utf8')).toBe('OUTSIDE');
+    });
+
+    it('the size limit ignores .git, node_modules and .ai-office', async () => {
+      for (const dir of ['.git', 'node_modules/pkg', '.ai-office']) {
+        fs.mkdirSync(path.join(root, dir), { recursive: true });
+        fs.writeFileSync(path.join(root, dir, 'blob'), 'x'.repeat(100));
+      }
+      const tool = createWriteFileTool(root, { maxTotalBytes: 20 });
+      await expect(
+        tool.execute({ path: 'a.txt', content: 'x'.repeat(10) })
+      ).resolves.toEqual({ success: true });
+    });
+
+    it('manage_project_doc refuses a project.md symlinked outside', async () => {
+      fs.mkdirSync(path.join(root, '.ai-office'));
+      fs.symlinkSync(
+        path.join(outside, 'data.txt'),
+        path.join(root, '.ai-office', 'project.md')
+      );
+      await expect(
+        createProjectDocTool(root).execute({ action: 'read' })
+      ).rejects.toThrow('Access denied');
+    });
+  });
+});

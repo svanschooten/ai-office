@@ -76,7 +76,7 @@ Establish a clean, reproducible starting point.
 
 Close the critical holes before building more on top. Several were reproduced against the current code.
 
-- [ ] 010 · [Sandbox path guard for file tools](010-sandbox-path-guard.md) · P0 · S
+- [x] 010 · [Sandbox path guard for file tools](010-sandbox-path-guard.md) · P0 · S
 - [ ] 011 · [Enforce position tool allowlists](011-enforce-position-tool-allowlist.md) · P0 · S
 - [ ] 012 · [Isolated execution runner](012-isolated-execution-runner.md) · P0 · L
 - [ ] 013 · [SSRF guard for web tools](013-web-tools-ssrf-guard.md) · P1 · S

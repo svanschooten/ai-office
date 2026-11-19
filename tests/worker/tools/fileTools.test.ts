@@ -115,21 +115,22 @@ describe('File Tools (Sandboxed)', () => {
   });
 
   describe('manage_project_doc', () => {
-    const projectMdPath = path.join(sandboxRoot, 'project.md');
+    const projectMdPath = path.join(sandboxRoot, '.ai-office', 'project.md');
     const initialContent = `# Project\nID: 1\nStatus: proposed\n\n## Description\nTest\n\n## Plan\nInitial Plan\n\n## TODO\nInitial TODO`;
 
     beforeEach(() => {
+      fs.mkdirSync(path.dirname(projectMdPath), { recursive: true });
       fs.writeFileSync(projectMdPath, initialContent);
     });
 
     it('should read the project document', async () => {
-      const tool = createProjectDocTool(projectMdPath);
+      const tool = createProjectDocTool(sandboxRoot);
       const result = await tool.execute({ action: 'read' });
       expect(result.content).toBe(initialContent);
     });
 
     it('should update the plan section', async () => {
-      const tool = createProjectDocTool(projectMdPath);
+      const tool = createProjectDocTool(sandboxRoot);
       const newPlan = '- Phase 1\n- Phase 2';
       await tool.execute({ action: 'update_plan', content: newPlan });
 
@@ -138,7 +139,7 @@ describe('File Tools (Sandboxed)', () => {
     });
 
     it('should update the todo section', async () => {
-      const tool = createProjectDocTool(projectMdPath);
+      const tool = createProjectDocTool(sandboxRoot);
       const newTodo = '- [ ] Project 1\n- [ ] Project 2';
       await tool.execute({ action: 'update_todo', content: newTodo });
 
@@ -148,7 +149,7 @@ describe('File Tools (Sandboxed)', () => {
 
     it('should throw error if project.md does not exist', async () => {
       fs.unlinkSync(projectMdPath);
-      const tool = createProjectDocTool(projectMdPath);
+      const tool = createProjectDocTool(sandboxRoot);
       await expect(tool.execute({ action: 'read' })).rejects.toThrow(
         'Project document not found'
       );
