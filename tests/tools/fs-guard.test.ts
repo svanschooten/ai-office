@@ -2,7 +2,9 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
+import { execFileSync } from 'child_process';
 import {
+  FsGuardError,
   resolveInside,
   matchesForbidden,
   policyFromWorkspace,
@@ -153,7 +155,7 @@ describe('fs-guard', () => {
       forbidden_paths: ['secrets/', '*.pem'],
     });
 
-    it('always forbids .git, .env* and office databases', () => {
+    it('always forbids .git, .env files and office internals', () => {
       for (const p of [
         '.git/config',
         '.git',
@@ -162,8 +164,10 @@ describe('fs-guard', () => {
         'sub/.env',
         '.ai-office/office.db',
         '.ai-office/project.db-wal',
+        '.ai-office/lancedb/data.lance',
+        '.ai-office/project.md',
       ]) {
-        expect(() => resolveInside(root, p, { policy })).toThrow('forbidden');
+        expect(() => resolveInside(root, p, { policy })).toThrow(FsGuardError);
       }
     });
 
@@ -172,7 +176,10 @@ describe('fs-guard', () => {
         resolveInside(root, 'environment.txt', { policy })
       ).not.toThrow();
       expect(() =>
-        resolveInside(root, '.ai-office/project.md', { policy })
+        resolveInside(root, '.ai-office/wiki/notes.md', { policy })
+      ).not.toThrow();
+      expect(() =>
+        resolveInside(root, 'src/.environment.md', { policy })
       ).not.toThrow();
       expect(() =>
         resolveInside(root, 'src/.github/x.md', { policy })
@@ -196,6 +203,19 @@ describe('fs-guard', () => {
         resolveInside(root, 'a.MD', { policy, checkExtension: true })
       ).not.toThrow();
       expect(() => resolveInside(root, 'a.sh', { policy })).not.toThrow();
+    });
+
+    it('allows files without an extension only when "" is listed', () => {
+      expect(() =>
+        resolveInside(root, 'Dockerfile', { policy, checkExtension: true })
+      ).toThrow('extension');
+      const withBare = policyFromWorkspace({ allowed_extensions: ['md', ''] });
+      expect(() =>
+        resolveInside(root, 'Dockerfile', {
+          policy: withBare,
+          checkExtension: true,
+        })
+      ).not.toThrow();
     });
   });
 
@@ -287,6 +307,64 @@ describe('fs-guard', () => {
       await expect(tool.execute({ path: '../proj-secret' })).rejects.toThrow(
         'Access denied'
       );
+    });
+
+    it('applies the default forbidden paths without a policy', async () => {
+      fs.writeFileSync(path.join(root, '.env'), 'KEY=1');
+      await expect(
+        createReadFileTool(root).execute({ path: '.env' })
+      ).rejects.toThrow('forbidden');
+      await expect(
+        createWriteFileTool(root).execute({
+          path: '.ai-office/project.md',
+          content: 'x',
+        })
+      ).rejects.toThrow('forbidden');
+    });
+
+    it('accepts an absolute path through a symlinked root', async () => {
+      const alias = path.join(base, 'alias');
+      fs.symlinkSync(root, alias);
+      const { content } = await createReadFileTool(alias).execute({
+        path: path.join(alias, 'ok.txt'),
+      });
+      expect(content).toBe('fine');
+    });
+
+    it.skipIf(process.platform === 'win32')(
+      'read_file rejects a FIFO without blocking',
+      async () => {
+        execFileSync('mkfifo', [path.join(root, 'pipe')]);
+        await expect(
+          createReadFileTool(root).execute({ path: 'pipe' })
+        ).rejects.toThrow('Not a regular file');
+        await expect(
+          createWriteFileTool(root).execute({ path: 'pipe', content: 'x' })
+        ).rejects.toThrow();
+      }
+    );
+
+    it('read_file and write_file refuse hard-linked files', async () => {
+      const target = path.join(outside, 'data.txt');
+      fs.linkSync(target, path.join(root, 'hard.txt'));
+      await expect(
+        createReadFileTool(root).execute({ path: 'hard.txt' })
+      ).rejects.toThrow('hard-linked');
+      await expect(
+        createWriteFileTool(root).execute({ path: 'hard.txt', content: 'x' })
+      ).rejects.toThrow('hard-linked');
+      expect(fs.readFileSync(target, 'utf8')).toBe('OUTSIDE');
+    });
+
+    it('the size limit ignores .git, node_modules and .ai-office', async () => {
+      for (const dir of ['.git', 'node_modules/pkg', '.ai-office']) {
+        fs.mkdirSync(path.join(root, dir), { recursive: true });
+        fs.writeFileSync(path.join(root, dir, 'blob'), 'x'.repeat(100));
+      }
+      const tool = createWriteFileTool(root, { maxTotalBytes: 20 });
+      await expect(
+        tool.execute({ path: 'a.txt', content: 'x'.repeat(10) })
+      ).resolves.toEqual({ success: true });
     });
 
     it('manage_project_doc refuses a project.md symlinked outside', async () => {

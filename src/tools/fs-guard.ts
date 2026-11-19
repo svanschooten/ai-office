@@ -4,12 +4,27 @@ import * as path from 'path';
 /**
  * Shared file-system guard for every tool that touches the project directory.
  * Resolves a user supplied path against a root and refuses anything that ends
- * up outside it (traversal, absolute paths, sibling prefixes, symlinks) or that
- * the workspace policy forbids.
+ * up outside it (traversal, absolute paths, sibling prefixes, symlinks, hard
+ * links) or that the workspace policy forbids.
  */
 
-export const DEFAULT_FORBIDDEN_PATHS = ['.git/', '.env*', '.ai-office/*.db*'];
-export const DEFAULT_MAX_FILE_BYTES = 10 * 1024 * 1024;
+/**
+ * Always forbidden for the generic file tools. `.ai-office/project.md` is only
+ * reachable through `manage_project_doc`; other `.ai-office` markdown (wiki
+ * pages) stays writable.
+ */
+const DEFAULT_FORBIDDEN_PATHS = [
+  '.git/',
+  '.env',
+  '.env.*',
+  '.ai-office/*.db*',
+  '.ai-office/lancedb/',
+  '.ai-office/project.md',
+];
+const DEFAULT_MAX_FILE_BYTES = 10 * 1024 * 1024;
+
+/** Folders that never count toward the workspace size limit. */
+const SIZE_EXCLUDED_DIRS = new Set(['.git', 'node_modules', '.ai-office']);
 
 export class FsGuardError extends Error {
   constructor(message: string) {
@@ -21,11 +36,17 @@ export class FsGuardError extends Error {
 export interface FsPolicy {
   /** Glob-like patterns relative to the root. Defaults are always added. */
   forbiddenPaths?: string[] | undefined;
-  /** Allowed file extensions (with or without leading dot). Unset = any. */
+  /**
+   * Allowed file extensions (with or without leading dot). Unset = any.
+   * Use `""` to allow files without an extension (Dockerfile, Makefile).
+   */
   allowedExtensions?: string[] | undefined;
   /** Maximum size of a single file read or written. */
   maxFileBytes?: number | undefined;
-  /** Maximum total size of the workspace after a write. Unset = unlimited. */
+  /**
+   * Maximum total size of the workspace after a write, excluding `.git`,
+   * `node_modules` and `.ai-office`. Unset = unlimited.
+   */
   maxTotalBytes?: number | undefined;
 }
 
@@ -34,7 +55,10 @@ export interface ResolveOptions {
   mustExist?: boolean;
   /** Error message when `mustExist` fails. */
   notFoundMessage?: string;
-  /** Policy to enforce. Omit to only enforce containment. */
+  /**
+   * Policy to enforce, including the default forbidden paths. Omit to only
+   * enforce containment (used by tools with a fixed, trusted target).
+   */
   policy?: FsPolicy | undefined;
   /** Apply the extension allowlist (files only, not directories). */
   checkExtension?: boolean;
@@ -85,11 +109,14 @@ function realpathLenient(target: string): string {
       const code = (error as NodeJS.ErrnoException).code;
       if (code !== 'ENOENT' && code !== 'ENOTDIR') throw error;
       // realpath fails for dangling symlinks too; lstat tells them apart.
+      let isDangling = false;
       try {
-        fs.lstatSync(current);
+        isDangling = fs.lstatSync(current).isSymbolicLink();
+      } catch {
+        // Missing for real: keep walking up.
+      }
+      if (isDangling) {
         throw new FsGuardError('Path is a dangling symbolic link');
-      } catch (lstatError) {
-        if (lstatError instanceof FsGuardError) throw lstatError;
       }
       const parent = path.dirname(current);
       if (parent === current) throw error;
@@ -129,6 +156,7 @@ export function matchesForbidden(rel: string, pattern: string): boolean {
 }
 
 function normalizeExtension(ext: string): string {
+  if (ext === '' || ext === '.') return '';
   return (ext.startsWith('.') ? ext : `.${ext}`).toLowerCase();
 }
 
@@ -147,7 +175,16 @@ export function resolveInside(
 
   const realRoot = fs.realpathSync(root);
   // Treat backslashes as separators on every platform so `..\x` cannot slip by.
-  const requested = userPath.replace(/\\/g, '/');
+  let requested = userPath.replace(/\\/g, '/');
+  // An absolute path through a symlinked root (e.g. /tmp vs /private/tmp) is
+  // still inside the sandbox: rebase it onto the real root.
+  const lexicalRoot = path.resolve(root);
+  if (path.isAbsolute(requested)) {
+    const absolute = path.resolve(requested);
+    if (!isInside(realRoot, absolute) && isInside(lexicalRoot, absolute)) {
+      requested = path.relative(lexicalRoot, absolute) || '.';
+    }
+  }
   const target = path.resolve(realRoot, requested);
 
   if (!isInside(realRoot, target)) {
@@ -187,13 +224,30 @@ export function resolveInside(
   return real;
 }
 
-/** Total size in bytes of all regular files below `dir` (symlinks skipped). */
-export function directorySize(dir: string): number {
+/**
+ * Total size in bytes of the regular files below `dir`. Symlinks and the
+ * folders in SIZE_EXCLUDED_DIRS are skipped; entries that vanish or cannot be
+ * read while walking are ignored.
+ */
+function directorySize(dir: string): number {
+  let entries: fs.Dirent[];
+  try {
+    entries = fs.readdirSync(dir, { withFileTypes: true });
+  } catch {
+    return 0;
+  }
   let total = 0;
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+  for (const entry of entries) {
     const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) total += directorySize(full);
-    else if (entry.isFile()) total += fs.statSync(full).size;
+    if (entry.isDirectory()) {
+      if (!SIZE_EXCLUDED_DIRS.has(entry.name)) total += directorySize(full);
+    } else if (entry.isFile()) {
+      try {
+        total += fs.statSync(full).size;
+      } catch {
+        // Removed or unreadable since readdir.
+      }
+    }
   }
   return total;
 }
@@ -210,7 +264,12 @@ export function assertWriteAllowed(
     throw new FsGuardError(`File exceeds the ${maxFile} byte limit`);
   }
   if (policy?.maxTotalBytes !== undefined) {
-    const existing = fs.existsSync(target) ? fs.statSync(target).size : 0;
+    let existing = 0;
+    try {
+      existing = fs.statSync(target).size;
+    } catch {
+      // New file.
+    }
     const projected = directorySize(fs.realpathSync(root)) - existing + bytes;
     if (projected > policy.maxTotalBytes) {
       throw new FsGuardError(
@@ -221,16 +280,48 @@ export function assertWriteAllowed(
 }
 
 const NOFOLLOW = fs.constants.O_NOFOLLOW ?? 0;
+// Opening a FIFO or device without O_NONBLOCK blocks the whole process.
+const NONBLOCK = fs.constants.O_NONBLOCK ?? 0;
 
-/** Read a file without following a symlink at the final component. */
+/**
+ * Where an open descriptor really points, when the platform can tell us
+ * (Linux /proc). Catches a parent folder swapped for a symlink between the
+ * check and the open.
+ */
+function descriptorPath(fd: number): string | undefined {
+  try {
+    return fs.readlinkSync(`/proc/self/fd/${fd}`);
+  } catch {
+    return undefined;
+  }
+}
+
+/** Reject anything but a single-link regular file still inside the root. */
+function assertSafeDescriptor(fd: number, root: string): fs.Stats {
+  const stat = fs.fstatSync(fd);
+  if (!stat.isFile()) {
+    throw new FsGuardError('Not a regular file');
+  }
+  if (stat.nlink > 1) {
+    // A hard link can point at a file outside the sandbox; realpath can't tell.
+    throw new FsGuardError('File is hard-linked');
+  }
+  const actual = descriptorPath(fd);
+  if (actual !== undefined && !isInside(fs.realpathSync(root), actual)) {
+    throw new FsGuardError('Path resolves outside the sandbox');
+  }
+  return stat;
+}
+
+/** Read a file inside `root` without following a final symlink. */
 export function readFileGuarded(
+  root: string,
   target: string,
   policy: FsPolicy | undefined
 ): string {
-  const fd = fs.openSync(target, fs.constants.O_RDONLY | NOFOLLOW);
+  const fd = fs.openSync(target, fs.constants.O_RDONLY | NOFOLLOW | NONBLOCK);
   try {
-    const stat = fs.fstatSync(fd);
-    if (!stat.isFile()) throw new Error(`Not a file: ${target}`);
+    const stat = assertSafeDescriptor(fd, root);
     const maxFile = policy?.maxFileBytes ?? DEFAULT_MAX_FILE_BYTES;
     if (stat.size > maxFile) {
       throw new FsGuardError(`File exceeds the ${maxFile} byte limit`);
@@ -241,18 +332,32 @@ export function readFileGuarded(
   }
 }
 
-/** Write a file, creating parent folders, without following a final symlink. */
-export function writeFileGuarded(target: string, content: string): void {
+/**
+ * Write a file inside `root`, creating parent folders, without following a
+ * final symlink. Checks the opened file before truncating it.
+ */
+export function writeFileGuarded(
+  root: string,
+  target: string,
+  content: string
+): void {
   fs.mkdirSync(path.dirname(target), { recursive: true });
+  const existed = fs.existsSync(target);
   const fd = fs.openSync(
     target,
-    fs.constants.O_WRONLY |
-      fs.constants.O_CREAT |
-      fs.constants.O_TRUNC |
-      NOFOLLOW,
+    fs.constants.O_WRONLY | fs.constants.O_CREAT | NOFOLLOW | NONBLOCK,
     0o644
   );
   try {
+    try {
+      assertSafeDescriptor(fd, root);
+    } catch (error) {
+      // Undo a file we created somewhere we should not have.
+      const actual = descriptorPath(fd);
+      if (!existed && actual !== undefined) fs.rmSync(actual, { force: true });
+      throw error;
+    }
+    fs.ftruncateSync(fd, 0);
     fs.writeFileSync(fd, content);
   } finally {
     fs.closeSync(fd);
