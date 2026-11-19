@@ -11,7 +11,7 @@ import { AIOfficeError } from '../../shared/errors';
 import type { ToolId } from '../../tools/catalog';
 
 /** Tools a position needs to own the project plan. */
-export const PLAN_OWNER_TOOLS: readonly ToolId[] = [
+const PLAN_OWNER_TOOLS: readonly ToolId[] = [
   'manage_project_doc',
   'submit_plan',
 ];

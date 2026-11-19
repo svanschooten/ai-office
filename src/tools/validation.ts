@@ -26,7 +26,7 @@ export interface ToolSettings {
  * Runtimes `execute_code` can actually run. It evaluates JavaScript in a Node
  * VM; other languages need the isolated runner from ticket 012.
  */
-export const SUPPORTED_CODE_RUNTIMES = ['node'];
+const SUPPORTED_CODE_RUNTIMES = ['node'];
 
 export class UnknownToolError extends Error {
   constructor(public readonly toolIds: string[]) {

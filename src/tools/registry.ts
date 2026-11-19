@@ -1,5 +1,5 @@
 import { createTool } from '@mastra/core/tools';
-import { TOOL_CATALOG, ToolId } from './catalog';
+import { ToolId } from './catalog';
 import { ToolSettings } from './validation';
 import { FsPolicy } from './fs-guard';
 import {
@@ -32,7 +32,7 @@ export interface ToolContext {
 type ToolFactory = (ctx: ToolContext) => WorkerTool;
 
 /** Built-in modules `execute_code` may `require` unless a position says otherwise. */
-export const DEFAULT_CODE_MODULES = ['path', 'util', 'os', 'crypto'];
+const DEFAULT_CODE_MODULES = ['path', 'util', 'os', 'crypto'];
 
 export const TOOL_FACTORIES: Record<ToolId, ToolFactory> = {
   read_file: ctx => createReadFileTool(ctx.rootDirectory, ctx.fsPolicy),
@@ -61,7 +61,6 @@ export const TOOL_FACTORIES: Record<ToolId, ToolFactory> = {
 };
 
 export {
-  SUPPORTED_CODE_RUNTIMES,
   ToolConfigError,
   UnknownToolError,
   resolveToolIds,
@@ -80,7 +79,3 @@ export function buildTools(
   }
   return tools;
 }
-
-export const REGISTERED_TOOL_IDS: readonly string[] =
-  Object.keys(TOOL_FACTORIES);
-export const CATALOG_TOOL_IDS: readonly string[] = TOOL_CATALOG.map(t => t.id);
