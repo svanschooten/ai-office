@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { PositionSchema } from '../../src/data/config/schemas';
 import {
   ALWAYS_GRANTED_TOOL_IDS,
@@ -143,54 +143,74 @@ describe('tool registry', () => {
         fs.writeFileSync(file, JSON.stringify({ ...basePosition, tools }));
         return file;
       };
-      const [ok, typo, python] = validatePositionFiles([
+      const [ok, typo, empty] = validatePositionFiles([
         write('ok.yaml', { allowed: ['read_file'] }),
         write('typo.yaml', { allowed: ['read_fiel'] }),
-        write('python.yaml', {
+        write('empty.yaml', {
           allowed: ['execute_code'],
-          execute_code: { allowed_executables: ['python'] },
+          execute_code: { languages: [] },
         }),
       ]);
       expect(ok!.ok).toBe(true);
       expect(typo!.ok).toBe(false);
       expect(typo!.error).toContain('tools.allowed');
-      expect(python!.ok).toBe(false);
-      expect(python!.error).toContain('python');
+      expect(empty!.ok).toBe(false);
+      expect(empty!.error).toContain('languages');
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }
   });
 
-  it('only lets execute_code run supported runtimes', () => {
+  it('rejects execute_code without any language', () => {
     expect(() =>
       validatePositionTools({
         allowed: ['execute_code'],
-        execute_code: { allowed_executables: ['node', 'gcc'] },
+        execute_code: { languages: [] },
       })
     ).toThrow(ToolConfigError);
     expect(
       validatePositionTools({
         allowed: ['execute_code'],
-        execute_code: { allowed_executables: ['node'] },
+        execute_code: { languages: ['python'] },
       })
     ).toContain('execute_code');
     // Settings for a tool the position doesn't get are irrelevant
     expect(() =>
       validatePositionTools({
         allowed: ['read_file'],
-        execute_code: { allowed_executables: ['python'] },
+        execute_code: { languages: [] },
       })
     ).not.toThrow();
   });
 
-  it('passes allowed_modules through to execute_code', async () => {
+  it('builds execution tools only with a sandbox runner', async () => {
     const ctx = makeContext(root);
-    ctx.settings = { execute_code: { allowed_modules: ['path'] } };
+    expect(() => buildTools(['execute_code'], ctx)).toThrow('sandbox runner');
+
+    const run = vi.fn().mockResolvedValue({
+      stdout: 'hi\n',
+      stderr: '',
+      exitCode: 0,
+      truncated: false,
+      timedOut: false,
+    });
+    ctx.execution = { runner: { kind: 'docker', run }, network: 'egress' };
+    ctx.settings = {
+      execute_code: { languages: ['python'], timeout: 1234 },
+    };
     const { execute_code } = buildTools(['execute_code'], ctx);
-    const tool = execute_code as any;
-    const allowed = await tool.execute({ code: "require('path').sep" });
-    expect((allowed as { result: string }).result).toBe(path.sep);
-    const denied = await tool.execute({ code: "require('os')" });
-    expect((denied as { stderr: string }).stderr).toContain('not allowed');
+    await (execute_code as any).execute({
+      language: 'python',
+      code: 'print("hi")',
+    });
+    expect(run).toHaveBeenCalledWith(
+      expect.objectContaining({
+        cmd: 'python3',
+        stdin: 'print("hi")',
+        workspace: root,
+        timeoutMs: 1234,
+        network: 'egress',
+      })
+    );
   });
 });

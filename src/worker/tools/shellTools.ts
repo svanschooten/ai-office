@@ -1,94 +1,54 @@
 import { createTool } from '@mastra/core/tools';
 import { z } from 'zod';
-import { spawn } from 'node:child_process';
+import { ExecutionToolOptions, RunOutputSchema } from './codeTools';
 
 /**
- * Creates a shell command execution tool
- * @param allowedCommands List of allowed base commands
- * @param defaultTimeout Default timeout in milliseconds
- * @param defaultCwd Default working directory
+ * Creates a tool that runs a command in an isolated sandbox. The allowlist
+ * is policy; isolation comes from the runner, not from the allowlist.
+ * @param allowedCommands Commands the position may run
  */
 export const createExecuteCommandTool = (
-  allowedCommands: string[] = [],
-  defaultTimeout: number = 60000,
-  defaultCwd?: string
+  options: ExecutionToolOptions,
+  allowedCommands: string[] = []
 ) => {
   const inputSchema = z.object({
     command: z
       .string()
       .describe('The base command to execute (e.g., "ls", "git")'),
     args: z.array(z.string()).optional().describe('Arguments for the command'),
+    cwd: z
+      .string()
+      .optional()
+      .describe('Working directory relative to the project folder'),
   });
 
   return createTool({
     id: 'execute_command',
-    description: 'Execute a system command from an allowed list',
+    description: `Run a command in an isolated sandbox with the project folder as /workspace. Allowed commands: ${allowedCommands.join(', ')}`,
     inputSchema,
-    outputSchema: z.object({
-      stdout: z.string(),
-      stderr: z.string(),
-      exitCode: z.number().nullable(),
-    }),
+    outputSchema: RunOutputSchema,
     execute: async ({
       command,
       args = [],
+      cwd,
     }: z.infer<typeof inputSchema>) => {
-      // Check if the base command is in the allowlist
       if (!allowedCommands.includes(command)) {
         return {
           stdout: '',
           stderr: `Command ${command} is not allowed. Allowed commands: ${allowedCommands.join(', ')}`,
           exitCode: 1,
+          truncated: false,
+          timedOut: false,
         };
       }
-
-      return new Promise<{
-        stdout: string;
-        stderr: string;
-        exitCode: number | null;
-      }>(resolve => {
-        const child = spawn(command, args, {
-          shell: false,
-          cwd: defaultCwd || process.cwd(),
-        });
-
-        let stdout = '';
-        let stderr = '';
-
-        child.stdout.on('data', data => {
-          stdout += data.toString();
-        });
-
-        child.stderr.on('data', data => {
-          stderr += data.toString();
-        });
-
-        const timer = setTimeout(() => {
-          child.kill();
-          resolve({
-            stdout,
-            stderr: stderr + `\nCommand timed out after ${defaultTimeout}ms`,
-            exitCode: null,
-          });
-        }, defaultTimeout);
-
-        child.on('close', code => {
-          clearTimeout(timer);
-          resolve({
-            stdout,
-            stderr,
-            exitCode: code,
-          });
-        });
-
-        child.on('error', err => {
-          clearTimeout(timer);
-          resolve({
-            stdout,
-            stderr: stderr + err.message,
-            exitCode: 1,
-          });
-        });
+      return options.runner.run({
+        cmd: command,
+        args,
+        workspace: options.workspace,
+        timeoutMs: options.timeoutMs,
+        ...(cwd === undefined ? {} : { cwd }),
+        ...(options.image === undefined ? {} : { image: options.image }),
+        ...(options.network === undefined ? {} : { network: options.network }),
       });
     },
   });

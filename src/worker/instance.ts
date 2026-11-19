@@ -4,7 +4,13 @@ import { WorkerDatabase } from '../data/database/connection';
 import { createTool } from '@mastra/core/tools';
 import { policyFromWorkspace } from '../tools/fs-guard';
 import { ToolId } from '../tools/catalog';
-import { buildTools, validatePositionTools } from '../tools/registry';
+import {
+  EXECUTION_TOOL_IDS,
+  ExecutionContext,
+  buildTools,
+  validatePositionTools,
+} from '../tools/registry';
+import type { ExecutionService } from '../execution/service';
 import {
   WorkerStatus,
   AgentMessage,
@@ -48,6 +54,7 @@ export class WorkerInstance extends BaseAgent {
   private teamMembers: Array<{ id: string; name: string; position: string }> =
     [];
   private askedQuestions: Set<string> = new Set();
+  private execution: ExecutionService | undefined;
 
   /**
    * Create a new worker instance
@@ -55,12 +62,14 @@ export class WorkerInstance extends BaseAgent {
    * @param position Position configuration
    * @param db Worker database connection
    * @param messageBus System message bus
+   * @param execution Sandbox for execution tools; without it they are disabled
    */
   constructor(
     config: WorkerConfig,
     position: PositionConfig,
     db: WorkerDatabase,
-    messageBus: MessageBus
+    messageBus: MessageBus,
+    execution?: ExecutionService
   ) {
     super({
       enqueueMessage: msg => db.enqueueMessage(msg),
@@ -71,6 +80,7 @@ export class WorkerInstance extends BaseAgent {
     this.position = position;
     this.db = db;
     this.messageBus = messageBus;
+    this.execution = execution;
   }
 
   /**
@@ -116,9 +126,15 @@ export class WorkerInstance extends BaseAgent {
 
     // Only the tools this position is allowed to use (plus the always-granted
     // communication tools) are built and shown to the model.
-    const rawTools = buildTools(toolIds, {
+    // Execution tools are dropped when there is no sandbox runner.
+    const execution = await this.resolveExecution(toolIds);
+    const builtIds = execution
+      ? toolIds
+      : toolIds.filter(id => !EXECUTION_TOOL_IDS.includes(id));
+    const rawTools = buildTools(builtIds, {
       rootDirectory: this.config.root_directory,
       fsPolicy,
+      execution,
       settings: this.position.tools ?? {},
       workerTools: {
         ask_worker: () => this.createAskWorkerTool(),
@@ -598,6 +614,30 @@ CRITICAL COMMUNICATION GUIDELINES:
         }
       );
     }
+  }
+
+  /**
+   * The sandbox for execution tools, or undefined when no runner is available.
+   * Execution never falls back to running on the host.
+   */
+  private async resolveExecution(
+    toolIds: readonly ToolId[]
+  ): Promise<ExecutionContext | undefined> {
+    if (!toolIds.some(id => EXECUTION_TOOL_IDS.includes(id))) {
+      return undefined;
+    }
+    const runner = (await this.execution?.runner()) ?? null;
+    if (runner === null) {
+      Logger.warn(
+        `Worker ${this.config.name}: execution tools disabled, no sandbox runner available`
+      );
+      return undefined;
+    }
+    return {
+      runner,
+      image: this.position.execution?.image,
+      network: this.position.execution?.network,
+    };
   }
 
   /**
