@@ -78,7 +78,7 @@ Close the critical holes before building more on top. Several were reproduced ag
 
 - [x] 010 · [Sandbox path guard for file tools](010-sandbox-path-guard.md) · P0 · S
 - [x] 011 · [Enforce position tool allowlists](011-enforce-position-tool-allowlist.md) · P0 · S
-- [ ] 012 · [Isolated execution runner](012-isolated-execution-runner.md) · P0 · L
+- [x] 012 · [Isolated execution runner](012-isolated-execution-runner.md) · P0 · L
 - [ ] 013 · [SSRF guard for web tools](013-web-tools-ssrf-guard.md) · P1 · S
 - [ ] 014 · [Secrets handling](014-secrets-handling.md) · P0 · S
 - [ ] 015 · [Network lockdown](015-network-lockdown.md) · P0 · S
