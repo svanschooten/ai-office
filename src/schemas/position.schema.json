@@ -65,14 +65,15 @@
               "list_files",
               "search_wiki",
               "manage_project_doc",
-              "execute_code",
-              "execute_command",
               "web_search",
               "web_browse",
-              "generate_image",
-              "generate_video",
+              "execute_code",
+              "execute_command",
               "ask_user",
-              "ask_worker"
+              "ask_worker",
+              "submit_plan",
+              "notify_worker",
+              "respond"
             ]
           }
         },
