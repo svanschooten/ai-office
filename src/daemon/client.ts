@@ -6,6 +6,12 @@ import type { ExecutionStatus } from '../execution/service';
 const PORT = process.env.AI_OFFICE_PORT
   ? parseInt(process.env.AI_OFFICE_PORT)
   : 5300;
+/** Daemon address; set it when the daemon binds something other than 127.0.0.1. */
+const HOST = (
+  process.env.AI_OFFICE_HOST !== undefined && process.env.AI_OFFICE_HOST !== ''
+    ? process.env.AI_OFFICE_HOST
+    : '127.0.0.1'
+).replace(/^\[|\]$/g, '');
 
 /**
  * Client for communicating with the AI.Office daemon
@@ -23,11 +29,18 @@ export class DaemonClient {
   }
 
   /**
+   * Liveness check: exposes no data
+   */
+  async getHealth(): Promise<{ status: string }> {
+    return this.request('GET', '/health');
+  }
+
+  /**
    * Check if the daemon is running
    */
   async isRunning(): Promise<boolean> {
     try {
-      await this.getStatus();
+      await this.getHealth();
       return true;
     } catch {
       return false;
@@ -108,6 +121,20 @@ export class DaemonClient {
    */
   async addBackend(id: string, config: any): Promise<any> {
     return this.request('POST', '/office/backends', { id, ...config });
+  }
+
+  /**
+   * Update a backend. A `null` value removes that field.
+   */
+  async updateBackend(
+    id: string,
+    update: Record<string, unknown>
+  ): Promise<unknown> {
+    return this.request(
+      'PATCH',
+      `/office/backends/${encodeURIComponent(id)}`,
+      update
+    );
   }
 
   /**
@@ -198,7 +225,7 @@ export class DaemonClient {
         socketPath: undefined,
         timeout: undefined,
         uniqueHeaders: undefined,
-        hostname: 'localhost',
+        hostname: HOST,
         port: PORT,
         path,
         method,

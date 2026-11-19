@@ -2,6 +2,7 @@ import { BackendId, ModelInfo } from '../../shared/types';
 import { BackendError, NotFoundError } from '../../shared/errors';
 import { z } from 'zod';
 import { BackendSchema } from '../../data/config/schemas';
+import { resolveApiKey } from '../../data/config/secrets';
 
 type BackendConfig = z.infer<typeof BackendSchema>;
 
@@ -103,7 +104,7 @@ export class BackendRegistry {
     config: BackendConfig
   ): Promise<ModelInfo[]> {
     const url = config.url || 'https://api.openai.com/v1';
-    const apiKey = config.api_key;
+    const apiKey = resolveApiKey(config);
 
     if (config.type === 'openai' && !apiKey) {
       throw new BackendError(id, 'API key is required for OpenAI backend');
@@ -142,7 +143,7 @@ export class BackendRegistry {
     config: BackendConfig
   ): Promise<ModelInfo[]> {
     const url = 'https://api.anthropic.com/v1/models';
-    const apiKey = config.api_key;
+    const apiKey = resolveApiKey(config);
 
     if (!apiKey) {
       throw new BackendError(id, 'API key is required for Anthropic backend');

@@ -21,11 +21,11 @@ Close the open door now, before the full auth work in wave 5.
 
 ## Tasks
 
-- [ ] Bind to `127.0.0.1` by default. `server.host` in `config.yaml` can change it, and the daemon logs a loud warning for non-loopback addresses until [053](053-https-and-remote-mode.md) lands.
-- [ ] Middleware that only allows expected Host headers (`localhost:<port>`, `127.0.0.1:<port>`, `[::1]:<port>`, plus configured names) and returns 421 otherwise.
-- [ ] Add `GET /health` (no data, no auth) for liveness checks.
-- [ ] Limit request bodies (`express.json({ limit: '256kb' })`).
-- [ ] Reject a project's `rootDirectory` unless it is inside a configured `workspace_roots` list (default: the user's home folder minus `~/.ai-office`).
+- [x] Bind to `127.0.0.1` by default. `server.host` in `config.yaml` can change it, and the daemon logs a loud warning for non-loopback addresses until [053](053-https-and-remote-mode.md) lands.
+- [x] Middleware that only allows expected Host headers (`localhost:<port>`, `127.0.0.1:<port>`, `[::1]:<port>`, plus configured names) and returns 421 otherwise.
+- [x] Add `GET /health` (no data, no auth) for liveness checks.
+- [x] Limit request bodies (`express.json({ limit: '256kb' })`).
+- [x] Reject a project's `rootDirectory` unless it is inside a configured `workspace_roots` list (default: the user's home folder minus `~/.ai-office`).
 
 ## Acceptance criteria
 

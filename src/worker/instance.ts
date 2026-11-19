@@ -157,7 +157,8 @@ export class WorkerInstance extends BaseAgent {
       wrappedTools[toolId] = {
         ...tool,
         execute: async (args: any, context: any) => {
-          Logger.info(`Worker ${this.config.name} is using tool: ${toolId}`, {
+          Logger.info(`Worker ${this.config.name} is using tool: ${toolId}`);
+          Logger.debug(`Worker ${this.config.name} tool ${toolId} arguments`, {
             args,
           });
           try {

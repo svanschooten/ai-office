@@ -12,6 +12,11 @@ export const BackendSchema = z.object({
   type: z.enum(['ollama', 'openai', 'anthropic', 'openai-compatible']),
   url: z.string().url().optional(),
   api_key: z.string().optional(),
+  /** Name of the environment variable holding the key (preferred over `api_key`). */
+  api_key_env: z
+    .string()
+    .regex(/^[A-Za-z_][A-Za-z0-9_]*$/)
+    .optional(),
   priority: z.number().int().min(1).optional(),
   timeout: z.number().int().optional().default(30000),
 });
@@ -49,6 +54,14 @@ const WebConfigSchema = z.object({
   max_redirects: z.number().int().min(0).optional().default(5),
   max_bytes: z.number().int().positive().optional().default(5_000_000),
   timeout_ms: z.number().int().positive().optional().default(30_000),
+});
+
+// HTTP API server (see src/daemon/http-server.ts)
+export const ServerConfigSchema = z.object({
+  /** Interface to bind. Loopback by default; anything else is unauthenticated exposure. */
+  host: z.string().min(1).optional().default('127.0.0.1'),
+  /** Extra Host header names to accept (besides localhost / 127.0.0.1 / [::1]). */
+  allowed_hosts: z.array(z.string()).optional().default([]),
 });
 
 const PositionExecutionSchema = z
@@ -243,6 +256,9 @@ export const GlobalConfigSchema = z.object({
   max_total_workers: z.number().int().optional().default(15),
   execution: ExecutionConfigSchema.prefault({}),
   web: WebConfigSchema.prefault({}),
+  server: ServerConfigSchema.prefault({}),
+  /** Folders a project's rootDirectory must be in. Default: the home folder. */
+  workspace_roots: z.array(z.string().min(1)).min(1).optional(),
   features: z
     .object({
       auto_terminate_idle_workers: z.boolean().optional().default(false),

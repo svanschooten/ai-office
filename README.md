@@ -64,7 +64,8 @@ ai-office approve
 
 ### Backend Management
 - `ai-office backend list`: Lists all configured LLM backends.
-- `ai-office backend add <id> --type <type> [--url <url>] [--api-key <key>]`: Adds a new backend.
+- `ai-office backend add <id> --type <type> [--url <url>] [--api-key-env <VAR> | --api-key <key>]`: Adds a new backend. Prefer `--api-key-env`; a literal key is stored in plain text.
+- `ai-office backend update <id> [--url <url>] [--api-key-env <VAR>] [--api-key <key> | --clear-api-key]`: Updates a backend. `--clear-api-key` removes a plain-text key, for example after switching to `--api-key-env`.
 - `ai-office models list [-b <backendId>]`: Discovers and lists available models from your configured backends.
 
 ### Inquiries
@@ -85,13 +86,17 @@ This file controls the general behavior of the office:
 - `max_concurrent_teams`: Limit on how many projects can run at once.
 - `features`: Toggle requirements like `require_team_approval` or `require_plan_approval`.
 - `execution`: The sandbox for `execute_code` and `execute_command` (`runner: auto | docker | podman | bwrap | disabled`, `network: none | egress`, image and resource limits). Without Docker or Podman these tools are disabled; `ai-office doctor` shows the status.
+- `server`: `host` (default `127.0.0.1`: loopback only; any other address logs a warning because the API has no authentication yet) and `allowed_hosts` (extra Host header names; the bound address is always accepted, others get HTTP 421). When the daemon binds something other than `127.0.0.1`, point the CLI at it with `AI_OFFICE_HOST` (and `AI_OFFICE_PORT`).
+- `workspace_roots`: Folders a project's `rootDirectory` must be inside. Default: your home folder, never `~/.ai-office`. If set, it must list at least one folder. `PATCH /projects/:id` only accepts `name`, `description` and `rootDirectory`, and checks `rootDirectory` the same way.
 - `web`: Policy for `web_search` and `web_browse`. Only the public internet is reachable: loopback, private, link-local and metadata addresses are blocked, also after redirects. Options: `allow_private` (default `false`), `allowlist` / `denylist` (domain patterns: `example.com` matches only that host, `*.example.com` only its subdomains, so list both to cover both; a trailing dot is ignored), `max_redirects`, `max_bytes`, `timeout_ms` (applies to the response headers and, separately, to reading the body).
 
 ### Backends (`backends.yaml`)
 Defines the LLM providers available to the office. You can configure multiple backends (e.g., a local Ollama for coding and OpenAI for complex reasoning).
 - **Ollama**: Requires `url`.
-- **OpenAI/Anthropic**: Requires `api_key`.
-- **OpenAI-Compatible**: Requires `url` and `api_key`.
+- **OpenAI/Anthropic**: Requires `api_key_env` (name of an environment variable holding the key, recommended) or a literal `api_key`.
+- **OpenAI-Compatible**: Requires `url` and a key as above.
+
+The API never returns keys: backends show `has_api_key` and `api_key_source` instead. `backends.yaml` is written with `0600` permissions, and `ai-office doctor` warns about literal keys, including unused ones left behind after switching to `api_key_env`. Logs redact secret-named fields and shorten long values.
 
 ### Name Pool (`names.txt`)
 A simple text file with one name per line. When the CEO hires a worker, it picks a name from this pool to give the agent a human-like identity. If the pool is exhausted, it uses a collision strategy (like adding a numerical suffix).

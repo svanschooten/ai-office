@@ -1,6 +1,10 @@
 import { Router, Request, Response } from 'express';
 import { Office } from '../../orchestration/office';
 import type { DaemonInterface } from '../types';
+import { WorkspaceRoots, validateRootDirectory } from '../guards';
+
+/** What PATCH /projects/:id may change. Status etc. go through lifecycle endpoints. */
+const PATCHABLE_PROJECT_FIELDS = ['name', 'description', 'rootDirectory'];
 
 /**
  * Resource for project management and coordination.
@@ -8,7 +12,8 @@ import type { DaemonInterface } from '../types';
 export class ProjectResource {
   constructor(
     private daemon: DaemonInterface,
-    private office: Office
+    private office: Office,
+    private workspace: WorkspaceRoots
   ) {}
 
   public getRouter(): Router {
@@ -20,10 +25,19 @@ export class ProjectResource {
         res.status(400).json({ error: 'Description must be a string' });
         return;
       }
+      let safeRoot: string;
+      try {
+        safeRoot = validateRootDirectory(rootDirectory, this.workspace);
+      } catch (error) {
+        res.status(400).json({
+          error: error instanceof Error ? error.message : String(error),
+        });
+        return;
+      }
       const result = await this.daemon.submitProject({
         description,
         name,
-        rootDirectory,
+        rootDirectory: safeRoot,
       });
       res.json(result);
     };
@@ -58,8 +72,43 @@ export class ProjectResource {
     });
 
     router.patch('/:id', async (req: Request, res: Response) => {
+      const body: unknown = req.body;
+      if (typeof body !== 'object' || body === null || Array.isArray(body)) {
+        res.status(400).json({ error: 'Body must be a JSON object' });
+        return;
+      }
+      const fields = body as Record<string, unknown>;
+      const unknownFields = Object.keys(fields).filter(
+        k => !PATCHABLE_PROJECT_FIELDS.includes(k)
+      );
+      if (unknownFields.length > 0) {
+        res.status(400).json({
+          error: `Fields cannot be changed: ${unknownFields.join(', ')} (allowed: ${PATCHABLE_PROJECT_FIELDS.join(', ')})`,
+        });
+        return;
+      }
+      for (const key of ['name', 'description'] as const) {
+        if (key in fields && typeof fields[key] !== 'string') {
+          res.status(400).json({ error: `${key} must be a string` });
+          return;
+        }
+      }
+      const update: Record<string, unknown> = { ...fields };
+      if ('rootDirectory' in fields) {
+        try {
+          update.rootDirectory = validateRootDirectory(
+            fields.rootDirectory,
+            this.workspace
+          );
+        } catch (error) {
+          res.status(400).json({
+            error: error instanceof Error ? error.message : String(error),
+          });
+          return;
+        }
+      }
       res.json(
-        await this.office.updateProject(req.params.id as string, req.body)
+        await this.office.updateProject(req.params.id as string, update)
       );
     });
 
