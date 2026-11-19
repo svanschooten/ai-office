@@ -34,6 +34,8 @@ variables:
 tools:
   allowed:
     - read_file
+    - list_files
+    - search_wiki
     - write_file
     - execute_code
     - web_search
@@ -41,6 +43,6 @@ tools:
     - ask_worker
 
   execute_code:
-    allowed_executables: [python, node]
+    allowed_executables: [node]
     timeout: 300000
     sandbox: true

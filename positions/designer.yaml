@@ -34,6 +34,8 @@ variables:
 tools:
   allowed:
     - read_file
+    - list_files
+    - search_wiki
     - write_file
     - ask_user
     - ask_worker

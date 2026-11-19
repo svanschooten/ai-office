@@ -3,16 +3,8 @@ import { WorkerSchema, PositionSchema } from '../data/config/schemas';
 import { WorkerDatabase } from '../data/database/connection';
 import { createTool } from '@mastra/core/tools';
 import { policyFromWorkspace } from '../tools/fs-guard';
-import {
-  createReadFileTool,
-  createWriteFileTool,
-  createListFilesTool,
-  createProjectDocTool,
-} from './tools/fileTools';
-import { createSearchWikiTool } from './tools/wikiTools';
-import { createWebSearchTool, createWebBrowseTool } from './tools/webTools';
-import { createExecuteCodeTool } from './tools/codeTools';
-import { createExecuteCommandTool } from './tools/shellTools';
+import { ToolId } from '../tools/catalog';
+import { buildTools, validatePositionTools } from '../tools/registry';
 import {
   WorkerStatus,
   AgentMessage,
@@ -85,6 +77,10 @@ export class WorkerInstance extends BaseAgent {
    * Initialize the worker instance
    */
   override async initialize(): Promise<void> {
+    // Fail fast, before registering anything, if the position names an unknown
+    // tool or configures one in a way the runtime can't honour
+    const toolIds: ToolId[] = validatePositionTools(this.position.tools);
+
     /**
      * Initialize database schema
      */
@@ -118,29 +114,20 @@ export class WorkerInstance extends BaseAgent {
      */
     const fsPolicy = policyFromWorkspace(this.position.workspace);
 
-    const rawTools = {
-      read_file: createReadFileTool(this.config.root_directory, fsPolicy),
-      write_file: createWriteFileTool(this.config.root_directory, fsPolicy),
-      list_files: createListFilesTool(this.config.root_directory, fsPolicy),
-      search_wiki: createSearchWikiTool(this.config.root_directory),
-      web_search: createWebSearchTool(),
-      web_browse: createWebBrowseTool(),
-      execute_code: createExecuteCodeTool(
-        ['path', 'util', 'os', 'crypto'],
-        this.position.tools?.execute_code?.timeout
-      ),
-      execute_command: createExecuteCommandTool(
-        this.position.tools?.execute_command?.allowed_commands,
-        this.position.tools?.execute_command?.timeout,
-        this.config.root_directory
-      ),
-      manage_project_doc: createProjectDocTool(this.config.root_directory),
-      ask_worker: this.createAskWorkerTool(),
-      notify_worker: this.createNotifyWorkerTool(),
-      respond: this.createRespondTool(),
-      submit_plan: this.createSubmitPlanTool(),
-      user_question: this.createUserQuestionTool(),
-    };
+    // Only the tools this position is allowed to use (plus the always-granted
+    // communication tools) are built and shown to the model.
+    const rawTools = buildTools(toolIds, {
+      rootDirectory: this.config.root_directory,
+      fsPolicy,
+      settings: this.position.tools ?? {},
+      workerTools: {
+        ask_worker: () => this.createAskWorkerTool(),
+        notify_worker: () => this.createNotifyWorkerTool(),
+        respond: () => this.createRespondTool(),
+        submit_plan: () => this.createSubmitPlanTool(),
+        ask_user: () => this.createUserQuestionTool(),
+      },
+    });
 
     // Wrap tools with logging
     const wrappedTools: Record<string, any> = {};
@@ -835,11 +822,11 @@ CRITICAL COMMUNICATION GUIDELINES:
   }
 
   /**
-   * Create user_question tool
+   * Create ask_user tool
    */
   private createUserQuestionTool() {
     return createTool({
-      id: 'user_question',
+      id: 'ask_user',
       description:
         'Ask the user a question when you need clarification or approval. Use this ONCE for each unique question. Your question will be shown to the user, and their answer will eventually appear in your inbox.',
       inputSchema: z.object({

@@ -72,3 +72,4 @@ tools:
     - manage_project_doc
     - ask_user
     - ask_worker
+    - submit_plan

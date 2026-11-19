@@ -43,6 +43,11 @@ import { WorkerSpawner } from '../../worker/spawner';
 import { getConfigDir, getPositionsDir, resolvePath } from '../../shared/paths';
 import { NameAllocator } from '../../shared/names';
 import { renderTemplate } from '../../shared/template-renderer';
+import {
+  canOwnPlan,
+  renderPlanningInstruction,
+  withPlanOwner,
+} from './planning';
 
 /**
  * Type for CEO configuration
@@ -72,29 +77,6 @@ export class CEOWorker extends BaseAgent {
   private messageBus: MessageBus;
   private nameAllocator: NameAllocator;
   private messageHandler = this.handleIncomingMessage.bind(this);
-
-  private static PLANNING_INSTRUCTION_TEMPLATE = `You are part of team {{teamId}} for project "{{projectTitle}}".
-The project objective is: {{description}}
-
-Your team members are:
-{{#teamMembers}}
-- {{name}} ({{position}}): Use '{{id}}' or '{{position}}' to contact
-{{/teamMembers}}
-
-Please collaborate with your team to create a detailed execution plan in project.md.
-CRITICAL: You MUST use the manage_project_doc tool with action 'update_plan' to update the 'Plan' section in project.md with your proposed steps.
-Do not just talk about the plan; actually write it to project.md.
-
-You should:
-1. Discuss the technical approach with your peers ONLY if strictly necessary. Use the notify_worker tool for status updates and ask_worker ONLY when you need a blocking response.
-2. Use manage_project_doc tool with action 'update_plan' to update the 'Plan' section in project.md.
-3. If you have questions for the user:
-   a. Check '## Worker Questions' in project.md using manage_project_doc(action='read') to see if the question was already asked.
-   b. If not, add your question to '## Worker Questions' section.
-   c. Use the user_question tool to actually send the question to the user.
-4. Once the plan is ready, use the submit_plan tool to ask for user approval. Keep the coordination phase short.
-
-Start by analyzing the requirements and drafting your part of the plan and writing it to project.md immediately. Proceed with a draft plan based on available information even if you have questions.`;
 
   /**
    * Private constructor to enforce singleton pattern
@@ -546,7 +528,13 @@ Start by analyzing the requirements and drafting your part of the plan and writi
 
     // Actual worker spawning logic
     try {
-      const teamComposition = pendingTeam.analysis.team_composition;
+      const loadPosition = (positionId: string) =>
+        loadPositionConfig(path.join(this.positionsDir, `${positionId}.yaml`));
+      // Every team needs one member who can write and submit the plan
+      const teamComposition = withPlanOwner(
+        pendingTeam.analysis.team_composition,
+        loadPosition
+      );
       Logger.info(
         `Spawning ${teamComposition.length} worker types for team ${teamId}`
       );
@@ -556,8 +544,7 @@ Start by analyzing the requirements and drafting your part of the plan and writi
         const count = member.count || 1;
 
         // Load position config
-        const positionPath = path.join(this.positionsDir, `${positionId}.yaml`);
-        const positionConfig = loadPositionConfig(positionPath);
+        const positionConfig = loadPosition(positionId);
 
         for (let i = 0; i < count; i++) {
           const name = this.nameAllocator.allocate(
@@ -595,8 +582,16 @@ Start by analyzing the requirements and drafting your part of the plan and writi
         position: w.getPosition().id,
       }));
 
-      // Notify workers to start planning
+      // Notify workers to start planning. The plan owner writes and submits
+      // the plan; everyone else sends their input to the owner.
       const projectTitle = project.name || project.id;
+      const ownerWorker = workers.find(w => canOwnPlan(w.getPosition()));
+      if (!ownerWorker) {
+        throw new AIOfficeError(
+          `Team ${teamId} has no member that can own the project plan`
+        );
+      }
+      const owner = teamMembers.find(m => m.id === ownerWorker.getConfig().id);
 
       for (const worker of workers) {
         // Filter out the current worker from team members to avoid self-questioning
@@ -604,15 +599,13 @@ Start by analyzing the requirements and drafting your part of the plan and writi
           m => m.id !== worker.getConfig().id
         );
 
-        const planningInstruction = renderTemplate(
-          CEOWorker.PLANNING_INSTRUCTION_TEMPLATE,
-          {
-            teamId,
-            projectTitle,
-            description: project.description,
-            teamMembers: otherMembers,
-          }
-        );
+        const planningInstruction = renderPlanningInstruction({
+          teamId,
+          projectTitle,
+          description: project.description,
+          teamMembers: otherMembers,
+          owner: worker === ownerWorker ? undefined : owner,
+        });
 
         await this.messageBus.publish({
           id: `msg-${Date.now()}-${Math.random().toString(36).substring(2, 5)}`,

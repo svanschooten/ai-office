@@ -131,6 +131,7 @@ describe('CEOWorker', () => {
       system_prompt: 'You are a coder',
       default_backend: 'openai',
       default_model: 'gpt-4',
+      tools: { allowed: ['manage_project_doc', 'submit_plan'] },
     } as any);
     agent = CEOWorker.getInstance(
       office,
@@ -286,6 +287,44 @@ describe('CEOWorker', () => {
       expect(msgForWorker2[0].markdown).not.toContain('worker-2');
       expect(msgForWorker2[0].markdown).toContain('worker-1');
     }
+  });
+
+  it('adds a plan owner and only briefs the owner on the plan tools', async () => {
+    vi.mocked(loader.loadPositionConfig).mockImplementation(
+      (file: string) =>
+        ({
+          id: path.basename(file, '.yaml'),
+          name: path.basename(file, '.yaml'),
+          description: 'Test position',
+          system_prompt: 'You are a test worker',
+          default_backend: 'openai',
+          default_model: 'gpt-4',
+          tools: {
+            allowed: file.endsWith('project-manager.yaml')
+              ? ['manage_project_doc', 'submit_plan', 'ask_user']
+              : ['read_file', 'ask_user'],
+          },
+        }) as any
+    );
+    await agent.start();
+    const { projectId } = await simulateSubmitProject();
+    await agent.waitForQueue();
+    const publishSpy = vi.spyOn(agent.getMessageBus(), 'publish');
+
+    await agent.approveTeam(`team-${projectId}`);
+
+    const briefs = publishSpy.mock.calls
+      .map(call => call[0])
+      .filter(m => m.intent === 'delegate' && m.subject === 'project');
+    // The proposed coder plus the project manager that was added
+    expect(briefs).toHaveLength(2);
+    const ownerBriefs = briefs.filter(m =>
+      String(m.markdown).includes('You own the project plan')
+    );
+    expect(ownerBriefs).toHaveLength(1);
+    const contributor = briefs.find(m => m !== ownerBriefs[0])!;
+    expect(String(contributor.markdown)).not.toContain('submit_plan');
+    expect(String(contributor.markdown)).toContain('owns the project plan');
   });
 
   it('should reject a team', async () => {

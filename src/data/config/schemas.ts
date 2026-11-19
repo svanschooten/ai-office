@@ -5,6 +5,7 @@
  */
 
 import { z } from 'zod';
+import { TOOL_IDS } from '../../tools/catalog';
 
 // Backend configuration schema
 export const BackendSchema = z.object({
@@ -28,28 +29,21 @@ const PositionVariableSchema = z.object({
 
 const PositionToolsSchema = z
   .object({
-    allowed: z
-      .array(
-        z.enum([
-          'read_file',
-          'write_file',
-          'list_files',
-          'search_wiki',
-          'manage_project_doc',
-          'execute_code',
-          'execute_command',
-          'web_search',
-          'web_browse',
-          'generate_image',
-          'generate_video',
-          'ask_user',
-          'ask_worker',
-        ])
-      )
-      .optional(),
+    allowed: z.array(z.enum(TOOL_IDS)).optional(),
     execute_code: z
       .object({
-        allowed_executables: z.array(z.string()).optional(),
+        allowed_executables: z
+          .array(z.string())
+          .optional()
+          .describe(
+            'Runtimes execute_code may use. Only "node" (JavaScript) is supported until the isolated runner (ticket 012) lands.'
+          ),
+        allowed_modules: z
+          .array(z.string())
+          .optional()
+          .describe(
+            'Node built-in modules the code may require. Defaults to path, util, os and crypto.'
+          ),
         timeout: z.number().int().optional().default(60000),
         sandbox: z.boolean().optional().default(true),
       })
@@ -66,8 +60,20 @@ const PositionToolsSchema = z
 const PositionWorkspaceSchema = z
   .object({
     sandbox_path: z.string().optional().default('./workspace'),
-    max_size_mb: z.number().int().optional().default(100),
-    allowed_extensions: z.array(z.string()).optional(),
+    max_size_mb: z
+      .number()
+      .int()
+      .optional()
+      .default(100)
+      .describe(
+        'Maximum total workspace size, not counting .git, node_modules and .ai-office.'
+      ),
+    allowed_extensions: z
+      .array(z.string())
+      .optional()
+      .describe(
+        'File extensions the file tools may read and write. Use "" for files without an extension.'
+      ),
     forbidden_paths: z.array(z.string()).optional(),
   })
   .optional();

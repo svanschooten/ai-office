@@ -61,6 +61,57 @@ describe('WorkerInstance', () => {
     expect(worker.getStatus()).toBe('idle');
   });
 
+  describe('tool allowlist', () => {
+    const initializeWith = async (tools: any) => {
+      const w = new WorkerInstance(
+        mockConfig as any,
+        { ...mockPosition, tools } as any,
+        mockDb,
+        messageBus
+      );
+      const spy = vi
+        .spyOn(w as any, 'setupMastraAgent')
+        .mockImplementation(() => {});
+      await w.initialize();
+      return Object.keys(spy.mock.calls[0]![0].tools).sort();
+    };
+
+    it('only builds the tools the position allows', async () => {
+      const writerTools = await initializeWith({
+        allowed: ['read_file', 'write_file'],
+      });
+      expect(writerTools).toEqual([
+        'notify_worker',
+        'read_file',
+        'respond',
+        'write_file',
+      ]);
+      expect(writerTools).not.toContain('execute_command');
+      expect(writerTools).not.toContain('execute_code');
+    });
+
+    it('grants execution tools only when listed', async () => {
+      const tools = await initializeWith({
+        allowed: ['execute_code', 'execute_command'],
+      });
+      expect(tools).toContain('execute_code');
+      expect(tools).toContain('execute_command');
+    });
+
+    it('grants only the communication tools without an allowlist', async () => {
+      expect(await initializeWith(undefined)).toEqual([
+        'notify_worker',
+        'respond',
+      ]);
+    });
+
+    it('fails the spawn for an unknown tool', async () => {
+      await expect(initializeWith({ allowed: ['nonsense'] })).rejects.toThrow(
+        'Unknown tool'
+      );
+    });
+  });
+
   it('should enqueue message when message received via bus', async () => {
     await worker.initialize();
 
