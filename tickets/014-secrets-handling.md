@@ -21,7 +21,7 @@ Secrets never leave the daemon process and never appear in logs.
 - [ ] Support `api_key_env: OPENAI_API_KEY` in `backends.yaml`, and make it the documented default. Keep a literal `api_key` for backward compatibility with a warning in `doctor`.
 - [ ] Write `backends.yaml` and the credentials file with `0600` permissions.
 - [ ] Logger redaction: known keys (`api_key`, `authorization`, `token`, `password`) and long values are truncated or hashed. Tool arguments are logged at `debug` level, truncated.
-- [ ] `ai-office status` uses `GET /health` ([015](015-network-lockdown.md)).
+- [x] `ai-office status` uses `GET /health` ([015](015-network-lockdown.md)).
 
 ## Acceptance criteria
 
