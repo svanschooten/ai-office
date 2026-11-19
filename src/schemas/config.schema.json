@@ -124,6 +124,33 @@
       ],
       "additionalProperties": false
     },
+    "server": {
+      "type": "object",
+      "properties": {
+        "host": {
+          "default": "127.0.0.1",
+          "type": "string",
+          "minLength": 1
+        },
+        "allowed_hosts": {
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": ["host", "allowed_hosts"],
+      "additionalProperties": false
+    },
+    "workspace_roots": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
     "features": {
       "type": "object",
       "properties": {
@@ -187,7 +214,8 @@
     "max_concurrent_teams",
     "max_workers_per_team",
     "max_total_workers",
-    "execution"
+    "execution",
+    "server"
   ],
   "additionalProperties": false
 }
