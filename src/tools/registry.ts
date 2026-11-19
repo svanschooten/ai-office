@@ -2,6 +2,7 @@ import { createTool } from '@mastra/core/tools';
 import { TOOL_CATALOG, ToolId } from './catalog';
 import { ToolSettings } from './validation';
 import { FsPolicy } from './fs-guard';
+import { WebPolicy } from './web-guard';
 import {
   createListFilesTool,
   createProjectDocTool,
@@ -41,6 +42,8 @@ export interface ToolContext {
   fsPolicy: FsPolicy;
   /** Sandbox for execution tools. Without it they can't be built. */
   execution?: ExecutionContext | undefined;
+  /** Web access policy; defaults to public internet only. */
+  web?: WebPolicy | undefined;
   settings: ToolSettings;
   workerTools: Record<WorkerBoundToolId, () => WorkerTool>;
 }
@@ -72,8 +75,8 @@ export const TOOL_FACTORIES: Record<ToolId, ToolFactory> = {
   list_files: ctx => createListFilesTool(ctx.rootDirectory, ctx.fsPolicy),
   search_wiki: ctx => createSearchWikiTool(ctx.rootDirectory),
   manage_project_doc: ctx => createProjectDocTool(ctx.rootDirectory),
-  web_search: () => createWebSearchTool(),
-  web_browse: () => createWebBrowseTool(),
+  web_search: ctx => createWebSearchTool(ctx.web),
+  web_browse: ctx => createWebBrowseTool(ctx.web),
   execute_code: ctx =>
     createExecuteCodeTool(
       executionOptions(ctx, 'execute_code', ctx.settings.execute_code?.timeout),

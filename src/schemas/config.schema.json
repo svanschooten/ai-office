@@ -124,6 +124,56 @@
       ],
       "additionalProperties": false
     },
+    "web": {
+      "type": "object",
+      "properties": {
+        "allow_private": {
+          "default": false,
+          "type": "boolean"
+        },
+        "denylist": {
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "allowlist": {
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "max_redirects": {
+          "default": 5,
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "max_bytes": {
+          "default": 5000000,
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "timeout_ms": {
+          "default": 30000,
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "allow_private",
+        "denylist",
+        "allowlist",
+        "max_redirects",
+        "max_bytes",
+        "timeout_ms"
+      ],
+      "additionalProperties": false
+    },
     "server": {
       "type": "object",
       "properties": {
@@ -215,6 +265,7 @@
     "max_workers_per_team",
     "max_total_workers",
     "execution",
+    "web",
     "server"
   ],
   "additionalProperties": false

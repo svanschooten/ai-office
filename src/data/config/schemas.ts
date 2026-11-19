@@ -46,6 +46,16 @@ export const ExecutionConfigSchema = z.object({
     .default({}),
 });
 
+// Web tools (see src/tools/web-guard.ts)
+const WebConfigSchema = z.object({
+  allow_private: z.boolean().optional().default(false),
+  denylist: z.array(z.string()).optional().default([]),
+  allowlist: z.array(z.string()).optional().default([]),
+  max_redirects: z.number().int().min(0).optional().default(5),
+  max_bytes: z.number().int().positive().optional().default(5_000_000),
+  timeout_ms: z.number().int().positive().optional().default(30_000),
+});
+
 // HTTP API server (see src/daemon/http-server.ts)
 export const ServerConfigSchema = z.object({
   /** Interface to bind. Loopback by default; anything else is unauthenticated exposure. */
@@ -245,6 +255,7 @@ export const GlobalConfigSchema = z.object({
   max_workers_per_team: z.number().int().optional().default(5),
   max_total_workers: z.number().int().optional().default(15),
   execution: ExecutionConfigSchema.prefault({}),
+  web: WebConfigSchema.prefault({}),
   server: ServerConfigSchema.prefault({}),
   /** Folders a project's rootDirectory must be in. Default: the home folder. */
   workspace_roots: z.array(z.string().min(1)).min(1).optional(),

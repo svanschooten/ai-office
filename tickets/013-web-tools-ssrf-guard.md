@@ -14,10 +14,10 @@ Web tools can only reach the public internet, and only for positions that allow 
 
 ## Tasks
 
-- [ ] Resolve the hostname and reject loopback, private, link-local, CGNAT, multicast and IPv6 ULA ranges. Pin the resolved IP for the request so DNS rebinding can't swap it.
-- [ ] Allow `http` and `https` only. Re-check every redirect hop. Cap redirects and response size. Set timeouts.
-- [ ] Config: `web.allow_private: false` (opt-in for intranets), `web.denylist` and `web.allowlist` domain patterns.
-- [ ] Unit tests with a fake resolver.
+- [x] Resolve the hostname and reject loopback, private, link-local, CGNAT, multicast and IPv6 ULA ranges. Pin the resolved IP for the request so DNS rebinding can't swap it.
+- [x] Allow `http` and `https` only. Re-check every redirect hop. Cap redirects and response size. Set timeouts.
+- [x] Config: `web.allow_private: false` (opt-in for intranets), `web.denylist` and `web.allowlist` domain patterns.
+- [x] Unit tests with a fake resolver.
 
 ## Acceptance criteria
 

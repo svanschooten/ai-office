@@ -3,6 +3,9 @@ import {
   createWebSearchTool,
   createWebBrowseTool,
 } from '../src/worker/tools/webTools';
+import { DEFAULT_WEB_POLICY } from '../src/tools/web-guard';
+
+const deps = { resolver: async () => [{ address: '93.184.216.34', family: 4 as const }] };
 
 describe('webTools', () => {
   beforeEach(() => {
@@ -13,7 +16,7 @@ describe('webTools', () => {
 
   describe('web_search', () => {
     it('should search the web and return results', async () => {
-      const tool = createWebSearchTool();
+      const tool = createWebSearchTool(DEFAULT_WEB_POLICY, deps);
 
       const mockHtml = `
         <html>
@@ -47,7 +50,7 @@ describe('webTools', () => {
     });
 
     it('should handle search errors', async () => {
-      const tool = createWebSearchTool();
+      const tool = createWebSearchTool(DEFAULT_WEB_POLICY, deps);
 
       (global.fetch as any).mockResolvedValue({
         ok: false,
@@ -62,7 +65,7 @@ describe('webTools', () => {
 
   describe('web_browse', () => {
     it('should browse a url and return text content', async () => {
-      const tool = createWebBrowseTool();
+      const tool = createWebBrowseTool(DEFAULT_WEB_POLICY, deps);
 
       const mockHtml = `
         <html>
@@ -84,7 +87,7 @@ describe('webTools', () => {
       const result = await tool.execute({ url: 'https://example.com' });
 
       expect(global.fetch).toHaveBeenCalledWith(
-        'https://example.com',
+        'https://example.com/',
         expect.any(Object)
       );
       expect(result.content).toContain('Hello World');
@@ -94,7 +97,7 @@ describe('webTools', () => {
     });
 
     it('should handle browse errors', async () => {
-      const tool = createWebBrowseTool();
+      const tool = createWebBrowseTool(DEFAULT_WEB_POLICY, deps);
 
       (global.fetch as any).mockResolvedValue({
         ok: false,

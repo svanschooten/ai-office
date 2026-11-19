@@ -10,6 +10,7 @@ import {
   buildTools,
   validatePositionTools,
 } from '../tools/registry';
+import type { WebPolicy } from '../tools/web-guard';
 import type { ExecutionService } from '../execution/service';
 import {
   WorkerStatus,
@@ -55,6 +56,7 @@ export class WorkerInstance extends BaseAgent {
     [];
   private askedQuestions: Set<string> = new Set();
   private execution: ExecutionService | undefined;
+  private web: WebPolicy | undefined;
 
   /**
    * Create a new worker instance
@@ -69,7 +71,8 @@ export class WorkerInstance extends BaseAgent {
     position: PositionConfig,
     db: WorkerDatabase,
     messageBus: MessageBus,
-    execution?: ExecutionService
+    execution?: ExecutionService,
+    web?: WebPolicy
   ) {
     super({
       enqueueMessage: msg => db.enqueueMessage(msg),
@@ -81,6 +84,7 @@ export class WorkerInstance extends BaseAgent {
     this.db = db;
     this.messageBus = messageBus;
     this.execution = execution;
+    this.web = web;
   }
 
   /**
@@ -135,6 +139,7 @@ export class WorkerInstance extends BaseAgent {
       rootDirectory: this.config.root_directory,
       fsPolicy,
       execution,
+      web: this.web,
       settings: this.position.tools ?? {},
       workerTools: {
         ask_worker: () => this.createAskWorkerTool(),
