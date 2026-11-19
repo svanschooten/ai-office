@@ -41,6 +41,16 @@ export const ExecutionConfigSchema = z.object({
     .default({}),
 });
 
+// Web tools (see src/tools/web-guard.ts)
+export const WebConfigSchema = z.object({
+  allow_private: z.boolean().optional().default(false),
+  denylist: z.array(z.string()).optional().default([]),
+  allowlist: z.array(z.string()).optional().default([]),
+  max_redirects: z.number().int().min(0).optional().default(5),
+  max_bytes: z.number().int().positive().optional().default(5_000_000),
+  timeout_ms: z.number().int().positive().optional().default(30_000),
+});
+
 const PositionExecutionSchema = z
   .object({
     image: z.string().min(1).optional(),
@@ -232,6 +242,7 @@ export const GlobalConfigSchema = z.object({
   max_workers_per_team: z.number().int().optional().default(5),
   max_total_workers: z.number().int().optional().default(15),
   execution: ExecutionConfigSchema.prefault({}),
+  web: WebConfigSchema.prefault({}),
   features: z
     .object({
       auto_terminate_idle_workers: z.boolean().optional().default(false),

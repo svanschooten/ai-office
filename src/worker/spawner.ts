@@ -127,7 +127,8 @@ export class WorkerSpawner {
       position,
       db,
       this.messageBus,
-      this.execution
+      this.execution,
+      this.globalConfig.web
     );
 
     /**
@@ -179,7 +180,8 @@ export class WorkerSpawner {
               position,
               db,
               this.messageBus,
-              this.execution
+              this.execution,
+              this.globalConfig.web
             );
 
             // Re-initialize (subscribe to events, etc.)

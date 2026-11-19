@@ -1,5 +1,12 @@
 import { createTool } from '@mastra/core/tools';
 import { z } from 'zod';
+import {
+  DEFAULT_WEB_POLICY,
+  GuardDeps,
+  WebPolicy,
+  guardedFetch,
+  readTextLimited,
+} from '../../tools/web-guard';
 
 /**
  * Clean HTML content to plain text
@@ -26,17 +33,21 @@ function extractTitle(html: string): string {
  */
 async function fetchWithTimeout(
   url: string,
-  options: any = {},
-  timeout = 30000
+  options: any,
+  policy: WebPolicy,
+  deps: GuardDeps
 ) {
+  const timeout = policy.timeout_ms;
   const controller = new AbortController();
   const id = setTimeout(() => controller.abort(), timeout);
 
   try {
-    const response = await fetch(url, {
-      ...options,
-      signal: controller.signal,
-    });
+    const response = await guardedFetch(
+      url,
+      { ...options, signal: controller.signal },
+      policy,
+      deps
+    );
     clearTimeout(id);
     return response;
   } catch (error: any) {
@@ -53,7 +64,9 @@ async function fetchWithTimeout(
 
 async function fetchWithRetry(
   url: string,
-  options: any = {},
+  options: any,
+  policy: WebPolicy,
+  deps: GuardDeps,
   retries = 3,
   backoff = 3000
 ) {
@@ -66,13 +79,15 @@ async function fetchWithRetry(
         currentOptions.headers['User-Agent'] = getRandomUserAgent();
       }
 
-      const response = await fetchWithTimeout(url, currentOptions);
+      const response = await fetchWithTimeout(url, currentOptions, policy, deps);
       if (response.status === 429) {
         throw new Error('Rate limited');
       }
       return response;
     } catch (error: any) {
       lastError = error;
+      // A policy violation won't go away by retrying
+      if (error?.name === 'WebGuardError') throw error;
       if (i < retries - 1) {
         // Longer delay for rate limits or connection timeouts
         const isRateLimit = error.message === 'Rate limited' || (error.status === 429);
@@ -134,7 +149,10 @@ function getRandomUserAgent() {
  * Web Search Tool
  * Uses DuckDuckGo HTML/Lite interface to search without an API key
  */
-export function createWebSearchTool() {
+export function createWebSearchTool(
+  policy: WebPolicy = DEFAULT_WEB_POLICY,
+  deps: GuardDeps = {}
+) {
   return createTool({
     id: 'web_search',
     description: 'Search the web for information using DuckDuckGo.',
@@ -162,20 +180,25 @@ export function createWebSearchTool() {
         let lastError;
         for (const url of endpoints) {
           try {
-            const response = await fetchWithRetry(url, {
-              headers: {
-                'User-Agent': getRandomUserAgent(),
-                Accept:
-                  'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8',
-                'Accept-Language': 'en-US,en;q=0.5',
+            const response = await fetchWithRetry(
+              url,
+              {
+                headers: {
+                  'User-Agent': getRandomUserAgent(),
+                  Accept:
+                    'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8',
+                  'Accept-Language': 'en-US,en;q=0.5',
+                },
               },
-            });
+              policy,
+              deps
+            );
 
             if (!response.ok) {
               continue;
             }
 
-            const html = await response.text();
+            const html = await readTextLimited(response, policy.max_bytes);
             const results: Array<{
               title: string;
               url: string;
@@ -291,7 +314,10 @@ export function createWebSearchTool() {
  * Web Browse Tool
  * Fetches the content of a URL and returns cleaned text
  */
-export function createWebBrowseTool() {
+export function createWebBrowseTool(
+  policy: WebPolicy = DEFAULT_WEB_POLICY,
+  deps: GuardDeps = {}
+) {
   return createTool({
     id: 'web_browse',
     description: 'Fetch the text content of a website URL.',
@@ -301,13 +327,18 @@ export function createWebBrowseTool() {
     execute: async ({ url }) => {
       await acquireLock(`browse:${url.substring(0, 30)}`);
       try {
-        const response = await fetchWithRetry(url, {
-          headers: {
-            'User-Agent': getRandomUserAgent(),
-            Accept:
-              'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8',
+        const response = await fetchWithRetry(
+          url,
+          {
+            headers: {
+              'User-Agent': getRandomUserAgent(),
+              Accept:
+                'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8',
+            },
           },
-        });
+          policy,
+          deps
+        );
 
         if (!response.ok) {
           const error = new Error(`Failed to browse ${url}: ${response.status} ${response.statusText}`);
@@ -316,7 +347,7 @@ export function createWebBrowseTool() {
           throw error;
         }
 
-        const html = await response.text();
+        const html = await readTextLimited(response, policy.max_bytes);
 
         return {
           title: extractTitle(html),
