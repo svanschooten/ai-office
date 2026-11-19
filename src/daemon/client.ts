@@ -23,11 +23,18 @@ export class DaemonClient {
   }
 
   /**
+   * Liveness check: exposes no data
+   */
+  async getHealth(): Promise<{ status: string }> {
+    return this.request('GET', '/health');
+  }
+
+  /**
    * Check if the daemon is running
    */
   async isRunning(): Promise<boolean> {
     try {
-      await this.getStatus();
+      await this.getHealth();
       return true;
     } catch {
       return false;
@@ -198,7 +205,7 @@ export class DaemonClient {
         socketPath: undefined,
         timeout: undefined,
         uniqueHeaders: undefined,
-        hostname: 'localhost',
+        hostname: '127.0.0.1',
         port: PORT,
         path,
         method,

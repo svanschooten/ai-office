@@ -1,6 +1,7 @@
 import { Router, Request, Response } from 'express';
 import { Office } from '../../orchestration/office';
 import type { DaemonInterface } from '../types';
+import { WorkspaceRoots, validateRootDirectory } from '../guards';
 
 /**
  * Resource for project management and coordination.
@@ -8,7 +9,8 @@ import type { DaemonInterface } from '../types';
 export class ProjectResource {
   constructor(
     private daemon: DaemonInterface,
-    private office: Office
+    private office: Office,
+    private workspace: WorkspaceRoots
   ) {}
 
   public getRouter(): Router {
@@ -20,10 +22,19 @@ export class ProjectResource {
         res.status(400).json({ error: 'Description must be a string' });
         return;
       }
+      let safeRoot: string;
+      try {
+        safeRoot = validateRootDirectory(rootDirectory, this.workspace);
+      } catch (error) {
+        res.status(400).json({
+          error: error instanceof Error ? error.message : String(error),
+        });
+        return;
+      }
       const result = await this.daemon.submitProject({
         description,
         name,
-        rootDirectory,
+        rootDirectory: safeRoot,
       });
       res.json(result);
     };

@@ -37,7 +37,7 @@ describe('DaemonClient', () => {
     const isRunning = await client.isRunning();
     expect(isRunning).toBe(true);
     expect(http.request).toHaveBeenCalledWith(
-      expect.objectContaining({ path: '/office/status', method: 'GET' }),
+      expect.objectContaining({ path: '/health', method: 'GET' }),
       expect.any(Function)
     );
   });

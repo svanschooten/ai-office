@@ -55,7 +55,7 @@ describe('Daemon', () => {
     // Mock server.listen
     const listenSpy = vi
       .spyOn(http.Server.prototype, 'listen')
-      .mockImplementation((port, cb: any) => {
+      .mockImplementation((_port, _host, cb: any) => {
         if (cb) cb();
         return {} as any;
       });
@@ -92,7 +92,7 @@ describe('Daemon', () => {
       throw new Error('no process');
     });
     vi.spyOn(http.Server.prototype, 'listen').mockImplementation(
-      (port, cb: any) => {
+      (_port, _host, cb: any) => {
         if (cb) cb();
         return {} as any;
       }

@@ -3,6 +3,7 @@ import * as path from 'path';
 import { CEOWorker } from '../orchestration/ceo/agent';
 import { Logger } from '../shared/logger';
 import { loadGlobalConfig } from '../data/config/loader';
+import { ServerConfigSchema } from '../data/config/schemas';
 import { Office } from '../orchestration/office';
 import { MessageBus, DefaultMessageBus } from '../shared/message-bus';
 import {
@@ -29,6 +30,8 @@ export class Daemon implements DaemonInterface {
   private pidFile: string;
   private projectRoot: string;
   private apiServer: HttpServer | null = null;
+  private serverConfig: { host: string; allowed_hosts: string[] };
+  private workspaceRoots: string[] | undefined;
 
   constructor() {
     this.projectRoot = path.join(__dirname, '..', '..');
@@ -46,6 +49,10 @@ export class Daemon implements DaemonInterface {
     const configDir = getConfigDir(this.projectRoot);
     const configPath = path.join(configDir, 'config.yaml');
     const globalConfig = loadGlobalConfig(configPath);
+
+    // Parsed configs always have `server`; only partial test configs don't.
+    this.serverConfig = globalConfig.server ?? ServerConfigSchema.parse({});
+    this.workspaceRoots = globalConfig.workspace_roots?.map(resolvePath);
 
     // Configure logger with settings from global config
     if (globalConfig.logging) {
@@ -107,7 +114,12 @@ export class Daemon implements DaemonInterface {
       this,
       this.office,
       this.ceoWorker,
-      this.port
+      {
+        port: this.port,
+        host: this.serverConfig.host,
+        allowedHosts: this.serverConfig.allowed_hosts,
+        workspaceRoots: this.workspaceRoots,
+      }
     );
     this.apiServer.listen();
 

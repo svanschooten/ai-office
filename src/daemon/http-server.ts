@@ -10,6 +10,18 @@ import { InboxResource } from './resources/InboxResource';
 import { TeamResource } from './resources/TeamResource';
 import { WorkerResource } from './resources/WorkerResource';
 import type { DaemonInterface } from './types';
+import { hostGuard, isLoopbackAddress } from './guards';
+import { getAIOfficeHome } from '../shared/paths';
+
+export interface HttpServerOptions {
+  port?: number | undefined;
+  /** Interface to bind; defaults to 127.0.0.1. */
+  host?: string | undefined;
+  /** Extra accepted Host header names. */
+  allowedHosts?: readonly string[] | undefined;
+  /** Folders a project's rootDirectory must be in; defaults to the home folder. */
+  workspaceRoots?: readonly string[] | undefined;
+}
 
 /**
  * Express-based HTTP server for the AI.Office daemon.
@@ -19,14 +31,18 @@ export class HttpServer {
   private app: Express;
   private server: http.Server | null = null;
   private port: number;
+  private host: string;
+  private options: HttpServerOptions;
 
   constructor(
     private daemon: DaemonInterface,
     private office: Office,
     private ceoWorker: CEOWorker,
-    port?: number
+    options: HttpServerOptions = {}
   ) {
-    this.port = port || 5300;
+    this.options = options;
+    this.port = options.port || 5300;
+    this.host = options.host ?? '127.0.0.1';
     this.app = express();
     this.setupMiddleware();
     this.setupRoutes();
@@ -37,7 +53,11 @@ export class HttpServer {
    * Set up Express middleware.
    */
   private setupMiddleware(): void {
-    this.app.use(express.json());
+    this.app.use(hostGuard(this.options.allowedHosts));
+    this.app.use(express.json({ limit: '256kb' }));
+    this.app.get('/health', (_req: Request, res: Response) => {
+      res.json({ status: 'ok' });
+    });
   }
 
   /**
@@ -50,7 +70,10 @@ export class HttpServer {
       this.ceoWorker
     );
     const ceoResource = new CeoResource(this.ceoWorker);
-    const projectResource = new ProjectResource(this.daemon, this.office);
+    const projectResource = new ProjectResource(this.daemon, this.office, {
+      roots: this.options.workspaceRoots,
+      denied: [getAIOfficeHome()],
+    });
     const inboxResource = new InboxResource(this.office);
     const teamResource = new TeamResource(this.office);
     const workerResource = new WorkerResource(this.office);
@@ -88,7 +111,12 @@ export class HttpServer {
         });
 
         if (!res.headersSent) {
-          res.status(500).json({
+          // body-parser errors (too large, malformed) carry a 4xx status
+          const status =
+            typeof err?.status === 'number' && err.status >= 400 && err.status < 500
+              ? err.status
+              : 500;
+          res.status(status).json({
             error: err instanceof Error ? err.message : 'Internal Server Error',
           });
         }
@@ -107,8 +135,13 @@ export class HttpServer {
    * Start listening for requests.
    */
   public listen(): void {
-    this.server = this.app.listen(this.port, () => {
-      Logger.info(`API Server: Listening on port ${this.port}`);
+    if (!isLoopbackAddress(this.host)) {
+      Logger.warn(
+        `API Server: binding to ${this.host}. The API has NO authentication yet: anyone who can reach this address can control the office and run code.`
+      );
+    }
+    this.server = this.app.listen(this.port, this.host, () => {
+      Logger.info(`API Server: Listening on ${this.host}:${this.port}`);
     });
   }
 
