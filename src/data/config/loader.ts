@@ -17,6 +17,8 @@ import {
   GlobalConfigSchema,
 } from './schemas';
 import { ConfigurationError } from '../../shared/errors';
+import { Logger } from '../../shared/logger';
+import { validatePositionTools } from '../../tools/validation';
 
 /**
  * Load and validate a YAML configuration file
@@ -115,6 +117,37 @@ export function loadPositionConfig(filePath: string) {
   return loadConfig(filePath, PositionSchema);
 }
 
+export interface PositionValidationResult {
+  file: string;
+  ok: boolean;
+  error?: string;
+}
+
+/**
+ * Validate position templates the way a spawn would: the schema, then the tool
+ * allowlist and per-tool settings. `ceo.yaml` is checked against the CEO schema.
+ */
+export function validatePositionFiles(
+  files: readonly string[]
+): PositionValidationResult[] {
+  return files.map(file => {
+    try {
+      if (path.basename(file) === 'ceo.yaml') {
+        loadCEOConfig(file);
+      } else {
+        validatePositionTools(loadPositionConfig(file).tools);
+      }
+      return { file, ok: true };
+    } catch (error) {
+      return {
+        file,
+        ok: false,
+        error: error instanceof Error ? error.message : String(error),
+      };
+    }
+  });
+}
+
 /**
  * Load CEO position configuration
  * @param filePath Path to ceo.yaml
@@ -180,8 +213,12 @@ export function listAvailablePositions(positionsDir: string) {
       try {
         const position = loadPositionConfig(path.join(positionsDir, file));
         positions.push(position);
-      } catch {
-        // Skip invalid position files
+      } catch (error) {
+        // Skip invalid position files, but say so: a typo must not make a
+        // position disappear silently
+        Logger.warn(`Skipping invalid position template ${file}`, {
+          error: error instanceof Error ? error.message : String(error),
+        });
         continue;
       }
     }

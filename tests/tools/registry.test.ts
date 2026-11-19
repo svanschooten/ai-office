@@ -10,10 +10,12 @@ import {
   ToolContext,
   UnknownToolError,
   WorkerBoundToolId,
+  ToolConfigError,
   buildTools,
   resolveToolIds,
+  validatePositionTools,
 } from '../../src/tools/registry';
-import { loadPositionConfig } from '../../src/data/config/loader';
+import { validatePositionFiles } from '../../src/data/config/loader';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -70,7 +72,7 @@ describe('tool registry', () => {
 
   it('gives a writer no execution tools', () => {
     const tools = buildTools(
-      ['read_file', 'write_file', 'ask_user'],
+      resolveToolIds(['read_file', 'write_file', 'ask_user']),
       makeContext(root)
     );
     expect(Object.keys(tools).sort()).toEqual([
@@ -102,9 +104,9 @@ describe('tool registry', () => {
   });
 
   it('fails when a position lists an unknown tool', () => {
-    expect(() => buildTools(['read_file', 'rm_rf'], makeContext(root))).toThrow(
-      UnknownToolError
-    );
+    expect(() =>
+      validatePositionTools({ allowed: ['read_file', 'rm_rf'] })
+    ).toThrow(UnknownToolError);
     expect(() => resolveToolIds(['hack', 'read_file'])).toThrow(
       'Unknown tool in position: hack'
     );
@@ -123,12 +125,72 @@ describe('tool registry', () => {
     expect(good.success).toBe(true);
   });
 
-  it('every shipped position only lists known tools', () => {
+  it('every shipped position passes position validation', () => {
     const dir = path.join(process.cwd(), 'positions');
-    for (const file of fs.readdirSync(dir)) {
-      if (!file.endsWith('.yaml') || file === 'ceo.yaml') continue;
-      const position = loadPositionConfig(path.join(dir, file));
-      expect(() => resolveToolIds(position.tools?.allowed), file).not.toThrow();
+    const files = fs
+      .readdirSync(dir)
+      .filter(file => file.endsWith('.yaml'))
+      .map(file => path.join(dir, file));
+    const failures = validatePositionFiles(files).filter(r => !r.ok);
+    expect(failures).toEqual([]);
+  });
+
+  it('position validation reports unknown tools and bad tool settings', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'positions-'));
+    try {
+      const write = (name: string, tools: unknown) => {
+        const file = path.join(dir, name);
+        fs.writeFileSync(file, JSON.stringify({ ...basePosition, tools }));
+        return file;
+      };
+      const [ok, typo, python] = validatePositionFiles([
+        write('ok.yaml', { allowed: ['read_file'] }),
+        write('typo.yaml', { allowed: ['read_fiel'] }),
+        write('python.yaml', {
+          allowed: ['execute_code'],
+          execute_code: { allowed_executables: ['python'] },
+        }),
+      ]);
+      expect(ok!.ok).toBe(true);
+      expect(typo!.ok).toBe(false);
+      expect(typo!.error).toContain('tools.allowed');
+      expect(python!.ok).toBe(false);
+      expect(python!.error).toContain('python');
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
     }
+  });
+
+  it('only lets execute_code run supported runtimes', () => {
+    expect(() =>
+      validatePositionTools({
+        allowed: ['execute_code'],
+        execute_code: { allowed_executables: ['node', 'gcc'] },
+      })
+    ).toThrow(ToolConfigError);
+    expect(
+      validatePositionTools({
+        allowed: ['execute_code'],
+        execute_code: { allowed_executables: ['node'] },
+      })
+    ).toContain('execute_code');
+    // Settings for a tool the position doesn't get are irrelevant
+    expect(() =>
+      validatePositionTools({
+        allowed: ['read_file'],
+        execute_code: { allowed_executables: ['python'] },
+      })
+    ).not.toThrow();
+  });
+
+  it('passes allowed_modules through to execute_code', async () => {
+    const ctx = makeContext(root);
+    ctx.settings = { execute_code: { allowed_modules: ['path'] } };
+    const { execute_code } = buildTools(['execute_code'], ctx);
+    const tool = execute_code as any;
+    const allowed = await tool.execute({ code: "require('path').sep" });
+    expect((allowed as { result: string }).result).toBe(path.sep);
+    const denied = await tool.execute({ code: "require('os')" });
+    expect((denied as { stderr: string }).stderr).toContain('not allowed');
   });
 });

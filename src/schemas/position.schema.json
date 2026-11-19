@@ -81,6 +81,14 @@
           "type": "object",
           "properties": {
             "allowed_executables": {
+              "description": "Runtimes execute_code may use. Only \"node\" (JavaScript) is supported until the isolated runner (ticket 012) lands.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "allowed_modules": {
+              "description": "Node built-in modules the code may require. Defaults to path, util, os and crypto.",
               "type": "array",
               "items": {
                 "type": "string"
@@ -131,11 +139,13 @@
         },
         "max_size_mb": {
           "default": 100,
+          "description": "Maximum total workspace size, not counting .git, node_modules and .ai-office.",
           "type": "integer",
           "minimum": -9007199254740991,
           "maximum": 9007199254740991
         },
         "allowed_extensions": {
+          "description": "File extensions the file tools may read and write. Use \"\" for files without an extension.",
           "type": "array",
           "items": {
             "type": "string"

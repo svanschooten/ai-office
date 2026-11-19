@@ -10,6 +10,7 @@ import { registerBackendCommands } from './commands/backend';
 import { registerDaemonCommands } from './commands/daemon';
 import { registerConfigCommands } from './commands/config';
 import { registerModelCommands } from './commands/models';
+import { registerPositionCommands } from './commands/position';
 import packageInfo from '../../package.json';
 
 async function main() {
@@ -30,6 +31,7 @@ async function main() {
   registerDaemonCommands(program, client);
   registerConfigCommands(program, client);
   registerModelCommands(program);
+  registerPositionCommands(program);
 
   // Global welcome
   program

@@ -34,6 +34,7 @@ variables:
 tools:
   allowed:
     - read_file
+    - search_wiki
     - write_file
     - list_files
     - execute_code
@@ -43,7 +44,7 @@ tools:
 
   # Tool-specific configuration
   execute_code:
-    allowed_executables: [python, node, npm, gcc, make]
+    allowed_executables: [node]
     timeout: 300000
     sandbox: true
 

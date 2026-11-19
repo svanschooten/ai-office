@@ -3,7 +3,8 @@ import { WorkerSchema, PositionSchema } from '../data/config/schemas';
 import { WorkerDatabase } from '../data/database/connection';
 import { createTool } from '@mastra/core/tools';
 import { policyFromWorkspace } from '../tools/fs-guard';
-import { buildTools, resolveToolIds } from '../tools/registry';
+import { ToolId } from '../tools/catalog';
+import { buildTools, validatePositionTools } from '../tools/registry';
 import {
   WorkerStatus,
   AgentMessage,
@@ -76,8 +77,9 @@ export class WorkerInstance extends BaseAgent {
    * Initialize the worker instance
    */
   override async initialize(): Promise<void> {
-    // Fail fast, before registering anything, if the position names an unknown tool
-    resolveToolIds(this.position.tools?.allowed);
+    // Fail fast, before registering anything, if the position names an unknown
+    // tool or configures one in a way the runtime can't honour
+    const toolIds: ToolId[] = validatePositionTools(this.position.tools);
 
     /**
      * Initialize database schema
@@ -114,7 +116,7 @@ export class WorkerInstance extends BaseAgent {
 
     // Only the tools this position is allowed to use (plus the always-granted
     // communication tools) are built and shown to the model.
-    const rawTools = buildTools(this.position.tools?.allowed, {
+    const rawTools = buildTools(toolIds, {
       rootDirectory: this.config.root_directory,
       fsPolicy,
       settings: this.position.tools ?? {},
