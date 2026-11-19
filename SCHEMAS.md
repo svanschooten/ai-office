@@ -34,13 +34,13 @@ backends:
     
   openai:
     type: openai
-    api_key: ${OPENAI_API_KEY}
+    api_key_env: OPENAI_API_KEY
     priority: 2
     timeout: 60000
     
   anthropic:
     type: anthropic
-    api_key: ${ANTHROPIC_API_KEY}
+    api_key_env: ANTHROPIC_API_KEY
     priority: 3
     
   vllm-server:
@@ -67,9 +67,13 @@ schema:
             type: string
             format: uri
             description: "API endpoint (required for ollama, openai-compatible)"
+          api_key_env:
+            type: string
+            pattern: "^[A-Za-z_][A-Za-z0-9_]*$"
+            description: "Name of the environment variable holding the key (preferred)"
           api_key:
             type: string
-            description: "API key or env var reference ${VAR_NAME}"
+            description: "Literal API key, stored in plain text (doctor warns)"
           priority:
             type: integer
             minimum: 1
@@ -722,12 +726,10 @@ Did you mean: "execute_code"?
 
 ## Environment Variables
 
-Configuration files support environment variable substitution:
+Configuration files do **not** expand `${VAR}` references: `api_key: ${OPENAI_API_KEY}` would be used as a literal key. Put the variable's name in `api_key_env` instead:
 
 ```yaml
-api_key: ${OPENAI_API_KEY}
-# or with defaults
-api_key: ${OPENAI_API_KEY:-default-key}
+api_key_env: OPENAI_API_KEY
 ```
 
-Variables are resolved at load time. Unset variables without defaults cause validation errors.
+The daemon reads the variable when it calls the backend. If it is unset or empty, a literal `api_key` (if any) is used instead.
