@@ -36,7 +36,7 @@ async function startDaemon() {
 async function checkStatus(client: DaemonClient, showProject: boolean = false) {
   let daemonRunning = false;
   try {
-    await client.listBackends(); // Simple check
+    await client.getHealth();
     console.log(chalk.green('Daemon is running and responsive.'));
     daemonRunning = true;
   } catch {
