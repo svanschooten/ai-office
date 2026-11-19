@@ -46,6 +46,14 @@ export const ExecutionConfigSchema = z.object({
     .default({}),
 });
 
+// HTTP API server (see src/daemon/http-server.ts)
+export const ServerConfigSchema = z.object({
+  /** Interface to bind. Loopback by default; anything else is unauthenticated exposure. */
+  host: z.string().min(1).optional().default('127.0.0.1'),
+  /** Extra Host header names to accept (besides localhost / 127.0.0.1 / [::1]). */
+  allowed_hosts: z.array(z.string()).optional().default([]),
+});
+
 const PositionExecutionSchema = z
   .object({
     image: z.string().min(1).optional(),
@@ -237,6 +245,9 @@ export const GlobalConfigSchema = z.object({
   max_workers_per_team: z.number().int().optional().default(5),
   max_total_workers: z.number().int().optional().default(15),
   execution: ExecutionConfigSchema.prefault({}),
+  server: ServerConfigSchema.prefault({}),
+  /** Folders a project's rootDirectory must be in. Default: the home folder. */
+  workspace_roots: z.array(z.string().min(1)).min(1).optional(),
   features: z
     .object({
       auto_terminate_idle_workers: z.boolean().optional().default(false),

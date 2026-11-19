@@ -1,0 +1,122 @@
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
+import type { NextFunction, Request, Response } from 'express';
+
+const LOOPBACK_HOSTS = ['localhost', '127.0.0.1', '[::1]'];
+
+/** Split a Host header into its hostname and (optional) port. */
+function parseHost(header: string): { hostname: string; port?: string } {
+  const h = header.trim().toLowerCase();
+  if (h.startsWith('[')) {
+    const end = h.indexOf(']');
+    const rest = h.slice(end + 1);
+    return {
+      hostname: h.slice(0, end + 1),
+      ...(rest.startsWith(':') ? { port: rest.slice(1) } : {}),
+    };
+  }
+  const [hostname = '', port] = h.split(':');
+  return { hostname, ...(port !== undefined ? { port } : {}) };
+}
+
+/** Wildcard bind addresses: not a name a client would use. */
+const WILDCARD_HOSTS = ['0.0.0.0', '::', '[::]'];
+
+/** The bound address as a Host header name, or undefined for wildcards. */
+export function hostHeaderName(bindHost: string): string | undefined {
+  if (WILDCARD_HOSTS.includes(bindHost)) return undefined;
+  return bindHost.includes(':') && !bindHost.startsWith('[')
+    ? `[${bindHost}]`
+    : bindHost;
+}
+
+/**
+ * Only answer requests addressed to a known name. A website that rebinds its
+ * DNS to 127.0.0.1 still sends its own name in the Host header, so it is refused.
+ * A port in the header must match the port the request actually arrived on.
+ */
+export function hostGuard(extraHosts: readonly string[] = []) {
+  const allowed = new Set(
+    [...LOOPBACK_HOSTS, ...extraHosts].map(h => h.toLowerCase())
+  );
+  return (req: Request, res: Response, next: NextFunction): void => {
+    const header = req.headers.host;
+    const parsed = typeof header === 'string' ? parseHost(header) : undefined;
+    const portOk =
+      parsed?.port === undefined ||
+      parsed.port === String(req.socket.localPort);
+    if (!parsed || !allowed.has(parsed.hostname) || !portOk) {
+      res.status(421).json({ error: 'Misdirected request: unexpected Host' });
+      return;
+    }
+    next();
+  };
+}
+
+export function isLoopbackAddress(host: string): boolean {
+  return (
+    host === 'localhost' ||
+    host === '::1' ||
+    host === '[::1]' ||
+    /^127\./.test(host)
+  );
+}
+
+/** realpath of the nearest existing ancestor, plus the not-yet-existing rest. */
+function realpathLoose(p: string): string {
+  const resolved = path.resolve(p);
+  let existing = resolved;
+  const rest: string[] = [];
+  while (!fs.existsSync(existing)) {
+    const parent = path.dirname(existing);
+    if (parent === existing) break;
+    rest.unshift(path.basename(existing));
+    existing = parent;
+  }
+  return path.join(fs.realpathSync(existing), ...rest);
+}
+
+function isInside(child: string, parent: string): boolean {
+  const rel = path.relative(parent, child);
+  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
+}
+
+export interface WorkspaceRoots {
+  /** Allowed parent folders. Defaults to the user's home folder. */
+  roots?: readonly string[] | undefined;
+  /** Never allowed, even inside a root (the AI.Office data folder). */
+  denied: readonly string[];
+}
+
+/**
+ * Check that a project's rootDirectory is inside an allowed workspace root.
+ * @returns the real path to use
+ * @throws Error with a user-facing message when it isn't allowed
+ */
+export function validateRootDirectory(
+  rootDirectory: unknown,
+  { roots, denied }: WorkspaceRoots
+): string {
+  if (typeof rootDirectory !== 'string' || rootDirectory === '') {
+    throw new Error('rootDirectory must be a non-empty string');
+  }
+  if (!path.isAbsolute(rootDirectory)) {
+    throw new Error('rootDirectory must be an absolute path');
+  }
+  const real = realpathLoose(rootDirectory);
+  const allowedRoots = (roots && roots.length > 0 ? roots : [os.homedir()]).map(
+    realpathLoose
+  );
+  if (denied.some(d => isInside(real, realpathLoose(d)))) {
+    throw new Error(
+      'rootDirectory may not be inside the AI.Office data folder'
+    );
+  }
+  if (!allowedRoots.some(r => isInside(real, r))) {
+    throw new Error(
+      'rootDirectory is outside the allowed workspace roots (see workspace_roots in config.yaml)'
+    );
+  }
+  return real;
+}
