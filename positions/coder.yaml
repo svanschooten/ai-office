@@ -44,10 +44,9 @@ tools:
 
   # Tool-specific configuration
   execute_code:
-    allowed_executables: [node]
+    languages: [javascript, python]
     timeout: 300000
-    sandbox: true
 
   execute_command:
-    allowed_commands: [ls, git, dir, npm, node]
+    allowed_commands: [ls, git, npm, node]
     timeout: 300000

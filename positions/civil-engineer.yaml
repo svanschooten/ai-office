@@ -43,6 +43,5 @@ tools:
     - ask_worker
 
   execute_code:
-    allowed_executables: [node]
+    languages: [javascript, python]
     timeout: 300000
-    sandbox: true

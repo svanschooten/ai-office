@@ -59,6 +59,71 @@
       "minimum": -9007199254740991,
       "maximum": 9007199254740991
     },
+    "execution": {
+      "type": "object",
+      "properties": {
+        "runner": {
+          "default": "auto",
+          "type": "string",
+          "enum": ["auto", "docker", "podman", "bwrap", "disabled"]
+        },
+        "network": {
+          "default": "none",
+          "type": "string",
+          "enum": ["none", "egress"]
+        },
+        "image": {
+          "default": "node:22-bookworm",
+          "type": "string",
+          "minLength": 1
+        },
+        "memory_mb": {
+          "default": 512,
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "cpus": {
+          "default": 1,
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "pids": {
+          "default": 256,
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "max_output_bytes": {
+          "default": 1000000,
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "env": {
+          "default": {},
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+          },
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "runner",
+        "network",
+        "image",
+        "memory_mb",
+        "cpus",
+        "pids",
+        "max_output_bytes",
+        "env"
+      ],
+      "additionalProperties": false
+    },
     "features": {
       "type": "object",
       "properties": {
@@ -121,7 +186,8 @@
     "embedding_model",
     "max_concurrent_teams",
     "max_workers_per_team",
-    "max_total_workers"
+    "max_total_workers",
+    "execution"
   ],
   "additionalProperties": false
 }
