@@ -44,6 +44,18 @@ describe('secrets', () => {
     });
   });
 
+  it('reports a literal key that the env var overrides', () => {
+    const out = redactBackend(
+      'o',
+      { type: 'openai', api_key: 'old', api_key_env: 'K' },
+      { K: 'new' }
+    );
+    expect(out).toMatchObject({
+      api_key_source: 'env',
+      literal_api_key_stored: true,
+    });
+  });
+
   it('validates api_key_env as a variable name', () => {
     expect(() =>
       BackendSchema.parse({ type: 'openai', api_key_env: 'not valid' })
@@ -65,6 +77,8 @@ describe('secrets', () => {
         backends: { o: BackendSchema.parse({ type: 'openai', api_key: 'k' }) },
       });
       expect(fs.statSync(file).mode & 0o777).toBe(0o600);
+      // written by rename: no temp files left behind
+      expect(fs.readdirSync(dir)).toEqual(['backends.yaml']);
     });
   });
 });

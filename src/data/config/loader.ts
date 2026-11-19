@@ -105,9 +105,25 @@ export function saveBackendsConfig(
   config: z.infer<typeof BackendsConfigSchema>
 ) {
   const content = yaml.stringify(config);
-  // The file can hold literal API keys: keep it private to the owner
-  fs.writeFileSync(filePath, content, { encoding: 'utf8', mode: 0o600 });
-  fs.chmodSync(filePath, 0o600);
+  // The file can hold literal API keys: keep it private to the owner. Write a
+  // new 0600 file and rename it over the old one, so the content is never
+  // readable under the old file's permissions, and a crash can't truncate it.
+  const tmp = path.join(
+    path.dirname(filePath),
+    `.${path.basename(filePath)}.${process.pid}.${Date.now()}.tmp`
+  );
+  try {
+    fs.writeFileSync(tmp, content, {
+      encoding: 'utf8',
+      mode: 0o600,
+      flag: 'wx',
+    });
+    fs.chmodSync(tmp, 0o600); // in case the umask stripped bits we asked for
+    fs.renameSync(tmp, filePath);
+  } catch (error) {
+    fs.rmSync(tmp, { force: true });
+    throw error;
+  }
 }
 
 /**

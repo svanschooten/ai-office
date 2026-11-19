@@ -142,9 +142,16 @@ export class Office {
       throw new AIOfficeError(`Backend not found: ${id}`);
     }
 
-    config.backends[id] = { ...config.backends[id], ...update };
-    // Validate with schema
-    BackendSchema.parse(config.backends[id]);
+    // `null` removes a field, e.g. `{ api_key: null }` drops a literal key
+    const merged: Record<string, unknown> = {
+      ...config.backends[id],
+      ...update,
+    };
+    for (const [key, value] of Object.entries(update)) {
+      if (value === null) delete merged[key];
+    }
+    // Store what the schema accepts, not the raw request body
+    config.backends[id] = BackendSchema.parse(merged);
 
     saveBackendsConfig(this.backendsConfigPath, config);
     return redactBackend(id, config.backends[id]);

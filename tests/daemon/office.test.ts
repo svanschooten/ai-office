@@ -93,6 +93,25 @@ describe('Office', () => {
       );
     });
 
+    it('removes a field set to null and drops unknown fields', () => {
+      vi.mocked(loader.loadBackendsConfig).mockReturnValue({
+        backends: { openai: { type: 'openai', api_key: 'old-key' } },
+      } as any);
+
+      office.updateBackend('openai', {
+        api_key: null,
+        api_key_env: 'OPENAI_API_KEY',
+        bogus: 'x',
+      });
+      const saved = vi.mocked(loader.saveBackendsConfig).mock.calls.at(-1)![1];
+      expect(saved.backends.openai).not.toHaveProperty('api_key');
+      expect(saved.backends.openai).not.toHaveProperty('bogus');
+      expect(saved.backends.openai).toMatchObject({
+        type: 'openai',
+        api_key_env: 'OPENAI_API_KEY',
+      });
+    });
+
     it('never returns API keys from any backend call', () => {
       const SECRET = 'sk-super-secret-value';
       const config = () =>

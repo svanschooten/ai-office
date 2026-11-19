@@ -111,6 +111,20 @@ export class DaemonClient {
   }
 
   /**
+   * Update a backend. A `null` value removes that field.
+   */
+  async updateBackend(
+    id: string,
+    update: Record<string, unknown>
+  ): Promise<unknown> {
+    return this.request(
+      'PATCH',
+      `/office/backends/${encodeURIComponent(id)}`,
+      update
+    );
+  }
+
+  /**
    * List all projects
    */
   async listProjects(): Promise<any[]> {

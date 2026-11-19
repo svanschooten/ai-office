@@ -26,14 +26,76 @@ const LOG_LEVEL_PRIORITY: Record<LogLevel, number> = {
   error: 3,
 };
 
-const SENSITIVE_KEY = /api[_-]?key|authorization|token|password|secret|credential/i;
 const MAX_LOGGED_STRING = 200;
+/** Error messages and stack traces are kept much longer: they are what you debug with. */
+const MAX_LOGGED_ERROR_STRING = 8_000;
+const MAX_LOGGED_ARRAY_ITEMS = 20;
+const MAX_LOGGED_OBJECT_KEYS = 50;
+/** Hard cap on the serialized context of one log line. */
+const MAX_LOGGED_CONTEXT = 16_000;
 
-/** Redact secrets and truncate long strings so logs stay small and safe. */
-function sanitizeLogValue(key: string, value: unknown): unknown {
-  if (key && SENSITIVE_KEY.test(key)) return '[redacted]';
-  if (typeof value === 'string' && value.length > MAX_LOGGED_STRING) {
-    return `${value.slice(0, MAX_LOGGED_STRING)}… [${value.length - MAX_LOGGED_STRING} more chars]`;
+/**
+ * Whether a key names a secret. Keys are compared without case, `_` and `-`,
+ * so `api_key`, `apiKey` and `X-Api-Key` all match. Token counts
+ * (`tokens`, `max_tokens`, `inputTokens`) are not secrets and do not match.
+ */
+export function isSensitiveKey(key: string): boolean {
+  const k = key.toLowerCase().replace(/[_-]/g, '');
+  return (
+    k.endsWith('apikey') ||
+    k.endsWith('token') ||
+    k.endsWith('password') ||
+    k.endsWith('passwd') ||
+    k.endsWith('secret') ||
+    k.endsWith('authorization') ||
+    k === 'credential' ||
+    k === 'credentials' ||
+    k === 'cookie' ||
+    k === 'setcookie'
+  );
+}
+
+function truncateString(value: string, max: number): string {
+  return value.length > max
+    ? `${value.slice(0, max)}… [${value.length - max} more chars]`
+    : value;
+}
+
+/** Redact secrets and shrink large values so logs stay small and safe. */
+function sanitizeLogValue(
+  key: string,
+  value: unknown,
+  inError: boolean
+): unknown {
+  if (key !== '' && isSensitiveKey(key)) return '[redacted]';
+  if (typeof value === 'string') {
+    const keep =
+      inError && (key === 'stack' || key === 'message')
+        ? MAX_LOGGED_ERROR_STRING
+        : MAX_LOGGED_STRING;
+    return truncateString(value, keep);
+  }
+  if (Array.isArray(value) && value.length > MAX_LOGGED_ARRAY_ITEMS) {
+    return [
+      ...value.slice(0, MAX_LOGGED_ARRAY_ITEMS),
+      `… [${value.length - MAX_LOGGED_ARRAY_ITEMS} more items]`,
+    ];
+  }
+  if (
+    value !== null &&
+    typeof value === 'object' &&
+    !Array.isArray(value) &&
+    Object.getPrototypeOf(value) === Object.prototype
+  ) {
+    const keys = Object.keys(value);
+    if (keys.length > MAX_LOGGED_OBJECT_KEYS) {
+      const kept: Record<string, unknown> = {};
+      for (const k of keys.slice(0, MAX_LOGGED_OBJECT_KEYS)) {
+        kept[k] = (value as Record<string, unknown>)[k];
+      }
+      kept['…'] = `${keys.length - MAX_LOGGED_OBJECT_KEYS} more keys`;
+      return kept;
+    }
   }
   return value;
 }
@@ -151,29 +213,50 @@ export class Logger {
     this.log('error', message, context, false);
   }
 
+  /** The context as JSON, sanitized and capped at MAX_LOGGED_CONTEXT characters. */
+  private static serializeContext(context: Record<string, unknown>): {
+    json: string;
+    truncated: boolean;
+  } {
+    // Objects built from Errors: their message and stack are kept longer
+    const errorObjects = new WeakSet<object>();
+    let json: string;
+    try {
+      json = JSON.stringify(
+        context,
+        function (this: unknown, key: string, value: unknown) {
+          if (value instanceof Error) {
+            const plain = {
+              name: value.name,
+              message: value.message,
+              stack: value.stack,
+              ...(value as unknown as Record<string, unknown>),
+            };
+            errorObjects.add(plain);
+            return plain;
+          }
+          const inError =
+            typeof this === 'object' && this !== null && errorObjects.has(this);
+          return sanitizeLogValue(key, value, inError);
+        }
+      );
+    } catch (e) {
+      json = JSON.stringify({ serialization_error: String(e) });
+    }
+    if (json.length > MAX_LOGGED_CONTEXT) {
+      return {
+        json: truncateString(json, MAX_LOGGED_CONTEXT),
+        truncated: true,
+      };
+    }
+    return { json, truncated: false };
+  }
+
   private static formatContext(context?: Record<string, unknown>): string {
     if (!context) {
       return '';
     }
-
-    try {
-      return (
-        ' ' +
-        JSON.stringify(context, (_key, value: unknown) => {
-          if (value instanceof Error) {
-            return {
-              name: value.name,
-              message: value.message,
-              stack: value.stack,
-              ...(value as any),
-            };
-          }
-          return sanitizeLogValue(_key, value);
-        })
-      );
-    } catch (e) {
-      return ` [Serialization error: ${String(e)}]`;
-    }
+    return ' ' + this.serializeContext(context).json;
   }
 
   /**
@@ -204,8 +287,12 @@ export class Logger {
 
       if (context) {
         // Deep copy/transform for JSON format too
-        const processedContext = JSON.parse(this.formatContext(context).trim());
-        Object.assign(logObj, processedContext);
+        const { json, truncated } = this.serializeContext(context);
+        if (truncated) {
+          logObj.context_truncated = json;
+        } else {
+          Object.assign(logObj, JSON.parse(json));
+        }
       }
 
       return console.log(JSON.stringify(logObj));

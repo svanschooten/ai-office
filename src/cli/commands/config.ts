@@ -37,12 +37,14 @@ export function registerConfigCommands(program: Command, client: DaemonClient) {
           console.log(chalk.green('OK'));
           backends.forEach((b: any) => {
             console.log(`  - ${b.id} (${b.type})`);
-            if (b.api_key_source === 'literal') {
-              console.log(
-                chalk.yellow(
-                  '    ! API key is stored in plain text in backends.yaml; use api_key_env instead'
-                )
-              );
+            const keyWarning =
+              b.api_key_source === 'literal'
+                ? 'API key is stored in plain text in backends.yaml; use api_key_env instead'
+                : b.literal_api_key_stored === true
+                  ? `An unused plain-text API key is still in backends.yaml; remove it with: ai-office backend update ${b.id} --clear-api-key`
+                  : undefined;
+            if (keyWarning !== undefined) {
+              console.log(chalk.yellow(`    ! ${keyWarning}`));
             }
           });
         } else {

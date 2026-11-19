@@ -54,5 +54,8 @@ export function redactBackend<T extends BackendSecretFields>(
     ...rest,
     has_api_key: resolveApiKey(backend, env) !== undefined,
     api_key_source: apiKeySource(backend, env),
+    /** A literal key is in backends.yaml, even if api_key_env takes precedence. */
+    literal_api_key_stored:
+      backend.api_key !== undefined && backend.api_key !== '',
   };
 }
