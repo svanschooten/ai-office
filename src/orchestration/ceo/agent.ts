@@ -40,6 +40,7 @@ import {
 } from '../../data/config/loader';
 import { WorkerInstance } from '../../worker/instance';
 import { WorkerSpawner } from '../../worker/spawner';
+import type { ExecutionStatus } from '../../execution/service';
 import { getConfigDir, getPositionsDir, resolvePath } from '../../shared/paths';
 import { NameAllocator } from '../../shared/names';
 import { renderTemplate } from '../../shared/template-renderer';
@@ -194,6 +195,23 @@ export class CEOWorker extends BaseAgent {
     await this.office.initialize();
 
     this.isActive = true;
+
+    /**
+     * Detect the execution sandbox in the background and report the result
+     */
+    this.getExecutionStatus().then(
+      status => {
+        if (status.available) {
+          Logger.info(
+            `Execution runner: ${status.runner} ${status.version ?? ''}`.trim(),
+            status.reason === undefined ? {} : { note: status.reason }
+          );
+        } else {
+          Logger.warn(`Execution tools disabled: ${status.reason ?? ''}`);
+        }
+      },
+      () => undefined
+    );
 
     /**
      * Register with message bus
@@ -468,6 +486,13 @@ export class CEOWorker extends BaseAgent {
       ceoQueueSize: this.messageQueue.getAll().length,
       isGenerating: this.isGenerating,
     };
+  }
+
+  /**
+   * Status of the sandbox used by execution tools
+   */
+  getExecutionStatus(): Promise<ExecutionStatus> {
+    return this.spawner.getExecutionService().status();
   }
 
   /**

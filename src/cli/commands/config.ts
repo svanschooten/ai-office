@@ -1,6 +1,26 @@
 import { Command } from 'commander';
 import chalk from 'chalk';
 import { DaemonClient } from '../../daemon/client';
+import type { ExecutionStatus } from '../../execution/service';
+
+/**
+ * Doctor output for the execution sandbox.
+ */
+export function executionReport(status: ExecutionStatus): string[] {
+  if (status.available) {
+    const runner = `${status.runner ?? ''} ${status.version ?? ''}`.trim();
+    const lines = [chalk.green(`OK (${runner})`)];
+    if (status.reason !== undefined) {
+      lines.push(chalk.yellow(`  - ${status.reason}`));
+    }
+    return lines;
+  }
+  return [
+    chalk.yellow('DISABLED'),
+    `  - ${status.reason ?? 'No runner available'}`,
+    '  - execute_code and execute_command are unavailable to workers',
+  ];
+}
 
 export function registerConfigCommands(program: Command, client: DaemonClient) {
   program
@@ -31,6 +51,16 @@ export function registerConfigCommands(program: Command, client: DaemonClient) {
         } catch {
           console.log(chalk.red('FAIL (CEO not responsive)'));
         }
+
+        // Check execution sandbox
+        process.stdout.write('Checking execution runner... ');
+        let report: string[];
+        try {
+          report = executionReport(await client.getExecutionStatus());
+        } catch {
+          report = [chalk.red('FAIL (could not get execution status)')];
+        }
+        process.stdout.write(`${report.join('\n')}\n`);
 
         console.log(chalk.bold('\nSystem check complete.'));
       } catch (error) {

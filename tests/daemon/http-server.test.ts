@@ -27,6 +27,11 @@ describe('HttpServer', () => {
     };
     mockCEOWorker = {
       getStatus: vi.fn().mockReturnValue({ isActive: true }),
+      getExecutionStatus: vi.fn().mockResolvedValue({
+        configured: 'auto',
+        available: false,
+        reason: 'No execution runner available',
+      }),
       getMessageQueue: vi.fn().mockReturnValue([]),
       getActiveWorkers: vi.fn().mockReturnValue(new Map()),
       listProjects: vi.fn().mockReturnValue([]),
@@ -55,6 +60,14 @@ describe('HttpServer', () => {
     expect(response.status).toBe(200);
     expect(body).toEqual({ isActive: true });
     expect(mockCEOWorker.getStatus).toHaveBeenCalled();
+  });
+
+  it('should report the execution sandbox status', async () => {
+    const response = await fetch(`${BASE_URL}/office/execution`);
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body).toMatchObject({ available: false, configured: 'auto' });
   });
 
   it('should handle project submission', async () => {
