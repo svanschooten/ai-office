@@ -1,6 +1,7 @@
 import * as path from 'path';
 import { Project, ProjectId, TeamId } from '../shared/types';
 import { MessageBus } from '../shared/message-bus';
+import { redactBackend } from '../data/config/secrets';
 import { loadBackendsConfig, saveBackendsConfig } from '../data/config/loader';
 import { BackendSchema } from '../data/config/schemas';
 import { AIOfficeError } from '../shared/errors';
@@ -99,10 +100,9 @@ export class Office {
    */
   public listBackends() {
     const config = loadBackendsConfig(this.backendsConfigPath);
-    return Object.entries(config.backends).map(([id, backend]) => ({
-      id,
-      ...backend,
-    }));
+    return Object.entries(config.backends).map(([id, backend]) =>
+      redactBackend(id, backend)
+    );
   }
 
   /**
@@ -112,7 +112,7 @@ export class Office {
     const config = loadBackendsConfig(this.backendsConfigPath);
     const backend = config.backends[id];
     if (!backend) return undefined;
-    return { id, ...backend };
+    return redactBackend(id, backend);
   }
 
   /**
@@ -129,7 +129,7 @@ export class Office {
     config.backends[id] = BackendSchema.parse(backend);
 
     saveBackendsConfig(this.backendsConfigPath, config);
-    return { id, ...config.backends[id] };
+    return redactBackend(id, config.backends[id]);
   }
 
   /**
@@ -142,12 +142,19 @@ export class Office {
       throw new AIOfficeError(`Backend not found: ${id}`);
     }
 
-    config.backends[id] = { ...config.backends[id], ...update };
-    // Validate with schema
-    BackendSchema.parse(config.backends[id]);
+    // `null` removes a field, e.g. `{ api_key: null }` drops a literal key
+    const merged: Record<string, unknown> = {
+      ...config.backends[id],
+      ...update,
+    };
+    for (const [key, value] of Object.entries(update)) {
+      if (value === null) delete merged[key];
+    }
+    // Store what the schema accepts, not the raw request body
+    config.backends[id] = BackendSchema.parse(merged);
 
     saveBackendsConfig(this.backendsConfigPath, config);
-    return { id, ...config.backends[id] };
+    return redactBackend(id, config.backends[id]);
   }
 
   /**

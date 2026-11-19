@@ -17,10 +17,10 @@ Secrets never leave the daemon process and never appear in logs.
 
 ## Tasks
 
-- [ ] Backend response objects return `has_api_key: boolean`, never the key.
-- [ ] Support `api_key_env: OPENAI_API_KEY` in `backends.yaml`, and make it the documented default. Keep a literal `api_key` for backward compatibility with a warning in `doctor`.
-- [ ] Write `backends.yaml` and the credentials file with `0600` permissions.
-- [ ] Logger redaction: known keys (`api_key`, `authorization`, `token`, `password`) and long values are truncated or hashed. Tool arguments are logged at `debug` level, truncated.
+- [x] Backend response objects return `has_api_key: boolean`, never the key.
+- [x] Support `api_key_env: OPENAI_API_KEY` in `backends.yaml`, and make it the documented default. Keep a literal `api_key` for backward compatibility with a warning in `doctor`.
+- [x] Write `backends.yaml` and the credentials file with `0600` permissions. (There is no credentials file yet; `backends.yaml` is covered.)
+- [x] Logger redaction: known keys (`api_key`, `authorization`, `token`, `password`) and long values are truncated or hashed. Tool arguments are logged at `debug` level, truncated.
 - [x] `ai-office status` uses `GET /health` ([015](015-network-lockdown.md)).
 
 ## Acceptance criteria

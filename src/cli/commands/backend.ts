@@ -31,11 +31,67 @@ export function registerBackendCommands(
     .argument('<id>', 'Backend ID')
     .option('--type <type>', 'Backend type')
     .option('--url <url>', 'API URL')
-    .option('--api-key <apiKey>', 'API Key')
+    .option(
+      '--api-key-env <name>',
+      'Environment variable holding the API key (recommended)'
+    )
+    .option(
+      '--api-key <apiKey>',
+      'API Key (stored in plain text; prefer --api-key-env)'
+    )
     .action(async (id, options) => {
       try {
-        await client.addBackend(id, options);
+        await client.addBackend(id, {
+          type: options.type,
+          url: options.url,
+          api_key: options.apiKey,
+          api_key_env: options.apiKeyEnv,
+        });
         console.log(chalk.green(`Backend ${id} added.`));
+      } catch (error) {
+        console.error(
+          chalk.red(
+            `Error: ${error instanceof Error ? error.message : String(error)}`
+          )
+        );
+        process.exit(1);
+      }
+    });
+
+  backend
+    .command('update')
+    .description('Update a backend')
+    .argument('<id>', 'Backend ID')
+    .option('--url <url>', 'API URL')
+    .option(
+      '--api-key-env <name>',
+      'Environment variable holding the API key (recommended)'
+    )
+    .option(
+      '--api-key <apiKey>',
+      'API Key (stored in plain text; prefer --api-key-env)'
+    )
+    .option(
+      '--clear-api-key',
+      'Remove the plain-text API key from backends.yaml'
+    )
+    .action(async (id, options) => {
+      try {
+        if (options.apiKey !== undefined && options.clearApiKey === true) {
+          throw new Error('Use either --api-key or --clear-api-key, not both');
+        }
+        const update: Record<string, unknown> = {};
+        if (options.url !== undefined) update.url = options.url;
+        if (options.apiKeyEnv !== undefined) {
+          update.api_key_env = options.apiKeyEnv;
+        }
+        if (options.apiKey !== undefined) update.api_key = options.apiKey;
+        if (options.clearApiKey === true) update.api_key = null;
+        if (Object.keys(update).length === 0) {
+          throw new Error('Nothing to update');
+        }
+        await client.updateBackend(id, update);
+        console.log(chalk.green(`Backend ${id} updated.`));
       } catch (error) {
         console.error(
           chalk.red(

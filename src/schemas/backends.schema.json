@@ -21,6 +21,10 @@
           "api_key": {
             "type": "string"
           },
+          "api_key_env": {
+            "type": "string",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+          },
           "priority": {
             "type": "integer",
             "minimum": 1,

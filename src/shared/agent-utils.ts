@@ -1,5 +1,6 @@
 import * as path from 'path';
 import { loadBackendsConfig } from '../data/config/loader';
+import { resolveApiKey } from '../data/config/secrets';
 import { getConfigDir } from './paths';
 
 /**
@@ -41,13 +42,13 @@ export function resolveModelConfig(
       provider: 'openai',
       id: modelId,
       url: backendConfig.url,
-      apiKey: backendConfig.api_key,
+      apiKey: resolveApiKey(backendConfig),
     };
   } else {
     modelConfig = {
       provider: backendConfig.type,
       id: modelId,
-      apiKey: backendConfig.api_key,
+      apiKey: resolveApiKey(backendConfig),
       url: backendConfig.url,
     };
   }
