@@ -1,5 +1,5 @@
 import { createTool } from '@mastra/core/tools';
-import { ToolId } from './catalog';
+import { TOOL_CATALOG, ToolId } from './catalog';
 import { ToolSettings } from './validation';
 import { FsPolicy } from './fs-guard';
 import {
@@ -13,7 +13,10 @@ import {
   createWebBrowseTool,
   createWebSearchTool,
 } from '../worker/tools/webTools';
-import { createExecuteCodeTool } from '../worker/tools/codeTools';
+import {
+  ExecutionToolOptions,
+  createExecuteCodeTool,
+} from '../worker/tools/codeTools';
 import { createExecuteCommandTool } from '../worker/tools/shellTools';
 
 export type WorkerTool = ReturnType<typeof createTool>;
@@ -22,17 +25,45 @@ export type WorkerTool = ReturnType<typeof createTool>;
 export type WorkerBoundToolId =
   'ask_worker' | 'notify_worker' | 'respond' | 'submit_plan' | 'ask_user';
 
+/** The sandbox that execution tools run in. */
+export type ExecutionContext = Pick<
+  ExecutionToolOptions,
+  'runner' | 'image' | 'network'
+>;
+
+/** Tools that run code and need a sandbox runner. */
+export const EXECUTION_TOOL_IDS: readonly ToolId[] = TOOL_CATALOG.filter(
+  tool => tool.category === 'execution'
+).map(tool => tool.id);
+
 export interface ToolContext {
   rootDirectory: string;
   fsPolicy: FsPolicy;
+  /** Sandbox for execution tools. Without it they can't be built. */
+  execution?: ExecutionContext | undefined;
   settings: ToolSettings;
   workerTools: Record<WorkerBoundToolId, () => WorkerTool>;
 }
 
 type ToolFactory = (ctx: ToolContext) => WorkerTool;
 
-/** Built-in modules `execute_code` may `require` unless a position says otherwise. */
-const DEFAULT_CODE_MODULES = ['path', 'util', 'os', 'crypto'];
+const DEFAULT_EXECUTION_TIMEOUT_MS = 60_000;
+
+/** Options for an execution tool; throws when there is no sandbox. */
+function executionOptions(
+  ctx: ToolContext,
+  toolId: ToolId,
+  timeout: number | undefined
+): ExecutionToolOptions {
+  if (ctx.execution === undefined) {
+    throw new Error(`${toolId} needs a sandbox runner`);
+  }
+  return {
+    ...ctx.execution,
+    workspace: ctx.rootDirectory,
+    timeoutMs: timeout ?? DEFAULT_EXECUTION_TIMEOUT_MS,
+  };
+}
 
 export const TOOL_FACTORIES: Record<ToolId, ToolFactory> = {
   read_file: ctx => createReadFileTool(ctx.rootDirectory, ctx.fsPolicy),
@@ -44,14 +75,17 @@ export const TOOL_FACTORIES: Record<ToolId, ToolFactory> = {
   web_browse: () => createWebBrowseTool(),
   execute_code: ctx =>
     createExecuteCodeTool(
-      ctx.settings.execute_code?.allowed_modules ?? DEFAULT_CODE_MODULES,
-      ctx.settings.execute_code?.timeout
+      executionOptions(ctx, 'execute_code', ctx.settings.execute_code?.timeout),
+      ctx.settings.execute_code?.languages
     ),
   execute_command: ctx =>
     createExecuteCommandTool(
-      ctx.settings.execute_command?.allowed_commands,
-      ctx.settings.execute_command?.timeout,
-      ctx.rootDirectory
+      executionOptions(
+        ctx,
+        'execute_command',
+        ctx.settings.execute_command?.timeout
+      ),
+      ctx.settings.execute_command?.allowed_commands
     ),
   ask_user: ctx => ctx.workerTools.ask_user(),
   ask_worker: ctx => ctx.workerTools.ask_worker(),

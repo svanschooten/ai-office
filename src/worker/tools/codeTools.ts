@@ -1,127 +1,66 @@
 import { createTool } from '@mastra/core/tools';
 import { z } from 'zod';
-import * as vm from 'node:vm';
-import { RunningCodeOptions } from 'node:vm';
+import type { ExecutionNetwork, ExecutionRunner } from '../../execution/types';
+
+export const LANGUAGES = {
+  javascript: { cmd: 'node', args: ['-'] },
+  python: { cmd: 'python3', args: ['-'] },
+  bash: { cmd: 'bash', args: ['-s'] },
+} as const;
+
+export type Language = keyof typeof LANGUAGES;
+
+export interface ExecutionToolOptions {
+  runner: ExecutionRunner;
+  /** Host path of the project folder, mounted at /workspace. */
+  workspace: string;
+  timeoutMs: number;
+  image?: string | undefined;
+  network?: ExecutionNetwork | undefined;
+}
+
+export const RunOutputSchema = z.object({
+  stdout: z.string(),
+  stderr: z.string(),
+  exitCode: z.number().nullable(),
+  truncated: z.boolean(),
+  timedOut: z.boolean(),
+});
 
 /**
- * Creates a sandboxed code execution tool
- * @param allowedModules List of built-in Node.js modules that can be required
+ * Creates a tool that runs a script in an isolated sandbox. The script is
+ * passed on standard input and runs with the project folder as /workspace.
+ * @param languages Languages the position may use
  */
 export const createExecuteCodeTool = (
-  allowedModules: string[] = [],
-  timeout: number = 5000
+  options: ExecutionToolOptions,
+  languages: Language[] = ['javascript']
 ) => {
+  const [first, ...rest] = languages;
+  if (first === undefined) {
+    throw new Error('execute_code needs at least one language');
+  }
   const inputSchema = z.object({
-    code: z.string().describe('The JavaScript code to execute'),
+    language: z.enum([first, ...rest]).describe('Language of the script'),
+    code: z.string().describe('The script to run'),
   });
 
   return createTool({
     id: 'execute_code',
-    description: 'Execute JavaScript code in a sandboxed environment',
+    description: `Run a script (${languages.join(', ')}) in an isolated sandbox. The project folder is the working directory (/workspace). Print results to stdout.`,
     inputSchema,
-    outputSchema: z.object({
-      result: z.string(),
-      stdout: z.string(),
-      stderr: z.string(),
-    }),
-    execute: async ({ code }: z.infer<typeof inputSchema>) => {
-      let stdout = '';
-      let stderr = '';
-
-      const sandbox = {
-        console: {
-          log: (...args: unknown[]) => {
-            stdout +=
-              args
-                .map(arg =>
-                  typeof arg === 'object' && arg !== null
-                    ? JSON.stringify(arg)
-                    : String(arg)
-                )
-                .join(' ') + '\n';
-          },
-          error: (...args: unknown[]) => {
-            stderr +=
-              args
-                .map(arg =>
-                  typeof arg === 'object' && arg !== null
-                    ? JSON.stringify(arg)
-                    : String(arg)
-                )
-                .join(' ') + '\n';
-          },
-          warn: (...args: unknown[]) => {
-            stdout +=
-              args
-                .map(arg =>
-                  typeof arg === 'object' && arg !== null
-                    ? JSON.stringify(arg)
-                    : String(arg)
-                )
-                .join(' ') + '\n';
-          },
-          info: (...args: unknown[]) => {
-            stdout +=
-              args
-                .map(arg =>
-                  typeof arg === 'object' && arg !== null
-                    ? JSON.stringify(arg)
-                    : String(arg)
-                )
-                .join(' ') + '\n';
-          },
-        },
-        require: (moduleName: string) => {
-          if (allowedModules.includes(moduleName)) {
-            try {
-              // eslint-disable-next-line @typescript-eslint/no-require-imports
-              return require(moduleName);
-            } catch (err) {
-              const errorMessage =
-                err instanceof Error ? err.message : String(err);
-              throw new Error(
-                `Failed to require module ${moduleName}: ${errorMessage}`,
-                { cause: err }
-              );
-            }
-          }
-          throw new Error(`Module ${moduleName} is not allowed`);
-        },
-        Buffer,
-        URL,
-        setTimeout,
-        clearTimeout,
-        setInterval,
-        clearInterval,
-        Math,
-        JSON,
-        process: {
-          env: {},
-          cwd: () => process.cwd(),
-        },
-      };
-
-      const context = vm.createContext(sandbox);
-
-      try {
-        const result = vm.runInContext(code, context, {
-          timeout,
-          displayErrors: true,
-        } as RunningCodeOptions);
-
-        return {
-          result: result !== undefined ? String(result) : 'undefined',
-          stdout,
-          stderr,
-        };
-      } catch (error: unknown) {
-        const err = error instanceof Error ? error : new Error(String(error));
-        return {
-          result: 'Error',
-          stdout,
-          stderr: stderr + (err.stack ?? err.message),
-        };
-      }
+    outputSchema: RunOutputSchema,
+    execute: async ({ language, code }: z.infer<typeof inputSchema>) => {
+      const { cmd, args } = LANGUAGES[language];
+      return options.runner.run({
+        cmd,
+        args: [...args],
+        stdin: code,
+        workspace: options.workspace,
+        timeoutMs: options.timeoutMs,
+        ...(options.image === undefined ? {} : { image: options.image }),
+        ...(options.network === undefined ? {} : { network: options.network }),
+      });
     },
   });
 };

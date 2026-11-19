@@ -4,13 +4,13 @@
  */
 
 import { ALWAYS_GRANTED_TOOL_IDS, ToolId, isToolId } from './catalog';
+import type { Language } from '../worker/tools/codeTools';
 
 /** Per-tool settings from the position's `tools` block. */
 export interface ToolSettings {
   execute_code?:
     | {
-        allowed_executables?: string[] | undefined;
-        allowed_modules?: string[] | undefined;
+        languages?: Language[] | undefined;
         timeout?: number | undefined;
       }
     | undefined;
@@ -21,12 +21,6 @@ export interface ToolSettings {
       }
     | undefined;
 }
-
-/**
- * Runtimes `execute_code` can actually run. It evaluates JavaScript in a Node
- * VM; other languages need the isolated runner from ticket 012.
- */
-const SUPPORTED_CODE_RUNTIMES = ['node'];
 
 export class UnknownToolError extends Error {
   constructor(public readonly toolIds: string[]) {
@@ -69,16 +63,11 @@ export function validatePositionTools(
     ({ allowed?: readonly string[] | undefined } & ToolSettings) | undefined
 ): ToolId[] {
   const ids = resolveToolIds(tools?.allowed);
-  const executables = tools?.execute_code?.allowed_executables;
-  if (ids.includes('execute_code') && executables !== undefined) {
-    const unsupported = executables.filter(
-      e => !SUPPORTED_CODE_RUNTIMES.includes(e)
+  const languages = tools?.execute_code?.languages;
+  if (ids.includes('execute_code') && languages?.length === 0) {
+    throw new ToolConfigError(
+      'execute_code.languages is empty; list at least one language or drop execute_code from tools.allowed'
     );
-    if (unsupported.length > 0) {
-      throw new ToolConfigError(
-        `execute_code only runs ${SUPPORTED_CODE_RUNTIMES.join(', ')}; unsupported allowed_executables: ${unsupported.join(', ')}`
-      );
-    }
   }
   return ids;
 }

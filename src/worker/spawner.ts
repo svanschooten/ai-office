@@ -6,6 +6,7 @@ import { WorkerDatabase } from '../data/database/connection';
 import { MessageBus } from '../shared/message-bus';
 import { z } from 'zod';
 import {
+  ExecutionConfigSchema,
   GlobalConfigSchema,
   PositionSchema,
   WorkerSchema,
@@ -13,6 +14,7 @@ import {
 import { AIOfficeError } from '../shared/errors';
 import { loadPositionConfig } from '../data/config/loader';
 import { Logger } from '../shared/logger';
+import { ExecutionService } from '../execution/service';
 
 type GlobalConfig = z.infer<typeof GlobalConfigSchema>;
 type PositionConfig = z.infer<typeof PositionSchema>;
@@ -27,10 +29,25 @@ type WorkerConfig = z.infer<typeof WorkerSchema>;
 export class WorkerSpawner {
   private globalConfig: GlobalConfig;
   private messageBus: MessageBus;
+  private execution: ExecutionService;
 
-  constructor(globalConfig: GlobalConfig, messageBus: MessageBus) {
+  constructor(
+    globalConfig: GlobalConfig,
+    messageBus: MessageBus,
+    execution?: ExecutionService
+  ) {
     this.globalConfig = globalConfig;
     this.messageBus = messageBus;
+    this.execution =
+      execution ??
+      new ExecutionService(
+        ExecutionConfigSchema.parse(globalConfig.execution ?? {})
+      );
+  }
+
+  /** The sandbox shared by all workers' execution tools. */
+  getExecutionService(): ExecutionService {
+    return this.execution;
   }
 
   /**
@@ -108,7 +125,8 @@ export class WorkerSpawner {
       workerConfig,
       position,
       db,
-      this.messageBus
+      this.messageBus,
+      this.execution
     );
 
     /**
@@ -159,7 +177,8 @@ export class WorkerSpawner {
               state.config,
               position,
               db,
-              this.messageBus
+              this.messageBus,
+              this.execution
             );
 
             // Re-initialize (subscribe to events, etc.)

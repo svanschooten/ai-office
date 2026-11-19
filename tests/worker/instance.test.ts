@@ -3,6 +3,7 @@ import { WorkerInstance } from '../../src/worker/instance';
 import { MessageBus, DefaultMessageBus } from '../../src/shared/message-bus';
 import { MessagePriority } from '../../src/shared/types';
 import * as loader from '../../src/data/config/loader';
+import { ExecutionService } from '../../src/execution/service';
 
 vi.mock('../../src/data/config/loader', () => ({
   loadBackendsConfig: vi.fn().mockReturnValue({
@@ -11,6 +12,16 @@ vi.mock('../../src/data/config/loader', () => ({
     },
   }),
 }));
+
+/** An execution service with a stubbed docker runner. */
+function withRunner(): ExecutionService {
+  const service = new ExecutionService({ runner: 'auto' } as any);
+  vi.spyOn(service, 'runner').mockResolvedValue({
+    kind: 'docker',
+    run: vi.fn(),
+  });
+  return service;
+}
 
 describe('WorkerInstance', () => {
   let worker: WorkerInstance;
@@ -62,12 +73,16 @@ describe('WorkerInstance', () => {
   });
 
   describe('tool allowlist', () => {
-    const initializeWith = async (tools: any) => {
+    const initializeWith = async (
+      tools: any,
+      execution?: ExecutionService
+    ) => {
       const w = new WorkerInstance(
         mockConfig as any,
         { ...mockPosition, tools } as any,
         mockDb,
-        messageBus
+        messageBus,
+        execution
       );
       const spy = vi
         .spyOn(w as any, 'setupMastraAgent')
@@ -91,9 +106,10 @@ describe('WorkerInstance', () => {
     });
 
     it('grants execution tools only when listed', async () => {
-      const tools = await initializeWith({
-        allowed: ['execute_code', 'execute_command'],
-      });
+      const tools = await initializeWith(
+        { allowed: ['execute_code', 'execute_command'] },
+        withRunner()
+      );
       expect(tools).toContain('execute_code');
       expect(tools).toContain('execute_command');
     });
@@ -311,5 +327,56 @@ describe('WorkerInstance', () => {
       'user',
       expect.stringContaining('Response from worker-2')
     );
+  });
+
+  describe('execution tools', () => {
+    const allowed = { allowed: ['read_file', 'execute_code', 'execute_command'] };
+    const toolsFor = async (execution?: ExecutionService) => {
+      const instance = new WorkerInstance(
+        mockConfig as any,
+        { ...mockPosition, tools: allowed } as any,
+        mockDb,
+        messageBus,
+        execution
+      );
+      const setup = vi
+        .spyOn(instance as any, 'setupMastraAgent')
+        .mockImplementation(() => {});
+      await instance.initialize();
+      return Object.keys((setup.mock.calls[0]![0] as any).tools);
+    };
+
+    it('are disabled without a sandbox runner', async () => {
+      expect(await toolsFor()).not.toContain('execute_code');
+      const disabled = new ExecutionService({
+        runner: 'disabled',
+      } as any);
+      const tools = await toolsFor(disabled);
+      expect(tools).not.toContain('execute_code');
+      expect(tools).not.toContain('execute_command');
+      expect(tools).toContain('read_file');
+    });
+
+    it('are available with a sandbox runner', async () => {
+      const tools = await toolsFor(withRunner());
+      expect(tools).toContain('execute_code');
+      expect(tools).toContain('execute_command');
+    });
+
+    it('do not detect a runner for positions without execution tools', async () => {
+      const service = withRunner();
+      const instance = new WorkerInstance(
+        mockConfig as any,
+        { ...mockPosition, tools: { allowed: ['read_file'] } } as any,
+        mockDb,
+        messageBus,
+        service
+      );
+      vi.spyOn(instance as any, 'setupMastraAgent').mockImplementation(
+        () => {}
+      );
+      await instance.initialize();
+      expect(service.runner).not.toHaveBeenCalled();
+    });
   });
 });
