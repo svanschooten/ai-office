@@ -91,7 +91,7 @@ You should:
 3. If you have questions for the user:
    a. Check '## Worker Questions' in project.md using manage_project_doc(action='read') to see if the question was already asked.
    b. If not, add your question to '## Worker Questions' section.
-   c. Use the user_question tool to actually send the question to the user.
+   c. Use the ask_user tool to actually send the question to the user.
 4. Once the plan is ready, use the submit_plan tool to ask for user approval. Keep the coordination phase short.
 
 Start by analyzing the requirements and drafting your part of the plan and writing it to project.md immediately. Proceed with a draft plan based on available information even if you have questions.`;
