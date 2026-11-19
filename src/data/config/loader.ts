@@ -105,7 +105,9 @@ export function saveBackendsConfig(
   config: z.infer<typeof BackendsConfigSchema>
 ) {
   const content = yaml.stringify(config);
-  fs.writeFileSync(filePath, content, 'utf8');
+  // The file can hold literal API keys: keep it private to the owner
+  fs.writeFileSync(filePath, content, { encoding: 'utf8', mode: 0o600 });
+  fs.chmodSync(filePath, 0o600);
 }
 
 /**

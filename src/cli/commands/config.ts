@@ -37,6 +37,13 @@ export function registerConfigCommands(program: Command, client: DaemonClient) {
           console.log(chalk.green('OK'));
           backends.forEach((b: any) => {
             console.log(`  - ${b.id} (${b.type})`);
+            if (b.api_key_source === 'literal') {
+              console.log(
+                chalk.yellow(
+                  '    ! API key is stored in plain text in backends.yaml; use api_key_env instead'
+                )
+              );
+            }
           });
         } else {
           console.log(chalk.red('FAIL (No backends configured)'));

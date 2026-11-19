@@ -31,10 +31,16 @@ export function registerBackendCommands(
     .argument('<id>', 'Backend ID')
     .option('--type <type>', 'Backend type')
     .option('--url <url>', 'API URL')
-    .option('--api-key <apiKey>', 'API Key')
+    .option('--api-key-env <name>', 'Environment variable holding the API key (recommended)')
+    .option('--api-key <apiKey>', 'API Key (stored in plain text; prefer --api-key-env)')
     .action(async (id, options) => {
       try {
-        await client.addBackend(id, options);
+        await client.addBackend(id, {
+          type: options.type,
+          url: options.url,
+          api_key: options.apiKey,
+          api_key_env: options.apiKeyEnv,
+        });
         console.log(chalk.green(`Backend ${id} added.`));
       } catch (error) {
         console.error(

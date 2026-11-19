@@ -26,6 +26,18 @@ const LOG_LEVEL_PRIORITY: Record<LogLevel, number> = {
   error: 3,
 };
 
+const SENSITIVE_KEY = /api[_-]?key|authorization|token|password|secret|credential/i;
+const MAX_LOGGED_STRING = 200;
+
+/** Redact secrets and truncate long strings so logs stay small and safe. */
+function sanitizeLogValue(key: string, value: unknown): unknown {
+  if (key && SENSITIVE_KEY.test(key)) return '[redacted]';
+  if (typeof value === 'string' && value.length > MAX_LOGGED_STRING) {
+    return `${value.slice(0, MAX_LOGGED_STRING)}… [${value.length - MAX_LOGGED_STRING} more chars]`;
+  }
+  return value;
+}
+
 /**
  * Logger class for structured logging
  */
@@ -147,7 +159,7 @@ export class Logger {
     try {
       return (
         ' ' +
-        JSON.stringify(context, (_key, value) => {
+        JSON.stringify(context, (_key, value: unknown) => {
           if (value instanceof Error) {
             return {
               name: value.name,
@@ -156,7 +168,7 @@ export class Logger {
               ...(value as any),
             };
           }
-          return value;
+          return sanitizeLogValue(_key, value);
         })
       );
     } catch (e) {

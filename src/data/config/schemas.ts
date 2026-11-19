@@ -12,6 +12,11 @@ export const BackendSchema = z.object({
   type: z.enum(['ollama', 'openai', 'anthropic', 'openai-compatible']),
   url: z.string().url().optional(),
   api_key: z.string().optional(),
+  /** Name of the environment variable holding the key (preferred over `api_key`). */
+  api_key_env: z
+    .string()
+    .regex(/^[A-Za-z_][A-Za-z0-9_]*$/)
+    .optional(),
   priority: z.number().int().min(1).optional(),
   timeout: z.number().int().optional().default(30000),
 });
