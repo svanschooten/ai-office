@@ -198,7 +198,11 @@ export function createWebSearchTool(
               continue;
             }
 
-            const html = await readTextLimited(response, policy.max_bytes);
+            const html = await readTextLimited(
+              response,
+              policy.max_bytes,
+              policy.timeout_ms
+            );
             const results: Array<{
               title: string;
               url: string;
@@ -347,7 +351,11 @@ export function createWebBrowseTool(
           throw error;
         }
 
-        const html = await readTextLimited(response, policy.max_bytes);
+        const html = await readTextLimited(
+          response,
+          policy.max_bytes,
+          policy.timeout_ms
+        );
 
         return {
           title: extractTitle(html),

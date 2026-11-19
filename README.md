@@ -85,7 +85,7 @@ This file controls the general behavior of the office:
 - `max_concurrent_teams`: Limit on how many projects can run at once.
 - `features`: Toggle requirements like `require_team_approval` or `require_plan_approval`.
 - `execution`: The sandbox for `execute_code` and `execute_command` (`runner: auto | docker | podman | bwrap | disabled`, `network: none | egress`, image and resource limits). Without Docker or Podman these tools are disabled; `ai-office doctor` shows the status.
-- `web`: Policy for `web_search` and `web_browse`. Only the public internet is reachable: loopback, private, link-local and metadata addresses are blocked, also after redirects. Options: `allow_private` (default `false`), `allowlist` / `denylist` (domain patterns like `*.example.com`), `max_redirects`, `max_bytes`, `timeout_ms`.
+- `web`: Policy for `web_search` and `web_browse`. Only the public internet is reachable: loopback, private, link-local and metadata addresses are blocked, also after redirects. Options: `allow_private` (default `false`), `allowlist` / `denylist` (domain patterns: `example.com` matches only that host, `*.example.com` only its subdomains, so list both to cover both; a trailing dot is ignored), `max_redirects`, `max_bytes`, `timeout_ms` (applies to the response headers and, separately, to reading the body).
 
 ### Backends (`backends.yaml`)
 Defines the LLM providers available to the office. You can configure multiple backends (e.g., a local Ollama for coding and OpenAI for complex reasoning).

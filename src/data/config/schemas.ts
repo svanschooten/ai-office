@@ -42,7 +42,7 @@ export const ExecutionConfigSchema = z.object({
 });
 
 // Web tools (see src/tools/web-guard.ts)
-export const WebConfigSchema = z.object({
+const WebConfigSchema = z.object({
   allow_private: z.boolean().optional().default(false),
   denylist: z.array(z.string()).optional().default([]),
   allowlist: z.array(z.string()).optional().default([]),
