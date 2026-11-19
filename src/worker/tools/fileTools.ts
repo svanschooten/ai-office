@@ -2,12 +2,22 @@ import { createTool } from '@mastra/core/tools';
 import { z } from 'zod';
 import * as fs from 'fs';
 import * as path from 'path';
+import {
+  FsPolicy,
+  assertWriteAllowed,
+  readFileGuarded,
+  resolveInside,
+  writeFileGuarded,
+} from '../../tools/fs-guard';
 
 /**
  * Creates a sandboxed read_file tool
  * @param rootDirectory The sandbox root directory
  */
-export const createReadFileTool = (rootDirectory: string) => {
+export const createReadFileTool = (
+  rootDirectory: string,
+  policy?: FsPolicy
+) => {
   const inputSchema = z.object({
     path: z
       .string()
@@ -22,14 +32,13 @@ export const createReadFileTool = (rootDirectory: string) => {
       content: z.string(),
     }),
     execute: async ({ path: filePath }: z.infer<typeof inputSchema>) => {
-      const fullPath = path.resolve(rootDirectory, filePath);
-      if (!fullPath.startsWith(path.resolve(rootDirectory))) {
-        throw new Error('Access denied: Path is outside the sandbox');
-      }
-      if (!fs.existsSync(fullPath)) {
-        throw new Error(`File not found: ${filePath}`);
-      }
-      const content = fs.readFileSync(fullPath, 'utf8');
+      const fullPath = resolveInside(rootDirectory, filePath, {
+        mustExist: true,
+        notFoundMessage: `File not found: ${filePath}`,
+        policy,
+        checkExtension: true,
+      });
+      const content = readFileGuarded(fullPath, policy);
       return { content };
     },
   });
@@ -39,7 +48,10 @@ export const createReadFileTool = (rootDirectory: string) => {
  * Creates a sandboxed write_file tool
  * @param rootDirectory The sandbox root directory
  */
-export const createWriteFileTool = (rootDirectory: string) => {
+export const createWriteFileTool = (
+  rootDirectory: string,
+  policy?: FsPolicy
+) => {
   const inputSchema = z.object({
     path: z
       .string()
@@ -58,17 +70,17 @@ export const createWriteFileTool = (rootDirectory: string) => {
       path: filePath,
       content,
     }: z.infer<typeof inputSchema>) => {
-      const fullPath = path.resolve(rootDirectory, filePath);
-      if (!fullPath.startsWith(path.resolve(rootDirectory))) {
-        throw new Error('Access denied: Path is outside the sandbox');
-      }
-
-      const dir = path.dirname(fullPath);
-      if (!fs.existsSync(dir)) {
-        fs.mkdirSync(dir, { recursive: true });
-      }
-
-      fs.writeFileSync(fullPath, content);
+      const fullPath = resolveInside(rootDirectory, filePath, {
+        policy,
+        checkExtension: true,
+      });
+      assertWriteAllowed(
+        rootDirectory,
+        fullPath,
+        Buffer.byteLength(content),
+        policy
+      );
+      writeFileGuarded(fullPath, content);
       return { success: true };
     },
   });
@@ -78,7 +90,10 @@ export const createWriteFileTool = (rootDirectory: string) => {
  * Creates a sandboxed list_files tool
  * @param rootDirectory The sandbox root directory
  */
-export const createListFilesTool = (rootDirectory: string) => {
+export const createListFilesTool = (
+  rootDirectory: string,
+  policy?: FsPolicy
+) => {
   const inputSchema = z.object({
     path: z
       .string()
@@ -96,14 +111,22 @@ export const createListFilesTool = (rootDirectory: string) => {
     }),
     execute: async ({ path: dirPath }: z.input<typeof inputSchema>) => {
       const resolvedPath = dirPath ?? '.';
-      const fullPath = path.resolve(rootDirectory, resolvedPath);
-      if (!fullPath.startsWith(path.resolve(rootDirectory))) {
-        throw new Error('Access denied: Path is outside the sandbox');
+      const fullPath = resolveInside(rootDirectory, resolvedPath, {
+        mustExist: true,
+        notFoundMessage: `Directory not found: ${resolvedPath}`,
+        policy,
+      });
+      if (!fs.statSync(fullPath).isDirectory()) {
+        throw new Error(`Not a directory: ${resolvedPath}`);
       }
-      if (!fs.existsSync(fullPath)) {
-        throw new Error(`Directory not found: ${resolvedPath}`);
-      }
-      const files = fs.readdirSync(fullPath);
+      const files = fs.readdirSync(fullPath).filter(name => {
+        try {
+          resolveInside(rootDirectory, path.join(fullPath, name), { policy });
+          return true;
+        } catch {
+          return false;
+        }
+      });
       return { files };
     },
   });
@@ -111,9 +134,10 @@ export const createListFilesTool = (rootDirectory: string) => {
 
 /**
  * Creates a tool for workers to read/update the central project document (project.md)
- * @param projectMdPath Path to the project.md file
+ * @param rootDirectory The sandbox root directory
  */
-export const createProjectDocTool = (projectMdPath: string) => {
+export const createProjectDocTool = (rootDirectory: string) => {
+  const projectDocRelativePath = '.ai-office/project.md';
   const inputSchema = z.object({
     action: z.enum([
       'read',
@@ -137,9 +161,19 @@ export const createProjectDocTool = (projectMdPath: string) => {
       success: z.boolean().optional(),
     }),
     execute: async ({ action, content }: z.infer<typeof inputSchema>) => {
-      if (!fs.existsSync(projectMdPath)) {
-        throw new Error(`Project document not found at ${projectMdPath}`);
+      if (!fs.existsSync(path.join(rootDirectory, projectDocRelativePath))) {
+        throw new Error(
+          `Project document not found at ${projectDocRelativePath}`
+        );
       }
+      // Re-resolve on every call so a symlinked project.md cannot escape
+      const projectMdPath = resolveInside(
+        rootDirectory,
+        projectDocRelativePath,
+        {
+          mustExist: true,
+        }
+      );
 
       let fileContent = fs.readFileSync(projectMdPath, 'utf8');
 

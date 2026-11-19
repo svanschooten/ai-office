@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { WorkerSchema, PositionSchema } from '../data/config/schemas';
 import { WorkerDatabase } from '../data/database/connection';
 import { createTool } from '@mastra/core/tools';
+import { policyFromWorkspace } from '../tools/fs-guard';
 import {
   createReadFileTool,
   createWriteFileTool,
@@ -25,7 +26,6 @@ import {
   InboxMessage,
   MessageIntent,
 } from '../shared/message-bus';
-import * as path from 'path';
 import { BaseAgent } from '../shared/base-agent';
 import { Logger } from '../shared/logger';
 import { renderTemplate } from '../shared/template-renderer';
@@ -116,16 +116,12 @@ export class WorkerInstance extends BaseAgent {
     /**
      * Resolve Mastra agent
      */
-    const projectMdPath = path.join(
-      this.config.root_directory,
-      '.ai-office',
-      'project.md'
-    );
+    const fsPolicy = policyFromWorkspace(this.position.workspace);
 
     const rawTools = {
-      read_file: createReadFileTool(this.config.root_directory),
-      write_file: createWriteFileTool(this.config.root_directory),
-      list_files: createListFilesTool(this.config.root_directory),
+      read_file: createReadFileTool(this.config.root_directory, fsPolicy),
+      write_file: createWriteFileTool(this.config.root_directory, fsPolicy),
+      list_files: createListFilesTool(this.config.root_directory, fsPolicy),
       search_wiki: createSearchWikiTool(this.config.root_directory),
       web_search: createWebSearchTool(),
       web_browse: createWebBrowseTool(),
@@ -138,7 +134,7 @@ export class WorkerInstance extends BaseAgent {
         this.position.tools?.execute_command?.timeout,
         this.config.root_directory
       ),
-      manage_project_doc: createProjectDocTool(projectMdPath),
+      manage_project_doc: createProjectDocTool(this.config.root_directory),
       ask_worker: this.createAskWorkerTool(),
       notify_worker: this.createNotifyWorkerTool(),
       respond: this.createRespondTool(),
@@ -525,7 +521,10 @@ CRITICAL COMMUNICATION GUIDELINES:
       payload.text ||
       payload.markdown ||
       (typeof payload === 'string' ? payload : '');
-    const requestId = payload.requestId || (payload.id !== message.id ? payload.id : undefined) || message.id;
+    const requestId =
+      payload.requestId ||
+      (payload.id !== message.id ? payload.id : undefined) ||
+      message.id;
 
     Logger.info(
       `Worker ${this.config.name} received message from ${message.sender}`,

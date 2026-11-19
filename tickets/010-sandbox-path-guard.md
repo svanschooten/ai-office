@@ -18,14 +18,14 @@ One shared, tested guard that every file-system tool uses.
 
 ## Tasks
 
-- [ ] Add `src/tools/fs-guard.ts` with `resolveInside(root, userPath, { mustExist })`:
+- [x] Add `src/tools/fs-guard.ts` with `resolveInside(root, userPath, { mustExist })`:
   - realpath the root once
   - resolve the target (the parent's realpath for files that don't exist yet)
   - `const rel = path.relative(root, target)`; reject if `rel.startsWith('..')` or `path.isAbsolute(rel)`
   - reject symlinks that resolve outside the root
-- [ ] Enforce `workspace.forbidden_paths` (always include `.git/`, `.env*`, `.ai-office/*.db`), `allowed_extensions` and a per-file and total size limit.
-- [ ] Use the guard in all file tools and in `manage_project_doc`.
-- [ ] Unit tests: sibling prefix, `..`, absolute paths, symlink escape, Windows-style separators, creating a new file in a new folder.
+- [x] Enforce `workspace.forbidden_paths` (always include `.git/`, `.env*`, `.ai-office/*.db`), `allowed_extensions` and a per-file and total size limit.
+- [x] Use the guard in all file tools and in `manage_project_doc`.
+- [x] Unit tests: sibling prefix, `..`, absolute paths, symlink escape, Windows-style separators, creating a new file in a new folder.
 
 ## Acceptance criteria
 
