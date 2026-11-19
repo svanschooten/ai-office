@@ -1,0 +1,128 @@
+import * as fs from 'node:fs';
+import { failure, hostToolEnv, spawnBounded } from './process';
+import {
+  ExecutionConfig,
+  ExecutionRunner,
+  RunRequest,
+  RunResult,
+  SANDBOX_WORKSPACE,
+  resolveWorkspace,
+  sandboxCwd,
+  sandboxEnv,
+} from './types';
+
+/** System folders made visible read-only, so programs can run. */
+const SYSTEM_DIRS = ['/usr', '/bin', '/sbin', '/lib', '/lib32', '/lib64'];
+
+/**
+ * The few /etc entries programs need. /etc as a whole stays hidden, so files
+ * such as /etc/passwd and /etc/shadow are not readable.
+ */
+const ETC_ENTRIES = [
+  '/etc/ld.so.cache',
+  '/etc/alternatives',
+  '/etc/localtime',
+  '/etc/ssl',
+  '/etc/ca-certificates',
+];
+
+/** Extra /etc entries for name resolution when egress is allowed. */
+const ETC_NETWORK_ENTRIES = [
+  '/etc/resolv.conf',
+  '/etc/hosts',
+  '/etc/nsswitch.conf',
+];
+
+/**
+ * Linux-only runner for hosts without a container engine. Uses bubblewrap
+ * namespaces: only system folders (read-only) and the project folder are
+ * visible, the environment is cleared and the network is unshared.
+ *
+ * Weaker than the container runner: no memory, CPU or pids limits, and
+ * only programs installed on the host under /usr are available.
+ */
+export class BwrapRunner implements ExecutionRunner {
+  readonly kind = 'bwrap' as const;
+  private readonly binary: string;
+
+  constructor(
+    private readonly config: ExecutionConfig,
+    options: { binary?: string } = {}
+  ) {
+    this.binary = options.binary ?? 'bwrap';
+  }
+
+  /** Arguments for bwrap, exposed for tests. */
+  buildArgs(request: RunRequest): string[] {
+    const workspace = resolveWorkspace(request.workspace);
+    const network = request.network ?? this.config.network;
+    const env = sandboxEnv(this.config.env, request.env);
+
+    const args = [
+      '--die-with-parent',
+      '--new-session',
+      '--unshare-all',
+      ...(network === 'egress' ? ['--share-net'] : []),
+      '--clearenv',
+    ];
+    for (const [key, value] of Object.entries(env)) {
+      args.push('--setenv', key, value);
+    }
+    for (const dir of SYSTEM_DIRS) {
+      args.push(...this.systemMount(dir));
+    }
+    const etc =
+      network === 'egress'
+        ? [...ETC_ENTRIES, ...ETC_NETWORK_ENTRIES]
+        : ETC_ENTRIES;
+    for (const entry of etc) {
+      args.push('--ro-bind-try', entry, entry);
+    }
+    args.push(
+      '--proc',
+      '/proc',
+      '--dev',
+      '/dev',
+      '--tmpfs',
+      '/tmp',
+      '--bind',
+      workspace,
+      SANDBOX_WORKSPACE,
+      '--chdir',
+      sandboxCwd(request.cwd),
+      '--',
+      request.cmd,
+      ...(request.args ?? [])
+    );
+    return args;
+  }
+
+  async run(request: RunRequest): Promise<RunResult> {
+    let args: string[];
+    try {
+      args = this.buildArgs(request);
+    } catch (error) {
+      return failure(error);
+    }
+    return spawnBounded(this.binary, args, {
+      env: hostToolEnv(),
+      stdin: request.stdin,
+      timeoutMs: request.timeoutMs,
+      maxOutputBytes: this.config.max_output_bytes,
+    });
+  }
+
+  /** Keep merged-/usr symlinks (e.g. /bin -> usr/bin) as symlinks. */
+  private systemMount(dir: string): string[] {
+    let stat: fs.Stats;
+    try {
+      stat = fs.lstatSync(dir);
+    } catch {
+      return [];
+    }
+    if (stat.isSymbolicLink()) {
+      return ['--symlink', fs.readlinkSync(dir), dir];
+    }
+    return ['--ro-bind', dir, dir];
+  }
+}

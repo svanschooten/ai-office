@@ -1,0 +1,150 @@
+import { spawn } from 'node:child_process';
+import type { RunResult } from './types';
+
+/** Grace period for a killed process to report its exit before we give up. */
+const KILL_GRACE_MS = 5000;
+
+/**
+ * Collects output up to a byte limit and drops the rest.
+ */
+class BoundedOutput {
+  private chunks: Buffer[] = [];
+  private size = 0;
+  truncated = false;
+
+  constructor(private readonly limit: number) {}
+
+  push(chunk: Buffer): void {
+    const room = this.limit - this.size;
+    if (chunk.length > room) {
+      this.truncated = true;
+    }
+    if (room <= 0) {
+      return;
+    }
+    const kept = chunk.length > room ? chunk.subarray(0, room) : chunk;
+    this.chunks.push(kept);
+    this.size += kept.length;
+  }
+
+  toString(): string {
+    return Buffer.concat(this.chunks).toString('utf8');
+  }
+}
+
+export interface SpawnBoundedOptions {
+  /** Complete environment for the child. Nothing else is inherited. */
+  env: Record<string, string>;
+  stdin?: string | undefined;
+  timeoutMs: number;
+  /** Limit for stdout and stderr combined. */
+  maxOutputBytes: number;
+  /** Extra cleanup on timeout, e.g. killing a container by name. */
+  onTimeout?: () => Promise<void>;
+}
+
+/**
+ * Spawn a process without a shell, with an explicit environment, a hard
+ * timeout and an output cap. Never rejects.
+ */
+export function spawnBounded(
+  file: string,
+  args: string[],
+  options: SpawnBoundedOptions
+): Promise<RunResult> {
+  return new Promise(resolve => {
+    const half = Math.max(1, Math.floor(options.maxOutputBytes / 2));
+    const stdout = new BoundedOutput(half);
+    const stderr = new BoundedOutput(half);
+    let timedOut = false;
+    let settled = false;
+    let spawnError: string | undefined;
+    let killTimer: NodeJS.Timeout | undefined;
+
+    const child = spawn(file, args, {
+      shell: false,
+      env: options.env,
+      stdio: ['pipe', 'pipe', 'pipe'],
+    });
+
+    const finish = (exitCode: number | null) => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      clearTimeout(timer);
+      clearTimeout(killTimer);
+      let err = stderr.toString();
+      if (timedOut) {
+        err += `\nKilled after timeout of ${options.timeoutMs}ms`;
+      }
+      if (spawnError !== undefined) {
+        err += spawnError;
+      }
+      resolve({
+        stdout: stdout.toString(),
+        stderr: err,
+        exitCode: timedOut ? null : exitCode,
+        truncated: stdout.truncated || stderr.truncated,
+        timedOut,
+      });
+    };
+
+    const timer = setTimeout(() => {
+      timedOut = true;
+      child.kill('SIGKILL');
+      if (options.onTimeout) {
+        options.onTimeout().catch(() => undefined);
+      }
+      killTimer = setTimeout(() => finish(null), KILL_GRACE_MS);
+    }, options.timeoutMs);
+
+    child.stdout.on('data', (chunk: Buffer) => stdout.push(chunk));
+    child.stderr.on('data', (chunk: Buffer) => stderr.push(chunk));
+    child.on('error', error => {
+      spawnError = `Failed to start ${file}: ${error.message}`;
+      finish(127);
+    });
+    child.on('close', code => finish(code));
+
+    // The child may exit before reading its input.
+    child.stdin.on('error', () => undefined);
+    child.stdin.end(options.stdin ?? '');
+  });
+}
+
+/**
+ * Environment for the runner binary itself (docker, podman, bwrap), taken
+ * from the daemon. The sandboxed program never sees it.
+ */
+export function hostToolEnv(): Record<string, string> {
+  const keys = [
+    'PATH',
+    'HOME',
+    'XDG_RUNTIME_DIR',
+    'DOCKER_HOST',
+    'DOCKER_CONTEXT',
+    'DOCKER_CONFIG',
+    'CONTAINER_HOST',
+    'CONTAINERS_CONF',
+  ];
+  const env: Record<string, string> = {};
+  for (const key of keys) {
+    const value = process.env[key];
+    if (value !== undefined) {
+      env[key] = value;
+    }
+  }
+  return env;
+}
+
+/** Result for a request that was rejected before anything ran. */
+export function failure(error: unknown): RunResult {
+  return {
+    stdout: '',
+    stderr: error instanceof Error ? error.message : String(error),
+    exitCode: null,
+    truncated: false,
+    timedOut: false,
+  };
+}
