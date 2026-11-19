@@ -209,15 +209,81 @@ describe('HttpServer', () => {
       expect(await response.json()).toEqual({ status: 'ok' });
     });
 
+    const port = () => (httpServer.address() as AddressInfo).port;
+
     it('answers 421 for an unexpected Host header', async () => {
       expect(await rawGet('/office/status', 'evil.example')).toBe(421);
-      expect(await rawGet('/health', 'evil.example:5300')).toBe(421);
+      expect(await rawGet('/health', `evil.example:${port()}`)).toBe(421);
     });
 
     it('accepts loopback Host headers, with or without port', async () => {
-      expect(await rawGet('/health', 'localhost:5300')).toBe(200);
+      expect(await rawGet('/health', `localhost:${port()}`)).toBe(200);
       expect(await rawGet('/health', '127.0.0.1')).toBe(200);
-      expect(await rawGet('/health', '[::1]:5300')).toBe(200);
+      expect(await rawGet('/health', `[::1]:${port()}`)).toBe(200);
+    });
+
+    it('answers 421 when the Host port is not the port we listen on', async () => {
+      const wrong = port() === 5300 ? 5301 : 5300;
+      expect(await rawGet('/health', `localhost:${wrong}`)).toBe(421);
+      expect(await rawGet('/health', `[::1]:${wrong}`)).toBe(421);
+    });
+
+    it('always accepts the bound address as a Host name', async () => {
+      const other = new HttpServer(mockDaemon, mockOffice, mockCEOWorker, {
+        host: '192.168.1.10',
+      });
+      const s = await new Promise<Server>(resolve => {
+        const l = other.getApp().listen(0, '127.0.0.1', () => resolve(l));
+      });
+      const { port: p } = s.address() as AddressInfo;
+      const status = await new Promise<number>(resolve => {
+        http
+          .get(
+            {
+              host: '127.0.0.1',
+              port: p,
+              path: '/health',
+              headers: { Host: `192.168.1.10:${p}` },
+            },
+            res => {
+              res.resume();
+              resolve(res.statusCode ?? 0);
+            }
+          )
+          .end();
+      });
+      await new Promise<void>(resolve => s.close(() => resolve()));
+      expect(status).toBe(200);
+    });
+
+    it('PATCH cannot move a project outside the workspace roots', async () => {
+      mockOffice.updateProject = vi.fn().mockResolvedValue({});
+      for (const body of [
+        { rootDirectory: '/etc' },
+        { rootDirectory: '/tmp/../etc' },
+        { status: 'executing' },
+        { id: 'other' },
+        { name: 5 },
+      ]) {
+        const response = await fetch(`${BASE_URL}/projects/p1`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+        expect(response.status).toBe(400);
+      }
+      expect(mockOffice.updateProject).not.toHaveBeenCalled();
+
+      const ok = await fetch(`${BASE_URL}/projects/p1`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: 'n', rootDirectory: '/tmp/x' }),
+      });
+      expect(ok.status).toBe(200);
+      expect(mockOffice.updateProject).toHaveBeenCalledWith('p1', {
+        name: 'n',
+        rootDirectory: expect.stringMatching(/\/x$/),
+      });
     });
 
     it('accepts configured extra host names', async () => {
@@ -231,7 +297,12 @@ describe('HttpServer', () => {
       const status = await new Promise<number>(resolve => {
         http
           .get(
-            { host: '127.0.0.1', port, path: '/health', headers: { Host: 'office.lan:5300' } },
+            {
+              host: '127.0.0.1',
+              port,
+              path: '/health',
+              headers: { Host: `office.lan:${port}` },
+            },
             res => {
               res.resume();
               resolve(res.statusCode ?? 0);
@@ -274,7 +345,9 @@ describe('HttpServer', () => {
       const port = (probe.address() as AddressInfo).port;
       await new Promise<void>(r => probe.close(() => r()));
 
-      const local = new HttpServer(mockDaemon, mockOffice, mockCEOWorker, { port });
+      const local = new HttpServer(mockDaemon, mockOffice, mockCEOWorker, {
+        port,
+      });
       local.listen();
       await new Promise(r => setTimeout(r, 100));
       const address = (local as any).server.address() as AddressInfo;

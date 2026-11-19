@@ -5,16 +5,36 @@ import type { NextFunction, Request, Response } from 'express';
 
 const LOOPBACK_HOSTS = ['localhost', '127.0.0.1', '[::1]'];
 
-/** The hostname of a Host header, without the port. */
-function hostnameOf(header: string): string {
+/** Split a Host header into its hostname and (optional) port. */
+function parseHost(header: string): { hostname: string; port?: string } {
   const h = header.trim().toLowerCase();
-  if (h.startsWith('[')) return h.slice(0, h.indexOf(']') + 1);
-  return h.split(':')[0] ?? '';
+  if (h.startsWith('[')) {
+    const end = h.indexOf(']');
+    const rest = h.slice(end + 1);
+    return {
+      hostname: h.slice(0, end + 1),
+      ...(rest.startsWith(':') ? { port: rest.slice(1) } : {}),
+    };
+  }
+  const [hostname = '', port] = h.split(':');
+  return { hostname, ...(port !== undefined ? { port } : {}) };
+}
+
+/** Wildcard bind addresses: not a name a client would use. */
+const WILDCARD_HOSTS = ['0.0.0.0', '::', '[::]'];
+
+/** The bound address as a Host header name, or undefined for wildcards. */
+export function hostHeaderName(bindHost: string): string | undefined {
+  if (WILDCARD_HOSTS.includes(bindHost)) return undefined;
+  return bindHost.includes(':') && !bindHost.startsWith('[')
+    ? `[${bindHost}]`
+    : bindHost;
 }
 
 /**
  * Only answer requests addressed to a known name. A website that rebinds its
  * DNS to 127.0.0.1 still sends its own name in the Host header, so it is refused.
+ * A port in the header must match the port the request actually arrived on.
  */
 export function hostGuard(extraHosts: readonly string[] = []) {
   const allowed = new Set(
@@ -22,7 +42,11 @@ export function hostGuard(extraHosts: readonly string[] = []) {
   );
   return (req: Request, res: Response, next: NextFunction): void => {
     const header = req.headers.host;
-    if (typeof header !== 'string' || !allowed.has(hostnameOf(header))) {
+    const parsed = typeof header === 'string' ? parseHost(header) : undefined;
+    const portOk =
+      parsed?.port === undefined ||
+      parsed.port === String(req.socket.localPort);
+    if (!parsed || !allowed.has(parsed.hostname) || !portOk) {
       res.status(421).json({ error: 'Misdirected request: unexpected Host' });
       return;
     }
@@ -85,7 +109,9 @@ export function validateRootDirectory(
     realpathLoose
   );
   if (denied.some(d => isInside(real, realpathLoose(d)))) {
-    throw new Error('rootDirectory may not be inside the AI.Office data folder');
+    throw new Error(
+      'rootDirectory may not be inside the AI.Office data folder'
+    );
   }
   if (!allowedRoots.some(r => isInside(real, r))) {
     throw new Error(

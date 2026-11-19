@@ -6,6 +6,12 @@ import type { ExecutionStatus } from '../execution/service';
 const PORT = process.env.AI_OFFICE_PORT
   ? parseInt(process.env.AI_OFFICE_PORT)
   : 5300;
+/** Daemon address; set it when the daemon binds something other than 127.0.0.1. */
+const HOST = (
+  process.env.AI_OFFICE_HOST !== undefined && process.env.AI_OFFICE_HOST !== ''
+    ? process.env.AI_OFFICE_HOST
+    : '127.0.0.1'
+).replace(/^\[|\]$/g, '');
 
 /**
  * Client for communicating with the AI.Office daemon
@@ -205,7 +211,7 @@ export class DaemonClient {
         socketPath: undefined,
         timeout: undefined,
         uniqueHeaders: undefined,
-        hostname: '127.0.0.1',
+        hostname: HOST,
         port: PORT,
         path,
         method,

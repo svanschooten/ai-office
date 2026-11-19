@@ -10,7 +10,7 @@ import { InboxResource } from './resources/InboxResource';
 import { TeamResource } from './resources/TeamResource';
 import { WorkerResource } from './resources/WorkerResource';
 import type { DaemonInterface } from './types';
-import { hostGuard, isLoopbackAddress } from './guards';
+import { hostGuard, hostHeaderName, isLoopbackAddress } from './guards';
 import { getAIOfficeHome } from '../shared/paths';
 
 export interface HttpServerOptions {
@@ -53,7 +53,14 @@ export class HttpServer {
    * Set up Express middleware.
    */
   private setupMiddleware(): void {
-    this.app.use(hostGuard(this.options.allowedHosts));
+    // The bound address is always an accepted name, so binding to a LAN IP works
+    const bound = hostHeaderName(this.host);
+    this.app.use(
+      hostGuard([
+        ...(this.options.allowedHosts ?? []),
+        ...(bound !== undefined ? [bound] : []),
+      ])
+    );
     this.app.use(express.json({ limit: '256kb' }));
     this.app.get('/health', (_req: Request, res: Response) => {
       res.json({ status: 'ok' });
@@ -113,7 +120,9 @@ export class HttpServer {
         if (!res.headersSent) {
           // body-parser errors (too large, malformed) carry a 4xx status
           const status =
-            typeof err?.status === 'number' && err.status >= 400 && err.status < 500
+            typeof err?.status === 'number' &&
+            err.status >= 400 &&
+            err.status < 500
               ? err.status
               : 500;
           res.status(status).json({

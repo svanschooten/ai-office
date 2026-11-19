@@ -241,7 +241,8 @@ export const GlobalConfigSchema = z.object({
   max_total_workers: z.number().int().optional().default(15),
   execution: ExecutionConfigSchema.prefault({}),
   server: ServerConfigSchema.prefault({}),
-  workspace_roots: z.array(z.string()).optional(),
+  /** Folders a project's rootDirectory must be in. Default: the home folder. */
+  workspace_roots: z.array(z.string().min(1)).min(1).optional(),
   features: z
     .object({
       auto_terminate_idle_workers: z.boolean().optional().default(false),

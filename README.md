@@ -85,8 +85,8 @@ This file controls the general behavior of the office:
 - `max_concurrent_teams`: Limit on how many projects can run at once.
 - `features`: Toggle requirements like `require_team_approval` or `require_plan_approval`.
 - `execution`: The sandbox for `execute_code` and `execute_command` (`runner: auto | docker | podman | bwrap | disabled`, `network: none | egress`, image and resource limits). Without Docker or Podman these tools are disabled; `ai-office doctor` shows the status.
-- `server`: `host` (default `127.0.0.1`: loopback only; any other address logs a warning because the API has no authentication yet) and `allowed_hosts` (extra Host header names; others get HTTP 421).
-- `workspace_roots`: Folders a project's `rootDirectory` must be inside. Default: your home folder, never `~/.ai-office`.
+- `server`: `host` (default `127.0.0.1`: loopback only; any other address logs a warning because the API has no authentication yet) and `allowed_hosts` (extra Host header names; the bound address is always accepted, others get HTTP 421). When the daemon binds something other than `127.0.0.1`, point the CLI at it with `AI_OFFICE_HOST` (and `AI_OFFICE_PORT`).
+- `workspace_roots`: Folders a project's `rootDirectory` must be inside. Default: your home folder, never `~/.ai-office`. If set, it must list at least one folder. `PATCH /projects/:id` only accepts `name`, `description` and `rootDirectory`, and checks `rootDirectory` the same way.
 
 ### Backends (`backends.yaml`)
 Defines the LLM providers available to the office. You can configure multiple backends (e.g., a local Ollama for coding and OpenAI for complex reasoning).

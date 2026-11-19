@@ -11,7 +11,9 @@ describe('validateRootDirectory', () => {
   let outside: string;
 
   beforeAll(() => {
-    base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-guards-')));
+    base = fs.realpathSync(
+      fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-guards-'))
+    );
     home = path.join(base, 'home');
     data = path.join(home, '.ai-office');
     outside = path.join(base, 'outside');
@@ -56,9 +58,21 @@ describe('validateRootDirectory', () => {
   });
 
   it('defaults to the home folder', () => {
-    expect(() => validateRootDirectory('/etc', { denied: [] })).toThrow(/outside/);
+    expect(() => validateRootDirectory('/etc', { denied: [] })).toThrow(
+      /outside/
+    );
     expect(
       validateRootDirectory(path.join(os.homedir(), 'x'), { denied: [] })
     ).toContain('x');
+  });
+});
+
+describe('hostHeaderName', () => {
+  it('maps bind addresses to Host names, wildcards to none', async () => {
+    const { hostHeaderName } = await import('../../src/daemon/guards');
+    expect(hostHeaderName('192.168.1.10')).toBe('192.168.1.10');
+    expect(hostHeaderName('::1')).toBe('[::1]');
+    expect(hostHeaderName('0.0.0.0')).toBeUndefined();
+    expect(hostHeaderName('::')).toBeUndefined();
   });
 });
