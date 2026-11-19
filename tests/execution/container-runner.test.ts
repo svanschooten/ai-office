@@ -3,7 +3,14 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { ContainerRunner } from '../../src/execution/container-runner';
-import { TEST_IMAGE, dockerWithImage, execConfig, tempDir } from './helpers';
+import {
+  TEST_IMAGE,
+  dockerWithImage,
+  engineCalls,
+  execConfig,
+  fakeEngine,
+  tempDir,
+} from './helpers';
 
 function valueAfter(args: string[], flag: string): string | undefined {
   const i = args.indexOf(flag);
@@ -107,6 +114,69 @@ describe('ContainerRunner arguments', () => {
     expect(valueAfter(podmanArgs, '--userns')).toBe('keep-id');
   });
 
+  it('never pulls inside the timed run', () => {
+    expect(valueAfter(args, '--pull')).toBe('never');
+  });
+
+  it('keeps git read-only and hides secrets and worker databases', () => {
+    const ws = tempDir('container-protected');
+    try {
+      fs.mkdirSync(path.join(ws, '.git/hooks'), { recursive: true });
+      fs.mkdirSync(path.join(ws, '.ai-office/lancedb'), { recursive: true });
+      fs.writeFileSync(path.join(ws, '.env'), 'TOKEN=secret');
+      fs.writeFileSync(path.join(ws, '.ai-office/w.db'), '');
+      const mounts = runner
+        .buildArgs({ cmd: 'true', workspace: ws, timeoutMs: 1000 }, 'n')
+        .filter((_, i, all) => all[i - 1] === '--mount');
+      expect(mounts).toEqual(
+        expect.arrayContaining([
+          `type=bind,source=${ws},target=/workspace`,
+          `type=bind,source=${ws}/.git,target=/workspace/.git,readonly`,
+          'type=bind,source=/dev/null,target=/workspace/.env,readonly',
+          'type=bind,source=/dev/null,target=/workspace/.ai-office/w.db,readonly',
+          'type=tmpfs,target=/workspace/.ai-office/lancedb,tmpfs-size=4k,tmpfs-mode=0500',
+        ])
+      );
+      expect(mounts).toHaveLength(5);
+      // The workspace is mounted first, so the others are layered over it
+      expect(mounts[0]).toBe(`type=bind,source=${ws},target=/workspace`);
+    } finally {
+      fs.rmSync(ws, { recursive: true, force: true });
+    }
+  });
+
+  it('runs as container root with rootless docker', () => {
+    const rootless = new ContainerRunner('docker', execConfig(), {
+      uid: 1000,
+      gid: 1000,
+      rootless: true,
+    });
+    const rootlessArgs = rootless.buildArgs(
+      { cmd: 'true', workspace, timeoutMs: 1000 },
+      'n'
+    );
+    expect(valueAfter(rootlessArgs, '--user')).toBe('0:0');
+    expect(valueAfter(rootlessArgs, '--cap-drop')).toBe('ALL');
+    expect(rootlessArgs).not.toContain('--userns');
+  });
+
+  it('refuses workspace paths that break the mount syntax', async () => {
+    const parent = tempDir('container-quote');
+    const odd = path.join(parent, 'my"proj');
+    fs.mkdirSync(odd);
+    try {
+      const result = await runner.run({
+        cmd: 'true',
+        workspace: odd,
+        timeoutMs: 1000,
+      });
+      expect(result.exitCode).toBeNull();
+      expect(result.stderr).toMatch(/unsupported characters/);
+    } finally {
+      fs.rmSync(parent, { recursive: true, force: true });
+    }
+  });
+
   it('refuses working directories outside the workspace', async () => {
     const result = await runner.run({
       cmd: 'true',
@@ -118,6 +188,57 @@ describe('ContainerRunner arguments', () => {
     expect(result.stderr).toMatch(/leaves the workspace/);
   });
 });
+
+describe.skipIf(process.platform === 'win32')(
+  'ContainerRunner engine calls',
+  () => {
+    it('pulls a missing image once, outside the run timeout', async () => {
+      const dir = tempDir('fake-engine-pull');
+      try {
+        const runner = new ContainerRunner('docker', execConfig(), {
+          binary: fakeEngine(dir),
+          uid: 1000,
+        });
+        await Promise.all([
+          runner.ensureImage('img:1'),
+          runner.ensureImage('img:1'),
+        ]);
+        await runner.ensureImage('img:1');
+        expect(engineCalls(dir)).toEqual([
+          'image inspect --format {{.Id}} img:1',
+          'pull img:1',
+        ]);
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    });
+
+    it('force-removes the container repeatedly after a timeout', async () => {
+      const dir = tempDir('fake-engine-timeout');
+      try {
+        const runner = new ContainerRunner('docker', execConfig(), {
+          binary: fakeEngine(dir),
+          uid: 1000,
+        });
+        const result = await runner.run({
+          cmd: 'node',
+          workspace: dir,
+          timeoutMs: 300,
+        });
+        expect(result.timedOut).toBe(true);
+        // Removal is retried in the background, a second apart
+        await new Promise(resolve => setTimeout(resolve, 2500));
+        const calls = engineCalls(dir);
+        const name = calls
+          .find(c => c.startsWith('run '))!
+          .match(/--name (\S+)/)![1];
+        expect(calls.filter(c => c === `rm --force ${name}`)).toHaveLength(3);
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    }, 10_000);
+  }
+);
 
 const dockerAvailable = dockerWithImage();
 
@@ -191,6 +312,37 @@ describe.skipIf(!dockerAvailable)('ContainerRunner with docker', () => {
     const written = path.join(workspace, 'out.txt');
     expect(fs.readFileSync(written, 'utf8')).toBe('hi');
     expect(fs.statSync(written).uid).toBe(process.getuid?.());
+  }, 120_000);
+
+  it('cannot plant git hooks or read secrets', async () => {
+    fs.mkdirSync(path.join(workspace, '.git/hooks'), { recursive: true });
+    fs.writeFileSync(path.join(workspace, '.git/HEAD'), 'ref: refs/heads/main');
+    fs.writeFileSync(path.join(workspace, '.env'), 'TOKEN=secret');
+    try {
+      const result = await node(
+        `const fs = require('fs');
+         console.log(fs.readFileSync('.git/HEAD', 'utf8'));
+         try { fs.writeFileSync('.git/hooks/post-checkout', 'evil'); console.log('hook written'); }
+         catch (e) { console.log(e.code); }
+         console.log(JSON.stringify(fs.readFileSync('.env', 'utf8')));
+         // Writes to the hidden file are discarded
+         fs.writeFileSync('.env', 'overwritten');`
+      );
+      expect(result.stdout.trim().split('\n')).toEqual([
+        'ref: refs/heads/main',
+        'EROFS',
+        '""',
+      ]);
+      expect(
+        fs.existsSync(path.join(workspace, '.git/hooks/post-checkout'))
+      ).toBe(false);
+      expect(fs.readFileSync(path.join(workspace, '.env'), 'utf8')).toBe(
+        'TOKEN=secret'
+      );
+    } finally {
+      fs.rmSync(path.join(workspace, '.git'), { recursive: true, force: true });
+      fs.rmSync(path.join(workspace, '.env'), { force: true });
+    }
   }, 120_000);
 
   it('has no network by default', async () => {

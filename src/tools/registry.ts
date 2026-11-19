@@ -62,6 +62,7 @@ function executionOptions(
     ...ctx.execution,
     workspace: ctx.rootDirectory,
     timeoutMs: timeout ?? DEFAULT_EXECUTION_TIMEOUT_MS,
+    forbiddenPaths: ctx.fsPolicy.forbiddenPaths,
   };
 }
 

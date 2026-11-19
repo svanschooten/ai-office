@@ -50,3 +50,42 @@ export function bwrapWorks(): boolean {
   );
   return result.status === 0;
 }
+
+/**
+ * A fake docker binary that logs its arguments, one call per line, to
+ * `<dir>/calls.log`. `run` hangs, `image inspect` fails, everything else
+ * succeeds; `info` reports a rootless engine when `rootless` is set.
+ */
+export function fakeEngine(dir: string, rootless = false): string {
+  const log = path.join(dir, 'calls.log');
+  const binary = path.join(dir, 'docker');
+  const security = rootless
+    ? '["name=seccomp","name=rootless"]'
+    : '["name=seccomp"]';
+  fs.writeFileSync(
+    binary,
+    `#!/bin/sh
+echo "$*" >> '${log}'
+case "$1" in
+  info) echo '29.0.0|${security}' ;;
+  image) exit 1 ;;
+  run) exec sleep 30 ;;
+esac
+exit 0
+`,
+    { mode: 0o755 }
+  );
+  return binary;
+}
+
+/** Calls made to a fake engine so far. */
+export function engineCalls(dir: string): string[] {
+  try {
+    return fs
+      .readFileSync(path.join(dir, 'calls.log'), 'utf8')
+      .split('\n')
+      .filter(line => line !== '');
+  } catch {
+    return [];
+  }
+}

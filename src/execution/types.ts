@@ -32,6 +32,11 @@ export interface RunRequest {
   network?: ExecutionNetwork;
   /** Container image (container runners only). */
   image?: string;
+  /**
+   * Extra fs-guard patterns (the position's `workspace.forbidden_paths`).
+   * Matching paths, like the default ones, are hidden from the sandbox.
+   */
+  forbiddenPaths?: string[];
 }
 
 export interface RunResult {
@@ -84,10 +89,18 @@ export function resolveWorkspace(workspace: string): string {
   if (!fs.statSync(real).isDirectory()) {
     throw new Error(`Workspace is not a directory: ${workspace}`);
   }
-  if (/[,\n\0]/.test(real)) {
-    throw new Error(`Workspace path contains unsupported characters: ${real}`);
-  }
+  assertMountablePath(real);
   return real;
+}
+
+/**
+ * Docker parses `--mount` values as CSV, so commas, quotes and line breaks
+ * in a path would change the mount. Such paths are refused.
+ */
+export function assertMountablePath(p: string): void {
+  if (/[,"\r\n\0]/.test(p)) {
+    throw new Error(`Path contains unsupported characters: ${p}`);
+  }
 }
 
 const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;

@@ -69,6 +69,31 @@ describe.skipIf(!bwrapWorks())('BwrapRunner on this host', () => {
     fs.rmSync(outside, { recursive: true, force: true });
   });
 
+  it('cannot plant git hooks or read secrets', async () => {
+    fs.mkdirSync(path.join(workspace, '.git/hooks'), { recursive: true });
+    fs.writeFileSync(path.join(workspace, '.git/HEAD'), 'ref: refs/heads/main');
+    fs.writeFileSync(path.join(workspace, '.env'), 'TOKEN=secret');
+    try {
+      const result = await sh(
+        'cat .git/HEAD; echo; echo evil > .git/hooks/post-checkout || echo blocked; echo "[$(cat .env)]"; echo x > .env; echo done'
+      );
+      expect(result.stdout.split('\n').slice(0, 3)).toEqual([
+        'ref: refs/heads/main',
+        'blocked',
+        '[]',
+      ]);
+      expect(
+        fs.existsSync(path.join(workspace, '.git/hooks/post-checkout'))
+      ).toBe(false);
+      expect(fs.readFileSync(path.join(workspace, '.env'), 'utf8')).toBe(
+        'TOKEN=secret'
+      );
+    } finally {
+      fs.rmSync(path.join(workspace, '.git'), { recursive: true, force: true });
+      fs.rmSync(path.join(workspace, '.env'), { force: true });
+    }
+  });
+
   it('cannot read host files outside /workspace', async () => {
     const result = await sh(`cat ${marker} /etc/passwd; echo done`);
     expect(result.stdout.trim()).toBe('done');

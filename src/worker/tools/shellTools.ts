@@ -1,6 +1,10 @@
 import { createTool } from '@mastra/core/tools';
 import { z } from 'zod';
-import { ExecutionToolOptions, RunOutputSchema } from './codeTools';
+import {
+  ExecutionToolOptions,
+  RunOutputSchema,
+  sandboxRequest,
+} from './codeTools';
 
 /**
  * Creates a tool that runs a command in an isolated sandbox. The allowlist
@@ -44,11 +48,8 @@ export const createExecuteCommandTool = (
       return options.runner.run({
         cmd: command,
         args,
-        workspace: options.workspace,
-        timeoutMs: options.timeoutMs,
+        ...sandboxRequest(options),
         ...(cwd === undefined ? {} : { cwd }),
-        ...(options.image === undefined ? {} : { image: options.image }),
-        ...(options.network === undefined ? {} : { network: options.network }),
       });
     },
   });

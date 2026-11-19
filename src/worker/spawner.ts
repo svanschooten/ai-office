@@ -41,7 +41,8 @@ export class WorkerSpawner {
     this.execution =
       execution ??
       new ExecutionService(
-        ExecutionConfigSchema.parse(globalConfig.execution ?? {})
+        // Parsed configs always have it; only partial test configs don't.
+        globalConfig.execution ?? ExecutionConfigSchema.parse({})
       );
   }
 

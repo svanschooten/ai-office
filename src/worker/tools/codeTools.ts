@@ -17,6 +17,21 @@ export interface ExecutionToolOptions {
   timeoutMs: number;
   image?: string | undefined;
   network?: ExecutionNetwork | undefined;
+  /** The position's `workspace.forbidden_paths`, hidden from the sandbox. */
+  forbiddenPaths?: string[] | undefined;
+}
+
+/** The parts of a run request that come from the tool options. */
+export function sandboxRequest(options: ExecutionToolOptions) {
+  return {
+    workspace: options.workspace,
+    timeoutMs: options.timeoutMs,
+    ...(options.image === undefined ? {} : { image: options.image }),
+    ...(options.network === undefined ? {} : { network: options.network }),
+    ...(options.forbiddenPaths === undefined
+      ? {}
+      : { forbiddenPaths: options.forbiddenPaths }),
+  };
 }
 
 export const RunOutputSchema = z.object({
@@ -56,10 +71,7 @@ export const createExecuteCodeTool = (
         cmd,
         args: [...args],
         stdin: code,
-        workspace: options.workspace,
-        timeoutMs: options.timeoutMs,
-        ...(options.image === undefined ? {} : { image: options.image }),
-        ...(options.network === undefined ? {} : { network: options.network }),
+        ...sandboxRequest(options),
       });
     },
   });

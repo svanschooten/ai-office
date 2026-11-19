@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { StringDecoder } from 'node:string_decoder';
 import type { RunResult } from './types';
 
 /** Grace period for a killed process to report its exit before we give up. */
@@ -28,7 +29,13 @@ class BoundedOutput {
   }
 
   toString(): string {
-    return Buffer.concat(this.chunks).toString('utf8');
+    const bytes = Buffer.concat(this.chunks);
+    if (!this.truncated) {
+      return bytes.toString('utf8');
+    }
+    // Without end(), the decoder drops a character cut off at the limit
+    // instead of turning it into U+FFFD.
+    return new StringDecoder('utf8').write(bytes);
   }
 }
 

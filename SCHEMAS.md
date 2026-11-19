@@ -284,7 +284,12 @@ These positions ship with AI.Office and cannot be deleted. All positions have ac
 - **Container runner** (Docker or Podman): only the project folder is mounted, read-write at `/workspace`. The process runs as a non-root user, with all capabilities dropped, a read-only root filesystem, no network (unless `network: egress`), and memory, CPU and pids limits.
 - **bwrap runner** (Linux, opt-in): bubblewrap namespaces with only `/usr` (read-only) and the project folder visible. It has no memory, CPU or pids limits, so prefer a container runner.
 
-Output is capped, and processes are killed at their timeout. If no runner is available, the execution tools are disabled and `ai-office doctor` explains why.
+Inside the project folder, the sandbox follows the same rules as the file tools. Paths matching the forbidden patterns (the defaults plus the position's `workspace.forbidden_paths`) are protected:
+
+- `.git` and `.ai-office/project.md` are read-only. `git status` and `git log` work, but commits, hooks and git config can't be written from the sandbox.
+- `.env`, `.env.*`, the worker databases and other forbidden paths are hidden: they appear empty, and writes to them are discarded. `node_modules` is not scanned.
+
+The image is pulled before the first run, outside the tool's timeout. Output is capped, and processes are killed at their timeout; a timed-out container is force-removed. If no runner is available, the execution tools are disabled and `ai-office doctor` explains why. A failed detection is retried after 30 seconds, so starting Docker later enables execution for new workers. With rootless Docker, containers run as container root, which is the host user.
 
 ---
 

@@ -81,6 +81,7 @@
           "type": "object",
           "properties": {
             "languages": {
+              "minItems": 1,
               "type": "array",
               "items": {
                 "type": "string",

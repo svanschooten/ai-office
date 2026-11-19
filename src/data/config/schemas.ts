@@ -60,7 +60,7 @@ const PositionToolsSchema = z
     allowed: z.array(z.enum(TOOL_IDS)).optional(),
     execute_code: z
       .object({
-        languages: z.array(ExecutionLanguageSchema).optional(),
+        languages: z.array(ExecutionLanguageSchema).min(1).optional(),
         timeout: z.number().int().optional().default(60000),
       })
       .optional(),

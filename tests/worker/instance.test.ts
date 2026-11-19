@@ -73,10 +73,7 @@ describe('WorkerInstance', () => {
   });
 
   describe('tool allowlist', () => {
-    const initializeWith = async (
-      tools: any,
-      execution?: ExecutionService
-    ) => {
+    const initializeWith = async (tools: any, execution?: ExecutionService) => {
       const w = new WorkerInstance(
         mockConfig as any,
         { ...mockPosition, tools } as any,
@@ -330,7 +327,9 @@ describe('WorkerInstance', () => {
   });
 
   describe('execution tools', () => {
-    const allowed = { allowed: ['read_file', 'execute_code', 'execute_command'] };
+    const allowed = {
+      allowed: ['read_file', 'execute_code', 'execute_command'],
+    };
     const toolsFor = async (execution?: ExecutionService) => {
       const instance = new WorkerInstance(
         mockConfig as any,
