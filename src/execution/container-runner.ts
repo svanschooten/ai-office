@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { failure, hostToolEnv, spawnBounded } from './process';
+import { findProtectedPaths } from './protected-paths';
 import {
   ExecutionConfig,
   ExecutionRunner,
@@ -17,17 +18,33 @@ const EXIT_KILLED = 137;
 /** Unprivileged user for when the daemon itself runs as root. */
 const NOBODY = '65534:65534';
 
+/** Pulling an image can take a while; it doesn't count against run timeouts. */
+const PULL_TIMEOUT_MS = 15 * 60_000;
+
+/**
+ * After a timeout the container is removed this many times, a second apart,
+ * so a create or start that was still in flight can't leave it running.
+ */
+const CLEANUP_ATTEMPTS = 3;
+const CLEANUP_INTERVAL_MS = 1000;
+
 export interface ContainerRunnerOptions {
   /** Path or name of the docker / podman binary. */
   binary?: string;
   /** Host uid, used to run as the project owner. Defaults to the daemon's. */
   uid?: number;
   gid?: number;
+  /**
+   * The engine runs rootless (rootless Docker). Container root is then the
+   * host user, so the container runs as root to own the workspace.
+   */
+  rootless?: boolean;
 }
 
 /**
  * Runs each request in a fresh Docker or Podman container:
- * - only the project folder is mounted, read-write at /workspace
+ * - only the project folder is mounted, read-write at /workspace, with the
+ *   git folder read-only and secrets and worker databases hidden
  * - non-root user, all capabilities dropped, no privilege escalation
  * - read-only root filesystem with a small tmpfs at /tmp
  * - no network unless egress is configured
@@ -37,6 +54,9 @@ export class ContainerRunner implements ExecutionRunner {
   private readonly binary: string;
   private readonly uid: number | undefined;
   private readonly gid: number | undefined;
+  private readonly rootless: boolean;
+  /** Images that are present locally, or being pulled. */
+  private readonly images = new Map<string, Promise<void>>();
 
   constructor(
     readonly kind: 'docker' | 'podman',
@@ -46,6 +66,7 @@ export class ContainerRunner implements ExecutionRunner {
     this.binary = options.binary ?? kind;
     this.uid = options.uid ?? process.getuid?.();
     this.gid = options.gid ?? process.getgid?.();
+    this.rootless = options.rootless ?? false;
   }
 
   /** Arguments for `<binary> run`, exposed for tests. */
@@ -53,7 +74,6 @@ export class ContainerRunner implements ExecutionRunner {
     const workspace = resolveWorkspace(request.workspace);
     const network = request.network ?? this.config.network;
     const env = sandboxEnv(this.config.env, request.env);
-    const runAsRoot = this.uid === undefined || this.uid === 0;
 
     const args = [
       'run',
@@ -63,8 +83,9 @@ export class ContainerRunner implements ExecutionRunner {
       name,
       '--label',
       'ai-office.execution=1',
+      // The image is pulled beforehand by ensureImage, outside the timeout.
       '--pull',
-      'missing',
+      'never',
       '--network',
       network === 'egress' ? 'bridge' : 'none',
       '--read-only',
@@ -83,26 +104,44 @@ export class ContainerRunner implements ExecutionRunner {
       '--pids-limit',
       String(this.config.pids),
       '--user',
-      runAsRoot ? NOBODY : `${this.uid}:${this.gid ?? this.uid}`,
+      this.user(),
     ];
-    if (this.kind === 'podman' && !runAsRoot) {
+    if (this.kind === 'podman' && !this.runsAsRootOnHost()) {
       // Rootless podman: map the host user into the container, so files
       // written to /workspace stay owned by the project owner.
       args.push('--userns', 'keep-id');
     }
     args.push(
       '--mount',
-      `type=bind,source=${workspace},target=${SANDBOX_WORKSPACE}`,
-      '--workdir',
-      sandboxCwd(request.cwd)
+      `type=bind,source=${workspace},target=${SANDBOX_WORKSPACE}`
     );
+    for (const entry of findProtectedPaths(workspace, request.forbiddenPaths)) {
+      const target = `${SANDBOX_WORKSPACE}/${entry.rel}`;
+      if (entry.mode === 'readonly') {
+        args.push(
+          '--mount',
+          `type=bind,source=${workspace}/${entry.rel},target=${target},readonly`
+        );
+      } else if (entry.isDirectory) {
+        args.push(
+          '--mount',
+          `type=tmpfs,target=${target},tmpfs-size=4k,tmpfs-mode=0500`
+        );
+      } else {
+        args.push(
+          '--mount',
+          `type=bind,source=/dev/null,target=${target},readonly`
+        );
+      }
+    }
+    args.push('--workdir', sandboxCwd(request.cwd));
     for (const [key, value] of Object.entries(env)) {
       args.push('--env', `${key}=${value}`);
     }
     args.push(
       '--entrypoint',
       request.cmd,
-      request.image ?? this.config.image,
+      this.image(request),
       ...(request.args ?? [])
     );
     return args;
@@ -113,6 +152,7 @@ export class ContainerRunner implements ExecutionRunner {
     let args: string[];
     try {
       args = this.buildArgs(request, name);
+      await this.ensureImage(this.image(request));
     } catch (error) {
       return failure(error);
     }
@@ -122,7 +162,7 @@ export class ContainerRunner implements ExecutionRunner {
       stdin: request.stdin,
       timeoutMs: request.timeoutMs,
       maxOutputBytes: this.config.max_output_bytes,
-      onTimeout: () => this.kill(name),
+      onTimeout: () => this.remove(name),
     });
 
     if (!result.timedOut && result.exitCode === EXIT_KILLED) {
@@ -131,11 +171,75 @@ export class ContainerRunner implements ExecutionRunner {
     return result;
   }
 
-  private async kill(name: string): Promise<void> {
-    await spawnBounded(this.binary, ['kill', name], {
+  /**
+   * Make sure an image is present locally, pulling it if needed. Pulls are
+   * shared between concurrent runs; a failed pull is retried on next use.
+   */
+  ensureImage(image: string): Promise<void> {
+    let ready = this.images.get(image);
+    if (ready === undefined) {
+      ready = this.pull(image);
+      this.images.set(image, ready);
+      ready.catch(() => this.images.delete(image));
+    }
+    return ready;
+  }
+
+  private async pull(image: string): Promise<void> {
+    const inspect = await spawnBounded(
+      this.binary,
+      ['image', 'inspect', '--format', '{{.Id}}', image],
+      { env: hostToolEnv(), timeoutMs: 30_000, maxOutputBytes: 4096 }
+    );
+    if (inspect.exitCode === 0) {
+      return;
+    }
+    const pull = await spawnBounded(this.binary, ['pull', image], {
       env: hostToolEnv(),
-      timeoutMs: 10_000,
-      maxOutputBytes: 4096,
+      timeoutMs: PULL_TIMEOUT_MS,
+      maxOutputBytes: 64 * 1024,
     });
+    if (pull.exitCode !== 0) {
+      const detail = pull.stderr.trim().split('\n').pop() ?? '';
+      throw new Error(`Could not pull image ${image}: ${detail}`);
+    }
+  }
+
+  private image(request: RunRequest): string {
+    return request.image ?? this.config.image;
+  }
+
+  private runsAsRootOnHost(): boolean {
+    return this.uid === undefined || this.uid === 0;
+  }
+
+  private user(): string {
+    if (this.rootless) {
+      // Container root is the unprivileged host user here; all capabilities
+      // are still dropped.
+      return '0:0';
+    }
+    if (this.runsAsRootOnHost()) {
+      return NOBODY;
+    }
+    return `${this.uid}:${this.gid ?? this.uid}`;
+  }
+
+  /**
+   * Force-remove the container, whether it is running or only created.
+   * Repeated, because a create or start request sent just before the
+   * client was killed can still complete after the first attempt.
+   */
+  private async remove(name: string): Promise<void> {
+    for (let attempt = 0; attempt < CLEANUP_ATTEMPTS; attempt++) {
+      if (attempt > 0) {
+        await new Promise(resolve => setTimeout(resolve, CLEANUP_INTERVAL_MS));
+      }
+      await spawnBounded(this.binary, ['rm', '--force', name], {
+        env: hostToolEnv(),
+        timeoutMs: 10_000,
+        maxOutputBytes: 4096,
+      });
+    }
   }
 }

@@ -13,7 +13,7 @@ import * as path from 'path';
  * reachable through `manage_project_doc`; other `.ai-office` markdown (wiki
  * pages) stays writable.
  */
-const DEFAULT_FORBIDDEN_PATHS = [
+export const DEFAULT_FORBIDDEN_PATHS = [
   '.git/',
   '.env',
   '.env.*',

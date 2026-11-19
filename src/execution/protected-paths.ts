@@ -1,0 +1,78 @@
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import { DEFAULT_FORBIDDEN_PATHS, matchesForbidden } from '../tools/fs-guard';
+import { assertMountablePath } from './types';
+
+/**
+ * A path inside the workspace that the sandbox must not change.
+ * - `readonly`: visible but not writable (the git folder, so `git status`
+ *   and `git log` still work but hooks and config can't be planted, and the
+ *   project doc, which only `manage_project_doc` may change)
+ * - `hidden`: replaced by an empty, unwritable file or folder
+ */
+export interface ProtectedPath {
+  /** Path relative to the workspace, with forward slashes. */
+  rel: string;
+  isDirectory: boolean;
+  mode: 'readonly' | 'hidden';
+}
+
+/** Folders that are not scanned for protected paths, for speed. */
+const SKIPPED_DIRS = new Set(['node_modules']);
+
+/** Patterns whose matches stay readable (but not writable) in the sandbox. */
+const READ_ONLY_PATTERNS = new Set(['.git', '.ai-office/project.md']);
+
+function isReadOnlyPattern(pattern: string): boolean {
+  return READ_ONLY_PATTERNS.has(
+    pattern.replace(/\\/g, '/').replace(/\/+$/, '')
+  );
+}
+
+/**
+ * Find the existing paths in `workspace` that match the fs-guard forbidden
+ * patterns (the defaults plus `extraPatterns`). The sandbox mounts these
+ * read-only or hidden, so code can't do there what the file tools refuse:
+ * plant git hooks that later run on the host, read `.env` secrets or
+ * corrupt the worker databases.
+ *
+ * Symbolic links are skipped: inside the sandbox they resolve against the
+ * sandbox filesystem, which only contains the workspace.
+ */
+export function findProtectedPaths(
+  workspace: string,
+  extraPatterns: readonly string[] = []
+): ProtectedPath[] {
+  const patterns = [...DEFAULT_FORBIDDEN_PATHS, ...extraPatterns];
+  const found: ProtectedPath[] = [];
+
+  const walk = (dir: string, relDir: string) => {
+    let entries: fs.Dirent[];
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      if (entry.isSymbolicLink()) {
+        continue;
+      }
+      const rel = relDir === '' ? entry.name : `${relDir}/${entry.name}`;
+      const isDirectory = entry.isDirectory();
+      const hit = patterns.filter(p => matchesForbidden(rel, p));
+      if (hit.length > 0) {
+        assertMountablePath(rel);
+        // Hidden wins when a path matches both kinds of pattern.
+        const mode = hit.every(isReadOnlyPattern) ? 'readonly' : 'hidden';
+        found.push({ rel, isDirectory, mode });
+        continue; // Everything below is covered by this mount.
+      }
+      if (isDirectory && !SKIPPED_DIRS.has(entry.name)) {
+        walk(path.join(dir, entry.name), rel);
+      }
+    }
+  };
+
+  walk(workspace, '');
+  return found;
+}

@@ -1,5 +1,6 @@
 import * as fs from 'node:fs';
 import { failure, hostToolEnv, spawnBounded } from './process';
+import { findProtectedPaths } from './protected-paths';
 import {
   ExecutionConfig,
   ExecutionRunner,
@@ -36,7 +37,7 @@ const ETC_NETWORK_ENTRIES = [
 /**
  * Linux-only runner for hosts without a container engine. Uses bubblewrap
  * namespaces: only system folders (read-only) and the project folder are
- * visible, the environment is cleared and the network is unshared.
+ * visible (its git folder read-only, secrets and worker databases hidden), the environment is cleared and the network is unshared.
  *
  * Weaker than the container runner: no memory, CPU or pids limits, and
  * only programs installed on the host under /usr are available.
@@ -87,7 +88,20 @@ export class BwrapRunner implements ExecutionRunner {
       '/tmp',
       '--bind',
       workspace,
-      SANDBOX_WORKSPACE,
+      SANDBOX_WORKSPACE
+    );
+    // The git folder stays read-only; secrets and worker databases are hidden.
+    for (const entry of findProtectedPaths(workspace, request.forbiddenPaths)) {
+      const target = `${SANDBOX_WORKSPACE}/${entry.rel}`;
+      if (entry.mode === 'readonly') {
+        args.push('--ro-bind', `${workspace}/${entry.rel}`, target);
+      } else if (entry.isDirectory) {
+        args.push('--tmpfs', target, '--remount-ro', target);
+      } else {
+        args.push('--ro-bind', '/dev/null', target);
+      }
+    }
+    args.push(
       '--chdir',
       sandboxCwd(request.cwd),
       '--',

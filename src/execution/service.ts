@@ -5,8 +5,12 @@ import { BwrapRunner } from './bwrap-runner';
 import { ContainerRunner } from './container-runner';
 import { hostToolEnv, spawnBounded } from './process';
 import type { ExecutionConfig, ExecutionRunner, RunnerKind } from './types';
+import { Logger } from '../shared/logger';
 
 const PROBE_TIMEOUT_MS = 10_000;
+
+/** A failed detection is retried after this long, e.g. once Docker is up. */
+export const DETECTION_RETRY_MS = 30_000;
 
 export interface ExecutionStatus {
   /** The configured runner setting. */
@@ -28,20 +32,48 @@ export interface ExecutionDetection {
 export type RunnerBinaries = Partial<Record<RunnerKind, string>>;
 
 /**
- * Detects and holds the execution runner. Detection runs once, on first use.
- * If no runner works, execution tools stay disabled: there is no fallback to
+ * Detects and holds the execution runner. A working runner is detected once
+ * and kept; a failed detection is retried after DETECTION_RETRY_MS, so
+ * starting Docker after the daemon enables execution for new workers. While
+ * no runner works, execution tools stay disabled: there is no fallback to
  * running on the host.
  */
 export class ExecutionService {
   private detection: Promise<ExecutionDetection> | undefined;
+  private failedAt: number | undefined;
 
   constructor(
     readonly config: ExecutionConfig,
-    private readonly binaries: RunnerBinaries = {}
+    private readonly binaries: RunnerBinaries = {},
+    private readonly now: () => number = Date.now
   ) {}
 
   detect(): Promise<ExecutionDetection> {
-    this.detection ??= detectRunner(this.config, this.binaries);
+    const retry =
+      this.failedAt !== undefined &&
+      this.now() - this.failedAt >= DETECTION_RETRY_MS;
+    if (this.detection === undefined || retry) {
+      this.failedAt = undefined;
+      const detection = detectRunner(this.config, this.binaries);
+      this.detection = detection;
+      void detection.then(result => {
+        if (this.detection !== detection) {
+          return;
+        }
+        if (result.runner === null) {
+          this.failedAt = this.now();
+        } else if (result.runner instanceof ContainerRunner) {
+          // Pull the default image now, so the first run doesn't wait for it.
+          result.runner
+            .ensureImage(this.config.image)
+            .catch(error =>
+              Logger.warn(
+                `Execution image ${this.config.image} is not available: ${error instanceof Error ? error.message : String(error)}`
+              )
+            );
+        }
+      });
+    }
     return this.detection;
   }
 
@@ -76,7 +108,10 @@ export async function detectRunner(
       const runner =
         kind === 'bwrap'
           ? new BwrapRunner(config, { binary })
-          : new ContainerRunner(kind, config, { binary });
+          : new ContainerRunner(kind, config, {
+              binary,
+              rootless: probe.rootless === true,
+            });
       const status: ExecutionStatus = {
         configured,
         runner: kind,
@@ -86,6 +121,8 @@ export async function detectRunner(
       if (kind === 'bwrap') {
         status.reason =
           'bwrap has no memory, CPU or pids limits; prefer docker or podman';
+      } else if (probe.rootless === true) {
+        status.reason = 'rootless engine; containers run as the host user';
       }
       return { runner, status };
     }
@@ -105,16 +142,27 @@ function unavailable(
   return { runner: null, status: { configured, available: false, reason } };
 }
 
+interface Probe {
+  ok: boolean;
+  detail: string;
+  /** Rootless Docker: container root maps to the host user. */
+  rootless?: boolean;
+}
+
 async function probeRunner(
   kind: RunnerKind,
   binary: string,
   config: ExecutionConfig
-): Promise<{ ok: boolean; detail: string }> {
+): Promise<Probe> {
   if (kind === 'bwrap') {
     return probeBwrap(binary, config);
   }
+  // Rootless podman is handled with --userns keep-id; rootless Docker needs
+  // to be detected because it has no such option.
   const format =
-    kind === 'docker' ? '{{.ServerVersion}}' : '{{.Version.Version}}';
+    kind === 'docker'
+      ? '{{.ServerVersion}}|{{json .SecurityOptions}}'
+      : '{{.Version.Version}}';
   const result = await spawnBounded(binary, ['info', '--format', format], {
     env: hostToolEnv(),
     timeoutMs: PROBE_TIMEOUT_MS,
@@ -123,13 +171,18 @@ async function probeRunner(
   if (result.exitCode !== 0) {
     return { ok: false, detail: firstLine(result.stderr) || 'not available' };
   }
-  return { ok: true, detail: result.stdout.trim() };
+  const [version = '', securityOptions = ''] = result.stdout.trim().split('|');
+  return {
+    ok: true,
+    detail: version,
+    rootless: kind === 'docker' && securityOptions.includes('name=rootless'),
+  };
 }
 
 async function probeBwrap(
   binary: string,
   config: ExecutionConfig
-): Promise<{ ok: boolean; detail: string }> {
+): Promise<Probe> {
   if (process.platform !== 'linux') {
     return { ok: false, detail: 'only supported on Linux' };
   }

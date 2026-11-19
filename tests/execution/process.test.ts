@@ -80,6 +80,17 @@ describe('spawnBounded', () => {
     expect(result.stdout.length).toBe(500);
   });
 
+  it('does not split a character at the output limit', async () => {
+    // 'é' is two bytes; a 9-byte cap per stream cuts the fifth one in half
+    const result = await spawnBounded('sh', ['-c', "printf 'éééééé'"], {
+      env,
+      timeoutMs: 5000,
+      maxOutputBytes: 18,
+    });
+    expect(result.truncated).toBe(true);
+    expect(result.stdout).toBe('éééé');
+  });
+
   it('reports a missing binary without throwing', async () => {
     const result = await spawnBounded('ai-office-no-such-binary', [], {
       env,
