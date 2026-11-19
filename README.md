@@ -64,7 +64,7 @@ ai-office approve
 
 ### Backend Management
 - `ai-office backend list`: Lists all configured LLM backends.
-- `ai-office backend add <id> --type <type> [--url <url>] [--api-key <key>]`: Adds a new backend.
+- `ai-office backend add <id> --type <type> [--url <url>] [--api-key-env <VAR> | --api-key <key>]`: Adds a new backend. Prefer `--api-key-env`; a literal key is stored in plain text.
 - `ai-office models list [-b <backendId>]`: Discovers and lists available models from your configured backends.
 
 ### Inquiries
@@ -89,8 +89,10 @@ This file controls the general behavior of the office:
 ### Backends (`backends.yaml`)
 Defines the LLM providers available to the office. You can configure multiple backends (e.g., a local Ollama for coding and OpenAI for complex reasoning).
 - **Ollama**: Requires `url`.
-- **OpenAI/Anthropic**: Requires `api_key`.
-- **OpenAI-Compatible**: Requires `url` and `api_key`.
+- **OpenAI/Anthropic**: Requires `api_key_env` (name of an environment variable holding the key, recommended) or a literal `api_key`.
+- **OpenAI-Compatible**: Requires `url` and a key as above.
+
+The API never returns keys: backends show `has_api_key` and `api_key_source` instead. `backends.yaml` is written with `0600` permissions, and `ai-office doctor` warns about literal keys.
 
 ### Name Pool (`names.txt`)
 A simple text file with one name per line. When the CEO hires a worker, it picks a name from this pool to give the agent a human-like identity. If the pool is exhausted, it uses a collision strategy (like adding a numerical suffix).

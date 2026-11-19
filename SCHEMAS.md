@@ -86,7 +86,8 @@ schema:
 |-------|------|----------|-------------|
 | `type` | string | Yes | Provider type. Determines API format |
 | `url` | string | Conditional | Required for `ollama` and `openai-compatible` |
-| `api_key` | string | Conditional | Required for `openai`, `anthropic`. Use `${ENV_VAR}` for secrets |
+| `api_key_env` | string | Conditional | Name of the environment variable holding the key. Preferred; wins over `api_key` |
+| `api_key` | string | Conditional | Literal key (plain text; `doctor` warns). One of `api_key_env`/`api_key` is required for `openai`, `anthropic` |
 | `priority` | integer | No | Fallback order when primary backend fails |
 | `timeout` | integer | No | Request timeout in milliseconds |
 
