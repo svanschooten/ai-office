@@ -1,0 +1,110 @@
+/**
+ * Single list of worker tool IDs. The position schema and the tool registry
+ * both derive from it, so a template can never name a tool that does not exist.
+ */
+
+export type ToolCategory =
+  | 'filesystem'
+  | 'knowledge'
+  | 'web'
+  | 'execution'
+  | 'communication'
+  | 'project';
+
+export type ToolRisk = 'low' | 'medium' | 'high';
+
+export interface ToolMeta {
+  id: string;
+  category: ToolCategory;
+  risk: ToolRisk;
+  /** Granted to every worker without being listed in `tools.allowed`. */
+  alwaysGranted: boolean;
+}
+
+export const TOOL_CATALOG = [
+  {
+    id: 'read_file',
+    category: 'filesystem',
+    risk: 'low',
+    alwaysGranted: false,
+  },
+  {
+    id: 'write_file',
+    category: 'filesystem',
+    risk: 'medium',
+    alwaysGranted: false,
+  },
+  {
+    id: 'list_files',
+    category: 'filesystem',
+    risk: 'low',
+    alwaysGranted: false,
+  },
+  {
+    id: 'search_wiki',
+    category: 'knowledge',
+    risk: 'low',
+    alwaysGranted: false,
+  },
+  {
+    id: 'manage_project_doc',
+    category: 'project',
+    risk: 'medium',
+    alwaysGranted: false,
+  },
+  { id: 'web_search', category: 'web', risk: 'low', alwaysGranted: false },
+  { id: 'web_browse', category: 'web', risk: 'medium', alwaysGranted: false },
+  {
+    id: 'execute_code',
+    category: 'execution',
+    risk: 'high',
+    alwaysGranted: false,
+  },
+  {
+    id: 'execute_command',
+    category: 'execution',
+    risk: 'high',
+    alwaysGranted: false,
+  },
+  {
+    id: 'ask_user',
+    category: 'communication',
+    risk: 'low',
+    alwaysGranted: false,
+  },
+  {
+    id: 'ask_worker',
+    category: 'communication',
+    risk: 'low',
+    alwaysGranted: false,
+  },
+  { id: 'submit_plan', category: 'project', risk: 'low', alwaysGranted: false },
+  {
+    id: 'notify_worker',
+    category: 'communication',
+    risk: 'low',
+    alwaysGranted: true,
+  },
+  {
+    id: 'respond',
+    category: 'communication',
+    risk: 'low',
+    alwaysGranted: true,
+  },
+] as const satisfies readonly ToolMeta[];
+
+export type ToolId = (typeof TOOL_CATALOG)[number]['id'];
+
+/** Tuple form, as required by `z.enum`. */
+export const TOOL_IDS = TOOL_CATALOG.map(tool => tool.id) as unknown as [
+  ToolId,
+  ...ToolId[],
+];
+
+export const ALWAYS_GRANTED_TOOL_IDS: readonly ToolId[] = TOOL_CATALOG.filter(
+  tool => tool.alwaysGranted
+).map(tool => tool.id);
+
+export function isToolId(id: string): id is ToolId {
+  return (TOOL_IDS as readonly string[]).includes(id);
+}

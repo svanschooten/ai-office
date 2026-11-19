@@ -5,6 +5,7 @@
  */
 
 import { z } from 'zod';
+import { TOOL_IDS } from '../../tools/catalog';
 
 // Backend configuration schema
 export const BackendSchema = z.object({
@@ -28,25 +29,7 @@ const PositionVariableSchema = z.object({
 
 const PositionToolsSchema = z
   .object({
-    allowed: z
-      .array(
-        z.enum([
-          'read_file',
-          'write_file',
-          'list_files',
-          'search_wiki',
-          'manage_project_doc',
-          'execute_code',
-          'execute_command',
-          'web_search',
-          'web_browse',
-          'generate_image',
-          'generate_video',
-          'ask_user',
-          'ask_worker',
-        ])
-      )
-      .optional(),
+    allowed: z.array(z.enum(TOOL_IDS)).optional(),
     execute_code: z
       .object({
         allowed_executables: z.array(z.string()).optional(),
