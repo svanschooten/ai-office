@@ -72,7 +72,7 @@ export function isPrivateAddress(address: string): boolean {
   if (family === 6) {
     // IPv4-mapped (::ffff:a.b.c.d or ::ffff:aabb:ccdd): judge the IPv4 part
     const mapped = /^::ffff:(.+)$/i.exec(address)?.[1];
-    if (mapped) {
+    if (mapped !== undefined) {
       if (isIP(mapped) === 4) return isPrivateAddress(mapped);
       const hex = mapped.split(':');
       if (hex.length === 2) {
@@ -156,8 +156,11 @@ export async function guardedFetch(
       keepAliveTimeout: 1000, // one agent per hop: don't keep sockets around
       connect: {
         lookup: (_host, options, callback) => {
-          if ((options as { all?: boolean }).all) {
-            (callback as any)(null, [pinned]);
+          if ((options as { all?: boolean }).all === true) {
+            (callback as unknown as (e: null, a: ResolvedAddress[]) => void)(
+              null,
+              [pinned]
+            );
           } else {
             callback(null, pinned.address, pinned.family);
           }
@@ -171,7 +174,7 @@ export async function guardedFetch(
     } as unknown as RequestInit);
 
     const location = response.headers?.get?.('location');
-    if (response.status >= 300 && response.status < 400 && location) {
+    if (response.status >= 300 && response.status < 400 && location != null) {
       if (hop >= policy.max_redirects) {
         throw new WebGuardError(
           `Too many redirects (limit ${policy.max_redirects})`
