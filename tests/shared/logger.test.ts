@@ -126,3 +126,24 @@ describe('Logger', () => {
     expect(call).toContain('\u001b');
   });
 });
+
+describe('Logger redaction', () => {
+  it('redacts secrets and truncates huge values', async () => {
+    const { Logger } = await import('../../src/shared/logger');
+    const spy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    Logger.configure({ level: 'debug', format: 'json' });
+    Logger.info('tool call', {
+      args: {
+        content: 'x'.repeat(1_000_000),
+        api_key: 'sk-secret',
+        headers: { Authorization: 'Bearer abc' },
+      },
+    });
+    const line = String(spy.mock.calls[0]![0]);
+    spy.mockRestore();
+    Logger.configure({ format: 'text' });
+    expect(line.length).toBeLessThan(2048);
+    expect(line).not.toContain('sk-secret');
+    expect(line).not.toContain('Bearer abc');
+  });
+});

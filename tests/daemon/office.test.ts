@@ -83,8 +83,37 @@ describe('Office', () => {
       } as any);
 
       const updated = office.updateBackend('openai', { api_key: 'new-key' });
-      expect(updated.api_key).toBe('new-key');
-      expect(loader.saveBackendsConfig).toHaveBeenCalled();
+      expect(updated.has_api_key).toBe(true);
+      expect(JSON.stringify(updated)).not.toContain('new-key');
+      expect(loader.saveBackendsConfig).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.objectContaining({
+          backends: { openai: expect.objectContaining({ api_key: 'new-key' }) },
+        })
+      );
+    });
+
+    it('never returns API keys from any backend call', () => {
+      const SECRET = 'sk-super-secret-value';
+      const config = () =>
+        ({
+          backends: { openai: { type: 'openai', api_key: SECRET } },
+        }) as any;
+      vi.mocked(loader.loadBackendsConfig).mockImplementation(config);
+
+      const responses = [
+        office.listBackends(),
+        office.getBackend('openai'),
+        office.addBackend('other', { type: 'anthropic', api_key: SECRET }),
+        office.updateBackend('openai', { url: 'https://example.com' }),
+      ];
+      for (const r of responses) {
+        expect(JSON.stringify(r)).not.toContain(SECRET);
+      }
+      expect(office.listBackends()[0]).toMatchObject({
+        has_api_key: true,
+        api_key_source: 'literal',
+      });
     });
   });
 
