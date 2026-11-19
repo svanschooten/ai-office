@@ -9,24 +9,37 @@ export interface BackendSecretFields {
 
 export type ApiKeySource = 'env' | 'literal' | 'none';
 
+function envKey(
+  config: BackendSecretFields,
+  env: NodeJS.ProcessEnv
+): string | undefined {
+  if (config.api_key_env === undefined || config.api_key_env === '') {
+    return undefined;
+  }
+  const value = env[config.api_key_env];
+  return value === undefined || value === '' ? undefined : value;
+}
+
 /** The key to use: the environment variable wins over a literal key. */
 export function resolveApiKey(
   config: BackendSecretFields,
   env: NodeJS.ProcessEnv = process.env
 ): string | undefined {
-  if (config.api_key_env) {
-    const fromEnv = env[config.api_key_env];
-    if (fromEnv) return fromEnv;
-  }
-  return config.api_key || undefined;
+  const fromEnv = envKey(config, env);
+  if (fromEnv !== undefined) return fromEnv;
+  return config.api_key === undefined || config.api_key === ''
+    ? undefined
+    : config.api_key;
 }
 
 export function apiKeySource(
   config: BackendSecretFields,
   env: NodeJS.ProcessEnv = process.env
 ): ApiKeySource {
-  if (config.api_key_env && env[config.api_key_env]) return 'env';
-  return config.api_key ? 'literal' : 'none';
+  if (envKey(config, env) !== undefined) return 'env';
+  return config.api_key === undefined || config.api_key === ''
+    ? 'none'
+    : 'literal';
 }
 
 /** A backend as the API shows it: never contains the key itself. */
