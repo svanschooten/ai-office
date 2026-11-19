@@ -84,6 +84,7 @@ This file controls the general behavior of the office:
 - `default_backend`: The backend used by default if not specified in a position.
 - `max_concurrent_teams`: Limit on how many projects can run at once.
 - `features`: Toggle requirements like `require_team_approval` or `require_plan_approval`.
+- `execution`: The sandbox for `execute_code` and `execute_command` (`runner: auto | docker | podman | bwrap | disabled`, `network: none | egress`, image and resource limits). Without Docker or Podman these tools are disabled; `ai-office doctor` shows the status.
 
 ### Backends (`backends.yaml`)
 Defines the LLM providers available to the office. You can configure multiple backends (e.g., a local Ollama for coding and OpenAI for complex reasoning).
@@ -138,7 +139,7 @@ tools:
 - **Position Templates**: Pre-defined roles (coder, designer, researcher, writer, analyst, architect, manager, hr, legal, math, physicist, economist, marketer, civil-engineer, mechanical-engineer, etc.) with configurable defaults
 - **Named Workers**: Human-readable names from customizable name pools
 - **Approval Gates**: No team changes or plan execution without explicit consent
-- **Sandboxed Execution**: Workers operate in isolated directories with configurable tool access
+- **Sandboxed Execution**: Code and commands run in a disposable Docker/Podman container that can only see the project folder (see `execution` in [SCHEMAS.md](SCHEMAS.md#global-configuration))
 - **Persistent Memory**: Each worker has Turso/libSQL database for conversation and context
 - **Git-like Event Log**: Complete audit trail of all office activities
 - **Multi-Backend**: Ollama, OpenAI, Anthropic, vLLM, and OpenAI-compatible APIs

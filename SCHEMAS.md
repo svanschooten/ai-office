@@ -141,14 +141,19 @@ tools:
     - ask_worker
   
   # Tool-specific configuration
+  # Both tools run in the isolated execution sandbox (see Global Configuration)
   execute_code:
-    allowed_executables: [python, node, npm, gcc, make] # Note: Currently JS-only via node:vm sandbox
+    languages: [javascript, python]  # javascript | python | bash
     timeout: 60000
-    sandbox: true
 
   execute_command:
-    allowed_commands: [ls, git, dir, npm]
+    allowed_commands: [ls, git, npm]  # policy; isolation comes from the sandbox
     timeout: 60000
+
+# Execution sandbox overrides for this position (optional)
+execution:
+  image: "node:22-bookworm"  # container image with the tools this position needs
+  network: none              # none | egress
 
 # Workspace configuration
 workspace:
@@ -271,6 +276,15 @@ These positions ship with AI.Office and cannot be deleted. All positions have ac
 | `ceo` | **Special** - See below | All management tools |
 
 *\* Note: Tools marked with asterisk are planned but implementation may be missing or partial.*
+
+### Execution sandbox
+
+`execute_code` and `execute_command` never run on the host. Each call runs in a fresh, disposable sandbox:
+
+- **Container runner** (Docker or Podman): only the project folder is mounted, read-write at `/workspace`. The process runs as a non-root user, with all capabilities dropped, a read-only root filesystem, no network (unless `network: egress`), and memory, CPU and pids limits.
+- **bwrap runner** (Linux, opt-in): bubblewrap namespaces with only `/usr` (read-only) and the project folder visible. It has no memory, CPU or pids limits, so prefer a container runner.
+
+Output is capped, and processes are killed at their timeout. If no runner is available, the execution tools are disabled and `ai-office doctor` explains why.
 
 ---
 
@@ -604,6 +618,17 @@ logging:
   level: info
   format: json
   retention_days: 30
+
+# Execution sandbox for execute_code and execute_command
+execution:
+  runner: auto            # auto (docker, then podman) | docker | podman | bwrap | disabled
+  network: none           # none | egress
+  image: "node:22-bookworm"
+  memory_mb: 512
+  cpus: 1
+  pids: 256
+  max_output_bytes: 1000000
+  env: {}                 # extra variables; the daemon environment is never passed on
 
 schema:
   type: object

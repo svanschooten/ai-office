@@ -16,18 +16,18 @@ All code and command execution happens in a disposable, resource-limited sandbox
 
 ## Tasks
 
-- [ ] Define an `ExecutionRunner` interface: `run({ cmd, args, cwd, env, timeoutMs, network }): { stdout, stderr, exitCode, truncated }`.
-- [ ] Implement a container runner (Docker or Podman, detected at startup):
+- [x] Define an `ExecutionRunner` interface: `run({ cmd, args, cwd, env, timeoutMs, network }): { stdout, stderr, exitCode, truncated }`.
+- [x] Implement a container runner (Docker or Podman, detected at startup):
   - project folder mounted read-write at `/workspace`, nothing else mounted
   - non-root user, `--network none` by default
   - CPU, memory and pids limits, read-only root filesystem
   - a configurable image per position (`execution.image`)
-- [ ] Optional: a Linux-only `bubblewrap` runner for hosts without containers.
-- [ ] Replace `execute_code` with "run a script in language X" through the runner, and remove the `node:vm` implementation completely.
-- [ ] `execute_command` goes through the runner. The allowlist stays as policy, but isolation no longer depends on it.
-- [ ] Cap output size. Kill the process on timeout. Never inherit the daemon's environment (pass an explicit allowlist).
-- [ ] If no runner is available, execution tools are disabled and `doctor` explains why. Never fall back to running on the host.
-- [ ] Config: `execution.runner: docker | podman | bwrap | disabled`, `execution.network: none | egress`.
+- [x] Optional: a Linux-only `bubblewrap` runner for hosts without containers.
+- [x] Replace `execute_code` with "run a script in language X" through the runner, and remove the `node:vm` implementation completely.
+- [x] `execute_command` goes through the runner. The allowlist stays as policy, but isolation no longer depends on it.
+- [x] Cap output size. Kill the process on timeout. Never inherit the daemon's environment (pass an explicit allowlist).
+- [x] If no runner is available, execution tools are disabled and `doctor` explains why. Never fall back to running on the host.
+- [x] Config: `execution.runner: docker | podman | bwrap | disabled`, `execution.network: none | egress`.
 
 ## Acceptance criteria
 
