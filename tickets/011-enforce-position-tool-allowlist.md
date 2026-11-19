@@ -16,12 +16,12 @@ A worker only ever receives the tools its position allows, and a typo in a templ
 
 ## Tasks
 
-- [ ] Add a `ToolRegistry`: one map from tool ID to factory `(ctx: ToolContext) => Tool`, with metadata (category, risk level, whether it is always granted).
-- [ ] Reconcile the names: one list of tool IDs, shared by the Zod schema and the registry, so a test can check they match.
-- [ ] Always-granted communication tools (`respond`, `notify_worker`) stay implicit. Everything else must be listed in `tools.allowed`.
-- [ ] Building the tools fails the spawn if a position lists an unknown tool.
-- [ ] Pass the per-tool config (`execute_command.allowed_commands`, timeouts) through `ToolContext`.
-- [ ] Send only the allowed tool schemas to the model (this also saves tokens, see [035](035-context-and-history-management.md)).
+- [x] Add a `ToolRegistry`: one map from tool ID to factory `(ctx: ToolContext) => Tool`, with metadata (category, risk level, whether it is always granted).
+- [x] Reconcile the names: one list of tool IDs, shared by the Zod schema and the registry, so a test can check they match.
+- [x] Always-granted communication tools (`respond`, `notify_worker`) stay implicit. Everything else must be listed in `tools.allowed`.
+- [x] Building the tools fails the spawn if a position lists an unknown tool.
+- [x] Pass the per-tool config (`execute_command.allowed_commands`, timeouts) through `ToolContext`.
+- [x] Send only the allowed tool schemas to the model (this also saves tokens, see [035](035-context-and-history-management.md)).
 
 ## Acceptance criteria
 
