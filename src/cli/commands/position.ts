@@ -7,7 +7,7 @@ import { getPositionsDir } from '../../shared/paths';
 
 /** YAML files to validate: the given paths (files or folders) or the positions folder. */
 function collectPositionFiles(paths: string[]): string[] {
-  const targets = paths.length > 0 ? paths : [getPositionsDir(process.cwd())];
+  const targets = paths.length > 0 ? paths : [getPositionsDir()];
   return targets.flatMap(target => {
     if (fs.existsSync(target) && fs.statSync(target).isDirectory()) {
       return fs

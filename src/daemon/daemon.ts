@@ -52,7 +52,7 @@ export class Daemon implements DaemonInterface {
 
     // Parsed configs always have `server`; only partial test configs don't.
     this.serverConfig = globalConfig.server ?? ServerConfigSchema.parse({});
-    this.workspaceRoots = globalConfig.workspace_roots?.map(resolvePath);
+    this.workspaceRoots = globalConfig.workspace_roots?.map(p => resolvePath(p));
 
     // Configure logger with settings from global config
     if (globalConfig.logging) {

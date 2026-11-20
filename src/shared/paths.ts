@@ -1,67 +1,50 @@
 import { homedir } from 'os';
 import * as path from 'path';
-import * as fs from 'fs';
 
 /**
- * Get the AI.Office home directory (~/.ai-office)
+ * Get the AI.Office home directory: `AI_OFFICE_HOME`, or `~/.ai-office`.
  */
-export function getAIOfficeHome(): string {
-  if (
-    process.env.AI_OFFICE_HOME !== undefined &&
-    process.env.AI_OFFICE_HOME !== ''
-  ) {
-    return resolvePath(process.env.AI_OFFICE_HOME);
+export function getAIOfficeHome(env: NodeJS.ProcessEnv = process.env): string {
+  if (env.AI_OFFICE_HOME !== undefined && env.AI_OFFICE_HOME !== '') {
+    return expandHome(env.AI_OFFICE_HOME);
   }
   return path.join(homedir(), '.ai-office');
 }
 
-/**
- * Get the config directory
- */
-export function getConfigDir(projectRoot?: string): string {
-  const userConfigDir = path.join(getAIOfficeHome(), 'config');
-  if (fs.existsSync(userConfigDir)) {
-    return userConfigDir;
-  }
-  if (projectRoot !== undefined) {
-    return path.join(projectRoot, 'config');
-  }
-  return userConfigDir;
+/** The config directory in the home folder. */
+export function getConfigDir(home: string = getAIOfficeHome()): string {
+  return path.join(home, 'config');
 }
 
-/**
- * Get the positions directory
- */
-export function getPositionsDir(projectRoot?: string): string {
-  const userPositionsDir = path.join(getAIOfficeHome(), 'positions');
-  if (fs.existsSync(userPositionsDir)) {
-    return userPositionsDir;
-  }
-  if (projectRoot !== undefined) {
-    return path.join(projectRoot, 'positions');
-  }
-  return userPositionsDir;
+/** The position templates directory in the home folder. */
+export function getPositionsDir(home: string = getAIOfficeHome()): string {
+  return path.join(home, 'positions');
 }
 
-/**
- * Get the log directory
- */
-export function getLogsDir(): string {
-  return path.join(getAIOfficeHome(), 'log');
+/** The log directory in the home folder. */
+export function getLogsDir(home: string = getAIOfficeHome()): string {
+  return path.join(home, 'log');
 }
 
-/**
- * Resolve a path, handling the ~ symbol for home directory.
- * If the path starts with ~/.ai-office, it will use getAIOfficeHome()
- * to respect the AI_OFFICE_HOME environment variable.
- * @param p Path to resolve
- */
-export function resolvePath(p: string): string {
-  if (p.startsWith('~/.ai-office')) {
-    return path.join(getAIOfficeHome(), p.slice(12));
-  }
+function expandHome(p: string): string {
   if (p.startsWith('~')) {
     return path.join(homedir(), p.slice(1));
   }
   return path.resolve(p);
+}
+
+/**
+ * Resolve a path, handling `~`. A path under `~/.ai-office` resolves to the
+ * office home folder, so `AI_OFFICE_HOME` is respected.
+ * @param p Path to resolve
+ * @param home The office home folder
+ */
+export function resolvePath(
+  p: string,
+  home: string = getAIOfficeHome()
+): string {
+  if (p === '~/.ai-office' || p.startsWith('~/.ai-office/')) {
+    return path.join(home, p.slice(12));
+  }
+  return expandHome(p);
 }

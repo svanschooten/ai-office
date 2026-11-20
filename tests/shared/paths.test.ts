@@ -1,7 +1,6 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import * as path from 'path';
 import * as os from 'os';
-import * as fs from 'fs';
 import {
   getAIOfficeHome,
   getConfigDir,
@@ -10,111 +9,54 @@ import {
   resolvePath,
 } from '../../src/shared/paths';
 
-vi.mock('fs', async () => {
-  const actual = await vi.importActual<typeof import('fs')>('fs');
-  return {
-    ...actual,
-    existsSync: vi.fn(),
-  };
-});
-
 describe('paths', () => {
-  const originalEnv = process.env;
-
-  beforeEach(() => {
-    vi.resetModules();
-    process.env = { ...originalEnv };
-    vi.mocked(fs.existsSync).mockReset();
-  });
-
-  afterEach(() => {
-    process.env = originalEnv;
-  });
-
   describe('getAIOfficeHome', () => {
-    it('should return default home directory', () => {
-      delete process.env.AI_OFFICE_HOME;
-      const home = getAIOfficeHome();
-      expect(home).toBe(path.join(os.homedir(), '.ai-office'));
+    it('defaults to ~/.ai-office', () => {
+      expect(getAIOfficeHome({})).toBe(path.join(os.homedir(), '.ai-office'));
     });
 
-    it('should return custom home directory from env', () => {
-      process.env.AI_OFFICE_HOME = '/tmp/custom-ai-office';
-      const home = getAIOfficeHome();
-      expect(home).toBe(path.resolve('/tmp/custom-ai-office'));
+    it('uses AI_OFFICE_HOME', () => {
+      expect(getAIOfficeHome({ AI_OFFICE_HOME: '/tmp/custom' })).toBe(
+        path.resolve('/tmp/custom')
+      );
     });
 
-    it('should handle ~ in custom home directory', () => {
-      process.env.AI_OFFICE_HOME = '~/custom-ai-office';
-      const home = getAIOfficeHome();
-      expect(home).toBe(path.join(os.homedir(), 'custom-ai-office'));
+    it('expands ~ in AI_OFFICE_HOME', () => {
+      expect(getAIOfficeHome({ AI_OFFICE_HOME: '~/custom' })).toBe(
+        path.join(os.homedir(), 'custom')
+      );
     });
   });
 
-  describe('getConfigDir', () => {
-    it('should return user config dir if it exists', () => {
-      vi.mocked(fs.existsSync).mockReturnValue(true);
-      const configDir = getConfigDir();
-      expect(configDir).toBe(path.join(getAIOfficeHome(), 'config'));
-    });
-
-    it('should return project root config dir if user config does not exist', () => {
-      vi.mocked(fs.existsSync).mockReturnValue(false);
-      const projectRoot = '/project';
-      const configDir = getConfigDir(projectRoot);
-      expect(configDir).toBe(path.join(projectRoot, 'config'));
-    });
-
-    it('should return user config dir if user config does not exist and no project root', () => {
-      vi.mocked(fs.existsSync).mockReturnValue(false);
-      const configDir = getConfigDir();
-      expect(configDir).toBe(path.join(getAIOfficeHome(), 'config'));
-    });
-  });
-
-  describe('getPositionsDir', () => {
-    it('should return user positions dir if it exists', () => {
-      vi.mocked(fs.existsSync).mockReturnValue(true);
-      const positionsDir = getPositionsDir();
-      expect(positionsDir).toBe(path.join(getAIOfficeHome(), 'positions'));
-    });
-
-    it('should return project root positions dir if user positions do not exist', () => {
-      vi.mocked(fs.existsSync).mockReturnValue(false);
-      const projectRoot = '/project';
-      const positionsDir = getPositionsDir(projectRoot);
-      expect(positionsDir).toBe(path.join(projectRoot, 'positions'));
-    });
-
-    it('should return user positions dir if user positions do not exist and no project root', () => {
-      vi.mocked(fs.existsSync).mockReturnValue(false);
-      const positionsDir = getPositionsDir();
-      expect(positionsDir).toBe(path.join(getAIOfficeHome(), 'positions'));
-    });
-  });
-
-  describe('getLogsDir', () => {
-    it('should return logs directory in AI_OFFICE_HOME', () => {
-      const logsDir = getLogsDir();
-      expect(logsDir).toBe(path.join(getAIOfficeHome(), 'log'));
+  describe('home folders', () => {
+    it('are always inside the home folder, with no fallback', () => {
+      expect(getConfigDir('/h')).toBe(path.join('/h', 'config'));
+      expect(getPositionsDir('/h')).toBe(path.join('/h', 'positions'));
+      expect(getLogsDir('/h')).toBe(path.join('/h', 'log'));
     });
   });
 
   describe('resolvePath', () => {
-    it('should resolve ~ to home directory', () => {
-      const resolved = resolvePath('~/test');
-      expect(resolved).toBe(path.join(os.homedir(), 'test'));
+    it('maps ~/.ai-office to the given home', () => {
+      expect(resolvePath('~/.ai-office/data', '/h')).toBe(
+        path.join('/h', 'data')
+      );
+      expect(resolvePath('~/.ai-office', '/h')).toBe(path.join('/h'));
     });
 
-    it('should resolve relative paths', () => {
-      const resolved = resolvePath('./test');
-      expect(resolved).toBe(path.resolve('./test'));
+    it('does not treat ~/.ai-office-other as the home', () => {
+      expect(resolvePath('~/.ai-office-other', '/h')).toBe(
+        path.join(os.homedir(), '.ai-office-other')
+      );
     });
 
-    it('should return absolute paths as is (resolved)', () => {
-      const absPath = path.resolve('/abs/path');
-      const resolved = resolvePath(absPath);
-      expect(resolved).toBe(absPath);
+    it('resolves ~ to the user home directory', () => {
+      expect(resolvePath('~/test')).toBe(path.join(os.homedir(), 'test'));
+    });
+
+    it('resolves relative and absolute paths', () => {
+      expect(resolvePath('./test')).toBe(path.resolve('./test'));
+      expect(resolvePath('/abs/path')).toBe(path.resolve('/abs/path'));
     });
   });
 });
