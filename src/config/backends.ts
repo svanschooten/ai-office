@@ -1,8 +1,5 @@
 import { z } from 'zod';
-import {
-  BackendSchema,
-  BackendsConfigSchema,
-} from '../data/config/schemas';
+import { BackendSchema, BackendsConfigSchema } from '../data/config/schemas';
 import { saveBackendsConfig } from '../data/config/loader';
 import { redactBackend } from '../data/config/secrets';
 import { AIOfficeError } from '../shared/errors';
