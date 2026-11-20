@@ -46,7 +46,14 @@ export function createOffice(
   Logger.configure(global.logging);
 
   const messageBus = options.messageBus ?? new DefaultMessageBus();
-  const database = options.database ?? new OfficeDatabase(paths.officeDb);
+  const database =
+    options.database ??
+    new OfficeDatabase(paths.officeDb, {
+      legacy: {
+        ceoDb: paths.legacyCeoDb,
+        workersDir: paths.legacyWorkersDir,
+      },
+    });
   const embeddings =
     options.embeddings ?? new EmbeddingService(global.embedding_model);
   const models = createModelResolver(config.backends);
@@ -61,7 +68,6 @@ export function createOffice(
     models,
     embeddings,
     namesFile: paths.namesFile,
-    dataDir: paths.dataDir,
     execution: options.execution,
   });
 

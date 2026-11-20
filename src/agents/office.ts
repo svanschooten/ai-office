@@ -7,8 +7,10 @@ import { OfficeDatabase } from '../store/office-database';
 import { Logger } from '../core/logger';
 import type { Embedder } from '../runtime/embedding-service';
 import { SyncEngine } from '../runtime/sync-engine';
-import { VectorStore } from '../store/vector-store';
-import { ProjectDatabase } from '../store/project-database';
+import type { TeamRecord } from '../store/repositories/teams';
+
+/** A team proposal and its state. */
+export type PendingTeam = TeamRecord<ProjectAnalysis>;
 
 export interface OfficeDeps {
   database: OfficeDatabase;
@@ -26,10 +28,7 @@ export class Office {
   private initializationPromises: Map<ProjectId, Promise<void>> = new Map();
   private activeWorkers: Map<string, WorkerInstance> = new Map();
   private pendingAnalyses: Map<ProjectId, ProjectAnalysis> = new Map();
-  private pendingTeams: Map<
-    TeamId,
-    { projectId: ProjectId; analysis: ProjectAnalysis; status: string }
-  > = new Map();
+  private pendingTeams: Map<TeamId, PendingTeam> = new Map();
   private database: OfficeDatabase;
   private messageBus: MessageBus;
   private embeddings: Embedder;
@@ -52,20 +51,16 @@ export class Office {
    */
   public async initialize(): Promise<void> {
     await this.database.initializeSchema();
-    const records = await this.database.getAllProjects();
+    const records = await this.database.projects.list();
     for (const record of records) {
-      this.projects.set(record.id, {
-        id: record.id,
-        name: record.name,
-        description: record.description,
-        status: record.status,
-        rootDirectory: record.path,
-        createdAt: record.updatedAt,
-        updatedAt: record.updatedAt,
-      });
+      this.projects.set(record.id, record);
     }
-    Logger.info('Office initialized with projects from database', {
-      count: records.length,
+    this.pendingAnalyses =
+      await this.database.projects.listAnalyses<ProjectAnalysis>();
+    this.pendingTeams = await this.database.teams.list<ProjectAnalysis>();
+    Logger.info('Office initialized from database', {
+      projects: records.length,
+      teams: this.pendingTeams.size,
     });
   }
 
@@ -95,13 +90,7 @@ export class Office {
    */
   public async addProject(project: Project): Promise<void> {
     this.projects.set(project.id, project);
-    await this.database.upsertProject({
-      id: project.id,
-      name: project.name || '',
-      description: project.description || '',
-      status: project.status || 'analyzing',
-      path: project.rootDirectory || '',
-    });
+    await this.database.projects.save(project);
 
     if (project.rootDirectory) {
       await this.initializeProjectEngine(project);
@@ -122,12 +111,9 @@ export class Office {
     }
 
     const initPromise = (async () => {
-      const projectDb = new ProjectDatabase(project.rootDirectory!);
-      const vectorStore = new VectorStore(project.rootDirectory!);
       const engine = new SyncEngine(
         project.rootDirectory!,
-        projectDb,
-        vectorStore,
+        this.database.docs,
         this.embeddings
       );
 
@@ -160,13 +146,7 @@ export class Office {
     Object.assign(project, update);
     project.updatedAt = new Date().toISOString();
 
-    await this.database.upsertProject({
-      id: project.id,
-      name: project.name || '',
-      description: project.description || '',
-      status: project.status || 'analyzing',
-      path: project.rootDirectory || '',
-    });
+    await this.database.projects.save(project);
 
     if (project.rootDirectory && project.rootDirectory !== oldPath) {
       // Stop old engine if path changed
@@ -193,13 +173,7 @@ export class Office {
     project.status = 'paused';
     project.updatedAt = new Date().toISOString();
 
-    await this.database.upsertProject({
-      id: project.id,
-      name: project.name || '',
-      description: project.description || '',
-      status: project.status || 'paused',
-      path: project.rootDirectory || '',
-    });
+    await this.database.projects.save(project);
 
     return project;
   }
@@ -226,7 +200,12 @@ export class Office {
       this.projectEngines.delete(id);
     }
     this.projects.delete(id);
-    await this.database.deleteProject(id);
+    this.pendingAnalyses.delete(id);
+    for (const [teamId, team] of this.pendingTeams) {
+      if (team.projectId === id) this.pendingTeams.delete(teamId);
+    }
+    // Teams go with the project (ON DELETE CASCADE)
+    await this.database.projects.delete(id);
   }
 
   /**
@@ -251,16 +230,45 @@ export class Office {
   }
 
   /**
-   * Get all pending analyses
+   * Save a project as it is now
    */
-  public getPendingAnalyses(): Map<ProjectId, ProjectAnalysis> {
+  public async saveProject(id: ProjectId): Promise<void> {
+    const project = this.projects.get(id);
+    if (project) await this.database.projects.save(project);
+  }
+
+  public getAnalysis(projectId: ProjectId): ProjectAnalysis | undefined {
+    return this.pendingAnalyses.get(projectId);
+  }
+
+  public listAnalyses(): ReadonlyMap<ProjectId, ProjectAnalysis> {
     return this.pendingAnalyses;
   }
 
-  /**
-   * Get all pending teams
-   */
-  public getPendingTeams() {
+  public async saveAnalysis(
+    projectId: ProjectId,
+    analysis: ProjectAnalysis
+  ): Promise<void> {
+    this.pendingAnalyses.set(projectId, analysis);
+    await this.database.projects.setAnalysis(projectId, analysis);
+  }
+
+  public getTeam(teamId: TeamId): PendingTeam | undefined {
+    return this.pendingTeams.get(teamId);
+  }
+
+  public listTeams(): ReadonlyMap<TeamId, PendingTeam> {
     return this.pendingTeams;
+  }
+
+  /** Save a team proposal or its new state. */
+  public async saveTeam(teamId: TeamId, team: PendingTeam): Promise<void> {
+    this.pendingTeams.set(teamId, team);
+    await this.database.teams.save(teamId, team);
+  }
+
+  public async deleteTeam(teamId: TeamId): Promise<void> {
+    this.pendingTeams.delete(teamId);
+    await this.database.teams.delete(teamId);
   }
 }

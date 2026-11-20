@@ -1,0 +1,131 @@
+import { createClient, Client, InStatement, ResultSet } from '@libsql/client';
+import * as fs from 'fs';
+import * as path from 'path';
+import { DatabaseError } from '../core/errors';
+import { MIGRATIONS, Migration } from './migrations';
+
+/** Something that runs SQL: the database or an open transaction. */
+export interface Executor {
+  execute(statement: InStatement): Promise<ResultSet>;
+}
+
+/**
+ * The office database: one libSQL file in WAL mode. All SQL lives in
+ * `src/store/`; the rest of the code uses the repositories.
+ */
+export class Database implements Executor {
+  private readonly client: Client;
+  private queue: Promise<unknown> = Promise.resolve();
+
+  /**
+   * @param file Path to the database file, or ':memory:'
+   */
+  constructor(readonly file: string) {
+    if (file !== ':memory:') {
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+    }
+    this.client = createClient({ url: `file:${file}` });
+  }
+
+  /** Open a database and bring its schema up to date. */
+  static async open(
+    file: string,
+    migrations: readonly Migration[] = MIGRATIONS
+  ): Promise<Database> {
+    const db = new Database(file);
+    await db.migrate(migrations);
+    return db;
+  }
+
+  /** Run one statement. Statements and transactions run one at a time. */
+  execute(statement: InStatement): Promise<ResultSet> {
+    return this.serialize(() => this.client.execute(statement));
+  }
+
+  /**
+   * Run `fn` in a write transaction. Inside `fn`, use `tx` only: calling the
+   * database itself would wait for the transaction and deadlock.
+   */
+  transaction<T>(fn: (tx: Executor) => Promise<T>): Promise<T> {
+    return this.serialize(async () => {
+      const tx = await this.client.transaction('write');
+      try {
+        const result = await fn(tx);
+        await tx.commit();
+        return result;
+      } catch (error) {
+        await tx.rollback();
+        throw error;
+      } finally {
+        tx.close();
+      }
+    });
+  }
+
+  /**
+   * One connection, one statement at a time: an in-memory database can't
+   * run a statement while a transaction holds its only connection.
+   */
+  private serialize<T>(task: () => Promise<T>): Promise<T> {
+    const next = this.queue.then(task, task);
+    this.queue = next.catch(() => undefined);
+    return next;
+  }
+
+  /** The schema version (`PRAGMA user_version`). */
+  async version(): Promise<number> {
+    const result = await this.execute('PRAGMA user_version');
+    return Number(result.rows[0]?.['user_version'] ?? 0);
+  }
+
+  /**
+   * Apply every migration newer than the current version, each in its own
+   * transaction together with the version bump.
+   *
+   * A new database (version 0) is created in one transaction: every
+   * migration, then `onCreate` (e.g. importing legacy data). If any of it
+   * fails, the database stays at version 0 and the next open tries again.
+   */
+  async migrate(
+    migrations: readonly Migration[] = MIGRATIONS,
+    onCreate?: (tx: Executor) => Promise<void>
+  ): Promise<void> {
+    await this.execute('PRAGMA journal_mode=WAL');
+    await this.execute('PRAGMA synchronous=NORMAL');
+    await this.execute('PRAGMA busy_timeout=5000');
+    await this.execute('PRAGMA foreign_keys=ON');
+
+    const current = await this.version();
+    const latest = migrations.at(-1)?.version ?? 0;
+    if (current > latest) {
+      throw new DatabaseError(
+        `${this.file} has schema version ${current}, newer than this build supports (${latest})`
+      );
+    }
+    if (current === 0) {
+      await this.transaction(async tx => {
+        for (const migration of migrations) {
+          await applyMigration(tx, migration);
+        }
+        if (onCreate !== undefined) await onCreate(tx);
+      });
+      return;
+    }
+    for (const migration of migrations) {
+      if (migration.version <= current) continue;
+      await this.transaction(tx => applyMigration(tx, migration));
+    }
+  }
+
+  async close(): Promise<void> {
+    await this.queue;
+    this.client.close();
+  }
+}
+
+async function applyMigration(tx: Executor, migration: Migration) {
+  for (const statement of migration.statements) {
+    await tx.execute(statement);
+  }
+  await tx.execute(`PRAGMA user_version = ${migration.version}`);
+}

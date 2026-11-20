@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { WorkerSpawner } from '../../../src/agents/worker/spawner';
 import { DefaultMessageBus } from '../../../src/core/message-bus';
+import { OfficeDatabase } from '../../../src/store/office-database';
 import { positionsOf, stubEmbedder, stubModels } from '../../helpers/office';
 import * as fs from 'fs';
 import * as os from 'os';
@@ -28,8 +29,9 @@ describe('WorkerSpawner', () => {
 
   let spawner: WorkerSpawner;
   let messageBus: DefaultMessageBus;
+  let store: OfficeDatabase;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     if (fs.existsSync(testDataDir)) {
       fs.rmSync(testDataDir, { recursive: true, force: true });
     }
@@ -37,21 +39,25 @@ describe('WorkerSpawner', () => {
 
     messageBus = new DefaultMessageBus();
 
+    store = new OfficeDatabase(':memory:');
+    await store.initializeSchema();
     spawner = new WorkerSpawner(globalConfig as any, {
+      store,
       messageBus,
       models: stubModels,
       embeddings: stubEmbedder(),
     });
   });
 
-  afterEach(() => {
+  afterEach(async () => {
+    await store.close();
     if (fs.existsSync(testDataDir)) {
       fs.rmSync(testDataDir, { recursive: true, force: true });
     }
     vi.clearAllMocks();
   });
 
-  it('should spawn a new worker and create its database', async () => {
+  it('should spawn a new worker and save it in office.db', async () => {
     const instance = await spawner.spawn('Test Worker', mockPosition as any, {
       rootDirectory: process.cwd(),
     });
@@ -61,11 +67,12 @@ describe('WorkerSpawner', () => {
     expect(instance.getConfig().position).toBe('coder');
 
     const workerId = instance.getConfig().id;
-    const dbPath = path.join(testDataDir, 'workers', workerId, 'worker.db');
-    expect(fs.existsSync(dbPath)).toBe(true);
+    expect((await store.workers.get(workerId))?.config.name).toBe(
+      'Test Worker'
+    );
   });
 
-  it('should recover workers from data directory', async () => {
+  it('should recover workers that are not terminated', async () => {
     // First spawn a worker to create files
     const instance = await spawner.spawn(
       'Worker To Recover',

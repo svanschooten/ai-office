@@ -147,7 +147,7 @@ Workers can be configured with "brAIve mode" to auto-execute within their plan, 
 
 ## ADR-004: Turso/libSQL for Per-Worker Storage
 
-**Status:** Accepted  
+**Status:** Superseded by ADR-017  
 **Date:** 2026-05-20
 
 ### Context
@@ -617,7 +617,7 @@ These decisions may be revisited in the future:
 |----------|--------------|
 | Single CEO | Multi-user requires multiple CEOs or hierarchy |
 | TypeScript | If Python ecosystem becomes unavoidable |
-| Per-worker DB | If cross-worker analytics becomes critical |
+| Single office.db | If one file becomes a write bottleneck |
 | CLI-first | When GUI becomes primary interface |
 | Local-first | When cloud collaboration is needed |
 
@@ -807,3 +807,36 @@ The user's inbox, not the CEO, is the single point of contact: PM escalations go
 **Negative:**
 - One extra agent per project, which is wasteful for very small projects. Mitigated by event-driven turns (the PM only runs when messages arrive), code-driven board mechanics, and a cheaper model through a template override.
 - One more step for scope questions. Technical questions still go directly between workers.
+
+---
+
+## ADR-017: One office.db for All State
+
+**Status:** Accepted  
+**Date:** 2026-11-20  
+**Supersedes:** ADR-004
+
+### Context
+
+Per-worker databases, a database per project for file hashes and a LanceDB
+store per project made cross-worker queries (boards, status) expensive,
+spread migrations over four schemas and lost team proposals on restart.
+
+### Decision
+
+All state lives in one libSQL database, `~/.ai-office/office.db`, in WAL
+mode. Schema changes are numbered migrations tracked with
+`PRAGMA user_version` (`src/store/migrations/`). Each table has a
+repository in `src/store/repositories/`; no SQL lives outside `src/store/`.
+Embeddings use libSQL's native `F32_BLOB` vectors in `doc_chunks`.
+
+### Consequences
+
+- One query answers questions across workers and projects.
+- A daemon restart keeps projects, proposals, workers and queues.
+- LanceDB (and its native dependency tree) is gone.
+- Existing `ceo.db` and `worker.db` files are imported once, when
+  `office.db` is created. Old vectors are not imported; the sync engine
+  re-indexes on start.
+- The markdown in each project's `.ai-office/` folder stays the readable,
+  portable layer.

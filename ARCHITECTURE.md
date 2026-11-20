@@ -292,46 +292,24 @@ CREATE TABLE events (
 - `question_answered`: User provides answer
 - `worker_terminated`: Worker instance ended
 
-#### 4.2 Per-Worker Turso Database
+#### 4.2 Office Database
 
-**Schema:**
-```sql
--- Conversations with vector search
-CREATE TABLE conversations (
-  id INTEGER PRIMARY KEY,
-  role TEXT CHECK (role IN ('system', 'user', 'assistant', 'tool')),
-  content TEXT,
-  embedding F32_BLOB(1536),  -- For semantic search
-  timestamp DATETIME DEFAULT CURRENT_TIMESTAMP
-);
+All state lives in `~/.ai-office/office.db` (libSQL, WAL mode; see
+ADR-017). The schema is defined by numbered migrations in
+`src/store/migrations/`, applied at startup and tracked with
+`PRAGMA user_version`. Each table has a repository in
+`src/store/repositories/`:
 
--- Project queue
-CREATE TABLE projects (
-  id TEXT PRIMARY KEY,
-  description TEXT,
-  status TEXT CHECK (status IN ('pending', 'executing', 'completed', 'blocked')),
-  priority INTEGER DEFAULT 0,
-  created_at DATETIME,
-  started_at DATETIME,
-  completed_at DATETIME
-);
-
--- Long-term memories (RAG)
-CREATE TABLE memories (
-  id INTEGER PRIMARY KEY,
-  content TEXT,
-  embedding F32_BLOB(1536),
-  category TEXT,  -- 'skill', 'project', 'preference', etc.
-  created_at DATETIME
-);
-
--- Worker state (for recovery)
-CREATE TABLE worker_state (
-  key TEXT PRIMARY KEY,
-  value JSON,
-  updated_at DATETIME
-);
-```
+| Table | Holds |
+|---|---|
+| `projects` | Every project field, plus the CEO's analysis |
+| `teams`, `team_slots` | Team proposals, their state and position slots |
+| `workers` | Worker config and current state |
+| `conversations` | Conversation history per worker and thread |
+| `agent_queue` | The CEO's and each worker's work queue |
+| `inbox` | The user's and each worker's inbox |
+| `questions` | Questions for the user (until ticket 023) |
+| `doc_files`, `doc_chunks` | Indexed project documents with `F32_BLOB` embeddings |
 
 #### 4.3 Workspace Sandbox
 
@@ -589,7 +567,7 @@ src/
 |-----------|-----------|--------|
 | Language | TypeScript | Type safety, Mastra compatibility |
 | Agent Framework | Mastra | Native TypeScript, Turso support, tools |
-| Database | Turso/libSQL | Per-worker isolation, vector search, embedded |
+| Database | libSQL (one office.db) | Embedded, WAL, native vector search |
 | CLI Framework | Commander.js | Industry standard, plugin-friendly |
 | Validation | Zod | Runtime type checking, great errors |
 | Message Bus | Custom Implementation | Direct addressing, position-based routing, durable inboxes |

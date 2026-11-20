@@ -74,4 +74,78 @@ describe('createOffice', () => {
     expect(inbox.map(m => m.id)).toContain('m1');
     await app.office.close();
   });
+
+  it('keeps projects, proposals, workers and queued messages across a restart', async () => {
+    const boot = () =>
+      createOffice(config, {
+        embeddings: stubEmbedder(),
+        execution: new ExecutionService({ runner: 'disabled' } as any),
+      });
+    const root = path.join(home, 'work');
+    fs.mkdirSync(root, { recursive: true });
+
+    const first = boot();
+    await first.office.initialize();
+    const now = new Date().toISOString();
+    await first.office.addProject({
+      id: 'p1',
+      name: 'Site',
+      description: 'Build a site',
+      rootDirectory: root,
+      status: 'proposed',
+      teamId: 'team-p1',
+      createdAt: now,
+      updatedAt: now,
+    });
+    const analysis = { team_composition: [{ position_id: 'coder', count: 1 }] };
+    await first.office.saveAnalysis('p1', analysis as any);
+    await first.office.saveTeam('team-p1', {
+      projectId: 'p1',
+      analysis: analysis as any,
+      status: 'awaiting_approval',
+    });
+    const db = first.office.getDatabase();
+    await db.workers.saveConfig({
+      id: 'worker-ada-1',
+      name: 'Ada',
+      position: 'coder',
+      root_directory: root,
+      backend: 'ollama',
+      model: 'llama3',
+      brave_mode: false,
+      spawned_by: 'ceo',
+      spawned_at: now,
+      status: 'active',
+    });
+    await db.enqueueMessage({
+      id: 'm1',
+      type: 'ANALYZE_PROJECT',
+      sender: 'SYSTEM',
+      payload: { projectId: 'p1' },
+      priority: 80,
+      createdAt: now,
+    });
+    await first.office.close();
+
+    const second = boot();
+    await second.office.initialize();
+    try {
+      expect(second.office.getProject('p1')).toMatchObject({
+        name: 'Site',
+        teamId: 'team-p1',
+        createdAt: now,
+      });
+      expect(second.office.getAnalysis('p1')).toEqual(analysis);
+      expect(second.office.getTeam('team-p1')?.status).toBe(
+        'awaiting_approval'
+      );
+      const store = second.office.getDatabase();
+      expect((await store.workers.listActive()).map(w => w.id)).toEqual([
+        'worker-ada-1',
+      ]);
+      expect((await store.getMessages()).map(m => m.id)).toEqual(['m1']);
+    } finally {
+      await second.office.close();
+    }
+  });
 });

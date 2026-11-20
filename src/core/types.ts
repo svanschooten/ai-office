@@ -131,7 +131,7 @@ export interface InboxItem {
   senderId: string;
   senderName: string;
   text: string;
-  projectId?: ProjectId;
+  projectId?: ProjectId | undefined;
   createdAt: string;
 }
 

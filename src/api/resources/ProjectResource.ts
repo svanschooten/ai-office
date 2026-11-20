@@ -1,5 +1,8 @@
 import { Router, Request, Response } from 'express';
-import type { ProjectService } from '../../core/services';
+import {
+  PATCHABLE_TEAM_FIELDS,
+  type ProjectService,
+} from '../../core/services';
 import { WorkspaceRoots, validateRootDirectory } from '../guards';
 
 /** What PATCH /projects/:id may change. Status etc. go through lifecycle endpoints. */
@@ -127,9 +130,34 @@ export class ProjectResource {
       res.json(this.projects.getProjectTeam(req.params.id as string));
     });
 
-    router.patch('/:id/team', (req: Request, res: Response) => {
+    router.patch('/:id/team', async (req: Request, res: Response) => {
+      const body: unknown = req.body;
+      if (typeof body !== 'object' || body === null || Array.isArray(body)) {
+        res.status(400).json({ error: 'Body must be a JSON object' });
+        return;
+      }
+      const allowed: readonly string[] = PATCHABLE_TEAM_FIELDS;
+      const fields = body as Record<string, unknown>;
+      const unknownFields = Object.keys(fields).filter(
+        k => !allowed.includes(k)
+      );
+      if (unknownFields.length > 0) {
+        res.status(400).json({
+          error: `Fields cannot be changed: ${unknownFields.join(', ')} (allowed: ${allowed.join(', ')})`,
+        });
+        return;
+      }
+      for (const key of allowed) {
+        if (
+          key in fields &&
+          (typeof fields[key] !== 'string' || fields[key] === '')
+        ) {
+          res.status(400).json({ error: `${key} must be a non-empty string` });
+          return;
+        }
+      }
       res.json(
-        this.projects.updateProjectTeam(req.params.id as string, req.body)
+        await this.projects.updateProjectTeam(req.params.id as string, fields)
       );
     });
 

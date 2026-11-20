@@ -5,7 +5,7 @@
  * and coordination of all office activities.
  */
 
-import { AIOfficeError } from '../../core/errors';
+import { AIOfficeError, ValidationError } from '../../core/errors';
 import {
   ProjectId,
   TeamId,
@@ -39,11 +39,12 @@ import type {
 } from '../../runtime/execution/service';
 import type { ModelResolver } from '../../runtime/models';
 import type { Embedder } from '../../runtime/embedding-service';
-import type {
-  HiringService,
-  InboxService,
-  ProjectService,
-  SubmitProjectParams,
+import {
+  PATCHABLE_TEAM_FIELDS,
+  type HiringService,
+  type InboxService,
+  type ProjectService,
+  type SubmitProjectParams,
 } from '../../core/services';
 import { NameAllocator } from '../../core/names';
 import { renderTemplate } from '../../core/template-renderer';
@@ -74,8 +75,6 @@ export interface CEODeps {
   embeddings: Embedder;
   /** The file new worker names are drawn from. */
   namesFile: string;
-  /** Where worker folders go; defaults to the configured data directory. */
-  dataDir?: string | undefined;
   /** Sandbox for execution tools; created from the config when omitted. */
   execution?: ExecutionService | undefined;
 }
@@ -120,7 +119,7 @@ export class CEOWorker
       models: deps.models,
       embeddings: deps.embeddings,
       execution: deps.execution,
-      dataDir: deps.dataDir,
+      store: deps.office.getDatabase(),
     });
     this.projectManager = new ProjectManager(
       deps.office,
@@ -518,7 +517,7 @@ export class CEOWorker
       throw new AIOfficeError('CEO agent is not running');
     }
 
-    const pendingTeam = this.office.getPendingTeams().get(teamId);
+    const pendingTeam = this.office.getTeam(teamId);
     if (!pendingTeam) {
       throw new AIOfficeError(`Team proposal not found: ${teamId}`);
     }
@@ -535,6 +534,7 @@ export class CEOWorker
     });
 
     pendingTeam.status = 'forming';
+    await this.office.saveTeam(teamId, pendingTeam);
     this.managedTeams.add(teamId);
 
     const project = this.office.getProject(pendingTeam.projectId);
@@ -602,6 +602,7 @@ export class CEOWorker
       }
 
       pendingTeam.status = 'planning';
+      await this.office.saveTeam(teamId, pendingTeam);
       Logger.info('Team assembly complete', { teamId });
 
       const workers = Array.from(
@@ -676,7 +677,7 @@ export class CEOWorker
       throw new AIOfficeError('CEO agent is not running');
     }
 
-    const pendingTeam = this.office.getPendingTeams().get(teamId);
+    const pendingTeam = this.office.getTeam(teamId);
     if (!pendingTeam) {
       throw new AIOfficeError(`Team proposal not found: ${teamId}`);
     }
@@ -693,9 +694,10 @@ export class CEOWorker
     if (project) {
       project.status = 'failed';
       project.updatedAt = new Date().toISOString();
+      await this.office.saveProject(project.id);
     }
 
-    this.office.getPendingTeams().delete(teamId);
+    await this.office.deleteTeam(teamId);
     if (this.currentProjectId === pendingTeam.projectId) {
       this.currentProjectId = null;
     }
@@ -743,14 +745,8 @@ export class CEOWorker
    */
   public async deleteProject(id: ProjectId): Promise<void> {
     this.messageBus.unregister(`project:${id}` as Address, this.messageHandler);
+    // Also removes the project's analysis and team proposals
     await this.office.deleteProject(id);
-    this.office.getPendingAnalyses().delete(id);
-    // Also clean up pending teams if they exist
-    for (const [teamId, team] of this.office.getPendingTeams().entries()) {
-      if (team.projectId === id) {
-        this.office.getPendingTeams().delete(teamId);
-      }
-    }
   }
 
   /**
@@ -834,21 +830,32 @@ export class CEOWorker
     if (!project?.teamId) {
       return undefined;
     }
-    return this.office.getPendingTeams().get(project.teamId);
+    return this.office.getTeam(project.teamId);
   }
 
   /**
-   * Update the team for a project
+   * Update the team for a project. Only the fields in
+   * `PATCHABLE_TEAM_FIELDS` can change; anything else is rejected.
    */
-  public updateProjectTeam(
+  public async updateProjectTeam(
     projectId: ProjectId,
     update: Record<string, unknown>
   ) {
+    const project = this.office.getProject(projectId);
     const team = this.getProjectTeam(projectId);
-    if (!team) {
+    if (!team || !project?.teamId) {
       throw new AIOfficeError(`Team for project ${projectId} not found`);
     }
-    Object.assign(team, update);
+    for (const [field, value] of Object.entries(update)) {
+      if (!(PATCHABLE_TEAM_FIELDS as readonly string[]).includes(field)) {
+        throw new ValidationError(field, 'cannot be changed');
+      }
+      if (typeof value !== 'string' || value === '') {
+        throw new ValidationError(field, 'must be a non-empty string');
+      }
+    }
+    if (typeof update.status === 'string') team.status = update.status;
+    await this.office.saveTeam(project.teamId, team);
     return team;
   }
 
@@ -908,9 +915,7 @@ export class CEOWorker
     }
 
     // 2. CEO ambiguities
-    for (const [projectId, analysis] of this.office
-      .getPendingAnalyses()
-      .entries()) {
+    for (const [projectId, analysis] of this.office.listAnalyses()) {
       if (analysis.ambiguities && analysis.ambiguities.length > 0) {
         const id = `q-ceo-${projectId}`;
         questionsMap.set(id, {
@@ -925,7 +930,7 @@ export class CEOWorker
     }
 
     // 3. Team proposals awaiting approval
-    for (const [teamId, teamInfo] of this.office.getPendingTeams().entries()) {
+    for (const [teamId, teamInfo] of this.office.listTeams()) {
       if (teamInfo.status === 'awaiting_approval') {
         const id = `q-approval-${teamId}`;
         questionsMap.set(id, {

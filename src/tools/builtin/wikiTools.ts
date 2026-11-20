@@ -1,11 +1,15 @@
 import { createTool } from '@mastra/core/tools';
 import { z } from 'zod';
-import { VectorStore } from '../../store/vector-store';
 import type { Embedder } from '../../runtime/embedding-service';
+import type { DocRepository } from '../../store/repositories/docs';
+
+/** Search over indexed project documents. */
+export type DocSearch = Pick<DocRepository, 'search'>;
 
 export function createSearchWikiTool(
   projectRoot: string,
-  embeddings: Embedder
+  embeddings: Embedder,
+  docs: DocSearch
 ) {
   return createTool({
     id: 'search_wiki',
@@ -20,14 +24,14 @@ export function createSearchWikiTool(
         .describe('Maximum number of results to return'),
     }),
     execute: async ({ query, limit }) => {
-      const vectorStore = new VectorStore(projectRoot);
       const vector = await embeddings.embed(query);
-      const results = await vectorStore.search(vector, limit);
+      const results = await docs.search(projectRoot, vector, limit);
 
       return results.map(r => ({
         text: r.text,
-        path: r.metadata.path,
-        relevance: 1, // LanceDB returns distance, but we'll simplify for now
+        path: r.path,
+        // Cosine distance is 0..2; report 1 for identical, 0 for unrelated
+        relevance: Math.max(0, 1 - r.distance),
       }));
     },
   });

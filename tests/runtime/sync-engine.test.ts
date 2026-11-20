@@ -7,8 +7,7 @@ import { tmpdir } from 'os';
 describe('SyncEngine', () => {
   let projectRoot: string;
   let engine: SyncEngine;
-  let mockDb: any;
-  let mockVectorStore: any;
+  let mockIndex: any;
   let mockEmbeddingService: any;
 
   beforeEach(() => {
@@ -16,31 +15,18 @@ describe('SyncEngine', () => {
     fs.mkdirSync(projectRoot, { recursive: true });
     fs.mkdirSync(path.join(projectRoot, '.ai-office'), { recursive: true });
 
-    mockDb = {
-      initializeSchema: vi.fn().mockResolvedValue(undefined),
-      getStoredHash: vi.fn().mockResolvedValue(null),
-      updateHash: vi.fn().mockResolvedValue(undefined),
-      removeHash: vi.fn().mockResolvedValue(undefined),
-      getAllStoredFiles: vi.fn().mockResolvedValue([]),
-      close: vi.fn().mockResolvedValue(undefined),
-    };
-
-    mockVectorStore = {
-      upsert: vi.fn().mockResolvedValue(undefined),
-      delete: vi.fn().mockResolvedValue(undefined),
-      close: vi.fn().mockResolvedValue(undefined),
+    mockIndex = {
+      getHash: vi.fn().mockResolvedValue(undefined),
+      listPaths: vi.fn().mockResolvedValue([]),
+      put: vi.fn().mockResolvedValue(undefined),
+      remove: vi.fn().mockResolvedValue(undefined),
     };
 
     mockEmbeddingService = {
       embed: vi.fn().mockResolvedValue([0.1, 0.2, 0.3]),
     };
 
-    engine = new SyncEngine(
-      projectRoot,
-      mockDb,
-      mockVectorStore,
-      mockEmbeddingService
-    );
+    engine = new SyncEngine(projectRoot, mockIndex, mockEmbeddingService);
   });
 
   afterEach(async () => {
@@ -58,14 +44,15 @@ describe('SyncEngine', () => {
       '# Test Content',
       undefined
     );
-    expect(mockVectorStore.upsert).toHaveBeenCalled();
-    expect(mockDb.updateHash).toHaveBeenCalledWith(
+    expect(mockIndex.put).toHaveBeenCalledWith(
+      projectRoot,
       testFile,
-      expect.any(String)
+      expect.any(String),
+      [{ text: '# Test Content', embedding: [0.1, 0.2, 0.3] }]
     );
   });
 
-  it('should wait for the cold boot before closing stores on stop', async () => {
+  it('should finish the in-flight file and skip the rest on stop', async () => {
     fs.writeFileSync(path.join(projectRoot, '.ai-office', 'a.md'), '# A');
     fs.writeFileSync(path.join(projectRoot, '.ai-office', 'b.md'), '# B');
 
@@ -77,23 +64,20 @@ describe('SyncEngine', () => {
           releaseEmbed = () => resolve([0.1, 0.2, 0.3]);
         })
     );
-    mockVectorStore.upsert.mockImplementation(async () => {
-      calls.push('upsert');
-    });
-    mockVectorStore.close.mockImplementation(async () => {
-      calls.push('close');
+    mockIndex.put.mockImplementation(async () => {
+      calls.push('put');
     });
 
     const starting = engine.start();
     await vi.waitFor(() =>
       expect(mockEmbeddingService.embed).toHaveBeenCalled()
     );
-    const stopping = engine.stop();
+    const stopping = engine.stop().then(() => calls.push('stopped'));
     releaseEmbed();
     await Promise.all([starting, stopping]);
 
-    // The in-flight file finished before close; the second file was skipped
-    expect(calls).toEqual(['upsert', 'close']);
+    // The in-flight file finished before stop returned; the second was skipped
+    expect(calls).toEqual(['put', 'stopped']);
     expect(mockEmbeddingService.embed).toHaveBeenCalledTimes(1);
     expect((engine as any).watcher).toBeNull();
   });
@@ -106,22 +90,22 @@ describe('SyncEngine', () => {
     const crypto = require('crypto');
     const hash = crypto.createHash('sha256').update(content).digest('hex');
 
-    mockDb.getStoredHash.mockResolvedValue(hash);
+    mockIndex.getHash.mockResolvedValue(hash);
 
     await engine.start();
 
     expect(mockEmbeddingService.embed).not.toHaveBeenCalled();
-    expect(mockVectorStore.upsert).not.toHaveBeenCalled();
+    expect(mockIndex.put).not.toHaveBeenCalled();
   });
 
   it('should remove missing files from index during cold boot', async () => {
     const testFile = path.join(projectRoot, '.ai-office', 'missing.md');
-    mockDb.getAllStoredFiles.mockResolvedValue([testFile]);
+    mockIndex.listPaths.mockResolvedValue([testFile]);
 
     await engine.start();
 
-    expect(mockVectorStore.delete).toHaveBeenCalledWith(testFile);
-    expect(mockDb.removeHash).toHaveBeenCalledWith(testFile);
+    expect(mockIndex.listPaths).toHaveBeenCalledWith(projectRoot);
+    expect(mockIndex.remove).toHaveBeenCalledWith(projectRoot, testFile);
   });
 
   it('should index files when they change (debounced)', async () => {

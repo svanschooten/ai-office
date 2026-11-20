@@ -1,0 +1,79 @@
+import type { AgentMessage, WorkerState } from '../core/types';
+import type { InboxMessage, MessageStatus } from '../core/message-bus';
+import type { OfficeDatabase } from './office-database';
+import type { WorkerConfig, WorkerRecord } from './repositories/workers';
+
+/**
+ * One worker's view of the office store: its state, conversation, queue and
+ * inbox. All rows live in office.db, keyed by the worker id.
+ */
+export class WorkerStore {
+  constructor(
+    private readonly store: OfficeDatabase,
+    readonly workerId: string
+  ) {}
+
+  /** The schema is migrated by the office; nothing to do per worker. */
+  async initializeSchema(): Promise<void> {
+    await this.store.initializeSchema();
+  }
+
+  /** The office owns the connection; nothing to close per worker. */
+  async close(): Promise<void> {}
+
+  async updateState(
+    id: string,
+    state: Partial<Omit<WorkerState, 'id' | 'updatedAt'>>,
+    config?: WorkerConfig
+  ): Promise<void> {
+    if (config !== undefined) {
+      await this.store.workers.saveConfig(config, state.status);
+    }
+    await this.store.workers.updateState(id, state);
+  }
+
+  getState(id: string): Promise<WorkerRecord | undefined> {
+    return this.store.workers.get(id);
+  }
+
+  addConversationMessage(
+    role: string,
+    content: string,
+    metadata?: unknown
+  ): Promise<void> {
+    return this.store.conversations.append(
+      this.workerId,
+      role,
+      content,
+      metadata
+    );
+  }
+
+  async getConversationHistory() {
+    return this.store.conversations.list(this.workerId);
+  }
+
+  enqueueMessage(message: AgentMessage): Promise<void> {
+    return this.store.queue.enqueue(this.workerId, message);
+  }
+
+  getMessages(): Promise<AgentMessage[]> {
+    return this.store.queue.list(this.workerId);
+  }
+
+  dequeueMessage(id: string): Promise<void> {
+    return this.store.queue.remove(this.workerId, id);
+  }
+
+  addToInbox(message: InboxMessage): Promise<void> {
+    return this.store.inbox.add(this.workerId, message);
+  }
+
+  getInbox(): Promise<InboxMessage[]> {
+    return this.store.inbox.list(this.workerId);
+  }
+
+  updateInboxMessageStatus(id: string, status: MessageStatus): Promise<void> {
+    return this.store.inbox.setStatus(this.workerId, id, status);
+  }
+}

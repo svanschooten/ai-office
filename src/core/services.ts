@@ -10,6 +10,9 @@ export interface SubmitProjectParams {
   rootDirectory: string;
 }
 
+/** The team fields `updateProjectTeam` may change. */
+export const PATCHABLE_TEAM_FIELDS = ['status'] as const;
+
 export interface ProjectService {
   submitProject(
     params: SubmitProjectParams
@@ -23,7 +26,10 @@ export interface ProjectService {
   reEvaluateProject(id: ProjectId, description?: string): Promise<void>;
   approveProjectPlan(id: ProjectId): Promise<void>;
   getProjectTeam(id: ProjectId): unknown;
-  updateProjectTeam(id: ProjectId, update: Record<string, unknown>): unknown;
+  updateProjectTeam(
+    id: ProjectId,
+    update: Record<string, unknown>
+  ): Promise<unknown>;
 }
 
 export interface InboxService {
