@@ -7,20 +7,20 @@ import {
   CEOPositionSchema,
   GlobalConfigSchema,
   ServerConfigSchema,
-} from '../data/config/schemas';
+} from './schemas';
 import {
   loadBackendsConfig,
   loadCEOConfig,
   loadGlobalConfig,
-} from '../data/config/loader';
+} from './loader';
 import {
   getAIOfficeHome,
   getConfigDir,
   getLogsDir,
   getPositionsDir,
   resolvePath,
-} from '../shared/paths';
-import { ConfigurationError } from '../shared/errors';
+} from '../core/paths';
+import { ConfigurationError } from '../core/errors';
 import { BackendsStore } from './backends';
 import { ensureHome } from './defaults';
 import { loadPositions, PositionCatalog } from './positions';

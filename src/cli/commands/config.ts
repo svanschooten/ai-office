@@ -1,7 +1,7 @@
 import { Command } from 'commander';
 import chalk from 'chalk';
-import { DaemonClient } from '../../daemon/client';
-import type { ExecutionStatus } from '../../execution/service';
+import { DaemonClient } from '../../api/client';
+import type { ExecutionStatus } from '../../runtime/execution/service';
 
 /**
  * Doctor output for the execution sandbox.

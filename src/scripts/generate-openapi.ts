@@ -1,7 +1,7 @@
 import swaggerJsdoc from 'swagger-jsdoc';
 import * as fs from 'fs';
 import * as path from 'path';
-import { Logger } from '../shared/logger';
+import { Logger } from '../core/logger';
 
 const options: swaggerJsdoc.Options = {
   definition: {
@@ -20,8 +20,8 @@ const options: swaggerJsdoc.Options = {
     ],
   },
   apis: [
-    path.join(__dirname, '../daemon/resources/*.ts'),
-    path.join(__dirname, '../daemon/http-server.ts'),
+    path.join(__dirname, '../api/resources/*.ts'),
+    path.join(__dirname, '../api/http-server.ts'),
   ],
 };
 

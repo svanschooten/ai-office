@@ -3,9 +3,9 @@ import chalk from 'chalk';
 import * as path from 'path';
 import * as fs from 'fs';
 import { spawn } from 'child_process';
-import { DaemonClient } from '../../daemon/client';
+import { DaemonClient } from '../../api/client';
 import { getProjectIdFromCwd } from '../utils';
-import { getLogsDir } from '../../shared/paths';
+import { getLogsDir } from '../../core/paths';
 import { packageRoot } from '../../config/defaults';
 
 async function startDaemon() {
@@ -20,7 +20,7 @@ async function startDaemon() {
   const err = fs.openSync(logPath, 'a');
 
   // The built daemon entry point, also when the CLI runs from src/ with tsx
-  const daemonPath = path.join(packageRoot(), 'dist', 'daemon', 'server.js');
+  const daemonPath = path.join(packageRoot(), 'dist', 'server.js');
 
   const subprocess = spawn('node', [daemonPath], {
     detached: true,

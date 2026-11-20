@@ -1,26 +1,26 @@
 import { createTool } from '@mastra/core/tools';
-import { TOOL_CATALOG, ToolId } from './catalog';
+import { TOOL_CATALOG, ToolId } from '../core/tool-catalog';
 import { ToolSettings } from './validation';
-import { FsPolicy } from './fs-guard';
+import { FsPolicy } from '../core/fs-guard';
 import { WebPolicy } from './web-guard';
 import {
   createListFilesTool,
   createProjectDocTool,
   createReadFileTool,
   createWriteFileTool,
-} from '../worker/tools/fileTools';
-import { createSearchWikiTool } from '../worker/tools/wikiTools';
+} from './builtin/fileTools';
+import { createSearchWikiTool } from './builtin/wikiTools';
 import {
   createWebBrowseTool,
   createWebSearchTool,
-} from '../worker/tools/webTools';
+} from './builtin/webTools';
 import {
   ExecutionToolOptions,
   createExecuteCodeTool,
-} from '../worker/tools/codeTools';
-import { createExecuteCommandTool } from '../worker/tools/shellTools';
+} from './builtin/codeTools';
+import { createExecuteCommandTool } from './builtin/shellTools';
 
-import type { Embedder } from '../shared/embedding-service';
+import type { Embedder } from '../runtime/embedding-service';
 
 export type WorkerTool = ReturnType<typeof createTool>;
 

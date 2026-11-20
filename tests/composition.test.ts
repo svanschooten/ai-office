@@ -5,8 +5,8 @@ import * as path from 'path';
 import type { AddressInfo } from 'net';
 import { loadOfficeConfig, OfficeConfig } from '../src/config';
 import { createOffice } from '../src/composition';
-import { OfficeDatabase } from '../src/data/database/office';
-import { ExecutionService } from '../src/execution/service';
+import { OfficeDatabase } from '../src/store/office-database';
+import { ExecutionService } from '../src/runtime/execution/service';
 import { stubEmbedder } from './helpers/office';
 
 describe('createOffice', () => {

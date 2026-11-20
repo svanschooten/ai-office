@@ -4,9 +4,9 @@
  */
 
 import * as path from 'path';
-import { ALWAYS_GRANTED_TOOL_IDS, ToolId, isToolId } from './catalog';
-import type { Language } from '../worker/tools/codeTools';
-import { loadCEOConfig, loadPositionConfig } from '../data/config/loader';
+import { ALWAYS_GRANTED_TOOL_IDS, ToolId, isToolId } from '../core/tool-catalog';
+import type { Language } from './builtin/codeTools';
+import { loadCEOConfig, loadPositionConfig } from '../config/loader';
 
 /** Per-tool settings from the position's `tools` block. */
 export interface ToolSettings {

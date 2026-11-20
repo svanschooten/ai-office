@@ -1,6 +1,6 @@
 import { Command } from 'commander';
 import chalk from 'chalk';
-import { DaemonClient } from '../../daemon/client';
+import { DaemonClient } from '../../api/client';
 import { getProjectRoot, getProjectIdFromCwd } from '../utils';
 
 export function registerProjectCommands(

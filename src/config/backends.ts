@@ -1,8 +1,8 @@
 import { z } from 'zod';
-import { BackendSchema, BackendsConfigSchema } from '../data/config/schemas';
-import { saveBackendsConfig } from '../data/config/loader';
-import { redactBackend } from '../data/config/secrets';
-import { AIOfficeError } from '../shared/errors';
+import { BackendSchema, BackendsConfigSchema } from './schemas';
+import { saveBackendsConfig } from './loader';
+import { redactBackend } from './secrets';
+import { AIOfficeError } from '../core/errors';
 
 export type BackendConfig = z.infer<typeof BackendSchema>;
 export type BackendsConfig = z.infer<typeof BackendsConfigSchema>;

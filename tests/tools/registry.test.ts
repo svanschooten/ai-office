@@ -1,10 +1,10 @@
 import { describe, it, expect, vi } from 'vitest';
-import { PositionSchema } from '../../src/data/config/schemas';
+import { PositionSchema } from '../../src/config/schemas';
 import {
   ALWAYS_GRANTED_TOOL_IDS,
   TOOL_CATALOG,
   TOOL_IDS,
-} from '../../src/tools/catalog';
+} from '../../src/core/tool-catalog';
 import {
   TOOL_FACTORIES,
   ToolContext,

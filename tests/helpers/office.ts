@@ -1,16 +1,16 @@
 import * as path from 'path';
 import { vi } from 'vitest';
-import { Office } from '../../src/orchestration/office';
-import { OfficeDatabase } from '../../src/data/database/office';
-import { DefaultMessageBus, MessageBus } from '../../src/shared/message-bus';
-import type { Embedder } from '../../src/shared/embedding-service';
-import type { ModelResolver } from '../../src/shared/agent-utils';
-import { CEOWorker, CEODeps } from '../../src/orchestration/ceo/agent';
+import { Office } from '../../src/agents/office';
+import { OfficeDatabase } from '../../src/store/office-database';
+import { DefaultMessageBus, MessageBus } from '../../src/core/message-bus';
+import type { Embedder } from '../../src/runtime/embedding-service';
+import type { ModelResolver } from '../../src/runtime/models';
+import { CEOWorker, CEODeps } from '../../src/agents/ceo/agent';
 import {
   StaticPositionCatalog,
   PositionConfig,
 } from '../../src/config/positions';
-import type { WorkerDeps } from '../../src/worker/instance';
+import type { WorkerDeps } from '../../src/agents/worker/instance';
 
 /** Embeddings that are all zeros. */
 export function stubEmbedder(): Embedder {

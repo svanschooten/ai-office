@@ -1,0 +1,65 @@
+import { describe, it, expect, afterAll } from 'vitest';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import { findProtectedPaths } from '../../../src/runtime/execution/protected-paths';
+import { tempDir } from './helpers';
+
+describe('findProtectedPaths', () => {
+  const workspace = tempDir('protected');
+  const touch = (rel: string) => {
+    const file = path.join(workspace, rel);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, 'x');
+  };
+  touch('.git/hooks/pre-commit');
+  touch('.env');
+  touch('.env.local');
+  touch('packages/api/.env');
+  touch('.ai-office/worker-1.db');
+  touch('.ai-office/worker-1.db-wal');
+  touch('.ai-office/project.md');
+  touch('.ai-office/wiki/page.md');
+  touch('node_modules/pkg/.env');
+  touch('secrets/key.pem');
+  touch('src/index.ts');
+  fs.symlinkSync(
+    path.join(workspace, 'src'),
+    path.join(workspace, '.env.link')
+  );
+
+  afterAll(() => fs.rmSync(workspace, { recursive: true, force: true }));
+
+  const byPath = (patterns?: string[]) =>
+    Object.fromEntries(
+      findProtectedPaths(workspace, patterns).map(p => [
+        p.rel,
+        `${p.mode}${p.isDirectory ? '/' : ''}`,
+      ])
+    );
+
+  it('keeps git and the project doc read-only and hides secrets and databases', () => {
+    expect(byPath()).toEqual({
+      '.git': 'readonly/',
+      '.env': 'hidden',
+      '.env.local': 'hidden',
+      'packages/api/.env': 'hidden',
+      '.ai-office/worker-1.db': 'hidden',
+      '.ai-office/worker-1.db-wal': 'hidden',
+      '.ai-office/project.md': 'readonly',
+    });
+  });
+
+  it("hides the position's own forbidden paths", () => {
+    expect(byPath(['secrets/'])).toMatchObject({ secrets: 'hidden/' });
+  });
+
+  it('refuses names that would break the mount syntax', () => {
+    const odd = tempDir('protected-odd');
+    try {
+      fs.writeFileSync(path.join(odd, '.env.a,b'), 'x');
+      expect(() => findProtectedPaths(odd)).toThrow(/unsupported characters/);
+    } finally {
+      fs.rmSync(odd, { recursive: true, force: true });
+    }
+  });
+});

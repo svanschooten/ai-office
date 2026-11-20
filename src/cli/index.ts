@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { Command } from 'commander';
 import chalk from 'chalk';
-import { DaemonClient, clientOptionsFromEnv } from '../daemon/client';
+import { DaemonClient, clientOptionsFromEnv } from '../api/client';
 import { registerProjectCommands } from './commands/project';
 import { registerWorkerCommands } from './commands/worker';
 import { registerTeamCommands } from './commands/team';

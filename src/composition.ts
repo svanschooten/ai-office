@@ -4,16 +4,16 @@
  * globally.
  */
 import type { OfficeConfig } from './config';
-import { OfficeDatabase } from './data/database/office';
-import { DefaultMessageBus, MessageBus } from './shared/message-bus';
-import { EmbeddingService, Embedder } from './shared/embedding-service';
-import { createModelResolver } from './shared/agent-utils';
-import { Logger } from './shared/logger';
-import { Office } from './orchestration/office';
-import { CEOWorker } from './orchestration/ceo/agent';
-import type { ExecutionService } from './execution/service';
-import { HttpServer } from './daemon/http-server';
-import type { DaemonInterface } from './daemon/types';
+import { OfficeDatabase } from './store/office-database';
+import { DefaultMessageBus, MessageBus } from './core/message-bus';
+import { EmbeddingService, Embedder } from './runtime/embedding-service';
+import { createModelResolver } from './runtime/models';
+import { Logger } from './core/logger';
+import { Office } from './agents/office';
+import { CEOWorker } from './agents/ceo/agent';
+import type { ExecutionService } from './runtime/execution/service';
+import { HttpServer } from './api/http-server';
+import type { DaemonInterface } from './api/types';
 
 export interface CreateOfficeOptions {
   /** Called by `POST /office/stop`; defaults to the returned `stop`. */

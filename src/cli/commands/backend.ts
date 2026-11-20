@@ -1,6 +1,6 @@
 import { Command } from 'commander';
 import chalk from 'chalk';
-import { DaemonClient } from '../../daemon/client';
+import { DaemonClient } from '../../api/client';
 
 export function registerBackendCommands(
   program: Command,

@@ -1,11 +1,11 @@
 import { Command } from 'commander';
 import chalk from 'chalk';
 import * as path from 'path';
-import { ModelService } from '../../orchestration/backends/service';
-import { loadBackendsConfig } from '../../data/config/loader';
-import { getConfigDir } from '../../shared/paths';
-import { Logger } from '../../shared/logger';
-import { ModelInfo } from '../../shared/types';
+import { ModelService } from '../../runtime/backends/service';
+import { loadBackendsConfig } from '../../config/loader';
+import { getConfigDir } from '../../core/paths';
+import { Logger } from '../../core/logger';
+import { ModelInfo } from '../../core/types';
 
 function printFormatted(models: ModelInfo[]) {
   models.forEach(model => {

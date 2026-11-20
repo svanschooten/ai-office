@@ -1,6 +1,6 @@
 import { Command } from 'commander';
 import chalk from 'chalk';
-import { DaemonClient } from '../../daemon/client';
+import { DaemonClient } from '../../api/client';
 
 export function registerWorkerCommands(program: Command, client: DaemonClient) {
   const worker = program.command('worker').description('Manage workers');

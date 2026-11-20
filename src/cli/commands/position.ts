@@ -3,7 +3,7 @@ import chalk from 'chalk';
 import * as fs from 'fs';
 import * as path from 'path';
 import { validatePositionFiles } from '../../tools/validation';
-import { getPositionsDir } from '../../shared/paths';
+import { getPositionsDir } from '../../core/paths';
 
 /** YAML files to validate: the given paths (files or folders) or the positions folder. */
 function collectPositionFiles(paths: string[]): string[] {

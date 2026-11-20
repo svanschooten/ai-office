@@ -1,10 +1,10 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { z } from 'zod';
-import { PositionSchema } from '../data/config/schemas';
-import { loadPositionConfig } from '../data/config/loader';
-import { NotFoundError } from '../shared/errors';
-import { Logger } from '../shared/logger';
+import { PositionSchema } from './schemas';
+import { loadPositionConfig } from './loader';
+import { NotFoundError } from '../core/errors';
+import { Logger } from '../core/logger';
 
 export type PositionConfig = z.infer<typeof PositionSchema>;
 
