@@ -887,6 +887,12 @@ export class CEOWorker
       }
     }
     if (typeof update.status === 'string') team.status = update.status;
+    await this.events.emit({
+      type: 'team.updated',
+      actor: 'user',
+      projectId,
+      data: { teamId: project.teamId, fields: Object.keys(update).sort() },
+    });
     await this.office.saveTeam(project.teamId, team);
     return team;
   }

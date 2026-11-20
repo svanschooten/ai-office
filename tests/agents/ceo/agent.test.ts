@@ -714,6 +714,7 @@ describe('CEOWorker', () => {
         createdAt: new Date().toISOString(),
       } as any);
       await agent.approveProjectPlan(projectId);
+      await agent.updateProjectTeam(projectId, { status: 'executing' });
       await agent.stop();
 
       const log = await database.events.list();
@@ -733,6 +734,8 @@ describe('CEOWorker', () => {
         'project.status_changed',
         'project.plan_approved',
         'project.status_changed',
+        'team.updated',
+        'team.status_changed',
       ];
       // Every expected event appears, in this order
       let at = 0;
@@ -753,6 +756,10 @@ describe('CEOWorker', () => {
       expect(log.filter(e => e.type === 'project.created')[0]?.projectId).toBe(
         projectId
       );
+      expect(log.find(e => e.type === 'team.updated')?.data).toEqual({
+        teamId: `team-${projectId}`,
+        fields: ['status'],
+      });
       expect(log.map(e => e.seq)).toEqual(log.map((_, i) => i + 1));
       expect(await database.events.verify()).toMatchObject({ ok: true });
     });
