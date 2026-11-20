@@ -68,6 +68,8 @@
   },
   "files": [
     "dist/",
+    "config/",
+    "positions/",
     "README.md",
     "LICENSE"
   ],
