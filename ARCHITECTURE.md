@@ -546,101 +546,42 @@ Orchestrator crashes mid-execution
 
 ## Module Structure
 
+The source is split into layers. A layer only imports from the layers listed
+before it; the ESLint `no-restricted-imports` rule in `eslint.config.mjs`
+enforces this.
+
 ```
 src/
-├── cli/                          # CLI Layer
-│   ├── commands/                 # Command implementations
-│   │   ├── project.ts
-│   │   ├── worker.ts
-│   │   ├── team.ts
-│   │   ├── daemon.ts
-│   │   ├── inbox.ts
-│   │   ├── backend.ts
-│   │   ├── models.ts
-│   │   └── config.ts
-│   ├── display/                  # Output formatting
-│   │   ├── status-table.ts
-│   │   ├── event-stream.ts
-│   │   └── colors.ts
-│   └── index.ts                  # Entry point
-│
-├── daemon/                       # Daemon Layer
-│   ├── resources/                # Resource-based HTTP routes (Express)
-│   │   ├── OfficeResource.ts     # /office/*
-│   │   ├── CeoResource.ts        # /ceo/*
-│   │   ├── ProjectResource.ts     # /projects/*
-│   │   ├── InboxResource.ts       # /inbox/*
-│   │   ├── TeamResource.ts        # /teams/*
-│   │   └── WorkerResource.ts      # /workers/*
-│   ├── http-server.ts            # Express server setup
-│   ├── daemon.ts                 # Main daemon logic
-│   ├── client.ts                 # HTTP client for CLI
-│   └── server.ts                 # Daemon entry point
-│
-├── orchestration/                # Orchestration Layer
-│   ├── ceo/                      # CEO Agent
-│   │   ├── agent.ts              # Mastra agent setup
-│   │   ├── project-analyzer.ts
-│   │   ├── team-manager.ts
-│   │   ├── plan-validator.ts
-│   │   ├── worker-spawner.ts
-│   │   └── communication-hub.ts
-│   ├── team/
-│   │   ├── registry.ts
-│   │   ├── lifecycle.ts
-│   │   └── plan.ts
-│   └── approval/
-│       ├── coordinator.ts
-│       └── store.ts
-│
-├── worker/                       # Worker Layer
-│   ├── instance.ts               # Worker class
-│   ├── state-machine.ts
-│   ├── spawner.ts
-│   ├── terminator.ts
-│   └── tools/                    # Tool implementations
-│       ├── file-operations.ts
-│       ├── code-execution.ts
-│       ├── web-tools.ts
-│       ├── media-generation.ts
-│       ├── ask-user.ts
-│       └── ask-worker.ts
-│
-├── data/                         # Data Layer
-│   ├── config/
-│   │   ├── loader.ts             # YAML loading & validation
-│   │   ├── schemas.ts            # Zod schemas
-│   │   └── defaults.ts
-│   ├── event-log/
-│   │   ├── logger.ts
-│   │   ├── reader.ts
-│   │   └── git-store.ts          # OR sqlite-store.ts
-│   ├── database/
-│   │   ├── connection.ts         # Turso/libSQL client
-│   │   ├── migrations.ts
-│   │   └── queries.ts
-│   └── workspace/
-│       ├── sandbox.ts
-│       └── manager.ts
-│
-├── backend/                      # External Services
-│   ├── registry.ts
-│   ├── factory.ts
-│   ├── types.ts
-│   └── providers/
-│       ├── ollama.ts
-│       ├── openai.ts
-│       ├── anthropic.ts
-│       └── openai-compatible.ts
-│
-├── shared/                       # Shared utilities
-│   ├── types.ts                  # TypeScript interfaces
-│   ├── errors.ts
-│   ├── names.ts                  # Name allocator
-│   └── message-bus.ts            # Message Bus implementation
-│
-└── index.ts                      # Public API exports
+├── core/        # Types, errors, logger, paths, message bus, service interfaces,
+│                # tool catalog and the file-system guard. Imports nothing.
+├── config/      # Zod schemas, YAML loading, OfficeConfig, BackendsStore,
+│                # PositionCatalog and the bundled-defaults locator.
+├── store/       # Office, worker and project databases, vector store.
+├── runtime/     # Execution sandbox, model resolver, backend discovery,
+│                # embeddings, message queue, project sync engine.
+├── tools/       # Tool registry, validation, web guard and the built-in tools.
+├── agents/      # BaseAgent, CEO (incl. project manager and planning),
+│                # workers and the Office state holder.
+├── api/         # Express server, guards, resources and the HTTP client.
+├── cli/         # Commander CLI.
+├── composition.ts  # createOffice(config): builds everything, returns { start, stop }
+├── daemon.ts       # Daemon process: PID file and signals around createOffice
+└── server.ts       # Daemon entry point: loadOfficeConfig() → new Daemon().start()
 ```
+
+`tools/` sits before `agents/` because agents build their tools.
+
+### Configuration and composition
+
+- `loadOfficeConfig()` resolves one home folder (`AI_OFFICE_HOME`, default
+  `~/.ai-office`), copies the bundled `config/` and `positions/` there on first
+  run, then reads `config.yaml`, `backends.yaml`, `ceo.yaml` and the position
+  templates once. Runtime code never reads the repository's `config/`.
+- `createOffice(config)` creates the stores, message bus, model resolver,
+  embeddings, Office, CEO and API server, and passes each its dependencies.
+  There are no singletons: tests build their own instances.
+- The API depends on the `ProjectService`, `InboxService` and `HiringService`
+  interfaces in `core/services.ts`, not on the CEO class.
 
 ## Technology Stack
 
