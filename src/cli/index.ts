@@ -11,6 +11,7 @@ import { registerDaemonCommands } from './commands/daemon';
 import { registerConfigCommands } from './commands/config';
 import { registerModelCommands } from './commands/models';
 import { registerPositionCommands } from './commands/position';
+import { registerEventCommands } from './commands/events';
 import packageInfo from '../../package.json';
 
 async function main() {
@@ -32,6 +33,7 @@ async function main() {
   registerConfigCommands(program, client);
   registerModelCommands(program);
   registerPositionCommands(program);
+  registerEventCommands(program);
 
   // Global welcome
   program
