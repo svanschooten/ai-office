@@ -5,7 +5,7 @@
  * and coordination of all office activities.
  */
 
-import { AIOfficeError } from '../../core/errors';
+import { AIOfficeError, ValidationError } from '../../core/errors';
 import {
   ProjectId,
   TeamId,
@@ -39,11 +39,12 @@ import type {
 } from '../../runtime/execution/service';
 import type { ModelResolver } from '../../runtime/models';
 import type { Embedder } from '../../runtime/embedding-service';
-import type {
-  HiringService,
-  InboxService,
-  ProjectService,
-  SubmitProjectParams,
+import {
+  PATCHABLE_TEAM_FIELDS,
+  type HiringService,
+  type InboxService,
+  type ProjectService,
+  type SubmitProjectParams,
 } from '../../core/services';
 import { NameAllocator } from '../../core/names';
 import { renderTemplate } from '../../core/template-renderer';
@@ -833,7 +834,8 @@ export class CEOWorker
   }
 
   /**
-   * Update the team for a project
+   * Update the team for a project. Only the fields in
+   * `PATCHABLE_TEAM_FIELDS` can change; anything else is rejected.
    */
   public async updateProjectTeam(
     projectId: ProjectId,
@@ -844,7 +846,15 @@ export class CEOWorker
     if (!team || !project?.teamId) {
       throw new AIOfficeError(`Team for project ${projectId} not found`);
     }
-    Object.assign(team, update);
+    for (const [field, value] of Object.entries(update)) {
+      if (!(PATCHABLE_TEAM_FIELDS as readonly string[]).includes(field)) {
+        throw new ValidationError(field, 'cannot be changed');
+      }
+      if (typeof value !== 'string' || value === '') {
+        throw new ValidationError(field, 'must be a non-empty string');
+      }
+    }
+    if (typeof update.status === 'string') team.status = update.status;
     await this.office.saveTeam(project.teamId, team);
     return team;
   }

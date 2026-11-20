@@ -349,8 +349,14 @@ describe('CEOWorker', () => {
     expect(team).toBeDefined();
     expect(team?.projectId).toBe(projectId);
 
-    agent.updateProjectTeam(projectId, { status: 'executing' });
+    await agent.updateProjectTeam(projectId, { status: 'executing' });
     expect(agent.getProjectTeam(projectId)?.status).toBe('executing');
+
+    // Other fields can't be overwritten
+    await expect(
+      agent.updateProjectTeam(projectId, { projectId: 'other' })
+    ).rejects.toThrow("field 'projectId'");
+    expect(agent.getProjectTeam(projectId)?.projectId).toBe(projectId);
   });
 
   it('should list inbox items', async () => {

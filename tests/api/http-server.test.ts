@@ -45,6 +45,7 @@ describe('HttpServer', () => {
         .mockResolvedValue({ projectId: '123', projectUrl: 'url' }),
       approveTeam: vi.fn().mockResolvedValue(undefined),
       updateProject: vi.fn().mockResolvedValue({}),
+      updateProjectTeam: vi.fn().mockResolvedValue({ status: 'planning' }),
       getStatus: vi.fn().mockReturnValue({ isActive: true }),
       getExecutionStatus: vi.fn().mockResolvedValue({
         configured: 'auto',
@@ -105,6 +106,27 @@ describe('HttpServer', () => {
       description: 'test',
       name: undefined,
       rootDirectory: '/tmp',
+    });
+  });
+
+  it('only lets a team patch change its status', async () => {
+    const patch = (body: unknown) =>
+      fetch(`${BASE_URL}/projects/p1/team`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+
+    const rejected = await patch({ projectId: 'other', status: 'planning' });
+    expect(rejected.status).toBe(400);
+    expect((await rejected.json()).error).toContain('projectId');
+    expect((await patch({ status: 42 })).status).toBe(400);
+    expect(mockCEOWorker.updateProjectTeam).not.toHaveBeenCalled();
+
+    const ok = await patch({ status: 'planning' });
+    expect(ok.status).toBe(200);
+    expect(mockCEOWorker.updateProjectTeam).toHaveBeenCalledWith('p1', {
+      status: 'planning',
     });
   });
 
