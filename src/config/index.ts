@@ -35,6 +35,9 @@ export interface OfficePaths {
   namesFile: string;
   pidFile: string;
   officeDb: string;
+  /** Pre-021 stores, imported once into office.db. */
+  legacyCeoDb: string;
+  legacyWorkersDir: string;
 }
 
 export interface ServerSettings {
@@ -65,12 +68,13 @@ export interface LoadOptions {
 /** The paths of an office home folder. */
 export function officePaths(home: string, global?: GlobalConfig): OfficePaths {
   const configDir = getConfigDir(home);
+  const dataDir = resolvePath(global?.data_directory ?? home, home);
   return {
     home,
     configDir,
     positionsDir: getPositionsDir(home),
     logsDir: getLogsDir(home),
-    dataDir: resolvePath(global?.data_directory ?? home, home),
+    dataDir,
     configFile: path.join(configDir, 'config.yaml'),
     backendsFile: path.join(configDir, 'backends.yaml'),
     namesFile: resolvePath(
@@ -78,7 +82,9 @@ export function officePaths(home: string, global?: GlobalConfig): OfficePaths {
       home
     ),
     pidFile: path.join(home, 'daemon.pid'),
-    officeDb: path.join(home, 'ceo.db'),
+    officeDb: path.join(home, 'office.db'),
+    legacyCeoDb: path.join(home, 'ceo.db'),
+    legacyWorkersDir: path.join(dataDir, 'workers'),
   };
 }
 

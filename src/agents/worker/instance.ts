@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { WorkerSchema, PositionSchema } from '../../config/schemas';
-import { WorkerDatabase } from '../../store/worker-database';
+import { WorkerStore } from '../../store/worker-store';
+import type { DocSearch } from '../../tools/builtin/wikiTools';
 import { createTool } from '@mastra/core/tools';
 import { policyFromWorkspace } from '../../core/fs-guard';
 import { ToolId } from '../../core/tool-catalog';
@@ -46,6 +47,7 @@ export interface WorkerDeps {
   messageBus: MessageBus;
   models: ModelResolver;
   embeddings: Embedder;
+  docs: DocSearch;
   /** Sandbox for execution tools; without it they are disabled. */
   execution?: ExecutionService | undefined;
   web?: WebPolicy | undefined;
@@ -60,7 +62,7 @@ export interface WorkerDeps {
 export class WorkerInstance extends BaseAgent {
   private config: WorkerConfig;
   private position: PositionConfig;
-  private db: WorkerDatabase;
+  private db: WorkerStore;
   private messageBus: MessageBus;
   private pendingRequests: Map<string, (response: string) => void> = new Map();
   private messageHandler = this.handleIncomingMessage.bind(this);
@@ -70,6 +72,7 @@ export class WorkerInstance extends BaseAgent {
   private execution: ExecutionService | undefined;
   private web: WebPolicy | undefined;
   private embeddings: Embedder;
+  private docs: DocSearch;
 
   /**
    * Create a new worker instance
@@ -81,7 +84,7 @@ export class WorkerInstance extends BaseAgent {
   constructor(
     config: WorkerConfig,
     position: PositionConfig,
-    db: WorkerDatabase,
+    db: WorkerStore,
     deps: WorkerDeps
   ) {
     super(
@@ -99,6 +102,7 @@ export class WorkerInstance extends BaseAgent {
     this.execution = deps.execution;
     this.web = deps.web;
     this.embeddings = deps.embeddings;
+    this.docs = deps.docs;
   }
 
   /**
@@ -155,6 +159,7 @@ export class WorkerInstance extends BaseAgent {
       execution,
       web: this.web,
       embeddings: this.embeddings,
+      docs: this.docs,
       settings: this.position.tools ?? {},
       workerTools: {
         ask_worker: () => this.createAskWorkerTool(),

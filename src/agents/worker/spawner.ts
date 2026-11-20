@@ -1,8 +1,6 @@
-import * as fs from 'fs';
-import * as path from 'path';
-import { resolvePath } from '../../core/paths';
 import { WorkerDeps, WorkerInstance } from './instance';
-import { WorkerDatabase } from '../../store/worker-database';
+import type { OfficeDatabase } from '../../store/office-database';
+import { WorkerStore } from '../../store/worker-store';
 import { z } from 'zod';
 import {
   ExecutionConfigSchema,
@@ -19,26 +17,26 @@ type GlobalConfig = z.infer<typeof GlobalConfigSchema>;
 type PositionConfig = z.infer<typeof PositionSchema>;
 type WorkerConfig = z.infer<typeof WorkerSchema>;
 
-export interface SpawnerDeps extends Omit<WorkerDeps, 'web'> {
-  /** Where worker folders go; defaults to the configured data directory. */
-  dataDir?: string | undefined;
+export interface SpawnerDeps extends Omit<WorkerDeps, 'web' | 'docs'> {
+  /** The office store; workers keep their state in office.db. */
+  store: OfficeDatabase;
 }
 
 /**
  * WorkerSpawner handles the creation and initialization of worker agents.
  *
- * It ensures that each worker has its own database, proper configuration,
- * correct configuration, and is correctly connected to the system-wide message bus.
+ * Each worker gets a validated configuration, its rows in office.db and a
+ * connection to the system-wide message bus.
  */
 export class WorkerSpawner {
   private globalConfig: GlobalConfig;
   private execution: ExecutionService;
   private workerDeps: WorkerDeps;
-  private dataDir: string;
+  private store: OfficeDatabase;
 
   constructor(globalConfig: GlobalConfig, deps: SpawnerDeps) {
     this.globalConfig = globalConfig;
-    this.dataDir = deps.dataDir ?? resolvePath(globalConfig.data_directory);
+    this.store = deps.store;
     this.execution =
       deps.execution ??
       new ExecutionService(
@@ -49,6 +47,7 @@ export class WorkerSpawner {
       messageBus: deps.messageBus,
       models: deps.models,
       embeddings: deps.embeddings,
+      docs: deps.store.docs,
       execution: this.execution,
       web: globalConfig.web,
     };
@@ -78,12 +77,6 @@ export class WorkerSpawner {
     }
   ): Promise<WorkerInstance> {
     const workerId = `worker-${name.toLowerCase().replace(/\s+/g, '-')}-${Date.now()}`;
-
-    /**
-     * Determine data directory
-     */
-    const dataDir = this.resolveDataDir(workerId);
-    const dbPath = path.join(dataDir, 'worker.db');
 
     /**
      * Create worker configuration
@@ -122,10 +115,7 @@ export class WorkerSpawner {
       throw error;
     }
 
-    /**
-     * Initialize worker database
-     */
-    const db = new WorkerDatabase(dbPath);
+    const db = new WorkerStore(this.store, workerId);
 
     /**
      * Create worker instance
@@ -146,59 +136,30 @@ export class WorkerSpawner {
   }
 
   /**
-   * Resolve the data directory for a worker
-   */
-  private resolveDataDir(workerId: string): string {
-    return path.join(this.dataDir, 'workers', workerId);
-  }
-
-  /**
-   * Recover all workers from the data directory
+   * Recover every worker that isn't terminated
    * @param positions The position templates workers were hired from
    */
   async recoverWorkers(positions: PositionCatalog): Promise<WorkerInstance[]> {
-    const workersDir = this.resolveDataDir('');
-
-    if (!fs.existsSync(workersDir)) {
-      return [];
-    }
-
-    const workerDirs = fs.readdirSync(workersDir);
     const instances: WorkerInstance[] = [];
-
-    for (const workerId of workerDirs) {
-      const dbPath = path.join(workersDir, workerId, 'worker.db');
-      if (fs.existsSync(dbPath)) {
-        try {
-          const db = new WorkerDatabase(dbPath);
-          const state = await db.getState(workerId);
-
-          if (state?.config) {
-            const position = positions.require(state.config.position);
-
-            const instance = new WorkerInstance(
-              state.config,
-              position,
-              db,
-              this.workerDeps
-            );
-
-            // Re-initialize (subscribe to events, etc.)
-            await instance.initialize();
-            instances.push(instance);
-
-            Logger.info(`Recovered worker ${state.config.name} (${workerId})`);
-          } else {
-            await db.close();
-          }
-        } catch (error) {
-          Logger.error(`Failed to recover worker ${workerId}`, {
-            error: error instanceof Error ? error.message : String(error),
-          });
-        }
+    for (const record of await this.store.workers.listActive()) {
+      try {
+        const position = positions.require(record.config.position);
+        const instance = new WorkerInstance(
+          record.config,
+          position,
+          new WorkerStore(this.store, record.id),
+          this.workerDeps
+        );
+        // Re-initialize (subscribe to events, etc.)
+        await instance.initialize();
+        instances.push(instance);
+        Logger.info(`Recovered worker ${record.config.name} (${record.id})`);
+      } catch (error) {
+        Logger.error(`Failed to recover worker ${record.id}`, {
+          error: error instanceof Error ? error.message : String(error),
+        });
       }
     }
-
     return instances;
   }
 }

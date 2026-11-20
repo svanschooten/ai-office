@@ -17,19 +17,6 @@ vi.mock('../../src/runtime/sync-engine', () => {
   };
 });
 
-// Mock Database
-vi.mock('../../src/store/office-database', () => {
-  return {
-    OfficeDatabase: class {
-      upsertProject = vi.fn().mockResolvedValue(undefined);
-      listProjects = vi.fn().mockResolvedValue([]);
-      getAllProjects = vi.fn().mockResolvedValue([]);
-      initializeSchema = vi.fn().mockResolvedValue(undefined);
-      close = vi.fn().mockResolvedValue(undefined);
-    },
-  };
-});
-
 describe('Office Concurrency', () => {
   let office: Office;
   const projectRoot = path.join(
@@ -37,12 +24,13 @@ describe('Office Concurrency', () => {
     `ai-office-concurrency-${process.pid}`
   );
 
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.clearAllMocks();
     if (!fs.existsSync(projectRoot)) {
       fs.mkdirSync(projectRoot, { recursive: true });
     }
     office = createTestOffice();
+    await office.initialize();
   });
 
   afterEach(async () => {

@@ -23,7 +23,10 @@ export interface ProjectService {
   reEvaluateProject(id: ProjectId, description?: string): Promise<void>;
   approveProjectPlan(id: ProjectId): Promise<void>;
   getProjectTeam(id: ProjectId): unknown;
-  updateProjectTeam(id: ProjectId, update: Record<string, unknown>): unknown;
+  updateProjectTeam(
+    id: ProjectId,
+    update: Record<string, unknown>
+  ): Promise<unknown>;
 }
 
 export interface InboxService {

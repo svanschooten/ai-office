@@ -1,45 +1,40 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { createSearchWikiTool } from '../../../src/tools/builtin/wikiTools';
-import { VectorStore } from '../../../src/store/vector-store';
-
-vi.mock('../../../src/store/vector-store');
+import { OfficeDatabase } from '../../../src/store/office-database';
 
 describe('wikiTools', () => {
   const projectRoot = '/test/project';
+  let store: OfficeDatabase;
 
-  beforeEach(() => {
-    vi.clearAllMocks();
+  beforeEach(async () => {
+    store = new OfficeDatabase(':memory:');
+    await store.initializeSchema();
   });
 
-  it('should search the wiki and return formatted results', async () => {
-    const mockEmbed = vi.fn().mockResolvedValue([0.1, 0.2, 0.3]);
-    const tool = createSearchWikiTool(projectRoot, { embed: mockEmbed });
-    const mockSearch = vi.fn().mockResolvedValue([
-      {
-        text: 'Result 1',
-        metadata: { path: 'file1.md' },
-      },
-      {
-        text: 'Result 2',
-        metadata: { path: 'file2.md' },
-      },
+  afterEach(async () => {
+    await store.close();
+  });
+
+  it('searches the project index, nearest first', async () => {
+    await store.docs.put(projectRoot, 'file1.md', 'h1', [
+      { text: 'Result 1', embedding: [1, 0, 0] },
     ]);
+    await store.docs.put(projectRoot, 'file2.md', 'h2', [
+      { text: 'Result 2', embedding: [0, 1, 0] },
+    ]);
+    // Another project's documents are never returned
+    await store.docs.put('/other', 'other.md', 'h3', [
+      { text: 'Other', embedding: [1, 0, 0] },
+    ]);
+    const embed = vi.fn().mockResolvedValue([0.9, 0.1, 0]);
+    const tool = createSearchWikiTool(projectRoot, { embed }, store.docs);
 
-    vi.mocked(VectorStore).mockImplementation(function () {
-      return {
-        search: mockSearch,
-      } as any;
-    });
+    const result = await tool.execute({ query: 'test query', limit: 5 });
 
-    const result = await tool.execute({ query: 'test query', limit: 2 });
-
-    expect(mockEmbed).toHaveBeenCalledWith('test query');
-    expect(mockSearch).toHaveBeenCalledWith([0.1, 0.2, 0.3], 2);
-    expect(result).toHaveLength(2);
-    expect(result[0]).toEqual({
-      text: 'Result 1',
-      path: 'file1.md',
-      relevance: 1,
-    });
+    expect(embed).toHaveBeenCalledWith('test query');
+    expect(result.map((r: any) => r.path)).toEqual(['file1.md', 'file2.md']);
+    expect(result[0].text).toBe('Result 1');
+    expect(result[0].relevance).toBeGreaterThan(result[1].relevance);
+    expect(result[0].relevance).toBeLessThanOrEqual(1);
   });
 });

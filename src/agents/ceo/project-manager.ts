@@ -75,8 +75,9 @@ Please answer these questions to clarify the project:
       project.teamId = teamId;
       project.updatedAt = new Date().toISOString();
 
-      this.office.getPendingAnalyses().set(projectId, analysis);
-      this.office.getPendingTeams().set(teamId, {
+      await this.office.saveProject(projectId);
+      await this.office.saveAnalysis(projectId, analysis);
+      await this.office.saveTeam(teamId, {
         projectId,
         analysis,
         status: 'awaiting_approval',
@@ -130,9 +131,10 @@ ${content}
       project.status = 'proposed';
       project.updatedAt = new Date().toISOString();
 
-      this.office.getPendingAnalyses().set(projectId, analysis);
+      await this.office.saveProject(projectId);
+      await this.office.saveAnalysis(projectId, analysis);
       const teamId = `team-${projectId}`;
-      this.office.getPendingTeams().set(teamId, {
+      await this.office.saveTeam(teamId, {
         projectId,
         analysis,
         status: 'awaiting_approval',
@@ -496,13 +498,7 @@ Keep working until all tasks assigned to you in project.md are complete and mark
         project.updatedAt = new Date().toISOString();
 
         // Update database
-        await this.office.getDatabase().upsertProject({
-          id: project.id,
-          name: project.name || '',
-          description: project.description || '',
-          status: project.status,
-          path: project.rootDirectory,
-        });
+        await this.office.saveProject(project.id);
 
         // Update project.md status
         const updatedContent = content.replace(

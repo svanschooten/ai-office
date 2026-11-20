@@ -18,6 +18,7 @@ import {
 import { createExecuteCommandTool } from './builtin/shellTools';
 
 import type { Embedder } from '../runtime/embedding-service';
+import type { DocSearch } from './builtin/wikiTools';
 
 export type WorkerTool = ReturnType<typeof createTool>;
 
@@ -44,8 +45,9 @@ export interface ToolContext {
   /** Web access policy; defaults to public internet only. */
   web?: WebPolicy | undefined;
   settings: ToolSettings;
-  /** Embeddings for wiki search. */
+  /** Embeddings and the document index for wiki search. */
   embeddings: Embedder;
+  docs: DocSearch;
   workerTools: Record<WorkerBoundToolId, () => WorkerTool>;
 }
 
@@ -74,7 +76,8 @@ export const TOOL_FACTORIES: Record<ToolId, ToolFactory> = {
   read_file: ctx => createReadFileTool(ctx.rootDirectory, ctx.fsPolicy),
   write_file: ctx => createWriteFileTool(ctx.rootDirectory, ctx.fsPolicy),
   list_files: ctx => createListFilesTool(ctx.rootDirectory, ctx.fsPolicy),
-  search_wiki: ctx => createSearchWikiTool(ctx.rootDirectory, ctx.embeddings),
+  search_wiki: ctx =>
+    createSearchWikiTool(ctx.rootDirectory, ctx.embeddings, ctx.docs),
   manage_project_doc: ctx => createProjectDocTool(ctx.rootDirectory),
   web_search: ctx => createWebSearchTool(ctx.web),
   web_browse: ctx => createWebBrowseTool(ctx.web),

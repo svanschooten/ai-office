@@ -1,0 +1,117 @@
+import { describe, it, expect, afterEach } from 'vitest';
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
+import { Database } from '../../src/store/database';
+import { MIGRATIONS, Migration } from '../../src/store/migrations';
+
+describe('Database migrations', () => {
+  const dirs: string[] = [];
+  const tmpFile = () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-db-'));
+    dirs.push(dir);
+    return path.join(dir, 'office.db');
+  };
+
+  afterEach(() => {
+    for (const dir of dirs.splice(0)) {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('has consecutive migration versions starting at 1', () => {
+    expect(MIGRATIONS.map(m => m.version)).toEqual(
+      MIGRATIONS.map((_, i) => i + 1)
+    );
+  });
+
+  it('migrates an empty database to the latest version', async () => {
+    const db = await Database.open(':memory:');
+    expect(await db.version()).toBe(MIGRATIONS.at(-1)!.version);
+    const tables = await db.execute(
+      "SELECT name FROM sqlite_master WHERE type = 'table'"
+    );
+    const names = tables.rows.map(r => r['name']);
+    for (const table of [
+      'projects',
+      'teams',
+      'team_slots',
+      'workers',
+      'conversations',
+      'agent_queue',
+      'inbox',
+      'questions',
+      'doc_files',
+      'doc_chunks',
+    ]) {
+      expect(names).toContain(table);
+    }
+    await db.close();
+  });
+
+  it('is idempotent and keeps data across reopen', async () => {
+    const file = tmpFile();
+    const first = await Database.open(file);
+    await first.execute(
+      "INSERT INTO questions (id, sender_id, sender_name, text, created_at) VALUES ('q', 's', 'S', 't', 'now')"
+    );
+    await first.close();
+
+    const second = await Database.open(file);
+    const rows = await second.execute('SELECT id FROM questions');
+    expect(rows.rows.map(r => r['id'])).toEqual(['q']);
+    await second.close();
+  });
+
+  it('applies only newer migrations, each atomically', async () => {
+    const file = tmpFile();
+    const v1: Migration = {
+      version: 1,
+      name: 'one',
+      statements: ['CREATE TABLE a (x)'],
+    };
+    const broken: Migration = {
+      version: 2,
+      name: 'two',
+      statements: ['CREATE TABLE b (x)', 'NOT SQL'],
+    };
+    const db = await Database.open(file, [v1]);
+    await expect(db.migrate([v1, broken])).rejects.toThrow();
+    // The failed migration left no trace and no version bump
+    expect(await db.version()).toBe(1);
+    const b = await db.execute(
+      "SELECT name FROM sqlite_master WHERE name = 'b'"
+    );
+    expect(b.rows).toHaveLength(0);
+    await db.close();
+  });
+
+  it('refuses a database from a newer build', async () => {
+    const db = await Database.open(tmpFile());
+    await db.execute('PRAGMA user_version = 999');
+    await expect(db.migrate()).rejects.toThrow('newer than this build');
+    await db.close();
+  });
+
+  it('uses WAL mode for file databases', async () => {
+    const db = await Database.open(tmpFile());
+    const mode = await db.execute('PRAGMA journal_mode');
+    expect(mode.rows[0]?.['journal_mode']).toBe('wal');
+    await db.close();
+  });
+
+  it('serializes statements around a transaction', async () => {
+    const db = await Database.open(':memory:');
+    await db.execute('CREATE TABLE t (x)');
+    const tx = db.transaction(async t => {
+      await t.execute('INSERT INTO t VALUES (1)');
+      await new Promise(r => setTimeout(r, 10));
+      await t.execute('INSERT INTO t VALUES (2)');
+    });
+    // Runs after the transaction instead of failing on the busy connection
+    const count = db.execute('SELECT count(*) AS n FROM t');
+    await tx;
+    expect(Number((await count).rows[0]?.['n'])).toBe(2);
+    await db.close();
+  });
+});

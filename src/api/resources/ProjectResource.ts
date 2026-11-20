@@ -127,9 +127,9 @@ export class ProjectResource {
       res.json(this.projects.getProjectTeam(req.params.id as string));
     });
 
-    router.patch('/:id/team', (req: Request, res: Response) => {
+    router.patch('/:id/team', async (req: Request, res: Response) => {
       res.json(
-        this.projects.updateProjectTeam(req.params.id as string, req.body)
+        await this.projects.updateProjectTeam(req.params.id as string, req.body)
       );
     });
 

@@ -3,31 +3,36 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { createHash } from 'crypto';
 import type { Embedder } from './embedding-service';
-import { VectorStore } from '../store/vector-store';
-import { ProjectDatabase } from '../store/project-database';
+import type { DocRepository } from '../store/repositories/docs';
 import { Logger } from '../core/logger';
 
+/** Where the engine keeps file hashes and embeddings. */
+export type DocIndex = Pick<
+  DocRepository,
+  'getHash' | 'listPaths' | 'put' | 'remove'
+>;
+
+/**
+ * Keeps a project's `.ai-office/**\/*.md` files indexed in office.db, scoped
+ * by the project's root directory.
+ */
 export class SyncEngine {
   private watcher: chokidar.FSWatcher | null = null;
   private debounceTimer: NodeJS.Timeout | null = null;
   private pendingFiles: Set<string> = new Set();
-  /** Serializes index mutations so LanceDB never sees concurrent writes. */
+  /** Serializes index mutations, so a file is never indexed twice at once. */
   private work: Promise<void> = Promise.resolve();
   private stopped = false;
 
   constructor(
     private projectRoot: string,
-    private db: ProjectDatabase,
-    private vectorStore: VectorStore,
+    private index: DocIndex,
     private embeddingService: Embedder,
     private modelOverride?: string
   ) {}
 
   async start() {
-    const boot = (async () => {
-      await this.db.initializeSchema();
-      await this.coldBoot();
-    })();
+    const boot = this.coldBoot();
     // stop() waits for the initial scan before it closes the stores
     this.work = boot.catch(() => undefined);
     await boot;
@@ -62,8 +67,6 @@ export class SyncEngine {
     }
     this.pendingFiles.clear();
     await this.work;
-    await this.vectorStore.close();
-    await this.db.close();
   }
 
   private enqueue(task: () => Promise<void>): Promise<void> {
@@ -92,7 +95,7 @@ export class SyncEngine {
 
     // Cleanup missing files. Call deleteFromIndex directly: the cold boot
     // already holds the work queue, so enqueueing here would deadlock.
-    const storedFiles = await this.db.getAllStoredFiles();
+    const storedFiles = await this.index.listPaths(this.projectRoot);
     for (const storedFile of storedFiles) {
       if (this.stopped) return;
       if (!currentFiles.has(storedFile)) {
@@ -111,7 +114,7 @@ export class SyncEngine {
       const name = file;
       const fullPath = path.join(dir, file);
 
-      // Skip hidden files/dirs and lancedb internal directory
+      // Skip hidden files and folders (and the old LanceDB folder)
       if (name.startsWith('.') || name === 'lancedb') {
         return;
       }
@@ -136,24 +139,18 @@ export class SyncEngine {
   private async indexFileIfNeeded(filePath: string) {
     const content = fs.readFileSync(filePath, 'utf-8');
     const hash = createHash('sha256').update(content).digest('hex');
-    const storedHash = await this.db.getStoredHash(filePath);
+    const storedHash = await this.index.getHash(this.projectRoot, filePath);
 
     if (hash !== storedHash) {
       Logger.debug(`SyncEngine: Indexing ${filePath}`);
-      const vector = await this.embeddingService.embed(
+      const embedding = await this.embeddingService.embed(
         content,
         this.modelOverride
       );
-      await this.vectorStore.upsert({
-        id: filePath,
-        text: content,
-        vector,
-        metadata: {
-          path: filePath,
-          updatedAt: new Date().toISOString(),
-        },
-      });
-      await this.db.updateHash(filePath, hash);
+      // One chunk per file for now; ticket 046 adds chunking
+      await this.index.put(this.projectRoot, filePath, hash, [
+        { text: content, embedding },
+      ]);
     }
   }
 
@@ -168,8 +165,7 @@ export class SyncEngine {
 
   private async deleteFromIndex(filePath: string) {
     Logger.debug(`SyncEngine: Deleting ${filePath} from index`);
-    await this.vectorStore.delete(filePath);
-    await this.db.removeHash(filePath);
+    await this.index.remove(this.projectRoot, filePath);
   }
 
   private triggerDebounce() {
