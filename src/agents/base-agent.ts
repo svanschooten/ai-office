@@ -1,5 +1,8 @@
 import { AgentMessage } from '../core/types';
-import { MessageQueue, MessageQueuePersistence } from '../runtime/message-queue';
+import {
+  MessageQueue,
+  MessageQueuePersistence,
+} from '../runtime/message-queue';
 import { Logger } from '../core/logger';
 import { Agent } from '@mastra/core/agent';
 import type { ModelResolver } from '../runtime/models';

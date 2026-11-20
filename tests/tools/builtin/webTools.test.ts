@@ -5,7 +5,9 @@ import {
 } from '../../../src/tools/builtin/webTools';
 import { DEFAULT_WEB_POLICY } from '../../../src/tools/web-guard';
 
-const deps = { resolver: async () => [{ address: '93.184.216.34', family: 4 as const }] };
+const deps = {
+  resolver: async () => [{ address: '93.184.216.34', family: 4 as const }],
+};
 
 describe('webTools', () => {
   beforeEach(() => {
@@ -106,7 +108,9 @@ describe('webTools', () => {
 
       await expect(
         tool.execute({ url: 'https://example.com/404' })
-      ).rejects.toThrow('Failed to browse https://example.com/404: undefined Not Found');
+      ).rejects.toThrow(
+        'Failed to browse https://example.com/404: undefined Not Found'
+      );
     });
   });
 });

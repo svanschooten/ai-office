@@ -4,7 +4,11 @@
  */
 
 import * as path from 'path';
-import { ALWAYS_GRANTED_TOOL_IDS, ToolId, isToolId } from '../core/tool-catalog';
+import {
+  ALWAYS_GRANTED_TOOL_IDS,
+  ToolId,
+  isToolId,
+} from '../core/tool-catalog';
 import type { Language } from './builtin/codeTools';
 import { loadCEOConfig, loadPositionConfig } from '../config/loader';
 

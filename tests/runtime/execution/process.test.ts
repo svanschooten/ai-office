@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { spawnBounded, hostToolEnv } from '../../../src/runtime/execution/process';
+import {
+  spawnBounded,
+  hostToolEnv,
+} from '../../../src/runtime/execution/process';
 import {
   sandboxCwd,
   sandboxEnv,

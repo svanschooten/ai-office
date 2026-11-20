@@ -53,7 +53,9 @@ async function fetchWithTimeout(
   } catch (error: any) {
     clearTimeout(id);
     if (error.name === 'AbortError') {
-      const timeoutError = new Error(`Request to ${url} timed out after ${timeout}ms`);
+      const timeoutError = new Error(
+        `Request to ${url} timed out after ${timeout}ms`
+      );
       timeoutError.name = 'TimeoutError';
       (timeoutError as any).url = url;
       throw timeoutError;
@@ -75,11 +77,20 @@ async function fetchWithRetry(
     try {
       const currentOptions = { ...options };
       // Rotate User-Agent on retry if headers are present
-      if (i > 0 && currentOptions.headers && currentOptions.headers['User-Agent']) {
+      if (
+        i > 0 &&
+        currentOptions.headers &&
+        currentOptions.headers['User-Agent']
+      ) {
         currentOptions.headers['User-Agent'] = getRandomUserAgent();
       }
 
-      const response = await fetchWithTimeout(url, currentOptions, policy, deps);
+      const response = await fetchWithTimeout(
+        url,
+        currentOptions,
+        policy,
+        deps
+      );
       if (response.status === 429) {
         throw new Error('Rate limited');
       }
@@ -90,10 +101,11 @@ async function fetchWithRetry(
       if (error?.name === 'WebGuardError') throw error;
       if (i < retries - 1) {
         // Longer delay for rate limits or connection timeouts
-        const isRateLimit = error.message === 'Rate limited' || (error.status === 429);
+        const isRateLimit =
+          error.message === 'Rate limited' || error.status === 429;
         const baseDelay = isRateLimit ? backoff * 3 : backoff;
         const delay = baseDelay * Math.pow(2, i) + Math.random() * 2000;
-        await new Promise((resolve) => setTimeout(resolve, delay));
+        await new Promise(resolve => setTimeout(resolve, delay));
       }
     }
   }
@@ -127,7 +139,7 @@ async function acquireLock(label?: string) {
   if (label) {
     console.log(`[DEBUG] Web lock queued for ${label}`);
   }
-  return new Promise<void>((resolve) => {
+  return new Promise<void>(resolve => {
     semaphoreQueue.push(resolve);
   });
 }
@@ -162,9 +174,7 @@ export function createWebSearchTool(
     execute: async ({ query }) => {
       // Add a small random initial delay to de-synchronize multiple workers
       // and then acquire the global lock
-      await new Promise((resolve) =>
-        setTimeout(resolve, Math.random() * 2000)
-      );
+      await new Promise(resolve => setTimeout(resolve, Math.random() * 2000));
 
       await acquireLock(`search:${query.substring(0, 20)}`);
 
@@ -212,7 +222,8 @@ export function createWebSearchTool(
             if (url.includes('duckduckgo.com/html/')) {
               // Regex for /html/ interface
               const resultBlocks =
-                html.match(/<div class="result__body">([\s\S]*?)<\/div>/g) || [];
+                html.match(/<div class="result__body">([\s\S]*?)<\/div>/g) ||
+                [];
 
               for (const block of resultBlocks) {
                 const titleMatch = block.match(
@@ -236,9 +247,12 @@ export function createWebSearchTool(
             } else if (url.includes('duckduckgo.com/lite/')) {
               // Regex for /lite/ interface
               const resultLinks =
-                html.match(/<a class="result-link" href="(.*?)">([\s\S]*?)<\/a>/g) || [];
+                html.match(
+                  /<a class="result-link" href="(.*?)">([\s\S]*?)<\/a>/g
+                ) || [];
               const snippets =
-                html.match(/<td class="result-snippet">([\s\S]*?)<\/td>/g) || [];
+                html.match(/<td class="result-snippet">([\s\S]*?)<\/td>/g) ||
+                [];
 
               for (let i = 0; i < resultLinks.length; i++) {
                 const link = resultLinks[i];
@@ -265,14 +279,20 @@ export function createWebSearchTool(
               }
             } else if (url.includes('bing.com')) {
               // Regex for Bing
-              const resultBlocks = html.match(/<li class="b_algo">([\s\S]*?)<\/li>/g) || [];
+              const resultBlocks =
+                html.match(/<li class="b_algo">([\s\S]*?)<\/li>/g) || [];
               for (const block of resultBlocks) {
                 const linkMatch = block.match(/<h2><a href="(.*?)"/);
-                const titleMatch = block.match(/<h2><a .*?>([\s\S]*?)<\/a><\/h2>/);
+                const titleMatch = block.match(
+                  /<h2><a .*?>([\s\S]*?)<\/a><\/h2>/
+                );
                 const snippetMatch = block.match(/<p>([\s\S]*?)<\/p>/);
 
                 if (linkMatch && linkMatch[1] && titleMatch && titleMatch[1]) {
-                  const snippet = snippetMatch && snippetMatch[1] ? snippetMatch[1].replace(/<[^>]+>/g, '').trim() : '';
+                  const snippet =
+                    snippetMatch && snippetMatch[1]
+                      ? snippetMatch[1].replace(/<[^>]+>/g, '').trim()
+                      : '';
                   results.push({
                     url: linkMatch[1],
                     title: titleMatch[1].replace(/<[^>]+>/g, '').trim(),
@@ -282,9 +302,14 @@ export function createWebSearchTool(
               }
             } else if (url.includes('google.com')) {
               // Simple regex for Google NoJS
-              const links = html.match(/<a href="\/url\?q=(.*?)&amp;.*?">([\s\S]*?)<\/a>/g) || [];
+              const links =
+                html.match(
+                  /<a href="\/url\?q=(.*?)&amp;.*?">([\s\S]*?)<\/a>/g
+                ) || [];
               for (const link of links) {
-                const m = link.match(/<a href="\/url\?q=(.*?)&amp;.*?">([\s\S]*?)<\/a>/);
+                const m = link.match(
+                  /<a href="\/url\?q=(.*?)&amp;.*?">([\s\S]*?)<\/a>/
+                );
                 if (m && m[1] && m[2] && !m[1].includes('google.com/')) {
                   results.push({
                     url: decodeURIComponent(m[1]),
@@ -345,7 +370,9 @@ export function createWebBrowseTool(
         );
 
         if (!response.ok) {
-          const error = new Error(`Failed to browse ${url}: ${response.status} ${response.statusText}`);
+          const error = new Error(
+            `Failed to browse ${url}: ${response.status} ${response.statusText}`
+          );
           (error as any).status = response.status;
           (error as any).url = url;
           throw error;

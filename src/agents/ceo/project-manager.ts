@@ -4,10 +4,7 @@ import { Logger } from '../../core/logger';
 import { Office } from '../office';
 import { MessageBus, Address, InboxMessage } from '../../core/message-bus';
 import { ProjectId, Project } from '../../core/types';
-import {
-  ProjectAnalysis,
-  ProjectAnalysisSchema,
-} from './types';
+import { ProjectAnalysis, ProjectAnalysisSchema } from './types';
 import { AIOfficeError } from '../../core/errors';
 import { renderTemplate } from '../../core/template-renderer';
 import type { PositionCatalog } from '../../config/positions';

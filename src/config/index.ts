@@ -8,11 +8,7 @@ import {
   GlobalConfigSchema,
   ServerConfigSchema,
 } from './schemas';
-import {
-  loadBackendsConfig,
-  loadCEOConfig,
-  loadGlobalConfig,
-} from './loader';
+import { loadBackendsConfig, loadCEOConfig, loadGlobalConfig } from './loader';
 import {
   getAIOfficeHome,
   getConfigDir,

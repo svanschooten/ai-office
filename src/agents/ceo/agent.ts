@@ -29,10 +29,7 @@ import { createTool } from '@mastra/core/tools';
 import * as path from 'path';
 import * as fs from 'fs';
 import { ProjectManager } from './project-manager';
-import {
-  CEOPositionSchema,
-  GlobalConfigSchema,
-} from '../../config/schemas';
+import { CEOPositionSchema, GlobalConfigSchema } from '../../config/schemas';
 import type { PositionCatalog } from '../../config/positions';
 import { WorkerInstance } from '../worker/instance';
 import { WorkerSpawner } from '../worker/spawner';
