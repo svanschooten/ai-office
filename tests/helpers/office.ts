@@ -24,7 +24,11 @@ export const stubModels: ModelResolver = (_backend, id) => ({
 });
 
 export function createTestOffice(
-  options: { dbPath?: string; messageBus?: MessageBus; embeddings?: Embedder } = {}
+  options: {
+    dbPath?: string;
+    messageBus?: MessageBus;
+    embeddings?: Embedder;
+  } = {}
 ): Office {
   return new Office({
     database: new OfficeDatabase(options.dbPath ?? ':memory:'),
