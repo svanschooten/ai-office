@@ -32,6 +32,14 @@ export type VerifyResult =
 export class EventRepository {
   constructor(private readonly db: Database) {}
 
+  /** Whether the events table exists (migration 002 has run). */
+  async exists(): Promise<boolean> {
+    const result = await this.db.execute(
+      "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'events'"
+    );
+    return result.rows.length > 0;
+  }
+
   /** Append an event; returns it with its sequence number and hashes. */
   async append<T extends EventType>(
     input: EventInput<T>,
@@ -45,7 +53,11 @@ export class EventRepository {
       ).rows[0];
       const seq = last === undefined ? 1 : Number(last['seq']) + 1;
       const prevHash = last === undefined ? GENESIS_HASH : str(last, 'hash');
-      const data = input.data ?? {};
+      // Hash exactly what is stored: the JSON round trip turns a Date into a
+      // string and drops undefined fields, as reading the row back would
+      const data = JSON.parse(
+        JSON.stringify(input.data ?? {})
+      ) as typeof input.data;
       const hash = hashEvent(prevHash, { ...input, data, seq, ts });
       await tx.execute({
         sql: `INSERT INTO events (seq, ts, type, actor, project_id, worker_id, data, prev_hash, hash)
@@ -99,6 +111,17 @@ export class EventRepository {
     let prevHash = GENESIS_HASH;
     let expectedSeq = 1;
     let count = 0;
+    // The chain starts at 1; a row before it was inserted by hand
+    const first = (await this.db.execute('SELECT MIN(seq) AS seq FROM events'))
+      .rows[0]?.['seq'];
+    if (first !== null && first !== undefined && Number(first) < 1) {
+      return {
+        ok: false,
+        count,
+        seq: Number(first),
+        reason: 'event before the start of the chain',
+      };
+    }
     for (;;) {
       const result = await this.db.execute({
         sql: 'SELECT * FROM events WHERE seq >= ? ORDER BY seq LIMIT ?',
@@ -151,7 +174,7 @@ export class EventRepository {
         count++;
       }
     }
-    // Rows past a gap are caught above; rows before seq 1 can't exist
+    // Rows before seq 1 and gaps are caught above
     return { ok: true, count, head: prevHash };
   }
 }

@@ -4,7 +4,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as YAML from 'yaml';
 import { getAIOfficeHome } from '../../core/paths';
-import type { OfficeEvent } from '../../core/events';
+import { GENESIS_HASH, type OfficeEvent } from '../../core/events';
 import { OfficeDatabase } from '../../store/office-database';
 import type { EventQuery, VerifyResult } from '../../store/repositories/events';
 
@@ -31,15 +31,12 @@ export function describeVerify(result: VerifyResult): string {
     : `Event log broken at event ${result.seq}: ${result.reason} (${result.count} events verified before it)`;
 }
 
-/** Open the local office.db for reading the event log. */
-async function openStore(): Promise<OfficeDatabase> {
-  const file = path.join(getAIOfficeHome(), 'office.db');
-  if (!fs.existsSync(file)) {
-    throw new Error(`No office database at ${file}`);
-  }
-  const store = new OfficeDatabase(file);
-  await store.initializeSchema();
-  return store;
+/**
+ * Open the local office.db to read the event log. It is never migrated: the
+ * daemon owns the schema, and these commands only read.
+ */
+function openStore(): OfficeDatabase {
+  return OfficeDatabase.openExisting(path.join(getAIOfficeHome(), 'office.db'));
 }
 
 export function registerEventCommands(program: Command) {
@@ -51,9 +48,11 @@ export function registerEventCommands(program: Command) {
     .command('verify')
     .description('Check the hash chain of the event log')
     .action(async () => {
-      const store = await openStore();
+      const store = openStore();
       try {
-        const result = await store.events.verify();
+        const result = (await store.events.exists())
+          ? await store.events.verify()
+          : ({ ok: true, count: 0, head: GENESIS_HASH } as const);
         if (result.ok) {
           out(chalk.green(describeVerify(result)));
         } else {
@@ -92,10 +91,10 @@ export function registerEventCommands(program: Command) {
           types: options.type,
           projectId: options.project,
         };
-        const store = await openStore();
+        const store = openStore();
         try {
           const text = formatEvents(
-            await store.events.list(query),
+            (await store.events.exists()) ? await store.events.list(query) : [],
             options.format
           );
           if (options.output === undefined) {

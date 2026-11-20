@@ -96,8 +96,61 @@ describe('EventRepository', () => {
     expect(await store.events.verify()).toMatchObject({ ok: false, seq: 3 });
   });
 
+  it('detects a row inserted before the start of the chain', async () => {
+    for (const seq of [0, -5]) {
+      await store.db.execute({
+        sql: `INSERT INTO events (seq, ts, type, actor, data, prev_hash, hash)
+              VALUES (?, 'x', 'project.deleted', 'forged', '{}', 'a', 'b')`,
+        args: [seq],
+      });
+    }
+    expect(await store.events.verify()).toMatchObject({
+      ok: false,
+      seq: -5,
+      reason: 'event before the start of the chain',
+    });
+  });
+
+  it('hashes data as stored, so non-plain values still verify', async () => {
+    const event = await store.events.append({
+      type: 'project.updated',
+      actor: 'user',
+      projectId: 'p1',
+      data: { fields: [new Date(0) as unknown as string] },
+    });
+    expect(event.data).toEqual({ fields: ['1970-01-01T00:00:00.000Z'] });
+    expect(await store.events.verify()).toMatchObject({ ok: true, count: 4 });
+  });
+
   it('verifies across batches', async () => {
     const result = await store.events.verify(2);
     expect(result).toMatchObject({ ok: true, count: 3 });
+  });
+});
+
+describe('OfficeDatabase.openExisting', () => {
+  it('reads without migrating, and reports no events table', async () => {
+    const fs = await import('fs');
+    const os = await import('os');
+    const path = await import('path');
+    const { Database } = await import('../../src/store/database');
+    const { MIGRATIONS } = await import('../../src/store/migrations');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-events-'));
+    try {
+      const file = path.join(dir, 'office.db');
+      const v1 = await Database.open(file, MIGRATIONS.slice(0, 1));
+      await v1.close();
+
+      const store = OfficeDatabase.openExisting(file);
+      expect(await store.events.exists()).toBe(false);
+      expect(await store.db.version()).toBe(1);
+      await store.close();
+
+      expect(() =>
+        OfficeDatabase.openExisting(path.join(dir, 'no.db'))
+      ).toThrow('No office database');
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

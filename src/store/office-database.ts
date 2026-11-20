@@ -1,3 +1,5 @@
+import * as fs from 'fs';
+import { DatabaseError } from '../core/errors';
 import type { AgentMessage } from '../core/types';
 import type { InboxMessage, MessageStatus } from '../core/message-bus';
 import { Database } from './database';
@@ -55,6 +57,17 @@ export class OfficeDatabase {
     this.questions = new QuestionRepository(this.db);
     this.docs = new DocRepository(this.db);
     this.events = new EventRepository(this.db);
+  }
+
+  /**
+   * Open an existing office.db to read it, without migrating or importing:
+   * for tools such as `events verify` that may run next to the daemon.
+   */
+  static openExisting(file: string): OfficeDatabase {
+    if (!fs.existsSync(file)) {
+      throw new DatabaseError(`No office database at ${file}`);
+    }
+    return new OfficeDatabase(file);
   }
 
   /**

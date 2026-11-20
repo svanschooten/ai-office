@@ -30,7 +30,7 @@ Notes:
 - `events` arrives as migration 002 in `office.db` ([021](021-single-office-database.md)).
 - Types for `budget.*` and `position.updated` are in the catalogue; tickets [032](032-usage-tracking-and-budgets.md) and [042](042-template-registry-and-hot-reload.md) emit them.
 - `api.mutation` uses actor `api` until [051](051-authentication.md) adds token identities. Backend changes record the backend id and action, never values.
-- `events verify` and `events export` read the local `office.db` directly, so they work while the daemon is down.
+- `events verify` and `events export` read the local `office.db` directly, so they work while the daemon is down. They never migrate it; a database without the `events` table has no events.
 - Removing the newest events can't be detected from the log alone; `events verify` prints the head hash to compare against.
 
 ## Acceptance criteria
