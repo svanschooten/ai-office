@@ -81,8 +81,15 @@ export class Database implements Executor {
   /**
    * Apply every migration newer than the current version, each in its own
    * transaction together with the version bump.
+   *
+   * A new database (version 0) is created in one transaction: every
+   * migration, then `onCreate` (e.g. importing legacy data). If any of it
+   * fails, the database stays at version 0 and the next open tries again.
    */
-  async migrate(migrations: readonly Migration[] = MIGRATIONS): Promise<void> {
+  async migrate(
+    migrations: readonly Migration[] = MIGRATIONS,
+    onCreate?: (tx: Executor) => Promise<void>
+  ): Promise<void> {
     await this.execute('PRAGMA journal_mode=WAL');
     await this.execute('PRAGMA synchronous=NORMAL');
     await this.execute('PRAGMA busy_timeout=5000');
@@ -95,14 +102,18 @@ export class Database implements Executor {
         `${this.file} has schema version ${current}, newer than this build supports (${latest})`
       );
     }
+    if (current === 0) {
+      await this.transaction(async tx => {
+        for (const migration of migrations) {
+          await applyMigration(tx, migration);
+        }
+        if (onCreate !== undefined) await onCreate(tx);
+      });
+      return;
+    }
     for (const migration of migrations) {
       if (migration.version <= current) continue;
-      await this.transaction(async tx => {
-        for (const statement of migration.statements) {
-          await tx.execute(statement);
-        }
-        await tx.execute(`PRAGMA user_version = ${migration.version}`);
-      });
+      await this.transaction(tx => applyMigration(tx, migration));
     }
   }
 
@@ -110,4 +121,11 @@ export class Database implements Executor {
     await this.queue;
     this.client.close();
   }
+}
+
+async function applyMigration(tx: Executor, migration: Migration) {
+  for (const statement of migration.statements) {
+    await tx.execute(statement);
+  }
+  await tx.execute(`PRAGMA user_version = ${migration.version}`);
 }

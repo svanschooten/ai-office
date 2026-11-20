@@ -29,7 +29,7 @@ One `office.db` (libSQL, WAL mode) holds all state, with versioned migrations. T
 Notes:
 
 - Migration 001 creates the tables in use today: `projects`, `teams`, `team_slots`, `workers`, `conversations`, `agent_queue`, `inbox`, `questions`, `doc_files` and `doc_chunks` (dimension-free `F32_BLOB`, filtered by a `dims` column so the embedding model can change). `events`, `messages`, `tasks`, `usage` and `api_tokens` arrive as migrations in their own tickets (022, 023, 041, 032, 051). `agent_queue`, `inbox` and `questions` are interim tables that 023 replaces with `messages`.
-- The legacy import runs once, when `office.db` is created and `ceo.db` or `<data>/workers/` exists. Old LanceDB vectors and project file hashes are not imported; the sync engine re-indexes on start.
+- The legacy import runs once, when `office.db` is created and `ceo.db` or `<data>/workers/` exists. It runs in the transaction that creates `office.db`, so a failed import leaves no database behind and the next start retries it. An unreadable worker is skipped; a broken `ceo.db` stops the start with a message. Old LanceDB vectors and project file hashes are not imported; the sync engine re-indexes on start.
 - `ai-office export --worker` (optional) is not done.
 - ADR-017 in DESIGN.md supersedes ADR-004.
 

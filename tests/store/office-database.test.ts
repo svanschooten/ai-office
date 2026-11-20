@@ -317,6 +317,39 @@ describe('legacy import', () => {
     await again.close();
   });
 
+  it('retries the import when it failed, leaving office.db empty', async () => {
+    fs.writeFileSync(path.join(home, 'ceo.db'), 'not a database');
+    const broken = open();
+    await expect(broken.initializeSchema()).rejects.toThrow(
+      'Could not import the legacy database'
+    );
+    expect(await broken.db.version()).toBe(0);
+    await broken.close();
+
+    // The user fixes ceo.db; the next start imports it
+    fs.rmSync(path.join(home, 'ceo.db'));
+    await writeLegacyStores();
+    const fixed = open();
+    await fixed.initializeSchema();
+    expect((await fixed.projects.list()).map(p => p.id)).toEqual(['p1']);
+    await fixed.close();
+  });
+
+  it('skips an unreadable worker without leaving partial rows', async () => {
+    await writeLegacyStores();
+    const badDir = path.join(home, 'workers', 'worker-broken-1');
+    fs.mkdirSync(badDir, { recursive: true });
+    fs.writeFileSync(path.join(badDir, 'worker.db'), 'not a database');
+
+    const store = open();
+    await store.initializeSchema();
+    expect((await store.workers.listActive()).map(w => w.id)).toEqual([
+      workerConfig.id,
+    ]);
+    expect(await store.workers.get('worker-broken-1')).toBeUndefined();
+    await store.close();
+  });
+
   it('does nothing without legacy stores', async () => {
     const store = open();
     await store.initializeSchema();

@@ -86,6 +86,33 @@ describe('Database migrations', () => {
     await db.close();
   });
 
+  it('creates a new database in one transaction with onCreate', async () => {
+    const file = tmpFile();
+    const db = new Database(file);
+    await expect(
+      db.migrate(undefined, async tx => {
+        await tx.execute(
+          "INSERT INTO questions (id, sender_id, sender_name, text, created_at) VALUES ('q', 's', 'n', 't', 'now')"
+        );
+        throw new Error('import failed');
+      })
+    ).rejects.toThrow('import failed');
+    // Nothing was created, so the next open starts over
+    expect(await db.version()).toBe(0);
+    const tables = await db.execute(
+      "SELECT name FROM sqlite_master WHERE type = 'table'"
+    );
+    expect(tables.rows).toHaveLength(0);
+
+    let ran = false;
+    await db.migrate(undefined, async () => {
+      ran = true;
+    });
+    expect(ran).toBe(true);
+    expect(await db.version()).toBe(MIGRATIONS.at(-1)?.version);
+    await db.close();
+  });
+
   it('refuses a database from a newer build', async () => {
     const db = await Database.open(tmpFile());
     await db.execute('PRAGMA user_version = 999');

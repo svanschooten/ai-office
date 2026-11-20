@@ -7,10 +7,39 @@ import { createClient, Client, Row } from '@libsql/client';
 import * as fs from 'fs';
 import * as path from 'path';
 import { Logger } from '../core/logger';
+import { DatabaseError } from '../core/errors';
 import type { MessageStatus, InboxMessage } from '../core/message-bus';
 import type { AgentMessage, Project } from '../core/types';
-import type { OfficeDatabase } from './office-database';
-import type { WorkerConfig } from './repositories/workers';
+import type { Executor } from './database';
+import { ProjectRepository } from './repositories/projects';
+import { WorkerRepository, WorkerConfig } from './repositories/workers';
+import { ConversationRepository } from './repositories/conversations';
+import { AgentQueueRepository } from './repositories/agent-queue';
+import { InboxRepository } from './repositories/inbox';
+import { QuestionRepository } from './repositories/questions';
+
+/** The repositories the import writes to, all inside one transaction. */
+interface ImportTarget {
+  tx: Executor;
+  projects: ProjectRepository;
+  workers: WorkerRepository;
+  conversations: ConversationRepository;
+  queue: AgentQueueRepository;
+  inbox: InboxRepository;
+  questions: QuestionRepository;
+}
+
+function importTarget(tx: Executor): ImportTarget {
+  return {
+    tx,
+    projects: new ProjectRepository(tx),
+    workers: new WorkerRepository(tx),
+    conversations: new ConversationRepository(tx),
+    queue: new AgentQueueRepository(tx),
+    inbox: new InboxRepository(tx),
+    questions: new QuestionRepository(tx),
+  };
+}
 
 export interface LegacySources {
   /** The old central database, `<home>/ceo.db`. */
@@ -91,7 +120,7 @@ function toInbox(row: Row): InboxMessage {
 }
 
 async function importCeo(
-  store: OfficeDatabase,
+  store: ImportTarget,
   file: string,
   summary: ImportSummary
 ): Promise<void> {
@@ -145,7 +174,7 @@ async function importCeo(
 }
 
 async function importWorker(
-  store: OfficeDatabase,
+  store: ImportTarget,
   workerId: string,
   file: string,
   summary: ImportSummary
@@ -202,13 +231,16 @@ async function importWorker(
 }
 
 /**
- * Copy the legacy stores into office.db. Run once, on a new office.db. The
- * legacy files are left in place.
+ * Copy the legacy stores into office.db, inside the transaction that creates
+ * it: if the import fails, office.db stays empty and the next start retries.
+ * A worker that can't be read is skipped with a warning; a broken `ceo.db`
+ * stops the import. The legacy files are left in place.
  */
 export async function importLegacyData(
-  store: OfficeDatabase,
+  tx: Executor,
   sources: LegacySources
 ): Promise<ImportSummary> {
+  const store = importTarget(tx);
   const summary: ImportSummary = {
     projects: 0,
     workers: 0,
@@ -218,15 +250,30 @@ export async function importLegacyData(
     conversations: 0,
   };
   if (fs.existsSync(sources.ceoDb)) {
-    await importCeo(store, sources.ceoDb, summary);
+    try {
+      await importCeo(store, sources.ceoDb, summary);
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      throw new DatabaseError(
+        `Could not import the legacy database ${sources.ceoDb}: ${reason}. ` +
+          'Fix or move the file away and start again.'
+      );
+    }
   }
   if (fs.existsSync(sources.workersDir)) {
     for (const workerId of fs.readdirSync(sources.workersDir).sort()) {
       const file = path.join(sources.workersDir, workerId, 'worker.db');
       if (!fs.existsSync(file)) continue;
+      // A savepoint per worker, so a skipped worker leaves no partial rows
+      await tx.execute('SAVEPOINT legacy_worker');
+      const before = { ...summary };
       try {
         await importWorker(store, workerId, file, summary);
+        await tx.execute('RELEASE legacy_worker');
       } catch (error) {
+        await tx.execute('ROLLBACK TO legacy_worker');
+        await tx.execute('RELEASE legacy_worker');
+        Object.assign(summary, before);
         Logger.warn(`Legacy import: skipped worker ${workerId}`, {
           error: error instanceof Error ? error.message : String(error),
         });

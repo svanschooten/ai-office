@@ -55,17 +55,20 @@ export class OfficeDatabase {
   }
 
   /**
-   * Bring the schema up to date. On a new database, import the legacy
-   * stores first. Safe to call more than once.
+   * Bring the schema up to date. A new database is created and filled from
+   * the legacy stores in one transaction. Safe to call more than once.
    */
   initializeSchema(): Promise<void> {
     this.migrated ??= (async () => {
-      const isNew = (await this.db.version()) === 0;
-      await this.db.migrate();
       const legacy = this.options.legacy;
-      if (isNew && legacy !== undefined && hasLegacyData(legacy)) {
-        await importLegacyData(this, legacy);
-      }
+      await this.db.migrate(
+        undefined,
+        legacy !== undefined && hasLegacyData(legacy)
+          ? async tx => {
+              await importLegacyData(tx, legacy);
+            }
+          : undefined
+      );
     })();
     return this.migrated;
   }
