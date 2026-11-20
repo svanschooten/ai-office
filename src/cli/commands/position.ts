@@ -2,7 +2,7 @@ import { Command } from 'commander';
 import chalk from 'chalk';
 import * as fs from 'fs';
 import * as path from 'path';
-import { validatePositionFiles } from '../../data/config/loader';
+import { validatePositionFiles } from '../../tools/validation';
 import { getPositionsDir } from '../../shared/paths';
 
 /** YAML files to validate: the given paths (files or folders) or the positions folder. */
