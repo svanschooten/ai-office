@@ -1,0 +1,185 @@
+/**
+ * The event catalogue. Every meaningful state change is one event in the
+ * `events` table; the same events feed the audit trail, `office watch` and
+ * the API stream.
+ */
+import { createHash } from 'crypto';
+
+/** The data each event type carries. */
+export interface EventDataMap {
+  'project.created': { name?: string | undefined; rootDirectory: string };
+  'project.updated': { fields: string[] };
+  'project.status_changed': { from: string; to: string };
+  'project.paused': Record<string, never>;
+  'project.resumed': Record<string, never>;
+  'project.deleted': Record<string, never>;
+  'project.analyzed': { teamId: string; positions: string[] };
+  'project.plan_approved': Record<string, never>;
+  'project.completed': Record<string, never>;
+
+  'team.proposed': { teamId: string; positions: string[] };
+  'team.approved': { teamId: string };
+  'team.rejected': { teamId: string };
+  'team.status_changed': { teamId: string; from: string; to: string };
+  'team.updated': { teamId: string; fields: string[] };
+
+  'worker.hired': {
+    name: string;
+    position: string;
+    teamId?: string | undefined;
+  };
+  'worker.recovered': { name: string; position: string };
+  'worker.status_changed': { from?: string | undefined; to: string };
+  'worker.terminated': { name: string };
+
+  'message.sent': MessageEventData;
+  'message.delivered': MessageEventData;
+  'message.failed': MessageEventData & { reason: string };
+
+  'turn.started': { messageId: string; messageType: string };
+  'turn.finished': {
+    messageId: string;
+    messageType: string;
+    ok: boolean;
+    durationMs: number;
+    error?: string | undefined;
+  };
+
+  'llm.call': {
+    backend: string;
+    model: string;
+    durationMs: number;
+    ok: boolean;
+    error?: string | undefined;
+  };
+  'tool.call': {
+    tool: string;
+    durationMs: number;
+    ok: boolean;
+    error?: string | undefined;
+  };
+
+  'budget.exceeded': { scope: string; limit: number; used: number };
+  'budget.warning': { scope: string; limit: number; used: number };
+  'position.updated': { positionId: string };
+  'config.updated': { file: string; key?: string | undefined; action: string };
+  'api.mutation': { method: string; path: string; status: number };
+}
+
+export interface MessageEventData {
+  messageId: string;
+  from: string;
+  to: string;
+  intent: string;
+  subject: string;
+}
+
+export type EventType = keyof EventDataMap;
+
+export const EVENT_TYPES = [
+  'project.created',
+  'project.updated',
+  'project.status_changed',
+  'project.paused',
+  'project.resumed',
+  'project.deleted',
+  'project.analyzed',
+  'project.plan_approved',
+  'project.completed',
+  'team.proposed',
+  'team.approved',
+  'team.rejected',
+  'team.status_changed',
+  'team.updated',
+  'worker.hired',
+  'worker.recovered',
+  'worker.status_changed',
+  'worker.terminated',
+  'message.sent',
+  'message.delivered',
+  'message.failed',
+  'turn.started',
+  'turn.finished',
+  'llm.call',
+  'tool.call',
+  'budget.exceeded',
+  'budget.warning',
+  'position.updated',
+  'config.updated',
+  'api.mutation',
+] as const satisfies readonly EventType[];
+
+/** What a caller emits. The store adds `seq`, `ts` and the hashes. */
+export type EventInput<T extends EventType = EventType> = {
+  [K in T]: {
+    type: K;
+    /** Who caused it: `ceo`, `user`, `system`, `api` or `worker:<id>`. */
+    actor: string;
+    projectId?: string | undefined;
+    workerId?: string | undefined;
+    data: EventDataMap[K];
+  };
+}[T];
+
+/** A committed event. */
+export type OfficeEvent<T extends EventType = EventType> = EventInput<T> & {
+  seq: number;
+  ts: string;
+  prevHash: string;
+  hash: string;
+};
+
+/** Anything that records events. */
+export interface EventSink {
+  emit<T extends EventType>(event: EventInput<T>): Promise<unknown>;
+}
+
+/** An event sink that drops everything, for code without an office. */
+export const NO_EVENTS: EventSink = {
+  emit: () => Promise.resolve(undefined),
+};
+
+/** The `prev_hash` of the first event. */
+export const GENESIS_HASH = '0'.repeat(64);
+
+/**
+ * JSON with object keys sorted at every level, so equal values always
+ * serialize the same way. `undefined` fields are left out.
+ */
+export function canonicalJson(value: unknown): string {
+  if (value === null || typeof value !== 'object') {
+    return JSON.stringify(value) ?? 'null';
+  }
+  if (Array.isArray(value)) {
+    return `[${value.map(v => canonicalJson(v === undefined ? null : v)).join(',')}]`;
+  }
+  const entries = Object.entries(value as Record<string, unknown>)
+    .filter(([, v]) => v !== undefined)
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${canonicalJson(v)}`).join(',')}}`;
+}
+
+/** The hashed part of an event: everything except the hashes. */
+export interface HashedFields {
+  seq: number;
+  ts: string;
+  type: string;
+  actor: string;
+  projectId?: string | null | undefined;
+  workerId?: string | null | undefined;
+  data: unknown;
+}
+
+/** `sha256(prev_hash || canonical(event))`, hex encoded. */
+export function hashEvent(prevHash: string, event: HashedFields): string {
+  const canonical = canonicalJson({
+    seq: event.seq,
+    ts: event.ts,
+    type: event.type,
+    actor: event.actor,
+    project_id: event.projectId ?? null,
+    worker_id: event.workerId ?? null,
+    data: event.data ?? null,
+  });
+  return createHash('sha256').update(prevHash).update(canonical).digest('hex');
+}
