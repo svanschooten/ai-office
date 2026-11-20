@@ -33,15 +33,21 @@ import {
   CEOPositionSchema,
   GlobalConfigSchema,
 } from '../../data/config/schemas';
-import {
-  loadGlobalConfig,
-  ensureCEOConfig,
-  loadPositionConfig,
-} from '../../data/config/loader';
+import type { PositionCatalog } from '../../config/positions';
 import { WorkerInstance } from '../../worker/instance';
 import { WorkerSpawner } from '../../worker/spawner';
-import type { ExecutionStatus } from '../../execution/service';
-import { getConfigDir, getPositionsDir, resolvePath } from '../../shared/paths';
+import type {
+  ExecutionService,
+  ExecutionStatus,
+} from '../../execution/service';
+import type { ModelResolver } from '../../shared/agent-utils';
+import type { Embedder } from '../../shared/embedding-service';
+import type {
+  HiringService,
+  InboxService,
+  ProjectService,
+  SubmitProjectParams,
+} from '../services';
 import { NameAllocator } from '../../shared/names';
 import { renderTemplate } from '../../shared/template-renderer';
 import {
@@ -60,125 +66,73 @@ type CEOConfig = z.infer<typeof CEOPositionSchema>;
  */
 type GlobalConfig = z.infer<typeof GlobalConfigSchema>;
 
+/** What the CEO needs from the office. */
+export interface CEODeps {
+  office: Office;
+  config: CEOConfig;
+  globalConfig: GlobalConfig;
+  positions: PositionCatalog;
+  messageBus: MessageBus;
+  models: ModelResolver;
+  embeddings: Embedder;
+  /** The file new worker names are drawn from. */
+  namesFile: string;
+  /** Where worker folders go; defaults to the configured data directory. */
+  dataDir?: string | undefined;
+  /** Sandbox for execution tools; created from the config when omitted. */
+  execution?: ExecutionService | undefined;
+}
+
 /**
- * CEO Agent class
- * Implemented as a singleton to ensure only one CEO governs the office.
+ * CEO Agent class. The composition root creates exactly one per office.
  */
-export class CEOWorker extends BaseAgent {
-  private static instance: CEOWorker | null = null;
+export class CEOWorker
+  extends BaseAgent
+  implements ProjectService, InboxService, HiringService
+{
   private isActive: boolean = false;
   private currentProjectId: ProjectId | null = null;
   private managedTeams: Set<TeamId> = new Set();
   private office: Office;
   private config: CEOConfig;
   private globalConfig: GlobalConfig;
-  private positionsDir: string;
+  private positions: PositionCatalog;
   private spawner: WorkerSpawner;
   private projectManager: ProjectManager;
   private messageBus: MessageBus;
   private nameAllocator: NameAllocator;
   private messageHandler = this.handleIncomingMessage.bind(this);
 
-  /**
-   * Private constructor to enforce singleton pattern
-   * @param office Office instance
-   * @param config CEO configuration
-   * @param globalConfig Global configuration
-   * @param positionsDir Directory for position templates
-   * @param messageBus System message bus
-   */
-  private constructor(
-    office: Office,
-    config: CEOConfig,
-    globalConfig: GlobalConfig,
-    positionsDir: string,
-    messageBus: MessageBus
-  ) {
-    const db = office.getDatabase();
-    super({
-      enqueueMessage: msg => db.enqueueMessage(msg),
-      dequeueMessage: id => db.dequeueMessage(id),
-      getMessages: () => db.getMessages(),
+  constructor(deps: CEODeps) {
+    const db = deps.office.getDatabase();
+    super(
+      {
+        enqueueMessage: msg => db.enqueueMessage(msg),
+        dequeueMessage: id => db.dequeueMessage(id),
+        getMessages: () => db.getMessages(),
+      },
+      deps.models
+    );
+    this.office = deps.office;
+    this.config = deps.config;
+    this.globalConfig = deps.globalConfig;
+    this.positions = deps.positions;
+    this.messageBus = deps.messageBus;
+    this.spawner = new WorkerSpawner(deps.globalConfig, {
+      messageBus: deps.messageBus,
+      models: deps.models,
+      embeddings: deps.embeddings,
+      execution: deps.execution,
+      dataDir: deps.dataDir,
     });
-    this.office = office;
-    this.config = config;
-    this.globalConfig = globalConfig;
-    this.positionsDir = positionsDir;
-    this.messageBus = messageBus;
-    this.spawner = new WorkerSpawner(globalConfig, messageBus);
     this.projectManager = new ProjectManager(
-      office,
-      messageBus,
-      this.spawner,
-      positionsDir,
-      globalConfig,
+      deps.office,
+      deps.messageBus,
+      deps.positions,
       () => this.mastraAgent,
       () => this.backendType
     );
-    this.nameAllocator = new NameAllocator(
-      resolvePath(
-        globalConfig.names_file ||
-          path.join(
-            getConfigDir(path.join(__dirname, '..', '..', '..')),
-            'names.txt'
-          )
-      )
-    );
-
-    Logger.configure(globalConfig.logging);
-  }
-
-  /**
-   * Get the singleton instance of the CEO agent
-   * @param office Office instance
-   * @param config CEO configuration (optional, will be loaded from default paths if not provided)
-   * @param globalConfig Global configuration (optional, will be loaded from default paths if not provided)
-   * @param positionsDir Directory for position templates (optional)
-   * @param messageBus System message bus
-   * @returns The CEO agent instance
-   */
-  public static getInstance(
-    office: Office,
-    config?: CEOConfig,
-    globalConfig?: GlobalConfig,
-    positionsDir?: string,
-    messageBus?: MessageBus
-  ): CEOWorker {
-    if (!this.instance) {
-      if (!messageBus) {
-        throw new Error('MessageBus is required to create CEO instance');
-      }
-
-      const projectRoot = path.join(__dirname, '..', '..', '..');
-      const actualPositionsDir = positionsDir || getPositionsDir(projectRoot);
-
-      /**
-       * If configuration is not provided, load from default paths
-       */
-      if (!config || !globalConfig) {
-        const configDir = getConfigDir(projectRoot);
-        const globalConfigPath = path.join(configDir, 'config.yaml');
-
-        config = config || ensureCEOConfig(actualPositionsDir);
-        globalConfig = globalConfig || loadGlobalConfig(globalConfigPath);
-      }
-
-      this.instance = new CEOWorker(
-        office,
-        config,
-        globalConfig,
-        actualPositionsDir,
-        messageBus
-      );
-    }
-    return this.instance;
-  }
-
-  /**
-   * Reset the singleton instance (primarily for testing)
-   */
-  public static resetInstance(): void {
-    this.instance = null;
+    this.nameAllocator = new NameAllocator(deps.namesFile);
   }
 
   /**
@@ -415,6 +369,62 @@ export class CEOWorker extends BaseAgent {
   }
 
   /**
+   * Submit a new project: register it, write its initial project.md and
+   * queue the analysis.
+   */
+  async submitProject(
+    params: SubmitProjectParams
+  ): Promise<{ projectId: ProjectId; projectUrl: string }> {
+    if (!this.isActive) {
+      throw new AIOfficeError('CEO agent is not running');
+    }
+
+    const projectId = `project-${Date.now()}-${Math.random().toString(36).substring(2, 11)}`;
+    const now = new Date().toISOString();
+    const project: Project = {
+      id: projectId,
+      name: params.name,
+      description: params.description,
+      rootDirectory: params.rootDirectory,
+      status: 'analyzing',
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    await this.addProject(project);
+    const projectUrl = this.writeInitialProjectDocument(project);
+
+    await this.enqueueMessage({
+      id: `msg-${Date.now()}-${Math.random().toString(36).substring(2, 5)}`,
+      type: AgentMessageType.ANALYZE_PROJECT,
+      sender: 'SYSTEM',
+      payload: { projectId },
+      priority: MessagePriority.HIGH,
+      createdAt: now,
+    });
+
+    return { projectId, projectUrl };
+  }
+
+  /**
+   * Write the initial project.md shown while analysis is pending
+   */
+  private writeInitialProjectDocument(project: Project): string {
+    const aiOfficeDir = path.join(project.rootDirectory!, '.ai-office');
+    fs.mkdirSync(aiOfficeDir, { recursive: true });
+    const projectMdPath = path.join(aiOfficeDir, 'project.md');
+
+    let content = `# Project: ${project.name ?? 'Analyzing...'}\n`;
+    content += `ID: ${project.id}\n`;
+    content += `Status: ${project.status}\n\n`;
+    content += `## Description\n${project.description}\n\n`;
+    content += `*Analysis in progress...*\n`;
+    fs.writeFileSync(projectMdPath, content);
+
+    return path.relative(process.cwd(), projectMdPath);
+  }
+
+  /**
    * Add a project to the office
    */
   public async addProject(project: Project): Promise<void> {
@@ -554,7 +564,7 @@ export class CEOWorker extends BaseAgent {
     // Actual worker spawning logic
     try {
       const loadPosition = (positionId: string) =>
-        loadPositionConfig(path.join(this.positionsDir, `${positionId}.yaml`));
+        this.positions.require(positionId);
       // Every team needs one member who can write and submit the plan
       const teamComposition = withPlanOwner(
         pendingTeam.analysis.team_composition,
@@ -780,9 +790,9 @@ export class CEOWorker extends BaseAgent {
       const teamId = project.teamId || `team-${projectId}`;
 
       // 1. Recover workers
-      const projectRoot = path.join(__dirname, '..', '..', '..');
-      const positionsDir = getPositionsDir(projectRoot);
-      const recoveredWorkers = await this.spawner.recoverWorkers(positionsDir);
+      const recoveredWorkers = await this.spawner.recoverWorkers(
+        this.positions
+      );
 
       const projectWorkers = recoveredWorkers.filter(
         w =>
@@ -833,7 +843,10 @@ export class CEOWorker extends BaseAgent {
   /**
    * Update the team for a project
    */
-  public updateProjectTeam(projectId: ProjectId, update: any) {
+  public updateProjectTeam(
+    projectId: ProjectId,
+    update: Record<string, unknown>
+  ) {
     const team = this.getProjectTeam(projectId);
     if (!team) {
       throw new AIOfficeError(`Team for project ${projectId} not found`);

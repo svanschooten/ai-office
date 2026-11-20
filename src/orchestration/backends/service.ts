@@ -6,7 +6,7 @@ import {
   failure,
 } from '../../shared/types';
 import { BackendRegistry } from './registry';
-import { loadBackendsConfig } from '../../data/config/loader';
+import type { BackendsConfig } from '../../config/backends';
 
 import { Logger } from '../../shared/logger';
 
@@ -14,36 +14,25 @@ import { Logger } from '../../shared/logger';
  * ModelService provides a high-level API for model discovery across backends.
  */
 export class ModelService {
-  private static instance: ModelService;
   private registry: BackendRegistry;
 
   /**
-   * Private constructor to enforce singleton pattern
    * @param registry Backend registry instance
    */
-  private constructor(registry: BackendRegistry = new BackendRegistry()) {
+  constructor(registry: BackendRegistry = new BackendRegistry()) {
     this.registry = registry;
   }
 
   /**
-   * Get the singleton instance of ModelService
+   * Create a service over the given backends
+   * @param config Parsed backends.yaml
    */
-  public static getInstance(): ModelService {
-    if (!this.instance) {
-      this.instance = new ModelService();
-    }
-    return this.instance;
-  }
-
-  /**
-   * Initialize the service by loading backends from configuration
-   * @param configPath Path to backends.yaml
-   */
-  initialize(configPath: string): void {
-    const config = loadBackendsConfig(configPath);
+  static fromConfig(config: BackendsConfig): ModelService {
+    const registry = new BackendRegistry();
     for (const [id, backendConfig] of Object.entries(config.backends)) {
-      this.registry.register(id, backendConfig);
+      registry.register(id, backendConfig);
     }
+    return new ModelService(registry);
   }
 
   /**
@@ -93,6 +82,3 @@ export class ModelService {
     }
   }
 }
-
-// Export the singleton getter
-export const getModelService = () => ModelService.getInstance();

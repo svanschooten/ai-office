@@ -1,6 +1,5 @@
 import { Router, Request, Response } from 'express';
-import { Office } from '../../orchestration/office';
-import type { DaemonInterface } from '../types';
+import type { ProjectService } from '../../orchestration/services';
 import { WorkspaceRoots, validateRootDirectory } from '../guards';
 
 /** What PATCH /projects/:id may change. Status etc. go through lifecycle endpoints. */
@@ -11,8 +10,7 @@ const PATCHABLE_PROJECT_FIELDS = ['name', 'description', 'rootDirectory'];
  */
 export class ProjectResource {
   constructor(
-    private daemon: DaemonInterface,
-    private office: Office,
+    private projects: ProjectService,
     private workspace: WorkspaceRoots
   ) {}
 
@@ -34,7 +32,7 @@ export class ProjectResource {
         });
         return;
       }
-      const result = await this.daemon.submitProject({
+      const result = await this.projects.submitProject({
         description,
         name,
         rootDirectory: safeRoot,
@@ -54,7 +52,7 @@ export class ProjectResource {
     router.post('/', submitProject);
 
     router.get('/', (_req: Request, res: Response) => {
-      res.json(this.office.listProjects());
+      res.json(this.projects.listProjects());
     });
 
     /**
@@ -68,7 +66,7 @@ export class ProjectResource {
      *     summary: Delete project
      */
     router.get('/:id', (req: Request, res: Response) => {
-      res.json(this.office.getProject(req.params.id as string));
+      res.json(this.projects.getProject(req.params.id as string));
     });
 
     router.patch('/:id', async (req: Request, res: Response) => {
@@ -108,12 +106,12 @@ export class ProjectResource {
         }
       }
       res.json(
-        await this.office.updateProject(req.params.id as string, update)
+        await this.projects.updateProject(req.params.id as string, update)
       );
     });
 
     router.delete('/:id', async (req: Request, res: Response) => {
-      await this.office.deleteProject(req.params.id as string);
+      await this.projects.deleteProject(req.params.id as string);
       res.json({ success: true });
     });
 
@@ -126,12 +124,12 @@ export class ProjectResource {
      *     summary: Update project team
      */
     router.get('/:id/team', (req: Request, res: Response) => {
-      res.json(this.office.getProjectTeam(req.params.id as string));
+      res.json(this.projects.getProjectTeam(req.params.id as string));
     });
 
     router.patch('/:id/team', (req: Request, res: Response) => {
       res.json(
-        this.office.updateProjectTeam(req.params.id as string, req.body)
+        this.projects.updateProjectTeam(req.params.id as string, req.body)
       );
     });
 
@@ -142,7 +140,7 @@ export class ProjectResource {
      *     summary: Pause project
      */
     router.post('/:id/pause', async (req: Request, res: Response) => {
-      res.json(await this.office.pauseProject(req.params.id as string));
+      res.json(await this.projects.pauseProject(req.params.id as string));
     });
 
     /**
@@ -152,7 +150,7 @@ export class ProjectResource {
      *     summary: Resume project
      */
     router.post('/:id/resume', async (req: Request, res: Response) => {
-      await this.office.resumeProject(req.params.id as string);
+      await this.projects.resumeProject(req.params.id as string);
       res.json({ success: true });
     });
 
@@ -163,7 +161,7 @@ export class ProjectResource {
      *     summary: Re-evaluate project description/document
      */
     router.post('/:id/re-evaluate', async (req: Request, res: Response) => {
-      await this.office.reEvaluateProject(req.params.id as string);
+      await this.projects.reEvaluateProject(req.params.id as string);
       res.json({ success: true });
     });
 
@@ -174,7 +172,7 @@ export class ProjectResource {
      *     summary: Approve project execution plan
      */
     router.post('/:id/approve-plan', async (req: Request, res: Response) => {
-      await this.office.approveProjectPlan(req.params.id as string);
+      await this.projects.approveProjectPlan(req.params.id as string);
       res.json({ success: true });
     });
 

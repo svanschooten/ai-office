@@ -1,10 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { createSearchWikiTool } from '../src/worker/tools/wikiTools';
 import { VectorStore } from '../src/shared/vector-store';
-import { EmbeddingService } from '../src/shared/embedding-service';
 
 vi.mock('../src/shared/vector-store');
-vi.mock('../src/shared/embedding-service');
 
 describe('wikiTools', () => {
   const projectRoot = '/test/project';
@@ -14,8 +12,8 @@ describe('wikiTools', () => {
   });
 
   it('should search the wiki and return formatted results', async () => {
-    const tool = createSearchWikiTool(projectRoot);
     const mockEmbed = vi.fn().mockResolvedValue([0.1, 0.2, 0.3]);
+    const tool = createSearchWikiTool(projectRoot, { embed: mockEmbed });
     const mockSearch = vi.fn().mockResolvedValue([
       {
         text: 'Result 1',
@@ -26,10 +24,6 @@ describe('wikiTools', () => {
         metadata: { path: 'file2.md' },
       },
     ]);
-
-    vi.mocked(EmbeddingService.getInstance).mockReturnValue({
-      embed: mockEmbed,
-    } as any);
 
     vi.mocked(VectorStore).mockImplementation(function () {
       return {

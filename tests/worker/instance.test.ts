@@ -2,16 +2,8 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { WorkerInstance } from '../../src/worker/instance';
 import { MessageBus, DefaultMessageBus } from '../../src/shared/message-bus';
 import { MessagePriority } from '../../src/shared/types';
-import * as loader from '../../src/data/config/loader';
 import { ExecutionService } from '../../src/execution/service';
-
-vi.mock('../../src/data/config/loader', () => ({
-  loadBackendsConfig: vi.fn().mockReturnValue({
-    backends: {
-      ollama: { type: 'ollama' },
-    },
-  }),
-}));
+import { workerDeps } from '../helpers/office';
 
 /** An execution service with a stubbed docker runner. */
 function withRunner(): ExecutionService {
@@ -63,7 +55,7 @@ describe('WorkerInstance', () => {
       mockConfig as any,
       mockPosition as any,
       mockDb,
-      messageBus
+      workerDeps(messageBus)
     );
   });
 
@@ -78,8 +70,7 @@ describe('WorkerInstance', () => {
         mockConfig as any,
         { ...mockPosition, tools } as any,
         mockDb,
-        messageBus,
-        execution
+        workerDeps(messageBus, { execution: execution })
       );
       const spy = vi
         .spyOn(w as any, 'setupMastraAgent')
@@ -204,7 +195,7 @@ describe('WorkerInstance', () => {
       configWithProject as any,
       mockPosition as any,
       mockDb,
-      messageBus
+      workerDeps(messageBus)
     );
 
     await workerWithProject.initialize();
@@ -240,7 +231,7 @@ describe('WorkerInstance', () => {
       configWithProject as any,
       mockPosition as any,
       mockDb,
-      messageBus
+      workerDeps(messageBus)
     );
 
     await workerWithProject.initialize();
@@ -335,8 +326,7 @@ describe('WorkerInstance', () => {
         mockConfig as any,
         { ...mockPosition, tools: allowed } as any,
         mockDb,
-        messageBus,
-        execution
+        workerDeps(messageBus, { execution: execution })
       );
       const setup = vi
         .spyOn(instance as any, 'setupMastraAgent')
@@ -368,8 +358,7 @@ describe('WorkerInstance', () => {
         mockConfig as any,
         { ...mockPosition, tools: { allowed: ['read_file'] } } as any,
         mockDb,
-        messageBus,
-        service
+        workerDeps(messageBus, { execution: service })
       );
       vi.spyOn(instance as any, 'setupMastraAgent').mockImplementation(
         () => {}

@@ -1,124 +1,90 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { Daemon } from '../../src/daemon/daemon';
-import { CEOWorker } from '../../src/orchestration/ceo/agent';
 import * as fs from 'fs';
-import * as http from 'http';
+import * as os from 'os';
+import * as path from 'path';
+import { Daemon } from '../../src/daemon/daemon';
+import { createOffice } from '../../src/composition';
 
-vi.mock('../../src/orchestration/ceo/agent', () => ({
-  CEOWorker: {
-    getInstance: vi.fn().mockReturnValue({
-      start: vi.fn().mockResolvedValue(undefined),
-      stop: vi.fn().mockResolvedValue(undefined),
-      getStatus: vi.fn().mockReturnValue({ isActive: true }),
-      submitProject: vi.fn().mockResolvedValue('task-1'),
-      listProjects: vi.fn().mockReturnValue([]),
-      listInbox: vi.fn().mockResolvedValue([]),
-    }),
-  },
-}));
-
-vi.mock('../../src/data/config/loader', () => ({
-  loadGlobalConfig: vi.fn().mockReturnValue({
-    data_directory: './test-data',
-  }),
-  loadBackendsConfig: vi.fn().mockReturnValue({ backends: {} }),
-}));
-
-vi.mock('../../src/data/database/office', () => ({
-  OfficeDatabase: class {
-    initializeSchema = vi.fn().mockResolvedValue(undefined);
-    addToInbox = vi.fn().mockResolvedValue(undefined);
-    getAllProjects = vi.fn().mockResolvedValue([]);
-    close = vi.fn().mockResolvedValue(undefined);
-  },
-}));
-
-vi.mock('fs', () => ({
-  existsSync: vi.fn(),
-  mkdirSync: vi.fn(),
-  writeFileSync: vi.fn(),
-  readFileSync: vi.fn(),
-  unlinkSync: vi.fn(),
+vi.mock('../../src/composition', () => ({
+  createOffice: vi.fn(),
 }));
 
 describe('Daemon', () => {
-  let daemon: Daemon;
+  let home: string;
+  let pidFile: string;
+  let app: { start: any; stop: any };
+  let exitSpy: any;
+
+  const config = () =>
+    ({
+      paths: { pidFile, dataDir: path.join(home, 'data') },
+    }) as any;
 
   beforeEach(() => {
-    vi.clearAllMocks();
-    daemon = new Daemon();
+    home = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-daemon-'));
+    pidFile = path.join(home, 'daemon.pid');
+    app = {
+      start: vi.fn().mockResolvedValue(undefined),
+      stop: vi.fn().mockResolvedValue(undefined),
+    };
+    vi.mocked(createOffice).mockReturnValue(app as any);
+    exitSpy = vi.spyOn(process, 'exit').mockImplementation(((code?: number) => {
+      throw new Error(`exit ${code}`);
+    }) as any);
+    vi.spyOn(process, 'on').mockImplementation((() => process) as any);
   });
 
-  it('should start correctly', async () => {
-    vi.mocked(fs.existsSync).mockReturnValue(false);
+  afterEach(() => {
+    vi.restoreAllMocks();
+    fs.rmSync(home, { recursive: true, force: true });
+  });
 
-    // Mock server.listen
-    const listenSpy = vi
-      .spyOn(http.Server.prototype, 'listen')
-      .mockImplementation((_port, _host, cb: any) => {
-        if (cb) cb();
-        return {} as any;
-      });
-
-    await daemon.start();
-
-    expect(fs.writeFileSync).toHaveBeenCalledWith(
-      expect.stringContaining('daemon.pid'),
-      expect.any(String)
+  it('builds the office with itself as the stop handler', () => {
+    const daemon = new Daemon(config());
+    expect(createOffice).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ daemon })
     );
-    expect(listenSpy).toHaveBeenCalled();
   });
 
-  it('should fail if another instance is running', async () => {
-    vi.mocked(fs.existsSync).mockReturnValue(true);
-    vi.mocked(fs.readFileSync).mockReturnValue('12345');
+  it('writes the PID file and starts the office', async () => {
+    await new Daemon(config()).start();
+    expect(fs.readFileSync(pidFile, 'utf8')).toBe(String(process.pid));
+    expect(fs.existsSync(path.join(home, 'data'))).toBe(true);
+    expect(app.start).toHaveBeenCalled();
+  });
 
-    // Mock process.kill to return true (process exists)
+  it('fails if another instance is running', async () => {
+    fs.writeFileSync(pidFile, '12345');
     const killSpy = vi.spyOn(process, 'kill').mockReturnValue(true as any);
-    const exitSpy = vi.spyOn(process, 'exit').mockImplementation(() => {
-      throw new Error('exit');
-    });
-
-    await expect(daemon.start()).rejects.toThrow('exit');
+    await expect(new Daemon(config()).start()).rejects.toThrow('exit 1');
     expect(killSpy).toHaveBeenCalledWith(12345, 0);
+    expect(app.start).not.toHaveBeenCalled();
   });
 
-  it('should overwrite stale PID file', async () => {
-    vi.mocked(fs.existsSync).mockReturnValue(true);
-    vi.mocked(fs.readFileSync).mockReturnValue('12345');
-
-    // Mock process.kill to throw error (process doesn't exist)
+  it('overwrites a stale PID file', async () => {
+    fs.writeFileSync(pidFile, '12345');
     vi.spyOn(process, 'kill').mockImplementation(() => {
       throw new Error('no process');
     });
-    vi.spyOn(http.Server.prototype, 'listen').mockImplementation(
-      (_port, _host, cb: any) => {
-        if (cb) cb();
-        return {} as any;
-      }
-    );
-
-    await daemon.start();
-    expect(fs.writeFileSync).toHaveBeenCalledWith(
-      expect.stringContaining('daemon.pid'),
-      expect.any(String)
-    );
+    await new Daemon(config()).start();
+    expect(fs.readFileSync(pidFile, 'utf8')).toBe(String(process.pid));
   });
 
-  it('should remove the PID file and exit 1 when stopping fails', async () => {
-    const ceo = CEOWorker.getInstance() as any;
-    ceo.stop.mockRejectedValueOnce(new Error('worker hung'));
-    vi.mocked(fs.existsSync).mockReturnValue(true);
-    const exitSpy = vi
-      .spyOn(process, 'exit')
-      .mockImplementation((() => undefined) as any);
+  it('removes the PID file and exits 1 when the office fails to start', async () => {
+    app.start.mockRejectedValueOnce(new Error('boom'));
+    await expect(new Daemon(config()).start()).rejects.toThrow('exit 1');
+    expect(fs.existsSync(pidFile)).toBe(false);
+  });
 
-    await expect(daemon.stop()).resolves.toBeUndefined();
+  it('removes the PID file and exits 1 when stopping fails', async () => {
+    app.stop.mockRejectedValueOnce(new Error('worker hung'));
+    exitSpy.mockImplementation((() => undefined) as any);
+    fs.writeFileSync(pidFile, '1');
 
-    expect(fs.unlinkSync).toHaveBeenCalledWith(
-      expect.stringContaining('daemon.pid')
-    );
+    await expect(new Daemon(config()).stop()).resolves.toBeUndefined();
+
+    expect(fs.existsSync(pidFile)).toBe(false);
     expect(exitSpy).toHaveBeenCalledWith(1);
-    exitSpy.mockRestore();
   });
 });

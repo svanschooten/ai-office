@@ -1,9 +1,8 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { resolvePath } from '../shared/paths';
-import { WorkerInstance } from './instance';
+import { WorkerDeps, WorkerInstance } from './instance';
 import { WorkerDatabase } from '../data/database/connection';
-import { MessageBus } from '../shared/message-bus';
 import { z } from 'zod';
 import {
   ExecutionConfigSchema,
@@ -12,13 +11,18 @@ import {
   WorkerSchema,
 } from '../data/config/schemas';
 import { AIOfficeError } from '../shared/errors';
-import { loadPositionConfig } from '../data/config/loader';
+import type { PositionCatalog } from '../config/positions';
 import { Logger } from '../shared/logger';
 import { ExecutionService } from '../execution/service';
 
 type GlobalConfig = z.infer<typeof GlobalConfigSchema>;
 type PositionConfig = z.infer<typeof PositionSchema>;
 type WorkerConfig = z.infer<typeof WorkerSchema>;
+
+export interface SpawnerDeps extends Omit<WorkerDeps, 'web'> {
+  /** Where worker folders go; defaults to the configured data directory. */
+  dataDir?: string | undefined;
+}
 
 /**
  * WorkerSpawner handles the creation and initialization of worker agents.
@@ -28,22 +32,26 @@ type WorkerConfig = z.infer<typeof WorkerSchema>;
  */
 export class WorkerSpawner {
   private globalConfig: GlobalConfig;
-  private messageBus: MessageBus;
   private execution: ExecutionService;
+  private workerDeps: WorkerDeps;
+  private dataDir: string;
 
-  constructor(
-    globalConfig: GlobalConfig,
-    messageBus: MessageBus,
-    execution?: ExecutionService
-  ) {
+  constructor(globalConfig: GlobalConfig, deps: SpawnerDeps) {
     this.globalConfig = globalConfig;
-    this.messageBus = messageBus;
+    this.dataDir = deps.dataDir ?? resolvePath(globalConfig.data_directory);
     this.execution =
-      execution ??
+      deps.execution ??
       new ExecutionService(
         // Parsed configs always have it; only partial test configs don't.
         globalConfig.execution ?? ExecutionConfigSchema.parse({})
       );
+    this.workerDeps = {
+      messageBus: deps.messageBus,
+      models: deps.models,
+      embeddings: deps.embeddings,
+      execution: this.execution,
+      web: globalConfig.web,
+    };
   }
 
   /** The sandbox shared by all workers' execution tools. */
@@ -126,9 +134,7 @@ export class WorkerSpawner {
       workerConfig,
       position,
       db,
-      this.messageBus,
-      this.execution,
-      this.globalConfig.web
+      this.workerDeps
     );
 
     /**
@@ -143,15 +149,14 @@ export class WorkerSpawner {
    * Resolve the data directory for a worker
    */
   private resolveDataDir(workerId: string): string {
-    const root = resolvePath(this.globalConfig.data_directory);
-    return path.join(root, 'workers', workerId);
+    return path.join(this.dataDir, 'workers', workerId);
   }
 
   /**
    * Recover all workers from the data directory
-   * @param positionsDir Directory containing position templates
+   * @param positions The position templates workers were hired from
    */
-  async recoverWorkers(positionsDir: string): Promise<WorkerInstance[]> {
+  async recoverWorkers(positions: PositionCatalog): Promise<WorkerInstance[]> {
     const workersDir = this.resolveDataDir('');
 
     if (!fs.existsSync(workersDir)) {
@@ -169,19 +174,13 @@ export class WorkerSpawner {
           const state = await db.getState(workerId);
 
           if (state?.config) {
-            const positionPath = path.join(
-              positionsDir,
-              `${state.config.position}.yaml`
-            );
-            const position = loadPositionConfig(positionPath);
+            const position = positions.require(state.config.position);
 
             const instance = new WorkerInstance(
               state.config,
               position,
               db,
-              this.messageBus,
-              this.execution,
-              this.globalConfig.web
+              this.workerDeps
             );
 
             // Re-initialize (subscribe to events, etc.)

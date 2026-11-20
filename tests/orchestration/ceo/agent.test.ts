@@ -12,19 +12,11 @@ import * as os from 'os';
 import * as path from 'path';
 import { CEOWorker } from '../../../src/orchestration/ceo/agent';
 import { Office } from '../../../src/orchestration/office';
-import { DefaultMessageBus } from '../../../src/shared/message-bus';
 import { AIOfficeError } from '../../../src/shared/errors';
 import { AgentMessageType, MessagePriority } from '../../../src/shared/types';
-import * as loader from '../../../src/data/config/loader';
+import { createTestCEO, createTestOffice } from '../../helpers/office';
+import type { PositionCatalog } from '../../../src/config/positions';
 import { Agent } from '@mastra/core/agent';
-
-vi.mock('../../../src/shared/embedding-service', () => ({
-  EmbeddingService: {
-    getInstance: vi.fn().mockReturnValue({
-      embed: vi.fn().mockResolvedValue(new Array(384).fill(0)),
-    }),
-  },
-}));
 
 vi.mock('@mastra/core/agent', () => {
   return {
@@ -50,22 +42,6 @@ vi.mock('@mastra/core/agent', () => {
     },
   };
 });
-
-vi.mock('../../../src/data/config/loader', () => ({
-  loadGlobalConfig: vi.fn(),
-  ensureCEOConfig: vi.fn(),
-  loadCEOConfig: vi.fn(),
-  loadBackendsConfig: vi.fn(),
-  saveBackendsConfig: vi.fn(),
-  loadPositionConfig: vi.fn(),
-  loadWorkerConfig: vi.fn(),
-  loadTeamConfig: vi.fn(),
-  listAvailablePositions: vi
-    .fn()
-    .mockReturnValue([
-      { id: 'coder', name: 'Coder', description: 'Writes code' },
-    ]),
-}));
 
 describe('CEOWorker', () => {
   const mockCEOConfig = {
@@ -102,6 +78,25 @@ describe('CEOWorker', () => {
 
   let agent: CEOWorker;
   let office: Office;
+  let positions: PositionCatalog;
+
+  const positionFor = (id: string): any => ({
+    id,
+    name: id === 'coder' ? 'Coder' : id,
+    description: 'Writes code',
+    system_prompt: 'You are a coder',
+    default_backend: 'openai',
+    default_model: 'gpt-4',
+    tools: { allowed: ['manage_project_doc', 'submit_plan'] },
+  });
+
+  const newCEO = () =>
+    createTestCEO(office, {
+      config: mockCEOConfig as any,
+      globalConfig: mockGlobalConfig as any,
+      positions,
+      namesFile: path.resolve('config/names.txt'),
+    });
 
   let tmpRoot: string;
 
@@ -112,34 +107,15 @@ describe('CEOWorker', () => {
   });
 
   beforeEach(async () => {
-    CEOWorker.resetInstance();
     tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-ceo-'));
-    office = new Office(tmpRoot, ':memory:');
+    office = createTestOffice();
     await office.initialize();
-    vi.mocked(loader.loadBackendsConfig).mockReturnValue({
-      backends: {
-        openai: {
-          type: 'openai',
-          api_key: 'test-key',
-        },
-      },
-    } as any);
-    vi.mocked(loader.loadPositionConfig).mockReturnValue({
-      id: 'coder',
-      name: 'Coder',
-      description: 'Writes code',
-      system_prompt: 'You are a coder',
-      default_backend: 'openai',
-      default_model: 'gpt-4',
-      tools: { allowed: ['manage_project_doc', 'submit_plan'] },
-    } as any);
-    agent = CEOWorker.getInstance(
-      office,
-      mockCEOConfig as any,
-      mockGlobalConfig as any,
-      undefined,
-      new DefaultMessageBus()
-    );
+    positions = {
+      get: vi.fn((id: string) => positionFor(id)),
+      require: vi.fn((id: string) => positionFor(id)),
+      list: vi.fn(() => [positionFor('coder')]),
+    };
+    agent = newCEO();
   });
 
   async function simulateSubmitProject(
@@ -171,24 +147,6 @@ describe('CEOWorker', () => {
     expect(status.isActive).toBe(false);
     expect(status.currentProjectId).toBeNull();
     expect(status.managedTeamsCount).toBe(0);
-  });
-
-  it('should self-initialize with default configuration if none provided', () => {
-    CEOWorker.resetInstance();
-
-    vi.mocked(loader.ensureCEOConfig).mockReturnValue(mockCEOConfig as any);
-    vi.mocked(loader.loadGlobalConfig).mockReturnValue(mockGlobalConfig as any);
-
-    const newAgent = CEOWorker.getInstance(
-      office,
-      undefined,
-      undefined,
-      undefined,
-      new DefaultMessageBus()
-    );
-    expect(newAgent).toBeDefined();
-    expect(loader.ensureCEOConfig).toHaveBeenCalled();
-    expect(loader.loadGlobalConfig).toHaveBeenCalled();
   });
 
   it('should start correctly', async () => {
@@ -225,11 +183,32 @@ describe('CEOWorker', () => {
   });
 
   it('should throw error if submitting project when not active', async () => {
-    // Note: CEOWorker doesn't have submitProject anymore, it's in Daemon.
-    // We test that enqueueMessage still works or simply skip/remove this if it's purely a Daemon responsibility.
-    // However, CEOWorker.reEvaluateProject still has this check.
+    await expect(
+      agent.submitProject({ description: 'x', rootDirectory: tmpRoot })
+    ).rejects.toThrow(AIOfficeError);
     await expect(agent.reEvaluateProject('test')).rejects.toThrow(
       AIOfficeError
+    );
+  });
+
+  it('submitProject registers the project, writes project.md and queues analysis', async () => {
+    await agent.start();
+    const enqueue = vi.spyOn(agent, 'enqueueMessage').mockResolvedValue();
+    const { projectId, projectUrl } = await agent.submitProject({
+      description: 'Build a website',
+      name: 'Site',
+      rootDirectory: tmpRoot,
+    });
+    expect(agent.getProject(projectId)?.status).toBe('analyzing');
+    expect(projectUrl).toContain('project.md');
+    expect(
+      fs.readFileSync(path.join(tmpRoot, '.ai-office', 'project.md'), 'utf8')
+    ).toContain('# Project: Site');
+    expect(enqueue).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: AgentMessageType.ANALYZE_PROJECT,
+        payload: { projectId },
+      })
     );
   });
 
@@ -290,19 +269,20 @@ describe('CEOWorker', () => {
   });
 
   it('adds a plan owner and only briefs the owner on the plan tools', async () => {
-    vi.mocked(loader.loadPositionConfig).mockImplementation(
-      (file: string) =>
+    vi.mocked(positions.require).mockImplementation(
+      (id: string) =>
         ({
-          id: path.basename(file, '.yaml'),
-          name: path.basename(file, '.yaml'),
+          id,
+          name: id,
           description: 'Test position',
           system_prompt: 'You are a test worker',
           default_backend: 'openai',
           default_model: 'gpt-4',
           tools: {
-            allowed: file.endsWith('project-manager.yaml')
-              ? ['manage_project_doc', 'submit_plan', 'ask_user']
-              : ['read_file', 'ask_user'],
+            allowed:
+              id === 'project-manager'
+                ? ['manage_project_doc', 'submit_plan', 'ask_user']
+                : ['read_file', 'ask_user'],
           },
         }) as any
     );
@@ -409,14 +389,7 @@ describe('CEOWorker', () => {
     await agent.stop();
 
     // 3. Start a NEW agent instance with the SAME database
-    CEOWorker.resetInstance();
-    const newAgent = CEOWorker.getInstance(
-      office,
-      mockCEOConfig as any,
-      mockGlobalConfig as any,
-      undefined,
-      new DefaultMessageBus()
-    );
+    const newAgent = newCEO();
 
     await newAgent.start();
 

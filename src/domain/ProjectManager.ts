@@ -10,8 +10,7 @@ import {
 } from '../orchestration/ceo/types';
 import { AIOfficeError } from '../shared/errors';
 import { renderTemplate } from '../shared/template-renderer';
-import { WorkerSpawner } from '../worker/spawner';
-import { listAvailablePositions } from '../data/config/loader';
+import type { PositionCatalog } from '../config/positions';
 import { Agent } from '@mastra/core/agent';
 
 export class ProjectManager {
@@ -55,9 +54,7 @@ Please answer these questions to clarify the project:
   constructor(
     private office: Office,
     private messageBus: MessageBus,
-    _spawner: WorkerSpawner,
-    private positionsDir: string,
-    _globalConfig: any,
+    private positions: PositionCatalog,
     private getMastraAgent: () => Agent | null,
     private getBackendType: () => string | null
   ) {}
@@ -222,7 +219,7 @@ ${content}
     valid: boolean;
     feedback?: string;
   } {
-    const availablePositions = listAvailablePositions(this.positionsDir);
+    const availablePositions = this.positions.list();
     const availableIds = availablePositions.map(p => p.id);
     const errors: string[] = [];
 
@@ -254,7 +251,7 @@ ${content}
   }
 
   private getAvailablePositionsInfo(): string {
-    const positions = listAvailablePositions(this.positionsDir);
+    const positions = this.positions.list();
     return positions
       .map(p => {
         const tools =
@@ -490,9 +487,9 @@ Keep working until all tasks assigned to you in project.md are complete and mark
 
       // Check if there are any unfinished tasks
       const lines = todoContent.split(/\r?\n/);
-      const tasks = lines.filter((line) => line.trim().startsWith('- ['));
-      const hasUnfinishedTasks = tasks.some((task) => task.includes('[ ]'));
-      const hasFinishedTasks = tasks.some((task) => task.includes('[x]'));
+      const tasks = lines.filter(line => line.trim().startsWith('- ['));
+      const hasUnfinishedTasks = tasks.some(task => task.includes('[ ]'));
+      const hasFinishedTasks = tasks.some(task => task.includes('[x]'));
 
       // If all tasks are finished (and there was at least one task)
       if (!hasUnfinishedTasks && hasFinishedTasks) {

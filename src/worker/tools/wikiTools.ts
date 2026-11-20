@@ -1,9 +1,12 @@
 import { createTool } from '@mastra/core/tools';
 import { z } from 'zod';
 import { VectorStore } from '../../shared/vector-store';
-import { EmbeddingService } from '../../shared/embedding-service';
+import type { Embedder } from '../../shared/embedding-service';
 
-export function createSearchWikiTool(projectRoot: string) {
+export function createSearchWikiTool(
+  projectRoot: string,
+  embeddings: Embedder
+) {
   return createTool({
     id: 'search_wiki',
     description:
@@ -18,9 +21,7 @@ export function createSearchWikiTool(projectRoot: string) {
     }),
     execute: async ({ query, limit }) => {
       const vectorStore = new VectorStore(projectRoot);
-      const embeddingService = EmbeddingService.getInstance();
-
-      const vector = await embeddingService.embed(query);
+      const vector = await embeddings.embed(query);
       const results = await vectorStore.search(vector, limit);
 
       return results.map(r => ({

@@ -6,6 +6,7 @@ import { spawn } from 'child_process';
 import { DaemonClient } from '../../daemon/client';
 import { getProjectIdFromCwd } from '../utils';
 import { getLogsDir } from '../../shared/paths';
+import { packageRoot } from '../../config/defaults';
 
 async function startDaemon() {
   console.log(chalk.blue('Starting AI.Office daemon...'));
@@ -18,9 +19,8 @@ async function startDaemon() {
   const out = fs.openSync(logPath, 'a');
   const err = fs.openSync(logPath, 'a');
 
-  // Resolve the path to the daemon entry point
-  // When running from dist, it's in dist/daemon/server.js
-  const daemonPath = path.resolve(__dirname, '..', '..', 'daemon', 'server.js');
+  // The built daemon entry point, also when the CLI runs from src/ with tsx
+  const daemonPath = path.join(packageRoot(), 'dist', 'daemon', 'server.js');
 
   const subprocess = spawn('node', [daemonPath], {
     detached: true,

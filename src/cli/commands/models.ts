@@ -1,7 +1,8 @@
 import { Command } from 'commander';
 import chalk from 'chalk';
 import * as path from 'path';
-import { getModelService } from '../../orchestration/backends/service';
+import { ModelService } from '../../orchestration/backends/service';
+import { loadBackendsConfig } from '../../data/config/loader';
 import { getConfigDir } from '../../shared/paths';
 import { Logger } from '../../shared/logger';
 import { ModelInfo } from '../../shared/types';
@@ -23,14 +24,9 @@ export function registerModelCommands(program: Command) {
     .option('-b, --backend <backendId>', 'Filter by backend ID')
     .action(async options => {
       try {
-        const projectRoot = path.join(__dirname, '..', '..', '..');
-        const backendsConfigPath = path.join(
-          getConfigDir(projectRoot),
-          'backends.yaml'
+        const modelService = ModelService.fromConfig(
+          loadBackendsConfig(path.join(getConfigDir(), 'backends.yaml'))
         );
-
-        const modelService = getModelService();
-        modelService.initialize(backendsConfigPath);
 
         Logger.infoC(chalk.blue.bold('Available Models'));
         Logger.infoC(chalk.gray('=================='));

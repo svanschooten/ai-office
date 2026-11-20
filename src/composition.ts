@@ -1,0 +1,117 @@
+/**
+ * Composition root: the one place that builds the office from its config.
+ * Every dependency is created here and passed in; nothing is looked up
+ * globally.
+ */
+import type { OfficeConfig } from './config';
+import { OfficeDatabase } from './data/database/office';
+import { DefaultMessageBus, MessageBus } from './shared/message-bus';
+import { EmbeddingService, Embedder } from './shared/embedding-service';
+import { createModelResolver } from './shared/agent-utils';
+import { Logger } from './shared/logger';
+import { Office } from './orchestration/office';
+import { CEOWorker } from './orchestration/ceo/agent';
+import type { ExecutionService } from './execution/service';
+import { HttpServer } from './daemon/http-server';
+import type { DaemonInterface } from './daemon/types';
+
+export interface CreateOfficeOptions {
+  /** Called by `POST /office/stop`; defaults to the returned `stop`. */
+  daemon?: DaemonInterface;
+  /** Overrides, mainly for tests. */
+  database?: OfficeDatabase;
+  embeddings?: Embedder;
+  execution?: ExecutionService;
+  messageBus?: MessageBus;
+}
+
+export interface OfficeApp {
+  office: Office;
+  ceo: CEOWorker;
+  api: HttpServer;
+  /** Start the CEO, then the API server. */
+  start(): Promise<void>;
+  /** Stop the API server, the CEO and its workers, then close the stores. */
+  stop(): Promise<void>;
+}
+
+/**
+ * Build the whole office: stores, services, agents and the API server.
+ */
+export function createOffice(
+  config: OfficeConfig,
+  options: CreateOfficeOptions = {}
+): OfficeApp {
+  const { global, paths, server } = config;
+  Logger.configure(global.logging);
+
+  const messageBus = options.messageBus ?? new DefaultMessageBus();
+  const database = options.database ?? new OfficeDatabase(paths.officeDb);
+  const embeddings =
+    options.embeddings ?? new EmbeddingService(global.embedding_model);
+  const models = createModelResolver(config.backends);
+
+  const office = new Office({ database, messageBus, embeddings });
+  const ceo = new CEOWorker({
+    office,
+    config: config.ceo,
+    globalConfig: global,
+    positions: config.positions,
+    messageBus,
+    models,
+    embeddings,
+    namesFile: paths.namesFile,
+    dataDir: paths.dataDir,
+    execution: options.execution,
+  });
+
+  // Messages to the user land in the office inbox
+  messageBus.register('user', async message => {
+    await database.addToInbox({
+      ...message,
+      status: 'pending',
+      receivedAt: new Date().toISOString(),
+    });
+    Logger.info('Message delivered to user inbox', {
+      from: message.from,
+      subject: message.subject,
+    });
+  });
+
+  let started = false;
+  const app: OfficeApp = {
+    office,
+    ceo,
+    api: undefined as unknown as HttpServer,
+    async start() {
+      await ceo.start();
+      started = true;
+      app.api.listen();
+    },
+    async stop() {
+      app.api.close();
+      if (started && ceo.getStatus().isActive) {
+        await ceo.stop();
+      }
+      await office.close();
+    },
+  };
+
+  app.api = new HttpServer(
+    {
+      daemon: options.daemon ?? { stop: () => app.stop() },
+      office,
+      ceo,
+      backends: config.backends,
+    },
+    {
+      port: server.port,
+      host: server.host,
+      allowedHosts: server.allowedHosts,
+      workspaceRoots: server.workspaceRoots,
+      deniedRoots: [paths.home],
+    }
+  );
+
+  return app;
+}

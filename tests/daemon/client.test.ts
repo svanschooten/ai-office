@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { DaemonClient } from '../../src/daemon/client';
+import { DaemonClient, clientOptionsFromEnv } from '../../src/daemon/client';
 import * as http from 'http';
 import { EventEmitter } from 'events';
 
@@ -9,14 +9,18 @@ describe('DaemonClient', () => {
   let client: DaemonClient;
 
   beforeEach(() => {
-    client = DaemonClient.getInstance();
+    client = new DaemonClient();
     vi.clearAllMocks();
   });
 
-  it('should be a singleton', () => {
-    const instance1 = DaemonClient.getInstance();
-    const instance2 = DaemonClient.getInstance();
-    expect(instance1).toBe(instance2);
+  it('reads the daemon address from the environment', () => {
+    expect(
+      clientOptionsFromEnv({ AI_OFFICE_HOST: '::1', AI_OFFICE_PORT: '6000' })
+    ).toEqual({ host: '::1', port: 6000 });
+    expect(clientOptionsFromEnv({})).toEqual({
+      host: undefined,
+      port: undefined,
+    });
   });
 
   it('should check if daemon is running', async () => {

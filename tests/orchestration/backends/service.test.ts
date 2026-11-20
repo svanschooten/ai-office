@@ -1,7 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { ModelService } from '../../../src/orchestration/backends/service';
 import { BackendRegistry } from '../../../src/orchestration/backends/registry';
-import * as loader from '../../../src/data/config/loader';
 import { success, failure } from '../../../src/shared/types';
 
 describe('ModelService', () => {
@@ -13,22 +12,17 @@ describe('ModelService', () => {
     service = new ModelService(registry);
   });
 
-  describe('initialize', () => {
-    it('should load backends from config', () => {
+  describe('fromConfig', () => {
+    it('should register the configured backends', () => {
       const mockConfig = {
         backends: {
           'test-backend': { type: 'ollama' as const, url: 'http://localhost' },
         },
       };
 
-      vi.spyOn(loader, 'loadBackendsConfig').mockReturnValue(mockConfig as any);
+      const fromConfig = ModelService.fromConfig(mockConfig as any);
 
-      service.initialize('fake-path.yaml');
-
-      expect(service.listBackends()).toContain('test-backend');
-      expect(registry.getBackend('test-backend')).toEqual(
-        mockConfig.backends['test-backend']
-      );
+      expect(fromConfig.listBackends()).toEqual(['test-backend']);
     });
   });
 

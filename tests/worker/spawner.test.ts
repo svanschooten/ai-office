@@ -1,16 +1,10 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { WorkerSpawner } from '../../src/worker/spawner';
 import { DefaultMessageBus } from '../../src/shared/message-bus';
-import * as loader from '../../src/data/config/loader';
+import { positionsOf, stubEmbedder, stubModels } from '../helpers/office';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-
-vi.mock('../../src/data/config/loader', () => ({
-  loadPositionConfig: vi.fn(),
-  loadGlobalConfig: vi.fn(),
-  loadBackendsConfig: vi.fn(),
-}));
 
 describe('WorkerSpawner', () => {
   const testDataDir = fs.mkdtempSync(
@@ -43,14 +37,11 @@ describe('WorkerSpawner', () => {
 
     messageBus = new DefaultMessageBus();
 
-    spawner = new WorkerSpawner(globalConfig as any, messageBus);
-    vi.mocked(loader.loadPositionConfig).mockReturnValue(mockPosition as any);
-    vi.mocked(loader.loadBackendsConfig).mockReturnValue({
-      backends: {
-        openai: { type: 'openai', apiKey: 'test' },
-        ollama: { type: 'ollama', url: 'http://localhost:11434' },
-      },
-    } as any);
+    spawner = new WorkerSpawner(globalConfig as any, {
+      messageBus,
+      models: stubModels,
+      embeddings: stubEmbedder(),
+    });
   });
 
   afterEach(() => {
@@ -87,16 +78,17 @@ describe('WorkerSpawner', () => {
     await instance.terminate();
 
     // Now try to recover
-    const recovered = await spawner.recoverWorkers('/mock/positions');
+    const recovered = await spawner.recoverWorkers(
+      positionsOf(mockPosition as any)
+    );
 
     expect(recovered).toHaveLength(1);
     expect(recovered[0].getConfig().id).toBe(workerId);
     expect(recovered[0].getConfig().name).toBe('Worker To Recover');
-    expect(loader.loadPositionConfig).toHaveBeenCalled();
   });
 
   it('should return empty array if no workers found', async () => {
-    const recovered = await spawner.recoverWorkers('/mock/positions');
+    const recovered = await spawner.recoverWorkers(positionsOf());
     expect(recovered).toHaveLength(0);
   });
 });

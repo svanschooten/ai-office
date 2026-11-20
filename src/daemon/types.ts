@@ -1,11 +1,6 @@
 /**
- * Interface that the Daemon must implement to be used by the HTTP server.
+ * What the HTTP server needs from the process that runs it.
  */
 export interface DaemonInterface {
-  submitProject(params: {
-    description: string;
-    name?: string | undefined;
-    rootDirectory: string;
-  }): Promise<{ projectId: string; projectUrl: string }>;
   stop(): Promise<void>;
 }

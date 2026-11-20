@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { Office } from '../src/orchestration/office';
+import { createTestOffice } from './helpers/office';
 import { Project } from '../src/orchestration/ceo/types';
 import { Logger } from '../src/shared/logger';
 import * as fs from 'fs';
@@ -41,7 +42,7 @@ describe('Office Concurrency', () => {
     if (!fs.existsSync(projectRoot)) {
       fs.mkdirSync(projectRoot, { recursive: true });
     }
-    office = new Office(process.cwd(), ':memory:');
+    office = createTestOffice();
   });
 
   afterEach(async () => {

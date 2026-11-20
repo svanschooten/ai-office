@@ -1,4 +1,5 @@
 import { Daemon } from './daemon';
+import { loadOfficeConfig } from '../config';
 import { Logger } from '../shared/logger';
 
 /**
@@ -6,7 +7,7 @@ import { Logger } from '../shared/logger';
  */
 async function main() {
   try {
-    const daemon = new Daemon();
+    const daemon = new Daemon(loadOfficeConfig());
     await daemon.start();
   } catch (error) {
     Logger.error('Failed to start daemon', {

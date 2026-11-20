@@ -3,7 +3,6 @@ import * as path from 'path';
 import * as fs from 'fs';
 import { ProjectId, ProjectStatus, AgentMessage } from '../../shared/types';
 import { InboxMessage, MessageStatus } from '../../shared/message-bus';
-import { getAIOfficeHome } from '../../shared/paths';
 
 /**
  * Minimal project data stored in the central CEO database
@@ -25,11 +24,10 @@ export class OfficeDatabase {
 
   /**
    * Create a new CEO database connection
-   * @param dbPath Optional path to the SQLite database file, defaults to ~/.ai-office/ceo.db
+   * @param dbPath Path to the SQLite database file, or ':memory:'
    */
-  constructor(dbPath?: string) {
-    const defaultDbPath = path.join(getAIOfficeHome(), 'ceo.db');
-    const finalPath = dbPath || defaultDbPath;
+  constructor(dbPath: string) {
+    const finalPath = dbPath;
 
     /**
      * Ensure the directory for the database exists

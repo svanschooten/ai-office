@@ -1,30 +1,29 @@
-import * as path from 'path';
 import { Project, ProjectId, TeamId } from '../shared/types';
 import { MessageBus } from '../shared/message-bus';
-import { redactBackend } from '../data/config/secrets';
-import { loadBackendsConfig, saveBackendsConfig } from '../data/config/loader';
-import { BackendSchema } from '../data/config/schemas';
 import { AIOfficeError } from '../shared/errors';
 import { WorkerInstance } from '../worker/instance';
 import { ProjectAnalysis } from './ceo/types';
 import { OfficeDatabase } from '../data/database/office';
 import { Logger } from '../shared/logger';
-import { EmbeddingService } from '../shared/embedding-service';
+import type { Embedder } from '../shared/embedding-service';
 import { SyncEngine } from './sync-engine';
 import { VectorStore } from '../shared/vector-store';
 import { ProjectDatabase } from '../data/database/project';
 
-import { getConfigDir } from '../shared/paths';
+export interface OfficeDeps {
+  database: OfficeDatabase;
+  messageBus: MessageBus;
+  embeddings: Embedder;
+}
 
 /**
- * Office class manages the administrative state of AI.Office
- * including backends, projects, and questions.
+ * Office class holds the administrative state of AI.Office: projects, their
+ * sync engines, active workers and pending proposals.
  */
 export class Office {
   private projects: Map<ProjectId, Project> = new Map();
   private projectEngines: Map<ProjectId, SyncEngine> = new Map();
   private initializationPromises: Map<ProjectId, Promise<void>> = new Map();
-  private backendsConfigPath: string;
   private activeWorkers: Map<string, WorkerInstance> = new Map();
   private pendingAnalyses: Map<ProjectId, ProjectAnalysis> = new Map();
   private pendingTeams: Map<
@@ -32,37 +31,19 @@ export class Office {
     { projectId: ProjectId; analysis: ProjectAnalysis; status: string }
   > = new Map();
   private database: OfficeDatabase;
-  private messageBus: MessageBus | undefined;
-  private ceo: any; // Type as any to avoid circular dependency, or use an interface
-  private embeddingService: EmbeddingService;
+  private messageBus: MessageBus;
+  private embeddings: Embedder;
 
-  constructor(projectRoot: string, dbPath?: string) {
-    this.backendsConfigPath = path.join(
-      getConfigDir(projectRoot),
-      'backends.yaml'
-    );
-    this.database = new OfficeDatabase(dbPath);
-    this.embeddingService = EmbeddingService.getInstance();
-  }
-
-  /**
-   * Set the CEO agent for the office
-   */
-  public setCEO(ceo: any): void {
-    this.ceo = ceo;
-  }
-
-  /**
-   * Set the Message Bus for the office
-   */
-  public setMessageBus(messageBus: MessageBus): void {
-    this.messageBus = messageBus;
+  constructor(deps: OfficeDeps) {
+    this.database = deps.database;
+    this.messageBus = deps.messageBus;
+    this.embeddings = deps.embeddings;
   }
 
   /**
    * Get the Message Bus
    */
-  public getMessageBus(): MessageBus | undefined {
+  public getMessageBus(): MessageBus {
     return this.messageBus;
   }
 
@@ -93,68 +74,6 @@ export class Office {
    */
   public getDatabase(): OfficeDatabase {
     return this.database;
-  }
-
-  /**
-   * List all backends
-   */
-  public listBackends() {
-    const config = loadBackendsConfig(this.backendsConfigPath);
-    return Object.entries(config.backends).map(([id, backend]) =>
-      redactBackend(id, backend)
-    );
-  }
-
-  /**
-   * Get a backend by ID
-   */
-  public getBackend(id: string) {
-    const config = loadBackendsConfig(this.backendsConfigPath);
-    const backend = config.backends[id];
-    if (!backend) return undefined;
-    return redactBackend(id, backend);
-  }
-
-  /**
-   * Add a new backend
-   */
-  public addBackend(id: string, backend: Record<string, unknown>) {
-    const config = loadBackendsConfig(this.backendsConfigPath);
-
-    if (config.backends[id]) {
-      throw new AIOfficeError(`Backend already exists: ${id}`);
-    }
-
-    // Validate with schema
-    config.backends[id] = BackendSchema.parse(backend);
-
-    saveBackendsConfig(this.backendsConfigPath, config);
-    return redactBackend(id, config.backends[id]);
-  }
-
-  /**
-   * Update a backend
-   */
-  public updateBackend(id: string, update: Record<string, unknown>) {
-    const config = loadBackendsConfig(this.backendsConfigPath);
-
-    if (!config.backends[id]) {
-      throw new AIOfficeError(`Backend not found: ${id}`);
-    }
-
-    // `null` removes a field, e.g. `{ api_key: null }` drops a literal key
-    const merged: Record<string, unknown> = {
-      ...config.backends[id],
-      ...update,
-    };
-    for (const [key, value] of Object.entries(update)) {
-      if (value === null) delete merged[key];
-    }
-    // Store what the schema accepts, not the raw request body
-    config.backends[id] = BackendSchema.parse(merged);
-
-    saveBackendsConfig(this.backendsConfigPath, config);
-    return redactBackend(id, config.backends[id]);
   }
 
   /**
@@ -209,7 +128,7 @@ export class Office {
         project.rootDirectory!,
         projectDb,
         vectorStore,
-        this.embeddingService
+        this.embeddings
       );
 
       await engine.start();
@@ -343,78 +262,5 @@ export class Office {
    */
   public getPendingTeams() {
     return this.pendingTeams;
-  }
-
-  /**
-   * Approve a team proposal
-   */
-  public async approveTeam(teamId: TeamId): Promise<void> {
-    return this.ceo.approveTeam(teamId);
-  }
-
-  /**
-   * Reject a team proposal
-   */
-  public async rejectTeam(teamId: TeamId): Promise<void> {
-    return this.ceo.rejectTeam(teamId);
-  }
-
-  /**
-   * Approve a project plan
-   */
-  public async approveProjectPlan(id: ProjectId): Promise<void> {
-    return this.ceo.approveProjectPlan(id);
-  }
-
-  /**
-   * Re-evaluate a project
-   */
-  public async reEvaluateProject(
-    id: ProjectId,
-    description?: string
-  ): Promise<void> {
-    return this.ceo.reEvaluateProject(id, description);
-  }
-
-  /**
-   * Resume a project
-   */
-  public async resumeProject(id: ProjectId): Promise<void> {
-    return this.ceo.resumeProject(id);
-  }
-
-  /**
-   * Get a project team
-   */
-  public getProjectTeam(id: ProjectId) {
-    return this.ceo.getProjectTeam(id);
-  }
-
-  /**
-   * Update a project team
-   */
-  public updateProjectTeam(id: ProjectId, update: any) {
-    return this.ceo.updateProjectTeam(id, update);
-  }
-
-  /**
-   * List inbox
-   */
-  public async listInbox() {
-    return this.ceo.listInbox();
-  }
-
-  /**
-   * Respond to an inbox item
-   */
-  public async respondToInbox(messageId: string, response: string) {
-    return this.ceo.respondToInbox(messageId, response);
-  }
-
-  /**
-   * Dismiss an inbox item
-   */
-  public async dismissInboxItem(messageId: string) {
-    return this.ceo.dismissInboxItem(messageId);
   }
 }

@@ -132,3 +132,35 @@ describe('BackendsStore', () => {
     expect(s.get('local')?.type).toBe('ollama');
   });
 });
+
+describe('BackendsStore secrets', () => {
+  it('never returns API keys from any call', () => {
+    const SECRET = 'sk-super-secret-value';
+    const s = new BackendsStore({
+      backends: { openai: { type: 'openai', api_key: SECRET, timeout: 1 } },
+    });
+    const responses = [
+      s.listRedacted(),
+      s.getRedacted('openai'),
+      s.add('other', { type: 'anthropic', api_key: SECRET }),
+      s.update('openai', { url: 'https://example.com' }),
+    ];
+    for (const r of responses) {
+      expect(JSON.stringify(r)).not.toContain(SECRET);
+    }
+    expect(s.listRedacted()[0]).toMatchObject({
+      id: 'openai',
+      has_api_key: true,
+      api_key_source: 'literal',
+    });
+  });
+
+  it('drops unknown fields on update', () => {
+    const s = new BackendsStore({
+      backends: { openai: { type: 'openai', api_key: 'k', timeout: 1 } },
+    });
+    s.update('openai', { api_key_env: 'OPENAI_API_KEY', bogus: 'x' });
+    expect(s.get('openai')).not.toHaveProperty('bogus');
+    expect(s.get('openai')).toMatchObject({ api_key_env: 'OPENAI_API_KEY' });
+  });
+});

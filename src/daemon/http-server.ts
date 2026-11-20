@@ -11,7 +11,7 @@ import { TeamResource } from './resources/TeamResource';
 import { WorkerResource } from './resources/WorkerResource';
 import type { DaemonInterface } from './types';
 import { hostGuard, hostHeaderName, isLoopbackAddress } from './guards';
-import { getAIOfficeHome } from '../shared/paths';
+import type { BackendsStore } from '../config/backends';
 
 export interface HttpServerOptions {
   port?: number | undefined;
@@ -21,6 +21,16 @@ export interface HttpServerOptions {
   allowedHosts?: readonly string[] | undefined;
   /** Folders a project's rootDirectory must be in; defaults to the home folder. */
   workspaceRoots?: readonly string[] | undefined;
+  /** Folders a project may never be in, such as the office home. */
+  deniedRoots?: readonly string[] | undefined;
+}
+
+/** The services the API is built on. */
+export interface HttpServerDeps {
+  daemon: DaemonInterface;
+  office: Office;
+  ceo: CEOWorker;
+  backends: BackendsStore;
 }
 
 /**
@@ -34,14 +44,12 @@ export class HttpServer {
   private host: string;
   private options: HttpServerOptions;
 
-  constructor(
-    private daemon: DaemonInterface,
-    private office: Office,
-    private ceoWorker: CEOWorker,
-    options: HttpServerOptions = {}
-  ) {
+  private deps: HttpServerDeps;
+
+  constructor(deps: HttpServerDeps, options: HttpServerOptions = {}) {
+    this.deps = deps;
     this.options = options;
-    this.port = options.port || 5300;
+    this.port = options.port ?? 5300;
     this.host = options.host ?? '127.0.0.1';
     this.app = express();
     this.setupMiddleware();
@@ -71,19 +79,16 @@ export class HttpServer {
    * Set up API routes by mounting resource components.
    */
   private setupRoutes(): void {
-    const officeResource = new OfficeResource(
-      this.daemon,
-      this.office,
-      this.ceoWorker
-    );
-    const ceoResource = new CeoResource(this.ceoWorker);
-    const projectResource = new ProjectResource(this.daemon, this.office, {
+    const { daemon, office, ceo, backends } = this.deps;
+    const officeResource = new OfficeResource(daemon, ceo, backends);
+    const ceoResource = new CeoResource(ceo);
+    const projectResource = new ProjectResource(ceo, {
       roots: this.options.workspaceRoots,
-      denied: [getAIOfficeHome()],
+      denied: this.options.deniedRoots ?? [],
     });
-    const inboxResource = new InboxResource(this.office);
-    const teamResource = new TeamResource(this.office);
-    const workerResource = new WorkerResource(this.office);
+    const inboxResource = new InboxResource(ceo, office.getMessageBus());
+    const teamResource = new TeamResource(ceo);
+    const workerResource = new WorkerResource(office);
 
     // Mount resources
     this.app.use('/office', officeResource.getRouter());

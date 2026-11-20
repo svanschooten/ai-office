@@ -26,6 +26,8 @@ import {
   MessageIntent,
 } from '../shared/message-bus';
 import { BaseAgent } from '../shared/base-agent';
+import type { ModelResolver } from '../shared/agent-utils';
+import type { Embedder } from '../shared/embedding-service';
 import { Logger } from '../shared/logger';
 import { renderTemplate } from '../shared/template-renderer';
 
@@ -38,6 +40,16 @@ type WorkerConfig = z.infer<typeof WorkerSchema>;
  * Type for position configuration
  */
 type PositionConfig = z.infer<typeof PositionSchema>;
+
+/** What a worker needs from the office. */
+export interface WorkerDeps {
+  messageBus: MessageBus;
+  models: ModelResolver;
+  embeddings: Embedder;
+  /** Sandbox for execution tools; without it they are disabled. */
+  execution?: ExecutionService | undefined;
+  web?: WebPolicy | undefined;
+}
 
 /**
  * Worker Instance class
@@ -57,34 +69,36 @@ export class WorkerInstance extends BaseAgent {
   private askedQuestions: Set<string> = new Set();
   private execution: ExecutionService | undefined;
   private web: WebPolicy | undefined;
+  private embeddings: Embedder;
 
   /**
    * Create a new worker instance
    * @param config Worker configuration
    * @param position Position configuration
    * @param db Worker database connection
-   * @param messageBus System message bus
-   * @param execution Sandbox for execution tools; without it they are disabled
+   * @param deps Message bus, models, embeddings and sandbox
    */
   constructor(
     config: WorkerConfig,
     position: PositionConfig,
     db: WorkerDatabase,
-    messageBus: MessageBus,
-    execution?: ExecutionService,
-    web?: WebPolicy
+    deps: WorkerDeps
   ) {
-    super({
-      enqueueMessage: msg => db.enqueueMessage(msg),
-      dequeueMessage: id => db.dequeueMessage(id),
-      getMessages: () => db.getMessages(),
-    });
+    super(
+      {
+        enqueueMessage: msg => db.enqueueMessage(msg),
+        dequeueMessage: id => db.dequeueMessage(id),
+        getMessages: () => db.getMessages(),
+      },
+      deps.models
+    );
     this.config = config;
     this.position = position;
     this.db = db;
-    this.messageBus = messageBus;
-    this.execution = execution;
-    this.web = web;
+    this.messageBus = deps.messageBus;
+    this.execution = deps.execution;
+    this.web = deps.web;
+    this.embeddings = deps.embeddings;
   }
 
   /**
@@ -140,6 +154,7 @@ export class WorkerInstance extends BaseAgent {
       fsPolicy,
       execution,
       web: this.web,
+      embeddings: this.embeddings,
       settings: this.position.tools ?? {},
       workerTools: {
         ask_worker: () => this.createAskWorkerTool(),

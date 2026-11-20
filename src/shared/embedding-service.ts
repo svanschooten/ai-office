@@ -1,8 +1,16 @@
 import { pipeline, env } from '@huggingface/transformers';
 import { Logger } from './logger';
 
-export class EmbeddingService {
-  private static instance: EmbeddingService;
+/** Turns text into an embedding vector. */
+export interface Embedder {
+  embed(text: string, modelName?: string): Promise<number[]>;
+}
+
+/**
+ * Local embeddings with Transformers.js. Create one per office and share it:
+ * each instance loads its own models.
+ */
+export class EmbeddingService implements Embedder {
   private defaultEmbedder: any = null;
   private projectEmbedders: Map<string, any> = new Map();
   private defaultModel = 'Xenova/all-MiniLM-L6-v2';
@@ -13,7 +21,8 @@ export class EmbeddingService {
    */
   private readonly pipelineOptions = { dtype: 'q8' } as const;
 
-  private constructor() {
+  constructor(defaultModel?: string) {
+    if (defaultModel !== undefined) this.defaultModel = defaultModel;
     // Configure environment for Transformers.js
     // Default to allow remote models unless AI_OFFICE_OFFLINE is set
     env.allowRemoteModels = process.env.AI_OFFICE_OFFLINE !== 'true';
@@ -22,13 +31,6 @@ export class EmbeddingService {
     if (process.env.AI_OFFICE_MODELS_PATH) {
       env.localModelPath = process.env.AI_OFFICE_MODELS_PATH;
     }
-  }
-
-  public static getInstance(): EmbeddingService {
-    if (!EmbeddingService.instance) {
-      EmbeddingService.instance = new EmbeddingService();
-    }
-    return EmbeddingService.instance;
   }
 
   private async getEmbedder(modelName?: string) {

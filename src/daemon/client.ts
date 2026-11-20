@@ -3,29 +3,32 @@ import { ProjectId } from '../shared/types';
 import { RequestOptions } from 'node:http';
 import type { ExecutionStatus } from '../execution/service';
 
-const PORT = process.env.AI_OFFICE_PORT
-  ? parseInt(process.env.AI_OFFICE_PORT)
-  : 5300;
-/** Daemon address; set it when the daemon binds something other than 127.0.0.1. */
-const HOST = (
-  process.env.AI_OFFICE_HOST !== undefined && process.env.AI_OFFICE_HOST !== ''
-    ? process.env.AI_OFFICE_HOST
-    : '127.0.0.1'
-).replace(/^\[|\]$/g, '');
+export interface DaemonClientOptions {
+  host?: string | undefined;
+  port?: number | undefined;
+}
+
+/** Daemon address from `AI_OFFICE_HOST` and `AI_OFFICE_PORT`. */
+export function clientOptionsFromEnv(
+  env: NodeJS.ProcessEnv = process.env
+): DaemonClientOptions {
+  return {
+    // Set the host when the daemon binds something other than 127.0.0.1
+    host: env.AI_OFFICE_HOST !== '' ? env.AI_OFFICE_HOST : undefined,
+    port: env.AI_OFFICE_PORT ? parseInt(env.AI_OFFICE_PORT) : undefined,
+  };
+}
 
 /**
  * Client for communicating with the AI.Office daemon
  */
 export class DaemonClient {
-  private static instance: DaemonClient | null = null;
+  private readonly host: string;
+  private readonly port: number;
 
-  private constructor() {}
-
-  public static getInstance(): DaemonClient {
-    if (!this.instance) {
-      this.instance = new DaemonClient();
-    }
-    return this.instance;
+  constructor(options: DaemonClientOptions = {}) {
+    this.host = (options.host ?? '127.0.0.1').replace(/^\[|\]$/g, '');
+    this.port = options.port ?? 5300;
   }
 
   /**
@@ -225,8 +228,8 @@ export class DaemonClient {
         socketPath: undefined,
         timeout: undefined,
         uniqueHeaders: undefined,
-        hostname: HOST,
-        port: PORT,
+        hostname: this.host,
+        port: this.port,
         path,
         method,
         headers: {

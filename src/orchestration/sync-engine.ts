@@ -2,7 +2,7 @@ import * as chokidar from 'chokidar';
 import * as fs from 'fs';
 import * as path from 'path';
 import { createHash } from 'crypto';
-import { EmbeddingService } from '../shared/embedding-service';
+import type { Embedder } from '../shared/embedding-service';
 import { VectorStore } from '../shared/vector-store';
 import { ProjectDatabase } from '../data/database/project';
 import { Logger } from '../shared/logger';
@@ -19,7 +19,7 @@ export class SyncEngine {
     private projectRoot: string,
     private db: ProjectDatabase,
     private vectorStore: VectorStore,
-    private embeddingService: EmbeddingService,
+    private embeddingService: Embedder,
     private modelOverride?: string
   ) {}
 

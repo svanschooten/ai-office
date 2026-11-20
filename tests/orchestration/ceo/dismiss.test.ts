@@ -5,7 +5,7 @@ import * as path from 'path';
 import { CEOWorker } from '../../../src/orchestration/ceo/agent';
 import { Office } from '../../../src/orchestration/office';
 import { DefaultMessageBus } from '../../../src/shared/message-bus';
-import * as loader from '../../../src/data/config/loader';
+import { createTestCEO, createTestOffice } from '../../helpers/office';
 
 describe('CEOWorker Dismiss', () => {
   let office: Office;
@@ -15,48 +15,19 @@ describe('CEOWorker Dismiss', () => {
   let testDbPath: string;
 
   beforeEach(async () => {
-    CEOWorker.resetInstance();
-    vi.spyOn(loader, 'loadBackendsConfig').mockReturnValue({
-      backends: {
-        openai: {
-          type: 'openai',
-          url: 'https://api.openai.com/v1',
-        } as any,
-      },
-    });
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-dismiss-'));
     testDbPath = path.join(tmpDir, 'office.db');
 
-    office = new Office(tmpDir, testDbPath);
-    await office.initialize();
     messageBus = new DefaultMessageBus();
-    office.setMessageBus(messageBus);
+    office = createTestOffice({ dbPath: testDbPath, messageBus });
+    await office.initialize();
 
-    agent = CEOWorker.getInstance(
-      office,
-      {
-        id: 'ceo',
-        name: 'CEO',
-        backend: 'openai',
-        model: 'gpt-4',
-        system_prompt:
-          'You are the CEO of AI.Office. Your goal is to manage projects and teams. You should be professional and efficient. {{user_prompt_extension}}',
-      },
-      {
-        backbones: {
-          openai: {
-            type: 'openai',
-            url: 'https://api.openai.com/v1',
-          },
-        },
-        positions_directory: 'positions',
-        data_directory: '.ai-office',
+    agent = createTestCEO(office, {
+      globalConfig: {
+        data_directory: path.join(tmpDir, '.ai-office'),
         logging: { level: 'info' },
       } as any,
-      'positions',
-      messageBus
-    );
-    office.setCEO(agent);
+    });
     await agent.start();
   });
 

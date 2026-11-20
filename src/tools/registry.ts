@@ -20,6 +20,8 @@ import {
 } from '../worker/tools/codeTools';
 import { createExecuteCommandTool } from '../worker/tools/shellTools';
 
+import type { Embedder } from '../shared/embedding-service';
+
 export type WorkerTool = ReturnType<typeof createTool>;
 
 /** Tools that need the running worker (messaging); built by the worker. */
@@ -45,6 +47,8 @@ export interface ToolContext {
   /** Web access policy; defaults to public internet only. */
   web?: WebPolicy | undefined;
   settings: ToolSettings;
+  /** Embeddings for wiki search. */
+  embeddings: Embedder;
   workerTools: Record<WorkerBoundToolId, () => WorkerTool>;
 }
 
@@ -73,7 +77,7 @@ export const TOOL_FACTORIES: Record<ToolId, ToolFactory> = {
   read_file: ctx => createReadFileTool(ctx.rootDirectory, ctx.fsPolicy),
   write_file: ctx => createWriteFileTool(ctx.rootDirectory, ctx.fsPolicy),
   list_files: ctx => createListFilesTool(ctx.rootDirectory, ctx.fsPolicy),
-  search_wiki: ctx => createSearchWikiTool(ctx.rootDirectory),
+  search_wiki: ctx => createSearchWikiTool(ctx.rootDirectory, ctx.embeddings),
   manage_project_doc: ctx => createProjectDocTool(ctx.rootDirectory),
   web_search: ctx => createWebSearchTool(ctx.web),
   web_browse: ctx => createWebBrowseTool(ctx.web),

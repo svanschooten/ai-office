@@ -1,60 +1,62 @@
-import * as path from 'path';
-import { loadBackendsConfig } from '../data/config/loader';
+import type { BackendConfig } from '../config/backends';
 import { resolveApiKey } from '../data/config/secrets';
-import { getConfigDir } from './paths';
+
+/** A Mastra model config and the backend type it came from. */
+export interface ResolvedModel {
+  modelConfig: any;
+  type: string;
+}
+
+/** Turns a backend and model id into a Mastra model config. */
+export type ModelResolver = (
+  backendId: string,
+  modelId: string
+) => ResolvedModel;
+
+/** Where the resolver looks up backends. */
+export interface BackendLookup {
+  get(id: string): BackendConfig | undefined;
+}
 
 /**
- * Resolves the model configuration for a Mastra agent based on the provided backend and model.
- *
- * @param backendId ID of the backend from backends.yaml
- * @param modelId ID of the model
- * @param projectRoot Root directory of the project to find configuration
- * @returns Mastra model configuration
+ * Create a resolver over the configured backends.
+ * @param backends The office's backends (read once at startup)
  */
-export function resolveModelConfig(
-  backendId: string,
-  modelId: string,
-  projectRoot: string
-) {
-  const backendsConfigPath = path.join(
-    getConfigDir(projectRoot),
-    'backends.yaml'
-  );
-  const backendsConfig = loadBackendsConfig(backendsConfigPath);
-  const backendConfig = backendsConfig.backends[backendId];
+export function createModelResolver(backends: BackendLookup): ModelResolver {
+  return (backendId, modelId) => {
+    const backendConfig = backends.get(backendId);
+    if (!backendConfig) {
+      throw new Error(`Backend configuration not found: ${backendId}`);
+    }
+    return {
+      modelConfig: modelConfigFor(backendConfig, modelId),
+      type: backendConfig.type,
+    };
+  };
+}
 
-  if (!backendConfig) {
-    throw new Error(`Backend configuration not found: ${backendId}`);
-  }
-
-  let modelConfig: any;
-
+function modelConfigFor(backendConfig: BackendConfig, modelId: string) {
   if (backendConfig.type === 'ollama') {
-    modelConfig = {
+    return {
       provider: 'openai',
       id: modelId,
       url: backendConfig.url
         ? `${backendConfig.url}/v1`
         : 'http://localhost:11434/v1',
     };
-  } else if (backendConfig.type === 'openai-compatible') {
-    modelConfig = {
+  }
+  if (backendConfig.type === 'openai-compatible') {
+    return {
       provider: 'openai',
       id: modelId,
       url: backendConfig.url,
       apiKey: resolveApiKey(backendConfig),
     };
-  } else {
-    modelConfig = {
-      provider: backendConfig.type,
-      id: modelId,
-      apiKey: resolveApiKey(backendConfig),
-      url: backendConfig.url,
-    };
   }
-
   return {
-    modelConfig,
-    type: backendConfig.type,
+    provider: backendConfig.type,
+    id: modelId,
+    apiKey: resolveApiKey(backendConfig),
+    url: backendConfig.url,
   };
 }

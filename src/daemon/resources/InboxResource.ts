@@ -1,11 +1,15 @@
 import { Router, Request, Response } from 'express';
-import { Office } from '../../orchestration/office';
+import type { InboxService } from '../../orchestration/services';
+import type { MessageBus } from '../../shared/message-bus';
 
 /**
  * Resource for managing the office inbox (questions, approvals, etc.).
  */
 export class InboxResource {
-  constructor(private office: Office) {}
+  constructor(
+    private inbox: InboxService,
+    private messageBus: MessageBus
+  ) {}
 
   public getRouter(): Router {
     const router = Router();
@@ -17,7 +21,7 @@ export class InboxResource {
      *     summary: List all pending items in the inbox
      */
     router.get('/', async (_req: Request, res: Response) => {
-      res.json(await this.office.listInbox());
+      res.json(await this.inbox.listInbox());
     });
 
     /**
@@ -27,10 +31,7 @@ export class InboxResource {
      *     summary: Publish a message to the Message Bus
      */
     router.post('/publish', async (req: Request, res: Response) => {
-      const messageBus = this.office.getMessageBus();
-      if (!messageBus) {
-        return res.status(500).json({ error: 'Message Bus not initialized' });
-      }
+      const messageBus = this.messageBus;
 
       try {
         await messageBus.publish(req.body);
@@ -58,7 +59,7 @@ export class InboxResource {
       }
 
       try {
-        await this.office.respondToInbox(messageId, response);
+        await this.inbox.respondToInbox(messageId, response);
         return res.status(204).send();
       } catch (error) {
         return res.status(400).json({
@@ -81,7 +82,7 @@ export class InboxResource {
       }
 
       try {
-        await this.office.dismissInboxItem(messageId);
+        await this.inbox.dismissInboxItem(messageId);
         return res.status(204).send();
       } catch (error) {
         return res.status(400).json({

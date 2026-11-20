@@ -9,21 +9,15 @@ import {
 } from 'vitest';
 import { CEOWorker } from '../../../src/orchestration/ceo/agent';
 import { Office } from '../../../src/orchestration/office';
-import { DefaultMessageBus } from '../../../src/shared/message-bus';
-import * as loader from '../../../src/data/config/loader';
+import {
+  createTestCEO,
+  createTestOffice,
+  positionsOf,
+} from '../../helpers/office';
 import { Agent } from '@mastra/core/agent';
 import * as fs from 'fs';
 import * as path from 'path';
 import { tmpdir } from 'os';
-
-// Mock EmbeddingService
-vi.mock('../../../src/shared/embedding-service', () => ({
-  EmbeddingService: {
-    getInstance: vi.fn().mockReturnValue({
-      embed: vi.fn().mockResolvedValue(new Array(384).fill(0)),
-    }),
-  },
-}));
 
 // Mock Mastra Agent
 vi.mock('@mastra/core/agent', () => {
@@ -33,19 +27,6 @@ vi.mock('@mastra/core/agent', () => {
     },
   };
 });
-
-// Mock loader
-vi.mock('../../../src/data/config/loader', () => ({
-  loadGlobalConfig: vi.fn(),
-  ensureCEOConfig: vi.fn(),
-  loadCEOConfig: vi.fn(),
-  loadBackendsConfig: vi.fn(),
-  saveBackendsConfig: vi.fn(),
-  loadPositionConfig: vi.fn(),
-  loadWorkerConfig: vi.fn(),
-  loadTeamConfig: vi.fn(),
-  listAvailablePositions: vi.fn(),
-}));
 
 describe('CEOWorker Validation', () => {
   const mockCEOConfig = {
@@ -71,41 +52,31 @@ describe('CEOWorker Validation', () => {
   let testDir: string;
 
   beforeEach(async () => {
-    CEOWorker.resetInstance();
     testDir = path.join(
       tmpdir(),
       `ai-office-validation-${Math.random().toString(36).slice(2)}`
     );
     fs.mkdirSync(testDir, { recursive: true });
-    office = new Office(testDir, ':memory:');
-    vi.mocked(loader.loadBackendsConfig).mockReturnValue({
-      backends: {
-        openai: { type: 'openai', api_key: 'test-key' },
-      },
-    } as any);
+    office = createTestOffice();
 
-    vi.mocked(loader.listAvailablePositions).mockReturnValue([
-      {
-        id: 'coder',
-        name: 'Coder',
-        description: 'Writes code',
-        tools: { allowed: ['read_file', 'write_file'] },
-      },
-      {
-        id: 'tester',
-        name: 'Tester',
-        description: 'Tests code',
-        tools: { allowed: ['execute_code'] },
-      },
-    ] as any);
-
-    agent = CEOWorker.getInstance(
-      office,
-      mockCEOConfig as any,
-      mockGlobalConfig as any,
-      undefined,
-      new DefaultMessageBus()
-    );
+    agent = createTestCEO(office, {
+      config: mockCEOConfig as any,
+      globalConfig: mockGlobalConfig as any,
+      positions: positionsOf(
+        {
+          id: 'coder',
+          name: 'Coder',
+          description: 'Writes code',
+          tools: { allowed: ['read_file', 'write_file'] },
+        } as any,
+        {
+          id: 'tester',
+          name: 'Tester',
+          description: 'Tests code',
+          tools: { allowed: ['execute_code'] },
+        } as any
+      ),
+    });
 
     // Start the agent to initialize mastraAgent
     await agent.start();

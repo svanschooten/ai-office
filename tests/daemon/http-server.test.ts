@@ -3,31 +3,48 @@ import type { AddressInfo } from 'net';
 import type { Server } from 'http';
 import * as http from 'http';
 import * as net from 'net';
-import { HttpServer } from '../../src/daemon/http-server';
+import { HttpServer, HttpServerOptions } from '../../src/daemon/http-server';
+import { BackendsStore } from '../../src/config/backends';
 
 describe('HttpServer', () => {
   let mockDaemon: any;
   let mockOffice: any;
   let mockCEOWorker: any;
+  let mockBus: any;
+  let backends: BackendsStore;
+  const makeServer = (options: HttpServerOptions) =>
+    new HttpServer(
+      {
+        daemon: mockDaemon,
+        office: mockOffice,
+        ceo: mockCEOWorker,
+        backends,
+      },
+      options
+    );
   let server: HttpServer;
   let httpServer: Server;
   // Bound to a free port per test, so parallel runs never share a server
   let BASE_URL: string;
 
   beforeEach(async () => {
-    mockDaemon = {
+    mockDaemon = { stop: vi.fn() };
+    mockBus = { publish: vi.fn().mockResolvedValue(undefined) };
+    backends = new BackendsStore({
+      backends: {
+        local: { type: 'openai', api_key: 'sk-secret', timeout: 1 },
+      },
+    });
+    mockOffice = {
+      getActiveWorkers: vi.fn().mockReturnValue(new Map()),
+      getMessageBus: vi.fn().mockReturnValue(mockBus),
+    };
+    mockCEOWorker = {
       submitProject: vi
         .fn()
         .mockResolvedValue({ projectId: '123', projectUrl: 'url' }),
-      stop: vi.fn(),
-    };
-    mockOffice = {
-      listBackends: vi.fn().mockReturnValue([]),
-      approveTeam: vi.fn().mockResolvedValue({ success: true }),
-      getActiveWorkers: vi.fn().mockReturnValue(new Map()),
-      listInbox: vi.fn().mockResolvedValue([]),
-    };
-    mockCEOWorker = {
+      approveTeam: vi.fn().mockResolvedValue(undefined),
+      updateProject: vi.fn().mockResolvedValue({}),
       getStatus: vi.fn().mockReturnValue({ isActive: true }),
       getExecutionStatus: vi.fn().mockResolvedValue({
         configured: 'auto',
@@ -39,7 +56,7 @@ describe('HttpServer', () => {
       listProjects: vi.fn().mockReturnValue([]),
       listInbox: vi.fn().mockResolvedValue([]),
     };
-    server = new HttpServer(mockDaemon, mockOffice, mockCEOWorker, {
+    server = makeServer({
       workspaceRoots: ['/tmp'],
     });
     httpServer = await new Promise<Server>(resolve => {
@@ -84,7 +101,7 @@ describe('HttpServer', () => {
 
     expect(response.status).toBe(200);
     expect(body).toEqual({ projectId: '123', projectUrl: 'url' });
-    expect(mockDaemon.submitProject).toHaveBeenCalledWith({
+    expect(mockCEOWorker.submitProject).toHaveBeenCalledWith({
       description: 'test',
       name: undefined,
       rootDirectory: '/tmp',
@@ -92,7 +109,6 @@ describe('HttpServer', () => {
   });
 
   it('should handle team approval', async () => {
-    mockCEOWorker.approveTeam = vi.fn().mockResolvedValue({ success: true });
     const response = await fetch(`${BASE_URL}/teams/approve`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -101,7 +117,7 @@ describe('HttpServer', () => {
     const body = await response.json();
     expect(response.status).toBe(200);
     expect(body).toEqual({ success: true });
-    expect(mockOffice.approveTeam).toHaveBeenCalledWith('team1');
+    expect(mockCEOWorker.approveTeam).toHaveBeenCalledWith('team1');
   });
 
   it('should handle worker queue request', async () => {
@@ -120,14 +136,11 @@ describe('HttpServer', () => {
   it('should handle inbox request', async () => {
     const response = await fetch(`${BASE_URL}/inbox`);
     expect(response.status).toBe(200);
-    expect(mockOffice.listInbox).toHaveBeenCalled();
+    expect(mockCEOWorker.listInbox).toHaveBeenCalled();
   });
 
   it('should handle inbox publish request', async () => {
-    const mockMessageBus = {
-      publish: vi.fn().mockResolvedValue(undefined),
-    };
-    mockOffice.getMessageBus = vi.fn().mockReturnValue(mockMessageBus);
+    const mockMessageBus = mockBus;
 
     const message = {
       id: '1',
@@ -150,10 +163,7 @@ describe('HttpServer', () => {
   });
 
   it('should handle inbox publish request failure', async () => {
-    const mockMessageBus = {
-      publish: vi.fn().mockRejectedValue(new Error('Bus error')),
-    };
-    mockOffice.getMessageBus = vi.fn().mockReturnValue(mockMessageBus);
+    mockBus.publish.mockRejectedValue(new Error('Bus error'));
 
     const response = await fetch(`${BASE_URL}/inbox/publish`, {
       method: 'POST',
@@ -166,18 +176,12 @@ describe('HttpServer', () => {
     expect(body.error).toBe('Bus error');
   });
 
-  it('should handle inbox publish when bus is not initialized', async () => {
-    mockOffice.getMessageBus = vi.fn().mockReturnValue(undefined);
-
-    const response = await fetch(`${BASE_URL}/inbox/publish`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({}),
-    });
-
-    expect(response.status).toBe(500);
+  it('lists backends without their secrets', async () => {
+    const response = await fetch(`${BASE_URL}/office/backends`);
     const body = await response.json();
-    expect(body.error).toBe('Message Bus not initialized');
+    expect(response.status).toBe(200);
+    expect(body[0]).toMatchObject({ id: 'local', has_api_key: true });
+    expect(JSON.stringify(body)).not.toContain('sk-secret');
   });
 
   it('should handle 404', async () => {
@@ -229,7 +233,7 @@ describe('HttpServer', () => {
     });
 
     it('always accepts the bound address as a Host name', async () => {
-      const other = new HttpServer(mockDaemon, mockOffice, mockCEOWorker, {
+      const other = makeServer({
         host: '192.168.1.10',
       });
       const s = await new Promise<Server>(resolve => {
@@ -257,7 +261,6 @@ describe('HttpServer', () => {
     });
 
     it('PATCH cannot move a project outside the workspace roots', async () => {
-      mockOffice.updateProject = vi.fn().mockResolvedValue({});
       for (const body of [
         { rootDirectory: '/etc' },
         { rootDirectory: '/tmp/../etc' },
@@ -272,7 +275,7 @@ describe('HttpServer', () => {
         });
         expect(response.status).toBe(400);
       }
-      expect(mockOffice.updateProject).not.toHaveBeenCalled();
+      expect(mockCEOWorker.updateProject).not.toHaveBeenCalled();
 
       const ok = await fetch(`${BASE_URL}/projects/p1`, {
         method: 'PATCH',
@@ -280,14 +283,14 @@ describe('HttpServer', () => {
         body: JSON.stringify({ name: 'n', rootDirectory: '/tmp/x' }),
       });
       expect(ok.status).toBe(200);
-      expect(mockOffice.updateProject).toHaveBeenCalledWith('p1', {
+      expect(mockCEOWorker.updateProject).toHaveBeenCalledWith('p1', {
         name: 'n',
         rootDirectory: expect.stringMatching(/\/x$/),
       });
     });
 
     it('accepts configured extra host names', async () => {
-      const other = new HttpServer(mockDaemon, mockOffice, mockCEOWorker, {
+      const other = makeServer({
         allowedHosts: ['office.lan'],
       });
       const s = await new Promise<Server>(resolve => {
@@ -324,7 +327,7 @@ describe('HttpServer', () => {
         }),
       });
       expect(response.status).toBe(413);
-      expect(mockDaemon.submitProject).not.toHaveBeenCalled();
+      expect(mockCEOWorker.submitProject).not.toHaveBeenCalled();
     });
 
     it('rejects a rootDirectory outside the workspace roots', async () => {
@@ -336,7 +339,7 @@ describe('HttpServer', () => {
         });
         expect(response.status).toBe(400);
       }
-      expect(mockDaemon.submitProject).not.toHaveBeenCalled();
+      expect(mockCEOWorker.submitProject).not.toHaveBeenCalled();
     });
 
     it('binds to loopback by default', async () => {
@@ -345,7 +348,7 @@ describe('HttpServer', () => {
       const port = (probe.address() as AddressInfo).port;
       await new Promise<void>(r => probe.close(() => r()));
 
-      const local = new HttpServer(mockDaemon, mockOffice, mockCEOWorker, {
+      const local = makeServer({
         port,
       });
       local.listen();
