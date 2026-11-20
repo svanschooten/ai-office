@@ -1,6 +1,7 @@
 import { Router, Request, Response } from 'express';
 import type { BackendsStore } from '../../config/backends';
 import type { ExecutionStatus } from '../../runtime/execution/service';
+import type { EventSink } from '../../core/events';
 import { Logger } from '../../core/logger';
 import type { DaemonInterface } from '../types';
 
@@ -17,7 +18,8 @@ export class OfficeResource {
   constructor(
     private daemon: DaemonInterface,
     private status: OfficeStatusSource,
-    private backends: BackendsStore
+    private backends: BackendsStore,
+    private events: EventSink
   ) {}
 
   public getRouter(): Router {
@@ -77,13 +79,19 @@ export class OfficeResource {
       res.json(this.backends.listRedacted());
     });
 
-    router.post('/backends', (req: Request, res: Response) => {
+    router.post('/backends', async (req: Request, res: Response) => {
       const { id, ...config } = req.body;
       if (typeof id !== 'string') {
         res.status(400).json({ error: 'Backend ID must be a string' });
         return;
       }
-      res.json(this.backends.add(id, config));
+      const added = this.backends.add(id, config);
+      await this.events.emit({
+        type: 'config.updated',
+        actor: 'api',
+        data: { file: 'backends.yaml', key: id, action: 'add' },
+      });
+      res.json(added);
     });
 
     /**
@@ -98,8 +106,16 @@ export class OfficeResource {
       res.json(this.backends.getRedacted(req.params.id as string));
     });
 
-    router.patch('/backends/:id', (req: Request, res: Response) => {
-      res.json(this.backends.update(req.params.id as string, req.body));
+    router.patch('/backends/:id', async (req: Request, res: Response) => {
+      const id = req.params.id as string;
+      const updated = this.backends.update(id, req.body);
+      await this.events.emit({
+        type: 'config.updated',
+        actor: 'api',
+        // Field names only: values may be secrets
+        data: { file: 'backends.yaml', key: id, action: 'update' },
+      });
+      res.json(updated);
     });
 
     return router;

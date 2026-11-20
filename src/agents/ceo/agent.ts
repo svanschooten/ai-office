@@ -39,6 +39,8 @@ import type {
 } from '../../runtime/execution/service';
 import type { ModelResolver } from '../../runtime/models';
 import type { Embedder } from '../../runtime/embedding-service';
+import type { EventSink } from '../../core/events';
+import type { EventScope } from '../base-agent';
 import {
   PATCHABLE_TEAM_FIELDS,
   type HiringService,
@@ -73,6 +75,8 @@ export interface CEODeps {
   messageBus: MessageBus;
   models: ModelResolver;
   embeddings: Embedder;
+  /** Where events are recorded. */
+  events: EventSink;
   /** The file new worker names are drawn from. */
   namesFile: string;
   /** Sandbox for execution tools; created from the config when omitted. */
@@ -107,7 +111,8 @@ export class CEOWorker
         dequeueMessage: id => db.dequeueMessage(id),
         getMessages: () => db.getMessages(),
       },
-      deps.models
+      deps.models,
+      deps.events
     );
     this.office = deps.office;
     this.config = deps.config;
@@ -120,13 +125,16 @@ export class CEOWorker
       embeddings: deps.embeddings,
       execution: deps.execution,
       store: deps.office.getDatabase(),
+      events: deps.events,
     });
     this.projectManager = new ProjectManager(
       deps.office,
       deps.messageBus,
       deps.positions,
       () => this.mastraAgent,
-      () => this.backendType
+      () => this.backendType,
+      call => this.callModel(call),
+      deps.events
     );
     this.nameAllocator = new NameAllocator(deps.namesFile);
   }
@@ -238,6 +246,10 @@ export class CEOWorker
     return 'CEO';
   }
 
+  protected eventScope(): EventScope {
+    return { actor: 'ceo' };
+  }
+
   public getMessageBus(): MessageBus {
     return this.messageBus;
   }
@@ -309,7 +321,9 @@ export class CEOWorker
   private async persistProject(projectId: ProjectId): Promise<void> {
     const project = this.office.getProject(projectId);
     if (project) {
-      await this.office.updateProject(projectId, project);
+      project.updatedAt = new Date().toISOString();
+      // An internal save: not a user update, so no project.updated event
+      await this.office.saveProject(projectId);
     }
   }
 
@@ -533,6 +547,12 @@ export class CEOWorker
       projectId: pendingTeam.projectId,
     });
 
+    await this.events.emit({
+      type: 'team.approved',
+      actor: 'user',
+      projectId: pendingTeam.projectId,
+      data: { teamId },
+    });
     pendingTeam.status = 'forming';
     await this.office.saveTeam(teamId, pendingTeam);
     this.managedTeams.add(teamId);
@@ -698,6 +718,12 @@ export class CEOWorker
     }
 
     await this.office.deleteTeam(teamId);
+    await this.events.emit({
+      type: 'team.rejected',
+      actor: 'user',
+      projectId: pendingTeam.projectId,
+      data: { teamId },
+    });
     if (this.currentProjectId === pendingTeam.projectId) {
       this.currentProjectId = null;
     }
@@ -769,6 +795,12 @@ export class CEOWorker
         projectId,
       }
     );
+    await this.events.emit({
+      type: 'project.resumed',
+      actor: 'user',
+      projectId,
+      data: {},
+    });
 
     const projectMdPath = path.join(
       project.rootDirectory,

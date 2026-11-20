@@ -15,7 +15,7 @@
     "test:clean": "rm -rf test-data coverage",
     "test:watch": "vitest --watch",
     "test:coverage": "vitest --coverage",
-    "lint": "eslint src --max-warnings 389",
+    "lint": "eslint src --max-warnings 349",
     "lint:fix": "eslint src --fix",
     "format": "prettier --write src/ tests/",
     "clean": "rm -rf dist/",

@@ -26,7 +26,8 @@ import {
   InboxMessage,
   MessageIntent,
 } from '../../core/message-bus';
-import { BaseAgent } from '../base-agent';
+import { BaseAgent, EventScope } from '../base-agent';
+import type { EventSink } from '../../core/events';
 import type { ModelResolver } from '../../runtime/models';
 import type { Embedder } from '../../runtime/embedding-service';
 import { Logger } from '../../core/logger';
@@ -48,6 +49,8 @@ export interface WorkerDeps {
   models: ModelResolver;
   embeddings: Embedder;
   docs: DocSearch;
+  /** Where events are recorded; defaults to nowhere. */
+  events?: EventSink | undefined;
   /** Sandbox for execution tools; without it they are disabled. */
   execution?: ExecutionService | undefined;
   web?: WebPolicy | undefined;
@@ -93,7 +96,8 @@ export class WorkerInstance extends BaseAgent {
         dequeueMessage: id => db.dequeueMessage(id),
         getMessages: () => db.getMessages(),
       },
-      deps.models
+      deps.models,
+      deps.events
     );
     this.config = config;
     this.position = position;
@@ -181,6 +185,7 @@ export class WorkerInstance extends BaseAgent {
           Logger.debug(`Worker ${this.config.name} tool ${toolId} arguments`, {
             args,
           });
+          const started = Date.now();
           try {
             if (!originalExecute) {
               throw new Error(`Tool ${toolId} has no execute function`);
@@ -189,8 +194,27 @@ export class WorkerInstance extends BaseAgent {
             Logger.debug(
               `Worker ${this.config.name} tool ${toolId} completed successfully`
             );
+            this.record({
+              type: 'tool.call',
+              ...this.eventScope(),
+              data: {
+                tool: toolId,
+                durationMs: Date.now() - started,
+                ok: true,
+              },
+            });
             return result;
           } catch (error: any) {
+            this.record({
+              type: 'tool.call',
+              ...this.eventScope(),
+              data: {
+                tool: toolId,
+                durationMs: Date.now() - started,
+                ok: false,
+                error: error instanceof Error ? error.message : String(error),
+              },
+            });
             const errorDetails: any = {
               message: error instanceof Error ? error.message : String(error),
               name: error instanceof Error ? error.name : 'Error',
@@ -289,6 +313,14 @@ CRITICAL COMMUNICATION GUIDELINES:
     return `Worker ${this.config.name}`;
   }
 
+  protected eventScope(): EventScope {
+    return {
+      actor: `worker:${this.config.id}`,
+      workerId: this.config.id,
+      projectId: this.config.current_project,
+    };
+  }
+
   protected async handleMessage(message: AgentMessage): Promise<void> {
     if (!this.mastraAgent) {
       Logger.error(
@@ -351,11 +383,10 @@ CRITICAL COMMUNICATION GUIDELINES:
 
       while (retries > 0) {
         try {
-          response = await this.mastraAgent!.generate(
-            [...history, taskDescription],
-            {
+          response = await this.callModel(() =>
+            this.mastraAgent!.generate([...history, taskDescription], {
               maxSteps: 20,
-            }
+            })
           );
           break;
         } catch (error) {
@@ -573,9 +604,11 @@ CRITICAL COMMUNICATION GUIDELINES:
 
       while (retries > 0) {
         try {
-          response = await this.mastraAgent!.generate([...history, prompt], {
-            maxSteps: 5,
-          });
+          response = await this.callModel(() =>
+            this.mastraAgent!.generate([...history, prompt], {
+              maxSteps: 5,
+            })
+          );
           break;
         } catch (error) {
           lastError = error;
@@ -947,6 +980,11 @@ CRITICAL COMMUNICATION GUIDELINES:
    */
   async terminate(): Promise<void> {
     this.config.status = 'terminated';
+    this.record({
+      type: 'worker.terminated',
+      ...this.eventScope(),
+      data: { name: this.config.name },
+    });
 
     /**
      * Unregister from message bus

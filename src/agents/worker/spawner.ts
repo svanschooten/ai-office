@@ -48,6 +48,7 @@ export class WorkerSpawner {
       models: deps.models,
       embeddings: deps.embeddings,
       docs: deps.store.docs,
+      events: deps.events,
       execution: this.execution,
       web: globalConfig.web,
     };
@@ -115,7 +116,7 @@ export class WorkerSpawner {
       throw error;
     }
 
-    const db = new WorkerStore(this.store, workerId);
+    const db = new WorkerStore(this.store, workerId, this.workerDeps.events);
 
     /**
      * Create worker instance
@@ -126,6 +127,14 @@ export class WorkerSpawner {
       db,
       this.workerDeps
     );
+
+    await this.workerDeps.events?.emit({
+      type: 'worker.hired',
+      actor: 'ceo',
+      workerId,
+      projectId: workerConfig.current_project,
+      data: { name, position: position.id, teamId: options.team },
+    });
 
     /**
      * Initialize instance
@@ -147,12 +156,19 @@ export class WorkerSpawner {
         const instance = new WorkerInstance(
           record.config,
           position,
-          new WorkerStore(this.store, record.id),
+          new WorkerStore(this.store, record.id, this.workerDeps.events),
           this.workerDeps
         );
         // Re-initialize (subscribe to events, etc.)
         await instance.initialize();
         instances.push(instance);
+        await this.workerDeps.events?.emit({
+          type: 'worker.recovered',
+          actor: 'system',
+          workerId: record.id,
+          projectId: record.config.current_project,
+          data: { name: record.config.name, position: record.config.position },
+        });
         Logger.info(`Recovered worker ${record.config.name} (${record.id})`);
       } catch (error) {
         Logger.error(`Failed to recover worker ${record.id}`, {

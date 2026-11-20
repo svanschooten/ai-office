@@ -16,6 +16,9 @@ import { AIOfficeError } from '../../../src/core/errors';
 import { AgentMessageType, MessagePriority } from '../../../src/core/types';
 import { createTestCEO, createTestOffice } from '../../helpers/office';
 import type { PositionCatalog } from '../../../src/config/positions';
+import { OfficeDatabase } from '../../../src/store/office-database';
+import { EventBus } from '../../../src/runtime/event-bus';
+import { DefaultMessageBus } from '../../../src/core/message-bus';
 import { Agent } from '@mastra/core/agent';
 
 vi.mock('@mastra/core/agent', () => {
@@ -670,6 +673,88 @@ describe('CEOWorker', () => {
 
       // Cleanup
       fs.rmSync(projectDir, { recursive: true, force: true });
+    });
+  });
+
+  describe('event history', () => {
+    it('records creating, approving and running a project in order', async () => {
+      // An office whose events go to a real, hash-chained log
+      const database = new OfficeDatabase(':memory:');
+      const events = new EventBus(database.events);
+      await office.close();
+      office = createTestOffice({
+        database,
+        events,
+        messageBus: new DefaultMessageBus(events),
+      });
+      await office.initialize();
+      agent = createTestCEO(office, {
+        config: mockCEOConfig as any,
+        globalConfig: mockGlobalConfig as any,
+        positions,
+        events,
+        namesFile: path.resolve('config/names.txt'),
+      });
+
+      await agent.start();
+      const { projectId } = await agent.submitProject({
+        description: 'Build a website',
+        rootDirectory: tmpRoot,
+      });
+      await agent.waitForQueue();
+      await agent.approveTeam(`team-${projectId}`);
+      await agent.handleIncomingMessage({
+        id: 'msg-plan',
+        from: 'worker:worker-1',
+        to: 'ceo',
+        intent: 'request',
+        subject: 'Submit Plan',
+        markdown: 'The plan',
+        metadata: { projectId },
+        createdAt: new Date().toISOString(),
+      } as any);
+      await agent.approveProjectPlan(projectId);
+      await agent.stop();
+
+      const log = await database.events.list();
+      const types = log.map(e => e.type);
+      const expected = [
+        'project.created',
+        'turn.started',
+        'llm.call',
+        'project.status_changed',
+        'team.proposed',
+        'project.analyzed',
+        'turn.finished',
+        'team.approved',
+        'team.status_changed',
+        'worker.hired',
+        'worker.status_changed',
+        'project.status_changed',
+        'project.plan_approved',
+        'project.status_changed',
+      ];
+      // Every expected event appears, in this order
+      let at = 0;
+      for (const type of types) {
+        if (type === expected[at]) at++;
+      }
+      expect(expected.slice(at)).toEqual([]);
+
+      const statuses = log
+        .filter(e => e.type === 'project.status_changed')
+        .map(e => (e.data as any).to);
+      expect(statuses).toEqual([
+        'proposed',
+        'planning',
+        'awaiting_plan_approval',
+        'executing',
+      ]);
+      expect(log.filter(e => e.type === 'project.created')[0]?.projectId).toBe(
+        projectId
+      );
+      expect(log.map(e => e.seq)).toEqual(log.map((_, i) => i + 1));
+      expect(await database.events.verify()).toMatchObject({ ok: true });
     });
   });
 });
