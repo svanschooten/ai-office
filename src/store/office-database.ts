@@ -9,6 +9,7 @@ import { AgentQueueRepository } from './repositories/agent-queue';
 import { InboxRepository } from './repositories/inbox';
 import { QuestionRepository, QuestionRecord } from './repositories/questions';
 import { DocRepository } from './repositories/docs';
+import { EventRepository } from './repositories/events';
 import {
   hasLegacyData,
   importLegacyData,
@@ -34,6 +35,7 @@ export class OfficeDatabase {
   readonly inbox: InboxRepository;
   readonly questions: QuestionRepository;
   readonly docs: DocRepository;
+  readonly events: EventRepository;
   private migrated: Promise<void> | null = null;
 
   /**
@@ -52,6 +54,7 @@ export class OfficeDatabase {
     this.inbox = new InboxRepository(this.db);
     this.questions = new QuestionRepository(this.db);
     this.docs = new DocRepository(this.db);
+    this.events = new EventRepository(this.db);
   }
 
   /**
