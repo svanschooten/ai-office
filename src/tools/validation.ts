@@ -1,10 +1,16 @@
 /**
- * Position tool validation. Depends only on the catalog so config loading and
- * the CLI can use it without importing the tool implementations.
+ * Position tool validation. Depends only on the catalog and config loading,
+ * so the CLI can use it without importing the tool implementations.
  */
 
-import { ALWAYS_GRANTED_TOOL_IDS, ToolId, isToolId } from './catalog';
-import type { Language } from '../worker/tools/codeTools';
+import * as path from 'path';
+import {
+  ALWAYS_GRANTED_TOOL_IDS,
+  ToolId,
+  isToolId,
+} from '../core/tool-catalog';
+import type { Language } from './builtin/codeTools';
+import { loadCEOConfig, loadPositionConfig } from '../config/loader';
 
 /** Per-tool settings from the position's `tools` block. */
 export interface ToolSettings {
@@ -70,4 +76,35 @@ export function validatePositionTools(
     );
   }
   return ids;
+}
+
+export interface PositionValidationResult {
+  file: string;
+  ok: boolean;
+  error?: string;
+}
+
+/**
+ * Validate position templates the way a spawn would: the schema, then the tool
+ * allowlist and per-tool settings. `ceo.yaml` is checked against the CEO schema.
+ */
+export function validatePositionFiles(
+  files: readonly string[]
+): PositionValidationResult[] {
+  return files.map(file => {
+    try {
+      if (path.basename(file) === 'ceo.yaml') {
+        loadCEOConfig(file);
+      } else {
+        validatePositionTools(loadPositionConfig(file).tools);
+      }
+      return { file, ok: true };
+    } catch (error) {
+      return {
+        file,
+        ok: false,
+        error: error instanceof Error ? error.message : String(error),
+      };
+    }
+  });
 }

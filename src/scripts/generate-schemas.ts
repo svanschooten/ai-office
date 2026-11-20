@@ -1,12 +1,12 @@
 import * as fs from 'fs';
 import * as path from 'path';
-import { Logger } from '../shared/logger';
+import { Logger } from '../core/logger';
 import {
   BackendsConfigSchema,
   PositionSchema,
   CEOPositionSchema,
   GlobalConfigSchema,
-} from '../data/config/schemas';
+} from '../config/schemas';
 
 const SCHEMAS_DIR = path.join(process.cwd(), 'src', 'schemas');
 

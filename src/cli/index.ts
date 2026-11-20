@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { Command } from 'commander';
 import chalk from 'chalk';
-import { DaemonClient } from '../daemon/client';
+import { DaemonClient, clientOptionsFromEnv } from '../api/client';
 import { registerProjectCommands } from './commands/project';
 import { registerWorkerCommands } from './commands/worker';
 import { registerTeamCommands } from './commands/team';
@@ -15,7 +15,7 @@ import packageInfo from '../../package.json';
 
 async function main() {
   const program = new Command();
-  const client = DaemonClient.getInstance();
+  const client = new DaemonClient(clientOptionsFromEnv());
 
   program
     .name(packageInfo.name)

@@ -2,12 +2,12 @@ import { Command } from 'commander';
 import chalk from 'chalk';
 import * as fs from 'fs';
 import * as path from 'path';
-import { validatePositionFiles } from '../../data/config/loader';
-import { getPositionsDir } from '../../shared/paths';
+import { validatePositionFiles } from '../../tools/validation';
+import { getPositionsDir } from '../../core/paths';
 
 /** YAML files to validate: the given paths (files or folders) or the positions folder. */
 function collectPositionFiles(paths: string[]): string[] {
-  const targets = paths.length > 0 ? paths : [getPositionsDir(process.cwd())];
+  const targets = paths.length > 0 ? paths : [getPositionsDir()];
   return targets.flatMap(target => {
     if (fs.existsSync(target) && fs.statSync(target).isDirectory()) {
       return fs

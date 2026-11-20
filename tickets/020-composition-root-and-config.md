@@ -18,12 +18,17 @@ One function builds the whole office from a typed config object. Dependencies ar
 
 ## Tasks
 
-- [ ] `src/config/`: load `config.yaml`, `backends.yaml` and positions once at startup from one resolved home folder (`AI_OFFICE_HOME`). Validate with Zod. Return a typed `OfficeConfig`.
-- [ ] Bundled defaults are copied to the home folder on first run (this already happens). After that, runtime code never reads the repository's `config/`.
-- [ ] `src/composition.ts`: `createOffice(config)` creates the stores, services, scheduler, agents and API server, and returns `{ start, stop }`.
-- [ ] Remove the singletons. Tests build their own instances.
-- [ ] Introduce interfaces (`ProjectService`, `InboxService`, `HiringService`) so `Office` no longer needs a reference to the CEO.
-- [ ] Adopt the layered folder structure: `core/`, `store/`, `runtime/`, `agents/`, `tools/`, `api/`, `cli/`, where each layer only imports from layers above it. Enforce it with an ESLint `no-restricted-imports` rule.
+- [x] `src/config/`: load `config.yaml`, `backends.yaml` and positions once at startup from one resolved home folder (`AI_OFFICE_HOME`). Validate with Zod. Return a typed `OfficeConfig`.
+- [x] Bundled defaults are copied to the home folder on first run (this already happens). After that, runtime code never reads the repository's `config/`.
+- [x] `src/composition.ts`: `createOffice(config)` creates the stores, services, scheduler, agents and API server, and returns `{ start, stop }`.
+- [x] Remove the singletons. Tests build their own instances.
+- [x] Introduce interfaces (`ProjectService`, `InboxService`, `HiringService`) so `Office` no longer needs a reference to the CEO.
+- [x] Adopt the layered folder structure: `core/`, `store/`, `runtime/`, `agents/`, `tools/`, `api/`, `cli/`, where each layer only imports from layers above it. Enforce it with an ESLint `no-restricted-imports` rule.
+
+Notes:
+
+- Layer order is `core → config → store → runtime → tools → agents → api → cli`. `tools/` comes before `agents/` because agents build their tools. Pure modules used by several layers (tool catalog, file-system guard, message bus, service interfaces) live in `core/`.
+- `config/` and `positions/` are now shipped in the npm package, so a global install has defaults to copy.
 
 ## Acceptance criteria
 

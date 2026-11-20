@@ -1,24 +1,23 @@
 import { createTool } from '@mastra/core/tools';
-import { TOOL_CATALOG, ToolId } from './catalog';
+import { TOOL_CATALOG, ToolId } from '../core/tool-catalog';
 import { ToolSettings } from './validation';
-import { FsPolicy } from './fs-guard';
+import { FsPolicy } from '../core/fs-guard';
 import { WebPolicy } from './web-guard';
 import {
   createListFilesTool,
   createProjectDocTool,
   createReadFileTool,
   createWriteFileTool,
-} from '../worker/tools/fileTools';
-import { createSearchWikiTool } from '../worker/tools/wikiTools';
-import {
-  createWebBrowseTool,
-  createWebSearchTool,
-} from '../worker/tools/webTools';
+} from './builtin/fileTools';
+import { createSearchWikiTool } from './builtin/wikiTools';
+import { createWebBrowseTool, createWebSearchTool } from './builtin/webTools';
 import {
   ExecutionToolOptions,
   createExecuteCodeTool,
-} from '../worker/tools/codeTools';
-import { createExecuteCommandTool } from '../worker/tools/shellTools';
+} from './builtin/codeTools';
+import { createExecuteCommandTool } from './builtin/shellTools';
+
+import type { Embedder } from '../runtime/embedding-service';
 
 export type WorkerTool = ReturnType<typeof createTool>;
 
@@ -45,6 +44,8 @@ export interface ToolContext {
   /** Web access policy; defaults to public internet only. */
   web?: WebPolicy | undefined;
   settings: ToolSettings;
+  /** Embeddings for wiki search. */
+  embeddings: Embedder;
   workerTools: Record<WorkerBoundToolId, () => WorkerTool>;
 }
 
@@ -73,7 +74,7 @@ export const TOOL_FACTORIES: Record<ToolId, ToolFactory> = {
   read_file: ctx => createReadFileTool(ctx.rootDirectory, ctx.fsPolicy),
   write_file: ctx => createWriteFileTool(ctx.rootDirectory, ctx.fsPolicy),
   list_files: ctx => createListFilesTool(ctx.rootDirectory, ctx.fsPolicy),
-  search_wiki: ctx => createSearchWikiTool(ctx.rootDirectory),
+  search_wiki: ctx => createSearchWikiTool(ctx.rootDirectory, ctx.embeddings),
   manage_project_doc: ctx => createProjectDocTool(ctx.rootDirectory),
   web_search: ctx => createWebSearchTool(ctx.web),
   web_browse: ctx => createWebBrowseTool(ctx.web),

@@ -1,0 +1,146 @@
+import { describe, it, expect } from 'vitest';
+import {
+  spawnBounded,
+  hostToolEnv,
+} from '../../../src/runtime/execution/process';
+import {
+  sandboxCwd,
+  sandboxEnv,
+  resolveWorkspace,
+} from '../../../src/runtime/execution/types';
+import { tempDir } from './helpers';
+
+const env = { PATH: '/usr/bin:/bin' };
+
+describe('spawnBounded', () => {
+  it('returns output and exit code', async () => {
+    const result = await spawnBounded(
+      'sh',
+      ['-c', 'echo out; echo err >&2; exit 3'],
+      {
+        env,
+        timeoutMs: 5000,
+        maxOutputBytes: 1000,
+      }
+    );
+    expect(result).toMatchObject({
+      stdout: 'out\n',
+      stderr: 'err\n',
+      exitCode: 3,
+      truncated: false,
+      timedOut: false,
+    });
+  });
+
+  it('passes stdin', async () => {
+    const result = await spawnBounded('cat', [], {
+      env,
+      stdin: 'hello',
+      timeoutMs: 5000,
+      maxOutputBytes: 1000,
+    });
+    expect(result.stdout).toBe('hello');
+  });
+
+  it('does not inherit the daemon environment', async () => {
+    process.env.AI_OFFICE_TEST_SECRET = 'leak';
+    try {
+      const result = await spawnBounded(
+        'sh',
+        ['-c', 'echo "[$AI_OFFICE_TEST_SECRET]"'],
+        {
+          env,
+          timeoutMs: 5000,
+          maxOutputBytes: 1000,
+        }
+      );
+      expect(result.stdout.trim()).toBe('[]');
+    } finally {
+      delete process.env.AI_OFFICE_TEST_SECRET;
+    }
+  });
+
+  it('kills the process at its timeout', async () => {
+    const started = Date.now();
+    const result = await spawnBounded('sh', ['-c', 'while :; do :; done'], {
+      env,
+      timeoutMs: 300,
+      maxOutputBytes: 1000,
+    });
+    expect(result.timedOut).toBe(true);
+    expect(result.exitCode).toBeNull();
+    expect(result.stderr).toContain('Killed after timeout');
+    expect(Date.now() - started).toBeLessThan(5000);
+  });
+
+  it('caps output size', async () => {
+    const result = await spawnBounded('sh', ['-c', 'yes | head -c 100000'], {
+      env,
+      timeoutMs: 5000,
+      maxOutputBytes: 1000,
+    });
+    expect(result.truncated).toBe(true);
+    expect(result.stdout.length).toBe(500);
+  });
+
+  it('does not split a character at the output limit', async () => {
+    // 'é' is two bytes; a 9-byte cap per stream cuts the fifth one in half
+    const result = await spawnBounded('sh', ['-c', "printf 'éééééé'"], {
+      env,
+      timeoutMs: 5000,
+      maxOutputBytes: 18,
+    });
+    expect(result.truncated).toBe(true);
+    expect(result.stdout).toBe('éééé');
+  });
+
+  it('reports a missing binary without throwing', async () => {
+    const result = await spawnBounded('ai-office-no-such-binary', [], {
+      env,
+      timeoutMs: 5000,
+      maxOutputBytes: 1000,
+    });
+    expect(result.exitCode).toBe(127);
+    expect(result.stderr).toContain('Failed to start');
+  });
+});
+
+describe('hostToolEnv', () => {
+  it('only passes variables the runner binary needs', () => {
+    process.env.AI_OFFICE_TEST_SECRET = 'leak';
+    try {
+      expect(hostToolEnv()).not.toHaveProperty('AI_OFFICE_TEST_SECRET');
+    } finally {
+      delete process.env.AI_OFFICE_TEST_SECRET;
+    }
+  });
+});
+
+describe('sandbox helpers', () => {
+  it('resolves working directories inside the workspace', () => {
+    expect(sandboxCwd(undefined)).toBe('/workspace');
+    expect(sandboxCwd('.')).toBe('/workspace');
+    expect(sandboxCwd('src/lib/')).toBe('/workspace/src/lib/');
+    expect(sandboxCwd('a/../b')).toBe('/workspace/b');
+  });
+
+  it('rejects working directories outside the workspace', () => {
+    expect(() => sandboxCwd('/etc')).toThrow(/relative/);
+    expect(() => sandboxCwd('..')).toThrow(/leaves/);
+    expect(() => sandboxCwd('a/../../etc')).toThrow(/leaves/);
+  });
+
+  it('builds a fixed base environment', () => {
+    const result = sandboxEnv({ FOO: 'bar' }, { HOME: '/x' });
+    expect(result).toMatchObject({ FOO: 'bar', HOME: '/x', LANG: 'C.UTF-8' });
+    expect(result.PATH).not.toBe(process.env.PATH);
+    expect(() => sandboxEnv({ 'A=B': 'x' })).toThrow(/Invalid/);
+  });
+
+  it('requires an existing absolute workspace directory', () => {
+    const dir = tempDir('ws');
+    expect(resolveWorkspace(dir)).toBe(dir);
+    expect(() => resolveWorkspace('relative/dir')).toThrow(/absolute/);
+    expect(() => resolveWorkspace(`${dir}/missing`)).toThrow();
+  });
+});

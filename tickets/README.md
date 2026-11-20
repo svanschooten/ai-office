@@ -87,7 +87,7 @@ Close the critical holes before building more on top. Several were reproduced ag
 
 Restructure the core so the runtime and API are built once, on solid ground.
 
-- [ ] 020 · [Composition root and typed configuration](020-composition-root-and-config.md) · P0 · M
+- [x] 020 · [Composition root and typed configuration](020-composition-root-and-config.md) · P0 · M
 - [ ] 021 · [Single office database with migrations](021-single-office-database.md) · P0 · L
 - [ ] 022 · [Event log as the system backbone](022-event-log.md) · P0 · M
 - [ ] 023 · [Unified message model and store](023-unified-message-model-and-store.md) · P0 · M

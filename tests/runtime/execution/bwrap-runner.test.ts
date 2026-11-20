@@ -1,0 +1,125 @@
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import { BwrapRunner } from '../../../src/runtime/execution/bwrap-runner';
+import { bwrapWorks, execConfig, tempDir } from './helpers';
+
+describe('BwrapRunner arguments', () => {
+  const workspace = tempDir('bwrap-args');
+  const runner = new BwrapRunner(execConfig());
+
+  it('isolates namespaces, environment and network', () => {
+    const args = runner.buildArgs({
+      cmd: 'ls',
+      workspace,
+      cwd: 'src',
+      timeoutMs: 1000,
+    });
+    expect(args).toEqual(
+      expect.arrayContaining([
+        '--unshare-all',
+        '--clearenv',
+        '--die-with-parent',
+      ])
+    );
+    expect(args).not.toContain('--share-net');
+    const bind = args.indexOf('--bind');
+    expect(args.slice(bind, bind + 3)).toEqual([
+      '--bind',
+      workspace,
+      '/workspace',
+    ]);
+    expect(args.filter(a => a === '--bind')).toHaveLength(1);
+    expect(
+      args.slice(args.indexOf('--chdir'), args.indexOf('--chdir') + 2)
+    ).toEqual(['--chdir', '/workspace/src']);
+    expect(args).not.toContain('/etc/passwd');
+    expect(args.slice(-2)).toEqual(['--', 'ls']);
+  });
+
+  it('shares the network only for egress', () => {
+    const args = runner.buildArgs({
+      cmd: 'ls',
+      workspace,
+      timeoutMs: 1000,
+      network: 'egress',
+    });
+    expect(args).toContain('--share-net');
+    expect(args).toContain('/etc/resolv.conf');
+  });
+});
+
+describe.skipIf(!bwrapWorks())('BwrapRunner on this host', () => {
+  let workspace: string;
+  let outside: string;
+  let marker: string;
+  const runner = new BwrapRunner(execConfig());
+  const sh = (script: string, timeoutMs = 10_000) =>
+    runner.run({ cmd: 'sh', args: ['-c', script], workspace, timeoutMs });
+
+  beforeAll(() => {
+    workspace = tempDir('bwrap-ws');
+    outside = tempDir('bwrap-outside');
+    marker = path.join(outside, 'host-secret.txt');
+    fs.writeFileSync(marker, 'host secret');
+  });
+
+  afterAll(() => {
+    fs.rmSync(workspace, { recursive: true, force: true });
+    fs.rmSync(outside, { recursive: true, force: true });
+  });
+
+  it('cannot plant git hooks or read secrets', async () => {
+    fs.mkdirSync(path.join(workspace, '.git/hooks'), { recursive: true });
+    fs.writeFileSync(path.join(workspace, '.git/HEAD'), 'ref: refs/heads/main');
+    fs.writeFileSync(path.join(workspace, '.env'), 'TOKEN=secret');
+    try {
+      const result = await sh(
+        'cat .git/HEAD; echo; echo evil > .git/hooks/post-checkout || echo blocked; echo "[$(cat .env)]"; echo x > .env; echo done'
+      );
+      expect(result.stdout.split('\n').slice(0, 3)).toEqual([
+        'ref: refs/heads/main',
+        'blocked',
+        '[]',
+      ]);
+      expect(
+        fs.existsSync(path.join(workspace, '.git/hooks/post-checkout'))
+      ).toBe(false);
+      expect(fs.readFileSync(path.join(workspace, '.env'), 'utf8')).toBe(
+        'TOKEN=secret'
+      );
+    } finally {
+      fs.rmSync(path.join(workspace, '.git'), { recursive: true, force: true });
+      fs.rmSync(path.join(workspace, '.env'), { force: true });
+    }
+  });
+
+  it('cannot read host files outside /workspace', async () => {
+    const result = await sh(`cat ${marker} /etc/passwd; echo done`);
+    expect(result.stdout.trim()).toBe('done');
+    expect(result.stderr).toMatch(/No such file/);
+  });
+
+  it('reads and writes the workspace', async () => {
+    const result = await sh('pwd; echo hi > out.txt');
+    expect(result.stdout.trim()).toBe('/workspace');
+    expect(fs.readFileSync(path.join(workspace, 'out.txt'), 'utf8')).toBe(
+      'hi\n'
+    );
+  });
+
+  it('does not inherit the daemon environment', async () => {
+    process.env.AI_OFFICE_TEST_SECRET = 'leak';
+    try {
+      const result = await sh('echo "[$AI_OFFICE_TEST_SECRET]"');
+      expect(result.stdout.trim()).toBe('[]');
+    } finally {
+      delete process.env.AI_OFFICE_TEST_SECRET;
+    }
+  });
+
+  it('kills a runaway script at its timeout', async () => {
+    const result = await sh('while :; do :; done', 500);
+    expect(result.timedOut).toBe(true);
+  });
+});
