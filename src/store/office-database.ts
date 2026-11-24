@@ -1,3 +1,5 @@
+import * as fs from 'fs';
+import { DatabaseError } from '../core/errors';
 import type { AgentMessage } from '../core/types';
 import type { InboxMessage, MessageStatus } from '../core/message-bus';
 import { Database } from './database';
@@ -9,6 +11,7 @@ import { AgentQueueRepository } from './repositories/agent-queue';
 import { InboxRepository } from './repositories/inbox';
 import { QuestionRepository, QuestionRecord } from './repositories/questions';
 import { DocRepository } from './repositories/docs';
+import { EventRepository } from './repositories/events';
 import {
   hasLegacyData,
   importLegacyData,
@@ -34,6 +37,7 @@ export class OfficeDatabase {
   readonly inbox: InboxRepository;
   readonly questions: QuestionRepository;
   readonly docs: DocRepository;
+  readonly events: EventRepository;
   private migrated: Promise<void> | null = null;
 
   /**
@@ -52,6 +56,18 @@ export class OfficeDatabase {
     this.inbox = new InboxRepository(this.db);
     this.questions = new QuestionRepository(this.db);
     this.docs = new DocRepository(this.db);
+    this.events = new EventRepository(this.db);
+  }
+
+  /**
+   * Open an existing office.db to read it, without migrating or importing:
+   * for tools such as `events verify` that may run next to the daemon.
+   */
+  static openExisting(file: string): OfficeDatabase {
+    if (!fs.existsSync(file)) {
+      throw new DatabaseError(`No office database at ${file}`);
+    }
+    return new OfficeDatabase(file);
   }
 
   /**

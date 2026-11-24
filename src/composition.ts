@@ -13,6 +13,7 @@ import { Office } from './agents/office';
 import { CEOWorker } from './agents/ceo/agent';
 import type { ExecutionService } from './runtime/execution/service';
 import { HttpServer } from './api/http-server';
+import { EventBus } from './runtime/event-bus';
 import type { DaemonInterface } from './api/types';
 
 export interface CreateOfficeOptions {
@@ -27,6 +28,7 @@ export interface CreateOfficeOptions {
 
 export interface OfficeApp {
   office: Office;
+  events: EventBus;
   ceo: CEOWorker;
   api: HttpServer;
   /** Start the CEO, then the API server. */
@@ -45,7 +47,6 @@ export function createOffice(
   const { global, paths, server } = config;
   Logger.configure(global.logging);
 
-  const messageBus = options.messageBus ?? new DefaultMessageBus();
   const database =
     options.database ??
     new OfficeDatabase(paths.officeDb, {
@@ -54,11 +55,13 @@ export function createOffice(
         workersDir: paths.legacyWorkersDir,
       },
     });
+  const events = new EventBus(database.events);
+  const messageBus = options.messageBus ?? new DefaultMessageBus(events);
   const embeddings =
     options.embeddings ?? new EmbeddingService(global.embedding_model);
   const models = createModelResolver(config.backends);
 
-  const office = new Office({ database, messageBus, embeddings });
+  const office = new Office({ database, messageBus, embeddings, events });
   const ceo = new CEOWorker({
     office,
     config: config.ceo,
@@ -67,6 +70,7 @@ export function createOffice(
     messageBus,
     models,
     embeddings,
+    events,
     namesFile: paths.namesFile,
     execution: options.execution,
   });
@@ -87,6 +91,7 @@ export function createOffice(
   let started = false;
   const app: OfficeApp = {
     office,
+    events,
     ceo,
     api: undefined as unknown as HttpServer,
     async start() {
@@ -109,6 +114,7 @@ export function createOffice(
       office,
       ceo,
       backends: config.backends,
+      events,
     },
     {
       port: server.port,

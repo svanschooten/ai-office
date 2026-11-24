@@ -251,46 +251,43 @@ interface TeamRegistry {
 
 #### 4.1 Event Log
 
-**Purpose:** Tamper-evident audit trail of all office activities
+**Purpose:** Tamper-evident audit trail of all office activities, and the
+source for `office watch` and the API stream.
 
-**Implementation Options:**
+Every meaningful state change is one row in the `events` table of
+`office.db` (migration 002):
 
-**Option A: Git-based**
-```
-~/.ai-office/events/
-├── .git/                    # Git repository
-├── 2026/
-│   ├── 05/
-│   │   ├── 20/
-│   │   │   ├── 10-00-00-team-created.json
-│   │   │   ├── 10-05-00-worker-spawned.json
-│   │   │   └── 10-10-00-plan-approved.json
-```
-
-**Option B: SQLite with hash chaining**
 ```sql
 CREATE TABLE events (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  timestamp DATETIME DEFAULT CURRENT_TIMESTAMP,
-  type TEXT NOT NULL,
-  data JSON NOT NULL,
-  previous_hash TEXT,
-  hash TEXT GENERATED ALWAYS AS (hash_function(...)) STORED
+  seq INTEGER PRIMARY KEY,   -- gap-free, assigned in commit order
+  ts TEXT NOT NULL,
+  type TEXT NOT NULL,        -- e.g. project.created, turn.finished
+  actor TEXT NOT NULL,       -- user, ceo, system, api or worker:<id>
+  project_id TEXT,
+  worker_id TEXT,
+  data TEXT NOT NULL,        -- JSON
+  prev_hash TEXT NOT NULL,   -- the previous row's hash (64 zeros for seq 1)
+  hash TEXT NOT NULL         -- sha256(prev_hash || canonical(event))
 );
 ```
 
-**Event Types:**
-- `project_created`: User submits project to CEO
-- `team_proposed`: CEO proposes team composition
-- `team_approved`: User approves team
-- `worker_spawned`: Worker instance created
-- `plan_created`: Team generates execution plan
-- `plan_approved`: User approves plan
-- `phase_started`: Execution phase begins
-- `phase_completed`: Phase finished successfully
-- `question_asked`: Worker needs user input
-- `question_answered`: User provides answer
-- `worker_terminated`: Worker instance ended
+`canonical(event)` is JSON with sorted keys over `seq`, `ts`, `type`,
+`actor`, `project_id`, `worker_id` and `data`, so editing, reordering or
+removing a row breaks the chain. Truncating the newest rows can't be seen
+from the log alone; compare the `head` hash that `events verify` prints with
+one you kept.
+
+- **Catalogue:** `src/core/events.ts` types every event:
+  `project.*`, `team.*`, `worker.*`, `message.sent|delivered|failed`,
+  `turn.started|finished`, `llm.call`, `tool.call`, `budget.*`,
+  `position.updated`, `config.updated` and `api.mutation`.
+- **EventBus** (`src/runtime/event-bus.ts`): commits the event to the
+  database first, then notifies in-process subscribers.
+- **CLI:** `ai-office events verify` checks the chain;
+  `ai-office events export --format jsonl|yaml` exports it (filters:
+  `--after`, `--type`, `--project`).
+- **Retention:** events are kept forever. `logging.retention_days` applies
+  to log files only.
 
 #### 4.2 Office Database
 

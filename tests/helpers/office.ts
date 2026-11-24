@@ -11,6 +11,7 @@ import {
   PositionConfig,
 } from '../../src/config/positions';
 import type { WorkerDeps } from '../../src/agents/worker/instance';
+import { EventSink, NO_EVENTS } from '../../src/core/events';
 
 /** Embeddings that are all zeros. */
 export function stubEmbedder(): Embedder {
@@ -28,10 +29,14 @@ export function createTestOffice(
     dbPath?: string;
     messageBus?: MessageBus;
     embeddings?: Embedder;
+    database?: OfficeDatabase;
+    events?: EventSink;
   } = {}
 ): Office {
   return new Office({
-    database: new OfficeDatabase(options.dbPath ?? ':memory:'),
+    database:
+      options.database ?? new OfficeDatabase(options.dbPath ?? ':memory:'),
+    events: options.events,
     messageBus: options.messageBus ?? new DefaultMessageBus(),
     embeddings: options.embeddings ?? stubEmbedder(),
   });
@@ -61,6 +66,7 @@ export function createTestCEO(
     messageBus: office.getMessageBus(),
     models: stubModels,
     embeddings: stubEmbedder(),
+    events: NO_EVENTS,
     namesFile: path.resolve('config/names.txt'),
     ...deps,
   });

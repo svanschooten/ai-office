@@ -12,6 +12,7 @@ describe('HttpServer', () => {
   let mockCEOWorker: any;
   let mockBus: any;
   let backends: BackendsStore;
+  let recordEvent: ReturnType<typeof vi.fn>;
   const makeServer = (options: HttpServerOptions) =>
     new HttpServer(
       {
@@ -19,6 +20,7 @@ describe('HttpServer', () => {
         office: mockOffice,
         ceo: mockCEOWorker,
         backends,
+        events: { emit: recordEvent },
       },
       options
     );
@@ -29,6 +31,7 @@ describe('HttpServer', () => {
 
   beforeEach(async () => {
     mockDaemon = { stop: vi.fn() };
+    recordEvent = vi.fn().mockResolvedValue(undefined);
     mockBus = { publish: vi.fn().mockResolvedValue(undefined) };
     backends = new BackendsStore({
       backends: {
@@ -204,6 +207,37 @@ describe('HttpServer', () => {
     expect(response.status).toBe(200);
     expect(body[0]).toMatchObject({ id: 'local', has_api_key: true });
     expect(JSON.stringify(body)).not.toContain('sk-secret');
+  });
+
+  it('audits mutations, but not reads', async () => {
+    await fetch(`${BASE_URL}/office/status`);
+    await fetch(`${BASE_URL}/teams/approve?token=secret`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ teamId: 'team1' }),
+    });
+    await vi.waitFor(() => expect(recordEvent).toHaveBeenCalledTimes(1));
+    expect(recordEvent).toHaveBeenCalledWith({
+      type: 'api.mutation',
+      actor: 'api',
+      data: { method: 'POST', path: '/teams/approve', status: 200 },
+    });
+  });
+
+  it('records backend changes without their values', async () => {
+    await fetch(`${BASE_URL}/office/backends/local`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ api_key: 'sk-new' }),
+    });
+    await vi.waitFor(() =>
+      expect(recordEvent).toHaveBeenCalledWith({
+        type: 'config.updated',
+        actor: 'api',
+        data: { file: 'backends.yaml', key: 'local', action: 'update' },
+      })
+    );
+    expect(JSON.stringify(recordEvent.mock.calls)).not.toContain('sk-new');
   });
 
   it('should handle 404', async () => {

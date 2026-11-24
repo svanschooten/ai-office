@@ -238,6 +238,9 @@ Implement an append-only event log with optional git-based storage for tamper ev
 | SQLite with hash chaining | Performance, still verifiable |
 | Plain JSONL | Simplicity, no verification |
 
+**Chosen (ticket 022):** SQLite with hash chaining, in the `events` table of
+`office.db`. See ARCHITECTURE.md §4.1.
+
 Default: SQLite with optional git export for important milestones.
 
 ---

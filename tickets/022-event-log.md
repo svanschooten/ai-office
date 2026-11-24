@@ -14,16 +14,24 @@ Every meaningful state change is written to one `events` table. The same events 
 
 ## Tasks
 
-- [ ] `events(seq INTEGER PRIMARY KEY, ts, type, actor, project_id, worker_id, data JSON, prev_hash, hash)`. The hash chain (`sha256(prev_hash || canonical(event))`) provides the tamper evidence ADR-005 describes.
-- [ ] Typed event catalogue in `src/core/events.ts`:
+- [x] `events(seq INTEGER PRIMARY KEY, ts, type, actor, project_id, worker_id, data JSON, prev_hash, hash)`. The hash chain (`sha256(prev_hash || canonical(event))`) provides the tamper evidence ADR-005 describes.
+- [x] Typed event catalogue in `src/core/events.ts`:
   - `project.*`, `team.*`, `worker.*`
   - `message.sent`, `message.delivered`, `message.failed`
   - `turn.started`, `turn.finished`
   - `llm.call`, `tool.call`
   - `budget.*`, `position.updated`, `config.updated`, `api.mutation`
-- [ ] An `EventBus` that commits the event to the database first, then notifies in-process subscribers (scheduler, stream).
-- [ ] `ai-office events verify` checks the hash chain. `events export --format jsonl|yaml` exports it.
-- [ ] Retention: keep everything by default. `logging.retention_days` applies to log files, not events.
+- [x] An `EventBus` that commits the event to the database first, then notifies in-process subscribers (scheduler, stream).
+- [x] `ai-office events verify` checks the hash chain. `events export --format jsonl|yaml` exports it.
+- [x] Retention: keep everything by default. `logging.retention_days` applies to log files, not events.
+
+Notes:
+
+- `events` arrives as migration 002 in `office.db` ([021](021-single-office-database.md)).
+- Types for `budget.*` and `position.updated` are in the catalogue; tickets [032](032-usage-tracking-and-budgets.md) and [042](042-template-registry-and-hot-reload.md) emit them.
+- `api.mutation` uses actor `api` until [051](051-authentication.md) adds token identities. Backend changes record the backend id and action, never values.
+- `events verify` and `events export` read the local `office.db` directly, so they work while the daemon is down. They never migrate it; a database without the `events` table has no events.
+- Removing the newest events can't be detected from the log alone; `events verify` prints the head hash to compare against.
 
 ## Acceptance criteria
 

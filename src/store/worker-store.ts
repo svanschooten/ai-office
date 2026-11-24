@@ -1,6 +1,7 @@
 import type { AgentMessage, WorkerState } from '../core/types';
 import type { InboxMessage, MessageStatus } from '../core/message-bus';
 import type { OfficeDatabase } from './office-database';
+import { EventSink, NO_EVENTS } from '../core/events';
 import type { WorkerConfig, WorkerRecord } from './repositories/workers';
 
 /**
@@ -10,7 +11,8 @@ import type { WorkerConfig, WorkerRecord } from './repositories/workers';
 export class WorkerStore {
   constructor(
     private readonly store: OfficeDatabase,
-    readonly workerId: string
+    readonly workerId: string,
+    private readonly events: EventSink = NO_EVENTS
   ) {}
 
   /** The schema is migrated by the office; nothing to do per worker. */
@@ -26,10 +28,20 @@ export class WorkerStore {
     state: Partial<Omit<WorkerState, 'id' | 'updatedAt'>>,
     config?: WorkerConfig
   ): Promise<void> {
+    const before = await this.store.workers.get(id);
     if (config !== undefined) {
       await this.store.workers.saveConfig(config, state.status);
     }
     await this.store.workers.updateState(id, state);
+    if (state.status !== undefined && state.status !== before?.status) {
+      await this.events.emit({
+        type: 'worker.status_changed',
+        actor: `worker:${id}`,
+        workerId: id,
+        projectId: state.currentProject ?? before?.currentProject ?? undefined,
+        data: { from: before?.status, to: state.status },
+      });
+    }
   }
 
   getState(id: string): Promise<WorkerRecord | undefined> {

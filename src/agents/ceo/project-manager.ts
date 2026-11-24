@@ -9,6 +9,7 @@ import { AIOfficeError } from '../../core/errors';
 import { renderTemplate } from '../../core/template-renderer';
 import type { PositionCatalog } from '../../config/positions';
 import { Agent } from '@mastra/core/agent';
+import { EventSink, NO_EVENTS } from '../../core/events';
 
 export class ProjectManager {
   private static PROJECT_DOCUMENT_TEMPLATE = `# Project: {{name}}
@@ -53,7 +54,9 @@ Please answer these questions to clarify the project:
     private messageBus: MessageBus,
     private positions: PositionCatalog,
     private getMastraAgent: () => Agent | null,
-    private getBackendType: () => string | null
+    private getBackendType: () => string | null,
+    private callModel: <T>(call: () => Promise<T>) => Promise<T>,
+    private events: EventSink = NO_EVENTS
   ) {}
 
   public async handleAnalyzeProject(projectId: ProjectId): Promise<void> {
@@ -81,6 +84,15 @@ Please answer these questions to clarify the project:
         projectId,
         analysis,
         status: 'awaiting_approval',
+      });
+      await this.events.emit({
+        type: 'project.analyzed',
+        actor: 'ceo',
+        projectId,
+        data: {
+          teamId,
+          positions: analysis.team_composition.map(m => m.position_id),
+        },
       });
 
       await this.createProjectDocument(project, analysis);
@@ -139,6 +151,15 @@ ${content}
         analysis,
         status: 'awaiting_approval',
       });
+      await this.events.emit({
+        type: 'project.analyzed',
+        actor: 'ceo',
+        projectId,
+        data: {
+          teamId,
+          positions: analysis.team_composition.map(m => m.position_id),
+        },
+      });
 
       await this.updateProjectDocument(project, analysis);
 
@@ -170,16 +191,15 @@ ${content}
     while (attempts < maxRetries) {
       attempts++;
       try {
-        const result = await mastraAgent.generate(
-          `${systemInstruction}\n\n${currentPrompt}`,
-          {
+        const result = await this.callModel(() =>
+          mastraAgent.generate(`${systemInstruction}\n\n${currentPrompt}`, {
             structuredOutput: {
               schema: ProjectAnalysisSchema,
               jsonPromptInjection:
                 this.getBackendType() === 'ollama' ||
                 this.getBackendType() === 'openai-compatible',
             },
-          }
+          })
         );
 
         const analysis = result.object as ProjectAnalysis;
@@ -371,6 +391,12 @@ ${content}
 
     Logger.info('Approving project plan', { projectId });
 
+    await this.events.emit({
+      type: 'project.plan_approved',
+      actor: 'user',
+      projectId,
+      data: {},
+    });
     project.status = 'executing';
     project.updatedAt = new Date().toISOString();
     await this.persistProject(projectId);
@@ -499,6 +525,12 @@ Keep working until all tasks assigned to you in project.md are complete and mark
 
         // Update database
         await this.office.saveProject(project.id);
+        await this.events.emit({
+          type: 'project.completed',
+          actor: 'ceo',
+          projectId,
+          data: {},
+        });
 
         // Update project.md status
         const updatedContent = content.replace(
@@ -533,7 +565,9 @@ Keep working until all tasks assigned to you in project.md are complete and mark
   private async persistProject(projectId: ProjectId): Promise<void> {
     const project = this.office.getProject(projectId);
     if (project) {
-      await this.office.updateProject(projectId, project);
+      project.updatedAt = new Date().toISOString();
+      // An internal save: not a user update, so no project.updated event
+      await this.office.saveProject(projectId);
     }
   }
 }

@@ -185,3 +185,66 @@ describe('MessageBus', () => {
     expect(endpoint).toHaveBeenCalledWith(message);
   });
 });
+
+describe('DefaultMessageBus events', () => {
+  const message = {
+    id: 'm1',
+    from: 'ceo' as const,
+    to: 'project:p1' as const,
+    intent: 'inform' as const,
+    subject: 'Hello',
+    markdown: 'Hi',
+    createdAt: '2026-01-01T00:00:00.000Z',
+  };
+
+  const recorder = () => {
+    const emitted: any[] = [];
+    return {
+      emitted,
+      sink: {
+        emit: (e: any) => {
+          emitted.push(e);
+          return Promise.resolve();
+        },
+      },
+    };
+  };
+
+  it('records sent and delivered, scoped to the project', async () => {
+    const { emitted, sink } = recorder();
+    const bus = new DefaultMessageBus(sink);
+    bus.register('project:p1', async () => {});
+    await bus.publish(message);
+    await vi.waitFor(() => expect(emitted).toHaveLength(2));
+    expect(emitted.map(e => e.type)).toEqual([
+      'message.sent',
+      'message.delivered',
+    ]);
+    expect(emitted[0]).toMatchObject({
+      actor: 'ceo',
+      projectId: 'p1',
+      data: { messageId: 'm1', to: 'project:p1', subject: 'Hello' },
+    });
+  });
+
+  it('records a failure when nobody listens or the handler throws', async () => {
+    const { emitted, sink } = recorder();
+    const bus = new DefaultMessageBus(sink);
+    await bus.publish({ ...message, to: 'worker:nobody' });
+    expect(emitted[0]).toMatchObject({
+      type: 'message.failed',
+      data: { reason: 'no recipient registered' },
+    });
+
+    bus.register('ceo', async () => {
+      throw new Error('handler broke');
+    });
+    await bus.publish({ ...message, to: 'ceo' });
+    await vi.waitFor(() =>
+      expect(emitted.at(-1)).toMatchObject({
+        type: 'message.failed',
+        data: { reason: 'handler broke' },
+      })
+    );
+  });
+});

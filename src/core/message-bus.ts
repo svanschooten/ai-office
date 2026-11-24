@@ -1,4 +1,5 @@
 import { Logger } from './logger';
+import { EventInput, EventSink, MessageEventData, NO_EVENTS } from './events';
 
 /**
  * Address types for Message Bus participants
@@ -86,8 +87,18 @@ export interface MessageBus {
 export class DefaultMessageBus implements MessageBus {
   private endpoints: Map<Address, Set<MessageEndpoint>> = new Map();
 
+  /** @param events Records message.sent, .delivered and .failed */
+  constructor(private readonly events: EventSink = NO_EVENTS) {}
+
   async publish(message: Message): Promise<void> {
     const endpoints = this.endpoints.get(message.to);
+    const data: MessageEventData = {
+      messageId: message.id,
+      from: message.from,
+      to: message.to,
+      intent: message.intent,
+      subject: message.subject,
+    };
 
     if (!endpoints || endpoints.size === 0) {
       Logger.warn(
@@ -97,18 +108,37 @@ export class DefaultMessageBus implements MessageBus {
           from: message.from,
         }
       );
+      this.record(message, {
+        type: 'message.failed',
+        actor: message.from,
+        data: { ...data, reason: 'no recipient registered' },
+      });
       return;
     }
 
+    this.record(message, { type: 'message.sent', actor: message.from, data });
     const onError = (error: unknown): void => {
+      const reason = error instanceof Error ? error.message : String(error);
       Logger.error(`MessageBus: Error delivering message to ${message.to}`, {
         messageId: message.id,
-        error: error instanceof Error ? error.message : String(error),
+        error: reason,
+      });
+      this.record(message, {
+        type: 'message.failed',
+        actor: message.from,
+        data: { ...data, reason },
+      });
+    };
+    const onDelivered = (): void => {
+      this.record(message, {
+        type: 'message.delivered',
+        actor: message.from,
+        data,
       });
     };
     for (const endpoint of Array.from(endpoints)) {
       try {
-        Promise.resolve(endpoint(message)).catch(onError);
+        Promise.resolve(endpoint(message)).then(onDelivered, onError);
       } catch (error) {
         onError(error);
       }
@@ -116,6 +146,19 @@ export class DefaultMessageBus implements MessageBus {
 
     // Do not await delivery to avoid deadlocks and coupling sender/receiver processing time.
     // The promises are already running and will catch their own errors.
+  }
+
+  /** Record a message event; a failure to record never fails delivery. */
+  private record(message: Message, event: EventInput): void {
+    const projectId = message.to.startsWith('project:')
+      ? message.to.slice('project:'.length)
+      : undefined;
+    this.events.emit({ ...event, projectId } as EventInput).catch(error => {
+      Logger.error('MessageBus: failed to record event', {
+        type: event.type,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    });
   }
 
   register(address: Address, endpoint: MessageEndpoint): void {

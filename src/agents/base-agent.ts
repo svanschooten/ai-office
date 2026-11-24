@@ -6,6 +6,15 @@ import {
 import { Logger } from '../core/logger';
 import { Agent } from '@mastra/core/agent';
 import type { ModelResolver } from '../runtime/models';
+import { emitSafely } from '../runtime/event-bus';
+import { EventSink, NO_EVENTS } from '../core/events';
+
+/** Who an agent's events are attributed to. */
+export interface EventScope {
+  actor: string;
+  workerId?: string | undefined;
+  projectId?: string | undefined;
+}
 
 /**
  * Base abstract class for agents that use a message queue
@@ -15,10 +24,12 @@ export abstract class BaseAgent {
   protected isGenerating: boolean = false;
   protected mastraAgent: Agent | null = null;
   protected backendType: string | null = null;
+  private model: { backend: string; id: string } | null = null;
 
   constructor(
     persistence: MessageQueuePersistence | undefined,
-    protected readonly models: ModelResolver
+    protected readonly models: ModelResolver,
+    protected readonly events: EventSink = NO_EVENTS
   ) {
     this.messageQueue = new MessageQueue(persistence);
   }
@@ -45,6 +56,50 @@ export abstract class BaseAgent {
    */
   protected abstract getAgentIdentifier(): string;
 
+  /** Who this agent's events are attributed to. */
+  protected abstract eventScope(): EventScope;
+
+  /** Record an event without failing the work if recording fails. */
+  protected record(event: Parameters<EventSink['emit']>[0]): void {
+    emitSafely(this.events, event);
+  }
+
+  /**
+   * Run one model call and record it as an `llm.call` event.
+   */
+  protected async callModel<T>(call: () => Promise<T>): Promise<T> {
+    const started = Date.now();
+    const model = this.model ?? { backend: 'unknown', id: 'unknown' };
+    const scope = this.eventScope();
+    try {
+      const result = await call();
+      this.record({
+        type: 'llm.call',
+        ...scope,
+        data: {
+          backend: model.backend,
+          model: model.id,
+          durationMs: Date.now() - started,
+          ok: true,
+        },
+      });
+      return result;
+    } catch (error) {
+      this.record({
+        type: 'llm.call',
+        ...scope,
+        data: {
+          backend: model.backend,
+          model: model.id,
+          durationMs: Date.now() - started,
+          ok: false,
+          error: error instanceof Error ? error.message : String(error),
+        },
+      });
+      throw error;
+    }
+  }
+
   /**
    * Background process to handle message queue
    */
@@ -68,7 +123,30 @@ export abstract class BaseAgent {
         id: message.id,
       });
 
-      await this.handleMessage(message);
+      const scope = this.eventScope();
+      const turn = { messageId: message.id, messageType: String(message.type) };
+      const started = Date.now();
+      this.record({ type: 'turn.started', ...scope, data: turn });
+      try {
+        await this.handleMessage(message);
+      } catch (error) {
+        this.record({
+          type: 'turn.finished',
+          ...scope,
+          data: {
+            ...turn,
+            ok: false,
+            durationMs: Date.now() - started,
+            error: error instanceof Error ? error.message : String(error),
+          },
+        });
+        throw error;
+      }
+      this.record({
+        type: 'turn.finished',
+        ...scope,
+        data: { ...turn, ok: true, durationMs: Date.now() - started },
+      });
 
       // The agent may have been terminated (and its storage closed) mid-message
       if (!this.shouldProcess()) return;
@@ -130,6 +208,7 @@ export abstract class BaseAgent {
     );
 
     this.backendType = type;
+    this.model = { ...options.model };
 
     this.mastraAgent = new Agent({
       id: options.id,
