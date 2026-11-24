@@ -57,4 +57,46 @@ describe('migration 003 (lifecycle)', () => {
       fs.rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  it('works out where a project that was already paused resumes to', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lifecycle-'));
+    try {
+      const file = path.join(dir, 'office.db');
+      const old = await Database.open(file, MIGRATIONS.slice(0, 2));
+      for (const id of ['logged', 'staffed', 'proposed', 'unknown']) {
+        await old.execute({
+          sql: `INSERT INTO projects (id, status, root_directory, created_at, updated_at)
+                VALUES (?, 'paused', '/w', 'now', 'now')`,
+          args: [id],
+        });
+      }
+      await old.execute(
+        `INSERT INTO teams (id, project_id, status, analysis, created_at, updated_at)
+         VALUES ('t1', 'logged', 'planning', '{}', 'now', 'now'),
+                ('t2', 'staffed', 'planning', '{}', 'now', 'now'),
+                ('t3', 'proposed', 'awaiting_approval', '{}', 'now', 'now')`
+      );
+      // The event log knows 'logged' was paused while awaiting plan approval
+      await old.execute(
+        `INSERT INTO events (seq, ts, type, actor, project_id, data, prev_hash, hash)
+         VALUES (1, 'now', 'project.status_changed', 'user', 'logged',
+                 '{"from":"awaiting_plan_approval","to":"paused"}', 'x', 'y')`
+      );
+      await old.close();
+
+      const db = await Database.open(file);
+      const rows = (
+        await db.execute('SELECT id, paused_from FROM projects ORDER BY id')
+      ).rows.map(r => `${r['id']}:${r['paused_from']}`);
+      expect(rows).toEqual([
+        'logged:awaiting_plan_approval',
+        'proposed:proposed',
+        'staffed:executing',
+        'unknown:null',
+      ]);
+      await db.close();
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });
