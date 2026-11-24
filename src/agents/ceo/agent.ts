@@ -37,7 +37,7 @@ import type {
   ExecutionService,
   ExecutionStatus,
 } from '../../runtime/execution/service';
-import type { ModelResolver } from '../../runtime/models';
+import type { ModelResolver } from '../../runtime/backends/backend-service';
 import type { Embedder } from '../../runtime/embedding-service';
 import type { EventSink } from '../../core/events';
 import type { EventScope } from '../base-agent';

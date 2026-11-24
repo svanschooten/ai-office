@@ -31,7 +31,7 @@ async function main() {
   registerBackendCommands(program, client);
   registerDaemonCommands(program, client);
   registerConfigCommands(program, client);
-  registerModelCommands(program);
+  registerModelCommands(program, client);
   registerPositionCommands(program);
   registerEventCommands(program);
 

@@ -7,7 +7,7 @@ import type { OfficeConfig } from './config';
 import { OfficeDatabase } from './store/office-database';
 import { DefaultMessageBus, MessageBus } from './core/message-bus';
 import { EmbeddingService, Embedder } from './runtime/embedding-service';
-import { createModelResolver } from './runtime/models';
+import { BackendService } from './runtime/backends/backend-service';
 import { Logger } from './core/logger';
 import { Office } from './agents/office';
 import { CEOWorker } from './agents/ceo/agent';
@@ -59,7 +59,8 @@ export function createOffice(
   const messageBus = options.messageBus ?? new DefaultMessageBus(events);
   const embeddings =
     options.embeddings ?? new EmbeddingService(global.embedding_model);
-  const models = createModelResolver(config.backends);
+  const backends = new BackendService(config.backends);
+  const models = backends.resolver();
 
   const office = new Office({ database, messageBus, embeddings, events });
   const ceo = new CEOWorker({
@@ -114,6 +115,7 @@ export function createOffice(
       office,
       ceo,
       backends: config.backends,
+      backendService: backends,
       events,
     },
     {

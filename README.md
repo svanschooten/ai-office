@@ -66,7 +66,8 @@ ai-office approve
 - `ai-office backend list`: Lists all configured LLM backends.
 - `ai-office backend add <id> --type <type> [--url <url>] [--api-key-env <VAR> | --api-key <key>]`: Adds a new backend. Prefer `--api-key-env`; a literal key is stored in plain text.
 - `ai-office backend update <id> [--url <url>] [--api-key-env <VAR>] [--api-key <key> | --clear-api-key]`: Updates a backend. `--clear-api-key` removes a plain-text key, for example after switching to `--api-key-env`.
-- `ai-office models list [-b <backendId>]`: Discovers and lists available models from your configured backends.
+- `ai-office backend test <id>`: Checks that a backend answers.
+- `ai-office models list [-b <backendId>]`: Lists the models your backends offer. Asks the daemon, so it works against a remote office too.
 
 ### Inquiries
 - `ai-office inbox`: Lists all pending questions, approval requests, and resumption prompts.

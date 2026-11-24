@@ -4,3 +4,14 @@ backends:
     type: "ollama"
     url: "http://host.docker.internal:11434"
     timeout: 60000
+    # Optional. A missing limit means no limit; the scheduler enforces these.
+    # limits:
+    #   max_concurrent: 2
+    #   rpm: 60
+    #   tpm: 100000
+    #   max_tokens_per_call: 8000
+    # Optional price per model, in US dollars per million tokens.
+    # pricing:
+    #   llama3:
+    #     input_per_mtok: 0
+    #     output_per_mtok: 0

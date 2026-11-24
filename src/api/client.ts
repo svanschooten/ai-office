@@ -1,7 +1,8 @@
 import * as http from 'http';
-import { ProjectId } from '../core/types';
+import { ModelInfo, ProjectId } from '../core/types';
 import { RequestOptions } from 'node:http';
 import type { ExecutionStatus } from '../runtime/execution/service';
+import type { BackendTestResult } from '../runtime/backends/backend-service';
 
 export interface DaemonClientOptions {
   host?: string | undefined;
@@ -124,6 +125,26 @@ export class DaemonClient {
    */
   async addBackend(id: string, config: any): Promise<any> {
     return this.request('POST', '/office/backends', { id, ...config });
+  }
+
+  /**
+   * List the models a backend offers
+   */
+  async listBackendModels(id: string): Promise<ModelInfo[]> {
+    return this.request(
+      'GET',
+      `/office/backends/${encodeURIComponent(id)}/models`
+    );
+  }
+
+  /**
+   * Check that a backend answers
+   */
+  async testBackend(id: string): Promise<BackendTestResult> {
+    return this.request(
+      'POST',
+      `/office/backends/${encodeURIComponent(id)}/test`
+    );
   }
 
   /**

@@ -1,6 +1,7 @@
 import { Command } from 'commander';
 import chalk from 'chalk';
 import { DaemonClient } from '../../api/client';
+import { Logger } from '../../core/logger';
 
 export function registerBackendCommands(
   program: Command,
@@ -17,6 +18,32 @@ export function registerBackendCommands(
         console.table(backends);
       } catch (error) {
         console.error(
+          chalk.red(
+            `Error: ${error instanceof Error ? error.message : String(error)}`
+          )
+        );
+        process.exit(1);
+      }
+    });
+
+  backend
+    .command('test <id>')
+    .description('Check that a backend answers')
+    .action(async (id: string) => {
+      try {
+        const result = await client.testBackend(id);
+        if (result.ok) {
+          Logger.infoC(
+            chalk.green(
+              `${id}: ok (${result.modelCount ?? 0} models, ${result.latencyMs} ms)`
+            )
+          );
+        } else {
+          Logger.error(`${id}: ${result.error ?? 'failed'}`);
+          process.exit(1);
+        }
+      } catch (error) {
+        Logger.error(
           chalk.red(
             `Error: ${error instanceof Error ? error.message : String(error)}`
           )
