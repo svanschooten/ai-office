@@ -34,3 +34,11 @@ One `Message` type, one `messages` table, and delivery that works whether or not
 
 - Depends on: [021](021-single-office-database.md)
 - Blocks: [030](030-turn-runner-and-message-leasing.md), [034](034-async-worker-communication.md), [045](045-message-templates.md), [054](054-event-stream.md)
+
+## Notes
+
+- `messages` arrives as migration 004, after the lifecycle states (025, migration 003). It copies each agent's inbox row with the agent as recipient. A message that several agents received keeps its id once; the other copies get `<id>@<owner>`. A message still in an old agent queue is open again, even if the old CEO had marked it completed on arrival.
+- A message that is the CEO's own work stays open in the CEO's queue until it has been handled; only a worker's question for the user changes status on arrival (`awaiting_user`).
+- `worker:<position>` (a worker's role) resolves to the workers in that role: in the sender's project when a worker sends it, in every project when the CEO or the user does. Each recipient gets its own row.
+- Worker ids are `worker-<uuid>`. Workers hired earlier keep their `worker-<name>-<ms>` ids.
+- Until [030](030-turn-runner-and-message-leasing.md), `MessageService` still hands a stored message to the recipient's in-process handler (started, not awaited). The row is written first, so nothing is lost, but an agent can still run several turns at once (M2). 030 replaces this with leasing by the turn runner.
