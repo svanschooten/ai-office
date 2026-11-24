@@ -35,6 +35,53 @@
             "type": "integer",
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
+          },
+          "limits": {
+            "type": "object",
+            "properties": {
+              "max_concurrent": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "rpm": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "tpm": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "max_tokens_per_call": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              }
+            },
+            "additionalProperties": false
+          },
+          "pricing": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "input_per_mtok": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "output_per_mtok": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              },
+              "required": ["input_per_mtok", "output_per_mtok"],
+              "additionalProperties": false
+            }
           }
         },
         "required": ["type", "timeout"],

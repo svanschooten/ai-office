@@ -7,6 +7,24 @@
 import { z } from 'zod';
 import { TOOL_IDS } from '../core/tool-catalog';
 
+/** What a backend allows, enforced by the scheduler. A missing limit is no limit. */
+const BackendLimitsSchema = z.object({
+  /** Calls in flight at once. */
+  max_concurrent: z.number().int().min(1).optional(),
+  /** Requests per minute. */
+  rpm: z.number().int().min(1).optional(),
+  /** Tokens per minute. */
+  tpm: z.number().int().min(1).optional(),
+  /** The most tokens one call may use. */
+  max_tokens_per_call: z.number().int().min(1).optional(),
+});
+
+/** Price of a model in US dollars per million tokens. */
+const ModelPricingSchema = z.object({
+  input_per_mtok: z.number().min(0),
+  output_per_mtok: z.number().min(0),
+});
+
 // Backend configuration schema
 export const BackendSchema = z.object({
   type: z.enum(['ollama', 'openai', 'anthropic', 'openai-compatible']),
@@ -19,6 +37,9 @@ export const BackendSchema = z.object({
     .optional(),
   priority: z.number().int().min(1).optional(),
   timeout: z.number().int().optional().default(30000),
+  limits: BackendLimitsSchema.optional(),
+  /** Optional price per model id, for cost tracking. */
+  pricing: z.record(z.string(), ModelPricingSchema).optional(),
 });
 
 export const BackendsConfigSchema = z.object({
