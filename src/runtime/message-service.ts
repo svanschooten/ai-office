@@ -60,6 +60,19 @@ export class MessageService implements MessageBus {
       throw error;
     }
 
+    if (recipients.length === 0) {
+      // A project with nobody in it but the sender: nothing to store
+      Logger.warn(`MessageService: nobody to deliver to at ${message.to}`, {
+        messageId: message.id,
+      });
+      emitSafely(this.events, {
+        type: 'message.failed',
+        actor: message.from,
+        data: { ...eventData(message), reason: 'no recipients' },
+      });
+      return [];
+    }
+
     const fanOut = recipients.length > 1;
     const stored = await this.deps.database.transaction(async tx => {
       const repo = new MessageRepository(tx);
@@ -156,9 +169,17 @@ export class MessageService implements MessageBus {
           workers.find(w => w.id === target) ??
           workers.find(w => w.name.toLowerCase() === target.toLowerCase());
         if (found !== undefined) return ids([found]);
-        // Addresses a live worker registered itself under, such as its role
-        if (this.endpoints.has(to)) return [to];
-        throw new UnknownAddressError(to, 'no such worker');
+        // `worker:<position>` addresses everyone in that role. A worker
+        // means its own project's; the CEO or the user, every project's.
+        const sender = workers.find(w => `worker:${w.id}` === from);
+        const holders = workers.filter(
+          w =>
+            w.position === target &&
+            (sender?.project === undefined || w.project === sender.project) &&
+            `worker:${w.id}` !== from
+        );
+        if (holders.length > 0) return ids(holders);
+        throw new UnknownAddressError(to, 'no such worker or position');
       }
       case 'position': {
         const [position, project] = target.split('@');

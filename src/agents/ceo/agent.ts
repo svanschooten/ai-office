@@ -1211,18 +1211,17 @@ export class CEOWorker
    * Handle an incoming message from the Message Bus
    */
   async handleIncomingMessage(message: Message): Promise<void> {
-    // Only mark as pending if it's a question for the user
-    // Other internal messages like acknowledgments or automated requests should be marked as completed
-    const isUserRelevant =
-      message.intent === 'request' && message.subject === 'Question';
-
-    const inboxMessage: InboxMessage = {
-      ...message,
-      status: isUserRelevant ? 'awaiting_user' : 'completed',
-      receivedAt: new Date().toISOString(),
-    };
-
-    await this.office.getDatabase().addToInbox(inboxMessage);
+    // A worker's question waits for the user. Everything else is the CEO's
+    // own work: it stays open in the CEO's queue until it has been handled,
+    // so a restart picks it up again.
+    if (message.intent === 'request' && message.subject === 'Question') {
+      const inboxMessage: InboxMessage = {
+        ...message,
+        status: 'awaiting_user',
+        receivedAt: new Date().toISOString(),
+      };
+      await this.office.getDatabase().addToInbox(inboxMessage);
+    }
 
     // Handle Submit Plan from worker
     if (message.intent === 'request' && message.subject === 'Submit Plan') {

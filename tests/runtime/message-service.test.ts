@@ -208,6 +208,47 @@ describe('MessageService', () => {
       ]);
     });
 
+    it("resolves worker:<position> to that role in the sender's project", async () => {
+      await db.workers.saveConfig(
+        worker('worker-dan-5', 'Dan', { position: 'tester' }),
+        'idle'
+      );
+      const service = serviceFor(db);
+      // A worker in p1 asking for "the tester" reaches p1's tester only
+      expect(
+        await service.resolve('worker:tester', 'worker:worker-ada-1')
+      ).toEqual(['worker:worker-dan-5']);
+      // The CEO reaches every tester
+      expect(await service.resolve('worker:tester', 'ceo')).toEqual([
+        'worker:worker-cy-4',
+        'worker:worker-dan-5',
+      ]);
+      // A coder asking for coders doesn't get its own message back
+      expect(
+        await service.resolve('worker:coder', 'worker:worker-ada-1')
+      ).toEqual(['worker:worker-bob-2']);
+      // Each recipient's row is in its own queue, so it survives a restart
+      const stored = await service.send(
+        msg('r1', { to: 'worker:coder', from: 'ceo' })
+      );
+      expect(stored.map(m => m.to)).toEqual([
+        'worker:worker-ada-1',
+        'worker:worker-bob-2',
+      ]);
+    });
+
+    it('records a project message that reaches nobody', async () => {
+      const service = serviceFor(db);
+      // The CEO writing to a project with no workers yet
+      expect(
+        await service.send(msg('e1', { from: 'ceo', to: 'project:empty' }))
+      ).toEqual([]);
+      expect(await db.messages.get('e1')).toBeUndefined();
+      expect(events.find(e => e.type === 'message.failed')?.data).toMatchObject(
+        { messageId: 'e1', reason: 'no recipients' }
+      );
+    });
+
     it('rejects an address that names nobody, and says so in the log', async () => {
       const service = serviceFor(db);
       await expect(

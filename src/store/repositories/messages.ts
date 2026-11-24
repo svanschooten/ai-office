@@ -143,8 +143,8 @@ export class MessageRepository {
   /** What the user sees: messages to the user and questions waiting for them. */
   async userInbox(): Promise<StoredMessage[]> {
     return this.query(
-      "to_addr = 'user' OR status = 'awaiting_user'",
-      [],
+      'to_addr = ? OR status = ?',
+      ['user', 'awaiting_user'],
       'seq DESC'
     );
   }
