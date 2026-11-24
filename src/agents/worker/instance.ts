@@ -1,3 +1,4 @@
+import { newId } from '../../core/ids';
 import { InvalidTransition, WorkerEvent } from '../../core/lifecycle';
 import { z } from 'zod';
 import { WorkerSchema, PositionSchema } from '../../config/schemas';
@@ -444,7 +445,7 @@ CRITICAL COMMUNICATION GUIDELINES:
         // Send response back via Message Bus if it was a request
         if (busMsg.intent === 'request') {
           await this.messageBus.publish({
-            id: `msg-${Date.now()}-${Math.random().toString(36).substring(2, 5)}`,
+            id: newId(),
             from: `worker:${this.config.id}` as Address,
             to: busMsg.from,
             intent: 'response',
@@ -666,7 +667,7 @@ CRITICAL COMMUNICATION GUIDELINES:
 
       if (requestId && intent === 'request') {
         await this.messageBus.publish({
-          id: `msg-${Date.now()}-${Math.random().toString(36).substring(2, 5)}`,
+          id: newId(),
           from: `worker:${this.config.id}` as Address,
           to: message.sender as Address,
           intent: 'response',
@@ -739,7 +740,7 @@ CRITICAL COMMUNICATION GUIDELINES:
           }
         }
 
-        const requestId = `msg-${Date.now()}-${Math.random().toString(36).substring(2, 5)}`;
+        const requestId = newId();
 
         Logger.info(`Worker ${this.config.name} is asking ${workerId}`, {
           requestId,
@@ -823,7 +824,7 @@ CRITICAL COMMUNICATION GUIDELINES:
               : (`worker:${workerId}` as Address);
 
         await this.messageBus.publish({
-          id: `msg-${Date.now()}-${Math.random().toString(36).substring(2, 5)}`,
+          id: newId(),
           from: `worker:${this.config.id}` as Address,
           to: toAddress,
           intent: 'inform',
@@ -867,7 +868,7 @@ CRITICAL COMMUNICATION GUIDELINES:
         Logger.info(`Worker ${this.config.name} is responding to ${messageId}`);
 
         await this.messageBus.publish({
-          id: `msg-${Date.now()}-${Math.random().toString(36).substring(2, 5)}`,
+          id: newId(),
           from: `worker:${this.config.id}` as Address,
           to: originalMessage.from,
           intent: 'response',
@@ -910,7 +911,7 @@ CRITICAL COMMUNICATION GUIDELINES:
         });
 
         await this.messageBus.publish({
-          id: `msg-${Date.now()}-${Math.random().toString(36).substring(2, 5)}`,
+          id: newId(),
           from: `worker:${this.config.id}` as Address,
           to: 'ceo',
           intent: 'request',
@@ -965,7 +966,7 @@ CRITICAL COMMUNICATION GUIDELINES:
         this.askedQuestions.add(normalizedQuestion);
 
         await this.messageBus.publish({
-          id: `msg-${Date.now()}-${Math.random().toString(36).substring(2, 5)}`,
+          id: newId(),
           from: `worker:${this.config.id}` as Address,
           to: 'ceo',
           intent: 'request',
@@ -1027,7 +1028,7 @@ CRITICAL COMMUNICATION GUIDELINES:
      * Notify about termination
      */
     await this.messageBus.publish({
-      id: `msg-${Date.now()}-${Math.random().toString(36).substring(2, 5)}`,
+      id: newId(),
       from: `worker:${this.config.id}` as Address,
       to: 'ceo',
       intent: 'notification',

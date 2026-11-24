@@ -5,6 +5,7 @@
  * and coordination of all office activities.
  */
 
+import { newId } from '../../core/ids';
 import { AIOfficeError, ValidationError } from '../../core/errors';
 import {
   ProjectId,
@@ -412,7 +413,7 @@ export class CEOWorker
       throw new AIOfficeError('CEO agent is not running');
     }
 
-    const projectId = `project-${Date.now()}-${Math.random().toString(36).substring(2, 11)}`;
+    const projectId = newId();
     const now = new Date().toISOString();
     const project: Project = {
       id: projectId,
@@ -428,7 +429,7 @@ export class CEOWorker
     const projectUrl = this.writeInitialProjectDocument(project);
 
     await this.enqueueMessage({
-      id: `msg-${Date.now()}-${Math.random().toString(36).substring(2, 5)}`,
+      id: newId(),
       type: AgentMessageType.ANALYZE_PROJECT,
       sender: 'SYSTEM',
       payload: { projectId },
@@ -495,7 +496,7 @@ export class CEOWorker
     }
 
     await this.enqueueMessage({
-      id: `msg-${Date.now()}-${Math.random().toString(36).substring(2, 5)}`,
+      id: newId(),
       type: AgentMessageType.REEVALUATE_PROJECT,
       sender: 'user',
       payload: { projectId },
@@ -684,7 +685,7 @@ export class CEOWorker
         });
 
         await this.messageBus.publish({
-          id: `msg-${Date.now()}-${Math.random().toString(36).substring(2, 5)}`,
+          id: newId(),
           from: 'ceo',
           to: `worker:${worker.getConfig().id}` as Address,
           intent: 'delegate',
@@ -1122,7 +1123,7 @@ export class CEOWorker
       });
 
       await this.messageBus.publish({
-        id: `msg-${Date.now()}-${Math.random().toString(36).substring(2, 5)}`,
+        id: newId(),
         from: 'ceo',
         to: originalMessage.from,
         intent: 'response',
@@ -1162,7 +1163,7 @@ export class CEOWorker
       });
 
       await this.messageBus.publish({
-        id: `msg-${Date.now()}-${Math.random().toString(36).substring(2, 5)}`,
+        id: newId(),
         from: 'ceo',
         to: question.senderId as Address,
         intent: 'response',
