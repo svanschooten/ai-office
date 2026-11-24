@@ -1,0 +1,231 @@
+import type { Row } from '@libsql/client';
+import {
+  Address,
+  InboxMessage,
+  Message,
+  MessageIntent,
+  MessageLane,
+  MessageStatus,
+  OPEN_STATUSES,
+  StoredMessage,
+  defaultLane,
+} from '../../core/message';
+import type { Executor } from '../database';
+import { json, optStr, str, toJson } from './rows';
+
+export interface InsertOptions {
+  /** Defaults to `pending`. */
+  status?: MessageStatus | undefined;
+  /** When the recipient already has it. */
+  deliveredAt?: string | undefined;
+}
+
+const OPEN = OPEN_STATUSES.map(s => `'${s}'`).join(', ');
+
+/**
+ * Every message in the office, with its delivery state. One table answers
+ * "what is in X's queue" and "show the board for project P".
+ */
+export class MessageRepository {
+  constructor(private readonly db: Executor) {}
+
+  /**
+   * Store a message. If its id is already stored, nothing changes and
+   * `false` is returned.
+   */
+  async insert(
+    message: Message,
+    options: InsertOptions = {}
+  ): Promise<boolean> {
+    const result = await this.db.execute({
+      sql: `INSERT INTO messages (id, thread_id, reply_to, from_addr, to_addr, lane,
+              intent, subject, markdown, priority, project_id, metadata, status,
+              available_at, delivered_at, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO NOTHING`,
+      args: [
+        message.id,
+        message.threadId ?? message.replyTo ?? message.id,
+        message.replyTo ?? null,
+        message.from,
+        message.to,
+        message.lane ?? defaultLane(message.intent),
+        message.intent,
+        message.subject,
+        message.markdown,
+        message.priority ?? 50,
+        message.projectId ?? projectOf(message) ?? null,
+        toJson(message.metadata),
+        options.status ?? 'pending',
+        message.createdAt,
+        options.deliveredAt ?? null,
+        message.createdAt,
+        message.createdAt,
+      ],
+    });
+    return result.rowsAffected > 0;
+  }
+
+  async get(id: string): Promise<StoredMessage | undefined> {
+    const result = await this.db.execute({
+      sql: 'SELECT * FROM messages WHERE id = ?',
+      args: [id],
+    });
+    const row = result.rows[0];
+    return row === undefined ? undefined : toStored(row);
+  }
+
+  /**
+   * Set a message's status. With `from`, only if it has one of those
+   * statuses now. Returns whether a row changed.
+   */
+  async setStatus(
+    id: string,
+    status: MessageStatus,
+    from?: readonly MessageStatus[]
+  ): Promise<boolean> {
+    const guard =
+      from === undefined
+        ? ''
+        : ` AND status IN (${from.map(() => '?').join(', ')})`;
+    const result = await this.db.execute({
+      sql: `UPDATE messages SET status = ?, updated_at = ? WHERE id = ?${guard}`,
+      args: [status, new Date().toISOString(), id, ...(from ?? [])],
+    });
+    return result.rowsAffected > 0;
+  }
+
+  /** The recipient has taken the message. */
+  async markDelivered(id: string): Promise<void> {
+    const ts = new Date().toISOString();
+    await this.db.execute({
+      sql: `UPDATE messages SET delivered_at = ?, updated_at = ?
+            WHERE id = ? AND delivered_at IS NULL`,
+      args: [ts, ts, id],
+    });
+  }
+
+  /** A delivery or a turn failed. */
+  async recordAttempt(id: string): Promise<void> {
+    await this.db.execute({
+      sql: 'UPDATE messages SET attempts = attempts + 1, updated_at = ? WHERE id = ?',
+      args: [new Date().toISOString(), id],
+    });
+  }
+
+  /** Open messages for `to` that no endpoint has taken yet, oldest first. */
+  async undelivered(to: string): Promise<StoredMessage[]> {
+    return this.query(
+      `to_addr = ? AND delivered_at IS NULL AND status IN (${OPEN})
+       AND available_at <= ?`,
+      [to, new Date().toISOString()],
+      'seq ASC'
+    );
+  }
+
+  /**
+   * What is waiting in `to`'s queue: open messages it has taken, highest
+   * priority first, then in the order they were sent.
+   */
+  async queue(to: string): Promise<StoredMessage[]> {
+    return this.query(
+      `to_addr = ? AND delivered_at IS NOT NULL AND status IN (${OPEN})`,
+      [to],
+      'priority DESC, seq ASC'
+    );
+  }
+
+  /** Everything sent to `to`, newest first. */
+  async mailbox(to: string): Promise<StoredMessage[]> {
+    return this.query('to_addr = ?', [to], 'seq DESC');
+  }
+
+  /** What the user sees: messages to the user and questions waiting for them. */
+  async userInbox(): Promise<StoredMessage[]> {
+    return this.query(
+      "to_addr = 'user' OR status = 'awaiting_user'",
+      [],
+      'seq DESC'
+    );
+  }
+
+  /** The board for a project, oldest first. */
+  async forProject(projectId: string): Promise<StoredMessage[]> {
+    return this.query('project_id = ?', [projectId], 'seq ASC');
+  }
+
+  /** A conversation, oldest first. */
+  async thread(threadId: string): Promise<StoredMessage[]> {
+    return this.query('thread_id = ?', [threadId], 'seq ASC');
+  }
+
+  private async query(
+    where: string,
+    args: (string | number)[],
+    order: string
+  ): Promise<StoredMessage[]> {
+    const result = await this.db.execute({
+      sql: `SELECT * FROM messages WHERE ${where} ORDER BY ${order}`,
+      args,
+    });
+    return result.rows.map(toStored);
+  }
+}
+
+function projectOf(message: Message): string | undefined {
+  if (message.to.startsWith('project:')) return message.to.slice(8);
+  const fromMetadata = message.metadata?.['projectId'];
+  return typeof fromMetadata === 'string' ? fromMetadata : undefined;
+}
+
+export function toStored(row: Row): StoredMessage {
+  return {
+    seq: Number(row['seq']),
+    id: str(row, 'id'),
+    threadId: str(row, 'thread_id'),
+    replyTo: optStr(row, 'reply_to'),
+    from: str(row, 'from_addr') as Address,
+    to: str(row, 'to_addr') as Address,
+    lane: str(row, 'lane') as MessageLane,
+    intent: str(row, 'intent') as MessageIntent,
+    subject: str(row, 'subject'),
+    markdown: str(row, 'markdown'),
+    priority: Number(row['priority']),
+    projectId: optStr(row, 'project_id'),
+    metadata: json<Record<string, unknown>>(row, 'metadata'),
+    status: str(row, 'status') as MessageStatus,
+    attempts: Number(row['attempts']),
+    availableAt: str(row, 'available_at'),
+    leaseUntil: optStr(row, 'lease_until'),
+    deliveredAt: optStr(row, 'delivered_at'),
+    createdAt: str(row, 'created_at'),
+    updatedAt: str(row, 'updated_at'),
+  };
+}
+
+/** The plain message, without its delivery state. */
+export function toMessage(stored: StoredMessage): Message {
+  return {
+    id: stored.id,
+    from: stored.from,
+    to: stored.to,
+    intent: stored.intent,
+    subject: stored.subject,
+    markdown: stored.markdown,
+    createdAt: stored.createdAt,
+    lane: stored.lane,
+    threadId: stored.threadId,
+    replyTo: stored.replyTo,
+    priority: stored.priority,
+    projectId: stored.projectId,
+    metadata: stored.metadata,
+  };
+}
+
+export function toInboxMessage(stored: StoredMessage): InboxMessage {
+  return {
+    ...toMessage(stored),
+    status: stored.status,
+    receivedAt: stored.deliveredAt ?? stored.createdAt,
+  };
+}

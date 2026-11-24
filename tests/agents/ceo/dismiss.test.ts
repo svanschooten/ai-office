@@ -64,20 +64,25 @@ describe('CEOWorker Dismiss', () => {
     expect(inbox.find(i => i.id === msgId)).toBeUndefined();
 
     // Verify status in DB is completed
-    const dbMsg = (await office.getDatabase().getInbox()).find(
-      m => m.id === msgId
-    );
+    const dbMsg = await office.getDatabase().messages.get(msgId);
     expect(dbMsg?.status).toBe('completed');
   });
 
-  it('should dismiss a question from the questions table', async () => {
+  it('should dismiss a question waiting for the user', async () => {
     const qId = 'q-to-dismiss';
-    await office.getDatabase().addQuestion({
-      id: qId,
-      senderId: 'worker:worker-1',
-      senderName: 'Worker 1',
-      text: 'Need help!',
-    });
+    await office.getDatabase().messages.insert(
+      {
+        id: qId,
+        from: 'worker:worker-1',
+        to: 'user',
+        intent: 'request',
+        subject: 'Question',
+        markdown: 'Need help!',
+        createdAt: new Date().toISOString(),
+        metadata: { workerName: 'Worker 1' },
+      },
+      { status: 'awaiting_user' }
+    );
 
     // Verify it is in the inbox
     let inbox = await agent.listInbox();
@@ -90,9 +95,9 @@ describe('CEOWorker Dismiss', () => {
     inbox = await agent.listInbox();
     expect(inbox.find(i => i.id === qId)).toBeUndefined();
 
-    // Verify it is deleted from questions table
-    const questions = await office.getDatabase().getQuestions();
-    expect(questions.find(q => q.id === qId)).toBeUndefined();
+    // Verify it is closed in the store
+    const stored = await office.getDatabase().messages.get(qId);
+    expect(stored?.status).toBe('completed');
   });
 
   it('should throw error for non-existent message', async () => {

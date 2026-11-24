@@ -990,7 +990,17 @@ export class CEOWorker
     // 1. Message Bus Inbox
     const busInbox = await this.office.getDatabase().getInbox();
     for (const msg of busInbox) {
-      if (msg.status === 'pending') {
+      if (msg.status === 'awaiting_user') {
+        // A worker's question for the user
+        questionsMap.set(msg.id, {
+          id: msg.id,
+          senderId: msg.from,
+          senderName: (msg.metadata?.workerName as string) || msg.from,
+          text: msg.markdown,
+          projectId: msg.projectId,
+          createdAt: msg.receivedAt,
+        });
+      } else if (msg.status === 'pending') {
         questionsMap.set(msg.id, {
           id: msg.id,
           senderId: msg.from,
@@ -999,19 +1009,6 @@ export class CEOWorker
           createdAt: msg.receivedAt,
         });
       }
-    }
-
-    // 2. Worker questions from Database
-    const dbQuestions = await this.office.getDatabase().getQuestions();
-    for (const q of dbQuestions) {
-      questionsMap.set(q.id, {
-        id: q.id,
-        senderId: q.senderId,
-        senderName: q.senderName,
-        text: q.text,
-        projectId: q.projectId,
-        createdAt: q.createdAt,
-      });
     }
 
     // 2. Worker state (awaiting input)
@@ -1137,47 +1134,10 @@ export class CEOWorker
         .getDatabase()
         .updateInboxMessageStatus(messageId, 'completed');
 
-      // Also update questions table if it was a question
-      if (
-        originalMessage.intent === 'request' &&
-        originalMessage.subject === 'Question'
-      ) {
-        // Find if there is a matching question in the questions table
-        const questions = await this.office.getDatabase().getQuestions();
-        const question = questions.find(q => q.id === messageId);
-        if (question) {
-          await this.office.getDatabase().deleteQuestion(messageId);
-        }
-      }
-
       return;
     }
 
-    // 2. Check if it's a legacy question from the questions table
-    const questions = await this.office.getDatabase().getQuestions();
-    const question = questions.find(q => q.id === messageId);
-
-    if (question) {
-      Logger.info(`CEO is responding to legacy question ${messageId}`, {
-        to: question.senderId,
-      });
-
-      await this.messageBus.publish({
-        id: newId(),
-        from: 'ceo',
-        to: question.senderId as Address,
-        intent: 'response',
-        subject: 'Re: Question',
-        markdown: response,
-        replyTo: messageId,
-        createdAt: new Date().toISOString(),
-      });
-
-      await this.office.getDatabase().deleteQuestion(messageId);
-      return;
-    }
-
-    // 3. Handle synthetic IDs
+    // 2. Handle synthetic IDs
     if (messageId.startsWith('q-approval-')) {
       throw new AIOfficeError(
         `This is a team approval request. Please use 'ai-office approve ${messageId.replace('q-approval-', '')}' instead.`
@@ -1219,33 +1179,10 @@ export class CEOWorker
         .getDatabase()
         .updateInboxMessageStatus(messageId, 'completed');
 
-      // Also update questions table if it was a question
-      if (
-        originalMessage.intent === 'request' &&
-        originalMessage.subject === 'Question'
-      ) {
-        // Find if there is a matching question in the questions table
-        const questions = await this.office.getDatabase().getQuestions();
-        const question = questions.find(q => q.id === messageId);
-        if (question) {
-          await this.office.getDatabase().deleteQuestion(messageId);
-        }
-      }
-
       return;
     }
 
-    // 2. Check if it's a legacy question from the questions table
-    const questions = await this.office.getDatabase().getQuestions();
-    const question = questions.find(q => q.id === messageId);
-
-    if (question) {
-      Logger.info(`CEO is dismissing legacy question ${messageId}`);
-      await this.office.getDatabase().deleteQuestion(messageId);
-      return;
-    }
-
-    // 3. Handle synthetic IDs
+    // 2. Handle synthetic IDs
     if (messageId.startsWith('q-approval-')) {
       throw new AIOfficeError(
         `This is a team approval request. Use 'ai-office approve' to approve or it will stay in the inbox.`
@@ -1278,22 +1215,11 @@ export class CEOWorker
 
     const inboxMessage: InboxMessage = {
       ...message,
-      status: isUserRelevant ? 'pending' : 'completed',
+      status: isUserRelevant ? 'awaiting_user' : 'completed',
       receivedAt: new Date().toISOString(),
     };
 
     await this.office.getDatabase().addToInbox(inboxMessage);
-
-    // If it's a question from a worker, also add to questions table for backward compatibility/UI
-    if (message.intent === 'request' && message.subject === 'Question') {
-      await this.office.getDatabase().addQuestion({
-        id: message.id,
-        senderId: message.from,
-        senderName: (message.metadata?.workerName as string) || message.from,
-        text: message.markdown,
-        projectId: message.metadata?.projectId as string,
-      });
-    }
 
     // Handle Submit Plan from worker
     if (message.intent === 'request' && message.subject === 'Submit Plan') {

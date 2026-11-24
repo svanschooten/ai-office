@@ -1,58 +1,14 @@
 import { Logger } from './logger';
+import type { Address, Message } from './message';
 import { EventInput, EventSink, MessageEventData, NO_EVENTS } from './events';
 
-/**
- * Address types for Message Bus participants
- */
-export type Address = 'ceo' | 'user' | `project:${string}` | `worker:${string}`;
-
-/**
- * Message intents for high-level reasoning
- */
-export type MessageIntent =
-  | 'inform'
-  | 'request'
-  | 'delegate'
-  | 'response'
-  | 'approval'
-  | 'escalation'
-  | 'notification';
-
-/**
- * Core Message structure
- */
-export interface Message {
-  id: string;
-
-  from: Address;
-  to: Address;
-
-  intent: MessageIntent;
-
-  subject: string;
-
-  markdown: string;
-
-  replyTo?: string | undefined;
-  priority?: number | undefined;
-  createdAt: string;
-
-  metadata?: Record<string, unknown> | undefined;
-}
-
-/**
- * Status of a message in an inbox
- */
-export type MessageStatus =
-  'pending' | 'reserved' | 'processing' | 'completed' | 'cancelled';
-
-/**
- * Message stored in a participant's inbox
- */
-export interface InboxMessage extends Message {
-  status: MessageStatus;
-  receivedAt: string;
-}
+export type {
+  Address,
+  InboxMessage,
+  Message,
+  MessageIntent,
+  MessageStatus,
+} from './message';
 
 /**
  * Callback for receiving messages

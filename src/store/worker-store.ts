@@ -4,7 +4,7 @@ import type {
   WorkerState as WorkerStatus,
 } from '../core/lifecycle';
 import { LifecycleService } from './lifecycle-service';
-import type { InboxMessage, MessageStatus } from '../core/message-bus';
+import type { InboxMessage, MessageStatus } from '../core/message';
 import type { OfficeDatabase } from './office-database';
 import { EventSink, NO_EVENTS } from '../core/events';
 import type { WorkerConfig, WorkerRecord } from './repositories/workers';
@@ -97,6 +97,6 @@ export class WorkerStore {
   }
 
   updateInboxMessageStatus(id: string, status: MessageStatus): Promise<void> {
-    return this.store.inbox.setStatus(this.workerId, id, status);
+    return this.store.inbox.setStatus(id, status);
   }
 }

@@ -149,7 +149,8 @@ describe('OfficeDatabase', () => {
       ['user', 'hi'],
       ['assistant', 'hello'],
     ]);
-    expect((await again.getMessages()).map(m => m.id)).toEqual(['m1']);
+    // A pending inbox message is a queued message
+    expect((await again.getMessages()).map(m => m.id)).toEqual(['m1', 'i1']);
     expect((await again.getInbox()).map(m => m.id)).toEqual(['i1']);
     expect((await store.workers.listActive()).map(w => w.id)).toEqual([
       workerConfig.id,
@@ -296,8 +297,13 @@ describe('legacy import', () => {
     expect((await store.getMessages()).map(m => [m.id, m.payload])).toEqual([
       ['m1', { projectId: 'p1' }],
     ]);
-    expect((await store.getQuestions()).map(q => q.id)).toEqual(['q1']);
-    expect((await store.getInbox()).map(m => m.id)).toEqual(['i1']);
+    expect(await store.messages.get('q1')).toMatchObject({
+      subject: 'Question',
+      status: 'awaiting_user',
+      projectId: 'p1',
+    });
+    // The user's inbox holds their messages and the questions waiting for them
+    expect((await store.getInbox()).map(m => m.id)).toEqual(['q1', 'i1']);
 
     const worker = new WorkerStore(store, workerConfig.id);
     expect(await worker.getState(workerConfig.id)).toMatchObject({

@@ -642,8 +642,11 @@ describe('CEOWorker', () => {
       await agent.handleIncomingMessage(internalMessage as any);
 
       const db = office.getDatabase();
-      const inbox = await db.getInbox();
-      const savedMsg = inbox.find(m => m.id === 'msg-internal');
+      // Internal traffic is stored but is not in the user's inbox
+      const savedMsg = await db.messages.get('msg-internal');
+      expect((await db.getInbox()).map(m => m.id)).not.toContain(
+        'msg-internal'
+      );
 
       expect(savedMsg).toBeDefined();
       expect(savedMsg?.status).toBe('completed');
