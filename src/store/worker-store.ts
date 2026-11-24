@@ -1,4 +1,9 @@
 import type { AgentMessage, WorkerState } from '../core/types';
+import type {
+  WorkerEvent,
+  WorkerState as WorkerStatus,
+} from '../core/lifecycle';
+import { LifecycleService } from './lifecycle-service';
 import type { InboxMessage, MessageStatus } from '../core/message-bus';
 import type { OfficeDatabase } from './office-database';
 import { EventSink, NO_EVENTS } from '../core/events';
@@ -9,11 +14,15 @@ import type { WorkerConfig, WorkerRecord } from './repositories/workers';
  * inbox. All rows live in office.db, keyed by the worker id.
  */
 export class WorkerStore {
+  private readonly lifecycle: LifecycleService;
+
   constructor(
     private readonly store: OfficeDatabase,
     readonly workerId: string,
-    private readonly events: EventSink = NO_EVENTS
-  ) {}
+    events: EventSink = NO_EVENTS
+  ) {
+    this.lifecycle = new LifecycleService({ database: store, events });
+  }
 
   /** The schema is migrated by the office; nothing to do per worker. */
   async initializeSchema(): Promise<void> {
@@ -23,25 +32,27 @@ export class WorkerStore {
   /** The office owns the connection; nothing to close per worker. */
   async close(): Promise<void> {}
 
+  /**
+   * Save a worker's config (a new worker starts `hired`) and the parts of its
+   * state other than its status, which only `transition` changes.
+   */
   async updateState(
     id: string,
-    state: Partial<Omit<WorkerState, 'id' | 'updatedAt'>>,
+    state: Partial<Omit<WorkerState, 'id' | 'updatedAt' | 'status'>>,
     config?: WorkerConfig
   ): Promise<void> {
-    const before = await this.store.workers.get(id);
-    if (config !== undefined) {
-      await this.store.workers.saveConfig(config, state.status);
-    }
+    if (config !== undefined) await this.store.workers.saveConfig(config);
     await this.store.workers.updateState(id, state);
-    if (state.status !== undefined && state.status !== before?.status) {
-      await this.events.emit({
-        type: 'worker.status_changed',
-        actor: `worker:${id}`,
-        workerId: id,
-        projectId: state.currentProject ?? before?.currentProject ?? undefined,
-        data: { from: before?.status, to: state.status },
-      });
-    }
+  }
+
+  /** Apply a lifecycle event to this worker; returns its new status. */
+  transition(event: WorkerEvent): Promise<WorkerStatus> {
+    return this.lifecycle.worker(this.workerId, event);
+  }
+
+  /** The worker's status, as stored. */
+  async status(): Promise<WorkerStatus | undefined> {
+    return (await this.store.workers.get(this.workerId))?.status;
   }
 
   getState(id: string): Promise<WorkerRecord | undefined> {

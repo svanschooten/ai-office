@@ -6,7 +6,7 @@ import {
   OfficeEvent,
   hashEvent,
 } from '../../core/events';
-import type { Database } from '../database';
+import type { Database, Executor } from '../database';
 import { optStr, str } from './rows';
 
 export interface EventQuery {
@@ -45,7 +45,16 @@ export class EventRepository {
     input: EventInput<T>,
     ts: string = new Date().toISOString()
   ): Promise<OfficeEvent<T>> {
-    return this.db.transaction(async tx => {
+    return this.db.transaction(tx => this.appendIn(tx, input, ts));
+  }
+
+  /** Append inside a transaction the caller already has open. */
+  async appendIn<T extends EventType>(
+    tx: Executor,
+    input: EventInput<T>,
+    ts: string = new Date().toISOString()
+  ): Promise<OfficeEvent<T>> {
+    {
       const last = (
         await tx.execute(
           'SELECT seq, hash FROM events ORDER BY seq DESC LIMIT 1'
@@ -75,7 +84,7 @@ export class EventRepository {
         ],
       });
       return { ...input, data, seq, ts, prevHash, hash } as OfficeEvent<T>;
-    });
+    }
   }
 
   /** Events in sequence order. */

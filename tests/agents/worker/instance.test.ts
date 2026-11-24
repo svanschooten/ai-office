@@ -46,6 +46,8 @@ describe('WorkerInstance', () => {
       updateWorkerStatus: vi.fn().mockResolvedValue(undefined),
       getWorker: vi.fn().mockResolvedValue(mockConfig),
       updateState: vi.fn().mockResolvedValue(undefined),
+      transition: vi.fn().mockResolvedValue('idle'),
+      status: vi.fn().mockResolvedValue('idle'),
       getState: vi.fn().mockResolvedValue(null),
       close: vi.fn().mockResolvedValue(undefined),
       addToInbox: vi.fn().mockResolvedValue(undefined),
@@ -61,7 +63,7 @@ describe('WorkerInstance', () => {
 
   it('should initialize correctly', async () => {
     await worker.initialize();
-    expect(worker.getStatus()).toBe('idle');
+    expect(await worker.getStatus()).toBe('idle');
   });
 
   describe('tool allowlist', () => {
@@ -183,7 +185,7 @@ describe('WorkerInstance', () => {
   it('should terminate correctly', async () => {
     await worker.initialize();
     await worker.terminate();
-    expect(worker.getStatus()).toBe('terminated');
+    expect(mockDb.transition).toHaveBeenCalledWith('terminate');
   });
 
   it('should register for project address if provided', async () => {

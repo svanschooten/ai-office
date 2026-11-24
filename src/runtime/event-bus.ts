@@ -6,6 +6,7 @@ import type {
 } from '../core/events';
 import { Logger } from '../core/logger';
 import type { EventRepository } from '../store/repositories/events';
+import type { Executor } from '../store/database';
 
 export type EventListener = (event: OfficeEvent) => void | Promise<void>;
 
@@ -16,7 +17,9 @@ export type EventListener = (event: OfficeEvent) => void | Promise<void>;
 export class EventBus implements EventSink {
   private readonly listeners = new Set<EventListener>();
 
-  constructor(private readonly store: Pick<EventRepository, 'append'>) {}
+  constructor(
+    private readonly store: Pick<EventRepository, 'append' | 'appendIn'>
+  ) {}
 
   /** Commit an event, then notify subscribers. Rejects if the commit fails. */
   async emit<T extends EventType>(
@@ -25,6 +28,22 @@ export class EventBus implements EventSink {
     const event = await this.store.append(input);
     this.notify(event as OfficeEvent);
     return event;
+  }
+
+  /**
+   * Append an event inside the caller's transaction. Subscribers are not told:
+   * call `publish` once the transaction has committed.
+   */
+  appendIn<T extends EventType>(
+    tx: Executor,
+    input: EventInput<T>
+  ): Promise<OfficeEvent<T>> {
+    return this.store.appendIn(tx, input);
+  }
+
+  /** Tell subscribers about events committed with `appendIn`. */
+  publish(event: OfficeEvent): void {
+    this.notify(event);
   }
 
   private notify(event: OfficeEvent): void {

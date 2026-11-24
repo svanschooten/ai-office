@@ -1,3 +1,4 @@
+import { InvalidTransition } from '../../../src/core/lifecycle';
 import {
   describe,
   it,
@@ -352,8 +353,12 @@ describe('CEOWorker', () => {
     expect(team).toBeDefined();
     expect(team?.projectId).toBe(projectId);
 
-    await agent.updateProjectTeam(projectId, { status: 'executing' });
-    expect(agent.getProjectTeam(projectId)?.status).toBe('executing');
+    // A team can only move along its lifecycle
+    await expect(
+      agent.updateProjectTeam(projectId, { status: 'active' })
+    ).rejects.toBeInstanceOf(InvalidTransition);
+    await agent.updateProjectTeam(projectId, { status: 'approved' });
+    expect(agent.getProjectTeam(projectId)?.status).toBe('approved');
 
     // Other fields can't be overwritten
     await expect(
@@ -452,6 +457,52 @@ describe('CEOWorker', () => {
     const status = agent.getStatus();
     expect(status.activeWorkersCount).toBe(1);
     expect(agent.office.getActiveWorkers().has('worker-1')).toBe(true);
+  });
+
+  it('resumes a paused executing project without analysing it again', async () => {
+    await agent.start();
+    const { projectId } = await simulateSubmitProject('Test project');
+    await agent.waitForQueue();
+    const project = agent.getProject(projectId)!;
+    await agent.office.lifecycle.project(project, 'approve_team', 'user');
+    await agent.office.lifecycle.project(project, 'team_ready', 'user');
+    await agent.office.lifecycle.project(project, 'plan_submitted', 'user');
+    await agent.office.lifecycle.project(project, 'approve_plan', 'user');
+    // @ts-ignore
+    vi.spyOn(agent.spawner, 'recoverWorkers').mockResolvedValue([]);
+
+    await agent.pauseProject(projectId);
+    expect(project.status).toBe('paused');
+    await agent.resumeProject(projectId);
+
+    expect(project.status).toBe('executing');
+    expect(agent.getMessageQueue()).toEqual([]);
+    expect(project.pausedFrom).toBeUndefined();
+    expect(
+      (await agent.office.getDatabase().projects.get(projectId))?.status
+    ).toBe('executing');
+  });
+
+  it('refuses to resume a completed project', async () => {
+    await agent.start();
+    const { projectId } = await simulateSubmitProject('Test project');
+    await agent.waitForQueue();
+    const project = agent.getProject(projectId)!;
+    project.status = 'completed';
+    await expect(agent.resumeProject(projectId)).rejects.toBeInstanceOf(
+      InvalidTransition
+    );
+  });
+
+  it("saves a rejected team's project as failed", async () => {
+    await agent.start();
+    const { projectId } = await simulateSubmitProject('Test project');
+    await agent.waitForQueue();
+    await agent.rejectTeam(`team-${projectId}`);
+    expect(agent.getProject(projectId)?.status).toBe('failed');
+    expect(
+      (await agent.office.getDatabase().projects.get(projectId))?.status
+    ).toBe('failed');
   });
 
   it('should respond to an inbox message', async () => {
@@ -714,7 +765,7 @@ describe('CEOWorker', () => {
         createdAt: new Date().toISOString(),
       } as any);
       await agent.approveProjectPlan(projectId);
-      await agent.updateProjectTeam(projectId, { status: 'executing' });
+      await agent.updateProjectTeam(projectId, { status: 'disbanded' });
       await agent.stop();
 
       const log = await database.events.list();
@@ -723,19 +774,21 @@ describe('CEOWorker', () => {
         'project.created',
         'turn.started',
         'llm.call',
-        'project.status_changed',
         'team.proposed',
+        'project.status_changed',
         'project.analyzed',
         'turn.finished',
         'team.approved',
         'team.status_changed',
+        'project.status_changed',
         'worker.hired',
         'worker.status_changed',
+        'team.status_changed',
         'project.status_changed',
         'project.plan_approved',
         'project.status_changed',
-        'team.updated',
         'team.status_changed',
+        'team.updated',
       ];
       // Every expected event appears, in this order
       let at = 0;
@@ -749,6 +802,7 @@ describe('CEOWorker', () => {
         .map(e => (e.data as any).to);
       expect(statuses).toEqual([
         'proposed',
+        'staffing',
         'planning',
         'awaiting_plan_approval',
         'executing',

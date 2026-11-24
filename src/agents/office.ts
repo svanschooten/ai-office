@@ -9,6 +9,7 @@ import type { Embedder } from '../runtime/embedding-service';
 import { SyncEngine } from '../runtime/sync-engine';
 import type { TeamRecord } from '../store/repositories/teams';
 import { EventSink, NO_EVENTS } from '../core/events';
+import { LifecycleService } from '../store/lifecycle-service';
 
 /** A team proposal and its state. */
 export type PendingTeam = TeamRecord<ProjectAnalysis>;
@@ -36,15 +37,19 @@ export class Office {
   private messageBus: MessageBus;
   private embeddings: Embedder;
   private events: EventSink;
-  /** The status last saved, to detect status changes. */
-  private savedStatus = new Map<string, string>();
-  private savedTeamStatus = new Map<TeamId, string>();
+  /** The one place a project, team or worker changes state. */
+  readonly lifecycle: LifecycleService;
+  private savedTeams = new Set<TeamId>();
 
   constructor(deps: OfficeDeps) {
     this.events = deps.events ?? NO_EVENTS;
     this.database = deps.database;
     this.messageBus = deps.messageBus;
     this.embeddings = deps.embeddings;
+    this.lifecycle = new LifecycleService({
+      database: deps.database,
+      events: this.events,
+    });
   }
 
   /**
@@ -62,13 +67,12 @@ export class Office {
     const records = await this.database.projects.list();
     for (const record of records) {
       this.projects.set(record.id, record);
-      this.savedStatus.set(record.id, record.status);
     }
     this.pendingAnalyses =
       await this.database.projects.listAnalyses<ProjectAnalysis>();
     this.pendingTeams = await this.database.teams.list<ProjectAnalysis>();
-    for (const [teamId, team] of this.pendingTeams) {
-      this.savedTeamStatus.set(teamId, team.status);
+    for (const teamId of this.pendingTeams.keys()) {
+      this.savedTeams.add(teamId);
     }
     Logger.info('Office initialized from database', {
       projects: records.length,
@@ -103,7 +107,6 @@ export class Office {
   public async addProject(project: Project): Promise<void> {
     this.projects.set(project.id, project);
     await this.database.projects.save(project);
-    this.savedStatus.set(project.id, project.status);
     await this.events.emit({
       type: 'project.created',
       actor: 'user',
@@ -165,7 +168,7 @@ export class Office {
     Object.assign(project, update);
     project.updatedAt = new Date().toISOString();
 
-    await this.persist(project);
+    await this.database.projects.save(project);
     await this.events.emit({
       type: 'project.updated',
       actor: 'user',
@@ -195,10 +198,7 @@ export class Office {
     if (!project) {
       throw new AIOfficeError(`Project not found: ${id}`);
     }
-    project.status = 'paused';
-    project.updatedAt = new Date().toISOString();
-
-    await this.persist(project);
+    await this.lifecycle.project(project, 'pause', 'user');
     await this.events.emit({
       type: 'project.paused',
       actor: 'user',
@@ -237,7 +237,6 @@ export class Office {
     }
     // Teams go with the project (ON DELETE CASCADE)
     await this.database.projects.delete(id);
-    this.savedStatus.delete(id);
     await this.events.emit({
       type: 'project.deleted',
       actor: 'user',
@@ -272,22 +271,7 @@ export class Office {
    */
   public async saveProject(id: ProjectId): Promise<void> {
     const project = this.projects.get(id);
-    if (project) await this.persist(project);
-  }
-
-  /** Save a project and record a status change, if there was one. */
-  private async persist(project: Project): Promise<void> {
-    await this.database.projects.save(project);
-    const from = this.savedStatus.get(project.id);
-    this.savedStatus.set(project.id, project.status);
-    if (from !== undefined && from !== project.status) {
-      await this.events.emit({
-        type: 'project.status_changed',
-        actor: 'system',
-        projectId: project.id,
-        data: { from, to: project.status },
-      });
-    }
+    if (project) await this.database.projects.save(project);
   }
 
   public getAnalysis(projectId: ProjectId): ProjectAnalysis | undefined {
@@ -314,13 +298,12 @@ export class Office {
     return this.pendingTeams;
   }
 
-  /** Save a team proposal or its new state. */
+  /** Save a team proposal. A change of state goes through `lifecycle`. */
   public async saveTeam(teamId: TeamId, team: PendingTeam): Promise<void> {
     this.pendingTeams.set(teamId, team);
     await this.database.teams.save(teamId, team);
-    const from = this.savedTeamStatus.get(teamId);
-    this.savedTeamStatus.set(teamId, team.status);
-    if (from === undefined) {
+    if (!this.savedTeams.has(teamId)) {
+      this.savedTeams.add(teamId);
       await this.events.emit({
         type: 'team.proposed',
         actor: 'ceo',
@@ -332,19 +315,12 @@ export class Office {
           ),
         },
       });
-    } else if (from !== team.status) {
-      await this.events.emit({
-        type: 'team.status_changed',
-        actor: 'system',
-        projectId: team.projectId,
-        data: { teamId, from, to: team.status },
-      });
     }
   }
 
   public async deleteTeam(teamId: TeamId): Promise<void> {
     this.pendingTeams.delete(teamId);
-    this.savedTeamStatus.delete(teamId);
+    this.savedTeams.delete(teamId);
     await this.database.teams.delete(teamId);
   }
 }

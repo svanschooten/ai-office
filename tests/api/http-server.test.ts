@@ -4,6 +4,7 @@ import type { Server } from 'http';
 import * as http from 'http';
 import * as net from 'net';
 import { HttpServer, HttpServerOptions } from '../../src/api/http-server';
+import { InvalidTransition } from '../../src/core/lifecycle';
 import { BackendsStore } from '../../src/config/backends';
 import { BackendService } from '../../src/runtime/backends/backend-service';
 
@@ -132,6 +133,19 @@ describe('HttpServer', () => {
     expect(mockCEOWorker.updateProjectTeam).toHaveBeenCalledWith('p1', {
       status: 'planning',
     });
+  });
+
+  it('answers 409 when a lifecycle transition is not allowed', async () => {
+    mockCEOWorker.updateProjectTeam.mockRejectedValueOnce(
+      new InvalidTransition('team', 'proposed', 'move to active:')
+    );
+    const response = await fetch(`${BASE_URL}/projects/p1/team`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: 'active' }),
+    });
+    expect(response.status).toBe(409);
+    expect((await response.json()).error).toContain('team that is proposed');
   });
 
   it('should handle team approval', async () => {

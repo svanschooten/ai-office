@@ -1,3 +1,4 @@
+import { InvalidTransition } from '../core/lifecycle';
 import express, { Express, NextFunction, Request, Response } from 'express';
 import * as http from 'http';
 import { CEOWorker } from '../agents/ceo/agent';
@@ -168,11 +169,13 @@ export class HttpServer {
         if (!res.headersSent) {
           // body-parser errors (too large, malformed) carry a 4xx status
           const status =
-            typeof err?.status === 'number' &&
-            err.status >= 400 &&
-            err.status < 500
-              ? err.status
-              : 500;
+            err instanceof InvalidTransition
+              ? 409
+              : typeof err?.status === 'number' &&
+                  err.status >= 400 &&
+                  err.status < 500
+                ? err.status
+                : 500;
           res.status(status).json({
             error: err instanceof Error ? err.message : 'Internal Server Error',
           });

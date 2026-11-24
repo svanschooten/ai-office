@@ -1,3 +1,4 @@
+import { InvalidTransition, WorkerEvent } from '../../core/lifecycle';
 import { z } from 'zod';
 import { WorkerSchema, PositionSchema } from '../../config/schemas';
 import { WorkerStore } from '../../store/worker-store';
@@ -67,6 +68,7 @@ export class WorkerInstance extends BaseAgent {
   private position: PositionConfig;
   private db: WorkerStore;
   private messageBus: MessageBus;
+  private terminated = false;
   private pendingRequests: Map<string, (response: string) => void> = new Map();
   private messageHandler = this.handleIncomingMessage.bind(this);
   private teamMembers: Array<{ id: string; name: string; position: string }> =
@@ -286,12 +288,19 @@ CRITICAL COMMUNICATION GUIDELINES:
     await this.db.updateState(
       this.config.id,
       {
-        status: this.config.status,
         currentProject: this.config.current_project,
         awaitingInput: false,
       },
       this.config
     );
+
+    // A new worker is ready now; one that was mid-task when the daemon
+    // stopped is not working any more
+    const stored = await this.db.status();
+    if (stored === 'hired') await this.setState('ready');
+    else if (stored === 'working' || stored === 'waiting') {
+      await this.setState('finish');
+    }
 
     /**
      * Start processing
@@ -306,7 +315,7 @@ CRITICAL COMMUNICATION GUIDELINES:
   }
 
   protected shouldProcess(): boolean {
-    return this.config.status !== 'terminated';
+    return !this.terminated;
   }
 
   protected getAgentIdentifier(): string {
@@ -357,10 +366,7 @@ CRITICAL COMMUNICATION GUIDELINES:
     });
 
     try {
-      // Update state to active
-      await this.db.updateState(this.config.id, {
-        status: 'active',
-      });
+      await this.setState('start');
 
       if (isFromMessageBus) {
         await this.db.updateInboxMessageStatus(message.id, 'processing');
@@ -429,10 +435,7 @@ CRITICAL COMMUNICATION GUIDELINES:
         taskId: message.id,
       });
 
-      // Update state to idle
-      await this.db.updateState(this.config.id, {
-        status: 'idle',
-      });
+      await this.setState('finish');
 
       if (isFromMessageBus) {
         const busMsg = message.payload as Message;
@@ -452,10 +455,6 @@ CRITICAL COMMUNICATION GUIDELINES:
           });
         }
       }
-
-      await this.db.updateState(this.config.id, {
-        status: 'idle',
-      });
     } catch (error) {
       Logger.error(`Worker ${this.config.name} failed to execute task`, {
         taskId: message.id,
@@ -466,8 +465,21 @@ CRITICAL COMMUNICATION GUIDELINES:
         await this.db.updateInboxMessageStatus(message.id, 'cancelled');
       }
 
-      await this.db.updateState(this.config.id, {
-        status: 'idle',
+      await this.setState('finish');
+    }
+  }
+
+  /**
+   * Apply a lifecycle event to this worker. An event the worker's state does
+   * not allow (finishing while paused, say) changes nothing.
+   */
+  private async setState(event: WorkerEvent): Promise<void> {
+    try {
+      await this.db.transition(event);
+    } catch (error) {
+      if (!(error instanceof InvalidTransition)) throw error;
+      Logger.debug(`Worker ${this.config.name} ignored ${event}`, {
+        error: error.message,
       });
     }
   }
@@ -979,7 +991,8 @@ CRITICAL COMMUNICATION GUIDELINES:
    * Terminate the worker
    */
   async terminate(): Promise<void> {
-    this.config.status = 'terminated';
+    this.terminated = true;
+    await this.setState('terminate');
     this.record({
       type: 'worker.terminated',
       ...this.eventScope(),
@@ -1029,8 +1042,8 @@ CRITICAL COMMUNICATION GUIDELINES:
   /**
    * Get worker status
    */
-  getStatus(): WorkerStatus {
-    return this.config.status;
+  async getStatus(): Promise<WorkerStatus> {
+    return (await this.db.status()) ?? 'hired';
   }
 
   /**

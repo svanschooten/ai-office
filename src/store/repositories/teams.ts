@@ -1,13 +1,14 @@
 import type { Row } from '@libsql/client';
 import type { ProjectId, TeamId } from '../../core/types';
-import type { Database } from '../database';
+import type { Database, Executor } from '../database';
+import type { TeamState } from '../../core/lifecycle/team';
 import { json, now, str } from './rows';
 
 /** A team proposal and its state, as the CEO tracks it. */
 export interface TeamRecord<A = unknown> {
   projectId: ProjectId;
   analysis: A;
-  status: string;
+  status: TeamState;
 }
 
 interface Slot {
@@ -21,11 +22,20 @@ export class TeamRepository {
   constructor(private readonly db: Database) {}
 
   async save<A>(id: TeamId, team: TeamRecord<A>): Promise<void> {
+    await this.db.transaction(tx => this.saveIn(tx, id, team));
+  }
+
+  /** Save inside a transaction the caller already has open. */
+  async saveIn<A>(
+    tx: Executor,
+    id: TeamId,
+    team: TeamRecord<A>
+  ): Promise<void> {
     const slots =
       (team.analysis as { team_composition?: Slot[] } | undefined)
         ?.team_composition ?? [];
     const ts = now();
-    await this.db.transaction(async tx => {
+    {
       await tx.execute({
         sql: `INSERT INTO teams (id, project_id, status, analysis, created_at, updated_at)
               VALUES (?, ?, ?, ?, ?, ?)
@@ -56,7 +66,7 @@ export class TeamRepository {
           args: [id, slot.position_id, slot.count ?? 1, slot.reason ?? null],
         });
       }
-    });
+    }
   }
 
   async list<A>(): Promise<Map<TeamId, TeamRecord<A>>> {
@@ -91,7 +101,7 @@ export class TeamRepository {
 function toTeam<A>(row: Row): TeamRecord<A> {
   return {
     projectId: str(row, 'project_id'),
-    status: str(row, 'status'),
+    status: str(row, 'status') as TeamState,
     analysis: json<A>(row, 'analysis') as A,
   };
 }
