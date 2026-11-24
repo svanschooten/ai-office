@@ -81,10 +81,7 @@ describe('WorkerSpawner', () => {
     );
     const workerId = instance.getConfig().id;
 
-    // Close the instance to simulate system restart
-    await instance.terminate();
-
-    // Now try to recover
+    // Now try to recover (after a restart, the instance in memory is gone)
     const recovered = await spawner.recoverWorkers(
       positionsOf(mockPosition as any)
     );
@@ -92,6 +89,16 @@ describe('WorkerSpawner', () => {
     expect(recovered).toHaveLength(1);
     expect(recovered[0].getConfig().id).toBe(workerId);
     expect(recovered[0].getConfig().name).toBe('Worker To Recover');
+  });
+
+  it('does not recover a terminated worker', async () => {
+    const instance = await spawner.spawn('Gone', mockPosition as any, {
+      rootDirectory: process.cwd(),
+    });
+    await instance.terminate();
+    expect(
+      await spawner.recoverWorkers(positionsOf(mockPosition as any))
+    ).toHaveLength(0);
   });
 
   it('should return empty array if no workers found', async () => {

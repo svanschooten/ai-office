@@ -1,4 +1,6 @@
 import { Message } from './message-bus';
+import type { ProjectState } from './lifecycle/project';
+import type { WorkerState as WorkerLifecycleState } from './lifecycle/worker';
 
 /**
  * Shared type definitions for AI.Office
@@ -46,7 +48,7 @@ export interface ModelInfo {
 /**
  * Represents the status of a worker
  */
-export type WorkerStatus = 'active' | 'paused' | 'idle' | 'terminated';
+export type WorkerStatus = WorkerLifecycleState;
 
 /**
  * Represents the state of a worker stored in database
@@ -63,17 +65,7 @@ export interface WorkerState {
 /**
  * Represents the status of a project
  */
-export type ProjectStatus =
-  | 'analyzing'
-  | 'proposed'
-  | 'approved'
-  | 'planning'
-  | 'awaiting_plan_approval'
-  | 'executing'
-  | 'completed'
-  | 'paused'
-  | 'failed'
-  | 'deleted';
+export type ProjectStatus = ProjectState;
 
 /**
  * Priority levels for messages
@@ -119,6 +111,8 @@ export interface Project {
   answers?: Record<string, string> | undefined;
   status: ProjectStatus;
   teamId?: TeamId | undefined;
+  /** The state a paused project returns to on resume. */
+  pausedFrom?: ProjectStatus | undefined;
   createdAt: string;
   updatedAt: string;
 }

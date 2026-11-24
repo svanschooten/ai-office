@@ -9,7 +9,7 @@ import * as path from 'path';
 import { Logger } from '../core/logger';
 import { DatabaseError } from '../core/errors';
 import type { MessageStatus, InboxMessage } from '../core/message-bus';
-import type { AgentMessage, Project } from '../core/types';
+import type { AgentMessage, Project, WorkerStatus } from '../core/types';
 import type { Executor } from './database';
 import { ProjectRepository } from './repositories/projects';
 import { WorkerRepository, WorkerConfig } from './repositories/workers';
@@ -102,6 +102,18 @@ function toQueued(row: Row): AgentMessage {
   };
 }
 
+/** Project statuses the old stores used that have a new name. */
+function legacyProjectStatus(status: string): Project['status'] {
+  if (status === 'approved') return 'staffing';
+  if (status === 'deleted') return 'cancelled';
+  return status as Project['status'];
+}
+
+/** Nothing runs while the daemon is down, so an `active` worker is idle. */
+function legacyWorkerStatus(status: string): WorkerStatus {
+  return status === 'active' ? 'idle' : (status as WorkerStatus);
+}
+
 function toInbox(row: Row): InboxMessage {
   const metadata = row['metadata'];
   return {
@@ -134,7 +146,7 @@ async function importCeo(
           id: text(row, 'id'),
           name: text(row, 'name') || undefined,
           description: text(row, 'description'),
-          status: text(row, 'status') as Project['status'],
+          status: legacyProjectStatus(text(row, 'status')),
           rootDirectory: text(row, 'path'),
           // The old schema didn't keep the creation time
           createdAt: updatedAt,
@@ -192,7 +204,10 @@ async function importWorker(
     if (state?.['config'] === null || state?.['config'] === undefined) return;
 
     const config = JSON.parse(String(state['config'])) as WorkerConfig;
-    await store.workers.saveConfig(config, text(state, 'status') as never);
+    await store.workers.saveConfig(
+      config,
+      legacyWorkerStatus(text(state, 'status'))
+    );
     await store.workers.updateState(workerId, {
       awaitingInput: Number(state['awaiting_input']) === 1,
       lastQuestion: state['last_question']

@@ -74,17 +74,15 @@ Please answer these questions to clarify the project:
       project.questions = analysis.questions;
 
       const teamId = `team-${projectId}`;
-      project.status = 'proposed';
       project.teamId = teamId;
-      project.updatedAt = new Date().toISOString();
 
-      await this.office.saveProject(projectId);
       await this.office.saveAnalysis(projectId, analysis);
       await this.office.saveTeam(teamId, {
         projectId,
         analysis,
-        status: 'awaiting_approval',
+        status: 'proposed',
       });
+      await this.office.lifecycle.project(project, 'analyzed', 'ceo');
       await this.events.emit({
         type: 'project.analyzed',
         actor: 'ceo',
@@ -103,8 +101,7 @@ Please answer these questions to clarify the project:
         `CEO has proposed a team for project ${projectId}. Please approve team ${teamId}.`
       );
     } catch (error) {
-      project.status = 'failed';
-      await this.persistProject(projectId);
+      await this.failProject(project);
       throw error;
     }
   }
@@ -140,17 +137,14 @@ ${content}
       project.details = analysis.details;
       project.questions = analysis.questions;
 
-      project.status = 'proposed';
-      project.updatedAt = new Date().toISOString();
-
-      await this.office.saveProject(projectId);
       await this.office.saveAnalysis(projectId, analysis);
       const teamId = `team-${projectId}`;
       await this.office.saveTeam(teamId, {
         projectId,
         analysis,
-        status: 'awaiting_approval',
+        status: 'proposed',
       });
+      await this.office.lifecycle.project(project, 'analyzed', 'ceo');
       await this.events.emit({
         type: 'project.analyzed',
         actor: 'ceo',
@@ -167,8 +161,7 @@ ${content}
 
       Logger.info(`Project ${projectId} re-evaluation complete`);
     } catch (error) {
-      project.status = 'failed';
-      await this.persistProject(projectId);
+      await this.failProject(project);
       throw error;
     }
   }
@@ -397,9 +390,7 @@ ${content}
       projectId,
       data: {},
     });
-    project.status = 'executing';
-    project.updatedAt = new Date().toISOString();
-    await this.persistProject(projectId);
+    await this.office.lifecycle.project(project, 'approve_plan', 'user');
 
     // Update project.md
     const projectMdPath = path.join(
@@ -457,7 +448,8 @@ Keep working until all tasks assigned to you in project.md are complete and mark
 
     if (activeWorkers.length === 0) return;
 
-    const allIdle = activeWorkers.every(w => w.getStatus() === 'idle');
+    const statuses = await Promise.all(activeWorkers.map(w => w.getStatus()));
+    const allIdle = statuses.every(status => status === 'idle');
 
     if (allIdle && activeWorkers.length > 0) {
       Logger.info(
@@ -520,11 +512,7 @@ Keep working until all tasks assigned to you in project.md are complete and mark
       if (!hasUnfinishedTasks && hasFinishedTasks) {
         Logger.info(`Project ${projectId} completion detected`, { projectId });
 
-        project.status = 'completed';
-        project.updatedAt = new Date().toISOString();
-
-        // Update database
-        await this.office.saveProject(project.id);
+        await this.office.lifecycle.project(project, 'complete', 'ceo');
         await this.events.emit({
           type: 'project.completed',
           actor: 'ceo',
@@ -557,6 +545,18 @@ Keep working until all tasks assigned to you in project.md are complete and mark
       }
     } catch (error) {
       Logger.error(`Error checking project completion for ${projectId}`, {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+
+  /** Fail a project, unless it already ended or was paused. */
+  private async failProject(project: Project): Promise<void> {
+    try {
+      await this.office.lifecycle.project(project, 'fail', 'ceo');
+    } catch (error) {
+      Logger.warn(`Could not mark project ${project.id} as failed`, {
+        status: project.status,
         error: error instanceof Error ? error.message : String(error),
       });
     }

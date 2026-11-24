@@ -1,0 +1,103 @@
+import { Machine, defineMachine, transition } from './machine';
+
+export type ProjectState =
+  | 'draft'
+  | 'analyzing'
+  | 'proposed'
+  | 'staffing'
+  | 'planning'
+  | 'awaiting_plan_approval'
+  | 'executing'
+  | 'completed'
+  | 'archived'
+  | 'paused'
+  | 'failed'
+  | 'cancelled';
+
+export type ProjectEvent =
+  | 'submit'
+  | 'reevaluate'
+  | 'analyzed'
+  | 'approve_team'
+  | 'team_ready'
+  | 'plan_submitted'
+  | 'approve_plan'
+  | 'complete'
+  | 'archive'
+  | 'pause'
+  | 'resume'
+  | 'fail'
+  | 'cancel';
+
+/** States in which work is under way, and so can be paused. */
+export const ACTIVE_PROJECT_STATES = [
+  'analyzing',
+  'proposed',
+  'staffing',
+  'planning',
+  'awaiting_plan_approval',
+  'executing',
+] as const satisfies readonly ProjectState[];
+
+/** Events open to every active state: pause, fail and cancel. */
+function fromActive(
+  next: Partial<Record<ProjectEvent, ProjectState>>
+): Partial<Record<ProjectEvent, ProjectState>> {
+  return { ...next, pause: 'paused', fail: 'failed', cancel: 'cancelled' };
+}
+
+/**
+ * `resume` is not in the table: it returns to the state the project was in
+ * when it was paused, which only the project knows (`pausedFrom`).
+ */
+export const PROJECT_MACHINE: Machine<ProjectState, ProjectEvent> =
+  defineMachine<ProjectState, ProjectEvent>('project', {
+    draft: { submit: 'analyzing', cancel: 'cancelled' },
+    analyzing: fromActive({ analyzed: 'proposed' }),
+    proposed: fromActive({
+      reevaluate: 'analyzing',
+      approve_team: 'staffing',
+    }),
+    staffing: fromActive({ team_ready: 'planning' }),
+    planning: fromActive({
+      plan_submitted: 'awaiting_plan_approval',
+    }),
+    awaiting_plan_approval: fromActive({
+      approve_plan: 'executing',
+    }),
+    executing: fromActive({ complete: 'completed' }),
+    completed: { archive: 'archived' },
+    archived: {},
+    // `resume` is resolved by `resumeTarget`
+    paused: { fail: 'failed', cancel: 'cancelled' },
+    failed: { reevaluate: 'analyzing', archive: 'archived' },
+    cancelled: { archive: 'archived' },
+  });
+
+/** Where a paused project goes on `resume`: the state it was paused from. */
+export function resumeTarget(
+  pausedFrom: ProjectState | undefined
+): ProjectState {
+  return pausedFrom !== undefined &&
+    (ACTIVE_PROJECT_STATES as readonly string[]).includes(pausedFrom)
+    ? pausedFrom
+    : 'analyzing';
+}
+
+/**
+ * The state after `event`. `pausedFrom` is the state the project was paused
+ * from; it is needed for `resume`.
+ */
+export function nextProjectState(
+  from: ProjectState,
+  event: ProjectEvent,
+  pausedFrom?: ProjectState
+): ProjectState {
+  if (event === 'resume') {
+    // A paused project goes back to where it was; others cannot resume
+    return from === 'paused'
+      ? resumeTarget(pausedFrom)
+      : transition(PROJECT_MACHINE, from, event);
+  }
+  return transition(PROJECT_MACHINE, from, event);
+}

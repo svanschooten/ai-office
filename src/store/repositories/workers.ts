@@ -35,7 +35,7 @@ export class WorkerRepository {
         config.position,
         config.team ?? null,
         config.current_project ?? null,
-        status ?? config.status,
+        status ?? 'hired',
         JSON.stringify(config),
         ts,
         ts,

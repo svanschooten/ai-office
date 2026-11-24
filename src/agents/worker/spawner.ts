@@ -98,7 +98,6 @@ export class WorkerSpawner {
       spawned_by: 'ceo',
       spawned_at: new Date().toISOString(),
       spawn_reason: options.spawnReason,
-      status: 'active',
       variables: options.variables,
     };
 

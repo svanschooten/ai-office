@@ -4,6 +4,8 @@ import type { Server } from 'http';
 import * as http from 'http';
 import * as net from 'net';
 import { HttpServer, HttpServerOptions } from '../../src/api/http-server';
+import { InvalidTransition } from '../../src/core/lifecycle';
+import { ValidationError } from '../../src/core/errors';
 import { BackendsStore } from '../../src/config/backends';
 import { BackendService } from '../../src/runtime/backends/backend-service';
 
@@ -132,6 +134,43 @@ describe('HttpServer', () => {
     expect(mockCEOWorker.updateProjectTeam).toHaveBeenCalledWith('p1', {
       status: 'planning',
     });
+  });
+
+  it('answers 409 when a lifecycle transition is not allowed', async () => {
+    mockCEOWorker.updateProjectTeam.mockRejectedValueOnce(
+      new InvalidTransition('team', 'proposed', 'move to active:')
+    );
+    const response = await fetch(`${BASE_URL}/projects/p1/team`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: 'active' }),
+    });
+    expect(response.status).toBe(409);
+    expect((await response.json()).error).toContain('team that is proposed');
+  });
+
+  it('answers 400 for a team status that does not exist', async () => {
+    mockCEOWorker.updateProjectTeam.mockRejectedValueOnce(
+      new ValidationError('status', 'must be one of proposed, approved')
+    );
+    const response = await fetch(`${BASE_URL}/projects/p1/team`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: 'staffed' }),
+    });
+    expect(response.status).toBe(400);
+  });
+
+  it('answers 409 when an inbox answer is not a valid transition', async () => {
+    mockCEOWorker.respondToInbox = vi
+      .fn()
+      .mockRejectedValue(new InvalidTransition('team', 'active', 'approve'));
+    const response = await fetch(`${BASE_URL}/inbox/respond`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ messageId: 'm1', response: 'yes' }),
+    });
+    expect(response.status).toBe(409);
   });
 
   it('should handle team approval', async () => {

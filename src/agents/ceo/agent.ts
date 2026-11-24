@@ -14,7 +14,15 @@ import {
   AgentMessage,
   AgentMessageType,
   MessagePriority,
+  ProjectStatus,
 } from '../../core/types';
+import {
+  ACTIVE_PROJECT_STATES,
+  InvalidTransition,
+  TEAM_STATES,
+  TeamState,
+  nextProjectState,
+} from '../../core/lifecycle';
 import {
   MessageBus,
   Address,
@@ -22,7 +30,7 @@ import {
   InboxMessage,
 } from '../../core/message-bus';
 import { BaseAgent } from '../base-agent';
-import { Office } from '../office';
+import { Office, PendingTeam } from '../office';
 import { Logger } from '../../core/logger';
 import { z } from 'zod';
 import { createTool } from '@mastra/core/tools';
@@ -86,6 +94,25 @@ export interface CEODeps {
 /**
  * CEO Agent class. The composition root creates exactly one per office.
  */
+/** States a project is done in; a failed one can still be re-evaluated. */
+const ENDED_PROJECT_STATES: readonly ProjectStatus[] = [
+  'completed',
+  'cancelled',
+  'archived',
+];
+const FINAL_PROJECT_STATES: readonly ProjectStatus[] = [
+  ...ENDED_PROJECT_STATES,
+  'failed',
+];
+
+/** States from which a project has workers. */
+const WORKER_PROJECT_STATES: readonly ProjectStatus[] = [
+  'staffing',
+  'planning',
+  'awaiting_plan_approval',
+  'executing',
+];
+
 export class CEOWorker
   extends BaseAgent
   implements ProjectService, InboxService, HiringService
@@ -359,11 +386,7 @@ export class CEOWorker
      * Persist all active projects
      */
     for (const project of this.office.listProjects()) {
-      if (
-        project.status !== 'completed' &&
-        project.status !== 'failed' &&
-        project.status !== 'deleted'
-      ) {
+      if (!FINAL_PROJECT_STATES.includes(project.status)) {
         await this.persistProject(project.id);
       }
     }
@@ -464,9 +487,12 @@ export class CEOWorker
       project.description = description;
     }
 
-    project.status = 'analyzing';
-    project.updatedAt = new Date().toISOString();
-    await this.persistProject(projectId);
+    if (project.status === 'analyzing') {
+      project.updatedAt = new Date().toISOString();
+      await this.persistProject(projectId);
+    } else {
+      await this.office.lifecycle.project(project, 'reevaluate', 'user');
+    }
 
     await this.enqueueMessage({
       id: `msg-${Date.now()}-${Math.random().toString(36).substring(2, 5)}`,
@@ -536,10 +562,9 @@ export class CEOWorker
       throw new AIOfficeError(`Team proposal not found: ${teamId}`);
     }
 
-    if (pendingTeam.status !== 'awaiting_approval') {
-      throw new AIOfficeError(
-        `Team ${teamId} is already in status: ${pendingTeam.status}`
-      );
+    // Only a proposal can be approved (anything else is a 409)
+    if (pendingTeam.status !== 'proposed') {
+      throw new InvalidTransition('team', pendingTeam.status, 'approve');
     }
 
     Logger.info('Approving team proposal', {
@@ -553,17 +578,15 @@ export class CEOWorker
       projectId: pendingTeam.projectId,
       data: { teamId },
     });
-    pendingTeam.status = 'forming';
-    await this.office.saveTeam(teamId, pendingTeam);
-    this.managedTeams.add(teamId);
-
     const project = this.office.getProject(pendingTeam.projectId);
     if (!project) {
       throw new AIOfficeError(`Project not found: ${pendingTeam.projectId}`);
     }
-
-    project.status = 'planning';
-    project.updatedAt = new Date().toISOString();
+    // Check both lifecycles before changing either
+    nextProjectState(project.status, 'approve_team');
+    await this.office.lifecycle.team(teamId, pendingTeam, 'approve', 'user');
+    await this.office.lifecycle.project(project, 'approve_team', 'user');
+    this.managedTeams.add(teamId);
 
     // Update project.md
     const projectMdPath = path.join(
@@ -621,8 +644,8 @@ export class CEOWorker
         }
       }
 
-      pendingTeam.status = 'planning';
-      await this.office.saveTeam(teamId, pendingTeam);
+      await this.office.lifecycle.team(teamId, pendingTeam, 'activate', 'ceo');
+      await this.office.lifecycle.project(project, 'team_ready', 'ceo');
       Logger.info('Team assembly complete', { teamId });
 
       const workers = Array.from(
@@ -680,8 +703,9 @@ export class CEOWorker
         teamId,
         error: error instanceof Error ? error.message : String(error),
       });
-      project.status = 'failed';
-      await this.persistProject(project.id);
+      await this.office.lifecycle
+        .project(project, 'fail', 'ceo')
+        .catch(() => undefined);
       throw error;
     }
 
@@ -702,19 +726,18 @@ export class CEOWorker
       throw new AIOfficeError(`Team proposal not found: ${teamId}`);
     }
 
-    /*
-     * Implementation plan:
-     * 1. Verify the team exists and is pending approval
-     * 2. Mark the team as rejected
-     * 3. Clean up any provisional resources
-     * 4. Notify stakeholders
-     */
+    // Only a proposal can be rejected: a team that was approved has workers
+    if (pendingTeam.status !== 'proposed') {
+      throw new InvalidTransition('team', pendingTeam.status, 'reject');
+    }
 
+    // Check the project can fail before changing the team
     const project = this.office.getProject(pendingTeam.projectId);
+    if (project) nextProjectState(project.status, 'fail');
+    await this.office.lifecycle.team(teamId, pendingTeam, 'disband', 'user');
     if (project) {
-      project.status = 'failed';
-      project.updatedAt = new Date().toISOString();
-      await this.office.saveProject(project.id);
+      // The project can be re-evaluated and proposed again
+      await this.office.lifecycle.project(project, 'fail', 'user');
     }
 
     await this.office.deleteTeam(teamId);
@@ -802,16 +825,19 @@ export class CEOWorker
       data: {},
     });
 
-    const projectMdPath = path.join(
-      project.rootDirectory,
-      '.ai-office',
-      'project.md'
-    );
+    // A paused project goes back to the state it was paused from
+    if (project.status === 'paused') {
+      await this.office.lifecycle.project(project, 'resume', 'user');
+      this.updateProjectSubscriptions();
+    } else if (ENDED_PROJECT_STATES.includes(project.status)) {
+      // Ended projects cannot resume (an invalid transition, so a 409)
+      nextProjectState(project.status, 'resume');
+    }
 
     /**
-     * If the project was already executing, we try to recover workers
+     * Workers exist from staffing on: bring back the ones that were running
      */
-    if (project.status === 'executing') {
+    if (WORKER_PROJECT_STATES.includes(project.status)) {
       const teamId = project.teamId || `team-${projectId}`;
 
       // 1. Recover workers
@@ -835,19 +861,25 @@ export class CEOWorker
         this.managedTeams.add(teamId);
       } else {
         Logger.warn(
-          `No workers found to recover for project ${projectId} in executing state.`
+          `No workers found to recover for project ${projectId} in state ${project.status}.`
         );
       }
     }
 
     /**
-     * Re-hydrate memory state from project.md if it exists
+     * Only a project that is still being analysed, or failed, is analysed
+     * again; one that has moved on continues where it was.
      */
-    if (fs.existsSync(projectMdPath)) {
-      await this.reEvaluateProject(projectId);
-    } else {
-      // Fallback: re-evaluate based on description if project document is missing
-      await this.reEvaluateProject(projectId, project.description);
+    if (project.status === 'analyzing' || project.status === 'failed') {
+      const projectMdPath = path.join(
+        project.rootDirectory,
+        '.ai-office',
+        'project.md'
+      );
+      await this.reEvaluateProject(
+        projectId,
+        fs.existsSync(projectMdPath) ? undefined : project.description
+      );
     }
 
     await this.persistProject(projectId);
@@ -886,15 +918,66 @@ export class CEOWorker
         throw new ValidationError(field, 'must be a non-empty string');
       }
     }
-    if (typeof update.status === 'string') team.status = update.status;
+    const status = update.status;
+    if (typeof status === 'string') {
+      if (!(TEAM_STATES as readonly string[]).includes(status)) {
+        throw new ValidationError(
+          'status',
+          `must be one of ${TEAM_STATES.join(', ')}`
+        );
+      }
+      await this.changeTeamState(
+        projectId,
+        project.teamId,
+        team,
+        status as TeamState
+      );
+    }
     await this.events.emit({
       type: 'team.updated',
       actor: 'user',
       projectId,
       data: { teamId: project.teamId, fields: Object.keys(update).sort() },
     });
-    await this.office.saveTeam(project.teamId, team);
-    return team;
+    return this.office.getTeam(project.teamId) ?? team;
+  }
+
+  /**
+   * A status a user asks for goes through the operation that leads there:
+   * `approved` approves (and staffs) the team, `disbanded` rejects a proposal
+   * or disbands the team of a project that has ended. A team becomes
+   * `active` only when the CEO has staffed it.
+   */
+  private async changeTeamState(
+    projectId: ProjectId,
+    teamId: TeamId,
+    team: PendingTeam,
+    to: TeamState
+  ): Promise<void> {
+    if (to === 'approved' && team.status === 'proposed') {
+      await this.approveTeam(teamId);
+      return;
+    }
+    if (to === 'disbanded' && team.status === 'proposed') {
+      await this.rejectTeam(teamId);
+      return;
+    }
+    const project = this.office.getProject(projectId);
+    if (
+      to === 'disbanded' &&
+      project !== undefined &&
+      FINAL_PROJECT_STATES.includes(project.status)
+    ) {
+      await this.office.lifecycle.team(teamId, team, 'disband', 'user');
+      return;
+    }
+    throw new InvalidTransition(
+      'team',
+      team.status,
+      project !== undefined && to === 'disbanded'
+        ? `disband (project is ${project.status})`
+        : `move to ${to}:`
+    );
   }
 
   /**
@@ -969,7 +1052,7 @@ export class CEOWorker
 
     // 3. Team proposals awaiting approval
     for (const [teamId, teamInfo] of this.office.listTeams()) {
-      if (teamInfo.status === 'awaiting_approval') {
+      if (teamInfo.status === 'proposed') {
         const id = `q-approval-${teamId}`;
         questionsMap.set(id, {
           id,
@@ -985,14 +1068,7 @@ export class CEOWorker
     // 4. Resumption prompts for paused or interrupted projects
     for (const project of this.office.listProjects()) {
       const isInterrupted =
-        [
-          'analyzing',
-          'proposed',
-          'approved',
-          'planning',
-          'awaiting_plan_approval',
-          'executing',
-        ].includes(project.status) &&
+        (ACTIVE_PROJECT_STATES as readonly string[]).includes(project.status) &&
         this.currentProjectId !== project.id &&
         !Array.from(this.office.getActiveWorkers().values()).some(
           w => w.getConfig().current_project === project.id
@@ -1227,9 +1303,7 @@ export class CEOWorker
           Logger.info(`CEO received plan submission for project ${projectId}`, {
             from: message.from,
           });
-          project.status = 'awaiting_plan_approval';
-          project.updatedAt = new Date().toISOString();
-          await this.office.updateProject(projectId, project);
+          await this.office.lifecycle.project(project, 'plan_submitted', 'ceo');
 
           // Update project.md
           const projectMdPath = path.join(
@@ -1282,9 +1356,8 @@ export class CEOWorker
     for (const project of projects) {
       const address = `project:${project.id}` as Address;
       const isActive =
-        project.status !== 'completed' &&
-        project.status !== 'paused' &&
-        project.status !== 'failed';
+        !FINAL_PROJECT_STATES.includes(project.status) &&
+        project.status !== 'paused';
 
       if (isActive) {
         this.messageBus.register(address, this.messageHandler);
