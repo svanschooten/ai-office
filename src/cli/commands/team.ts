@@ -13,7 +13,7 @@ export function registerTeamCommands(program: Command, client: DaemonClient) {
     )
     .action(async id => {
       try {
-        const effectiveId = id || getProjectIdFromCwd();
+        const effectiveId = id || (await getProjectIdFromCwd());
         if (!effectiveId) {
           console.error(
             chalk.red('Error: ID required or must be in a project directory')
@@ -76,7 +76,7 @@ export function registerTeamCommands(program: Command, client: DaemonClient) {
     .argument('[id]', 'Team ID or Project ID')
     .action(async id => {
       try {
-        const effectiveId = id || getProjectIdFromCwd();
+        const effectiveId = id || (await getProjectIdFromCwd());
         if (!effectiveId) {
           console.error(
             chalk.red('Error: ID required or must be in a project directory')

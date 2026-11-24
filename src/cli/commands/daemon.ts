@@ -44,7 +44,7 @@ async function checkStatus(client: DaemonClient, showProject: boolean = false) {
   }
 
   if (showProject && daemonRunning) {
-    const projectId = getProjectIdFromCwd();
+    const projectId = await getProjectIdFromCwd();
     if (projectId) {
       try {
         const projectData = await client.getProject(projectId);

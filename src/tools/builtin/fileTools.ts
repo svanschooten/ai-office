@@ -9,6 +9,7 @@ import {
   resolveInside,
   writeFileGuarded,
 } from '../../core/fs-guard';
+import { ProjectDocument } from '../../core/project-document';
 
 /**
  * Creates a sandboxed read_file tool
@@ -146,6 +147,12 @@ export const createListFilesTool = (
  */
 export const createProjectDocTool = (rootDirectory: string) => {
   const projectDocRelativePath = '.ai-office/project.md';
+  const PROJECT_DOC_SECTIONS = {
+    update_plan: 'Plan',
+    update_todo: 'TODO',
+    update_questions: 'Worker Questions',
+    update_answers: 'Answers (Fill in here)',
+  } as const;
   const inputSchema = z.object({
     action: z.enum([
       'read',
@@ -180,59 +187,22 @@ export const createProjectDocTool = (rootDirectory: string) => {
         }
       );
 
-      let fileContent = readFileGuarded(
-        rootDirectory,
-        projectMdPath,
-        undefined
-      );
-
       if (action === 'read') {
-        return { content: fileContent };
+        // The fd-based guarded read also rejects hard links and huge files.
+        return {
+          content: readFileGuarded(rootDirectory, projectMdPath, undefined),
+        };
       }
 
       if (!content) {
         throw new Error(`Content is required for action: ${action}`);
       }
 
-      if (action === 'update_plan') {
-        if (fileContent.includes('## Plan')) {
-          fileContent = fileContent.replace(
-            /## Plan\r?\n([\s\S]*?)(\r?\n## TODO|$)/,
-            `## Plan\n${content}\n\n## TODO`
-          );
-        } else {
-          fileContent += `\n\n## Plan\n${content}`;
-        }
-      } else if (action === 'update_todo') {
-        if (fileContent.includes('## TODO')) {
-          fileContent = fileContent.replace(
-            /## TODO\r?\n([\s\S]*)$/,
-            `## TODO\n${content}`
-          );
-        } else {
-          fileContent += `\n\n## TODO\n${content}`;
-        }
-      } else if (action === 'update_questions') {
-        if (fileContent.includes('## Worker Questions')) {
-          fileContent = fileContent.replace(
-            /## Worker Questions\r?\n([\s\S]*?)(\r?\n## Answers|$)/,
-            `## Worker Questions\n${content}\n\n## Answers`
-          );
-        } else {
-          fileContent += `\n\n## Worker Questions\n${content}`;
-        }
-      } else if (action === 'update_answers') {
-        if (fileContent.includes('## Answers (Fill in here)')) {
-          fileContent = fileContent.replace(
-            /## Answers \(Fill in here\)\r?\n([\s\S]*?)(\r?\n## Team Proposal|$)/,
-            `## Answers (Fill in here)\n${content}\n\n## Team Proposal`
-          );
-        } else {
-          fileContent += `\n\n## Answers (Fill in here)\n${content}`;
-        }
-      }
-
-      writeFileGuarded(rootDirectory, projectMdPath, fileContent);
+      // ProjectDocument re-checks for symlinks and hard links under its lock,
+      // closing the gap between resolveInside above and the write.
+      await new ProjectDocument(rootDirectory).update(doc =>
+        doc.set(PROJECT_DOC_SECTIONS[action], content)
+      );
       return { success: true };
     },
   });
