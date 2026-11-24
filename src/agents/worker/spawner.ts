@@ -1,3 +1,4 @@
+import { newId } from '../../core/ids';
 import { WorkerDeps, WorkerInstance } from './instance';
 import type { OfficeDatabase } from '../../store/office-database';
 import { WorkerStore } from '../../store/worker-store';
@@ -77,7 +78,8 @@ export class WorkerSpawner {
       variables?: Record<string, string>;
     }
   ): Promise<WorkerInstance> {
-    const workerId = `worker-${name.toLowerCase().replace(/\s+/g, '-')}-${Date.now()}`;
+    // The name is for people; the id only has to be unique
+    const workerId = `worker-${newId()}`;
 
     /**
      * Create worker configuration

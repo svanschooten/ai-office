@@ -1,3 +1,4 @@
+import { newId } from '../../core/ids';
 import * as path from 'path';
 import * as fs from 'fs';
 import { Logger } from '../../core/logger';
@@ -419,7 +420,7 @@ ${content}
 
     for (const worker of workers) {
       await this.messageBus.publish({
-        id: `msg-${Date.now()}-${Math.random().toString(36).substring(2, 5)}`,
+        id: newId(),
         from: 'ceo',
         to: `worker:${worker.getConfig().id}` as Address,
         intent: 'request',
@@ -459,7 +460,7 @@ Keep working until all tasks assigned to you in project.md are complete and mark
       const worker = activeWorkers[0];
       if (worker) {
         await this.messageBus.publish({
-          id: `poke-${Date.now()}`,
+          id: newId(),
           from: 'ceo',
           to: `worker:${worker.getConfig().id}` as Address,
           intent: 'request',
@@ -529,7 +530,7 @@ Keep working until all tasks assigned to you in project.md are complete and mark
 
         // Notify user via inbox
         const completionMessage: InboxMessage = {
-          id: `msg-${Date.now()}-${Math.random().toString(36).substring(2, 5)}`,
+          id: newId(),
           from: 'ceo' as Address,
           to: 'user' as Address,
           intent: 'notification',

@@ -1,58 +1,14 @@
 import { Logger } from './logger';
+import type { Address, Message } from './message';
 import { EventInput, EventSink, MessageEventData, NO_EVENTS } from './events';
 
-/**
- * Address types for Message Bus participants
- */
-export type Address = 'ceo' | 'user' | `project:${string}` | `worker:${string}`;
-
-/**
- * Message intents for high-level reasoning
- */
-export type MessageIntent =
-  | 'inform'
-  | 'request'
-  | 'delegate'
-  | 'response'
-  | 'approval'
-  | 'escalation'
-  | 'notification';
-
-/**
- * Core Message structure
- */
-export interface Message {
-  id: string;
-
-  from: Address;
-  to: Address;
-
-  intent: MessageIntent;
-
-  subject: string;
-
-  markdown: string;
-
-  replyTo?: string | undefined;
-  priority?: number | undefined;
-  createdAt: string;
-
-  metadata?: Record<string, unknown> | undefined;
-}
-
-/**
- * Status of a message in an inbox
- */
-export type MessageStatus =
-  'pending' | 'reserved' | 'processing' | 'completed' | 'cancelled';
-
-/**
- * Message stored in a participant's inbox
- */
-export interface InboxMessage extends Message {
-  status: MessageStatus;
-  receivedAt: string;
-}
+export type {
+  Address,
+  InboxMessage,
+  Message,
+  MessageIntent,
+  MessageStatus,
+} from './message';
 
 /**
  * Callback for receiving messages
@@ -79,10 +35,17 @@ export interface MessageBus {
    * @param endpoint Optional specific endpoint to unregister. If not provided, all endpoints for the address are removed.
    */
   unregister(address: Address, endpoint?: MessageEndpoint): void;
+
+  /**
+   * Hand the address the messages that arrived while nobody was registered
+   * for it. A bus that keeps no messages has none to hand over.
+   */
+  deliverPending?(address: Address): Promise<void>;
 }
 
 /**
- * In-memory implementation of the Message Bus
+ * In-memory implementation of the Message Bus: nothing is stored, so a message
+ * to an address nobody listens on is lost. The office uses `MessageService`.
  */
 export class DefaultMessageBus implements MessageBus {
   private endpoints: Map<Address, Set<MessageEndpoint>> = new Map();

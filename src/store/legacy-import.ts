@@ -8,15 +8,15 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { Logger } from '../core/logger';
 import { DatabaseError } from '../core/errors';
-import type { MessageStatus, InboxMessage } from '../core/message-bus';
+import type { Address, InboxMessage, MessageStatus } from '../core/message';
 import type { AgentMessage, Project, WorkerStatus } from '../core/types';
 import type { Executor } from './database';
 import { ProjectRepository } from './repositories/projects';
 import { WorkerRepository, WorkerConfig } from './repositories/workers';
 import { ConversationRepository } from './repositories/conversations';
 import { AgentQueueRepository } from './repositories/agent-queue';
-import { InboxRepository } from './repositories/inbox';
-import { QuestionRepository } from './repositories/questions';
+import { InboxRepository, ownerAddress } from './repositories/inbox';
+import { MessageRepository } from './repositories/messages';
 
 /** The repositories the import writes to, all inside one transaction. */
 interface ImportTarget {
@@ -26,7 +26,7 @@ interface ImportTarget {
   conversations: ConversationRepository;
   queue: AgentQueueRepository;
   inbox: InboxRepository;
-  questions: QuestionRepository;
+  messages: MessageRepository;
 }
 
 function importTarget(tx: Executor): ImportTarget {
@@ -37,7 +37,7 @@ function importTarget(tx: Executor): ImportTarget {
     conversations: new ConversationRepository(tx),
     queue: new AgentQueueRepository(tx),
     inbox: new InboxRepository(tx),
-    questions: new QuestionRepository(tx),
+    messages: new MessageRepository(tx),
   };
 }
 
@@ -170,13 +170,24 @@ async function importCeo(
     }
     if (have.has('questions')) {
       for (const row of await rows(client, 'questions', 'rowid')) {
-        await store.questions.add({
-          id: text(row, 'id'),
-          senderId: text(row, 'sender_id'),
-          senderName: text(row, 'sender_name'),
-          text: text(row, 'text'),
-          projectId: row['project_id'] ? text(row, 'project_id') : undefined,
-        });
+        const projectId = row['project_id']
+          ? text(row, 'project_id')
+          : undefined;
+        const createdAt = timestamp(row, 'created_at');
+        await store.messages.insert(
+          {
+            id: text(row, 'id'),
+            from: ownerAddress(text(row, 'sender_id')) as Address,
+            to: 'user',
+            intent: 'request',
+            subject: 'Question',
+            markdown: text(row, 'text'),
+            projectId,
+            metadata: { workerName: text(row, 'sender_name'), projectId },
+            createdAt,
+          },
+          { status: 'awaiting_user', deliveredAt: createdAt }
+        );
         summary.questions++;
       }
     }

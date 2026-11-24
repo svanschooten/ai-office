@@ -628,7 +628,7 @@ describe('CEOWorker', () => {
   });
 
   describe('New Features', () => {
-    it('should mark internal messages as completed in handleIncomingMessage', async () => {
+    it('keeps internal messages in the CEO queue until they are handled', async () => {
       const internalMessage = {
         id: 'msg-internal',
         from: 'worker:worker-1',
@@ -642,11 +642,16 @@ describe('CEOWorker', () => {
       await agent.handleIncomingMessage(internalMessage as any);
 
       const db = office.getDatabase();
-      const inbox = await db.getInbox();
-      const savedMsg = inbox.find(m => m.id === 'msg-internal');
-
-      expect(savedMsg).toBeDefined();
-      expect(savedMsg?.status).toBe('completed');
+      // Internal traffic is stored but is not in the user's inbox
+      expect((await db.getInbox()).map(m => m.id)).not.toContain(
+        'msg-internal'
+      );
+      // It stays open in the CEO's queue, so a restart picks it up again
+      const savedMsg = await db.messages.get('msg-internal');
+      expect(savedMsg?.status).toBe('pending');
+      expect((await db.messages.queue('ceo')).map(m => m.id)).toContain(
+        'msg-internal'
+      );
     });
 
     it('should handle Submit Plan and transition project status', async () => {

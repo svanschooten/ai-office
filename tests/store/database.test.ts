@@ -38,9 +38,7 @@ describe('Database migrations', () => {
       'team_slots',
       'workers',
       'conversations',
-      'agent_queue',
-      'inbox',
-      'questions',
+      'messages',
       'doc_files',
       'doc_chunks',
     ]) {
@@ -53,12 +51,12 @@ describe('Database migrations', () => {
     const file = tmpFile();
     const first = await Database.open(file);
     await first.execute(
-      "INSERT INTO questions (id, sender_id, sender_name, text, created_at) VALUES ('q', 's', 'S', 't', 'now')"
+      "INSERT INTO messages (id, thread_id, from_addr, to_addr, lane, intent, subject, markdown, available_at, created_at, updated_at) VALUES ('q', 'q', 's', 'user', 'mail', 'request', 'Question', 't', 'now', 'now', 'now')"
     );
     await first.close();
 
     const second = await Database.open(file);
-    const rows = await second.execute('SELECT id FROM questions');
+    const rows = await second.execute('SELECT id FROM messages');
     expect(rows.rows.map(r => r['id'])).toEqual(['q']);
     await second.close();
   });
@@ -92,7 +90,7 @@ describe('Database migrations', () => {
     await expect(
       db.migrate(undefined, async tx => {
         await tx.execute(
-          "INSERT INTO questions (id, sender_id, sender_name, text, created_at) VALUES ('q', 's', 'n', 't', 'now')"
+          "INSERT INTO messages (id, thread_id, from_addr, to_addr, lane, intent, subject, markdown, available_at, created_at, updated_at) VALUES ('q', 'q', 's', 'user', 'mail', 'request', 'Question', 't', 'now', 'now', 'now')"
         );
         throw new Error('import failed');
       })

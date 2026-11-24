@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import { DatabaseError } from '../core/errors';
 import type { AgentMessage } from '../core/types';
-import type { InboxMessage, MessageStatus } from '../core/message-bus';
+import type { InboxMessage, MessageStatus } from '../core/message';
 import { Database } from './database';
 import { ProjectRepository } from './repositories/projects';
 import { TeamRepository } from './repositories/teams';
@@ -9,7 +9,7 @@ import { WorkerRepository } from './repositories/workers';
 import { ConversationRepository } from './repositories/conversations';
 import { AgentQueueRepository } from './repositories/agent-queue';
 import { InboxRepository } from './repositories/inbox';
-import { QuestionRepository, QuestionRecord } from './repositories/questions';
+import { MessageRepository } from './repositories/messages';
 import { DocRepository } from './repositories/docs';
 import { EventRepository } from './repositories/events';
 import {
@@ -25,7 +25,8 @@ export interface OfficeDatabaseOptions {
 
 /**
  * The office store: one `office.db` and a repository per table. The queue
- * and inbox helpers act on the CEO's queue and the user's inbox.
+ * and inbox helpers act on the CEO's queue and the user's inbox, which are
+ * views of the one `messages` table.
  */
 export class OfficeDatabase {
   readonly db: Database;
@@ -35,7 +36,7 @@ export class OfficeDatabase {
   readonly conversations: ConversationRepository;
   readonly queue: AgentQueueRepository;
   readonly inbox: InboxRepository;
-  readonly questions: QuestionRepository;
+  readonly messages: MessageRepository;
   readonly docs: DocRepository;
   readonly events: EventRepository;
   private migrated: Promise<void> | null = null;
@@ -54,7 +55,7 @@ export class OfficeDatabase {
     this.conversations = new ConversationRepository(this.db);
     this.queue = new AgentQueueRepository(this.db);
     this.inbox = new InboxRepository(this.db);
-    this.questions = new QuestionRepository(this.db);
+    this.messages = new MessageRepository(this.db);
     this.docs = new DocRepository(this.db);
     this.events = new EventRepository(this.db);
   }
@@ -114,18 +115,6 @@ export class OfficeDatabase {
   }
 
   updateInboxMessageStatus(id: string, status: MessageStatus): Promise<void> {
-    return this.inbox.setStatus('user', id, status);
-  }
-
-  addQuestion(question: Omit<QuestionRecord, 'createdAt'>): Promise<void> {
-    return this.questions.add(question);
-  }
-
-  getQuestions(): Promise<QuestionRecord[]> {
-    return this.questions.list();
-  }
-
-  deleteQuestion(id: string): Promise<void> {
-    return this.questions.delete(id);
+    return this.inbox.setStatus(id, status);
   }
 }

@@ -84,3 +84,12 @@ export class DatabaseError extends AIOfficeError {
     super(message, 'DATABASE_ERROR');
   }
 }
+
+/**
+ * Error thrown when a message is addressed to someone who doesn't exist
+ */
+export class UnknownAddressError extends AIOfficeError {
+  constructor(address: string, reason: string) {
+    super(`Cannot send to ${address}: ${reason}`, 'UNKNOWN_ADDRESS');
+  }
+}

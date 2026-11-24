@@ -5,7 +5,8 @@
  */
 import type { OfficeConfig } from './config';
 import { OfficeDatabase } from './store/office-database';
-import { DefaultMessageBus, MessageBus } from './core/message-bus';
+import type { MessageBus } from './core/message-bus';
+import { MessageService } from './runtime/message-service';
 import { EmbeddingService, Embedder } from './runtime/embedding-service';
 import { BackendService } from './runtime/backends/backend-service';
 import { Logger } from './core/logger';
@@ -56,7 +57,13 @@ export function createOffice(
       },
     });
   const events = new EventBus(database.events);
-  const messageBus = options.messageBus ?? new DefaultMessageBus(events);
+  const messageBus =
+    options.messageBus ??
+    new MessageService({
+      database: database.db,
+      workers: database.workers,
+      events,
+    });
   const embeddings =
     options.embeddings ?? new EmbeddingService(global.embedding_model);
   const backends = new BackendService(config.backends);
@@ -76,18 +83,21 @@ export function createOffice(
     execution: options.execution,
   });
 
-  // Messages to the user land in the office inbox
-  messageBus.register('user', async message => {
-    await database.addToInbox({
-      ...message,
-      status: 'pending',
-      receivedAt: new Date().toISOString(),
+  // The message service stores messages to the user; a bus that keeps
+  // nothing needs a handler to put them in the office inbox
+  if (options.messageBus !== undefined) {
+    messageBus.register('user', async message => {
+      await database.addToInbox({
+        ...message,
+        status: 'pending',
+        receivedAt: new Date().toISOString(),
+      });
+      Logger.info('Message delivered to user inbox', {
+        from: message.from,
+        subject: message.subject,
+      });
     });
-    Logger.info('Message delivered to user inbox', {
-      from: message.from,
-      subject: message.subject,
-    });
-  });
+  }
 
   let started = false;
   const app: OfficeApp = {

@@ -182,7 +182,8 @@ export const CEOPositionSchema = z.object({
 
 // Worker instance schema
 export const WorkerSchema = z.object({
-  id: z.string().regex(/^worker-[a-z0-9-]+-[0-9]+$/),
+  // `worker-<uuid>`; workers hired before ticket 023 have `worker-<name>-<ms>`
+  id: z.string().regex(/^worker-[a-z0-9-]+$/),
   name: z.string(),
   position: z.string(),
   team: z.string().nullable().optional(),
