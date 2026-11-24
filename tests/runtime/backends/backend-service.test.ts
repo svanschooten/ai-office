@@ -1,4 +1,6 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import * as http from 'http';
+import type { AddressInfo } from 'net';
 import { BackendService } from '../../../src/runtime/backends/backend-service';
 import { BackendError, NotFoundError } from '../../../src/core/errors';
 
@@ -292,4 +294,65 @@ describe('BackendService models, limits and pricing', () => {
     expect(failed.ok).toBe(false);
     expect(failed.error).toContain('down');
   });
+});
+
+describe('BackendService models reach the configured server', () => {
+  let server: http.Server;
+  let seen: { url: string; auth: string | undefined }[];
+  let base: string;
+
+  beforeEach(async () => {
+    // Earlier tests stub fetch; Mastra must use the real one here
+    vi.unstubAllGlobals();
+    seen = [];
+    server = http.createServer((req, res) => {
+      seen.push({ url: req.url ?? '', auth: req.headers.authorization });
+      req.resume();
+      res.writeHead(500, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ error: { message: 'fake backend' } }));
+    });
+    await new Promise<void>(resolve =>
+      server.listen(0, '127.0.0.1', () => resolve())
+    );
+    base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  });
+
+  afterEach(async () => {
+    await new Promise(resolve => server.close(resolve));
+  });
+
+  it.each([
+    ['ollama', { type: 'ollama', url: '' }, '/v1/', 'Bearer ollama'],
+    [
+      'openai-compatible',
+      { type: 'openai-compatible', url: '/v1', api_key: 'k-test' },
+      '/v1/',
+      'Bearer k-test',
+    ],
+  ])(
+    'sends %s requests to its own URL with its key',
+    async (_name, partial, pathPrefix, auth) => {
+      const config = {
+        ...partial,
+        url: `${base}${partial.url}`,
+        timeout: 30000,
+      };
+      const service = new BackendService({
+        get: () => config as any,
+        ids: () => ['b'],
+      });
+      const { ModelRouterLanguageModel } = await import('@mastra/core/llm');
+      const model = new ModelRouterLanguageModel(
+        service.getModel('b', 'some-model').modelConfig
+      );
+      await expect(
+        model.doGenerate({
+          prompt: [{ role: 'user', content: [{ type: 'text', text: 'hi' }] }],
+        } as any)
+      ).rejects.toThrow();
+      expect(seen.length).toBeGreaterThan(0);
+      expect(seen[0]?.url.startsWith(pathPrefix)).toBe(true);
+      expect(seen[0]?.auth).toBe(auth);
+    }
+  );
 });

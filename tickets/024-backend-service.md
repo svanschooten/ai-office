@@ -20,7 +20,7 @@ One `BackendService` owns the backend config, model clients, discovery and limit
 - [x] Verify and test Mastra model configuration for every backend type (ollama, openai, anthropic, openai-compatible) against the installed `@mastra/core`.
 - [x] Add a `limits` block to each backend (`max_concurrent`, `rpm`, `tpm`, `max_tokens_per_call`), used by [031](031-scheduler-and-backend-limiter.md).
 - [x] Add `pricing` per model (optional), used by [032](032-usage-tracking-and-budgets.md).
-- [x] API: `GET /api/v1/backends`, `GET /api/v1/backends/:id/models`, `POST /api/v1/backends/:id/test`.
+- [x] API: `GET /office/backends/:id/models` and `POST /office/backends/:id/test` (the list is the existing `GET /office/backends`). They move under `/api/v1/backends` with the rest of the API in [050](050-api-v1-contract.md).
 - [x] Remove `resolveModelConfig`, `ModelService` and the YAML editing in `Office`.
 
 ## Acceptance criteria
