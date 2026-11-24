@@ -15,7 +15,7 @@ import { ProjectRepository } from './repositories/projects';
 import { WorkerRepository, WorkerConfig } from './repositories/workers';
 import { ConversationRepository } from './repositories/conversations';
 import { AgentQueueRepository } from './repositories/agent-queue';
-import { InboxRepository } from './repositories/inbox';
+import { InboxRepository, ownerAddress } from './repositories/inbox';
 import { MessageRepository } from './repositories/messages';
 
 /** The repositories the import writes to, all inside one transaction. */
@@ -177,7 +177,7 @@ async function importCeo(
         await store.messages.insert(
           {
             id: text(row, 'id'),
-            from: text(row, 'sender_id') as Address,
+            from: ownerAddress(text(row, 'sender_id')) as Address,
             to: 'user',
             intent: 'request',
             subject: 'Question',

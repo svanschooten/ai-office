@@ -4,7 +4,9 @@ import { MessageRepository, toInboxMessage } from './messages';
 
 /** The address an inbox owner (`user`, `ceo` or a worker id) is known by. */
 export function ownerAddress(owner: string): string {
-  return owner === 'user' || owner === 'ceo' ? owner : `worker:${owner}`;
+  return owner === 'user' || owner === 'ceo' || owner.includes(':')
+    ? owner
+    : `worker:${owner}`;
 }
 
 /**
@@ -28,10 +30,13 @@ export class InboxRepository {
       owner === 'user' && isQuestion && message.status === 'pending'
         ? 'awaiting_user'
         : message.status;
-    const inserted = await this.messages.insert(message, {
-      status,
-      deliveredAt: message.receivedAt,
-    });
+    // An agent's copy is addressed to the agent, whatever address it was
+    // sent to (a project or a role), so it is in that agent's queue
+    const to = owner === 'user' ? message.to : ownerAddress(owner);
+    const inserted = await this.messages.insert(
+      { ...message, to: to as InboxMessage['to'] },
+      { status, deliveredAt: message.receivedAt }
+    );
     if (!inserted) await this.messages.setStatus(message.id, status);
   }
 

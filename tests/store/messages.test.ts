@@ -155,4 +155,45 @@ describe('migration 004 (messages)', () => {
     expect(names).not.toContain('agent_queue');
     await db.close();
   });
+
+  it('keeps each recipient of a broadcast and the CEO work not yet done', async () => {
+    const file = path.join(dir, 'office.db');
+    const old = await Database.open(file, MIGRATIONS.slice(0, 3));
+    await old.execute(
+      `INSERT INTO inbox (id, owner, from_address, to_address, intent, subject,
+         markdown, status, metadata, created_at, received_at)
+       VALUES ('b1', 'w1', 'ceo', 'project:p1', 'request', 'Go', 'All', 'pending',
+         NULL, '2026-01-01', '2026-01-01'),
+        ('b1', 'w2', 'ceo', 'project:p1', 'request', 'Go', 'All', 'pending',
+         NULL, '2026-01-01', '2026-01-01'),
+        ('r1', 'w3', 'worker:w1', 'worker:developer', 'inform', 'FYI', 'x',
+         'pending', NULL, '2026-01-02', '2026-01-02'),
+        ('c1', 'user', 'worker:w1', 'ceo', 'request', 'Submit Plan', 'Plan',
+         'completed', NULL, '2026-01-03', '2026-01-03')`
+    );
+    await old.execute(
+      `INSERT INTO agent_queue (id, owner, type, sender, payload, priority, created_at)
+       VALUES ('b1', 'w2', 'EXECUTE_TASK', 'ceo', '{}', 50, '2026-01-01'),
+        ('c1', 'ceo', 'EXECUTE_TASK', 'worker:w1', '{}', 50, '2026-01-03')`
+    );
+    await old.execute(
+      `INSERT INTO questions (id, sender_id, sender_name, text, created_at)
+       VALUES ('q1', 'w9', 'Ada', 'Colour?', '2026-01-05')`
+    );
+    await old.close();
+
+    const db = await Database.open(file);
+    const repo = new MessageRepository(db);
+    // Both workers still have the broadcast; the one that hadn't run it has
+    // it queued
+    expect((await repo.mailbox('worker:w1')).map(m => m.id)).toEqual(['b1']);
+    expect((await repo.queue('worker:w2')).map(m => m.id)).toEqual(['b1@w2']);
+    // A message sent to a role belongs to the worker that got it
+    expect((await repo.mailbox('worker:w3')).map(m => m.id)).toEqual(['r1']);
+    // The CEO's unprocessed work is back in its queue
+    expect((await repo.queue('ceo')).map(m => m.id)).toEqual(['c1']);
+    // A question's sender is an address
+    expect((await repo.get('q1'))?.from).toBe('worker:w9');
+    await db.close();
+  });
 });
