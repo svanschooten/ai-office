@@ -5,7 +5,7 @@ import {
 } from '../runtime/message-queue';
 import { Logger } from '../core/logger';
 import { Agent } from '@mastra/core/agent';
-import type { ModelResolver } from '../runtime/models';
+import type { ModelResolver } from '../runtime/backends/backend-service';
 import { emitSafely } from '../runtime/event-bus';
 import { EventSink, NO_EVENTS } from '../core/events';
 

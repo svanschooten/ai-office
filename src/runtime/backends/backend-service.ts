@@ -1,30 +1,62 @@
 import { BackendId, ModelInfo } from '../../core/types';
 import { BackendError, NotFoundError } from '../../core/errors';
-import { z } from 'zod';
-import { BackendSchema } from '../../config/schemas';
+import type { BackendConfig } from '../../config/backends';
 import { resolveApiKey } from '../../config/secrets';
 
-type BackendConfig = z.infer<typeof BackendSchema>;
+/** A Mastra model config and the backend type it came from. */
+export interface ResolvedModel {
+  modelConfig: any;
+  type: string;
+}
+
+/** Turns a backend and model id into a Mastra model config. */
+export type ModelResolver = (
+  backendId: string,
+  modelId: string
+) => ResolvedModel;
+
+/** Where the service looks up backends: the office's `backends.yaml`, read once. */
+export interface BackendLookup {
+  get(id: string): BackendConfig | undefined;
+  ids(): string[];
+}
+
+/** What a backend allows. A missing limit means no limit. */
+export interface BackendLimits {
+  max_concurrent?: number | undefined;
+  rpm?: number | undefined;
+  tpm?: number | undefined;
+  max_tokens_per_call?: number | undefined;
+}
+
+/** Price of a model in US dollars per million tokens. */
+export interface ModelPricing {
+  input_per_mtok: number;
+  output_per_mtok: number;
+}
+
+export interface BackendTestResult {
+  ok: boolean;
+  latencyMs: number;
+  /** How many models the backend lists, when it answered. */
+  modelCount?: number | undefined;
+  error?: string | undefined;
+}
 
 /**
- * BackendRegistry manages the available AI backends and provides model discovery.
+ * The one place that knows about backends: their config, the Mastra model
+ * for a model id, model discovery, limits and pricing. Everything else asks
+ * the service.
  */
-export class BackendRegistry {
-  private backends: Map<BackendId, BackendConfig> = new Map();
+export class BackendService {
+  constructor(private readonly backends: BackendLookup) {}
 
-  /**
-   * Register a backend
-   * @param id Backend identifier
-   * @param config Backend configuration
-   */
-  register(id: BackendId, config: BackendConfig): void {
-    this.backends.set(id, config);
+  /** Backend ids, in the order they are configured. */
+  listBackends(): BackendId[] {
+    return this.backends.ids();
   }
 
-  /**
-   * Get a backend configuration
-   * @param id Backend identifier
-   */
+  /** The raw backend config, secrets included. For runtime use only. */
   getBackend(id: BackendId): BackendConfig {
     const config = this.backends.get(id);
     if (!config) {
@@ -34,27 +66,64 @@ export class BackendRegistry {
   }
 
   /**
-   * List all registered backend IDs
+   * The Mastra model for a model on a backend. Mastra routes by a
+   * `provider/model` id: Ollama and OpenAI-compatible servers speak the
+   * OpenAI API and are reached through their own URL.
    */
-  listBackends(): BackendId[] {
-    return Array.from(this.backends.keys());
+  getModel(backendId: BackendId, modelId: string): ResolvedModel {
+    const config = this.getBackend(backendId);
+    return { modelConfig: modelConfigFor(config, modelId), type: config.type };
+  }
+
+  /** `getModel` as the function agents are given. */
+  resolver(): ModelResolver {
+    return (backendId, modelId) => this.getModel(backendId, modelId);
+  }
+
+  /** The backend's limits, for the scheduler. */
+  limits(id: BackendId): BackendLimits {
+    return { ...this.getBackend(id).limits };
+  }
+
+  /** What a model costs on a backend, if the config says. */
+  pricing(id: BackendId, modelId: string): ModelPricing | undefined {
+    return this.getBackend(id).pricing?.[modelId];
+  }
+
+  /** Check that a backend answers: it must list its models. */
+  async test(id: BackendId): Promise<BackendTestResult> {
+    const started = Date.now();
+    try {
+      const models = await this.listModels(id);
+      return {
+        ok: true,
+        latencyMs: Date.now() - started,
+        modelCount: models.length,
+      };
+    } catch (error) {
+      return {
+        ok: false,
+        latencyMs: Date.now() - started,
+        error: error instanceof Error ? error.message : String(error),
+      };
+    }
   }
 
   /**
-   * Discover models available in a specific backend
+   * List the models a backend offers
    * @param id Backend identifier
    */
-  async discoverModels(id: BackendId): Promise<ModelInfo[]> {
+  async listModels(id: BackendId): Promise<ModelInfo[]> {
     const config = this.getBackend(id);
 
     switch (config.type) {
       case 'ollama':
-        return this.discoverOllamaModels(id, config);
+        return this.listOllamaModels(id, config);
       case 'openai':
       case 'openai-compatible':
-        return this.discoverOpenAICompatibleModels(id, config);
+        return this.listOpenAICompatibleModels(id, config);
       case 'anthropic':
-        return this.discoverAnthropicModels(id, config);
+        return this.listAnthropicModels(id, config);
       default:
         throw new BackendError(
           id,
@@ -63,7 +132,7 @@ export class BackendRegistry {
     }
   }
 
-  private async discoverOllamaModels(
+  private async listOllamaModels(
     id: BackendId,
     config: BackendConfig
   ): Promise<ModelInfo[]> {
@@ -99,7 +168,7 @@ export class BackendRegistry {
     }
   }
 
-  private async discoverOpenAICompatibleModels(
+  private async listOpenAICompatibleModels(
     id: BackendId,
     config: BackendConfig
   ): Promise<ModelInfo[]> {
@@ -138,7 +207,7 @@ export class BackendRegistry {
     }
   }
 
-  private async discoverAnthropicModels(
+  private async listAnthropicModels(
     id: BackendId,
     config: BackendConfig
   ): Promise<ModelInfo[]> {
@@ -217,5 +286,29 @@ export class BackendRegistry {
     }
 
     return message;
+  }
+}
+
+function modelConfigFor(config: BackendConfig, modelId: string) {
+  switch (config.type) {
+    case 'ollama':
+      return {
+        id: `openai/${modelId}`,
+        url: `${config.url ?? 'http://localhost:11434'}/v1`,
+        // Ollama ignores the key, but the OpenAI client wants one
+        apiKey: 'ollama',
+      };
+    case 'openai-compatible':
+      return {
+        id: `openai-compatible/${modelId}`,
+        url: config.url,
+        apiKey: resolveApiKey(config),
+      };
+    default:
+      return {
+        id: `${config.type}/${modelId}`,
+        url: config.url,
+        apiKey: resolveApiKey(config),
+      };
   }
 }

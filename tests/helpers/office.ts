@@ -4,7 +4,7 @@ import { Office } from '../../src/agents/office';
 import { OfficeDatabase } from '../../src/store/office-database';
 import { DefaultMessageBus, MessageBus } from '../../src/core/message-bus';
 import type { Embedder } from '../../src/runtime/embedding-service';
-import type { ModelResolver } from '../../src/runtime/models';
+import type { ModelResolver } from '../../src/runtime/backends/backend-service';
 import { CEOWorker, CEODeps } from '../../src/agents/ceo/agent';
 import {
   StaticPositionCatalog,

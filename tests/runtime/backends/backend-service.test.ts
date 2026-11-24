@@ -1,12 +1,18 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { BackendRegistry } from '../../../src/runtime/backends/registry';
+import { BackendService } from '../../../src/runtime/backends/backend-service';
 import { BackendError, NotFoundError } from '../../../src/core/errors';
 
-describe('BackendRegistry', () => {
-  let registry: BackendRegistry;
+describe('BackendService', () => {
+  let service: BackendService;
+  let registry: { register(id: string, config: any): void };
 
   beforeEach(() => {
-    registry = new BackendRegistry();
+    const configured = new Map<string, any>();
+    service = new BackendService({
+      get: id => configured.get(id),
+      ids: () => Array.from(configured.keys()),
+    });
+    registry = { register: (id, config) => void configured.set(id, config) };
     vi.stubGlobal('fetch', vi.fn());
   });
 
@@ -14,12 +20,12 @@ describe('BackendRegistry', () => {
     const config = { type: 'ollama' as const, url: 'http://localhost:11434' };
     registry.register('test-ollama', config);
 
-    expect(registry.getBackend('test-ollama')).toEqual(config);
-    expect(registry.listBackends()).toContain('test-ollama');
+    expect(service.getBackend('test-ollama')).toEqual(config);
+    expect(service.listBackends()).toContain('test-ollama');
   });
 
   it('should throw NotFoundError for unregistered backends', () => {
-    expect(() => registry.getBackend('non-existent')).toThrow(NotFoundError);
+    expect(() => service.getBackend('non-existent')).toThrow(NotFoundError);
   });
 
   describe('discoverModels', () => {
@@ -41,7 +47,7 @@ describe('BackendRegistry', () => {
 
       vi.mocked(fetch).mockResolvedValue(mockResponse as any);
 
-      const models = await registry.discoverModels('ollama');
+      const models = await service.listModels('ollama');
 
       expect(models).toHaveLength(2);
       expect(models[0].id).toBe('llama3:latest');
@@ -65,7 +71,7 @@ describe('BackendRegistry', () => {
 
       vi.mocked(fetch).mockResolvedValue(mockResponse as any);
 
-      const models = await registry.discoverModels('openai');
+      const models = await service.listModels('openai');
 
       expect(models).toHaveLength(2);
       expect(models[0].id).toBe('gpt-4');
@@ -95,7 +101,7 @@ describe('BackendRegistry', () => {
 
       vi.mocked(fetch).mockResolvedValue(mockResponse as any);
 
-      const models = await registry.discoverModels('anthropic');
+      const models = await service.listModels('anthropic');
 
       expect(models).toHaveLength(1);
       expect(models[0].id).toBe('claude-3-5-sonnet');
@@ -116,7 +122,7 @@ describe('BackendRegistry', () => {
         statusText: 'Internal Server Error',
       } as any);
 
-      const promise = registry.discoverModels('ollama');
+      const promise = service.listModels('ollama');
       await expect(promise).rejects.toThrow(BackendError);
       await expect(promise).rejects.toThrow(/Internal Server Error/);
     });
@@ -131,7 +137,7 @@ describe('BackendRegistry', () => {
       (error as any).cause = { code: 'ECONNREFUSED' };
       vi.mocked(fetch).mockRejectedValue(error);
 
-      const promise = registry.discoverModels('ollama');
+      const promise = service.listModels('ollama');
       await expect(promise).rejects.toThrow(BackendError);
       await expect(promise).rejects.toThrow(
         /Please ensure the service is running/
@@ -140,14 +146,14 @@ describe('BackendRegistry', () => {
 
     it('should throw BackendError for OpenAI without API key', async () => {
       registry.register('openai', { type: 'openai' });
-      await expect(registry.discoverModels('openai')).rejects.toThrow(
+      await expect(service.listModels('openai')).rejects.toThrow(
         /API key is required/
       );
     });
 
     it('should throw BackendError for Anthropic without API key', async () => {
       registry.register('anthropic', { type: 'anthropic' });
-      await expect(registry.discoverModels('anthropic')).rejects.toThrow(
+      await expect(service.listModels('anthropic')).rejects.toThrow(
         /API key is required/
       );
     });
@@ -158,9 +164,7 @@ describe('BackendRegistry', () => {
       error.name = 'TimeoutError';
       vi.mocked(fetch).mockRejectedValue(error);
 
-      await expect(registry.discoverModels('ollama')).rejects.toThrow(
-        /timed out/
-      );
+      await expect(service.listModels('ollama')).rejects.toThrow(/timed out/);
     });
 
     it('should handle authentication failure for OpenAI (401)', async () => {
@@ -171,7 +175,7 @@ describe('BackendRegistry', () => {
         statusText: 'Unauthorized',
       } as any);
 
-      await expect(registry.discoverModels('openai')).rejects.toThrow(
+      await expect(service.listModels('openai')).rejects.toThrow(
         /Authentication failed/
       );
     });
@@ -179,9 +183,113 @@ describe('BackendRegistry', () => {
     it('should handle unsupported backend types', async () => {
       // Use any to force invalid type
       registry.register('invalid' as any, { type: 'unsupported' as any });
-      await expect(registry.discoverModels('invalid' as any)).rejects.toThrow(
+      await expect(service.listModels('invalid' as any)).rejects.toThrow(
         /Unsupported backend type/
       );
     });
+  });
+});
+
+describe('BackendService models, limits and pricing', () => {
+  const configured: Record<string, any> = {
+    local: { type: 'ollama', url: 'http://gpu:11434', timeout: 30000 },
+    ollamaDefault: { type: 'ollama', timeout: 30000 },
+    gpt: {
+      type: 'openai',
+      api_key: 'sk-test',
+      timeout: 30000,
+      limits: { max_concurrent: 2, rpm: 60, tpm: 90000 },
+      pricing: { 'gpt-4o': { input_per_mtok: 2.5, output_per_mtok: 10 } },
+    },
+    claude: { type: 'anthropic', api_key: 'sk-ant', timeout: 30000 },
+    vllm: {
+      type: 'openai-compatible',
+      url: 'http://vllm:8000/v1',
+      api_key: 'k',
+      timeout: 30000,
+    },
+  };
+  const service = new BackendService({
+    get: id => configured[id],
+    ids: () => Object.keys(configured),
+  });
+
+  it('builds a provider/model config for every backend type', () => {
+    expect(service.getModel('local', 'llama3:8b')).toEqual({
+      type: 'ollama',
+      modelConfig: {
+        id: 'openai/llama3:8b',
+        url: 'http://gpu:11434/v1',
+        apiKey: 'ollama',
+      },
+    });
+    expect(service.getModel('ollamaDefault', 'm').modelConfig.url).toBe(
+      'http://localhost:11434/v1'
+    );
+    expect(service.getModel('gpt', 'gpt-4o').modelConfig).toMatchObject({
+      id: 'openai/gpt-4o',
+      apiKey: 'sk-test',
+    });
+    expect(
+      service.getModel('claude', 'claude-sonnet-4-5').modelConfig
+    ).toMatchObject({ id: 'anthropic/claude-sonnet-4-5', apiKey: 'sk-ant' });
+    expect(service.getModel('vllm', 'meta/llama').modelConfig).toMatchObject({
+      id: 'openai-compatible/meta/llama',
+      url: 'http://vllm:8000/v1',
+    });
+  });
+
+  it.each([
+    ['local', 'llama3', 'openai', 'llama3'],
+    ['gpt', 'gpt-4o', 'openai', 'gpt-4o'],
+    ['claude', 'claude-sonnet-4-5', 'anthropic', 'claude-sonnet-4-5'],
+    ['vllm', 'qwen2.5:7b', 'openai-compatible', 'qwen2.5:7b'],
+  ])(
+    'builds a config the installed Mastra resolves (%s)',
+    async (backend, model, provider, modelId) => {
+      const { ModelRouterLanguageModel } = await import('@mastra/core/llm');
+      const { modelConfig } = service.getModel(backend, model);
+      const resolved = new ModelRouterLanguageModel(modelConfig);
+      expect(resolved.provider).toBe(provider);
+      expect(resolved.modelId).toBe(modelId);
+    }
+  );
+
+  it('reports limits and pricing from the config', () => {
+    expect(service.limits('gpt')).toEqual({
+      max_concurrent: 2,
+      rpm: 60,
+      tpm: 90000,
+    });
+    expect(service.limits('local')).toEqual({});
+    expect(service.pricing('gpt', 'gpt-4o')).toEqual({
+      input_per_mtok: 2.5,
+      output_per_mtok: 10,
+    });
+    expect(service.pricing('gpt', 'other')).toBeUndefined();
+  });
+
+  it('throws for an unknown backend', () => {
+    expect(() => service.getModel('nope', 'm')).toThrow(NotFoundError);
+    expect(() => service.limits('nope')).toThrow(NotFoundError);
+  });
+
+  it('tests a backend by listing its models', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({ models: [{ name: 'a' }, { name: 'b' }] }),
+      })
+    );
+    expect(await service.test('local')).toMatchObject({
+      ok: true,
+      modelCount: 2,
+    });
+
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('down')));
+    const failed = await service.test('local');
+    expect(failed.ok).toBe(false);
+    expect(failed.error).toContain('down');
   });
 });

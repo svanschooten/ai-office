@@ -28,7 +28,7 @@ import {
 } from '../../core/message-bus';
 import { BaseAgent, EventScope } from '../base-agent';
 import type { EventSink } from '../../core/events';
-import type { ModelResolver } from '../../runtime/models';
+import type { ModelResolver } from '../../runtime/backends/backend-service';
 import type { Embedder } from '../../runtime/embedding-service';
 import { Logger } from '../../core/logger';
 import { renderTemplate } from '../../core/template-renderer';
