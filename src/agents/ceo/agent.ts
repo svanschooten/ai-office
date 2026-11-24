@@ -459,7 +459,7 @@ export class CEOWorker
     await document.writeManifest({
       id: project.id,
       name: project.name ?? '',
-      created: new Date().toISOString(),
+      created: project.createdAt,
     });
 
     return path.relative(process.cwd(), document.path);
@@ -598,7 +598,7 @@ export class CEOWorker
 
     await new ProjectDocument(project.rootDirectory).update(doc => {
       doc.setStatus(project.status);
-      doc.tick('Approve team');
+      doc.tick('TODO', 'Approve team');
     });
 
     // Actual worker spawning logic
@@ -1230,7 +1230,7 @@ export class CEOWorker
 
           await new ProjectDocument(project.rootDirectory).update(doc => {
             doc.setStatus(project.status);
-            doc.tick('Generate execution plan');
+            doc.tick('TODO', 'Generate execution plan');
           });
         }
       }

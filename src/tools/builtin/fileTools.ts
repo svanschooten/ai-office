@@ -188,6 +188,7 @@ export const createProjectDocTool = (rootDirectory: string) => {
       );
 
       if (action === 'read') {
+        // The fd-based guarded read also rejects hard links and huge files.
         return {
           content: readFileGuarded(rootDirectory, projectMdPath, undefined),
         };
@@ -197,6 +198,8 @@ export const createProjectDocTool = (rootDirectory: string) => {
         throw new Error(`Content is required for action: ${action}`);
       }
 
+      // ProjectDocument re-checks for symlinks and hard links under its lock,
+      // closing the gap between resolveInside above and the write.
       await new ProjectDocument(rootDirectory).update(doc =>
         doc.set(PROJECT_DOC_SECTIONS[action], content)
       );

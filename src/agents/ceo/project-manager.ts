@@ -1,6 +1,10 @@
 import { newId } from '../../core/ids';
 import * as path from 'path';
-import { ParsedDocument, ProjectDocument } from '../../core/project-document';
+import {
+  ParsedDocument,
+  ProjectDocument,
+  sectionKey,
+} from '../../core/project-document';
 import { Logger } from '../../core/logger';
 import { Office } from '../office';
 import { MessageBus, Address, InboxMessage } from '../../core/message-bus';
@@ -13,8 +17,21 @@ import { Agent } from '@mastra/core/agent';
 import { EventSink, NO_EVENTS } from '../../core/events';
 
 const DEFAULT_PLAN = '*Plan will be generated after team approval.*';
+const DEFAULT_WORKER_QUESTIONS =
+  '*Workers can list their questions for the user here.*';
+/** Sections rebuilt from the project and its analysis on every render. */
+const GENERATED_SECTIONS = new Set(
+  ['Description', 'Details', 'Questions', 'Team Proposal'].map(sectionKey)
+);
 const DEFAULT_TODO =
   '- [ ] Approve team\n- [ ] Generate execution plan\n- [ ] Execute project';
+
+/** The user's name for the project, else the analysis' formal name. */
+function projectName(project: Project, analysis: ProjectAnalysis): string {
+  return project.name !== undefined && project.name !== ''
+    ? project.name
+    : analysis.formal_name;
+}
 
 export class ProjectManager {
   private static PROJECT_DOCUMENT_TEMPLATE = `# Project: {{name}}
@@ -32,12 +49,12 @@ Status: {{status}}
 Please answer these questions to clarify the project:
 
 {{#questions}}
-- [ ] {{.}}
+- [{{mark}}] {{text}}
 {{/questions}}
 
 {{/hasQuestions}}
 ## Worker Questions
-*Workers can list their questions for the user here.*
+{{{existingWorkerQuestions}}}
 
 ## Answers (Fill in here)
 {{{existingAnswers}}}
@@ -277,17 +294,21 @@ ${content}
     analysis: ProjectAnalysis
   ): Promise<string> {
     const document = new ProjectDocument(project.rootDirectory);
-    await document.regenerate(() =>
-      this.renderProjectDocument(project, analysis, {
+    // A fresh analysis resets the plan, TODO and answers; sections the user
+    // added to the initial document are kept.
+    await document.regenerate(existing =>
+      this.renderProjectDocument(project, analysis, existing, {
         existingAnswers: '',
         existingPlan: DEFAULT_PLAN,
         existingTodo: DEFAULT_TODO,
+        existingWorkerQuestions:
+          existing.get('Worker Questions') ?? DEFAULT_WORKER_QUESTIONS,
       })
     );
     await document.writeManifest({
       id: project.id,
-      name: project.name ?? '',
-      created: new Date().toISOString(),
+      name: projectName(project, analysis),
+      created: project.createdAt,
     });
 
     return path.relative(process.cwd(), document.path);
@@ -300,37 +321,64 @@ ${content}
     // Human- and agent-written sections are carried over; the rest is
     // rebuilt from the analysis.
     await new ProjectDocument(project.rootDirectory).regenerate(existing =>
-      this.renderProjectDocument(project, analysis, {
+      this.renderProjectDocument(project, analysis, existing, {
         existingAnswers: existing.get('Answers') ?? '',
         existingPlan: existing.get('Plan') ?? DEFAULT_PLAN,
         existingTodo: existing.get('TODO') ?? DEFAULT_TODO,
+        existingWorkerQuestions:
+          existing.get('Worker Questions') ?? DEFAULT_WORKER_QUESTIONS,
       })
     );
   }
 
+  /**
+   * Render the template, then append every section of `existing` the
+   * template doesn't have and the system doesn't generate (sections the
+   * user or agents added). Questions the user ticked stay ticked.
+   */
   private renderProjectDocument(
     project: Project,
     analysis: ProjectAnalysis,
+    existing: ParsedDocument,
     kept: {
       existingAnswers: string;
       existingPlan: string;
       existingTodo: string;
+      existingWorkerQuestions: string;
     }
   ): string {
-    return renderTemplate(ProjectManager.PROJECT_DOCUMENT_TEMPLATE, {
-      name: project.name !== '' ? project.name : analysis.formal_name,
-      id: project.id,
-      status: project.status,
-      description: project.description,
-      details: analysis.details,
-      hasQuestions: (analysis.questions?.length ?? 0) > 0,
-      questions: analysis.questions,
-      ...kept,
-      team_composition: analysis.team_composition.map(pos => ({
-        ...pos,
-        count: (pos.count ?? 0) > 0 ? pos.count : 1,
-      })),
-    });
+    const ticked = new Set(
+      (existing.get('Questions') ?? '')
+        .split('\n')
+        .map(line => /^\s*[-*] \[x\] (.*)$/i.exec(line)?.[1]?.trim())
+        .filter((text): text is string => text !== undefined)
+    );
+    const rendered = new ParsedDocument(
+      renderTemplate(ProjectManager.PROJECT_DOCUMENT_TEMPLATE, {
+        name: projectName(project, analysis),
+        id: project.id,
+        status: project.status,
+        description: project.description,
+        details: analysis.details,
+        hasQuestions: (analysis.questions?.length ?? 0) > 0,
+        questions: (analysis.questions ?? []).map(text => ({
+          text,
+          mark: ticked.has(text.trim()) ? 'x' : ' ',
+        })),
+        ...kept,
+        team_composition: analysis.team_composition.map(pos => ({
+          ...pos,
+          count: (pos.count ?? 0) > 0 ? pos.count : 1,
+        })),
+      })
+    );
+    for (const section of existing.sections()) {
+      if (GENERATED_SECTIONS.has(section.key) || rendered.has(section.name)) {
+        continue;
+      }
+      rendered.set(section.name, section.body);
+    }
+    return rendered.render();
   }
 
   public async approveProjectPlan(projectId: ProjectId): Promise<void> {
@@ -357,8 +405,8 @@ ${content}
 
     await new ProjectDocument(project.rootDirectory).update(doc => {
       doc.setStatus(project.status);
-      doc.tick('Generate execution plan');
-      doc.tick('Execute project');
+      doc.tick('TODO', 'Generate execution plan');
+      doc.tick('TODO', 'Execute project');
     });
 
     // Notify workers to start execution

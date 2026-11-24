@@ -20,7 +20,7 @@ interface Chunk {
 }
 
 /** `Answers (Fill in here)` and `answers` name the same section. */
-function sectionKey(heading: string): string {
+export function sectionKey(heading: string): string {
   return heading
     .replace(/^##\s*/, '')
     .replace(/\(.*?\)/g, '')
@@ -71,6 +71,17 @@ export class ParsedDocument {
     return this.find(name) !== undefined;
   }
 
+  /** Every `## ` section in document order, with its trimmed body. */
+  sections(): { name: string; key: string; body: string }[] {
+    return this.chunks
+      .filter((c): c is Required<Chunk> => c.heading !== undefined)
+      .map(c => ({
+        name: c.heading.replace(/^##\s*/, ''),
+        key: sectionKey(c.heading),
+        body: c.body.trim(),
+      }));
+  }
+
   /** The trimmed body of a section, or undefined when it is missing. */
   get(name: string): string | undefined {
     return this.find(name)?.body.trim();
@@ -94,29 +105,28 @@ export class ParsedDocument {
   setStatus(status: string): void {
     const header = this.chunks[0];
     if (!header) return;
+    const more = this.chunks.length > 1 ? '\n' : '';
     if (/^Status: .*/m.test(header.body)) {
       header.body = header.body.replace(/^Status: .*/m, `Status: ${status}`);
+    } else if (header.body.trim() === '') {
+      header.body = `Status: ${status}\n${more}`;
     } else {
-      const more = this.chunks.length > 1;
-      header.body = header.body.replace(
-        /\n*$/,
-        `\nStatus: ${status}\n${more ? '\n' : ''}`
-      );
+      header.body = header.body.replace(/\n*$/, `\nStatus: ${status}\n${more}`);
     }
   }
 
-  /** Tick the first unticked checkbox containing `label`. */
-  tick(label: string): void {
-    for (const chunk of this.chunks) {
-      const re = new RegExp(
-        `^(\\s*- )\\[ \\]( .*${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`,
-        'm'
-      );
-      if (re.test(chunk.body)) {
-        chunk.body = chunk.body.replace(re, '$1[x]$2');
-        return;
-      }
-    }
+  /**
+   * Tick the first unticked checkbox in `section` whose text starts with
+   * `label`. Returns whether a box was ticked.
+   */
+  tick(section: string, label: string): boolean {
+    const chunk = this.find(section);
+    if (!chunk) return false;
+    const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re = new RegExp(`^(\\s*[-*] )\\[ \\]( ${escaped})`, 'm');
+    if (!re.test(chunk.body)) return false;
+    chunk.body = chunk.body.replace(re, '$1[x]$2');
+    return true;
   }
 
   render(): string {
@@ -158,16 +168,40 @@ async function writeAtomic(file: string, content: string): Promise<void> {
 /**
  * The single writer of `<root>/.ai-office/project.md`. Every change is a
  * read-modify-write under a per-document lock, so concurrent updates to
- * different sections all survive.
+ * different sections all survive. The lock is per process: every writer
+ * (CEO, project manager, workers' `manage_project_doc`) runs in the daemon.
  */
 export class ProjectDocument {
   readonly path: string;
   readonly manifestPath: string;
+  private readonly dir: string;
 
   constructor(rootDirectory: string) {
-    const dir = path.join(rootDirectory, '.ai-office');
-    this.path = path.join(dir, DOCUMENT_FILE);
-    this.manifestPath = path.join(dir, MANIFEST_FILE);
+    // Resolved so every writer of the same document shares one lock key.
+    this.dir = path.join(path.resolve(rootDirectory), '.ai-office');
+    this.path = path.join(this.dir, DOCUMENT_FILE);
+    this.manifestPath = path.join(this.dir, MANIFEST_FILE);
+  }
+
+  /**
+   * Refuse a `.ai-office` folder or `project.md` that is a symlink, or a
+   * hard-linked `project.md`: either could make a read or write reach a
+   * file outside the project.
+   */
+  private async guard(): Promise<void> {
+    for (const [target, isDir] of [
+      [this.dir, true],
+      [this.path, false],
+    ] as const) {
+      const stat = await fs.lstat(target).catch(() => undefined);
+      if (!stat) continue;
+      if (stat.isSymbolicLink()) {
+        throw new Error(`Refusing to follow a symlink at ${target}`);
+      }
+      if (!isDir && stat.nlink > 1) {
+        throw new Error(`Refusing a hard-linked ${target}`);
+      }
+    }
   }
 
   async exists(): Promise<boolean> {
@@ -179,6 +213,7 @@ export class ProjectDocument {
 
   /** The raw text, or undefined when there is no document. */
   async read(): Promise<string | undefined> {
+    await this.guard();
     return fs
       .readFile(this.path, 'utf8')
       .catch((error: NodeJS.ErrnoException) => {
@@ -188,14 +223,17 @@ export class ProjectDocument {
   }
 
   /**
-   * Change the document. `change` edits the parsed sections; a missing
-   * document starts out empty. Returns whatever `change` returns.
+   * Change the document. `change` edits the parsed sections. A missing
+   * document is left alone: `change` doesn't run and the result is
+   * undefined. Use `regenerate` to create one.
    */
   async update<T = void>(
     change: (doc: ParsedDocument) => T | Promise<T>
-  ): Promise<T> {
+  ): Promise<T | undefined> {
     return withLock(this.path, async () => {
-      const doc = new ParsedDocument((await this.read()) ?? '');
+      const text = await this.read();
+      if (text === undefined) return undefined;
+      const doc = new ParsedDocument(text);
       const result = await change(doc);
       await writeAtomic(this.path, doc.render());
       return result;
@@ -217,12 +255,21 @@ export class ProjectDocument {
     });
   }
 
-  /** Write `project.json`, which the CLI uses to find the project. */
+  /**
+   * Write `project.json`, which the CLI uses to find the project. An
+   * existing manifest for the same project keeps its `created` time.
+   */
   async writeManifest(manifest: ProjectManifest): Promise<void> {
-    await writeAtomic(
-      this.manifestPath,
-      `${JSON.stringify(manifest, null, 2)}\n`
-    );
+    await withLock(this.manifestPath, async () => {
+      await this.guard();
+      const previous = await readManifest(path.dirname(this.dir));
+      const created =
+        previous?.id === manifest.id ? previous.created : manifest.created;
+      await writeAtomic(
+        this.manifestPath,
+        `${JSON.stringify({ ...manifest, created }, null, 2)}\n`
+      );
+    });
   }
 }
 
