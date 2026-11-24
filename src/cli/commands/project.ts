@@ -49,7 +49,7 @@ export function registerProjectCommands(
     .argument('[id]', 'Project ID (optional if in project directory)')
     .action(async id => {
       try {
-        const projectId = id || getProjectIdFromCwd();
+        const projectId = id || (await getProjectIdFromCwd());
         if (!projectId) {
           console.error(
             chalk.red(
@@ -119,7 +119,7 @@ export function registerProjectCommands(
     .argument('[id]', 'Project ID (optional if in project directory)')
     .action(async id => {
       try {
-        const projectId = id || getProjectIdFromCwd();
+        const projectId = id || (await getProjectIdFromCwd());
         if (!projectId) {
           console.error(
             chalk.red(
@@ -173,7 +173,7 @@ export function registerProjectCommands(
     .argument('[id]', 'Project ID (optional if in project directory)')
     .action(async id => {
       try {
-        const projectId = id || getProjectIdFromCwd();
+        const projectId = id || (await getProjectIdFromCwd());
         if (!projectId) {
           console.error(
             chalk.red(
@@ -205,7 +205,7 @@ export function registerProjectCommands(
     .argument('[id]', 'Project ID (optional if in project directory)')
     .action(async id => {
       try {
-        const projectId = id || getProjectIdFromCwd();
+        const projectId = id || (await getProjectIdFromCwd());
         if (!projectId) {
           console.error(
             chalk.red(
@@ -233,7 +233,7 @@ export function registerProjectCommands(
     .argument('[id]', 'Project ID (optional if in project directory)')
     .action(async id => {
       try {
-        const projectId = id || getProjectIdFromCwd();
+        const projectId = id || (await getProjectIdFromCwd());
         if (!projectId) {
           console.error(
             chalk.red(
@@ -261,7 +261,7 @@ export function registerProjectCommands(
     .argument('[id]', 'Project ID (optional if in project directory)')
     .action(async id => {
       try {
-        const projectId = id || getProjectIdFromCwd();
+        const projectId = id || (await getProjectIdFromCwd());
         if (!projectId) {
           console.error(
             chalk.red(
@@ -289,7 +289,7 @@ export function registerProjectCommands(
     .argument('[id]', 'Project ID (optional if in project directory)')
     .action(async id => {
       try {
-        const projectId = id || getProjectIdFromCwd();
+        const projectId = id || (await getProjectIdFromCwd());
         if (!projectId) {
           console.error(
             chalk.red(
