@@ -228,6 +228,9 @@ export class CEOWorker
     await this.messageQueue.initialize();
     this.kickQueue();
 
+    // Messages sent while the CEO was offline
+    await this.messageBus.deliverPending?.('ceo');
+
     Logger.info('CEO agent started', {
       backend: this.config.backend,
       model: this.config.model,

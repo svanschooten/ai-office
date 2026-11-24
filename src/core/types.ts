@@ -1,4 +1,4 @@
-import { Message } from './message-bus';
+import type { Message } from './message';
 import type { ProjectState } from './lifecycle/project';
 import type { WorkerState as WorkerLifecycleState } from './lifecycle/worker';
 

@@ -304,9 +304,13 @@ CRITICAL COMMUNICATION GUIDELINES:
     }
 
     /**
-     * Start processing
+     * Pick up the queue as it was, then start processing
      */
+    await this.messageQueue.initialize();
     this.kickQueue();
+
+    // Messages sent while this worker was offline
+    await this.messageBus.deliverPending?.(`worker:${this.config.id}`);
 
     Logger.info(`Worker initialized`, {
       name: this.config.name,

@@ -35,10 +35,17 @@ export interface MessageBus {
    * @param endpoint Optional specific endpoint to unregister. If not provided, all endpoints for the address are removed.
    */
   unregister(address: Address, endpoint?: MessageEndpoint): void;
+
+  /**
+   * Hand the address the messages that arrived while nobody was registered
+   * for it. A bus that keeps no messages has none to hand over.
+   */
+  deliverPending?(address: Address): Promise<void>;
 }
 
 /**
- * In-memory implementation of the Message Bus
+ * In-memory implementation of the Message Bus: nothing is stored, so a message
+ * to an address nobody listens on is lost. The office uses `MessageService`.
  */
 export class DefaultMessageBus implements MessageBus {
   private endpoints: Map<Address, Set<MessageEndpoint>> = new Map();

@@ -18,12 +18,12 @@ One `Message` type, one `messages` table, and delivery that works whether or not
 
 ## Tasks
 
-- [ ] `src/core/message.ts`: one type with `id` (`randomUUID`), `seq`, `thread_id`, `reply_to`, `from`, `to`, `lane` (`task | mail | control`), `intent`, `subject`, `markdown`, `priority`, `project_id`, `metadata`.
-- [ ] A `messages` table holding both the message and its delivery state (`status`, `attempts`, `available_at`, `lease_until`), as designed in report section 8.
-- [ ] `MessageService.send()`: validates the address, writes the row in one transaction, emits `message.sent` and wakes the scheduler. There is no direct call into the recipient's handler.
-- [ ] Address resolution: `worker:<id>`, `worker:<name>`, `position:<id>@<project>` (resolved to concrete workers at send time; a broadcast creates one row per recipient), `pm:<project>`, `ceo`, `user`.
-- [ ] Migrate the inbox, questions and per-agent queues to the new table. The user's inbox is simply `to = 'user'`.
-- [ ] A `newId()` helper. Remove every hand-rolled ID.
+- [x] `src/core/message.ts`: one type with `id` (`randomUUID`), `seq`, `thread_id`, `reply_to`, `from`, `to`, `lane` (`task | mail | control`), `intent`, `subject`, `markdown`, `priority`, `project_id`, `metadata`.
+- [x] A `messages` table holding both the message and its delivery state (`status`, `attempts`, `available_at`, `lease_until`), as designed in report section 8.
+- [x] `MessageService.send()`: validates the address, writes the row in one transaction, emits `message.sent` and wakes the scheduler. There is no direct call into the recipient's handler.
+- [x] Address resolution: `worker:<id>`, `worker:<name>`, `position:<id>@<project>` (resolved to concrete workers at send time; a broadcast creates one row per recipient), `pm:<project>`, `ceo`, `user`.
+- [x] Migrate the inbox, questions and per-agent queues to the new table. The user's inbox is simply `to = 'user'`.
+- [x] A `newId()` helper. Remove every hand-rolled ID.
 
 ## Acceptance criteria
 
