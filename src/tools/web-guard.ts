@@ -1,6 +1,6 @@
 import { lookup as dnsLookup } from 'node:dns/promises';
 import { BlockList, isIP } from 'node:net';
-import { Agent } from 'undici';
+import { Agent, fetch as undiciFetch } from 'undici';
 
 /** Web access policy (`web:` in the global config). */
 export interface WebPolicy {
@@ -206,7 +206,9 @@ export async function guardedFetch(
   deps: GuardDeps = {}
 ): Promise<Response> {
   const resolver = deps.resolver ?? defaultResolver;
-  const doFetch = deps.fetch ?? fetch;
+  // undici's own fetch: the Agent below is an undici 8 dispatcher, which
+  // Node's built-in fetch (undici 6 in Node 22) can't drive.
+  const doFetch = deps.fetch ?? (undiciFetch as unknown as typeof fetch);
   let url = new URL(input);
 
   for (let hop = 0; ; hop++) {

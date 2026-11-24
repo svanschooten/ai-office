@@ -7,6 +7,9 @@ import { DEFAULT_WEB_POLICY } from '../../../src/tools/web-guard';
 
 const deps = {
   resolver: async () => [{ address: '93.184.216.34', family: 4 as const }],
+  // guardedFetch uses undici's fetch by default; hand it the mocked global.
+  fetch: ((...args: Parameters<typeof fetch>) =>
+    global.fetch(...args)) as typeof fetch,
 };
 
 describe('webTools', () => {
