@@ -22,10 +22,23 @@ function findAIOfficeProjectRoot(
 }
 
 function getProjectIdFromRoot(projectRoot: string): string | null {
+  // project.json is the machine-readable source; project.md is a fallback
+  // for projects created before it existed.
+  try {
+    const manifest = JSON.parse(
+      fs.readFileSync(
+        path.join(projectRoot, '.ai-office', 'project.json'),
+        'utf8'
+      )
+    ) as { id?: unknown };
+    if (typeof manifest.id === 'string') return manifest.id;
+  } catch {
+    // Fall through to project.md.
+  }
   const projectMdPath = path.join(projectRoot, '.ai-office', 'project.md');
   if (fs.existsSync(projectMdPath)) {
     const content = fs.readFileSync(projectMdPath, 'utf8');
-    const match = content.match(/ID: (.*)/);
+    const match = content.match(/^ID: (.*)/m);
     if (match?.[1]) {
       return match[1].trim();
     }
