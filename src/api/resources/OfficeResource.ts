@@ -1,5 +1,6 @@
 import { Router, Request, Response } from 'express';
 import type { BackendsStore } from '../../config/backends';
+import type { BackendService } from '../../runtime/backends/backend-service';
 import type { ExecutionStatus } from '../../runtime/execution/service';
 import type { EventSink } from '../../core/events';
 import { Logger } from '../../core/logger';
@@ -19,6 +20,7 @@ export class OfficeResource {
     private daemon: DaemonInterface,
     private status: OfficeStatusSource,
     private backends: BackendsStore,
+    private backendService: BackendService,
     private events: EventSink
   ) {}
 
@@ -116,6 +118,42 @@ export class OfficeResource {
         data: { file: 'backends.yaml', key: id, action: 'update' },
       });
       res.json(updated);
+    });
+
+    /**
+     * @openapi
+     * /office/backends/{id}/models:
+     *   get:
+     *     summary: List the models a backend offers
+     */
+    router.get('/backends/:id/models', async (req: Request, res: Response) => {
+      const id = req.params.id as string;
+      if (this.backends.get(id) === undefined) {
+        res.status(404).json({ error: `Backend not found: ${id}` });
+        return;
+      }
+      try {
+        res.json(await this.backendService.listModels(id));
+      } catch (error) {
+        res.status(502).json({
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+    });
+
+    /**
+     * @openapi
+     * /office/backends/{id}/test:
+     *   post:
+     *     summary: Check that a backend answers
+     */
+    router.post('/backends/:id/test', async (req: Request, res: Response) => {
+      const id = req.params.id as string;
+      if (this.backends.get(id) === undefined) {
+        res.status(404).json({ error: `Backend not found: ${id}` });
+        return;
+      }
+      res.json(await this.backendService.test(id));
     });
 
     return router;

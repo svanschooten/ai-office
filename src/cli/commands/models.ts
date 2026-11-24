@@ -1,9 +1,6 @@
 import { Command } from 'commander';
 import chalk from 'chalk';
-import * as path from 'path';
-import { ModelService } from '../../runtime/backends/service';
-import { loadBackendsConfig } from '../../config/loader';
-import { getConfigDir } from '../../core/paths';
+import type { DaemonClient } from '../../api/client';
 import { Logger } from '../../core/logger';
 import { ModelInfo } from '../../core/types';
 
@@ -15,7 +12,8 @@ function printFormatted(models: ModelInfo[]) {
   });
 }
 
-export function registerModelCommands(program: Command) {
+/** Ask the daemon, so this works against a remote office too. */
+export function registerModelCommands(program: Command, client: DaemonClient) {
   const models = program.command('models').description('Manage models');
 
   models
@@ -24,36 +22,24 @@ export function registerModelCommands(program: Command) {
     .option('-b, --backend <backendId>', 'Filter by backend ID')
     .action(async options => {
       try {
-        const modelService = ModelService.fromConfig(
-          loadBackendsConfig(path.join(getConfigDir(), 'backends.yaml'))
-        );
-
         Logger.infoC(chalk.blue.bold('Available Models'));
         Logger.infoC(chalk.gray('=================='));
 
-        if (options.backend) {
-          const result = await modelService.discoverModels(options.backend);
-          if (result.success) {
-            Logger.infoC(chalk.cyan(`Backend: ${options.backend}`));
-            printFormatted(result.data);
-          } else {
-            Logger.error(
-              `Failed to discover models for backend ${options.backend}`,
-              { error: result.error.message }
-            );
-          }
-        } else {
-          const results = await modelService.discoverAllModels();
-          for (const [backendId, result] of results.entries()) {
-            Logger.infoC(chalk.cyan(`Backend: ${backendId}`));
-            if (result.success) {
-              if (result.data.length === 0) {
-                Logger.infoC(chalk.gray('  No models found'));
-              }
-              printFormatted(result.data);
-            } else {
-              Logger.error(`  Error: ${result.error.message}`);
+        const ids: string[] = options.backend
+          ? [options.backend]
+          : (await client.listBackends()).map(b => b.id as string);
+        for (const id of ids) {
+          Logger.infoC(chalk.cyan(`Backend: ${id}`));
+          try {
+            const found = await client.listBackendModels(id);
+            if (found.length === 0) {
+              Logger.infoC(chalk.gray('  No models found'));
             }
+            printFormatted(found);
+          } catch (error) {
+            Logger.error(
+              `  Error: ${error instanceof Error ? error.message : String(error)}`
+            );
           }
         }
       } catch (error) {
@@ -62,6 +48,7 @@ export function registerModelCommands(program: Command) {
             `Error: ${error instanceof Error ? error.message : String(error)}`
           )
         );
+        process.exit(1);
       }
     });
 }

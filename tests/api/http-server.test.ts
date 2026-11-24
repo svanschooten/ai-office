@@ -5,6 +5,7 @@ import * as http from 'http';
 import * as net from 'net';
 import { HttpServer, HttpServerOptions } from '../../src/api/http-server';
 import { BackendsStore } from '../../src/config/backends';
+import { BackendService } from '../../src/runtime/backends/backend-service';
 
 describe('HttpServer', () => {
   let mockDaemon: any;
@@ -222,6 +223,24 @@ describe('HttpServer', () => {
       actor: 'api',
       data: { method: 'POST', path: '/teams/approve', status: 200 },
     });
+  });
+
+  it('lists the models of a backend and tests it', async () => {
+    vi.spyOn(BackendService.prototype, 'listModels').mockResolvedValue([
+      { id: 'gpt-4o', name: 'gpt-4o', provider: 'openai' },
+    ]);
+    const models = await fetch(`${BASE_URL}/office/backends/local/models`);
+    expect(models.status).toBe(200);
+    expect(await models.json()).toEqual([
+      { id: 'gpt-4o', name: 'gpt-4o', provider: 'openai' },
+    ]);
+    const test = await fetch(`${BASE_URL}/office/backends/local/test`, {
+      method: 'POST',
+    });
+    expect(await test.json()).toMatchObject({ ok: true, modelCount: 1 });
+    const missing = await fetch(`${BASE_URL}/office/backends/nope/models`);
+    expect(missing.status).toBe(404);
+    vi.restoreAllMocks();
   });
 
   it('records backend changes without their values', async () => {

@@ -16,12 +16,12 @@ One `BackendService` owns the backend config, model clients, discovery and limit
 
 ## Tasks
 
-- [ ] `BackendService` built in the composition root from `OfficeConfig.backends`: `getModel(backendId, modelId)`, `listModels(backendId)`, `test(backendId)`, `limits(backendId)`.
-- [ ] Verify and test Mastra model configuration for every backend type (ollama, openai, anthropic, openai-compatible) against the installed `@mastra/core`.
-- [ ] Add a `limits` block to each backend (`max_concurrent`, `rpm`, `tpm`, `max_tokens_per_call`), used by [031](031-scheduler-and-backend-limiter.md).
-- [ ] Add `pricing` per model (optional), used by [032](032-usage-tracking-and-budgets.md).
-- [ ] API: `GET /api/v1/backends`, `GET /api/v1/backends/:id/models`, `POST /api/v1/backends/:id/test`.
-- [ ] Remove `resolveModelConfig`, `ModelService` and the YAML editing in `Office`.
+- [x] `BackendService` built in the composition root from `OfficeConfig.backends`: `getModel(backendId, modelId)`, `listModels(backendId)`, `test(backendId)`, `limits(backendId)`.
+- [x] Verify and test Mastra model configuration for every backend type (ollama, openai, anthropic, openai-compatible) against the installed `@mastra/core`.
+- [x] Add a `limits` block to each backend (`max_concurrent`, `rpm`, `tpm`, `max_tokens_per_call`), used by [031](031-scheduler-and-backend-limiter.md).
+- [x] Add `pricing` per model (optional), used by [032](032-usage-tracking-and-budgets.md).
+- [x] API: `GET /api/v1/backends`, `GET /api/v1/backends/:id/models`, `POST /api/v1/backends/:id/test`.
+- [x] Remove `resolveModelConfig`, `ModelService` and the YAML editing in `Office`.
 
 ## Acceptance criteria
 

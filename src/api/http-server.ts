@@ -12,6 +12,7 @@ import { WorkerResource } from './resources/WorkerResource';
 import type { DaemonInterface } from './types';
 import { hostGuard, hostHeaderName, isLoopbackAddress } from './guards';
 import type { BackendsStore } from '../config/backends';
+import { BackendService } from '../runtime/backends/backend-service';
 import { EventSink, NO_EVENTS } from '../core/events';
 
 export interface HttpServerOptions {
@@ -32,6 +33,8 @@ export interface HttpServerDeps {
   office: Office;
   ceo: CEOWorker;
   backends: BackendsStore;
+  /** Defaults to a service over `backends`. */
+  backendService?: BackendService | undefined;
   /** Records api.mutation and config.updated; defaults to nowhere. */
   events?: EventSink | undefined;
 }
@@ -118,6 +121,7 @@ export class HttpServer {
       daemon,
       ceo,
       backends,
+      this.deps.backendService ?? new BackendService(backends),
       events ?? NO_EVENTS
     );
     const ceoResource = new CeoResource(ceo);
