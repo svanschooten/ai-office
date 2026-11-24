@@ -36,7 +36,7 @@ import { Logger } from '../../core/logger';
 import { z } from 'zod';
 import { createTool } from '@mastra/core/tools';
 import * as path from 'path';
-import * as fs from 'fs';
+import { ProjectDocument } from '../../core/project-document';
 import { ProjectManager } from './project-manager';
 import { CEOPositionSchema, GlobalConfigSchema } from '../../config/schemas';
 import type { PositionCatalog } from '../../config/positions';
@@ -429,7 +429,7 @@ export class CEOWorker
     };
 
     await this.addProject(project);
-    const projectUrl = this.writeInitialProjectDocument(project);
+    const projectUrl = await this.writeInitialProjectDocument(project);
 
     await this.enqueueMessage({
       id: newId(),
@@ -446,19 +446,23 @@ export class CEOWorker
   /**
    * Write the initial project.md shown while analysis is pending
    */
-  private writeInitialProjectDocument(project: Project): string {
-    const aiOfficeDir = path.join(project.rootDirectory!, '.ai-office');
-    fs.mkdirSync(aiOfficeDir, { recursive: true });
-    const projectMdPath = path.join(aiOfficeDir, 'project.md');
+  private async writeInitialProjectDocument(project: Project): Promise<string> {
+    const document = new ProjectDocument(project.rootDirectory!);
+    await document.regenerate(
+      () =>
+        `# Project: ${project.name ?? 'Analyzing...'}\n` +
+        `ID: ${project.id}\n` +
+        `Status: ${project.status}\n\n` +
+        `## Description\n${project.description}\n\n` +
+        `*Analysis in progress...*\n`
+    );
+    await document.writeManifest({
+      id: project.id,
+      name: project.name ?? '',
+      created: new Date().toISOString(),
+    });
 
-    let content = `# Project: ${project.name ?? 'Analyzing...'}\n`;
-    content += `ID: ${project.id}\n`;
-    content += `Status: ${project.status}\n\n`;
-    content += `## Description\n${project.description}\n\n`;
-    content += `*Analysis in progress...*\n`;
-    fs.writeFileSync(projectMdPath, content);
-
-    return path.relative(process.cwd(), projectMdPath);
+    return path.relative(process.cwd(), document.path);
   }
 
   /**
@@ -592,18 +596,10 @@ export class CEOWorker
     await this.office.lifecycle.project(project, 'approve_team', 'user');
     this.managedTeams.add(teamId);
 
-    // Update project.md
-    const projectMdPath = path.join(
-      project.rootDirectory,
-      '.ai-office',
-      'project.md'
-    );
-    if (fs.existsSync(projectMdPath)) {
-      let content = fs.readFileSync(projectMdPath, 'utf8');
-      content = content.replace(/Status: .*/, `Status: ${project.status}`);
-      content = content.replace(/- \[ \] Approve team/, '- [x] Approve team');
-      fs.writeFileSync(projectMdPath, content);
-    }
+    await new ProjectDocument(project.rootDirectory).update(doc => {
+      doc.setStatus(project.status);
+      doc.tick('Approve team');
+    });
 
     // Actual worker spawning logic
     try {
@@ -875,14 +871,12 @@ export class CEOWorker
      * again; one that has moved on continues where it was.
      */
     if (project.status === 'analyzing' || project.status === 'failed') {
-      const projectMdPath = path.join(
-        project.rootDirectory,
-        '.ai-office',
-        'project.md'
-      );
+      const hasDocument = await new ProjectDocument(
+        project.rootDirectory
+      ).exists();
       await this.reEvaluateProject(
         projectId,
-        fs.existsSync(projectMdPath) ? undefined : project.description
+        hasDocument ? undefined : project.description
       );
     }
 
@@ -1234,24 +1228,10 @@ export class CEOWorker
           });
           await this.office.lifecycle.project(project, 'plan_submitted', 'ceo');
 
-          // Update project.md
-          const projectMdPath = path.join(
-            project.rootDirectory,
-            '.ai-office',
-            'project.md'
-          );
-          if (fs.existsSync(projectMdPath)) {
-            let content = fs.readFileSync(projectMdPath, 'utf8');
-            content = content.replace(
-              /Status: .*/,
-              `Status: ${project.status}`
-            );
-            content = content.replace(
-              /- \[ \] Generate execution plan/,
-              '- [x] Generate execution plan'
-            );
-            fs.writeFileSync(projectMdPath, content);
-          }
+          await new ProjectDocument(project.rootDirectory).update(doc => {
+            doc.setStatus(project.status);
+            doc.tick('Generate execution plan');
+          });
         }
       }
     }
