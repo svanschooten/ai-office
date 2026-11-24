@@ -93,7 +93,7 @@ Restructure the core so the runtime and API are built once, on solid ground.
 - [x] 023 · [Unified message model and store](023-unified-message-model-and-store.md) · P0 · M
 - [x] 024 · [Backend service consolidation](024-backend-service.md) · P1 · M
 - [x] 025 · [Explicit lifecycle state machines](025-lifecycle-state-machines.md) · P0 · M
-- [ ] 026 · [Project document module](026-project-document-module.md) · P1 · M
+- [x] 026 · [Project document module](026-project-document-module.md) · P1 · M
 
 ### Wave 3 · Worker cycles
 
