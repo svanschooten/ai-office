@@ -65,6 +65,11 @@ export default tseslint.config(
       "@typescript-eslint/no-explicit-any": "off"
     }
   },
+  {
+    // The CLI prints to the terminal; console is its output channel.
+    files: ["src/cli/**/*.ts"],
+    rules: { "no-console": "off" }
+  },
   ...layerRules,
   {
     ignores: ["dist/**", "node_modules/**", "coverage/**"]

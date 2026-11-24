@@ -25,7 +25,7 @@ function cleanHtml(html: string): string {
  */
 function extractTitle(html: string): string {
   const match = html.match(/<title>(.*?)<\/title>/i);
-  return match && match[1] ? match[1].trim() : '';
+  return match?.[1] ? match[1].trim() : '';
 }
 
 /**
@@ -79,8 +79,7 @@ async function fetchWithRetry(
       // Rotate User-Agent on retry if headers are present
       if (
         i > 0 &&
-        currentOptions.headers &&
-        currentOptions.headers['User-Agent']
+        currentOptions.headers?.['User-Agent']
       ) {
         currentOptions.headers['User-Agent'] = getRandomUserAgent();
       }
@@ -233,12 +232,12 @@ export function createWebSearchTool(
                   /<p class="result__snippet">([\s\S]*?)<\/p>/
                 );
 
-                if (titleMatch && titleMatch[1] && titleMatch[2]) {
+                if (titleMatch?.[1] && titleMatch[2]) {
                   results.push({
                     url: titleMatch[1],
                     title: titleMatch[2].replace(/<[^>]+>/g, '').trim(),
                     description:
-                      snippetMatch && snippetMatch[1]
+                      snippetMatch?.[1]
                         ? snippetMatch[1].replace(/<[^>]+>/g, '').trim()
                         : '',
                   });
@@ -269,7 +268,7 @@ export function createWebSearchTool(
                       .trim()
                   : '';
 
-                if (linkMatch && linkMatch[1] && linkMatch[2]) {
+                if (linkMatch?.[1] && linkMatch[2]) {
                   results.push({
                     url: linkMatch[1],
                     title: linkMatch[2].replace(/<[^>]+>/g, '').trim(),
@@ -288,9 +287,9 @@ export function createWebSearchTool(
                 );
                 const snippetMatch = block.match(/<p>([\s\S]*?)<\/p>/);
 
-                if (linkMatch && linkMatch[1] && titleMatch && titleMatch[1]) {
+                if (linkMatch?.[1] && titleMatch?.[1]) {
                   const snippet =
-                    snippetMatch && snippetMatch[1]
+                    snippetMatch?.[1]
                       ? snippetMatch[1].replace(/<[^>]+>/g, '').trim()
                       : '';
                   results.push({
@@ -310,7 +309,7 @@ export function createWebSearchTool(
                 const m = link.match(
                   /<a href="\/url\?q=(.*?)&amp;.*?">([\s\S]*?)<\/a>/
                 );
-                if (m && m[1] && m[2] && !m[1].includes('google.com/')) {
+                if (m?.[1] && m[2] && !m[1].includes('google.com/')) {
                   results.push({
                     url: decodeURIComponent(m[1]),
                     title: m[2].replace(/<[^>]+>/g, '').trim(),
