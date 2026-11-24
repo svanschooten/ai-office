@@ -1,4 +1,5 @@
 import { InvalidTransition } from '../core/lifecycle';
+import { ValidationError } from '../core/errors';
 import express, { Express, NextFunction, Request, Response } from 'express';
 import * as http from 'http';
 import { CEOWorker } from '../agents/ceo/agent';
@@ -171,11 +172,13 @@ export class HttpServer {
           const status =
             err instanceof InvalidTransition
               ? 409
-              : typeof err?.status === 'number' &&
-                  err.status >= 400 &&
-                  err.status < 500
-                ? err.status
-                : 500;
+              : err instanceof ValidationError
+                ? 400
+                : typeof err?.status === 'number' &&
+                    err.status >= 400 &&
+                    err.status < 500
+                  ? err.status
+                  : 500;
           res.status(status).json({
             error: err instanceof Error ? err.message : 'Internal Server Error',
           });

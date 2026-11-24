@@ -20,7 +20,7 @@ export interface Machine<S extends string, E extends string> {
   readonly transitions: Readonly<Record<S, Partial<Record<E, S>>>>;
 }
 
-/** Build a machine, adding the events every non-final state accepts. */
+/** Build a machine from its transition table. */
 export function defineMachine<S extends string, E extends string>(
   entity: string,
   transitions: Record<S, Partial<Record<E, S>>>

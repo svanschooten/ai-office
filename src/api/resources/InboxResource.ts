@@ -1,3 +1,4 @@
+import { InvalidTransition } from '../../core/lifecycle';
 import { Router, Request, Response } from 'express';
 import type { InboxService } from '../../core/services';
 import type { MessageBus } from '../../core/message-bus';
@@ -62,7 +63,7 @@ export class InboxResource {
         await this.inbox.respondToInbox(messageId, response);
         return res.status(204).send();
       } catch (error) {
-        return res.status(400).json({
+        return res.status(error instanceof InvalidTransition ? 409 : 400).json({
           error: error instanceof Error ? error.message : String(error),
         });
       }
@@ -85,7 +86,7 @@ export class InboxResource {
         await this.inbox.dismissInboxItem(messageId);
         return res.status(204).send();
       } catch (error) {
-        return res.status(400).json({
+        return res.status(error instanceof InvalidTransition ? 409 : 400).json({
           error: error instanceof Error ? error.message : String(error),
         });
       }

@@ -13,7 +13,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { CEOWorker } from '../../../src/agents/ceo/agent';
 import { Office } from '../../../src/agents/office';
-import { AIOfficeError } from '../../../src/core/errors';
+import { AIOfficeError, ValidationError } from '../../../src/core/errors';
 import { AgentMessageType, MessagePriority } from '../../../src/core/types';
 import { createTestCEO, createTestOffice } from '../../helpers/office';
 import type { PositionCatalog } from '../../../src/config/positions';
@@ -357,8 +357,22 @@ describe('CEOWorker', () => {
     await expect(
       agent.updateProjectTeam(projectId, { status: 'active' })
     ).rejects.toBeInstanceOf(InvalidTransition);
+    await expect(
+      agent.updateProjectTeam(projectId, { status: 'staffed' })
+    ).rejects.toBeInstanceOf(ValidationError);
+    // Approving through a patch approves and staffs the team
     await agent.updateProjectTeam(projectId, { status: 'approved' });
-    expect(agent.getProjectTeam(projectId)?.status).toBe('approved');
+    expect(agent.getProjectTeam(projectId)?.status).toBe('active');
+    expect(agent.getProject(projectId)?.status).toBe('planning');
+    // A staffed team of a running project can't be disbanded
+    await expect(
+      agent.updateProjectTeam(projectId, { status: 'disbanded' })
+    ).rejects.toBeInstanceOf(InvalidTransition);
+    // nor rejected
+    await expect(agent.rejectTeam(`team-${projectId}`)).rejects.toBeInstanceOf(
+      InvalidTransition
+    );
+    expect(agent.getProject(projectId)?.status).toBe('planning');
 
     // Other fields can't be overwritten
     await expect(
@@ -765,6 +779,12 @@ describe('CEOWorker', () => {
         createdAt: new Date().toISOString(),
       } as any);
       await agent.approveProjectPlan(projectId);
+      await office.lifecycle.project(
+        office.getProject(projectId)!,
+        'complete',
+        'ceo'
+      );
+      // The team of a finished project can be disbanded
       await agent.updateProjectTeam(projectId, { status: 'disbanded' });
       await agent.stop();
 
@@ -806,6 +826,7 @@ describe('CEOWorker', () => {
         'planning',
         'awaiting_plan_approval',
         'executing',
+        'completed',
       ]);
       expect(log.filter(e => e.type === 'project.created')[0]?.projectId).toBe(
         projectId

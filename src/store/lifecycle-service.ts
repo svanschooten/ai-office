@@ -68,17 +68,17 @@ export class LifecycleService {
       pausedFrom: to === 'paused' ? from : undefined,
       updatedAt: new Date().toISOString(),
     };
-    await this.commit(
-      tx => new ProjectRepository(tx).save(next),
-      [
+    await this.commit(async tx => {
+      await new ProjectRepository(tx).save(next);
+      return [
         {
           type: 'project.status_changed',
           actor,
           projectId: project.id,
           data: { from, to },
         },
-      ]
-    );
+      ];
+    });
     Object.assign(project, next);
     return to;
   }
@@ -105,18 +105,20 @@ export class LifecycleService {
   ): Promise<TeamState> {
     const from = team.status;
     const to = transition(TEAM_MACHINE, from, event);
-    await this.commit(
-      tx =>
-        this.deps.database.teams.saveIn(tx, teamId, { ...team, status: to }),
-      [
+    await this.commit(async tx => {
+      await this.deps.database.teams.saveIn(tx, teamId, {
+        ...team,
+        status: to,
+      });
+      return [
         {
           type: 'team.status_changed',
           actor,
           projectId: team.projectId,
           data: { teamId, from, to },
         },
-      ]
-    );
+      ];
+    });
     team.status = to;
     return to;
   }
@@ -136,19 +138,25 @@ export class LifecycleService {
     );
   }
 
-  /** Apply `event` to a worker; the state lives only in the `workers` table. */
+  /**
+   * Apply `event` to a worker; the state lives only in the `workers` table.
+   * The current state is read inside the transaction, so two changes to the
+   * same worker can't both pass the check.
+   */
   async worker(
     workerId: string,
     event: WorkerEvent,
     actor: string = `worker:${workerId}`
   ): Promise<WorkerState> {
-    const current = await this.deps.database.workers.get(workerId);
-    if (current === undefined) throw new NotFoundError('Worker', workerId);
-    const from = current.status;
-    const to = transition(WORKER_MACHINE, from, event);
-    await this.commit(
-      tx => new WorkerRepository(tx).updateState(workerId, { status: to }),
-      [
+    let to: WorkerState | undefined;
+    await this.commit(async tx => {
+      const workers = new WorkerRepository(tx);
+      const current = await workers.get(workerId);
+      if (current === undefined) throw new NotFoundError('Worker', workerId);
+      const from = current.status;
+      to = transition(WORKER_MACHINE, from, event);
+      await workers.updateState(workerId, { status: to });
+      return [
         {
           type: 'worker.status_changed',
           actor,
@@ -156,30 +164,29 @@ export class LifecycleService {
           projectId: current.currentProject ?? undefined,
           data: { from, to },
         },
-      ]
-    );
-    return to;
+      ];
+    });
+    return to as WorkerState;
   }
 
+  /** Run `write` in a transaction and record the events it returns. */
   private async commit(
-    write: (tx: Executor) => Promise<void>,
-    events: EventInput[]
+    write: (tx: Executor) => Promise<EventInput[]>
   ): Promise<void> {
     const sink = this.events;
     if (!isTransactional(sink)) {
       // A sink that can't join the transaction records after the commit
-      await this.deps.database.db.transaction(write);
+      const events = await this.deps.database.db.transaction(write);
       for (const event of events) {
         await sink.emit(event).catch(error => logFailure(event, error));
       }
       return;
     }
-    const committed: OfficeEvent[] = [];
-    await this.deps.database.db.transaction(async tx => {
-      await write(tx);
-      for (const event of events) {
-        committed.push(await sink.appendIn(tx, event));
-      }
+    const committed = await this.deps.database.db.transaction(async tx => {
+      const events = await write(tx);
+      const appended: OfficeEvent[] = [];
+      for (const event of events) appended.push(await sink.appendIn(tx, event));
+      return appended;
     });
     for (const event of committed) sink.publish(event);
   }

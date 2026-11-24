@@ -193,7 +193,8 @@ export const WorkerSchema = z.object({
   spawned_by: z.enum(['ceo', 'user']),
   spawned_at: z.string().datetime(),
   spawn_reason: z.string().max(500).optional(),
-  status: z.enum(['active', 'paused', 'idle', 'terminated']),
+  /** Legacy and ignored: a worker's status lives only in the `workers` table. */
+  status: z.string().optional(),
   current_project: z.string().optional(),
   variables: z.record(z.string(), z.string()).optional(),
 });

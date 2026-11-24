@@ -18,6 +18,8 @@ import {
 } from '../../core/types';
 import {
   ACTIVE_PROJECT_STATES,
+  InvalidTransition,
+  TEAM_STATES,
   TeamState,
   nextProjectState,
 } from '../../core/lifecycle';
@@ -28,7 +30,7 @@ import {
   InboxMessage,
 } from '../../core/message-bus';
 import { BaseAgent } from '../base-agent';
-import { Office } from '../office';
+import { Office, PendingTeam } from '../office';
 import { Logger } from '../../core/logger';
 import { z } from 'zod';
 import { createTool } from '@mastra/core/tools';
@@ -560,10 +562,9 @@ export class CEOWorker
       throw new AIOfficeError(`Team proposal not found: ${teamId}`);
     }
 
+    // Only a proposal can be approved (anything else is a 409)
     if (pendingTeam.status !== 'proposed') {
-      throw new AIOfficeError(
-        `Team ${teamId} is already in status: ${pendingTeam.status}`
-      );
+      throw new InvalidTransition('team', pendingTeam.status, 'approve');
     }
 
     Logger.info('Approving team proposal', {
@@ -725,15 +726,15 @@ export class CEOWorker
       throw new AIOfficeError(`Team proposal not found: ${teamId}`);
     }
 
-    /*
-     * Implementation plan:
-     * 1. Verify the team exists and is pending approval
-     * 2. Mark the team as rejected
-     * 3. Clean up any provisional resources
-     * 4. Notify stakeholders
-     */
+    // Only a proposal can be rejected: a team that was approved has workers
+    if (pendingTeam.status !== 'proposed') {
+      throw new InvalidTransition('team', pendingTeam.status, 'reject');
+    }
 
+    // Check the project can fail before changing the team
     const project = this.office.getProject(pendingTeam.projectId);
+    if (project) nextProjectState(project.status, 'fail');
+    await this.office.lifecycle.team(teamId, pendingTeam, 'disband', 'user');
     if (project) {
       // The project can be re-evaluated and proposed again
       await this.office.lifecycle.project(project, 'fail', 'user');
@@ -917,12 +918,19 @@ export class CEOWorker
         throw new ValidationError(field, 'must be a non-empty string');
       }
     }
-    if (typeof update.status === 'string') {
-      await this.office.lifecycle.teamTo(
+    const status = update.status;
+    if (typeof status === 'string') {
+      if (!(TEAM_STATES as readonly string[]).includes(status)) {
+        throw new ValidationError(
+          'status',
+          `must be one of ${TEAM_STATES.join(', ')}`
+        );
+      }
+      await this.changeTeamState(
+        projectId,
         project.teamId,
         team,
-        update.status as TeamState,
-        'user'
+        status as TeamState
       );
     }
     await this.events.emit({
@@ -931,8 +939,45 @@ export class CEOWorker
       projectId,
       data: { teamId: project.teamId, fields: Object.keys(update).sort() },
     });
-    await this.office.saveTeam(project.teamId, team);
-    return team;
+    return this.office.getTeam(project.teamId) ?? team;
+  }
+
+  /**
+   * A status a user asks for goes through the operation that leads there:
+   * `approved` approves (and staffs) the team, `disbanded` rejects a proposal
+   * or disbands the team of a project that has ended. A team becomes
+   * `active` only when the CEO has staffed it.
+   */
+  private async changeTeamState(
+    projectId: ProjectId,
+    teamId: TeamId,
+    team: PendingTeam,
+    to: TeamState
+  ): Promise<void> {
+    if (to === 'approved' && team.status === 'proposed') {
+      await this.approveTeam(teamId);
+      return;
+    }
+    if (to === 'disbanded' && team.status === 'proposed') {
+      await this.rejectTeam(teamId);
+      return;
+    }
+    const project = this.office.getProject(projectId);
+    if (
+      to === 'disbanded' &&
+      project !== undefined &&
+      FINAL_PROJECT_STATES.includes(project.status)
+    ) {
+      await this.office.lifecycle.team(teamId, team, 'disband', 'user');
+      return;
+    }
+    throw new InvalidTransition(
+      'team',
+      team.status,
+      project !== undefined && to === 'disbanded'
+        ? `disband (project is ${project.status})`
+        : `move to ${to}:`
+    );
   }
 
   /**
@@ -1311,9 +1356,8 @@ export class CEOWorker
     for (const project of projects) {
       const address = `project:${project.id}` as Address;
       const isActive =
-        project.status !== 'completed' &&
-        project.status !== 'paused' &&
-        project.status !== 'failed';
+        !FINAL_PROJECT_STATES.includes(project.status) &&
+        project.status !== 'paused';
 
       if (isActive) {
         this.messageBus.register(address, this.messageHandler);
