@@ -657,6 +657,7 @@ context:
   summary_backend: ollama-local  # optional: a cheaper model for summaries
   summary_model: llama3.2:3b     # (defaults to the worker's own)
   max_summary_chars: 4000
+  max_entry_chars: 8000         # one history entry, as the prompt shows it
 
 schema:
   type: object

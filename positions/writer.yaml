@@ -40,3 +40,4 @@ tools:
     - web_search
     - ask_user
     - ask_worker
+    - write_note

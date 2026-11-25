@@ -97,7 +97,8 @@ export const TOOL_CATALOG = [
     risk: 'low',
     alwaysGranted: true,
   },
-  { id: 'write_note', category: 'project', risk: 'low', alwaysGranted: true },
+  // Opt-in: a position lists it in tools.allowed
+  { id: 'write_note', category: 'project', risk: 'low', alwaysGranted: false },
 ] as const satisfies readonly ToolMeta[];
 
 export type ToolId = (typeof TOOL_CATALOG)[number]['id'];

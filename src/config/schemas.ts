@@ -78,7 +78,7 @@ const WebConfigSchema = z.object({
 });
 
 // Worker turns (see src/runtime/turn-runner.ts)
-export const TurnsConfigSchema = z.object({
+const TurnsConfigSchema = z.object({
   /** How long a turn holds its messages before they go back to the queue. */
   lease_seconds: z.number().int().positive().optional().default(120),
   /** A message that failed this often is dead, with a notice in the inbox. */
@@ -97,12 +97,14 @@ export const TurnsConfigSchema = z.object({
 });
 
 // Prompt context (see src/runtime/conversation-context.ts)
-export const ContextConfigSchema = z.object({
+const ContextConfigSchema = z.object({
   /** A cheaper backend and model for summarising old conversation. */
   summary_backend: z.string().optional(),
   summary_model: z.string().optional(),
   /** A thread summary is cut to this length. */
   max_summary_chars: z.number().int().positive().optional().default(4000),
+  /** A history entry is cut to this length in a prompt (the store keeps all). */
+  max_entry_chars: z.number().int().positive().optional().default(8000),
 });
 
 // HTTP API server (see src/api/http-server.ts)

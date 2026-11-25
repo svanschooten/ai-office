@@ -52,6 +52,7 @@ tools:
     - ask_user
     - plan_execution
     - spawn_specialized
+    - write_note
   approval_required:
     - create_team
     - modify_team

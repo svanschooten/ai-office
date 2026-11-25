@@ -41,6 +41,7 @@ tools:
     - execute_command
     - ask_user
     - ask_worker
+    - write_note
 
   # Tool-specific configuration
   execute_code:
