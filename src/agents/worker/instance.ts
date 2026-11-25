@@ -27,7 +27,7 @@ import {
   TurnRunner,
 } from '../../runtime/turn-runner';
 import type { MessageIntent } from '../../core/message';
-import { mailDigest } from '../../runtime/turn-input';
+import { mailDigest, retryNote } from '../../runtime/turn-input';
 import {
   ConversationContext,
   DEFAULT_MAX_SUMMARY_CHARS,
@@ -1095,6 +1095,9 @@ function notesPath(rootDirectory: string, workerId: string): string {
       .replace(/^-+|-+$/g, '') || 'worker';
   return path.join(rootDirectory, '.ai-office', 'notes', `${slug}.md`);
 }
+
+/** How long terminating waits for a running turn to finish. */
+const TERMINATE_GRACE_MS = 30_000;
 
 /** The prompt for a task message. */
 function taskPrompt(task: StoredMessage): string {
