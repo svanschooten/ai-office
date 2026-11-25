@@ -1,0 +1,267 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { WorkerInstance } from '../../../src/agents/worker/instance';
+import { DefaultMessageBus, MessageBus } from '../../../src/core/message-bus';
+import type { Address, Message } from '../../../src/core/message';
+import { OfficeDatabase } from '../../../src/store/office-database';
+import { WorkerStore } from '../../../src/store/worker-store';
+import type { TurnOptions } from '../../../src/runtime/turn-runner';
+import { workerDeps } from '../../helpers/office';
+
+const position = {
+  id: 'coder',
+  title: 'Coder',
+  description: 'Writes code',
+  system_prompt: 'You are a coder.',
+  tools: { allowed: ['ask_worker'] },
+};
+
+/** What the stub model does with a prompt: return text, maybe ask first. */
+type Script = (
+  prompt: string,
+  ask: (to: string, text: string) => Promise<string>
+) => Promise<string>;
+
+describe('asynchronous worker communication', () => {
+  let office: OfficeDatabase;
+  let bus: MessageBus;
+  let workers: WorkerInstance[];
+
+  const hire = async (
+    id: string,
+    script: Script,
+    turns: Partial<TurnOptions> = {}
+  ) => {
+    const worker = new WorkerInstance(
+      {
+        id,
+        name: id,
+        position: 'coder',
+        root_directory: '.',
+        backend: 'ollama',
+        model: 'llama3',
+        current_project: 'p1',
+      } as any,
+      position as any,
+      new WorkerStore(office, id),
+      workerDeps(bus, { turns })
+    );
+    await worker.initialize();
+    vi.spyOn(worker as any, 'generate').mockImplementation((async (
+      messages: unknown[]
+    ) => {
+      const prompt = String(messages[messages.length - 1]);
+      const ask = async (to: string, text: string) =>
+        (
+          await (worker as any)
+            .createAskWorkerTool()
+            .execute({ workerId: to, message: text })
+        ).response as string;
+      return { text: await script(prompt, ask) };
+    }) as any);
+    workers.push(worker);
+    return worker;
+  };
+
+  const task = (id: string, to: Address, markdown: string): Message => ({
+    id,
+    from: 'ceo',
+    to,
+    intent: 'request',
+    subject: 'task',
+    markdown,
+    createdAt: new Date().toISOString(),
+  });
+
+  const statusOf = async (id: string) =>
+    (await office.messages.get(id))?.status;
+
+  const replies: Message[] = [];
+
+  beforeEach(async () => {
+    office = new OfficeDatabase(':memory:');
+    await office.initializeSchema();
+    bus = new DefaultMessageBus();
+    workers = [];
+    replies.length = 0;
+    bus.register('ceo', async m => {
+      replies.push(m);
+    });
+  });
+
+  afterEach(async () => {
+    for (const w of workers) await w.terminate().catch(() => undefined);
+    await office.close();
+  });
+
+  it('ends the turn on a question and resumes the task with the reply', async () => {
+    const prompts: string[] = [];
+    const alice = await hire('alice', async (prompt, ask) => {
+      prompts.push(prompt);
+      if (prompt.includes('## Task: task') && !prompt.includes('Inbox')) {
+        await ask('bob', 'Which port?');
+        return 'Waiting for Bob';
+      }
+      return 'Built it on port 8080';
+    });
+    await hire('bob', async () => 'Use 8080');
+
+    await bus.publish(task('build', 'worker:alice', 'Build the server'));
+    await vi.waitFor(async () =>
+      expect(await statusOf('build')).toBe('completed')
+    );
+
+    expect(prompts).toHaveLength(2);
+    // The second turn has the task again, and the reply with the question
+    expect(prompts[1]).toContain('Build the server');
+    expect(prompts[1]).toContain('Use 8080');
+    expect(prompts[1]).toContain('> Which port?');
+    expect(replies.map(r => r.markdown)).toEqual(['Built it on port 8080']);
+    expect(await alice.getStatus()).toBe('idle');
+    expect(await new WorkerStore(office, 'alice').waits()).toEqual([]);
+  });
+
+  it('is waiting for a reply while its question is open', async () => {
+    const alice = await hire('alice', async (prompt, ask) => {
+      if (!prompt.includes('Inbox')) await ask('worker:bob', 'Ping?');
+      return 'asked';
+    });
+    await bus.publish(task('t1', 'worker:alice', 'Do it'));
+    await vi.waitFor(async () => expect(await statusOf('t1')).toBe('waiting'));
+
+    expect(await alice.getStatus()).toBe('waiting');
+    const state = await office.workers.get('alice');
+    expect(state?.waitReason).toBe('reply');
+    const waits = await new WorkerStore(office, 'alice').waits();
+    expect(waits).toHaveLength(1);
+    expect(waits[0]).toMatchObject({ peer: 'worker:bob', taskId: 't1' });
+  });
+
+  it('answers when two workers ask each other at the same time', async () => {
+    const script =
+      (peer: string): Script =>
+      async (prompt, ask) => {
+        if (prompt.includes('## Task: Question from')) return `answer from me`;
+        if (prompt.includes('Inbox')) return `done with ${peer}'s answer`;
+        await ask(peer, `question for ${peer}`);
+        return 'asked';
+      };
+    await hire('alice', script('bob'));
+    await hire('bob', script('alice'));
+
+    await bus.publish(task('ta', 'worker:alice', 'Task A'));
+    await bus.publish(task('tb', 'worker:bob', 'Task B'));
+    await vi.waitFor(
+      async () => {
+        expect(await statusOf('ta')).toBe('completed');
+        expect(await statusOf('tb')).toBe('completed');
+      },
+      { timeout: 5000 }
+    );
+    expect(replies.map(r => r.markdown).sort()).toEqual([
+      "done with alice's answer",
+      "done with bob's answer",
+    ]);
+  });
+
+  it('wakes the asker when no reply comes in time', async () => {
+    const prompts: string[] = [];
+    await hire(
+      'alice',
+      async (prompt, ask) => {
+        prompts.push(prompt);
+        if (!prompt.includes('Inbox')) {
+          await ask('worker:nobody', 'Anyone?');
+          return 'asked';
+        }
+        return 'carrying on';
+      },
+      { replyTimeoutMs: 50 }
+    );
+
+    await bus.publish(task('t1', 'worker:alice', 'Do it'));
+    await vi.waitFor(async () =>
+      expect(await statusOf('t1')).toBe('completed')
+    );
+    expect(prompts[1]).toContain('No reply from worker:nobody');
+    expect(replies.map(r => r.markdown)).toEqual(['carrying on']);
+  });
+
+  it('keeps the wait across a restart and delivers the reply', async () => {
+    const first = await hire('alice', async (prompt, ask) => {
+      if (!prompt.includes('Inbox')) await ask('worker:bob', 'Port?');
+      return 'asked';
+    });
+    await bus.publish(task('t1', 'worker:alice', 'Do it'));
+    await vi.waitFor(async () => expect(await statusOf('t1')).toBe('waiting'));
+    const [wait] = await new WorkerStore(office, 'alice').waits();
+
+    // The daemon stops; the worker comes back as a new instance
+    await (first as any).stopTurns();
+    bus.unregister('worker:alice');
+    const prompts: string[] = [];
+    await hire('alice', async prompt => {
+      prompts.push(prompt);
+      return 'finished';
+    });
+
+    await bus.publish({
+      id: 'r1',
+      from: 'worker:bob',
+      to: 'worker:alice',
+      intent: 'response',
+      subject: 'Re: Port?',
+      markdown: '8080',
+      replyTo: wait!.requestId,
+      createdAt: new Date().toISOString(),
+    });
+    await vi.waitFor(async () =>
+      expect(await statusOf('t1')).toBe('completed')
+    );
+    expect(prompts).toHaveLength(1);
+    expect(prompts[0]).toContain('Do it');
+    expect(prompts[0]).toContain('8080');
+  });
+
+  it('asks one worker of a position: the least busy', async () => {
+    const received: Address[] = [];
+    for (const id of ['busy', 'free']) {
+      bus.register(`worker:${id}`, async () => {
+        received.push(`worker:${id}`);
+      });
+    }
+    bus.resolve = async () => ['worker:busy', 'worker:free'];
+    for (const n of [1, 2]) {
+      await office.messages.insert(
+        {
+          id: `load-${n}`,
+          from: 'ceo',
+          to: 'worker:busy',
+          intent: 'inform',
+          subject: 'load',
+          markdown: '',
+          createdAt: new Date().toISOString(),
+        },
+        { deliveredAt: new Date().toISOString() }
+      );
+    }
+    await hire('alice', async (prompt, ask) => {
+      if (!prompt.includes('Inbox')) await ask('coder', 'Help?');
+      return 'asked';
+    });
+
+    await bus.publish(task('t1', 'worker:alice', 'Do it'));
+    await vi.waitFor(async () => expect(await statusOf('t1')).toBe('waiting'));
+    expect(received).toEqual(['worker:free']);
+  });
+
+  it('sets the project and thread on what it sends', async () => {
+    await hire('alice', async () => 'result');
+    await bus.publish(task('t1', 'worker:alice', 'Do it'));
+    await vi.waitFor(() => expect(replies).toHaveLength(1));
+    expect(replies[0]).toMatchObject({
+      projectId: 'p1',
+      replyTo: 't1',
+      metadata: expect.objectContaining({ projectId: 'p1' }),
+    });
+  });
+});

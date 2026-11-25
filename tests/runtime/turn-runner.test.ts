@@ -3,6 +3,7 @@ import { OfficeDatabase } from '../../src/store/office-database';
 import type { Address, Message, StoredMessage } from '../../src/core/message';
 import {
   backoff,
+  UnhandledMessageError,
   Turn,
   TurnAgent,
   TurnLoop,
@@ -278,6 +279,45 @@ describe('TurnRunner', () => {
       projectId: 'p1',
     });
     expect(inbox[0]!.markdown).toContain('always');
+  });
+
+  it('makes a message the agent can never handle dead at once', async () => {
+    await send('odd');
+    const agent = new FakeAgent(async () => {
+      throw new UnhandledMessageError('no idea what this is');
+    });
+    await runner().run(agent);
+    expect(await office.messages.get('odd')).toMatchObject({
+      status: 'dead',
+      attempts: 1,
+    });
+    expect(await office.getInbox()).toHaveLength(1);
+  });
+
+  it('parks a task that asked a question until the reply arrives', async () => {
+    await send('task', { intent: 'request' });
+    const agent = new FakeAgent(async turn =>
+      turn.task !== undefined && turn.mail.length === 0
+        ? { asked: [{ requestId: 'q1', peer: 'worker:w2' }] }
+        : undefined
+    );
+    const r = runner({ replyTimeoutMs: 60_000 });
+
+    await r.run(agent);
+    expect(await statusOf('task')).toBe('waiting');
+    expect(await r.run(agent)).toBe(false);
+
+    await send('reply', { intent: 'response', replyTo: 'q1' });
+    await r.run(agent);
+    const resumed = agent.turns[1]!;
+    expect(resumed.task?.id).toBe('task');
+    expect(resumed.mail.map(m => m.id)).toEqual(['reply']);
+    expect(await statusOf('task')).toBe('completed');
+    // The timeout message was cancelled by the reply
+    const timeouts = (await office.messages.mailbox(AGENT)).filter(
+      m => m.metadata?.['waitFor'] === 'q1'
+    );
+    expect(timeouts.map(m => m.status)).toEqual(['cancelled']);
   });
 
   it('re-delivers leased messages after a crash and restart', async () => {

@@ -162,7 +162,7 @@ describe('WorkerInstance', () => {
 
   it('queues a message from the bus for a turn', async () => {
     await worker.initialize();
-    (worker as any).stopTurns();
+    await (worker as any).stopTurns();
 
     await messageBus.publish(
       message({ id: 'msg-1', metadata: { projectId: 'project-1' } })
@@ -178,7 +178,7 @@ describe('WorkerInstance', () => {
 
   it('orders its queue by priority', async () => {
     await worker.initialize();
-    (worker as any).stopTurns();
+    await (worker as any).stopTurns();
 
     await messageBus.publish(
       message({ id: 'msg-low', priority: MessagePriority.LOW })
@@ -205,7 +205,7 @@ describe('WorkerInstance', () => {
       current_project: 'project-x',
     });
     await workerWithProject.initialize();
-    (workerWithProject as any).stopTurns();
+    await (workerWithProject as any).stopTurns();
 
     await messageBus.publish(
       message({
@@ -271,28 +271,6 @@ describe('WorkerInstance', () => {
     expect(history.map(h => h.role)).toEqual(['user', 'assistant']);
   });
 
-  it('hands a reply to the ask_worker call waiting for it', async () => {
-    await worker.initialize();
-    const prompts = stubModel(worker);
-    const answer = deferred<string>();
-    (worker as any).pendingRequests.set('req-1', answer.resolve);
-
-    await messageBus.publish(
-      message({
-        id: 'resp-1',
-        from: 'worker:worker-2',
-        intent: 'response',
-        replyTo: 'req-1',
-        markdown: 'Here you go',
-      })
-    );
-    await worker.waitForQueue();
-
-    expect(await answer.promise).toBe('Here you go');
-    expect(await statusOf('resp-1')).toBe('completed');
-    expect(prompts).toHaveLength(0);
-  });
-
   it('reads an unsolicited reply as mail in a turn', async () => {
     await worker.initialize();
     const prompts = stubModel(worker);
@@ -317,10 +295,13 @@ describe('WorkerInstance', () => {
 
   it('reads a burst of mail in one turn', async () => {
     await worker.initialize();
-    (worker as any).stopTurns();
+    await (worker as any).stopTurns();
     for (const id of ['m1', 'm2', 'm3', 'm4', 'm5']) {
       await messageBus.publish(message({ id, intent: 'inform' }));
     }
+    await vi.waitFor(async () =>
+      expect(await worker.getMessageQueue()).toHaveLength(5)
+    );
     const prompts = stubModel(worker);
     await (worker as any).startTurns();
     await worker.waitForQueue();
@@ -333,9 +314,12 @@ describe('WorkerInstance', () => {
 
   it('queues mail it did not mark handled again', async () => {
     await worker.initialize();
-    (worker as any).stopTurns();
+    await (worker as any).stopTurns();
     await messageBus.publish(message({ id: 'keep', intent: 'inform' }));
     await messageBus.publish(message({ id: 'skip', intent: 'inform' }));
+    await vi.waitFor(async () =>
+      expect(await worker.getMessageQueue()).toHaveLength(2)
+    );
     stubModel(worker, async () => {
       await (worker as any).createMarkHandledTool().execute({
         messageIds: ['keep'],
@@ -344,7 +328,6 @@ describe('WorkerInstance', () => {
     });
     await (worker as any).startTurns();
     await worker.waitForQueue();
-
     expect(await statusOf('keep')).toBe('completed');
     const skipped = await office.messages.get('skip');
     expect(skipped).toMatchObject({
