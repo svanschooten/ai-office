@@ -875,7 +875,7 @@ CRITICAL COMMUNICATION GUIDELINES:
    */
   async terminate(): Promise<void> {
     this.terminated = true;
-    this.stopTurns();
+    void this.stopTurns();
     await this.setState('terminate');
     this.record({
       type: 'worker.terminated',
