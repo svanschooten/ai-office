@@ -77,6 +77,23 @@ const WebConfigSchema = z.object({
   timeout_ms: z.number().int().positive().optional().default(30_000),
 });
 
+// Worker turns (see src/runtime/turn-runner.ts)
+export const TurnsConfigSchema = z.object({
+  /** How long a turn holds its messages before they go back to the queue. */
+  lease_seconds: z.number().int().positive().optional().default(120),
+  /** A message that failed this often is dead, with a notice in the inbox. */
+  max_attempts: z.number().int().positive().optional().default(5),
+  /** Most mail messages in one turn. */
+  mail_batch: z.number().int().positive().optional().default(10),
+  /** Rough token budget for the mail in one turn. */
+  mail_tokens: z.number().int().positive().optional().default(4000),
+  /** Priority points a waiting message gains per minute. */
+  aging_per_minute: z.number().min(0).optional().default(1),
+  /** First retry delay; doubles per attempt up to backoff_max_ms. */
+  backoff_base_ms: z.number().int().positive().optional().default(5_000),
+  backoff_max_ms: z.number().int().positive().optional().default(300_000),
+});
+
 // HTTP API server (see src/api/http-server.ts)
 export const ServerConfigSchema = z.object({
   /** Interface to bind. Loopback by default; anything else is unauthenticated exposure. */
@@ -280,6 +297,7 @@ export const GlobalConfigSchema = z.object({
   execution: ExecutionConfigSchema.prefault({}),
   web: WebConfigSchema.prefault({}),
   server: ServerConfigSchema.prefault({}),
+  turns: TurnsConfigSchema.prefault({}),
   /** Folders a project's rootDirectory must be in. Default: the home folder. */
   workspace_roots: z.array(z.string().min(1)).min(1).optional(),
   features: z
