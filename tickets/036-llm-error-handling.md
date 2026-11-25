@@ -16,9 +16,9 @@ One classified error-handling policy for every model call.
 
 ## Tasks
 
-- [ ] Classify errors into `rate_limited` (follow `Retry-After` and feed the limiter), `transient` (5xx, network, timeout: exponential backoff with jitter), `invalid_output` (re-prompt with the validation error, at most twice) and `fatal` (auth, model not found, context too long: no retry, fail the turn with a clear message).
-- [ ] Put this in one `callModel()` wrapper used by the turn runner and the CEO/PM analysis. Remove the copies.
-- [ ] Fatal backend errors pause the affected workers and post one inbox notice per backend, not one per worker.
+- [x] Classify errors into `rate_limited` (follow `Retry-After` and feed the limiter), `transient` (5xx, network, timeout: exponential backoff with jitter), `invalid_output` (re-prompt with the validation error, at most twice) and `fatal` (auth, model not found, context too long: no retry, fail the turn with a clear message).
+- [x] Put this in one `callModel()` wrapper used by the turn runner and the CEO/PM analysis. Remove the copies.
+- [x] Fatal backend errors pause the affected workers and post one inbox notice per backend, not one per worker.
 
 ## Acceptance criteria
 

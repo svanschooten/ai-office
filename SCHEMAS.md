@@ -656,6 +656,12 @@ turns:
 scheduler:
   max_parallel_turns: 8
 
+# Failed model calls: rate limits and server or network errors are retried
+model_calls:
+  max_retries: 3
+  backoff_base_ms: 1000   # doubled per retry (with jitter); Retry-After wins
+  backoff_max_ms: 30000
+
 # Prompt context: per-thread history, the last limits.max_context_messages
 # messages plus a rolling summary of the rest
 context:

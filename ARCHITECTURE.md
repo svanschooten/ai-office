@@ -544,6 +544,24 @@ each step of an agent loop waits for the rate limits as its own request. A
 worker with work but no slot is
 `waiting` with reason `capacity`.
 
+## Model Call Errors
+
+Every model call goes through `BaseAgent.callModel`, which runs
+`runtime/model-call.ts`. Errors are classified (`runtime/model-errors.ts`):
+
+| Kind | Examples | Handling |
+|------|----------|----------|
+| `rate_limited` | 429 | Retried after `Retry-After` (kept by the limiter) or backoff |
+| `transient` | 5xx, network, timeout | Retried with exponential backoff and jitter |
+| `invalid_output` | structured answer fails validation | Asked again with the problem, at most twice |
+| `fatal` | auth, quota, model not found, context too long | No retry |
+
+A call is not repeated once a tool ran in it; the turn runner retries the
+messages instead. A fatal backend error (auth, quota, model) marks the backend
+in `BackendFaults`: its agents are paused, their messages stay queued without
+losing an attempt, and the user gets one notice. Mastra's own retry processor
+is switched off.
+
 ## Module Structure
 
 The source is split into layers. A layer only imports from the layers listed
