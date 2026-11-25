@@ -269,6 +269,31 @@
       "required": ["max_parallel_turns"],
       "additionalProperties": false
     },
+    "model_calls": {
+      "type": "object",
+      "properties": {
+        "max_retries": {
+          "default": 3,
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "backoff_base_ms": {
+          "default": 1000,
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "backoff_max_ms": {
+          "default": 30000,
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": ["max_retries", "backoff_base_ms", "backoff_max_ms"],
+      "additionalProperties": false
+    },
     "context": {
       "type": "object",
       "properties": {
@@ -370,6 +395,7 @@
     "server",
     "turns",
     "scheduler",
+    "model_calls",
     "context"
   ],
   "additionalProperties": false

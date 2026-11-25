@@ -18,7 +18,7 @@ import type { ExecutionService } from '../../runtime/execution/service';
 import { AgentMessage, WorkerStatus } from '../../core/types';
 import { MessageBus, Address, Message } from '../../core/message-bus';
 import type { StoredMessage } from '../../core/message';
-import { BaseAgent, EventScope } from '../base-agent';
+import { BaseAgent, EventScope, NO_PROVIDER_RETRIES } from '../base-agent';
 import {
   AskedQuestion,
   Turn,
@@ -125,6 +125,8 @@ export class WorkerInstance extends BaseAgent {
   private context: ConversationContext | null = null;
   private currentTurn: TurnState | null = null;
   private summarizer: Agent | null = null;
+  /** How many tools have run, to tell whether a model call had effects. */
+  private toolRuns = 0;
   private onTerminated: WorkerDeps['onTerminated'];
   private mayRetire: WorkerDeps['mayRetire'];
 
@@ -242,6 +244,7 @@ export class WorkerInstance extends BaseAgent {
             if (!originalExecute) {
               throw new Error(`Tool ${toolId} has no execute function`);
             }
+            this.toolRuns++;
             const result = await originalExecute(args, context);
             Logger.debug(
               `Worker ${this.config.name} tool ${toolId} completed successfully`
@@ -354,6 +357,9 @@ CRITICAL COMMUNICATION GUIDELINES:
       await this.setState('finish');
       await this.db.updateState(this.config.id, { waitReason: null });
     }
+
+    // A restart tries its backend again
+    await this.resumeFromBackendPause();
 
     this.context = new ConversationContext(this.db.conversations, {
       maxMessages: this.position.limits?.max_context_messages ?? 50,
@@ -534,6 +540,29 @@ CRITICAL COMMUNICATION GUIDELINES:
     if (state?.waitReason === 'capacity') await this.rest();
   }
 
+  /** Paused while its backend can't be used. */
+  override async setBackendFault(faulted: boolean): Promise<void> {
+    if (this.terminated) return;
+    const state = await this.db.getState(this.config.id);
+    if (faulted) {
+      // Someone else's pause is not this one to undo
+      if (state?.status === 'paused') return;
+      await this.setState('pause');
+      await this.db.updateState(this.config.id, { waitReason: 'backend' });
+      return;
+    }
+    await super.setBackendFault(false);
+    this.summarizer = null;
+    await this.resumeFromBackendPause();
+  }
+
+  private async resumeFromBackendPause(): Promise<void> {
+    const state = await this.db.getState(this.config.id);
+    if (state?.status !== 'paused' || state.waitReason !== 'backend') return;
+    await this.setState('resume');
+    await this.rest();
+  }
+
   /** Terminate a worker that has had nothing to do for too long. */
   async retire(): Promise<void> {
     if (this.terminated || (await this.db.status()) !== 'idle') return;
@@ -606,36 +635,20 @@ CRITICAL COMMUNICATION GUIDELINES:
     return best;
   }
 
-  /** One model call, retried on errors that look transient. */
-  private async generate(messages: any[], maxSteps: number) {
-    let retries = 3;
-    let lastError: unknown;
-    while (retries > 0) {
-      try {
-        return await this.callModel(() =>
-          this.mastraAgent!.generate(messages, {
-            maxSteps,
-            prepareStep: this.beforeStep,
-          })
-        );
-      } catch (error) {
-        lastError = error;
-        const isRetryable =
-          error instanceof Error &&
-          (error.message.includes('500') ||
-            error.message.includes('Internal Server Error') ||
-            error.message.includes('rate limit') ||
-            error.message.includes('timeout'));
-        if (!isRetryable) throw error;
-        retries--;
-        Logger.warn(
-          `Worker ${this.config.name} encountered retryable error, retrying... (${retries} left)`,
-          { error: error.message }
-        );
-        await new Promise(resolve => setTimeout(resolve, 2000 * (3 - retries)));
-      }
-    }
-    throw lastError ?? new Error('Failed to generate response after retries');
+  /**
+   * The turn's model call. It is not made again once a tool ran: the turn is
+   * retried instead, which tells the model to check what was done.
+   */
+  private generate(messages: any[], maxSteps: number) {
+    const toolRuns = this.toolRuns;
+    return this.callModel(
+      () =>
+        this.mastraAgent!.generate(messages, {
+          maxSteps,
+          prepareStep: this.beforeStep,
+        }),
+      { mayRetry: () => this.toolRuns === toolRuns }
+    );
   }
 
   /**
@@ -682,6 +695,7 @@ CRITICAL COMMUNICATION GUIDELINES:
     const backend = this.contextSettings.summaryBackend ?? this.config.backend;
     const model = this.contextSettings.summaryModel ?? this.config.model;
     this.summarizer ??= new Agent({
+      ...NO_PROVIDER_RETRIES,
       id: `${this.config.id}-summarizer`,
       name: `${this.config.name} (summaries)`,
       instructions: 'You summarise work conversations concisely.',

@@ -62,6 +62,14 @@ export interface EventDataMap {
     error?: string | undefined;
   };
 
+  'backend.unavailable': {
+    backend: string;
+    model?: string | undefined;
+    reason: string;
+    error: string;
+  };
+  'backend.resumed': { backend: string };
+
   'budget.exceeded': { scope: string; limit: number; used: number };
   'budget.warning': { scope: string; limit: number; used: number };
   'position.updated': { positionId: string };
@@ -115,6 +123,8 @@ export const EVENT_TYPES = [
   'turn.finished',
   'llm.call',
   'tool.call',
+  'backend.unavailable',
+  'backend.resumed',
   'budget.exceeded',
   'budget.warning',
   'position.updated',

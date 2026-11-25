@@ -1,0 +1,165 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { WorkerInstance } from '../../../src/agents/worker/instance';
+import { DefaultMessageBus } from '../../../src/core/message-bus';
+import { OfficeDatabase } from '../../../src/store/office-database';
+import { WorkerStore } from '../../../src/store/worker-store';
+import { Scheduler } from '../../../src/runtime/scheduler';
+import { BackendFaults } from '../../../src/runtime/backend-faults';
+import { reportBackendFault } from '../../../src/runtime/backend-notices';
+import { NO_EVENTS } from '../../../src/core/events';
+import { workerDeps } from '../../helpers/office';
+import { FakeBackend, fakeBackend } from '../../helpers/fake-backend';
+
+describe('workers and a failing backend', () => {
+  let office: OfficeDatabase;
+  let scheduler: Scheduler;
+  let bus: DefaultMessageBus;
+  let backend: FakeBackend;
+  const workers: WorkerInstance[] = [];
+
+  beforeEach(async () => {
+    office = new OfficeDatabase(':memory:');
+    await office.initializeSchema();
+    bus = new DefaultMessageBus();
+    backend = await fakeBackend();
+    scheduler = new Scheduler({
+      faults: new BackendFaults(fault =>
+        reportBackendFault(office.messages, NO_EVENTS, fault)
+      ),
+      retry: { backoffBaseMs: 5, backoffMaxMs: 10 },
+    });
+  });
+
+  afterEach(async () => {
+    for (const w of workers.splice(0)) await w.terminate();
+    scheduler.close();
+    await office.close();
+    await backend.close();
+  });
+
+  const hire = async (id: string) => {
+    const worker = new WorkerInstance(
+      {
+        id,
+        name: id,
+        position: 'coder',
+        root_directory: '.',
+        backend: 'fake',
+        model: 'm1',
+      } as any,
+      { id: 'coder', system_prompt: 'You are a coder.', tools: {} } as any,
+      new WorkerStore(office, id),
+      workerDeps(bus, { scheduler, models: backend.models })
+    );
+    await worker.initialize();
+    workers.push(worker);
+    return worker;
+  };
+
+  const send = (to: string, id: string) =>
+    bus.publish({
+      id,
+      from: 'ceo',
+      to: `worker:${to}`,
+      intent: 'delegate',
+      subject: id,
+      markdown: id,
+      createdAt: new Date().toISOString(),
+    });
+
+  const message = (id: string) => office.messages.get(id);
+
+  const completed = (id: string, timeout = 3000) =>
+    vi.waitFor(
+      async () => expect((await message(id))?.status).toBe('completed'),
+      { timeout }
+    );
+
+  it('waits as Retry-After says, and tells the limiter', async () => {
+    backend.reply = () =>
+      backend.requests.length === 1
+        ? { status: 429, headers: { 'retry-after': '2' } }
+        : { text: 'done' };
+    await hire('alice');
+    const limiter = scheduler.backends.for('fake');
+    await send('alice', 't1');
+
+    await vi.waitFor(() =>
+      expect(limiter.readyAt()).toBeGreaterThan(Date.now() + 1000)
+    );
+    await completed('t1', 6000);
+
+    const [first, second] = backend.requests;
+    expect(backend.requests).toHaveLength(2);
+    expect(second!.at - first!.at).toBeGreaterThanOrEqual(2000);
+    expect((await message('t1'))?.attempts).toBe(0);
+  }, 10_000);
+
+  it('retries a server error without failing the message', async () => {
+    backend.reply = () =>
+      backend.requests.length < 3 ? { status: 500 } : { text: 'done' };
+    await hire('alice');
+    await send('alice', 't1');
+    await completed('t1');
+    expect(backend.requests).toHaveLength(3);
+    expect((await message('t1'))?.attempts).toBe(0);
+  });
+
+  it('pauses everyone on a bad API key, with one notice', async () => {
+    backend.reply = () => ({ status: 401, error: 'Incorrect API key' });
+    await hire('alice');
+    await hire('bob');
+    await send('alice', 't1');
+    await send('bob', 't2');
+
+    for (const id of ['alice', 'bob']) {
+      await vi.waitFor(async () =>
+        expect(await office.workers.get(id)).toMatchObject({
+          status: 'paused',
+          waitReason: 'backend',
+        })
+      );
+    }
+    await new Promise(resolve => setTimeout(resolve, 100));
+    // At most the calls already under way: no retries
+    expect(backend.requests.length).toBeLessThanOrEqual(2);
+    const inbox = await office.getInbox();
+    expect(inbox).toHaveLength(1);
+    expect(inbox[0]!.subject).toBe("Backend fake can't be used");
+    expect(inbox[0]!.markdown).toContain('ai-office backend resume fake');
+    for (const id of ['t1', 't2']) {
+      expect(await message(id)).toMatchObject({
+        status: 'pending',
+        attempts: 0,
+      });
+    }
+
+    // Fixed: everyone carries on
+    backend.reply = () => ({ text: 'done' });
+    expect(scheduler.resumeBackend('fake')).toBe(true);
+    await completed('t1');
+    await completed('t2');
+    await vi.waitFor(async () =>
+      expect(await office.workers.get('alice')).toMatchObject({
+        status: 'idle',
+        waitReason: null,
+      })
+    );
+  });
+
+  it('gives up at once on a prompt that is too long', async () => {
+    backend.reply = () => ({
+      status: 400,
+      code: 'context_length_exceeded',
+      error: 'maximum context length is 10 tokens',
+    });
+    const alice = await hire('alice');
+    await send('alice', 't1');
+    await vi.waitFor(async () =>
+      expect((await message('t1'))?.status).toBe('dead')
+    );
+    expect(backend.requests).toHaveLength(1);
+    expect((await message('t1'))?.lastError).toContain('too long');
+    await vi.waitFor(async () => expect(await alice.getStatus()).toBe('idle'));
+  });
+});

@@ -11,6 +11,7 @@ import { EventSink, NO_EVENTS } from '../core/events';
 import { newId } from '../core/ids';
 import { Logger } from '../core/logger';
 import { emitSafely } from './event-bus';
+import { BackendUnavailableError, ModelCallError } from './model-errors';
 import {
   effectivePriority,
   selectTurnInput,
@@ -59,12 +60,22 @@ export class UnhandledMessageError extends Error {
   }
 }
 
+/** Whether trying a message again after `error` is pointless. */
+export function isPermanent(error: unknown): boolean {
+  return (
+    error instanceof UnhandledMessageError ||
+    (error instanceof ModelCallError && error.failure.kind === 'fatal')
+  );
+}
+
 /** A message of a turn that failed while the rest of the turn went on. */
 export interface FailedInput {
   id: string;
   error: string;
   /** Retrying won't help: `dead` at once. */
   permanent?: boolean | undefined;
+  /** Not the message's fault: queued again without counting an attempt. */
+  postponed?: boolean | undefined;
 }
 
 export interface TurnResult {
@@ -278,14 +289,20 @@ export class TurnRunner {
       result = await agent.runTurn(turn);
     } catch (error) {
       clearInterval(renewal);
-      await this.failTurn(
-        agent,
-        turn,
-        message(error),
-        error instanceof UnhandledMessageError
-          ? (error.messageId ?? 'all')
-          : undefined
-      );
+      if (error instanceof BackendUnavailableError) {
+        await this.postponeTurn(agent, turn);
+      } else {
+        await this.failTurn(
+          agent,
+          turn,
+          message(error),
+          !isPermanent(error)
+            ? undefined
+            : error instanceof UnhandledMessageError
+              ? (error.messageId ?? 'all')
+              : 'all'
+        );
+      }
       await this.after(agent, turn);
       this.emit({
         type: 'turn.finished',
@@ -475,6 +492,10 @@ export class TurnRunner {
       );
       const failed: FailedMessage[] = [];
       for (const input of failedInput.values()) {
+        if (input.postponed === true) {
+          await leases.release(turn.id, [input.id]);
+          continue;
+        }
         failed.push(
           ...(await leases.fail(
             turn.id,
@@ -593,6 +614,23 @@ export class TurnRunner {
       Logger.error(`${agent.label}: could not record failed turn`, {
         turnId: turn.id,
         error: message(storeError),
+      });
+    }
+  }
+
+  /** The backend can't be used: the input waits, with no attempt spent. */
+  private async postponeTurn(agent: TurnAgent, turn: Turn): Promise<void> {
+    const ids = [
+      ...(turn.task ? [turn.task.id] : []),
+      ...turn.mail.map(m => m.id),
+    ];
+    try {
+      await new MessageLeases(this.deps.database).release(turn.id, ids);
+    } catch (error) {
+      // The lease runs out and the messages come back
+      Logger.error(`${agent.label}: could not put a turn aside`, {
+        turnId: turn.id,
+        error: message(error),
       });
     }
   }

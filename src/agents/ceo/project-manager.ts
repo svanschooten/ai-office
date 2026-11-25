@@ -15,6 +15,8 @@ import { renderTemplate } from '../../core/template-renderer';
 import type { PositionCatalog } from '../../config/positions';
 import { Agent } from '@mastra/core/agent';
 import { EventSink, NO_EVENTS } from '../../core/events';
+import { BackendUnavailableError } from '../../runtime/model-errors';
+import { InvalidOutputError } from '../../runtime/model-call';
 
 const DEFAULT_PLAN = '*Plan will be generated after team approval.*';
 const DEFAULT_WORKER_QUESTIONS =
@@ -77,7 +79,10 @@ Please answer these questions to clarify the project:
     private positions: PositionCatalog,
     private getMastraAgent: () => Agent | null,
     private getBackendType: () => string | null,
-    private callModel: <T>(call: () => Promise<T>) => Promise<T>,
+    private callModel: <T>(
+      call: (feedback: string | undefined) => Promise<T>,
+      options?: { validate?: (result: T) => string | undefined }
+    ) => Promise<T>,
     private events: EventSink = NO_EVENTS
   ) {}
 
@@ -123,7 +128,10 @@ Please answer these questions to clarify the project:
         `CEO has proposed a team for project ${projectId}. Please approve team ${teamId}.`
       );
     } catch (error) {
-      await this.failProject(project);
+      // An unusable backend puts the analysis aside; it runs again later
+      if (!(error instanceof BackendUnavailableError)) {
+        await this.failProject(project);
+      }
       throw error;
     }
   }
@@ -177,70 +185,55 @@ ${content}
 
       Logger.info(`Project ${projectId} re-evaluation complete`);
     } catch (error) {
-      await this.failProject(project);
+      // An unusable backend puts the analysis aside; it runs again later
+      if (!(error instanceof BackendUnavailableError)) {
+        await this.failProject(project);
+      }
       throw error;
     }
   }
 
-  public async generateAnalysis(
-    prompt: string,
-    maxRetries: number = 3
-  ): Promise<ProjectAnalysis> {
+  public async generateAnalysis(prompt: string): Promise<ProjectAnalysis> {
     const mastraAgent = this.getMastraAgent();
     if (!mastraAgent) {
       throw new AIOfficeError('Mastra agent not initialized');
     }
 
-    let currentPrompt = prompt;
-    let attempts = 0;
-
     const positionsInfo = this.getAvailablePositionsInfo();
     const systemInstruction = `Available positions you can use for the team:\n${positionsInfo}\n\nPlease ensure the "position_id" in "team_composition" matches one of the available position IDs.`;
 
-    while (attempts < maxRetries) {
-      attempts++;
-      try {
-        const result = await this.callModel(() =>
-          mastraAgent.generate(`${systemInstruction}\n\n${currentPrompt}`, {
-            structuredOutput: {
-              schema: ProjectAnalysisSchema,
-              jsonPromptInjection:
-                this.getBackendType() === 'ollama' ||
-                this.getBackendType() === 'openai-compatible',
-            },
-          })
-        );
-
-        const analysis = result.object as ProjectAnalysis;
-        const validation = this.validateTeamComposition(analysis);
-
-        if (validation.valid) {
-          return analysis;
+    try {
+      const result = await this.callModel(
+        feedback => {
+          const retry =
+            feedback === undefined
+              ? ''
+              : `\n\nYour previous proposal was invalid. Feedback: ${feedback}. Please try again.`;
+          return mastraAgent.generate(
+            `${systemInstruction}\n\n${prompt}${retry}`,
+            {
+              structuredOutput: {
+                schema: ProjectAnalysisSchema,
+                jsonPromptInjection:
+                  this.getBackendType() === 'ollama' ||
+                  this.getBackendType() === 'openai-compatible',
+              },
+            }
+          );
+        },
+        {
+          validate: answer =>
+            this.validateTeamComposition(answer.object as ProjectAnalysis)
+              .feedback,
         }
-
-        Logger.warn(
-          `Invalid team composition proposed (attempt ${attempts}):`,
-          {
-            feedback: validation.feedback,
-          }
-        );
-
-        currentPrompt = `${prompt}\n\nYour previous proposal was invalid. Feedback: ${validation.feedback}. Please try again.`;
-      } catch (error) {
-        if (attempts >= maxRetries) {
-          throw error;
-        }
-        Logger.warn(`Error generating analysis (attempt ${attempts}):`, {
-          error: error instanceof Error ? error.message : String(error),
-          details: (error as any).details,
-          cause: (error as any).cause,
-        });
-      }
+      );
+      return result.object as ProjectAnalysis;
+    } catch (error) {
+      if (!(error instanceof InvalidOutputError)) throw error;
+      throw new AIOfficeError(
+        `Failed to generate a valid project analysis after multiple attempts: ${error.failure.message}`
+      );
     }
-
-    throw new AIOfficeError(
-      'Failed to generate a valid project analysis after multiple attempts'
-    );
   }
 
   private validateTeamComposition(analysis: ProjectAnalysis): {

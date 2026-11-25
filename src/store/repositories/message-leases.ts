@@ -141,6 +141,20 @@ export class MessageLeases {
     return deferred;
   }
 
+  /** Put these messages back in the queue as they were. */
+  async release(leaseId: string, ids: readonly string[]): Promise<number> {
+    if (ids.length === 0) return 0;
+    const result = await this.db.execute({
+      sql: `UPDATE messages
+            SET status = 'pending', lease_id = NULL, lease_until = NULL,
+                updated_at = ?
+            WHERE lease_id = ? AND status IN (${HELD})
+              AND id IN (${ids.map(() => '?').join(', ')})`,
+      args: [new Date().toISOString(), leaseId, ...ids],
+    });
+    return result.rowsAffected;
+  }
+
   /**
    * An attempt at these messages failed: count it, and queue each again at
    * `availableAt(attempts)`, or make it `dead` once it has had `maxAttempts`.

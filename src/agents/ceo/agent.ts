@@ -38,12 +38,14 @@ import {
 import { BaseAgent } from '../base-agent';
 import type { StoredMessage } from '../../core/message';
 import { Scheduler, SchedulerSnapshot } from '../../runtime/scheduler';
+import { BackendUnavailableError } from '../../runtime/model-errors';
 import {
   FailedInput,
   Turn,
   TurnResult,
   TurnRunner,
   UnhandledMessageError,
+  isPermanent,
   turnOptions,
 } from '../../runtime/turn-runner';
 import { toAgentMessage } from '../../store/repositories/agent-queue';
@@ -172,7 +174,7 @@ export class CEOWorker
       deps.positions,
       () => this.mastraAgent,
       () => this.backendType,
-      call => this.callModel(call),
+      (call, options) => this.callModel(call, options),
       deps.events
     );
     this.nameAllocator = new NameAllocator(deps.namesFile);
@@ -291,7 +293,7 @@ export class CEOWorker
   async runTurn(turn: Turn): Promise<TurnResult> {
     const failed: FailedInput[] = [];
     const inputs = [...(turn.task ? [turn.task] : []), ...turn.mail];
-    for (const input of inputs) {
+    for (const [index, input] of inputs.entries()) {
       try {
         await this.handleMessage(toAgentMessage(input));
       } catch (error) {
@@ -299,10 +301,18 @@ export class CEOWorker
           messageId: input.id,
           error: error instanceof Error ? error.message : String(error),
         });
+        const reason = error instanceof Error ? error.message : String(error);
+        if (error instanceof BackendUnavailableError) {
+          // Nothing after this would get further
+          for (const { id } of inputs.slice(index)) {
+            failed.push({ id, error: reason, postponed: true });
+          }
+          break;
+        }
         failed.push({
           id: input.id,
-          error: error instanceof Error ? error.message : String(error),
-          permanent: error instanceof UnhandledMessageError,
+          error: reason,
+          permanent: isPermanent(error),
         });
       }
     }

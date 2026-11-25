@@ -13,6 +13,8 @@ import { Logger } from './core/logger';
 import { Office } from './agents/office';
 import { Scheduler } from './runtime/scheduler';
 import { BackendLimiters } from './runtime/backend-limiter';
+import { BackendFaults } from './runtime/backend-faults';
+import { reportBackendFault } from './runtime/backend-notices';
 import { CEOWorker } from './agents/ceo/agent';
 import type { ExecutionService } from './runtime/execution/service';
 import { HttpServer } from './api/http-server';
@@ -82,6 +84,14 @@ export function createOffice(
   const scheduler = new Scheduler({
     maxParallelTurns: global.scheduler.max_parallel_turns,
     limiters: new BackendLimiters(id => backends.limits(id)),
+    faults: new BackendFaults(fault =>
+      reportBackendFault(database.messages, events, fault)
+    ),
+    retry: {
+      maxRetries: global.model_calls.max_retries,
+      backoffBaseMs: global.model_calls.backoff_base_ms,
+      backoffMaxMs: global.model_calls.backoff_max_ms,
+    },
     admission: projectId => office.admission(projectId),
     idleTimeoutMs:
       features?.auto_terminate_idle_workers === true
@@ -147,6 +157,7 @@ export function createOffice(
       ceo,
       backends: config.backends,
       backendService: backends,
+      scheduler,
       events,
     },
     {

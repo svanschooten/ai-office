@@ -102,6 +102,15 @@ const SchedulerConfigSchema = z.object({
   max_parallel_turns: z.number().int().positive().optional().default(8),
 });
 
+// Retrying model calls (see src/runtime/model-call.ts)
+const ModelCallsConfigSchema = z.object({
+  /** Retries of a call that failed transiently or was rate limited. */
+  max_retries: z.number().int().min(0).optional().default(3),
+  /** First retry delay; doubles per retry up to backoff_max_ms. */
+  backoff_base_ms: z.number().int().positive().optional().default(1_000),
+  backoff_max_ms: z.number().int().positive().optional().default(30_000),
+});
+
 // Prompt context (see src/runtime/conversation-context.ts)
 const ContextConfigSchema = z.object({
   /** A cheaper backend and model for summarising old conversation. */
@@ -318,6 +327,7 @@ export const GlobalConfigSchema = z.object({
   server: ServerConfigSchema.prefault({}),
   turns: TurnsConfigSchema.prefault({}),
   scheduler: SchedulerConfigSchema.prefault({}),
+  model_calls: ModelCallsConfigSchema.prefault({}),
   context: ContextConfigSchema.prefault({}),
   /** Folders a project's rootDirectory must be in. Default: the home folder. */
   workspace_roots: z.array(z.string().min(1)).min(1).optional(),

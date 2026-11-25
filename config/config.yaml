@@ -19,6 +19,12 @@ logging:
   format: "text"
   retention_days: 30
 
+# Failed model calls: rate limits and server or network errors are retried
+model_calls:
+  max_retries: 3
+  backoff_base_ms: 1000   # doubled per retry (with jitter); Retry-After wins
+  backoff_max_ms: 30000
+
 # Scheduling: which agent runs a turn next. Per-backend limits
 # (max_concurrent, rpm, tpm) go in backends.yaml
 scheduler:
