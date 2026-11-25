@@ -24,7 +24,12 @@ export type WorkerTool = ReturnType<typeof createTool>;
 
 /** Tools that need the running worker (messaging); built by the worker. */
 export type WorkerBoundToolId =
-  'ask_worker' | 'notify_worker' | 'respond' | 'submit_plan' | 'ask_user';
+  | 'ask_worker'
+  | 'notify_worker'
+  | 'respond'
+  | 'mark_handled'
+  | 'submit_plan'
+  | 'ask_user';
 
 /** The sandbox that execution tools run in. */
 export type ExecutionContext = Pick<
@@ -100,6 +105,7 @@ export const TOOL_FACTORIES: Record<ToolId, ToolFactory> = {
   submit_plan: ctx => ctx.workerTools.submit_plan(),
   notify_worker: ctx => ctx.workerTools.notify_worker(),
   respond: ctx => ctx.workerTools.respond(),
+  mark_handled: ctx => ctx.workerTools.mark_handled(),
 };
 
 export {

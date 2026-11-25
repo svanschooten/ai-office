@@ -100,3 +100,26 @@ export function selectTurnInput(
   mail.sort((a, b) => a.seq - b.seq);
   return { task, mail };
 }
+
+/**
+ * The mail of a turn as one markdown digest for the model, oldest first.
+ */
+export function mailDigest(mail: readonly StoredMessage[]): string {
+  const entries = mail.map(m =>
+    [
+      `### ${m.subject || '(no subject)'}`,
+      `- ID: ${m.id}`,
+      `- From: ${m.from}`,
+      `- Intent: ${m.intent}${m.replyTo ? ` (reply to ${m.replyTo})` : ''}`,
+      '',
+      m.markdown.trim() || '(empty)',
+    ].join('\n')
+  );
+  return [
+    `## Inbox: ${mail.length} new message${mail.length === 1 ? '' : 's'}`,
+    '',
+    entries.join('\n\n---\n\n'),
+    '',
+    'Use `respond` to answer a message by its ID. Call `mark_handled` with the IDs of the messages you have dealt with; if you mark some but not others, the others come back in a later turn.',
+  ].join('\n');
+}
