@@ -112,18 +112,31 @@ export function selectTurnInput(
 /**
  * The mail of a turn as one markdown digest for the model, oldest first.
  */
-export function mailDigest(mail: readonly StoredMessage[]): string {
-  const entries = mail.map(m =>
-    [
+export function mailDigest(
+  mail: readonly StoredMessage[],
+  questions: Readonly<Record<string, StoredMessage>> = {}
+): string {
+  const entries = mail.map(m => {
+    const question = m.replyTo === undefined ? undefined : questions[m.replyTo];
+    return [
       `### ${m.subject || '(no subject)'}`,
       `- ID: ${m.id}`,
       `- From: ${m.from}`,
       `- Intent: ${m.intent}${m.replyTo ? ` (reply to ${m.replyTo})` : ''}`,
-      ...retryNote(m),
+      ...(question === undefined
+        ? []
+        : [
+            '',
+            `In reply to ${question.from === m.to ? 'your' : `${question.from}'s`} message:`,
+            ...question.markdown
+              .trim()
+              .split('\n')
+              .map(line => `> ${line}`),
+          ]),
       '',
       m.markdown.trim() || '(empty)',
-    ].join('\n')
-  );
+    ].join('\n');
+  });
   return [
     `## Inbox: ${mail.length} new message${mail.length === 1 ? '' : 's'}`,
     '',

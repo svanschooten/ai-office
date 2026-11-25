@@ -5,11 +5,13 @@ import type {
 } from '../core/lifecycle';
 import { LifecycleService } from './lifecycle-service';
 import type {
+  Address,
   InboxMessage,
   Message,
   MessageStatus,
-  StoredMessage,
 } from '../core/message';
+import { Wait, WaitRepository } from './repositories/waits';
+import { MessageLeases } from './repositories/message-leases';
 import type { Database } from './database';
 import type { OfficeDatabase } from './office-database';
 import { EventSink, NO_EVENTS } from '../core/events';
@@ -105,6 +107,16 @@ export class WorkerStore {
       message,
       status
     );
+  }
+
+  /** The replies this worker waits for. */
+  waits(): Promise<Wait[]> {
+    return new WaitRepository(this.store.db).list(`worker:${this.workerId}`);
+  }
+
+  /** How many open messages `address` has: how busy it is. */
+  async openCount(address: Address): Promise<number> {
+    return (await new MessageLeases(this.store.db).open(address)).length;
   }
 
   addToInbox(message: InboxMessage): Promise<void> {
