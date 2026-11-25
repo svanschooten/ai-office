@@ -84,6 +84,26 @@ export class ConversationRepository {
     return result.rows.map(toEntry);
   }
 
+  /**
+   * The model's latest entry in each of the `limit` threads it worked in
+   * most recently, other than `threadId`; newest first.
+   */
+  async latestElsewhere(
+    workerId: string,
+    threadId: string,
+    limit: number
+  ): Promise<ConversationEntry[]> {
+    const result = await this.db.execute({
+      sql: `SELECT c.* FROM conversations c
+            JOIN (SELECT thread_id, MAX(seq) AS seq FROM conversations
+                  WHERE worker_id = ? AND thread_id != ? AND role = 'assistant'
+                  GROUP BY thread_id) latest ON latest.seq = c.seq
+            ORDER BY c.seq DESC LIMIT ?`,
+      args: [workerId, threadId, limit],
+    });
+    return result.rows.map(toEntry);
+  }
+
   /** How many entries a thread has after `afterSeq`. */
   async countAfter(
     workerId: string,
