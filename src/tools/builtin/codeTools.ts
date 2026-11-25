@@ -25,8 +25,12 @@ export interface ExecutionToolOptions {
 }
 
 /** The parts of a run request that come from the tool options. */
-export function sandboxRequest(options: ExecutionToolOptions) {
+export function sandboxRequest(
+  options: ExecutionToolOptions,
+  signal?: AbortSignal
+) {
   return {
+    ...(signal === undefined ? {} : { signal }),
     workspace: options.workspace,
     timeoutMs: options.timeoutMs,
     ...(options.image === undefined ? {} : { image: options.image }),
@@ -68,13 +72,16 @@ export const createExecuteCodeTool = (
     description: `Run a script (${languages.join(', ')}) in an isolated sandbox. The project folder is the working directory (/workspace). Print results to stdout.`,
     inputSchema,
     outputSchema: RunOutputSchema,
-    execute: async ({ language, code }: z.infer<typeof inputSchema>) => {
+    execute: async (
+      { language, code }: z.infer<typeof inputSchema>,
+      context?: { abortSignal?: AbortSignal | undefined }
+    ) => {
       const { cmd, args } = LANGUAGES[language];
       return options.runner.run({
         cmd,
         args: [...args],
         stdin: code,
-        ...sandboxRequest(options),
+        ...sandboxRequest(options, context?.abortSignal),
       });
     },
   });

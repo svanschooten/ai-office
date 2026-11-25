@@ -153,6 +153,7 @@ export class ContainerRunner implements ExecutionRunner {
     try {
       args = this.buildArgs(request, name);
       await this.ensureImage(this.image(request));
+      request.signal?.throwIfAborted();
     } catch (error) {
       return failure(error);
     }
@@ -161,6 +162,7 @@ export class ContainerRunner implements ExecutionRunner {
       env: hostToolEnv(),
       stdin: request.stdin,
       timeoutMs: request.timeoutMs,
+      signal: request.signal,
       maxOutputBytes: this.config.max_output_bytes,
       onTimeout: () => this.remove(name),
     });

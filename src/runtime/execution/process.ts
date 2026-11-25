@@ -46,7 +46,9 @@ export interface SpawnBoundedOptions {
   timeoutMs: number;
   /** Limit for stdout and stderr combined. */
   maxOutputBytes: number;
-  /** Extra cleanup on timeout, e.g. killing a container by name. */
+  /** Aborting it kills the process. */
+  signal?: AbortSignal | undefined;
+  /** Extra cleanup when the process is killed, e.g. removing a container. */
   onTimeout?: () => Promise<void>;
 }
 
@@ -64,6 +66,7 @@ export function spawnBounded(
     const stdout = new BoundedOutput(half);
     const stderr = new BoundedOutput(half);
     let timedOut = false;
+    let aborted = false;
     let settled = false;
     let spawnError: string | undefined;
     let killTimer: NodeJS.Timeout | undefined;
@@ -81,9 +84,13 @@ export function spawnBounded(
       settled = true;
       clearTimeout(timer);
       clearTimeout(killTimer);
+      options.signal?.removeEventListener('abort', abort);
       let err = stderr.toString();
       if (timedOut) {
         err += `\nKilled after timeout of ${options.timeoutMs}ms`;
+      }
+      if (aborted) {
+        err += '\nKilled: interrupted';
       }
       if (spawnError !== undefined) {
         err += spawnError;
@@ -91,20 +98,27 @@ export function spawnBounded(
       resolve({
         stdout: stdout.toString(),
         stderr: err,
-        exitCode: timedOut ? null : exitCode,
+        exitCode: timedOut || aborted ? null : exitCode,
         truncated: stdout.truncated || stderr.truncated,
         timedOut,
       });
     };
 
-    const timer = setTimeout(() => {
-      timedOut = true;
+    const kill = () => {
       child.kill('SIGKILL');
       if (options.onTimeout) {
         options.onTimeout().catch(() => undefined);
       }
-      killTimer = setTimeout(() => finish(null), KILL_GRACE_MS);
+      killTimer ??= setTimeout(() => finish(null), KILL_GRACE_MS);
+    };
+    const timer = setTimeout(() => {
+      timedOut = true;
+      kill();
     }, options.timeoutMs);
+    const abort = () => {
+      aborted = true;
+      kill();
+    };
 
     child.stdout.on('data', (chunk: Buffer) => stdout.push(chunk));
     child.stderr.on('data', (chunk: Buffer) => stderr.push(chunk));
@@ -113,6 +127,8 @@ export function spawnBounded(
       finish(127);
     });
     child.on('close', code => finish(code));
+    if (options.signal?.aborted === true) abort();
+    else options.signal?.addEventListener('abort', abort, { once: true });
 
     // The child may exit before reading its input.
     child.stdin.on('error', () => undefined);

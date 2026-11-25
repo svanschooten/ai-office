@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import {
   spawnBounded,
   hostToolEnv,
@@ -142,5 +142,42 @@ describe('sandbox helpers', () => {
     expect(resolveWorkspace(dir)).toBe(dir);
     expect(() => resolveWorkspace('relative/dir')).toThrow(/absolute/);
     expect(() => resolveWorkspace(`${dir}/missing`)).toThrow();
+  });
+});
+
+describe('spawnBounded with a signal', () => {
+  it('kills the program when aborted', async () => {
+    const abort = new AbortController();
+    const cleanup = vi.fn().mockResolvedValue(undefined);
+    const running = spawnBounded(
+      process.execPath,
+      ['-e', 'setTimeout(() => {}, 60000)'],
+      {
+        env: {},
+        timeoutMs: 60_000,
+        maxOutputBytes: 1000,
+        signal: abort.signal,
+        onTimeout: cleanup,
+      }
+    );
+    abort.abort();
+    const result = await running;
+    expect(result).toMatchObject({ exitCode: null, timedOut: false });
+    expect(result.stderr).toContain('Killed: interrupted');
+    expect(cleanup).toHaveBeenCalledOnce();
+  });
+
+  it('kills at once when already aborted', async () => {
+    const result = await spawnBounded(
+      process.execPath,
+      ['-e', 'setTimeout(() => {}, 60000)'],
+      {
+        env: {},
+        timeoutMs: 60_000,
+        maxOutputBytes: 1000,
+        signal: AbortSignal.abort(),
+      }
+    );
+    expect(result.stderr).toContain('Killed: interrupted');
   });
 });

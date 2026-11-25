@@ -31,11 +31,10 @@ export const createExecuteCommandTool = (
     description: `Run a command in an isolated sandbox with the project folder as /workspace. Allowed commands: ${allowedCommands.join(', ')}`,
     inputSchema,
     outputSchema: RunOutputSchema,
-    execute: async ({
-      command,
-      args = [],
-      cwd,
-    }: z.infer<typeof inputSchema>) => {
+    execute: async (
+      { command, args = [], cwd }: z.infer<typeof inputSchema>,
+      context?: { abortSignal?: AbortSignal | undefined }
+    ) => {
       if (!allowedCommands.includes(command)) {
         return {
           stdout: '',
@@ -48,7 +47,7 @@ export const createExecuteCommandTool = (
       return options.runner.run({
         cmd: command,
         args,
-        ...sandboxRequest(options),
+        ...sandboxRequest(options, context?.abortSignal),
         ...(cwd === undefined ? {} : { cwd }),
       });
     },
