@@ -28,7 +28,7 @@ export function registerWorkerCommands(program: Command, client: DaemonClient) {
 }
 
 /** One line per worker, e.g. `Ada (coder)  waiting: capacity  worker-…`. */
-export function describeWorker(w: WorkerSummary): string {
+function describeWorker(w: WorkerSummary): string {
   const state =
     w.status === 'waiting' && typeof w.waitReason === 'string'
       ? `waiting: ${w.waitReason}`
