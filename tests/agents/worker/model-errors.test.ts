@@ -4,6 +4,7 @@ import { DefaultMessageBus } from '../../../src/core/message-bus';
 import { OfficeDatabase } from '../../../src/store/office-database';
 import { WorkerStore } from '../../../src/store/worker-store';
 import { Scheduler } from '../../../src/runtime/scheduler';
+import { Permit } from '../../../src/runtime/backend-limiter';
 import { BackendFaults } from '../../../src/runtime/backend-faults';
 import { reportBackendFault } from '../../../src/runtime/backend-notices';
 import { NO_EVENTS } from '../../../src/core/events';
@@ -134,6 +135,17 @@ describe('workers and a failing backend', () => {
       });
     }
 
+    // Resumed by hand while the backend is still broken: paused again
+    await new WorkerStore(office, 'alice').transition('resume');
+    scheduler.wake();
+    await vi.waitFor(async () =>
+      expect(await office.workers.get('alice')).toMatchObject({
+        status: 'paused',
+        waitReason: 'backend',
+      })
+    );
+    expect(await office.getInbox()).toHaveLength(1);
+
     // Fixed: everyone carries on
     backend.reply = () => ({ text: 'done' });
     expect(scheduler.resumeBackend('fake')).toBe(true);
@@ -147,7 +159,22 @@ describe('workers and a failing backend', () => {
     );
   });
 
-  it('gives up at once on a prompt that is too long', async () => {
+  it('tries a shorter prompt once when the prompt is too long', async () => {
+    backend.reply = () =>
+      backend.requests.length === 1
+        ? {
+            status: 400,
+            code: 'context_length_exceeded',
+            error: 'maximum context length is 10 tokens',
+          }
+        : { text: 'done' };
+    await hire('alice');
+    await send('alice', 't1');
+    await completed('t1');
+    expect(backend.requests).toHaveLength(2);
+  });
+
+  it('gives up on a prompt that stays too long', async () => {
     backend.reply = () => ({
       status: 400,
       code: 'context_length_exceeded',
@@ -158,8 +185,27 @@ describe('workers and a failing backend', () => {
     await vi.waitFor(async () =>
       expect((await message('t1'))?.status).toBe('dead')
     );
-    expect(backend.requests).toHaveLength(1);
+    // The normal prompt and one shorter one, no more
+    expect(backend.requests).toHaveLength(2);
     expect((await message('t1'))?.lastError).toContain('too long');
     await vi.waitFor(async () => expect(await alice.getStatus()).toBe('idle'));
+  });
+
+  it('holds every step of a real agent loop to the rate limits', async () => {
+    const steps = vi.spyOn(Permit.prototype, 'nextRequest');
+    // A tool call, then the answer: two requests in one model call
+    backend.reply = () =>
+      backend.requests.length === 1
+        ? {
+            text: '',
+            tool: { name: 'mark_handled', arguments: { messageIds: [] } },
+          }
+        : { text: 'done' };
+    await hire('alice');
+    await send('alice', 't1');
+    await completed('t1');
+    expect(backend.requests).toHaveLength(2);
+    expect(steps).toHaveBeenCalledTimes(1);
+    steps.mockRestore();
   });
 });

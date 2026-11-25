@@ -559,8 +559,11 @@ Every model call goes through `BaseAgent.callModel`, which runs
 A call is not repeated once a tool ran in it; the turn runner retries the
 messages instead. A fatal backend error (auth, quota, model) marks the backend
 in `BackendFaults`: its agents are paused, their messages stay queued without
-losing an attempt, and the user gets one notice. Mastra's own retry processor
-is switched off.
+losing an attempt, and the user gets one notice (not repeated after a
+restart, only after the backend was resumed and failed again). A worker whose
+prompt is too long tries once more with a shorter one (a quarter of the
+history, shorter entries) before the message fails. Mastra's own retry
+processor is switched off.
 
 ## Module Structure
 

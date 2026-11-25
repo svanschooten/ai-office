@@ -69,21 +69,35 @@ export class ConversationContext {
     private readonly options: ConversationContextOptions
   ) {}
 
-  /** The prompt for a turn in `threadId`, ending with `input`. */
+  /**
+   * The prompt for a turn in `threadId`, ending with `input`. A `compact`
+   * prompt, for a model that found the normal one too long, keeps a quarter
+   * of the history, cuts its entries shorter and leaves other threads out.
+   */
   async build(
     workerId: string,
     threadId: string,
-    input: string
+    input: string,
+    options: { compact?: boolean | undefined } = {}
   ): Promise<ContextMessage[]> {
+    const compact = options.compact === true;
     const summary = await this.conversations.summary(workerId, threadId);
-    const recent = await this.window(workerId, threadId, summary);
-    const others = await this.conversations.latestElsewhere(
-      workerId,
-      threadId,
-      OTHER_THREADS
-    );
+    let recent = await this.window(workerId, threadId, summary);
+    if (compact) {
+      recent = recent.slice(-Math.max(1, Math.floor(recent.length / 4)));
+    }
+    const others = compact
+      ? []
+      : await this.conversations.latestElsewhere(
+          workerId,
+          threadId,
+          OTHER_THREADS
+        );
+    const maxEntryChars = this.options.maxEntryChars ?? DEFAULT_MAX_ENTRY_CHARS;
     return buildContext(summary?.summary, recent, input, {
-      maxEntryChars: this.options.maxEntryChars ?? DEFAULT_MAX_ENTRY_CHARS,
+      maxEntryChars: compact
+        ? Math.max(500, Math.floor(maxEntryChars / 4))
+        : maxEntryChars,
       cacheHistory: this.options.cacheHistory ?? false,
       elsewhere: others.map(
         o => `- ${clip(o.content.trim(), OTHER_THREAD_CHARS)}`

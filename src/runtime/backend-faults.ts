@@ -10,10 +10,13 @@ export interface BackendFault {
   model?: string | undefined;
   failure: ModelFailure;
   since: string;
+  /** When the backend was last resumed in this process, if it was. */
+  resumedAt?: string | undefined;
 }
 
 export class BackendFaults {
   private readonly faults = new Map<string, BackendFault>();
+  private readonly resumed = new Map<string, string>();
 
   /** @param onFault Called when a new fault is found */
   constructor(
@@ -30,6 +33,7 @@ export class BackendFaults {
       model: only,
       failure,
       since: new Date().toISOString(),
+      resumedAt: this.resumed.get(backend),
     };
     this.faults.set(key(backend, only), fault);
     this.onFault(fault);
@@ -49,6 +53,7 @@ export class BackendFaults {
     for (const [id, fault] of this.faults) {
       if (fault.backend === backend) cleared = this.faults.delete(id);
     }
+    if (cleared) this.resumed.set(backend, new Date().toISOString());
     return cleared;
   }
 
