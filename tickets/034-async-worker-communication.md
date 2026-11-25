@@ -18,13 +18,13 @@ Workers communicate through the message store only. Asking a question ends the t
 
 ## Tasks
 
-- [ ] `ask` tool: send a `request`, record `waiting_on: <messageId>` (and the task it belongs to), and **end the turn**. The worker goes to `waiting` with the reason `reply`.
-- [ ] The reply (`reply_to`) wakes the asker. It arrives in the mail digest next to the original question.
-- [ ] Timeout: a scheduled `control` message ("no reply from Bob after 10 minutes") wakes the asker so it can decide what to do.
-- [ ] `notify` tool (inform, no reply expected) and `respond` tool (reply by message ID). Peers can still ask each other technical questions directly (ADR-016).
-- [ ] Address resolution from [023](023-unified-message-model-and-store.md). `ask` to a position chooses **one** worker (the least busy), not a broadcast.
-- [ ] Every message carries `project_id` and `thread_id`, set automatically by the runtime, not by the model.
-- [ ] The CEO and PM handle `request` intents explicitly. Unknown message types are logged and moved to `dead`, never dropped silently.
+- [x] `ask` tool: send a `request`, record `waiting_on: <messageId>` (and the task it belongs to), and **end the turn**. The worker goes to `waiting` with the reason `reply`.
+- [x] The reply (`reply_to`) wakes the asker. It arrives in the mail digest next to the original question.
+- [x] Timeout: a scheduled `control` message ("no reply from Bob after 10 minutes") wakes the asker so it can decide what to do.
+- [x] `notify` tool (inform, no reply expected) and `respond` tool (reply by message ID). Peers can still ask each other technical questions directly (ADR-016).
+- [x] Address resolution from [023](023-unified-message-model-and-store.md). `ask` to a position chooses **one** worker (the least busy), not a broadcast.
+- [x] Every message carries `project_id` and `thread_id`, set automatically by the runtime, not by the model.
+- [x] The CEO and PM handle `request` intents explicitly. Unknown message types are logged and moved to `dead`, never dropped silently.
 
 ## Acceptance criteria
 

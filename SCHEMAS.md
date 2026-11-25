@@ -649,6 +649,7 @@ turns:
   aging_per_minute: 1     # priority a waiting message gains per minute
   backoff_base_ms: 5000   # first retry delay, doubled per attempt (with jitter)
   backoff_max_ms: 300000
+  reply_timeout_seconds: 600  # a worker waiting on ask_worker is woken after this
 
 schema:
   type: object

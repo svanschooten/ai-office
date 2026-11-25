@@ -86,7 +86,7 @@ CRITICAL: You MUST use the manage_project_doc tool with action 'update_plan' to 
 Do not just talk about the plan; actually write it to project.md.
 
 You should:
-1. Discuss the technical approach with your peers ONLY if strictly necessary. Use the notify_worker tool for status updates and ask_worker ONLY when you need a blocking response. Your teammates will send you their input.
+1. Discuss the technical approach with your peers ONLY if strictly necessary. Use the notify_worker tool for status updates and ask_worker ONLY when you cannot go on without an answer (it ends your turn until the reply comes). Your teammates will send you their input.
 2. Use manage_project_doc tool with action 'update_plan' to update the 'Plan' section in project.md.
 3. If you have questions for the user:
    a. Check '## Worker Questions' in project.md using manage_project_doc(action='read') to see if the question was already asked.
@@ -101,7 +101,7 @@ const CONTRIBUTOR_TEMPLATE = `${TEAM_HEADER}
 
 You should:
 1. Draft your part of the plan: the steps, estimates and risks for your specialty.
-2. Send it to {{ownerName}} with the notify_worker tool (use '{{ownerId}}'). Use ask_worker ONLY when you need a blocking response.
+2. Send it to {{ownerName}} with the notify_worker tool (use '{{ownerId}}'). Use ask_worker ONLY when you cannot go on without an answer (it ends your turn until the reply comes).
 3. If you have questions for the user, use the ask_user tool. Ask each unique question only once.
 
 Keep the coordination phase short and send your input to {{ownerName}} as soon as you have a draft.`;
