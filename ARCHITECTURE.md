@@ -521,6 +521,25 @@ Orchestrator crashes mid-execution
 7. User decides, execution continues
 ```
 
+## Scheduling and Capacity
+
+One `Scheduler` (`runtime/scheduler.ts`) decides which agent runs a turn next;
+agents have no loops or timers of their own. It looks again when a message is
+sent, a turn finishes, a backend slot comes free or a project or worker changes
+state, and keeps one timer for the next retry, lease, rate limit or idle
+timeout.
+
+An agent gets a turn when it has claimable messages, no turn running, is not
+paused, its project may run (active, and holding one of the
+`max_concurrent_teams` slots) and its backend has room. Projects take turns
+round-robin; within a project the highest priority goes first.
+
+`BackendLimiter` (`runtime/backend-limiter.ts`) enforces each backend's
+`max_concurrent`, `rpm` and `tpm`, and follows `Retry-After` and rate-limit
+headers. A turn holds one slot; every model call, including background
+summaries, goes through the limiter. A worker with work but no slot is
+`waiting` with reason `capacity`.
+
 ## Module Structure
 
 The source is split into layers. A layer only imports from the layers listed
@@ -535,7 +554,8 @@ src/
 │                # PositionCatalog and the bundled-defaults locator.
 ├── store/       # Office, worker and project databases, vector store.
 ├── runtime/     # Execution sandbox, model resolver, backend discovery,
-│                # embeddings, message queue, project sync engine.
+│                # embeddings, turn runner, scheduler, backend limiter and
+│                # project sync engine.
 ├── tools/       # Tool registry, validation, web guard and the built-in tools.
 ├── agents/      # BaseAgent, CEO (incl. project manager and planning),
 │                # workers and the Office state holder.
