@@ -309,10 +309,14 @@ CRITICAL COMMUNICATION GUIDELINES:
 
     // A new worker is ready now; one that was mid-task when the daemon
     // stopped is not working any more
+    // A worker that still waits for replies keeps waiting (the waits are
+    // stored)
     const stored = await this.db.status();
     if (stored === 'hired') await this.setState('ready');
-    else if (stored === 'working' || stored === 'waiting') {
+    else if (stored === 'working') await this.setState('finish');
+    else if (stored === 'waiting' && (await this.db.waits()).length === 0) {
       await this.setState('finish');
+      await this.db.updateState(this.config.id, { waitReason: null });
     }
 
     // Put back what a previous run was working on, then start taking turns
@@ -883,7 +887,10 @@ CRITICAL COMMUNICATION GUIDELINES:
    */
   async terminate(): Promise<void> {
     this.terminated = true;
-    void this.stopTurns();
+    // Let a running turn finish (bounded); its tools refuse to act from now on
+    await this.stopTurns(TERMINATE_GRACE_MS);
+    // Nothing will wake it any more: drop its waits and their timeouts
+    await this.db.clearWaits();
     await this.setState('terminate');
     this.record({
       type: 'worker.terminated',

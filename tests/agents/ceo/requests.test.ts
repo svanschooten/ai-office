@@ -2,7 +2,6 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { CEOWorker } from '../../../src/agents/ceo/agent';
 import type { Office } from '../../../src/agents/office';
 import type { Message, StoredMessage } from '../../../src/core/message';
-import { UnhandledMessageError } from '../../../src/runtime/turn-runner';
 import { createTestCEO, createTestOffice } from '../../helpers/office';
 
 /** A stored message for the CEO. */
@@ -81,17 +80,41 @@ describe('CEO requests from workers', () => {
     expect(generate).not.toHaveBeenCalled();
   });
 
-  it('refuses a message type it does not know, for good', async () => {
-    await expect(
-      ceo.runTurn({
-        id: 'turn',
-        task: stored({
-          id: 'odd',
-          metadata: { internal: true, type: 'SOMETHING_ELSE', payload: {} },
-        }),
-        mail: [],
-        questions: {},
-      })
-    ).rejects.toBeInstanceOf(UnhandledMessageError);
+  it('refuses a message type it does not know, for good, and only that one', async () => {
+    const generate = vi.fn().mockResolvedValue({ text: 'Use SQLite' });
+    (ceo as any).mastraAgent = { generate };
+    const result = await ceo.runTurn({
+      id: 'turn',
+      task: stored({
+        id: 'odd',
+        metadata: { internal: true, type: 'SOMETHING_ELSE', payload: {} },
+      }),
+      mail: [stored({ id: 'note', intent: 'inform', lane: 'mail' })],
+      questions: {},
+    });
+    expect(result.failed).toEqual([
+      {
+        id: 'odd',
+        error: 'CEO cannot handle message type SOMETHING_ELSE',
+        permanent: true,
+      },
+    ]);
+  });
+
+  it('fails only the message whose handler failed', async () => {
+    const generate = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('model down'))
+      .mockResolvedValue({ text: 'Use SQLite' });
+    (ceo as any).mastraAgent = { generate };
+    const result = await ceo.runTurn({
+      id: 'turn',
+      task: stored({ id: 'q1' }),
+      mail: [stored({ id: 'note', intent: 'inform', lane: 'mail' })],
+      questions: {},
+    });
+    expect(result.failed).toEqual([
+      { id: 'q1', error: 'model down', permanent: false },
+    ]);
   });
 });

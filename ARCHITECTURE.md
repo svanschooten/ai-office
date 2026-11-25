@@ -484,6 +484,13 @@ Alice (coder) needs icon from Bob (designer)
       Alice instead, with the task, so she decides what to do
 ```
 
+Waits are stored, so they survive a restart; a parked task whose wait is
+gone is queued again when the worker starts, and a terminated worker's waits
+are dropped. Delivery is at least once: a failed turn runs again, and its
+input says it is a retry, since what it did before failing is not undone.
+An agent that handles several messages in a turn (the CEO) reports the ones
+that failed on their own, so the rest of the turn is not repeated.
+
 ### Flow 3: Crash Recovery
 
 ```

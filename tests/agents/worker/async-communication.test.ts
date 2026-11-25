@@ -199,10 +199,12 @@ describe('asynchronous worker communication', () => {
     await (first as any).stopTurns();
     bus.unregister('worker:alice');
     const prompts: string[] = [];
-    await hire('alice', async prompt => {
+    const second = await hire('alice', async prompt => {
       prompts.push(prompt);
       return 'finished';
     });
+    // Still waiting after the restart
+    expect(await second.getStatus()).toBe('waiting');
 
     await bus.publish({
       id: 'r1',
@@ -220,6 +222,34 @@ describe('asynchronous worker communication', () => {
     expect(prompts).toHaveLength(1);
     expect(prompts[0]).toContain('Do it');
     expect(prompts[0]).toContain('8080');
+  });
+
+  it('drops its waits when terminated', async () => {
+    const alice = await hire('alice', async (prompt, ask) => {
+      if (!prompt.includes('Inbox')) await ask('worker:bob', 'Port?');
+      return 'asked';
+    });
+    await bus.publish(task('t1', 'worker:alice', 'Do it'));
+    await vi.waitFor(async () => expect(await statusOf('t1')).toBe('waiting'));
+    const [wait] = await new WorkerStore(office, 'alice').waits();
+
+    await alice.terminate();
+
+    expect(await new WorkerStore(office, 'alice').waits()).toEqual([]);
+    expect(await statusOf(wait!.timeoutId!)).toBe('cancelled');
+    expect(await statusOf('t1')).toBe('pending');
+  });
+
+  it('keeps the timeout out of the reply thread', async () => {
+    await hire('alice', async (prompt, ask) => {
+      if (!prompt.includes('Inbox')) await ask('worker:bob', 'Port?');
+      return 'asked';
+    });
+    await bus.publish(task('t1', 'worker:alice', 'Do it'));
+    await vi.waitFor(async () => expect(await statusOf('t1')).toBe('waiting'));
+    const [wait] = await new WorkerStore(office, 'alice').waits();
+    const timeout = await office.messages.get(wait!.timeoutId!);
+    expect(timeout!.threadId).not.toBe(wait!.requestId);
   });
 
   it('asks one worker of a position: the least busy', async () => {
