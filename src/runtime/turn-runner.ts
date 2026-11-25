@@ -6,6 +6,7 @@ import {
 } from '../store/repositories/message-leases';
 import { MessageRepository } from '../store/repositories/messages';
 import { ConversationRepository } from '../store/repositories/conversations';
+import { WaitRepository } from '../store/repositories/waits';
 import { EventSink, NO_EVENTS } from '../core/events';
 import { newId } from '../core/ids';
 import { Logger } from '../core/logger';
@@ -26,6 +27,25 @@ export interface Turn {
   task?: StoredMessage | undefined;
   /** Informs, replies and questions, oldest first. */
   mail: StoredMessage[];
+  /** The questions this turn's replies answer, by id, where stored. */
+  questions: Record<string, StoredMessage>;
+}
+
+/** A question the agent asked in a turn; the reply wakes it. */
+export interface AskedQuestion {
+  requestId: string;
+  peer: Address;
+}
+
+/**
+ * A message the agent can't handle, ever: retrying won't help, so it is
+ * `dead` at once (and the user is told).
+ */
+export class UnhandledMessageError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'UnhandledMessageError';
+  }
 }
 
 export interface TurnResult {
@@ -34,6 +54,11 @@ export interface TurnResult {
    * out when the agent dealt with all of it.
    */
   handled?: readonly string[] | undefined;
+  /**
+   * Questions asked in this turn. The turn's task is parked until every one
+   * is answered or times out, then it runs again with the replies.
+   */
+  asked?: readonly AskedQuestion[] | undefined;
   /** Conversation entries to save with the acknowledgement. */
   conversation?:
     | {
@@ -55,6 +80,8 @@ export interface TurnAgent {
   /** Messages it handles itself, outside turns (a reply it is waiting for). */
   accepts?(message: StoredMessage): boolean;
   runTurn(turn: Turn): Promise<TurnResult | void>;
+  /** Called once a turn is committed (or has failed). */
+  afterTurn?(turn: Turn): Promise<void>;
 }
 
 export interface TurnOptions extends TurnSelectionOptions {
@@ -65,6 +92,8 @@ export interface TurnOptions extends TurnSelectionOptions {
   /** First retry delay; it doubles with each attempt, up to `backoffMaxMs`. */
   backoffBaseMs: number;
   backoffMaxMs: number;
+  /** How long an asker waits for a reply before it is woken anyway. */
+  replyTimeoutMs: number;
 }
 
 const DEFAULT_TURN_OPTIONS: TurnOptions = {
@@ -75,6 +104,7 @@ const DEFAULT_TURN_OPTIONS: TurnOptions = {
   maxAttempts: 5,
   backoffBaseMs: 5_000,
   backoffMaxMs: 300_000,
+  replyTimeoutMs: 600_000,
 };
 
 /** Turn options from the `turns` config section; unset keys keep defaults. */
@@ -88,6 +118,7 @@ export function turnOptions(
         aging_per_minute?: number | undefined;
         backoff_base_ms?: number | undefined;
         backoff_max_ms?: number | undefined;
+        reply_timeout_seconds?: number | undefined;
       }
     | undefined
 ): TurnOptions {
@@ -101,6 +132,10 @@ export function turnOptions(
     agingPerMinute: c.aging_per_minute ?? d.agingPerMinute,
     backoffBaseMs: c.backoff_base_ms ?? d.backoffBaseMs,
     backoffMaxMs: c.backoff_max_ms ?? d.backoffMaxMs,
+    replyTimeoutMs:
+      c.reply_timeout_seconds === undefined
+        ? d.replyTimeoutMs
+        : c.reply_timeout_seconds * 1000,
   };
 }
 
@@ -152,6 +187,8 @@ export class TurnRunner {
   ): Promise<boolean> {
     const now = new Date();
     await this.expire(agent, now);
+    // A reply that arrived, or a wait that timed out, frees a parked task
+    await new WaitRepository(this.deps.database).settle(agent.address, now);
 
     const leases = new MessageLeases(this.deps.database);
     const selection = selectTurnInput(
@@ -184,7 +221,14 @@ export class TurnRunner {
           ? claimed.find(m => m.id === selection.task!.id)
           : undefined,
       mail: claimed.filter(m => m.lane !== 'task'),
+      questions: {},
     };
+    const messages = new MessageRepository(this.deps.database);
+    for (const mail of turn.mail) {
+      if (mail.replyTo === undefined) continue;
+      const question = await messages.get(mail.replyTo);
+      if (question !== undefined) turn.questions[question.id] = question;
+    }
 
     const scope = agent.eventScope();
     const first = turn.task ?? turn.mail[0]!;
@@ -216,7 +260,13 @@ export class TurnRunner {
       result = await agent.runTurn(turn);
     } catch (error) {
       clearInterval(renewal);
-      await this.failTurn(agent, turn, message(error));
+      await this.failTurn(
+        agent,
+        turn,
+        message(error),
+        error instanceof UnhandledMessageError
+      );
+      await this.after(agent, turn);
       this.emit({
         type: 'turn.finished',
         ...scope,
@@ -231,13 +281,33 @@ export class TurnRunner {
     }
     clearInterval(renewal);
 
-    await this.commitWithRetry(agent, turn, result ?? {});
+    try {
+      await this.commit(agent, turn, result ?? {});
+    } catch (error) {
+      // The store failed: the lease runs out and the messages come back
+      Logger.error(`${agent.label}: could not commit turn`, {
+        turnId,
+        error: message(error),
+      });
+    }
+    await this.after(agent, turn);
     this.emit({
       type: 'turn.finished',
       ...scope,
       data: { ...turnData, ok: true, durationMs: Date.now() - started },
     });
     return true;
+  }
+
+  private async after(agent: TurnAgent, turn: Turn): Promise<void> {
+    try {
+      await agent.afterTurn?.(turn);
+    } catch (error) {
+      Logger.warn(`${agent.label}: after-turn step failed`, {
+        turnId: turn.id,
+        error: message(error),
+      });
+    }
   }
 
   /**
@@ -326,13 +396,21 @@ export class TurnRunner {
         ? mailIds
         : mailIds.filter(id => result.handled!.includes(id));
     const unhandled = mailIds.filter(id => !handled.includes(id));
-    const done = [...(turn.task ? [turn.task.id] : []), ...handled];
+    const asked = result.asked ?? [];
+    const park = turn.task !== undefined && asked.length > 0;
+    const done = [...(turn.task && !park ? [turn.task.id] : []), ...handled];
 
     const released = await this.deps.database.transaction(async tx => {
       const leases = new MessageLeases(tx);
       await leases.ack(turn.id, done);
-      await leases.defer(turn.id, unhandled, deferrals =>
-        this.retryAt(deferrals)
+      if (park) await leases.park(turn.id, turn.task!.id);
+      await this.recordWaits(tx, agent, turn, asked);
+      const failed = await leases.fail(
+        turn.id,
+        unhandled,
+        'not handled',
+        this.options.maxAttempts,
+        attempts => this.retryAt(attempts)
       );
       const failed: FailedMessage[] = [];
       if (result.conversation !== undefined) {
@@ -351,10 +429,59 @@ export class TurnRunner {
     this.emitDead(released);
   }
 
+  /**
+   * Each question gets a wait and a timeout message that wakes the agent at
+   * the deadline if no reply came.
+   */
+  private async recordWaits(
+    tx: Executor,
+    agent: TurnAgent,
+    turn: Turn,
+    asked: readonly AskedQuestion[]
+  ): Promise<void> {
+    const messages = new MessageRepository(tx);
+    const waits = new WaitRepository(tx);
+    const now = new Date();
+    const deadline = new Date(now.getTime() + this.options.replyTimeoutMs);
+    const minutes = Math.round(this.options.replyTimeoutMs / 60_000);
+    for (const question of asked) {
+      const timeoutId = newId();
+      await messages.insert(
+        {
+          id: timeoutId,
+          from: agent.address,
+          to: agent.address,
+          intent: 'notification',
+          lane: 'mail',
+          subject: `No reply from ${question.peer}`,
+          markdown:
+            `No reply from ${question.peer} after ${minutes} minutes to your ` +
+            `question ${question.requestId}. Decide whether to ask again, ask ` +
+            'someone else, or carry on without the answer.',
+          createdAt: now.toISOString(),
+          threadId: question.requestId,
+          projectId: turn.task?.projectId,
+          metadata: { waitFor: question.requestId },
+        },
+        { deliveredAt: now.toISOString(), availableAt: deadline.toISOString() }
+      );
+      await waits.add({
+        requestId: question.requestId,
+        agent: agent.address,
+        peer: question.peer,
+        taskId: turn.task?.id,
+        timeoutId,
+        deadline: deadline.toISOString(),
+        createdAt: now.toISOString(),
+      });
+    }
+  }
+
   private async failTurn(
     agent: TurnAgent,
     turn: Turn,
-    error: string
+    error: string,
+    permanent = false
   ): Promise<void> {
     Logger.error(`${agent.label}: turn failed`, { turnId: turn.id, error });
     const ids = [
@@ -367,7 +494,7 @@ export class TurnRunner {
           turn.id,
           ids,
           error,
-          this.options.maxAttempts,
+          permanent ? 0 : this.options.maxAttempts,
           attempts => this.retryAt(attempts)
         );
         await this.noticeDead(tx, agent, result);
