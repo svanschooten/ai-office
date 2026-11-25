@@ -29,6 +29,7 @@ import {
 import type { Scheduler } from '../../runtime/scheduler';
 import type { MessageIntent } from '../../core/message';
 import { mailDigest, retryNote } from '../../runtime/turn-input';
+import { ModelCallError } from '../../runtime/model-errors';
 import {
   ConversationContext,
   DEFAULT_MAX_SUMMARY_CHARS,
@@ -468,9 +469,27 @@ CRITICAL COMMUNICATION GUIDELINES:
         thread,
         prompt
       );
-      const response = await this.generate(
-        messages,
-        task === undefined ? 8 : 20
+      const steps = task === undefined ? 8 : 20;
+      const toolRuns = this.toolRuns;
+      const response = await this.generate(messages, steps).catch(
+        async (error: unknown) => {
+          // Too long for the model: once, with less history, if nothing ran
+          if (!isContextTooLong(error) || this.toolRuns !== toolRuns) {
+            throw error;
+          }
+          Logger.warn(
+            `Worker ${this.config.name}: prompt too long, trying a shorter one`,
+            { turnId: turn.id }
+          );
+          this.context!.maybeSummarize(this.config.id, thread);
+          const shorter = await this.context!.build(
+            this.config.id,
+            thread,
+            prompt,
+            { compact: true }
+          );
+          return this.generate(shorter, steps);
+        }
       );
 
       // A request gets the result as its reply, unless the model replied or
@@ -642,11 +661,19 @@ CRITICAL COMMUNICATION GUIDELINES:
   private generate(messages: any[], maxSteps: number) {
     const toolRuns = this.toolRuns;
     return this.callModel(
-      () =>
-        this.mastraAgent!.generate(messages, {
-          maxSteps,
-          prepareStep: this.beforeStep,
-        }),
+      feedback =>
+        this.mastraAgent!.generate(
+          feedback === undefined
+            ? messages
+            : [
+                ...messages,
+                {
+                  role: 'user',
+                  content: `Your previous answer could not be used: ${feedback}. Please answer again.`,
+                },
+              ],
+          { maxSteps, prepareStep: this.beforeStep }
+        ),
       { mayRetry: () => this.toolRuns === toolRuns }
     );
   }
@@ -1137,6 +1164,14 @@ function conversationThread(turn: Turn): string {
   return projects.size === 1 && project !== undefined
     ? `project:${project}`
     : 'inbox';
+}
+
+/** The model refused the prompt as too long for its context window. */
+function isContextTooLong(error: unknown): boolean {
+  return (
+    error instanceof ModelCallError &&
+    error.failure.reason === 'context_too_long'
+  );
 }
 
 /** The line that names a task in its prompt. */

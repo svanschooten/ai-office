@@ -350,7 +350,8 @@ export class Scheduler {
     const { agent, runner } = entry;
     if (!agent.isRunning()) return undefined;
     const faulted = this.isFaulted(agent);
-    if (faulted !== entry.faulted) {
+    // Told again while faulted: someone may have resumed it meanwhile
+    if (faulted || faulted !== entry.faulted) {
       entry.faulted = faulted;
       await agent.setBackendFault?.(faulted);
     }

@@ -3,7 +3,8 @@ import type { ModelResolver } from '../../src/runtime/backends/backend-service';
 
 /** What the fake backend answers to one request. */
 export type FakeReply =
-  | { text: string }
+  /** An answer; with `tool`, a call of that tool, so the loop goes on. */
+  | { text: string; tool?: { name: string; arguments: unknown } }
   | {
       status: number;
       error?: string;
@@ -58,8 +59,25 @@ export async function fakeBackend(): Promise<FakeBackend> {
           choices: [
             {
               index: 0,
-              message: { role: 'assistant', content: reply.text },
-              finish_reason: 'stop',
+              message: {
+                role: 'assistant',
+                content: reply.text,
+                ...(reply.tool === undefined
+                  ? {}
+                  : {
+                      tool_calls: [
+                        {
+                          id: `call-${backend.requests.length}`,
+                          type: 'function',
+                          function: {
+                            name: reply.tool.name,
+                            arguments: JSON.stringify(reply.tool.arguments),
+                          },
+                        },
+                      ],
+                    }),
+              },
+              finish_reason: reply.tool === undefined ? 'stop' : 'tool_calls',
             },
           ],
           usage: { prompt_tokens: 7, completion_tokens: 3, total_tokens: 10 },
