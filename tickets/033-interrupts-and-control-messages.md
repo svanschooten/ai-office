@@ -22,11 +22,11 @@ Urgent input reaches a working agent at a safe point. Control commands take effe
 
 ## Tasks
 
-- [ ] `control` lane messages are handled by the turn runner or scheduler directly, never claimed by the model.
-- [ ] Pass an `AbortSignal` to every model call and tool. Tools must check it and clean up (for example, the execution runner kills the container).
-- [ ] Step-boundary injection: use the per-step hook of the installed Mastra version (**check the API**). If there isn't one, the tool wrapper checks the urgent lane after each tool call and adds a note to the tool's result.
-- [ ] Limit injections per turn so a stream of urgent messages can't starve the task.
-- [ ] Tests with the fake backend: pause mid-turn, urgent answer arrives mid-turn, terminate during a tool call.
+- [x] `control` lane messages are handled by the turn runner or scheduler directly, never claimed by the model.
+- [x] Pass an `AbortSignal` to every model call and tool. Tools must check it and clean up (for example, the execution runner kills the container).
+- [x] Step-boundary injection: use the per-step hook of the installed Mastra version (**check the API**). If there isn't one, the tool wrapper checks the urgent lane after each tool call and adds a note to the tool's result.
+- [x] Limit injections per turn so a stream of urgent messages can't starve the task.
+- [x] Tests with the fake backend: pause mid-turn, urgent answer arrives mid-turn, terminate during a tool call.
 
 ## Acceptance criteria
 
