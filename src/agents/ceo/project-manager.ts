@@ -81,9 +81,16 @@ Please answer these questions to clarify the project:
     private getBackendType: () => string | null,
     private callModel: <T>(
       call: (feedback: string | undefined) => Promise<T>,
-      options?: { validate?: (result: T) => string | undefined }
+      options?: {
+        validate?: (result: T) => string | undefined;
+        projectId?: ProjectId | undefined;
+        enforceBudget?: boolean | undefined;
+      }
     ) => Promise<T>,
-    private events: EventSink = NO_EVENTS
+    private events: EventSink = NO_EVENTS,
+    /** Acts on a project's budget once an analysis is saved. */
+    private enforceBudget: (projectId: ProjectId) => Promise<void> = async () =>
+      undefined
   ) {}
 
   public async handleAnalyzeProject(projectId: ProjectId): Promise<void> {
@@ -92,7 +99,10 @@ Please answer these questions to clarify the project:
     if (!project || !mastraAgent) return;
 
     try {
-      const analysis = await this.generateAnalysis(project.description);
+      const analysis = await this.generateAnalysis(
+        project.description,
+        projectId
+      );
 
       if (!project.name) {
         project.name = analysis.formal_name;
@@ -123,6 +133,8 @@ Please answer these questions to clarify the project:
       await this.createProjectDocument(project, analysis);
 
       await this.persistProject(projectId);
+
+      await this.enforceBudget(projectId);
 
       Logger.info(
         `CEO has proposed a team for project ${projectId}. Please approve team ${teamId}.`
@@ -155,7 +167,7 @@ Project Document:
 ${content}
 \`\`\`
 `;
-      const analysis = await this.generateAnalysis(prompt);
+      const analysis = await this.generateAnalysis(prompt, projectId);
 
       project.name = analysis.formal_name || project.name;
       project.details = analysis.details;
@@ -183,6 +195,8 @@ ${content}
 
       await this.persistProject(projectId);
 
+      await this.enforceBudget(projectId);
+
       Logger.info(`Project ${projectId} re-evaluation complete`);
     } catch (error) {
       // An unusable backend puts the analysis aside; it runs again later
@@ -193,7 +207,10 @@ ${content}
     }
   }
 
-  public async generateAnalysis(prompt: string): Promise<ProjectAnalysis> {
+  public async generateAnalysis(
+    prompt: string,
+    projectId?: ProjectId
+  ): Promise<ProjectAnalysis> {
     const mastraAgent = this.getMastraAgent();
     if (!mastraAgent) {
       throw new AIOfficeError('Mastra agent not initialized');
@@ -222,6 +239,9 @@ ${content}
           );
         },
         {
+          projectId,
+          // The analysis is saved before the project can be paused
+          enforceBudget: false,
           validate: answer =>
             this.validateTeamComposition(answer.object as ProjectAnalysis)
               .feedback,

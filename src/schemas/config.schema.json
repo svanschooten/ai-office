@@ -294,6 +294,67 @@
       "required": ["max_retries", "backoff_base_ms", "backoff_max_ms"],
       "additionalProperties": false
     },
+    "budgets": {
+      "type": "object",
+      "properties": {
+        "project": {
+          "type": "object",
+          "properties": {
+            "tokens": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            },
+            "cost": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          },
+          "additionalProperties": false
+        },
+        "daily": {
+          "type": "object",
+          "properties": {
+            "tokens": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            },
+            "cost": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          },
+          "additionalProperties": false
+        },
+        "warn_at": {
+          "default": 0.8,
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1
+        },
+        "turn": {
+          "type": "object",
+          "properties": {
+            "max_steps": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            },
+            "max_tokens": {
+              "default": 200000,
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["max_tokens"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["warn_at", "turn"],
+      "additionalProperties": false
+    },
     "context": {
       "type": "object",
       "properties": {
@@ -396,6 +457,7 @@
     "turns",
     "scheduler",
     "model_calls",
+    "budgets",
     "context"
   ],
   "additionalProperties": false

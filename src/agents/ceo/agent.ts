@@ -9,12 +9,14 @@ import { newId } from '../../core/ids';
 import {
   AIOfficeError,
   LimitExceededError,
+  NotFoundError,
   ValidationError,
 } from '../../core/errors';
 import {
   ProjectId,
   TeamId,
   Project,
+  ProjectBudget,
   InboxItem,
   AgentMessage,
   AgentMessageType,
@@ -175,7 +177,8 @@ export class CEOWorker
       () => this.mastraAgent,
       () => this.backendType,
       (call, options) => this.callModel(call, options),
-      deps.events
+      deps.events,
+      async projectId => scheduler.budgets?.enforce(projectId)
     );
     this.nameAllocator = new NameAllocator(deps.namesFile);
   }
@@ -280,9 +283,17 @@ export class CEOWorker
     return { actor: 'ceo' };
   }
 
-  /** A worker's question waits for the user, not for a turn. */
+  /**
+   * A worker's question waits for the user, not for a turn; work for a
+   * project that is out of budget waits until it is resumed.
+   */
   accepts(message: StoredMessage): boolean {
-    return !isQuestion(message);
+    if (isQuestion(message)) return false;
+    const projectId = projectOf(message);
+    return (
+      projectId === undefined ||
+      this.office.getProject(projectId)?.pauseReason !== 'budget'
+    );
   }
 
   /**
@@ -291,6 +302,7 @@ export class CEOWorker
    * handled) without failing, and so repeating, the others.
    */
   async runTurn(turn: Turn): Promise<TurnResult> {
+    this.turnId = turn.id;
     const failed: FailedInput[] = [];
     const inputs = [...(turn.task ? [turn.task] : []), ...turn.mail];
     for (const [index, input] of inputs.entries()) {
@@ -387,11 +399,14 @@ export class CEOWorker
       `${request.from} asks you (${request.intent}):\n\n${request.markdown}\n\n` +
       `${context}\n\nAnswer briefly and concretely. If only the user can ` +
       'decide, say so and tell them to use the ask_user tool.';
-    const response = await this.callModel(() =>
-      this.mastraAgent!.generate([prompt], {
-        maxSteps: 3,
-        prepareStep: this.beforeStep,
-      })
+    const response = await this.callModel(
+      (_feedback, meter) =>
+        this.mastraAgent!.generate([prompt], {
+          maxSteps: 3,
+          onStepFinish: meter.onStepFinish,
+          prepareStep: this.beforeStep,
+        }),
+      { projectId }
     );
     await this.messageBus.publish({
       id: newId(),
@@ -666,13 +681,21 @@ export class CEOWorker
    * Approve a team proposal
    * @param teamId Team ID to approve
    */
-  async approveTeam(teamId: TeamId): Promise<void> {
-    const approval = this.hiring.then(() => this.hireTeam(teamId));
+  async approveTeam(
+    teamId: TeamId,
+    options: { budget?: ProjectBudget | undefined } = {}
+  ): Promise<void> {
+    const approval = this.hiring.then(() =>
+      this.hireTeam(teamId, options.budget)
+    );
     this.hiring = approval.catch(() => undefined);
     return approval;
   }
 
-  private async hireTeam(teamId: TeamId): Promise<void> {
+  private async hireTeam(
+    teamId: TeamId,
+    budget: ProjectBudget | undefined
+  ): Promise<void> {
     if (!this.isActive) {
       throw new AIOfficeError('CEO agent is not running');
     }
@@ -715,6 +738,7 @@ export class CEOWorker
     }
     // Check both lifecycles before changing either
     nextProjectState(project.status, 'approve_team');
+    if (budget !== undefined) await this.applyBudget(project, budget);
     await this.office.lifecycle.team(teamId, pendingTeam, 'approve', 'user');
     await this.office.lifecycle.project(project, 'approve_team', 'user');
     this.managedTeams.add(teamId);
@@ -823,6 +847,34 @@ export class CEOWorker
       throw error;
     }
 
+    await this.persistProject(project.id);
+  }
+
+  /**
+   * Change a project's budget. Limits left out stay as they are; the user is
+   * warned again when the new budget runs low.
+   */
+  async setProjectBudget(
+    projectId: ProjectId,
+    budget: ProjectBudget
+  ): Promise<Project> {
+    const project = this.office.getProject(projectId);
+    if (!project) throw new NotFoundError('Project', projectId);
+    await this.applyBudget(project, budget);
+    await this.events.emit({
+      type: 'project.updated',
+      actor: 'user',
+      projectId,
+      data: { fields: ['budget'] },
+    });
+    return project;
+  }
+
+  private async applyBudget(
+    project: Project,
+    budget: ProjectBudget
+  ): Promise<void> {
+    project.budget = { ...project.budget, ...budget, warned: false };
     await this.persistProject(project.id);
   }
 
@@ -961,6 +1013,14 @@ export class CEOWorker
         projectId,
       }
     );
+    if (project.status === 'paused') {
+      const over = await this.scheduler.budgets?.over(projectId);
+      if (over !== undefined) {
+        throw new LimitExceededError(
+          `Project ${projectId} is over its budget (${over}). Raise it first: ai-office project budget ${projectId}`
+        );
+      }
+    }
     await this.events.emit({
       type: 'project.resumed',
       actor: 'user',
@@ -1413,7 +1473,9 @@ function isQuestion(message: Message): boolean {
 
 /** The project a message belongs to. */
 function projectOf(message: Message): string | undefined {
-  const fromMetadata = message.metadata?.['projectId'];
+  const payload = message.metadata?.['payload'] as
+    { projectId?: unknown } | null | undefined;
+  const fromMetadata = message.metadata?.['projectId'] ?? payload?.projectId;
   return (
     message.projectId ??
     (typeof fromMetadata === 'string' ? fromMetadata : undefined)

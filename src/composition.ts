@@ -15,6 +15,7 @@ import { Scheduler } from './runtime/scheduler';
 import { BackendLimiters } from './runtime/backend-limiter';
 import { BackendFaults } from './runtime/backend-faults';
 import { reportBackendFault } from './runtime/backend-notices';
+import { BudgetService } from './runtime/budget-service';
 import { CEOWorker } from './agents/ceo/agent';
 import type { ExecutionService } from './runtime/execution/service';
 import { HttpServer } from './api/http-server';
@@ -81,7 +82,38 @@ export function createOffice(
     maxConcurrentTeams: global.max_concurrent_teams,
   });
   const features = global.features;
+  const budgets = new BudgetService({
+    usage: database.usage,
+    messages: database.messages,
+    events,
+    projects: {
+      get: id => office.getProject(id),
+      save: id => office.saveProject(id),
+      pauseForBudget: id => office.pauseForBudget(id),
+    },
+    pricing: (backend, model) =>
+      config.backends.get(backend) === undefined
+        ? undefined
+        : backends.pricing(backend, model),
+    workerLimit: async id => {
+      const worker = await database.workers.get(id);
+      return worker === undefined
+        ? undefined
+        : config.positions.get(worker.config.position)?.limits
+            ?.token_budget_per_project;
+    },
+    settings: {
+      project: global.budgets.project,
+      daily: global.budgets.daily,
+      warnAt: global.budgets.warn_at,
+      turn: {
+        maxSteps: global.budgets.turn.max_steps,
+        maxTokens: global.budgets.turn.max_tokens,
+      },
+    },
+  });
   const scheduler = new Scheduler({
+    budgets,
     maxParallelTurns: global.scheduler.max_parallel_turns,
     limiters: new BackendLimiters(id => backends.limits(id)),
     faults: new BackendFaults(fault =>
@@ -158,6 +190,7 @@ export function createOffice(
       backends: config.backends,
       backendService: backends,
       scheduler,
+      usage: budgets,
       events,
     },
     {

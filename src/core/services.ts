@@ -2,7 +2,13 @@
  * The services the API and other layers use. The CEO implements them today;
  * callers depend on these interfaces, never on the CEO class.
  */
-import type { InboxItem, Project, ProjectId, TeamId } from './types';
+import type {
+  InboxItem,
+  Project,
+  ProjectBudget,
+  ProjectId,
+  TeamId,
+} from './types';
 
 export interface SubmitProjectParams {
   description: string;
@@ -21,6 +27,7 @@ export interface ProjectService {
   getProject(id: ProjectId): Project | undefined;
   updateProject(id: ProjectId, update: Partial<Project>): Promise<Project>;
   pauseProject(id: ProjectId): Promise<Project>;
+  setProjectBudget(id: ProjectId, budget: ProjectBudget): Promise<Project>;
   deleteProject(id: ProjectId): Promise<void>;
   resumeProject(id: ProjectId): Promise<void>;
   reEvaluateProject(id: ProjectId, description?: string): Promise<void>;
@@ -39,6 +46,9 @@ export interface InboxService {
 }
 
 export interface HiringService {
-  approveTeam(teamId: TeamId): Promise<void>;
+  approveTeam(
+    teamId: TeamId,
+    options?: { budget?: ProjectBudget | undefined }
+  ): Promise<void>;
   rejectTeam(teamId: TeamId): Promise<void>;
 }

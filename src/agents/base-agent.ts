@@ -16,6 +16,7 @@ import {
 import { Scheduler, ScheduledAgent } from '../runtime/scheduler';
 import type { CallReport, Permit } from '../runtime/backend-limiter';
 import { runModelCall } from '../runtime/model-call';
+import { Logger } from '../core/logger';
 
 export type { EventScope } from '../runtime/turn-runner';
 
@@ -31,9 +32,49 @@ export interface AgentSetup {
   tools?: any;
 }
 
+/** Counts what the steps of one agent loop used, as they finish. */
+export class CallMeter {
+  steps = 0;
+  private input = 0;
+  private output = 0;
+  private cached = 0;
+
+  /** Pass to the model call as `onStepFinish`. */
+  readonly onStepFinish = (step: unknown): void => {
+    const usage = usageOf(step);
+    this.steps++;
+    this.input += usage.inputTokens ?? 0;
+    this.output += usage.outputTokens ?? 0;
+    this.cached += usage.cachedTokens ?? 0;
+  };
+
+  get tokens(): number {
+    return this.input + this.output;
+  }
+
+  get usage() {
+    return {
+      inputTokens: this.input,
+      outputTokens: this.output,
+      cachedTokens: this.cached,
+    };
+  }
+}
+
+interface CallContext {
+  model: { backend: string; id: string };
+  projectId: string | undefined;
+  turnId: string | undefined;
+  enforceBudget: boolean | undefined;
+}
+
 export interface ModelCallOptions<T> {
   model?: { backend: string; id: string } | undefined;
   background?: boolean | undefined;
+  /** The project the call counts against; the agent's own by default. */
+  projectId?: string | undefined;
+  /** False when the caller acts on the budget itself, later. */
+  enforceBudget?: boolean | undefined;
   /** What is wrong with an answer, so it is asked for again. */
   validate?: ((result: T) => string | undefined) | undefined;
   /** Whether a failed call may be made again. */
@@ -67,6 +108,8 @@ export abstract class BaseAgent implements ScheduledAgent {
   /** The slot of the model call in progress, for its later steps. */
   private readonly callPermit = new AsyncLocalStorage<Permit>();
   private setup: AgentSetup | null = null;
+  /** The turn being run, for usage records. */
+  protected turnId: string | undefined;
 
   constructor(
     protected readonly models: ModelResolver,
@@ -171,11 +214,17 @@ export abstract class BaseAgent implements ScheduledAgent {
    * call waits for its own.
    */
   protected callModel<T>(
-    call: (feedback: string | undefined) => Promise<T>,
+    call: (feedback: string | undefined, meter: CallMeter) => Promise<T>,
     options: ModelCallOptions<T> = {}
   ): Promise<T> {
     const model = options.model ??
       this.model ?? { backend: 'unknown', id: 'unknown' };
+    const context: CallContext = {
+      model,
+      projectId: options.projectId ?? this.eventScope().projectId,
+      turnId: options.background === true ? undefined : this.turnId,
+      enforceBudget: options.enforceBudget,
+    };
     const attempt = async (feedback: string | undefined): Promise<T> => {
       const turnPermit = this.turnPermit.getStore();
       const held =
@@ -185,9 +234,11 @@ export abstract class BaseAgent implements ScheduledAgent {
       const permit =
         held ?? (await this.scheduler.backends.for(model.backend).acquire());
       try {
+        const meter = new CallMeter();
         return await this.callPermit.run(permit, () =>
           permit.run(
-            () => this.recordedCall(() => call(feedback), model),
+            () =>
+              this.recordedCall(() => call(feedback, meter), meter, context),
             callReport
           )
         );
@@ -209,38 +260,74 @@ export abstract class BaseAgent implements ScheduledAgent {
 
   private async recordedCall<T>(
     call: () => Promise<T>,
-    model: { backend: string; id: string }
+    meter: CallMeter,
+    context: CallContext
   ): Promise<T> {
     const started = Date.now();
-    const scope = this.eventScope();
+    const finish = async (result: unknown, error?: unknown) => {
+      const { model, projectId, turnId } = context;
+      const scope = { ...this.eventScope(), projectId };
+      // The loop's own count covers a call that failed part way
+      const reported = usageOf(result);
+      const usage =
+        reported.inputTokens === undefined &&
+        reported.outputTokens === undefined &&
+        meter.steps > 0
+          ? meter.usage
+          : reported;
+      const durationMs = Date.now() - started;
+      const ok = error === undefined;
+      this.record({
+        type: 'llm.call',
+        ...scope,
+        data: {
+          backend: model.backend,
+          model: model.id,
+          durationMs,
+          ok,
+          ...(ok
+            ? {}
+            : {
+                error: error instanceof Error ? error.message : String(error),
+              }),
+          ...usage,
+        },
+      });
+      try {
+        await this.scheduler.budgets?.record(
+          {
+            backend: model.backend,
+            model: model.id,
+            workerId: scope.workerId,
+            projectId,
+            turnId,
+            steps: Math.max(1, meter.steps),
+            inputTokens: usage.inputTokens ?? 0,
+            outputTokens: usage.outputTokens ?? 0,
+            cachedTokens: usage.cachedTokens ?? 0,
+            durationMs,
+            ok,
+          },
+          { enforce: context.enforceBudget }
+        );
+      } catch (recordError) {
+        Logger.error(`${this.label}: could not record usage`, {
+          error:
+            recordError instanceof Error
+              ? recordError.message
+              : String(recordError),
+        });
+      }
+    };
+    let result: T;
     try {
-      const result = await call();
-      this.record({
-        type: 'llm.call',
-        ...scope,
-        data: {
-          backend: model.backend,
-          model: model.id,
-          durationMs: Date.now() - started,
-          ok: true,
-          ...usageOf(result),
-        },
-      });
-      return result;
+      result = await call();
     } catch (error) {
-      this.record({
-        type: 'llm.call',
-        ...scope,
-        data: {
-          backend: model.backend,
-          model: model.id,
-          durationMs: Date.now() - started,
-          ok: false,
-          error: error instanceof Error ? error.message : String(error),
-        },
-      });
+      await finish(undefined, error);
       throw error;
     }
+    await finish(result);
+    return result;
   }
 
   /**

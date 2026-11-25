@@ -111,6 +111,31 @@ const ModelCallsConfigSchema = z.object({
   backoff_max_ms: z.number().int().positive().optional().default(30_000),
 });
 
+const LimitSchema = z.object({
+  /** Input and output tokens. */
+  tokens: z.number().int().positive().optional(),
+  /** US dollars, estimated from the backends' `pricing`. */
+  cost: z.number().positive().optional(),
+});
+
+// Spending limits (see src/runtime/budget-service.ts)
+const BudgetsConfigSchema = z.object({
+  /** For a project without a budget of its own. */
+  project: LimitSchema.optional(),
+  /** For the whole office, per day (UTC). */
+  daily: LimitSchema.optional(),
+  /** The share of a budget at which the user is warned. */
+  warn_at: z.number().gt(0).max(1).optional().default(0.8),
+  turn: z
+    .object({
+      /** Most steps of a turn's agent loop. */
+      max_steps: z.number().int().positive().optional(),
+      /** A turn's agent loop stops once it used this many tokens. */
+      max_tokens: z.number().int().positive().optional().default(200_000),
+    })
+    .prefault({}),
+});
+
 // Prompt context (see src/runtime/conversation-context.ts)
 const ContextConfigSchema = z.object({
   /** A cheaper backend and model for summarising old conversation. */
@@ -328,6 +353,7 @@ export const GlobalConfigSchema = z.object({
   turns: TurnsConfigSchema.prefault({}),
   scheduler: SchedulerConfigSchema.prefault({}),
   model_calls: ModelCallsConfigSchema.prefault({}),
+  budgets: BudgetsConfigSchema.prefault({}),
   context: ContextConfigSchema.prefault({}),
   /** Folders a project's rootDirectory must be in. Default: the home folder. */
   workspace_roots: z.array(z.string().min(1)).min(1).optional(),

@@ -13,6 +13,7 @@ import { Logger } from '../core/logger';
 import { BackendLimiters, Permit } from './backend-limiter';
 import { BackendFault, BackendFaults } from './backend-faults';
 import type { RetryPolicy } from './model-call';
+import type { BudgetService } from './budget-service';
 import type { TurnAgent, TurnRunner } from './turn-runner';
 
 /** An agent as the scheduler sees it. */
@@ -48,6 +49,8 @@ export interface SchedulerOptions {
   limiters?: BackendLimiters | undefined;
   /** Backends that can't be used; their agents get no turns. */
   faults?: BackendFaults | undefined;
+  /** Meters model calls and holds them to budgets. */
+  budgets?: BudgetService | undefined;
   /** How model calls are retried. */
   retry?: Partial<RetryPolicy> | undefined;
   /** Without it, every project may run. */
@@ -130,6 +133,11 @@ export class Scheduler {
   /** The limiter every model call goes through. */
   get backends(): BackendLimiters {
     return this.limiters;
+  }
+
+  /** Where model calls are metered, if anywhere. */
+  get budgets(): BudgetService | undefined {
+    return this.options.budgets;
   }
 
   /** How model calls are retried. */
@@ -260,6 +268,7 @@ export class Scheduler {
     if (entry.removed || !entry.agent.isRunning()) return false;
     if (this.admission(entry) !== 'run') return false;
     if (this.isFaulted(entry.agent)) return false;
+    if ((await this.budgets?.blockedUntil()) !== undefined) return false;
     return (await entry.agent.isPaused?.()) !== true;
   }
 
@@ -382,6 +391,12 @@ export class Scheduler {
       return undefined;
     }
     entry.activeAt = now.getTime();
+    const blockedUntil = await this.budgets?.blockedUntil();
+    if (blockedUntil !== undefined) {
+      later(blockedUntil.getTime());
+      await this.markWaiting(entry, false);
+      return undefined;
+    }
     if (admission === 'queued') {
       await this.markWaiting(entry, true);
       return undefined;

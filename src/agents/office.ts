@@ -288,6 +288,23 @@ export class Office {
   }
 
   /**
+   * Pause a project that used up its budget. Returns false when there is
+   * nothing to pause.
+   */
+  public async pauseForBudget(id: ProjectId): Promise<boolean> {
+    const project = this.projects.get(id);
+    if (!project || !isActive(project.status)) return false;
+    await this.lifecycle.project(project, 'pause', 'system', 'budget');
+    await this.events.emit({
+      type: 'project.paused',
+      actor: 'system',
+      projectId: id,
+      data: {},
+    });
+    return true;
+  }
+
+  /**
    * Stop all project engines and close databases.
    */
   public async close(): Promise<void> {
