@@ -38,7 +38,7 @@ describe('ConversationContext', () => {
     await office.close();
   });
 
-  it('keeps the last N messages of the thread, then the input', async () => {
+  it('keeps at most N messages of the thread, then other work, then the input', async () => {
     await say('t1', 5);
     await say('other', 3);
     const context = new ConversationContext(office.conversations, {
@@ -51,8 +51,45 @@ describe('ConversationContext', () => {
       'a4',
       'q5',
       'a5',
-      'now',
+      'Your latest work elsewhere (other threads):\n- a3\n\nnow',
     ]);
+    expect(await context.inWindow('w1', 't1', 'q5')).toBe(true);
+    expect(await context.inWindow('w1', 't1', 'q1')).toBe(false);
+  });
+
+  it('marks the end of the history for the prompt cache when asked', async () => {
+    await say('t1', 2);
+    const context = new ConversationContext(office.conversations, {
+      maxMessages: 10,
+      maxSummaryChars: 100,
+      cacheHistory: true,
+    });
+    const messages = await context.build('w1', 't1', 'now');
+    expect(messages[3]).toMatchObject({
+      content: 'a2',
+      providerOptions: { anthropic: { cacheControl: { type: 'ephemeral' } } },
+    });
+    expect(messages[4]!.providerOptions).toBeUndefined();
+  });
+
+  it('cuts long history entries in the prompt, not in the store', async () => {
+    await office.conversations.append(
+      'w1',
+      'user',
+      'x'.repeat(100),
+      undefined,
+      't1'
+    );
+    const context = new ConversationContext(office.conversations, {
+      maxMessages: 10,
+      maxSummaryChars: 100,
+      maxEntryChars: 10,
+    });
+    const messages = await context.build('w1', 't1', 'now');
+    expect(messages[0]!.content).toHaveLength(10);
+    expect(
+      (await office.conversations.list('w1', 't1'))[0]!.content
+    ).toHaveLength(100);
   });
 
   it('folds what no longer fits into the summary, in the background', async () => {
@@ -71,25 +108,50 @@ describe('ConversationContext', () => {
     context.maybeSummarize('w1', 't1'); // one job per thread at a time
     await context.idle();
     expect(summarize).toHaveBeenCalledTimes(1);
+    // Down to half the window
     expect(
       summarize.mock.calls[0]![1].map((e: { content: string }) => e.content)
-    ).toEqual(['q1', 'a1', 'q2', 'a2', 'q3', 'a3']);
+    ).toEqual(['q1', 'a1', 'q2', 'a2', 'q3', 'a3', 'q4', 'a4']);
 
     const messages = await context.build('w1', 't1', 'now');
-    expect(messages[0]!.content).toContain('+q1,a1,q2,a2,q3,a3');
-    expect(messages.slice(1).map(m => m.content)).toEqual([
-      'q4',
-      'a4',
-      'q5',
-      'a5',
-      'now',
-    ]);
+    expect(messages[0]!.content).toContain('+q1,a1,q2,a2,q3,a3,q4,a4');
+    expect(messages.slice(1).map(m => m.content)).toEqual(['q5', 'a5', 'now']);
+
+    // Not again until the window is full
+    await say('t1', 1);
+    context.maybeSummarize('w1', 't1');
+    await context.idle();
+    expect(summarize).toHaveBeenCalledTimes(1);
 
     // The next fold builds on the summary so far
     await say('t1', 1);
     context.maybeSummarize('w1', 't1');
     await context.idle();
-    expect(summarize.mock.calls[1]![0]).toBe('+q1,a1,q2,a2,q3,a3');
+    expect(summarize).toHaveBeenCalledTimes(2);
+    expect(summarize.mock.calls[1]![0]).toBe('+q1,a1,q2,a2,q3,a3,q4,a4');
+  });
+
+  it('keeps the kept history starting with the user, for an odd window', async () => {
+    await say('t1', 4);
+    const summarize = vi.fn(async () => 'S');
+    const context = new ConversationContext(office.conversations, {
+      maxMessages: 5,
+      maxSummaryChars: 100,
+      summarize,
+    });
+    context.maybeSummarize('w1', 't1');
+    await context.idle();
+    const messages = await context.build('w1', 't1', 'now');
+    expect(messages[1]!.role).toBe('user');
+
+    // Without a summary, a window that starts with the model's turn skips it
+    const plain = new ConversationContext(office.conversations, {
+      maxMessages: 3,
+      maxSummaryChars: 100,
+    });
+    await say('t2', 2);
+    const odd = await plain.build('w1', 't2', 'now');
+    expect(odd.slice(0, 2).map(m => m.content)).toEqual(['q2', 'a2']);
   });
 
   it('does not summarise a thread that fits', async () => {
