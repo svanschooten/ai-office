@@ -308,9 +308,8 @@ CRITICAL COMMUNICATION GUIDELINES:
     );
 
     // A new worker is ready now; one that was mid-task when the daemon
-    // stopped is not working any more
-    // A worker that still waits for replies keeps waiting (the waits are
-    // stored)
+    // stopped is not working any more. One that still waits for replies
+    // keeps waiting (the waits are stored).
     const stored = await this.db.status();
     if (stored === 'hired') await this.setState('ready');
     else if (stored === 'working') await this.setState('finish');
