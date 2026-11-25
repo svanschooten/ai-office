@@ -1,0 +1,178 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { OfficeDatabase } from '../../src/store/office-database';
+import {
+  ConversationContext,
+  buildContext,
+  summaryPrompt,
+} from '../../src/runtime/conversation-context';
+import { cacheable, usageOf } from '../../src/agents/base-agent';
+
+describe('ConversationContext', () => {
+  let office: OfficeDatabase;
+
+  const say = async (thread: string, n: number) => {
+    for (let i = 1; i <= n; i++) {
+      await office.conversations.append(
+        'w1',
+        'user',
+        `q${i}`,
+        undefined,
+        thread
+      );
+      await office.conversations.append(
+        'w1',
+        'assistant',
+        `a${i}`,
+        undefined,
+        thread
+      );
+    }
+  };
+
+  beforeEach(async () => {
+    office = new OfficeDatabase(':memory:');
+    await office.initializeSchema();
+  });
+
+  afterEach(async () => {
+    await office.close();
+  });
+
+  it('keeps the last N messages of the thread, then the input', async () => {
+    await say('t1', 5);
+    await say('other', 3);
+    const context = new ConversationContext(office.conversations, {
+      maxMessages: 4,
+      maxSummaryChars: 100,
+    });
+    const messages = await context.build('w1', 't1', 'now');
+    expect(messages.map(m => m.content)).toEqual([
+      'q4',
+      'a4',
+      'q5',
+      'a5',
+      'now',
+    ]);
+  });
+
+  it('folds what no longer fits into the summary, in the background', async () => {
+    await say('t1', 5);
+    const summarize = vi.fn(
+      async (previous: string | undefined, entries) =>
+        `${previous ?? ''}+${entries.map((e: { content: string }) => e.content).join(',')}`
+    );
+    const context = new ConversationContext(office.conversations, {
+      maxMessages: 4,
+      maxSummaryChars: 1000,
+      summarize,
+    });
+
+    context.maybeSummarize('w1', 't1');
+    context.maybeSummarize('w1', 't1'); // one job per thread at a time
+    await context.idle();
+    expect(summarize).toHaveBeenCalledTimes(1);
+    expect(
+      summarize.mock.calls[0]![1].map((e: { content: string }) => e.content)
+    ).toEqual(['q1', 'a1', 'q2', 'a2', 'q3', 'a3']);
+
+    const messages = await context.build('w1', 't1', 'now');
+    expect(messages[0]!.content).toContain('+q1,a1,q2,a2,q3,a3');
+    expect(messages.slice(1).map(m => m.content)).toEqual([
+      'q4',
+      'a4',
+      'q5',
+      'a5',
+      'now',
+    ]);
+
+    // The next fold builds on the summary so far
+    await say('t1', 1);
+    context.maybeSummarize('w1', 't1');
+    await context.idle();
+    expect(summarize.mock.calls[1]![0]).toBe('+q1,a1,q2,a2,q3,a3');
+  });
+
+  it('does not summarise a thread that fits', async () => {
+    await say('t1', 2);
+    const summarize = vi.fn();
+    const context = new ConversationContext(office.conversations, {
+      maxMessages: 4,
+      maxSummaryChars: 100,
+      summarize,
+    });
+    context.maybeSummarize('w1', 't1');
+    await context.idle();
+    expect(summarize).not.toHaveBeenCalled();
+  });
+
+  it('cuts a long summary, and survives a failing one', async () => {
+    await say('t1', 4);
+    const context = new ConversationContext(office.conversations, {
+      maxMessages: 2,
+      maxSummaryChars: 10,
+      summarize: async () => 'x'.repeat(50),
+    });
+    context.maybeSummarize('w1', 't1');
+    await context.idle();
+    expect(
+      (await office.conversations.summary('w1', 't1'))!.summary
+    ).toHaveLength(10);
+
+    const failing = new ConversationContext(office.conversations, {
+      maxMessages: 2,
+      maxSummaryChars: 10,
+      summarize: async () => {
+        throw new Error('model down');
+      },
+    });
+    await say('t1', 2);
+    failing.maybeSummarize('w1', 't1');
+    await expect(failing.idle()).resolves.toBeUndefined();
+  });
+});
+
+describe('context helpers', () => {
+  it('puts the summary first', () => {
+    expect(buildContext('S', [], 'in').map(m => m.content)).toEqual([
+      'Summary of earlier work in this thread:\n\nS',
+      'in',
+    ]);
+  });
+
+  it('asks for a short summary that builds on the previous one', () => {
+    const prompt = summaryPrompt('old', [
+      {
+        seq: 1,
+        workerId: 'w',
+        threadId: 't',
+        role: 'user',
+        content: 'hello',
+        metadata: null,
+        createdAt: '',
+      },
+    ]);
+    expect(prompt).toContain('old');
+    expect(prompt).toContain('USER: hello');
+    expect(prompt).toContain('300 words');
+  });
+
+  it('marks the system prompt for caching on Anthropic only', () => {
+    expect(cacheable('sys', 'openai')).toBe('sys');
+    expect(cacheable('sys', 'anthropic')).toEqual({
+      role: 'system',
+      content: 'sys',
+      providerOptions: { anthropic: { cacheControl: { type: 'ephemeral' } } },
+    });
+  });
+
+  it('reads token usage, including cached tokens', () => {
+    expect(
+      usageOf({
+        text: 'x',
+        usage: { inputTokens: 100, outputTokens: 5, cachedInputTokens: 80 },
+      })
+    ).toEqual({ inputTokens: 100, outputTokens: 5, cachedTokens: 80 });
+    expect(usageOf({ text: 'x' })).toEqual({});
+    expect(usageOf(null)).toEqual({});
+  });
+});
