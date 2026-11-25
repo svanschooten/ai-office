@@ -197,6 +197,8 @@ export function toStored(row: Row): StoredMessage {
     attempts: Number(row['attempts']),
     availableAt: str(row, 'available_at'),
     leaseUntil: optStr(row, 'lease_until'),
+    leaseId: optStr(row, 'lease_id'),
+    lastError: optStr(row, 'last_error'),
     deliveredAt: optStr(row, 'delivered_at'),
     createdAt: str(row, 'created_at'),
     updatedAt: str(row, 'updated_at'),

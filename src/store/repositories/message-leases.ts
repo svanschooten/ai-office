@@ -1,0 +1,237 @@
+import type { Address, StoredMessage } from '../../core/message';
+import { OPEN_STATUSES } from '../../core/message';
+import type { Executor } from '../database';
+import { toStored } from './messages';
+
+const OPEN = OPEN_STATUSES.map(s => `'${s}'`).join(', ');
+const HELD = `'reserved', 'processing'`;
+
+/** What happened to a message that failed. */
+export interface FailedMessage {
+  message: StoredMessage;
+  dead: boolean;
+}
+
+/**
+ * Leases on an agent's messages. A turn claims messages with a lease; it
+ * acknowledges each one by id when it is done, or fails it so it is retried
+ * later. A lease that runs out (the daemon died mid-turn) puts its messages
+ * back in the queue.
+ */
+export class MessageLeases {
+  constructor(private readonly db: Executor) {}
+
+  /**
+   * The open messages for `to` that a turn can work on, in the order sent.
+   * Control messages are the runtime's, not a turn's.
+   */
+  async open(to: Address): Promise<StoredMessage[]> {
+    const result = await this.db.execute({
+      sql: `SELECT * FROM messages
+            WHERE to_addr = ? AND status IN (${OPEN}) AND lane != 'control'
+            ORDER BY seq ASC`,
+      args: [to],
+    });
+    return result.rows.map(toStored);
+  }
+
+  /**
+   * Lease the given messages for `to`, if they are still queued. Returns the
+   * ones claimed: a message another turn took, or that was cancelled, is left
+   * out.
+   */
+  async claim(
+    to: Address,
+    ids: readonly string[],
+    leaseId: string,
+    leaseUntil: Date,
+    now: Date
+  ): Promise<StoredMessage[]> {
+    if (ids.length === 0) return [];
+    const ts = now.toISOString();
+    const result = await this.db.execute({
+      sql: `UPDATE messages
+            SET status = 'reserved', lease_id = ?, lease_until = ?,
+                delivered_at = COALESCE(delivered_at, ?), updated_at = ?
+            WHERE seq IN (
+              SELECT seq FROM messages
+              WHERE to_addr = ? AND status = 'pending'
+                AND id IN (${ids.map(() => '?').join(', ')}))
+            RETURNING *`,
+      args: [leaseId, leaseUntil.toISOString(), ts, ts, to, ...ids],
+    });
+    return result.rows.map(toStored).sort((a, b) => a.seq - b.seq);
+  }
+
+  /** Extend a lease. Returns how many messages it still holds. */
+  async renew(leaseId: string, leaseUntil: Date): Promise<number> {
+    const result = await this.db.execute({
+      sql: `UPDATE messages SET lease_until = ?
+            WHERE lease_id = ? AND status IN (${HELD})`,
+      args: [leaseUntil.toISOString(), leaseId],
+    });
+    return result.rowsAffected;
+  }
+
+  /** The turn is done with these messages. Returns how many it still held. */
+  async ack(leaseId: string, ids: readonly string[]): Promise<number> {
+    if (ids.length === 0) return 0;
+    const result = await this.db.execute({
+      sql: `UPDATE messages
+            SET status = 'completed', lease_id = NULL, lease_until = NULL,
+                updated_at = ?
+            WHERE lease_id = ? AND status IN (${HELD})
+              AND id IN (${ids.map(() => '?').join(', ')})`,
+      args: [new Date().toISOString(), leaseId, ...ids],
+    });
+    return result.rowsAffected;
+  }
+
+  /**
+   * An attempt at these messages failed: count it, and queue each again at
+   * `availableAt(attempts)`, or make it `dead` once it has had `maxAttempts`.
+   */
+  async fail(
+    leaseId: string,
+    ids: readonly string[],
+    error: string,
+    maxAttempts: number,
+    availableAt: (attempts: number) => Date
+  ): Promise<FailedMessage[]> {
+    const failed: FailedMessage[] = [];
+    for (const id of ids) {
+      const result = await this.db.execute({
+        sql: `SELECT attempts FROM messages
+              WHERE id = ? AND lease_id = ? AND status IN (${HELD})`,
+        args: [id, leaseId],
+      });
+      const row = result.rows[0];
+      if (row === undefined) continue;
+      const message = await this.retry(
+        'id = ? AND lease_id = ?',
+        [id, leaseId],
+        Number(row['attempts']) + 1,
+        error,
+        maxAttempts,
+        availableAt
+      );
+      if (message !== undefined) failed.push(message);
+    }
+    return failed;
+  }
+
+  /**
+   * Put back the messages of `to` whose lease ran out before `now`: the turn
+   * that held them is gone. Each counts as a failed attempt.
+   */
+  async expire(
+    to: Address,
+    now: Date,
+    maxAttempts: number,
+    availableAt: (attempts: number) => Date
+  ): Promise<FailedMessage[]> {
+    return this.releaseHeld(
+      `to_addr = ? AND status IN (${HELD})
+       AND (lease_until IS NULL OR lease_until <= ?)`,
+      [to, now.toISOString()],
+      'lease expired',
+      maxAttempts,
+      availableAt
+    );
+  }
+
+  /**
+   * Put back every message of `to` that is held: called when the agent
+   * starts, so nothing in this process holds them. Each counts as a failed
+   * attempt, so a message that crashes the daemon does not loop for ever.
+   */
+  async recover(
+    to: Address,
+    maxAttempts: number,
+    availableAt: (attempts: number) => Date
+  ): Promise<FailedMessage[]> {
+    return this.releaseHeld(
+      `to_addr = ? AND status IN (${HELD})`,
+      [to],
+      'interrupted by a restart',
+      maxAttempts,
+      availableAt
+    );
+  }
+
+  /**
+   * When, after `now`, the next message of `to` becomes available or a lease
+   * runs out.
+   */
+  async nextDue(to: Address, now: Date): Promise<Date | undefined> {
+    const result = await this.db.execute({
+      sql: `SELECT MIN(due) AS due FROM (
+              SELECT available_at AS due FROM messages
+              WHERE to_addr = ? AND status = 'pending' AND lane != 'control'
+                AND available_at > ?
+              UNION ALL
+              SELECT lease_until FROM messages
+              WHERE to_addr = ? AND status IN (${HELD})
+                AND lease_until IS NOT NULL)`,
+      args: [to, now.toISOString(), to],
+    });
+    const due = result.rows[0]?.['due'];
+    return due === null || due === undefined
+      ? undefined
+      : new Date(String(due));
+  }
+
+  private async releaseHeld(
+    where: string,
+    args: string[],
+    error: string,
+    maxAttempts: number,
+    availableAt: (attempts: number) => Date
+  ): Promise<FailedMessage[]> {
+    const result = await this.db.execute({
+      sql: `SELECT id, attempts FROM messages WHERE ${where}`,
+      args,
+    });
+    const released: FailedMessage[] = [];
+    for (const row of result.rows) {
+      const message = await this.retry(
+        `id = ? AND status IN (${HELD})`,
+        [String(row['id'])],
+        Number(row['attempts']) + 1,
+        error,
+        maxAttempts,
+        availableAt
+      );
+      if (message !== undefined) released.push(message);
+    }
+    return released;
+  }
+
+  private async retry(
+    where: string,
+    args: string[],
+    attempts: number,
+    error: string,
+    maxAttempts: number,
+    availableAt: (attempts: number) => Date
+  ): Promise<FailedMessage | undefined> {
+    const dead = attempts >= maxAttempts;
+    const result = await this.db.execute({
+      sql: `UPDATE messages
+            SET status = ?, attempts = ?, last_error = ?, available_at = ?,
+                lease_id = NULL, lease_until = NULL, updated_at = ?
+            WHERE ${where}
+            RETURNING *`,
+      args: [
+        dead ? 'dead' : 'pending',
+        attempts,
+        error,
+        (dead ? new Date() : availableAt(attempts)).toISOString(),
+        new Date().toISOString(),
+        ...args,
+      ],
+    });
+    const row = result.rows[0];
+    return row === undefined ? undefined : { message: toStored(row), dead };
+  }
+}

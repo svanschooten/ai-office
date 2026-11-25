@@ -35,9 +35,10 @@ export type MessageIntent =
 /**
  * Where a message is in its life.
  *
- * `pending` waits for its recipient; `reserved` and `processing` are being
- * worked on; `awaiting_user` is a question the user has to answer. The rest
- * are final.
+ * `pending` waits for its recipient; `reserved` is leased by a turn (and
+ * `processing`, from before leases, is treated the same); `awaiting_user` is
+ * a question the user has to answer. The rest are final: `dead` failed
+ * `max_attempts` times.
  */
 export type MessageStatus =
   | 'pending'
@@ -46,7 +47,8 @@ export type MessageStatus =
   | 'awaiting_user'
   | 'completed'
   | 'cancelled'
-  | 'failed';
+  | 'failed'
+  | 'dead';
 
 /** Statuses of a message that still needs its recipient. */
 export const OPEN_STATUSES = [
@@ -85,8 +87,12 @@ export interface StoredMessage extends Message {
   attempts: number;
   /** Not to be picked up before this time. */
   availableAt: string;
-  /** Until when a worker holds this message. */
+  /** Until when a turn holds this message. */
   leaseUntil?: string | undefined;
+  /** The turn that holds it. */
+  leaseId?: string | undefined;
+  /** Why the last attempt failed. */
+  lastError?: string | undefined;
   /** When the recipient took it; unset until then. */
   deliveredAt?: string | undefined;
   updatedAt: string;
