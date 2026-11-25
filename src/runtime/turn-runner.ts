@@ -83,6 +83,8 @@ export interface TurnResult {
   conversation?:
     | {
         workerId: string;
+        /** The thread the entries belong to; defaults to `main`. */
+        threadId?: string | undefined;
         entries: readonly { role: string; content: string }[];
       }
     | undefined;
@@ -458,7 +460,9 @@ export class TurnRunner {
           await conversations.append(
             result.conversation.workerId,
             entry.role,
-            entry.content
+            entry.content,
+            undefined,
+            result.conversation.threadId
           );
         }
       }
