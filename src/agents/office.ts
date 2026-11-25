@@ -142,20 +142,37 @@ export class Office {
 
   /**
    * Free the slots of projects that no longer need one and give them out:
-   * to the projects furthest along first, then the oldest.
+   * to the projects furthest along first, then the oldest. A project that
+   * waits for the user to approve its plan has no work to do: it gives its
+   * slot up to a queued project that has, and queues again itself.
    */
   private assignTeamSlots(): void {
     for (const id of this.teamSlots) {
       const status = this.projects.get(id)?.status;
       if (status === undefined || !hasTeam(status)) this.teamSlots.delete(id);
     }
-    if (this.teamSlots.size >= this.maxConcurrentTeams) return;
-    const rank = (p: Project) => TEAM_PROJECT_STATES.indexOf(p.status);
+    const rank = (p: Project) =>
+      p.status === 'awaiting_plan_approval'
+        ? -1
+        : TEAM_PROJECT_STATES.indexOf(p.status);
     const queued = this.listProjects()
       .filter(p => hasTeam(p.status) && !this.teamSlots.has(p.id))
       .sort(
         (a, b) => rank(b) - rank(a) || a.createdAt.localeCompare(b.createdAt)
       );
+    const working = queued.filter(p => p.status !== 'awaiting_plan_approval');
+    const idle = Array.from(this.teamSlots).filter(
+      id => this.projects.get(id)?.status === 'awaiting_plan_approval'
+    );
+    // Queued projects with work that no free slot is left for
+    let short =
+      working.length -
+      Math.max(0, this.maxConcurrentTeams - this.teamSlots.size);
+    for (const id of idle) {
+      if (short <= 0) break;
+      this.teamSlots.delete(id);
+      short--;
+    }
     for (const project of queued) {
       if (this.teamSlots.size >= this.maxConcurrentTeams) return;
       this.teamSlots.add(project.id);

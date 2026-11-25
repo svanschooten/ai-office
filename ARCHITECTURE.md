@@ -532,12 +532,16 @@ timeout.
 An agent gets a turn when it has claimable messages, no turn running, is not
 paused, its project may run (active, and holding one of the
 `max_concurrent_teams` slots) and its backend has room. Projects take turns
-round-robin; within a project the highest priority goes first.
+round-robin; within a project the highest priority goes first. A project that
+waits for the user to approve its plan gives its team slot up to a queued
+project with work.
 
 `BackendLimiter` (`runtime/backend-limiter.ts`) enforces each backend's
 `max_concurrent`, `rpm` and `tpm`, and follows `Retry-After` and rate-limit
-headers. A turn holds one slot; every model call, including background
-summaries, goes through the limiter. A worker with work but no slot is
+headers. A turn holds one slot, which only that turn's model calls use; every
+model call, including background summaries, goes through the limiter, and
+each step of an agent loop waits for the rate limits as its own request. A
+worker with work but no slot is
 `waiting` with reason `capacity`.
 
 ## Module Structure

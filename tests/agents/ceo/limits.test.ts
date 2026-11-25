@@ -112,6 +112,25 @@ describe('office limits', () => {
     expect(office.admission('p2')).toBe('run');
   });
 
+  it('lets a project waiting for plan approval give up its slot', async () => {
+    await start({});
+    office = Object.assign(office, { maxConcurrentTeams: 1 });
+    await ceo.approveTeam(await propose('p1', 1));
+    await ceo.approveTeam(await propose('p2', 1));
+    expect(office.admission('p2')).toBe('queued');
+
+    // p1 waits for the user: p2 has work and takes the slot
+    office.getProject('p1')!.status = 'awaiting_plan_approval';
+    expect(office.admission('p2')).toBe('run');
+    expect(office.admission('p1')).toBe('queued');
+
+    // Approved, p1 waits for the slot like any other project
+    office.getProject('p1')!.status = 'executing';
+    expect(office.admission('p1')).toBe('queued');
+    office.getProject('p2')!.status = 'completed';
+    expect(office.admission('p1')).toBe('run');
+  });
+
   it('gives each worker its project from the start', async () => {
     await start({});
     await ceo.approveTeam(await propose('p1', 1));
