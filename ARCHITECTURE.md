@@ -573,7 +573,11 @@ turn, steps, input/output/cached tokens, duration, estimated cost).
 worker's limits: at `warn_at` it warns, at the limit it pauses the project
 (reason `budget`) and tells the user. This happens between calls; inside an
 agent loop `stopWhen` ends the loop at the turn's step or token ceiling or when
-a budget is used up. A daily cap holds every turn back in the scheduler.
+a budget is used up. A turn cut short by a budget is not finished: its
+messages go back to the queue (no attempt counted, marked `interrupted` so the
+next turn checks what was done) and wait until the budget is raised. A daily
+cap holds every turn back in the scheduler. A cost budget can't count calls to
+a model without `pricing`; the user is told once.
 
 ## Module Structure
 

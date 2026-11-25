@@ -17,7 +17,7 @@ import type {
 } from '../store/repositories/usage';
 import type { ModelPricing } from './backends/backend-service';
 import { emitSafely } from './event-bus';
-import { notifyUser } from './user-notices';
+import { notifyUser, notifyUserOnce } from './user-notices';
 
 /** Tokens (input and output) and cost in US dollars. */
 export interface Limit {
@@ -52,7 +52,7 @@ export interface BudgetProjects {
 
 export interface BudgetDeps {
   usage: UsageRepository;
-  messages: Pick<MessageRepository, 'insert'>;
+  messages: Pick<MessageRepository, 'insert' | 'mailbox'>;
   projects: BudgetProjects;
   events?: EventSink | undefined;
   pricing?:
@@ -84,12 +84,25 @@ export interface UsageReport {
 
 const DEFAULT_WARN_AT = 0.8;
 
+/**
+ * A turn's agent loop was cut short because a budget it counts against is
+ * used up. The turn's input waits until the budget is raised.
+ */
+export class BudgetExhaustedError extends Error {
+  constructor(readonly projectId: string) {
+    super(`Project ${projectId} is out of budget`);
+    this.name = 'BudgetExhaustedError';
+  }
+}
+
 export class BudgetService {
   private readonly events: EventSink;
   /** Checks run one at a time, so a limit is acted on once. */
   private checking: Promise<unknown> = Promise.resolve();
   /** The day the daily cap was last reported. */
   private reportedDay: string | undefined;
+  /** Backend models without pricing the user was told about. */
+  private readonly unpriced = new Set<string>();
 
   constructor(private readonly deps: BudgetDeps) {
     this.events = deps.events ?? NO_EVENTS;
@@ -107,10 +120,9 @@ export class BudgetService {
     call: UsageRecord,
     options: { enforce?: boolean | undefined } = {}
   ): Promise<void> {
-    await this.deps.usage.insert(
-      { ...call, cost: call.cost ?? this.cost(call) },
-      this.now().toISOString()
-    );
+    const cost = call.cost ?? this.cost(call);
+    await this.deps.usage.insert({ ...call, cost }, this.now().toISOString());
+    if (cost === undefined) await this.warnUnpriced(call);
     if (call.projectId !== undefined && options.enforce !== false) {
       await this.enforce(call.projectId, call.workerId);
     }
@@ -287,6 +299,46 @@ export class BudgetService {
       projectId: project.id,
       metadata: { projectId: project.id, budget: spend.scope },
     });
+  }
+
+  /**
+   * A cost budget can't count a call without pricing: tell the user once
+   * per backend model (and not again within a day, across restarts).
+   */
+  private async warnUnpriced(call: UsageRecord): Promise<void> {
+    const key = `${call.backend}\u0000${call.model}`;
+    if (this.unpriced.has(key)) return;
+    const project =
+      call.projectId === undefined
+        ? undefined
+        : this.deps.projects.get(call.projectId);
+    const costLimited =
+      this.deps.settings?.daily?.cost !== undefined ||
+      (project !== undefined && this.limit(project).cost !== undefined);
+    if (!costLimited) return;
+    this.unpriced.add(key);
+    Logger.warn('A cost budget is set, but a model has no pricing', {
+      backend: call.backend,
+      model: call.model,
+    });
+    const dayAgo = new Date(this.now().getTime() - 86_400_000).toISOString();
+    await notifyUserOnce(
+      this.deps.messages,
+      {
+        subject: `No pricing for ${call.model} on ${call.backend}`,
+        markdown:
+          `Calls to model ${call.model} on backend ${call.backend} have no ` +
+          'estimated cost, so cost budgets do not count them (token budgets ' +
+          'still do). Add `pricing` for this model to the backend in ' +
+          'backends.yaml.',
+        metadata: {
+          pricing: 'missing',
+          backend: call.backend,
+          model: call.model,
+        },
+      },
+      dayAgo
+    );
   }
 
   private cost(call: UsageRecord): number | undefined {

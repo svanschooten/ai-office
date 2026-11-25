@@ -307,12 +307,14 @@ export class Scheduler {
       next = Math.min(next, at);
     };
 
+    // Once a round, not once per agent: it adds up the day's usage
+    const blockedUntil = await this.budgets?.blockedUntil();
     const candidates: Candidate[] = [];
     for (const entry of Array.from(this.entries.values())) {
       if (this.closed) return;
       if (entry.running !== undefined) continue;
       try {
-        const candidate = await this.consider(entry, later);
+        const candidate = await this.consider(entry, later, blockedUntil);
         if (candidate !== undefined) candidates.push(candidate);
       } catch (error) {
         Logger.error(`${entry.agent.label}: could not be scheduled`, {
@@ -354,7 +356,8 @@ export class Scheduler {
   /** Whether `entry` wants a turn now, and when to look at it again. */
   private async consider(
     entry: Entry,
-    later: (at: number) => void
+    later: (at: number) => void,
+    blockedUntil: Date | undefined
   ): Promise<Candidate | undefined> {
     const { agent, runner } = entry;
     if (!agent.isRunning()) return undefined;
@@ -391,7 +394,6 @@ export class Scheduler {
       return undefined;
     }
     entry.activeAt = now.getTime();
-    const blockedUntil = await this.budgets?.blockedUntil();
     if (blockedUntil !== undefined) {
       later(blockedUntil.getTime());
       await this.markWaiting(entry, false);

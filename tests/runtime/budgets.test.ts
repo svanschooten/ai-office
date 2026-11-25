@@ -30,7 +30,11 @@ describe('budgets', () => {
   let root: string;
   const workers: WorkerInstance[] = [];
 
-  const setUp = async (settings: BudgetSettings = {}, workerLimit?: number) => {
+  const setUp = async (
+    settings: BudgetSettings = {},
+    workerLimit?: number,
+    priced = true
+  ) => {
     budgets = new BudgetService({
       usage: database.usage,
       messages: database.messages,
@@ -39,7 +43,8 @@ describe('budgets', () => {
         save: id => office.saveProject(id),
         pauseForBudget: id => office.pauseForBudget(id),
       },
-      pricing: () => ({ input_per_mtok: 1, output_per_mtok: 2 }),
+      pricing: () =>
+        priced ? { input_per_mtok: 1, output_per_mtok: 2 } : undefined,
       workerLimit: async () => workerLimit,
       settings,
     });
@@ -183,6 +188,48 @@ describe('budgets', () => {
     );
     expect(p.status).toBe('executing');
     expect(p.budget?.warned).toBe(true);
+  });
+
+  it('puts a turn cut short by the budget aside, to go on later', async () => {
+    await setUp();
+    const p = await project({ tokens: 3 * PER_CALL });
+    loopForever();
+    await hire('alice');
+    await send('alice', 't1');
+    await eventually(() => expect(p.status).toBe('paused'));
+    await workers[0]!.waitForQueue();
+
+    // Not finished: no reply, and the task waits without losing an attempt
+    expect(await database.messages.get('t1')).toMatchObject({
+      status: 'pending',
+      attempts: 0,
+      lastError: 'interrupted',
+    });
+    expect(
+      (await database.messages.mailbox('ceo')).map(m => m.subject)
+    ).toEqual([]);
+
+    // More budget: the turn runs again, told it was interrupted, and ends
+    backend.reply = () => ({ text: 'done' });
+    p.budget = { tokens: 10_000 };
+    await office.lifecycle.project(p, 'resume', 'user');
+    scheduler.wake();
+    await eventually(async () =>
+      expect((await database.messages.get('t1'))?.status).toBe('completed')
+    );
+    expect(backend.requests.at(-1)!.messages).toContain('Interrupted');
+  });
+
+  it('says once that a cost budget misses pricing', async () => {
+    await setUp({}, undefined, false);
+    await project({ cost: 1 });
+    await hire('alice');
+    await send('alice', 't1');
+    await send('alice', 't2');
+    await eventually(async () =>
+      expect((await database.messages.get('t2'))?.status).toBe('completed')
+    );
+    expect(await subjects()).toEqual(['No pricing for m1 on fake']);
   });
 
   it('holds each worker to its own limit', async () => {
