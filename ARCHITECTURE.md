@@ -588,8 +588,13 @@ a model without `pricing`; the user is told once.
 | Normal | everything else | The next turn's mail digest |
 
 An interrupted turn puts its input back without counting an attempt; the next
-turn is told to check what was already done. Tools get the signal: a sandboxed
-program is killed and its container removed. File writes are never cut short.
+turn is told to check what was already done. That holds also when the stop
+comes just as a model call returns, and when a worker is paused after the
+scheduler chose its turn but before the turn began. Tools get the signal: a
+sandboxed program is killed and its container removed. File writes are never
+cut short. Urgent input that arrives in the last step gets one more call, but
+a turn's step and token ceilings count over all of its calls: at a ceiling the
+input waits for the next turn.
 
 ## Module Structure
 
