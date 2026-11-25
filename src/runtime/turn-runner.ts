@@ -67,7 +67,7 @@ export interface TurnOptions extends TurnSelectionOptions {
   backoffMaxMs: number;
 }
 
-export const DEFAULT_TURN_OPTIONS: TurnOptions = {
+const DEFAULT_TURN_OPTIONS: TurnOptions = {
   mailBatch: 10,
   mailTokens: 4000,
   agingPerMinute: 1,
@@ -124,10 +124,14 @@ export interface TurnRunnerDeps {
 /**
  * Runs an agent's turns. A turn claims its input from the message store with
  * a lease, runs the agent, and commits: it acknowledges each message by id,
- * saves the conversation and queues unhandled mail again, in one
- * transaction. If the turn fails, each of its messages is retried with
- * backoff, and is `dead` after `maxAttempts`, with a notice in the user's
- * inbox.
+ * saves the conversation and defers unhandled mail, in one transaction. If
+ * the turn fails, each of its messages is retried with backoff, and is
+ * `dead` after `maxAttempts`, with a notice in the user's inbox.
+ *
+ * Delivery is at least once. A turn that fails, or whose commit can't be
+ * stored, runs again, and what it did before it failed (messages sent, files
+ * written) is not undone. The retried input says so (`attempts`,
+ * `lastError`), so the agent can check what was done before redoing it.
  */
 export class TurnRunner {
   readonly options: TurnOptions;
@@ -227,15 +231,7 @@ export class TurnRunner {
     }
     clearInterval(renewal);
 
-    try {
-      await this.commit(agent, turn, result ?? {});
-    } catch (error) {
-      // The store failed: the lease runs out and the messages come back
-      Logger.error(`${agent.label}: could not commit turn`, {
-        turnId,
-        error: message(error),
-      });
-    }
+    await this.commitWithRetry(agent, turn, result ?? {});
     this.emit({
       type: 'turn.finished',
       ...scope,
@@ -287,6 +283,38 @@ export class TurnRunner {
     await this.reportDead(agent, released);
   }
 
+  /**
+   * Commit, trying again a few times: a turn whose commit is lost runs
+   * again, with all its side effects.
+   */
+  private async commitWithRetry(
+    agent: TurnAgent,
+    turn: Turn,
+    result: TurnResult
+  ): Promise<void> {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        await this.commit(agent, turn, result);
+        return;
+      } catch (error) {
+        if (attempt >= COMMIT_ATTEMPTS) {
+          // The lease runs out and the messages come back
+          Logger.error(`${agent.label}: could not commit turn`, {
+            turnId: turn.id,
+            error: message(error),
+          });
+          return;
+        }
+        Logger.warn(`${agent.label}: commit failed, trying again`, {
+          turnId: turn.id,
+          attempt,
+          error: message(error),
+        });
+        await new Promise(resolve => setTimeout(resolve, 100 * attempt));
+      }
+    }
+  }
+
   private async commit(
     agent: TurnAgent,
     turn: Turn,
@@ -303,13 +331,10 @@ export class TurnRunner {
     const released = await this.deps.database.transaction(async tx => {
       const leases = new MessageLeases(tx);
       await leases.ack(turn.id, done);
-      const failed = await leases.fail(
-        turn.id,
-        unhandled,
-        'not handled',
-        this.options.maxAttempts,
-        attempts => this.retryAt(attempts)
+      await leases.defer(turn.id, unhandled, deferrals =>
+        this.retryAt(deferrals)
       );
+      const failed: FailedMessage[] = [];
       if (result.conversation !== undefined) {
         const conversations = new ConversationRepository(tx);
         for (const entry of result.conversation.entries) {
@@ -542,6 +567,9 @@ export class TurnLoop {
     this.timer.unref?.();
   }
 }
+
+/** How often a turn's commit is tried before its lease is left to run out. */
+const COMMIT_ATTEMPTS = 3;
 
 function message(error: unknown): string {
   return error instanceof Error ? error.message : String(error);

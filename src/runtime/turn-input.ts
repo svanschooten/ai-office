@@ -32,7 +32,7 @@ export function effectivePriority(
 }
 
 /** Rough token count of a message as the model sees it. */
-export function estimateTokens(message: StoredMessage): number {
+function estimateTokens(message: StoredMessage): number {
   return Math.ceil((message.subject.length + message.markdown.length) / 4) + 16;
 }
 
@@ -64,23 +64,30 @@ export function selectTurnInput(
     .sort((a, b) => b.p - a.p || a.m.seq - b.m.seq)
     .map(entry => entry.m);
 
+  // Each thread's open messages in the order sent, and how many of them are
+  // taken: only the first one not taken yet can be taken next
+  const threads = new Map<string, StoredMessage[]>();
+  for (const m of [...relevant].sort((a, b) => a.seq - b.seq)) {
+    const thread = threads.get(m.threadId);
+    if (thread === undefined) threads.set(m.threadId, [m]);
+    else thread.push(m);
+  }
+  const takenOf = new Map<string, number>();
+  const isNext = (m: StoredMessage) =>
+    threads.get(m.threadId)?.[takenOf.get(m.threadId) ?? 0] === m;
+
   const taken = new Set<string>();
   let task: StoredMessage | undefined;
   const mail: StoredMessage[] = [];
   let tokens = 0;
 
-  const predecessorsTaken = (m: StoredMessage) =>
-    relevant.every(
-      o => o.threadId !== m.threadId || o.seq >= m.seq || taken.has(o.id)
-    );
-
   // Taking one message can free the next of its thread: repeat until nothing
-  // more can be taken
+  // more can be taken. At most `mailBatch + 1` rounds of one pass each.
   let progress = true;
   while (progress) {
     progress = false;
     for (const m of byPriority) {
-      if (taken.has(m.id) || !predecessorsTaken(m)) continue;
+      if (taken.has(m.id) || !isNext(m)) continue;
       if (m.lane === 'task') {
         if (task !== undefined) continue;
         task = m;
@@ -92,6 +99,7 @@ export function selectTurnInput(
         tokens += cost;
       }
       taken.add(m.id);
+      takenOf.set(m.threadId, (takenOf.get(m.threadId) ?? 0) + 1);
       progress = true;
       break;
     }
@@ -111,6 +119,7 @@ export function mailDigest(mail: readonly StoredMessage[]): string {
       `- ID: ${m.id}`,
       `- From: ${m.from}`,
       `- Intent: ${m.intent}${m.replyTo ? ` (reply to ${m.replyTo})` : ''}`,
+      ...retryNote(m),
       '',
       m.markdown.trim() || '(empty)',
     ].join('\n')
@@ -122,4 +131,17 @@ export function mailDigest(mail: readonly StoredMessage[]): string {
     '',
     'Use `respond` to answer a message by its ID. Call `mark_handled` with the IDs of the messages you have dealt with; if you mark some but not others, the others come back in a later turn.',
   ].join('\n');
+}
+
+/**
+ * For a message that is tried again: a turn that failed may have done part
+ * of the work already (delivery is at least once).
+ */
+export function retryNote(message: StoredMessage): string[] {
+  if (message.attempts === 0) return [];
+  return [
+    `- Retry: attempt ${message.attempts + 1}; the last one failed` +
+      (message.lastError === undefined ? '' : ` (${message.lastError})`) +
+      '. Check what was already done (files, messages sent) before redoing it.',
+  ];
 }
