@@ -579,6 +579,18 @@ next turn checks what was done) and wait until the budget is raised. A daily
 cap holds every turn back in the scheduler. A cost budget can't count calls to
 a model without `pricing`; the user is told once.
 
+## Interrupts
+
+| Level | Examples | Handling |
+|-------|----------|----------|
+| Control | pause, terminate, project paused or out of budget | The runtime aborts the turn's `AbortSignal` (model calls and tools) and changes state; the model never sees it |
+| Urgent | the user's answer, a direct message, a high-priority note from the CEO | Put into the running turn at the next step (`prepareStep`), at most `turns.max_urgent_per_turn` |
+| Normal | everything else | The next turn's mail digest |
+
+An interrupted turn puts its input back without counting an attempt; the next
+turn is told to check what was already done. Tools get the signal: a sandboxed
+program is killed and its container removed. File writes are never cut short.
+
 ## Module Structure
 
 The source is split into layers. A layer only imports from the layers listed

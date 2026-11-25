@@ -59,6 +59,12 @@ ai-office approve
 - `ai-office project budget [id] [--tokens <n>] [--cost <dollars>] [--worker-tokens <n>]`: Changes what a project may spend. `project show` lists spend against the budget.
 - `ai-office project delete [id]`: Removes a project.
 
+### Worker Commands
+- `ai-office worker list`: Lists active workers and what they are doing.
+- `ai-office worker pause <name>`: Interrupts a worker at once; its messages wait until it is resumed.
+- `ai-office worker resume <name>`: Lets a paused worker work again.
+- `ai-office worker terminate <name>`: Stops a worker for good.
+
 ### Approval Commands
 - `ai-office approve [id]`: Approves a proposed team or execution plan. Defaults to current directory's project.
 - `ai-office reject [id]`: Rejects a proposed team.
