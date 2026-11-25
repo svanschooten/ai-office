@@ -99,7 +99,7 @@ Restructure the core so the runtime and API are built once, on solid ground.
 
 The turn-based runtime: safe, managed and controlled worker cycles.
 
-- [ ] 030 · [Turn runner and message leasing](030-turn-runner-and-message-leasing.md) · P0 · L
+- [x] 030 · [Turn runner and message leasing](030-turn-runner-and-message-leasing.md) · P0 · L
 - [ ] 031 · [Scheduler and backend limiter](031-scheduler-and-backend-limiter.md) · P0 · L
 - [ ] 032 · [Usage tracking and budgets](032-usage-tracking-and-budgets.md) · P0 · M
 - [ ] 033 · [Interrupts and control messages](033-interrupts-and-control-messages.md) · P1 · M
