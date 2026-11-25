@@ -53,13 +53,14 @@ export abstract class BaseAgent implements TurnAgent {
   protected async startTurns(runner?: TurnRunner): Promise<void> {
     this.runner = runner ?? this.runner;
     if (this.runner === null) throw new Error(`${this.label} has no runner`);
-    this.turns?.stop();
+    void this.turns?.stop();
     this.turns = new TurnLoop(this.runner, this);
     await this.turns.start();
   }
 
-  protected stopTurns(): void {
-    this.turns?.stop();
+  /** Take no more turns; resolves once the running turn is done. */
+  protected stopTurns(): Promise<void> {
+    return this.turns?.stop() ?? Promise.resolve();
   }
 
   /** There may be new messages for this agent. */
