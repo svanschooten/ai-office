@@ -1,3 +1,5 @@
+import type { ProjectBudget } from '../core/types';
+import type { UsageReport } from '../runtime/budget-service';
 import * as http from 'http';
 import { ModelInfo, ProjectId } from '../core/types';
 import { RequestOptions } from 'node:http';
@@ -111,8 +113,11 @@ export class DaemonClient {
   /**
    * Approve a team proposal
    */
-  async approveTeam(teamId: string): Promise<{ success: boolean }> {
-    return this.request('POST', '/teams/approve', { teamId });
+  async approveTeam(
+    teamId: string,
+    budget?: ProjectBudget
+  ): Promise<{ success: boolean }> {
+    return this.request('POST', '/teams/approve', { teamId, budget });
   }
 
   /**
@@ -206,6 +211,30 @@ export class DaemonClient {
    */
   async pauseProject(id: ProjectId): Promise<any> {
     return this.request('POST', `/projects/${id}/pause`);
+  }
+
+  /**
+   * Change what a project may spend
+   */
+  async setProjectBudget(id: ProjectId, budget: ProjectBudget): Promise<any> {
+    return this.request('PUT', `/projects/${id}/budget`, budget);
+  }
+
+  /**
+   * Token usage and estimated cost
+   */
+  async getUsage(
+    filter: { project?: string | undefined; since?: string | undefined } = {}
+  ): Promise<UsageReport> {
+    const query = new URLSearchParams(
+      Object.entries(filter).filter(
+        (entry): entry is [string, string] => entry[1] !== undefined
+      )
+    ).toString();
+    return this.request(
+      'GET',
+      `/api/v1/usage${query === '' ? '' : `?${query}`}`
+    );
   }
 
   /**

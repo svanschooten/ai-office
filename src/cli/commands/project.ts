@@ -2,6 +2,7 @@ import { Command } from 'commander';
 import chalk from 'chalk';
 import { DaemonClient } from '../../api/client';
 import { getProjectRoot, getProjectIdFromCwd } from '../utils';
+import { budgetOf, budgetOptions, spendLines } from '../budget';
 
 export function registerProjectCommands(
   program: Command,
@@ -156,6 +157,10 @@ export function registerProjectCommands(
           console.log(chalk.blue('\nTeam:'));
           console.log(`ID: ${projectData.teamId}`);
         }
+
+        console.log(chalk.blue('\nUsage:'));
+        const usage = await client.getUsage({ project: projectId });
+        for (const line of spendLines(usage)) console.log(line);
         console.log('');
       } catch (error) {
         console.error(
@@ -226,6 +231,36 @@ export function registerProjectCommands(
         process.exit(1);
       }
     });
+
+  budgetOptions(
+    project
+      .command('budget')
+      .description('Change what a project may spend')
+      .argument('[id]', 'Project ID (optional if in project directory)')
+  ).action(async (id, options) => {
+    try {
+      const projectId =
+        (id as string | undefined) ?? (await getProjectIdFromCwd());
+      if (projectId === null) {
+        throw new Error(
+          'Project ID required or must be in a project directory'
+        );
+      }
+      const budget = budgetOf(options);
+      if (budget === undefined) {
+        throw new Error('Give --tokens, --cost or --worker-tokens');
+      }
+      await client.setProjectBudget(projectId, budget);
+      console.log(chalk.green(`Budget of project ${projectId} changed.`));
+    } catch (error) {
+      console.error(
+        chalk.red(
+          `Error: ${error instanceof Error ? error.message : String(error)}`
+        )
+      );
+      process.exit(1);
+    }
+  });
 
   project
     .command('resume')

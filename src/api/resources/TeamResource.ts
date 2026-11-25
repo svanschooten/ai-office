@@ -1,5 +1,6 @@
 import { Router, Request, Response } from 'express';
 import type { HiringService } from '../../core/services';
+import { parseBudget } from '../budget-body';
 
 /**
  * Resource for team management and interaction.
@@ -17,12 +18,15 @@ export class TeamResource {
      *     summary: Approve a team proposal
      */
     router.post('/approve', async (req: Request, res: Response) => {
-      const { teamId } = req.body;
+      const { teamId, budget } = req.body;
       if (typeof teamId !== 'string') {
         res.status(400).json({ error: 'Team ID must be a string' });
         return;
       }
-      await this.hiring.approveTeam(teamId);
+      if (budget === undefined) await this.hiring.approveTeam(teamId);
+      else {
+        await this.hiring.approveTeam(teamId, { budget: parseBudget(budget) });
+      }
       res.json({ success: true });
     });
 
