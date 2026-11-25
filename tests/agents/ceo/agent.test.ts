@@ -490,7 +490,7 @@ describe('CEOWorker', () => {
     await agent.resumeProject(projectId);
 
     expect(project.status).toBe('executing');
-    expect(agent.getMessageQueue()).toEqual([]);
+    expect(await agent.getMessageQueue()).toEqual([]);
     expect(project.pausedFrom).toBeUndefined();
     expect(
       (await agent.office.getDatabase().projects.get(projectId))?.status

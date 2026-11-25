@@ -16,8 +16,8 @@ export class CeoResource {
      *   get:
      *     summary: Get CEO message queue
      */
-    router.get('/queue', (_req: Request, res: Response) => {
-      res.json(this.ceoWorker.getMessageQueue());
+    router.get('/queue', async (_req: Request, res: Response) => {
+      res.json(await this.ceoWorker.getMessageQueue());
     });
 
     return router;

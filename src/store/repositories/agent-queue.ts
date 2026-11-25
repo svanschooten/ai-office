@@ -1,7 +1,6 @@
 import type { AgentMessage } from '../../core/types';
 import { AgentMessageType, MessagePriority } from '../../core/types';
 import type { Address, StoredMessage } from '../../core/message';
-import { OPEN_STATUSES } from '../../core/message';
 import type { Executor } from '../database';
 import { MessageRepository, toMessage } from './messages';
 import { ownerAddress } from './inbox';
@@ -48,14 +47,9 @@ export class AgentQueueRepository {
     const queued = await this.messages.queue(ownerAddress(owner));
     return queued.map(toAgentMessage);
   }
-
-  /** The agent is done with this entry. */
-  async remove(_owner: string, id: string): Promise<void> {
-    await this.messages.setStatus(id, 'completed', OPEN_STATUSES);
-  }
 }
 
-function toAgentMessage(stored: StoredMessage): AgentMessage {
+export function toAgentMessage(stored: StoredMessage): AgentMessage {
   if (stored.metadata?.['internal'] === true) {
     return {
       id: stored.id,

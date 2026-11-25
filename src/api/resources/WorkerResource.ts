@@ -49,7 +49,7 @@ export class WorkerResource {
      *   get:
      *     summary: Get worker message queue
      */
-    router.get('/:id/queue', (req: Request, res: Response) => {
+    router.get('/:id/queue', async (req: Request, res: Response) => {
       const worker = this.office
         .getActiveWorkers()
         .get(req.params.id as string);
@@ -57,7 +57,7 @@ export class WorkerResource {
         res.status(404).json({ error: 'Worker not found' });
         return;
       }
-      res.json(worker.getMessageQueue());
+      res.json(await worker.getMessageQueue());
     });
 
     return router;

@@ -120,7 +120,7 @@ describe('OfficeDatabase', () => {
     });
     await worker.addConversationMessage('user', 'hi');
     await worker.addConversationMessage('assistant', 'hello', { t: 1 });
-    await worker.enqueueMessage(message('m1'));
+    await store.queue.enqueue(workerConfig.id, message('m1'));
     await worker.addToInbox({
       id: 'i1',
       from: 'ceo',
@@ -172,7 +172,7 @@ describe('OfficeDatabase', () => {
       'b',
       'low',
     ]);
-    await store.dequeueMessage('a');
+    await store.messages.setStatus('a', 'completed');
     expect((await store.getMessages()).map(m => m.id)).toEqual([
       'high',
       'b',

@@ -31,6 +31,9 @@ import {
   InboxMessage,
 } from '../../core/message-bus';
 import { BaseAgent } from '../base-agent';
+import type { StoredMessage } from '../../core/message';
+import { Turn, TurnRunner, turnOptions } from '../../runtime/turn-runner';
+import { toAgentMessage } from '../../store/repositories/agent-queue';
 import { Office, PendingTeam } from '../office';
 import { Logger } from '../../core/logger';
 import { z } from 'zod';
@@ -132,16 +135,7 @@ export class CEOWorker
   private messageHandler = this.handleIncomingMessage.bind(this);
 
   constructor(deps: CEODeps) {
-    const db = deps.office.getDatabase();
-    super(
-      {
-        enqueueMessage: msg => db.enqueueMessage(msg),
-        dequeueMessage: id => db.dequeueMessage(id),
-        getMessages: () => db.getMessages(),
-      },
-      deps.models,
-      deps.events
-    );
+    super(deps.models, deps.events);
     this.office = deps.office;
     this.config = deps.config;
     this.globalConfig = deps.globalConfig;
@@ -222,11 +216,14 @@ export class CEOWorker
       },
     });
 
-    /**
-     * Initialize message queue and start processing
-     */
-    await this.messageQueue.initialize();
-    this.kickQueue();
+    // Put back what a previous run was working on, then start taking turns
+    await this.startTurns(
+      new TurnRunner({
+        database: this.office.getDatabase().db,
+        events: this.events,
+        options: turnOptions(this.globalConfig.turns),
+      })
+    );
 
     // Messages sent while the CEO was offline
     await this.messageBus.deliverPending?.('ceo');
@@ -269,23 +266,48 @@ export class CEOWorker
     }
   }
 
-  protected shouldProcess(): boolean {
+  isRunning(): boolean {
     return this.isActive;
   }
 
-  protected getAgentIdentifier(): string {
-    return 'CEO';
+  readonly address: Address = 'ceo';
+  readonly label = 'CEO';
+
+  eventScope(): EventScope {
+    return { actor: 'ceo' };
   }
 
-  protected eventScope(): EventScope {
-    return { actor: 'ceo' };
+  /** A worker's question waits for the user, not for a turn. */
+  accepts(message: StoredMessage): boolean {
+    return !isQuestion(message);
+  }
+
+  /** The task, then each piece of mail, in order. */
+  async runTurn(turn: Turn): Promise<void> {
+    if (turn.task !== undefined) {
+      await this.handleMessage(toAgentMessage(turn.task));
+    }
+    for (const mail of turn.mail) {
+      await this.handleMessage(toAgentMessage(mail));
+    }
+  }
+
+  /** The CEO's open queue. */
+  getMessageQueue(): Promise<AgentMessage[]> {
+    return this.office.getDatabase().getMessages();
+  }
+
+  /** Queue an internal task for the CEO and start on it. */
+  private async enqueueMessage(message: AgentMessage): Promise<void> {
+    await this.office.getDatabase().enqueueMessage(message);
+    this.wake();
   }
 
   public getMessageBus(): MessageBus {
     return this.messageBus;
   }
 
-  protected async handleMessage(message: AgentMessage): Promise<void> {
+  private async handleMessage(message: AgentMessage): Promise<void> {
     if (
       message.type === AgentMessageType.ANALYZE_PROJECT ||
       message.type === 'ANALYZE_PROJECT'
@@ -341,7 +363,7 @@ export class CEOWorker
         messages: z.array(z.any()),
       }),
       execute: async () => {
-        return { messages: this.getMessageQueue() };
+        return { messages: await this.getMessageQueue() };
       },
     });
   }
@@ -398,6 +420,7 @@ export class CEOWorker
     /**
      * Clean up resources
      */
+    this.stopTurns();
     this.isActive = false;
     this.currentProjectId = null;
     this.managedTeams.clear();
@@ -529,7 +552,6 @@ export class CEOWorker
     currentProjectId: ProjectId | null;
     managedTeamsCount: number;
     activeWorkersCount: number;
-    ceoQueueSize: number;
     isGenerating: boolean;
   } {
     return {
@@ -537,7 +559,6 @@ export class CEOWorker
       currentProjectId: this.currentProjectId,
       managedTeamsCount: this.managedTeams.size,
       activeWorkersCount: this.office.getActiveWorkers().size,
-      ceoQueueSize: this.messageQueue.getAll().length,
       isGenerating: this.isGenerating,
     };
   }
@@ -1208,7 +1229,7 @@ export class CEOWorker
     // A worker's question waits for the user. Everything else is the CEO's
     // own work: it stays open in the CEO's queue until it has been handled,
     // so a restart picks it up again.
-    if (message.intent === 'request' && message.subject === 'Question') {
+    if (isQuestion(message)) {
       const inboxMessage: InboxMessage = {
         ...message,
         status: 'awaiting_user',
@@ -1236,20 +1257,9 @@ export class CEOWorker
       }
     }
 
-    // Map Message Bus intent to AgentMessageType
-    let agentMessageType = AgentMessageType.PEER_MESSAGE;
-    if (message.intent === 'request' || message.intent === 'delegate') {
-      agentMessageType = AgentMessageType.EXECUTE_TASK;
-    }
-
-    await this.enqueueMessage({
-      id: message.id,
-      type: agentMessageType,
-      sender: message.from,
-      payload: message,
-      priority: message.priority || MessagePriority.NORMAL,
-      createdAt: message.createdAt,
-    });
+    // Into the CEO's queue; a turn picks it up
+    await this.office.getDatabase().messages.receive('ceo', message);
+    if (!isQuestion(message)) this.wake();
   }
 
   /**
@@ -1275,4 +1285,9 @@ export class CEOWorker
       }
     }
   }
+}
+
+/** A worker's question for the user, sent through the CEO. */
+function isQuestion(message: Message): boolean {
+  return message.intent === 'request' && message.subject === 'Question';
 }

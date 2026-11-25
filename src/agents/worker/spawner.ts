@@ -1,3 +1,4 @@
+import { turnOptions } from '../../runtime/turn-runner';
 import { newId } from '../../core/ids';
 import { WorkerDeps, WorkerInstance } from './instance';
 import type { OfficeDatabase } from '../../store/office-database';
@@ -52,6 +53,7 @@ export class WorkerSpawner {
       events: deps.events,
       execution: this.execution,
       web: globalConfig.web,
+      turns: turnOptions(globalConfig.turns),
     };
   }
 
