@@ -103,6 +103,45 @@ export class MessageLeases {
   }
 
   /**
+   * The turn left this mail for later. That is not a failure: it costs no
+   * attempt and never makes a message `dead`. Each deferral pushes the next
+   * try back (`availableAt(deferrals)`), so mail a model keeps skipping does
+   * not cost a turn every few seconds.
+   */
+  async defer(
+    leaseId: string,
+    ids: readonly string[],
+    availableAt: (deferrals: number) => Date
+  ): Promise<number> {
+    let deferred = 0;
+    for (const id of ids) {
+      const result = await this.db.execute({
+        sql: `SELECT deferrals FROM messages
+              WHERE id = ? AND lease_id = ? AND status IN (${HELD})`,
+        args: [id, leaseId],
+      });
+      const row = result.rows[0];
+      if (row === undefined) continue;
+      const deferrals = Number(row['deferrals'] ?? 0) + 1;
+      const updated = await this.db.execute({
+        sql: `UPDATE messages
+              SET status = 'pending', deferrals = ?, available_at = ?,
+                  lease_id = NULL, lease_until = NULL, updated_at = ?
+              WHERE id = ? AND lease_id = ? AND status IN (${HELD})`,
+        args: [
+          deferrals,
+          availableAt(deferrals).toISOString(),
+          new Date().toISOString(),
+          id,
+          leaseId,
+        ],
+      });
+      deferred += updated.rowsAffected;
+    }
+    return deferred;
+  }
+
+  /**
    * An attempt at these messages failed: count it, and queue each again at
    * `availableAt(attempts)`, or make it `dead` once it has had `maxAttempts`.
    */

@@ -123,6 +123,7 @@ export function mailDigest(
       `- ID: ${m.id}`,
       `- From: ${m.from}`,
       `- Intent: ${m.intent}${m.replyTo ? ` (reply to ${m.replyTo})` : ''}`,
+      ...retryNote(m),
       ...(question === undefined
         ? []
         : [
