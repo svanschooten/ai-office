@@ -94,16 +94,14 @@ export class OfficeDatabase {
     await this.db.close();
   }
 
+  /** Queue an internal task for the CEO. */
   enqueueMessage(message: AgentMessage): Promise<void> {
     return this.queue.enqueue('ceo', message);
   }
 
+  /** The CEO's open queue. */
   getMessages(): Promise<AgentMessage[]> {
     return this.queue.list('ceo');
-  }
-
-  dequeueMessage(id: string): Promise<void> {
-    return this.queue.remove('ceo', id);
   }
 
   addToInbox(message: InboxMessage): Promise<void> {

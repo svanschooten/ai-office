@@ -1,8 +1,11 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { WorkerInstance } from '../../../src/agents/worker/instance';
 import { MessageBus, DefaultMessageBus } from '../../../src/core/message-bus';
+import type { Message } from '../../../src/core/message';
 import { MessagePriority } from '../../../src/core/types';
 import { ExecutionService } from '../../../src/runtime/execution/service';
+import { OfficeDatabase } from '../../../src/store/office-database';
+import { WorkerStore } from '../../../src/store/worker-store';
 import { workerDeps } from '../../helpers/office';
 
 /** An execution service with a stubbed docker runner. */
@@ -15,15 +18,35 @@ function withRunner(): ExecutionService {
   return service;
 }
 
+/** A promise with its resolve function. */
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>(r => (resolve = r));
+  return { promise, resolve };
+}
+
+function message(fields: Partial<Message> & { id: string }): Message {
+  return {
+    from: 'ceo',
+    to: 'worker:worker-1',
+    intent: 'delegate',
+    subject: 'task',
+    markdown: fields.id,
+    createdAt: new Date().toISOString(),
+    ...fields,
+  };
+}
+
 describe('WorkerInstance', () => {
   let worker: WorkerInstance;
   let messageBus: MessageBus;
-  let mockDb: any;
+  let office: OfficeDatabase;
+  let mockDb: WorkerStore;
 
   const mockConfig = {
     id: 'worker-1',
     name: 'Worker 1',
-    status: 'idle' as const,
+    position: 'coder',
     root_directory: '.',
     backend: 'ollama',
     model: 'llama3',
@@ -36,29 +59,46 @@ describe('WorkerInstance', () => {
     system_prompt: 'You are a coder.',
   };
 
-  beforeEach(() => {
-    messageBus = new DefaultMessageBus();
-    mockDb = {
-      initializeSchema: vi.fn().mockResolvedValue(undefined),
-      enqueueMessage: vi.fn().mockResolvedValue(undefined),
-      dequeueMessage: vi.fn().mockResolvedValue(undefined),
-      getMessages: vi.fn().mockResolvedValue([]),
-      updateWorkerStatus: vi.fn().mockResolvedValue(undefined),
-      getWorker: vi.fn().mockResolvedValue(mockConfig),
-      updateState: vi.fn().mockResolvedValue(undefined),
-      transition: vi.fn().mockResolvedValue('idle'),
-      status: vi.fn().mockResolvedValue('idle'),
-      getState: vi.fn().mockResolvedValue(null),
-      close: vi.fn().mockResolvedValue(undefined),
-      addToInbox: vi.fn().mockResolvedValue(undefined),
-      updateInboxMessageStatus: vi.fn().mockResolvedValue(undefined),
-    };
-    worker = new WorkerInstance(
-      mockConfig as any,
+  const create = (config: object = mockConfig, extra = {}) =>
+    new WorkerInstance(
+      config as any,
       mockPosition as any,
       mockDb,
-      workerDeps(messageBus)
+      workerDeps(messageBus, extra)
     );
+
+  /** Replace the model call; returns the prompts it was given. */
+  const stubModel = (
+    w: WorkerInstance,
+    impl: (prompt: string) => Promise<{ text: string }> = async () => ({
+      text: 'done',
+    })
+  ) => {
+    const prompts: string[] = [];
+    vi.spyOn(w as any, 'generate').mockImplementation((async (
+      messages: unknown[]
+    ) => {
+      const prompt = String(messages[messages.length - 1]);
+      prompts.push(prompt);
+      return impl(prompt);
+    }) as any);
+    return prompts;
+  };
+
+  const statusOf = async (id: string) =>
+    (await office.messages.get(id))?.status;
+
+  beforeEach(async () => {
+    messageBus = new DefaultMessageBus();
+    office = new OfficeDatabase(':memory:');
+    await office.initializeSchema();
+    mockDb = new WorkerStore(office, 'worker-1');
+    worker = create();
+  });
+
+  afterEach(async () => {
+    await worker.terminate().catch(() => undefined);
+    await office.close();
   });
 
   it('should initialize correctly', async () => {
@@ -72,7 +112,7 @@ describe('WorkerInstance', () => {
         mockConfig as any,
         { ...mockPosition, tools } as any,
         mockDb,
-        workerDeps(messageBus, { execution: execution })
+        workerDeps(messageBus, { execution })
       );
       const spy = vi
         .spyOn(w as any, 'setupMastraAgent')
@@ -86,6 +126,7 @@ describe('WorkerInstance', () => {
         allowed: ['read_file', 'write_file'],
       });
       expect(writerTools).toEqual([
+        'mark_handled',
         'notify_worker',
         'read_file',
         'respond',
@@ -106,6 +147,7 @@ describe('WorkerInstance', () => {
 
     it('grants only the communication tools without an allowlist', async () => {
       expect(await initializeWith(undefined)).toEqual([
+        'mark_handled',
         'notify_worker',
         'respond',
       ]);
@@ -118,205 +160,258 @@ describe('WorkerInstance', () => {
     });
   });
 
-  it('should enqueue message when message received via bus', async () => {
+  it('queues a message from the bus for a turn', async () => {
     await worker.initialize();
+    (worker as any).stopTurns();
 
-    // Prevent immediate processing so we can inspect the queue
-    // @ts-ignore
-    vi.spyOn(worker, 'processQueue').mockImplementation(() =>
-      Promise.resolve()
+    await messageBus.publish(
+      message({ id: 'msg-1', metadata: { projectId: 'project-1' } })
     );
 
-    // Simulate Message Bus message
-    await messageBus.publish({
-      id: 'msg-1',
-      from: 'ceo',
-      to: 'worker:worker-1',
-      intent: 'delegate',
-      subject: 'project',
-      markdown: 'Build something',
-      metadata: { projectId: 'project-1' },
-      createdAt: new Date().toISOString(),
+    const queue = await vi.waitFor(async () => {
+      const queued = await worker.getMessageQueue();
+      expect(queued).toHaveLength(1);
+      return queued;
     });
-
-    const queue = worker.getMessageQueue();
-    expect(queue).toHaveLength(1);
-    expect(queue[0].payload.metadata.projectId).toBe('project-1');
+    expect(queue[0]!.payload.metadata.projectId).toBe('project-1');
   });
 
-  it('should handle priority in worker queue', async () => {
+  it('orders its queue by priority', async () => {
     await worker.initialize();
+    (worker as any).stopTurns();
 
-    // Prevent immediate processing so we can inspect the queue
-    // @ts-ignore
-    vi.spyOn(worker, 'processQueue').mockImplementation(() =>
-      Promise.resolve()
+    await messageBus.publish(
+      message({ id: 'msg-low', priority: MessagePriority.LOW })
+    );
+    await messageBus.publish(
+      message({ id: 'msg-high', priority: MessagePriority.HIGH })
     );
 
-    await messageBus.publish({
-      id: 'msg-low',
-      from: 'ceo',
-      to: 'worker:worker-1',
-      intent: 'delegate',
-      subject: 'project',
-      markdown: 'Low priority',
-      metadata: { projectId: 'project-low' },
-      priority: MessagePriority.LOW,
-      createdAt: new Date().toISOString(),
+    await vi.waitFor(async () => {
+      const queue = await worker.getMessageQueue();
+      expect(queue.map(m => m.id)).toEqual(['msg-high', 'msg-low']);
     });
-    await messageBus.publish({
-      id: 'msg-high',
-      from: 'ceo',
-      to: 'worker:worker-1',
-      intent: 'delegate',
-      subject: 'project',
-      markdown: 'High priority',
-      metadata: { projectId: 'project-high' },
-      priority: MessagePriority.HIGH,
-      createdAt: new Date().toISOString(),
-    });
-
-    const queue = worker.getMessageQueue();
-    expect(queue).toHaveLength(2);
-    expect(queue[0].payload.metadata.projectId).toBe('project-high');
-    expect(queue[1].payload.metadata.projectId).toBe('project-low');
   });
 
   it('should terminate correctly', async () => {
     await worker.initialize();
     await worker.terminate();
-    expect(mockDb.transition).toHaveBeenCalledWith('terminate');
+    expect(await worker.getStatus()).toBe('terminated');
   });
 
   it('should register for project address if provided', async () => {
-    const configWithProject = {
+    const workerWithProject = create({
       ...mockConfig,
       current_project: 'project-x',
-    };
-    const workerWithProject = new WorkerInstance(
-      configWithProject as any,
-      mockPosition as any,
-      mockDb,
-      workerDeps(messageBus)
-    );
-
-    await workerWithProject.initialize();
-
-    // Prevent immediate processing
-    // @ts-ignore
-    vi.spyOn(workerWithProject, 'processQueue').mockImplementation(() =>
-      Promise.resolve()
-    );
-
-    // Test project address
-    await messageBus.publish({
-      id: 'project-msg',
-      from: 'ceo',
-      to: 'project:project-x',
-      intent: 'inform',
-      subject: 'Project Update',
-      markdown: 'Hello project',
-      createdAt: new Date().toISOString(),
     });
+    await workerWithProject.initialize();
+    (workerWithProject as any).stopTurns();
 
-    const queue = workerWithProject.getMessageQueue();
-    expect(queue).toHaveLength(1);
-    expect(queue.some(m => m.id === 'project-msg')).toBe(true);
+    await messageBus.publish(
+      message({
+        id: 'project-msg',
+        to: 'project:project-x',
+        intent: 'inform',
+      })
+    );
+
+    await vi.waitFor(async () => {
+      const queue = await workerWithProject.getMessageQueue();
+      expect(queue.map(m => m.id)).toEqual(['project-msg']);
+    });
   });
 
   it('should unregister from all addresses on terminate', async () => {
-    const configWithProject = {
+    const workerWithProject = create({
       ...mockConfig,
       current_project: 'project-x',
-    };
-    const workerWithProject = new WorkerInstance(
-      configWithProject as any,
-      mockPosition as any,
-      mockDb,
-      workerDeps(messageBus)
-    );
-
+    });
     await workerWithProject.initialize();
-
-    // @ts-ignore
     const spy = vi.spyOn(workerWithProject, 'handleIncomingMessage');
 
     await workerWithProject.terminate();
 
-    await messageBus.publish({
-      id: 'msg-after-terminate',
-      from: 'ceo',
-      to: 'worker:worker-1',
-      intent: 'inform',
-      subject: 'test',
-      markdown: 'test',
-      createdAt: new Date().toISOString(),
-    });
-
-    await messageBus.publish({
-      id: 'project-msg-after',
-      from: 'ceo',
-      to: 'project:project-x',
-      intent: 'inform',
-      subject: 'test',
-      markdown: 'test',
-      createdAt: new Date().toISOString(),
-    });
+    await messageBus.publish(message({ id: 'msg-after', intent: 'inform' }));
+    await messageBus.publish(
+      message({ id: 'project-after', to: 'project:project-x' })
+    );
 
     expect(spy).not.toHaveBeenCalled();
   });
 
-  it('should handle Direct Message immediately bypassing the queue', async () => {
-    await worker.initialize();
-
-    // Mock handlePeerMessage to verify it's called
-    // @ts-ignore
-    const peerSpy = vi
-      .spyOn(worker, 'handlePeerMessage')
-      .mockResolvedValue(undefined);
-
-    // Spy on enqueueMessage to ensure it's NOT called for Direct Messages
-    const enqueueSpy = vi.spyOn(worker, 'enqueueMessage');
-
-    await messageBus.publish({
-      id: 'dm-1',
-      from: 'worker-2' as any,
-      to: 'worker:worker-1' as any,
-      intent: 'request',
-      subject: 'Direct Message',
-      markdown: 'What are you doing?',
-      createdAt: new Date().toISOString(),
+  it('answers a request in a turn, and acknowledges it', async () => {
+    const replies: Message[] = [];
+    messageBus.register('worker:worker-2', async m => {
+      replies.push(m);
     });
+    await worker.initialize();
+    const prompts = stubModel(worker, async () => ({ text: 'Busy coding' }));
 
-    expect(peerSpy).toHaveBeenCalled();
-    expect(enqueueSpy).not.toHaveBeenCalled();
+    await messageBus.publish(
+      message({
+        id: 'dm-1',
+        from: 'worker:worker-2',
+        intent: 'request',
+        subject: 'Direct Message',
+        markdown: 'What are you doing?',
+      })
+    );
+    await worker.waitForQueue();
+
+    expect(prompts).toHaveLength(1);
+    expect(prompts[0]).toContain('What are you doing?');
+    expect(replies).toHaveLength(1);
+    expect(replies[0]).toMatchObject({
+      intent: 'response',
+      replyTo: 'dm-1',
+      markdown: 'Busy coding',
+    });
+    expect(await statusOf('dm-1')).toBe('completed');
+    const history = await mockDb.getConversationHistory();
+    expect(history.map(h => h.role)).toEqual(['user', 'assistant']);
   });
 
-  it('should not enqueue or respond to unsolicited responses', async () => {
-    mockDb.addConversationMessage = vi.fn().mockResolvedValue(undefined);
+  it('hands a reply to the ask_worker call waiting for it', async () => {
     await worker.initialize();
+    const prompts = stubModel(worker);
+    const answer = deferred<string>();
+    (worker as any).pendingRequests.set('req-1', answer.resolve);
 
-    // @ts-ignore
-    const peerSpy = vi.spyOn(worker, 'handlePeerMessage');
-    const enqueueSpy = vi.spyOn(worker, 'enqueueMessage');
+    await messageBus.publish(
+      message({
+        id: 'resp-1',
+        from: 'worker:worker-2',
+        intent: 'response',
+        replyTo: 'req-1',
+        markdown: 'Here you go',
+      })
+    );
+    await worker.waitForQueue();
 
-    await messageBus.publish({
-      id: 'resp-1',
-      from: 'worker-2' as any,
-      to: 'worker:worker-1' as any,
-      intent: 'response',
-      subject: 'Re: test',
-      markdown: 'Some answer',
-      replyTo: 'unknown-id',
-      createdAt: new Date().toISOString(),
+    expect(await answer.promise).toBe('Here you go');
+    expect(await statusOf('resp-1')).toBe('completed');
+    expect(prompts).toHaveLength(0);
+  });
+
+  it('reads an unsolicited reply as mail in a turn', async () => {
+    await worker.initialize();
+    const prompts = stubModel(worker);
+
+    await messageBus.publish(
+      message({
+        id: 'resp-2',
+        from: 'worker:worker-2',
+        intent: 'response',
+        subject: 'Re: test',
+        markdown: 'Some answer',
+        replyTo: 'unknown-id',
+      })
+    );
+    await worker.waitForQueue();
+
+    expect(prompts).toHaveLength(1);
+    expect(prompts[0]).toContain('## Inbox: 1 new message');
+    expect(prompts[0]).toContain('Some answer');
+    expect(await statusOf('resp-2')).toBe('completed');
+  });
+
+  it('reads a burst of mail in one turn', async () => {
+    await worker.initialize();
+    (worker as any).stopTurns();
+    for (const id of ['m1', 'm2', 'm3', 'm4', 'm5']) {
+      await messageBus.publish(message({ id, intent: 'inform' }));
+    }
+    const prompts = stubModel(worker);
+    await (worker as any).startTurns();
+    await worker.waitForQueue();
+
+    expect(prompts).toHaveLength(1);
+    for (const id of ['m1', 'm2', 'm3', 'm4', 'm5']) {
+      expect(await statusOf(id)).toBe('completed');
+    }
+  });
+
+  it('queues mail it did not mark handled again', async () => {
+    await worker.initialize();
+    (worker as any).stopTurns();
+    await messageBus.publish(message({ id: 'keep', intent: 'inform' }));
+    await messageBus.publish(message({ id: 'skip', intent: 'inform' }));
+    stubModel(worker, async () => {
+      await (worker as any).createMarkHandledTool().execute({
+        messageIds: ['keep'],
+      });
+      return { text: 'ok' };
+    });
+    await (worker as any).startTurns();
+    await worker.waitForQueue();
+
+    expect(await statusOf('keep')).toBe('completed');
+    const skipped = await office.messages.get('skip');
+    expect(skipped).toMatchObject({ status: 'pending', attempts: 1 });
+    expect(new Date(skipped!.availableAt).getTime()).toBeGreaterThan(
+      Date.now()
+    );
+  });
+
+  it('runs a message that arrives mid-turn once, after the current one (C3)', async () => {
+    await worker.initialize();
+    const first = deferred<{ text: string }>();
+    const started = deferred<void>();
+    const order: string[] = [];
+    stubModel(worker, async prompt => {
+      const id = prompt.includes('msg-low') ? 'low' : 'high';
+      order.push(id);
+      if (id === 'low') {
+        started.resolve();
+        return first.promise;
+      }
+      return { text: 'high done' };
     });
 
-    expect(peerSpy).not.toHaveBeenCalled();
-    expect(enqueueSpy).not.toHaveBeenCalled();
-    expect(mockDb.addConversationMessage).toHaveBeenCalledWith(
-      'user',
-      expect.stringContaining('Response from worker-2')
+    await messageBus.publish(
+      message({ id: 'msg-low', priority: MessagePriority.LOW })
     );
+    await started.promise;
+    await messageBus.publish(
+      message({ id: 'msg-high', priority: MessagePriority.HIGH })
+    );
+    first.resolve({ text: 'low done' });
+    await worker.waitForQueue();
+
+    expect(order).toEqual(['low', 'high']);
+    expect(await statusOf('msg-low')).toBe('completed');
+    expect(await statusOf('msg-high')).toBe('completed');
+  });
+
+  it('gives up on a message that keeps failing, and tells the user', async () => {
+    worker = create(mockConfig, {
+      turns: { maxAttempts: 2, backoffBaseMs: 1, backoffMaxMs: 1 },
+    });
+    await worker.initialize();
+    const prompts = stubModel(worker, async () => {
+      throw new Error('model is broken');
+    });
+
+    await messageBus.publish(message({ id: 'doomed', subject: 'Build it' }));
+    await vi.waitFor(
+      async () => {
+        expect(await statusOf('doomed')).toBe('dead');
+      },
+      { timeout: 5000 }
+    );
+
+    expect(prompts).toHaveLength(2);
+    const dead = await office.messages.get('doomed');
+    expect(dead).toMatchObject({ attempts: 2, lastError: 'model is broken' });
+    const inbox = await office.getInbox();
+    expect(inbox).toContainEqual(
+      expect.objectContaining({
+        to: 'user',
+        subject: 'Undeliverable: Build it',
+        from: 'worker:worker-1',
+      })
+    );
+    await worker.terminate();
   });
 
   describe('execution tools', () => {
@@ -328,7 +423,7 @@ describe('WorkerInstance', () => {
         mockConfig as any,
         { ...mockPosition, tools: allowed } as any,
         mockDb,
-        workerDeps(messageBus, { execution: execution })
+        workerDeps(messageBus, { execution })
       );
       const setup = vi
         .spyOn(instance as any, 'setupMastraAgent')

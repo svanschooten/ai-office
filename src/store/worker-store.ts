@@ -4,7 +4,8 @@ import type {
   WorkerState as WorkerStatus,
 } from '../core/lifecycle';
 import { LifecycleService } from './lifecycle-service';
-import type { InboxMessage, MessageStatus } from '../core/message';
+import type { InboxMessage, Message, MessageStatus } from '../core/message';
+import type { Database } from './database';
 import type { OfficeDatabase } from './office-database';
 import { EventSink, NO_EVENTS } from '../core/events';
 import type { WorkerConfig, WorkerRecord } from './repositories/workers';
@@ -76,16 +77,23 @@ export class WorkerStore {
     return this.store.conversations.list(this.workerId);
   }
 
-  enqueueMessage(message: AgentMessage): Promise<void> {
-    return this.store.queue.enqueue(this.workerId, message);
+  /** The office database, for the turn runner. */
+  get database(): Database {
+    return this.store.db;
   }
 
+  /** The worker's open queue. */
   getMessages(): Promise<AgentMessage[]> {
     return this.store.queue.list(this.workerId);
   }
 
-  dequeueMessage(id: string): Promise<void> {
-    return this.store.queue.remove(this.workerId, id);
+  /** Store a message the worker received; see `MessageRepository.receive`. */
+  receive(message: Message, status?: MessageStatus): Promise<string> {
+    return this.store.messages.receive(
+      `worker:${this.workerId}`,
+      message,
+      status
+    );
   }
 
   addToInbox(message: InboxMessage): Promise<void> {

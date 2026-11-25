@@ -95,6 +95,33 @@ export class MessageRepository {
     return result.rowsAffected > 0;
   }
 
+  /**
+   * Store a message that an endpoint received for `to`, unless it is stored
+   * already. A message that went to several recipients under one id (the
+   * in-memory bus does that) gets a copy `<id>@<to>` per extra recipient.
+   * Returns the id of the row in `to`'s queue.
+   */
+  async receive(
+    to: Address,
+    message: Message,
+    status: MessageStatus = 'pending'
+  ): Promise<string> {
+    const existing = await this.get(message.id);
+    const id =
+      existing !== undefined && existing.to !== to
+        ? `${message.id}@${to}`
+        : message.id;
+    const inserted = await this.insert(
+      { ...message, id, to },
+      { status, deliveredAt: new Date().toISOString() }
+    );
+    if (!inserted) {
+      await this.markDelivered(id);
+      if (status !== 'pending') await this.setStatus(id, status, OPEN_STATUSES);
+    }
+    return id;
+  }
+
   /** The recipient has taken the message. */
   async markDelivered(id: string): Promise<void> {
     const ts = new Date().toISOString();

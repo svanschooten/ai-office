@@ -15,20 +15,17 @@ import {
 } from '../../tools/registry';
 import type { WebPolicy } from '../../tools/web-guard';
 import type { ExecutionService } from '../../runtime/execution/service';
-import {
-  WorkerStatus,
-  AgentMessage,
-  AgentMessageType,
-  MessagePriority,
-} from '../../core/types';
-import {
-  MessageBus,
-  Address,
-  Message,
-  InboxMessage,
-  MessageIntent,
-} from '../../core/message-bus';
+import { AgentMessage, WorkerStatus } from '../../core/types';
+import { MessageBus, Address, Message } from '../../core/message-bus';
+import type { StoredMessage } from '../../core/message';
 import { BaseAgent, EventScope } from '../base-agent';
+import {
+  Turn,
+  TurnOptions,
+  TurnResult,
+  TurnRunner,
+} from '../../runtime/turn-runner';
+import { mailDigest } from '../../runtime/turn-input';
 import type { EventSink } from '../../core/events';
 import type { ModelResolver } from '../../runtime/backends/backend-service';
 import type { Embedder } from '../../runtime/embedding-service';
@@ -56,6 +53,18 @@ export interface WorkerDeps {
   /** Sandbox for execution tools; without it they are disabled. */
   execution?: ExecutionService | undefined;
   web?: WebPolicy | undefined;
+  /** How turns lease, batch and retry messages. */
+  turns?: Partial<TurnOptions> | undefined;
+}
+
+/** What the running turn has done with its mail. */
+interface TurnState {
+  id: string;
+  mail: Set<string>;
+  handled: Set<string>;
+  responded: Set<string>;
+  /** Whether the model reported what it handled with `mark_handled`. */
+  marked: boolean;
 }
 
 /**
@@ -79,6 +88,8 @@ export class WorkerInstance extends BaseAgent {
   private web: WebPolicy | undefined;
   private embeddings: Embedder;
   private docs: DocSearch;
+  private turnOptions: Partial<TurnOptions> | undefined;
+  private currentTurn: TurnState | null = null;
 
   /**
    * Create a new worker instance
@@ -93,16 +104,9 @@ export class WorkerInstance extends BaseAgent {
     db: WorkerStore,
     deps: WorkerDeps
   ) {
-    super(
-      {
-        enqueueMessage: msg => db.enqueueMessage(msg),
-        dequeueMessage: id => db.dequeueMessage(id),
-        getMessages: () => db.getMessages(),
-      },
-      deps.models,
-      deps.events
-    );
+    super(deps.models, deps.events);
     this.config = config;
+    this.turnOptions = deps.turns;
     this.position = position;
     this.db = db;
     this.messageBus = deps.messageBus;
@@ -115,7 +119,7 @@ export class WorkerInstance extends BaseAgent {
   /**
    * Initialize the worker instance
    */
-  override async initialize(): Promise<void> {
+  async initialize(): Promise<void> {
     // Fail fast, before registering anything, if the position names an unknown
     // tool or configures one in a way the runtime can't honour
     const toolIds: ToolId[] = validatePositionTools(this.position.tools);
@@ -172,6 +176,7 @@ export class WorkerInstance extends BaseAgent {
         ask_worker: () => this.createAskWorkerTool(),
         notify_worker: () => this.createNotifyWorkerTool(),
         respond: () => this.createRespondTool(),
+        mark_handled: () => this.createMarkHandledTool(),
         submit_plan: () => this.createSubmitPlanTool(),
         ask_user: () => this.createUserQuestionTool(),
       },
@@ -303,11 +308,14 @@ CRITICAL COMMUNICATION GUIDELINES:
       await this.setState('finish');
     }
 
-    /**
-     * Pick up the queue as it was, then start processing
-     */
-    await this.messageQueue.initialize();
-    this.kickQueue();
+    // Put back what a previous run was working on, then start taking turns
+    await this.startTurns(
+      new TurnRunner({
+        database: this.db.database,
+        events: this.events,
+        options: this.turnOptions,
+      })
+    );
 
     // Messages sent while this worker was offline
     await this.messageBus.deliverPending?.(`worker:${this.config.id}`);
@@ -319,15 +327,19 @@ CRITICAL COMMUNICATION GUIDELINES:
     });
   }
 
-  protected shouldProcess(): boolean {
+  isRunning(): boolean {
     return !this.terminated;
   }
 
-  protected getAgentIdentifier(): string {
+  get address(): Address {
+    return `worker:${this.config.id}`;
+  }
+
+  get label(): string {
     return `Worker ${this.config.name}`;
   }
 
-  protected eventScope(): EventScope {
+  eventScope(): EventScope {
     return {
       actor: `worker:${this.config.id}`,
       workerId: this.config.id,
@@ -335,143 +347,120 @@ CRITICAL COMMUNICATION GUIDELINES:
     };
   }
 
-  protected async handleMessage(message: AgentMessage): Promise<void> {
-    if (!this.mastraAgent) {
-      Logger.error(
-        `Worker ${this.config.name} cannot handle message: Mastra agent not initialized`
-      );
-      return;
-    }
-
-    if (message.type === AgentMessageType.EXECUTE_TASK) {
-      await this.handleExecuteTask(message);
-    } else if (message.type === AgentMessageType.PEER_MESSAGE) {
-      await this.handlePeerMessage(message);
-    } else {
-      Logger.warn(
-        `Worker ${this.config.name} received unknown message type: ${message.type}`
-      );
-    }
+  /** A reply an `ask_worker` call is waiting for is handed to that call. */
+  accepts(message: StoredMessage): boolean {
+    return !(
+      message.intent === 'response' &&
+      message.replyTo !== undefined &&
+      this.pendingRequests.has(message.replyTo)
+    );
   }
 
   /**
-   * Actual task execution using Mastra Agent
+   * One turn: the task, if any, and a digest of the mail, in one model call.
+   * A failure is thrown, so the turn runner retries the messages.
    */
-  private async handleExecuteTask(message: AgentMessage): Promise<void> {
-    const isFromMessageBus = !!message.payload.id && !!message.payload.intent;
-    const taskDescription = isFromMessageBus
-      ? (message.payload as Message).markdown
-      : message.payload.task ||
-        message.payload.description ||
-        String(message.payload);
+  async runTurn(turn: Turn): Promise<TurnResult> {
+    if (!this.mastraAgent) {
+      throw new Error(`Worker ${this.config.name} is not initialized`);
+    }
+    const task = turn.task;
+    const members = task?.metadata?.['teamMembers'];
+    if (Array.isArray(members)) {
+      this.teamMembers = members as typeof this.teamMembers;
+    }
 
-    Logger.info(`Worker ${this.config.name} is executing task`, {
-      taskId: message.id,
-      description: taskDescription,
+    const prompt = [
+      task === undefined ? undefined : taskPrompt(task),
+      turn.mail.length === 0 ? undefined : mailDigest(turn.mail),
+    ]
+      .filter((part): part is string => part !== undefined)
+      .join('\n\n');
+
+    Logger.info(`Worker ${this.config.name} starts a turn`, {
+      turnId: turn.id,
+      task: task?.id,
+      mail: turn.mail.length,
     });
 
+    const state: TurnState = {
+      id: turn.id,
+      mail: new Set(turn.mail.map(m => m.id)),
+      handled: new Set(),
+      responded: new Set(),
+      marked: false,
+    };
+    this.currentTurn = state;
+    await this.setState('start');
     try {
-      await this.setState('start');
-
-      if (isFromMessageBus) {
-        await this.db.updateInboxMessageStatus(message.id, 'processing');
-
-        // Store team members from metadata if available
-        const busMsg = message.payload as Message;
-        if (
-          busMsg.metadata?.teamMembers &&
-          Array.isArray(busMsg.metadata.teamMembers)
-        ) {
-          this.teamMembers = busMsg.metadata.teamMembers;
-        }
-      }
-
       const history = await this.getHistory();
+      const response = await this.generate(
+        [...history, prompt],
+        task === undefined ? 8 : 20
+      );
 
-      let response;
-      let retries = 3;
-      let lastError;
-
-      while (retries > 0) {
-        try {
-          response = await this.callModel(() =>
-            this.mastraAgent!.generate([...history, taskDescription], {
-              maxSteps: 20,
-            })
-          );
-          break;
-        } catch (error) {
-          lastError = error;
-          const isRetryable =
-            error instanceof Error &&
-            (error.message.includes('500') ||
-              error.message.includes('Internal Server Error') ||
-              error.message.includes('rate limit') ||
-              error.message.includes('timeout'));
-
-          if (isRetryable) {
-            retries--;
-            Logger.warn(
-              `Worker ${this.config.name} encountered retryable error, retrying... (${retries} left)`,
-              {
-                error: error.message,
-              }
-            );
-            await new Promise(resolve =>
-              setTimeout(resolve, 2000 * (3 - retries))
-            );
-          } else {
-            throw error;
-          }
-        }
+      // A request gets the result as its reply, unless the model replied
+      if (
+        task !== undefined &&
+        task.intent === 'request' &&
+        !state.responded.has(task.id)
+      ) {
+        await this.messageBus.publish({
+          id: newId(),
+          from: this.address,
+          to: task.from,
+          intent: 'response',
+          subject: `Re: ${task.subject}`,
+          markdown: response.text,
+          replyTo: task.id,
+          projectId: task.projectId,
+          createdAt: new Date().toISOString(),
+        });
       }
 
-      if (!response) {
-        throw (
-          lastError || new Error('Failed to generate response after retries')
-        );
-      }
-
-      // Save to conversation history
-      await this.db.addConversationMessage('user', taskDescription);
-      await this.db.addConversationMessage('assistant', response.text);
-
-      Logger.info(`Worker ${this.config.name} completed task`, {
-        taskId: message.id,
-      });
-
-      await this.setState('finish');
-
-      if (isFromMessageBus) {
-        const busMsg = message.payload as Message;
-        await this.db.updateInboxMessageStatus(message.id, 'completed');
-
-        // Send response back via Message Bus if it was a request
-        if (busMsg.intent === 'request') {
-          await this.messageBus.publish({
-            id: newId(),
-            from: `worker:${this.config.id}` as Address,
-            to: busMsg.from,
-            intent: 'response',
-            subject: `Re: ${busMsg.subject}`,
-            markdown: response.text,
-            replyTo: busMsg.id,
-            createdAt: new Date().toISOString(),
-          });
-        }
-      }
-    } catch (error) {
-      Logger.error(`Worker ${this.config.name} failed to execute task`, {
-        taskId: message.id,
-        error: error instanceof Error ? error.message : String(error),
-      });
-
-      if (isFromMessageBus) {
-        await this.db.updateInboxMessageStatus(message.id, 'cancelled');
-      }
-
+      return {
+        handled: state.marked ? [...state.handled] : undefined,
+        conversation: {
+          workerId: this.config.id,
+          entries: [
+            { role: 'user', content: prompt },
+            { role: 'assistant', content: response.text },
+          ],
+        },
+      };
+    } finally {
+      this.currentTurn = null;
       await this.setState('finish');
     }
+  }
+
+  /** One model call, retried on errors that look transient. */
+  private async generate(messages: any[], maxSteps: number) {
+    let retries = 3;
+    let lastError: unknown;
+    while (retries > 0) {
+      try {
+        return await this.callModel(() =>
+          this.mastraAgent!.generate(messages, { maxSteps })
+        );
+      } catch (error) {
+        lastError = error;
+        const isRetryable =
+          error instanceof Error &&
+          (error.message.includes('500') ||
+            error.message.includes('Internal Server Error') ||
+            error.message.includes('rate limit') ||
+            error.message.includes('timeout'));
+        if (!isRetryable) throw error;
+        retries--;
+        Logger.warn(
+          `Worker ${this.config.name} encountered retryable error, retrying... (${retries} left)`,
+          { error: error.message }
+        );
+        await new Promise(resolve => setTimeout(resolve, 2000 * (3 - retries)));
+      }
+    }
+    throw lastError ?? new Error('Failed to generate response after retries');
   }
 
   /**
@@ -490,85 +479,35 @@ CRITICAL COMMUNICATION GUIDELINES:
   }
 
   /**
-   * Handle an incoming message from the Message Bus
+   * A message from the bus. It is stored in this worker's queue and a turn
+   * picks it up; only a reply an `ask_worker` call is waiting for, and
+   * `terminate`, are handled right away.
    */
   async handleIncomingMessage(message: Message): Promise<void> {
-    const inboxMessage: InboxMessage = {
-      ...message,
-      status: 'pending',
-      receivedAt: new Date().toISOString(),
-    };
-
-    await this.db.addToInbox(inboxMessage);
-
-    /**
-     * Handle immediate actions based on subject or intent
-     */
     if (message.subject === 'terminate') {
+      await this.db.receive(message, 'completed');
       await this.terminate();
       return;
     }
 
-    /**
-     * Handle responses to pending requests
-     */
-    if (message.intent === 'response' && message.replyTo) {
-      const pendingRequest = this.pendingRequests.get(message.replyTo);
-      if (pendingRequest) {
-        pendingRequest(message.markdown);
+    if (message.intent === 'response' && message.replyTo !== undefined) {
+      const waiting = this.pendingRequests.get(message.replyTo);
+      if (waiting !== undefined) {
+        // Completed before the call lets go of it, so no turn takes it
+        await this.db.receive(message, 'completed');
         this.pendingRequests.delete(message.replyTo);
-
-        await this.db.updateInboxMessageStatus(message.id, 'completed');
-        return;
-      } else {
-        // If it's a response but not in pendingRequests, just add to history and don't respond
-        await this.db.addConversationMessage(
-          'user',
-          `Response from ${message.from}: ${message.markdown}`
-        );
-        await this.db.updateInboxMessageStatus(message.id, 'completed');
+        waiting(message.markdown);
         return;
       }
     }
 
-    /**
-     * Handle Direct Messages (peer-to-peer) immediately to avoid deadlocks
-     * during collaborative phases like planning.
-     */
-    if (
-      (message.intent === 'request' || message.intent === 'inform') &&
-      message.subject === 'Direct Message'
-    ) {
-      await this.handlePeerMessage({
-        id: message.id,
-        type: AgentMessageType.PEER_MESSAGE,
-        sender: message.from,
-        intent: message.intent,
-        payload: {
-          text: message.markdown,
-          requestId: message.id,
-        },
-        priority: message.priority || MessagePriority.NORMAL,
-        createdAt: message.createdAt,
-      });
-      await this.db.updateInboxMessageStatus(message.id, 'completed');
-      return;
-    }
+    await this.db.receive(message);
+    this.wake();
+  }
 
-    // Map Message Bus intent to AgentMessageType
-    let agentMessageType = AgentMessageType.PEER_MESSAGE;
-    if (message.intent === 'request' || message.intent === 'delegate') {
-      agentMessageType = AgentMessageType.EXECUTE_TASK;
-    }
-
-    await this.enqueueMessage({
-      id: message.id,
-      type: agentMessageType,
-      sender: message.from,
-      payload: message,
-      priority: message.priority || MessagePriority.NORMAL,
-      createdAt: message.createdAt,
-    });
+  /** The worker's open queue. */
+  getMessageQueue(): Promise<AgentMessage[]> {
+    return this.db.getMessages();
   }
 
   /**
@@ -586,109 +525,6 @@ CRITICAL COMMUNICATION GUIDELINES:
         error: error instanceof Error ? error.message : String(error),
       });
       return [];
-    }
-  }
-
-  /**
-   * Handle message from another worker
-   */
-  private async handlePeerMessage(message: AgentMessage): Promise<void> {
-    const payload = message.payload;
-    const text =
-      payload.text ||
-      payload.markdown ||
-      (typeof payload === 'string' ? payload : '');
-    const requestId =
-      payload.requestId ||
-      (payload.id !== message.id ? payload.id : undefined) ||
-      message.id;
-
-    Logger.info(
-      `Worker ${this.config.name} received message from ${message.sender}`,
-      {
-        requestId,
-        text: text.length > 100 ? text.substring(0, 100) + '...' : text,
-      }
-    );
-
-    try {
-      const history = await this.getHistory();
-      const prompt = `Message ID: ${message.id}\nFrom: ${message.sender}\nMessage: ${text}\n\nPlease provide a response to this message using the 'respond' tool with the Message ID provided above if you need to reply.`;
-
-      let response;
-      let retries = 3;
-      let lastError;
-
-      while (retries > 0) {
-        try {
-          response = await this.callModel(() =>
-            this.mastraAgent!.generate([...history, prompt], {
-              maxSteps: 5,
-            })
-          );
-          break;
-        } catch (error) {
-          lastError = error;
-          const isRetryable =
-            error instanceof Error &&
-            (error.message.includes('500') ||
-              error.message.includes('Internal Server Error') ||
-              error.message.includes('rate limit') ||
-              error.message.includes('timeout'));
-
-          if (isRetryable) {
-            retries--;
-            Logger.warn(
-              `Worker ${this.config.name} encountered retryable error during peer message handling, retrying... (${retries} left)`,
-              {
-                error: error.message,
-              }
-            );
-            await new Promise(resolve =>
-              setTimeout(resolve, 2000 * (3 - retries))
-            );
-          } else {
-            throw error;
-          }
-        }
-      }
-
-      if (!response) {
-        throw (
-          lastError ||
-          new Error('Failed to generate peer response after retries')
-        );
-      }
-
-      // Save to conversation history
-      await this.db.addConversationMessage(
-        'user',
-        `Message from ${message.sender}: ${text}`
-      );
-      await this.db.addConversationMessage('assistant', response.text);
-
-      const intent = message.intent || (payload.intent as MessageIntent);
-
-      if (requestId && intent === 'request') {
-        await this.messageBus.publish({
-          id: newId(),
-          from: `worker:${this.config.id}` as Address,
-          to: message.sender as Address,
-          intent: 'response',
-          subject: 'Re: Direct Message',
-          markdown: response.text,
-          replyTo: requestId,
-          createdAt: new Date().toISOString(),
-        });
-      }
-    } catch (error) {
-      Logger.error(
-        `Worker ${this.config.name} failed to respond to peer message`,
-        {
-          sender: message.sender,
-          error: error instanceof Error ? error.message : String(error),
-        }
-      );
     }
   }
 
@@ -871,6 +707,7 @@ CRITICAL COMMUNICATION GUIDELINES:
 
         Logger.info(`Worker ${this.config.name} is responding to ${messageId}`);
 
+        const turn = this.currentTurn;
         await this.messageBus.publish({
           id: newId(),
           from: `worker:${this.config.id}` as Address,
@@ -882,11 +719,52 @@ CRITICAL COMMUNICATION GUIDELINES:
           createdAt: new Date().toISOString(),
         });
 
-        await this.db.updateInboxMessageStatus(messageId, 'completed');
+        if (
+          turn !== null &&
+          (turn.mail.has(messageId) || turn.id === messageId)
+        ) {
+          // The turn acknowledges its own messages
+          turn.handled.add(messageId);
+          turn.responded.add(messageId);
+        } else {
+          turn?.responded.add(messageId);
+          await this.db.updateInboxMessageStatus(messageId, 'completed');
+        }
 
         return {
           success: true,
           message: 'Response sent successfully',
+        };
+      },
+    });
+  }
+
+  /**
+   * Create mark_handled tool
+   */
+  private createMarkHandledTool() {
+    return createTool({
+      id: 'mark_handled',
+      description:
+        'Mark messages from your inbox digest as handled. Messages you leave unmarked come back in a later turn.',
+      inputSchema: z.object({
+        messageIds: z
+          .array(z.string())
+          .describe('IDs of the messages you have dealt with'),
+      }),
+      outputSchema: z.object({
+        handled: z.array(z.string()),
+        unknown: z.array(z.string()),
+      }),
+      execute: async ({ messageIds }) => {
+        const turn = this.currentTurn;
+        if (turn === null) return { handled: [], unknown: messageIds };
+        turn.marked = true;
+        const handled = messageIds.filter(id => turn.mail.has(id));
+        for (const id of handled) turn.handled.add(id);
+        return {
+          handled,
+          unknown: messageIds.filter(id => !turn.mail.has(id)),
         };
       },
     });
@@ -997,6 +875,7 @@ CRITICAL COMMUNICATION GUIDELINES:
    */
   async terminate(): Promise<void> {
     this.terminated = true;
+    this.stopTurns();
     await this.setState('terminate');
     this.record({
       type: 'worker.terminated',
@@ -1080,4 +959,21 @@ CRITICAL COMMUNICATION GUIDELINES:
     const state = await this.db.getState(this.config.id);
     return state?.lastQuestion ?? null;
   }
+}
+
+/** The prompt for a task message. */
+function taskPrompt(task: StoredMessage): string {
+  const payload = task.metadata?.['payload'] as
+    { task?: string; description?: string } | null | undefined;
+  const body =
+    task.metadata?.['internal'] === true
+      ? (payload?.task ?? payload?.description ?? JSON.stringify(payload))
+      : task.markdown;
+  return [
+    `## Task: ${task.subject}`,
+    `- ID: ${task.id}`,
+    `- From: ${task.from}`,
+    '',
+    body,
+  ].join('\n');
 }
