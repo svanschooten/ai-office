@@ -23,6 +23,15 @@ export function clientOptionsFromEnv(
 /**
  * Client for communicating with the AI.Office daemon
  */
+/** A worker as `GET /workers` lists it. */
+export interface WorkerSummary {
+  id: string;
+  config: { name: string; position: string; current_project?: string };
+  status?: string | undefined;
+  /** Why it is `waiting`: for a `reply` or for `capacity`. */
+  waitReason?: string | null | undefined;
+}
+
 export class DaemonClient {
   private readonly host: string;
   private readonly port: number;
@@ -56,6 +65,13 @@ export class DaemonClient {
    */
   async getStatus(): Promise<any> {
     return this.request('GET', '/office/status');
+  }
+
+  /**
+   * List the active workers and what they are doing
+   */
+  async listWorkers(): Promise<WorkerSummary[]> {
+    return this.request('GET', '/workers');
   }
 
   /**

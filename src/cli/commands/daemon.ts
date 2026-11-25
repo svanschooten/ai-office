@@ -33,6 +33,26 @@ async function startDaemon() {
   console.log(`Logs available at: ${logPath}`);
 }
 
+/** What the scheduler runs and what waits for capacity. */
+async function printScheduler(client: DaemonClient) {
+  try {
+    const { scheduler } = await client.getStatus();
+    if (scheduler === undefined) return;
+    console.log(
+      `Turns running: ${scheduler.running.length}, waiting for capacity: ${scheduler.waiting.length}`
+    );
+    if (scheduler.queuedProjects.length > 0) {
+      console.log(
+        chalk.yellow(
+          `Queued for a team slot: ${scheduler.queuedProjects.join(', ')}`
+        )
+      );
+    }
+  } catch {
+    // Health already answered; the details are optional
+  }
+}
+
 async function checkStatus(client: DaemonClient, showProject: boolean = false) {
   let daemonRunning = false;
   try {
@@ -42,6 +62,8 @@ async function checkStatus(client: DaemonClient, showProject: boolean = false) {
   } catch {
     console.log(chalk.red('Daemon is not running or not responsive.'));
   }
+
+  if (daemonRunning) await printScheduler(client);
 
   if (showProject && daemonRunning) {
     const projectId = await getProjectIdFromCwd();
