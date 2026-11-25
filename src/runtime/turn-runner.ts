@@ -12,9 +12,9 @@ import { newId } from '../core/ids';
 import { Logger } from '../core/logger';
 import { emitSafely } from './event-bus';
 import { BackendUnavailableError, ModelCallError } from './model-errors';
+import { INTERRUPTED, TurnInterrupted, isUrgent } from './interrupts';
 import { BudgetExhaustedError } from './budget-service';
 import {
-  INTERRUPTED,
   effectivePriority,
   selectTurnInput,
   TurnSelection,
@@ -37,6 +37,13 @@ export interface Turn {
   mail: StoredMessage[];
   /** The questions this turn's replies answer, by id, where stored. */
   questions: Record<string, StoredMessage>;
+  /** Aborted when the turn must stop: pause, terminate or a paused project. */
+  signal?: AbortSignal | undefined;
+  /**
+   * Claim urgent messages that arrived since the turn began, up to
+   * `maxUrgent` a turn. They become part of its mail.
+   */
+  urgent?: (() => Promise<StoredMessage[]>) | undefined;
 }
 
 /** A question the agent asked in a turn; the reply wakes it. */
@@ -134,6 +141,8 @@ export interface TurnOptions extends TurnSelectionOptions {
   backoffMaxMs: number;
   /** How long an asker waits for a reply before it is woken anyway. */
   replyTimeoutMs: number;
+  /** Most urgent messages added to a running turn. */
+  maxUrgent: number;
 }
 
 const DEFAULT_TURN_OPTIONS: TurnOptions = {
@@ -145,6 +154,7 @@ const DEFAULT_TURN_OPTIONS: TurnOptions = {
   backoffBaseMs: 5_000,
   backoffMaxMs: 300_000,
   replyTimeoutMs: 600_000,
+  maxUrgent: 3,
 };
 
 /** Turn options from the `turns` config section; unset keys keep defaults. */
@@ -159,6 +169,7 @@ export function turnOptions(
         backoff_base_ms?: number | undefined;
         backoff_max_ms?: number | undefined;
         reply_timeout_seconds?: number | undefined;
+        max_urgent_per_turn?: number | undefined;
       }
     | undefined
 ): TurnOptions {
@@ -176,6 +187,7 @@ export function turnOptions(
       c.reply_timeout_seconds === undefined
         ? d.replyTimeoutMs
         : c.reply_timeout_seconds * 1000,
+    maxUrgent: c.max_urgent_per_turn ?? d.maxUrgent,
   };
 }
 
@@ -223,7 +235,8 @@ export class TurnRunner {
    */
   async run(
     agent: TurnAgent,
-    mayClaim: () => boolean = () => true
+    mayClaim: () => boolean = () => true,
+    signal?: AbortSignal
   ): Promise<boolean> {
     const now = new Date();
     const selection = await this.prepare(agent, now);
@@ -253,13 +266,19 @@ export class TurnRunner {
           : undefined,
       mail: claimed.filter(m => m.lane !== 'task'),
       questions: {},
+      signal,
     };
-    const messages = new MessageRepository(this.deps.database);
-    for (const mail of turn.mail) {
-      if (mail.replyTo === undefined) continue;
-      const question = await messages.get(mail.replyTo);
-      if (question !== undefined) turn.questions[question.id] = question;
-    }
+    await this.addQuestions(turn, turn.mail);
+    let injected = 0;
+    turn.urgent = async () => {
+      const claimedNow = await this.claimUrgent(
+        agent,
+        turn,
+        this.options.maxUrgent - injected
+      );
+      injected += claimedNow.length;
+      return claimedNow;
+    };
 
     const scope = agent.eventScope();
     const first = turn.task ?? turn.mail[0]!;
@@ -291,8 +310,12 @@ export class TurnRunner {
       result = await agent.runTurn(turn);
     } catch (error) {
       clearInterval(renewal);
-      if (error instanceof BudgetExhaustedError) {
-        // Part of it may be done: the next turn is told so
+      if (
+        signal?.aborted === true ||
+        error instanceof TurnInterrupted ||
+        error instanceof BudgetExhaustedError
+      ) {
+        // Stopped part way: the next turn is told to check what was done
         await this.postponeTurn(agent, turn, INTERRUPTED);
       } else if (error instanceof BackendUnavailableError) {
         await this.postponeTurn(agent, turn);
@@ -623,7 +646,50 @@ export class TurnRunner {
     }
   }
 
-  /** The backend can't be used: the input waits, with no attempt spent. */
+  /** The questions that these replies answer, where stored. */
+  private async addQuestions(
+    turn: Turn,
+    mail: readonly StoredMessage[]
+  ): Promise<void> {
+    const messages = new MessageRepository(this.deps.database);
+    for (const { replyTo } of mail) {
+      if (replyTo === undefined) continue;
+      const question = await messages.get(replyTo);
+      if (question !== undefined) turn.questions[question.id] = question;
+    }
+  }
+
+  private async claimUrgent(
+    agent: TurnAgent,
+    turn: Turn,
+    room: number
+  ): Promise<StoredMessage[]> {
+    if (room <= 0 || turn.signal?.aborted === true) return [];
+    const leases = new MessageLeases(this.deps.database);
+    const now = new Date();
+    const wanted = (await leases.open(agent.address))
+      .filter(
+        m =>
+          m.status === 'pending' &&
+          new Date(m.availableAt).getTime() <= now.getTime() &&
+          isUrgent(m) &&
+          (agent.accepts?.(m) ?? true)
+      )
+      .slice(0, room)
+      .map(m => m.id);
+    const claimed = await leases.claim(
+      agent.address,
+      wanted,
+      turn.id,
+      this.leaseUntil(),
+      now
+    );
+    turn.mail.push(...claimed);
+    await this.addQuestions(turn, claimed);
+    return claimed;
+  }
+
+  /** The input waits for a later turn, with no attempt spent. */
   private async postponeTurn(
     agent: TurnAgent,
     turn: Turn,

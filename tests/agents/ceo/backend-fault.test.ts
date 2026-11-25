@@ -1,4 +1,5 @@
-import { describe, it, expect, afterEach, vi } from 'vitest';
+import { eventually } from '../../helpers/eventually';
+import { describe, it, expect, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -32,7 +33,7 @@ describe('CEO and a failing backend', () => {
       description: 'A website',
       rootDirectory: root,
     });
-    await vi.waitFor(() => expect(scheduler.faults.list()).toHaveLength(1));
+    await eventually(() => expect(scheduler.faults.list()).toHaveLength(1));
     await ceo.waitForQueue();
 
     expect(ceo.getProject(projectId)?.status).toBe('analyzing');
@@ -47,6 +48,6 @@ describe('CEO and a failing backend', () => {
       }),
     });
     scheduler.resumeBackend('openai');
-    await vi.waitFor(() => expect(backend.requests.length).toBeGreaterThan(1));
+    await eventually(() => expect(backend.requests.length).toBeGreaterThan(1));
   });
 });

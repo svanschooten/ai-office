@@ -14,6 +14,7 @@ import { BackendLimiters, Permit } from './backend-limiter';
 import { BackendFault, BackendFaults } from './backend-faults';
 import type { RetryPolicy } from './model-call';
 import type { BudgetService } from './budget-service';
+import { TurnInterrupted } from './interrupts';
 import type { TurnAgent, TurnRunner } from './turn-runner';
 
 /** An agent as the scheduler sees it. */
@@ -70,6 +71,9 @@ const WAKING_EVENTS: ReadonlySet<EventType> = new Set([
   'worker.status_changed',
 ]);
 
+/** Project states that stop turns already running. */
+const STOPPING_STATES: ReadonlySet<string> = new Set(['paused', 'cancelled']);
+
 /** Events can be heard from. */
 export interface EventSource {
   subscribe(listener: (event: OfficeEvent) => void): () => void;
@@ -81,6 +85,8 @@ interface Entry {
   runner: TurnRunner;
   /** The running turn. */
   running: Promise<void> | undefined;
+  /** Stops the running turn. */
+  abort: AbortController | undefined;
   /** When it last had something to do. */
   activeAt: number;
   /** When its messages were last looked at. */
@@ -159,6 +165,16 @@ export class Scheduler {
   listen(events: EventSource): void {
     this.unsubscribe.push(
       events.subscribe(event => {
+        // A project that was paused or cancelled stops working now
+        if (
+          event.type === 'project.status_changed' &&
+          event.projectId !== undefined &&
+          STOPPING_STATES.has(
+            (event as OfficeEvent<'project.status_changed'>).data.to
+          )
+        ) {
+          this.interruptProject(event.projectId, 'project stopped');
+        }
         if (WAKING_EVENTS.has(event.type)) this.wake();
       })
     );
@@ -177,6 +193,7 @@ export class Scheduler {
       agent,
       runner,
       running: undefined,
+      abort: undefined,
       activeAt: now,
       checkedAt: new Date(now),
       waitingForCapacity: false,
@@ -200,6 +217,25 @@ export class Scheduler {
     this.entries.delete(address);
     this.wake();
     return entry.running ?? Promise.resolve();
+  }
+
+  /**
+   * Tell the running turn of `address`, if any, to stop. Resolves once it
+   * has; don't await it from inside that turn.
+   */
+  interrupt(address: string, reason: string): Promise<void> {
+    const entry = this.entries.get(address);
+    if (entry?.running === undefined) return Promise.resolve();
+    entry.abort?.abort(new TurnInterrupted(reason));
+    return entry.running;
+  }
+
+  /** Stop the running turns of a project's agents. */
+  private interruptProject(projectId: string, reason: string): void {
+    for (const entry of this.entries.values()) {
+      if (entry.agent.eventScope().projectId !== projectId) continue;
+      void this.interrupt(entry.agent.address, reason);
+    }
   }
 
   /** Something changed: start every turn that can start now. */
@@ -450,11 +486,16 @@ export class Scheduler {
 
   private start(entry: Entry, permit: Permit | undefined): void {
     const { agent, runner } = entry;
+    const abort = new AbortController();
+    entry.abort = abort;
     // Checked again just before the input is claimed: the project may have
-    // been paused or queued since it was considered
+    // been paused or queued, or the turn stopped, since it was considered
     const mayClaim = () =>
-      !entry.removed && !this.closed && this.admission(entry) === 'run';
-    const turn = () => runner.run(agent, mayClaim);
+      !entry.removed &&
+      !this.closed &&
+      !abort.signal.aborted &&
+      this.admission(entry) === 'run';
+    const turn = () => runner.run(agent, mayClaim, abort.signal);
     entry.running = (async () => {
       let ran = false;
       try {

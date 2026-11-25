@@ -34,6 +34,9 @@ export interface AgentSetup {
 
 /** Counts what the steps of one agent loop used, as they finish. */
 export class CallMeter {
+  /** Pass to the model call as `abortSignal`. */
+  constructor(readonly signal?: AbortSignal) {}
+
   steps = 0;
   private input = 0;
   private output = 0;
@@ -110,6 +113,8 @@ export abstract class BaseAgent implements ScheduledAgent {
   private setup: AgentSetup | null = null;
   /** The turn being run, for usage records. */
   protected turnId: string | undefined;
+  /** Aborted when the running turn must stop. */
+  protected turnSignal: AbortSignal | undefined;
 
   constructor(
     protected readonly models: ModelResolver,
@@ -176,20 +181,20 @@ export abstract class BaseAgent implements ScheduledAgent {
     await this.scheduler.add(this, this.runner);
   }
 
+  /** Stop the running turn, if any, and wait until it has. */
+  protected async interruptTurn(
+    reason: string,
+    graceMs?: number
+  ): Promise<void> {
+    await within(this.scheduler.interrupt(this.address, reason), graceMs);
+  }
+
   /**
    * Take no more turns; resolves once the running turn is done, or after
    * `graceMs` at most. Don't await it from inside a turn of this agent.
    */
   protected async stopTurns(graceMs?: number): Promise<void> {
-    const stopped = this.scheduler.remove(this.address, this);
-    if (graceMs === undefined) return stopped;
-    let timer: NodeJS.Timeout | undefined;
-    const timeout = new Promise<void>(resolve => {
-      timer = setTimeout(resolve, graceMs);
-      timer.unref?.();
-    });
-    await Promise.race([stopped, timeout]);
-    clearTimeout(timer);
+    await within(this.scheduler.remove(this.address, this), graceMs);
   }
 
   /** There may be new messages for this agent. */
@@ -225,6 +230,7 @@ export abstract class BaseAgent implements ScheduledAgent {
       turnId: options.background === true ? undefined : this.turnId,
       enforceBudget: options.enforceBudget,
     };
+    const signal = options.background === true ? undefined : this.turnSignal;
     const attempt = async (feedback: string | undefined): Promise<T> => {
       const turnPermit = this.turnPermit.getStore();
       const held =
@@ -232,14 +238,16 @@ export abstract class BaseAgent implements ScheduledAgent {
           ? turnPermit
           : undefined;
       const permit =
-        held ?? (await this.scheduler.backends.for(model.backend).acquire());
+        held ??
+        (await this.scheduler.backends.for(model.backend).acquire(signal));
       try {
-        const meter = new CallMeter();
+        const meter = new CallMeter(signal);
         return await this.callPermit.run(permit, () =>
           permit.run(
             () =>
               this.recordedCall(() => call(feedback, meter), meter, context),
-            callReport
+            callReport,
+            signal
           )
         );
       } finally {
@@ -253,6 +261,7 @@ export abstract class BaseAgent implements ScheduledAgent {
       validate: options.validate,
       mayRetry: options.mayRetry,
       policy: this.scheduler.retryPolicy,
+      signal,
       onBackendFault: failure =>
         this.scheduler.faults.report(model.backend, model.id, failure),
     });
@@ -423,4 +432,16 @@ function callReport(result: unknown): CallReport {
         : (inputTokens ?? 0) + (outputTokens ?? 0),
     headers: r.response?.headers,
   };
+}
+
+/** Wait for `done`, for `graceMs` at most. */
+async function within(done: Promise<void>, graceMs?: number): Promise<void> {
+  if (graceMs === undefined) return done;
+  let timer: NodeJS.Timeout | undefined;
+  const timeout = new Promise<void>(resolve => {
+    timer = setTimeout(resolve, graceMs);
+    timer.unref?.();
+  });
+  await Promise.race([done, timeout]);
+  clearTimeout(timer);
 }

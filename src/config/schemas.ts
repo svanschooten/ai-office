@@ -94,6 +94,8 @@ const TurnsConfigSchema = z.object({
   backoff_max_ms: z.number().int().positive().optional().default(300_000),
   /** How long an asker waits for a reply before it is woken anyway. */
   reply_timeout_seconds: z.number().int().positive().optional().default(600),
+  /** Most urgent messages put into a running turn. */
+  max_urgent_per_turn: z.number().int().min(0).optional().default(3),
 });
 
 // Which agent runs a turn next (see src/runtime/scheduler.ts)

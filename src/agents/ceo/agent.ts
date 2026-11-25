@@ -303,9 +303,21 @@ export class CEOWorker
    */
   async runTurn(turn: Turn): Promise<TurnResult> {
     this.turnId = turn.id;
+    this.turnSignal = turn.signal;
     const failed: FailedInput[] = [];
     const inputs = [...(turn.task ? [turn.task] : []), ...turn.mail];
+    const aborted = () => turn.signal?.aborted === true;
+    /** The rest of the input waits for a later turn, no attempt spent. */
+    const postponeFrom = (index: number, reason: string) => {
+      for (const { id } of inputs.slice(index)) {
+        failed.push({ id, error: reason, postponed: true });
+      }
+    };
     for (const [index, input] of inputs.entries()) {
+      if (aborted()) {
+        postponeFrom(index, 'interrupted');
+        break;
+      }
       try {
         await this.handleMessage(toAgentMessage(input));
       } catch (error) {
@@ -314,11 +326,10 @@ export class CEOWorker
           error: error instanceof Error ? error.message : String(error),
         });
         const reason = error instanceof Error ? error.message : String(error);
-        if (error instanceof BackendUnavailableError) {
-          // Nothing after this would get further
-          for (const { id } of inputs.slice(index)) {
-            failed.push({ id, error: reason, postponed: true });
-          }
+        // Nothing after this would get further; an interrupted message is
+        // not at fault either
+        if (error instanceof BackendUnavailableError || aborted()) {
+          postponeFrom(index, reason);
           break;
         }
         failed.push({
@@ -404,6 +415,7 @@ export class CEOWorker
         this.mastraAgent!.generate([prompt], {
           maxSteps: 3,
           onStepFinish: meter.onStepFinish,
+          abortSignal: meter.signal,
           prepareStep: this.beforeStep,
         }),
       { projectId }
