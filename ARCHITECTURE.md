@@ -565,6 +565,16 @@ prompt is too long tries once more with a shorter one (a quarter of the
 history, shorter entries) before the message fails. Mastra's own retry
 processor is switched off.
 
+## Usage and Budgets
+
+`callModel` writes one `usage` row per call (backend, model, worker, project,
+turn, steps, input/output/cached tokens, duration, estimated cost).
+`BudgetService` (`runtime/budget-service.ts`) then checks the project's and the
+worker's limits: at `warn_at` it warns, at the limit it pauses the project
+(reason `budget`) and tells the user. This happens between calls; inside an
+agent loop `stopWhen` ends the loop at the turn's step or token ceiling or when
+a budget is used up. A daily cap holds every turn back in the scheduler.
+
 ## Module Structure
 
 The source is split into layers. A layer only imports from the layers listed

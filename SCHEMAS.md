@@ -656,6 +656,18 @@ turns:
 scheduler:
   max_parallel_turns: 8
 
+# Spending limits. Cost is estimated from the `pricing` in backends.yaml
+budgets:
+  project:                # default budget of a project; optional
+    tokens: 2000000
+    cost: 5
+  daily:                  # for the whole office, per day (UTC); optional
+    cost: 20
+  warn_at: 0.8            # warn at this share of a budget
+  turn:
+    max_steps: 20         # optional
+    max_tokens: 200000    # one turn's agent loop stops here
+
 # Failed model calls: rate limits and server or network errors are retried
 model_calls:
   max_retries: 3
