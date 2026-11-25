@@ -1,5 +1,13 @@
+import type { Row } from '@libsql/client';
 import type { Executor } from '../database';
 import { json, now, str } from './rows';
+
+/** What a thread's older entries came down to. */
+export interface ThreadSummary {
+  summary: string;
+  /** The last entry the summary covers. */
+  throughSeq: number;
+}
 
 export interface ConversationEntry {
   seq: number;
@@ -45,14 +53,94 @@ export class ConversationRepository {
             ORDER BY seq`,
       args: [workerId, threadId],
     });
-    return result.rows.map(row => ({
-      seq: Number(row['seq']),
-      workerId: str(row, 'worker_id'),
-      threadId: str(row, 'thread_id'),
-      role: str(row, 'role'),
-      content: str(row, 'content'),
-      metadata: json(row, 'metadata') ?? null,
-      createdAt: str(row, 'created_at'),
-    }));
+    return result.rows.map(toEntry);
   }
+
+  /**
+   * The entries of a thread after `afterSeq`, oldest first; with `limit`,
+   * only the last `limit` of them.
+   */
+  async after(
+    workerId: string,
+    threadId: string,
+    afterSeq: number,
+    limit?: number
+  ): Promise<ConversationEntry[]> {
+    const result = await this.db.execute({
+      sql:
+        limit === undefined
+          ? `SELECT * FROM conversations
+             WHERE worker_id = ? AND thread_id = ? AND seq > ?
+             ORDER BY seq`
+          : `SELECT * FROM (SELECT * FROM conversations
+               WHERE worker_id = ? AND thread_id = ? AND seq > ?
+               ORDER BY seq DESC LIMIT ?)
+             ORDER BY seq`,
+      args:
+        limit === undefined
+          ? [workerId, threadId, afterSeq]
+          : [workerId, threadId, afterSeq, limit],
+    });
+    return result.rows.map(toEntry);
+  }
+
+  /** How many entries a thread has after `afterSeq`. */
+  async countAfter(
+    workerId: string,
+    threadId: string,
+    afterSeq: number
+  ): Promise<number> {
+    const result = await this.db.execute({
+      sql: `SELECT COUNT(*) AS n FROM conversations
+            WHERE worker_id = ? AND thread_id = ? AND seq > ?`,
+      args: [workerId, threadId, afterSeq],
+    });
+    return Number(result.rows[0]?.['n'] ?? 0);
+  }
+
+  async summary(
+    workerId: string,
+    threadId: string
+  ): Promise<ThreadSummary | undefined> {
+    const result = await this.db.execute({
+      sql: `SELECT summary, through_seq FROM conversation_summaries
+            WHERE worker_id = ? AND thread_id = ?`,
+      args: [workerId, threadId],
+    });
+    const row = result.rows[0];
+    return row === undefined
+      ? undefined
+      : {
+          summary: str(row, 'summary'),
+          throughSeq: Number(row['through_seq']),
+        };
+  }
+
+  async saveSummary(
+    workerId: string,
+    threadId: string,
+    summary: ThreadSummary
+  ): Promise<void> {
+    await this.db.execute({
+      sql: `INSERT INTO conversation_summaries (worker_id, thread_id, summary, through_seq, updated_at)
+            VALUES (?, ?, ?, ?, ?)
+            ON CONFLICT(worker_id, thread_id) DO UPDATE SET
+              summary = excluded.summary,
+              through_seq = excluded.through_seq,
+              updated_at = excluded.updated_at`,
+      args: [workerId, threadId, summary.summary, summary.throughSeq, now()],
+    });
+  }
+}
+
+function toEntry(row: Row): ConversationEntry {
+  return {
+    seq: Number(row['seq']),
+    workerId: str(row, 'worker_id'),
+    threadId: str(row, 'thread_id'),
+    role: str(row, 'role'),
+    content: str(row, 'content'),
+    metadata: json(row, 'metadata') ?? null,
+    createdAt: str(row, 'created_at'),
+  };
 }
