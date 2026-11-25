@@ -341,10 +341,16 @@ export class TurnRunner {
    */
   private async prepare(agent: TurnAgent, now: Date): Promise<TurnSelection> {
     await this.expire(agent, now);
-    // A reply that arrived, or a wait that timed out, frees a parked task
-    await this.deps.database.transaction(tx =>
-      new WaitRepository(tx).settle(agent.address, now)
+    // A reply that arrived, or a wait that timed out, frees a parked task.
+    // Most agents wait for nothing: don't take the write lock for them
+    const waits = await new WaitRepository(this.deps.database).list(
+      agent.address
     );
+    if (waits.length > 0) {
+      await this.deps.database.transaction(tx =>
+        new WaitRepository(tx).settle(agent.address, now)
+      );
+    }
     return selectTurnInput(
       await new MessageLeases(this.deps.database).open(agent.address),
       now,

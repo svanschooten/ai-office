@@ -17,8 +17,11 @@ import type { TurnAgent, TurnRunner } from './turn-runner';
 export interface ScheduledAgent extends TurnAgent {
   /** The backend its turns call, if it calls one. */
   readonly backendId?: string | undefined;
-  /** The slot of its backend the running turn holds. */
-  usePermit?(permit: Permit | undefined): void;
+  /**
+   * Run a turn holding a slot of its backend: model calls made by the turn
+   * (and only by it) use that slot.
+   */
+  withPermit?<T>(permit: Permit | undefined, run: () => Promise<T>): Promise<T>;
   /** Paused agents get no turns. */
   isPaused?(): Promise<boolean>;
   /** It has input but no slot (or got one, or lost the input). */
@@ -381,17 +384,20 @@ export class Scheduler {
 
   private start(entry: Entry, permit: Permit | undefined): void {
     const { agent, runner } = entry;
-    agent.usePermit?.(permit);
+    // Checked again just before the input is claimed: the project may have
+    // been paused or queued since it was considered
+    const mayClaim = () =>
+      !entry.removed && !this.closed && this.admission(entry) === 'run';
+    const turn = () => runner.run(agent, mayClaim);
     entry.running = (async () => {
       let ran = false;
       try {
-        ran = await runner.run(agent, () => !entry.removed && !this.closed);
+        ran = await (agent.withPermit?.(permit, turn) ?? turn());
       } catch (error) {
         Logger.error(`${agent.label}: turn could not run`, {
           error: message(error),
         });
       } finally {
-        agent.usePermit?.(undefined);
         // A turn sets the agent's state itself; without one, undo the wait
         if (ran) entry.waitingForCapacity = false;
         else await this.markWaiting(entry, false);

@@ -28,7 +28,10 @@ describe('workers on a busy backend', () => {
     await office.close();
   });
 
-  const hire = async (id: string, generate: () => Promise<void>) => {
+  const hire = async (
+    id: string,
+    generate: (options: any) => Promise<void>
+  ) => {
     const worker = new WorkerInstance(
       {
         id,
@@ -44,8 +47,8 @@ describe('workers on a busy backend', () => {
     );
     await worker.initialize();
     vi.spyOn((worker as any).mastraAgent, 'generate').mockImplementation(
-      (async () => {
-        await generate();
+      (async (_messages: unknown, options: unknown) => {
+        await generate(options);
         return { text: 'done' };
       }) as any
     );
@@ -95,6 +98,61 @@ describe('workers on a busy backend', () => {
     await vi.waitFor(async () => expect(await bob.getStatus()).toBe('idle'));
     expect((await office.workers.get('bob'))?.waitReason).toBeNull();
     expect(most).toBe(1);
+  });
+
+  it('waits for the rate limits before each step of its loop', async () => {
+    const started: number[] = [];
+    vi.useFakeTimers({ now: 0, toFake: ['Date', 'setTimeout'] });
+    try {
+      // Made under the fake clock, so the limiter reads it
+      scheduler.close();
+      scheduler = new Scheduler({
+        limiters: new BackendLimiters(() => ({ rpm: 2 })),
+      });
+      // Three steps, as an agent loop with two tool calls makes them
+      await hire('alice', async options => {
+        for (let stepNumber = 0; stepNumber < 3; stepNumber++) {
+          await options.prepareStep({ stepNumber });
+          started.push(Date.now());
+        }
+      });
+      await send('alice', 't1');
+      await vi.waitFor(() => expect(started).toHaveLength(2));
+      await vi.advanceTimersByTimeAsync(29_000);
+      expect(started).toHaveLength(2);
+      await vi.advanceTimersByTimeAsync(1_000);
+      await vi.waitFor(() => expect(started).toHaveLength(3));
+      expect(started[2]! - started[0]!).toBeGreaterThanOrEqual(30_000);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('shares the turn slot only with calls of that turn', async () => {
+    let release!: () => void;
+    const blocked = new Promise<void>(resolve => (release = resolve));
+    let calls = 0;
+    const alice = await hire('alice', async () => {
+      if (++calls === 1) await blocked;
+    });
+    await send('alice', 't1');
+    await vi.waitFor(() => expect(calls).toBe(1));
+
+    // A call from outside the turn, on the same backend, waits for a slot
+    let outside = false;
+    const call = (alice as any)
+      .callModel(async () => {
+        outside = true;
+        return { text: '' };
+      })
+      .then(() => undefined);
+    await new Promise(resolve => setTimeout(resolve, 20));
+    expect(outside).toBe(false);
+    expect(scheduler.backends.for('ollama').inFlight).toBe(1);
+
+    release();
+    await call;
+    expect(outside).toBe(true);
   });
 
   it('gives a paused worker no turns', async () => {

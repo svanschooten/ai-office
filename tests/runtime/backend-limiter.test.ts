@@ -89,6 +89,31 @@ describe('BackendLimiter', () => {
     expect(limiter.readyAt()).toBeGreaterThan(0);
   });
 
+  it('holds each step of an agent loop to the rate limits', async () => {
+    vi.useFakeTimers({ now: 0 });
+    const limiter = new BackendLimiter('b', { rpm: 2 });
+    const permit = limiter.tryAcquire()!;
+    const started: number[] = [];
+    const call = permit.run(
+      async () => {
+        for (let step = 0; step < 3; step++) {
+          if (step > 0) await permit.nextRequest();
+          started.push(Date.now());
+        }
+        return { steps: [1, 2, 3] };
+      },
+      r => ({ requests: r.steps.length })
+    );
+    await vi.advanceTimersByTimeAsync(0);
+    // Two requests a minute: the third step waits half a minute
+    expect(started).toEqual([0, 0]);
+    await vi.advanceTimersByTimeAsync(30_000);
+    await call;
+    expect(started).toEqual([0, 0, 30_000]);
+    // The steps were counted as they started, not again afterwards
+    expect(limiter.readyAt()).toBe(60_000);
+  });
+
   it('holds calls back as Retry-After says', async () => {
     vi.useFakeTimers();
     const limiter = new BackendLimiter('b');
