@@ -1,0 +1,494 @@
+import type { Address, StoredMessage } from '../core/message';
+import type { Database, Executor } from '../store/database';
+import { MessageLeases, FailedMessage } from '../store/repositories/message-leases';
+import { MessageRepository } from '../store/repositories/messages';
+import { ConversationRepository } from '../store/repositories/conversations';
+import { EventSink, NO_EVENTS } from '../core/events';
+import { newId } from '../core/ids';
+import { Logger } from '../core/logger';
+import { emitSafely } from './event-bus';
+import { selectTurnInput, TurnSelectionOptions } from './turn-input';
+
+/** Who an agent's events are attributed to. */
+export interface EventScope {
+  actor: string;
+  workerId?: string | undefined;
+  projectId?: string | undefined;
+}
+
+/** One turn's input. */
+export interface Turn {
+  id: string;
+  /** The delegated work this turn does, if any. */
+  task?: StoredMessage | undefined;
+  /** Informs, replies and questions, oldest first. */
+  mail: StoredMessage[];
+}
+
+export interface TurnResult {
+  /**
+   * The mail the agent dealt with. Mail it didn't is queued again. Leave it
+   * out when the agent dealt with all of it.
+   */
+  handled?: readonly string[] | undefined;
+  /** Conversation entries to save with the acknowledgement. */
+  conversation?:
+    | {
+        workerId: string;
+        entries: readonly { role: string; content: string }[];
+      }
+    | undefined;
+}
+
+/** An agent that runs turns. */
+export interface TurnAgent {
+  /** The address its messages are sent to. */
+  readonly address: Address;
+  /** For logs. */
+  readonly label: string;
+  eventScope(): EventScope;
+  /** Whether it can run a turn now. */
+  isRunning(): boolean;
+  /** Messages it handles itself, outside turns (a reply it is waiting for). */
+  accepts?(message: StoredMessage): boolean;
+  runTurn(turn: Turn): Promise<TurnResult | void>;
+}
+
+export interface TurnOptions extends TurnSelectionOptions {
+  /** How long a lease lasts; it is renewed while the turn runs. */
+  leaseMs: number;
+  /** A message that failed this often is `dead`. */
+  maxAttempts: number;
+  /** First retry delay; it doubles with each attempt, up to `backoffMaxMs`. */
+  backoffBaseMs: number;
+  backoffMaxMs: number;
+}
+
+export const DEFAULT_TURN_OPTIONS: TurnOptions = {
+  mailBatch: 10,
+  mailTokens: 4000,
+  agingPerMinute: 1,
+  leaseMs: 120_000,
+  maxAttempts: 5,
+  backoffBaseMs: 5_000,
+  backoffMaxMs: 300_000,
+};
+
+/** The delay before attempt `attempts + 1`, with jitter (50–100%). */
+export function backoff(
+  attempts: number,
+  options: Pick<TurnOptions, 'backoffBaseMs' | 'backoffMaxMs'>,
+  random: () => number = Math.random
+): number {
+  const exp = options.backoffBaseMs * 2 ** Math.max(0, attempts - 1);
+  const capped = Math.min(options.backoffMaxMs, exp);
+  return Math.round(capped * (0.5 + random() * 0.5));
+}
+
+export interface TurnRunnerDeps {
+  database: Database;
+  events?: EventSink | undefined;
+  options?: Partial<TurnOptions> | undefined;
+}
+
+/**
+ * Runs an agent's turns. A turn claims its input from the message store with
+ * a lease, runs the agent, and commits: it acknowledges each message by id,
+ * saves the conversation and queues unhandled mail again, in one
+ * transaction. If the turn fails, each of its messages is retried with
+ * backoff, and is `dead` after `maxAttempts`, with a notice in the user's
+ * inbox.
+ */
+export class TurnRunner {
+  readonly options: TurnOptions;
+  private readonly events: EventSink;
+
+  constructor(private readonly deps: TurnRunnerDeps) {
+    this.options = { ...DEFAULT_TURN_OPTIONS, ...deps.options };
+    this.events = deps.events ?? NO_EVENTS;
+  }
+
+  /**
+   * Run one turn for `agent`. Returns false when there was nothing to do.
+   * Never throws for a failing turn: its messages are retried.
+   */
+  async run(agent: TurnAgent): Promise<boolean> {
+    const now = new Date();
+    await this.expire(agent, now);
+
+    const leases = new MessageLeases(this.deps.database);
+    const selection = selectTurnInput(
+      await leases.open(agent.address),
+      now,
+      this.options,
+      m => agent.accepts?.(m) ?? true
+    );
+    const wanted = [
+      ...(selection.task ? [selection.task.id] : []),
+      ...selection.mail.map(m => m.id),
+    ];
+    if (wanted.length === 0) return false;
+
+    const turnId = newId();
+    const claimed = await leases.claim(
+      agent.address,
+      wanted,
+      turnId,
+      this.leaseUntil(),
+      now
+    );
+    // Taken or cancelled meanwhile; whatever changed it wakes the loop again
+    if (claimed.length === 0) return false;
+    const ids = new Set(claimed.map(m => m.id));
+    const turn: Turn = {
+      id: turnId,
+      task:
+        selection.task && ids.has(selection.task.id)
+          ? claimed.find(m => m.id === selection.task!.id)
+          : undefined,
+      mail: claimed.filter(m => m.lane !== 'task'),
+    };
+
+    const scope = agent.eventScope();
+    const first = turn.task ?? turn.mail[0]!;
+    const turnData = {
+      turnId,
+      messageId: first.id,
+      messageType: turn.task ? 'task' : 'mail',
+      messageIds: claimed.map(m => m.id),
+    };
+    this.emit({ type: 'turn.started', ...scope, data: turnData });
+    Logger.debug(`${agent.label} starts a turn`, turnData);
+
+    const started = Date.now();
+    const renewal = setInterval(
+      () => {
+        leases.renew(turnId, this.leaseUntil()).catch((error: unknown) => {
+          Logger.warn(`${agent.label}: could not renew lease`, {
+            turnId,
+            error: message(error),
+          });
+        });
+      },
+      Math.max(1_000, Math.floor(this.options.leaseMs / 3))
+    );
+    renewal.unref?.();
+
+    let result: TurnResult | void;
+    try {
+      result = await agent.runTurn(turn);
+    } catch (error) {
+      clearInterval(renewal);
+      await this.failTurn(agent, turn, message(error));
+      this.emit({
+        type: 'turn.finished',
+        ...scope,
+        data: {
+          ...turnData,
+          ok: false,
+          durationMs: Date.now() - started,
+          error: message(error),
+        },
+      });
+      return true;
+    }
+    clearInterval(renewal);
+
+    try {
+      await this.commit(agent, turn, result ?? {});
+    } catch (error) {
+      // The store failed: the lease runs out and the messages come back
+      Logger.error(`${agent.label}: could not commit turn`, {
+        turnId,
+        error: message(error),
+      });
+    }
+    this.emit({
+      type: 'turn.finished',
+      ...scope,
+      data: { ...turnData, ok: true, durationMs: Date.now() - started },
+    });
+    return true;
+  }
+
+  /**
+   * Put back the messages of `agent` that a previous run of this process
+   * held: call it once, when the agent starts.
+   */
+  async recover(agent: TurnAgent): Promise<void> {
+    const released = await new MessageLeases(this.deps.database).recover(
+      agent.address,
+      this.options.maxAttempts,
+      attempts => this.retryAt(attempts)
+    );
+    await this.reportDead(agent, released);
+  }
+
+  /** When `agent` next has something to do on a timer, if ever. */
+  nextDue(agent: TurnAgent): Promise<Date | undefined> {
+    return new MessageLeases(this.deps.database).nextDue(
+      agent.address,
+      new Date()
+    );
+  }
+
+  /** Whether `agent` has messages a turn could take now. */
+  async hasWork(agent: TurnAgent): Promise<boolean> {
+    const now = new Date();
+    const selection = selectTurnInput(
+      await new MessageLeases(this.deps.database).open(agent.address),
+      now,
+      this.options,
+      m => agent.accepts?.(m) ?? true
+    );
+    return selection.task !== undefined || selection.mail.length > 0;
+  }
+
+  private async expire(agent: TurnAgent, now: Date): Promise<void> {
+    const released = await new MessageLeases(this.deps.database).expire(
+      agent.address,
+      now,
+      this.options.maxAttempts,
+      attempts => this.retryAt(attempts)
+    );
+    await this.reportDead(agent, released);
+  }
+
+  private async commit(
+    agent: TurnAgent,
+    turn: Turn,
+    result: TurnResult
+  ): Promise<void> {
+    const mailIds = turn.mail.map(m => m.id);
+    const handled =
+      result.handled === undefined
+        ? mailIds
+        : mailIds.filter(id => result.handled!.includes(id));
+    const unhandled = mailIds.filter(id => !handled.includes(id));
+    const done = [...(turn.task ? [turn.task.id] : []), ...handled];
+
+    const released = await this.deps.database.transaction(async tx => {
+      const leases = new MessageLeases(tx);
+      await leases.ack(turn.id, done);
+      const failed = await leases.fail(
+        turn.id,
+        unhandled,
+        'not handled',
+        this.options.maxAttempts,
+        attempts => this.retryAt(attempts)
+      );
+      if (result.conversation !== undefined) {
+        const conversations = new ConversationRepository(tx);
+        for (const entry of result.conversation.entries) {
+          await conversations.append(
+            result.conversation.workerId,
+            entry.role,
+            entry.content
+          );
+        }
+      }
+      await this.noticeDead(tx, agent, failed);
+      return failed;
+    });
+    this.emitDead(released);
+  }
+
+  private async failTurn(
+    agent: TurnAgent,
+    turn: Turn,
+    error: string
+  ): Promise<void> {
+    Logger.error(`${agent.label}: turn failed`, { turnId: turn.id, error });
+    const ids = [...(turn.task ? [turn.task.id] : []), ...turn.mail.map(m => m.id)];
+    try {
+      const failed = await this.deps.database.transaction(async tx => {
+        const result = await new MessageLeases(tx).fail(
+          turn.id,
+          ids,
+          error,
+          this.options.maxAttempts,
+          attempts => this.retryAt(attempts)
+        );
+        await this.noticeDead(tx, agent, result);
+        return result;
+      });
+      this.emitDead(failed);
+    } catch (storeError) {
+      Logger.error(`${agent.label}: could not record failed turn`, {
+        turnId: turn.id,
+        error: message(storeError),
+      });
+    }
+  }
+
+  private async reportDead(
+    agent: TurnAgent,
+    released: FailedMessage[]
+  ): Promise<void> {
+    if (!released.some(r => r.dead)) return;
+    await this.deps.database.transaction(tx =>
+      this.noticeDead(tx, agent, released)
+    );
+    this.emitDead(released);
+  }
+
+  /** Tell the user about each message that is dead now. */
+  private async noticeDead(
+    tx: Executor,
+    agent: TurnAgent,
+    failed: FailedMessage[]
+  ): Promise<void> {
+    const repo = new MessageRepository(tx);
+    for (const { message: m, dead } of failed) {
+      if (!dead) continue;
+      const now = new Date().toISOString();
+      await repo.insert(
+        {
+          id: newId(),
+          from: agent.address,
+          to: 'user',
+          intent: 'notification',
+          subject: `Undeliverable: ${m.subject}`,
+          markdown:
+            `${agent.label} gave up on message ${m.id} from ${m.from} ` +
+            `after ${m.attempts} attempts.\n\nLast error: ${m.lastError ?? 'unknown'}`,
+          createdAt: now,
+          threadId: m.threadId,
+          projectId: m.projectId,
+          metadata: { deadMessageId: m.id },
+        },
+        { deliveredAt: now }
+      );
+    }
+  }
+
+  private emitDead(failed: FailedMessage[]): void {
+    for (const { message: m, dead } of failed) {
+      if (!dead) continue;
+      this.emit({
+        type: 'message.failed',
+        actor: m.to,
+        projectId: m.projectId,
+        data: {
+          messageId: m.id,
+          from: m.from,
+          to: m.to,
+          intent: m.intent,
+          subject: m.subject,
+          reason: `dead after ${m.attempts} attempts: ${m.lastError ?? ''}`,
+        },
+      });
+    }
+  }
+
+  private emit(event: Parameters<EventSink['emit']>[0]): void {
+    emitSafely(this.events, event);
+  }
+
+  private leaseUntil(): Date {
+    return new Date(Date.now() + this.options.leaseMs);
+  }
+
+  private retryAt(attempts: number): Date {
+    return new Date(Date.now() + backoff(attempts, this.options));
+  }
+}
+
+/**
+ * Keeps one agent's turns going: one turn at a time, again while there is
+ * work, and on a timer for retries and leases that run out. The scheduler
+ * (ticket 031) takes over deciding when turns run.
+ */
+export class TurnLoop {
+  private draining: Promise<void> | null = null;
+  private again = false;
+  private timer: NodeJS.Timeout | null = null;
+  private stopped = false;
+
+  constructor(
+    private readonly runner: TurnRunner,
+    private readonly agent: TurnAgent
+  ) {}
+
+  /** Put back what a previous run held, then start working. */
+  async start(): Promise<void> {
+    this.stopped = false;
+    await this.runner.recover(this.agent);
+    this.wake();
+  }
+
+  /** There may be new work: run turns until there is none. */
+  wake(): void {
+    if (this.stopped) return;
+    if (this.draining !== null) {
+      this.again = true;
+      return;
+    }
+    this.draining = this.drain().finally(() => {
+      this.draining = null;
+    });
+  }
+
+  /** Whether a turn is running. */
+  get busy(): boolean {
+    return this.draining !== null;
+  }
+
+  stop(): void {
+    this.stopped = true;
+    if (this.timer !== null) clearTimeout(this.timer);
+    this.timer = null;
+  }
+
+  /** Resolves once no turn runs and there is nothing to take now. */
+  async idle(): Promise<void> {
+    await new Promise(resolve => setTimeout(resolve, 0));
+    for (;;) {
+      if (this.draining !== null) {
+        await this.draining;
+        continue;
+      }
+      if (this.stopped || !this.agent.isRunning()) return;
+      if (!(await this.runner.hasWork(this.agent))) return;
+      this.wake();
+    }
+  }
+
+  private async drain(): Promise<void> {
+    try {
+      do {
+        this.again = false;
+        while (!this.stopped && this.agent.isRunning()) {
+          if (!(await this.runner.run(this.agent))) break;
+        }
+      } while (this.again && !this.stopped && this.agent.isRunning());
+      await this.schedule();
+    } catch (error) {
+      Logger.error(`${this.agent.label}: turn loop failed`, {
+        error: message(error),
+      });
+    }
+  }
+
+  /** Wake up when the next retry is due or a lease runs out. */
+  private async schedule(): Promise<void> {
+    if (this.timer !== null) clearTimeout(this.timer);
+    this.timer = null;
+    if (this.stopped || !this.agent.isRunning()) return;
+    const due = await this.runner.nextDue(this.agent);
+    if (due === undefined) return;
+    const delay = Math.min(
+      2 ** 31 - 1,
+      Math.max(50, due.getTime() - Date.now() + 10)
+    );
+    this.timer = setTimeout(() => {
+      this.timer = null;
+      this.wake();
+    }, delay);
+    this.timer.unref?.();
+  }
+}
+
+function message(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
