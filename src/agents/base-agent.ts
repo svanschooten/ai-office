@@ -15,8 +15,43 @@ import {
 } from '../runtime/turn-runner';
 import { Scheduler, ScheduledAgent } from '../runtime/scheduler';
 import type { CallReport, Permit } from '../runtime/backend-limiter';
+import { runModelCall } from '../runtime/model-call';
 
 export type { EventScope } from '../runtime/turn-runner';
+
+/** What a Mastra agent is built from. */
+export interface AgentSetup {
+  id: string;
+  name: string;
+  instructions: string;
+  model: {
+    backend: string;
+    id: string;
+  };
+  tools?: any;
+}
+
+export interface ModelCallOptions<T> {
+  model?: { backend: string; id: string } | undefined;
+  background?: boolean | undefined;
+  /** What is wrong with an answer, so it is asked for again. */
+  validate?: ((result: T) => string | undefined) | undefined;
+  /** Whether a failed call may be made again. */
+  mayRetry?: (() => boolean) | undefined;
+}
+
+/**
+ * Mastra retries failed requests by itself; `runModelCall` does that here, so
+ * its retry processor is replaced by one that never retries.
+ */
+export const NO_PROVIDER_RETRIES = {
+  errorProcessors: [
+    {
+      id: 'stream-error-retry-processor' as const,
+      processAPIError: async () => undefined,
+    },
+  ],
+};
 
 /**
  * Base class for agents. An agent works in turns: the turn runner claims its
@@ -31,6 +66,7 @@ export abstract class BaseAgent implements ScheduledAgent {
   private readonly turnPermit = new AsyncLocalStorage<Permit | undefined>();
   /** The slot of the model call in progress, for its later steps. */
   private readonly callPermit = new AsyncLocalStorage<Permit>();
+  private setup: AgentSetup | null = null;
 
   constructor(
     protected readonly models: ModelResolver,
@@ -42,6 +78,16 @@ export abstract class BaseAgent implements ScheduledAgent {
   /** The backend the agent's turns call. */
   get backendId(): string | undefined {
     return this.model?.backend;
+  }
+
+  /** The model on that backend. */
+  get modelId(): string | undefined {
+    return this.model?.id;
+  }
+
+  /** A backend that works again may have new settings: pick them up. */
+  async setBackendFault(faulted: boolean): Promise<void> {
+    if (!faulted && this.setup !== null) this.setupMastraAgent(this.setup);
   }
 
   withPermit<T>(permit: Permit | undefined, run: () => Promise<T>): Promise<T> {
@@ -119,33 +165,46 @@ export abstract class BaseAgent implements ScheduledAgent {
   }
 
   /**
-   * Run one model call through its backend's limiter and record it as an
-   * `llm.call` event, under `model` (by default the agent's own). A call in
-   * a turn uses the turn's slot; a `background` call waits for its own.
+   * Run one model call under the retry policy, through its backend's limiter,
+   * recording each attempt as an `llm.call` event, under `model` (by default
+   * the agent's own). A call in a turn uses the turn's slot; a `background`
+   * call waits for its own.
    */
-  protected async callModel<T>(
-    call: () => Promise<T>,
-    options: {
-      model?: { backend: string; id: string } | undefined;
-      background?: boolean | undefined;
-    } = {}
+  protected callModel<T>(
+    call: (feedback: string | undefined) => Promise<T>,
+    options: ModelCallOptions<T> = {}
   ): Promise<T> {
     const model = options.model ??
       this.model ?? { backend: 'unknown', id: 'unknown' };
-    const turnPermit = this.turnPermit.getStore();
-    const held =
-      options.background !== true && turnPermit?.backendId === model.backend
-        ? turnPermit
-        : undefined;
-    const permit =
-      held ?? (await this.scheduler.backends.for(model.backend).acquire());
-    try {
-      return await this.callPermit.run(permit, () =>
-        permit.run(() => this.recordedCall(call, model), callReport)
-      );
-    } finally {
-      if (held === undefined) permit.release();
-    }
+    const attempt = async (feedback: string | undefined): Promise<T> => {
+      const turnPermit = this.turnPermit.getStore();
+      const held =
+        options.background !== true && turnPermit?.backendId === model.backend
+          ? turnPermit
+          : undefined;
+      const permit =
+        held ?? (await this.scheduler.backends.for(model.backend).acquire());
+      try {
+        return await this.callPermit.run(permit, () =>
+          permit.run(
+            () => this.recordedCall(() => call(feedback), model),
+            callReport
+          )
+        );
+      } finally {
+        if (held === undefined) permit.release();
+      }
+    };
+    return runModelCall({
+      backend: model.backend,
+      model: model.id,
+      attempt,
+      validate: options.validate,
+      mayRetry: options.mayRetry,
+      policy: this.scheduler.retryPolicy,
+      onBackendFault: failure =>
+        this.scheduler.faults.report(model.backend, model.id, failure),
+    });
   }
 
   private async recordedCall<T>(
@@ -188,16 +247,8 @@ export abstract class BaseAgent implements ScheduledAgent {
    * Initialize the Mastra agent
    * @param options Mastra agent configuration options
    */
-  protected setupMastraAgent(options: {
-    id: string;
-    name: string;
-    instructions: string;
-    model: {
-      backend: string;
-      id: string;
-    };
-    tools?: any;
-  }): void {
+  protected setupMastraAgent(options: AgentSetup): void {
+    this.setup = options;
     const { modelConfig, type } = this.models(
       options.model.backend,
       options.model.id
@@ -207,6 +258,7 @@ export abstract class BaseAgent implements ScheduledAgent {
     this.model = { ...options.model };
 
     this.mastraAgent = new Agent({
+      ...NO_PROVIDER_RETRIES,
       id: options.id,
       name: options.name,
       instructions: cacheable(options.instructions, type),

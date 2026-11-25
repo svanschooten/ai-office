@@ -11,12 +11,18 @@
 import type { EventType, OfficeEvent } from '../core/events';
 import { Logger } from '../core/logger';
 import { BackendLimiters, Permit } from './backend-limiter';
+import { BackendFault, BackendFaults } from './backend-faults';
+import type { RetryPolicy } from './model-call';
 import type { TurnAgent, TurnRunner } from './turn-runner';
 
 /** An agent as the scheduler sees it. */
 export interface ScheduledAgent extends TurnAgent {
   /** The backend its turns call, if it calls one. */
   readonly backendId?: string | undefined;
+  /** The model on it. */
+  readonly modelId?: string | undefined;
+  /** Its backend stopped being usable, or is again. */
+  setBackendFault?(faulted: boolean): Promise<void>;
   /**
    * Run a turn holding a slot of its backend: model calls made by the turn
    * (and only by it) use that slot.
@@ -40,6 +46,10 @@ export interface SchedulerOptions {
   /** Most turns running at once, over all agents. */
   maxParallelTurns?: number | undefined;
   limiters?: BackendLimiters | undefined;
+  /** Backends that can't be used; their agents get no turns. */
+  faults?: BackendFaults | undefined;
+  /** How model calls are retried. */
+  retry?: Partial<RetryPolicy> | undefined;
   /** Without it, every project may run. */
   admission?: ((projectId: string) => Admission) | undefined;
   /** Retire agents that did nothing for this long. */
@@ -73,6 +83,8 @@ interface Entry {
   /** When its messages were last looked at. */
   checkedAt: Date;
   waitingForCapacity: boolean;
+  /** Whether it was told its backend can't be used. */
+  faulted: boolean;
   removed: boolean;
 }
 
@@ -85,6 +97,8 @@ export interface SchedulerSnapshot {
   waiting: string[];
   /** Calls in flight per backend. */
   backends: Record<string, number>;
+  /** Backends that can't be used, and why. */
+  faults: BackendFault[];
 }
 
 interface Candidate {
@@ -99,6 +113,8 @@ export class Scheduler {
   private readonly served = new Map<string, number>();
   private serveCount = 0;
   private readonly limiters: BackendLimiters;
+  /** Backends that can't be used; their agents get no turns. */
+  readonly faults: BackendFaults;
   private pumping: Promise<void> | undefined;
   private again = false;
   private timer: NodeJS.Timeout | undefined;
@@ -107,12 +123,28 @@ export class Scheduler {
 
   constructor(private readonly options: SchedulerOptions = {}) {
     this.limiters = options.limiters ?? new BackendLimiters();
+    this.faults = options.faults ?? new BackendFaults();
     this.unsubscribe.push(this.limiters.onRelease(() => this.wake()));
   }
 
   /** The limiter every model call goes through. */
   get backends(): BackendLimiters {
     return this.limiters;
+  }
+
+  /** How model calls are retried. */
+  get retryPolicy(): Partial<RetryPolicy> {
+    return this.options.retry ?? {};
+  }
+
+  /**
+   * A backend was fixed: give its agents turns again. Returns whether it was
+   * marked as unusable.
+   */
+  resumeBackend(backendId: string): boolean {
+    const resumed = this.faults.clear(backendId);
+    this.wake();
+    return resumed;
   }
 
   /** Look again when something relevant happens. */
@@ -140,6 +172,7 @@ export class Scheduler {
       activeAt: now,
       checkedAt: new Date(now),
       waitingForCapacity: false,
+      faulted: false,
       removed: false,
     });
     this.wake();
@@ -211,6 +244,7 @@ export class Scheduler {
         .filter(e => e.waitingForCapacity && e.running === undefined)
         .map(e => e.agent.address),
       backends: this.limiters.usage(),
+      faults: this.faults.list(),
     };
   }
 
@@ -225,6 +259,7 @@ export class Scheduler {
   private async isRunnable(entry: Entry): Promise<boolean> {
     if (entry.removed || !entry.agent.isRunning()) return false;
     if (this.admission(entry) !== 'run') return false;
+    if (this.isFaulted(entry.agent)) return false;
     return (await entry.agent.isPaused?.()) !== true;
   }
 
@@ -233,6 +268,10 @@ export class Scheduler {
     return project === undefined
       ? 'run'
       : (this.options.admission?.(project) ?? 'run');
+  }
+
+  private isFaulted({ backendId, modelId }: ScheduledAgent): boolean {
+    return backendId !== undefined && this.faults.blocks(backendId, modelId);
   }
 
   private async pump(): Promise<void> {
@@ -310,6 +349,15 @@ export class Scheduler {
   ): Promise<Candidate | undefined> {
     const { agent, runner } = entry;
     if (!agent.isRunning()) return undefined;
+    const faulted = this.isFaulted(agent);
+    if (faulted !== entry.faulted) {
+      entry.faulted = faulted;
+      await agent.setBackendFault?.(faulted);
+    }
+    if (faulted) {
+      entry.waitingForCapacity = false;
+      return undefined;
+    }
     if ((await agent.isPaused?.()) === true) {
       entry.waitingForCapacity = false;
       return undefined;
