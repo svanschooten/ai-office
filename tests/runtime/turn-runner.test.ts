@@ -177,11 +177,62 @@ describe('TurnRunner', () => {
     expect(await statusOf('a')).toBe('completed');
     expect(await office.messages.get('b')).toMatchObject({
       status: 'pending',
-      attempts: 1,
-      lastError: 'not handled',
+      attempts: 0,
+      deferrals: 1,
     });
     const history = await office.conversations.list('w1');
     expect(history.map(h => h.content)).toEqual(['digest', 'ok']);
+  });
+
+  it('defers unhandled mail without using up attempts, later each time', async () => {
+    await send('skip');
+    const agent = new FakeAgent(async () => ({ handled: [] }));
+    const r = runner({
+      maxAttempts: 2,
+      backoffBaseMs: 1_000,
+      backoffMaxMs: 60_000,
+    });
+    const delays: number[] = [];
+    for (let i = 0; i < 4; i++) {
+      // Make it due again
+      await office.db.execute({
+        sql: `UPDATE messages SET available_at = ? WHERE id = 'skip'`,
+        args: [new Date(0).toISOString()],
+      });
+      expect(await r.run(agent)).toBe(true);
+      const skipped = (await office.messages.get('skip'))!;
+      delays.push(new Date(skipped.availableAt).getTime() - Date.now());
+    }
+
+    // Never dead, however often it is left for later
+    expect(await office.messages.get('skip')).toMatchObject({
+      status: 'pending',
+      attempts: 0,
+      deferrals: 4,
+    });
+    // 1s, 2s, 4s, 8s, with jitter (50-100%)
+    expect(delays[3]!).toBeGreaterThan(delays[0]!);
+    expect(delays[3]!).toBeGreaterThan(3_000);
+  });
+
+  it('tries a failed commit again', async () => {
+    await send('a');
+    const agent = new FakeAgent(async () => undefined);
+    const db = office.db;
+    const transaction = db.transaction.bind(db);
+    let calls = 0;
+    vi.spyOn(db, 'transaction').mockImplementation((async (
+      fn: Parameters<typeof db.transaction>[0]
+    ) => {
+      calls++;
+      if (calls === 1) throw new Error('database is locked');
+      return transaction(fn);
+    }) as typeof db.transaction);
+
+    await runner().run(agent);
+
+    expect(calls).toBe(2);
+    expect(await statusOf('a')).toBe('completed');
   });
 
   it('retries a failed turn with backoff', async () => {
@@ -346,6 +397,7 @@ describe('selectTurnInput', () => {
     threadId: id,
     status: 'pending',
     attempts: 0,
+    deferrals: 0,
     availableAt: now.toISOString(),
     createdAt: now.toISOString(),
     updatedAt: now.toISOString(),
@@ -454,6 +506,35 @@ describe('selectTurnInput', () => {
     expect(digest).toContain('- From: worker:w2');
     expect(digest).toContain('(reply to q1)');
     expect(digest).toContain('mark_handled');
+  });
+
+  it('tells the model when a message is tried again', () => {
+    const digest = mailDigest([
+      msg('m1', { attempts: 2, lastError: 'model timed out' }),
+      msg('m2'),
+    ]);
+    expect(digest).toContain(
+      '- Retry: attempt 3; the last one failed (model timed out)'
+    );
+    expect(digest.match(/- Retry:/g)).toHaveLength(1);
+  });
+
+  it('selects from many open messages quickly', () => {
+    const open = Array.from({ length: 3000 }, (_, i) =>
+      msg(`m${i}`, {
+        threadId: `t${i % 50}`,
+        lane: i % 7 === 0 ? 'task' : 'mail',
+      })
+    );
+    const started = Date.now();
+    const selection = selectTurnInput(open, now, {
+      mailBatch: 10,
+      mailTokens: 100_000,
+      agingPerMinute: 1,
+    });
+    expect(Date.now() - started).toBeLessThan(500);
+    expect(selection.task).toBeDefined();
+    expect(selection.mail).toHaveLength(10);
   });
 });
 
