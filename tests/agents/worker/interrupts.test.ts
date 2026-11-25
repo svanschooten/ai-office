@@ -1,5 +1,5 @@
 import { eventually } from '../../helpers/eventually';
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -10,6 +10,7 @@ import { OfficeDatabase } from '../../../src/store/office-database';
 import { WorkerStore } from '../../../src/store/worker-store';
 import { EventBus } from '../../../src/runtime/event-bus';
 import { Scheduler } from '../../../src/runtime/scheduler';
+import { TurnInterrupted } from '../../../src/runtime/interrupts';
 import type { RunRequest } from '../../../src/runtime/execution/types';
 import { workerDeps } from '../../helpers/office';
 import {
@@ -283,5 +284,75 @@ describe('interrupting a worker', () => {
     });
     await alice.waitForQueue();
     expect(await alice.getStatus()).toBe('idle');
+  });
+
+  it('puts a turn aside that is stopped just as its call returns', async () => {
+    const alice = await hire();
+    vi.spyOn((alice as any).mastraAgent, 'generate').mockImplementation((async (
+      _messages: unknown,
+      options: { abortSignal: AbortSignal }
+    ) => {
+      // Paused while the answer comes back: it must not count as done
+      void alice.pause();
+      await eventually(() => expect(options.abortSignal.aborted).toBe(true));
+      return { text: 'half done', finishReason: 'stop', steps: [] };
+    }) as any);
+    await send('t1', { intent: 'request' });
+    await eventually(async () =>
+      expect(await alice.getStatus()).toBe('paused')
+    );
+    await alice.waitForQueue();
+
+    expect(await message('t1')).toMatchObject({
+      status: 'pending',
+      attempts: 0,
+      lastError: 'interrupted',
+    });
+    // No answer went out for the unfinished request
+    expect(await office.messages.mailbox('ceo')).toEqual([]);
+  });
+
+  it('does not start a turn once paused, even if chosen before', async () => {
+    const alice = await hire();
+    await new WorkerStore(office, 'alice').transition('pause');
+    await expect(
+      (alice as any).runTurn({ id: 'turn-1', mail: [], questions: {} })
+    ).rejects.toBeInstanceOf(TurnInterrupted);
+    expect(backend.requests).toHaveLength(0);
+  });
+
+  it('keeps the step ceiling over the whole turn, urgent input included', async () => {
+    scheduler.close();
+    scheduler = new Scheduler({
+      budgets: {
+        turnLimits: { maxSteps: 2 },
+        exhausted: async () => false,
+        record: async () => undefined,
+        blockedUntil: async () => undefined,
+      } as any,
+    });
+    scheduler.listen(events);
+    backend.reply = async () => {
+      if (backend.requests.length === 1) {
+        return tool('write_file', { path: 'a.txt', content: 'a' });
+      }
+      if (backend.requests.length === 2) {
+        await answer();
+        await eventually(async () =>
+          expect(await message('answer')).toBeDefined()
+        );
+      }
+      return { text: 'finished' };
+    };
+    await hire();
+    await send('t1');
+    await completed('t1');
+    await completed('answer');
+
+    // Two steps in the first turn; the answer waited for a turn of its own
+    expect(backend.requests).toHaveLength(3);
+    expect(backend.requests[1]!.messages).not.toContain('Use port 8080');
+    expect(backend.requests[2]!.messages).not.toContain('Urgent: new input');
+    expect(backend.requests[2]!.messages).toContain('Use port 8080');
   });
 });
