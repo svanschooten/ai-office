@@ -22,6 +22,9 @@ export function clientOptionsFromEnv(
   };
 }
 
+/** A command that controls a worker. */
+export type WorkerCommand = 'pause' | 'resume' | 'terminate';
+
 /** A worker as `GET /workers` lists it. */
 export interface WorkerSummary {
   id: string;
@@ -74,6 +77,19 @@ export class DaemonClient {
    */
   async listWorkers(): Promise<WorkerSummary[]> {
     return this.request('GET', '/workers');
+  }
+
+  /**
+   * Pause, resume or terminate a worker, by id or name
+   */
+  async controlWorker(
+    target: string,
+    command: WorkerCommand
+  ): Promise<{ success: boolean; id: string }> {
+    return this.request(
+      'POST',
+      `/workers/${encodeURIComponent(target)}/${command}`
+    );
   }
 
   /**
