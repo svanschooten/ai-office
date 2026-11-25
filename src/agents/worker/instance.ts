@@ -18,7 +18,12 @@ import type { ExecutionService } from '../../runtime/execution/service';
 import { AgentMessage, WorkerStatus } from '../../core/types';
 import { MessageBus, Address, Message } from '../../core/message-bus';
 import type { StoredMessage } from '../../core/message';
-import { BaseAgent, EventScope, NO_PROVIDER_RETRIES } from '../base-agent';
+import {
+  BaseAgent,
+  EventScope,
+  NO_PROVIDER_RETRIES,
+  usageOf,
+} from '../base-agent';
 import {
   AskedQuestion,
   Turn,
@@ -459,6 +464,7 @@ CRITICAL COMMUNICATION GUIDELINES:
       marked: false,
     };
     this.currentTurn = state;
+    this.turnId = turn.id;
     // From waiting for a reply, or from idle
     await this.setState('wake');
     await this.setState('start');
@@ -471,26 +477,28 @@ CRITICAL COMMUNICATION GUIDELINES:
       );
       const steps = task === undefined ? 8 : 20;
       const toolRuns = this.toolRuns;
-      const response = await this.generate(messages, steps).catch(
-        async (error: unknown) => {
-          // Too long for the model: once, with less history, if nothing ran
-          if (!isContextTooLong(error) || this.toolRuns !== toolRuns) {
-            throw error;
-          }
-          Logger.warn(
-            `Worker ${this.config.name}: prompt too long, trying a shorter one`,
-            { turnId: turn.id }
-          );
-          this.context!.maybeSummarize(this.config.id, thread);
-          const shorter = await this.context!.build(
-            this.config.id,
-            thread,
-            prompt,
-            { compact: true }
-          );
-          return this.generate(shorter, steps);
+      const response = await this.generate(
+        messages,
+        steps,
+        task?.projectId
+      ).catch(async (error: unknown) => {
+        // Too long for the model: once, with less history, if nothing ran
+        if (!isContextTooLong(error) || this.toolRuns !== toolRuns) {
+          throw error;
         }
-      );
+        Logger.warn(
+          `Worker ${this.config.name}: prompt too long, trying a shorter one`,
+          { turnId: turn.id }
+        );
+        this.context!.maybeSummarize(this.config.id, thread);
+        const shorter = await this.context!.build(
+          this.config.id,
+          thread,
+          prompt,
+          { compact: true }
+        );
+        return this.generate(shorter, steps, task?.projectId);
+      });
 
       // A request gets the result as its reply, unless the model replied or
       // the task waits for answers to its own questions
@@ -655,13 +663,21 @@ CRITICAL COMMUNICATION GUIDELINES:
   }
 
   /**
-   * The turn's model call. It is not made again once a tool ran: the turn is
-   * retried instead, which tells the model to check what was done.
+   * The turn's model call. Its agent loop stops at the step and token limits
+   * of a turn, and when a budget is used up. It is not made again once a tool
+   * ran: the turn is retried instead, which tells the model to check what was
+   * done.
    */
-  private generate(messages: any[], maxSteps: number) {
+  private generate(
+    messages: any[],
+    steps: number,
+    projectId: string | undefined = this.config.current_project
+  ) {
     const toolRuns = this.toolRuns;
+    const budgets = this.scheduler.budgets;
+    const limits = budgets?.turnLimits;
     return this.callModel(
-      feedback =>
+      (feedback, meter) =>
         this.mastraAgent!.generate(
           feedback === undefined
             ? messages
@@ -672,9 +688,35 @@ CRITICAL COMMUNICATION GUIDELINES:
                   content: `Your previous answer could not be used: ${feedback}. Please answer again.`,
                 },
               ],
-          { maxSteps, prepareStep: this.beforeStep }
+          {
+            maxSteps: Math.min(steps, limits?.maxSteps ?? steps),
+            onStepFinish: meter.onStepFinish,
+            prepareStep: this.beforeStep,
+            stopWhen: async ({ steps: done }: { steps: unknown[] }) => {
+              // The meter may not have heard of the last step yet
+              const spent = tokensOf(done);
+              const stop =
+                spent >= (limits?.maxTokens ?? Infinity) ||
+                (projectId !== undefined &&
+                  (await budgets?.exhausted(
+                    projectId,
+                    this.config.id,
+                    spent
+                  )) === true);
+              if (stop) {
+                Logger.warn(
+                  `Worker ${this.config.name}: turn stopped at a limit`,
+                  {
+                    tokens: spent,
+                    projectId,
+                  }
+                );
+              }
+              return stop;
+            },
+          }
         ),
-      { mayRetry: () => this.toolRuns === toolRuns }
+      { mayRetry: () => this.toolRuns === toolRuns, projectId }
     );
   }
 
@@ -1164,6 +1206,16 @@ function conversationThread(turn: Turn): string {
   return projects.size === 1 && project !== undefined
     ? `project:${project}`
     : 'inbox';
+}
+
+/** The tokens a loop's finished steps used. */
+function tokensOf(steps: readonly unknown[]): number {
+  let total = 0;
+  for (const step of steps) {
+    const { inputTokens, outputTokens } = usageOf(step);
+    total += (inputTokens ?? 0) + (outputTokens ?? 0);
+  }
+  return total;
 }
 
 /** The model refused the prompt as too long for its context window. */
