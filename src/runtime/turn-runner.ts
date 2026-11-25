@@ -12,7 +12,9 @@ import { newId } from '../core/ids';
 import { Logger } from '../core/logger';
 import { emitSafely } from './event-bus';
 import { BackendUnavailableError, ModelCallError } from './model-errors';
+import { BudgetExhaustedError } from './budget-service';
 import {
+  INTERRUPTED,
   effectivePriority,
   selectTurnInput,
   TurnSelection,
@@ -289,7 +291,10 @@ export class TurnRunner {
       result = await agent.runTurn(turn);
     } catch (error) {
       clearInterval(renewal);
-      if (error instanceof BackendUnavailableError) {
+      if (error instanceof BudgetExhaustedError) {
+        // Part of it may be done: the next turn is told so
+        await this.postponeTurn(agent, turn, INTERRUPTED);
+      } else if (error instanceof BackendUnavailableError) {
         await this.postponeTurn(agent, turn);
       } else {
         await this.failTurn(
@@ -619,13 +624,17 @@ export class TurnRunner {
   }
 
   /** The backend can't be used: the input waits, with no attempt spent. */
-  private async postponeTurn(agent: TurnAgent, turn: Turn): Promise<void> {
+  private async postponeTurn(
+    agent: TurnAgent,
+    turn: Turn,
+    note?: string
+  ): Promise<void> {
     const ids = [
       ...(turn.task ? [turn.task.id] : []),
       ...turn.mail.map(m => m.id),
     ];
     try {
-      await new MessageLeases(this.deps.database).release(turn.id, ids);
+      await new MessageLeases(this.deps.database).release(turn.id, ids, note);
     } catch (error) {
       // The lease runs out and the messages come back
       Logger.error(`${agent.label}: could not put a turn aside`, {

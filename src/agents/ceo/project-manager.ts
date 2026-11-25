@@ -15,6 +15,7 @@ import { renderTemplate } from '../../core/template-renderer';
 import type { PositionCatalog } from '../../config/positions';
 import { Agent } from '@mastra/core/agent';
 import { EventSink, NO_EVENTS } from '../../core/events';
+import type { CallMeter } from '../base-agent';
 import { BackendUnavailableError } from '../../runtime/model-errors';
 import { InvalidOutputError } from '../../runtime/model-call';
 
@@ -80,7 +81,7 @@ Please answer these questions to clarify the project:
     private getMastraAgent: () => Agent | null,
     private getBackendType: () => string | null,
     private callModel: <T>(
-      call: (feedback: string | undefined) => Promise<T>,
+      call: (feedback: string | undefined, meter: CallMeter) => Promise<T>,
       options?: {
         validate?: (result: T) => string | undefined;
         projectId?: ProjectId | undefined;
@@ -221,7 +222,7 @@ ${content}
 
     try {
       const result = await this.callModel(
-        feedback => {
+        (feedback, meter) => {
           const retry =
             feedback === undefined
               ? ''
@@ -229,6 +230,7 @@ ${content}
           return mastraAgent.generate(
             `${systemInstruction}\n\n${prompt}${retry}`,
             {
+              onStepFinish: meter.onStepFinish,
               structuredOutput: {
                 schema: ProjectAnalysisSchema,
                 jsonPromptInjection:

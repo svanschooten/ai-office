@@ -15,11 +15,13 @@ export type FakeReply =
 export interface FakeRequest {
   at: number;
   model: string;
+  /** The messages sent, as JSON. */
+  messages: string;
 }
 
 export interface FakeBackend {
   requests: FakeRequest[];
-  reply: (request: FakeRequest) => FakeReply;
+  reply: (request: FakeRequest) => FakeReply | Promise<FakeReply>;
   /** Models on this backend, reached over its OpenAI-compatible API. */
   models: ModelResolver;
   close(): Promise<void>;
@@ -30,13 +32,15 @@ export async function fakeBackend(): Promise<FakeBackend> {
   const server = http.createServer((req, res) => {
     let body = '';
     req.on('data', chunk => (body += chunk));
-    req.on('end', () => {
+    req.on('end', async () => {
+      const parsed = JSON.parse(body) as { model: string; messages: unknown };
       const request = {
         at: Date.now(),
-        model: String(JSON.parse(body).model),
+        model: parsed.model,
+        messages: JSON.stringify(parsed.messages),
       };
       backend.requests.push(request);
-      const reply = backend.reply(request);
+      const reply = await backend.reply(request);
       if ('status' in reply) {
         res.writeHead(reply.status, {
           'content-type': 'application/json',

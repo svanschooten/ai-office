@@ -35,6 +35,7 @@ import type { Scheduler } from '../../runtime/scheduler';
 import type { MessageIntent } from '../../core/message';
 import { mailDigest, retryNote } from '../../runtime/turn-input';
 import { ModelCallError } from '../../runtime/model-errors';
+import { BudgetExhaustedError } from '../../runtime/budget-service';
 import {
   ConversationContext,
   DEFAULT_MAX_SUMMARY_CHARS,
@@ -664,11 +665,12 @@ CRITICAL COMMUNICATION GUIDELINES:
 
   /**
    * The turn's model call. Its agent loop stops at the step and token limits
-   * of a turn, and when a budget is used up. It is not made again once a tool
+   * of a turn, and when a budget is used up: then the turn is put aside, to
+   * go on once the budget is raised. It is not made again once a tool
    * ran: the turn is retried instead, which tells the model to check what was
    * done.
    */
-  private generate(
+  private async generate(
     messages: any[],
     steps: number,
     projectId: string | undefined = this.config.current_project
@@ -676,7 +678,8 @@ CRITICAL COMMUNICATION GUIDELINES:
     const toolRuns = this.toolRuns;
     const budgets = this.scheduler.budgets;
     const limits = budgets?.turnLimits;
-    return this.callModel(
+    let outOfBudget = false;
+    const response = await this.callModel(
       (feedback, meter) =>
         this.mastraAgent!.generate(
           feedback === undefined
@@ -695,14 +698,12 @@ CRITICAL COMMUNICATION GUIDELINES:
             stopWhen: async ({ steps: done }: { steps: unknown[] }) => {
               // The meter may not have heard of the last step yet
               const spent = tokensOf(done);
+              outOfBudget =
+                projectId !== undefined &&
+                (await budgets?.exhausted(projectId, this.config.id, spent)) ===
+                  true;
               const stop =
-                spent >= (limits?.maxTokens ?? Infinity) ||
-                (projectId !== undefined &&
-                  (await budgets?.exhausted(
-                    projectId,
-                    this.config.id,
-                    spent
-                  )) === true);
+                outOfBudget || spent >= (limits?.maxTokens ?? Infinity);
               if (stop) {
                 Logger.warn(
                   `Worker ${this.config.name}: turn stopped at a limit`,
@@ -718,6 +719,11 @@ CRITICAL COMMUNICATION GUIDELINES:
         ),
       { mayRetry: () => this.toolRuns === toolRuns, projectId }
     );
+    // Cut short by the budget, not finished: the turn waits for more budget
+    if (outOfBudget && response.finishReason === 'tool-calls') {
+      throw new BudgetExhaustedError(projectId!);
+    }
+    return response;
   }
 
   /**

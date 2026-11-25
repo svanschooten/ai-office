@@ -147,11 +147,20 @@ export function mailDigest(
   ].join('\n');
 }
 
+/** `lastError` of a message whose turn was stopped part way. */
+export const INTERRUPTED = 'interrupted';
+
 /**
  * For a message that is tried again: a turn that failed may have done part
  * of the work already (delivery is at least once).
  */
 export function retryNote(message: StoredMessage): string[] {
+  if (message.lastError === INTERRUPTED) {
+    return [
+      '- Interrupted: an earlier turn on this was stopped. Check what was ' +
+        'already done (files, messages sent) before redoing it.',
+    ];
+  }
   if (message.attempts === 0) return [];
   return [
     `- Retry: attempt ${message.attempts + 1}; the last one failed` +

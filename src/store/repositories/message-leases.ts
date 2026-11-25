@@ -141,16 +141,23 @@ export class MessageLeases {
     return deferred;
   }
 
-  /** Put these messages back in the queue as they were. */
-  async release(leaseId: string, ids: readonly string[]): Promise<number> {
+  /**
+   * Put these messages back in the queue, with no attempt counted. `note`
+   * says why, for the next turn.
+   */
+  async release(
+    leaseId: string,
+    ids: readonly string[],
+    note?: string
+  ): Promise<number> {
     if (ids.length === 0) return 0;
     const result = await this.db.execute({
       sql: `UPDATE messages
             SET status = 'pending', lease_id = NULL, lease_until = NULL,
-                updated_at = ?
+                last_error = COALESCE(?, last_error), updated_at = ?
             WHERE lease_id = ? AND status IN (${HELD})
               AND id IN (${ids.map(() => '?').join(', ')})`,
-      args: [new Date().toISOString(), leaseId, ...ids],
+      args: [note ?? null, new Date().toISOString(), leaseId, ...ids],
     });
     return result.rowsAffected;
   }
