@@ -39,8 +39,13 @@ class FakeAgent implements ScheduledAgent {
   async isPaused() {
     return this.paused;
   }
-  usePermit(permit: Permit | undefined) {
+  async withPermit<T>(permit: Permit | undefined, run: () => Promise<T>) {
     this.permit = permit;
+    try {
+      return await run();
+    } finally {
+      this.permit = undefined;
+    }
   }
   async setCapacityWait(waiting: boolean) {
     this.capacity.push(waiting);

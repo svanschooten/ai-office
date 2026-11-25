@@ -613,7 +613,10 @@ CRITICAL COMMUNICATION GUIDELINES:
     while (retries > 0) {
       try {
         return await this.callModel(() =>
-          this.mastraAgent!.generate(messages, { maxSteps })
+          this.mastraAgent!.generate(messages, {
+            maxSteps,
+            prepareStep: this.beforeStep,
+          })
         );
       } catch (error) {
         lastError = error;

@@ -378,7 +378,10 @@ export class CEOWorker
       `${context}\n\nAnswer briefly and concretely. If only the user can ` +
       'decide, say so and tell them to use the ask_user tool.';
     const response = await this.callModel(() =>
-      this.mastraAgent!.generate([prompt], { maxSteps: 3 })
+      this.mastraAgent!.generate([prompt], {
+        maxSteps: 3,
+        prepareStep: this.beforeStep,
+      })
     );
     await this.messageBus.publish({
       id: newId(),

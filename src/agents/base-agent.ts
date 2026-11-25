@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Address } from '../core/message';
 import { Agent } from '@mastra/core/agent';
 
@@ -26,7 +27,10 @@ export abstract class BaseAgent implements ScheduledAgent {
   protected backendType: string | null = null;
   private model: { backend: string; id: string } | null = null;
   private runner: TurnRunner | null = null;
-  private permit: Permit | undefined;
+  /** The slot the running turn holds, seen only by that turn's calls. */
+  private readonly turnPermit = new AsyncLocalStorage<Permit | undefined>();
+  /** The slot of the model call in progress, for its later steps. */
+  private readonly callPermit = new AsyncLocalStorage<Permit>();
 
   constructor(
     protected readonly models: ModelResolver,
@@ -40,9 +44,22 @@ export abstract class BaseAgent implements ScheduledAgent {
     return this.model?.backend;
   }
 
-  usePermit(permit: Permit | undefined): void {
-    this.permit = permit;
+  withPermit<T>(permit: Permit | undefined, run: () => Promise<T>): Promise<T> {
+    return this.turnPermit.run(permit, run);
   }
+
+  /**
+   * Pass to an agent loop as `prepareStep`: every step after the first is
+   * another request, so it waits for the backend's rate limits too.
+   */
+  protected readonly beforeStep = async ({
+    stepNumber,
+  }: {
+    stepNumber: number;
+  }): Promise<undefined> => {
+    if (stepNumber > 0) await this.callPermit.getStore()?.nextRequest();
+    return undefined;
+  };
 
   abstract readonly address: Address;
   abstract readonly label: string;
@@ -115,14 +132,17 @@ export abstract class BaseAgent implements ScheduledAgent {
   ): Promise<T> {
     const model = options.model ??
       this.model ?? { backend: 'unknown', id: 'unknown' };
+    const turnPermit = this.turnPermit.getStore();
     const held =
-      options.background !== true && this.permit?.backendId === model.backend
-        ? this.permit
+      options.background !== true && turnPermit?.backendId === model.backend
+        ? turnPermit
         : undefined;
     const permit =
       held ?? (await this.scheduler.backends.for(model.backend).acquire());
     try {
-      return await permit.run(() => this.recordedCall(call, model), callReport);
+      return await this.callPermit.run(permit, () =>
+        permit.run(() => this.recordedCall(call, model), callReport)
+      );
     } finally {
       if (held === undefined) permit.release();
     }
@@ -250,7 +270,7 @@ export function usageOf(result: unknown): {
 }
 
 /** What a model result cost the backend, for its rate limits. */
-export function callReport(result: unknown): CallReport {
+function callReport(result: unknown): CallReport {
   const r = (result ?? {}) as {
     steps?: unknown;
     response?: { headers?: Record<string, string> } | undefined;
