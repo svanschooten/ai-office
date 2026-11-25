@@ -105,7 +105,7 @@ The turn-based runtime: safe, managed and controlled worker cycles.
 - [ ] 033 · [Interrupts and control messages](033-interrupts-and-control-messages.md) · P1 · M
 - [x] 034 · [Asynchronous worker communication](034-async-worker-communication.md) · P0 · M
 - [x] 035 · [Context and history management](035-context-and-history-management.md) · P1 · M
-- [ ] 036 · [LLM error handling and retries](036-llm-error-handling.md) · P1 · S
+- [x] 036 · [LLM error handling and retries](036-llm-error-handling.md) · P1 · S
 
 ### Wave 4 · Teams and projects
 
