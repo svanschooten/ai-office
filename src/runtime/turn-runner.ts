@@ -1,6 +1,9 @@
 import type { Address, StoredMessage } from '../core/message';
 import type { Database, Executor } from '../store/database';
-import { MessageLeases, FailedMessage } from '../store/repositories/message-leases';
+import {
+  MessageLeases,
+  FailedMessage,
+} from '../store/repositories/message-leases';
 import { MessageRepository } from '../store/repositories/messages';
 import { ConversationRepository } from '../store/repositories/conversations';
 import { EventSink, NO_EVENTS } from '../core/events';
@@ -73,6 +76,33 @@ export const DEFAULT_TURN_OPTIONS: TurnOptions = {
   backoffBaseMs: 5_000,
   backoffMaxMs: 300_000,
 };
+
+/** Turn options from the `turns` config section; unset keys keep defaults. */
+export function turnOptions(
+  config:
+    | {
+        lease_seconds?: number | undefined;
+        max_attempts?: number | undefined;
+        mail_batch?: number | undefined;
+        mail_tokens?: number | undefined;
+        aging_per_minute?: number | undefined;
+        backoff_base_ms?: number | undefined;
+        backoff_max_ms?: number | undefined;
+      }
+    | undefined
+): TurnOptions {
+  const c = config ?? {};
+  const d = DEFAULT_TURN_OPTIONS;
+  return {
+    leaseMs: c.lease_seconds === undefined ? d.leaseMs : c.lease_seconds * 1000,
+    maxAttempts: c.max_attempts ?? d.maxAttempts,
+    mailBatch: c.mail_batch ?? d.mailBatch,
+    mailTokens: c.mail_tokens ?? d.mailTokens,
+    agingPerMinute: c.aging_per_minute ?? d.agingPerMinute,
+    backoffBaseMs: c.backoff_base_ms ?? d.backoffBaseMs,
+    backoffMaxMs: c.backoff_max_ms ?? d.backoffMaxMs,
+  };
+}
 
 /** The delay before attempt `attempts + 1`, with jitter (50–100%). */
 export function backoff(
@@ -224,12 +254,12 @@ export class TurnRunner {
     await this.reportDead(agent, released);
   }
 
-  /** When `agent` next has something to do on a timer, if ever. */
-  nextDue(agent: TurnAgent): Promise<Date | undefined> {
-    return new MessageLeases(this.deps.database).nextDue(
-      agent.address,
-      new Date()
-    );
+  /**
+   * When `agent` next has something to do on a timer, if ever: the first
+   * retry due or lease running out after `after`.
+   */
+  nextDue(agent: TurnAgent, after: Date): Promise<Date | undefined> {
+    return new MessageLeases(this.deps.database).nextDue(agent.address, after);
   }
 
   /** Whether `agent` has messages a turn could take now. */
@@ -299,7 +329,10 @@ export class TurnRunner {
     error: string
   ): Promise<void> {
     Logger.error(`${agent.label}: turn failed`, { turnId: turn.id, error });
-    const ids = [...(turn.task ? [turn.task.id] : []), ...turn.mail.map(m => m.id)];
+    const ids = [
+      ...(turn.task ? [turn.task.id] : []),
+      ...turn.mail.map(m => m.id),
+    ];
     try {
       const failed = await this.deps.database.transaction(async tx => {
         const result = await new MessageLeases(tx).fail(
@@ -401,7 +434,10 @@ export class TurnRunner {
  */
 export class TurnLoop {
   private draining: Promise<void> | null = null;
+  private running = false;
   private again = false;
+  /** When the last turn looked for work. */
+  private checkedAt = new Date();
   private timer: NodeJS.Timeout | null = null;
   private stopped = false;
 
@@ -420,18 +456,17 @@ export class TurnLoop {
   /** There may be new work: run turns until there is none. */
   wake(): void {
     if (this.stopped) return;
-    if (this.draining !== null) {
+    if (this.running) {
       this.again = true;
       return;
     }
-    this.draining = this.drain().finally(() => {
-      this.draining = null;
-    });
+    this.running = true;
+    this.draining = this.drain();
   }
 
   /** Whether a turn is running. */
   get busy(): boolean {
-    return this.draining !== null;
+    return this.running;
   }
 
   stop(): void {
@@ -444,7 +479,7 @@ export class TurnLoop {
   async idle(): Promise<void> {
     await new Promise(resolve => setTimeout(resolve, 0));
     for (;;) {
-      if (this.draining !== null) {
+      if (this.running) {
         await this.draining;
         continue;
       }
@@ -456,17 +491,23 @@ export class TurnLoop {
 
   private async drain(): Promise<void> {
     try {
-      do {
+      for (;;) {
         this.again = false;
         while (!this.stopped && this.agent.isRunning()) {
+          this.checkedAt = new Date();
           if (!(await this.runner.run(this.agent))) break;
         }
-      } while (this.again && !this.stopped && this.agent.isRunning());
-      await this.schedule();
+        await this.schedule();
+        // A wake while this ran, even while scheduling, means look again
+        if (!this.again || this.stopped || !this.agent.isRunning()) break;
+      }
     } catch (error) {
       Logger.error(`${this.agent.label}: turn loop failed`, {
         error: message(error),
       });
+    } finally {
+      // In the same tick as the last check of `again`: no wake is lost
+      this.running = false;
     }
   }
 
@@ -475,11 +516,13 @@ export class TurnLoop {
     if (this.timer !== null) clearTimeout(this.timer);
     this.timer = null;
     if (this.stopped || !this.agent.isRunning()) return;
-    const due = await this.runner.nextDue(this.agent);
+    // Anything due by the last look was seen then; what came due since,
+    // even already, gets a timer
+    const due = await this.runner.nextDue(this.agent, this.checkedAt);
     if (due === undefined) return;
     const delay = Math.min(
       2 ** 31 - 1,
-      Math.max(50, due.getTime() - Date.now() + 10)
+      Math.max(10, due.getTime() - Date.now() + 10)
     );
     this.timer = setTimeout(() => {
       this.timer = null;
