@@ -1,0 +1,374 @@
+/**
+ * What each backend can take: a number of calls at once, and requests and
+ * tokens per minute. The scheduler only starts a turn when its backend has
+ * room, and every model call goes through the limiter.
+ */
+import type { BackendLimits } from './backends/backend-service';
+
+/** What a finished (or refused) call tells about a backend's limits. */
+export interface CallReport {
+  /** Requests the call made, when more than one (an agent loop's steps). */
+  requests?: number | undefined;
+  /** Input and output tokens it used. */
+  tokens?: number | undefined;
+  /** Response headers, for `Retry-After` and `x-ratelimit-*`. */
+  headers?: Record<string, string> | undefined;
+  /** HTTP status of a failed call. */
+  status?: number | undefined;
+}
+
+/** How long a 429 without `Retry-After` blocks a backend. */
+const DEFAULT_BLOCK_MS = 1_000;
+
+/** A budget that refills evenly over a minute. */
+class TokenBucket {
+  private level: number;
+  private filledAt: number;
+
+  constructor(
+    private readonly perMinute: number,
+    private readonly now: () => number
+  ) {
+    this.level = perMinute;
+    this.filledAt = now();
+  }
+
+  /** Spend `amount`; the level may go below zero, which delays the next call. */
+  take(amount: number): void {
+    this.refill();
+    this.level -= amount;
+  }
+
+  /** The server says no more than `remaining` is left. */
+  clamp(remaining: number): void {
+    this.refill();
+    this.level = Math.min(this.level, remaining);
+  }
+
+  /** When at least one unit is available, in epoch milliseconds. */
+  readyAt(): number {
+    this.refill();
+    const at = this.now();
+    if (this.level >= 1) return at;
+    return at + Math.ceil(((1 - this.level) * 60_000) / this.perMinute);
+  }
+
+  private refill(): void {
+    const at = this.now();
+    const gained = ((at - this.filledAt) * this.perMinute) / 60_000;
+    this.level = Math.min(this.perMinute, this.level + gained);
+    this.filledAt = at;
+  }
+}
+
+/** One of a backend's concurrent slots. */
+export class Permit {
+  private released = false;
+
+  constructor(
+    private readonly limiter: BackendLimiter,
+    readonly backendId: string
+  ) {}
+
+  /**
+   * Make one call in this slot: wait for the rate limits, then spend them.
+   * `report` says what a result cost; a thrown error is read for its status
+   * and headers.
+   */
+  async run<T>(
+    call: () => Promise<T>,
+    report: (result: T) => CallReport = () => ({}),
+    signal?: AbortSignal
+  ): Promise<T> {
+    if (this.released) throw new Error('Permit already released');
+    await this.limiter.startRequest(signal);
+    let result: T;
+    try {
+      result = await call();
+    } catch (error) {
+      this.limiter.observe(errorReport(error));
+      throw error;
+    }
+    this.limiter.observe(report(result));
+    return result;
+  }
+
+  release(): void {
+    if (this.released) return;
+    this.released = true;
+    this.limiter.releaseSlot();
+  }
+}
+
+interface Waiter {
+  resolve: (permit: Permit) => void;
+}
+
+/** The limits of one backend. */
+export class BackendLimiter {
+  private active = 0;
+  private blockedUntil = 0;
+  private readonly waiters: Waiter[] = [];
+  private readonly requests: TokenBucket | undefined;
+  private readonly tokens: TokenBucket | undefined;
+
+  constructor(
+    readonly backendId: string,
+    private readonly limits: BackendLimits = {},
+    private readonly now: () => number = Date.now,
+    private readonly onRelease: () => void = () => undefined
+  ) {
+    this.requests =
+      limits.rpm === undefined ? undefined : new TokenBucket(limits.rpm, now);
+    this.tokens =
+      limits.tpm === undefined ? undefined : new TokenBucket(limits.tpm, now);
+  }
+
+  /** Slots in use. */
+  get inFlight(): number {
+    return this.active;
+  }
+
+  /** When the rate limits next allow a call, in epoch milliseconds. */
+  readyAt(): number {
+    return Math.max(
+      this.now(),
+      this.blockedUntil,
+      this.requests?.readyAt() ?? 0,
+      this.tokens?.readyAt() ?? 0
+    );
+  }
+
+  /** A slot, if one is free and the rate limits allow a call now. */
+  tryAcquire(): Permit | undefined {
+    if (this.waiters.length > 0 || !this.hasSlot()) return undefined;
+    if (this.readyAt() > this.now()) return undefined;
+    this.active++;
+    return new Permit(this, this.backendId);
+  }
+
+  /** Wait for a slot, first come first served. */
+  acquire(signal?: AbortSignal): Promise<Permit> {
+    signal?.throwIfAborted();
+    if (this.waiters.length === 0 && this.hasSlot()) {
+      this.active++;
+      return Promise.resolve(new Permit(this, this.backendId));
+    }
+    return new Promise((resolve, reject) => {
+      const abort = () => {
+        const index = this.waiters.indexOf(waiter);
+        if (index >= 0) this.waiters.splice(index, 1);
+        reject(signal!.reason);
+      };
+      const waiter: Waiter = {
+        resolve: permit => {
+          signal?.removeEventListener('abort', abort);
+          resolve(permit);
+        },
+      };
+      signal?.addEventListener('abort', abort, { once: true });
+      this.waiters.push(waiter);
+    });
+  }
+
+  /** Block calls for `ms`, as a server asked. */
+  block(ms: number): void {
+    this.blockedUntil = Math.max(this.blockedUntil, this.now() + ms);
+  }
+
+  /** Take what a call used into account, and what the server said. */
+  observe(report: CallReport): void {
+    if (report.requests !== undefined && report.requests > 1) {
+      this.requests?.take(report.requests - 1);
+    }
+    if (report.tokens !== undefined) this.tokens?.take(report.tokens);
+    const headers = lowerCased(report.headers);
+    const retryAfter = retryAfterMs(headers, this.now());
+    if (retryAfter !== undefined) this.block(retryAfter);
+    else if (report.status === 429) this.block(DEFAULT_BLOCK_MS);
+    this.applyRemaining(headers, 'requests', this.requests);
+    this.applyRemaining(headers, 'tokens', this.tokens);
+  }
+
+  /** Wait until the rate limits allow a call, and count it. Used by permits. */
+  async startRequest(signal?: AbortSignal): Promise<void> {
+    for (;;) {
+      signal?.throwIfAborted();
+      const delay = this.readyAt() - this.now();
+      if (delay <= 0) break;
+      await sleep(delay, signal);
+    }
+    this.requests?.take(1);
+  }
+
+  /** Used by permits. */
+  releaseSlot(): void {
+    this.active--;
+    const next = this.waiters.shift();
+    if (next !== undefined) {
+      this.active++;
+      next.resolve(new Permit(this, this.backendId));
+      return;
+    }
+    this.onRelease();
+  }
+
+  private hasSlot(): boolean {
+    return (
+      this.limits.max_concurrent === undefined ||
+      this.active < this.limits.max_concurrent
+    );
+  }
+
+  /** `x-ratelimit-remaining-*` (OpenAI) and `anthropic-ratelimit-*`. */
+  private applyRemaining(
+    headers: Record<string, string>,
+    kind: 'requests' | 'tokens',
+    bucket: TokenBucket | undefined
+  ): void {
+    const remaining = number(
+      headers[`x-ratelimit-remaining-${kind}`] ??
+        headers[`anthropic-ratelimit-${kind}-remaining`]
+    );
+    if (remaining === undefined) return;
+    bucket?.clamp(remaining);
+    if (remaining > 0) return;
+    const reset = headers[`x-ratelimit-reset-${kind}`];
+    const resetAt = headers[`anthropic-ratelimit-${kind}-reset`];
+    const wait =
+      reset !== undefined
+        ? durationMs(reset)
+        : resetAt !== undefined
+          ? Date.parse(resetAt) - this.now()
+          : undefined;
+    if (wait !== undefined && wait > 0) this.block(wait);
+  }
+}
+
+/** The limiter of each backend, made when first asked for. */
+export class BackendLimiters {
+  private readonly limiters = new Map<string, BackendLimiter>();
+  private readonly listeners = new Set<() => void>();
+
+  constructor(
+    private readonly limits: (backendId: string) => BackendLimits = () => ({}),
+    private readonly now: () => number = Date.now
+  ) {}
+
+  for(backendId: string): BackendLimiter {
+    let limiter = this.limiters.get(backendId);
+    if (limiter === undefined) {
+      limiter = new BackendLimiter(
+        backendId,
+        this.limits(backendId),
+        this.now,
+        () => {
+          for (const listener of this.listeners) listener();
+        }
+      );
+      this.limiters.set(backendId, limiter);
+    }
+    return limiter;
+  }
+
+  /** Calls in flight per backend used so far. */
+  usage(): Record<string, number> {
+    return Object.fromEntries(
+      Array.from(this.limiters, ([id, l]) => [id, l.inFlight])
+    );
+  }
+
+  /** Be told when a slot comes free. Returns a function that unsubscribes. */
+  onRelease(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+}
+
+/** Status and headers of a failed call, from the error or its causes. */
+export function errorReport(error: unknown): CallReport {
+  let current: unknown = error;
+  for (let depth = 0; depth < 5; depth++) {
+    if (typeof current !== 'object' || current === null) break;
+    const e = current as {
+      statusCode?: unknown;
+      status?: unknown;
+      responseHeaders?: unknown;
+      cause?: unknown;
+      lastError?: unknown;
+    };
+    const status = e.statusCode ?? e.status;
+    if (typeof status === 'number' || isHeaders(e.responseHeaders)) {
+      return {
+        status: typeof status === 'number' ? status : undefined,
+        headers: isHeaders(e.responseHeaders) ? e.responseHeaders : undefined,
+      };
+    }
+    // The AI SDK's retry error keeps the last failure in `lastError`
+    current = e.lastError ?? e.cause;
+  }
+  return {};
+}
+
+function isHeaders(value: unknown): value is Record<string, string> {
+  return typeof value === 'object' && value !== null;
+}
+
+function lowerCased(
+  headers: Record<string, string> | undefined
+): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(headers ?? {}).map(([k, v]) => [k.toLowerCase(), v])
+  );
+}
+
+/** How long `Retry-After` (seconds or a date) or `retry-after-ms` asks for. */
+export function retryAfterMs(
+  headers: Record<string, string>,
+  now: number
+): number | undefined {
+  const ms = number(headers['retry-after-ms']);
+  if (ms !== undefined) return ms;
+  const value = headers['retry-after'];
+  if (value === undefined) return undefined;
+  const seconds = number(value);
+  if (seconds !== undefined) return seconds * 1000;
+  const date = Date.parse(value);
+  return Number.isNaN(date) ? undefined : Math.max(0, date - now);
+}
+
+/** A reset duration such as `20ms`, `1.5s`, `6m0s`, or plain seconds. */
+export function durationMs(value: string): number | undefined {
+  const seconds = number(value);
+  if (seconds !== undefined) return seconds * 1000;
+  if (!/^(\d+(\.\d+)?(ms|h|m|s))+$/.test(value)) return undefined;
+  const unit = { h: 3_600_000, m: 60_000, s: 1000, ms: 1 } as const;
+  let total = 0;
+  for (const match of value.matchAll(/(\d+(?:\.\d+)?)(ms|h|m|s)/g)) {
+    total += Number(match[1]) * unit[match[2] as keyof typeof unit];
+  }
+  return Math.ceil(total);
+}
+
+function number(value: string | undefined): number | undefined {
+  if (value === undefined || value.trim() === '') return undefined;
+  const n = Number(value);
+  return Number.isFinite(n) && n >= 0 ? n : undefined;
+}
+
+function sleep(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const abort = () => {
+      clearTimeout(timer);
+      reject(signal!.reason);
+    };
+    const timer = setTimeout(
+      () => {
+        signal?.removeEventListener('abort', abort);
+        resolve();
+      },
+      Math.min(ms, 2 ** 31 - 1)
+    );
+    signal?.addEventListener('abort', abort, { once: true });
+  });
+}
