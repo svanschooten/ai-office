@@ -9,11 +9,11 @@ import { EventSink, NO_EVENTS } from '../core/events';
 import {
   EventScope,
   Turn,
-  TurnAgent,
-  TurnLoop,
   TurnResult,
   TurnRunner,
 } from '../runtime/turn-runner';
+import { Scheduler, ScheduledAgent } from '../runtime/scheduler';
+import type { CallReport, Permit } from '../runtime/backend-limiter';
 
 export type { EventScope } from '../runtime/turn-runner';
 
@@ -21,17 +21,28 @@ export type { EventScope } from '../runtime/turn-runner';
  * Base class for agents. An agent works in turns: the turn runner claims its
  * input from the message store and calls `runTurn`, one turn at a time.
  */
-export abstract class BaseAgent implements TurnAgent {
+export abstract class BaseAgent implements ScheduledAgent {
   protected mastraAgent: Agent | null = null;
   protected backendType: string | null = null;
   private model: { backend: string; id: string } | null = null;
-  private turns: TurnLoop | null = null;
   private runner: TurnRunner | null = null;
+  private permit: Permit | undefined;
 
   constructor(
     protected readonly models: ModelResolver,
-    protected readonly events: EventSink = NO_EVENTS
+    protected readonly events: EventSink = NO_EVENTS,
+    /** Who gives this agent its turns; its own when it runs alone. */
+    protected readonly scheduler: Scheduler = new Scheduler()
   ) {}
+
+  /** The backend the agent's turns call. */
+  get backendId(): string | undefined {
+    return this.model?.backend;
+  }
+
+  usePermit(permit: Permit | undefined): void {
+    this.permit = permit;
+  }
 
   abstract readonly address: Address;
   abstract readonly label: string;
@@ -56,10 +67,7 @@ export abstract class BaseAgent implements TurnAgent {
   protected async startTurns(runner?: TurnRunner): Promise<void> {
     this.runner = runner ?? this.runner;
     if (this.runner === null) throw new Error(`${this.label} has no runner`);
-    // The old loop's turn must be done before `recover` puts back what it holds
-    await this.turns?.stop();
-    this.turns = new TurnLoop(this.runner, this);
-    await this.turns.start();
+    await this.scheduler.add(this, this.runner);
   }
 
   /**
@@ -67,7 +75,7 @@ export abstract class BaseAgent implements TurnAgent {
    * `graceMs` at most. Don't await it from inside a turn of this agent.
    */
   protected async stopTurns(graceMs?: number): Promise<void> {
-    const stopped = this.turns?.stop() ?? Promise.resolve();
+    const stopped = this.scheduler.remove(this.address, this);
     if (graceMs === undefined) return stopped;
     let timer: NodeJS.Timeout | undefined;
     const timeout = new Promise<void>(resolve => {
@@ -80,29 +88,49 @@ export abstract class BaseAgent implements TurnAgent {
 
   /** There may be new messages for this agent. */
   protected wake(): void {
-    this.turns?.wake();
+    this.scheduler.wake();
   }
 
   /** Whether a turn is running. */
   get isGenerating(): boolean {
-    return this.turns?.busy ?? false;
+    return this.scheduler.isBusy(this.address);
   }
 
   /** Resolves once no turn runs and there is nothing to take now. */
   public async waitForQueue(): Promise<void> {
-    await this.turns?.idle();
+    await this.scheduler.idle(this.address);
   }
 
   /**
-   * Run one model call and record it as an `llm.call` event, under `model`
-   * (by default the agent's own).
+   * Run one model call through its backend's limiter and record it as an
+   * `llm.call` event, under `model` (by default the agent's own). A call in
+   * a turn uses the turn's slot; a `background` call waits for its own.
    */
   protected async callModel<T>(
     call: () => Promise<T>,
-    model: { backend: string; id: string } = this.model ?? {
-      backend: 'unknown',
-      id: 'unknown',
+    options: {
+      model?: { backend: string; id: string } | undefined;
+      background?: boolean | undefined;
+    } = {}
+  ): Promise<T> {
+    const model = options.model ??
+      this.model ?? { backend: 'unknown', id: 'unknown' };
+    const held =
+      options.background !== true && this.permit?.backendId === model.backend
+        ? this.permit
+        : undefined;
+    const permit =
+      held ?? (await this.scheduler.backends.for(model.backend).acquire());
+    try {
+      return await permit.run(() => this.recordedCall(call, model), callReport);
+    } finally {
+      if (held === undefined) permit.release();
     }
+  }
+
+  private async recordedCall<T>(
+    call: () => Promise<T>,
+    model: { backend: string; id: string }
   ): Promise<T> {
     const started = Date.now();
     const scope = this.eventScope();
@@ -219,4 +247,21 @@ export function usageOf(result: unknown): {
   if (output !== undefined) out.outputTokens = output;
   if (cached !== undefined) out.cachedTokens = cached;
   return out;
+}
+
+/** What a model result cost the backend, for its rate limits. */
+export function callReport(result: unknown): CallReport {
+  const r = (result ?? {}) as {
+    steps?: unknown;
+    response?: { headers?: Record<string, string> } | undefined;
+  };
+  const { inputTokens, outputTokens } = usageOf(result);
+  return {
+    requests: Array.isArray(r.steps) ? r.steps.length : undefined,
+    tokens:
+      inputTokens === undefined && outputTokens === undefined
+        ? undefined
+        : (inputTokens ?? 0) + (outputTokens ?? 0),
+    headers: r.response?.headers,
+  };
 }

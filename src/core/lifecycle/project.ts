@@ -39,6 +39,14 @@ export const ACTIVE_PROJECT_STATES = [
   'executing',
 ] as const satisfies readonly ProjectState[];
 
+/** States in which a project has workers, in the order it goes through them. */
+export const TEAM_PROJECT_STATES: readonly ProjectState[] = [
+  'staffing',
+  'planning',
+  'awaiting_plan_approval',
+  'executing',
+];
+
 /** Events open to every active state: pause, fail and cancel. */
 function fromActive(
   next: Partial<Record<ProjectEvent, ProjectState>>

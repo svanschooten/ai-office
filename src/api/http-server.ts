@@ -1,5 +1,5 @@
 import { InvalidTransition } from '../core/lifecycle';
-import { ValidationError } from '../core/errors';
+import { ValidationError, LimitExceededError } from '../core/errors';
 import express, { Express, NextFunction, Request, Response } from 'express';
 import * as http from 'http';
 import { CEOWorker } from '../agents/ceo/agent';
@@ -170,7 +170,8 @@ export class HttpServer {
         if (!res.headersSent) {
           // body-parser errors (too large, malformed) carry a 4xx status
           const status =
-            err instanceof InvalidTransition
+            err instanceof InvalidTransition ||
+            err instanceof LimitExceededError
               ? 409
               : err instanceof ValidationError
                 ? 400

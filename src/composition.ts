@@ -11,6 +11,8 @@ import { EmbeddingService, Embedder } from './runtime/embedding-service';
 import { BackendService } from './runtime/backends/backend-service';
 import { Logger } from './core/logger';
 import { Office } from './agents/office';
+import { Scheduler } from './runtime/scheduler';
+import { BackendLimiters } from './runtime/backend-limiter';
 import { CEOWorker } from './agents/ceo/agent';
 import type { ExecutionService } from './runtime/execution/service';
 import { HttpServer } from './api/http-server';
@@ -69,7 +71,24 @@ export function createOffice(
   const backends = new BackendService(config.backends);
   const models = backends.resolver();
 
-  const office = new Office({ database, messageBus, embeddings, events });
+  const office = new Office({
+    database,
+    messageBus,
+    embeddings,
+    events,
+    maxConcurrentTeams: global.max_concurrent_teams,
+  });
+  const features = global.features;
+  const scheduler = new Scheduler({
+    maxParallelTurns: global.scheduler.max_parallel_turns,
+    limiters: new BackendLimiters(id => backends.limits(id)),
+    admission: projectId => office.admission(projectId),
+    idleTimeoutMs:
+      features?.auto_terminate_idle_workers === true
+        ? features.idle_timeout_minutes * 60_000
+        : undefined,
+  });
+  scheduler.listen(events);
   const ceo = new CEOWorker({
     office,
     config: config.ceo,
@@ -81,6 +100,7 @@ export function createOffice(
     events,
     namesFile: paths.namesFile,
     execution: options.execution,
+    scheduler,
   });
 
   // The message service stores messages to the user; a bus that keeps
@@ -115,6 +135,7 @@ export function createOffice(
       if (started && ceo.getStatus().isActive) {
         await ceo.stop();
       }
+      scheduler.close();
       await office.close();
     },
   };

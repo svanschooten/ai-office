@@ -11,7 +11,12 @@ import { EventSink, NO_EVENTS } from '../core/events';
 import { newId } from '../core/ids';
 import { Logger } from '../core/logger';
 import { emitSafely } from './event-bus';
-import { selectTurnInput, TurnSelectionOptions } from './turn-input';
+import {
+  effectivePriority,
+  selectTurnInput,
+  TurnSelection,
+  TurnSelectionOptions,
+} from './turn-input';
 
 /** Who an agent's events are attributed to. */
 export interface EventScope {
@@ -208,19 +213,8 @@ export class TurnRunner {
     mayClaim: () => boolean = () => true
   ): Promise<boolean> {
     const now = new Date();
-    await this.expire(agent, now);
-    // A reply that arrived, or a wait that timed out, frees a parked task
-    await this.deps.database.transaction(tx =>
-      new WaitRepository(tx).settle(agent.address, now)
-    );
-
+    const selection = await this.prepare(agent, now);
     const leases = new MessageLeases(this.deps.database);
-    const selection = selectTurnInput(
-      await leases.open(agent.address),
-      now,
-      this.options,
-      m => agent.accepts?.(m) ?? true
-    );
     const wanted = [
       ...(selection.task ? [selection.task.id] : []),
       ...selection.mail.map(m => m.id),
@@ -326,6 +320,37 @@ export class TurnRunner {
         error: message(error),
       });
     }
+  }
+
+  /**
+   * The priority of the most urgent message a turn of `agent` could take
+   * now, or undefined when there is none.
+   */
+  async peek(agent: TurnAgent, now = new Date()): Promise<number | undefined> {
+    const { task, mail } = await this.prepare(agent, now);
+    const input = [...(task ? [task] : []), ...mail];
+    if (input.length === 0) return undefined;
+    return Math.max(
+      ...input.map(m => effectivePriority(m, now, this.options.agingPerMinute))
+    );
+  }
+
+  /**
+   * Put back what ran out its lease, free parked tasks, and choose the next
+   * turn's input.
+   */
+  private async prepare(agent: TurnAgent, now: Date): Promise<TurnSelection> {
+    await this.expire(agent, now);
+    // A reply that arrived, or a wait that timed out, frees a parked task
+    await this.deps.database.transaction(tx =>
+      new WaitRepository(tx).settle(agent.address, now)
+    );
+    return selectTurnInput(
+      await new MessageLeases(this.deps.database).open(agent.address),
+      now,
+      this.options,
+      m => agent.accepts?.(m) ?? true
+    );
   }
 
   /**
@@ -636,119 +661,6 @@ export class TurnRunner {
 
   private retryAt(attempts: number): Date {
     return new Date(Date.now() + backoff(attempts, this.options));
-  }
-}
-
-/**
- * Keeps one agent's turns going: one turn at a time, again while there is
- * work, and on a timer for retries and leases that run out. The scheduler
- * (ticket 031) takes over deciding when turns run.
- */
-export class TurnLoop {
-  private draining: Promise<void> | null = null;
-  private running = false;
-  private again = false;
-  /** When the last turn looked for work. */
-  private checkedAt = new Date();
-  private timer: NodeJS.Timeout | null = null;
-  private stopped = false;
-
-  constructor(
-    private readonly runner: TurnRunner,
-    private readonly agent: TurnAgent
-  ) {}
-
-  /** Put back what a previous run held, then start working. */
-  async start(): Promise<void> {
-    this.stopped = false;
-    await this.runner.recover(this.agent);
-    this.wake();
-  }
-
-  /** There may be new work: run turns until there is none. */
-  wake(): void {
-    if (this.stopped) return;
-    if (this.running) {
-      this.again = true;
-      return;
-    }
-    this.running = true;
-    this.draining = this.drain();
-  }
-
-  /** Whether a turn is running. */
-  get busy(): boolean {
-    return this.running;
-  }
-
-  /**
-   * Take no more turns. Resolves when the running turn, if any, is done;
-   * don't await it from inside a turn.
-   */
-  stop(): Promise<void> {
-    this.stopped = true;
-    if (this.timer !== null) clearTimeout(this.timer);
-    this.timer = null;
-    return this.running && this.draining !== null
-      ? this.draining
-      : Promise.resolve();
-  }
-
-  /** Resolves once no turn runs and there is nothing to take now. */
-  async idle(): Promise<void> {
-    await new Promise(resolve => setTimeout(resolve, 0));
-    for (;;) {
-      if (this.running) {
-        await this.draining;
-        continue;
-      }
-      if (this.stopped || !this.agent.isRunning()) return;
-      if (!(await this.runner.hasWork(this.agent))) return;
-      this.wake();
-    }
-  }
-
-  private async drain(): Promise<void> {
-    try {
-      for (;;) {
-        this.again = false;
-        while (!this.stopped && this.agent.isRunning()) {
-          this.checkedAt = new Date();
-          const ran = await this.runner.run(this.agent, () => !this.stopped);
-          if (!ran) break;
-        }
-        await this.schedule();
-        // A wake while this ran, even while scheduling, means look again
-        if (!this.again || this.stopped || !this.agent.isRunning()) break;
-      }
-    } catch (error) {
-      Logger.error(`${this.agent.label}: turn loop failed`, {
-        error: message(error),
-      });
-    } finally {
-      // In the same tick as the last check of `again`: no wake is lost
-      this.running = false;
-    }
-  }
-
-  /** Wake up when the next retry is due or a lease runs out. */
-  private async schedule(): Promise<void> {
-    if (this.timer !== null) clearTimeout(this.timer);
-    this.timer = null;
-    if (this.stopped || !this.agent.isRunning()) return;
-    // Anything due by the last look was seen then; what came due since,
-    // even already, gets a timer
-    const due = await this.runner.nextDue(this.agent, this.checkedAt);
-    if (due === undefined) return;
-    const delay = Math.min(
-      2 ** 31 - 1,
-      Math.max(10, due.getTime() - Date.now() + 10)
-    );
-    this.timer = setTimeout(() => {
-      this.timer = null;
-      this.wake();
-    }, delay);
-    this.timer.unref?.();
   }
 }
 

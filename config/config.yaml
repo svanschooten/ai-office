@@ -18,3 +18,8 @@ logging:
   level: "debug"
   format: "text"
   retention_days: 30
+
+# Scheduling: which agent runs a turn next. Per-backend limits
+# (max_concurrent, rpm, tpm) go in backends.yaml
+scheduler:
+  max_parallel_turns: 8

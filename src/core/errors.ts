@@ -85,6 +85,13 @@ export class DatabaseError extends AIOfficeError {
   }
 }
 
+/** Thrown when an office limit would be passed. The API answers 409. */
+export class LimitExceededError extends AIOfficeError {
+  constructor(message: string) {
+    super(message, 'LIMIT_EXCEEDED');
+  }
+}
+
 /**
  * Error thrown when a message is addressed to someone who doesn't exist
  */

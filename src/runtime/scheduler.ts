@@ -1,0 +1,438 @@
+/**
+ * The one place that decides which agent runs a turn next. An agent is
+ * runnable when it has messages to take, no turn running, is not paused, its
+ * project may run and its backend has room. Projects take turns round-robin;
+ * within a project the most urgent input goes first.
+ *
+ * Nothing polls: the scheduler looks again when it is woken (a message was
+ * sent, a turn finished, a slot came free, a project changed) and on one
+ * timer for the next retry, lease, rate limit or idle timeout.
+ */
+import type { EventType, OfficeEvent } from '../core/events';
+import { Logger } from '../core/logger';
+import { BackendLimiters, Permit } from './backend-limiter';
+import type { TurnAgent, TurnRunner } from './turn-runner';
+
+/** An agent as the scheduler sees it. */
+export interface ScheduledAgent extends TurnAgent {
+  /** The backend its turns call, if it calls one. */
+  readonly backendId?: string | undefined;
+  /** The slot of its backend the running turn holds. */
+  usePermit?(permit: Permit | undefined): void;
+  /** Paused agents get no turns. */
+  isPaused?(): Promise<boolean>;
+  /** It has input but no slot (or got one, or lost the input). */
+  setCapacityWait?(waiting: boolean): Promise<void>;
+  /** Called once it was idle for the configured time. */
+  retire?(): Promise<void>;
+}
+
+/**
+ * Whether a project's agents may run: `run`, `queued` (waiting for a team
+ * slot) or `inactive` (paused, ended).
+ */
+export type Admission = 'run' | 'queued' | 'inactive';
+
+export interface SchedulerOptions {
+  /** Most turns running at once, over all agents. */
+  maxParallelTurns?: number | undefined;
+  limiters?: BackendLimiters | undefined;
+  /** Without it, every project may run. */
+  admission?: ((projectId: string) => Admission) | undefined;
+  /** Retire agents that did nothing for this long. */
+  idleTimeoutMs?: number | undefined;
+}
+
+/** Events after which something may have become runnable. */
+const WAKING_EVENTS: ReadonlySet<EventType> = new Set([
+  'message.sent',
+  'turn.finished',
+  'budget.warning',
+  'budget.exceeded',
+  'project.status_changed',
+  'project.deleted',
+  'worker.status_changed',
+]);
+
+/** Events can be heard from. */
+export interface EventSource {
+  subscribe(listener: (event: OfficeEvent) => void): () => void;
+}
+
+/** A running agent's state. */
+interface Entry {
+  agent: ScheduledAgent;
+  runner: TurnRunner;
+  /** The running turn. */
+  running: Promise<void> | undefined;
+  /** When it last had something to do. */
+  activeAt: number;
+  /** When its messages were last looked at. */
+  checkedAt: Date;
+  waitingForCapacity: boolean;
+  removed: boolean;
+}
+
+/** What the scheduler is doing, for status reports. */
+export interface SchedulerSnapshot {
+  maxParallelTurns: number | null;
+  /** Agent addresses with a turn running. */
+  running: string[];
+  /** Agent addresses with input, waiting for a slot or a queued project. */
+  waiting: string[];
+  /** Calls in flight per backend. */
+  backends: Record<string, number>;
+}
+
+interface Candidate {
+  entry: Entry;
+  project: string;
+  priority: number;
+}
+
+export class Scheduler {
+  private readonly entries = new Map<string, Entry>();
+  /** When each project last got a turn, as a running count. */
+  private readonly served = new Map<string, number>();
+  private serveCount = 0;
+  private readonly limiters: BackendLimiters;
+  private pumping: Promise<void> | undefined;
+  private again = false;
+  private timer: NodeJS.Timeout | undefined;
+  private closed = false;
+  private readonly unsubscribe: Array<() => void> = [];
+
+  constructor(private readonly options: SchedulerOptions = {}) {
+    this.limiters = options.limiters ?? new BackendLimiters();
+    this.unsubscribe.push(this.limiters.onRelease(() => this.wake()));
+  }
+
+  /** The limiter every model call goes through. */
+  get backends(): BackendLimiters {
+    return this.limiters;
+  }
+
+  /** Look again when something relevant happens. */
+  listen(events: EventSource): void {
+    this.unsubscribe.push(
+      events.subscribe(event => {
+        if (WAKING_EVENTS.has(event.type)) this.wake();
+      })
+    );
+  }
+
+  /**
+   * Take on an agent: first put back what a previous run of it held, then
+   * give it turns. Replaces an agent already registered at its address.
+   */
+  async add(agent: ScheduledAgent, runner: TurnRunner): Promise<void> {
+    // The old turn must be done before `recover` puts back what it holds
+    await this.remove(agent.address);
+    await runner.recover(agent);
+    const now = Date.now();
+    this.entries.set(agent.address, {
+      agent,
+      runner,
+      running: undefined,
+      activeAt: now,
+      checkedAt: new Date(now),
+      waitingForCapacity: false,
+      removed: false,
+    });
+    this.wake();
+  }
+
+  /**
+   * Give an agent no more turns. Resolves when its running turn, if any, is
+   * done; don't await it from inside that turn.
+   */
+  remove(
+    address: string,
+    agent: ScheduledAgent | undefined = this.entries.get(address)?.agent
+  ): Promise<void> {
+    const entry = this.entries.get(address);
+    if (entry === undefined || entry.agent !== agent) return Promise.resolve();
+    entry.removed = true;
+    this.entries.delete(address);
+    this.wake();
+    return entry.running ?? Promise.resolve();
+  }
+
+  /** Something changed: start every turn that can start now. */
+  wake(): void {
+    if (this.closed) return;
+    if (this.pumping !== undefined) {
+      this.again = true;
+      return;
+    }
+    this.pumping = this.pump();
+  }
+
+  /** Whether a turn of `address` is running. */
+  isBusy(address: string): boolean {
+    return this.entries.get(address)?.running !== undefined;
+  }
+
+  /**
+   * Resolves once `address` has no turn running and nothing to take now.
+   * Messages it can't get to (paused or queued) don't count.
+   */
+  async idle(address: string): Promise<void> {
+    await new Promise(resolve => setTimeout(resolve, 0));
+    for (;;) {
+      const entry = this.entries.get(address);
+      if (entry === undefined || this.closed) return;
+      if (entry.running !== undefined) {
+        await entry.running;
+        continue;
+      }
+      if (this.pumping !== undefined) {
+        await this.pumping;
+        continue;
+      }
+      if (!(await this.isRunnable(entry))) return;
+      if (!(await entry.runner.hasWork(entry.agent))) return;
+      this.wake();
+      await new Promise(resolve => setTimeout(resolve, 5));
+    }
+  }
+
+  snapshot(): SchedulerSnapshot {
+    const entries = Array.from(this.entries.values());
+    return {
+      maxParallelTurns: this.options.maxParallelTurns ?? null,
+      running: entries
+        .filter(e => e.running !== undefined)
+        .map(e => e.agent.address),
+      waiting: entries
+        .filter(e => e.waitingForCapacity && e.running === undefined)
+        .map(e => e.agent.address),
+      backends: this.limiters.usage(),
+    };
+  }
+
+  /** Start no more turns. Running ones finish by themselves. */
+  close(): void {
+    this.closed = true;
+    this.clearTimer();
+    for (const unsubscribe of this.unsubscribe) unsubscribe();
+    this.entries.clear();
+  }
+
+  private async isRunnable(entry: Entry): Promise<boolean> {
+    if (entry.removed || !entry.agent.isRunning()) return false;
+    if (this.admission(entry) !== 'run') return false;
+    return (await entry.agent.isPaused?.()) !== true;
+  }
+
+  private admission(entry: Entry): Admission {
+    const project = entry.agent.eventScope().projectId;
+    return project === undefined
+      ? 'run'
+      : (this.options.admission?.(project) ?? 'run');
+  }
+
+  private async pump(): Promise<void> {
+    // Let the caller finish: it may be about to change more
+    await Promise.resolve();
+    try {
+      do {
+        this.again = false;
+        await this.dispatch();
+      } while (this.again && !this.closed);
+    } catch (error) {
+      Logger.error('Scheduler failed', { error: message(error) });
+    } finally {
+      // In the same tick as the last check of `again`: no wake is lost
+      this.pumping = undefined;
+    }
+  }
+
+  /** One round: start what can start, and set the timer for what comes next. */
+  private async dispatch(): Promise<void> {
+    this.clearTimer();
+    let next = Infinity;
+    const later = (at: number) => {
+      next = Math.min(next, at);
+    };
+
+    const candidates: Candidate[] = [];
+    for (const entry of Array.from(this.entries.values())) {
+      if (this.closed) return;
+      if (entry.running !== undefined) continue;
+      try {
+        const candidate = await this.consider(entry, later);
+        if (candidate !== undefined) candidates.push(candidate);
+      } catch (error) {
+        Logger.error(`${entry.agent.label}: could not be scheduled`, {
+          error: message(error),
+        });
+      }
+    }
+
+    let running = 0;
+    for (const entry of this.entries.values()) {
+      if (entry.running !== undefined) running++;
+    }
+    const limit = this.options.maxParallelTurns ?? Infinity;
+    while (candidates.length > 0 && !this.closed) {
+      const candidate = this.takeNext(candidates);
+      const { entry } = candidate;
+      if (entry.removed || entry.running !== undefined) continue;
+      const backend =
+        entry.agent.backendId === undefined
+          ? undefined
+          : this.limiters.for(entry.agent.backendId);
+      const permit = running < limit ? backend?.tryAcquire() : undefined;
+      if (running >= limit || (backend !== undefined && !permit)) {
+        // A release or a finished turn wakes us; rate limits need the timer
+        if (backend !== undefined && backend.readyAt() > Date.now()) {
+          later(backend.readyAt());
+        }
+        await this.markWaiting(entry, true);
+        continue;
+      }
+      running++;
+      this.served.set(candidate.project, ++this.serveCount);
+      this.start(entry, permit);
+    }
+
+    this.setTimer(next);
+  }
+
+  /** Whether `entry` wants a turn now, and when to look at it again. */
+  private async consider(
+    entry: Entry,
+    later: (at: number) => void
+  ): Promise<Candidate | undefined> {
+    const { agent, runner } = entry;
+    if (!agent.isRunning()) return undefined;
+    if ((await agent.isPaused?.()) === true) {
+      entry.waitingForCapacity = false;
+      return undefined;
+    }
+    const admission = this.admission(entry);
+    if (admission === 'inactive') {
+      await this.markWaiting(entry, false);
+      this.considerRetiring(entry, later);
+      return undefined;
+    }
+
+    const now = new Date();
+    const priority = await runner.peek(agent, now);
+    entry.checkedAt = now;
+    if (priority === undefined) {
+      await this.markWaiting(entry, false);
+      // Anything due by now was seen; what comes due later gets the timer
+      const due = await runner.nextDue(agent, now);
+      if (due !== undefined) later(due.getTime());
+      else this.considerRetiring(entry, later);
+      return undefined;
+    }
+    entry.activeAt = now.getTime();
+    if (admission === 'queued') {
+      await this.markWaiting(entry, true);
+      return undefined;
+    }
+    return {
+      entry,
+      project: agent.eventScope().projectId ?? '',
+      priority,
+    };
+  }
+
+  private considerRetiring(entry: Entry, later: (at: number) => void): void {
+    const timeout = this.options.idleTimeoutMs;
+    const retire = entry.agent.retire?.bind(entry.agent);
+    if (timeout === undefined || retire === undefined) return;
+    const at = entry.activeAt + timeout;
+    if (at > Date.now()) {
+      later(at);
+      return;
+    }
+    // Asked again after another idle period, if it stays
+    entry.activeAt = Date.now();
+    later(entry.activeAt + timeout);
+    retire().catch((error: unknown) => {
+      Logger.error(`${entry.agent.label}: could not retire`, {
+        error: message(error),
+      });
+    });
+  }
+
+  /**
+   * The next candidate: of the project served longest ago, the most urgent,
+   * then the agent that waited longest.
+   */
+  private takeNext(candidates: Candidate[]): Candidate {
+    const turn = (c: Candidate) => this.served.get(c.project) ?? 0;
+    let best = 0;
+    for (let i = 1; i < candidates.length; i++) {
+      const a = candidates[i]!;
+      const b = candidates[best]!;
+      const order =
+        turn(a) - turn(b) ||
+        b.priority - a.priority ||
+        a.entry.activeAt - b.entry.activeAt;
+      if (order < 0) best = i;
+    }
+    return candidates.splice(best, 1)[0]!;
+  }
+
+  private start(entry: Entry, permit: Permit | undefined): void {
+    const { agent, runner } = entry;
+    agent.usePermit?.(permit);
+    entry.running = (async () => {
+      let ran = false;
+      try {
+        ran = await runner.run(agent, () => !entry.removed && !this.closed);
+      } catch (error) {
+        Logger.error(`${agent.label}: turn could not run`, {
+          error: message(error),
+        });
+      } finally {
+        agent.usePermit?.(undefined);
+        // A turn sets the agent's state itself; without one, undo the wait
+        if (ran) entry.waitingForCapacity = false;
+        else await this.markWaiting(entry, false);
+        entry.running = undefined;
+        entry.activeAt = Date.now();
+        permit?.release();
+        // Without a turn there is nothing new to look at
+        if (ran) this.wake();
+      }
+    })();
+  }
+
+  private async markWaiting(entry: Entry, waiting: boolean): Promise<void> {
+    if (entry.waitingForCapacity === waiting) return;
+    entry.waitingForCapacity = waiting;
+    try {
+      await entry.agent.setCapacityWait?.(waiting);
+    } catch (error) {
+      Logger.warn(`${entry.agent.label}: could not record the wait`, {
+        error: message(error),
+      });
+    }
+  }
+
+  private setTimer(at: number): void {
+    this.clearTimer();
+    if (this.closed || at === Infinity) return;
+    const delay = Math.min(2 ** 31 - 1, Math.max(10, at - Date.now() + 10));
+    this.timer = setTimeout(() => {
+      this.timer = undefined;
+      this.wake();
+    }, delay);
+    this.timer.unref?.();
+  }
+
+  private clearTimer(): void {
+    if (this.timer !== undefined) clearTimeout(this.timer);
+    this.timer = undefined;
+  }
+}
+
+function message(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
