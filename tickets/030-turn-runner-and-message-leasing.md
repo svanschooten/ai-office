@@ -23,11 +23,11 @@ An agent runs one **turn** at a time. A turn claims its input from the message s
 
 ## Tasks
 
-- [ ] `TurnRunner.run(agent)`: claim → build prompt → run the agent loop → commit (ack by ID, save conversation, emit `turn.*`) in one transaction where possible.
-- [ ] Claim with an atomic `UPDATE … WHERE seq IN (SELECT …) RETURNING *`. The lease is renewed while the turn runs, and an expired lease returns messages to `queued` (crash recovery).
-- [ ] Failure handling: `attempts++`, `available_at = now + backoff(attempts)` with jitter, `dead` after `max_attempts`, plus an inbox notice for the user.
-- [ ] Remove `BaseAgent.processQueue`, the in-memory `MessageQueue`, the per-agent `setTimeout` loops and the Direct Message bypass.
-- [ ] Concurrency tests: enqueue during a turn, crash mid-lease, priority aging, per-thread FIFO.
+- [x] `TurnRunner.run(agent)`: claim → build prompt → run the agent loop → commit (ack by ID, save conversation, emit `turn.*`) in one transaction where possible.
+- [x] Claim with an atomic `UPDATE … WHERE seq IN (SELECT …) RETURNING *`. The lease is renewed while the turn runs, and an expired lease returns messages to `queued` (crash recovery).
+- [x] Failure handling: `attempts++`, `available_at = now + backoff(attempts)` with jitter, `dead` after `max_attempts`, plus an inbox notice for the user.
+- [x] Remove `BaseAgent.processQueue`, the in-memory `MessageQueue`, the per-agent `setTimeout` loops and the Direct Message bypass.
+- [x] Concurrency tests: enqueue during a turn, crash mid-lease, priority aging, per-thread FIFO.
 
 ## Acceptance criteria
 
