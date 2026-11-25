@@ -1,0 +1,102 @@
+import type { StoredMessage } from '../core/message';
+
+export interface TurnSelectionOptions {
+  /** Most mail messages in one turn. */
+  mailBatch: number;
+  /** Rough token budget for the mail in one turn; one message always fits. */
+  mailTokens: number;
+  /** Priority points a waiting message gains per minute. */
+  agingPerMinute: number;
+}
+
+/** What one turn works on: at most one task, and a batch of mail. */
+export interface TurnSelection {
+  task?: StoredMessage | undefined;
+  mail: StoredMessage[];
+}
+
+/**
+ * A message's priority, raised the longer it waits so low-priority messages
+ * are not starved: `priority + floor(age_s / 60) * k`.
+ */
+export function effectivePriority(
+  message: StoredMessage,
+  now: Date,
+  agingPerMinute: number
+): number {
+  const ageMs = now.getTime() - new Date(message.createdAt).getTime();
+  const minutes = Number.isFinite(ageMs)
+    ? Math.max(0, Math.floor(ageMs / 60_000))
+    : 0;
+  return (message.priority ?? 50) + minutes * agingPerMinute;
+}
+
+/** Rough token count of a message as the model sees it. */
+export function estimateTokens(message: StoredMessage): number {
+  return Math.ceil((message.subject.length + message.markdown.length) / 4) + 16;
+}
+
+/**
+ * Choose the input for a turn from an agent's open messages (oldest first).
+ *
+ * Messages go by effective priority, then the order sent. Within a thread
+ * they go strictly in order: a message is only taken once every earlier open
+ * message of its thread is taken too, so one that is held, waiting for a
+ * retry, or a task while the turn already has one, holds back the rest of its
+ * thread. `accept` leaves messages out that the agent handles itself; they
+ * hold nothing back.
+ */
+export function selectTurnInput(
+  open: readonly StoredMessage[],
+  now: Date,
+  options: TurnSelectionOptions,
+  accept: (message: StoredMessage) => boolean = () => true
+): TurnSelection {
+  const relevant = open.filter(m => accept(m));
+  const ready = (m: StoredMessage) =>
+    m.status === 'pending' &&
+    new Date(m.availableAt).getTime() <= now.getTime() &&
+    (m.lane === 'task' || m.lane === 'mail');
+
+  const byPriority = relevant
+    .filter(ready)
+    .map(m => ({ m, p: effectivePriority(m, now, options.agingPerMinute) }))
+    .sort((a, b) => b.p - a.p || a.m.seq - b.m.seq)
+    .map(entry => entry.m);
+
+  const taken = new Set<string>();
+  let task: StoredMessage | undefined;
+  const mail: StoredMessage[] = [];
+  let tokens = 0;
+
+  const predecessorsTaken = (m: StoredMessage) =>
+    relevant.every(
+      o => o.threadId !== m.threadId || o.seq >= m.seq || taken.has(o.id)
+    );
+
+  // Taking one message can free the next of its thread: repeat until nothing
+  // more can be taken
+  let progress = true;
+  while (progress) {
+    progress = false;
+    for (const m of byPriority) {
+      if (taken.has(m.id) || !predecessorsTaken(m)) continue;
+      if (m.lane === 'task') {
+        if (task !== undefined) continue;
+        task = m;
+      } else {
+        const cost = estimateTokens(m);
+        if (mail.length >= options.mailBatch) continue;
+        if (mail.length > 0 && tokens + cost > options.mailTokens) continue;
+        mail.push(m);
+        tokens += cost;
+      }
+      taken.add(m.id);
+      progress = true;
+      break;
+    }
+  }
+
+  mail.sort((a, b) => a.seq - b.seq);
+  return { task, mail };
+}

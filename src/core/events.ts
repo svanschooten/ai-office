@@ -36,10 +36,8 @@ export interface EventDataMap {
   'message.delivered': MessageEventData;
   'message.failed': MessageEventData & { reason: string };
 
-  'turn.started': { messageId: string; messageType: string };
-  'turn.finished': {
-    messageId: string;
-    messageType: string;
+  'turn.started': TurnEventData;
+  'turn.finished': TurnEventData & {
     ok: boolean;
     durationMs: number;
     error?: string | undefined;
@@ -64,6 +62,16 @@ export interface EventDataMap {
   'position.updated': { positionId: string };
   'config.updated': { file: string; key?: string | undefined; action: string };
   'api.mutation': { method: string; path: string; status: number };
+}
+
+export interface TurnEventData {
+  /** The first message of the turn: its task, or else its first mail. */
+  messageId: string;
+  /** `task` or `mail`. */
+  messageType: string;
+  turnId?: string | undefined;
+  /** Every message the turn claimed. */
+  messageIds?: string[] | undefined;
 }
 
 export interface MessageEventData {
