@@ -1,0 +1,476 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { OfficeDatabase } from '../../src/store/office-database';
+import type { Address, Message, StoredMessage } from '../../src/core/message';
+import {
+  backoff,
+  Turn,
+  TurnAgent,
+  TurnLoop,
+  TurnOptions,
+  TurnResult,
+  TurnRunner,
+  turnOptions,
+} from '../../src/runtime/turn-runner';
+import {
+  effectivePriority,
+  mailDigest,
+  selectTurnInput,
+} from '../../src/runtime/turn-input';
+
+const AGENT: Address = 'worker:w1';
+
+/** A test agent whose turns do what `onTurn` says. */
+class FakeAgent implements TurnAgent {
+  readonly address = AGENT;
+  readonly label = 'Fake';
+  readonly turns: Turn[] = [];
+  running = true;
+  constructor(
+    public onTurn: (turn: Turn) => Promise<TurnResult | void> = async () =>
+      undefined
+  ) {}
+  eventScope() {
+    return { actor: AGENT };
+  }
+  isRunning() {
+    return this.running;
+  }
+  async runTurn(turn: Turn) {
+    this.turns.push(turn);
+    return this.onTurn(turn);
+  }
+}
+
+function deferred<T = void>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>(r => (resolve = r));
+  return { promise, resolve };
+}
+
+describe('TurnRunner', () => {
+  let office: OfficeDatabase;
+  let loops: TurnLoop[];
+
+  const runner = (options: Partial<TurnOptions> = {}) =>
+    new TurnRunner({ database: office.db, options });
+
+  const loop = (r: TurnRunner, agent: TurnAgent) => {
+    const l = new TurnLoop(r, agent);
+    loops.push(l);
+    return l;
+  };
+
+  const send = async (
+    id: string,
+    fields: Partial<Message> = {}
+  ): Promise<void> => {
+    const createdAt = fields.createdAt ?? new Date().toISOString();
+    await office.messages.insert(
+      {
+        id,
+        from: 'ceo',
+        to: AGENT,
+        intent: 'inform',
+        subject: id,
+        markdown: `body of ${id}`,
+        ...fields,
+        createdAt,
+      },
+      { deliveredAt: createdAt }
+    );
+  };
+
+  const statusOf = async (id: string) =>
+    (await office.messages.get(id))?.status;
+
+  beforeEach(async () => {
+    office = new OfficeDatabase(':memory:');
+    await office.initializeSchema();
+    loops = [];
+  });
+
+  afterEach(async () => {
+    for (const l of loops) l.stop();
+    await office.close();
+  });
+
+  it('returns false when there is nothing to do', async () => {
+    expect(await runner().run(new FakeAgent())).toBe(false);
+  });
+
+  it('runs one task and a batch of mail in a turn, and acks them by id', async () => {
+    await send('t1', { intent: 'request' });
+    await send('t2', { intent: 'delegate' });
+    await send('m1');
+    await send('m2');
+    const agent = new FakeAgent();
+
+    expect(await runner().run(agent)).toBe(true);
+
+    expect(agent.turns).toHaveLength(1);
+    expect(agent.turns[0]!.task?.id).toBe('t1');
+    expect(agent.turns[0]!.mail.map(m => m.id)).toEqual(['m1', 'm2']);
+    expect(await statusOf('t1')).toBe('completed');
+    expect(await statusOf('m1')).toBe('completed');
+    expect(await statusOf('t2')).toBe('pending');
+  });
+
+  it('holds its messages with a lease while the turn runs', async () => {
+    await send('m1');
+    const release = deferred();
+    const seen = deferred<StoredMessage | undefined>();
+    const agent = new FakeAgent(async () => {
+      seen.resolve(await office.messages.get('m1'));
+      await release.promise;
+    });
+
+    const running = runner().run(agent);
+    const held = await seen.promise;
+    expect(held).toMatchObject({ status: 'reserved' });
+    expect(held!.leaseId).toBe(agent.turns[0]!.id);
+    expect(new Date(held!.leaseUntil!).getTime()).toBeGreaterThan(Date.now());
+
+    release.resolve();
+    await running;
+    expect(await office.messages.get('m1')).toMatchObject({
+      status: 'completed',
+      leaseId: undefined,
+    });
+  });
+
+  it('processes a message that arrives mid-turn once, in its own turn (C3)', async () => {
+    await send('low', { intent: 'request', priority: 10 });
+    const release = deferred();
+    const agent = new FakeAgent(async turn => {
+      if (turn.task?.id === 'low') {
+        await send('high', { intent: 'request', priority: 90 });
+        await release.promise;
+      }
+    });
+    const l = loop(runner(), agent);
+    await l.start();
+    await vi.waitFor(() => expect(agent.turns).toHaveLength(1));
+    release.resolve();
+    await l.idle();
+
+    expect(agent.turns.map(t => t.task?.id)).toEqual(['low', 'high']);
+    expect(await statusOf('low')).toBe('completed');
+    expect(await statusOf('high')).toBe('completed');
+  });
+
+  it('saves the conversation and queues unhandled mail again', async () => {
+    await send('a');
+    await send('b');
+    const agent = new FakeAgent(async () => ({
+      handled: ['a'],
+      conversation: {
+        workerId: 'w1',
+        entries: [
+          { role: 'user', content: 'digest' },
+          { role: 'assistant', content: 'ok' },
+        ],
+      },
+    }));
+
+    await runner().run(agent);
+
+    expect(await statusOf('a')).toBe('completed');
+    expect(await office.messages.get('b')).toMatchObject({
+      status: 'pending',
+      attempts: 1,
+      lastError: 'not handled',
+    });
+    const history = await office.conversations.list('w1');
+    expect(history.map(h => h.content)).toEqual(['digest', 'ok']);
+  });
+
+  it('retries a failed turn with backoff', async () => {
+    await send('m1');
+    const agent = new FakeAgent(async () => {
+      throw new Error('boom');
+    });
+
+    await runner({ backoffBaseMs: 60_000, backoffMaxMs: 60_000 }).run(agent);
+
+    const failed = await office.messages.get('m1');
+    expect(failed).toMatchObject({
+      status: 'pending',
+      attempts: 1,
+      lastError: 'boom',
+    });
+    const delay = new Date(failed!.availableAt).getTime() - Date.now();
+    expect(delay).toBeGreaterThan(25_000);
+    expect(delay).toBeLessThanOrEqual(60_000);
+    // Not before its time
+    expect(await runner().run(agent)).toBe(false);
+  });
+
+  it('makes a message that always fails dead, with an inbox notice', async () => {
+    await send('doomed', { subject: 'Do the thing', projectId: 'p1' });
+    const agent = new FakeAgent(async () => {
+      throw new Error('always');
+    });
+    const l = loop(
+      runner({ maxAttempts: 3, backoffBaseMs: 1, backoffMaxMs: 2 }),
+      agent
+    );
+    await l.start();
+    await vi.waitFor(async () => expect(await statusOf('doomed')).toBe('dead'));
+
+    expect(agent.turns).toHaveLength(3);
+    const inbox = await office.getInbox();
+    expect(inbox).toHaveLength(1);
+    expect(inbox[0]).toMatchObject({
+      from: AGENT,
+      to: 'user',
+      subject: 'Undeliverable: Do the thing',
+      projectId: 'p1',
+    });
+    expect(inbox[0]!.markdown).toContain('always');
+  });
+
+  it('re-delivers leased messages after a crash and restart', async () => {
+    await send('m1', { intent: 'request' });
+    await send('m2');
+    // The first daemon claims them and dies mid-turn
+    const crashed = new FakeAgent(() => new Promise(() => undefined));
+    void runner().run(crashed);
+    await vi.waitFor(() => expect(crashed.turns).toHaveLength(1));
+    expect(await statusOf('m1')).toBe('reserved');
+
+    // The restarted daemon puts them back and runs them
+    const restarted = new FakeAgent();
+    const l = loop(runner({ backoffBaseMs: 1, backoffMaxMs: 1 }), restarted);
+    await l.start();
+    await vi.waitFor(async () =>
+      expect(await statusOf('m1')).toBe('completed')
+    );
+    await l.idle();
+
+    expect(await statusOf('m2')).toBe('completed');
+    expect((await office.messages.get('m1'))!.attempts).toBe(1);
+    const ids = restarted.turns.flatMap(t => [
+      ...(t.task ? [t.task.id] : []),
+      ...t.mail.map(m => m.id),
+    ]);
+    expect(ids.sort()).toEqual(['m1', 'm2']);
+  });
+
+  it('puts back messages whose lease ran out', async () => {
+    await send('m1');
+    const stuck = new FakeAgent(() => new Promise(() => undefined));
+    void runner({ leaseMs: 1 }).run(stuck);
+    await vi.waitFor(() => expect(stuck.turns).toHaveLength(1));
+    await new Promise(resolve => setTimeout(resolve, 5));
+
+    const other = new FakeAgent();
+    // The expired lease is put back first, then retried after its backoff
+    await runner({ backoffBaseMs: 1, backoffMaxMs: 1 }).run(other);
+    expect(await office.messages.get('m1')).toMatchObject({
+      attempts: 1,
+      lastError: 'lease expired',
+    });
+    await new Promise(resolve => setTimeout(resolve, 5));
+    expect(await runner().run(other)).toBe(true);
+    expect(await statusOf('m1')).toBe('completed');
+  });
+
+  it('a turn that lost its lease cannot ack the messages', async () => {
+    await send('m1');
+    const release = deferred();
+    const agent = new FakeAgent(() => release.promise);
+    const running = runner().run(agent);
+    await vi.waitFor(() => expect(agent.turns).toHaveLength(1));
+    // Something else took the message back meanwhile
+    await office.messages.setStatus('m1', 'pending');
+    await office.db.execute({
+      sql: 'UPDATE messages SET lease_id = NULL WHERE id = ?',
+      args: ['m1'],
+    });
+    release.resolve();
+    await running;
+    expect(await statusOf('m1')).toBe('pending');
+  });
+
+  it('leaves out messages the agent handles itself', async () => {
+    await send('reply', { intent: 'response', replyTo: 'q1' });
+    await send('m1');
+    const agent = new FakeAgent();
+    agent.accepts = (m: StoredMessage) => m.id !== 'reply';
+    await runner().run(agent);
+    expect(agent.turns[0]!.mail.map(m => m.id)).toEqual(['m1']);
+    expect(await statusOf('reply')).toBe('pending');
+  });
+
+  it('never takes control messages', async () => {
+    await send('c1', { lane: 'control' });
+    expect(await runner().run(new FakeAgent())).toBe(false);
+  });
+
+  it('wakes on a timer when a retry is due', async () => {
+    await send('m1');
+    let fail = true;
+    const agent = new FakeAgent(async () => {
+      if (fail) {
+        fail = false;
+        throw new Error('once');
+      }
+    });
+    const l = loop(runner({ backoffBaseMs: 30, backoffMaxMs: 30 }), agent);
+    await l.start();
+    await vi.waitFor(async () =>
+      expect(await statusOf('m1')).toBe('completed')
+    );
+    expect(agent.turns).toHaveLength(2);
+  });
+});
+
+describe('selectTurnInput', () => {
+  const now = new Date('2026-11-25T12:00:00Z');
+  const options = { mailBatch: 10, mailTokens: 4000, agingPerMinute: 1 };
+  let seq = 0;
+
+  const msg = (
+    id: string,
+    fields: Partial<StoredMessage> = {}
+  ): StoredMessage => ({
+    seq: ++seq,
+    id,
+    from: 'ceo',
+    to: AGENT,
+    intent: 'inform',
+    lane: 'mail',
+    subject: id,
+    markdown: '',
+    priority: 50,
+    threadId: id,
+    status: 'pending',
+    attempts: 0,
+    availableAt: now.toISOString(),
+    createdAt: now.toISOString(),
+    updatedAt: now.toISOString(),
+    ...fields,
+  });
+
+  beforeEach(() => {
+    seq = 0;
+  });
+
+  it('takes the highest priority task, then the order sent', () => {
+    const selection = selectTurnInput(
+      [
+        msg('a', { lane: 'task' }),
+        msg('b', { lane: 'task', priority: 80 }),
+        msg('c', { lane: 'task', priority: 80 }),
+      ],
+      now,
+      options
+    );
+    expect(selection.task?.id).toBe('b');
+  });
+
+  it('ages waiting messages so they are not starved', () => {
+    const old = new Date(now.getTime() - 45 * 60_000).toISOString();
+    const waiting = msg('old', { lane: 'task', priority: 40, createdAt: old });
+    expect(effectivePriority(waiting, now, 1)).toBe(85);
+    const selection = selectTurnInput(
+      [waiting, msg('new', { lane: 'task', priority: 80 })],
+      now,
+      options
+    );
+    expect(selection.task?.id).toBe('old');
+    // Without aging the newer, higher one goes first
+    expect(
+      selectTurnInput(
+        [waiting, msg('new2', { lane: 'task', priority: 80 })],
+        now,
+        { ...options, agingPerMinute: 0 }
+      ).task?.id
+    ).toBe('new2');
+  });
+
+  it('keeps each thread in order, whatever the priorities', () => {
+    const selection = selectTurnInput(
+      [
+        msg('first', { lane: 'task', threadId: 't', priority: 10 }),
+        msg('second', { lane: 'task', threadId: 't', priority: 90 }),
+        msg('other', { lane: 'task', priority: 50 }),
+      ],
+      now,
+      options
+    );
+    expect(selection.task?.id).toBe('other');
+  });
+
+  it('holds back a thread behind a message that is held or not yet due', () => {
+    const later = new Date(now.getTime() + 60_000).toISOString();
+    const selection = selectTurnInput(
+      [
+        msg('held', { threadId: 't1', status: 'reserved' }),
+        msg('after-held', { threadId: 't1' }),
+        msg('retry', { threadId: 't2', availableAt: later }),
+        msg('after-retry', { threadId: 't2' }),
+        msg('free'),
+      ],
+      now,
+      options
+    );
+    expect(selection.mail.map(m => m.id)).toEqual(['free']);
+  });
+
+  it('takes a thread of mail together, in order', () => {
+    const selection = selectTurnInput(
+      [
+        msg('q', { threadId: 't', priority: 10 }),
+        msg('a', { threadId: 't', priority: 90 }),
+      ],
+      now,
+      options
+    );
+    expect(selection.mail.map(m => m.id)).toEqual(['q', 'a']);
+  });
+
+  it('limits a mail batch by count and tokens', () => {
+    const many = Array.from({ length: 15 }, (_, i) => msg(`m${i}`));
+    expect(selectTurnInput(many, now, options).mail).toHaveLength(10);
+
+    const big = 'x'.repeat(8000);
+    const selection = selectTurnInput(
+      [msg('big1', { markdown: big }), msg('big2', { markdown: big })],
+      now,
+      options
+    );
+    // One message always fits
+    expect(selection.mail.map(m => m.id)).toEqual(['big1']);
+  });
+
+  it('shows the mail as one digest', () => {
+    const digest = mailDigest([
+      msg('m1', { markdown: 'hello', from: 'worker:w2' }),
+      msg('m2', { intent: 'response', replyTo: 'q1' }),
+    ]);
+    expect(digest).toContain('## Inbox: 2 new messages');
+    expect(digest).toContain('- ID: m1');
+    expect(digest).toContain('- From: worker:w2');
+    expect(digest).toContain('(reply to q1)');
+    expect(digest).toContain('mark_handled');
+  });
+});
+
+describe('backoff', () => {
+  it('doubles per attempt with jitter, up to the cap', () => {
+    const options = { backoffBaseMs: 1000, backoffMaxMs: 10_000 };
+    expect(backoff(1, options, () => 1)).toBe(1000);
+    expect(backoff(1, options, () => 0)).toBe(500);
+    expect(backoff(3, options, () => 1)).toBe(4000);
+    expect(backoff(10, options, () => 1)).toBe(10_000);
+  });
+
+  it('reads the turns config section', () => {
+    expect(turnOptions({ lease_seconds: 30, max_attempts: 2 })).toMatchObject({
+      leaseMs: 30_000,
+      maxAttempts: 2,
+      mailBatch: 10,
+    });
+  });
+});
