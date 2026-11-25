@@ -462,31 +462,26 @@ interface Model {
 Alice (coder) needs icon from Bob (designer)
    │
    ▼
-1. Alice uses ask_worker tool
-   │   target: bob
+1. Alice uses ask_worker in a turn
+   │   target: bob (a position picks its least busy holder)
    │   request: "Create 64x64 sun icon"
-   │   blocking: true
    │
    ▼
-2. Event: worker_request_sent → Event Log
+2. The request is stored for Bob (message.sent). Alice's turn ends: her
+   │   task is parked (`waiting`), a wait and a timeout message are stored,
+   │   and Alice is `waiting` with the reason `reply`
    │
    ▼
-3. Message Bus routes to Bob (position or ID)
+3. Bob's next turn takes the request as a task; his answer is sent as the
+   │   reply (reply_to = the request)
    │
    ▼
-4. Bob receives request, handles IMMEDIATELY (bypasses queue)
+4. The reply wakes Alice: her task is queued again, and her next turn has
+   │   the task plus the reply (quoting her question) in the mail digest
    │
    ▼
-5. Bob's Mastra Agent generates response
-   │
-   ▼
-6. Bob sends response back to Alice
-   │
-   ▼
-7. Event: worker_response_sent → Event Log
-   │
-   ▼
-8. Alice receives response, continues execution
+5. No reply within turns.reply_timeout_seconds: the timeout message wakes
+      Alice instead, with the task, so she decides what to do
 ```
 
 ### Flow 3: Crash Recovery
