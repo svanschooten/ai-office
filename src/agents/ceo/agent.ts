@@ -32,7 +32,12 @@ import {
 } from '../../core/message-bus';
 import { BaseAgent } from '../base-agent';
 import type { StoredMessage } from '../../core/message';
-import { Turn, TurnRunner, turnOptions } from '../../runtime/turn-runner';
+import {
+  Turn,
+  TurnRunner,
+  UnhandledMessageError,
+  turnOptions,
+} from '../../runtime/turn-runner';
 import { toAgentMessage } from '../../store/repositories/agent-queue';
 import { Office, PendingTeam } from '../office';
 import { Logger } from '../../core/logger';
@@ -311,24 +316,72 @@ export class CEOWorker
   }
 
   private async handleMessage(message: AgentMessage): Promise<void> {
-    if (
-      message.type === AgentMessageType.ANALYZE_PROJECT ||
-      message.type === 'ANALYZE_PROJECT'
-    ) {
-      const projectId = message.payload.projectId;
-      this.currentProjectId = projectId;
-      await this.projectManager.handleAnalyzeProject(projectId);
-    } else if (
-      message.type === AgentMessageType.REEVALUATE_PROJECT ||
-      message.type === 'REEVALUATE_PROJECT'
-    ) {
-      const projectId = message.payload.projectId;
-      this.currentProjectId = projectId;
-      await this.projectManager.handleReEvaluateProject(projectId);
-    } else if (message.type === AgentMessageType.PEER_MESSAGE) {
-      // Handle progress reports or completion notifications from workers
-      await this.handleWorkerMessage(message);
+    switch (message.type) {
+      case AgentMessageType.ANALYZE_PROJECT: {
+        const projectId = message.payload.projectId;
+        this.currentProjectId = projectId;
+        await this.projectManager.handleAnalyzeProject(projectId);
+        return;
+      }
+      case AgentMessageType.REEVALUATE_PROJECT: {
+        const projectId = message.payload.projectId;
+        this.currentProjectId = projectId;
+        await this.projectManager.handleReEvaluateProject(projectId);
+        return;
+      }
+      case AgentMessageType.PEER_MESSAGE:
+        // Progress reports and notifications from workers
+        await this.handleWorkerMessage(message);
+        return;
+      case AgentMessageType.EXECUTE_TASK:
+        await this.handleWorkerRequest(message.payload as Message);
+        return;
+      default:
+        Logger.warn(`CEO cannot handle message type ${message.type}`, {
+          messageId: message.id,
+        });
+        throw new UnhandledMessageError(
+          `CEO cannot handle message type ${message.type}`
+        );
     }
+  }
+
+  /**
+   * A worker asked the CEO something, or handed it work. A plan submission
+   * was handled when it arrived; anything else gets an answer from the
+   * CEO's model, so the asker is never left waiting.
+   */
+  private async handleWorkerRequest(request: Message): Promise<void> {
+    if (request.subject === 'Submit Plan') return;
+    if (this.mastraAgent === null) {
+      throw new Error('CEO model is not set up');
+    }
+    const projectId = projectOf(request);
+    const project =
+      projectId === undefined ? undefined : this.office.getProject(projectId);
+    const context =
+      project === undefined
+        ? 'No project is linked to this request.'
+        : `Project ${project.name ?? project.id} (${project.id}), status ${project.status}.\n\n${project.description}`;
+    const prompt =
+      `${request.from} asks you (${request.intent}):\n\n${request.markdown}\n\n` +
+      `${context}\n\nAnswer briefly and concretely. If only the user can ` +
+      'decide, say so and tell them to use the ask_user tool.';
+    const response = await this.callModel(() =>
+      this.mastraAgent!.generate([prompt], { maxSteps: 3 })
+    );
+    await this.messageBus.publish({
+      id: newId(),
+      from: 'ceo',
+      to: request.from,
+      intent: 'response',
+      subject: `Re: ${request.subject}`,
+      markdown: response.text,
+      replyTo: request.id,
+      projectId,
+      metadata: projectId === undefined ? undefined : { projectId },
+      createdAt: new Date().toISOString(),
+    });
   }
 
   /**
@@ -336,9 +389,9 @@ export class CEOWorker
    */
   private async handleWorkerMessage(message: AgentMessage): Promise<void> {
     const busMsg = message.payload as Message;
-    const projectId = busMsg.metadata?.projectId as string;
+    const projectId = projectOf(busMsg);
 
-    if (!projectId) return;
+    if (projectId === undefined) return;
 
     const project = this.office.getProject(projectId);
     if (!project) return;
@@ -423,8 +476,7 @@ export class CEOWorker
     /**
      * Clean up resources
      */
-    // Let a running turn finish (bounded) before the CEO is inactive
-    await this.stopTurns(STOP_GRACE_MS);
+    void this.stopTurns();
     this.isActive = false;
     this.currentProjectId = null;
     this.managedTeams.clear();
@@ -1294,4 +1346,13 @@ export class CEOWorker
 /** A worker's question for the user, sent through the CEO. */
 function isQuestion(message: Message): boolean {
   return message.intent === 'request' && message.subject === 'Question';
+}
+
+/** The project a message belongs to. */
+function projectOf(message: Message): string | undefined {
+  const fromMetadata = message.metadata?.['projectId'];
+  return (
+    message.projectId ??
+    (typeof fromMetadata === 'string' ? fromMetadata : undefined)
+  );
 }
