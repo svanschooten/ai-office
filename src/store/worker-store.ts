@@ -4,7 +4,12 @@ import type {
   WorkerState as WorkerStatus,
 } from '../core/lifecycle';
 import { LifecycleService } from './lifecycle-service';
-import type { InboxMessage, Message, MessageStatus } from '../core/message';
+import type {
+  InboxMessage,
+  Message,
+  MessageStatus,
+  StoredMessage,
+} from '../core/message';
 import type { Database } from './database';
 import type { OfficeDatabase } from './office-database';
 import { EventSink, NO_EVENTS } from '../core/events';
@@ -85,6 +90,12 @@ export class WorkerStore {
   /** The worker's open queue. */
   getMessages(): Promise<AgentMessage[]> {
     return this.store.queue.list(this.workerId);
+  }
+
+  /** A message this worker received, by id. */
+  async received(id: string): Promise<StoredMessage | undefined> {
+    const message = await this.store.messages.get(id);
+    return message?.to === `worker:${this.workerId}` ? message : undefined;
   }
 
   /** Store a message the worker received; see `MessageRepository.receive`. */

@@ -98,6 +98,9 @@ export interface CEODeps {
 /**
  * CEO Agent class. The composition root creates exactly one per office.
  */
+/** How long stopping waits for a running CEO turn to finish. */
+const STOP_GRACE_MS = 30_000;
+
 /** States a project is done in; a failed one can still be re-evaluated. */
 const ENDED_PROJECT_STATES: readonly ProjectStatus[] = [
   'completed',
@@ -420,7 +423,8 @@ export class CEOWorker
     /**
      * Clean up resources
      */
-    void this.stopTurns();
+    // Let a running turn finish (bounded) before the CEO is inactive
+    await this.stopTurns(STOP_GRACE_MS);
     this.isActive = false;
     this.currentProjectId = null;
     this.managedTeams.clear();

@@ -25,7 +25,7 @@ import {
   TurnResult,
   TurnRunner,
 } from '../../runtime/turn-runner';
-import { mailDigest } from '../../runtime/turn-input';
+import { mailDigest, retryNote } from '../../runtime/turn-input';
 import type { EventSink } from '../../core/events';
 import type { ModelResolver } from '../../runtime/backends/backend-service';
 import type { Embedder } from '../../runtime/embedding-service';
@@ -60,6 +60,7 @@ export interface WorkerDeps {
 /** What the running turn has done with its mail. */
 interface TurnState {
   id: string;
+  taskId?: string | undefined;
   mail: Set<string>;
   handled: Set<string>;
   responded: Set<string>;
@@ -195,6 +196,9 @@ export class WorkerInstance extends BaseAgent {
           });
           const started = Date.now();
           try {
+            if (this.terminated) {
+              throw new Error(`Worker ${this.config.name} is terminated`);
+            }
             if (!originalExecute) {
               throw new Error(`Tool ${toolId} has no execute function`);
             }
@@ -385,6 +389,7 @@ CRITICAL COMMUNICATION GUIDELINES:
 
     const state: TurnState = {
       id: turn.id,
+      taskId: task?.id,
       mail: new Set(turn.mail.map(m => m.id)),
       handled: new Set(),
       responded: new Set(),
@@ -698,8 +703,7 @@ CRITICAL COMMUNICATION GUIDELINES:
         message: z.string(),
       }),
       execute: async ({ messageId, response }) => {
-        const inbox = await this.db.getInbox();
-        const originalMessage = inbox.find(m => m.id === messageId);
+        const originalMessage = await this.db.received(messageId);
 
         if (!originalMessage) {
           throw new Error(`Message ${messageId} not found in inbox`);
@@ -721,7 +725,7 @@ CRITICAL COMMUNICATION GUIDELINES:
 
         if (
           turn !== null &&
-          (turn.mail.has(messageId) || turn.id === messageId)
+          (turn.mail.has(messageId) || turn.taskId === messageId)
         ) {
           // The turn acknowledges its own messages
           turn.handled.add(messageId);
@@ -875,7 +879,8 @@ CRITICAL COMMUNICATION GUIDELINES:
    */
   async terminate(): Promise<void> {
     this.terminated = true;
-    void this.stopTurns();
+    // Let a running turn finish (bounded); its tools refuse to act from now on
+    await this.stopTurns(TERMINATE_GRACE_MS);
     await this.setState('terminate');
     this.record({
       type: 'worker.terminated',
@@ -961,6 +966,9 @@ CRITICAL COMMUNICATION GUIDELINES:
   }
 }
 
+/** How long terminating waits for a running turn to finish. */
+const TERMINATE_GRACE_MS = 30_000;
+
 /** The prompt for a task message. */
 function taskPrompt(task: StoredMessage): string {
   const payload = task.metadata?.['payload'] as
@@ -973,6 +981,7 @@ function taskPrompt(task: StoredMessage): string {
     `## Task: ${task.subject}`,
     `- ID: ${task.id}`,
     `- From: ${task.from}`,
+    ...retryNote(task),
     '',
     body,
   ].join('\n');
