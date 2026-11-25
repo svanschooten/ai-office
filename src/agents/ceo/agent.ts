@@ -33,7 +33,9 @@ import {
 import { BaseAgent } from '../base-agent';
 import type { StoredMessage } from '../../core/message';
 import {
+  FailedInput,
   Turn,
+  TurnResult,
   TurnRunner,
   UnhandledMessageError,
   turnOptions,
@@ -290,14 +292,30 @@ export class CEOWorker
     return !isQuestion(message);
   }
 
-  /** The task, then each piece of mail, in order. */
-  async runTurn(turn: Turn): Promise<void> {
-    if (turn.task !== undefined) {
-      await this.handleMessage(toAgentMessage(turn.task));
+  /**
+   * The task, then each piece of mail, in order. Each message is handled on
+   * its own: one that fails is retried (or is dead, if it can never be
+   * handled) without failing, and so repeating, the others.
+   */
+  async runTurn(turn: Turn): Promise<TurnResult> {
+    const failed: FailedInput[] = [];
+    const inputs = [...(turn.task ? [turn.task] : []), ...turn.mail];
+    for (const input of inputs) {
+      try {
+        await this.handleMessage(toAgentMessage(input));
+      } catch (error) {
+        Logger.error('CEO could not handle a message', {
+          messageId: input.id,
+          error: error instanceof Error ? error.message : String(error),
+        });
+        failed.push({
+          id: input.id,
+          error: error instanceof Error ? error.message : String(error),
+          permanent: error instanceof UnhandledMessageError,
+        });
+      }
     }
-    for (const mail of turn.mail) {
-      await this.handleMessage(toAgentMessage(mail));
-    }
+    return { failed };
   }
 
   /** The CEO's open queue. */
@@ -341,7 +359,8 @@ export class CEOWorker
           messageId: message.id,
         });
         throw new UnhandledMessageError(
-          `CEO cannot handle message type ${message.type}`
+          `CEO cannot handle message type ${message.type}`,
+          message.id
         );
     }
   }
