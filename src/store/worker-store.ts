@@ -13,6 +13,7 @@ import type {
 } from '../core/message';
 import { Wait, WaitRepository } from './repositories/waits';
 import { MessageLeases } from './repositories/message-leases';
+import type { ConversationRepository } from './repositories/conversations';
 import type { Database } from './database';
 import type { OfficeDatabase } from './office-database';
 import { EventSink, NO_EVENTS } from '../core/events';
@@ -79,6 +80,11 @@ export class WorkerStore {
       content,
       metadata
     );
+  }
+
+  /** The conversation store, for the worker's prompt context. */
+  get conversations(): ConversationRepository {
+    return this.store.conversations;
   }
 
   async getConversationHistory() {
