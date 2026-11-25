@@ -66,6 +66,10 @@ export class WorkerRepository {
       sets.push('last_question = ?');
       args.push(state.lastQuestion);
     }
+    if (state.waitReason !== undefined) {
+      sets.push('wait_reason = ?');
+      args.push(state.waitReason);
+    }
     if (sets.length === 0) return;
     sets.push('updated_at = ?');
     args.push(now(), id);
@@ -100,6 +104,7 @@ function toWorker(row: Row): WorkerRecord {
     currentProject: optStr(row, 'project_id') ?? null,
     awaitingInput: Number(row['awaiting_input']) === 1,
     lastQuestion: optStr(row, 'last_question') ?? null,
+    waitReason: optStr(row, 'wait_reason') ?? null,
     updatedAt: str(row, 'updated_at'),
     config: JSON.parse(str(row, 'config')) as WorkerConfig,
   };

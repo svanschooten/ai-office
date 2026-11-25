@@ -37,13 +37,15 @@ export type MessageIntent =
  *
  * `pending` waits for its recipient; `reserved` is leased by a turn (and
  * `processing`, from before leases, is treated the same); `awaiting_user` is
- * a question the user has to answer. The rest are final: `dead` failed
+ * a question the user has to answer; `waiting` is a task parked until the
+ * reply to a question it asked arrives. The rest are final: `dead` failed
  * `max_attempts` times.
  */
 export type MessageStatus =
   | 'pending'
   | 'reserved'
   | 'processing'
+  | 'waiting'
   | 'awaiting_user'
   | 'completed'
   | 'cancelled'
@@ -55,6 +57,7 @@ export const OPEN_STATUSES = [
   'pending',
   'reserved',
   'processing',
+  'waiting',
 ] as const satisfies readonly MessageStatus[];
 
 export interface Message {
