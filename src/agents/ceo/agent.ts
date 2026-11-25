@@ -495,7 +495,8 @@ export class CEOWorker
     /**
      * Clean up resources
      */
-    void this.stopTurns();
+    // Let a running turn finish (bounded) before the CEO is inactive
+    await this.stopTurns(STOP_GRACE_MS);
     this.isActive = false;
     this.currentProjectId = null;
     this.managedTeams.clear();

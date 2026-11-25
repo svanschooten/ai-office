@@ -305,15 +305,7 @@ export class TurnRunner {
     }
     clearInterval(renewal);
 
-    try {
-      await this.commit(agent, turn, result ?? {});
-    } catch (error) {
-      // The store failed: the lease runs out and the messages come back
-      Logger.error(`${agent.label}: could not commit turn`, {
-        turnId,
-        error: message(error),
-      });
-    }
+    await this.commitWithRetry(agent, turn, result ?? {});
     await this.after(agent, turn);
     this.emit({
       type: 'turn.finished',
@@ -445,12 +437,8 @@ export class TurnRunner {
       await leases.ack(turn.id, done);
       if (park) await leases.park(turn.id, turn.task!.id);
       await this.recordWaits(tx, agent, turn, asked);
-      const failed = await leases.fail(
-        turn.id,
-        unhandled,
-        'not handled',
-        this.options.maxAttempts,
-        attempts => this.retryAt(attempts)
+      await leases.defer(turn.id, unhandled, deferrals =>
+        this.retryAt(deferrals)
       );
       const failed: FailedMessage[] = [];
       for (const input of failedInput.values()) {

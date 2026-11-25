@@ -9,6 +9,7 @@ import type {
   InboxMessage,
   Message,
   MessageStatus,
+  StoredMessage,
 } from '../core/message';
 import { Wait, WaitRepository } from './repositories/waits';
 import { MessageLeases } from './repositories/message-leases';

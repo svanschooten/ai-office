@@ -27,7 +27,7 @@ import {
   TurnRunner,
 } from '../../runtime/turn-runner';
 import type { MessageIntent } from '../../core/message';
-import { mailDigest } from '../../runtime/turn-input';
+import { mailDigest, retryNote } from '../../runtime/turn-input';
 import type { EventSink } from '../../core/events';
 import type { ModelResolver } from '../../runtime/backends/backend-service';
 import type { Embedder } from '../../runtime/embedding-service';
