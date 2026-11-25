@@ -65,8 +65,43 @@ export class WaitRepository {
   }
 
   /**
+   * Put back the tasks of `agent` that are parked but have no wait left:
+   * nothing would ever wake them. Returns how many.
+   */
+  async unparkOrphans(agent: Address): Promise<number> {
+    const ts = new Date().toISOString();
+    const result = await this.db.execute({
+      sql: `UPDATE messages SET status = 'pending', available_at = ?, updated_at = ?
+            WHERE to_addr = ? AND status = 'waiting'
+              AND id NOT IN (SELECT task_id FROM waits WHERE task_id IS NOT NULL)`,
+      args: [ts, ts, agent],
+    });
+    return result.rowsAffected;
+  }
+
+  /**
+   * Drop every wait of `agent` (it is gone): cancel their timeout messages
+   * and put their parked tasks back in the queue.
+   */
+  async clear(agent: Address): Promise<void> {
+    const ts = new Date().toISOString();
+    await this.db.execute({
+      sql: `UPDATE messages SET status = 'cancelled', updated_at = ?
+            WHERE status = 'pending'
+              AND id IN (SELECT timeout_id FROM waits WHERE agent = ?)`,
+      args: [ts, agent],
+    });
+    await this.db.execute({
+      sql: 'DELETE FROM waits WHERE agent = ?',
+      args: [agent],
+    });
+    await this.unparkOrphans(agent);
+  }
+
+  /**
    * End the waits of `agent` that got a reply or reached their deadline by
-   * `now`, and queue their parked tasks again.
+   * `now`, and queue their parked tasks again. Run it in a transaction, so a
+   * crash can't end a wait without freeing its task.
    */
   async settle(agent: Address, now: Date): Promise<SettledWait[]> {
     const ts = now.toISOString();

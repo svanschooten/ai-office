@@ -218,22 +218,77 @@ describe('TurnRunner', () => {
 
   it('tries a failed commit again', async () => {
     await send('a');
-    const agent = new FakeAgent(async () => undefined);
+    let turnRan = false;
+    const agent = new FakeAgent(async () => {
+      turnRan = true;
+    });
     const db = office.db;
     const transaction = db.transaction.bind(db);
-    let calls = 0;
+    let commits = 0;
     vi.spyOn(db, 'transaction').mockImplementation((async (
       fn: Parameters<typeof db.transaction>[0]
     ) => {
-      calls++;
-      if (calls === 1) throw new Error('database is locked');
+      if (turnRan && ++commits === 1) throw new Error('database is locked');
       return transaction(fn);
     }) as typeof db.transaction);
 
     await runner().run(agent);
 
-    expect(calls).toBe(2);
+    expect(commits).toBe(2);
     expect(await statusOf('a')).toBe('completed');
+  });
+
+  it('fails only the messages a turn reports as failed', async () => {
+    await send('task', { intent: 'request' });
+    await send('ok');
+    await send('broken');
+    await send('unknown');
+    const agent = new FakeAgent(async () => ({
+      failed: [
+        { id: 'broken', error: 'handler failed' },
+        { id: 'unknown', error: 'no such type', permanent: true },
+      ],
+    }));
+
+    await runner().run(agent);
+
+    expect(await statusOf('task')).toBe('completed');
+    expect(await statusOf('ok')).toBe('completed');
+    expect(await office.messages.get('broken')).toMatchObject({
+      status: 'pending',
+      attempts: 1,
+      lastError: 'handler failed',
+    });
+    expect(await statusOf('unknown')).toBe('dead');
+    expect(await office.getInbox()).toContainEqual(
+      expect.objectContaining({ subject: 'Undeliverable: unknown' })
+    );
+  });
+
+  it('makes only the named message dead when a turn throws UnhandledMessageError', async () => {
+    await send('task', { intent: 'request' });
+    await send('ok');
+    const agent = new FakeAgent(async () => {
+      throw new UnhandledMessageError('unknown type', 'task');
+    });
+
+    await runner().run(agent);
+
+    expect(await statusOf('task')).toBe('dead');
+    expect(await office.messages.get('ok')).toMatchObject({
+      status: 'pending',
+      attempts: 1,
+    });
+  });
+
+  it('requeues a parked task that has no wait left when the agent starts', async () => {
+    await send('parked', { intent: 'request' });
+    await office.db.execute({
+      sql: `UPDATE messages SET status = 'waiting' WHERE id = 'parked'`,
+      args: [],
+    });
+    await runner().recover(new FakeAgent());
+    expect(await statusOf('parked')).toBe('pending');
   });
 
   it('retries a failed turn with backoff', async () => {
