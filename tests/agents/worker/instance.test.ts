@@ -347,7 +347,11 @@ describe('WorkerInstance', () => {
 
     expect(await statusOf('keep')).toBe('completed');
     const skipped = await office.messages.get('skip');
-    expect(skipped).toMatchObject({ status: 'pending', attempts: 1 });
+    expect(skipped).toMatchObject({
+      status: 'pending',
+      attempts: 0,
+      deferrals: 1,
+    });
     expect(new Date(skipped!.availableAt).getTime()).toBeGreaterThan(
       Date.now()
     );
@@ -412,6 +416,36 @@ describe('WorkerInstance', () => {
       })
     );
     await worker.terminate();
+  });
+
+  it('responds only to messages it received', async () => {
+    await worker.initialize();
+    await office.messages.insert({
+      id: 'not-mine',
+      from: 'ceo',
+      to: 'worker:other',
+      intent: 'request',
+      subject: 'For someone else',
+      markdown: 'secret',
+      createdAt: new Date().toISOString(),
+    });
+    await expect(
+      (worker as any)
+        .createRespondTool()
+        .execute({ messageId: 'not-mine', response: 'hi' })
+    ).rejects.toThrow('not found');
+  });
+
+  it('refuses tool calls once terminated', async () => {
+    const setup = vi
+      .spyOn(worker as any, 'setupMastraAgent')
+      .mockImplementation(() => {});
+    await worker.initialize();
+    const tools = (setup.mock.calls[0]![0] as any).tools;
+    await worker.terminate();
+    await expect(
+      tools.notify_worker.execute({ workerId: 'ceo', message: 'late' }, {})
+    ).rejects.toThrow('terminated');
   });
 
   describe('execution tools', () => {

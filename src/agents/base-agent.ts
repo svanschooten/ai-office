@@ -53,14 +53,26 @@ export abstract class BaseAgent implements TurnAgent {
   protected async startTurns(runner?: TurnRunner): Promise<void> {
     this.runner = runner ?? this.runner;
     if (this.runner === null) throw new Error(`${this.label} has no runner`);
-    void this.turns?.stop();
+    // The old loop's turn must be done before `recover` puts back what it holds
+    await this.turns?.stop();
     this.turns = new TurnLoop(this.runner, this);
     await this.turns.start();
   }
 
-  /** Take no more turns; resolves once the running turn is done. */
-  protected stopTurns(): Promise<void> {
-    return this.turns?.stop() ?? Promise.resolve();
+  /**
+   * Take no more turns; resolves once the running turn is done, or after
+   * `graceMs` at most. Don't await it from inside a turn of this agent.
+   */
+  protected async stopTurns(graceMs?: number): Promise<void> {
+    const stopped = this.turns?.stop() ?? Promise.resolve();
+    if (graceMs === undefined) return stopped;
+    let timer: NodeJS.Timeout | undefined;
+    const timeout = new Promise<void>(resolve => {
+      timer = setTimeout(resolve, graceMs);
+      timer.unref?.();
+    });
+    await Promise.race([stopped, timeout]);
+    clearTimeout(timer);
   }
 
   /** There may be new messages for this agent. */
