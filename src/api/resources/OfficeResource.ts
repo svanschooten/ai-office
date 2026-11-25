@@ -5,6 +5,7 @@ import type { ExecutionStatus } from '../../runtime/execution/service';
 import type { EventSink } from '../../core/events';
 import { Logger } from '../../core/logger';
 import type { DaemonInterface } from '../types';
+import type { Scheduler } from '../../runtime/scheduler';
 
 /** Office status, as reported by the CEO. */
 export interface OfficeStatusSource {
@@ -21,8 +22,22 @@ export class OfficeResource {
     private status: OfficeStatusSource,
     private backends: BackendsStore,
     private backendService: BackendService,
-    private events: EventSink
+    private events: EventSink,
+    private scheduler?: Pick<Scheduler, 'resumeBackend'> | undefined
   ) {}
+
+  /** Give the agents of a fixed backend turns again. */
+  private async resume(id: string): Promise<boolean> {
+    const resumed = this.scheduler?.resumeBackend(id) ?? false;
+    if (resumed) {
+      await this.events.emit({
+        type: 'backend.resumed',
+        actor: 'api',
+        data: { backend: id },
+      });
+    }
+    return resumed;
+  }
 
   public getRouter(): Router {
     const router = Router();
@@ -117,6 +132,7 @@ export class OfficeResource {
         // Field names only: values may be secrets
         data: { file: 'backends.yaml', key: id, action: 'update' },
       });
+      await this.resume(id);
       res.json(updated);
     });
 
@@ -139,6 +155,21 @@ export class OfficeResource {
           error: error instanceof Error ? error.message : String(error),
         });
       }
+    });
+
+    /**
+     * @openapi
+     * /office/backends/{id}/resume:
+     *   post:
+     *     summary: Resume the agents paused because a backend could not be used
+     */
+    router.post('/backends/:id/resume', async (req: Request, res: Response) => {
+      const id = req.params.id as string;
+      if (this.backends.get(id) === undefined) {
+        res.status(404).json({ error: `Backend not found: ${id}` });
+        return;
+      }
+      res.json({ resumed: await this.resume(id) });
     });
 
     /**
