@@ -1,4 +1,5 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { eventually } from '../helpers/eventually';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -134,7 +135,7 @@ describe('budgets', () => {
     const again = () => send('alice', `t${++sent}`);
     for (let i = 0; i < 5; i++) await again();
 
-    await vi.waitFor(() => expect(p.status).toBe('paused'));
+    await eventually(() => expect(p.status).toBe('paused'));
     expect(p.pauseReason).toBe('budget');
     await workers[0]!.waitForQueue();
     const calls = backend.requests.length;
@@ -154,7 +155,7 @@ describe('budgets', () => {
     await hire('alice');
     await send('alice', 't1');
     await send('alice', 't2');
-    await vi.waitFor(async () =>
+    await eventually(async () =>
       expect((await database.messages.get('t2'))?.status).toBe('completed')
     );
     await workers[0]!.waitForQueue();
@@ -177,7 +178,7 @@ describe('budgets', () => {
     const p = await project({ tokens: 12 });
     await hire('alice');
     await send('alice', 't1');
-    await vi.waitFor(async () =>
+    await eventually(async () =>
       expect(await subjects()).toEqual(['Budget running low: Loop'])
     );
     expect(p.status).toBe('executing');
@@ -190,7 +191,7 @@ describe('budgets', () => {
     loopForever();
     await hire('alice');
     await send('alice', 't1');
-    await vi.waitFor(() => expect(p.status).toBe('paused'));
+    await eventually(() => expect(p.status).toBe('paused'));
     await workers[0]!.waitForQueue();
     expect(backend.requests).toHaveLength(3);
     expect((await database.getInbox())[0]!.markdown).toContain(
@@ -204,7 +205,7 @@ describe('budgets', () => {
     loopForever();
     await hire('alice');
     await send('alice', 't1');
-    await vi.waitFor(async () =>
+    await eventually(async () =>
       expect((await database.messages.get('t1'))?.status).toBe('completed')
     );
     expect(backend.requests).toHaveLength(3);
@@ -216,7 +217,7 @@ describe('budgets', () => {
     await project();
     await hire('alice');
     await send('alice', 't1');
-    await vi.waitFor(async () =>
+    await eventually(async () =>
       expect((await database.messages.get('t1'))?.status).toBe('completed')
     );
     await send('alice', 't2');
@@ -234,7 +235,7 @@ describe('budgets', () => {
     const p = await project({ tokens: PER_CALL });
     await hire('alice');
     await send('alice', 't1');
-    await vi.waitFor(() => expect(p.status).toBe('paused'));
+    await eventually(() => expect(p.status).toBe('paused'));
 
     await expect(ceo.resumeProject('p1')).rejects.toThrow('over its budget');
     await ceo.setProjectBudget('p1', { tokens: 10_000 });
