@@ -114,6 +114,11 @@ export class WorkerStore {
     return new WaitRepository(this.store.db).list(`worker:${this.workerId}`);
   }
 
+  /** Drop the worker's waits (it is terminated). */
+  clearWaits(): Promise<void> {
+    return new WaitRepository(this.store.db).clear(`worker:${this.workerId}`);
+  }
+
   /** How many open messages `address` has: how busy it is. */
   async openCount(address: Address): Promise<number> {
     return (await new MessageLeases(this.store.db).open(address)).length;

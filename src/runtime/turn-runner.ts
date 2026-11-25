@@ -39,13 +39,27 @@ export interface AskedQuestion {
 
 /**
  * A message the agent can't handle, ever: retrying won't help, so it is
- * `dead` at once (and the user is told).
+ * `dead` at once (and the user is told). With `messageId`, only that message
+ * of the turn is; the others are retried as usual. An agent that handles
+ * several messages in a turn reports such a message in `TurnResult.failed`
+ * instead, so the others are not failed with it.
  */
 export class UnhandledMessageError extends Error {
-  constructor(message: string) {
+  constructor(
+    message: string,
+    readonly messageId?: string | undefined
+  ) {
     super(message);
     this.name = 'UnhandledMessageError';
   }
+}
+
+/** A message of a turn that failed while the rest of the turn went on. */
+export interface FailedInput {
+  id: string;
+  error: string;
+  /** Retrying won't help: `dead` at once. */
+  permanent?: boolean | undefined;
 }
 
 export interface TurnResult {
@@ -54,6 +68,12 @@ export interface TurnResult {
    * out when the agent dealt with all of it.
    */
   handled?: readonly string[] | undefined;
+  /**
+   * Messages of this turn (the task or mail) that failed on their own. They
+   * are retried, or dead at once when `permanent`; the rest of the turn is
+   * committed as usual.
+   */
+  failed?: readonly FailedInput[] | undefined;
   /**
    * Questions asked in this turn. The turn's task is parked until every one
    * is answered or times out, then it runs again with the replies.
@@ -188,7 +208,9 @@ export class TurnRunner {
     const now = new Date();
     await this.expire(agent, now);
     // A reply that arrived, or a wait that timed out, frees a parked task
-    await new WaitRepository(this.deps.database).settle(agent.address, now);
+    await this.deps.database.transaction(tx =>
+      new WaitRepository(tx).settle(agent.address, now)
+    );
 
     const leases = new MessageLeases(this.deps.database);
     const selection = selectTurnInput(
@@ -265,6 +287,8 @@ export class TurnRunner {
         turn,
         message(error),
         error instanceof UnhandledMessageError
+          ? (error.messageId ?? 'all')
+          : undefined
       );
       await this.after(agent, turn);
       this.emit({
@@ -321,6 +345,15 @@ export class TurnRunner {
       attempts => this.retryAt(attempts)
     );
     await this.reportDead(agent, released);
+    // A task parked for a wait that no longer exists would never run
+    const unparked = await new WaitRepository(this.deps.database).unparkOrphans(
+      agent.address
+    );
+    if (unparked > 0) {
+      Logger.warn(
+        `${agent.label}: requeued ${unparked} orphaned parked task(s)`
+      );
+    }
   }
 
   /**
@@ -390,15 +423,22 @@ export class TurnRunner {
     turn: Turn,
     result: TurnResult
   ): Promise<void> {
-    const mailIds = turn.mail.map(m => m.id);
+    const failedInput = new Map(
+      (result.failed ?? []).map(f => [f.id, f] as const)
+    );
+    const mailIds = turn.mail.map(m => m.id).filter(id => !failedInput.has(id));
     const handled =
       result.handled === undefined
         ? mailIds
         : mailIds.filter(id => result.handled!.includes(id));
     const unhandled = mailIds.filter(id => !handled.includes(id));
+    const task =
+      turn.task !== undefined && !failedInput.has(turn.task.id)
+        ? turn.task
+        : undefined;
     const asked = result.asked ?? [];
-    const park = turn.task !== undefined && asked.length > 0;
-    const done = [...(turn.task && !park ? [turn.task.id] : []), ...handled];
+    const park = task !== undefined && asked.length > 0;
+    const done = [...(task && !park ? [task.id] : []), ...handled];
 
     const released = await this.deps.database.transaction(async tx => {
       const leases = new MessageLeases(tx);
@@ -413,6 +453,17 @@ export class TurnRunner {
         attempts => this.retryAt(attempts)
       );
       const failed: FailedMessage[] = [];
+      for (const input of failedInput.values()) {
+        failed.push(
+          ...(await leases.fail(
+            turn.id,
+            [input.id],
+            input.error,
+            input.permanent === true ? 0 : this.options.maxAttempts,
+            attempts => this.retryAt(attempts)
+          ))
+        );
+      }
       if (result.conversation !== undefined) {
         const conversations = new ConversationRepository(tx);
         for (const entry of result.conversation.entries) {
@@ -459,7 +510,9 @@ export class TurnRunner {
             `question ${question.requestId}. Decide whether to ask again, ask ` +
             'someone else, or carry on without the answer.',
           createdAt: now.toISOString(),
-          threadId: question.requestId,
+          // Its own thread: the reply (thread of the question) must not wait
+          // behind it
+          threadId: timeoutId,
           projectId: turn.task?.projectId,
           metadata: { waitFor: question.requestId },
         },
@@ -481,22 +534,34 @@ export class TurnRunner {
     agent: TurnAgent,
     turn: Turn,
     error: string,
-    permanent = false
+    /** The message that can never be handled, or `all` of them. */
+    permanent?: string | undefined
   ): Promise<void> {
     Logger.error(`${agent.label}: turn failed`, { turnId: turn.id, error });
     const ids = [
       ...(turn.task ? [turn.task.id] : []),
       ...turn.mail.map(m => m.id),
     ];
+    const isPermanent = (id: string) => permanent === 'all' || permanent === id;
     try {
       const failed = await this.deps.database.transaction(async tx => {
-        const result = await new MessageLeases(tx).fail(
-          turn.id,
-          ids,
-          error,
-          permanent ? 0 : this.options.maxAttempts,
-          attempts => this.retryAt(attempts)
-        );
+        const leases = new MessageLeases(tx);
+        const result = [
+          ...(await leases.fail(
+            turn.id,
+            ids.filter(id => !isPermanent(id)),
+            error,
+            this.options.maxAttempts,
+            attempts => this.retryAt(attempts)
+          )),
+          ...(await leases.fail(
+            turn.id,
+            ids.filter(isPermanent),
+            error,
+            0,
+            attempts => this.retryAt(attempts)
+          )),
+        ];
         await this.noticeDead(tx, agent, result);
         return result;
       });
