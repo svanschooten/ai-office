@@ -2,17 +2,19 @@ import { Command } from 'commander';
 import chalk from 'chalk';
 import { DaemonClient } from '../../api/client';
 import { getProjectIdFromCwd } from '../utils';
+import { budgetOf, budgetOptions } from '../budget';
 
 export function registerTeamCommands(program: Command, client: DaemonClient) {
-  program
+  const approve = program
     .command('approve')
     .description('Approve a team proposal or a project plan')
     .argument(
       '[id]',
       'Team ID or Project ID (optional if in project directory)'
     )
-    .action(async id => {
+    .action(async (id, options) => {
       try {
+        const budget = budgetOf(options, 'budget');
         const effectiveId = id || (await getProjectIdFromCwd());
         if (!effectiveId) {
           console.error(
@@ -23,7 +25,7 @@ export function registerTeamCommands(program: Command, client: DaemonClient) {
 
         // 1. If it starts with team-, it's definitely a team
         if (effectiveId.startsWith('team-')) {
-          await client.approveTeam(effectiveId);
+          await client.approveTeam(effectiveId, budget);
           console.log(chalk.green(`Team ${effectiveId} approved.`));
           return;
         }
@@ -33,11 +35,14 @@ export function registerTeamCommands(program: Command, client: DaemonClient) {
           const project = await client.getProject(effectiveId);
           if (project.status === 'proposed') {
             const teamId = project.teamId || `team-${effectiveId}`;
-            await client.approveTeam(teamId);
+            await client.approveTeam(teamId, budget);
             console.log(
               chalk.green(`Team ${teamId} for project ${effectiveId} approved.`)
             );
           } else if (project.status === 'awaiting_plan_approval') {
+            if (budget !== undefined) {
+              await client.setProjectBudget(effectiveId, budget);
+            }
             await client.approveProjectPlan(effectiveId);
             console.log(
               chalk.green(
@@ -57,7 +62,7 @@ export function registerTeamCommands(program: Command, client: DaemonClient) {
           const teamId = effectiveId.startsWith('team-')
             ? effectiveId
             : `team-${effectiveId}`;
-          await client.approveTeam(teamId);
+          await client.approveTeam(teamId, budget);
           console.log(chalk.green(`Team ${teamId} approved.`));
         }
       } catch (error) {
@@ -69,6 +74,8 @@ export function registerTeamCommands(program: Command, client: DaemonClient) {
         process.exit(1);
       }
     });
+
+  budgetOptions(approve, 'budget-');
 
   program
     .command('reject')

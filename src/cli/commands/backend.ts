@@ -74,6 +74,32 @@ export function registerBackendCommands(
     });
 
   backend
+    .command('usage')
+    .description('Show token usage and estimated cost')
+    .option('-p, --project <id>', 'Only this project')
+    .option('--since <date>', 'Only calls since this date or time')
+    .action(async (options: { project?: string; since?: string }) => {
+      try {
+        const { totals, groups } = await client.getUsage(options);
+        if (groups.length === 0) {
+          console.log(chalk.yellow('No model calls recorded.'));
+          return;
+        }
+        console.table(groups);
+        console.log(
+          `Total: ${totals.calls} calls, ${totals.inputTokens} input and ${totals.outputTokens} output tokens, $${totals.cost.toFixed(4)}`
+        );
+      } catch (error) {
+        console.error(
+          chalk.red(
+            `Error: ${error instanceof Error ? error.message : String(error)}`
+          )
+        );
+        process.exit(1);
+      }
+    });
+
+  backend
     .command('add')
     .description('Add a new backend')
     .argument('<id>', 'Backend ID')

@@ -4,6 +4,7 @@ import {
   type ProjectService,
 } from '../../core/services';
 import { WorkspaceRoots, validateRootDirectory } from '../guards';
+import { parseBudget } from '../budget-body';
 
 /** What PATCH /projects/:id may change. Status etc. go through lifecycle endpoints. */
 const PATCHABLE_PROJECT_FIELDS = ['name', 'description', 'rootDirectory'];
@@ -169,6 +170,21 @@ export class ProjectResource {
      */
     router.post('/:id/pause', async (req: Request, res: Response) => {
       res.json(await this.projects.pauseProject(req.params.id as string));
+    });
+
+    /**
+     * @openapi
+     * /projects/{id}/budget:
+     *   put:
+     *     summary: Change what a project may spend
+     */
+    router.put('/:id/budget', async (req: Request, res: Response) => {
+      res.json(
+        await this.projects.setProjectBudget(
+          req.params.id as string,
+          parseBudget(req.body)
+        )
+      );
     });
 
     /**

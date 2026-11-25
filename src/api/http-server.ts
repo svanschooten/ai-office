@@ -1,5 +1,9 @@
 import { InvalidTransition } from '../core/lifecycle';
-import { ValidationError, LimitExceededError } from '../core/errors';
+import {
+  ValidationError,
+  LimitExceededError,
+  NotFoundError,
+} from '../core/errors';
 import express, { Express, NextFunction, Request, Response } from 'express';
 import * as http from 'http';
 import { CEOWorker } from '../agents/ceo/agent';
@@ -11,6 +15,8 @@ import { ProjectResource } from './resources/ProjectResource';
 import { InboxResource } from './resources/InboxResource';
 import { TeamResource } from './resources/TeamResource';
 import { WorkerResource } from './resources/WorkerResource';
+import { UsageResource } from './resources/UsageResource';
+import type { BudgetService } from '../runtime/budget-service';
 import type { DaemonInterface } from './types';
 import { hostGuard, hostHeaderName, isLoopbackAddress } from './guards';
 import type { BackendsStore } from '../config/backends';
@@ -42,6 +48,8 @@ export interface HttpServerDeps {
   events?: EventSink | undefined;
   /** Resumes agents once a backend is fixed. */
   scheduler?: Pick<Scheduler, 'resumeBackend'> | undefined;
+  /** Behind `/api/v1/usage`; without it there is none. */
+  usage?: Pick<BudgetService, 'report'> | undefined;
 }
 
 /**
@@ -146,6 +154,10 @@ export class HttpServer {
     this.app.use('/inbox', inboxResource.getRouter());
     this.app.use('/teams', teamResource.getRouter());
     this.app.use('/workers', workerResource.getRouter());
+    if (this.deps.usage !== undefined) {
+      const usageResource = new UsageResource(this.deps.usage);
+      this.app.use('/api/v1/usage', usageResource.getRouter());
+    }
   }
 
   /**
@@ -174,16 +186,18 @@ export class HttpServer {
         if (!res.headersSent) {
           // body-parser errors (too large, malformed) carry a 4xx status
           const status =
-            err instanceof InvalidTransition ||
-            err instanceof LimitExceededError
-              ? 409
-              : err instanceof ValidationError
-                ? 400
-                : typeof err?.status === 'number' &&
-                    err.status >= 400 &&
-                    err.status < 500
-                  ? err.status
-                  : 500;
+            err instanceof NotFoundError
+              ? 404
+              : err instanceof InvalidTransition ||
+                  err instanceof LimitExceededError
+                ? 409
+                : err instanceof ValidationError
+                  ? 400
+                  : typeof err?.status === 'number' &&
+                      err.status >= 400 &&
+                      err.status < 500
+                    ? err.status
+                    : 500;
           res.status(status).json({
             error: err instanceof Error ? err.message : 'Internal Server Error',
           });
