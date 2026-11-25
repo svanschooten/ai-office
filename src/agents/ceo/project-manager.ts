@@ -230,6 +230,7 @@ ${content}
           return mastraAgent.generate(
             `${systemInstruction}\n\n${prompt}${retry}`,
             {
+              abortSignal: meter.signal,
               onStepFinish: meter.onStepFinish,
               structuredOutput: {
                 schema: ProjectAnalysisSchema,

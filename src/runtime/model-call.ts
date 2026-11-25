@@ -82,6 +82,8 @@ export async function runModelCall<T>(call: ModelCall<T>): Promise<T> {
       problem = call.validate?.(result);
       if (problem === undefined) return result;
     } catch (error) {
+      // An aborted call is not a failure to classify
+      call.signal?.throwIfAborted();
       const failure = classifyModelError(error);
       if (failure === undefined) throw error;
       if (failure.kind === 'invalid_output') {

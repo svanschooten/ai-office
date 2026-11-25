@@ -33,9 +33,10 @@ import {
 } from '../../runtime/turn-runner';
 import type { Scheduler } from '../../runtime/scheduler';
 import type { MessageIntent } from '../../core/message';
-import { mailDigest, retryNote } from '../../runtime/turn-input';
+import { mailDigest, retryNote, urgentNote } from '../../runtime/turn-input';
 import { ModelCallError } from '../../runtime/model-errors';
 import { BudgetExhaustedError } from '../../runtime/budget-service';
+import { TurnInterrupted } from '../../runtime/interrupts';
 import {
   ConversationContext,
   DEFAULT_MAX_SUMMARY_CHARS,
@@ -134,6 +135,7 @@ export class WorkerInstance extends BaseAgent {
   private summarizer: Agent | null = null;
   /** How many tools have run, to tell whether a model call had effects. */
   private toolRuns = 0;
+  private runningTools = new Set<Promise<unknown>>();
   private onTerminated: WorkerDeps['onTerminated'];
   private mayRetire: WorkerDeps['mayRetire'];
 
@@ -248,11 +250,20 @@ export class WorkerInstance extends BaseAgent {
             if (this.terminated) {
               throw new Error(`Worker ${this.config.name} is terminated`);
             }
+            const signal: AbortSignal | undefined =
+              this.turnSignal ?? context?.abortSignal;
+            signal?.throwIfAborted();
             if (!originalExecute) {
               throw new Error(`Tool ${toolId} has no execute function`);
             }
             this.toolRuns++;
-            const result = await originalExecute(args, context);
+            const running = Promise.resolve(
+              originalExecute(args, { ...context, abortSignal: signal })
+            );
+            this.runningTools.add(running);
+            const result = await running.finally(() =>
+              this.runningTools.delete(running)
+            );
             Logger.debug(
               `Worker ${this.config.name} tool ${toolId} completed successfully`
             );
@@ -464,8 +475,14 @@ CRITICAL COMMUNICATION GUIDELINES:
       responded: new Set(),
       marked: false,
     };
+    // Paused after the scheduler chose this turn, before it claimed its
+    // input: the input waits, untouched
+    if ((await this.db.status()) === 'paused') {
+      throw new TurnInterrupted('worker paused');
+    }
     this.currentTurn = state;
     this.turnId = turn.id;
+    this.turnSignal = turn.signal;
     // From waiting for a reply, or from idle
     await this.setState('wake');
     await this.setState('start');
@@ -476,30 +493,16 @@ CRITICAL COMMUNICATION GUIDELINES:
         thread,
         prompt
       );
-      const steps = task === undefined ? 8 : 20;
-      const toolRuns = this.toolRuns;
-      const response = await this.generate(
+      const { response, urgent } = await this.work(
+        turn,
+        state,
         messages,
-        steps,
-        task?.projectId
-      ).catch(async (error: unknown) => {
-        // Too long for the model: once, with less history, if nothing ran
-        if (!isContextTooLong(error) || this.toolRuns !== toolRuns) {
-          throw error;
-        }
-        Logger.warn(
-          `Worker ${this.config.name}: prompt too long, trying a shorter one`,
-          { turnId: turn.id }
-        );
-        this.context!.maybeSummarize(this.config.id, thread);
-        const shorter = await this.context!.build(
-          this.config.id,
-          thread,
-          prompt,
-          { compact: true }
-        );
-        return this.generate(shorter, steps, task?.projectId);
-      });
+        task === undefined ? 8 : 20,
+        () =>
+          this.context!.build(this.config.id, thread, prompt, {
+            compact: true,
+          })
+      );
 
       // A request gets the result as its reply, unless the model replied or
       // the task waits for answers to its own questions
@@ -526,13 +529,96 @@ CRITICAL COMMUNICATION GUIDELINES:
           workerId: this.config.id,
           threadId: thread,
           entries: [
-            { role: 'user', content: prompt },
+            { role: 'user', content: [prompt, ...urgent].join('\n\n') },
             { role: 'assistant', content: response.text },
           ],
         },
       };
     } finally {
+      // A tool still running finishes (or stops) before the turn is over
+      await Promise.allSettled(this.runningTools);
       this.currentTurn = null;
+      this.turnSignal = undefined;
+    }
+  }
+
+  /**
+   * The turn's model calls. Urgent messages that arrive meanwhile are put in
+   * at the next step; ones that arrive during the last step get a call of
+   * their own, so they reach the model before the turn ends. Returns the
+   * last answer and the notes put in.
+   */
+  private async work(
+    turn: Turn,
+    state: TurnState,
+    messages: any[],
+    steps: number,
+    shorter: () => Promise<any[]>
+  ) {
+    const urgent: string[] = [];
+    const take = async (): Promise<string | undefined> => {
+      const arrived = (await turn.urgent?.()) ?? [];
+      if (arrived.length === 0) return undefined;
+      for (const m of arrived) {
+        state.mail.add(m.id);
+        state.handled.add(m.id);
+      }
+      const note = urgentNote(arrived, turn.questions);
+      urgent.push(note);
+      return note;
+    };
+    // The turn's step and token ceilings hold over all of its calls
+    const limits = this.scheduler.budgets?.turnLimits;
+    let stepsLeft = Math.min(steps, limits?.maxSteps ?? steps);
+    let spent = 0;
+    const projectId = turn.task?.projectId;
+    const toolRuns = this.toolRuns;
+    let input = messages;
+    for (let call = 0; ; call++) {
+      const response = await this.generate(
+        input,
+        stepsLeft,
+        projectId,
+        take,
+        spent
+      ).catch(async (error: unknown) => {
+        // Too long for the model: once, with less history, if nothing ran
+        if (
+          call > 0 ||
+          !isContextTooLong(error) ||
+          this.toolRuns !== toolRuns
+        ) {
+          throw error;
+        }
+        Logger.warn(
+          `Worker ${this.config.name}: prompt too long, trying a shorter one`,
+          { turnId: turn.id }
+        );
+        this.context!.maybeSummarize(this.config.id, conversationThread(turn));
+        input = await shorter();
+        return this.generate(input, stepsLeft, projectId, take, spent);
+      });
+      // Stopped (paused, terminated, project paused): not finished, the
+      // turn is put aside and runs again later
+      turn.signal?.throwIfAborted();
+      const done: unknown[] = Array.isArray(response.steps)
+        ? response.steps
+        : [];
+      stepsLeft -= Math.max(1, done.length);
+      spent += tokensOf(done);
+      // At a ceiling: urgent input waits for the next turn
+      if (stepsLeft <= 0 || spent >= (limits?.maxTokens ?? Infinity)) {
+        return { response, urgent };
+      }
+      const note = await take();
+      if (note === undefined) return { response, urgent };
+      input = [
+        ...input,
+        ...(response.text === ''
+          ? []
+          : [{ role: 'assistant', content: response.text }]),
+        { role: 'user', content: note },
+      ];
     }
   }
 
@@ -545,6 +631,8 @@ CRITICAL COMMUNICATION GUIDELINES:
 
   /** Waiting for a reply if a question is open, idle otherwise. */
   private async rest(): Promise<void> {
+    // A paused worker keeps its reason until it is resumed
+    if ((await this.db.status()) === 'paused') return;
     const waits = await this.db.waits();
     await this.setState(waits.length > 0 ? 'wait' : 'finish');
     await this.db.updateState(this.config.id, {
@@ -566,6 +654,25 @@ CRITICAL COMMUNICATION GUIDELINES:
     }
     const state = await this.db.getState(this.config.id);
     if (state?.waitReason === 'capacity') await this.rest();
+  }
+
+  /**
+   * Stop working until resumed: the running turn, if any, is interrupted at
+   * once, and its input waits.
+   */
+  async pause(): Promise<void> {
+    if (this.terminated) return;
+    if ((await this.db.status()) !== 'paused') await this.setState('pause');
+    await this.db.updateState(this.config.id, { waitReason: 'user' });
+    await this.interruptTurn('worker paused', TERMINATE_GRACE_MS);
+  }
+
+  async resume(): Promise<void> {
+    if (this.terminated) return;
+    if ((await this.db.status()) !== 'paused') return;
+    await this.setState('resume');
+    await this.rest();
+    this.wake();
   }
 
   /** Paused while its backend can't be used. */
@@ -673,7 +780,10 @@ CRITICAL COMMUNICATION GUIDELINES:
   private async generate(
     messages: any[],
     steps: number,
-    projectId: string | undefined = this.config.current_project
+    projectId: string | undefined = this.config.current_project,
+    urgent: () => Promise<string | undefined> = async () => undefined,
+    /** Tokens earlier calls of the same turn used, for its ceiling. */
+    spentBefore = 0
   ) {
     const toolRuns = this.toolRuns;
     const budgets = this.scheduler.budgets;
@@ -694,7 +804,14 @@ CRITICAL COMMUNICATION GUIDELINES:
           {
             maxSteps: Math.min(steps, limits?.maxSteps ?? steps),
             onStepFinish: meter.onStepFinish,
-            prepareStep: this.beforeStep,
+            abortSignal: meter.signal,
+            prepareStep: async args => {
+              await this.beforeStep(args);
+              const note = await urgent();
+              if (note === undefined) return undefined;
+              args.messageList.add({ role: 'user', content: note }, 'input');
+              return { messageList: args.messageList };
+            },
             stopWhen: async ({ steps: done }: { steps: unknown[] }) => {
               // The meter may not have heard of the last step yet
               const spent = tokensOf(done);
@@ -703,12 +820,13 @@ CRITICAL COMMUNICATION GUIDELINES:
                 (await budgets?.exhausted(projectId, this.config.id, spent)) ===
                   true;
               const stop =
-                outOfBudget || spent >= (limits?.maxTokens ?? Infinity);
+                outOfBudget ||
+                spentBefore + spent >= (limits?.maxTokens ?? Infinity);
               if (stop) {
                 Logger.warn(
                   `Worker ${this.config.name}: turn stopped at a limit`,
                   {
-                    tokens: spent,
+                    tokens: spentBefore + spent,
                     projectId,
                   }
                 );
@@ -747,9 +865,11 @@ CRITICAL COMMUNICATION GUIDELINES:
    * `terminate` is handled right away.
    */
   async handleIncomingMessage(message: Message): Promise<void> {
-    if (message.subject === 'terminate') {
+    // Control messages are the runtime's: the model never sees them
+    const control = controlOf(message);
+    if (control !== undefined) {
       await this.db.receive(message, 'completed');
-      await this.terminate();
+      await this[control]();
       return;
     }
 
@@ -1107,8 +1227,10 @@ CRITICAL COMMUNICATION GUIDELINES:
    * Terminate the worker
    */
   async terminate(): Promise<void> {
+    if (this.terminated) return;
     this.terminated = true;
-    // Let a running turn finish (bounded); its tools refuse to act from now on
+    // Stop the running turn; its tools refuse to act from now on
+    await this.interruptTurn('worker terminated', TERMINATE_GRACE_MS);
     await this.stopTurns(TERMINATE_GRACE_MS);
     // Nothing will wake it any more: drop its waits and their timeouts
     await this.db.clearWaits();
@@ -1212,6 +1334,23 @@ function conversationThread(turn: Turn): string {
   return projects.size === 1 && project !== undefined
     ? `project:${project}`
     : 'inbox';
+}
+
+/**
+ * What a control message asks for. Only the CEO and the user may control a
+ * worker.
+ */
+function controlOf(
+  message: Message
+): 'pause' | 'resume' | 'terminate' | undefined {
+  if (message.from !== 'ceo' && message.from !== 'user') return undefined;
+  if (message.lane !== 'control' && message.subject !== 'terminate') {
+    return undefined;
+  }
+  const { subject } = message;
+  return subject === 'pause' || subject === 'resume' || subject === 'terminate'
+    ? subject
+    : undefined;
 }
 
 /** The tokens a loop's finished steps used. */

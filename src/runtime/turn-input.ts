@@ -1,4 +1,5 @@
 import type { StoredMessage } from '../core/message';
+import { INTERRUPTED } from './interrupts';
 
 export interface TurnSelectionOptions {
   /** Most mail messages in one turn. */
@@ -147,8 +148,27 @@ export function mailDigest(
   ].join('\n');
 }
 
-/** `lastError` of a message whose turn was stopped part way. */
-export const INTERRUPTED = 'interrupted';
+/** The note that brings urgent messages into a running turn. */
+export function urgentNote(
+  messages: readonly StoredMessage[],
+  questions: Readonly<Record<string, StoredMessage>> = {}
+): string {
+  const entries = messages.map(m => {
+    const question = m.replyTo === undefined ? undefined : questions[m.replyTo];
+    return [
+      `- From ${m.from}: ${m.subject || '(no subject)'} (ID: ${m.id})`,
+      ...(question === undefined
+        ? []
+        : [`  In reply to: ${question.markdown.trim()}`]),
+      m.markdown.trim() || '(empty)',
+    ].join('\n');
+  });
+  return [
+    '## Urgent: new input while you work',
+    ...entries,
+    'Decide whether this changes what you are doing, then carry on.',
+  ].join('\n\n');
+}
 
 /**
  * For a message that is tried again: a turn that failed may have done part

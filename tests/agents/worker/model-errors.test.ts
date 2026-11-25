@@ -1,3 +1,4 @@
+import { eventually } from '../../helpers/eventually';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { WorkerInstance } from '../../../src/agents/worker/instance';
 import { DefaultMessageBus } from '../../../src/core/message-bus';
@@ -85,7 +86,7 @@ describe('workers and a failing backend', () => {
     const limiter = scheduler.backends.for('fake');
     await send('alice', 't1');
 
-    await vi.waitFor(() =>
+    await eventually(() =>
       expect(limiter.readyAt()).toBeGreaterThan(Date.now() + 1000)
     );
     await completed('t1', 6000);
@@ -114,7 +115,7 @@ describe('workers and a failing backend', () => {
     await send('bob', 't2');
 
     for (const id of ['alice', 'bob']) {
-      await vi.waitFor(async () =>
+      await eventually(async () =>
         expect(await office.workers.get(id)).toMatchObject({
           status: 'paused',
           waitReason: 'backend',
@@ -151,7 +152,7 @@ describe('workers and a failing backend', () => {
     expect(scheduler.resumeBackend('fake')).toBe(true);
     await completed('t1');
     await completed('t2');
-    await vi.waitFor(async () =>
+    await eventually(async () =>
       expect(await office.workers.get('alice')).toMatchObject({
         status: 'idle',
         waitReason: null,
@@ -182,13 +183,13 @@ describe('workers and a failing backend', () => {
     });
     const alice = await hire('alice');
     await send('alice', 't1');
-    await vi.waitFor(async () =>
+    await eventually(async () =>
       expect((await message('t1'))?.status).toBe('dead')
     );
     // The normal prompt and one shorter one, no more
     expect(backend.requests).toHaveLength(2);
     expect((await message('t1'))?.lastError).toContain('too long');
-    await vi.waitFor(async () => expect(await alice.getStatus()).toBe('idle'));
+    await eventually(async () => expect(await alice.getStatus()).toBe('idle'));
   });
 
   it('holds every step of a real agent loop to the rate limits', async () => {
