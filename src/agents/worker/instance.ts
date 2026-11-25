@@ -27,7 +27,16 @@ import {
   TurnRunner,
 } from '../../runtime/turn-runner';
 import type { MessageIntent } from '../../core/message';
-import { mailDigest, retryNote } from '../../runtime/turn-input';
+import { mailDigest } from '../../runtime/turn-input';
+import {
+  ConversationContext,
+  DEFAULT_MAX_SUMMARY_CHARS,
+  summaryPrompt,
+} from '../../runtime/conversation-context';
+import type { ConversationEntry } from '../../store/repositories/conversations';
+import { Agent } from '@mastra/core/agent';
+import * as fs from 'fs';
+import * as path from 'path';
 import type { EventSink } from '../../core/events';
 import type { ModelResolver } from '../../runtime/backends/backend-service';
 import type { Embedder } from '../../runtime/embedding-service';
@@ -57,6 +66,16 @@ export interface WorkerDeps {
   web?: WebPolicy | undefined;
   /** How turns lease, batch and retry messages. */
   turns?: Partial<TurnOptions> | undefined;
+  /** How the prompt context is kept small. */
+  context?: ContextSettings | undefined;
+}
+
+/** From the `context` config section. */
+export interface ContextSettings {
+  /** A cheaper model for summaries; the worker's own model otherwise. */
+  summaryBackend?: string | undefined;
+  summaryModel?: string | undefined;
+  maxSummaryChars?: number | undefined;
 }
 
 /** What the running turn has done with its mail. */
@@ -93,7 +112,10 @@ export class WorkerInstance extends BaseAgent {
   private embeddings: Embedder;
   private docs: DocSearch;
   private turnOptions: Partial<TurnOptions> | undefined;
+  private contextSettings: ContextSettings;
+  private context: ConversationContext | null = null;
   private currentTurn: TurnState | null = null;
+  private summarizer: Agent | null = null;
 
   /**
    * Create a new worker instance
@@ -111,6 +133,7 @@ export class WorkerInstance extends BaseAgent {
     super(deps.models, deps.events);
     this.config = config;
     this.turnOptions = deps.turns;
+    this.contextSettings = deps.context ?? {};
     this.position = position;
     this.db = db;
     this.messageBus = deps.messageBus;
@@ -181,6 +204,7 @@ export class WorkerInstance extends BaseAgent {
         notify_worker: () => this.createNotifyWorkerTool(),
         respond: () => this.createRespondTool(),
         mark_handled: () => this.createMarkHandledTool(),
+        write_note: () => this.createWriteNoteTool(),
         submit_plan: () => this.createSubmitPlanTool(),
         ask_user: () => this.createUserQuestionTool(),
       },
@@ -318,6 +342,13 @@ CRITICAL COMMUNICATION GUIDELINES:
       await this.db.updateState(this.config.id, { waitReason: null });
     }
 
+    this.context = new ConversationContext(this.db.conversations, {
+      maxMessages: this.position.limits?.max_context_messages ?? 50,
+      maxSummaryChars:
+        this.contextSettings.maxSummaryChars ?? DEFAULT_MAX_SUMMARY_CHARS,
+      summarize: (previous, entries) => this.summarize(previous, entries),
+    });
+
     // Put back what a previous run was working on, then start taking turns
     await this.startTurns(
       new TurnRunner({
@@ -400,9 +431,13 @@ CRITICAL COMMUNICATION GUIDELINES:
     await this.setState('wake');
     await this.setState('start');
     try {
-      const history = await this.getHistory();
+      const messages = await this.context!.build(
+        this.config.id,
+        threadOf(turn),
+        prompt
+      );
       const response = await this.generate(
-        [...history, prompt],
+        messages,
         task === undefined ? 8 : 20
       );
 
@@ -429,6 +464,7 @@ CRITICAL COMMUNICATION GUIDELINES:
         handled: state.marked ? [...state.handled] : undefined,
         conversation: {
           workerId: this.config.id,
+          threadId: threadOf(turn),
           entries: [
             { role: 'user', content: prompt },
             { role: 'assistant', content: response.text },
@@ -441,8 +477,9 @@ CRITICAL COMMUNICATION GUIDELINES:
   }
 
   /** Waiting for a reply if a question is still open, idle otherwise. */
-  async afterTurn(): Promise<void> {
+  async afterTurn(turn: Turn): Promise<void> {
     if (this.terminated) return;
+    this.context?.maybeSummarize(this.config.id, threadOf(turn));
     const waits = await this.db.waits();
     if (waits.length > 0) {
       await this.setState('wait');
@@ -580,22 +617,29 @@ CRITICAL COMMUNICATION GUIDELINES:
     return this.db.getMessages();
   }
 
-  /**
-   * Get conversation history formatted for Mastra Agent
-   */
-  private async getHistory(): Promise<any[]> {
-    try {
-      const history = await this.db.getConversationHistory();
-      return history.map(m => ({
-        role: m.role,
-        content: m.content,
-      }));
-    } catch (error) {
-      Logger.error(`Worker ${this.config.name} failed to get history`, {
-        error: error instanceof Error ? error.message : String(error),
-      });
-      return [];
-    }
+  /** Fold older conversation into a thread summary, with the summary model. */
+  private async summarize(
+    previous: string | undefined,
+    entries: readonly ConversationEntry[]
+  ): Promise<string> {
+    const backend = this.contextSettings.summaryBackend ?? this.config.backend;
+    const model = this.contextSettings.summaryModel ?? this.config.model;
+    this.summarizer ??= new Agent({
+      id: `${this.config.id}-summarizer`,
+      name: `${this.config.name} (summaries)`,
+      instructions: 'You summarise work conversations concisely.',
+      model: this.models(backend, model).modelConfig,
+    });
+    const summarizer = this.summarizer;
+    const result = await this.callModel(() =>
+      summarizer.generate([summaryPrompt(previous, entries)], { maxSteps: 1 })
+    );
+    return result.text;
+  }
+
+  /** Resolves once no background summary is being made. */
+  async waitForSummaries(): Promise<void> {
+    await this.context?.idle();
   }
 
   /**
@@ -760,6 +804,34 @@ CRITICAL COMMUNICATION GUIDELINES:
           success: true,
           message: 'Response sent successfully',
         };
+      },
+    });
+  }
+
+  /**
+   * Create write_note tool: long-term memory outside the prompt, in
+   * `.ai-office/notes/<worker>.md` (indexed with the project's wiki).
+   */
+  private createWriteNoteTool() {
+    return createTool({
+      id: 'write_note',
+      description:
+        'Save a note to your long-term notes file (.ai-office/notes/<your name>.md in the project). Use it for facts and decisions you will need later; your conversation history is summarised and trimmed over time.',
+      inputSchema: z.object({
+        note: z.string().min(1).describe('The note, in markdown'),
+      }),
+      outputSchema: z.object({
+        path: z.string(),
+      }),
+      execute: async ({ note }) => {
+        const file = notesPath(this.config.root_directory, this.config.name);
+        await fs.promises.mkdir(path.dirname(file), { recursive: true });
+        await fs.promises.appendFile(
+          file,
+          `\n## ${new Date().toISOString()}\n\n${note.trim()}\n`,
+          'utf8'
+        );
+        return { path: path.relative(this.config.root_directory, file) };
       },
     });
   }
@@ -972,8 +1044,20 @@ CRITICAL COMMUNICATION GUIDELINES:
   }
 }
 
-/** How long terminating waits for a running turn to finish. */
-const TERMINATE_GRACE_MS = 30_000;
+/** The conversation thread a turn belongs to: its task's, or the inbox. */
+function threadOf(turn: Turn): string {
+  return turn.task?.threadId ?? 'inbox';
+}
+
+/** Where a worker's notes live: one file per worker, by a safe name. */
+export function notesPath(rootDirectory: string, workerName: string): string {
+  const slug =
+    workerName
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '') || 'worker';
+  return path.join(rootDirectory, '.ai-office', 'notes', `${slug}.md`);
+}
 
 /** The prompt for a task message. */
 function taskPrompt(task: StoredMessage): string {

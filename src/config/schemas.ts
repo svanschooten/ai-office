@@ -96,6 +96,15 @@ export const TurnsConfigSchema = z.object({
   reply_timeout_seconds: z.number().int().positive().optional().default(600),
 });
 
+// Prompt context (see src/runtime/conversation-context.ts)
+export const ContextConfigSchema = z.object({
+  /** A cheaper backend and model for summarising old conversation. */
+  summary_backend: z.string().optional(),
+  summary_model: z.string().optional(),
+  /** A thread summary is cut to this length. */
+  max_summary_chars: z.number().int().positive().optional().default(4000),
+});
+
 // HTTP API server (see src/api/http-server.ts)
 export const ServerConfigSchema = z.object({
   /** Interface to bind. Loopback by default; anything else is unauthenticated exposure. */
@@ -300,6 +309,7 @@ export const GlobalConfigSchema = z.object({
   web: WebConfigSchema.prefault({}),
   server: ServerConfigSchema.prefault({}),
   turns: TurnsConfigSchema.prefault({}),
+  context: ContextConfigSchema.prefault({}),
   /** Folders a project's rootDirectory must be in. Default: the home folder. */
   workspace_roots: z.array(z.string().min(1)).min(1).optional(),
   features: z

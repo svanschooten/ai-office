@@ -49,7 +49,9 @@ describe('asynchronous worker communication', () => {
     vi.spyOn(worker as any, 'generate').mockImplementation((async (
       messages: unknown[]
     ) => {
-      const prompt = String(messages[messages.length - 1]);
+      const last = messages[messages.length - 1] as
+        { content?: unknown } | string;
+      const prompt = String(typeof last === 'string' ? last : last.content);
       const ask = async (to: string, text: string) =>
         (
           await (worker as any)

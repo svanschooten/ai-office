@@ -54,6 +54,11 @@ export class WorkerSpawner {
       execution: this.execution,
       web: globalConfig.web,
       turns: turnOptions(globalConfig.turns),
+      context: {
+        summaryBackend: globalConfig.context?.summary_backend,
+        summaryModel: globalConfig.context?.summary_model,
+        maxSummaryChars: globalConfig.context?.max_summary_chars,
+      },
     };
   }
 

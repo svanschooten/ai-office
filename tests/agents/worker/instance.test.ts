@@ -78,7 +78,9 @@ describe('WorkerInstance', () => {
     vi.spyOn(w as any, 'generate').mockImplementation((async (
       messages: unknown[]
     ) => {
-      const prompt = String(messages[messages.length - 1]);
+      const last = messages[messages.length - 1] as
+        { content?: unknown } | string;
+      const prompt = String(typeof last === 'string' ? last : last.content);
       prompts.push(prompt);
       return impl(prompt);
     }) as any);
@@ -131,6 +133,7 @@ describe('WorkerInstance', () => {
         'read_file',
         'respond',
         'write_file',
+        'write_note',
       ]);
       expect(writerTools).not.toContain('execute_command');
       expect(writerTools).not.toContain('execute_code');
@@ -150,6 +153,7 @@ describe('WorkerInstance', () => {
         'mark_handled',
         'notify_worker',
         'respond',
+        'write_note',
       ]);
     });
 
@@ -267,7 +271,8 @@ describe('WorkerInstance', () => {
       markdown: 'Busy coding',
     });
     expect(await statusOf('dm-1')).toBe('completed');
-    const history = await mockDb.getConversationHistory();
+    // Kept in the task's own thread
+    const history = await office.conversations.list('worker-1', 'dm-1');
     expect(history.map(h => h.role)).toEqual(['user', 'assistant']);
   });
 
