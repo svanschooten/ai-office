@@ -18,6 +18,8 @@ export interface InsertOptions {
   status?: MessageStatus | undefined;
   /** When the recipient already has it. */
   deliveredAt?: string | undefined;
+  /** Not to be picked up before this time; defaults to when it was sent. */
+  availableAt?: string | undefined;
 }
 
 const OPEN = OPEN_STATUSES.map(s => `'${s}'`).join(', ');
@@ -57,7 +59,7 @@ export class MessageRepository {
         message.projectId ?? projectOf(message) ?? null,
         toJson(message.metadata),
         options.status ?? 'pending',
-        message.createdAt,
+        options.availableAt ?? message.createdAt,
         options.deliveredAt ?? null,
         message.createdAt,
         message.createdAt,

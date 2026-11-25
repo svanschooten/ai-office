@@ -59,6 +59,8 @@ export interface WorkerState {
   currentProject?: string | null | undefined;
   awaitingInput: boolean;
   lastQuestion?: string | null | undefined;
+  /** Why a `waiting` worker waits: `reply` (or `capacity`, ticket 031). */
+  waitReason?: string | null | undefined;
   updatedAt: string;
 }
 
