@@ -20,9 +20,6 @@ export function clientOptionsFromEnv(
   };
 }
 
-/**
- * Client for communicating with the AI.Office daemon
- */
 /** A worker as `GET /workers` lists it. */
 export interface WorkerSummary {
   id: string;
@@ -32,6 +29,9 @@ export interface WorkerSummary {
   waitReason?: string | null | undefined;
 }
 
+/**
+ * Client for communicating with the AI.Office daemon
+ */
 export class DaemonClient {
   private readonly host: string;
   private readonly port: number;

@@ -136,7 +136,7 @@ export class BackendService {
     id: BackendId,
     config: BackendConfig
   ): Promise<ModelInfo[]> {
-    const url = config.url || 'http://localhost:11434';
+    const url = nonEmpty(config.url) ? config.url : 'http://localhost:11434';
     try {
       const response = await fetch(`${url}/api/tags`, {
         signal: AbortSignal.timeout(config.timeout || 30000),
@@ -157,7 +157,7 @@ export class BackendService {
           provider: 'ollama',
         };
 
-        if (m.details?.parameter_size) {
+        if (nonEmpty(m.details?.parameter_size)) {
           modelInfo.description = `Size: ${m.details.parameter_size}`;
         }
 
@@ -172,16 +172,16 @@ export class BackendService {
     id: BackendId,
     config: BackendConfig
   ): Promise<ModelInfo[]> {
-    const url = config.url || 'https://api.openai.com/v1';
+    const url = nonEmpty(config.url) ? config.url : 'https://api.openai.com/v1';
     const apiKey = resolveApiKey(config);
 
-    if (config.type === 'openai' && !apiKey) {
+    if (config.type === 'openai' && !nonEmpty(apiKey)) {
       throw new BackendError(id, 'API key is required for OpenAI backend');
     }
 
     try {
       const response = await fetch(`${url}/models`, {
-        headers: apiKey ? { Authorization: `Bearer ${apiKey}` } : {},
+        headers: nonEmpty(apiKey) ? { Authorization: `Bearer ${apiKey}` } : {},
         signal: AbortSignal.timeout(config.timeout || 30000),
       });
 
@@ -214,7 +214,7 @@ export class BackendService {
     const url = 'https://api.anthropic.com/v1/models';
     const apiKey = resolveApiKey(config);
 
-    if (!apiKey) {
+    if (!nonEmpty(apiKey)) {
       throw new BackendError(id, 'API key is required for Anthropic backend');
     }
 
@@ -287,6 +287,11 @@ export class BackendService {
 
     return message;
   }
+}
+
+/** A string that is set and not empty. */
+function nonEmpty(value: string | undefined): value is string {
+  return value !== undefined && value !== '';
 }
 
 function modelConfigFor(config: BackendConfig, modelId: string) {

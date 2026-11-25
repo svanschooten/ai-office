@@ -28,13 +28,17 @@ export class EmbeddingService implements Embedder {
     env.allowRemoteModels = process.env.AI_OFFICE_OFFLINE !== 'true';
 
     // Allow setting local model path
-    if (process.env.AI_OFFICE_MODELS_PATH) {
-      env.localModelPath = process.env.AI_OFFICE_MODELS_PATH;
+    const modelsPath = process.env.AI_OFFICE_MODELS_PATH;
+    if (modelsPath !== undefined && modelsPath !== '') {
+      env.localModelPath = modelsPath;
     }
   }
 
   private async getEmbedder(modelName?: string) {
-    const model = modelName || this.defaultModel;
+    const model =
+      modelName === undefined || modelName === ''
+        ? this.defaultModel
+        : modelName;
 
     if (model === this.defaultModel) {
       if (!this.defaultEmbedder) {
