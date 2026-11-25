@@ -25,7 +25,32 @@ export function registerWorkerCommands(program: Command, client: DaemonClient) {
         process.exit(1);
       }
     });
+
+  for (const [command, description, done] of COMMANDS) {
+    worker
+      .command(`${command} <name>`)
+      .description(description)
+      .action(async (name: string) => {
+        try {
+          const { id } = await client.controlWorker(name, command);
+          console.log(chalk.green(`Worker ${name} (${id}) ${done}.`));
+        } catch (error) {
+          console.error(
+            chalk.red(
+              `Error: ${error instanceof Error ? error.message : String(error)}`
+            )
+          );
+          process.exit(1);
+        }
+      });
+  }
 }
+
+const COMMANDS = [
+  ['pause', 'Stop a worker, now, until it is resumed (name or id)', 'paused'],
+  ['resume', 'Let a paused worker work again (name or id)', 'resumed'],
+  ['terminate', 'Stop a worker for good (name or id)', 'terminated'],
+] as const;
 
 /** One line per worker, e.g. `Ada (coder)  waiting: capacity  worker-…`. */
 function describeWorker(w: WorkerSummary): string {

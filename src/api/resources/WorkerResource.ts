@@ -7,6 +7,17 @@ import { Office } from '../../agents/office';
 export class WorkerResource {
   constructor(private office: Office) {}
 
+  /** An active worker by id, or else by name. */
+  private find(target: string) {
+    const workers = this.office.getActiveWorkers();
+    return (
+      workers.get(target) ??
+      Array.from(workers.values()).find(
+        w => w.getConfig().name.toLowerCase() === target.toLowerCase()
+      )
+    );
+  }
+
   public getRouter(): Router {
     const router = Router();
 
@@ -66,6 +77,26 @@ export class WorkerResource {
       }
       res.json(await worker.getMessageQueue());
     });
+
+    /**
+     * @openapi
+     * /workers/{id}/{command}:
+     *   post:
+     *     summary: Pause, resume or terminate a worker, by id or name
+     *     parameters:
+     *       - { in: path, name: command, schema: { enum: [pause, resume, terminate] } }
+     */
+    for (const command of ['pause', 'resume', 'terminate'] as const) {
+      router.post(`/:id/${command}`, async (req: Request, res: Response) => {
+        const worker = this.find(req.params.id as string);
+        if (!worker) {
+          res.status(404).json({ error: 'Worker not found' });
+          return;
+        }
+        await worker[command]();
+        res.json({ success: true, id: worker.getConfig().id });
+      });
+    }
 
     return router;
   }
