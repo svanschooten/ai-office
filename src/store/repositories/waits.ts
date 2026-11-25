@@ -76,9 +76,7 @@ export class WaitRepository {
             WHERE w.agent = ?`,
       args: [agent],
     });
-    const repliedIds = new Set(
-      replied.rows.map(row => str(row, 'request_id'))
-    );
+    const repliedIds = new Set(replied.rows.map(row => str(row, 'request_id')));
     const settled: SettledWait[] = [];
     for (const wait of await this.list(agent)) {
       const outcome = repliedIds.has(wait.requestId)

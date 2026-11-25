@@ -20,12 +20,14 @@ import { MessageBus, Address, Message } from '../../core/message-bus';
 import type { StoredMessage } from '../../core/message';
 import { BaseAgent, EventScope } from '../base-agent';
 import {
+  AskedQuestion,
   Turn,
   TurnOptions,
   TurnResult,
   TurnRunner,
 } from '../../runtime/turn-runner';
-import { mailDigest, retryNote } from '../../runtime/turn-input';
+import type { MessageIntent } from '../../core/message';
+import { mailDigest } from '../../runtime/turn-input';
 import type { EventSink } from '../../core/events';
 import type { ModelResolver } from '../../runtime/backends/backend-service';
 import type { Embedder } from '../../runtime/embedding-service';
@@ -61,6 +63,8 @@ export interface WorkerDeps {
 interface TurnState {
   id: string;
   taskId?: string | undefined;
+  /** Questions asked in this turn; the turn ends to wait for the replies. */
+  asked: AskedQuestion[];
   mail: Set<string>;
   handled: Set<string>;
   responded: Set<string>;
@@ -80,7 +84,6 @@ export class WorkerInstance extends BaseAgent {
   private db: WorkerStore;
   private messageBus: MessageBus;
   private terminated = false;
-  private pendingRequests: Map<string, (response: string) => void> = new Map();
   private messageHandler = this.handleIncomingMessage.bind(this);
   private teamMembers: Array<{ id: string; name: string; position: string }> =
     [];
@@ -351,15 +354,6 @@ CRITICAL COMMUNICATION GUIDELINES:
     };
   }
 
-  /** A reply an `ask_worker` call is waiting for is handed to that call. */
-  accepts(message: StoredMessage): boolean {
-    return !(
-      message.intent === 'response' &&
-      message.replyTo !== undefined &&
-      this.pendingRequests.has(message.replyTo)
-    );
-  }
-
   /**
    * One turn: the task, if any, and a digest of the mail, in one model call.
    * A failure is thrown, so the turn runner retries the messages.
@@ -376,7 +370,9 @@ CRITICAL COMMUNICATION GUIDELINES:
 
     const prompt = [
       task === undefined ? undefined : taskPrompt(task),
-      turn.mail.length === 0 ? undefined : mailDigest(turn.mail),
+      turn.mail.length === 0
+        ? undefined
+        : mailDigest(turn.mail, turn.questions),
     ]
       .filter((part): part is string => part !== undefined)
       .join('\n\n');
@@ -390,12 +386,15 @@ CRITICAL COMMUNICATION GUIDELINES:
     const state: TurnState = {
       id: turn.id,
       taskId: task?.id,
+      asked: [],
       mail: new Set(turn.mail.map(m => m.id)),
       handled: new Set(),
       responded: new Set(),
       marked: false,
     };
     this.currentTurn = state;
+    // From waiting for a reply, or from idle
+    await this.setState('wake');
     await this.setState('start');
     try {
       const history = await this.getHistory();
@@ -404,26 +403,26 @@ CRITICAL COMMUNICATION GUIDELINES:
         task === undefined ? 8 : 20
       );
 
-      // A request gets the result as its reply, unless the model replied
+      // A request gets the result as its reply, unless the model replied or
+      // the task waits for answers to its own questions
       if (
         task !== undefined &&
         task.intent === 'request' &&
+        state.asked.length === 0 &&
         !state.responded.has(task.id)
       ) {
-        await this.messageBus.publish({
-          id: newId(),
-          from: this.address,
+        await this.post({
           to: task.from,
           intent: 'response',
           subject: `Re: ${task.subject}`,
           markdown: response.text,
           replyTo: task.id,
           projectId: task.projectId,
-          createdAt: new Date().toISOString(),
         });
       }
 
       return {
+        asked: state.asked,
         handled: state.marked ? [...state.handled] : undefined,
         conversation: {
           workerId: this.config.id,
@@ -435,8 +434,82 @@ CRITICAL COMMUNICATION GUIDELINES:
       };
     } finally {
       this.currentTurn = null;
-      await this.setState('finish');
     }
+  }
+
+  /** Waiting for a reply if a question is still open, idle otherwise. */
+  async afterTurn(): Promise<void> {
+    if (this.terminated) return;
+    const waits = await this.db.waits();
+    if (waits.length > 0) {
+      await this.setState('wait');
+      await this.db.updateState(this.config.id, { waitReason: 'reply' });
+    } else {
+      await this.setState('finish');
+      await this.db.updateState(this.config.id, { waitReason: null });
+    }
+  }
+
+  /**
+   * Send a message from this worker. The runtime sets the sender, the
+   * project and the thread, not the model.
+   */
+  private async post(fields: {
+    to: Address;
+    intent: MessageIntent;
+    subject: string;
+    markdown: string;
+    replyTo?: string | undefined;
+    projectId?: string | undefined;
+    id?: string | undefined;
+    metadata?: Record<string, unknown> | undefined;
+  }): Promise<string> {
+    const id = fields.id ?? newId();
+    const projectId = fields.projectId ?? this.config.current_project;
+    await this.messageBus.publish({
+      id,
+      from: this.address,
+      to: fields.to,
+      intent: fields.intent,
+      subject: fields.subject,
+      markdown: fields.markdown,
+      replyTo: fields.replyTo,
+      threadId: fields.replyTo === undefined ? id : undefined,
+      projectId,
+      metadata: {
+        ...fields.metadata,
+        ...(projectId === undefined ? {} : { projectId }),
+        workerName: this.config.name,
+      },
+      createdAt: new Date().toISOString(),
+    });
+    return id;
+  }
+
+  /**
+   * Where a question goes: one worker. A position or role that several
+   * workers hold picks the least busy one.
+   */
+  private async pickRecipient(target: string): Promise<Address> {
+    if (target === 'ceo' || target === 'user') return target;
+    const address = (
+      target.includes(':') ? target : `worker:${target}`
+    ) as Address;
+    const candidates = (
+      await this.messageBus.resolve?.(address, this.address)
+    )?.filter(a => a !== this.address);
+    if (candidates === undefined || candidates.length === 0) return address;
+    if (candidates.length === 1) return candidates[0]!;
+    let best = candidates[0]!;
+    let least = Infinity;
+    for (const candidate of candidates) {
+      const load = await this.db.openCount(candidate);
+      if (load < least) {
+        best = candidate;
+        least = load;
+      }
+    }
+    return best;
   }
 
   /** One model call, retried on errors that look transient. */
@@ -485,25 +558,14 @@ CRITICAL COMMUNICATION GUIDELINES:
 
   /**
    * A message from the bus. It is stored in this worker's queue and a turn
-   * picks it up; only a reply an `ask_worker` call is waiting for, and
-   * `terminate`, are handled right away.
+   * picks it up; a reply wakes the worker if it was waiting for it. Only
+   * `terminate` is handled right away.
    */
   async handleIncomingMessage(message: Message): Promise<void> {
     if (message.subject === 'terminate') {
       await this.db.receive(message, 'completed');
       await this.terminate();
       return;
-    }
-
-    if (message.intent === 'response' && message.replyTo !== undefined) {
-      const waiting = this.pendingRequests.get(message.replyTo);
-      if (waiting !== undefined) {
-        // Completed before the call lets go of it, so no turn takes it
-        await this.db.receive(message, 'completed');
-        this.pendingRequests.delete(message.replyTo);
-        waiting(message.markdown);
-        return;
-      }
     }
 
     await this.db.receive(message);
@@ -558,89 +620,50 @@ CRITICAL COMMUNICATION GUIDELINES:
   }
 
   /**
-   * Create ask_worker tool
+   * Create ask_worker tool: send the question and end the turn. The reply
+   * comes in a later turn, together with the task the question was for.
    */
   private createAskWorkerTool() {
     return createTool({
       id: 'ask_worker',
       description:
-        'Ask another worker a technical question and WAIT for a response. Use this ONLY when you are blocked and cannot proceed without the answer.',
+        'Ask another worker (by ID, name or position) or the CEO a question. This does NOT wait: the question is sent and your turn should end. The reply arrives in a later turn, together with the task you asked it for. Use it only when you cannot go on without the answer.',
       inputSchema: z.object({
-        workerId: z.string().describe('ID of the worker to ask'),
-        message: z.string().describe('Message or question for the worker'),
+        workerId: z
+          .string()
+          .describe('ID, name or position of the worker to ask, or "ceo"'),
+        message: z.string().describe('The question'),
       }),
       outputSchema: z.object({
         response: z.string(),
       }),
       execute: async ({ workerId, message: text }) => {
-        // Validate workerId/position if we have team information
-        if (this.teamMembers.length > 0) {
-          const isValid = this.teamMembers.some(
-            m => m.id === workerId || m.position === workerId
+        if (this.teamMembers.length > 0 && workerId !== 'ceo') {
+          const bare = workerId.replace(/^worker:/, '');
+          const known = this.teamMembers.some(
+            m => m.id === bare || m.position === bare || m.name === bare
           );
-          if (!isValid) {
+          if (!known) {
             return {
               response: `Error: Worker or position '${workerId}' not found in your team. Your team members are: ${this.teamMembers.map(m => `${m.name} (${m.position})`).join(', ')}.`,
             };
           }
         }
 
-        const requestId = newId();
-
-        Logger.info(`Worker ${this.config.name} is asking ${workerId}`, {
-          requestId,
-          text,
-        });
-
-        // Subscribe to response using pendingRequests map
-        let timeout: NodeJS.Timeout;
-        const responsePromise = new Promise<string>((resolve, reject) => {
-          timeout = setTimeout(() => {
-            this.pendingRequests.delete(requestId);
-            const error = new Error(
-              `Timeout waiting for response from ${workerId}`
-            );
-            Logger.warn(`Worker ${this.config.name}: ${error.message}`);
-            reject(error);
-          }, 60000); // 60s timeout
-
-          this.pendingRequests.set(requestId, response => {
-            if (timeout) {
-              clearTimeout(timeout);
-            }
-            resolve(response);
-          });
-        });
-
-        // Attach a catch to the promise immediately to avoid unhandled rejection crash
-        // if the execute function is abandoned by Mastra
-        responsePromise.catch(() => {});
-
-        const toAddress =
-          workerId === 'ceo'
-            ? 'ceo'
-            : workerId.startsWith('worker:')
-              ? (workerId as Address)
-              : (`worker:${workerId}` as Address);
-
-        await this.messageBus.publish({
-          id: requestId,
-          from: `worker:${this.config.id}` as Address,
-          to: toAddress,
+        const to = await this.pickRecipient(workerId);
+        const requestId = await this.post({
+          to,
           intent: 'request',
-          subject: 'Direct Message',
+          // Not 'Question': that is a question for the user (ask_user)
+          subject: `Question from ${this.config.name}`,
           markdown: text,
-          createdAt: new Date().toISOString(),
         });
+        this.currentTurn?.asked.push({ requestId, peer: to });
+        Logger.info(`Worker ${this.config.name} asked ${to}`, { requestId });
 
-        try {
-          const response = await responsePromise;
-          return { response };
-        } catch (error) {
-          return {
-            response: `Error: ${error instanceof Error ? error.message : String(error)}. You might want to try again later or contact another peer.`,
-          };
-        }
+        return {
+          response: `Question sent to ${to} as message ${requestId}. End your turn now with a short note of where you are; the reply will come in a later turn.`,
+        };
       },
     });
   }
@@ -668,14 +691,11 @@ CRITICAL COMMUNICATION GUIDELINES:
               ? (workerId as Address)
               : (`worker:${workerId}` as Address);
 
-        await this.messageBus.publish({
-          id: newId(),
-          from: `worker:${this.config.id}` as Address,
+        await this.post({
           to: toAddress,
           intent: 'inform',
-          subject: 'Direct Message',
+          subject: 'Note',
           markdown: text,
-          createdAt: new Date().toISOString(),
         });
 
         return { success: true };
@@ -712,15 +732,13 @@ CRITICAL COMMUNICATION GUIDELINES:
         Logger.info(`Worker ${this.config.name} is responding to ${messageId}`);
 
         const turn = this.currentTurn;
-        await this.messageBus.publish({
-          id: newId(),
-          from: `worker:${this.config.id}` as Address,
+        await this.post({
           to: originalMessage.from,
           intent: 'response',
           subject: `Re: ${originalMessage.subject}`,
           markdown: response,
           replyTo: messageId,
-          createdAt: new Date().toISOString(),
+          projectId: originalMessage.projectId,
         });
 
         if (
@@ -796,18 +814,11 @@ CRITICAL COMMUNICATION GUIDELINES:
           planSummary,
         });
 
-        await this.messageBus.publish({
-          id: newId(),
-          from: `worker:${this.config.id}` as Address,
+        await this.post({
           to: 'ceo',
           intent: 'request',
           subject: 'Submit Plan',
           markdown: `I have completed the project plan. Summary: ${planSummary}. Please review it for approval.`,
-          metadata: {
-            projectId: this.config.current_project,
-            workerName: this.config.name,
-          },
-          createdAt: new Date().toISOString(),
         });
 
         return {
@@ -851,18 +862,11 @@ CRITICAL COMMUNICATION GUIDELINES:
 
         this.askedQuestions.add(normalizedQuestion);
 
-        await this.messageBus.publish({
-          id: newId(),
-          from: `worker:${this.config.id}` as Address,
+        await this.post({
           to: 'ceo',
           intent: 'request',
           subject: 'Question',
           markdown: question,
-          metadata: {
-            projectId: this.config.current_project,
-            workerName: this.config.name,
-          },
-          createdAt: new Date().toISOString(),
         });
 
         return {
@@ -879,8 +883,7 @@ CRITICAL COMMUNICATION GUIDELINES:
    */
   async terminate(): Promise<void> {
     this.terminated = true;
-    // Let a running turn finish (bounded); its tools refuse to act from now on
-    await this.stopTurns(TERMINATE_GRACE_MS);
+    void this.stopTurns();
     await this.setState('terminate');
     this.record({
       type: 'worker.terminated',
@@ -915,14 +918,11 @@ CRITICAL COMMUNICATION GUIDELINES:
     /**
      * Notify about termination
      */
-    await this.messageBus.publish({
-      id: newId(),
-      from: `worker:${this.config.id}` as Address,
+    await this.post({
       to: 'ceo',
       intent: 'notification',
       subject: 'Worker Terminated',
       markdown: `Worker ${this.config.name} (${this.config.id}) has terminated.`,
-      createdAt: new Date().toISOString(),
     });
 
     Logger.info(`Worker terminated`, { workerId: this.config.id });

@@ -41,6 +41,12 @@ export interface MessageBus {
    * for it. A bus that keeps no messages has none to hand over.
    */
   deliverPending?(address: Address): Promise<void>;
+
+  /**
+   * The concrete recipients an address stands for now. A bus that can't
+   * resolve addresses leaves it out.
+   */
+  resolve?(to: Address, from?: Address): Promise<Address[]>;
 }
 
 /**
