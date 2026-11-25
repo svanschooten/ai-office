@@ -17,11 +17,11 @@ The prompt size is bounded and cache-friendly, and important long-term facts are
 
 ## Tasks
 
-- [ ] History is kept per **thread or task**, not one transcript per worker.
-- [ ] Context builder: system prompt + tools (stable prefix) → rolling summary → last N turns of this thread → new input. N comes from `limits.max_context_messages`.
-- [ ] Summarise in the background when a thread exceeds its budget. Use a cheaper model when one is configured.
-- [ ] Turn on prompt caching where the backend supports it (Anthropic cache control, OpenAI automatic caching), and record cached tokens in [032](032-usage-tracking-and-budgets.md).
-- [ ] Long-term memory: workers can write notes to `.ai-office/notes/<worker>.md`, which is indexed by [046](046-project-wiki-indexing.md), instead of keeping everything in the prompt.
+- [x] History is kept per **thread or task**, not one transcript per worker.
+- [x] Context builder: system prompt + tools (stable prefix) → rolling summary → last N turns of this thread → new input. N comes from `limits.max_context_messages`.
+- [x] Summarise in the background when a thread exceeds its budget. Use a cheaper model when one is configured.
+- [x] Turn on prompt caching where the backend supports it (Anthropic cache control, OpenAI automatic caching), and record cached tokens in [032](032-usage-tracking-and-budgets.md).
+- [x] Long-term memory: workers can write notes to `.ai-office/notes/<worker>.md`, which is indexed by [046](046-project-wiki-indexing.md), instead of keeping everything in the prompt.
 
 ## Acceptance criteria
 
