@@ -58,6 +58,7 @@ export class WorkerSpawner {
         summaryBackend: globalConfig.context?.summary_backend,
         summaryModel: globalConfig.context?.summary_model,
         maxSummaryChars: globalConfig.context?.max_summary_chars,
+        maxEntryChars: globalConfig.context?.max_entry_chars,
       },
     };
   }
