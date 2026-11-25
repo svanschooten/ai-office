@@ -222,6 +222,7 @@ export function toStored(row: Row): StoredMessage {
     metadata: json<Record<string, unknown>>(row, 'metadata'),
     status: str(row, 'status') as MessageStatus,
     attempts: Number(row['attempts']),
+    deferrals: Number(row['deferrals'] ?? 0),
     availableAt: str(row, 'available_at'),
     leaseUntil: optStr(row, 'lease_until'),
     leaseId: optStr(row, 'lease_id'),

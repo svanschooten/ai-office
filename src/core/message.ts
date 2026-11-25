@@ -85,6 +85,8 @@ export interface StoredMessage extends Message {
   status: MessageStatus;
   /** Failed delivery or processing attempts so far. */
   attempts: number;
+  /** How often a turn left this mail for later (not a failure). */
+  deferrals: number;
   /** Not to be picked up before this time. */
   availableAt: string;
   /** Until when a turn holds this message. */
