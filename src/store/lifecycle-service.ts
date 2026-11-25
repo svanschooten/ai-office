@@ -58,7 +58,9 @@ export class LifecycleService {
   async project(
     project: Project,
     event: ProjectEvent,
-    actor: string
+    actor: string,
+    /** Why the office pauses it. */
+    pauseReason?: Project['pauseReason']
   ): Promise<ProjectState> {
     const from = project.status;
     const to = nextProjectState(from, event, project.pausedFrom);
@@ -66,6 +68,7 @@ export class LifecycleService {
       ...project,
       status: to,
       pausedFrom: to === 'paused' ? from : undefined,
+      pauseReason: to === 'paused' ? pauseReason : undefined,
       updatedAt: new Date().toISOString(),
     };
     await this.commit(async tx => {
