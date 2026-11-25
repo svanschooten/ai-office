@@ -651,6 +651,11 @@ turns:
   backoff_max_ms: 300000
   reply_timeout_seconds: 600  # a worker waiting on ask_worker is woken after this
 
+# Scheduling: which agent runs a turn next. Per-backend limits
+# (max_concurrent, rpm, tpm) go in backends.yaml
+scheduler:
+  max_parallel_turns: 8
+
 # Prompt context: per-thread history, the last limits.max_context_messages
 # messages plus a rolling summary of the rest
 context:

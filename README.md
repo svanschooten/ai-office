@@ -84,8 +84,10 @@ AI.Office stores its configuration in the `config/` directory (or `~/.ai-office/
 This file controls the general behavior of the office:
 - `names_file`: Path to the file containing worker names.
 - `default_backend`: The backend used by default if not specified in a position.
-- `max_concurrent_teams`: Limit on how many projects can run at once.
-- `features`: Toggle requirements like `require_team_approval` or `require_plan_approval`.
+- `max_concurrent_teams`: How many projects can have a team at work at once. Further approved projects queue until one finishes or is paused.
+- `max_workers_per_team`, `max_total_workers`: Hiring limits. Approving a team that would pass one is refused (HTTP 409). Workers of ended projects don't count.
+- `scheduler`: One scheduler gives agents their turns, fairly across projects and by priority within a project. `max_parallel_turns` caps turns running at once; per-backend limits go in `backends.yaml`. An agent with work but no free slot is `waiting` for `capacity` (`ai-office worker list`, `ai-office status`).
+- `features`: Toggle requirements like `require_team_approval` or `require_plan_approval`. With `auto_terminate_idle_workers`, a worker idle for `idle_timeout_minutes` is terminated (not while its project waits for you or for a team slot).
 - `execution`: The sandbox for `execute_code` and `execute_command` (`runner: auto | docker | podman | bwrap | disabled`, `network: none | egress`, image and resource limits). Without Docker or Podman these tools are disabled; `ai-office doctor` shows the status.
 - `server`: `host` (default `127.0.0.1`: loopback only; any other address logs a warning because the API has no authentication yet) and `allowed_hosts` (extra Host header names; the bound address is always accepted, others get HTTP 421). When the daemon binds something other than `127.0.0.1`, point the CLI at it with `AI_OFFICE_HOST` (and `AI_OFFICE_PORT`).
 - `workspace_roots`: Folders a project's `rootDirectory` must be inside. Default: your home folder, never `~/.ai-office`. If set, it must list at least one folder. `PATCH /projects/:id` only accepts `name`, `description` and `rootDirectory`, and checks `rootDirectory` the same way.
@@ -98,6 +100,8 @@ Defines the LLM providers available to the office. You can configure multiple ba
 - **Ollama**: Requires `url`.
 - **OpenAI/Anthropic**: Requires `api_key_env` (name of an environment variable holding the key, recommended) or a literal `api_key`.
 - **OpenAI-Compatible**: Requires `url` and a key as above.
+
+Optional `limits` per backend: `max_concurrent` (calls at once, e.g. your `OLLAMA_NUM_PARALLEL`), `rpm` and `tpm` (requests and tokens per minute). `Retry-After` and rate-limit response headers hold further calls back.
 
 The API never returns keys: backends show `has_api_key` and `api_key_source` instead. `backends.yaml` is written with `0600` permissions, and `ai-office doctor` warns about literal keys, including unused ones left behind after switching to `api_key_env`. Logs redact secret-named fields and shorten long values.
 

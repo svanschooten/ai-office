@@ -17,17 +17,17 @@ One scheduler decides which agent runs a turn next, within configured capacity, 
 
 ## Tasks
 
-- [ ] `Scheduler`, woken by `message.sent`, `turn.finished`, `budget.*` and timer events, not by polling. It picks **runnable** agents: they have claimable input, aren't running, aren't paused, their project is active and they have budget left.
-- [ ] Fairness: round-robin across projects, then by priority within a project.
-- [ ] `BackendLimiter` per backend:
+- [x] `Scheduler`, woken by `message.sent`, `turn.finished`, `budget.*` and timer events, not by polling. It picks **runnable** agents: they have claimable input, aren't running, aren't paused, their project is active and they have budget left.
+- [x] Fairness: round-robin across projects, then by priority within a project.
+- [x] `BackendLimiter` per backend:
   - a semaphore for `max_concurrent` (e.g. matching `OLLAMA_NUM_PARALLEL`)
   - token buckets for `rpm` and `tpm`
   - updates from rate-limit response headers (`Retry-After`, `x-ratelimit-*`)
-- [ ] An agent waiting for a slot is in the `waiting` state with the reason `capacity`. This is visible in the CLI and the API (and later as the coffee-machine queue in the game).
-- [ ] Hiring checks `max_total_workers` and `max_workers_per_team`. Project activation checks `max_concurrent_teams`; excess projects queue.
-- [ ] `features.auto_terminate_idle_workers` and `idle_timeout_minutes` are enforced by the scheduler.
-- [ ] Remove the CEO progress monitor. Stalls are detected by [041](041-task-board-and-completion.md).
-- [ ] Config: `scheduler.max_parallel_turns` (global cap) and per-backend limits from [024](024-backend-service.md).
+- [x] An agent waiting for a slot is in the `waiting` state with the reason `capacity`. This is visible in the CLI and the API (and later as the coffee-machine queue in the game).
+- [x] Hiring checks `max_total_workers` and `max_workers_per_team`. Project activation checks `max_concurrent_teams`; excess projects queue.
+- [x] `features.auto_terminate_idle_workers` and `idle_timeout_minutes` are enforced by the scheduler.
+- [x] Remove the CEO progress monitor. Stalls are detected by [041](041-task-board-and-completion.md).
+- [x] Config: `scheduler.max_parallel_turns` (global cap) and per-backend limits from [024](024-backend-service.md).
 
 ## Acceptance criteria
 
