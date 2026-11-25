@@ -23,8 +23,9 @@ export function createSearchWikiTool(
         .default(5)
         .describe('Maximum number of results to return'),
     }),
-    execute: async ({ query, limit }) => {
+    execute: async ({ query, limit }, context) => {
       const vector = await embeddings.embed(query);
+      context?.abortSignal?.throwIfAborted();
       const results = await docs.search(projectRoot, vector, limit);
 
       return results.map(r => ({

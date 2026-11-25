@@ -117,3 +117,16 @@ describe('webTools', () => {
     });
   });
 });
+
+describe('interrupting web tools', () => {
+  it.each([
+    ['web_browse', createWebBrowseTool, { url: 'https://example.com' }],
+    ['web_search', createWebSearchTool, { query: 'x' }],
+  ])('%s stops when aborted', async (_id, create, input) => {
+    const abort = new AbortController();
+    abort.abort(new Error('stop'));
+    await expect(
+      (create() as any).execute(input, { abortSignal: abort.signal })
+    ).rejects.toThrow(/abort|stop/i);
+  });
+});

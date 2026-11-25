@@ -29,6 +29,8 @@ export interface RunRequest {
   /** Written to the program's standard input. */
   stdin?: string;
   timeoutMs: number;
+  /** Aborting it kills the program. */
+  signal?: AbortSignal;
   network?: ExecutionNetwork;
   /** Container image (container runners only). */
   image?: string;

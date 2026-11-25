@@ -122,6 +122,7 @@ export class BwrapRunner implements ExecutionRunner {
       env: hostToolEnv(),
       stdin: request.stdin,
       timeoutMs: request.timeoutMs,
+      signal: request.signal,
       maxOutputBytes: this.config.max_output_bytes,
     });
   }

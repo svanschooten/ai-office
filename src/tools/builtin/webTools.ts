@@ -7,6 +7,7 @@ import {
   guardedFetch,
   readTextLimited,
 } from '../web-guard';
+import { setTimeout as sleep } from 'node:timers/promises';
 
 /**
  * Clean HTML content to plain text
@@ -40,11 +41,17 @@ async function fetchWithTimeout(
   const timeout = policy.timeout_ms;
   const controller = new AbortController();
   const id = setTimeout(() => controller.abort(), timeout);
+  // The caller's signal: the turn was interrupted
+  const interrupt: AbortSignal | undefined = options.signal;
+  const signal =
+    interrupt === undefined
+      ? controller.signal
+      : AbortSignal.any([controller.signal, interrupt]);
 
   try {
     const response = await guardedFetch(
       url,
-      { ...options, signal: controller.signal },
+      { ...options, signal },
       policy,
       deps
     );
@@ -52,6 +59,7 @@ async function fetchWithTimeout(
     return response;
   } catch (error: any) {
     clearTimeout(id);
+    interrupt?.throwIfAborted();
     if (error.name === 'AbortError') {
       const timeoutError = new Error(
         `Request to ${url} timed out after ${timeout}ms`
@@ -96,6 +104,7 @@ async function fetchWithRetry(
       return response;
     } catch (error: any) {
       lastError = error;
+      options.signal?.throwIfAborted();
       // A policy violation won't go away by retrying
       if (error?.name === 'WebGuardError') throw error;
       if (i < retries - 1) {
@@ -104,7 +113,7 @@ async function fetchWithRetry(
           error.message === 'Rate limited' || error.status === 429;
         const baseDelay = isRateLimit ? backoff * 3 : backoff;
         const delay = baseDelay * Math.pow(2, i) + Math.random() * 2000;
-        await new Promise(resolve => setTimeout(resolve, delay));
+        await sleep(delay, undefined, { signal: options.signal });
       }
     }
   }
@@ -170,14 +179,16 @@ export function createWebSearchTool(
     inputSchema: z.object({
       query: z.string().describe('The search query'),
     }),
-    execute: async ({ query }) => {
+    execute: async ({ query }, context) => {
+      const signal = context?.abortSignal;
       // Add a small random initial delay to de-synchronize multiple workers
       // and then acquire the global lock
-      await new Promise(resolve => setTimeout(resolve, Math.random() * 2000));
+      await sleep(Math.random() * 2000, undefined, { signal });
 
       await acquireLock(`search:${query.substring(0, 20)}`);
 
       try {
+        signal?.throwIfAborted();
         // Try HTML interface first, then Lite, then Bing, then Google as fallback
         const endpoints = [
           `https://duckduckgo.com/html/?q=${encodeURIComponent(query)}`,
@@ -192,6 +203,7 @@ export function createWebSearchTool(
             const response = await fetchWithRetry(
               url,
               {
+                signal,
                 headers: {
                   'User-Agent': getRandomUserAgent(),
                   Accept:
@@ -323,6 +335,7 @@ export function createWebSearchTool(
               return results;
             }
           } catch (error: any) {
+            signal?.throwIfAborted();
             lastError = error;
             if (error && typeof error === 'object') {
               error.url = url;
@@ -352,12 +365,15 @@ export function createWebBrowseTool(
     inputSchema: z.object({
       url: z.string().url().describe('The URL to browse'),
     }),
-    execute: async ({ url }) => {
+    execute: async ({ url }, context) => {
+      const signal = context?.abortSignal;
       await acquireLock(`browse:${url.substring(0, 30)}`);
       try {
+        signal?.throwIfAborted();
         const response = await fetchWithRetry(
           url,
           {
+            signal,
             headers: {
               'User-Agent': getRandomUserAgent(),
               Accept:
