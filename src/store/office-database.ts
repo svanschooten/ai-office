@@ -12,6 +12,7 @@ import { InboxRepository } from './repositories/inbox';
 import { MessageRepository } from './repositories/messages';
 import { DocRepository } from './repositories/docs';
 import { EventRepository } from './repositories/events';
+import { UsageRepository } from './repositories/usage';
 import {
   hasLegacyData,
   importLegacyData,
@@ -39,6 +40,7 @@ export class OfficeDatabase {
   readonly messages: MessageRepository;
   readonly docs: DocRepository;
   readonly events: EventRepository;
+  readonly usage: UsageRepository;
   private migrated: Promise<void> | null = null;
 
   /**
@@ -58,6 +60,7 @@ export class OfficeDatabase {
     this.messages = new MessageRepository(this.db);
     this.docs = new DocRepository(this.db);
     this.events = new EventRepository(this.db);
+    this.usage = new UsageRepository(this.db);
   }
 
   /**

@@ -13,8 +13,9 @@ export class ProjectRepository {
     const updatedAt = project.updatedAt ?? createdAt;
     await this.db.execute({
       sql: `INSERT INTO projects (id, name, description, status, root_directory,
-              team_id, details, questions, answers, analysis, paused_from, created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+              team_id, details, questions, answers, analysis, paused_from, budget,
+              pause_reason, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(id) DO UPDATE SET
               name = excluded.name,
               description = excluded.description,
@@ -26,6 +27,8 @@ export class ProjectRepository {
               answers = excluded.answers,
               analysis = COALESCE(excluded.analysis, projects.analysis),
               paused_from = excluded.paused_from,
+              budget = excluded.budget,
+              pause_reason = excluded.pause_reason,
               updated_at = excluded.updated_at`,
       args: [
         project.id,
@@ -39,6 +42,8 @@ export class ProjectRepository {
         toJson(project.answers),
         toJson(analysis),
         project.pausedFrom ?? null,
+        toJson(project.budget),
+        project.pauseReason ?? null,
         createdAt,
         updatedAt,
       ],
@@ -107,6 +112,8 @@ function toProject(row: Row): Project {
     questions: json<string[]>(row, 'questions'),
     answers: json<Record<string, string>>(row, 'answers'),
     pausedFrom: optStr(row, 'paused_from') as Project['pausedFrom'],
+    budget: json<Project['budget']>(row, 'budget'),
+    pauseReason: optStr(row, 'pause_reason') as Project['pauseReason'],
     createdAt: str(row, 'created_at'),
     updatedAt: str(row, 'updated_at'),
   };

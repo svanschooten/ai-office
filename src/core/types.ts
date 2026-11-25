@@ -115,8 +115,24 @@ export interface Project {
   teamId?: TeamId | undefined;
   /** The state a paused project returns to on resume. */
   pausedFrom?: ProjectStatus | undefined;
+  /** Why the office paused it itself. */
+  pauseReason?: 'budget' | undefined;
+  /** Its own spending limits; the configured default otherwise. */
+  budget?: ProjectBudget | undefined;
   createdAt: string;
   updatedAt: string;
+}
+
+/** What a project may spend. */
+export interface ProjectBudget {
+  /** Input and output tokens, over the whole project. */
+  tokens?: number | undefined;
+  /** Estimated cost in US dollars; needs `pricing` on the backends. */
+  cost?: number | undefined;
+  /** Tokens per worker, instead of its position's limit. */
+  workerTokens?: number | undefined;
+  /** Set once the user was warned that it runs low. */
+  warned?: boolean | undefined;
 }
 
 /**

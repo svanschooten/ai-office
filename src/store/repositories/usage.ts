@@ -1,0 +1,139 @@
+import type { Executor } from '../database';
+import { now, optStr, str } from './rows';
+
+/** One model call. */
+export interface UsageRecord {
+  backend: string;
+  model: string;
+  workerId?: string | undefined;
+  projectId?: string | undefined;
+  turnId?: string | undefined;
+  /** Requests the call made: the steps of an agent loop. */
+  steps: number;
+  inputTokens: number;
+  outputTokens: number;
+  cachedTokens: number;
+  durationMs: number;
+  /** Estimated cost in US dollars; unset without pricing. */
+  cost?: number | undefined;
+  ok: boolean;
+}
+
+export interface UsageTotals {
+  calls: number;
+  inputTokens: number;
+  outputTokens: number;
+  cachedTokens: number;
+  cost: number;
+}
+
+/** Totals of one backend, model and project. */
+export interface UsageGroup extends UsageTotals {
+  backend: string;
+  model: string;
+  projectId?: string | undefined;
+}
+
+export interface UsageFilter {
+  projectId?: string | undefined;
+  workerId?: string | undefined;
+  /** Calls at or after this time (ISO). */
+  since?: string | undefined;
+}
+
+const TOTALS = `COUNT(*) AS calls,
+  COALESCE(SUM(input_tokens), 0) AS input_tokens,
+  COALESCE(SUM(output_tokens), 0) AS output_tokens,
+  COALESCE(SUM(cached_tokens), 0) AS cached_tokens,
+  COALESCE(SUM(cost), 0) AS cost`;
+
+export class UsageRepository {
+  constructor(private readonly db: Executor) {}
+
+  async insert(record: UsageRecord, ts: string = now()): Promise<void> {
+    await this.db.execute({
+      sql: `INSERT INTO usage (ts, backend, model, worker_id, project_id,
+              turn_id, steps, input_tokens, output_tokens, cached_tokens,
+              duration_ms, cost, ok)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      args: [
+        ts,
+        record.backend,
+        record.model,
+        record.workerId ?? null,
+        record.projectId ?? null,
+        record.turnId ?? null,
+        record.steps,
+        record.inputTokens,
+        record.outputTokens,
+        record.cachedTokens,
+        Math.round(record.durationMs),
+        record.cost ?? null,
+        record.ok ? 1 : 0,
+      ],
+    });
+  }
+
+  async totals(filter: UsageFilter = {}): Promise<UsageTotals> {
+    const { where, args } = clause(filter);
+    const result = await this.db.execute({
+      sql: `SELECT ${TOTALS} FROM usage ${where}`,
+      args,
+    });
+    return toTotals(result.rows[0]!);
+  }
+
+  /** The workers that used something in a project. */
+  async workersOf(projectId: string): Promise<string[]> {
+    const result = await this.db.execute({
+      sql: `SELECT DISTINCT worker_id FROM usage
+            WHERE project_id = ? AND worker_id IS NOT NULL`,
+      args: [projectId],
+    });
+    return result.rows.map(row => str(row, 'worker_id'));
+  }
+
+  /** Totals per backend, model and project. */
+  async groups(filter: UsageFilter = {}): Promise<UsageGroup[]> {
+    const { where, args } = clause(filter);
+    const result = await this.db.execute({
+      sql: `SELECT backend, model, project_id, ${TOTALS} FROM usage ${where}
+            GROUP BY backend, model, project_id
+            ORDER BY backend, model, project_id`,
+      args,
+    });
+    return result.rows.map(row => ({
+      backend: str(row, 'backend'),
+      model: str(row, 'model'),
+      projectId: optStr(row, 'project_id'),
+      ...toTotals(row),
+    }));
+  }
+}
+
+function clause(filter: UsageFilter): { where: string; args: string[] } {
+  const parts: string[] = [];
+  const args: string[] = [];
+  const add = (sql: string, value: string | undefined) => {
+    if (value === undefined) return;
+    parts.push(sql);
+    args.push(value);
+  };
+  add('project_id = ?', filter.projectId);
+  add('worker_id = ?', filter.workerId);
+  add('ts >= ?', filter.since);
+  return {
+    where: parts.length === 0 ? '' : `WHERE ${parts.join(' AND ')}`,
+    args,
+  };
+}
+
+function toTotals(row: Record<string, unknown>): UsageTotals {
+  return {
+    calls: Number(row['calls']),
+    inputTokens: Number(row['input_tokens']),
+    outputTokens: Number(row['output_tokens']),
+    cachedTokens: Number(row['cached_tokens']),
+    cost: Number(row['cost']),
+  };
+}
