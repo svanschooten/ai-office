@@ -41,6 +41,13 @@ async function printScheduler(client: DaemonClient) {
     console.log(
       `Turns running: ${scheduler.running.length}, waiting for capacity: ${scheduler.waiting.length}`
     );
+    for (const fault of scheduler.faults ?? []) {
+      console.log(
+        chalk.red(
+          `Backend ${fault.backend} can't be used (${fault.failure.reason}). Fix it, then: ai-office backend resume ${fault.backend}`
+        )
+      );
+    }
     if (scheduler.queuedProjects.length > 0) {
       console.log(
         chalk.yellow(

@@ -16,6 +16,7 @@ import { hostGuard, hostHeaderName, isLoopbackAddress } from './guards';
 import type { BackendsStore } from '../config/backends';
 import { BackendService } from '../runtime/backends/backend-service';
 import { EventSink, NO_EVENTS } from '../core/events';
+import type { Scheduler } from '../runtime/scheduler';
 
 export interface HttpServerOptions {
   port?: number | undefined;
@@ -39,6 +40,8 @@ export interface HttpServerDeps {
   backendService?: BackendService | undefined;
   /** Records api.mutation and config.updated; defaults to nowhere. */
   events?: EventSink | undefined;
+  /** Resumes agents once a backend is fixed. */
+  scheduler?: Pick<Scheduler, 'resumeBackend'> | undefined;
 }
 
 /**
@@ -124,7 +127,8 @@ export class HttpServer {
       ceo,
       backends,
       this.deps.backendService ?? new BackendService(backends),
-      events ?? NO_EVENTS
+      events ?? NO_EVENTS,
+      this.deps.scheduler
     );
     const ceoResource = new CeoResource(ceo);
     const projectResource = new ProjectResource(ceo, {

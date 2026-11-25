@@ -53,6 +53,27 @@ export function registerBackendCommands(
     });
 
   backend
+    .command('resume <id>')
+    .description('Resume the agents paused because a backend could not be used')
+    .action(async (id: string) => {
+      try {
+        const { resumed } = await client.resumeBackend(id);
+        console.log(
+          resumed
+            ? chalk.green(`${id}: its agents are running again.`)
+            : chalk.yellow(`${id}: nothing was paused.`)
+        );
+      } catch (error) {
+        console.error(
+          chalk.red(
+            `Error: ${error instanceof Error ? error.message : String(error)}`
+          )
+        );
+        process.exit(1);
+      }
+    });
+
+  backend
     .command('add')
     .description('Add a new backend')
     .argument('<id>', 'Backend ID')

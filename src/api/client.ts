@@ -154,6 +154,16 @@ export class DaemonClient {
   }
 
   /**
+   * Resume the agents paused because a backend could not be used
+   */
+  async resumeBackend(id: string): Promise<{ resumed: boolean }> {
+    return this.request(
+      'POST',
+      `/office/backends/${encodeURIComponent(id)}/resume`
+    );
+  }
+
+  /**
    * Check that a backend answers
    */
   async testBackend(id: string): Promise<BackendTestResult> {
