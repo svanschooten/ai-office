@@ -29,6 +29,7 @@ function makeContext(root: string): ToolContext {
     'respond',
     'submit_plan',
     'ask_user',
+    'mark_handled',
   ];
   return {
     rootDirectory: root,
@@ -65,6 +66,7 @@ describe('tool registry', () => {
 
   it('always grants only the communication tools', () => {
     expect([...ALWAYS_GRANTED_TOOL_IDS].sort()).toEqual([
+      'mark_handled',
       'notify_worker',
       'respond',
     ]);
@@ -77,6 +79,7 @@ describe('tool registry', () => {
     );
     expect(Object.keys(tools).sort()).toEqual([
       'ask_user',
+      'mark_handled',
       'notify_worker',
       'read_file',
       'respond',
@@ -89,14 +92,20 @@ describe('tool registry', () => {
 
   it('grants only the always-on tools when nothing is allowed', () => {
     expect(resolveToolIds(undefined).sort()).toEqual([
+      'mark_handled',
       'notify_worker',
       'respond',
     ]);
-    expect(resolveToolIds([]).sort()).toEqual(['notify_worker', 'respond']);
+    expect(resolveToolIds([]).sort()).toEqual([
+      'mark_handled',
+      'notify_worker',
+      'respond',
+    ]);
   });
 
   it('does not duplicate always-granted tools listed explicitly', () => {
     expect(resolveToolIds(['respond', 'read_file']).sort()).toEqual([
+      'mark_handled',
       'notify_worker',
       'read_file',
       'respond',

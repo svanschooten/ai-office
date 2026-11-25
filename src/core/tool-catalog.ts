@@ -91,6 +91,12 @@ export const TOOL_CATALOG = [
     risk: 'low',
     alwaysGranted: true,
   },
+  {
+    id: 'mark_handled',
+    category: 'communication',
+    risk: 'low',
+    alwaysGranted: true,
+  },
 ] as const satisfies readonly ToolMeta[];
 
 export type ToolId = (typeof TOOL_CATALOG)[number]['id'];
