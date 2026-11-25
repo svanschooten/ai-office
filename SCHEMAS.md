@@ -640,6 +640,16 @@ execution:
   max_output_bytes: 1000000
   env: {}                 # extra variables; the daemon environment is never passed on
 
+# Worker turns: how agents claim, batch and retry their messages
+turns:
+  lease_seconds: 120      # a crashed turn's messages come back after this
+  max_attempts: 5         # then the message is dead, with a notice in the inbox
+  mail_batch: 10          # most mail messages in one turn
+  mail_tokens: 4000       # rough token budget for one turn's mail
+  aging_per_minute: 1     # priority a waiting message gains per minute
+  backoff_base_ms: 5000   # first retry delay, doubled per attempt (with jitter)
+  backoff_max_ms: 300000
+
 schema:
   type: object
   properties:
