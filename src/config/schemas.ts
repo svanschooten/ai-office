@@ -96,6 +96,12 @@ const TurnsConfigSchema = z.object({
   reply_timeout_seconds: z.number().int().positive().optional().default(600),
 });
 
+// Which agent runs a turn next (see src/runtime/scheduler.ts)
+const SchedulerConfigSchema = z.object({
+  /** Most turns running at once, over all agents. */
+  max_parallel_turns: z.number().int().positive().optional().default(8),
+});
+
 // Prompt context (see src/runtime/conversation-context.ts)
 const ContextConfigSchema = z.object({
   /** A cheaper backend and model for summarising old conversation. */
@@ -311,6 +317,7 @@ export const GlobalConfigSchema = z.object({
   web: WebConfigSchema.prefault({}),
   server: ServerConfigSchema.prefault({}),
   turns: TurnsConfigSchema.prefault({}),
+  scheduler: SchedulerConfigSchema.prefault({}),
   context: ContextConfigSchema.prefault({}),
   /** Folders a project's rootDirectory must be in. Default: the home folder. */
   workspace_roots: z.array(z.string().min(1)).min(1).optional(),

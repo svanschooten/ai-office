@@ -3,6 +3,7 @@ import { newId } from '../../core/ids';
 import { WorkerDeps, WorkerInstance } from './instance';
 import type { OfficeDatabase } from '../../store/office-database';
 import { WorkerStore } from '../../store/worker-store';
+import type { WorkerRecord } from '../../store/repositories/workers';
 import { z } from 'zod';
 import {
   ExecutionConfigSchema,
@@ -53,6 +54,9 @@ export class WorkerSpawner {
       events: deps.events,
       execution: this.execution,
       web: globalConfig.web,
+      scheduler: deps.scheduler,
+      onTerminated: deps.onTerminated,
+      mayRetire: deps.mayRetire,
       turns: turnOptions(globalConfig.turns),
       context: {
         summaryBackend: globalConfig.context?.summary_backend,
@@ -82,6 +86,7 @@ export class WorkerSpawner {
       model?: string;
       team?: string;
       rootDirectory: string;
+      projectId?: string | undefined;
       spawnReason?: string;
       variables?: Record<string, string>;
     }
@@ -109,6 +114,7 @@ export class WorkerSpawner {
       spawned_at: new Date().toISOString(),
       spawn_reason: options.spawnReason,
       variables: options.variables,
+      current_project: options.projectId,
     };
 
     /**
@@ -156,10 +162,15 @@ export class WorkerSpawner {
   /**
    * Recover every worker that isn't terminated
    * @param positions The position templates workers were hired from
+   * @param include Which of them to bring back; all by default
    */
-  async recoverWorkers(positions: PositionCatalog): Promise<WorkerInstance[]> {
+  async recoverWorkers(
+    positions: PositionCatalog,
+    include: (record: WorkerRecord) => boolean = () => true
+  ): Promise<WorkerInstance[]> {
     const instances: WorkerInstance[] = [];
     for (const record of await this.store.workers.listActive()) {
+      if (!include(record)) continue;
       try {
         const position = positions.require(record.config.position);
         const instance = new WorkerInstance(

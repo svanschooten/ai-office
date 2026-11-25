@@ -23,6 +23,8 @@ export const WORKER_MACHINE: Machine<WorkerState, WorkerEvent> = defineMachine<
   hired: { ready: 'idle', pause: 'paused', terminate: 'terminated' },
   idle: {
     start: 'working',
+    // Has work, but no slot to run it
+    wait: 'waiting',
     pause: 'paused',
     terminate: 'terminated',
   },

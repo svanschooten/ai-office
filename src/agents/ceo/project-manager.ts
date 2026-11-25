@@ -438,37 +438,6 @@ Keep working until all tasks assigned to you in project.md are complete and mark
     Logger.info(`Plan for project ${projectId} approved. Execution begins.`);
   }
 
-  public async checkProjectProgress(projectId: ProjectId): Promise<void> {
-    const activeWorkers = Array.from(
-      this.office.getActiveWorkers().values()
-    ).filter(w => w.getConfig().current_project === projectId);
-
-    if (activeWorkers.length === 0) return;
-
-    const statuses = await Promise.all(activeWorkers.map(w => w.getStatus()));
-    const allIdle = statuses.every(status => status === 'idle');
-
-    if (allIdle && activeWorkers.length > 0) {
-      Logger.info(
-        `Project ${projectId} is executing but all workers are idle. Poking first worker...`
-      );
-
-      const worker = activeWorkers[0];
-      if (worker) {
-        await this.messageBus.publish({
-          id: newId(),
-          from: 'ceo',
-          to: `worker:${worker.getConfig().id}` as Address,
-          intent: 'request',
-          subject: 'Continue Execution',
-          markdown: `The project is still in progress. Please check project.md and continue with the next tasks. If the project is complete, please update the status in project.md and notify me.`,
-          metadata: { projectId },
-          createdAt: new Date().toISOString(),
-        });
-      }
-    }
-  }
-
   public async checkProjectCompletion(projectId: ProjectId): Promise<void> {
     const project = this.office.getProject(projectId);
     if (project?.status !== 'executing') {

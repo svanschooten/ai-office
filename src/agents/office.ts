@@ -1,4 +1,6 @@
-import { Project, ProjectId, TeamId } from '../core/types';
+import { Project, ProjectId, ProjectStatus, TeamId } from '../core/types';
+import { ACTIVE_PROJECT_STATES, TEAM_PROJECT_STATES } from '../core/lifecycle';
+import type { Admission } from '../runtime/scheduler';
 import { MessageBus } from '../core/message-bus';
 import { AIOfficeError } from '../core/errors';
 import { WorkerInstance } from './worker/instance';
@@ -20,6 +22,16 @@ export interface OfficeDeps {
   embeddings: Embedder;
   /** Where events are recorded; defaults to nowhere. */
   events?: EventSink | undefined;
+  /** Most projects with a team at work at once; the rest queue. */
+  maxConcurrentTeams?: number | undefined;
+}
+
+function isActive(status: ProjectStatus): boolean {
+  return (ACTIVE_PROJECT_STATES as readonly string[]).includes(status);
+}
+
+function hasTeam(status: ProjectStatus): boolean {
+  return TEAM_PROJECT_STATES.includes(status);
 }
 
 /**
@@ -40,12 +52,16 @@ export class Office {
   /** The one place a project, team or worker changes state. */
   readonly lifecycle: LifecycleService;
   private savedTeams = new Set<TeamId>();
+  private maxConcurrentTeams: number;
+  /** Projects that hold a team slot. */
+  private teamSlots = new Set<ProjectId>();
 
   constructor(deps: OfficeDeps) {
     this.events = deps.events ?? NO_EVENTS;
     this.database = deps.database;
     this.messageBus = deps.messageBus;
     this.embeddings = deps.embeddings;
+    this.maxConcurrentTeams = deps.maxConcurrentTeams ?? Infinity;
     this.lifecycle = new LifecycleService({
       database: deps.database,
       events: this.events,
@@ -99,6 +115,51 @@ export class Office {
    */
   public getProject(id: ProjectId): Project | undefined {
     return this.projects.get(id);
+  }
+
+  /**
+   * Whether a project's workers may run now. At most `maxConcurrentTeams`
+   * projects with a team are at work; the rest are `queued` until one ends
+   * or is paused. A project keeps its slot once it has one.
+   */
+  public admission(projectId: ProjectId): Admission {
+    const project = this.projects.get(projectId);
+    // Work outside a known project is not held back
+    if (project === undefined) return 'run';
+    if (!isActive(project.status)) return 'inactive';
+    if (!hasTeam(project.status)) return 'run';
+    this.assignTeamSlots();
+    return this.teamSlots.has(projectId) ? 'run' : 'queued';
+  }
+
+  /** Projects with a team that wait for a slot. */
+  public queuedProjects(): ProjectId[] {
+    this.assignTeamSlots();
+    return this.listProjects()
+      .filter(p => hasTeam(p.status) && !this.teamSlots.has(p.id))
+      .map(p => p.id);
+  }
+
+  /**
+   * Free the slots of projects that no longer need one and give them out:
+   * to the projects furthest along first, then the oldest.
+   */
+  private assignTeamSlots(): void {
+    for (const id of this.teamSlots) {
+      const status = this.projects.get(id)?.status;
+      if (status === undefined || !hasTeam(status)) this.teamSlots.delete(id);
+    }
+    if (this.teamSlots.size >= this.maxConcurrentTeams) return;
+    const rank = (p: Project) => TEAM_PROJECT_STATES.indexOf(p.status);
+    const queued = this.listProjects()
+      .filter(p => hasTeam(p.status) && !this.teamSlots.has(p.id))
+      .sort(
+        (a, b) => rank(b) - rank(a) || a.createdAt.localeCompare(b.createdAt)
+      );
+    for (const project of queued) {
+      if (this.teamSlots.size >= this.maxConcurrentTeams) return;
+      this.teamSlots.add(project.id);
+    }
   }
 
   /**

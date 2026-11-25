@@ -256,6 +256,19 @@
       ],
       "additionalProperties": false
     },
+    "scheduler": {
+      "type": "object",
+      "properties": {
+        "max_parallel_turns": {
+          "default": 8,
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": ["max_parallel_turns"],
+      "additionalProperties": false
+    },
     "context": {
       "type": "object",
       "properties": {
@@ -356,6 +369,7 @@
     "web",
     "server",
     "turns",
+    "scheduler",
     "context"
   ],
   "additionalProperties": false

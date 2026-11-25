@@ -6,7 +6,11 @@
  */
 
 import { newId } from '../../core/ids';
-import { AIOfficeError, ValidationError } from '../../core/errors';
+import {
+  AIOfficeError,
+  LimitExceededError,
+  ValidationError,
+} from '../../core/errors';
 import {
   ProjectId,
   TeamId,
@@ -20,6 +24,7 @@ import {
 import {
   ACTIVE_PROJECT_STATES,
   InvalidTransition,
+  TEAM_PROJECT_STATES,
   TEAM_STATES,
   TeamState,
   nextProjectState,
@@ -32,6 +37,7 @@ import {
 } from '../../core/message-bus';
 import { BaseAgent } from '../base-agent';
 import type { StoredMessage } from '../../core/message';
+import { Scheduler, SchedulerSnapshot } from '../../runtime/scheduler';
 import {
   FailedInput,
   Turn,
@@ -100,6 +106,8 @@ export interface CEODeps {
   namesFile: string;
   /** Sandbox for execution tools; created from the config when omitted. */
   execution?: ExecutionService | undefined;
+  /** Gives the CEO and its workers their turns; its own when omitted. */
+  scheduler?: Scheduler | undefined;
 }
 
 /**
@@ -119,14 +127,6 @@ const FINAL_PROJECT_STATES: readonly ProjectStatus[] = [
   'failed',
 ];
 
-/** States from which a project has workers. */
-const WORKER_PROJECT_STATES: readonly ProjectStatus[] = [
-  'staffing',
-  'planning',
-  'awaiting_plan_approval',
-  'executing',
-];
-
 export class CEOWorker
   extends BaseAgent
   implements ProjectService, InboxService, HiringService
@@ -143,9 +143,13 @@ export class CEOWorker
   private messageBus: MessageBus;
   private nameAllocator: NameAllocator;
   private messageHandler = this.handleIncomingMessage.bind(this);
+  /** Team approvals hire one after the other, so limits hold. */
+  private hiring: Promise<unknown> = Promise.resolve();
 
   constructor(deps: CEODeps) {
-    super(deps.models, deps.events);
+    // The CEO and its workers share one scheduler
+    const scheduler = deps.scheduler ?? new Scheduler();
+    super(deps.models, deps.events, scheduler);
     this.office = deps.office;
     this.config = deps.config;
     this.globalConfig = deps.globalConfig;
@@ -158,6 +162,9 @@ export class CEOWorker
       execution: deps.execution,
       store: deps.office.getDatabase(),
       events: deps.events,
+      scheduler,
+      onTerminated: id => deps.office.removeWorker(id),
+      mayRetire: projectId => this.mayRetireWorker(projectId),
     });
     this.projectManager = new ProjectManager(
       deps.office,
@@ -245,35 +252,19 @@ export class CEOWorker
     Logger.debug('CEO initialization details', {
       dataDirectory: this.globalConfig.data_directory,
     });
-
-    /**
-     * Start project progress monitor
-     */
-    this.startProgressMonitor();
   }
 
   /**
-   * Monitor project progress and poke idle workers if needed
+   * An idle worker is not retired while its project only waits: for the
+   * user, or for a team slot.
    */
-  private startProgressMonitor(): void {
-    setInterval(() => {
-      void this.checkProgress();
-    }, 60000); // Check every minute
-  }
-
-  private async checkProgress(): Promise<void> {
-    if (!this.isActive) return;
-
-    try {
-      const projects = this.office.listProjects();
-      for (const project of projects) {
-        if (project.status === 'executing') {
-          await this.projectManager.checkProjectProgress(project.id);
-        }
-      }
-    } catch (error) {
-      Logger.error('Error in CEO progress monitor', { error });
+  private mayRetireWorker(projectId: string | undefined): boolean {
+    if (projectId === undefined) return true;
+    const status = this.office.getProject(projectId)?.status;
+    if (status === 'awaiting_plan_approval' || status === 'paused') {
+      return false;
     }
+    return this.office.admission(projectId) !== 'queued';
   }
 
   isRunning(): boolean {
@@ -629,8 +620,13 @@ export class CEOWorker
     managedTeamsCount: number;
     activeWorkersCount: number;
     isGenerating: boolean;
+    scheduler: SchedulerSnapshot & { queuedProjects: ProjectId[] };
   } {
     return {
+      scheduler: {
+        ...this.scheduler.snapshot(),
+        queuedProjects: this.office.queuedProjects(),
+      },
       isActive: this.isActive,
       currentProjectId: this.currentProjectId,
       managedTeamsCount: this.managedTeams.size,
@@ -658,6 +654,12 @@ export class CEOWorker
    * @param teamId Team ID to approve
    */
   async approveTeam(teamId: TeamId): Promise<void> {
+    const approval = this.hiring.then(() => this.hireTeam(teamId));
+    this.hiring = approval.catch(() => undefined);
+    return approval;
+  }
+
+  private async hireTeam(teamId: TeamId): Promise<void> {
     if (!this.isActive) {
       throw new AIOfficeError('CEO agent is not running');
     }
@@ -671,6 +673,17 @@ export class CEOWorker
     if (pendingTeam.status !== 'proposed') {
       throw new InvalidTransition('team', pendingTeam.status, 'approve');
     }
+
+    const loadPosition = (positionId: string) =>
+      this.positions.require(positionId);
+    // Every team needs one member who can write and submit the plan
+    const teamComposition = withPlanOwner(
+      pendingTeam.analysis.team_composition,
+      loadPosition
+    );
+    await this.checkHiringLimits(
+      teamComposition.reduce((sum, m) => sum + (m.count || 1), 0)
+    );
 
     Logger.info('Approving team proposal', {
       teamId,
@@ -700,13 +713,6 @@ export class CEOWorker
 
     // Actual worker spawning logic
     try {
-      const loadPosition = (positionId: string) =>
-        this.positions.require(positionId);
-      // Every team needs one member who can write and submit the plan
-      const teamComposition = withPlanOwner(
-        pendingTeam.analysis.team_composition,
-        loadPosition
-      );
       Logger.info(
         `Spawning ${teamComposition.length} worker types for team ${teamId}`
       );
@@ -728,6 +734,7 @@ export class CEOWorker
           const worker = await this.spawner.spawn(name, positionConfig, {
             team: teamId,
             rootDirectory: project.rootDirectory,
+            projectId: project.id,
             spawnReason: member.reason,
             backend: positionConfig.default_backend || this.config.backend,
             model: positionConfig.default_model || this.config.model,
@@ -735,9 +742,6 @@ export class CEOWorker
 
           // Register in office
           this.office.addWorker(worker.getConfig().id, worker);
-
-          // Set current project for worker
-          worker.getConfig().current_project = project.id;
         }
       }
 
@@ -807,6 +811,35 @@ export class CEOWorker
     }
 
     await this.persistProject(project.id);
+  }
+
+  /**
+   * Refuse to hire a team that would pass `max_workers_per_team` or
+   * `max_total_workers`. Workers of ended projects rest and don't count.
+   */
+  private async checkHiringLimits(size: number): Promise<void> {
+    const perTeam = this.globalConfig.max_workers_per_team;
+    if (perTeam !== undefined && size > perTeam) {
+      throw new LimitExceededError(
+        `The team needs ${size} workers; max_workers_per_team is ${perTeam}`
+      );
+    }
+    const total = this.globalConfig.max_total_workers;
+    if (total === undefined) return;
+    const hired = await this.office.getDatabase().workers.listActive();
+    const working = hired.filter(w => {
+      const project = w.currentProject ?? w.config.current_project;
+      const status =
+        project === undefined
+          ? undefined
+          : this.office.getProject(project)?.status;
+      return status === undefined || !FINAL_PROJECT_STATES.includes(status);
+    }).length;
+    if (working + size > total) {
+      throw new LimitExceededError(
+        `Hiring ${size} workers would make ${working + size}; max_total_workers is ${total}`
+      );
+    }
   }
 
   /**
@@ -934,18 +967,15 @@ export class CEOWorker
     /**
      * Workers exist from staffing on: bring back the ones that were running
      */
-    if (WORKER_PROJECT_STATES.includes(project.status)) {
+    if (TEAM_PROJECT_STATES.includes(project.status)) {
       const teamId = project.teamId || `team-${projectId}`;
 
-      // 1. Recover workers
-      const recoveredWorkers = await this.spawner.recoverWorkers(
-        this.positions
-      );
-
-      const projectWorkers = recoveredWorkers.filter(
-        w =>
-          w.getConfig().current_project === projectId ||
-          w.getConfig().team === teamId
+      // 1. Recover the project's workers that aren't running already
+      const projectWorkers = await this.spawner.recoverWorkers(
+        this.positions,
+        ({ id, config }) =>
+          !this.office.getActiveWorkers().has(id) &&
+          (config.current_project === projectId || config.team === teamId)
       );
 
       if (projectWorkers.length > 0) {

@@ -26,6 +26,7 @@ import {
   TurnResult,
   TurnRunner,
 } from '../../runtime/turn-runner';
+import type { Scheduler } from '../../runtime/scheduler';
 import type { MessageIntent } from '../../core/message';
 import { mailDigest, retryNote } from '../../runtime/turn-input';
 import {
@@ -64,6 +65,12 @@ export interface WorkerDeps {
   /** Sandbox for execution tools; without it they are disabled. */
   execution?: ExecutionService | undefined;
   web?: WebPolicy | undefined;
+  /** Gives workers their turns; a worker without one schedules itself. */
+  scheduler?: Scheduler | undefined;
+  /** Called when the worker has terminated. */
+  onTerminated?: ((workerId: string) => void) | undefined;
+  /** Whether an idle worker may be retired now. */
+  mayRetire?: ((projectId: string | undefined) => boolean) | undefined;
   /** How turns lease, batch and retry messages. */
   turns?: Partial<TurnOptions> | undefined;
   /** How the prompt context is kept small. */
@@ -118,6 +125,8 @@ export class WorkerInstance extends BaseAgent {
   private context: ConversationContext | null = null;
   private currentTurn: TurnState | null = null;
   private summarizer: Agent | null = null;
+  private onTerminated: WorkerDeps['onTerminated'];
+  private mayRetire: WorkerDeps['mayRetire'];
 
   /**
    * Create a new worker instance
@@ -132,8 +141,10 @@ export class WorkerInstance extends BaseAgent {
     db: WorkerStore,
     deps: WorkerDeps
   ) {
-    super(deps.models, deps.events);
+    super(deps.models, deps.events, deps.scheduler);
     this.config = config;
+    this.onTerminated = deps.onTerminated;
+    this.mayRetire = deps.mayRetire;
     this.turnOptions = deps.turns;
     this.contextSettings = deps.context ?? {};
     this.position = position;
@@ -444,6 +455,7 @@ CRITICAL COMMUNICATION GUIDELINES:
     // From waiting for a reply, or from idle
     await this.setState('wake');
     await this.setState('start');
+    await this.db.updateState(this.config.id, { waitReason: null });
     try {
       const messages = await this.context!.build(
         this.config.id,
@@ -494,14 +506,42 @@ CRITICAL COMMUNICATION GUIDELINES:
   async afterTurn(turn: Turn): Promise<void> {
     if (this.terminated) return;
     this.context?.maybeSummarize(this.config.id, conversationThread(turn));
+    await this.rest();
+  }
+
+  /** Waiting for a reply if a question is open, idle otherwise. */
+  private async rest(): Promise<void> {
     const waits = await this.db.waits();
-    if (waits.length > 0) {
+    await this.setState(waits.length > 0 ? 'wait' : 'finish');
+    await this.db.updateState(this.config.id, {
+      waitReason: waits.length > 0 ? 'reply' : null,
+    });
+  }
+
+  async isPaused(): Promise<boolean> {
+    return !this.terminated && (await this.db.status()) === 'paused';
+  }
+
+  /** Shown as `waiting` for `capacity` while it has work but no slot. */
+  async setCapacityWait(waiting: boolean): Promise<void> {
+    if (this.terminated) return;
+    if (waiting) {
       await this.setState('wait');
-      await this.db.updateState(this.config.id, { waitReason: 'reply' });
-    } else {
-      await this.setState('finish');
-      await this.db.updateState(this.config.id, { waitReason: null });
+      await this.db.updateState(this.config.id, { waitReason: 'capacity' });
+      return;
     }
+    const state = await this.db.getState(this.config.id);
+    if (state?.waitReason === 'capacity') await this.rest();
+  }
+
+  /** Terminate a worker that has had nothing to do for too long. */
+  async retire(): Promise<void> {
+    if (this.terminated || (await this.db.status()) !== 'idle') return;
+    if (this.mayRetire?.(this.config.current_project) === false) return;
+    Logger.info(`Worker ${this.config.name} was idle too long`, {
+      workerId: this.config.id,
+    });
+    await this.terminate();
   }
 
   /**
@@ -650,7 +690,7 @@ CRITICAL COMMUNICATION GUIDELINES:
         summarizer.generate([summaryPrompt(previous, entries)], {
           maxSteps: 1,
         }),
-      { backend, id: model }
+      { model: { backend, id: model }, background: true }
     );
     return result.text;
   }
@@ -1010,6 +1050,7 @@ CRITICAL COMMUNICATION GUIDELINES:
     }
 
     await this.db.close();
+    this.onTerminated?.(this.config.id);
 
     /**
      * Notify about termination

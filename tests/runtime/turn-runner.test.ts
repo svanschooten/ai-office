@@ -6,7 +6,6 @@ import {
   UnhandledMessageError,
   Turn,
   TurnAgent,
-  TurnLoop,
   TurnOptions,
   TurnResult,
   TurnRunner,
@@ -17,6 +16,7 @@ import {
   mailDigest,
   selectTurnInput,
 } from '../../src/runtime/turn-input';
+import { Scheduler } from '../../src/runtime/scheduler';
 
 const AGENT: Address = 'worker:w1';
 
@@ -50,15 +50,21 @@ function deferred<T = void>() {
 
 describe('TurnRunner', () => {
   let office: OfficeDatabase;
-  let loops: TurnLoop[];
+  let loops: Scheduler[];
 
   const runner = (options: Partial<TurnOptions> = {}) =>
     new TurnRunner({ database: office.db, options });
 
+  /** The scheduler driving one agent. */
   const loop = (r: TurnRunner, agent: TurnAgent) => {
-    const l = new TurnLoop(r, agent);
-    loops.push(l);
-    return l;
+    const scheduler = new Scheduler();
+    loops.push(scheduler);
+    return {
+      start: () => scheduler.add(agent, r),
+      wake: () => scheduler.wake(),
+      idle: () => scheduler.idle(agent.address),
+      stop: () => scheduler.remove(agent.address),
+    };
   };
 
   const send = async (
@@ -91,7 +97,7 @@ describe('TurnRunner', () => {
   });
 
   afterEach(async () => {
-    for (const l of loops) l.stop();
+    for (const s of loops) s.close();
     await office.close();
   });
 
