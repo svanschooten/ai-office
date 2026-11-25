@@ -28,6 +28,7 @@ export type WorkerBoundToolId =
   | 'notify_worker'
   | 'respond'
   | 'mark_handled'
+  | 'write_note'
   | 'submit_plan'
   | 'ask_user';
 
@@ -106,6 +107,7 @@ export const TOOL_FACTORIES: Record<ToolId, ToolFactory> = {
   notify_worker: ctx => ctx.workerTools.notify_worker(),
   respond: ctx => ctx.workerTools.respond(),
   mark_handled: ctx => ctx.workerTools.mark_handled(),
+  write_note: ctx => ctx.workerTools.write_note(),
 };
 
 export {

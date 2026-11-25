@@ -236,6 +236,12 @@
           "type": "integer",
           "exclusiveMinimum": 0,
           "maximum": 9007199254740991
+        },
+        "reply_timeout_seconds": {
+          "default": 600,
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
         }
       },
       "required": [
@@ -245,8 +251,28 @@
         "mail_tokens",
         "aging_per_minute",
         "backoff_base_ms",
-        "backoff_max_ms"
+        "backoff_max_ms",
+        "reply_timeout_seconds"
       ],
+      "additionalProperties": false
+    },
+    "context": {
+      "type": "object",
+      "properties": {
+        "summary_backend": {
+          "type": "string"
+        },
+        "summary_model": {
+          "type": "string"
+        },
+        "max_summary_chars": {
+          "default": 4000,
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": ["max_summary_chars"],
       "additionalProperties": false
     },
     "workspace_roots": {
@@ -323,7 +349,8 @@
     "execution",
     "web",
     "server",
-    "turns"
+    "turns",
+    "context"
   ],
   "additionalProperties": false
 }

@@ -30,6 +30,7 @@ function makeContext(root: string): ToolContext {
     'submit_plan',
     'ask_user',
     'mark_handled',
+    'write_note',
   ];
   return {
     rootDirectory: root,
@@ -64,11 +65,12 @@ describe('tool registry', () => {
     expect(TOOL_CATALOG.map(t => t.id).sort()).toEqual([...TOOL_IDS].sort());
   });
 
-  it('always grants only the communication tools', () => {
+  it('always grants only the communication and notes tools', () => {
     expect([...ALWAYS_GRANTED_TOOL_IDS].sort()).toEqual([
       'mark_handled',
       'notify_worker',
       'respond',
+      'write_note',
     ]);
   });
 
@@ -84,6 +86,7 @@ describe('tool registry', () => {
       'read_file',
       'respond',
       'write_file',
+      'write_note',
     ]);
     expect(tools['execute_command']).toBeUndefined();
     expect(tools['execute_code']).toBeUndefined();
@@ -95,11 +98,13 @@ describe('tool registry', () => {
       'mark_handled',
       'notify_worker',
       'respond',
+      'write_note',
     ]);
     expect(resolveToolIds([]).sort()).toEqual([
       'mark_handled',
       'notify_worker',
       'respond',
+      'write_note',
     ]);
   });
 
@@ -109,6 +114,7 @@ describe('tool registry', () => {
       'notify_worker',
       'read_file',
       'respond',
+      'write_note',
     ]);
   });
 
