@@ -94,11 +94,17 @@ export abstract class BaseAgent implements TurnAgent {
   }
 
   /**
-   * Run one model call and record it as an `llm.call` event.
+   * Run one model call and record it as an `llm.call` event, under `model`
+   * (by default the agent's own).
    */
-  protected async callModel<T>(call: () => Promise<T>): Promise<T> {
+  protected async callModel<T>(
+    call: () => Promise<T>,
+    model: { backend: string; id: string } = this.model ?? {
+      backend: 'unknown',
+      id: 'unknown',
+    }
+  ): Promise<T> {
     const started = Date.now();
-    const model = this.model ?? { backend: 'unknown', id: 'unknown' };
     const scope = this.eventScope();
     try {
       const result = await call();

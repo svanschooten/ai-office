@@ -51,7 +51,7 @@ describe('worker prompt context', () => {
     fs.rmSync(root, { recursive: true, force: true });
   });
 
-  it('keeps the prompt size flat over a long thread (turn 100 vs turn 10)', async () => {
+  it('keeps the prompt size flat over a long project (turn 100 vs turn 10)', async () => {
     await hire();
     const sizes: number[] = [];
     vi.spyOn(worker as any, 'generate').mockImplementation((async (
@@ -60,38 +60,104 @@ describe('worker prompt context', () => {
       sizes.push(messages.reduce((n, m) => n + m.content.length, 0));
       return { text: 'Done with this step.' };
     }) as any);
-    vi.spyOn(worker as any, 'summarize').mockResolvedValue(
-      'Summary: steps so far are done.'
-    );
+    const summarize = vi
+      .spyOn(worker as any, 'summarize')
+      .mockResolvedValue('Summary: steps so far are done.');
 
+    // As the CEO sends work: each task its own message thread, one project
     for (let i = 1; i <= 100; i++) {
+      const id = `step-${String(i).padStart(3, '0')}`;
       await bus.publish({
-        id: `step-${String(i).padStart(3, '0')}`,
+        id,
         from: 'ceo',
         to: 'worker:w1',
         intent: 'delegate',
         subject: 'step',
         markdown: `Do step ${String(i).padStart(3, '0')} of the project.`,
-        threadId: 'project',
+        projectId: 'p1',
         createdAt: new Date().toISOString(),
       });
       await vi.waitFor(async () =>
-        expect(
-          (await office.messages.get(`step-${String(i).padStart(3, '0')}`))
-            ?.status
-        ).toBe('completed')
+        expect((await office.messages.get(id))?.status).toBe('completed')
       );
       await worker.waitForSummaries();
     }
 
     expect(sizes).toHaveLength(100);
-    const ratio = sizes[99]! / sizes[9]!;
+    // Between summaries the history grows from N/2 to N messages and is
+    // then folded: compare the peaks of a cycle early and late
+    const peak = (from: number, to: number) =>
+      Math.max(...sizes.slice(from - 1, to));
+    const ratio = peak(91, 100) / peak(5, 14);
     expect(ratio).toBeGreaterThan(0.9);
     expect(ratio).toBeLessThan(1.1);
-    // The whole thread is stored, the prompt is not
-    const stored = await office.conversations.list('w1', 'project');
+    // A summary every other turn (N = 6), not every turn
+    expect(summarize.mock.calls.length).toBeLessThanOrEqual(50);
+    // The whole project conversation is stored, the prompt is not
+    const stored = await office.conversations.list('w1', 'project:p1');
     expect(stored).toHaveLength(200);
   }, 30_000);
+
+  it('keeps tasks and mail of a project in one conversation', async () => {
+    await hire();
+    const prompts: { content: string }[][] = [];
+    vi.spyOn(worker as any, 'generate').mockImplementation((async (
+      messages: { content: string }[]
+    ) => {
+      prompts.push(messages);
+      return { text: `reply ${prompts.length}` };
+    }) as any);
+
+    await bus.publish({
+      id: 'plan',
+      from: 'ceo',
+      to: 'worker:w1',
+      intent: 'delegate',
+      subject: 'project',
+      markdown: 'Write the plan for p1.',
+      projectId: 'p1',
+      createdAt: new Date().toISOString(),
+    });
+    await vi.waitFor(async () =>
+      expect((await office.messages.get('plan'))?.status).toBe('completed')
+    );
+    await bus.publish({
+      id: 'input',
+      from: 'worker:w2',
+      to: 'worker:w1',
+      intent: 'inform',
+      subject: 'Note',
+      markdown: 'My part: tests first.',
+      projectId: 'p1',
+      createdAt: new Date().toISOString(),
+    });
+    await vi.waitFor(async () =>
+      expect((await office.messages.get('input'))?.status).toBe('completed')
+    );
+
+    // The teammate's note comes with the plan task in the history
+    const second = prompts[1]!.map(m => m.content).join('\n');
+    expect(second).toContain('Write the plan for p1.');
+    expect(second).toContain('My part: tests first.');
+  });
+
+  it('records a summary under the summary model', async () => {
+    await hire({
+      context: { summaryBackend: 'ollama', summaryModel: 'small' },
+    });
+    const { Agent } = await import('@mastra/core/agent');
+    vi.spyOn(Agent.prototype, 'generate').mockResolvedValue({
+      text: 'short',
+    } as any);
+    const record = vi.spyOn(worker as any, 'record');
+    await (worker as any).summarize(undefined, []);
+    expect(record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'llm.call',
+        data: expect.objectContaining({ backend: 'ollama', model: 'small' }),
+      })
+    );
+  });
 
   it('summarises with the cheaper model when one is configured', async () => {
     const models = vi.fn(stubModels);
@@ -118,15 +184,13 @@ describe('worker prompt context', () => {
     expect(models).toHaveBeenCalledWith('ollama', 'small');
   });
 
-  it('writes long-term notes to .ai-office/notes/<worker>.md', async () => {
+  it('writes long-term notes to .ai-office/notes/<worker id>.md', async () => {
     await hire();
     const tool = (worker as any).createWriteNoteTool();
     const result = await tool.execute({ note: 'The API uses port 8080.' });
     await tool.execute({ note: 'Tests run with vitest.' });
 
-    expect(result.path).toBe(
-      path.join('.ai-office', 'notes', 'ada-lovelace.md')
-    );
+    expect(result.path).toBe(path.join('.ai-office', 'notes', 'w1.md'));
     const notes = fs.readFileSync(path.join(root, result.path), 'utf8');
     expect(notes).toContain('The API uses port 8080.');
     expect(notes).toContain('Tests run with vitest.');

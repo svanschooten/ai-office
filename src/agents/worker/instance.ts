@@ -76,6 +76,8 @@ export interface ContextSettings {
   summaryBackend?: string | undefined;
   summaryModel?: string | undefined;
   maxSummaryChars?: number | undefined;
+  /** A history entry is cut to this length in the prompt. */
+  maxEntryChars?: number | undefined;
 }
 
 /** What the running turn has done with its mail. */
@@ -346,6 +348,8 @@ CRITICAL COMMUNICATION GUIDELINES:
       maxMessages: this.position.limits?.max_context_messages ?? 50,
       maxSummaryChars:
         this.contextSettings.maxSummaryChars ?? DEFAULT_MAX_SUMMARY_CHARS,
+      maxEntryChars: this.contextSettings.maxEntryChars,
+      cacheHistory: this.backendType === 'anthropic',
       summarize: (previous, entries) => this.summarize(previous, entries),
     });
 
@@ -402,8 +406,18 @@ CRITICAL COMMUNICATION GUIDELINES:
       this.teamMembers = members as typeof this.teamMembers;
     }
 
+    const thread = conversationThread(turn);
+    // A task resumed after its questions were answered is still in the
+    // history: name it, don't repeat it
+    const resumed =
+      task !== undefined &&
+      (await this.context!.inWindow(this.config.id, thread, taskMarker(task)));
     const prompt = [
-      task === undefined ? undefined : taskPrompt(task),
+      task === undefined
+        ? undefined
+        : resumed
+          ? `## Task (continued): ${task.subject}\n${taskMarker(task)}\n\nThe answers to your questions are below; carry on with this task.`
+          : taskPrompt(task),
       turn.mail.length === 0
         ? undefined
         : mailDigest(turn.mail, turn.questions),
@@ -433,7 +447,7 @@ CRITICAL COMMUNICATION GUIDELINES:
     try {
       const messages = await this.context!.build(
         this.config.id,
-        threadOf(turn),
+        thread,
         prompt
       );
       const response = await this.generate(
@@ -464,7 +478,7 @@ CRITICAL COMMUNICATION GUIDELINES:
         handled: state.marked ? [...state.handled] : undefined,
         conversation: {
           workerId: this.config.id,
-          threadId: threadOf(turn),
+          threadId: thread,
           entries: [
             { role: 'user', content: prompt },
             { role: 'assistant', content: response.text },
@@ -479,7 +493,7 @@ CRITICAL COMMUNICATION GUIDELINES:
   /** Waiting for a reply if a question is still open, idle otherwise. */
   async afterTurn(turn: Turn): Promise<void> {
     if (this.terminated) return;
-    this.context?.maybeSummarize(this.config.id, threadOf(turn));
+    this.context?.maybeSummarize(this.config.id, conversationThread(turn));
     const waits = await this.db.waits();
     if (waits.length > 0) {
       await this.setState('wait');
@@ -631,8 +645,12 @@ CRITICAL COMMUNICATION GUIDELINES:
       model: this.models(backend, model).modelConfig,
     });
     const summarizer = this.summarizer;
-    const result = await this.callModel(() =>
-      summarizer.generate([summaryPrompt(previous, entries)], { maxSteps: 1 })
+    const result = await this.callModel(
+      () =>
+        summarizer.generate([summaryPrompt(previous, entries)], {
+          maxSteps: 1,
+        }),
+      { backend, id: model }
     );
     return result.text;
   }
@@ -816,7 +834,7 @@ CRITICAL COMMUNICATION GUIDELINES:
     return createTool({
       id: 'write_note',
       description:
-        'Save a note to your long-term notes file (.ai-office/notes/<your name>.md in the project). Use it for facts and decisions you will need later; your conversation history is summarised and trimmed over time.',
+        'Save a note to your long-term notes file (.ai-office/notes/<your worker id>.md in the project). Use it for facts and decisions you will need later; your conversation history is summarised and trimmed over time.',
       inputSchema: z.object({
         note: z.string().min(1).describe('The note, in markdown'),
       }),
@@ -824,7 +842,7 @@ CRITICAL COMMUNICATION GUIDELINES:
         path: z.string(),
       }),
       execute: async ({ note }) => {
-        const file = notesPath(this.config.root_directory, this.config.name);
+        const file = notesPath(this.config.root_directory, this.config.id);
         await fs.promises.mkdir(path.dirname(file), { recursive: true });
         await fs.promises.appendFile(
           file,
@@ -1044,15 +1062,34 @@ CRITICAL COMMUNICATION GUIDELINES:
   }
 }
 
-/** The conversation thread a turn belongs to: its task's, or the inbox. */
-function threadOf(turn: Turn): string {
-  return turn.task?.threadId ?? 'inbox';
+/**
+ * The conversation a turn belongs to. Work for a project shares one
+ * conversation per worker (`project:<id>`): its tasks, the questions and
+ * answers about them and the notes from teammates. Work outside a project
+ * goes by its task's thread, and mail outside a project by `inbox`.
+ */
+function conversationThread(turn: Turn): string {
+  if (turn.task !== undefined) {
+    return turn.task.projectId === undefined
+      ? turn.task.threadId
+      : `project:${turn.task.projectId}`;
+  }
+  const projects = new Set(turn.mail.map(m => m.projectId));
+  const [project] = projects;
+  return projects.size === 1 && project !== undefined
+    ? `project:${project}`
+    : 'inbox';
 }
 
-/** Where a worker's notes live: one file per worker, by a safe name. */
-export function notesPath(rootDirectory: string, workerName: string): string {
+/** The line that names a task in its prompt. */
+function taskMarker(task: StoredMessage): string {
+  return `- ID: ${task.id}`;
+}
+
+/** Where a worker's notes live: one file per worker, by its unique id. */
+function notesPath(rootDirectory: string, workerId: string): string {
   const slug =
-    workerName
+    workerId
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-+|-+$/g, '') || 'worker';
@@ -1069,7 +1106,7 @@ function taskPrompt(task: StoredMessage): string {
       : task.markdown;
   return [
     `## Task: ${task.subject}`,
-    `- ID: ${task.id}`,
+    taskMarker(task),
     `- From: ${task.from}`,
     ...retryNote(task),
     '',
