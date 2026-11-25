@@ -420,7 +420,7 @@ export class CEOWorker
     /**
      * Clean up resources
      */
-    this.stopTurns();
+    void this.stopTurns();
     this.isActive = false;
     this.currentProjectId = null;
     this.managedTeams.clear();
