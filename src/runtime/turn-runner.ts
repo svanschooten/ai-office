@@ -142,7 +142,10 @@ export class TurnRunner {
    * Run one turn for `agent`. Returns false when there was nothing to do.
    * Never throws for a failing turn: its messages are retried.
    */
-  async run(agent: TurnAgent): Promise<boolean> {
+  async run(
+    agent: TurnAgent,
+    mayClaim: () => boolean = () => true
+  ): Promise<boolean> {
     const now = new Date();
     await this.expire(agent, now);
 
@@ -157,7 +160,7 @@ export class TurnRunner {
       ...(selection.task ? [selection.task.id] : []),
       ...selection.mail.map(m => m.id),
     ];
-    if (wanted.length === 0) return false;
+    if (wanted.length === 0 || !mayClaim()) return false;
 
     const turnId = newId();
     const claimed = await leases.claim(
@@ -469,10 +472,17 @@ export class TurnLoop {
     return this.running;
   }
 
-  stop(): void {
+  /**
+   * Take no more turns. Resolves when the running turn, if any, is done;
+   * don't await it from inside a turn.
+   */
+  stop(): Promise<void> {
     this.stopped = true;
     if (this.timer !== null) clearTimeout(this.timer);
     this.timer = null;
+    return this.running && this.draining !== null
+      ? this.draining
+      : Promise.resolve();
   }
 
   /** Resolves once no turn runs and there is nothing to take now. */
@@ -495,7 +505,8 @@ export class TurnLoop {
         this.again = false;
         while (!this.stopped && this.agent.isRunning()) {
           this.checkedAt = new Date();
-          if (!(await this.runner.run(this.agent))) break;
+          const ran = await this.runner.run(this.agent, () => !this.stopped);
+          if (!ran) break;
         }
         await this.schedule();
         // A wake while this ran, even while scheduling, means look again
