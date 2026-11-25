@@ -49,6 +49,11 @@ export interface EventDataMap {
     durationMs: number;
     ok: boolean;
     error?: string | undefined;
+    /** Token usage, when the backend reports it. */
+    inputTokens?: number | undefined;
+    outputTokens?: number | undefined;
+    /** Input tokens served from the provider's prompt cache. */
+    cachedTokens?: number | undefined;
   };
   'tool.call': {
     tool: string;
