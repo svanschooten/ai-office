@@ -92,6 +92,8 @@ export const TurnsConfigSchema = z.object({
   /** First retry delay; doubles per attempt up to backoff_max_ms. */
   backoff_base_ms: z.number().int().positive().optional().default(5_000),
   backoff_max_ms: z.number().int().positive().optional().default(300_000),
+  /** How long an asker waits for a reply before it is woken anyway. */
+  reply_timeout_seconds: z.number().int().positive().optional().default(600),
 });
 
 // HTTP API server (see src/api/http-server.ts)
