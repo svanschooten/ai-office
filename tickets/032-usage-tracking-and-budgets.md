@@ -14,11 +14,11 @@ Every LLM call is metered. Projects and workers have budgets, and running out of
 
 ## Tasks
 
-- [ ] A `usage` row per LLM call: backend, model, worker, project, turn, input/output/cached tokens, duration, estimated cost (from optional `pricing` in [024](024-backend-service.md)).
-- [ ] Budgets: per project (`tokens` and/or `cost`, from the team approval or a default in `config.yaml`), per worker per turn (`max_steps`, `max_tokens`), and a global daily cap.
-- [ ] Soft limit at 80%: event plus inbox notice. Hard limit: the scheduler stops scheduling the project, which goes to `paused` with the reason `budget`. The user can raise the budget and resume.
-- [ ] A per-turn guard: `maxSteps` and a token ceiling on the agent loop, so a single turn can't run away.
-- [ ] API and CLI: `GET /api/v1/usage?project=&since=`, `ai-office backend usage`, `ai-office project show` includes spend versus budget.
+- [x] A `usage` row per LLM call: backend, model, worker, project, turn, input/output/cached tokens, duration, estimated cost (from optional `pricing` in [024](024-backend-service.md)).
+- [x] Budgets: per project (`tokens` and/or `cost`, from the team approval or a default in `config.yaml`), per worker per turn (`max_steps`, `max_tokens`), and a global daily cap.
+- [x] Soft limit at 80%: event plus inbox notice. Hard limit: the scheduler stops scheduling the project, which goes to `paused` with the reason `budget`. The user can raise the budget and resume.
+- [x] A per-turn guard: `maxSteps` and a token ceiling on the agent loop, so a single turn can't run away.
+- [x] API and CLI: `GET /api/v1/usage?project=&since=`, `ai-office backend usage`, `ai-office project show` includes spend versus budget.
 
 ## Acceptance criteria
 
