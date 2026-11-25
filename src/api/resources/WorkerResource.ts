@@ -14,14 +14,21 @@ export class WorkerResource {
      * @openapi
      * /workers:
      *   get:
-     *     summary: List all active workers
+     *     summary: List all active workers with their status
      */
-    router.get('/', (_req: Request, res: Response) => {
-      const workers = Array.from(this.office.getActiveWorkers().entries()).map(
-        ([id, worker]) => ({
-          id,
-          config: worker.getConfig(),
-        })
+    router.get('/', async (_req: Request, res: Response) => {
+      const workers = await Promise.all(
+        Array.from(this.office.getActiveWorkers().entries()).map(
+          async ([id, worker]) => {
+            const record = await this.office.getDatabase().workers.get(id);
+            return {
+              id,
+              config: worker.getConfig(),
+              status: record?.status,
+              waitReason: record?.waitReason ?? null,
+            };
+          }
+        )
       );
       res.json(workers);
     });

@@ -1,6 +1,6 @@
 import { Command } from 'commander';
 import chalk from 'chalk';
-import { DaemonClient } from '../../api/client';
+import { DaemonClient, WorkerSummary } from '../../api/client';
 
 export function registerWorkerCommands(program: Command, client: DaemonClient) {
   const worker = program.command('worker').description('Manage workers');
@@ -10,12 +10,12 @@ export function registerWorkerCommands(program: Command, client: DaemonClient) {
     .description('List all active workers')
     .action(async () => {
       try {
-        await client.getStatus();
-        console.log(
-          chalk.yellow(
-            'Detailed worker list not fully implemented in client yet. Check "ai-office status" for counts.'
-          )
-        );
+        const workers = await client.listWorkers();
+        if (workers.length === 0) {
+          console.log(chalk.yellow('No active workers.'));
+          return;
+        }
+        for (const w of workers) console.log(describeWorker(w));
       } catch (error) {
         console.error(
           chalk.red(
@@ -25,4 +25,13 @@ export function registerWorkerCommands(program: Command, client: DaemonClient) {
         process.exit(1);
       }
     });
+}
+
+/** One line per worker, e.g. `Ada (coder)  waiting: capacity  worker-…`. */
+export function describeWorker(w: WorkerSummary): string {
+  const state =
+    w.status === 'waiting' && typeof w.waitReason === 'string'
+      ? `waiting: ${w.waitReason}`
+      : (w.status ?? 'unknown');
+  return `${w.config.name} (${w.config.position})  ${chalk.cyan(state)}  ${chalk.gray(w.id)}`;
 }
