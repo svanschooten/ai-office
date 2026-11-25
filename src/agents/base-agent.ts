@@ -1,5 +1,8 @@
 import type { Address } from '../core/message';
 import { Agent } from '@mastra/core/agent';
+
+type JSONValue =
+  null | string | number | boolean | JSONValue[] | { [key: string]: JSONValue };
 import type { ModelResolver } from '../runtime/backends/backend-service';
 import { emitSafely } from '../runtime/event-bus';
 import { EventSink, NO_EVENTS } from '../core/events';
@@ -107,6 +110,7 @@ export abstract class BaseAgent implements TurnAgent {
           model: model.id,
           durationMs: Date.now() - started,
           ok: true,
+          ...usageOf(result),
         },
       });
       return result;
@@ -151,9 +155,62 @@ export abstract class BaseAgent implements TurnAgent {
     this.mastraAgent = new Agent({
       id: options.id,
       name: options.name,
-      instructions: options.instructions,
+      instructions: cacheable(options.instructions, type),
       model: modelConfig,
       tools: options.tools,
     });
   }
+}
+
+/**
+ * The system prompt, marked for the provider's prompt cache where caching
+ * has to be asked for (Anthropic). OpenAI caches a stable prefix by itself.
+ */
+export function cacheable(
+  instructions: string,
+  backendType: string
+):
+  | string
+  | {
+      role: 'system';
+      content: string;
+      providerOptions: Record<string, Record<string, JSONValue>>;
+    } {
+  if (backendType !== 'anthropic') return instructions;
+  return {
+    role: 'system',
+    content: instructions,
+    providerOptions: { anthropic: { cacheControl: { type: 'ephemeral' } } },
+  };
+}
+
+/** Token usage from a model result, when it reports any. */
+export function usageOf(result: unknown): {
+  inputTokens?: number;
+  outputTokens?: number;
+  cachedTokens?: number;
+} {
+  if (typeof result !== 'object' || result === null) return {};
+  const r = result as { usage?: unknown; totalUsage?: unknown };
+  const usage = (r.totalUsage ?? r.usage) as
+    | {
+        inputTokens?: unknown;
+        outputTokens?: unknown;
+        cachedInputTokens?: unknown;
+      }
+    | undefined;
+  if (typeof usage !== 'object' || usage === null) return {};
+  const num = (v: unknown) => (typeof v === 'number' ? v : undefined);
+  const out: {
+    inputTokens?: number;
+    outputTokens?: number;
+    cachedTokens?: number;
+  } = {};
+  const input = num(usage.inputTokens);
+  const output = num(usage.outputTokens);
+  const cached = num(usage.cachedInputTokens);
+  if (input !== undefined) out.inputTokens = input;
+  if (output !== undefined) out.outputTokens = output;
+  if (cached !== undefined) out.cachedTokens = cached;
+  return out;
 }
