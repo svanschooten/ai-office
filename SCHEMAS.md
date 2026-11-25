@@ -651,6 +651,13 @@ turns:
   backoff_max_ms: 300000
   reply_timeout_seconds: 600  # a worker waiting on ask_worker is woken after this
 
+# Prompt context: per-thread history, the last limits.max_context_messages
+# messages plus a rolling summary of the rest
+context:
+  summary_backend: ollama-local  # optional: a cheaper model for summaries
+  summary_model: llama3.2:3b     # (defaults to the worker's own)
+  max_summary_chars: 4000
+
 schema:
   type: object
   properties:
