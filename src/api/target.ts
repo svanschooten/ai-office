@@ -112,10 +112,10 @@ export function resolveTarget(options: DaemonClientOptions): Target {
     if (context !== undefined) {
       // A context's token goes to its address and nowhere else
       const address = fromUrl(context.url);
+      // Not `local`, even on a loopback address: it may be a tunnel
       return {
         ...complete(address, context.fingerprint, undefined, false),
         token: options.token ?? context.token,
-        local: LOOPBACK.test(address.host),
       };
     }
     const endpoint = readEndpoint(options.home);

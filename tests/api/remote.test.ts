@@ -337,7 +337,10 @@ describe('which daemon the CLI talks to', () => {
     });
     // Even one that looks local, such as a tunnel
     store.add('tunnel', { url: 'http://localhost:9000' }, true);
-    expect(resolveTarget(options).token).toBeUndefined();
+    expect(resolveTarget(options)).toMatchObject({
+      token: undefined,
+      local: false,
+    });
   });
 
   it('ignores a record of an unencrypted address elsewhere', () => {

@@ -58,6 +58,7 @@ describe('authorization', () => {
     const workers = [
       { id: 'w1', config: { name: 'Ada', current_project: 'p1' } },
       { id: 'w2', config: { name: 'Bo', current_project: 'p2' } },
+      { id: 'w3', config: { name: 'Cy' } },
     ];
     const app = new HttpServer({
       auth: access.auth,
@@ -242,6 +243,9 @@ describe('authorization', () => {
       { to: 'worker:Bo', projectId: 'p1' },
       { to: 'worker:w2', projectId: 'p1' },
       { to: 'worker:nobody' },
+      // Everyone in a position, whatever their project
+      { to: 'worker:coder', projectId: 'p1' },
+      { to: 'worker:Cy', projectId: 'p1' },
       { to: 'ceo', projectId: 'p1', replyTo: 'other' },
       { to: 'project:p1' },
     ]) {
