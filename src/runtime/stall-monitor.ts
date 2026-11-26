@@ -1,0 +1,161 @@
+/**
+ * Notices executing projects where nothing moves: after the configured time
+ * without progress the project manager is asked once; if that changes
+ * nothing for as long again, the user is told once. Never in a loop.
+ */
+
+import { newId } from '../core/ids';
+import { Logger } from '../core/logger';
+import type { MessageBus } from '../core/message-bus';
+import type { Project } from '../core/types';
+import type { OfficeDatabase } from '../store/office-database';
+import { notifyUser } from './user-notices';
+
+export interface StallMonitorDeps {
+  database: OfficeDatabase;
+  messageBus: MessageBus;
+  projects: () => readonly Project[];
+  /**
+   * Whether the project is being worked on or can't be: a turn runs, or it
+   * waits for a team slot.
+   */
+  isBusy: (projectId: string) => boolean;
+  /** Minutes without progress that make a stall; undefined turns it off. */
+  minutes: number | undefined;
+  now?: () => number;
+}
+
+interface Stall {
+  /** The progress the stall was noticed after. */
+  since: string;
+  stage: 'pinged' | 'escalated';
+  at: number;
+}
+
+const MINUTE = 60_000;
+
+export class StallMonitor {
+  private timer: NodeJS.Timeout | undefined;
+  private minutes: number | undefined;
+  private checking: Promise<void> | undefined;
+
+  constructor(private readonly deps: StallMonitorDeps) {
+    this.minutes = deps.minutes;
+  }
+
+  start(): void {
+    this.stopTimer();
+    if (this.minutes === undefined || this.minutes === 0) return;
+    const every = Math.min(MINUTE, (this.minutes * MINUTE) / 2);
+    this.timer = setInterval(() => void this.check(), every);
+    this.timer.unref();
+  }
+
+  /** Apply a changed time. */
+  configure(minutes: number | undefined): void {
+    this.minutes = minutes;
+    if (this.timer !== undefined) this.start();
+  }
+
+  async close(): Promise<void> {
+    this.stopTimer();
+    await this.checking;
+  }
+
+  /** Look at every executing project once. */
+  check(): Promise<void> {
+    this.checking ??= this.checkAll()
+      .catch((error: unknown) => {
+        Logger.error('Could not check for stalled projects', {
+          error: error instanceof Error ? error.message : String(error),
+        });
+      })
+      .finally(() => {
+        this.checking = undefined;
+      });
+    return this.checking;
+  }
+
+  private stopTimer(): void {
+    clearInterval(this.timer);
+    this.timer = undefined;
+  }
+
+  private async checkAll(): Promise<void> {
+    if (this.minutes === undefined || this.minutes === 0) return;
+    const limit = this.minutes * MINUTE;
+    const now = this.deps.now?.() ?? Date.now();
+    for (const project of this.deps.projects()) {
+      if (project.status !== 'executing') continue;
+      await this.checkProject(project, now, limit);
+    }
+  }
+
+  private async checkProject(
+    project: Project,
+    now: number,
+    limit: number
+  ): Promise<void> {
+    const { database } = this.deps;
+    const key = `stall:${project.id}`;
+    const board = await database.tasks.lastChange(project.id);
+    const since =
+      board !== undefined && board > project.updatedAt
+        ? board
+        : project.updatedAt;
+    if (now - Date.parse(since) < limit) return;
+    // A question waiting for the user is not a stall
+    const waiting = (await database.getInbox()).some(
+      m =>
+        m.projectId === project.id &&
+        (m.status === 'awaiting_user' ||
+          (m.intent === 'escalation' && m.status === 'pending'))
+    );
+    if (waiting || this.deps.isBusy(project.id)) return;
+
+    const stored = await database.state.get(key);
+    const stall =
+      stored === undefined ? undefined : (JSON.parse(stored) as Stall);
+    const current = stall?.since === since ? stall : undefined;
+    if (current === undefined) {
+      await this.ping(project);
+      await database.state.set(
+        key,
+        JSON.stringify({ since, stage: 'pinged', at: now } satisfies Stall)
+      );
+      return;
+    }
+    if (current.stage !== 'pinged' || now - current.at < limit) return;
+    await notifyUser(database.messages, {
+      subject: 'Project stalled',
+      markdown: `Project '${project.name ?? project.id}' has made no progress since ${since}, also after its project manager was asked. Check \`ai-office board show ${project.id}\` and \`ai-office worker list\`.`,
+      projectId: project.id,
+      metadata: { projectId: project.id, stalledSince: since },
+    });
+    await database.state.set(
+      key,
+      JSON.stringify({ since, stage: 'escalated', at: now } satisfies Stall)
+    );
+  }
+
+  private async ping(project: Project): Promise<void> {
+    try {
+      await this.deps.messageBus.publish({
+        id: newId(),
+        from: 'ceo',
+        to: `pm:${project.id}`,
+        intent: 'request',
+        subject: 'The project stalled',
+        markdown: `No task of project ${project.id} has changed for ${this.minutes} minutes and nobody is working. Look at the board with task_list, unblock or reassign what is stuck, and complete the project if everything is done. Escalate if only the user can help.`,
+        projectId: project.id,
+        metadata: { projectId: project.id },
+        createdAt: new Date().toISOString(),
+      });
+    } catch (error) {
+      Logger.warn('Could not ask about a stalled project', {
+        projectId: project.id,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+}

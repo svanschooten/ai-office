@@ -57,26 +57,6 @@ describe('ParsedDocument', () => {
     expect(doc.has('TODO')).toBe(false);
   });
 
-  it('sets the status and ticks a checkbox', () => {
-    const doc = new ParsedDocument(SAMPLE);
-    doc.setStatus('executing');
-    expect(doc.tick('TODO', 'Approve team')).toBe(true);
-    const out = doc.render();
-    expect(out).toContain('Status: executing');
-    expect(out).toContain('- [x] Approve team');
-    expect(out).toContain('- [ ] Execute project');
-  });
-
-  it('only ticks checkboxes in the named section', () => {
-    const doc = new ParsedDocument(
-      '# T\n\n## Plan\n- [ ] Approve team size\n\n## TODO\n- [ ] Approve team\n'
-    );
-    doc.tick('TODO', 'Approve team');
-    expect(doc.get('Plan')).toBe('- [ ] Approve team size');
-    expect(doc.get('TODO')).toBe('- [x] Approve team');
-    expect(doc.tick('Missing', 'Approve team')).toBe(false);
-  });
-
   it('adds a status line to an empty header without a blank line', () => {
     const doc = new ParsedDocument('## Plan\np\n');
     doc.setStatus('planning');

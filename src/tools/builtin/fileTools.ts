@@ -149,7 +149,6 @@ export const createProjectDocTool = (rootDirectory: string) => {
   const projectDocRelativePath = '.ai-office/project.md';
   const PROJECT_DOC_SECTIONS = {
     update_plan: 'Plan',
-    update_todo: 'TODO',
     update_questions: 'Worker Questions',
     update_answers: 'Answers (Fill in here)',
   } as const;
@@ -157,7 +156,6 @@ export const createProjectDocTool = (rootDirectory: string) => {
     action: z.enum([
       'read',
       'update_plan',
-      'update_todo',
       'update_questions',
       'update_answers',
     ]),

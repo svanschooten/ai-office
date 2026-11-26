@@ -145,6 +145,59 @@ describe('a team led by a project manager', { timeout: 20_000 }, () => {
     expect(kickoffs).toEqual([]);
   });
 
+  it('runs the work over the task board', async () => {
+    const projectId = await submit();
+    script.push([
+      /Plan the project now/,
+      tool('submit_plan', { planSummary: 'One page' }),
+    ]);
+    await app.ceo.approveTeam(`team-${projectId}`);
+    await eventually(() => status(projectId, 'awaiting_plan_approval'));
+    // Only now is the worker's name known
+    const coder = byPosition('coder').getConfig();
+    script.push(
+      [
+        /EXECUTION phase/,
+        tool('task_create', {
+          title: 'Write the page',
+          description: 'index.html',
+          definition_of_done: 'The page exists',
+          owner: coder.name,
+        }),
+      ],
+      [/You are assigned task T1/, tool('task_start', { task_id: 'T1' })],
+      [
+        /T1 \[in_progress\]/,
+        tool('task_submit', { task_id: 'T1', summary: 'Written' }),
+      ],
+      [/Task T1 submitted/, tool('project_complete', { summary: 'Too early' })],
+      [
+        /Not every task is done/,
+        tool('task_update', { task_id: 'T1', status: 'done' }),
+      ],
+      [/T1 \[done\]/, tool('project_complete', { summary: 'The page is up' })]
+    );
+
+    await app.ceo.approveProjectPlan(projectId);
+    await eventually(() => status(projectId, 'completed'));
+
+    const server = (app.api as any).server;
+    if (!server.listening) {
+      await new Promise(r => server.once('listening', r));
+    }
+    const response = await fetch(
+      `http://127.0.0.1:${server.address().port}/api/v1/projects/${projectId}/tasks`
+    );
+    expect(await response.json()).toMatchObject([
+      { id: 'T1', status: 'done', owner: coder.id, note: 'Written' },
+    ]);
+    const text = fs.readFileSync(
+      path.join(home, 'site', '.ai-office', 'project.md'),
+      'utf8'
+    );
+    expect(text).toContain(`| T1 | done | Write the page | ${coder.name} |`);
+  });
+
   it('records the lead reports and puts escalations in the inbox', async () => {
     const projectId = await submit();
     script.push(

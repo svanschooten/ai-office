@@ -84,7 +84,15 @@
               "report_status",
               "escalate",
               "request_staff",
-              "project_complete"
+              "project_complete",
+              "task_create",
+              "task_assign",
+              "task_update",
+              "task_list",
+              "task_list_mine",
+              "task_start",
+              "task_block",
+              "task_submit"
             ]
           }
         },

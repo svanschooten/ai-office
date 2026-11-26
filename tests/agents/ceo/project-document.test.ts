@@ -62,7 +62,10 @@ describe('ProjectManager project document', () => {
       doc.set('Answers (Fill in here)', 'Blue, fast.');
       doc.set('Plan', '1. Do it');
       doc.set('My Notes', 'keep me');
-      doc.tick('Questions', 'Which colour?');
+      doc.set(
+        'Questions',
+        doc.get('Questions')!.replace('[ ] Which colour?', '[x] Which colour?')
+      );
     });
 
     await pm.updateProjectDocument(project, {

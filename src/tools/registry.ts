@@ -34,7 +34,15 @@ export type WorkerBoundToolId =
   | 'report_status'
   | 'escalate'
   | 'request_staff'
-  | 'project_complete';
+  | 'project_complete'
+  | 'task_create'
+  | 'task_assign'
+  | 'task_update'
+  | 'task_list'
+  | 'task_list_mine'
+  | 'task_start'
+  | 'task_block'
+  | 'task_submit';
 
 /** The sandbox that execution tools run in. */
 export type ExecutionContext = Pick<
@@ -116,6 +124,14 @@ export const TOOL_FACTORIES: Record<ToolId, ToolFactory> = {
   escalate: ctx => ctx.workerTools.escalate(),
   request_staff: ctx => ctx.workerTools.request_staff(),
   project_complete: ctx => ctx.workerTools.project_complete(),
+  task_create: ctx => ctx.workerTools.task_create(),
+  task_assign: ctx => ctx.workerTools.task_assign(),
+  task_update: ctx => ctx.workerTools.task_update(),
+  task_list: ctx => ctx.workerTools.task_list(),
+  task_list_mine: ctx => ctx.workerTools.task_list_mine(),
+  task_start: ctx => ctx.workerTools.task_start(),
+  task_block: ctx => ctx.workerTools.task_block(),
+  task_submit: ctx => ctx.workerTools.task_submit(),
 };
 
 export {

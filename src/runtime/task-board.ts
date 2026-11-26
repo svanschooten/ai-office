@@ -1,0 +1,511 @@
+/**
+ * The task board over office.db: the rules of who may change what, readiness
+ * by dependencies, handing ready tasks to their owners and telling the
+ * project manager about blocked and submitted work. Everything here is
+ * mechanical; no model is asked.
+ */
+
+import { AIOfficeError, NotFoundError } from '../core/errors';
+import { newId } from '../core/ids';
+import { Logger } from '../core/logger';
+import { isProjectManager } from '../core/roles';
+import type { Address, Message } from '../core/message';
+import type { MessageBus } from '../core/message-bus';
+import type { EventSink } from '../core/events';
+import { ProjectDocument } from '../core/project-document';
+import {
+  CLOSED_TASK_STATUSES,
+  NewTask,
+  Task,
+  TaskActor,
+  TaskBoard,
+  TaskChanges,
+  TaskStatus,
+  renderBoard,
+} from '../core/tasks';
+import type { Project, ProjectId } from '../core/types';
+import type { TaskRecord } from '../store/repositories/tasks';
+import type { OfficeDatabase } from '../store/office-database';
+import type { WorkerRecord } from '../store/repositories/workers';
+import { emitSafely } from './event-bus';
+
+export interface TaskBoardDeps {
+  database: OfficeDatabase;
+  messageBus: MessageBus;
+  events: EventSink;
+  project: (id: ProjectId) => Project | undefined;
+}
+
+/** What a worker may do with its task, by the status the task is in. */
+const WORKER_MOVES = {
+  start: { from: ['ready', 'blocked'], to: 'in_progress' },
+  block: { from: ['ready', 'in_progress', 'review'], to: 'blocked' },
+  submit: { from: ['ready', 'in_progress', 'blocked'], to: 'review' },
+} as const satisfies Record<
+  string,
+  { from: readonly TaskStatus[]; to: TaskStatus }
+>;
+
+export class TaskBoardService implements TaskBoard {
+  /** One change at a time: ids, dependencies and hand-outs stay consistent. */
+  private queue: Promise<unknown> = Promise.resolve();
+
+  constructor(private readonly deps: TaskBoardDeps) {}
+
+  create(actor: TaskActor, input: NewTask): Promise<Task> {
+    return this.change(actor.projectId, async tasks => {
+      const manager = await this.manager(actor);
+      const owner =
+        input.owner === undefined
+          ? undefined
+          : await this.assignable(actor.projectId, input.owner);
+      const id = `T${await this.repo.nextNumber(actor.projectId)}`;
+      const now = new Date().toISOString();
+      const task: TaskRecord = {
+        id,
+        projectId: actor.projectId,
+        workstream:
+          input.workstream ??
+          owner?.config.workstream ??
+          manager.config.workstream,
+        title: required('title', input.title),
+        description: input.description.trim(),
+        owner: owner?.id,
+        status: 'todo',
+        dependsOn: this.dependencies(tasks, id, input.dependsOn ?? []),
+        definitionOfDone: required(
+          'definition_of_done',
+          input.definitionOfDone
+        ),
+        createdBy: actor.workerId,
+        createdAt: now,
+        updatedAt: now,
+      };
+      tasks.push(task);
+      await this.repo.save(task);
+      this.record(actor.workerId, task, undefined);
+      return task;
+    });
+  }
+
+  assign(actor: TaskActor, taskId: string, ownerRef: string): Promise<Task> {
+    return this.change(actor.projectId, async tasks => {
+      await this.manager(actor);
+      const task = find(tasks, taskId);
+      if (CLOSED_TASK_STATUSES.includes(task.status)) {
+        throw new AIOfficeError(`Task ${task.id} is ${task.status}`);
+      }
+      const owner = await this.assignable(actor.projectId, ownerRef);
+      if (task.owner === owner.id) return task;
+      await this.withdraw(task);
+      task.owner = owner.id;
+      task.workstream ??= owner.config.workstream;
+      // The new owner starts from the beginning
+      const from = task.status;
+      if (from !== 'todo') task.status = 'ready';
+      await this.touch(actor.workerId, task, from);
+      return task;
+    });
+  }
+
+  update(
+    actor: TaskActor,
+    taskId: string,
+    changes: TaskChanges
+  ): Promise<Task> {
+    return this.change(actor.projectId, async tasks => {
+      await this.manager(actor);
+      const task = find(tasks, taskId);
+      const from = task.status;
+      if (changes.title !== undefined) {
+        task.title = required('title', changes.title);
+      }
+      if (changes.description !== undefined) {
+        task.description = changes.description.trim();
+      }
+      if (changes.definitionOfDone !== undefined) {
+        task.definitionOfDone = required(
+          'definition_of_done',
+          changes.definitionOfDone
+        );
+      }
+      if (changes.dependsOn !== undefined) {
+        task.dependsOn = this.dependencies(tasks, task.id, changes.dependsOn);
+      }
+      if (changes.note !== undefined) task.note = changes.note;
+      if (changes.status !== undefined) {
+        // `ready` hands the task out again, if its dependencies allow it
+        if (changes.status === 'ready' || changes.status === 'todo') {
+          await this.withdraw(task);
+        }
+        task.status = changes.status === 'ready' ? 'todo' : changes.status;
+        if (task.status === 'cancelled') await this.withdraw(task);
+      }
+      await this.touch(actor.workerId, task, from);
+      return task;
+    });
+  }
+
+  async list(projectId: ProjectId): Promise<Task[]> {
+    return (await this.repo.list(projectId)).map(publicTask);
+  }
+
+  async mine(actor: TaskActor): Promise<Task[]> {
+    const tasks = await this.list(actor.projectId);
+    return tasks.filter(t => t.owner === actor.workerId);
+  }
+
+  start(actor: TaskActor, taskId: string): Promise<Task> {
+    return this.work(actor, taskId, 'start', undefined);
+  }
+
+  block(actor: TaskActor, taskId: string, reason: string): Promise<Task> {
+    return this.work(actor, taskId, 'block', required('reason', reason));
+  }
+
+  submit(actor: TaskActor, taskId: string, summary: string): Promise<Task> {
+    return this.work(actor, taskId, 'submit', required('summary', summary));
+  }
+
+  /** Why a project can't be completed yet: its unfinished tasks. */
+  async openTasks(projectId: ProjectId): Promise<Task[]> {
+    const tasks = await this.list(projectId);
+    return tasks.filter(t => !CLOSED_TASK_STATUSES.includes(t.status));
+  }
+
+  /** Hand out every ready task; used when a project starts executing. */
+  dispatch(projectId: ProjectId): Promise<void> {
+    return this.change(projectId, async () => undefined);
+  }
+
+  /**
+   * A worker is gone: its unfinished tasks lose their owner and go back to
+   * their manager.
+   */
+  async releaseOwner(workerId: string): Promise<void> {
+    const open = await this.repo.openOf(workerId);
+    for (const projectId of new Set(open.map(t => t.projectId))) {
+      await this.change(projectId, async tasks => {
+        const released = tasks.filter(
+          t => t.owner === workerId && !CLOSED_TASK_STATUSES.includes(t.status)
+        );
+        for (const task of released) {
+          await this.withdraw(task);
+          const from = task.status;
+          task.owner = undefined;
+          task.status = 'todo';
+          await this.touch('system', task, from);
+        }
+        const ids = released.map(t => t.id).join(', ');
+        await this.tellManager(projectId, 'system', {
+          subject: 'Tasks need a new owner',
+          markdown: `A worker left the team. Assign these tasks again: ${ids}.`,
+        });
+      });
+    }
+  }
+
+  private get repo() {
+    return this.deps.database.tasks;
+  }
+
+  private work(
+    actor: TaskActor,
+    taskId: string,
+    move: keyof typeof WORKER_MOVES,
+    note: string | undefined
+  ): Promise<Task> {
+    return this.change(actor.projectId, async tasks => {
+      const task = find(tasks, taskId);
+      if (task.owner !== actor.workerId) {
+        throw new AIOfficeError(`Task ${task.id} is not assigned to you`);
+      }
+      const { from, to } = WORKER_MOVES[move];
+      if (!(from as readonly TaskStatus[]).includes(task.status)) {
+        throw new AIOfficeError(
+          `You can't ${move} task ${task.id} while it is ${task.status}`
+        );
+      }
+      const previous = task.status;
+      task.status = to;
+      if (note !== undefined) task.note = note;
+      await this.touch(actor.workerId, task, previous);
+      if (move !== 'start') {
+        const verb = move === 'block' ? 'blocked' : 'submitted';
+        await this.tellManager(actor.projectId, `worker:${actor.workerId}`, {
+          subject: `Task ${task.id} ${verb}: ${task.title}`,
+          markdown:
+            move === 'block'
+              ? `Task ${task.id} is blocked: ${note}`
+              : `Task ${task.id} is ready for review.\n\n${note}\n\nDefinition of done: ${task.definitionOfDone}\n\nAccept it with task_update status 'done', or send it back with status 'ready' and a note.`,
+        });
+      }
+      return task;
+    });
+  }
+
+  /**
+   * Apply a change to a project's board, then move tasks along: ready when
+   * their dependencies are finished, and handed to their owner.
+   */
+  private change<T>(
+    projectId: ProjectId,
+    apply: (tasks: TaskRecord[]) => Promise<T>
+  ): Promise<T> {
+    const run = this.queue.then(async () => {
+      const project = this.deps.project(projectId);
+      if (project === undefined) {
+        throw new NotFoundError('Project', projectId);
+      }
+      if (['completed', 'archived', 'cancelled'].includes(project.status)) {
+        throw new AIOfficeError(`The project is ${project.status}`);
+      }
+      const tasks = await this.repo.list(projectId);
+      const result = await apply(tasks);
+      await this.advance(project, tasks);
+      await this.render(project, tasks);
+      return (
+        isTask(result) ? publicTask(find(tasks, result.id)) : result
+      ) as T;
+    });
+    this.queue = run.catch(() => undefined);
+    return run;
+  }
+
+  /** Readiness from dependencies, then hand-outs. */
+  private async advance(project: Project, tasks: TaskRecord[]): Promise<void> {
+    const closed = new Set(
+      tasks.filter(t => CLOSED_TASK_STATUSES.includes(t.status)).map(t => t.id)
+    );
+    for (const task of tasks) {
+      const met = task.dependsOn.every(id => closed.has(id));
+      if (task.status === 'todo' && met) {
+        task.status = 'ready';
+        await this.touch('system', task, 'todo');
+      } else if (task.status === 'ready' && !met) {
+        await this.withdraw(task);
+        task.status = 'todo';
+        await this.touch('system', task, 'ready');
+      }
+    }
+    if (project.status !== 'executing') return;
+    for (const task of tasks) {
+      if (task.status !== 'ready') continue;
+      if (task.owner === undefined || task.messageId !== undefined) continue;
+      await this.handOut(task);
+    }
+  }
+
+  private async handOut(task: TaskRecord): Promise<void> {
+    const messageId = newId();
+    const finished =
+      task.dependsOn.length === 0
+        ? ''
+        : `\n\nIt builds on: ${task.dependsOn.join(', ')}.`;
+    try {
+      await this.deps.messageBus.publish({
+        id: messageId,
+        from: await this.managerAddress(task),
+        to: `worker:${task.owner!}`,
+        intent: 'delegate',
+        lane: 'task',
+        subject: `Task ${task.id}: ${task.title}`,
+        markdown: `You are assigned task ${task.id}: ${task.title}\n\n${task.description}\n\nDefinition of done: ${task.definitionOfDone}${finished}${task.note === undefined ? '' : `\n\nNote: ${task.note}`}\n\nCall task_start('${task.id}') when you begin, task_submit when it meets its definition of done, or task_block if you can't go on.`,
+        projectId: task.projectId,
+        metadata: { projectId: task.projectId, taskId: task.id },
+        createdAt: new Date().toISOString(),
+      });
+    } catch (error) {
+      // Handed out at the next change of the board
+      Logger.warn(`Could not hand out task ${task.id}`, {
+        projectId: task.projectId,
+        error: error instanceof Error ? error.message : String(error),
+      });
+      return;
+    }
+    task.messageId = messageId;
+    await this.repo.save(task);
+  }
+
+  /** Take back a hand-out the owner has not started on. */
+  private async withdraw(task: TaskRecord): Promise<void> {
+    if (task.messageId === undefined) return;
+    await this.deps.database.messages.setStatus(task.messageId, 'cancelled', [
+      'pending',
+    ]);
+    task.messageId = undefined;
+  }
+
+  private async managerAddress(task: Task): Promise<Address> {
+    const managers = (await this.members(task.projectId)).filter(w =>
+      isProjectManager(w.config)
+    );
+    const own =
+      managers.find(
+        w =>
+          task.workstream !== undefined &&
+          w.config.workstream === task.workstream
+      ) ??
+      managers.find(w => w.config.lead === true) ??
+      managers[0];
+    return own === undefined ? 'ceo' : `worker:${own.id}`;
+  }
+
+  private async tellManager(
+    projectId: ProjectId,
+    from: string,
+    message: Pick<Message, 'subject' | 'markdown'>
+  ): Promise<void> {
+    try {
+      await this.deps.messageBus.publish({
+        id: newId(),
+        from: from === 'system' ? 'ceo' : (from as Address),
+        to: `pm:${projectId}`,
+        intent: 'inform',
+        ...message,
+        projectId,
+        metadata: { projectId },
+        createdAt: new Date().toISOString(),
+      });
+    } catch (error) {
+      Logger.warn('Could not tell the project manager', {
+        projectId,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+
+  private async members(projectId: ProjectId): Promise<WorkerRecord[]> {
+    return (await this.deps.database.workers.listActive()).filter(
+      w => w.config.current_project === projectId
+    );
+  }
+
+  private async manager(actor: TaskActor): Promise<WorkerRecord> {
+    const record = (await this.members(actor.projectId)).find(
+      w => w.id === actor.workerId
+    );
+    if (record === undefined || !isProjectManager(record.config)) {
+      throw new AIOfficeError(
+        'Only a project manager of the project can do that'
+      );
+    }
+    return record;
+  }
+
+  /** The worker of the project meant by an id or a name. */
+  private async assignable(
+    projectId: ProjectId,
+    ref: string
+  ): Promise<WorkerRecord> {
+    const workers = (await this.members(projectId)).filter(
+      w => !isProjectManager(w.config)
+    );
+    const target = ref.replace(/^worker:/, '').toLowerCase();
+    const found =
+      workers.find(w => w.id.toLowerCase() === target) ??
+      workers.find(w => w.config.name.toLowerCase() === target);
+    if (found === undefined) {
+      const names = workers.map(w => `${w.config.name} ('${w.id}')`);
+      throw new AIOfficeError(
+        `No worker "${ref}" in this project. Workers: ${names.join(', ') || 'none'}`
+      );
+    }
+    return found;
+  }
+
+  /** Dependencies that exist and don't lead back to the task. */
+  private dependencies(
+    tasks: readonly TaskRecord[],
+    id: string,
+    wanted: readonly string[]
+  ): string[] {
+    const byId = new Map(tasks.map(t => [t.id, t]));
+    const result = Array.from(new Set(wanted.map(d => d.trim().toUpperCase())));
+    const reaches = (from: string, seen: Set<string>): boolean => {
+      if (from === id) return true;
+      if (seen.has(from)) return false;
+      seen.add(from);
+      return byId.get(from)?.dependsOn.some(d => reaches(d, seen)) ?? false;
+    };
+    for (const dependency of result) {
+      if (dependency !== id && !byId.has(dependency)) {
+        throw new AIOfficeError(`No task ${dependency} to depend on`);
+      }
+      if (reaches(dependency, new Set())) {
+        throw new AIOfficeError(
+          `Task ${id} can't depend on ${dependency}: that is a cycle`
+        );
+      }
+    }
+    return result;
+  }
+
+  private async touch(
+    actor: string,
+    task: TaskRecord,
+    from: TaskStatus | undefined
+  ): Promise<void> {
+    task.updatedAt = new Date().toISOString();
+    await this.repo.save(task);
+    this.record(actor, task, from);
+  }
+
+  private record(
+    actor: string,
+    task: Task,
+    from: TaskStatus | undefined
+  ): void {
+    const workerActor = actor === 'system' ? actor : `worker:${actor}`;
+    emitSafely(this.deps.events, {
+      type: from === undefined ? 'task.created' : 'task.updated',
+      actor: workerActor,
+      projectId: task.projectId,
+      data: { taskId: task.id, from, to: task.status, owner: task.owner },
+    });
+  }
+
+  /** Show the board in project.md. */
+  private async render(project: Project, tasks: Task[]): Promise<void> {
+    try {
+      const names = new Map(
+        (await this.deps.database.workers.list()).map(w => [
+          w.id,
+          w.config.name,
+        ])
+      );
+      await new ProjectDocument(project.rootDirectory).update(doc =>
+        doc.set(
+          'Tasks',
+          renderBoard(tasks, id => names.get(id) ?? id)
+        )
+      );
+    } catch (error) {
+      Logger.warn('Could not show the board in project.md', {
+        projectId: project.id,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+}
+
+function find(tasks: readonly TaskRecord[], id: string): TaskRecord {
+  const wanted = id.trim().toUpperCase();
+  const task = tasks.find(t => t.id === wanted);
+  if (task === undefined) throw new NotFoundError('Task', id);
+  return task;
+}
+
+function required(field: string, value: string): string {
+  const text = value.trim();
+  if (text === '') throw new AIOfficeError(`${field} must not be empty`);
+  return text;
+}
+
+function isTask(value: unknown): value is Task {
+  return typeof value === 'object' && value !== null && 'dependsOn' in value;
+}
+
+function publicTask({ messageId: _, ...task }: TaskRecord): Task {
+  return task;
+}
