@@ -1,9 +1,11 @@
 import { z } from 'zod';
+import { readLog } from '../../core/log-files';
 import { Logger } from '../../core/logger';
 import { PageQuery, pageOf, paginate } from '../pagination';
 import { Route, route } from '../route';
 import {
   ExecutionStatusResource,
+  LogsResource,
   OfficeStatusResource,
   QueuedMessageResource,
   UsageResource,
@@ -69,6 +71,26 @@ export function officeRoutes(deps: ApiDeps, describe: () => unknown): Route[] {
           query,
           m => `${m.createdAt}\u0000${m.id}`
         ),
+    }),
+    route({
+      method: 'get',
+      path: '/office/logs',
+      summary: "The daemon's log: its last lines, or those after a cursor",
+      tag,
+      access: 'admin',
+      query: z.strictObject({
+        lines: z.coerce.number().int().min(1).max(1000).default(100),
+        after: z
+          .string()
+          .regex(/^\d{1,15}$/, 'must be a cursor of an earlier read')
+          .optional(),
+      }),
+      response: LogsResource,
+      handler: ({ query }) =>
+        readLog(available(deps.logFile), {
+          lines: query.lines,
+          after: query.after === undefined ? undefined : Number(query.after),
+        }),
     }),
     route({
       method: 'post',

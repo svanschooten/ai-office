@@ -408,6 +408,14 @@ export const VerifyResource = z
   })
   .meta({ id: 'VerifyResult' });
 
+export const LogsResource = z
+  .object({
+    lines: z.array(z.string()),
+    /** Pass it as `after` to read what came next. */
+    cursor: z.string(),
+  })
+  .meta({ id: 'Logs' });
+
 export const OfficeStatusResource = z
   .object({
     isActive: z.boolean(),
