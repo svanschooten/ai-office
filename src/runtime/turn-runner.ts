@@ -307,7 +307,16 @@ export class TurnRunner {
 
     let result: TurnResult | void;
     try {
-      result = await agent.runTurn(turn);
+      // Everything logged during the turn says whose it is
+      result = await Logger.child(
+        {
+          actor: scope.actor,
+          workerId: scope.workerId,
+          projectId: first.projectId ?? scope.projectId,
+          turnId,
+        },
+        () => agent.runTurn(turn)
+      );
     } catch (error) {
       clearInterval(renewal);
       if (

@@ -4,6 +4,7 @@
  * Provides level-based filtering and supports both JSON and text formats.
  */
 
+import { AsyncLocalStorage } from 'async_hooks';
 import chalk from 'chalk';
 
 /**
@@ -100,12 +101,40 @@ function sanitizeLogValue(
   return value;
 }
 
+/** Fields added to every line logged while some work runs. */
+const bindings = new AsyncLocalStorage<Record<string, unknown>>();
+
+/** Where lines go besides the console, e.g. the daemon's log files. */
+export interface LogSink {
+  /** One entry as a line of JSON. */
+  write(line: string): void;
+}
+
 /**
  * Logger class for structured logging
  */
 export class Logger {
   private static level: LogLevel = 'info';
   private static format: LogFormat = 'text';
+  private static sink: LogSink | undefined;
+  private static console = true;
+
+  /**
+   * Run `work` as a child of the current logger: every line logged during it,
+   * however deep, carries `fields`, e.g. the worker, project and turn.
+   */
+  public static child<T>(fields: Record<string, unknown>, work: () => T): T {
+    return bindings.run({ ...bindings.getStore(), ...fields }, work);
+  }
+
+  /** Also write to `sink`; with `console: false`, only there. */
+  public static writeTo(
+    sink: LogSink | undefined,
+    options: { console?: boolean } = {}
+  ): void {
+    this.sink = sink;
+    this.console = options.console ?? true;
+  }
 
   /**
    * Configure the logger with global settings
@@ -277,28 +306,25 @@ export class Logger {
     }
 
     const timestamp = new Date().toISOString();
+    const bound = bindings.getStore();
+    const fields =
+      bound === undefined ? context : { ...bound, ...(context ?? {}) };
+
+    if (this.sink !== undefined) {
+      try {
+        this.sink.write(this.entry(timestamp, level, message, fields));
+      } catch (error) {
+        // A full disk must not take the office down; say so where possible
+        process.stderr.write(`Can't write the log: ${String(error)}\n`);
+      }
+    }
+    if (!this.console) return;
 
     if (this.format === 'json') {
-      const logObj: any = {
-        timestamp,
-        level,
-        message,
-      };
-
-      if (context) {
-        // Deep copy/transform for JSON format too
-        const { json, truncated } = this.serializeContext(context);
-        if (truncated) {
-          logObj.context_truncated = json;
-        } else {
-          Object.assign(logObj, JSON.parse(json));
-        }
-      }
-
-      return console.log(JSON.stringify(logObj));
+      return console.log(this.entry(timestamp, level, message, fields));
     }
 
-    const contextStr = this.formatContext(context);
+    const contextStr = this.formatContext(fields);
     if (useLevelColor) {
       const colorize = this.getColorizer(level);
       return console.log(
@@ -308,6 +334,30 @@ export class Logger {
     return console.log(
       `[${timestamp}] ${level.toUpperCase().padEnd(5)} ${message}${contextStr}`
     );
+  }
+
+  /** One entry as a line of JSON. */
+  private static entry(
+    timestamp: string,
+    level: LogLevel,
+    message: string,
+    context?: Record<string, unknown>
+  ): string {
+    const entry: Record<string, unknown> = { timestamp, level, message };
+    if (context) {
+      const { json, truncated } = this.serializeContext(context);
+      if (truncated) {
+        entry['context_truncated'] = json;
+      } else {
+        // What the entry itself says wins over a field of the same name
+        for (const [key, value] of Object.entries(
+          JSON.parse(json) as Record<string, unknown>
+        )) {
+          if (!(key in entry)) entry[key] = value;
+        }
+      }
+    }
+    return JSON.stringify(entry);
   }
 
   /**
