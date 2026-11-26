@@ -78,6 +78,26 @@ export class MessageRepository {
   }
 
   /**
+   * A project's templated messages, oldest first, without the copies kept
+   * for information.
+   */
+  async templated(
+    projectId: string,
+    template?: string
+  ): Promise<StoredMessage[]> {
+    const result = await this.db.execute({
+      sql: `SELECT * FROM messages
+            WHERE project_id = ?
+              AND json_extract(metadata, '$.template') IS NOT NULL
+              AND json_extract(metadata, '$.copy') IS NULL
+              ${template === undefined ? '' : "AND json_extract(metadata, '$.template') = ?"}
+            ORDER BY seq`,
+      args: [projectId, ...(template === undefined ? [] : [template])],
+    });
+    return result.rows.map(toStored);
+  }
+
+  /**
    * Set a message's status. With `from`, only if it has one of those
    * statuses now. Returns whether a row changed.
    */

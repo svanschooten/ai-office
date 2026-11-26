@@ -20,6 +20,8 @@ import { WorkerResource } from './resources/WorkerResource';
 import { UsageResource } from './resources/UsageResource';
 import { PositionResource } from './resources/PositionResource';
 import { TaskResource } from './resources/TaskResource';
+import { ReportResource } from './resources/ReportResource';
+import type { MessageRepository } from '../store/repositories/messages';
 import { TeamProposalResource } from './resources/TeamProposalResource';
 import type { TaskBoard } from '../core/tasks';
 import type { TemplateRegistry } from '../config/template-registry';
@@ -61,6 +63,8 @@ export interface HttpServerDeps {
   shutdownSeconds?: (() => number) | undefined;
   /** Behind `/api/v1/projects/:id/tasks`; without it there is none. */
   tasks?: Pick<TaskBoard, 'list'> | undefined;
+  /** Behind `/api/v1/projects/:id/messages`; without it there is none. */
+  messages?: Pick<MessageRepository, 'templated'> | undefined;
   /** Behind `/api/v1/usage`; without it there is none. */
   usage?: Pick<BudgetService, 'report'> | undefined;
 }
@@ -177,6 +181,10 @@ export class HttpServer {
     if (this.deps.tasks !== undefined) {
       const tasks = new TaskResource(this.deps.tasks, office);
       this.app.use('/api/v1/projects', tasks.getRouter());
+    }
+    if (this.deps.messages !== undefined) {
+      const reports = new ReportResource(this.deps.messages, office);
+      this.app.use('/api/v1/projects', reports.getRouter());
     }
     if (this.deps.usage !== undefined) {
       const usageResource = new UsageResource(this.deps.usage);

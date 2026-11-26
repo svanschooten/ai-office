@@ -25,6 +25,7 @@ const BUNDLED_FOLDERS = ['config'] as const;
 export function ensureHome(home: string, defaultsRoot = packageRoot()): void {
   fs.mkdirSync(path.join(home, 'log'), { recursive: true });
   fs.mkdirSync(path.join(home, 'positions'), { recursive: true });
+  fs.mkdirSync(path.join(home, 'templates', 'messages'), { recursive: true });
   for (const folder of BUNDLED_FOLDERS) {
     const target = path.join(home, folder);
     const source = path.join(defaultsRoot, folder);

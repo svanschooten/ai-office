@@ -6,7 +6,11 @@
 import { z } from 'zod';
 import { createTool } from '@mastra/core/tools';
 import type { Address, MessageIntent } from '../../core/message';
-import type { StatusReport } from '../../core/events';
+import type {
+  MessageRenderer,
+  MessageTemplateSet,
+} from '../../core/message-templates';
+import { fieldsSchema, textFields } from './message-fields';
 import type { ManagerRef, ProjectOversight } from '../../core/services';
 import { AIOfficeError } from '../../core/errors';
 
@@ -25,20 +29,9 @@ export interface ManagerToolsContext {
     metadata?: Record<string, unknown> | undefined;
   }): Promise<string>;
   oversight(): ProjectOversight | undefined;
-}
-
-const REPORT_FIELDS = [
-  ['status', 'Status'],
-  ['done', 'Done'],
-  ['next', 'Next'],
-  ['blockers', 'Blockers'],
-  ['risks', 'Risks'],
-] as const satisfies readonly (readonly [keyof StatusReport, string])[];
-
-function reportMarkdown(report: StatusReport): string {
-  return REPORT_FIELDS.map(
-    ([field, title]) => `## ${title}\n${report[field].trim() || 'None'}`
-  ).join('\n\n');
+  templates: MessageRenderer;
+  /** The position's own message templates. */
+  own?: MessageTemplateSet | undefined;
 }
 
 export function createManagerTools(ctx: ManagerToolsContext) {
@@ -57,6 +50,19 @@ export function createManagerTools(ctx: ManagerToolsContext) {
     return service;
   };
   const sent = z.object({ message: z.string() });
+  const message = (
+    name: 'status_report' | 'escalation',
+    fields: Record<string, string>
+  ) =>
+    ctx.templates.render(
+      name,
+      {
+        ...fields,
+        name: ctx.config.name,
+        projectId: ctx.config.current_project,
+      },
+      ctx.own
+    );
 
   return {
     report_status: () =>
@@ -64,22 +70,27 @@ export function createManagerTools(ctx: ManagerToolsContext) {
         id: 'report_status',
         description:
           'Report the state of your work at a milestone or on a blocker. The lead project manager reports to the CEO; other project managers to the lead.',
-        inputSchema: z.object({
-          status: z.string().min(1).describe('The state in one or two lines'),
-          done: z.string().describe('What is finished'),
-          next: z.string().describe('What happens next'),
-          blockers: z.string().describe('What blocks progress, if anything'),
-          risks: z.string().describe('What may go wrong, if anything'),
-        }),
+        inputSchema: fieldsSchema(
+          ctx.templates.fields('status_report', ctx.own),
+          {
+            status: 'The state in one or two lines',
+            done: 'What is finished',
+            next: 'What happens next',
+            blockers: 'What blocks progress, if anything',
+            risks: 'What may go wrong, if anything',
+          },
+          { nonEmpty: ['status'] }
+        ),
         outputSchema: sent,
-        execute: async report => {
+        execute: async input => {
           const { projectId } = manager();
+          const fields = textFields(input);
           await ctx.post({
             to: ctx.config.lead === false ? `pm:${projectId}` : 'ceo',
             intent: 'inform',
             subject: 'Status report',
-            markdown: reportMarkdown(report),
-            metadata: { fields: report, report: true },
+            markdown: message('status_report', fields),
+            metadata: { template: 'status_report', fields, report: true },
           });
           return { message: 'Report sent' };
         },
@@ -90,28 +101,33 @@ export function createManagerTools(ctx: ManagerToolsContext) {
         id: 'escalate',
         description:
           'Put a decision only the user can make in their inbox: unclear requirements, scope changes, trade-offs. Combine related questions and never ask the same one twice. The answer arrives in a later turn.',
-        inputSchema: z.object({
-          title: z.string().min(1).describe('The decision in a few words'),
-          details: z
-            .string()
-            .min(1)
-            .describe('Context, the options and your advice, in markdown'),
-        }),
+        inputSchema: fieldsSchema(
+          ctx.templates.fields('escalation', ctx.own),
+          {
+            title: 'The decision in a few words',
+            details: 'Context, the options and your advice, in markdown',
+          },
+          { nonEmpty: ['title', 'details'] }
+        ),
         outputSchema: sent,
-        execute: async ({ title, details }) => {
+        execute: async input => {
           manager();
-          const message = {
-            intent: 'escalation' as const,
-            markdown: details,
+          const fields = textFields(input);
+          const title = fields['title'] ?? '';
+          const common = {
+            markdown: message('escalation', fields),
+            metadata: { template: 'escalation', fields },
           };
           await ctx.post({
-            ...message,
+            ...common,
+            intent: 'escalation',
             to: 'user',
             subject: `Escalation: ${title}`,
           });
           // The CEO is kept informed; the user answers
           await ctx.post({
-            ...message,
+            ...common,
+            metadata: { ...common.metadata, copy: true },
             intent: 'inform',
             to: 'ceo',
             subject: `Escalation (copy): ${title}`,

@@ -151,6 +151,8 @@ export interface InboxItem {
   senderName: string;
   text: string;
   projectId?: ProjectId | undefined;
+  /** The fields of a templated message, such as an escalation. */
+  fields?: Record<string, unknown> | undefined;
   createdAt: string;
 }
 

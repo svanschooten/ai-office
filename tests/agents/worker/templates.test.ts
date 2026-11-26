@@ -165,6 +165,31 @@ describe('worker templates', () => {
     expect(notices).toContain('Reload of Ada failed');
   });
 
+  it('builds its tools again when the message templates change', async () => {
+    const worker = await hire(position(PROMPT));
+    const builtin = (worker as any).messageTemplates;
+    const templates = {
+      revision: 1,
+      fields: builtin.fields.bind(builtin),
+      render: builtin.render.bind(builtin),
+    };
+    (worker as any).messageTemplates = templates;
+    const build = (worker as any).buildAgent.bind(worker);
+    let builds = 0;
+    (worker as any).buildAgent = (...args: unknown[]) => {
+      builds++;
+      return build(...args);
+    };
+
+    await promptOf(worker, 'm1');
+    expect(builds).toBe(1);
+    await promptOf(worker, 'm2');
+    expect(builds).toBe(1);
+    templates.revision = 2;
+    await promptOf(worker, 'm3');
+    expect(builds).toBe(2);
+  });
+
   it('refuses a reload that changes the role', async () => {
     const worker = await hire(position(PROMPT));
 

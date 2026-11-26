@@ -594,6 +594,10 @@ A proposal is a list of slots stored with the team (`teams.proposal`). `src/agen
 
 `SyncEngine` watches a project and splits each markdown file by heading (`doc-chunker.ts`, with a size cap and overlap). `doc_chunks` keeps the sections and vectors, scoped by project root; unchanged sections keep their vectors. Search compares a project's sections one by one up to 5000 of them, and uses the (approximate) libSQL vector index beyond that. Embeddings are computed in a worker thread (`embedding-worker.ts`).
 
+## Message Templates
+
+`MessageTemplates` (`src/config/message-templates.ts`) layers the packaged `templates/messages/` and the user's folder, watches the latter and checks that each office message shows its required fields. Positions override by name. Tools render the markdown and store the fields in the message's `metadata.fields`.
+
 ## Module Structure
 
 The source is split into layers. A layer only imports from the layers listed

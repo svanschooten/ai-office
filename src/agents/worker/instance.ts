@@ -57,6 +57,8 @@ import { isProjectManager, roleOf } from '../../core/roles';
 import type { ProjectOversight } from '../../core/services';
 import { createManagerTools } from './manager-tools';
 import { createTaskTools } from './task-tools';
+import type { MessageRenderer } from '../../core/message-templates';
+import { builtinMessageTemplates } from '../../config/message-templates';
 import type { TaskBoard } from '../../core/tasks';
 
 /**
@@ -88,6 +90,8 @@ export interface WorkerDeps {
   mayRetire?: ((config: WorkerConfig) => boolean) | undefined;
   /** What a project manager asks the office to do. */
   oversight?: ProjectOversight | undefined;
+  /** Message templates; the package's alone when omitted. */
+  messageTemplates?: MessageRenderer | undefined;
   /** The project's task board. */
   board?: TaskBoard | undefined;
   /** Keeps the template versions workers are pinned to. */
@@ -158,6 +162,11 @@ export class WorkerInstance extends BaseAgent {
   private oversight: WorkerDeps['oversight'];
   private templates: WorkerDeps['templates'];
   private board: WorkerDeps['board'];
+  private messageTemplates: MessageRenderer;
+  /** What the model agent was last built with. */
+  private built:
+    | { toolIds: readonly ToolId[]; messageRevision: number | undefined }
+    | undefined;
   private variableDefaults: WorkerDeps['variableDefaults'];
   /** A template version to work from at the next turn. */
   private nextTemplate: { config: PositionConfig; version: string } | null =
@@ -183,6 +192,7 @@ export class WorkerInstance extends BaseAgent {
     this.oversight = deps.oversight;
     this.templates = deps.templates;
     this.board = deps.board;
+    this.messageTemplates = deps.messageTemplates ?? builtinMessageTemplates();
     this.variableDefaults = deps.variableDefaults;
     this.turnOptions = deps.turns;
     this.contextSettings = deps.context ?? {};
@@ -285,6 +295,10 @@ export class WorkerInstance extends BaseAgent {
 
   /** The model agent, with the position's prompt and only its tools. */
   private async buildAgent(toolIds: readonly ToolId[]): Promise<void> {
+    this.built = {
+      toolIds,
+      messageRevision: this.messageTemplates.revision,
+    };
     /**
      * Resolve Mastra agent
      */
@@ -317,10 +331,14 @@ export class WorkerInstance extends BaseAgent {
           config: this.config,
           post: fields => this.post(fields),
           oversight: () => this.oversight,
+          templates: this.messageTemplates,
+          own: this.position.messages,
         }),
         ...createTaskTools({
           config: this.config,
           board: () => this.board,
+          templates: this.messageTemplates,
+          own: this.position.messages,
         }),
       },
     });
@@ -525,6 +543,30 @@ CRITICAL COMMUNICATION GUIDELINES:
     }).catch(() => undefined);
   }
 
+  /**
+   * The message templates changed: build the agent again, so the tools that
+   * send them ask for the fields the templates have now.
+   */
+  private async applyMessageTemplates(): Promise<void> {
+    const built = this.built;
+    if (
+      built === undefined ||
+      built.messageRevision === this.messageTemplates.revision
+    ) {
+      return;
+    }
+    try {
+      await this.buildAgent(built.toolIds);
+    } catch (error) {
+      // The tools stay as they were; the next turn tries again
+      this.built = { ...built };
+      Logger.warn(`Worker ${this.config.name} kept its message tools`, {
+        workerId: this.config.id,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+
   isRunning(): boolean {
     return !this.terminated;
   }
@@ -551,6 +593,7 @@ CRITICAL COMMUNICATION GUIDELINES:
    */
   async runTurn(turn: Turn): Promise<TurnResult> {
     await this.applyNextTemplate();
+    await this.applyMessageTemplates();
     if (!this.mastraAgent) {
       throw new Error(`Worker ${this.config.name} is not initialized`);
     }

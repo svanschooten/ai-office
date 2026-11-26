@@ -129,6 +129,20 @@ This file controls the general behavior of the office:
 ### Project Wiki
 `search_wiki` finds the relevant section of the project's markdown: `.ai-office/` (wiki pages, workers' notes, `project.md`) and the documents in the project. Files are indexed by heading as they are written, within seconds; only changed sections are embedded again, in a worker thread, with a local model (`embedding_model`). Dotfiles and dot folders (other than `.ai-office`), `node_modules`, `dist`, `build`, `coverage`, `vendor`, `target`, symbolic links, files over 1 MB and anything past 2000 files or 8 folders deep are left out. A position's `workspace.forbidden_paths` are not shown to it. Only projects that can still be worked on are indexed and watched (active or paused); a completed project stops, and starts again when it is resumed or re-evaluated.
 
+### Message Templates
+The office's structured messages are Mustache markdown: `planning_kickoff`, `execution_kickoff`, `status_report`, `escalation`, `task_submission`, `project_completed`, `budget_warning`, `budget_reached` and `daily_budget`. The shipped versions are in [`templates/messages/`](templates/messages); a file of the same name in `~/.ai-office/templates/messages/` overrides one, and a position can override them in its `messages:` block. Changes apply without a restart, including the fields the tools ask for (from a worker's next turn); an invalid one is reported in your inbox and not used.
+
+`report_status`, `escalate` and `task_submit` take the template's fields as arguments. A status report must show `status`, `done`, `next`, `blockers` and `risks`, an escalation `title` and `details`, a submission `summary`; more can be declared (`fields: [spend]` in a file's `---` frontmatter, or in the position). The fields are stored with each message: `GET /api/v1/projects/:id/messages?template=status_report`. Added fields reach a hired worker's tools after `worker reload` (a position's) or a restart (a file's).
+
+```yaml
+messages:
+  status_report:
+    fields: [spend]
+    template: |
+      {{status}} | done: {{done}} | next: {{next}}
+      blockers: {{blockers}} | risks: {{risks}} | spend: {{spend}}
+```
+
 ### Backends (`backends.yaml`)
 Defines the LLM providers available to the office. You can configure multiple backends (e.g., a local Ollama for coding and OpenAI for complex reasoning).
 - **Ollama**: Requires `url`.

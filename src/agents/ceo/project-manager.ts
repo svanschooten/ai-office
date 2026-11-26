@@ -12,6 +12,8 @@ import { ProjectId, Project, MessagePriority } from '../../core/types';
 import { isProjectManager, roleOf } from '../../core/roles';
 import { renderExecutionKickoff, withProjectManagers } from './team';
 import type { TeamSlot } from '../../core/team-proposal';
+import type { MessageRenderer } from '../../core/message-templates';
+import { builtinMessageTemplates } from '../../config/message-templates';
 import { ProjectAnalysis, ProjectAnalysisSchema } from './types';
 import { AIOfficeError } from '../../core/errors';
 import { renderTemplate } from '../../core/template-renderer';
@@ -96,6 +98,7 @@ Please answer these questions to clarify the project:
       project: Project,
       analysis: ProjectAnalysis
     ) => TeamSlot[] | undefined = () => undefined,
+    private templates: MessageRenderer = builtinMessageTemplates(),
     /** Acts on a project's budget once an analysis is saved. */
     private enforceBudget: (projectId: ProjectId) => Promise<void> = async () =>
       undefined
@@ -469,9 +472,10 @@ ${
 
   /** Execution is the lead manager's to run: it gets the kick-off. */
   private async startExecution(projectId: ProjectId): Promise<void> {
-    const workers = Array.from(this.office.getActiveWorkers().values())
-      .map(w => w.getConfig())
-      .filter(c => c.current_project === projectId);
+    const team = Array.from(this.office.getActiveWorkers().values()).filter(
+      w => w.getConfig().current_project === projectId
+    );
+    const workers = team.map(w => w.getConfig());
     const managers = workers.filter(isProjectManager);
     const lead = managers.find(c => c.lead === true) ?? managers[0];
     if (lead === undefined) {
@@ -494,7 +498,9 @@ ${
             position: c.position,
             role: isProjectManager(c) ? 'project_manager' : 'worker',
             workstream: c.workstream,
-          }))
+          })),
+        this.templates,
+        team.find(w => w.getConfig().id === lead.id)?.getPosition().messages
       ),
       projectId,
       priority: MessagePriority.HIGH,

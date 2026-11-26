@@ -116,7 +116,7 @@ Project managers, the task board, templates and a reliable project lifecycle.
 - [x] 042 · [Template registry and hot reload](042-template-registry-and-hot-reload.md) · P1 · M
 - [x] 043 · [Team approval with template overrides](043-team-approval-overrides.md) · P1 · M
 - [x] 044 · [Project lifecycle persistence and recovery](044-project-lifecycle-persistence.md) · P0 · M
-- [ ] 045 · [Message templates](045-message-templates.md) · P2 · S
+- [x] 045 · [Message templates](045-message-templates.md) · P2 · S
 - [x] 046 · [Project wiki indexing](046-project-wiki-indexing.md) · P1 · M
 
 ### Wave 5 · API
