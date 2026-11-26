@@ -32,7 +32,7 @@ ai-office project create "Build a personal blog with markdown support" --name "M
 
 # If you are in the project directory, you don't need to specify projectId
 cd my-blog
-ai-office approve
+ai-office approve team
 ```
 
 ## Core Workflow
@@ -42,7 +42,7 @@ ai-office approve
 3. **Team Approval** → Review the proposal, adjust it if you like and approve it with `ai-office approve team`.
 4. **Team Assembly** → CEO spawns workers in the project root sandbox.
 5. **Plan Creation** → The lead project manager writes the execution plan in `project.md`, with input from the team.
-6. **Plan Approval** → User reviews and approves plan via `ai-office approve-plan`.
+6. **Plan Approval** → User reviews the plan and runs `ai-office approve plan`, or sends it back with `ai-office reject plan --reason "…"`.
 7. **Execution** → Team works, strictly sandboxed to the project root.
 8. **Completion** → When every task on the board is done or cancelled (and at least one is done), the lead project manager declares the project complete; you review, workers rest.
 
@@ -72,57 +72,75 @@ They go before or after the command:
 
 Shell completion: `source <(ai-office completion bash)` (or `zsh`; for fish, `ai-office completion fish | source`).
 
+Commands read `ai-office <noun> <verb>`; `--help` on any of them shows examples. `start`, `stop`, `status`, `inbox`, `approve` and `reject` work without `office` in front. Nothing is guessed: a command does what it names or fails. Deleting a project, terminating a worker, revoking a token, cancelling a task and every approval or rejection ask first; without a terminal, pass `--yes`.
+
+### Office
+- `ai-office office start` / `stop`: Starts or stops the daemon.
+- `ai-office office status`: Whether it answers, and what it runs.
+- `ai-office office doctor`: Checks the configuration, backends and execution sandbox.
+
 ### Project Management
-- `ai-office project create <description> [--name <name>] [--dir <folder>]`: Submits a new project, by default in the current directory. A folder that already holds a project is refused until that one is archived or deleted.
-- `ai-office project re-evaluate [id]`: Triggers CEO to re-read `project.md` and update proposal.
-- `ai-office project resume [id]`: Resumes a paused or interrupted project.
+- `ai-office project create <description> [--name <name>] [--dir <folder>]`: Submits a new project, by default in the current directory. A folder that already holds a project is refused until that one is archived or deleted. (`project init` still works for one release.)
 - `ai-office project list`: Lists all projects.
-- `ai-office project show [id]`: Shows project details.
-- `ai-office project status [id]`: Shows current status of a project.
-- `ai-office project pause [id]`: Pauses a project.
-- `ai-office project budget [id] [--tokens <n>] [--cost <dollars>] [--worker-tokens <n>]`: Changes what a project may spend. `project show` lists spend against the budget.
-- `ai-office project delete [id]`: Removes a project.
+- `ai-office project show [id]`: Shows project details and spend against the budget.
+- `ai-office project status [id]`: Shows the current status of a project.
+- `ai-office project pause [id]` / `resume [id]`: Pauses a project, or resumes a paused or interrupted one.
+- `ai-office project re-evaluate [id]`: Has the CEO re-read `project.md` and update the proposal.
+- `ai-office project budget [id] [--tokens <n>] [--cost <dollars>] [--worker-tokens <n>]`: Changes what a project may spend.
 - `ai-office project archive [id]`: Archives a project that has ended: its workers are terminated, its history is kept and it becomes read-only.
+- `ai-office project delete [id]`: Removes a project.
 
 ### Stopping, Restarting and Crashes
 `ai-office stop` starts no new turns, interrupts the running ones (their messages wait), waits up to `shutdown.timeout_seconds` (default 30) and returns once the daemon process has exited (for a daemon on another machine: once it no longer answers). The next start brings back the workers of active projects, each with the template version it was hired with, and work carries on. After a crash, projects that were staffing, planning or executing are paused with a notice in your inbox: check their files, then `ai-office project resume`. Nothing is analysed again.
 
 ### Task Board
-- `ai-office board show [id] [--json]`: The project's tasks, with their status and owner (`GET /api/v1/projects/:id/tasks`).
+- `ai-office board show [project]`: The tasks with their status and owner, and each worker's current task and queue.
+- `ai-office task list [--status <status>]`, `task show <id>`: The project's tasks (`--project`, or the current folder's).
+- `ai-office task cancel <id>`: Calls a task off; its project manager is told.
 
 The lead project manager puts the work on the board (`task_create`, `task_assign`, `task_update`, `task_list`); workers report on their own tasks (`task_list_mine`, `task_start`, `task_block`, `task_submit`). A task is `ready` once its dependencies are done or cancelled, and a ready task is sent to its owner while the project is executing. The manager hears about blocked and submitted tasks. A project is complete only when the lead calls `project_complete` , every task is done or cancelled and at least one is done. `project.md` shows the board; its checkboxes mean nothing to the office. If nothing moves for `stall.minutes` (default 30, `0` turns it off), the manager is asked once, and after as long again you get one notice.
 
 ### Worker Commands
 - `ai-office worker list`: Lists active workers and what they are doing.
+- `ai-office worker show <name>`: A worker and what waits in its queue.
 - `ai-office worker pause <name>`: Interrupts a worker at once; its messages wait until it is resumed.
 - `ai-office worker resume <name>`: Lets a paused worker work again.
 - `ai-office worker terminate <name>`: Stops a worker for good.
 - `ai-office worker reload <name>`: Moves a worker to the latest version of its position template at its next turn.
 
+### Messages
+- `ai-office message send <to> [text]`: Writes to `ceo`, `worker:<name>`, `pm:<project>`, `project:<id>` or `position:<position>@<project>`. `-` (or piped input) reads the text from stdin; `--subject`, `--intent` and `--project` are optional.
+- `ai-office message list [--to <address>] [--from <address>]`, `message show <id>`.
+- `ai-office message reply <id> [text]`: Answers in the same thread.
+
 ### Position Commands
 - `ai-office position list [--project <id>]`: The templates the office can hire from, where each comes from and its version; invalid files are listed too.
 - `ai-office position show <id>`: A template's source.
 - `ai-office position new <id> --from <template>`: Copies a template into your own folder to edit.
-- `ai-office position validate [paths...]`: Checks templates before you use them.
+- `ai-office position validate [paths...]`: Checks local files before you use them; without paths, reports on the daemon's templates.
 
 ### Approval Commands
-- `ai-office approve team [project] [--pm-template <id>] [--set <slot>=<template>] [--pm-count <n>] [--budget <dollars>] [--yes]`: Shows the team proposal and your changes, then asks before approving. `--budget-tokens` and `--budget-worker-tokens` work too.
-- `ai-office reject [id] --reason "<what to change>"`: Sends the proposal back to the CEO for a new one.
-- `ai-office approve [id]`: Approves a proposed team, proposed staff or an execution plan. Defaults to current directory's project.
-- `ai-office reject [id]`: Rejects a proposed team or proposed staff.
+Each shows what you are answering and asks before doing it.
+- `ai-office approve team [project] [--pm-template <id>] [--set <slot>=<template>] [--pm-count <n>] [--budget <dollars>]`: The team proposal and your changes. `--budget-tokens` and `--budget-worker-tokens` work too.
+- `ai-office approve plan [project]`: The execution plan in `project.md`; starts the work.
+- `ai-office approve staff <request>`: More staff for a running team (the request ID is in your inbox).
+- `ai-office reject team [project] [--reason "<what to change>"]`: With a reason, the CEO proposes a new team.
+- `ai-office reject plan [project] --reason "<what to change>"`: The lead project manager revises the plan and submits it again.
+- `ai-office reject staff <request>`.
 
 ### Backend Management
 - `ai-office backend list`: Lists all configured LLM backends.
 - `ai-office backend add <id> --type <type> [--url <url>] [--api-key-env <VAR> | --api-key <key>]`: Adds a new backend. Prefer `--api-key-env`; a literal key is stored in plain text.
 - `ai-office backend update <id> [--url <url>] [--api-key-env <VAR>] [--api-key <key> | --clear-api-key]`: Updates a backend. `--clear-api-key` removes a plain-text key, for example after switching to `--api-key-env`.
 - `ai-office backend test <id>`: Checks that a backend answers.
+- `ai-office backend limits <id> [--max-concurrent <n>] [--rpm <n>] [--tpm <n>] [--max-tokens-per-call <n>] [--clear]`: Shows or changes a backend's limits.
 - `ai-office backend usage [--project <id>] [--since <date>]`: Token usage and estimated cost per backend, model and project (`GET /api/v1/usage`).
 - `ai-office backend resume <id>`: Resumes the agents paused because the backend could not be used.
-- `ai-office models list [-b <backendId>]`: Lists the models your backends offer. Asks the daemon, so it works against a remote office too.
+- `ai-office model list [-b <backendId>]`: Lists the models your backends offer. Asks the daemon, so it works against a remote office too.
 
 ### Tokens
 - `ai-office token create --name <name> --scopes <list> [--expires 30d] [--projects <ids>]`: A new access token, shown once.
-- `ai-office token list [--json]`: Tokens, when they expire and when they were last used.
+- `ai-office token list`: Tokens, when they expire and when they were last used.
 - `ai-office token revoke <id>`: Stops a token at once.
 
 ### Remote Daemons
@@ -132,12 +150,16 @@ The lead project manager puts the work on the board (`task_create`, `task_assign
 
 See [running the office on another machine](docs/deployment.md).
 
-### Inquiries
-- `ai-office inbox`: Lists all pending questions, approval requests, and resumption prompts.
-- `ai-office inbox show <id>`: Shows full details of an inbox item.
-- `ai-office inbox dismiss <id>`: Dismisses an inbox item.
-- `ai-office respond <id> <text>`: Respond to a question or request in your inbox.
-- `ai-office dismiss <id>`: Dismisses an inbox message.
+### Inbox
+- `ai-office inbox` (or `inbox list`): Pending questions, approval requests and resumption prompts.
+- `ai-office inbox show <id>`: An item in full.
+- `ai-office inbox reply <id> [text]`: Answers it.
+- `ai-office inbox dismiss <id>`: Dismisses it.
+
+### Audit Log
+- `ai-office events list [--type <types...>] [--limit <n>]`: The latest events.
+- `ai-office events export [--format jsonl|yaml] [--type <types...>] [--after <seq>] [-o <file>]`: The log with its hash chain.
+- `ai-office events verify`: Checks that the chain is intact.
 
 ## API
 
@@ -146,7 +168,7 @@ The daemon serves a REST API under `/api/v1`; the CLI uses nothing else. [`opena
 | Resource | Routes |
 |---|---|
 | Office | `/health`, `/office/status`, `/office/execution`, `/office/ceo/queue`, `/office/stop` |
-| Projects | `/projects`, `…/:id`, `…/:id/{pause,resume,archive,re-evaluate,approve-plan,budget,team,tasks,messages}`, `…/:id/team-proposal`, `/staff-requests/:id/{approve,reject}` |
+| Projects | `/projects`, `…/:id`, `…/:id/{pause,resume,archive,re-evaluate,plan,approve-plan,reject-plan,budget,team,tasks,messages}`, `…/:id/tasks/:taskId/cancel`, `…/:id/team-proposal`, `/staff-requests/:id`, `…/:id/{approve,reject}` |
 | Workers | `/workers`, `…/:id`, `…/:id/{queue,reload,pause,resume,terminate}` |
 | Messages | `/messages` (list with filters; `POST` sends as you), `/messages/board`, `/messages/:id` |
 | Inbox | `/inbox`, `…/:id`, `…/:id/{respond,dismiss}` |
@@ -213,11 +235,11 @@ This file controls the general behavior of the office:
 - `max_workers_per_team`, `max_total_workers`: Hiring limits. Approving a team that would pass one is refused (HTTP 409). Workers of ended projects don't count.
 - `scheduler`: One scheduler gives agents their turns, fairly across projects and by priority within a project. `max_parallel_turns` caps turns running at once; per-backend limits go in `backends.yaml`. An agent with work but no free slot is `waiting` for `capacity` (`ai-office worker list`, `ai-office status`).
 - `features`: Toggle requirements like `require_team_approval` or `require_plan_approval`. With `auto_terminate_idle_workers`, a worker idle for `idle_timeout_minutes` is terminated (not while its project waits for you or for a team slot).
-- `execution`: The sandbox for `execute_code` and `execute_command` (`runner: auto | docker | podman | bwrap | disabled`, `network: none | egress`, image and resource limits). Without Docker or Podman these tools are disabled; `ai-office doctor` shows the status.
+- `execution`: The sandbox for `execute_code` and `execute_command` (`runner: auto | docker | podman | bwrap | disabled`, `network: none | egress`, image and resource limits). Without Docker or Podman these tools are disabled; `ai-office office doctor` shows the status.
 - `server`: `host` (default `127.0.0.1`: loopback only) and `port` (5300; `AI_OFFICE_PORT` overrides it). Any other `host` needs `tls` (a `cert` and `key`, or `self-signed`) or `trusted_proxy`, plus a token for your clients, or the daemon doesn't start: see [running the office on another machine](docs/deployment.md). Also `allowed_hosts` (extra Host header names; the bound address is always accepted, others get HTTP 421), `cors_origins` (default none), `rate_limit_per_minute` (per token, default 600, `0` for none), `request_timeout_seconds` (30) and `socket`. The CLI on the daemon's machine finds it by itself; elsewhere use `ai-office context add`, or `AI_OFFICE_URL`, `AI_OFFICE_TOKEN` and `AI_OFFICE_FINGERPRINT`.
 - `workspace_roots`: Folders a project's `rootDirectory` must be inside. Default: your home folder, never `~/.ai-office`. If set, it must list at least one folder. `PATCH /api/v1/projects/:id` only accepts `name`, `description` and `rootDirectory`, and checks `rootDirectory` the same way.
 - `turns`: How workers take their messages. An agent runs one turn at a time: its current task plus a batch of mail (`mail_batch`, `mail_tokens`), highest priority first, with waiting messages gaining `aging_per_minute`, and each conversation thread kept in order. A turn holds its messages with a lease (`lease_seconds`), so after a crash they are delivered again. A message whose turn fails is retried with backoff (`backoff_base_ms`, `backoff_max_ms`) and after `max_attempts` is marked dead, with a notice in your inbox. A worker that asks another worker a question (`ask_worker`) ends its turn and waits; the reply, or after `reply_timeout_seconds` a timeout notice, wakes it with the task it asked for.
-- `budgets`: Every model call is metered (tokens, duration and, with `pricing` on a backend, estimated cost). A project's budget comes from `ai-office approve --budget-tokens/--budget-cost`, `ai-office project budget`, or `budgets.project`; a worker's from its position's `limits.token_budget_per_project`. At `warn_at` you get a notice; when a budget is used up the project is paused with one in your inbox: raise it and run `ai-office project resume`. `budgets.daily` stops all turns until the next day (UTC). `budgets.turn` ends a single turn's agent loop after `max_steps` or `max_tokens`.
+- `budgets`: Every model call is metered (tokens, duration and, with `pricing` on a backend, estimated cost). A project's budget comes from `ai-office approve team --budget-tokens/--budget-cost`, `ai-office project budget`, or `budgets.project`; a worker's from its position's `limits.token_budget_per_project`. At `warn_at` you get a notice; when a budget is used up the project is paused with one in your inbox: raise it and run `ai-office project resume`. `budgets.daily` stops all turns until the next day (UTC). `budgets.turn` ends a single turn's agent loop after `max_steps` or `max_tokens`.
 - `model_calls`: One policy for failed model calls. Rate limits (following `Retry-After`) and server or network errors are retried up to `max_retries` times with exponential backoff; an invalid structured answer is asked for again at most twice; a refused request fails the message at once, and a too long prompt does after one more try with a shorter history. An authentication, quota or model-not-found error pauses the agents using that backend, keeps their messages and puts one notice in your inbox: fix the backend, then run `ai-office backend resume <id>` (updating the backend or restarting also resumes).
 - `context`: Keeps prompts small. A worker's history is kept per conversation: one per project (its tasks, questions, answers and teammates' notes), or per task thread outside a project. A prompt holds a rolling summary plus the messages since; once there are more than the position's `limits.max_context_messages`, the older ones are folded into the summary in the background, down to half that, so a summary is made only every few turns. Summaries use `summary_backend` / `summary_model` if set (the worker's own model otherwise) and are cut to `max_summary_chars`; each history entry is cut to `max_entry_chars` in the prompt. A short note of the worker's latest work in other conversations comes with each prompt. The system prompt, tools and history are a stable prefix between summaries, so provider prompt caching applies (marked explicitly for Anthropic, which only caches prompts above a minimum size); `llm.call` events record input, output and cached tokens, under the model that made the call. Workers can keep long-term notes with the `write_note` tool (opt-in: list it in a position's `tools.allowed`) in `.ai-office/notes/<worker id>.md`.
 - `web`: Policy for `web_search` and `web_browse`. Only the public internet is reachable: loopback, private, link-local and metadata addresses are blocked, also after redirects. Options: `allow_private` (default `false`), `allowlist` / `denylist` (domain patterns: `example.com` matches only that host, `*.example.com` only its subdomains, so list both to cover both; a trailing dot is ignored), `max_redirects`, `max_bytes`, `timeout_ms` (applies to the response headers and, separately, to reading the body).
@@ -247,7 +269,7 @@ Defines the LLM providers available to the office. You can configure multiple ba
 
 Optional `limits` per backend: `max_concurrent` (calls at once, e.g. your `OLLAMA_NUM_PARALLEL`), `rpm` and `tpm` (requests and tokens per minute). `Retry-After` and rate-limit response headers hold further calls back.
 
-The API never returns keys: backends show `has_api_key` and `api_key_source` instead. `backends.yaml` is written with `0600` permissions, and `ai-office doctor` warns about literal keys, including unused ones left behind after switching to `api_key_env`. Logs redact secret-named fields and shorten long values.
+The API never returns keys: backends show `has_api_key` and `api_key_source` instead. `backends.yaml` is written with `0600` permissions, and `ai-office office doctor` warns about literal keys, including unused ones left behind after switching to `api_key_env`. Logs redact secret-named fields and shorten long values.
 
 ### Name Pool (`names.txt`)
 A simple text file with one name per line. When the CEO hires a worker, it picks a name from this pool to give the agent a human-like identity. If the pool is exhausted, it uses a collision strategy (like adding a numerical suffix).
@@ -276,7 +298,7 @@ Core fields include:
 ### Project Managers
 Every team has at least one project manager ([ADR-016](DESIGN.md)): a position with `role: project_manager`, `positions/project-manager.yaml` by default. The CEO adds one manager slot, or more for large projects with independent workstreams. The first manager is the **lead**: it gets the planning and execution kick-offs, hands out the work and decides when the project is complete. Further managers each own a workstream; the workers are spread over the lead and the workstreams. Workers ask scope questions to their manager (the `pm` address).
 
-The role grants tools no other position can have: `report_status` (to the CEO; a workstream manager reports to the lead), `escalate` (a decision for your inbox), `request_staff` (staff the CEO proposes to you; answer with `ai-office approve staff-…` or `reject`) and `project_complete` (lead only). A manager template must also allow `manage_project_doc` and `submit_plan`. If a manager is terminated, or gives up on its work for a reason other than a failing model or backend, the project pauses and a replacement is proposed in your inbox; approving it resumes the project.
+The role grants tools no other position can have: `report_status` (to the CEO; a workstream manager reports to the lead), `escalate` (a decision for your inbox), `request_staff` (staff the CEO proposes to you; answer with `ai-office approve staff <id>` or `reject staff <id>`) and `project_complete` (lead only). A manager template must also allow `manage_project_doc` and `submit_plan`. If a manager is terminated, or gives up on its work for a reason other than a failing model or backend, the project pauses and a replacement is proposed in your inbox; approving it resumes the project.
 
 ### Adjusting a Team Proposal
 A proposal has one slot per hire (`pm-1`, `coder-1`, …). `PATCH /api/v1/projects/:id/team-proposal` takes `{ "operations": [...], "dry_run": false }` with `set_template`, `set_variables`, `set_model`, `add_slot`, `remove_slot`, `set_pm_count` and `set_budget`; all apply, or none (422 says why). `set_template` and `add_slot` take a `template_id`, or a `template` (YAML text) that is validated and saved in the project's `.ai-office/positions/`; its id must not be taken by a built-in or user template. The team is hired from the template versions the proposal shows, even if a template changes before you approve. Approve or reject it at `.../team-proposal/approve` and `/reject` (`{ "reason": "…" }`). Every change is recorded in the event log.

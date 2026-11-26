@@ -644,7 +644,7 @@ Implement an enhanced communication system:
 - **Teammate Directory:** CEO provides a list of all team members (Name, Position, ID) in the initial planning instructions.
 - **Dual Addressing:** Support both unique `worker:${id}` and position-based `position:${position}` addressing on the Message Bus.
 - **Smart Routing:** The `ask_worker` tool automatically resolves whether to use ID-based or position-based addressing.
-- **Explicit Responses:** Both workers (via the `respond` tool) and human users (via the `ai-office respond` CLI command) can reply to any message in their inbox, linking the response via `replyTo`.
+- **Explicit Responses:** Both workers (via the `respond` tool) and human users (via the `ai-office message reply` CLI command) can reply to any message in their inbox, linking the response via `replyTo`.
 - **Self-Filtering:** The CEO filters out each worker from their own teammate directory to prevent agents from asking themselves questions.
 - **Immediate Message Handling:** ~~Critical messages like peer-to-peer requests (Direct Messages) bypass the worker's internal task queue and are handled immediately to prevent deadlocks during collaborative phases.~~ Superseded by tickets 030 and 034: every message goes through the worker's turns, one at a time. `ask_worker` doesn't wait: it ends the turn, and the reply wakes the asker with its task.
 - **Ordered Shutdown:** The CEO agent ensures all workers are terminated before unregistering the `ceo` address from the Message Bus, allowing workers to send final notifications during shutdown.
