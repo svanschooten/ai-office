@@ -7,7 +7,6 @@
  */
 
 import { renderTemplate } from '../../core/template-renderer';
-import { ValidationError } from '../../core/errors';
 import { PM_TEMPLATE_ID, PositionRole, roleOf } from '../../core/roles';
 import type { ToolId } from '../../core/tool-catalog';
 import type { ProjectAnalysis, TeamCompositionMember } from './types';
@@ -59,48 +58,6 @@ export function withProjectManagers(
     },
     ...workers.map(member => ({ ...member, role: 'worker' as const })),
   ];
-}
-
-/**
- * Check a team before it is hired: it has a project manager, every manager
- * slot holds a manager template that can own the plan, and no other slot
- * holds a manager.
- */
-export function validateTeam(
-  team: readonly TeamCompositionMember[],
-  loadPosition: LoadPosition
-): void {
-  let managers = 0;
-  for (const member of team) {
-    const position = loadPosition(member.position_id);
-    const slot = member.role ?? 'worker';
-    if (roleOf(position) !== slot) {
-      throw new ValidationError(
-        'team',
-        slot === 'project_manager'
-          ? `"${member.position_id}" is not a project_manager template and can't fill a manager slot`
-          : `"${member.position_id}" is a project_manager template and can only fill a manager slot`
-      );
-    }
-    if (slot !== 'project_manager') continue;
-    if (!canOwnPlan(position)) {
-      throw new ValidationError(
-        'team',
-        `the project manager template "${member.position_id}" must allow ${PLAN_OWNER_TOOLS.join(' and ')}`
-      );
-    }
-    const count = member.count ?? 1;
-    if (!Number.isInteger(count) || count < 1) {
-      throw new ValidationError(
-        'team',
-        `"${member.position_id}" needs a count of at least 1`
-      );
-    }
-    managers += count;
-  }
-  if (managers === 0) {
-    throw new ValidationError('team', 'every team needs a project manager');
-  }
 }
 
 /** The workstream names for `managers` managers: one per non-lead manager. */

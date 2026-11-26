@@ -11,6 +11,7 @@ import { MessageBus, Address } from '../../core/message-bus';
 import { ProjectId, Project, MessagePriority } from '../../core/types';
 import { isProjectManager, roleOf } from '../../core/roles';
 import { renderExecutionKickoff, withProjectManagers } from './team';
+import type { TeamSlot } from '../../core/team-proposal';
 import { ProjectAnalysis, ProjectAnalysisSchema } from './types';
 import { AIOfficeError } from '../../core/errors';
 import { renderTemplate } from '../../core/template-renderer';
@@ -90,6 +91,11 @@ Please answer these questions to clarify the project:
       }
     ) => Promise<T>,
     private events: EventSink = NO_EVENTS,
+    /** The slots proposed for an analysis' team. */
+    private slotsFor: (
+      project: Project,
+      analysis: ProjectAnalysis
+    ) => TeamSlot[] | undefined = () => undefined,
     /** Acts on a project's budget once an analysis is saved. */
     private enforceBudget: (projectId: ProjectId) => Promise<void> = async () =>
       undefined
@@ -120,6 +126,7 @@ Please answer these questions to clarify the project:
         projectId,
         analysis,
         status: 'proposed',
+        proposal: this.proposalFor(project, analysis),
       });
       await this.office.lifecycle.project(project, 'analyzed', 'ceo');
       await this.events.emit({
@@ -150,7 +157,16 @@ Please answer these questions to clarify the project:
     }
   }
 
-  public async handleReEvaluateProject(projectId: ProjectId): Promise<void> {
+  private proposalFor(project: Project, analysis: ProjectAnalysis) {
+    const slots = this.slotsFor(project, analysis);
+    return slots === undefined ? undefined : { slots };
+  }
+
+  public async handleReEvaluateProject(
+    projectId: ProjectId,
+    /** Why the user turned the last proposal down. */
+    rejection?: string
+  ): Promise<void> {
     const project = this.office.getProject(projectId);
     const mastraAgent = this.getMastraAgent();
     if (!project || !mastraAgent) return;
@@ -168,7 +184,11 @@ Project Document:
 \`\`\`markdown
 ${content}
 \`\`\`
-`;
+${
+  rejection === undefined
+    ? ''
+    : `\nThe user rejected your previous team proposal. Make a new one that meets this: ${rejection}\n`
+}`;
       const analysis = await this.generateAnalysis(prompt, projectId);
 
       project.name = analysis.formal_name || project.name;
@@ -181,6 +201,7 @@ ${content}
         projectId,
         analysis,
         status: 'proposed',
+        proposal: this.proposalFor(project, analysis),
       });
       await this.office.lifecycle.project(project, 'analyzed', 'ceo');
       await this.events.emit({

@@ -399,11 +399,11 @@ describe('a team led by a project manager', { timeout: 20_000 }, () => {
   it('spreads the workers over the lead and the further managers', async () => {
     const projectId = await submit();
     const team = app.office.getTeam(`team-${projectId}`)!;
-    team.analysis.team_composition = [
-      { ...team.analysis.team_composition[0]!, count: 3 },
-      { position_id: 'coder', role: 'worker', count: 2, reason: 'code' },
-    ];
     team.analysis.workstreams = ['web', 'data'];
+    await app.ceo.changeTeamProposal(projectId, [
+      { op: 'set_pm_count', count: 3 },
+      { op: 'add_slot', template_id: 'coder' },
+    ]);
     await app.ceo.approveTeam(`team-${projectId}`);
 
     // The lead keeps the first: its workers have no workstream
