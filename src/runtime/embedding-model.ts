@@ -1,6 +1,12 @@
 import { pipeline, env } from '@huggingface/transformers';
 import { Logger } from '../core/logger';
 
+/** What a feature-extraction pipeline is used as here. */
+type Extractor = (
+  text: string,
+  options: { pooling: 'mean'; normalize: boolean }
+) => Promise<{ data: ArrayLike<number> }>;
+
 export const DEFAULT_EMBEDDING_MODEL = 'Xenova/all-MiniLM-L6-v2';
 
 /**
@@ -8,8 +14,8 @@ export const DEFAULT_EMBEDDING_MODEL = 'Xenova/all-MiniLM-L6-v2';
  * blocks the thread, so the office runs this in a worker thread.
  */
 export class LocalEmbeddingModel {
-  private defaultEmbedder: any = null;
-  private projectEmbedders: Map<string, any> = new Map();
+  private defaultEmbedder: Extractor | null = null;
+  private projectEmbedders = new Map<string, Extractor>();
   private defaultModel = DEFAULT_EMBEDDING_MODEL;
   /**
    * @xenova/transformers loaded quantized weights by default; @huggingface/transformers
@@ -31,34 +37,36 @@ export class LocalEmbeddingModel {
     }
   }
 
-  private async getEmbedder(modelName?: string) {
+  private async getEmbedder(modelName?: string): Promise<Extractor> {
     const model =
       modelName === undefined || modelName === ''
         ? this.defaultModel
         : modelName;
 
     if (model === this.defaultModel) {
-      if (!this.defaultEmbedder) {
+      if (this.defaultEmbedder === null) {
         Logger.info(`Initializing shared embedding model: ${model}`);
-        this.defaultEmbedder = await pipeline(
-          'feature-extraction',
-          model,
-          this.pipelineOptions
-        );
+        this.defaultEmbedder = await this.load(model);
       }
       return this.defaultEmbedder;
     }
 
-    if (!this.projectEmbedders.has(model)) {
+    let embedder = this.projectEmbedders.get(model);
+    if (embedder === undefined) {
       Logger.info(`Initializing project-specific embedding model: ${model}`);
-      const embedder = await pipeline(
-        'feature-extraction',
-        model,
-        this.pipelineOptions
-      );
+      embedder = await this.load(model);
       this.projectEmbedders.set(model, embedder);
     }
-    return this.projectEmbedders.get(model);
+    return embedder;
+  }
+
+  private async load(model: string): Promise<Extractor> {
+    const extractor = await pipeline(
+      'feature-extraction',
+      model,
+      this.pipelineOptions
+    );
+    return extractor as unknown as Extractor;
   }
 
   public async embed(text: string, modelName?: string): Promise<number[]> {

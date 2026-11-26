@@ -220,9 +220,9 @@ export class Office {
    */
   public startProjectEngine(id: ProjectId): void {
     const project = this.projects.get(id);
-    if (!project?.rootDirectory || !fs.existsSync(project.rootDirectory)) {
-      return;
-    }
+    const root = project?.rootDirectory;
+    if (project === undefined || root === undefined || root === '') return;
+    if (!fs.existsSync(root)) return;
     this.initializeProjectEngine(project).catch((error: unknown) => {
       Logger.error(`Could not index project ${project.id}`, {
         error: error instanceof Error ? error.message : String(error),
