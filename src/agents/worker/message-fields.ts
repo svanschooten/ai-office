@@ -7,16 +7,28 @@ import { z } from 'zod';
 export function fieldsSchema(
   fields: readonly string[],
   descriptions: Readonly<Record<string, string>>,
-  first: Record<string, z.ZodType<string>> = {}
+  options: {
+    /** Arguments before the fields. */
+    first?: Record<string, z.ZodType<string>> | undefined;
+    /** Fields that must not be empty. */
+    nonEmpty?: readonly string[] | undefined;
+  } = {}
 ) {
-  const shape: Record<string, z.ZodType<string | undefined>> = { ...first };
+  const shape: Record<string, z.ZodType<string | undefined>> = {
+    ...options.first,
+  };
   for (const field of fields) {
     const description = descriptions[field];
     // Fields the office knows are asked for; added ones are optional
-    shape[field] =
-      description === undefined
-        ? z.string().optional()
-        : z.string().describe(description);
+    if (description === undefined) {
+      shape[field] = z.string().optional();
+      continue;
+    }
+    const text =
+      options.nonEmpty?.includes(field) === true
+        ? z.string().trim().min(1)
+        : z.string();
+    shape[field] = text.describe(description);
   }
   return z.object(shape);
 }

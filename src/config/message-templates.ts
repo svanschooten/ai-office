@@ -96,6 +96,7 @@ export class MessageTemplates implements MessageRenderer {
   private readonly invalid = new Map<string, InvalidMessageTemplate>();
   private readonly listeners = new Set<(i: InvalidMessageTemplate) => void>();
   private watcher: { close(): Promise<void> } | undefined;
+  private changes = 0;
 
   constructor(
     private readonly userDir?: string,
@@ -103,6 +104,10 @@ export class MessageTemplates implements MessageRenderer {
   ) {
     this.load(builtinDir, this.builtin);
     this.refresh();
+  }
+
+  get revision(): number {
+    return this.changes;
   }
 
   fields(name: MessageName, own?: MessageTemplateSet): string[] {
@@ -170,14 +175,25 @@ export class MessageTemplates implements MessageRenderer {
     }
     const names = new Set(files.map(f => f.slice(0, -3)));
     for (const name of Array.from(into.keys())) {
-      if (!names.has(name)) into.delete(name);
+      if (!names.has(name)) {
+        into.delete(name);
+        this.changes++;
+      }
     }
     for (const name of names) {
       const file = path.join(dir, `${name}.md`);
       let source = '';
       try {
         source = fs.readFileSync(file, 'utf8');
-        into.set(name, parseMessageFile(name, source));
+        const template = parseMessageFile(name, source);
+        const before = into.get(name);
+        if (
+          before?.template !== template.template ||
+          before.fields.join() !== template.fields.join()
+        ) {
+          this.changes++;
+        }
+        into.set(name, template);
         this.invalid.delete(file);
       } catch (error) {
         this.report(file, source, error);

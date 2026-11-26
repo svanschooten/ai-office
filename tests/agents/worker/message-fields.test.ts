@@ -15,6 +15,26 @@ describe('templated message tools', () => {
     expect(textFields({ title: ' t ', n: 1 })).toEqual({ title: 't' });
   });
 
+  it('refuses an empty title, details or status', () => {
+    const tools = createManagerTools({
+      config: { id: 'w', name: 'Lea', current_project: 'p1', lead: true },
+      post: async () => 'id',
+      oversight: () => undefined,
+      templates: builtinMessageTemplates(),
+    });
+    const escalate = tools.escalate().inputSchema!;
+    const report = tools.report_status().inputSchema!;
+
+    expect(escalate.safeParse({ title: ' ', details: 'd' }).success).toBe(
+      false
+    );
+    expect(escalate.safeParse({ title: 't', details: '' }).success).toBe(false);
+    expect(escalate.safeParse({ title: 't', details: 'd' }).success).toBe(true);
+    const fields = { done: '', next: '', blockers: '', risks: '' };
+    expect(report.safeParse({ ...fields, status: '' }).success).toBe(false);
+    expect(report.safeParse({ ...fields, status: 'ok' }).success).toBe(true);
+  });
+
   it("sends a position's own report with its added field", async () => {
     const posted: any[] = [];
     const tools = createManagerTools({

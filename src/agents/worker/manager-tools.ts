@@ -78,7 +78,8 @@ export function createManagerTools(ctx: ManagerToolsContext) {
             next: 'What happens next',
             blockers: 'What blocks progress, if anything',
             risks: 'What may go wrong, if anything',
-          }
+          },
+          { nonEmpty: ['status'] }
         ),
         outputSchema: sent,
         execute: async input => {
@@ -100,10 +101,14 @@ export function createManagerTools(ctx: ManagerToolsContext) {
         id: 'escalate',
         description:
           'Put a decision only the user can make in their inbox: unclear requirements, scope changes, trade-offs. Combine related questions and never ask the same one twice. The answer arrives in a later turn.',
-        inputSchema: fieldsSchema(ctx.templates.fields('escalation', ctx.own), {
-          title: 'The decision in a few words',
-          details: 'Context, the options and your advice, in markdown',
-        }),
+        inputSchema: fieldsSchema(
+          ctx.templates.fields('escalation', ctx.own),
+          {
+            title: 'The decision in a few words',
+            details: 'Context, the options and your advice, in markdown',
+          },
+          { nonEmpty: ['title', 'details'] }
+        ),
         outputSchema: sent,
         execute: async input => {
           manager();

@@ -249,7 +249,19 @@ describe('a team led by a project manager', { timeout: 20_000 }, () => {
         }),
       ],
       [/Report sent/, tool('submit_plan', { planSummary: 'p' })],
-      [/EXECUTION phase/, tool('project_complete', { summary: 'shipped' })]
+      [
+        /EXECUTION phase/,
+        tool('task_create', {
+          title: 'Ship',
+          description: 'Ship it',
+          definition_of_done: 'Shipped',
+        }),
+      ],
+      [
+        /T1 \[(todo|ready)\]/,
+        tool('task_update', { task_id: 'T1', status: 'done' }),
+      ],
+      [/T1 \[done\]/, tool('project_complete', { summary: 'shipped' })]
     );
     await app.ceo.approveTeam(`team-${projectId}`);
     await eventually(() => status(projectId, 'awaiting_plan_approval'));

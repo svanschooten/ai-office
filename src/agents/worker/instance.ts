@@ -163,6 +163,10 @@ export class WorkerInstance extends BaseAgent {
   private templates: WorkerDeps['templates'];
   private board: WorkerDeps['board'];
   private messageTemplates: MessageRenderer;
+  /** What the model agent was last built with. */
+  private built:
+    | { toolIds: readonly ToolId[]; messageRevision: number | undefined }
+    | undefined;
   private variableDefaults: WorkerDeps['variableDefaults'];
   /** A template version to work from at the next turn. */
   private nextTemplate: { config: PositionConfig; version: string } | null =
@@ -291,6 +295,10 @@ export class WorkerInstance extends BaseAgent {
 
   /** The model agent, with the position's prompt and only its tools. */
   private async buildAgent(toolIds: readonly ToolId[]): Promise<void> {
+    this.built = {
+      toolIds,
+      messageRevision: this.messageTemplates.revision,
+    };
     /**
      * Resolve Mastra agent
      */
@@ -535,6 +543,30 @@ CRITICAL COMMUNICATION GUIDELINES:
     }).catch(() => undefined);
   }
 
+  /**
+   * The message templates changed: build the agent again, so the tools that
+   * send them ask for the fields the templates have now.
+   */
+  private async applyMessageTemplates(): Promise<void> {
+    const built = this.built;
+    if (
+      built === undefined ||
+      built.messageRevision === this.messageTemplates.revision
+    ) {
+      return;
+    }
+    try {
+      await this.buildAgent(built.toolIds);
+    } catch (error) {
+      // The tools stay as they were; the next turn tries again
+      this.built = { ...built };
+      Logger.warn(`Worker ${this.config.name} kept its message tools`, {
+        workerId: this.config.id,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+
   isRunning(): boolean {
     return !this.terminated;
   }
@@ -561,6 +593,7 @@ CRITICAL COMMUNICATION GUIDELINES:
    */
   async runTurn(turn: Turn): Promise<TurnResult> {
     await this.applyNextTemplate();
+    await this.applyMessageTemplates();
     if (!this.mastraAgent) {
       throw new Error(`Worker ${this.config.name} is not initialized`);
     }

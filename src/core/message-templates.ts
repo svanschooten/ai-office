@@ -59,6 +59,11 @@ export type MessageName = keyof typeof MESSAGE_KINDS;
 
 export interface MessageRenderer {
   /**
+   * Goes up whenever a template changes, so tools built from the fields can
+   * be built again.
+   */
+  readonly revision?: number;
+  /**
    * The fields a sender gives: the required ones, then any the template adds.
    * `own` is the sender's position's templates.
    */

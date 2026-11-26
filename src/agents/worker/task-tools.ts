@@ -198,7 +198,7 @@ export function createTaskTools(ctx: TaskToolsContext) {
         inputSchema: fieldsSchema(
           ctx.templates.fields('task_submission', ctx.own),
           { summary: 'What you delivered and where it is' },
-          { task_id: taskId }
+          { first: { task_id: taskId }, nonEmpty: ['summary'] }
         ),
         outputSchema: answer,
         execute: async input => {

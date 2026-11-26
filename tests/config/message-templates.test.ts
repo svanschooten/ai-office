@@ -111,6 +111,22 @@ messages:
     ).toHaveProperty('status_report');
   });
 
+  it('counts the changes to its templates', () => {
+    const start = templates.revision;
+    templates.refresh();
+    expect(templates.revision).toBe(start);
+
+    write('escalation', '# {{title}}\n\n{{details}}');
+    templates.refresh();
+    expect(templates.revision).toBe(start + 1);
+    templates.refresh();
+    expect(templates.revision).toBe(start + 1);
+
+    fs.rmSync(path.join(dir, 'escalation.md'));
+    templates.refresh();
+    expect(templates.revision).toBe(start + 2);
+  });
+
   it('reloads a changed template, keeping the last valid version', async () => {
     const errors: string[] = [];
     templates.onInvalid(i => errors.push(i.error));
