@@ -1414,6 +1414,8 @@ export class CEOWorker
     const lost = (await this.office.getDatabase().workers.list()).filter(
       w => w.config.current_project === project.id && isProjectManager(w.config)
     );
+    // The latest one: earlier managers were replaced already
+    lost.reverse();
     const last = lost.find(w => w.config.lead !== false) ?? lost[0];
     if (last === undefined) return;
     await this.managerLost(last.id, 'the team has no project manager');
