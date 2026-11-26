@@ -123,7 +123,7 @@ Project managers, the task board, templates and a reliable project lifecycle.
 
 A secure, versioned API that any frontend can use: HTTPS, SSE and WebSocket.
 
-- [ ] 050 · [API v1 contract](050-api-v1-contract.md) · P0 · L
+- [x] 050 · [API v1 contract](050-api-v1-contract.md) · P0 · L
 - [ ] 051 · [Authentication: tokens, sessions and stream tickets](051-authentication.md) · P0 · M
 - [ ] 052 · [Authorization scopes and audit](052-authorization-and-audit.md) · P0 · S
 - [ ] 053 · [HTTPS and remote mode](053-https-and-remote-mode.md) · P0 · M
