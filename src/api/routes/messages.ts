@@ -79,36 +79,36 @@ export function messageRoutes(deps: ApiDeps): Route[] {
   const projectOfItem = async (id: string) =>
     (await ceo.listInbox()).find(i => i.id === id)?.projectId;
 
-  /** The project a worker works on, by id or name. */
+  /**
+   * The project a worker works on, by id or name; empty when no one worker is
+   * meant (`worker:<position>` reaches that position in every project).
+   */
   const projectOfWorker = async (target: string) => {
     const workers = await deps.office.getDatabase().workers.listActive();
     const found =
       workers.find(w => w.id === target) ??
       workers.find(w => w.config.name.toLowerCase() === target.toLowerCase());
-    return found?.config.current_project ?? undefined;
+    return found?.currentProject ?? found?.config.current_project ?? '';
   };
 
   /**
-   * The one project a message stays in: its recipient's, what it says it
-   * belongs to and what it replies to must all agree.
+   * The one project a message stays in: it must say which, and its recipient
+   * and what it replies to must be of that one.
    */
   const projectOfSend = async (body: z.output<typeof SendBody>) => {
+    const { projectId } = body;
+    if (projectId === undefined) return undefined;
     const [kind, ...rest] = body.to.split(':');
     const target = rest.join(':');
-    const claimed = [body.projectId];
-    if (kind === 'worker') claimed.push(await projectOfWorker(target));
-    else if (kind === 'position') claimed.push(target.split('@')[1]);
-    else if (kind !== 'ceo') claimed.push(target);
+    const involved: string[] = [];
+    if (kind === 'worker') involved.push(await projectOfWorker(target));
+    else if (kind === 'position') involved.push(target.split('@')[1] ?? '');
+    else if (kind !== 'ceo') involved.push(target);
     if (body.replyTo !== undefined) {
       const replied = await available(deps.messages).get(body.replyTo);
-      claimed.push(replied?.projectId ?? '');
+      involved.push(replied?.projectId ?? '');
     }
-    const named = claimed.filter(p => p !== undefined);
-    const [project] = named;
-    // The message itself must say its project, or it belongs to none
-    return body.projectId !== undefined && named.every(p => p === project)
-      ? project
-      : undefined;
+    return involved.every(p => p === projectId) ? projectId : undefined;
   };
 
   return [
