@@ -41,7 +41,7 @@
     "@mastra/core": "^1.85.0",
     "chalk": "^6.0.1",
     "chokidar": "^6.0.0",
-    "commander": "^15.0.0",
+    "commander": "^15.1.0",
     "express": "^5.2.1",
     "express-rate-limit": "^8.7.5",
     "helmet": "^8.3.0",
