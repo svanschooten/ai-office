@@ -35,8 +35,11 @@ export function authRoutes(deps: ApiDeps): Route[] {
         if (secret === undefined) {
           throw new ApiError('unauthorized', 'Send the token to sign in with');
         }
-        const principal = await deps.auth.check(request.address, 'token', () =>
-          deps.auth.tokens.verify(secret)
+        const principal = await deps.auth.check(
+          request.address,
+          'token',
+          secret,
+          () => deps.auth.tokens.verify(secret)
         );
         identify(principal);
         const session = deps.auth.sessions.issue(principal.tokenId);

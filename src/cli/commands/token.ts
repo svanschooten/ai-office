@@ -61,7 +61,7 @@ export function registerTokenCommands(program: Command, client: DaemonClient) {
     .requiredOption('-n, --name <name>', 'What the token is for')
     .requiredOption(
       '-s, --scopes <list>',
-      `Comma-separated: ${SCOPES.join(', ')}`
+      `Comma-separated: ${SCOPES.join(', ')}. None includes another; admin can make tokens of any scope`
     )
     .option('-e, --expires <duration>', 'How long it works, e.g. 30d')
     .option('-p, --projects <list>', 'Comma-separated: only these projects')
