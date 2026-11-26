@@ -89,6 +89,12 @@ export class EventRepository {
     }
   }
 
+  /** The sequence number of the last event; 0 in an empty log. */
+  async head(): Promise<number> {
+    const result = await this.db.execute('SELECT MAX(seq) AS seq FROM events');
+    return Number(result.rows[0]?.['seq'] ?? 0);
+  }
+
   /** Events in sequence order. */
   async list(query: EventQuery = {}): Promise<OfficeEvent[]> {
     const where: string[] = ['seq > ?'];

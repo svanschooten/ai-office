@@ -21,6 +21,7 @@ import type { Authenticator } from '../auth/authenticator';
 import { ApiError } from '../errors';
 import type { DaemonInterface } from '../types';
 import type { WorkspaceRoots } from '../guards';
+import type { EventStreams } from '../stream/hub';
 
 /** What the API asks of the CEO. */
 export interface CeoApi
@@ -52,12 +53,19 @@ export interface ApiDeps {
   tasks?: Pick<TaskBoard, 'list'> | undefined;
   /** Behind `/messages` and `/projects/:id/messages`. */
   messages?:
-    | Pick<MessageRepository, 'templated' | 'search' | 'get' | 'forProject'>
+    | Pick<
+        MessageRepository,
+        'templated' | 'search' | 'get' | 'forProject' | 'depths'
+      >
     | undefined;
   /** Behind `/messages`; defaults to the office's bus. */
   messageBus?: Pick<MessageBus, 'publish'> | undefined;
   /** Behind `/events`. */
-  eventLog?: Pick<EventRepository, 'list'> | undefined;
+  eventLog?: Pick<EventRepository, 'list' | 'head'> | undefined;
+  /** Behind the live streams; made from `eventLog`. */
+  streams?: EventStreams | undefined;
+  /** Origins whose pages may open a stream. */
+  corsOrigins?: readonly string[] | undefined;
   /** Behind `/usage`. */
   usage?: Pick<BudgetService, 'report'> | undefined;
   /** Who may call. */

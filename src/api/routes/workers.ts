@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import type { Office } from '../../agents/office';
+import type { WorkerInstance } from '../../agents/worker/instance';
 import { NotFoundError } from '../../core/errors';
 import { PageQuery, pageOf, paginate } from '../pagination';
 import { Route, route } from '../route';
@@ -9,6 +11,18 @@ import {
 } from '../schemas/resources';
 import { IdParams } from './common';
 import type { ApiDeps } from './deps';
+
+/** A worker as the API shows it. */
+export async function describeWorker(office: Office, worker: WorkerInstance) {
+  const config = worker.getConfig();
+  const record = await office.getDatabase().workers.get(config.id);
+  return {
+    ...config,
+    projectId: config.current_project ?? undefined,
+    status: record?.status,
+    waitReason: record?.waitReason ?? null,
+  };
+}
 
 export function workerRoutes(deps: ApiDeps): Route[] {
   const { office, ceo } = deps;
@@ -35,17 +49,6 @@ export function workerRoutes(deps: ApiDeps): Route[] {
     }
   };
 
-  const describe = async (worker: ReturnType<typeof find>) => {
-    const config = worker.getConfig();
-    const record = await office.getDatabase().workers.get(config.id);
-    return {
-      ...config,
-      projectId: config.current_project,
-      status: record?.status,
-      waitReason: record?.waitReason ?? null,
-    };
-  };
-
   return [
     route({
       method: 'get',
@@ -64,7 +67,12 @@ export function workerRoutes(deps: ApiDeps): Route[] {
             projects.includes(w.getConfig().current_project ?? '')
         );
         const page = paginate(visible, query, w => w.getConfig().id);
-        return { ...page, items: await Promise.all(page.items.map(describe)) };
+        return {
+          ...page,
+          items: await Promise.all(
+            page.items.map(w => describeWorker(office, w))
+          ),
+        };
       },
     }),
     route({
@@ -76,7 +84,7 @@ export function workerRoutes(deps: ApiDeps): Route[] {
       forProjects: ({ params }) => projectOfWorker(params.id),
       params: IdParams,
       response: WorkerResource,
-      handler: ({ params }) => describe(find(params.id)),
+      handler: ({ params }) => describeWorker(office, find(params.id)),
     }),
     route({
       method: 'get',

@@ -40,7 +40,7 @@ describe('authentication', () => {
         office: {} as never,
         ceo: { listInbox: async () => [] } as never,
         backends: new BackendsStore({ backends: {} }),
-        eventLog: { list: async () => [] },
+        eventLog: database.events,
       },
       { port: 0, socketPath: path.join(home, 'office.sock') }
     );
@@ -58,7 +58,9 @@ describe('authentication', () => {
   });
 
   const get = (route: string, headers: Record<string, string> = {}) =>
-    fetch(`${url}${route}`, { headers });
+    fetch(`${url}${route}`, {
+      headers: { accept: 'application/json', ...headers },
+    });
   const post = (route: string, headers = {}, body?: unknown) =>
     fetch(`${url}${route}`, {
       method: 'POST',

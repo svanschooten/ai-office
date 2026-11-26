@@ -120,12 +120,28 @@ function operation(spec: Route, components: Json): Json {
           },
         }),
     responses: {
-      [spec.status ?? 200]: {
-        description: 'Success',
+      [spec.socket === undefined ? (spec.status ?? 200) : 101]: {
+        description:
+          spec.socket === undefined
+            ? 'Success'
+            : 'Switching protocols; each message is an event',
         ...(spec.version !== undefined && spec.response === spec.version.schema
           ? { headers: { ETag: { schema: { type: 'string' } } } }
           : {}),
-        content: json(toSchema(spec.response, 'output', components)),
+        content: {
+          ...json(toSchema(spec.response, 'output', components)),
+          ...(spec.sse === undefined
+            ? {}
+            : {
+                'text/event-stream': {
+                  schema: {
+                    type: 'string',
+                    description:
+                      'One `id:` (the seq) and `data:` (an Event as JSON) per event, and `: ping` comments. Resume with `Last-Event-ID` or `?since=`. See docs/events.md.',
+                  },
+                },
+              }),
+        },
       },
       default: failure('Any error'),
       ...(spec.version !== undefined && spec.method !== 'get'

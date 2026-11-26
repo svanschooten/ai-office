@@ -28,6 +28,7 @@ export const ERROR_CODES = {
   unsupported_media_type: 415,
   misdirected_request: 421,
   unprocessable: 422,
+  upgrade_required: 426,
   rate_limited: 429,
   internal_error: 500,
   bad_gateway: 502,

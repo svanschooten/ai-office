@@ -124,6 +124,17 @@ export class MessageRepository {
     return result.rows.map(toStored);
   }
 
+  /** How many open messages each address still has to take or handle. */
+  async depths(): Promise<Map<string, number>> {
+    const result = await this.db.execute(
+      `SELECT to_addr, COUNT(*) AS depth FROM messages
+       WHERE status IN (${OPEN}) GROUP BY to_addr`
+    );
+    return new Map(
+      result.rows.map(row => [String(row['to_addr']), Number(row['depth'])])
+    );
+  }
+
   /** Messages after sequence number `after` that match, oldest first. */
   async search(
     filter: MessageSearch,

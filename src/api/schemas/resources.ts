@@ -134,6 +134,22 @@ export const WorkerResource = z
   })
   .meta({ id: 'Worker' });
 
+export const SnapshotResource = z
+  .object({
+    /** The last event the snapshot may be missing nothing before. */
+    seq: z.number(),
+    projects: z.array(ProjectResource),
+    workers: z.array(
+      WorkerResource.extend({
+        /** Messages still waiting for it. */
+        queueDepth: z.number(),
+      }).meta({ id: 'SnapshotWorker' })
+    ),
+    /** Messages waiting for the CEO and for you. */
+    queues: z.object({ ceo: z.number(), user: z.number() }).optional(),
+  })
+  .meta({ id: 'Snapshot' });
+
 export const QueuedMessageResource = z
   .object({
     id: z.string(),
