@@ -34,6 +34,20 @@ export interface WorkerSummary {
   waitReason?: string | null | undefined;
 }
 
+export interface PositionSummary {
+  id: string;
+  name: string;
+  description?: string;
+  role: string;
+  level: string;
+  version: string;
+  file: string;
+  warnings: string[];
+}
+
+const projectQuery = (project: string | undefined) =>
+  project === undefined ? '' : `?project=${encodeURIComponent(project)}`;
+
 /**
  * Client for communicating with the AI.Office daemon
  */
@@ -216,6 +230,43 @@ export class DaemonClient {
       'PATCH',
       `/office/backends/${encodeURIComponent(id)}`,
       update
+    );
+  }
+
+  /** Position templates, with a project's own when named. */
+  async listPositions(project?: string): Promise<{
+    positions: PositionSummary[];
+    invalid: { file: string; level: string; error: string }[];
+  }> {
+    return this.request('GET', `/api/v1/positions${projectQuery(project)}`);
+  }
+
+  /** A position template with its YAML source. */
+  async getPosition(
+    id: string,
+    project?: string
+  ): Promise<PositionSummary & { yaml: string }> {
+    return this.request(
+      'GET',
+      `/api/v1/positions/${encodeURIComponent(id)}${projectQuery(project)}`
+    );
+  }
+
+  /** Save a custom template in the user's folder. */
+  async savePosition(
+    yaml: string,
+    overwrite = false
+  ): Promise<PositionSummary> {
+    return this.request('POST', '/api/v1/positions', { yaml, overwrite });
+  }
+
+  /** Move a worker to the latest version of its template. */
+  async reloadWorker(
+    target: string
+  ): Promise<{ id: string; from?: string; to: string }> {
+    return this.request(
+      'POST',
+      `/workers/${encodeURIComponent(target)}/reload`
     );
   }
 
