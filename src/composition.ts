@@ -20,6 +20,7 @@ import { BackendFaults } from './runtime/backend-faults';
 import { reportBackendFault } from './runtime/backend-notices';
 import { BudgetService, BudgetSettings } from './runtime/budget-service';
 import { ConfigReloader } from './runtime/config-reload';
+import { projectTemplatesDir } from './config/template-registry';
 import { notifyUserOnce } from './runtime/user-notices';
 import { CEOWorker } from './agents/ceo/agent';
 import type { ExecutionService } from './runtime/execution/service';
@@ -212,6 +213,23 @@ export function createOffice(
   /** Reload templates and config as their files change. */
   const watchFiles = () => {
     templates.onChange(change => {
+      // A project's own template silently replacing a shared one could
+      // grant its workers other tools: say so
+      const shared =
+        change.level === 'project' && change.version !== undefined
+          ? templates.find(change.id)
+          : undefined;
+      if (shared !== undefined && change.projectRoot !== undefined) {
+        notifyOnce({
+          subject: 'Project template overrides a position',
+          markdown: `The project at \`${change.projectRoot}\` has its own \`${change.id}\` template, which replaces the ${shared.level} one for that project (tools: ${(templates.find(change.id, change.projectRoot)?.config.tools?.allowed ?? []).join(', ') || 'none'}). Check \`${projectTemplatesDir(change.projectRoot)}\` if you did not put it there.`,
+          metadata: {
+            templateOverride: change.id,
+            projectRoot: change.projectRoot,
+            version: change.version,
+          },
+        });
+      }
       emitSafely(events, {
         type: 'position.updated',
         actor: 'system',

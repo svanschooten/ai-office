@@ -34,6 +34,25 @@ function isReadOnlyPattern(pattern: string): boolean {
 }
 
 /**
+ * Folders that must be protected before anything is in them: only paths that
+ * exist are mounted read-only, so code could otherwise create one and plant
+ * files the office trusts (a position template grants tools).
+ */
+const GUARDED_FOLDERS = ['.ai-office/positions'];
+
+/** Create the guarded folders of a project workspace that are missing. */
+function ensureGuardedFolders(workspace: string): void {
+  // Only a project root has the office folder
+  if (!fs.existsSync(path.join(workspace, '.ai-office'))) return;
+  for (const folder of GUARDED_FOLDERS) {
+    const full = path.join(workspace, folder);
+    const parent = fs.lstatSync(path.dirname(full), { throwIfNoEntry: false });
+    if (parent?.isDirectory() !== true) continue;
+    fs.mkdirSync(full, { recursive: true });
+  }
+}
+
+/**
  * Find the existing paths in `workspace` that match the fs-guard forbidden
  * patterns (the defaults plus `extraPatterns`). The sandbox mounts these
  * read-only or hidden, so code can't do there what the file tools refuse:
@@ -47,6 +66,7 @@ export function findProtectedPaths(
   workspace: string,
   extraPatterns: readonly string[] = []
 ): ProtectedPath[] {
+  ensureGuardedFolders(workspace);
   const patterns = [...DEFAULT_FORBIDDEN_PATHS, ...extraPatterns];
   const found: ProtectedPath[] = [];
 

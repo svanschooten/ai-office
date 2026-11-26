@@ -145,6 +145,26 @@ describe('worker templates', () => {
     expect(record?.config.template_version).toBe('next');
   });
 
+  it('keeps working from its version when a reload can not be applied', async () => {
+    const notices: string[] = [];
+    bus.register('user', async m => void notices.push(m.subject));
+    const worker = await hire(position(PROMPT));
+    const hired = worker.getConfig().template_version!;
+    const changed = position(PROMPT.replace('poet who', 'bard who'));
+    await worker.reload(changed, 'next');
+    const build = (worker as any).buildAgent.bind(worker);
+    let calls = 0;
+    (worker as any).buildAgent = (...args: unknown[]) =>
+      ++calls === 1 ? Promise.reject(new Error('no model')) : build(...args);
+
+    // The turn runs, with the version that worked
+    expect(await promptOf(worker, 'm1')).toContain('poet who');
+    expect(worker.getConfig().template_version).toBe(hired);
+    const record = await database.workers.get(worker.getConfig().id);
+    expect(record?.config.template_version).toBe(hired);
+    expect(notices).toContain('Reload of Ada failed');
+  });
+
   it('refuses a reload that changes the role', async () => {
     const worker = await hire(position(PROMPT));
 

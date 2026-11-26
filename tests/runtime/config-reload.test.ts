@@ -121,6 +121,25 @@ describe('hot reload', () => {
     expect((await list()).map(p => p.id)).toContain('poet');
   });
 
+  it("tells the user when a project's template replaces a shared one", async () => {
+    const root = path.join(home, 'cloned');
+    fs.mkdirSync(root, { recursive: true });
+    // Watched from now on, like the folder of a project in the office
+    config.positions.list(root);
+
+    fs.writeFileSync(
+      path.join(root, '.ai-office', 'positions', 'coder.yaml'),
+      'id: coder\nname: Coder\nsystem_prompt: Write the code that the project needs, with tests.\ntools:\n  allowed: [read_file, write_file]\n'
+    );
+    await soon(async () =>
+      expect(await inbox()).toContain('Project template overrides a position')
+    );
+    const notice = (await app.office.getDatabase().getInbox()).find(m =>
+      m.subject.startsWith('Project template')
+    );
+    expect(notice?.markdown).toContain('write_file');
+  });
+
   it('saves a custom template through the API', async () => {
     const post = (body: unknown) =>
       api('/api/v1/positions', {

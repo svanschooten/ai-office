@@ -3,6 +3,7 @@ import { InvalidTransition, WorkerEvent } from '../../core/lifecycle';
 import { ValidationError } from '../../core/errors';
 import { z } from 'zod';
 import { WorkerSchema, PositionSchema } from '../../config/schemas';
+import { templateVersion } from '../../config/positions';
 import { WorkerStore } from '../../store/worker-store';
 import type { DocSearch } from '../../tools/builtin/wikiTools';
 import { createTool } from '@mastra/core/tools';
@@ -476,13 +477,42 @@ CRITICAL COMMUNICATION GUIDELINES:
         validatePositionTools(next.config.tools, roleOf(next.config))
       );
     } catch (error) {
+      // Keep working from the version that worked, or every turn would fail
       this.position = previous;
-      throw error;
+      if (this.nextTemplate === next) this.nextTemplate = null;
+      await this.revertTemplate(previous, next.version, error);
+      return;
     }
     await this.context?.idle();
     this.context = this.createContext();
     // A newer one may have arrived meanwhile
     if (this.nextTemplate === next) this.nextTemplate = null;
+  }
+
+  /** Pin the worker back to the template it works from, and say why. */
+  private async revertTemplate(
+    position: PositionConfig,
+    failed: string,
+    error: unknown
+  ): Promise<void> {
+    const reason = error instanceof Error ? error.message : String(error);
+    Logger.error(
+      `Worker ${this.config.name} could not use template ${failed}`,
+      {
+        workerId: this.config.id,
+        error: reason,
+      }
+    );
+    const version = templateVersion(position);
+    await this.templates?.save(version, position);
+    this.config = { ...this.config, template_version: version };
+    await this.db.updateState(this.config.id, {}, this.config);
+    await this.post({
+      to: 'user',
+      intent: 'notification',
+      subject: `Reload of ${this.config.name} failed`,
+      markdown: `${this.config.name} could not move to version ${failed} of template \`${position.id}\` and keeps working from version ${version}.\n\n${reason}`,
+    }).catch(() => undefined);
   }
 
   isRunning(): boolean {

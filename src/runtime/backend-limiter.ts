@@ -45,6 +45,17 @@ class TokenBucket {
     this.level = Math.min(this.level, remaining);
   }
 
+  /**
+   * The same bucket at another rate: what was spent stays spent, and a
+   * lower rate also lowers what is left.
+   */
+  withRate(perMinute: number): TokenBucket {
+    this.refill();
+    const bucket = new TokenBucket(perMinute, this.now);
+    bucket.level = Math.min(perMinute, this.level);
+    return bucket;
+  }
+
   /** When at least one unit is available, in epoch milliseconds. */
   readyAt(): number {
     this.refill();
@@ -59,6 +70,16 @@ class TokenBucket {
     this.level = Math.min(this.perMinute, this.level + gained);
     this.filledAt = at;
   }
+}
+
+/** A bucket for a new rate, keeping what the old one had spent. */
+function rebucket(
+  bucket: TokenBucket | undefined,
+  perMinute: number | undefined,
+  now: () => number
+): TokenBucket | undefined {
+  if (perMinute === undefined) return undefined;
+  return bucket?.withRate(perMinute) ?? new TokenBucket(perMinute, now);
 }
 
 /** One of a backend's concurrent slots. */
@@ -148,16 +169,10 @@ export class BackendLimiter {
     this.limits = limits;
     // An unchanged rate keeps what was already spent
     if (this.requests === undefined || previous.rpm !== limits.rpm) {
-      this.requests =
-        limits.rpm === undefined
-          ? undefined
-          : new TokenBucket(limits.rpm, this.now);
+      this.requests = rebucket(this.requests, limits.rpm, this.now);
     }
     if (this.tokens === undefined || previous.tpm !== limits.tpm) {
-      this.tokens =
-        limits.tpm === undefined
-          ? undefined
-          : new TokenBucket(limits.tpm, this.now);
+      this.tokens = rebucket(this.tokens, limits.tpm, this.now);
     }
     // More slots: let waiting calls in
     while (this.waiters.length > 0 && this.hasSlot()) {

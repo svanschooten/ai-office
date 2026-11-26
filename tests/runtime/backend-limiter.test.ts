@@ -73,6 +73,21 @@ describe('BackendLimiter', () => {
     expect(limiter.tryAcquire()).toBeDefined();
   });
 
+  it('keeps what was spent when the rate changes', async () => {
+    const { clock, limiter } = clocked({ rpm: 2 });
+    const permit = limiter.tryAcquire()!;
+    await permit.run(async () => 1);
+    await permit.run(async () => 1);
+    permit.release();
+    expect(limiter.tryAcquire()).toBeUndefined();
+
+    // A higher rate is not a fresh minute
+    limiter.reconfigure({ rpm: 4 });
+    expect(limiter.tryAcquire()).toBeUndefined();
+    clock.now = 15_000;
+    expect(limiter.tryAcquire()).toBeDefined();
+  });
+
   it('waits for the tokens a call used', () => {
     const { clock, limiter } = clocked({ tpm: 600 });
     limiter.observe({ tokens: 900 });
