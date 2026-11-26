@@ -56,7 +56,7 @@ export function spendLines(report: UsageReport): string[] {
   return lines;
 }
 
-function positive(value: string): number {
+export function positive(value: string): number {
   const n = Number(value);
   if (!Number.isFinite(n) || n <= 0) {
     throw new InvalidArgumentError('must be a positive number');
