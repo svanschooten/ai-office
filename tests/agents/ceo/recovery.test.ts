@@ -37,6 +37,8 @@ describe('office restarts', { timeout: 20_000 }, () => {
     fs.rmSync(home, { recursive: true });
     config = loadOfficeConfig({ home, env: {} });
     config.server.port = 0;
+    // A message a crash held is redelivered at once, not after seconds
+    config.global.turns.backoff_base_ms = 10;
     backend = await fakeBackend();
     apps = [];
     analyses = 0;
