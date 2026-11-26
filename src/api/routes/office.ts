@@ -49,6 +49,7 @@ export function officeRoutes(deps: ApiDeps, describe: () => unknown): Route[] {
       path: '/health',
       summary: 'Whether the daemon answers; shows no data',
       tag,
+      access: 'public',
       response: HealthResource,
       handler: () => ({ status: 'ok' }),
     }),
@@ -139,6 +140,7 @@ export function officeRoutes(deps: ApiDeps, describe: () => unknown): Route[] {
       path: '/events',
       summary: 'The event log, oldest first',
       tag: 'events',
+      stream: true,
       query: EventQuery,
       response: pageOf(EventResource),
       handler: async ({ query }) => {

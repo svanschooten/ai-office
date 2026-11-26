@@ -164,10 +164,15 @@ const ContextConfigSchema = z.object({
 
 // HTTP API server (see src/api/http-server.ts)
 export const ServerConfigSchema = z.object({
-  /** Interface to bind. Loopback by default; anything else is unauthenticated exposure. */
+  /** Interface to bind. Loopback by default; the API speaks plain HTTP. */
   host: z.string().min(1).optional().default('127.0.0.1'),
   /** Extra Host header names to accept (besides localhost / 127.0.0.1 / [::1]). */
   allowed_hosts: z.array(z.string()).optional().default([]),
+  /**
+   * Also listen on a Unix socket only you can open, which then needs no token:
+   * `true` for `office.sock` in the office home, or a path.
+   */
+  socket: z.union([z.boolean(), z.string().min(1)]).optional(),
 });
 
 const PositionExecutionSchema = z

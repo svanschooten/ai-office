@@ -8,6 +8,7 @@ import { InvalidTransition } from '../../src/core/lifecycle';
 import { UnknownAddressError, ValidationError } from '../../src/core/errors';
 import { BackendsStore } from '../../src/config/backends';
 import { BackendService } from '../../src/runtime/backends/backend-service';
+import { bearer, testAuth } from '../helpers/auth';
 
 describe('HttpServer', () => {
   let mockDaemon: any;
@@ -19,6 +20,7 @@ describe('HttpServer', () => {
   const makeServer = (options: HttpServerOptions) =>
     new HttpServer(
       {
+        auth: authenticator,
         daemon: mockDaemon,
         office: mockOffice,
         ceo: mockCEOWorker,
@@ -61,7 +63,13 @@ describe('HttpServer', () => {
   // Bound to a free port per test, so parallel runs never share a server
   let BASE_URL: string;
 
+  let authenticator: Awaited<ReturnType<typeof testAuth>>['auth'];
+  let authorization: { Authorization: string };
+
   beforeEach(async () => {
+    const access = await testAuth();
+    authenticator = access.auth;
+    authorization = bearer(await access.token());
     mockDaemon = { stop: vi.fn() };
     recordEvent = vi.fn().mockResolvedValue(undefined);
     mockBus = { publish: vi.fn().mockResolvedValue(undefined) };
@@ -115,7 +123,10 @@ describe('HttpServer', () => {
   });
 
   const api = (path: string, init?: RequestInit) =>
-    fetch(`${BASE_URL}/api/v1${path}`, init);
+    fetch(`${BASE_URL}/api/v1${path}`, {
+      ...init,
+      headers: { ...authorization, ...init?.headers },
+    });
   const errorOf = async (response: Response) =>
     ((await response.json()) as { error: { code: string; message: string } })
       .error;
@@ -309,7 +320,7 @@ describe('HttpServer', () => {
     const unchanged = await new Promise<number>(resolve => {
       http.get(
         `${BASE_URL}/api/v1/projects/p1`,
-        { headers: { 'If-None-Match': etag } },
+        { headers: { ...authorization, 'If-None-Match': etag } },
         res => {
           res.resume();
           resolve(res.statusCode ?? 0);
@@ -548,7 +559,7 @@ describe('HttpServer', () => {
       ]) {
         const response = await fetch(`${BASE_URL}/api/v1/projects/p1`, {
           method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { ...authorization, 'Content-Type': 'application/json' },
           body: JSON.stringify(body),
         });
         expect(response.status).toBe(400);
@@ -557,7 +568,7 @@ describe('HttpServer', () => {
 
       const ok = await fetch(`${BASE_URL}/api/v1/projects/p1`, {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { ...authorization, 'Content-Type': 'application/json' },
         body: JSON.stringify({ name: 'n', rootDirectory: '/tmp/x' }),
       });
       expect(ok.status).toBe(200);
@@ -598,7 +609,7 @@ describe('HttpServer', () => {
     it('rejects request bodies over 256kb', async () => {
       const response = await fetch(`${BASE_URL}/api/v1/projects`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { ...authorization, 'Content-Type': 'application/json' },
         body: JSON.stringify({
           description: 'x'.repeat(300 * 1024),
           rootDirectory: '/tmp',
@@ -612,7 +623,7 @@ describe('HttpServer', () => {
       for (const rootDirectory of ['/etc', '/tmp/../etc', 'relative/dir', 5]) {
         const response = await fetch(`${BASE_URL}/api/v1/projects`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { ...authorization, 'Content-Type': 'application/json' },
           body: JSON.stringify({ description: 'test', rootDirectory }),
         });
         expect(response.status).toBe(400);

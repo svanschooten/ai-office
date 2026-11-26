@@ -15,6 +15,7 @@ import { DaemonClient } from '../../../src/api/client';
 import { approveTeam } from '../../../src/cli/commands/approve-team';
 import { registerTeamCommands } from '../../../src/cli/commands/team';
 import { stubEmbedder } from '../../helpers/office';
+import { officeHeaders } from '../../helpers/auth';
 import { eventually } from '../../helpers/eventually';
 import { FakeBackend, fakeBackend } from '../../helpers/fake-backend';
 
@@ -76,7 +77,10 @@ describe('team proposals', { timeout: 20_000 }, () => {
     }
     const { port } = server.address();
     url = `http://127.0.0.1:${port}`;
-    client = new DaemonClient({ port });
+    client = new DaemonClient({
+      port,
+      credentialsFile: path.join(home, 'credentials'),
+    });
     root = path.join(home, 'site');
     fs.mkdirSync(root);
     ({ projectId } = await app.ceo.submitProject({
@@ -97,7 +101,7 @@ describe('team proposals', { timeout: 20_000 }, () => {
   const patch = (operations: unknown[]) =>
     fetch(`${url}/api/v1/projects/${projectId}/team-proposal`, {
       method: 'PATCH',
-      headers: { 'content-type': 'application/json' },
+      headers: { 'content-type': 'application/json', ...officeHeaders(home) },
       body: JSON.stringify({ operations }),
     });
   const workers = () => Array.from(app.office.getActiveWorkers().values());

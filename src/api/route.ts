@@ -5,10 +5,12 @@
  * declarations.
  */
 import { createHash } from 'crypto';
-import { Request, Response, Router, NextFunction } from 'express';
+import express, { Request, Response, Router, NextFunction } from 'express';
 import { z } from 'zod';
+import type { Principal } from '../core/auth';
 import { canonicalJson } from '../core/events';
 import { Logger } from '../core/logger';
+import type { Authenticator, Credentials } from './auth/authenticator';
 import { ApiError } from './errors';
 
 export type Method = 'get' | 'post' | 'put' | 'patch' | 'delete';
@@ -27,6 +29,11 @@ export interface RouteContext<P, Q, B> {
   params: P;
   query: Q;
   body: B;
+  /** Who is calling; on a public route there is nobody. */
+  principal: Principal;
+  /** What a route needs to check credentials itself. */
+  request: Pick<Credentials, 'headers' | 'address'>;
+  setHeader: (name: string, value: string) => void;
 }
 
 type Infer<T, Fallback> = T extends z.ZodType ? z.output<T> : Fallback;
@@ -42,6 +49,10 @@ export interface RouteSpec<
   path: string;
   summary: string;
   tag: string;
+  /** `public` routes check no credentials; every other needs them. */
+  access?: 'public';
+  /** A stream: also opened with a single-use `?ticket=`. */
+  stream?: boolean;
   /** One strict object per part of the request the route takes. */
   params?: P;
   query?: Q;
@@ -144,12 +155,50 @@ function hasBody(req: Request): boolean {
   );
 }
 
-function handlerFor(spec: Route, queue: KeyedQueue): DeclaredHandler {
+const json = express.json({ limit: '256kb' });
+
+/** Read the JSON body, once the caller is known. */
+function readBody(req: Request, res: Response): Promise<void> {
+  return new Promise((resolve, reject) => {
+    json(req, res, (error?: unknown) => {
+      if (error === undefined) resolve();
+      else reject(error as Error);
+    });
+  });
+}
+
+/** Who may not call a route is turned away before anything is read. */
+const NOBODY: Principal = {
+  tokenId: '',
+  name: 'nobody',
+  scopes: [],
+  via: 'token',
+};
+
+function handlerFor(
+  spec: Route,
+  queue: KeyedQueue,
+  auth: Authenticator
+): DeclaredHandler {
   const params = spec.params ?? z.strictObject({});
   const query = spec.query ?? NoQuery;
   const version = spec.version;
 
   const handle = async (req: Request, res: Response) => {
+    const request = {
+      headers: req.headers,
+      address: req.ip ?? req.socket.remoteAddress ?? 'local',
+    };
+    const { ticket, ...rest } = req.query;
+    const given = spec.stream === true ? rest : req.query;
+    const principal =
+      spec.access === 'public'
+        ? NOBODY
+        : await auth.authenticate({
+            ...request,
+            socket: req.socket,
+            ticket: spec.stream === true ? ticket : undefined,
+          });
     // A body that isn't JSON would otherwise be ignored without a word
     if (hasBody(req) && !req.is('application/json')) {
       throw new ApiError(
@@ -157,10 +206,16 @@ function handlerFor(spec: Route, queue: KeyedQueue): DeclaredHandler {
         'Request bodies must be application/json'
       );
     }
+    await readBody(req, res);
     const context = {
       params: parse(params, req.params, 'params') as NoFields,
-      query: parse(query, req.query, 'query') as never,
+      query: parse(query, given, 'query') as never,
       body: undefined as never,
+      principal,
+      request,
+      setHeader: (name: string, value: string) => {
+        res.setHeader(name, value);
+      },
     };
     if (spec.body !== undefined) {
       context.body = parse(spec.body, req.body ?? {}, 'body') as never;
@@ -223,7 +278,10 @@ function handlerFor(spec: Route, queue: KeyedQueue): DeclaredHandler {
 }
 
 /** A router serving the declared routes. */
-export function mountRoutes(routes: readonly Route[]): Router {
+export function mountRoutes(
+  routes: readonly Route[],
+  auth: Authenticator
+): Router {
   const router = Router();
   const queue = new KeyedQueue();
   for (const spec of routes) {
@@ -234,7 +292,7 @@ export function mountRoutes(routes: readonly Route[]): Router {
     if (declared.sort().join() !== inPath.sort().join()) {
       throw new Error(`Params of ${spec.path} don't match its schema`);
     }
-    router[spec.method](spec.path, handlerFor(spec, queue));
+    router[spec.method](spec.path, handlerFor(spec, queue, auth));
   }
   return router;
 }

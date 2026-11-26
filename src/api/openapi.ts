@@ -1,10 +1,13 @@
 /** The OpenAPI 3.1 description of the API, made from the route declarations. */
 import { z } from 'zod';
+import { SESSION_COOKIE } from './auth/authenticator';
 import { ErrorSchema } from './errors';
 import { pathParams, Route } from './route';
 import { apiRoutes, ApiDeps } from './routes';
 
 type Json = Record<string, unknown>;
+
+const SECURITY = [{ bearerAuth: [] }, { sessionCookie: [] }];
 
 /** Move a schema's named definitions into the shared components. */
 function toSchema(
@@ -93,10 +96,17 @@ function operation(spec: Route, components: Json): Json {
     description,
     content: json(error),
   });
+  const security =
+    spec.access === 'public'
+      ? []
+      : spec.stream === true
+        ? [...SECURITY, { streamTicket: [] }]
+        : undefined;
   return {
     operationId: operationId(spec),
     summary: spec.summary,
     tags: [spec.tag],
+    ...(security === undefined ? {} : { security }),
     ...(found.length === 0 ? {} : { parameters: found }),
     ...(spec.body === undefined
       ? {}
@@ -146,8 +156,25 @@ export function buildOpenApi(routes: readonly Route[] = allRoutes()): Json {
     servers: [
       { url: 'http://localhost:5300/api/v1', description: 'Local daemon' },
     ],
+    security: SECURITY,
     paths,
     components: {
+      securitySchemes: {
+        bearerAuth: { type: 'http', scheme: 'bearer' },
+        sessionCookie: {
+          type: 'apiKey',
+          in: 'cookie',
+          name: SESSION_COOKIE,
+          description:
+            'From `POST /auth/session`; needs an `X-Requested-With` header.',
+        },
+        streamTicket: {
+          type: 'apiKey',
+          in: 'query',
+          name: 'ticket',
+          description: 'From `POST /auth/stream-ticket`; works once.',
+        },
+      },
       schemas: Object.fromEntries(
         Object.entries(components).sort(([a], [b]) => a.localeCompare(b))
       ),
@@ -165,6 +192,7 @@ export function allRoutes(): Route[] {
     backends: none,
     backendService: none,
     events: none,
+    auth: none,
     workspace: { denied: [] },
   } as unknown as ApiDeps);
 }

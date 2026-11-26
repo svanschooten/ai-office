@@ -5,6 +5,7 @@ import * as path from 'path';
 import * as yaml from 'yaml';
 import { loadOfficeConfig, OfficeConfig } from '../../src/config';
 import { createOffice, OfficeApp } from '../../src/composition';
+import { officeHeaders } from '../helpers/auth';
 import { OfficeDatabase } from '../../src/store/office-database';
 import { ExecutionService } from '../../src/runtime/execution/service';
 import { stubEmbedder } from '../helpers/office';
@@ -46,7 +47,10 @@ describe('hot reload', () => {
     if (!server.listening) {
       await new Promise(r => server.once('listening', r));
     }
-    return fetch(`http://127.0.0.1:${server.address().port}${url}`, init);
+    return fetch(`http://127.0.0.1:${server.address().port}${url}`, {
+      ...init,
+      headers: { ...officeHeaders(home), ...init?.headers },
+    });
   };
 
   it('applies new backend limits and office limits without a restart', async () => {

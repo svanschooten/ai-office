@@ -27,6 +27,7 @@ function walk(stack: Layer[]): NonNullable<Layer['route']>[] {
 
 function mountedRoutes() {
   const app = new HttpServer({
+    auth: {} as never,
     daemon: { stop: async () => undefined },
     office: {} as never,
     ceo: {} as never,

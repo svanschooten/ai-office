@@ -8,6 +8,7 @@ import { hostGuard, hostHeaderName, isLoopbackAddress } from './guards';
 import { buildOpenApi } from './openapi';
 import { mountRoutes, Route } from './route';
 import { apiRoutes, ApiDeps } from './routes';
+import { listenOnSocket } from './unix-socket';
 
 /** Where every route lives. */
 export const API_PREFIX = '/api/v1';
@@ -22,6 +23,8 @@ export interface HttpServerOptions {
   workspaceRoots?: readonly string[] | undefined;
   /** Folders a project may never be in, such as the office home. */
   deniedRoots?: readonly string[] | undefined;
+  /** A Unix socket to also listen on; whoever may open it is let in. */
+  socketPath?: string | undefined;
 }
 
 /** The services the server is built on. */
@@ -42,6 +45,7 @@ export interface HttpServerDeps extends Omit<
 export class HttpServer {
   private app: Express;
   private server: http.Server | null = null;
+  private socketServer: http.Server | null = null;
   private port: number;
   private host: string;
   private options: HttpServerOptions;
@@ -74,7 +78,6 @@ export class HttpServer {
       ])
     );
     this.app.use(this.auditMutations());
-    this.app.use(express.json({ limit: '256kb' }));
     this.app.get('/health', (_req: Request, res: Response) => {
       res.json({ status: 'ok' });
     });
@@ -130,7 +133,7 @@ export class HttpServer {
       },
       () => (description ??= buildOpenApi(routes))
     );
-    this.app.use(API_PREFIX, mountRoutes(routes));
+    this.app.use(API_PREFIX, mountRoutes(routes, deps.auth));
   }
 
   /**
@@ -169,30 +172,42 @@ export class HttpServer {
   public listen(): void {
     if (!isLoopbackAddress(this.host)) {
       Logger.warn(
-        `API Server: binding to ${this.host}. The API has NO authentication yet: anyone who can reach this address can control the office and run code.`
+        `API Server: binding to ${this.host}. The API speaks plain HTTP: tokens and project content travel unencrypted.`
       );
     }
     this.server = this.app.listen(this.port, this.host, () => {
       Logger.info(`API Server: Listening on ${this.host}:${this.port}`);
     });
+    if (this.options.socketPath !== undefined) {
+      this.socketServer = listenOnSocket(
+        http.createServer(this.app),
+        this.options.socketPath,
+        socket => this.deps.auth.trust(socket)
+      );
+    }
   }
 
   /**
    * Stop the server.
    */
   public async close(graceMs = 5000): Promise<void> {
-    const server = this.server;
-    if (!server) return;
+    const servers = [this.server, this.socketServer].filter(s => s !== null);
+    if (servers.length === 0) return;
     this.server = null;
-    await new Promise<void>(resolve => {
-      // Requests under way get a moment; open streams are then cut
-      const cut = setTimeout(() => server.closeAllConnections(), graceMs);
-      server.close(() => {
-        clearTimeout(cut);
-        resolve();
-      });
-      server.closeIdleConnections();
-    });
+    this.socketServer = null;
+    await Promise.all(servers.map(server => closeServer(server, graceMs)));
     Logger.info('API Server: Stopped');
   }
+}
+
+function closeServer(server: http.Server, graceMs: number): Promise<void> {
+  return new Promise<void>(resolve => {
+    // Requests under way get a moment; open streams are then cut
+    const cut = setTimeout(() => server.closeAllConnections(), graceMs);
+    server.close(() => {
+      clearTimeout(cut);
+      resolve();
+    });
+    server.closeIdleConnections();
+  });
 }

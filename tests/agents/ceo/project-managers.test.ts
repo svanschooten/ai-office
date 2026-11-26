@@ -11,6 +11,7 @@ import { createOffice, OfficeApp } from '../../../src/composition';
 import { OfficeDatabase } from '../../../src/store/office-database';
 import { ExecutionService } from '../../../src/runtime/execution/service';
 import { stubEmbedder } from '../../helpers/office';
+import { officeHeaders } from '../../helpers/auth';
 import { eventually } from '../../helpers/eventually';
 import {
   FakeBackend,
@@ -219,7 +220,8 @@ describe('a team led by a project manager', { timeout: 20_000 }, () => {
       await new Promise(r => server.once('listening', r));
     }
     const response = await fetch(
-      `http://127.0.0.1:${server.address().port}/api/v1/projects/${projectId}/tasks`
+      `http://127.0.0.1:${server.address().port}/api/v1/projects/${projectId}/tasks`,
+      { headers: officeHeaders(home) }
     );
     expect(await response.json()).toMatchObject({
       items: [{ id: 'T1', status: 'done', owner: coder.id, note: 'Written' }],
@@ -227,7 +229,8 @@ describe('a team led by a project manager', { timeout: 20_000 }, () => {
     // What a real office holds fits the schemas it is shown with
     const read = async (route: string) => {
       const answer = await fetch(
-        `http://127.0.0.1:${server.address().port}/api/v1${route}`
+        `http://127.0.0.1:${server.address().port}/api/v1${route}`,
+        { headers: officeHeaders(home) }
       );
       expect([route, answer.status]).toEqual([route, 200]);
       return (await answer.json()) as { items: { id: string }[] };
@@ -305,7 +308,8 @@ describe('a team led by a project manager', { timeout: 20_000 }, () => {
       await new Promise(r => server.once('listening', r));
     }
     const response = await fetch(
-      `http://127.0.0.1:${server.address().port}/api/v1/projects/${projectId}/messages?template=status_report`
+      `http://127.0.0.1:${server.address().port}/api/v1/projects/${projectId}/messages?template=status_report`,
+      { headers: officeHeaders(home) }
     );
     expect(await response.json()).toMatchObject({
       items: [

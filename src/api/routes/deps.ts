@@ -17,6 +17,7 @@ import type { ExecutionStatus } from '../../runtime/execution/service';
 import type { Scheduler } from '../../runtime/scheduler';
 import type { EventRepository } from '../../store/repositories/events';
 import type { MessageRepository } from '../../store/repositories/messages';
+import type { Authenticator } from '../auth/authenticator';
 import { ApiError } from '../errors';
 import type { DaemonInterface } from '../types';
 import type { WorkspaceRoots } from '../guards';
@@ -59,6 +60,8 @@ export interface ApiDeps {
   eventLog?: Pick<EventRepository, 'list'> | undefined;
   /** Behind `/usage`. */
   usage?: Pick<BudgetService, 'report'> | undefined;
+  /** Who may call. */
+  auth: Authenticator;
   /** Where projects may be. */
   workspace: WorkspaceRoots;
 }

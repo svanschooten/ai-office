@@ -3,6 +3,7 @@ import type { AddressInfo } from 'net';
 import { HttpServer } from '../../src/api/http-server';
 import { BackendsStore } from '../../src/config/backends';
 import { budgetOf } from '../../src/cli/budget';
+import { bearer, testAuth } from '../helpers/auth';
 
 describe('GET /api/v1/usage', () => {
   const totals = {
@@ -15,7 +16,10 @@ describe('GET /api/v1/usage', () => {
 
   const serve = async () => {
     const report = vi.fn().mockResolvedValue({ totals, groups: [] });
+    const { auth, token } = await testAuth();
+    const headers = bearer(await token());
     const app = new HttpServer({
+      auth,
       daemon: { stop: vi.fn() },
       office: {} as never,
       ceo: {} as never,
@@ -29,7 +33,7 @@ describe('GET /api/v1/usage', () => {
     return {
       report,
       get: (query: string) =>
-        fetch(`http://127.0.0.1:${port}/api/v1/usage${query}`),
+        fetch(`http://127.0.0.1:${port}/api/v1/usage${query}`, { headers }),
       close: () => new Promise(resolve => server.close(resolve)),
     };
   };

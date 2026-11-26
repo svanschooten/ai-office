@@ -1,4 +1,5 @@
 import type { Route } from '../route';
+import { authRoutes } from './auth';
 import { backendRoutes } from './backends';
 import type { ApiDeps } from './deps';
 import { messageRoutes } from './messages';
@@ -16,6 +17,7 @@ export function apiRoutes(
 ): Route[] {
   return [
     ...officeRoutes(deps, describe),
+    ...authRoutes(deps),
     ...projectRoutes(deps),
     ...workerRoutes(deps),
     ...messageRoutes(deps),

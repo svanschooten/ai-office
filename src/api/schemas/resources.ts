@@ -3,6 +3,7 @@
  * leaves the office, whatever the internal object holds.
  */
 import { z } from 'zod';
+import { SCOPES } from '../../core/auth';
 import { EVENT_TYPES } from '../../core/events';
 import { TEAM_STATES } from '../../core/lifecycle';
 import { POSITION_ROLES } from '../../core/roles';
@@ -372,6 +373,20 @@ export const ExecutionStatusResource = z
     reason: z.string().optional(),
   })
   .meta({ id: 'ExecutionStatus' });
+
+/** Never holds the token or its hash. */
+export const TokenResource = z
+  .object({
+    id: z.string(),
+    name: z.string(),
+    scopes: z.array(z.enum(SCOPES)),
+    bootstrap: z.boolean(),
+    createdAt: z.string(),
+    lastUsedAt: z.string().optional(),
+    expiresAt: z.string().optional(),
+    revokedAt: z.string().optional(),
+  })
+  .meta({ id: 'Token' });
 
 export const Success = z
   .object({ success: z.literal(true) })
