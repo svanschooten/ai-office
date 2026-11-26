@@ -114,7 +114,7 @@ The daemon serves a REST API under `/api/v1`; the CLI uses nothing else. [`opena
 | Workers | `/workers`, `…/:id`, `…/:id/{queue,reload,pause,resume,terminate}` |
 | Messages | `/messages` (list with filters; `POST` sends as you), `/messages/board`, `/messages/:id` |
 | Inbox | `/inbox`, `…/:id`, `…/:id/{respond,dismiss}` |
-| Positions, backends | `/positions`, `/backends`, `…/:id/{models,test,resume}` |
+| Positions, backends | `/positions`, `/positions/:id`, `/backends`, `…/:id/{models,test,resume}` |
 | Usage, events | `/usage`, `/events` |
 
 - Request bodies are JSON and every field is checked: unknown fields are refused.

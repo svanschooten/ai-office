@@ -1,7 +1,8 @@
 import * as fs from 'fs';
 import { z } from 'zod';
 import type { Template } from '../../config/positions';
-import { NotFoundError } from '../../core/errors';
+import { parseTemplate } from '../../config/template-validation';
+import { NotFoundError, ValidationError } from '../../core/errors';
 import { roleOf } from '../../core/roles';
 import { PageQuery, pageOf, paginate } from '../pagination';
 import { Route, route, Versioned } from '../route';
@@ -52,6 +53,11 @@ export function positionRoutes(deps: ApiDeps): Route[] {
         };
   };
 
+  const Source = z
+    .string()
+    .max(100_000)
+    .refine(v => v.trim() !== '', 'must be the template as text');
+
   const position: Versioned<z.output<typeof IdParams>> = {
     schema: PositionDetailResource,
     key: ({ id }) => `position:${id}`,
@@ -87,10 +93,7 @@ export function positionRoutes(deps: ApiDeps): Route[] {
       summary: 'Validate a custom template and save it for the user',
       tag,
       body: z.strictObject({
-        yaml: z
-          .string()
-          .max(100_000)
-          .refine(v => v.trim() !== '', 'must be the template as text'),
+        yaml: Source,
         overwrite: z.boolean().optional(),
       }),
       status: 201,
@@ -101,6 +104,26 @@ export function positionRoutes(deps: ApiDeps): Route[] {
             overwrite: body.overwrite === true,
           })
         ),
+    }),
+    route({
+      method: 'put',
+      path: '/positions/:id',
+      summary: 'Replace your own copy of a template',
+      tag,
+      params: IdParams,
+      body: z.strictObject({ yaml: Source }),
+      response: PositionDetailResource,
+      version: position,
+      handler: ({ params, body }) => {
+        if (templates().find(params.id) === undefined) {
+          throw new NotFoundError('Position', params.id);
+        }
+        if (parseTemplate(body.yaml).config.id !== params.id) {
+          throw new ValidationError('yaml', `its id must be "${params.id}"`);
+        }
+        templates().save(body.yaml, { overwrite: true });
+        return detail(params.id, undefined);
+      },
     }),
     route({
       method: 'get',

@@ -156,5 +156,18 @@ describe('hot reload', () => {
     const shown = await (await api('/api/v1/positions/poet')).json();
     expect(shown).toMatchObject({ level: 'user', yaml });
     expect((await api('/api/v1/positions/nobody')).status).toBe(404);
+
+    const etag = (await api('/api/v1/positions/poet')).headers.get('etag')!;
+    const put = (source: string, ifMatch: string) =>
+      api('/api/v1/positions/poet', {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json', 'if-match': ifMatch },
+        body: JSON.stringify({ yaml: source }),
+      });
+    const renamed = yaml.replace('name: Poet', 'name: Bard');
+    const other = yaml.replace('id: poet', 'id: bard');
+    expect((await put(other, etag)).status).toBe(400);
+    expect((await put(renamed, etag)).status).toBe(200);
+    expect((await put(yaml, etag)).status).toBe(412);
   });
 });
