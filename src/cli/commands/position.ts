@@ -3,17 +3,15 @@ import chalk from 'chalk';
 import * as fs from 'fs';
 import * as path from 'path';
 import { validatePositionFiles } from '../../config/template-validation';
-import { packageRoot } from '../../config/defaults';
-import type { DaemonClient } from '../../api/client';
-import { getPositionsDir } from '../../core/paths';
+import { allPages, ApiClient, InvalidTemplate } from '../../api/client';
+import { Runner } from '../action';
+import { CommandContext } from '../context';
+import { EXIT, UsageError } from '../errors';
 
-/** YAML files to validate: the given paths (files or folders) or the positions folder. */
-function collectPositionFiles(paths: string[]): string[] {
-  const targets =
-    paths.length > 0
-      ? paths
-      : [path.join(packageRoot(), 'positions'), getPositionsDir()];
-  return targets.flatMap(target => {
+/** YAML files among the paths, which may be folders. */
+function collectPositionFiles(cwd: string, paths: string[]): string[] {
+  return paths.flatMap(given => {
+    const target = path.resolve(cwd, given);
     if (fs.existsSync(target) && fs.statSync(target).isDirectory()) {
       return fs
         .readdirSync(target)
@@ -24,25 +22,6 @@ function collectPositionFiles(paths: string[]): string[] {
     return [target];
   });
 }
-
-const out = (line: string) => process.stdout.write(`${line}\n`);
-const err = (line: string) => process.stderr.write(`${line}\n`);
-
-/** Run a command, printing a failure as one line. */
-const run =
-  <A extends unknown[]>(action: (...args: A) => Promise<void>) =>
-  async (...args: A) => {
-    try {
-      await action(...args);
-    } catch (error) {
-      err(
-        chalk.red(
-          `Error: ${error instanceof Error ? error.message : String(error)}`
-        )
-      );
-      process.exit(1);
-    }
-  };
 
 /** The template's source with another id (and name, if given). */
 export function renameTemplate(
@@ -56,32 +35,77 @@ export function renameTemplate(
     : renamed.replace(/^name:.*$/m, `name: ${JSON.stringify(name)}`);
 }
 
-export function registerPositionCommands(
-  program: Command,
-  client: DaemonClient
-) {
+/** The templates the daemon has, with the files it couldn't use. */
+export async function listPositions(client: ApiClient, project?: string) {
+  let invalid: InvalidTemplate[] = [];
+  const positions = await allPages(async page => {
+    const found = await client.getPositions({ ...page, project });
+    invalid = found.invalid;
+    return found;
+  });
+  return { positions, invalid };
+}
+
+interface Validation {
+  file: string;
+  ok: boolean;
+  error?: string | undefined;
+  warnings?: readonly string[] | undefined;
+}
+
+function validationReport(results: readonly Validation[]) {
+  const failed = results.filter(r => !r.ok).length;
+  return {
+    data: results,
+    text: [
+      ...results.flatMap(r =>
+        r.ok
+          ? [
+              `${chalk.green('OK  ')} ${r.file}`,
+              ...(r.warnings ?? []).map(w => chalk.yellow(`     ${w}`)),
+            ]
+          : [
+              `${chalk.red('FAIL')} ${r.file}`,
+              chalk.red(`     ${r.error ?? ''}`),
+            ]
+      ),
+      '',
+      failed === 0
+        ? chalk.green(`All ${results.length} templates are valid.`)
+        : chalk.red(`${failed} of ${results.length} templates are invalid.`),
+    ],
+    exitCode: failed === 0 ? EXIT.ok : EXIT.usage,
+  };
+}
+
+export function registerPositionCommands(program: Command, run: Runner) {
   const position = program
     .command('position')
     .description('Work with position templates');
 
   position
     .command('list')
-    .description('List the position templates the office can hire from')
-    .option('-p, --project <id>', "Include a project's own templates")
+    .description(
+      "List the templates to hire from (--project adds a project's own)"
+    )
     .action(
-      run(async (options: { project?: string }) => {
-        const { positions, invalid } = await client.listPositions(
-          options.project
+      run.action(async (context: CommandContext) => {
+        const found = await listPositions(
+          context.client,
+          context.options.project
         );
-        for (const p of positions) {
-          const role = p.role === 'worker' ? '' : `  [${p.role}]`;
-          out(
-            `${chalk.cyan(p.id)}  ${p.name}${role}  ${chalk.gray(`${p.level} ${p.version}`)}`
-          );
-        }
-        for (const bad of invalid) {
-          out(chalk.red(`invalid: ${bad.file}\n  ${bad.error}`));
-        }
+        return {
+          data: found,
+          text: [
+            ...found.positions.map(p => {
+              const role = p.role === 'worker' ? '' : `  [${p.role}]`;
+              return `${chalk.cyan(p.id)}  ${p.name}${role}  ${chalk.gray(`${p.level} ${p.version}`)}`;
+            }),
+            ...found.invalid.map(bad =>
+              chalk.red(`invalid: ${bad.file}\n  ${bad.error}`)
+            ),
+          ],
+        };
       })
     );
 
@@ -89,17 +113,21 @@ export function registerPositionCommands(
     .command('show')
     .description('Show a position template')
     .argument('<id>', 'Position id')
-    .option('-p, --project <id>', "Look at a project's own templates too")
     .action(
-      run(async (id: string, options: { project?: string }) => {
-        const template = await client.getPosition(id, options.project);
-        out(
-          chalk.gray(`# ${template.level} ${template.version} ${template.file}`)
-        );
-        for (const warning of template.warnings) {
-          out(chalk.yellow(`# warning: ${warning}`));
-        }
-        out(template.yaml.trimEnd());
+      run.action(async (context: CommandContext, id: string) => {
+        const template = await context.client.getPositionsById(id, {
+          project: context.options.project,
+        });
+        return {
+          data: template,
+          text: [
+            chalk.gray(
+              `# ${template.level} ${template.version} ${template.file}`
+            ),
+            ...template.warnings.map(w => chalk.yellow(`# warning: ${w}`)),
+            template.yaml.trimEnd(),
+          ],
+        };
       })
     );
 
@@ -110,14 +138,23 @@ export function registerPositionCommands(
     .requiredOption('--from <template>', 'Position to copy')
     .option('--name <name>', 'Name of the new position')
     .action(
-      run(async (id: string, options: { from: string; name?: string }) => {
-        const source = await client.getPosition(options.from);
-        const saved = await client.savePosition(
-          renameTemplate(source.yaml, id, options.name)
-        );
-        out(chalk.green(`Created ${saved.file}`));
-        out('Edit it to taste; changes are picked up as you save.');
-      })
+      run.action(
+        async (
+          context: CommandContext,
+          id: string,
+          options: { from: string; name?: string }
+        ) => {
+          const source = await context.client.getPositionsById(options.from);
+          const saved = await context.client.postPositions({
+            yaml: renameTemplate(source.yaml, id, options.name),
+          });
+          context.info('Edit it to taste; changes are picked up as you save.');
+          return {
+            data: saved,
+            text: chalk.green(`Created ${saved.file}`),
+          };
+        }
+      )
     );
 
   position
@@ -127,33 +164,29 @@ export function registerPositionCommands(
     )
     .argument(
       '[paths...]',
-      'Position files or folders (default: the bundled and your own templates)'
+      "Local files or folders (default: the daemon's templates)"
     )
-    .action((paths: string[]) => {
-      const files = collectPositionFiles(paths);
-      if (files.length === 0) {
-        err(chalk.red('No position templates found.'));
-        process.exit(1);
-      }
-      const results = validatePositionFiles(files);
-      for (const result of results) {
-        if (result.ok) {
-          out(`${chalk.green('OK  ')} ${result.file}`);
-          for (const warning of result.warnings ?? []) {
-            out(chalk.yellow(`     ${warning}`));
-          }
-        } else {
-          out(`${chalk.red('FAIL')} ${result.file}`);
-          out(chalk.red(`     ${result.error ?? ''}`));
+    .action(
+      run.action(async (context: CommandContext, paths: string[]) => {
+        if (paths.length === 0) {
+          const { positions, invalid } = await listPositions(
+            context.client,
+            context.options.project
+          );
+          return validationReport([
+            ...positions.map(p => ({
+              file: p.file,
+              ok: true,
+              warnings: p.warnings,
+            })),
+            ...invalid.map(bad => ({ ...bad, ok: false })),
+          ]);
         }
-      }
-      const failed = results.filter(r => !r.ok).length;
-      if (failed > 0) {
-        err(
-          chalk.red(`\n${failed} of ${results.length} templates are invalid.`)
-        );
-        process.exit(1);
-      }
-      out(chalk.green(`\nAll ${results.length} templates are valid.`));
-    });
+        const files = collectPositionFiles(context.environment.cwd, paths);
+        if (files.length === 0) {
+          throw new UsageError('No position templates found.');
+        }
+        return validationReport(validatePositionFiles(files));
+      })
+    );
 }

@@ -4,7 +4,7 @@ import { stopDaemon } from '../../src/cli/commands/daemon';
 describe('stop', () => {
   it('waits until the daemon no longer answers', async () => {
     const client = {
-      stopDaemon: vi.fn().mockResolvedValue({ message: 'Stopping' }),
+      postOfficeStop: vi.fn().mockResolvedValue({ message: 'Stopping' }),
       getHealth: vi
         .fn()
         .mockResolvedValueOnce({ status: 'ok' })
@@ -19,13 +19,11 @@ describe('stop', () => {
 
   it('waits for a local daemon to exit, not just to stop answering', async () => {
     const client = {
-      stopDaemon: vi
-        .fn()
-        .mockResolvedValue({
-          message: 'Stopping',
-          pid: 42,
-          shutdownSeconds: 1,
-        }),
+      postOfficeStop: vi.fn().mockResolvedValue({
+        message: 'Stopping',
+        pid: 42,
+        shutdownSeconds: 1,
+      }),
       getHealth: vi.fn().mockRejectedValue(new Error('refused')),
     };
     // The API closed, but the stores are still being flushed
@@ -45,7 +43,9 @@ describe('stop', () => {
     vi.useFakeTimers();
     try {
       const client = {
-        stopDaemon: vi.fn().mockResolvedValue({ pid: 42, shutdownSeconds: 90 }),
+        postOfficeStop: vi
+          .fn()
+          .mockResolvedValue({ pid: 42, shutdownSeconds: 90 }),
         getHealth: vi.fn(),
       };
       const stopping = stopDaemon(client, { isAlive: () => true });
@@ -59,7 +59,7 @@ describe('stop', () => {
 
   it('fails when the daemon keeps answering', async () => {
     const client = {
-      stopDaemon: vi.fn().mockResolvedValue({ message: 'Stopping' }),
+      postOfficeStop: vi.fn().mockResolvedValue({ message: 'Stopping' }),
       getHealth: vi.fn().mockResolvedValue({ status: 'ok' }),
     };
 

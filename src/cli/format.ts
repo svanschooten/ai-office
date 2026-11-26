@@ -1,0 +1,25 @@
+/** Rows as aligned columns, with a header. */
+export function table(
+  rows: readonly Record<string, unknown>[]
+): readonly string[] {
+  const columns = Array.from(new Set(rows.flatMap(row => Object.keys(row))));
+  const cells = [
+    columns,
+    ...rows.map(row => columns.map(c => String(row[c] ?? ''))),
+  ];
+  const widths = columns.map((_, i) =>
+    Math.max(...cells.map(line => line[i]!.length))
+  );
+  return cells.map(line =>
+    line
+      .map((cell, i) => cell.padEnd(widths[i]!))
+      .join('  ')
+      .trimEnd()
+  );
+}
+
+/** The first line of a text, cut to `max` characters. */
+export function excerpt(text: string, max = 50): string {
+  const line = text.replace(/\s+/g, ' ').trim();
+  return line.length > max ? `${line.slice(0, max - 1)}…` : line;
+}

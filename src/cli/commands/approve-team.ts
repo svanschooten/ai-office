@@ -3,16 +3,15 @@
  * them, and approve once confirmed.
  */
 import { Command, InvalidArgumentError } from 'commander';
-import chalk from 'chalk';
-import * as readline from 'readline/promises';
-import { DaemonClient } from '../../api/client';
+import { ApiClient } from '../../api/client';
 import type {
   ProposalOperation,
   TeamProposal,
   TeamSlot,
 } from '../../core/team-proposal';
-import { getProjectIdFromCwd } from '../utils';
+import { Runner } from '../action';
 import { budgetOf, budgetOptions, positive } from '../budget';
+import { CommandContext } from '../context';
 
 export interface ApproveTeamOptions {
   pmTemplate?: string | undefined;
@@ -22,18 +21,19 @@ export interface ApproveTeamOptions {
   budgetTokens?: number | undefined;
   budgetCost?: number | undefined;
   budgetWorkerTokens?: number | undefined;
-  yes?: boolean | undefined;
 }
 
 export interface ApproveTeamIo {
   print: (line: string) => void;
-  /** Ask a yes or no question. */
-  confirm: (question: string) => Promise<boolean>;
+  /** Whether to go ahead, e.g. with "approve this team". */
+  confirm: (action: string) => Promise<boolean>;
 }
 
 type Client = Pick<
-  DaemonClient,
-  'getTeamProposal' | 'changeTeamProposal' | 'approveTeamProposal'
+  ApiClient,
+  | 'getProjectsByIdTeamProposal'
+  | 'patchProjectsByIdTeamProposal'
+  | 'postProjectsByIdTeamProposalApprove'
 >;
 
 function describeSlot(slot: TeamSlot): string {
@@ -82,19 +82,22 @@ export async function approveTeam(
   options: ApproveTeamOptions,
   io: ApproveTeamIo
 ): Promise<boolean> {
-  const proposal = await client.getTeamProposal(projectId);
+  const proposal = await client.getProjectsByIdTeamProposal(projectId);
   proposalLines(proposal).forEach(io.print);
 
   const operations: ProposalOperation[] = [];
+  const change = (asked: ProposalOperation[], dryRun: boolean) =>
+    client.patchProjectsByIdTeamProposal(projectId, {
+      operations: asked,
+      dry_run: dryRun,
+    });
   if (options.pmCount !== undefined) {
     operations.push({ op: 'set_pm_count', count: options.pmCount });
   }
   if (options.pmTemplate !== undefined) {
     // Every manager slot, including ones the count adds
     const counted =
-      operations.length === 0
-        ? proposal
-        : await client.changeTeamProposal(projectId, operations, true);
+      operations.length === 0 ? proposal : await change(operations, true);
     for (const slot of counted.slots) {
       if (slot.role !== 'project_manager') continue;
       operations.push({
@@ -120,42 +123,20 @@ export async function approveTeam(
   }
 
   if (operations.length > 0) {
-    const changed = await client.changeTeamProposal(
-      projectId,
-      operations,
-      true
-    );
+    const changed = await change(operations, true);
     io.print('\nChanges:');
     changeLines(proposal, changed).forEach(line => io.print(`  ${line}`));
   }
-  if (options.yes !== true && !(await io.confirm('Approve this team?'))) {
+  if (!(await io.confirm('approve this team'))) {
     io.print('Nothing was changed.');
     return false;
   }
   if (operations.length > 0) {
-    await client.changeTeamProposal(projectId, operations, false);
+    await change(operations, false);
   }
-  await client.approveTeamProposal(projectId);
+  await client.postProjectsByIdTeamProposalApprove(projectId, {});
   io.print(`Team ${proposal.teamId} approved.`);
   return true;
-}
-
-/** A yes/no prompt; without a terminal to ask on, the answer is an error. */
-async function confirm(question: string): Promise<boolean> {
-  if (!process.stdin.isTTY) {
-    throw new Error('Not a terminal: pass --yes to approve without asking');
-  }
-  const prompt = readline.createInterface({
-    input: process.stdin,
-    output: process.stdout,
-  });
-  try {
-    return /^y(es)?$/i.test(
-      (await prompt.question(`${question} [y/N] `)).trim()
-    );
-  } finally {
-    prompt.close();
-  }
 }
 
 function slotChoice(
@@ -175,11 +156,11 @@ function slotChoice(
   return [...previous, [slot, template]];
 }
 
-export function registerApproveTeam(approve: Command, client: DaemonClient) {
+export function registerApproveTeam(approve: Command, run: Runner) {
   const team = approve
     .command('team')
     .description("Review, adjust and approve a project's team proposal")
-    .argument('[project]', 'Project ID (optional if in project directory)')
+    .argument('[project]', 'Project ID (default: the current folder)')
     .option('--pm-template <id>', 'Hire the project managers from a template')
     .option(
       '--set <slot=template>',
@@ -187,34 +168,25 @@ export function registerApproveTeam(approve: Command, client: DaemonClient) {
       slotChoice
     )
     .option('--pm-count <n>', 'How many project managers', positive)
-    .option('--budget <dollars>', 'Cost budget of the project', positive)
-    .option('-y, --yes', 'Approve without asking');
+    .option('--budget <dollars>', 'Cost budget of the project', positive);
   budgetOptions(team, 'budget-');
   team.action(
-    async (id: string | undefined, _options: unknown, command: Command) => {
-      try {
-        const options = command.optsWithGlobals<ApproveTeamOptions>();
-        const projectId = (id ?? (await getProjectIdFromCwd()))?.replace(
+    run.action(
+      async (
+        context: CommandContext,
+        id: string | undefined,
+        options: ApproveTeamOptions
+      ) => {
+        const projectId = (await context.requireProject(id)).replace(
           /^team-/,
           ''
         );
-        if (projectId === undefined || projectId === '') {
-          throw new Error(
-            'Project ID required or must be in a project directory'
-          );
-        }
-        await approveTeam(client, projectId, options, {
-          print: line => console.log(line),
-          confirm,
+        const approved = await approveTeam(context.client, projectId, options, {
+          print: line => context.print(line),
+          confirm: action => context.confirm(action),
         });
-      } catch (error) {
-        console.error(
-          chalk.red(
-            `Error: ${error instanceof Error ? error.message : String(error)}`
-          )
-        );
-        process.exit(1);
+        return { data: { projectId, approved } };
       }
-    }
+    )
   );
 }

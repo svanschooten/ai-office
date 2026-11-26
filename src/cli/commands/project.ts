@@ -1,377 +1,262 @@
 import { Command } from 'commander';
 import chalk from 'chalk';
-import { DaemonClient } from '../../api/client';
-import { getProjectRoot, getProjectIdFromCwd } from '../utils';
+import * as path from 'path';
+import { ApiClient, allPages, Project } from '../../api/client';
+import { readManifest } from '../../core/project-document';
+import { ConflictError } from '../../core/errors';
+import { Runner } from '../action';
 import { budgetOf, budgetOptions, spendLines } from '../budget';
+import { CommandContext } from '../context';
+import { UsageError } from '../errors';
+import { table } from '../format';
 
-export function registerProjectCommands(
-  program: Command,
-  client: DaemonClient
-) {
+export const listProjects = (client: ApiClient) =>
+  allPages(query => client.getProjects(query));
+
+function summary(project: Project): string[] {
+  return [
+    chalk.bold(`Project: ${project.name ?? 'Unnamed'}`),
+    `ID: ${project.id}`,
+    `Status: ${chalk.cyan(project.status)}`,
+    `Directory: ${project.rootDirectory}`,
+    `Created: ${project.createdAt}`,
+    `Updated: ${project.updatedAt}`,
+    '',
+    chalk.blue('Description:'),
+    project.description,
+  ];
+}
+
+function details(project: Project): string[] {
+  return [
+    ...(project.details === undefined
+      ? []
+      : ['', chalk.blue('CEO Analysis Details:'), project.details]),
+    ...(project.questions === undefined || project.questions.length === 0
+      ? []
+      : [
+          '',
+          chalk.blue('CEO Questions:'),
+          ...project.questions.map((q, i) => `${i + 1}. ${q}`),
+        ]),
+    ...(project.teamId === undefined ? [] : ['', `Team: ${project.teamId}`]),
+  ];
+}
+
+/** `project <verb> [id]` that does one thing to the project. */
+const ACTIONS = [
+  [
+    'pause',
+    'Pause a project',
+    'paused',
+    (c: ApiClient, id: string) => c.postProjectsByIdPause(id),
+  ],
+  [
+    'resume',
+    'Resume a paused project',
+    'resumed',
+    (c: ApiClient, id: string) => c.postProjectsByIdResume(id),
+  ],
+  [
+    're-evaluate',
+    'Ask the CEO to analyse the project again',
+    're-evaluation started',
+    (c: ApiClient, id: string) => c.postProjectsByIdReEvaluate(id),
+  ],
+  [
+    'approve-plan',
+    'Approve the plan in project.md',
+    'plan approved; execution started',
+    (c: ApiClient, id: string) => c.postProjectsByIdApprovePlan(id),
+  ],
+  [
+    'archive',
+    'Archive a project that has ended: workers are terminated, history kept',
+    'archived',
+    (c: ApiClient, id: string) => c.postProjectsByIdArchive(id),
+  ],
+  [
+    'delete',
+    'Delete a project',
+    'deleted',
+    (c: ApiClient, id: string) => c.deleteProjectsById(id),
+  ],
+] as const;
+
+const ID_ARGUMENT = 'Project ID (default: --project or the current folder)';
+
+export function registerProjectCommands(program: Command, run: Runner) {
   const project = program.command('project').description('Manage projects');
 
   project
     .command('init')
     .alias('create')
-    .description('Initialize a new project in the current directory')
+    .description('Submit a new project, by default in the current folder')
     .argument('<description>', 'Project description')
     .option('-n, --name <name>', 'Project name')
-    .action(async (description, options) => {
-      try {
-        const projectRoot = getProjectRoot();
-        const result = await client.submitProject({
-          description,
-          name: options.name,
-          rootDirectory: projectRoot,
-        });
-        console.log(chalk.green(`Project initialized: ${result.projectId}`));
-        if (result.projectUrl) {
-          console.log(
-            chalk.blue(`Project document created at: ${result.projectUrl}`)
+    .option(
+      '-d, --dir <folder>',
+      "The project's folder, on the daemon's machine (default: this one)"
+    )
+    .action(
+      run.action(
+        async (
+          context: CommandContext,
+          description: string,
+          options: { name?: string; dir?: string }
+        ) => {
+          const { cwd } = context.environment;
+          // A remote daemon's folders are not ours to resolve or look into
+          const rootDirectory =
+            options.dir === undefined
+              ? cwd
+              : context.client.isLocal
+                ? path.resolve(cwd, options.dir)
+                : options.dir;
+          if (context.client.isLocal) {
+            const existing = await readManifest(rootDirectory);
+            const known = (await listProjects(context.client)).find(
+              p => p.id === existing?.id
+            );
+            if (known !== undefined && known.status !== 'archived') {
+              throw new ConflictError(
+                `${rootDirectory} already holds project ${known.id} (${known.status}). Archive or delete it first.`
+              );
+            }
+          }
+          const created = await context.client.postProjects({
+            description,
+            name: options.name,
+            rootDirectory,
+          });
+          context.info(
+            'The CEO is analyzing your project and proposing a team. Follow it with: ai-office project status'
           );
+          return {
+            data: created,
+            text: [
+              chalk.green(`Project initialized: ${created.projectId}`),
+              chalk.blue(`Project document: ${created.projectUrl}`),
+            ],
+          };
         }
-        console.log(
-          chalk.yellow('CEO is analyzing your project and proposing a team...')
-        );
-        console.log(chalk.yellow('Use "ai-office status" to check progress.'));
-      } catch (error) {
-        console.error(
-          chalk.red(
-            `Error: ${error instanceof Error ? error.message : String(error)}`
-          )
-        );
-        process.exit(1);
-      }
-    });
+      )
+    );
 
   project
     .command('status')
-    .description('Show status of the current project')
-    .argument('[id]', 'Project ID (optional if in project directory)')
-    .action(async id => {
-      try {
-        const projectId = id || (await getProjectIdFromCwd());
-        if (!projectId) {
-          console.error(
-            chalk.red(
-              'Error: Project ID required or must be in a project directory'
-            )
-          );
-          process.exit(1);
-        }
-
-        const projectData = await client.getProject(projectId);
-        console.log(chalk.bold(`Project: ${projectData.name || 'Unnamed'}`));
-        console.log(`ID: ${projectData.id}`);
-        console.log(`Status: ${chalk.cyan(projectData.status)}`);
-        console.log(`Updated: ${projectData.updatedAt}`);
-        console.log(`\nDescription: ${projectData.description}`);
-
-        if (projectData.status === 'proposed') {
-          console.log(
-            chalk.yellow(`\nA team has been proposed: ${projectData.teamId}`)
-          );
-          console.log(
-            `Use "ai-office approve ${projectData.teamId.replace('team-', '')}" to approve.`
-          );
-        }
-      } catch (error) {
-        console.error(
-          chalk.red(
-            `Error: ${error instanceof Error ? error.message : String(error)}`
-          )
+    .description('Show the status of a project')
+    .argument('[id]', ID_ARGUMENT)
+    .action(
+      run.action(async (context: CommandContext, id: string | undefined) => {
+        const found = await context.client.getProjectsById(
+          await context.requireProject(id)
         );
-        process.exit(1);
-      }
-    });
+        return {
+          data: found,
+          text: [
+            ...summary(found),
+            ...(found.status === 'proposed'
+              ? [
+                  '',
+                  chalk.yellow(
+                    `A team has been proposed. Approve it with: ai-office approve team ${found.id}`
+                  ),
+                ]
+              : []),
+          ],
+        };
+      })
+    );
 
   project
     .command('list')
     .description('List all projects')
-    .action(async () => {
-      try {
-        const projects = await client.listProjects();
-        if (projects.length === 0) {
-          console.log('No projects found.');
-          return;
-        }
-
-        console.table(
-          projects.map(p => ({
-            ID: p.id,
-            Name: p.name || 'Unnamed',
-            Status: p.status,
-            Updated: p.updatedAt,
-          }))
-        );
-      } catch (error) {
-        console.error(
-          chalk.red(
-            `Error: ${error instanceof Error ? error.message : String(error)}`
-          )
-        );
-        process.exit(1);
-      }
-    });
+    .action(
+      run.action(async (context: CommandContext) => {
+        const projects = await listProjects(context.client);
+        return {
+          data: projects,
+          text:
+            projects.length === 0
+              ? 'No projects found.'
+              : table(
+                  projects.map(p => ({
+                    ID: p.id,
+                    Name: p.name ?? 'Unnamed',
+                    Status: p.status,
+                    Updated: p.updatedAt,
+                  }))
+                ),
+        };
+      })
+    );
 
   project
     .command('show')
-    .description('Show full details of a project')
-    .argument('[id]', 'Project ID (optional if in project directory)')
-    .action(async id => {
-      try {
-        const projectId = id || (await getProjectIdFromCwd());
-        if (!projectId) {
-          console.error(
-            chalk.red(
-              'Error: Project ID required or must be in a project directory'
-            )
-          );
-          process.exit(1);
-        }
+    .description('Show a project in full, with what it has spent')
+    .argument('[id]', ID_ARGUMENT)
+    .action(
+      run.action(async (context: CommandContext, id: string | undefined) => {
+        const projectId = await context.requireProject(id);
+        const found = await context.client.getProjectsById(projectId);
+        const usage = await context.client.getUsage({ project: projectId });
+        return {
+          data: { ...found, usage },
+          text: [
+            ...summary(found),
+            ...details(found),
+            '',
+            chalk.blue('Usage:'),
+            ...spendLines(usage),
+          ],
+        };
+      })
+    );
 
-        const projectData = await client.getProject(projectId);
-        console.log(chalk.bold(`\nProject: ${projectData.name || 'Unnamed'}`));
-        console.log(`ID: ${projectData.id}`);
-        console.log(`Status: ${chalk.cyan(projectData.status)}`);
-        console.log(`Directory: ${projectData.rootDirectory}`);
-        console.log(`Created: ${projectData.createdAt}`);
-        console.log(`Updated: ${projectData.updatedAt}`);
-
-        console.log(chalk.blue('\nDescription:'));
-        console.log(projectData.description);
-
-        if (projectData.details) {
-          console.log(chalk.blue('\nCEO Analysis Details:'));
-          console.log(projectData.details);
-        }
-
-        if (projectData.questions && projectData.questions.length > 0) {
-          console.log(chalk.blue('\nCEO Questions:'));
-          projectData.questions.forEach((q: string, i: number) =>
-            console.log(`${i + 1}. ${q}`)
-          );
-        }
-
-        if (projectData.teamId) {
-          console.log(chalk.blue('\nTeam:'));
-          console.log(`ID: ${projectData.teamId}`);
-        }
-
-        console.log(chalk.blue('\nUsage:'));
-        const usage = await client.getUsage({ project: projectId });
-        for (const line of spendLines(usage)) console.log(line);
-        console.log('');
-      } catch (error) {
-        console.error(
-          chalk.red(
-            `Error: ${error instanceof Error ? error.message : String(error)}`
-          )
-        );
-        process.exit(1);
-      }
-    });
-
-  project
-    .command('archive')
-    .description(
-      'Archive a project that has ended: workers are terminated, history kept'
-    )
-    .argument('[id]', 'Project ID (optional if in project directory)')
-    .action(async id => {
-      try {
-        const projectId = id ?? (await getProjectIdFromCwd());
-        if (projectId === null || projectId === '') {
-          console.error(
-            chalk.red(
-              'Error: Project ID required or must be in a project directory'
-            )
-          );
-          process.exit(1);
-        }
-        await client.archiveProject(projectId);
-        console.log(chalk.green(`Project ${projectId} archived.`));
-      } catch (error) {
-        console.error(
-          chalk.red(
-            `Error: ${error instanceof Error ? error.message : String(error)}`
-          )
-        );
-        process.exit(1);
-      }
-    });
-
-  project
-    .command('approve-plan')
-    .description('Approve the project plan in project.md')
-    .argument('[id]', 'Project ID (optional if in project directory)')
-    .action(async id => {
-      try {
-        const projectId = id || (await getProjectIdFromCwd());
-        if (!projectId) {
-          console.error(
-            chalk.red(
-              'Error: Project ID required or must be in a project directory'
-            )
-          );
-          process.exit(1);
-        }
-
-        await client.approveProjectPlan(projectId);
-        console.log(
-          chalk.green(
-            `Plan approved for project ${projectId}. Execution started.`
-          )
-        );
-      } catch (error) {
-        console.error(
-          chalk.red(
-            `Error: ${error instanceof Error ? error.message : String(error)}`
-          )
-        );
-        process.exit(1);
-      }
-    });
-
-  project
-    .command('re-evaluate')
-    .description('Ask CEO to re-evaluate the project')
-    .argument('[id]', 'Project ID (optional if in project directory)')
-    .action(async id => {
-      try {
-        const projectId = id || (await getProjectIdFromCwd());
-        if (!projectId) {
-          console.error(
-            chalk.red(
-              'Error: Project ID required or must be in a project directory'
-            )
-          );
-          process.exit(1);
-        }
-
-        await client.reEvaluateProject(projectId);
-        console.log(chalk.green(`Project ${projectId} re-evaluation started.`));
-      } catch (error) {
-        console.error(
-          chalk.red(
-            `Error: ${error instanceof Error ? error.message : String(error)}`
-          )
-        );
-        process.exit(1);
-      }
-    });
+  for (const [verb, description, done, act] of ACTIONS) {
+    project
+      .command(verb)
+      .description(description)
+      .argument('[id]', ID_ARGUMENT)
+      .action(
+        run.action(async (context: CommandContext, id: string | undefined) => {
+          const projectId = await context.requireProject(id);
+          const data = await act(context.client, projectId);
+          return {
+            data,
+            text: chalk.green(`Project ${projectId} ${done}.`),
+          };
+        })
+      );
+  }
 
   budgetOptions(
     project
       .command('budget')
       .description('Change what a project may spend')
-      .argument('[id]', 'Project ID (optional if in project directory)')
-  ).action(async (id, options) => {
-    try {
-      const projectId =
-        (id as string | undefined) ?? (await getProjectIdFromCwd());
-      if (projectId === null) {
-        throw new Error(
-          'Project ID required or must be in a project directory'
-        );
-      }
-      const budget = budgetOf(options);
-      if (budget === undefined) {
-        throw new Error('Give --tokens, --cost or --worker-tokens');
-      }
-      await client.setProjectBudget(projectId, budget);
-      console.log(chalk.green(`Budget of project ${projectId} changed.`));
-    } catch (error) {
-      console.error(
-        chalk.red(
-          `Error: ${error instanceof Error ? error.message : String(error)}`
-        )
-      );
-      process.exit(1);
-    }
-  });
-
-  project
-    .command('resume')
-    .description('Resume a paused project')
-    .argument('[id]', 'Project ID (optional if in project directory)')
-    .action(async id => {
-      try {
-        const projectId = id || (await getProjectIdFromCwd());
-        if (!projectId) {
-          console.error(
-            chalk.red(
-              'Error: Project ID required or must be in a project directory'
-            )
-          );
-          process.exit(1);
+      .argument('[id]', ID_ARGUMENT)
+  ).action(
+    run.action(
+      async (
+        context: CommandContext,
+        id: string | undefined,
+        options: Record<string, unknown>
+      ) => {
+        const projectId = await context.requireProject(id);
+        const budget = budgetOf(options);
+        if (budget === undefined) {
+          throw new UsageError('Give --tokens, --cost or --worker-tokens');
         }
-
-        await client.resumeProject(projectId);
-        console.log(chalk.green(`Project ${projectId} resumed.`));
-      } catch (error) {
-        console.error(
-          chalk.red(
-            `Error: ${error instanceof Error ? error.message : String(error)}`
-          )
+        const data = await context.client.putProjectsByIdBudget(
+          projectId,
+          budget
         );
-        process.exit(1);
+        return {
+          data,
+          text: chalk.green(`Budget of project ${projectId} changed.`),
+        };
       }
-    });
-
-  project
-    .command('pause')
-    .description('Pause a project')
-    .argument('[id]', 'Project ID (optional if in project directory)')
-    .action(async id => {
-      try {
-        const projectId = id || (await getProjectIdFromCwd());
-        if (!projectId) {
-          console.error(
-            chalk.red(
-              'Error: Project ID required or must be in a project directory'
-            )
-          );
-          process.exit(1);
-        }
-
-        await client.pauseProject(projectId);
-        console.log(chalk.green(`Project ${projectId} paused.`));
-      } catch (error) {
-        console.error(
-          chalk.red(
-            `Error: ${error instanceof Error ? error.message : String(error)}`
-          )
-        );
-        process.exit(1);
-      }
-    });
-
-  project
-    .command('delete')
-    .description('Delete a project')
-    .argument('[id]', 'Project ID (optional if in project directory)')
-    .action(async id => {
-      try {
-        const projectId = id || (await getProjectIdFromCwd());
-        if (!projectId) {
-          console.error(
-            chalk.red(
-              'Error: Project ID required or must be in a project directory'
-            )
-          );
-          process.exit(1);
-        }
-
-        await client.deleteProject(projectId);
-        console.log(chalk.green(`Project ${projectId} deleted.`));
-      } catch (error) {
-        console.error(
-          chalk.red(
-            `Error: ${error instanceof Error ? error.message : String(error)}`
-          )
-        );
-        process.exit(1);
-      }
-    });
+    )
+  );
 }

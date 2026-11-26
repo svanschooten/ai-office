@@ -1,5 +1,9 @@
 /** Which daemon the client talks to, and with what. */
-import { ContextStore, normalizeFingerprint } from '../core/contexts';
+import {
+  contextToken,
+  ContextStore,
+  normalizeFingerprint,
+} from '../core/contexts';
 import { credentialsFile, readCredentials } from '../core/credentials';
 import { readEndpoint } from '../core/endpoint';
 import { ConfigurationError } from '../core/errors';
@@ -23,8 +27,10 @@ export interface DaemonClientOptions {
    * running daemon's own record of where it listens are used.
    */
   home?: string | undefined;
-  /** Use this machine's daemon, whatever the context says. */
-  local?: boolean | undefined;
+  /** The context to use instead of the current one. */
+  context?: string | undefined;
+  /** Where a context's `token_env` is looked up. */
+  env?: NodeJS.ProcessEnv | undefined;
 }
 
 export interface Target {
@@ -105,17 +111,18 @@ export function resolveTarget(options: DaemonClientOptions): Target {
     );
   }
   if (options.home !== undefined) {
+    const store = new ContextStore(options.home);
     const context =
-      options.local === true
-        ? undefined
-        : new ContextStore(options.home).current();
+      options.context === undefined
+        ? store.current()
+        : store.get(options.context);
     if (context !== undefined) {
       // A context's token goes to its address and nowhere else
       const address = fromUrl(context.url);
       // Not `local`, even on a loopback address: it may be a tunnel
       return {
         ...complete(address, context.fingerprint, undefined, false),
-        token: options.token ?? context.token,
+        token: options.token ?? contextToken(context, options.env),
       };
     }
     const endpoint = readEndpoint(options.home);

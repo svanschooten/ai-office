@@ -1,7 +1,10 @@
 import { Command } from 'commander';
 import chalk from 'chalk';
-import { DaemonClient, TokenSummary } from '../../api/client';
-import { SCOPES } from '../../core/auth';
+import { allPages, Token } from '../../api/client';
+import { Scope, SCOPES } from '../../core/auth';
+import { Runner } from '../action';
+import { CommandContext } from '../context';
+import { UsageError } from '../errors';
 
 const UNITS: Record<string, number> = {
   m: 60_000,
@@ -14,7 +17,7 @@ const UNITS: Record<string, number> = {
 export function expiryOf(duration: string, now: number = Date.now()): string {
   const [, amount, unit] = /^([1-9]\d{0,5})([mhdw])$/.exec(duration) ?? [];
   if (amount === undefined || unit === undefined) {
-    throw new Error(
+    throw new UsageError(
       `Invalid duration "${duration}": use a number and m, h, d or w, e.g. 30d`
     );
   }
@@ -22,7 +25,7 @@ export function expiryOf(duration: string, now: number = Date.now()): string {
 }
 
 /** One line per token. */
-export function describeToken(token: TokenSummary, now = Date.now()): string {
+export function describeToken(token: Token, now = Date.now()): string {
   const state =
     token.revokedAt !== undefined
       ? chalk.red('revoked')
@@ -41,16 +44,7 @@ export function describeToken(token: TokenSummary, now = Date.now()): string {
 
 const listOf = (value: string) => value.split(',').map(v => v.trim());
 
-function fail(error: unknown): never {
-  console.error(
-    chalk.red(
-      `Error: ${error instanceof Error ? error.message : String(error)}`
-    )
-  );
-  process.exit(1);
-}
-
-export function registerTokenCommands(program: Command, client: DaemonClient) {
+export function registerTokenCommands(program: Command, run: Runner) {
   const token = program
     .command('token')
     .description('Manage API access tokens');
@@ -64,18 +58,21 @@ export function registerTokenCommands(program: Command, client: DaemonClient) {
       `Comma-separated: ${SCOPES.join(', ')}. None includes another; admin can make tokens of any scope`
     )
     .option('-e, --expires <duration>', 'How long it works, e.g. 30d')
-    .option('-p, --projects <list>', 'Comma-separated: only these projects')
+    .option('--projects <list>', 'Comma-separated: only these projects')
     .action(
-      async (options: {
-        name: string;
-        scopes: string;
-        expires?: string;
-        projects?: string;
-      }) => {
-        try {
-          const created = await client.createToken({
+      run.action(
+        async (
+          context: CommandContext,
+          options: {
+            name: string;
+            scopes: string;
+            expires?: string;
+            projects?: string;
+          }
+        ) => {
+          const created = await context.client.postTokens({
             name: options.name,
-            scopes: listOf(options.scopes),
+            scopes: listOf(options.scopes) as Scope[],
             projects:
               options.projects === undefined
                 ? undefined
@@ -86,42 +83,33 @@ export function registerTokenCommands(program: Command, client: DaemonClient) {
                 : expiryOf(options.expires),
           });
           // Only the token on stdout, so it can be piped into a file
-          process.stderr.write(
-            `Token ${created.name} (${created.id}). Keep it safe: it is not shown again.\n`
-          );
-          process.stdout.write(`${created.token}\n`);
-        } catch (error) {
-          fail(error);
+          if (!context.json && context.options.quiet !== true) {
+            context.environment.io.err(
+              `Token ${created.name} (${created.id}). Keep it safe: it is not shown again.\n`
+            );
+          }
+          return { data: created, text: created.token };
         }
-      }
+      )
     );
 
   token
     .command('list')
     .description('List tokens')
-    .option('--json', 'Print the tokens as the API returns them')
-    .action(async (options: { json?: boolean }) => {
-      try {
-        const tokens = await client.listTokens();
-        if (options.json === true) {
-          console.log(JSON.stringify(tokens, null, 2));
-          return;
-        }
-        for (const t of tokens) console.log(describeToken(t));
-      } catch (error) {
-        fail(error);
-      }
-    });
+    .action(
+      run.action(async (context: CommandContext) => {
+        const tokens = await allPages(q => context.client.getTokens(q));
+        return { data: tokens, text: tokens.map(t => describeToken(t)) };
+      })
+    );
 
   token
     .command('revoke <id>')
     .description('Revoke a token; it stops working at once')
-    .action(async (id: string) => {
-      try {
-        await client.revokeToken(id);
-        console.log(chalk.green(`Token ${id} revoked.`));
-      } catch (error) {
-        fail(error);
-      }
-    });
+    .action(
+      run.action(async (context: CommandContext, id: string) => {
+        const data = await context.client.deleteTokensById(id);
+        return { data, text: chalk.green(`Token ${id} revoked.`) };
+      })
+    );
 }

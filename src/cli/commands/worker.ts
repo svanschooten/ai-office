@@ -1,87 +1,94 @@
 import { Command } from 'commander';
 import chalk from 'chalk';
-import { DaemonClient, WorkerSummary } from '../../api/client';
+import { ApiClient, allPages, Worker } from '../../api/client';
+import { Runner } from '../action';
+import { CommandContext } from '../context';
 
-export function registerWorkerCommands(program: Command, client: DaemonClient) {
+export const listWorkers = (client: ApiClient) =>
+  allPages(query => client.getWorkers(query));
+
+const COMMANDS = [
+  [
+    'pause',
+    'Stop a worker, now, until it is resumed (name or id)',
+    'paused',
+    (c: ApiClient, name: string) => c.postWorkersByIdPause(name),
+  ],
+  [
+    'resume',
+    'Let a paused worker work again (name or id)',
+    'resumed',
+    (c: ApiClient, name: string) => c.postWorkersByIdResume(name),
+  ],
+  [
+    'terminate',
+    'Stop a worker for good (name or id)',
+    'terminated',
+    (c: ApiClient, name: string) => c.postWorkersByIdTerminate(name),
+  ],
+] as const;
+
+/** One line per worker, e.g. `Ada (coder)  waiting: capacity  worker-…`. */
+function describeWorker(w: Worker): string {
+  const state =
+    w.status === 'waiting' && w.waitReason !== null
+      ? `waiting: ${w.waitReason}`
+      : (w.status ?? 'unknown');
+  return `${w.name} (${w.position})  ${chalk.cyan(state)}  ${chalk.gray(w.id)}`;
+}
+
+export function registerWorkerCommands(program: Command, run: Runner) {
   const worker = program.command('worker').description('Manage workers');
 
   worker
     .command('list')
     .description('List all active workers')
-    .action(async () => {
-      try {
-        const workers = await client.listWorkers();
-        if (workers.length === 0) {
-          console.log(chalk.yellow('No active workers.'));
-          return;
-        }
-        for (const w of workers) console.log(describeWorker(w));
-      } catch (error) {
-        console.error(
-          chalk.red(
-            `Error: ${error instanceof Error ? error.message : String(error)}`
-          )
-        );
-        process.exit(1);
-      }
-    });
+    .action(
+      run.action(async (context: CommandContext) => {
+        const workers = await listWorkers(context.client);
+        return {
+          data: workers,
+          text:
+            workers.length === 0
+              ? chalk.yellow('No active workers.')
+              : workers.map(describeWorker),
+        };
+      })
+    );
 
   worker
     .command('reload <name>')
     .description(
       'Move a worker to the latest version of its template at its next turn'
     )
-    .action(async (name: string) => {
-      try {
-        const { id, from, to } = await client.reloadWorker(name);
-        console.log(
-          from === to
-            ? chalk.yellow(`Worker ${name} (${id}) is up to date (${to}).`)
-            : chalk.green(
-                `Worker ${name} (${id}) moves to version ${to} at its next turn.`
-              )
-        );
-      } catch (error) {
-        console.error(
-          chalk.red(
-            `Error: ${error instanceof Error ? error.message : String(error)}`
-          )
-        );
-        process.exit(1);
-      }
-    });
+    .action(
+      run.action(async (context: CommandContext, name: string) => {
+        const data = await context.client.postWorkersByIdReload(name);
+        const { id, from, to } = data;
+        return {
+          data,
+          text:
+            from === to
+              ? chalk.yellow(`Worker ${name} (${id}) is up to date (${to}).`)
+              : chalk.green(
+                  `Worker ${name} (${id}) moves to version ${to} at its next turn.`
+                ),
+        };
+      })
+    );
 
-  for (const [command, description, done] of COMMANDS) {
+  for (const [command, description, done, act] of COMMANDS) {
     worker
       .command(`${command} <name>`)
       .description(description)
-      .action(async (name: string) => {
-        try {
-          const { id } = await client.controlWorker(name, command);
-          console.log(chalk.green(`Worker ${name} (${id}) ${done}.`));
-        } catch (error) {
-          console.error(
-            chalk.red(
-              `Error: ${error instanceof Error ? error.message : String(error)}`
-            )
-          );
-          process.exit(1);
-        }
-      });
+      .action(
+        run.action(async (context: CommandContext, name: string) => {
+          const data = await act(context.client, name);
+          return {
+            data,
+            text: chalk.green(`Worker ${name} (${data.id}) ${done}.`),
+          };
+        })
+      );
   }
-}
-
-const COMMANDS = [
-  ['pause', 'Stop a worker, now, until it is resumed (name or id)', 'paused'],
-  ['resume', 'Let a paused worker work again (name or id)', 'resumed'],
-  ['terminate', 'Stop a worker for good (name or id)', 'terminated'],
-] as const;
-
-/** One line per worker, e.g. `Ada (coder)  waiting: capacity  worker-…`. */
-function describeWorker(w: WorkerSummary): string {
-  const state =
-    w.status === 'waiting' && typeof w.waitReason === 'string'
-      ? `waiting: ${w.waitReason}`
-      : (w.status ?? 'unknown');
-  return `${w.name} (${w.position})  ${chalk.cyan(state)}  ${chalk.gray(w.id)}`;
 }

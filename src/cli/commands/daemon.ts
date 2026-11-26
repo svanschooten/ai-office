@@ -4,56 +4,61 @@ import * as path from 'path';
 import * as fs from 'fs';
 import { ChildProcess, spawn } from 'child_process';
 import { readEndpoint } from '../../core/endpoint';
-import { DaemonClient } from '../../api/client';
-import { getProjectIdFromCwd } from '../utils';
-import { getAIOfficeHome, getLogsDir } from '../../core/paths';
+import { ApiClient, OfficeStatus } from '../../api/client';
+import { getLogsDir } from '../../core/paths';
 import { packageRoot } from '../../config/defaults';
+import { Outcome, Runner } from '../action';
+import { CommandContext } from '../context';
 
-async function startDaemon() {
-  console.log(chalk.blue('Starting AI.Office daemon...'));
+async function startDaemon(context: CommandContext): Promise<Outcome> {
+  context.info('Starting AI.Office daemon...');
 
-  const logsDir = getLogsDir();
-  if (!fs.existsSync(logsDir)) {
-    fs.mkdirSync(logsDir, { recursive: true });
-  }
+  const logsDir = getLogsDir(context.home);
+  fs.mkdirSync(logsDir, { recursive: true });
   const logPath = path.join(logsDir, 'log.txt');
-  const out = fs.openSync(logPath, 'a');
-  const err = fs.openSync(logPath, 'a');
+  const log = fs.openSync(logPath, 'a');
 
   // The built daemon entry point, also when the CLI runs from src/ with tsx
   const daemonPath = path.join(packageRoot(), 'dist', 'server.js');
 
-  const offset = fs.fstatSync(out).size;
+  const offset = fs.fstatSync(log).size;
   const subprocess = spawn('node', [daemonPath], {
     detached: true,
-    stdio: ['ignore', out, err],
+    stdio: ['ignore', log, log],
+    env: context.environment.env,
   });
 
-  const outcome = await waitForStart(subprocess, getAIOfficeHome());
+  const outcome = await waitForStart(subprocess, context.home);
   subprocess.unref();
+  fs.closeSync(log);
 
   if (outcome === 'failed') {
-    console.error(chalk.red('The daemon did not start:'));
     const written = fs.readFileSync(logPath).subarray(offset).toString();
-    console.error(written.trim().split('\n').slice(-10).join('\n'));
-    console.error(`Logs available at: ${logPath}`);
-    process.exit(1);
+    const last = written.trim().split('\n').slice(-10).join('\n');
+    throw new Error(`The daemon did not start:\n${last}\nLogs: ${logPath}`);
   }
-  console.log(
-    chalk.green(
-      outcome === 'started'
-        ? 'Daemon started in background.'
-        : 'Daemon is still starting in background.'
-    )
-  );
-  const endpoint = readEndpoint(getAIOfficeHome());
-  if (outcome === 'started' && endpoint !== undefined) {
-    console.log(`Listening on ${endpoint.url}`);
-    if (endpoint.fingerprint !== undefined) {
-      console.log(`Certificate fingerprint: ${endpoint.fingerprint}`);
-    }
-  }
-  console.log(`Logs available at: ${logPath}`);
+  const endpoint =
+    outcome === 'started' ? readEndpoint(context.home) : undefined;
+  return {
+    data: {
+      state: outcome,
+      url: endpoint?.url,
+      fingerprint: endpoint?.fingerprint,
+      logs: logPath,
+    },
+    text: [
+      chalk.green(
+        outcome === 'started'
+          ? 'Daemon started in background.'
+          : 'Daemon is still starting in background.'
+      ),
+      ...(endpoint === undefined ? [] : [`Listening on ${endpoint.url}`]),
+      ...(endpoint?.fingerprint === undefined
+        ? []
+        : [`Certificate fingerprint: ${endpoint.fingerprint}`]),
+      `Logs available at: ${logPath}`,
+    ],
+  };
 }
 
 /** How long `start` waits to hear that the daemon listens. */
@@ -109,10 +114,10 @@ export function processAlive(pid: number): boolean {
  * is waited for until it no longer answers.
  */
 export async function stopDaemon(
-  client: Pick<DaemonClient, 'stopDaemon' | 'getHealth'>,
+  client: Pick<ApiClient, 'postOfficeStop' | 'getHealth'>,
   options: StopOptions = {}
 ): Promise<void> {
-  const { pid, shutdownSeconds } = await client.stopDaemon();
+  const { pid, shutdownSeconds } = await client.postOfficeStop();
   // Draining the turns, then unloading the workers, each up to the timeout
   const waitMs =
     options.waitMs ?? (shutdownSeconds ?? 30) * 2 * 1000 + STOP_MARGIN_MS;
@@ -136,114 +141,82 @@ export async function stopDaemon(
   throw new Error(`The daemon did not stop within ${waitMs / 1000}s`);
 }
 
-async function stop(client: DaemonClient) {
-  try {
-    console.log(chalk.blue('Stopping the daemon...'));
-    await stopDaemon(client, {
-      isAlive: client.isLocal ? processAlive : undefined,
-    });
-    console.log(chalk.green('Daemon stopped.'));
-  } catch (error) {
-    console.error(
-      chalk.red(
-        `Error: ${error instanceof Error ? error.message : String(error)}`
-      )
-    );
-    process.exit(1);
-  }
+async function stop(context: CommandContext): Promise<Outcome> {
+  const { client } = context;
+  context.info('Stopping the daemon...');
+  await stopDaemon(client, {
+    isAlive: client.isLocal ? processAlive : undefined,
+  });
+  return {
+    data: { state: 'stopped' },
+    text: chalk.green('Daemon stopped.'),
+  };
 }
 
 /** What the scheduler runs and what waits for capacity. */
-async function printScheduler(client: DaemonClient) {
-  try {
-    const { scheduler } = await client.getStatus();
-    if (scheduler === undefined) return;
-    console.log(
-      `Turns running: ${scheduler.running.length}, waiting for capacity: ${scheduler.waiting.length}`
-    );
-    for (const fault of scheduler.faults ?? []) {
-      console.log(
-        chalk.red(
-          `Backend ${fault.backend} can't be used (${fault.failure.reason}). Fix it, then: ai-office backend resume ${fault.backend}`
-        )
-      );
-    }
-    if (scheduler.queuedProjects.length > 0) {
-      console.log(
-        chalk.yellow(
-          `Queued for a team slot: ${scheduler.queuedProjects.join(', ')}`
-        )
-      );
-    }
-  } catch {
-    // Health already answered; the details are optional
-  }
+function schedulerLines({ scheduler }: OfficeStatus): string[] {
+  return [
+    `Turns running: ${scheduler.running.length}, waiting for capacity: ${scheduler.waiting.length}`,
+    ...scheduler.faults.map(fault =>
+      chalk.red(
+        `Backend ${fault.backend} can't be used (${fault.failure.reason}). Fix it, then: ai-office backend resume ${fault.backend}`
+      )
+    ),
+    ...(scheduler.queuedProjects.length === 0
+      ? []
+      : [
+          chalk.yellow(
+            `Queued for a team slot: ${scheduler.queuedProjects.join(', ')}`
+          ),
+        ]),
+  ];
 }
 
-async function checkStatus(client: DaemonClient, showProject: boolean = false) {
-  let daemonRunning = false;
-  try {
-    await client.getHealth();
-    console.log(chalk.green('Daemon is running and responsive.'));
-    daemonRunning = true;
-  } catch {
-    console.log(chalk.red('Daemon is not running or not responsive.'));
-  }
-
-  if (daemonRunning) await printScheduler(client);
-
-  if (showProject && daemonRunning) {
-    const projectId = await getProjectIdFromCwd();
-    if (projectId) {
-      try {
-        const projectData = await client.getProject(projectId);
-        if (projectData?.id) {
-          console.log(
-            chalk.blue(`\nCurrent Project: ${projectData.name || 'Unnamed'}`)
-          );
-          console.log(`ID: ${projectData.id}`);
-          console.log(`Status: ${chalk.cyan(projectData.status)}`);
-        }
-      } catch {
-        // Silently ignore project errors if just checking global status
-      }
-    }
-  }
+async function checkStatus(context: CommandContext): Promise<Outcome> {
+  const { client } = context;
+  // Unreachable is a failure here too, for scripts to tell
+  await client.getHealth();
+  // Health already answered; the details are optional
+  const status = await client.getOfficeStatus().catch(() => undefined);
+  const projectId = await context.findProject();
+  const project =
+    projectId === undefined
+      ? undefined
+      : await client.getProjectsById(projectId).catch(() => undefined);
+  return {
+    data: { running: true, status, project },
+    text: [
+      chalk.green('Daemon is running and responsive.'),
+      ...(status === undefined ? [] : schedulerLines(status)),
+      ...(project === undefined
+        ? []
+        : [
+            '',
+            chalk.blue(`Current Project: ${project.name ?? 'Unnamed'}`),
+            `ID: ${project.id}`,
+            `Status: ${chalk.cyan(project.status)}`,
+          ]),
+    ],
+  };
 }
 
-export function registerDaemonCommands(program: Command, client: DaemonClient) {
+export function registerDaemonCommands(program: Command, run: Runner) {
   const daemon = program
     .command('daemon')
     .description('Manage AI.Office daemon');
 
-  daemon
-    .command('start')
-    .description('Start the AI.Office daemon')
-    .action(startDaemon);
-
-  daemon
-    .command('status')
-    .description('Check daemon status')
-    .action(() => checkStatus(client));
-
-  daemon
-    .command('stop')
-    .description('Stop the AI.Office daemon')
-    .action(() => stop(client));
-
-  // Top-level aliases for convenience
-  program
-    .command('start')
-    .description('Start the AI.Office daemon')
-    .action(startDaemon);
-
-  program
-    .command('status')
-    .description('Check AI.Office status')
-    .action(() => checkStatus(client, true));
-
-  program
-    .command('stop')
-    .description('Stop the AI.Office daemon')
-    .action(() => stop(client));
+  for (const parent of [daemon, program]) {
+    parent
+      .command('start')
+      .description('Start the AI.Office daemon')
+      .action(run.action(startDaemon));
+    parent
+      .command('status')
+      .description('Check AI.Office status')
+      .action(run.action(checkStatus));
+    parent
+      .command('stop')
+      .description('Stop the AI.Office daemon')
+      .action(run.action(stop));
+  }
 }

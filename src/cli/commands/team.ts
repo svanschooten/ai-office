@@ -1,82 +1,84 @@
 import { Command } from 'commander';
 import chalk from 'chalk';
-import { DaemonClient } from '../../api/client';
-import { getProjectIdFromCwd } from '../utils';
+import { ConflictError } from '../../core/errors';
+import { Runner } from '../action';
 import { budgetOf, budgetOptions } from '../budget';
+import { CommandContext } from '../context';
+import { UsageError } from '../errors';
 import { registerApproveTeam } from './approve-team';
 
 /** A team is named after its project: `team-<project>`. */
 const projectOfTeam = (id: string) => id.replace(/^team-/, '');
 
-export function registerTeamCommands(program: Command, client: DaemonClient) {
+export function registerTeamCommands(program: Command, run: Runner) {
   const approve = program
     .command('approve')
     .description('Approve a team proposal, proposed staff or a project plan')
     .argument(
       '[id]',
-      'Team, staff request or project ID (optional if in project directory)'
+      'Team, staff request or project ID (default: the current folder)'
     )
-    .action(async (id, options) => {
-      try {
-        const budget = budgetOf(options, 'budget');
-        const effectiveId = id || (await getProjectIdFromCwd());
-        if (!effectiveId) {
-          console.error(
-            chalk.red('Error: ID required or must be in a project directory')
-          );
-          process.exit(1);
-        }
+    .action(
+      run.action(
+        async (
+          context: CommandContext,
+          id: string | undefined,
+          options: Record<string, unknown>
+        ) => {
+          const budget = budgetOf(options, 'budget');
+          const target = await context.requireProject(id);
+          const { client } = context;
 
-        if (effectiveId.startsWith('staff-')) {
-          await client.answerStaffRequest(effectiveId, 'approve');
-          console.log(chalk.green(`Staff request ${effectiveId} approved.`));
-          return;
-        }
-
-        // 1. If it starts with team-, it's definitely a team
-        if (effectiveId.startsWith('team-')) {
-          await client.approveTeamProposal(projectOfTeam(effectiveId), budget);
-          console.log(chalk.green(`Team ${effectiveId} approved.`));
-          return;
-        }
-
-        // 2. Else it is a project
-        const project = await client.getProject(effectiveId);
-        if (project.status === 'proposed') {
-          const teamId = project.teamId ?? `team-${effectiveId}`;
-          await client.approveTeamProposal(effectiveId, budget);
-          console.log(
-            chalk.green(`Team ${teamId} for project ${effectiveId} approved.`)
-          );
-        } else if (project.status === 'awaiting_plan_approval') {
-          if (budget !== undefined) {
-            await client.setProjectBudget(effectiveId, budget);
+          if (target.startsWith('staff-')) {
+            const data = await client.postStaffRequestsByIdApprove(target);
+            return {
+              data,
+              text: chalk.green(`Staff request ${target} approved.`),
+            };
           }
-          await client.approveProjectPlan(effectiveId);
-          console.log(
-            chalk.green(
-              `Plan for project ${effectiveId} approved. Execution started.`
-            )
-          );
-        } else {
-          console.log(
-            chalk.yellow(
-              `Project ${effectiveId} is in status "${project.status}" and doesn't require approval.`
-            )
-          );
+          if (target.startsWith('team-')) {
+            const data = await client.postProjectsByIdTeamProposalApprove(
+              projectOfTeam(target),
+              { budget }
+            );
+            return { data, text: chalk.green(`Team ${target} approved.`) };
+          }
+
+          const project = await client.getProjectsById(target);
+          if (project.status === 'proposed') {
+            const data = await client.postProjectsByIdTeamProposalApprove(
+              target,
+              { budget }
+            );
+            const teamId = project.teamId ?? `team-${target}`;
+            return {
+              data,
+              text: chalk.green(
+                `Team ${teamId} for project ${target} approved.`
+              ),
+            };
+          }
+          if (project.status !== 'awaiting_plan_approval') {
+            throw new ConflictError(
+              `Project ${target} is "${project.status}" and doesn't await approval`
+            );
+          }
+          if (budget !== undefined) {
+            await client.putProjectsByIdBudget(target, budget);
+          }
+          const data = await client.postProjectsByIdApprovePlan(target);
+          return {
+            data,
+            text: chalk.green(
+              `Plan for project ${target} approved. Execution started.`
+            ),
+          };
         }
-      } catch (error) {
-        console.error(
-          chalk.red(
-            `Error: ${error instanceof Error ? error.message : String(error)}`
-          )
-        );
-        process.exit(1);
-      }
-    });
+      )
+    );
 
   budgetOptions(approve, 'budget-');
-  registerApproveTeam(approve, client);
+  registerApproveTeam(approve, run);
 
   program
     .command('reject')
@@ -86,40 +88,40 @@ export function registerTeamCommands(program: Command, client: DaemonClient) {
       '--reason <text>',
       'Send the proposal back to the CEO with what to change'
     )
-    .action(async (id, options: { reason?: string }) => {
-      try {
-        const effectiveId = id || (await getProjectIdFromCwd());
-        if (!effectiveId) {
-          console.error(
-            chalk.red('Error: ID required or must be in a project directory')
+    .action(
+      run.action(
+        async (
+          context: CommandContext,
+          id: string | undefined,
+          options: { reason?: string }
+        ) => {
+          const target = await context.requireProject(id);
+          if (target.startsWith('staff-')) {
+            if (options.reason !== undefined) {
+              throw new UsageError('A staff request takes no --reason');
+            }
+            const data =
+              await context.client.postStaffRequestsByIdReject(target);
+            return {
+              data,
+              text: chalk.green(`Staff request ${target} rejected.`),
+            };
+          }
+          const projectId = projectOfTeam(target);
+          const teamId = `team-${projectId}`;
+          const data = await context.client.postProjectsByIdTeamProposalReject(
+            projectId,
+            { reason: options.reason }
           );
-          process.exit(1);
+          return {
+            data,
+            text: chalk.green(
+              options.reason === undefined
+                ? `Team ${teamId} rejected.`
+                : `Team ${teamId} rejected; the CEO proposes a new one.`
+            ),
+          };
         }
-
-        if (effectiveId.startsWith('staff-')) {
-          await client.answerStaffRequest(effectiveId, 'reject');
-          console.log(chalk.green(`Staff request ${effectiveId} rejected.`));
-          return;
-        }
-
-        const projectId = projectOfTeam(effectiveId);
-        const teamId = `team-${projectId}`;
-
-        await client.rejectTeamProposal(projectId, options.reason);
-        console.log(
-          chalk.green(
-            options.reason === undefined
-              ? `Team ${teamId} rejected.`
-              : `Team ${teamId} rejected; the CEO proposes a new one.`
-          )
-        );
-      } catch (error) {
-        console.error(
-          chalk.red(
-            `Error: ${error instanceof Error ? error.message : String(error)}`
-          )
-        );
-        process.exit(1);
-      }
-    });
+      )
+    );
 }
