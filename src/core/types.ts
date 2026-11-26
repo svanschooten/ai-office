@@ -100,8 +100,12 @@ export interface AgentMessage<T = any> extends Partial<Message> {
   createdAt: string;
 }
 
-/** `project_manager`: it lost one, and waits for a replacement. */
-export type PauseReason = 'budget' | 'project_manager';
+/**
+ * `project_manager`: it lost one, and waits for a replacement.
+ * `recovered_after_crash`: the office stopped uncleanly while it was at work.
+ */
+export type PauseReason =
+  'budget' | 'project_manager' | 'recovered_after_crash';
 
 /**
  * Represents a project in the system

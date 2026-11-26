@@ -130,6 +130,8 @@ export class Scheduler {
   private again = false;
   private timer: NodeJS.Timeout | undefined;
   private closed = false;
+  /** The office is stopping: no turn starts. */
+  private draining = false;
   private readonly unsubscribe: Array<() => void> = [];
 
   constructor(private options: SchedulerOptions = {}) {
@@ -260,9 +262,36 @@ export class Scheduler {
     }
   }
 
+  /**
+   * Start no more turns, interrupt the running ones (their input waits) and
+   * wait up to `graceMs` for them to wind down. Returns the agents whose
+   * turn was still running then.
+   */
+  async drain(reason: string, graceMs: number): Promise<string[]> {
+    this.draining = true;
+    const running = Array.from(this.entries.values())
+      .filter(e => e.running !== undefined)
+      .map(e => this.interrupt(e.agent.address, reason));
+    let timer: NodeJS.Timeout | undefined;
+    await Promise.race([
+      Promise.allSettled(running),
+      new Promise(resolve => {
+        timer = setTimeout(resolve, graceMs);
+      }),
+    ]);
+    clearTimeout(timer);
+    return this.snapshot().running;
+  }
+
+  /** Give turns again after a `drain`. */
+  accept(): void {
+    this.draining = false;
+    this.wake();
+  }
+
   /** Something changed: start every turn that can start now. */
   wake(): void {
-    if (this.closed) return;
+    if (this.closed || this.draining) return;
     if (this.pumping !== undefined) {
       this.again = true;
       return;
@@ -283,7 +312,7 @@ export class Scheduler {
     await new Promise(resolve => setTimeout(resolve, 0));
     for (;;) {
       const entry = this.entries.get(address);
-      if (entry === undefined || this.closed) return;
+      if (entry === undefined || this.closed || this.draining) return;
       if (entry.running !== undefined) {
         await entry.running;
         continue;
@@ -386,7 +415,7 @@ export class Scheduler {
       if (entry.running !== undefined) running++;
     }
     const limit = this.options.maxParallelTurns ?? Infinity;
-    while (candidates.length > 0 && !this.closed) {
+    while (candidates.length > 0 && !this.closed && !this.draining) {
       const candidate = this.takeNext(candidates);
       const { entry } = candidate;
       if (entry.removed || entry.running !== undefined) continue;
@@ -515,6 +544,7 @@ export class Scheduler {
     const mayClaim = () =>
       !entry.removed &&
       !this.closed &&
+      !this.draining &&
       !abort.signal.aborted &&
       this.admission(entry) === 'run';
     const turn = () => runner.run(agent, mayClaim, abort.signal);

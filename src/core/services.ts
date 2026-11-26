@@ -27,6 +27,7 @@ export interface ProjectService {
   getProject(id: ProjectId): Project | undefined;
   updateProject(id: ProjectId, update: Partial<Project>): Promise<Project>;
   pauseProject(id: ProjectId): Promise<Project>;
+  archiveProject(id: ProjectId): Promise<Project>;
   setProjectBudget(id: ProjectId, budget: ProjectBudget): Promise<Project>;
   deleteProject(id: ProjectId): Promise<void>;
   resumeProject(id: ProjectId): Promise<void>;

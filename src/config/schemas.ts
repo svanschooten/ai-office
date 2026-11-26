@@ -99,6 +99,12 @@ const TurnsConfigSchema = z.object({
   max_urgent_per_turn: z.number().int().min(0).optional().default(3),
 });
 
+// Stopping the office (see src/agents/ceo/agent.ts)
+const ShutdownConfigSchema = z.object({
+  /** How long stopping waits for running turns to wind down. */
+  timeout_seconds: z.number().min(0).optional().default(30),
+});
+
 // Which agent runs a turn next (see src/runtime/scheduler.ts)
 const SchedulerConfigSchema = z.object({
   /** Most turns running at once, over all agents. */
@@ -369,6 +375,7 @@ export const GlobalConfigSchema = z.object({
   server: ServerConfigSchema.prefault({}),
   turns: TurnsConfigSchema.prefault({}),
   scheduler: SchedulerConfigSchema.prefault({}),
+  shutdown: ShutdownConfigSchema.prefault({}),
   model_calls: ModelCallsConfigSchema.prefault({}),
   budgets: BudgetsConfigSchema.prefault({}),
   context: ContextConfigSchema.prefault({}),
