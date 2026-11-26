@@ -25,6 +25,9 @@ import { HttpServer } from './api/http-server';
 import { EventBus } from './runtime/event-bus';
 import type { DaemonInterface } from './api/types';
 
+/** The reason of a message that died because its model call failed. */
+const MODEL_FAILURE = /: Model \S+ on \S+: /;
+
 export interface CreateOfficeOptions {
   /** Called by `POST /office/stop`; defaults to the returned `stop`. */
   daemon?: DaemonInterface;
@@ -149,20 +152,28 @@ export function createOffice(
     scheduler,
   });
 
-  // A manager that gave up on its work can't manage: propose a replacement
-  events.subscribe(event => {
+  // A manager that gave up on its work can't manage: propose a replacement.
+  // Not when its model or backend failed: that is no fault of the manager's,
+  // and the backend's own notice and pause deal with it.
+  events.subscribe(async event => {
     if (
       event.type !== 'message.failed' ||
       !event.data.reason.startsWith('dead after') ||
+      MODEL_FAILURE.test(event.data.reason) ||
       (event.data.intent !== 'delegate' && event.data.intent !== 'request') ||
       !event.data.to.startsWith('worker:')
     ) {
       return;
     }
-    return ceo.managerLost(
-      event.data.to.slice('worker:'.length),
-      `it gave up on "${event.data.subject}"`
-    );
+    const workerId = event.data.to.slice('worker:'.length);
+    const worker = await database.workers.get(workerId);
+    if (
+      worker !== undefined &&
+      scheduler.faults.blocks(worker.config.backend, worker.config.model)
+    ) {
+      return;
+    }
+    return ceo.managerLost(workerId, `it gave up on "${event.data.subject}"`);
   });
 
   // The message service stores messages to the user; a bus that keeps

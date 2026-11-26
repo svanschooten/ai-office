@@ -931,8 +931,12 @@ export class CEOWorker
         });
       }
     }
+    // The lead keeps a share of the workers: theirs have no workstream
     for (const [index, member] of workers.entries()) {
-      const stream = workstreams[index % workstreams.length];
+      const stream =
+        workstreams.length === 0
+          ? undefined
+          : workstreams[(index % (workstreams.length + 1)) - 1];
       const worker = await this.hireWorker(project, teamId, member, {
         workstream: stream?.name,
       });
@@ -1009,16 +1013,16 @@ export class CEOWorker
     const position = this.positions.require(request.positionId);
     const requests = this.office.getDatabase().staffRequests;
 
-    // The manager being replaced makes room first
-    if (request.replaces !== undefined) {
-      await this.office.getActiveWorkers().get(request.replaces)?.terminate();
-    }
+    // Checked before anything changes; the manager being replaced makes room
     const current = (
       await this.office.getDatabase().workers.listActive()
     ).filter(w => w.config.team === teamId && w.id !== request.replaces).length;
-    await this.checkHiringLimits(request.count, current);
+    await this.checkHiringLimits(request.count, current, request.replaces);
     if (!(await requests.setStatus(requestId, 'proposed', 'approved'))) {
       throw new InvalidTransition('staff request', 'answered', 'approve');
+    }
+    if (request.replaces !== undefined) {
+      await this.office.getActiveWorkers().get(request.replaces)?.terminate();
     }
 
     const hired: WorkerInstance[] = [];
@@ -1186,7 +1190,9 @@ export class CEOWorker
   private async checkHiringLimits(
     size: number,
     /** Already in the team. */
-    inTeam = 0
+    inTeam = 0,
+    /** A worker that leaves as these are hired. */
+    leaving?: string
   ): Promise<void> {
     const perTeam = this.globalConfig.max_workers_per_team;
     if (perTeam !== undefined && inTeam + size > perTeam) {
@@ -1198,6 +1204,7 @@ export class CEOWorker
     if (total === undefined) return;
     const hired = await this.office.getDatabase().workers.listActive();
     const working = hired.filter(w => {
+      if (w.id === leaving) return false;
       const project = w.currentProject ?? w.config.current_project;
       const status =
         project === undefined

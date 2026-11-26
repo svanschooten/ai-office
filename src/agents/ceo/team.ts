@@ -89,7 +89,14 @@ export function validateTeam(
         `the project manager template "${member.position_id}" must allow ${PLAN_OWNER_TOOLS.join(' and ')}`
       );
     }
-    managers += member.count || 1;
+    const count = member.count ?? 1;
+    if (!Number.isInteger(count) || count < 1) {
+      throw new ValidationError(
+        'team',
+        `"${member.position_id}" needs a count of at least 1`
+      );
+    }
+    managers += count;
   }
   if (managers === 0) {
     throw new ValidationError('team', 'every team needs a project manager');

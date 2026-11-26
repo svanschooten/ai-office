@@ -210,6 +210,60 @@ describe('a team led by a project manager', { timeout: 20_000 }, () => {
     );
   });
 
+  it('keeps the manager when its replacement would pass a hiring limit', async () => {
+    const projectId = await submit();
+    await app.ceo.approveTeam(`team-${projectId}`);
+    const lead = byPosition('project-manager');
+    await app.ceo.managerLost(lead.getConfig().id, 'it gave up');
+    const [request] = await app.office
+      .getDatabase()
+      .staffRequests.list({ status: 'proposed' });
+    const limits = (
+      app.ceo as unknown as { globalConfig: { max_total_workers?: number } }
+    ).globalConfig;
+
+    limits.max_total_workers = 1;
+    await expect(app.ceo.approveStaff(request!.id)).rejects.toThrow(
+      /max_total_workers/
+    );
+    expect(lead.isRunning()).toBe(true);
+    expect(byPosition('project-manager')).toBe(lead);
+
+    // The manager it replaces doesn't count
+    limits.max_total_workers = 2;
+    await app.ceo.approveStaff(request!.id);
+    expect(byPosition('project-manager')).not.toBe(lead);
+  });
+
+  it('does not replace a manager whose model calls failed', async () => {
+    const projectId = await submit();
+    await app.ceo.approveTeam(`team-${projectId}`);
+    const lead = byPosition('project-manager');
+    const failed = (reason: string) =>
+      app.events.emit({
+        type: 'message.failed',
+        actor: `worker:${lead.getConfig().id}`,
+        projectId,
+        data: {
+          messageId: 'm1',
+          from: 'ceo',
+          to: `worker:${lead.getConfig().id}`,
+          intent: 'delegate',
+          subject: 'project',
+          reason,
+        },
+      });
+
+    await failed(
+      'dead after 3 attempts: Model fake on fake: the backend failed: 500'
+    );
+    await new Promise(resolve => setTimeout(resolve, 50));
+    status(projectId, 'planning');
+
+    await failed('dead after 3 attempts: the tool crashed');
+    await eventually(() => status(projectId, 'paused'));
+  });
+
   it('proposes again after a replacement is rejected', async () => {
     const projectId = await submit();
     await app.ceo.approveTeam(`team-${projectId}`);
@@ -254,7 +308,7 @@ describe('a team led by a project manager', { timeout: 20_000 }, () => {
     status(projectId, 'planning');
   });
 
-  it('spreads the workers over the workstreams of further managers', async () => {
+  it('spreads the workers over the lead and the further managers', async () => {
     const projectId = await submit();
     const team = app.office.getTeam(`team-${projectId}`)!;
     team.analysis.team_composition = [
@@ -264,9 +318,15 @@ describe('a team led by a project manager', { timeout: 20_000 }, () => {
     team.analysis.workstreams = ['web', 'data'];
     await app.ceo.approveTeam(`team-${projectId}`);
 
+    // The lead keeps the first: its workers have no workstream
     expect(app.office.getTeam(`team-${projectId}`)?.workstreams).toMatchObject([
       { name: 'web', workerIds: [expect.any(String)] },
-      { name: 'data', workerIds: [expect.any(String)] },
+      { name: 'data', workerIds: [] },
+    ]);
+    const coders = workers().filter(w => w.getPosition().id === 'coder');
+    expect(coders.map(w => w.getConfig().workstream ?? 'lead').sort()).toEqual([
+      'lead',
+      'web',
     ]);
     const stored = await app.office.getDatabase().teams.list();
     expect(stored.get(`team-${projectId}`)?.workstreams).toHaveLength(2);
