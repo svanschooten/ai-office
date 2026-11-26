@@ -6,7 +6,7 @@
 
 ## Problem
 
-- Project completion is inferred by parsing `- [ ]` and `- [x]` lines in the TODO section of `project.md`. The check only runs when a worker reply carries `metadata.projectId`, which replies never do, so it never runs (O1).
+- Project completion is inferred by parsing `- [x]` and `- [x]` lines in the TODO section of `project.md`. The check only runs when a worker reply carries `metadata.projectId`, which replies never do, so it never runs (O1).
 - `approveProjectPlan` already ticks `[x] Execute project`, so if the check did run, the default TODO list would count as complete straight after approval.
 - Stalled projects are handled by nudging the first idle worker every minute, forever (O2).
 
@@ -16,13 +16,13 @@ Tasks live in the database. The PM manages them, workers update them, and comple
 
 ## Tasks
 
-- [ ] A `tasks` table: `id, project_id, workstream, title, description_md, owner_worker_id, status (todo|ready|in_progress|blocked|review|done|cancelled), depends_on[], definition_of_done, created_by, timestamps`.
-- [ ] PM tools: `task_create`, `task_assign`, `task_update`, `task_list`. Worker tools: `task_list_mine`, `task_start`, `task_block(reason)`, `task_submit(summary)`.
-- [ ] Assigning a task creates a `task` lane message for its owner ([030](030-turn-runner-and-message-leasing.md)). Dependencies decide when a task becomes `ready`.
-- [ ] Mechanical work done in code, not by the LLM: making tasks ready when their dependencies are done, notifying the PM about blocked or submitted tasks, and stall detection (no progress for X minutes → one message to the PM, then escalation to the user; never a loop).
-- [ ] Completion: the lead PM calls `project_complete(summary)`. The system checks that every task is done or cancelled, then moves the project to `completed` and notifies the user.
-- [ ] `project.md` shows the board (rendered by [026](026-project-document-module.md)). It is no longer parsed for checkboxes.
-- [ ] Remove `checkProjectProgress`, `checkProjectCompletion` and the checkbox editing in `approveProjectPlan` and `approveTeam`.
+- [x] A `tasks` table: `id, project_id, workstream, title, description_md, owner_worker_id, status (todo|ready|in_progress|blocked|review|done|cancelled), depends_on[], definition_of_done, created_by, timestamps`.
+- [x] PM tools: `task_create`, `task_assign`, `task_update`, `task_list`. Worker tools: `task_list_mine`, `task_start`, `task_block(reason)`, `task_submit(summary)`.
+- [x] Assigning a task creates a `task` lane message for its owner ([030](030-turn-runner-and-message-leasing.md)). Dependencies decide when a task becomes `ready`.
+- [x] Mechanical work done in code, not by the LLM: making tasks ready when their dependencies are done, notifying the PM about blocked or submitted tasks, and stall detection (no progress for X minutes → one message to the PM, then escalation to the user; never a loop).
+- [x] Completion: the lead PM calls `project_complete(summary)`. The system checks that every task is done or cancelled, then moves the project to `completed` and notifies the user.
+- [x] `project.md` shows the board (rendered by [026](026-project-document-module.md)). It is no longer parsed for checkboxes.
+- [x] Remove `checkProjectProgress`, `checkProjectCompletion` and the checkbox editing in `approveProjectPlan` and `approveTeam`.
 
 ## Acceptance criteria
 

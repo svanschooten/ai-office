@@ -582,6 +582,10 @@ The manager's tools post messages (reports to the CEO, escalations to the user) 
 
 `TemplateRegistry` (`src/config/template-registry.ts`) merges the packaged, user and project position folders, watches them and keeps the last valid version of every file. A template's version is a hash of its content; hired workers store theirs, and `template_versions` keeps the content, so a restart or an edit changes nothing until `worker reload`. `ConfigReloader` (`src/runtime/config-reload.ts`) swaps in changed `config.yaml` and `backends.yaml` and pushes them into the scheduler, limiters, budgets and agents.
 
+## Task Board
+
+Tasks are rows in `tasks` (`src/runtime/task-board.ts`). Every change runs one at a time and then does the mechanical work: readiness from dependencies, sending a `task` lane message to the owner of a ready task, and rendering the board into `project.md`. Agents reach it through role-granted tools; the API reads it. `StallMonitor` (`src/runtime/stall-monitor.ts`) pings the manager once, then notifies the user once, per stall.
+
 ## Module Structure
 
 The source is split into layers. A layer only imports from the layers listed
