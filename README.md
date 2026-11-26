@@ -143,7 +143,7 @@ Every API route except `/health` and `/auth/session` needs a token.
 - Twenty failed attempts from one address within a minute and it has to wait. A credential that worked in the last day still gets in from there, so a guesser on the same network doesn't shut you out. One token holds at most 50 sessions or tickets; more end its own oldest.
 
 ### Scopes
-A token only does what its scopes allow. They don't include one another, so give each client every one it needs.
+A token only does what its scopes allow. They don't include one another, so give each client every one it needs: a client that sends messages (`interact`) usually also wants to read the replies (`read`). Common sets: `read` for a dashboard, `read,interact` for a chat client, `read,interact,approve` for you on another machine.
 
 | Scope | Allows | Typical holder |
 |---|---|---|
@@ -151,6 +151,8 @@ A token only does what its scopes allow. They don't include one another, so give
 | `interact` | send messages to agents, answer and dismiss inbox items | a chat client |
 | `approve` | submit, change, approve, reject, pause, resume, archive and delete projects; set budgets; control workers | you |
 | `admin` | backends, positions (also a custom template in a team proposal), tokens, stopping the daemon | the CLI on the host |
+
+`admin` amounts to every scope: it can create a token with any scopes, and its positions decide which tools workers get. Keep it to the CLI on the host (its bootstrap token) and give other clients the scopes they need instead.
 
 The scope of each route is in `openapi.json` (`security`). A token made with `--projects` can only touch those projects: no office-wide routes, no `admin` routes, no new projects and no moving one to another folder.
 
