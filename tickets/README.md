@@ -127,7 +127,7 @@ A secure, versioned API that any frontend can use: HTTPS, SSE and WebSocket.
 - [x] 051 · [Authentication: tokens, sessions and stream tickets](051-authentication.md) · P0 · M
 - [x] 052 · [Authorization scopes and audit](052-authorization-and-audit.md) · P0 · S
 - [x] 053 · [HTTPS and remote mode](053-https-and-remote-mode.md) · P0 · M
-- [ ] 054 · [Event stream (SSE and WebSocket)](054-event-stream.md) · P0 · M
+- [x] 054 · [Event stream (SSE and WebSocket)](054-event-stream.md) · P0 · M
 
 ### Wave 6 · CLI
 
