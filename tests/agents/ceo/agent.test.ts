@@ -452,6 +452,7 @@ describe('CEOWorker', () => {
         }),
         initialize: vi.fn(),
         terminate: vi.fn().mockResolvedValue(undefined),
+        unload: vi.fn().mockResolvedValue(undefined),
       } as any,
     ]);
 

@@ -338,6 +338,14 @@ export class Office {
     await this.database.close();
   }
 
+  /** Stop a project's engine, if it runs. */
+  public async stopProjectEngine(id: ProjectId): Promise<void> {
+    const engine = this.projectEngines.get(id);
+    if (!engine) return;
+    this.projectEngines.delete(id);
+    await engine.stop();
+  }
+
   /**
    * Delete a project
    */

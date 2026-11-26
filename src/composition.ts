@@ -49,7 +49,10 @@ export interface OfficeApp {
   api: HttpServer;
   /** Start the CEO, then the API server. */
   start(): Promise<void>;
-  /** Stop the API server, the CEO and its workers, then close the stores. */
+  /**
+   * Wind down the running turns, close the API server, then flush and close
+   * the stores. Workers are rebuilt at the next start.
+   */
   stop(): Promise<void>;
 }
 
@@ -255,6 +258,17 @@ export function createOffice(
   };
 
   let started = false;
+  let stopping: Promise<void> | undefined;
+  const shutDown = async () => {
+    await reloader.close();
+    await templates.close();
+    if (started && ceo.getStatus().isActive) {
+      await ceo.stop();
+    }
+    scheduler.close();
+    await app.api.close();
+    await office.close();
+  };
   const app: OfficeApp = {
     office,
     events,
@@ -266,15 +280,9 @@ export function createOffice(
       watchFiles();
       app.api.listen();
     },
-    async stop() {
-      app.api.close();
-      await reloader.close();
-      await templates.close();
-      if (started && ceo.getStatus().isActive) {
-        await ceo.stop();
-      }
-      scheduler.close();
-      await office.close();
+    stop() {
+      stopping ??= shutDown();
+      return stopping;
     },
   };
 

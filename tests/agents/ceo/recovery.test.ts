@@ -1,0 +1,248 @@
+/** Stop, crash and restart of a whole office, with a fake model backend. */
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
+import { loadOfficeConfig, OfficeConfig } from '../../../src/config';
+import { createOffice, OfficeApp } from '../../../src/composition';
+import { ExecutionService } from '../../../src/runtime/execution/service';
+import { InvalidTransition } from '../../../src/core/lifecycle';
+import { stubEmbedder } from '../../helpers/office';
+import { eventually } from '../../helpers/eventually';
+import {
+  FakeBackend,
+  FakeReply,
+  fakeBackend,
+} from '../../helpers/fake-backend';
+
+const ANALYSIS = {
+  formal_name: 'Site',
+  details: 'A small site',
+  subprojects: [],
+  team_composition: [{ position_id: 'coder', count: 1, reason: 'code' }],
+  complexity_estimate: 'low',
+};
+
+describe('office restarts', { timeout: 20_000 }, () => {
+  let home: string;
+  let config: OfficeConfig;
+  let backend: FakeBackend;
+  let apps: OfficeApp[];
+  let analyses: number;
+  /** Answers to hold back, by a marker in the latest input. */
+  let hold: { marker: string; gate: Promise<FakeReply> } | undefined;
+
+  beforeEach(async () => {
+    home = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-restart-'));
+    fs.rmSync(home, { recursive: true });
+    config = loadOfficeConfig({ home, env: {} });
+    config.server.port = 0;
+    backend = await fakeBackend();
+    apps = [];
+    analyses = 0;
+    hold = undefined;
+    backend.reply = request => {
+      if (request.messages.includes('Available positions you can use')) {
+        analyses++;
+        return { text: JSON.stringify(ANALYSIS) };
+      }
+      const latest = JSON.stringify(
+        (JSON.parse(request.messages) as unknown[]).at(-1)
+      );
+      if (hold !== undefined && latest.includes(hold.marker)) {
+        return hold.gate;
+      }
+      if (latest.includes('Plan the project now')) {
+        return {
+          text: '',
+          tool: { name: 'submit_plan', arguments: { planSummary: 'plan' } },
+        };
+      }
+      return { text: 'noted' };
+    };
+  });
+
+  afterEach(async () => {
+    for (const app of apps) await app.stop().catch(() => undefined);
+    await backend.close();
+    fs.rmSync(home, { recursive: true, force: true });
+  });
+
+  const boot = async () => {
+    const app = createOffice(config, {
+      embeddings: stubEmbedder(),
+      execution: new ExecutionService({ runner: 'disabled' } as any),
+      models: backend.models,
+    });
+    apps.push(app);
+    await app.start();
+    return app;
+  };
+
+  const status = (app: OfficeApp, id: string, expected: string) =>
+    expect(app.office.getProject(id)?.status).toBe(expected);
+  const workers = (app: OfficeApp) =>
+    Array.from(app.office.getActiveWorkers().values());
+  const asked = (marker: string) =>
+    backend.requests.filter(r => r.messages.includes(marker)).length;
+
+  const propose = async (app: OfficeApp) => {
+    const root = path.join(home, 'site');
+    fs.mkdirSync(root, { recursive: true });
+    const { projectId } = await app.ceo.submitProject({
+      description: 'Build a site',
+      rootDirectory: root,
+    });
+    await eventually(() => status(app, projectId, 'proposed'));
+    return projectId;
+  };
+
+  /** An executing project whose lead is in the middle of its turn. */
+  const executing = async (app: OfficeApp) => {
+    const projectId = await propose(app);
+    await app.ceo.approveTeam(`team-${projectId}`);
+    await eventually(() => status(app, projectId, 'awaiting_plan_approval'));
+    let release!: (reply: FakeReply) => void;
+    hold = {
+      marker: 'EXECUTION phase',
+      gate: new Promise<FakeReply>(resolve => (release = resolve)),
+    };
+    await app.ceo.approveProjectPlan(projectId);
+    await eventually(() => expect(asked('EXECUTION phase')).toBeGreaterThan(0));
+    return { projectId, release };
+  };
+
+  it('pauses an executing project after a crash, and resumes it', async () => {
+    const first = await boot();
+    const { projectId, release } = await executing(first);
+    // The process dies: nothing is wound down or saved
+    (first.ceo as any).scheduler.close();
+    await first.api.close(0);
+    await first.office.getDatabase().close();
+    apps = [];
+    const before = analyses;
+
+    const second = await boot();
+
+    status(second, projectId, 'paused');
+    expect(second.office.getProject(projectId)?.pauseReason).toBe(
+      'recovered_after_crash'
+    );
+    const inbox = (await second.ceo.listInbox()).map(i => i.text);
+    expect(inbox.join('\n')).toContain('stopped unexpectedly');
+    expect(workers(second)).toEqual([]);
+
+    hold = undefined;
+    const calls = asked('EXECUTION phase');
+    await second.ceo.resumeProject(projectId);
+
+    status(second, projectId, 'executing');
+    expect(workers(second)).toHaveLength(2);
+    // The interrupted task runs again; nothing is analysed anew
+    await eventually(() =>
+      expect(asked('EXECUTION phase')).toBeGreaterThan(calls)
+    );
+    expect(analyses).toBe(before);
+    release({ text: 'late' });
+  });
+
+  it('winds down on stop and carries on after a restart', async () => {
+    const first = await boot();
+    const { projectId, release } = await executing(first);
+    const hired = workers(first).map(w => w.getConfig().id);
+
+    await first.stop();
+    release({ text: 'late' });
+    hold = undefined;
+    const calls = asked('EXECUTION phase');
+    const second = await boot();
+
+    status(second, projectId, 'executing');
+    // The same workers, from the store
+    expect(
+      workers(second)
+        .map(w => w.getConfig().id)
+        .sort()
+    ).toEqual(hired.sort());
+    await eventually(() =>
+      expect(asked('EXECUTION phase')).toBeGreaterThan(calls)
+    );
+    // The interrupted task cost no attempt
+    const lead = workers(second).find(w => w.getConfig().lead === true)!;
+    const task = (
+      await second.office.getDatabase().messages.mailbox(lead.address)
+    ).find(m => m.subject === 'Start Execution');
+    expect(task?.attempts).toBe(0);
+  });
+
+  it('keeps a proposal across a restart and approves it', async () => {
+    const first = await boot();
+    const projectId = await propose(first);
+    await first.stop();
+
+    const second = await boot();
+    await second.ceo.approveTeam(`team-${projectId}`);
+
+    await eventually(() => status(second, projectId, 'awaiting_plan_approval'));
+    expect(analyses).toBe(1);
+  });
+
+  it('finishes hiring a team cut short, without hiring twice', async () => {
+    const first = await boot();
+    const projectId = await propose(first);
+    const ceo = first.ceo as any;
+    const hire = ceo.hireWorker.bind(ceo);
+    let hires = 0;
+    ceo.hireWorker = async (...args: unknown[]) => {
+      if (++hires === 1) return hire(...args);
+      // Paused half way through hiring
+      await first.ceo.pauseProject(projectId);
+      throw new Error('cut short');
+    };
+    await expect(first.ceo.approveTeam(`team-${projectId}`)).rejects.toThrow(
+      'cut short'
+    );
+    status(first, projectId, 'paused');
+    await first.stop();
+
+    const second = await boot();
+    await second.ceo.resumeProject(projectId);
+
+    await eventually(() => status(second, projectId, 'awaiting_plan_approval'));
+    expect(
+      (await second.office.getDatabase().workers.list()).map(
+        w => w.config.position
+      )
+    ).toEqual(['project-manager', 'coder']);
+    expect(second.office.getTeam(`team-${projectId}`)?.status).toBe('active');
+  });
+
+  it('archives a finished project: workers go, history stays, read-only', async () => {
+    const app = await boot();
+    const { projectId, release } = await executing(app);
+    await expect(app.ceo.archiveProject(projectId)).rejects.toThrow(
+      InvalidTransition
+    );
+    release({ text: 'done' });
+    const project = app.office.getProject(projectId)!;
+    await app.office.lifecycle.project(project, 'complete', 'test');
+
+    await app.ceo.archiveProject(projectId);
+
+    status(app, projectId, 'archived');
+    expect(workers(app)).toEqual([]);
+    const database = app.office.getDatabase();
+    expect(await database.workers.listActive()).toEqual([]);
+    expect(await database.workers.list()).toHaveLength(2);
+    expect(app.office.getTeam(project.teamId!)?.status).toBe('disbanded');
+    for (const change of [
+      () => app.ceo.updateProject(projectId, { name: 'x' }),
+      () => app.ceo.setProjectBudget(projectId, { tokens: 1 }),
+      () => app.ceo.resumeProject(projectId),
+      () => app.ceo.pauseProject(projectId),
+      () => app.ceo.reEvaluateProject(projectId),
+    ]) {
+      await expect(change()).rejects.toThrow(InvalidTransition);
+    }
+  });
+});
