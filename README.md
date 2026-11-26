@@ -97,7 +97,7 @@ The lead project manager puts the work on the board (`task_create`, `task_assign
 - `ai-office models list [-b <backendId>]`: Lists the models your backends offer. Asks the daemon, so it works against a remote office too.
 
 ### Tokens
-- `ai-office token create --name <name> --scopes <list> [--expires 30d]`: A new access token, shown once. Scopes: `read`, `interact`, `approve`, `admin`.
+- `ai-office token create --name <name> --scopes <list> [--expires 30d] [--projects <ids>]`: A new access token, shown once.
 - `ai-office token list [--json]`: Tokens, when they expire and when they were last used.
 - `ai-office token revoke <id>`: Stops a token at once.
 
@@ -141,6 +141,20 @@ Every API route except `/health` and `/auth/session` needs a token.
 - Browsers can exchange a token for an `HttpOnly` session cookie (`POST /api/v1/auth/session`; send `X-Requested-With` with every request) and open streams with a single-use ticket (`POST /api/v1/auth/stream-ticket`, then `?ticket=` within 30 seconds).
 - With `server.socket: true` the daemon also listens on `~/.ai-office/office.sock`. Whoever may open it (only you) needs no token: set `AI_OFFICE_SOCKET` to its path.
 - Twenty failed attempts from one address within a minute and it has to wait.
+
+### Scopes
+A token only does what its scopes allow. They don't include one another, so give each client every one it needs.
+
+| Scope | Allows | Typical holder |
+|---|---|---|
+| `read` | status, projects, workers, boards, inbox, usage and events | dashboards, a game view |
+| `interact` | send messages to agents, answer and dismiss inbox items | a chat client |
+| `approve` | submit, change, approve, reject, pause, resume, archive and delete projects; set budgets; control workers | you |
+| `admin` | backends, positions (also a custom template in a team proposal), tokens, stopping the daemon | the CLI on the host |
+
+The scope of each route is in `openapi.json` (`security`). A token made with `--projects` can only touch those projects: no office-wide routes, no `admin` routes, no new projects and no moving one to another folder.
+
+Every change asked for through the API is recorded in the event log as `api.mutation`, with the token's name and id, the route, what it was about and the status: `ai-office events export --type api.mutation` shows who approved each plan.
 
 ## Configuration
 

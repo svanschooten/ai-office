@@ -10,7 +10,7 @@ Tokens are limited to what their client needs, and every change made through the
 
 ## Tasks
 
-- [ ] Scopes:
+- [x] Scopes:
 
   | Scope | Allows | Typical holder |
   |---|---|---|
@@ -19,11 +19,11 @@ Tokens are limited to what their client needs, and every change made through the
   | `approve` | submit, approve, reject, pause, resume and archive projects; set budgets | you, the CLI |
   | `admin` | backends, positions, tokens, stopping the daemon | CLI on the host |
 
-- [ ] A `requireScope()` middleware on every route. The scope per route is declared next to the route and included in OpenAPI (`security`).
-- [ ] Optional project restriction: `projects: [id…]` on a token limits it to those projects.
-- [ ] Every change made through the API emits an `api.mutation` event (token name, route, resource ID, result) to the event log ([022](022-event-log.md)).
-- [ ] A test that walks the router fails if any route has no scope declared.
-- [ ] A position template grants tools, so writing one needs `admin` wherever it happens: `POST /api/v1/positions`, and a `PATCH /api/v1/projects/:id/team-proposal` whose operations carry an inline `template` (the other proposal operations need `approve`).
+- [x] A `requireScope()` middleware on every route. The scope per route is declared next to the route and included in OpenAPI (`security`).
+- [x] Optional project restriction: `projects: [id…]` on a token limits it to those projects.
+- [x] Every change made through the API emits an `api.mutation` event (token name, route, resource ID, result) to the event log ([022](022-event-log.md)).
+- [x] A test that walks the router fails if any route has no scope declared.
+- [x] A position template grants tools, so writing one needs `admin` wherever it happens: `POST /api/v1/positions`, and a `PATCH /api/v1/projects/:id/team-proposal` whose operations carry an inline `template` (the other proposal operations need `approve`).
 
 ## Acceptance criteria
 
