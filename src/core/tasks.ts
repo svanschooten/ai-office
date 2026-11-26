@@ -69,6 +69,13 @@ export interface TaskChanges {
   note?: string | undefined;
 }
 
+/** How a submission is told to the manager. */
+export interface TaskSubmission {
+  /** What the owner gave, by field. */
+  fields: Record<string, string>;
+  render: (task: Task) => string;
+}
+
 /** The board as the agents use it. */
 export interface TaskBoard {
   /** Project managers. */
@@ -80,7 +87,12 @@ export interface TaskBoard {
   mine(actor: TaskActor): Promise<Task[]>;
   start(actor: TaskActor, taskId: string): Promise<Task>;
   block(actor: TaskActor, taskId: string, reason: string): Promise<Task>;
-  submit(actor: TaskActor, taskId: string, summary: string): Promise<Task>;
+  submit(
+    actor: TaskActor,
+    taskId: string,
+    summary: string,
+    message?: TaskSubmission
+  ): Promise<Task>;
 }
 
 /** The board as markdown, for project.md and the terminal. */

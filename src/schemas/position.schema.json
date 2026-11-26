@@ -207,6 +207,31 @@
         }
       },
       "additionalProperties": false
+    },
+    "messages": {
+      "description": "The position's own message templates, e.g. `status_report`, over the office's",
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]*$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "fields": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "template": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": ["template"],
+        "additionalProperties": false
+      }
     }
   },
   "required": ["id", "name", "default_brave_mode", "system_prompt"],

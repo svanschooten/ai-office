@@ -2,7 +2,6 @@
 
 import * as fs from 'fs';
 import * as path from 'path';
-import Mustache from 'mustache';
 import * as yaml from 'yaml';
 import { PositionSchema } from './schemas';
 import type { PositionConfig } from './positions';
@@ -10,6 +9,8 @@ import { ConfigurationError } from '../core/errors';
 import { loadCEOConfig } from './loader';
 import { roleOf } from '../core/roles';
 import { validatePositionTools } from '../core/position-tools';
+import { templateVariables } from '../core/template-renderer';
+import { checkMessageTemplate } from './message-templates';
 
 /** Variables every worker prompt gets from the office. */
 export const BUILTIN_VARIABLES = ['name', 'id', 'team', 'project'] as const;
@@ -44,39 +45,16 @@ export function parseTemplate(source: string): {
     ...BUILTIN_VARIABLES,
     ...(config.variables ?? []).map(v => v.name),
   ]);
-  const warnings = promptVariables(config.system_prompt)
+  for (const [name, message] of Object.entries(config.messages ?? {})) {
+    checkMessageTemplate(name, message);
+  }
+  const warnings = templateVariables(config.system_prompt)
     .filter(name => !known.has(name))
     .map(
       name =>
         `system_prompt uses {{${name}}}, which is not a declared variable; it renders as nothing`
     );
   return { config, warnings };
-}
-
-type Token = [string, string, number, number, Token[]?, ...unknown[]];
-
-/** The variable names a Mustache template reads. */
-export function promptVariables(template: string): string[] {
-  const names = new Set<string>();
-  const walk = (tokens: Token[], inSection: boolean) => {
-    for (const [type, value, , , children] of tokens) {
-      // Names inside a section may belong to the section's items
-      if (['name', '&', '#', '^'].includes(type) && !inSection) {
-        if (value !== '.') names.add(value.split('.')[0]!);
-      }
-      if (Array.isArray(children)) {
-        walk(children, inSection || type === '#');
-      }
-    }
-  };
-  try {
-    walk(Mustache.parse(template) as Token[], false);
-  } catch (error) {
-    throw new ConfigurationError(
-      `system_prompt is not a valid template: ${error instanceof Error ? error.message : String(error)}`
-    );
-  }
-  return Array.from(names);
 }
 
 export interface PositionValidationResult {

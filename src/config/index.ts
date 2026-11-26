@@ -21,6 +21,7 @@ import { ConfigurationError } from '../core/errors';
 import { BackendsStore } from './backends';
 import { ensureHome, packageRoot } from './defaults';
 import { TemplateRegistry } from './template-registry';
+import { MessageTemplates } from './message-templates';
 
 export type GlobalConfig = z.infer<typeof GlobalConfigSchema>;
 export type CEOConfig = z.infer<typeof CEOPositionSchema>;
@@ -55,6 +56,7 @@ export interface OfficeConfig {
   backends: BackendsStore;
   ceo: CEOConfig;
   positions: TemplateRegistry;
+  messages: MessageTemplates;
   server: ServerSettings;
 }
 
@@ -132,6 +134,7 @@ export function loadOfficeConfig(options: LoadOptions = {}): OfficeConfig {
       builtin: path.join(packageRoot(), 'positions'),
       user: paths.positionsDir,
     }),
+    messages: new MessageTemplates(path.join(home, 'templates', 'messages')),
     server: {
       port: parsePort(env.AI_OFFICE_PORT),
       host: server.host,

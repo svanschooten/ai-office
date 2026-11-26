@@ -202,6 +202,13 @@ const PositionToolsSchema = z
   })
   .optional();
 
+const MessageTemplateSchema = z.object({
+  /** Arguments the sender gives, besides those the message always takes. */
+  fields: z.array(z.string()).optional(),
+  /** Mustache markdown. */
+  template: z.string().min(1),
+});
+
 const PositionWorkspaceSchema = z
   .object({
     sandbox_path: z.string().optional().default('./workspace'),
@@ -251,6 +258,12 @@ export const PositionSchema = z.object({
   workspace: PositionWorkspaceSchema,
   limits: PositionLimitsSchema,
   execution: PositionExecutionSchema,
+  messages: z
+    .record(z.string().regex(/^[a-z][a-z0-9_]*$/), MessageTemplateSchema)
+    .optional()
+    .describe(
+      "The position's own message templates, e.g. `status_report`, over the office's"
+    ),
 });
 
 // CEO position schema (special case)
