@@ -289,6 +289,8 @@ export const WorkerSchema = z.object({
   status: z.string().optional(),
   current_project: z.string().optional(),
   variables: z.record(z.string(), z.string()).optional(),
+  /** The slot of the team proposal it fills. */
+  slot_id: z.string().optional(),
   /** The template version it works from. */
   template_version: z.string().optional(),
   /** The role of the slot the worker fills. */

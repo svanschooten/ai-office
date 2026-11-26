@@ -2,6 +2,7 @@ import type { Row } from '@libsql/client';
 import type { ProjectId, TeamId } from '../../core/types';
 import type { Database, Executor } from '../database';
 import type { TeamState } from '../../core/lifecycle/team';
+import type { ProposalState } from '../../core/team-proposal';
 import { json, now, str, toJson } from './rows';
 
 /** A team proposal and its state, as the CEO tracks it. */
@@ -9,6 +10,8 @@ export interface TeamRecord<A = unknown> {
   projectId: ProjectId;
   analysis: A;
   status: TeamState;
+  /** The slots to hire and the budget, as the user adjusted them. */
+  proposal?: ProposalState | undefined;
   /** What each additional project manager owns; unset with only a lead. */
   workstreams?: Workstream[] | undefined;
 }
@@ -47,13 +50,14 @@ export class TeamRepository {
     {
       await tx.execute({
         sql: `INSERT INTO teams (id, project_id, status, analysis, workstreams,
-                created_at, updated_at)
-              VALUES (?, ?, ?, ?, ?, ?, ?)
+                proposal, created_at, updated_at)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?)
               ON CONFLICT(id) DO UPDATE SET
                 project_id = excluded.project_id,
                 status = excluded.status,
                 analysis = excluded.analysis,
                 workstreams = excluded.workstreams,
+                proposal = excluded.proposal,
                 updated_at = excluded.updated_at`,
         args: [
           id,
@@ -61,6 +65,7 @@ export class TeamRepository {
           team.status,
           JSON.stringify(team.analysis),
           toJson(team.workstreams),
+          toJson(team.proposal),
           ts,
           ts,
         ],
@@ -116,5 +121,6 @@ function toTeam<A>(row: Row): TeamRecord<A> {
     status: str(row, 'status') as TeamState,
     analysis: json<A>(row, 'analysis') as A,
     workstreams: json<Workstream[]>(row, 'workstreams'),
+    proposal: json<ProposalState>(row, 'proposal'),
   };
 }
