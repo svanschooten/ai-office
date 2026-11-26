@@ -100,6 +100,6 @@ On this machine, set `AI_OFFICE_HOST=10.0.0.5` and `AI_OFFICE_TOKEN` for the CLI
 
 - Every request needs a token (see [Authentication](../README.md#authentication)); failed attempts are rate limited per address.
 - `server.rate_limit_per_minute` (default 600) limits each token; `server.request_timeout_seconds` (default 30) is how long a client may take to send a request, and bodies are at most 256 KB.
-- Only `Host` names in `allowed_hosts`, the bound address and loopback names are answered.
+- Only `Host` names in `allowed_hosts`, the bound address and loopback names are answered. A port in `Host` must be the daemon's own, except on requests from the `trusted_proxy`, which may serve on any port (`https://office.example.com:8443`).
 - Browser pages may call the API only from the origins in `server.cors_origins` (default: none).
 - Security headers are sent with every response, with HSTS over TLS.

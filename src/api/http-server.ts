@@ -96,11 +96,14 @@ export class HttpServer {
     if (proxies.length > 0) this.app.set('trust proxy', [...proxies]);
     this.app.disable('x-powered-by');
     this.app.use(securityHeaders());
+    const trusts =
+      proxies.length > 0
+        ? (this.app.get('trust proxy fn') as (
+            address: string,
+            hop: number
+          ) => boolean)
+        : () => false;
     if (proxies.length > 0) {
-      const trusts = this.app.get('trust proxy fn') as (
-        address: string,
-        hop: number
-      ) => boolean;
       this.app.use((req, res, next) =>
         // Over TLS of our own there is nothing to protect
         'encrypted' in req.socket ? next() : proxyOnly(trusts)(req, res, next)
@@ -109,10 +112,16 @@ export class HttpServer {
     // The bound address is always an accepted name, so binding to a LAN IP works
     const bound = hostHeaderName(this.host);
     this.app.use(
-      hostGuard([
-        ...(this.options.allowedHosts ?? []),
-        ...(bound !== undefined ? [bound] : []),
-      ])
+      hostGuard(
+        [
+          ...(this.options.allowedHosts ?? []),
+          ...(bound !== undefined ? [bound] : []),
+        ],
+        // The Host a proxy passes on names its own port, e.g. :8443
+        req =>
+          req.socket.remoteAddress !== undefined &&
+          trusts(req.socket.remoteAddress, 0)
+      )
     );
     this.app.use(cors(this.options.corsOrigins ?? []));
     this.app.get('/health', (_req: Request, res: Response) => {

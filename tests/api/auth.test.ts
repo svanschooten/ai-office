@@ -8,6 +8,7 @@ import { allRoutes } from '../../src/api/openapi';
 import { DaemonClient } from '../../src/api/client';
 import { FailureLimiter } from '../../src/api/auth/failures';
 import { Authenticator } from '../../src/api/auth/authenticator';
+import { MAX_GRANTS_PER_TOKEN } from '../../src/api/auth/grants';
 import { TokenService } from '../../src/api/auth/tokens';
 import { expiryOf } from '../../src/cli/commands/token';
 import { BackendsStore } from '../../src/config/backends';
@@ -203,9 +204,50 @@ describe('authentication', () => {
     for (let i = 0; i < 20; i++) {
       expect((await get('/inbox', bearer('aio_wrong'))).status).toBe(401);
     }
+    expect((await get('/inbox', bearer('aio_wrong'))).status).toBe(429);
+    // Not seen before: as likely a guess as any
     expect((await get('/inbox', bearer(secret))).status).toBe(429);
     time += 61_000;
     expect((await get('/inbox', bearer(secret))).status).toBe(200);
+  });
+
+  it('does not shut out a known credential with a guesser', async () => {
+    const { secret } = await newToken();
+    expect((await get('/inbox', bearer(secret))).status).toBe(200);
+    for (let i = 0; i < 20; i++) {
+      expect((await get('/inbox', bearer('aio_wrong'))).status).toBe(401);
+    }
+    expect((await get('/inbox', bearer('aio_wrong'))).status).toBe(429);
+    expect((await get('/inbox', bearer(secret))).status).toBe(200);
+
+    // Once revoked, it is a failure like any other
+    const [record] = await tokens.list();
+    await tokens.revoke(record!.id);
+    expect((await get('/inbox', bearer(secret))).status).toBe(401);
+  });
+
+  it("limits a token's sessions without ending anyone else's", async () => {
+    const mine = auth.sessions.issue('mine');
+    const first = auth.sessions.issue('busy');
+    for (let i = 0; i < MAX_GRANTS_PER_TOKEN + 1000; i++) {
+      auth.sessions.issue('busy');
+    }
+    expect(auth.sessions.find(mine)).toBe('mine');
+    expect(auth.sessions.find(first)).toBeUndefined();
+    expect(
+      Array.from({ length: 10 }, () => auth.sessions.issue('busy')).every(
+        s => auth.sessions.find(s) === 'busy'
+      )
+    ).toBe(true);
+  });
+
+  it('finds a token by its hash, revoked ones included', async () => {
+    const { secret, id } = await newToken();
+    await tokens.revoke(id);
+    expect(await tokens.verify(secret)).toBeUndefined();
+    expect(await tokens.verify(`${secret}x`)).toBeUndefined();
+    const other = await newToken();
+    expect((await tokens.verify(other.secret))?.id).toBe(other.id);
   });
 
   it('forgets failures after a minute', () => {
