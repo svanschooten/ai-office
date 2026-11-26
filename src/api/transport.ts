@@ -115,6 +115,74 @@ function agentFor({ socketPath, fingerprint }: Target): Agent {
   return agent;
 }
 
+function authorization(target: Target): Record<string, string> {
+  return target.token === undefined
+    ? {}
+    : { authorization: `Bearer ${target.token}` };
+}
+
+function unreachable(target: Target, reason: string, cause: unknown) {
+  const where = target.socketPath ?? `${target.host}:${target.port}`;
+  return new UnreachableError(
+    `Can't reach the daemon at ${where}: ${reason}`,
+    cause
+  );
+}
+
+/** The error an answer that is no success stands for. */
+function answerError(status: number, text: string): ApiRequestError {
+  try {
+    const { error } = JSON.parse(text) as {
+      error?: { code?: string; message?: string };
+    };
+    if (error?.message !== undefined) {
+      return new ApiRequestError(error.message, status, error.code);
+    }
+  } catch {
+    // Not the API's answer: a proxy's, say
+  }
+  return new ApiRequestError(
+    `HTTP ${status}, and not the API's answer: ${text.slice(0, 200)}`,
+    status
+  );
+}
+
+/** One block of the stream: an event, or just the place to resume from. */
+export interface StreamFrame {
+  id?: number | undefined;
+  /** The event as JSON. */
+  data?: string | undefined;
+}
+
+/** Cuts server-sent events out of text arriving in pieces. */
+export class FrameParser {
+  private rest = '';
+  private frame: StreamFrame = {};
+
+  push(text: string): StreamFrame[] {
+    const lines = (this.rest + text).split('\n');
+    this.rest = lines.pop()!;
+    const frames: StreamFrame[] = [];
+    for (const raw of lines) {
+      const line = raw.replace(/\r$/, '');
+      if (line === '') {
+        if (this.frame.id !== undefined || this.frame.data !== undefined) {
+          frames.push(this.frame);
+        }
+        this.frame = {};
+      } else if (line.startsWith('id:')) {
+        this.frame.id = Number(line.slice(3).trim());
+      } else if (line.startsWith('data:')) {
+        this.frame.data = line.slice(5).trimStart();
+      }
+    }
+    return frames;
+  }
+}
+
+/** The server pings every 15 seconds. */
+const SILENCE_MS = 45_000;
+
 function urlOf(target: Target, path: string, query: object = {}): string {
   const host = target.host.includes(':') ? `[${target.host}]` : target.host;
   // Over the Unix socket there is no port to name in the Host header
@@ -142,6 +210,62 @@ export class Transport {
     return this.target().local;
   }
 
+  /**
+   * Follow the server-sent events of `GET /events` until the connection ends
+   * or `signal` is aborted. A stream that says nothing for too long, not even
+   * a ping, counts as lost.
+   */
+  async *stream(
+    query: object,
+    signal: AbortSignal,
+    silenceMs = SILENCE_MS
+  ): AsyncGenerator<StreamFrame> {
+    const target = this.target();
+    const silent = new AbortController();
+    let timer: NodeJS.Timeout | undefined;
+    const heard = () => {
+      clearTimeout(timer);
+      timer = setTimeout(
+        () => silent.abort(new Error('the stream went silent')),
+        silenceMs
+      );
+    };
+    heard();
+    try {
+      let response: Awaited<ReturnType<typeof undiciFetch>>;
+      try {
+        response = await undiciFetch(urlOf(target, '/events', query), {
+          headers: {
+            accept: 'text/event-stream',
+            ...authorization(target),
+          },
+          redirect: 'error',
+          signal: AbortSignal.any([signal, silent.signal]),
+          dispatcher: agentFor(target),
+        });
+      } catch (error) {
+        throw unreachable(target, reasonFor(error), error);
+      }
+      if (!response.ok || response.body === null) {
+        throw answerError(response.status, await response.text());
+      }
+      try {
+        const parser = new FrameParser();
+        const decoder = new TextDecoder();
+        for await (const chunk of response.body) {
+          heard();
+          yield* parser.push(
+            decoder.decode(chunk as Uint8Array, { stream: true })
+          );
+        }
+      } catch (error) {
+        throw unreachable(target, reasonFor(error), error);
+      }
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   protected async request<T>(
     method: string,
     path: string,
@@ -157,9 +281,7 @@ export class Transport {
           // Without it `/events` would answer with its endless stream
           accept: 'application/json',
           ...(body === undefined ? {} : { 'content-type': 'application/json' }),
-          ...(target.token === undefined
-            ? {}
-            : { authorization: `Bearer ${target.token}` }),
+          ...authorization(target),
           ...(ifMatch === undefined ? {} : { 'if-match': ifMatch }),
         },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
@@ -171,34 +293,18 @@ export class Transport {
       status = response.status;
       text = await response.text();
     } catch (error) {
-      const where = target.socketPath ?? `${target.host}:${target.port}`;
       const reason =
         (error as Error).name === 'TimeoutError'
           ? `no answer within ${timeoutMs / 1000}s`
           : reasonFor(error);
-      throw new UnreachableError(
-        `Can't reach the daemon at ${where}: ${reason}`,
-        error
-      );
+      throw unreachable(target, reason, error);
     }
-    let data: unknown;
+    if (status < 200 || status >= 300) throw answerError(status, text);
     try {
-      data = JSON.parse(text === '' ? '{}' : text);
+      return JSON.parse(text === '' ? '{}' : text) as T;
     } catch {
-      throw new ApiRequestError(
-        `HTTP ${status}, and not the API's answer: ${text.slice(0, 200)}`,
-        status
-      );
+      throw answerError(status, text);
     }
-    if (status >= 200 && status < 300) return data as T;
-    const { error } = data as {
-      error?: { code?: string; message?: string };
-    };
-    throw new ApiRequestError(
-      error?.message ?? `HTTP ${status}`,
-      status,
-      error?.code
-    );
   }
 }
 
