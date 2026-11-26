@@ -14,10 +14,10 @@ Markdown message templates, defined globally or per position, used for structure
 
 ## Tasks
 
-- [ ] `messages:` block in position YAML: named Mustache markdown templates with declared fields (for example `status_report: { fields: [status, done, next, blockers, risks], template: | … }`).
-- [ ] Global defaults in `~/.ai-office/templates/messages/*.md` for system messages (planning kick-off, execution start, completion, escalation, budget warnings). Move the hard-coded strings there.
-- [ ] Tools that send structured messages (`report_status`, `escalate`, `task_submit`) take the fields as arguments, and the runtime renders the markdown. Messages store both the fields (`metadata.fields`) and the rendered markdown.
-- [ ] Validated and hot-reloaded by the [042](042-template-registry-and-hot-reload.md) registry.
+- [x] `messages:` block in position YAML: named Mustache markdown templates with declared fields (for example `status_report: { fields: [status, done, next, blockers, risks], template: | … }`).
+- [x] Global defaults in `~/.ai-office/templates/messages/*.md` for system messages (planning kick-off, execution start, completion, escalation, budget warnings). Move the hard-coded strings there.
+- [x] Tools that send structured messages (`report_status`, `escalate`, `task_submit`) take the fields as arguments, and the runtime renders the markdown. Messages store both the fields (`metadata.fields`) and the rendered markdown.
+- [x] Validated and hot-reloaded by the [042](042-template-registry-and-hot-reload.md) registry.
 
 ## Acceptance criteria
 
