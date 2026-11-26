@@ -5,6 +5,7 @@ import * as path from 'path';
 import * as yaml from 'yaml';
 import { loadOfficeConfig, OfficeConfig } from '../../src/config';
 import { createOffice, OfficeApp } from '../../src/composition';
+import { officeHeaders } from '../helpers/auth';
 import { OfficeDatabase } from '../../src/store/office-database';
 import { ExecutionService } from '../../src/runtime/execution/service';
 import { stubEmbedder } from '../helpers/office';
@@ -46,7 +47,10 @@ describe('hot reload', () => {
     if (!server.listening) {
       await new Promise(r => server.once('listening', r));
     }
-    return fetch(`http://127.0.0.1:${server.address().port}${url}`, init);
+    return fetch(`http://127.0.0.1:${server.address().port}${url}`, {
+      ...init,
+      headers: { ...officeHeaders(home), ...init?.headers },
+    });
   };
 
   it('applies new backend limits and office limits without a restart', async () => {
@@ -97,9 +101,9 @@ describe('hot reload', () => {
     const dir = config.paths.positionsDir;
     const list = async () => {
       const body = (await (await api('/api/v1/positions')).json()) as {
-        positions: { id: string; level: string }[];
+        items: { id: string; level: string }[];
       };
-      return body.positions;
+      return body.items;
     };
 
     fs.writeFileSync(
@@ -156,5 +160,18 @@ describe('hot reload', () => {
     const shown = await (await api('/api/v1/positions/poet')).json();
     expect(shown).toMatchObject({ level: 'user', yaml });
     expect((await api('/api/v1/positions/nobody')).status).toBe(404);
+
+    const etag = (await api('/api/v1/positions/poet')).headers.get('etag')!;
+    const put = (source: string, ifMatch: string) =>
+      api('/api/v1/positions/poet', {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json', 'if-match': ifMatch },
+        body: JSON.stringify({ yaml: source }),
+      });
+    const renamed = yaml.replace('name: Poet', 'name: Bard');
+    const other = yaml.replace('id: poet', 'id: bard');
+    expect((await put(other, etag)).status).toBe(400);
+    expect((await put(renamed, etag)).status).toBe(200);
+    expect((await put(yaml, etag)).status).toBe(412);
   });
 });

@@ -1,0 +1,201 @@
+import { z } from 'zod';
+import { NotFoundError } from '../../core/errors';
+import { newId } from '../../core/ids';
+import { Address, OPEN_STATUSES, StoredMessage } from '../../core/message';
+import { PageQuery, pageOf, paginate, seqCursor, toPage } from '../pagination';
+import { Route, route } from '../route';
+import {
+  InboxItemResource,
+  MessageResource,
+  Success,
+  ThreadResource,
+} from '../schemas/resources';
+import { IdParams, done, requireProject } from './common';
+import { ApiDeps, available } from './deps';
+
+const MessageFilter = PageQuery.extend({
+  project: z.string().optional(),
+  from: z.string().optional(),
+  to: z.string().optional(),
+  intent: z.string().optional(),
+  status: z.string().optional(),
+  thread: z.string().optional(),
+  template: z.string().optional(),
+});
+
+/** What the user may write to: everyone but themselves. */
+const Recipient = z
+  .string()
+  .regex(
+    /^(ceo|(project|worker|position|pm):.+)$/,
+    'must be ceo, project:<id>, worker:<id or name>, position:<position>@<project> or pm:<project>'
+  );
+
+const SendBody = z.strictObject({
+  to: Recipient,
+  subject: z.string().min(1).max(200),
+  markdown: z.string().min(1),
+  intent: z
+    .enum(['inform', 'request', 'delegate', 'response'])
+    .default('inform'),
+  projectId: z.string().optional(),
+  replyTo: z.string().optional(),
+  priority: z.number().int().min(0).max(100).optional(),
+});
+
+/** The conversations in `messages`, oldest first. */
+function threadsOf(messages: readonly StoredMessage[]) {
+  const open: readonly string[] = OPEN_STATUSES;
+  const threads = new Map<string, StoredMessage[]>();
+  for (const message of messages) {
+    const thread = threads.get(message.threadId);
+    if (thread === undefined) threads.set(message.threadId, [message]);
+    else thread.push(message);
+  }
+  return Array.from(threads, ([threadId, thread]) => ({
+    threadId,
+    seq: thread[0]!.seq,
+    subject: thread[0]!.subject,
+    participants: Array.from(
+      new Set(thread.flatMap(m => [m.from, m.to]))
+    ).sort(),
+    messages: thread.length,
+    open: thread.filter(m => open.includes(m.status)).length,
+    startedAt: thread[0]!.createdAt,
+    lastAt: thread.at(-1)!.createdAt,
+  }));
+}
+
+export function messageRoutes(deps: ApiDeps): Route[] {
+  const { ceo } = deps;
+  const tag = 'messages';
+
+  const inboxItem = async (id: string) => {
+    const item = (await ceo.listInbox()).find(i => i.id === id);
+    if (item === undefined) throw new NotFoundError('Inbox item', id);
+    return item;
+  };
+
+  return [
+    route({
+      method: 'get',
+      path: '/messages',
+      summary: 'Messages, oldest first',
+      tag,
+      query: MessageFilter,
+      response: pageOf(MessageResource),
+      handler: async ({ query }) => {
+        const { cursor, limit, project, thread, ...filter } = query;
+        const rows = await available(deps.messages).search(
+          { ...filter, projectId: project, threadId: thread },
+          seqCursor(cursor),
+          limit + 1
+        );
+        return toPage(rows, limit, m => String(m.seq));
+      },
+    }),
+    route({
+      method: 'get',
+      path: '/messages/board',
+      summary: "A project's conversations",
+      tag,
+      query: PageQuery.extend({ project: z.string().min(1) }),
+      response: pageOf(ThreadResource),
+      handler: async ({ query }) => {
+        requireProject(deps, query.project);
+        const messages = await available(deps.messages).forProject(
+          query.project
+        );
+        return paginate(threadsOf(messages), query, t =>
+          String(t.seq).padStart(16, '0')
+        );
+      },
+    }),
+    route({
+      method: 'get',
+      path: '/messages/:id',
+      summary: 'A message',
+      tag,
+      params: IdParams,
+      response: MessageResource,
+      handler: async ({ params }) => {
+        const found = await available(deps.messages).get(params.id);
+        if (found === undefined) throw new NotFoundError('Message', params.id);
+        return found;
+      },
+    }),
+    route({
+      method: 'post',
+      path: '/messages',
+      summary: 'Send a message as the user',
+      tag,
+      body: SendBody,
+      status: 202,
+      response: z.object({
+        id: z.string(),
+        /** Sent to several, each gets its own copy in this thread. */
+        threadId: z.string(),
+      }),
+      handler: async ({ body }) => {
+        if (body.projectId !== undefined) {
+          requireProject(deps, body.projectId);
+        }
+        const bus = deps.messageBus ?? deps.office.getMessageBus();
+        const id = newId();
+        await bus.publish({
+          ...body,
+          to: body.to as Address,
+          id,
+          from: 'user',
+          createdAt: new Date().toISOString(),
+        });
+        return { id, threadId: body.replyTo ?? id };
+      },
+    }),
+
+    route({
+      method: 'get',
+      path: '/inbox',
+      summary: 'Everything that waits for you',
+      tag: 'inbox',
+      query: PageQuery,
+      response: pageOf(InboxItemResource),
+      handler: async ({ query }) =>
+        paginate(await ceo.listInbox(), query, i => i.id),
+    }),
+    route({
+      method: 'get',
+      path: '/inbox/:id',
+      summary: 'An inbox item',
+      tag: 'inbox',
+      params: IdParams,
+      response: InboxItemResource,
+      handler: ({ params }) => inboxItem(params.id),
+    }),
+    route({
+      method: 'post',
+      path: '/inbox/:id/respond',
+      summary: 'Answer an inbox item',
+      tag: 'inbox',
+      params: IdParams,
+      body: z.strictObject({ response: z.string().min(1) }),
+      response: Success,
+      handler: async ({ params, body }) => {
+        await ceo.respondToInbox(params.id, body.response);
+        return done;
+      },
+    }),
+    route({
+      method: 'post',
+      path: '/inbox/:id/dismiss',
+      summary: 'Dismiss an inbox item',
+      tag: 'inbox',
+      params: IdParams,
+      response: Success,
+      handler: async ({ params }) => {
+        await ceo.dismissInboxItem(params.id);
+        return done;
+      },
+    }),
+  ];
+}

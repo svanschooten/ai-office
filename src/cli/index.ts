@@ -13,6 +13,7 @@ import { registerModelCommands } from './commands/models';
 import { registerPositionCommands } from './commands/position';
 import { registerEventCommands } from './commands/events';
 import { registerBoardCommands } from './commands/board';
+import { registerTokenCommands } from './commands/token';
 import packageInfo from '../../package.json';
 
 async function main() {
@@ -36,6 +37,7 @@ async function main() {
   registerPositionCommands(program, client);
   registerEventCommands(program);
   registerBoardCommands(program, client);
+  registerTokenCommands(program, client);
 
   // Global welcome
   program

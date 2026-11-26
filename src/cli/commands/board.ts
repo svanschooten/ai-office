@@ -40,7 +40,7 @@ export function registerBoardCommands(program: Command, client: DaemonClient) {
         }
         const workers = await client.listWorkers();
         console.log(
-          boardReport(tasks, new Map(workers.map(w => [w.id, w.config.name])))
+          boardReport(tasks, new Map(workers.map(w => [w.id, w.name])))
         );
       } catch (error) {
         console.error(

@@ -2,6 +2,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import type { NextFunction, Request, Response } from 'express';
+import { ApiError, errorBody } from './errors';
 
 const LOOPBACK_HOSTS = ['localhost', '127.0.0.1', '[::1]'];
 
@@ -47,7 +48,11 @@ export function hostGuard(extraHosts: readonly string[] = []) {
       parsed?.port === undefined ||
       parsed.port === String(req.socket.localPort);
     if (!parsed || !allowed.has(parsed.hostname) || !portOk) {
-      res.status(421).json({ error: 'Misdirected request: unexpected Host' });
+      const error = new ApiError(
+        'misdirected_request',
+        'Misdirected request: unexpected Host'
+      );
+      res.status(error.status).json(errorBody(error));
       return;
     }
     next();

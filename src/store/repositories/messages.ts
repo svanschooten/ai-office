@@ -22,6 +22,27 @@ export interface InsertOptions {
   availableAt?: string | undefined;
 }
 
+/** What messages can be searched by; unset fields match everything. */
+export interface MessageSearch {
+  projectId?: string | undefined;
+  from?: string | undefined;
+  to?: string | undefined;
+  intent?: string | undefined;
+  status?: string | undefined;
+  threadId?: string | undefined;
+  template?: string | undefined;
+}
+
+const SEARCH_COLUMNS = [
+  ['projectId', 'project_id'],
+  ['from', 'from_addr'],
+  ['to', 'to_addr'],
+  ['intent', 'intent'],
+  ['status', 'status'],
+  ['threadId', 'thread_id'],
+  ['template', "json_extract(metadata, '$.template')"],
+] as const satisfies readonly (readonly [keyof MessageSearch, string])[];
+
 const OPEN = OPEN_STATUSES.map(s => `'${s}'`).join(', ');
 
 /**
@@ -93,6 +114,28 @@ export class MessageRepository {
               ${template === undefined ? '' : "AND json_extract(metadata, '$.template') = ?"}
             ORDER BY seq`,
       args: [projectId, ...(template === undefined ? [] : [template])],
+    });
+    return result.rows.map(toStored);
+  }
+
+  /** Messages after sequence number `after` that match, oldest first. */
+  async search(
+    filter: MessageSearch,
+    after: number,
+    limit: number
+  ): Promise<StoredMessage[]> {
+    const where = ['seq > ?'];
+    const args: (string | number)[] = [after];
+    for (const [key, column] of SEARCH_COLUMNS) {
+      const value = filter[key];
+      if (value === undefined) continue;
+      where.push(`${column} = ?`);
+      args.push(value);
+    }
+    const result = await this.db.execute({
+      sql: `SELECT * FROM messages WHERE ${where.join(' AND ')}
+            ORDER BY seq LIMIT ?`,
+      args: [...args, limit],
     });
     return result.rows.map(toStored);
   }

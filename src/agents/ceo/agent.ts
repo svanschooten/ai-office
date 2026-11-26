@@ -11,6 +11,8 @@ import {
   LimitExceededError,
   NotFoundError,
   ValidationError,
+  ConflictError,
+  UnavailableError,
 } from '../../core/errors';
 import {
   ProjectId,
@@ -257,7 +259,7 @@ export class CEOWorker
    */
   async start(): Promise<void> {
     if (this.isActive) {
-      throw new AIOfficeError('CEO agent is already running');
+      throw new ConflictError('CEO agent is already running');
     }
 
     /**
@@ -694,7 +696,7 @@ export class CEOWorker
    */
   async stop(): Promise<void> {
     if (!this.isActive) {
-      throw new AIOfficeError('CEO agent is not running');
+      throw new UnavailableError('CEO agent is not running');
     }
 
     this.isStopping = true;
@@ -757,7 +759,7 @@ export class CEOWorker
     params: SubmitProjectParams
   ): Promise<{ projectId: ProjectId; projectUrl: string }> {
     if (!this.isActive) {
-      throw new AIOfficeError('CEO agent is not running');
+      throw new UnavailableError('CEO agent is not running');
     }
 
     const projectId = newId();
@@ -829,12 +831,12 @@ export class CEOWorker
     rejection?: string
   ): Promise<void> {
     if (!this.isActive) {
-      throw new AIOfficeError('CEO agent is not running');
+      throw new UnavailableError('CEO agent is not running');
     }
 
     const project = this.office.getProject(projectId);
     if (!project) {
-      throw new AIOfficeError(`Project not found: ${projectId}`);
+      throw new NotFoundError('Project', projectId);
     }
 
     if (description) {
@@ -929,12 +931,12 @@ export class CEOWorker
     budget: ProjectBudget | undefined
   ): Promise<void> {
     if (!this.isActive) {
-      throw new AIOfficeError('CEO agent is not running');
+      throw new UnavailableError('CEO agent is not running');
     }
 
     const pendingTeam = this.office.getTeam(teamId);
     if (!pendingTeam) {
-      throw new AIOfficeError(`Team proposal not found: ${teamId}`);
+      throw new NotFoundError('Team proposal', teamId);
     }
 
     // Only a proposal can be approved (anything else is a 409)
@@ -944,7 +946,7 @@ export class CEOWorker
 
     const proposed = this.office.getProject(pendingTeam.projectId);
     if (!proposed) {
-      throw new AIOfficeError(`Project not found: ${pendingTeam.projectId}`);
+      throw new NotFoundError('Project', pendingTeam.projectId);
     }
     const proposal = this.proposalOf(proposed, pendingTeam);
     // The versions the user saw, as they will be hired
@@ -973,7 +975,7 @@ export class CEOWorker
     });
     const project = this.office.getProject(pendingTeam.projectId);
     if (!project) {
-      throw new AIOfficeError(`Project not found: ${pendingTeam.projectId}`);
+      throw new NotFoundError('Project', pendingTeam.projectId);
     }
     // Check both lifecycles before changing either
     nextProjectState(project.status, 'approve_team');
@@ -1201,7 +1203,7 @@ export class CEOWorker
 
   private async hireStaff(requestId: string): Promise<void> {
     if (!this.isActive) {
-      throw new AIOfficeError('CEO agent is not running');
+      throw new UnavailableError('CEO agent is not running');
     }
     const request = await this.oversight.requireOpenRequest(requestId);
     if (request.status !== 'proposed') {
@@ -1345,7 +1347,7 @@ export class CEOWorker
   /** Turn down proposed staff. A project short of a manager stays paused. */
   async rejectStaff(requestId: string): Promise<void> {
     if (!this.isActive) {
-      throw new AIOfficeError('CEO agent is not running');
+      throw new UnavailableError('CEO agent is not running');
     }
     const request = await this.oversight.requireOpenRequest(requestId);
     const requests = this.office.getDatabase().staffRequests;
@@ -1493,7 +1495,7 @@ export class CEOWorker
     dryRun: boolean
   ): Promise<TeamProposal> {
     if (!this.isActive) {
-      throw new AIOfficeError('CEO agent is not running');
+      throw new UnavailableError('CEO agent is not running');
     }
     const { project, teamId, team } = this.teamFor(projectId);
     if (team.status !== 'proposed') {
@@ -1562,7 +1564,7 @@ export class CEOWorker
   ): Promise<void> {
     const run = this.hiring.then(async () => {
       if (!this.isActive) {
-        throw new AIOfficeError('CEO agent is not running');
+        throw new UnavailableError('CEO agent is not running');
       }
       const { project, teamId, team } = this.teamFor(projectId);
       if (team.status !== 'proposed') {
@@ -1654,12 +1656,12 @@ export class CEOWorker
    */
   async rejectTeam(teamId: TeamId): Promise<void> {
     if (!this.isActive) {
-      throw new AIOfficeError('CEO agent is not running');
+      throw new UnavailableError('CEO agent is not running');
     }
 
     const pendingTeam = this.office.getTeam(teamId);
     if (!pendingTeam) {
-      throw new AIOfficeError(`Team proposal not found: ${teamId}`);
+      throw new NotFoundError('Team proposal', teamId);
     }
 
     // Only a proposal can be rejected: a team that was approved has workers
@@ -1730,7 +1732,7 @@ export class CEOWorker
    */
   async archiveProject(id: ProjectId): Promise<Project> {
     if (!this.isActive) {
-      throw new AIOfficeError('CEO agent is not running');
+      throw new UnavailableError('CEO agent is not running');
     }
     const project = this.office.getProject(id);
     if (!project) throw new NotFoundError('Project', id);
@@ -1807,12 +1809,12 @@ export class CEOWorker
    */
   async resumeProject(projectId: ProjectId): Promise<void> {
     if (!this.isActive) {
-      throw new AIOfficeError('CEO agent is not running');
+      throw new UnavailableError('CEO agent is not running');
     }
 
     const project = this.office.getProject(projectId);
     if (!project) {
-      throw new AIOfficeError(`Project not found: ${projectId}`);
+      throw new NotFoundError('Project', projectId);
     }
 
     this.office.startProjectEngine(projectId);
@@ -2010,7 +2012,7 @@ export class CEOWorker
     const project = this.office.getProject(projectId);
     const team = this.getProjectTeam(projectId);
     if (!team || !project?.teamId) {
-      throw new AIOfficeError(`Team for project ${projectId} not found`);
+      throw new NotFoundError('Team', projectId);
     }
     for (const [field, value] of Object.entries(update)) {
       if (!(PATCHABLE_TEAM_FIELDS as readonly string[]).includes(field)) {
@@ -2234,7 +2236,7 @@ export class CEOWorker
     response: string
   ): Promise<void> {
     if (!this.isActive) {
-      throw new AIOfficeError('CEO agent is not running');
+      throw new UnavailableError('CEO agent is not running');
     }
 
     // 1. Try to find the message in the Message Bus inbox
@@ -2267,30 +2269,30 @@ export class CEOWorker
 
     // 2. Handle synthetic IDs
     if (messageId.startsWith('q-approval-')) {
-      throw new AIOfficeError(
+      throw new ConflictError(
         `This is a team approval request. Please use 'ai-office approve ${messageId.replace('q-approval-', '')}' instead.`
       );
     }
 
     if (messageId.startsWith('staff-')) {
-      throw new AIOfficeError(
+      throw new ConflictError(
         `This is a staff proposal. Please use 'ai-office approve ${messageId}' or 'ai-office reject ${messageId}'.`
       );
     }
 
     if (messageId.startsWith('resume-')) {
-      throw new AIOfficeError(
+      throw new ConflictError(
         `This is a project resumption prompt. Please use 'ai-office project resume ${messageId.replace('resume-', '')}' instead.`
       );
     }
 
     if (messageId.startsWith('q-ceo-')) {
-      throw new AIOfficeError(
+      throw new ConflictError(
         `This is a CEO ambiguity prompt. Please use 'ai-office project re-evaluate ${messageId.replace('q-ceo-', '')}' instead.`
       );
     }
 
-    throw new AIOfficeError(`Message ${messageId} not found in inbox`);
+    throw new NotFoundError('Inbox item', messageId);
   }
 
   /**
@@ -2299,7 +2301,7 @@ export class CEOWorker
    */
   public async dismissInboxItem(messageId: string): Promise<void> {
     if (!this.isActive) {
-      throw new AIOfficeError('CEO agent is not running');
+      throw new UnavailableError('CEO agent is not running');
     }
 
     // 1. Try to find the message in the Message Bus inbox
@@ -2318,30 +2320,30 @@ export class CEOWorker
 
     // 2. Handle synthetic IDs
     if (messageId.startsWith('q-approval-')) {
-      throw new AIOfficeError(
+      throw new ConflictError(
         `This is a team approval request. Use 'ai-office approve' to approve or it will stay in the inbox.`
       );
     }
 
     if (messageId.startsWith('staff-')) {
-      throw new AIOfficeError(
+      throw new ConflictError(
         `This is a staff proposal. Use 'ai-office approve' or 'ai-office reject'.`
       );
     }
 
     if (messageId.startsWith('resume-')) {
-      throw new AIOfficeError(
+      throw new ConflictError(
         `This is a project resumption prompt. Use 'ai-office project resume' to continue.`
       );
     }
 
     if (messageId.startsWith('q-ceo-')) {
-      throw new AIOfficeError(
+      throw new ConflictError(
         `This is a CEO ambiguity prompt. Use 'ai-office project re-evaluate' to resolve.`
       );
     }
 
-    throw new AIOfficeError(`Message ${messageId} not found in inbox`);
+    throw new NotFoundError('Inbox item', messageId);
   }
 
   /**

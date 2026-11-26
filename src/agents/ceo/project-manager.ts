@@ -15,7 +15,7 @@ import type { TeamSlot } from '../../core/team-proposal';
 import type { MessageRenderer } from '../../core/message-templates';
 import { builtinMessageTemplates } from '../../config/message-templates';
 import { ProjectAnalysis, ProjectAnalysisSchema } from './types';
-import { AIOfficeError } from '../../core/errors';
+import { AIOfficeError, NotFoundError } from '../../core/errors';
 import { renderTemplate } from '../../core/template-renderer';
 import type { PositionCatalog } from '../../config/positions';
 import { Agent } from '@mastra/core/agent';
@@ -442,7 +442,7 @@ ${
   public async approveProjectPlan(projectId: ProjectId): Promise<void> {
     const project = this.office.getProject(projectId);
     if (!project) {
-      throw new AIOfficeError(`Project not found: ${projectId}`);
+      throw new NotFoundError('Project', projectId);
     }
 
     if (project.status !== 'awaiting_plan_approval') {

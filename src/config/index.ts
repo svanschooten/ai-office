@@ -48,6 +48,8 @@ export interface ServerSettings {
   allowedHosts: string[];
   /** Folders a project's root must be in; undefined means the user's home. */
   workspaceRoots: string[] | undefined;
+  /** The Unix socket to also listen on, if any. */
+  socketPath?: string | undefined;
 }
 
 export interface OfficeConfig {
@@ -140,6 +142,12 @@ export function loadOfficeConfig(options: LoadOptions = {}): OfficeConfig {
       host: server.host,
       allowedHosts: server.allowed_hosts,
       workspaceRoots: global.workspace_roots?.map(p => resolvePath(p, home)),
+      socketPath:
+        server.socket === true
+          ? path.join(home, 'office.sock')
+          : typeof server.socket === 'string'
+            ? resolvePath(server.socket, home)
+            : undefined,
     },
   };
 }

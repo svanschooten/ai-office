@@ -1,40 +1,21 @@
-import swaggerJsdoc from 'swagger-jsdoc';
+/**
+ * Writes `openapi.json` from the API's route declarations. With `--check` it
+ * only fails if the committed file is out of date.
+ */
 import * as fs from 'fs';
 import * as path from 'path';
-import { Logger } from '../core/logger';
+import { openApiText } from '../api/openapi';
 
-const options: swaggerJsdoc.Options = {
-  definition: {
-    openapi: '3.0.0',
-    info: {
-      title: 'AI.Office Daemon API',
-      version: '0.1.0',
-      description:
-        'API for interacting with the AI.Office daemon, managing projects, workers, and the office status.',
-    },
-    servers: [
-      {
-        url: 'http://localhost:5300',
-        description: 'Default daemon server',
-      },
-    ],
-  },
-  apis: [
-    path.join(__dirname, '../api/resources/*.ts'),
-    path.join(__dirname, '../api/http-server.ts'),
-  ],
-};
+const file = path.join(process.cwd(), 'openapi.json');
 
-const openapiSpecification = swaggerJsdoc(options);
-
-const outputPath = path.join(process.cwd(), 'openapi.json');
-
-try {
-  fs.writeFileSync(outputPath, JSON.stringify(openapiSpecification, null, 2));
-  Logger.info(`OpenAPI specification generated successfully at ${outputPath}`);
-} catch (error) {
-  Logger.error('Failed to generate OpenAPI specification', {
-    error: error instanceof Error ? error.message : String(error),
-  });
-  process.exit(1);
+if (process.argv.includes('--check')) {
+  const committed = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
+  if (committed !== openApiText()) {
+    process.stderr.write(
+      'openapi.json is out of date: run `npm run generate:openapi`\n'
+    );
+    process.exit(1);
+  }
+} else {
+  fs.writeFileSync(file, openApiText());
 }

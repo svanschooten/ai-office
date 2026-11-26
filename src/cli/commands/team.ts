@@ -5,6 +5,9 @@ import { getProjectIdFromCwd } from '../utils';
 import { budgetOf, budgetOptions } from '../budget';
 import { registerApproveTeam } from './approve-team';
 
+/** A team is named after its project: `team-<project>`. */
+const projectOfTeam = (id: string) => id.replace(/^team-/, '');
+
 export function registerTeamCommands(program: Command, client: DaemonClient) {
   const approve = program
     .command('approve')
@@ -32,7 +35,7 @@ export function registerTeamCommands(program: Command, client: DaemonClient) {
 
         // 1. If it starts with team-, it's definitely a team
         if (effectiveId.startsWith('team-')) {
-          await client.approveTeam(effectiveId, budget);
+          await client.approveTeamProposal(projectOfTeam(effectiveId), budget);
           console.log(chalk.green(`Team ${effectiveId} approved.`));
           return;
         }
@@ -41,7 +44,7 @@ export function registerTeamCommands(program: Command, client: DaemonClient) {
         const project = await client.getProject(effectiveId);
         if (project.status === 'proposed') {
           const teamId = project.teamId ?? `team-${effectiveId}`;
-          await client.approveTeam(teamId, budget);
+          await client.approveTeamProposal(effectiveId, budget);
           console.log(
             chalk.green(`Team ${teamId} for project ${effectiveId} approved.`)
           );
@@ -99,28 +102,17 @@ export function registerTeamCommands(program: Command, client: DaemonClient) {
           return;
         }
 
-        let teamId = effectiveId;
-        if (!effectiveId.startsWith('team-')) {
-          try {
-            const project = await client.getProject(effectiveId);
-            teamId = project.teamId || `team-${effectiveId}`;
-          } catch {
-            teamId = `team-${effectiveId}`;
-          }
-        }
+        const projectId = projectOfTeam(effectiveId);
+        const teamId = `team-${projectId}`;
 
-        if (options.reason !== undefined) {
-          await client.rejectTeamProposal(
-            teamId.replace(/^team-/, ''),
-            options.reason
-          );
-          console.log(
-            chalk.green(`Team ${teamId} rejected; the CEO proposes a new one.`)
-          );
-          return;
-        }
-        await client.rejectTeam(teamId);
-        console.log(chalk.green(`Team ${teamId} rejected.`));
+        await client.rejectTeamProposal(projectId, options.reason);
+        console.log(
+          chalk.green(
+            options.reason === undefined
+              ? `Team ${teamId} rejected.`
+              : `Team ${teamId} rejected; the CEO proposes a new one.`
+          )
+        );
       } catch (error) {
         console.error(
           chalk.red(

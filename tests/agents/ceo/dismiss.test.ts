@@ -103,6 +103,6 @@ describe('CEOWorker Dismiss', () => {
   it('should throw error for non-existent message', async () => {
     await expect(
       (agent as any).dismissInboxItem('non-existent')
-    ).rejects.toThrow('Message non-existent not found in inbox');
+    ).rejects.toThrow('Inbox item not found: non-existent');
   });
 });

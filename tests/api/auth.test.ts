@@ -1,0 +1,313 @@
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
+import type { AddressInfo } from 'net';
+import { HttpServer } from '../../src/api/http-server';
+import { allRoutes } from '../../src/api/openapi';
+import { DaemonClient } from '../../src/api/client';
+import { FailureLimiter } from '../../src/api/auth/failures';
+import { Authenticator } from '../../src/api/auth/authenticator';
+import { MAX_GRANTS_PER_TOKEN } from '../../src/api/auth/grants';
+import { TokenService } from '../../src/api/auth/tokens';
+import { expiryOf } from '../../src/cli/commands/token';
+import { BackendsStore } from '../../src/config/backends';
+import { readCredentials } from '../../src/core/credentials';
+import { OfficeDatabase } from '../../src/store/office-database';
+import { bearer } from '../helpers/auth';
+
+describe('authentication', () => {
+  let home: string;
+  let database: OfficeDatabase;
+  let tokens: TokenService;
+  let auth: Authenticator;
+  let server: HttpServer;
+  let url: string;
+  let port: number;
+  let time: number;
+
+  beforeEach(async () => {
+    home = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-auth-'));
+    database = new OfficeDatabase(':memory:');
+    await database.initializeSchema();
+    time = Date.parse('2026-01-01T00:00:00.000Z');
+    tokens = new TokenService(database.apiTokens, () => time);
+    auth = new Authenticator(tokens, () => time);
+    server = new HttpServer(
+      {
+        auth,
+        daemon: { stop: async () => undefined },
+        office: {} as never,
+        ceo: { listInbox: async () => [] } as never,
+        backends: new BackendsStore({ backends: {} }),
+        eventLog: { list: async () => [] },
+      },
+      { port: 0, socketPath: path.join(home, 'office.sock') }
+    );
+    server.listen();
+    const listening = (server as any).server;
+    await new Promise(r => listening.once('listening', r));
+    port = (listening.address() as AddressInfo).port;
+    url = `http://127.0.0.1:${port}/api/v1`;
+  });
+
+  afterEach(async () => {
+    await server.close(0);
+    await database.close();
+    fs.rmSync(home, { recursive: true, force: true });
+  });
+
+  const get = (route: string, headers: Record<string, string> = {}) =>
+    fetch(`${url}${route}`, { headers });
+  const post = (route: string, headers = {}, body?: unknown) =>
+    fetch(`${url}${route}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', ...headers },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+  const newToken = () => tokens.create({ name: 't', scopes: ['admin'] });
+
+  it('answers 401 on every route but health and the session', async () => {
+    const open: string[] = [];
+    for (const route of allRoutes()) {
+      const response = await fetch(
+        `${url}${route.path.replace(/:\w+/g, 'x')}`,
+        { method: route.method.toUpperCase() }
+      );
+      if (route.access === 'public') {
+        open.push(`${route.method} ${route.path}`);
+      } else {
+        expect([route.path, response.status]).toEqual([route.path, 401]);
+        // Only wrong credentials count against the caller
+        expect((await response.json()).error.code).toBe('unauthorized');
+      }
+    }
+    expect(open).toEqual(['get /health', 'post /auth/session']);
+    expect((await get('/health')).status).toBe(200);
+    expect((await post('/auth/session')).status).toBe(401);
+  });
+
+  it('refuses before reading the body', async () => {
+    const response = await fetch(`${url}/projects`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: '{not json',
+    });
+    expect(response.status).toBe(401);
+  });
+
+  it('accepts a bearer token, and nothing else', async () => {
+    const { secret } = await newToken();
+    expect(secret).toMatch(/^aio_[\w-]{43}$/);
+    expect((await get('/inbox', bearer(secret))).status).toBe(200);
+    expect((await get('/inbox', bearer(`${secret}x`))).status).toBe(401);
+    expect(
+      (await get('/inbox', { Authorization: `Basic ${secret}` })).status
+    ).toBe(401);
+  });
+
+  it('stores only a hash of a token', async () => {
+    const { secret } = await newToken();
+    const rows = await database.apiTokens.list();
+    expect(JSON.stringify(rows)).not.toContain(secret.slice(4));
+  });
+
+  it('stops a revoked or expired token at once', async () => {
+    const admin = bearer((await newToken()).secret);
+    const created = await post('/tokens', admin, {
+      name: 'dashboard',
+      scopes: ['read'],
+      expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
+    });
+    expect(created.status).toBe(201);
+    const { id, token } = await created.json();
+    expect((await get('/inbox', bearer(token))).status).toBe(200);
+
+    const listed = await (await get('/tokens', admin)).text();
+    expect(listed).toContain('dashboard');
+    expect(listed).not.toContain(token);
+    expect(listed).not.toContain('hash');
+
+    const revoke = () =>
+      fetch(`${url}/tokens/${id}`, { method: 'DELETE', headers: admin });
+    expect((await revoke()).status).toBe(200);
+    expect((await get('/inbox', bearer(token))).status).toBe(401);
+    expect((await revoke()).status).toBe(404);
+
+    const short = await tokens.create({
+      name: 's',
+      scopes: ['read'],
+      expiresAt: new Date(time + 1000).toISOString(),
+    });
+    expect((await get('/inbox', bearer(short.secret))).status).toBe(200);
+    time += 2000;
+    expect((await get('/inbox', bearer(short.secret))).status).toBe(401);
+  });
+
+  it('takes a session cookie only with X-Requested-With', async () => {
+    const { id, secret } = await newToken();
+    const login = await post('/auth/session', {}, { token: secret });
+    expect(login.status).toBe(201);
+    const cookie = login.headers.get('set-cookie')!;
+    expect(cookie).toMatch(/HttpOnly; Secure; SameSite=Strict/);
+    const session = { cookie: cookie.split(';')[0]! };
+    const browser = { ...session, 'x-requested-with': 'fetch' };
+
+    expect((await get('/inbox', session)).status).toBe(401);
+    expect((await get('/inbox', browser)).status).toBe(200);
+
+    // The session ends with its token
+    await tokens.revoke(id);
+    expect((await get('/inbox', browser)).status).toBe(401);
+  });
+
+  it('ends a session on logout', async () => {
+    const { secret } = await newToken();
+    const login = await post('/auth/session', bearer(secret));
+    const browser = {
+      cookie: login.headers.get('set-cookie')!.split(';')[0]!,
+      'x-requested-with': 'fetch',
+    };
+    const logout = await fetch(`${url}/auth/session`, {
+      method: 'DELETE',
+      headers: browser,
+    });
+    expect(logout.status).toBe(200);
+    expect(logout.headers.get('set-cookie')).toContain('Max-Age=0');
+    expect((await get('/inbox', browser)).status).toBe(401);
+  });
+
+  it('lets a stream ticket be used once, within 30 seconds', async () => {
+    const { secret } = await newToken();
+    const ticket = async () => {
+      const response = await post('/auth/stream-ticket', bearer(secret));
+      return ((await response.json()) as { ticket: string }).ticket;
+    };
+
+    const once = await ticket();
+    expect((await get(`/events?ticket=${once}`)).status).toBe(200);
+    expect((await get(`/events?ticket=${once}`)).status).toBe(401);
+
+    const late = await ticket();
+    time += 31_000;
+    expect((await get(`/events?ticket=${late}`)).status).toBe(401);
+
+    // Streams only
+    expect((await get(`/inbox?ticket=${await ticket()}`)).status).toBe(401);
+  });
+
+  it('slows down guessing', async () => {
+    const { secret } = await newToken();
+    for (let i = 0; i < 20; i++) {
+      expect((await get('/inbox', bearer('aio_wrong'))).status).toBe(401);
+    }
+    expect((await get('/inbox', bearer('aio_wrong'))).status).toBe(429);
+    // Not seen before: as likely a guess as any
+    expect((await get('/inbox', bearer(secret))).status).toBe(429);
+    time += 61_000;
+    expect((await get('/inbox', bearer(secret))).status).toBe(200);
+  });
+
+  it('does not shut out a known credential with a guesser', async () => {
+    const { secret } = await newToken();
+    expect((await get('/inbox', bearer(secret))).status).toBe(200);
+    for (let i = 0; i < 20; i++) {
+      expect((await get('/inbox', bearer('aio_wrong'))).status).toBe(401);
+    }
+    expect((await get('/inbox', bearer('aio_wrong'))).status).toBe(429);
+    expect((await get('/inbox', bearer(secret))).status).toBe(200);
+
+    // Once revoked, it is a failure like any other
+    const [record] = await tokens.list();
+    await tokens.revoke(record!.id);
+    expect((await get('/inbox', bearer(secret))).status).toBe(401);
+  });
+
+  it("limits a token's sessions without ending anyone else's", async () => {
+    const mine = auth.sessions.issue('mine');
+    const first = auth.sessions.issue('busy');
+    for (let i = 0; i < MAX_GRANTS_PER_TOKEN + 1000; i++) {
+      auth.sessions.issue('busy');
+    }
+    expect(auth.sessions.find(mine)).toBe('mine');
+    expect(auth.sessions.find(first)).toBeUndefined();
+    expect(
+      Array.from({ length: 10 }, () => auth.sessions.issue('busy')).every(
+        s => auth.sessions.find(s) === 'busy'
+      )
+    ).toBe(true);
+  });
+
+  it('finds a token by its hash, revoked ones included', async () => {
+    const { secret, id } = await newToken();
+    await tokens.revoke(id);
+    expect(await tokens.verify(secret)).toBeUndefined();
+    expect(await tokens.verify(`${secret}x`)).toBeUndefined();
+    const other = await newToken();
+    expect((await tokens.verify(other.secret))?.id).toBe(other.id);
+  });
+
+  it('forgets failures after a minute', () => {
+    let now = 0;
+    const limiter = new FailureLimiter(() => now, 2);
+    limiter.record('a');
+    expect(limiter.retryAfter('a')).toBe(0);
+    limiter.record('a');
+    expect(limiter.retryAfter('a')).toBe(60);
+    expect(limiter.retryAfter('b')).toBe(0);
+    now = 60_000;
+    expect(limiter.retryAfter('a')).toBe(0);
+  });
+
+  it('writes an admin token for the CLI, readable by its owner', async () => {
+    const file = path.join(home, 'credentials');
+    await tokens.bootstrap(file);
+    const first = readCredentials(file)!;
+    expect(fs.statSync(file).mode & 0o777).toBe(0o600);
+    expect((await get('/tokens', bearer(first))).status).toBe(200);
+
+    // Kept over restarts
+    await tokens.bootstrap(file);
+    expect(readCredentials(file)).toBe(first);
+
+    // A lost file means a new token; the lost one stops working
+    fs.rmSync(file);
+    await tokens.bootstrap(file);
+    expect(readCredentials(file)).not.toBe(first);
+    expect((await get('/tokens', bearer(first))).status).toBe(401);
+
+    // A revoked one is not quietly replaced
+    const current = readCredentials(file)!;
+    const [record] = (await tokens.list()).filter(t => !t.revokedAt);
+    await tokens.revoke(record!.id);
+    await tokens.bootstrap(file);
+    expect(readCredentials(file)).toBe(current);
+  });
+
+  it('lets the CLI in with the credentials file', async () => {
+    const file = path.join(home, 'credentials');
+    await tokens.bootstrap(file);
+    const client = new DaemonClient({ port, credentialsFile: file });
+    expect(await client.listInbox()).toEqual([]);
+    const other = new DaemonClient({
+      port,
+      credentialsFile: path.join(home, 'none'),
+    });
+    await expect(other.listInbox()).rejects.toMatchObject({ status: 401 });
+  });
+
+  it('lets the owner of the Unix socket in without a token', async () => {
+    const socketPath = path.join(home, 'office.sock');
+    expect(fs.statSync(socketPath).mode & 0o777).toBe(0o600);
+    const client = new DaemonClient({ socketPath });
+    expect(await client.listInbox()).toEqual([]);
+  });
+
+  it('reads how long a token should last', () => {
+    expect(expiryOf('30d', 0)).toBe('1970-01-31T00:00:00.000Z');
+    expect(expiryOf('90m', 0)).toBe('1970-01-01T01:30:00.000Z');
+    for (const bad of ['30', 'd', '0d', '1y', '-1d']) {
+      expect(() => expiryOf(bad)).toThrow('Invalid duration');
+    }
+  });
+});

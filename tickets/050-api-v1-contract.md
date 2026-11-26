@@ -18,12 +18,12 @@ A versioned, fully validated REST contract described by OpenAPI, which any front
 
 ## Tasks
 
-- [ ] Prefix every route with `/api/v1`, grouped by resource: `projects`, `projects/:id/team-proposal`, `projects/:id/tasks`, `workers`, `messages` (send, list with filters, board view), `inbox`, `positions`, `backends`, `usage`, `events`, `tokens`, `office` (status, stop).
-- [ ] Zod schemas for every params, query and body object, and an explicit response object per resource. Updates accept only listed fields.
-- [ ] Generate OpenAPI 3.1 from the same schemas (for example `@asteasolutions/zod-to-openapi`). Serve it at `/api/v1/openapi.json`. A CI check fails if the committed spec is out of date.
-- [ ] Error format: `{ error: { code, message, details? } }` with the right status codes (400, 401, 403, 404, 409 for an invalid state transition, 422, 429).
-- [ ] Pagination with `?cursor=&limit=` on lists. `ETag` and `If-Match` on mutable resources to prevent lost updates.
-- [ ] Remove the old unversioned routes once the CLI uses the generated client ([060](060-cli-foundation.md)).
+- [x] Prefix every route with `/api/v1`, grouped by resource: `projects`, `projects/:id/team-proposal`, `projects/:id/tasks`, `workers`, `messages` (send, list with filters, board view), `inbox`, `positions`, `backends`, `usage`, `events`, `tokens`, `office` (status, stop).
+- [x] Zod schemas for every params, query and body object, and an explicit response object per resource. Updates accept only listed fields.
+- [x] Generate OpenAPI 3.1 from the same schemas (for example `@asteasolutions/zod-to-openapi`). Serve it at `/api/v1/openapi.json`. A CI check fails if the committed spec is out of date.
+- [x] Error format: `{ error: { code, message, details? } }` with the right status codes (400, 401, 403, 404, 409 for an invalid state transition, 422, 429).
+- [x] Pagination with `?cursor=&limit=` on lists. `ETag` and `If-Match` on mutable resources to prevent lost updates.
+- [x] Remove the old unversioned routes once the CLI uses the generated client ([060](060-cli-foundation.md)). Removed now, with the hand-written client moved to `/api/v1`: unversioned routes would have bypassed authentication ([051](051-authentication.md)). 060 replaces the client.
 
 ## Acceptance criteria
 

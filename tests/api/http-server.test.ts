@@ -5,9 +5,10 @@ import * as http from 'http';
 import * as net from 'net';
 import { HttpServer, HttpServerOptions } from '../../src/api/http-server';
 import { InvalidTransition } from '../../src/core/lifecycle';
-import { ValidationError } from '../../src/core/errors';
+import { UnknownAddressError, ValidationError } from '../../src/core/errors';
 import { BackendsStore } from '../../src/config/backends';
 import { BackendService } from '../../src/runtime/backends/backend-service';
+import { bearer, testAuth } from '../helpers/auth';
 
 describe('HttpServer', () => {
   let mockDaemon: any;
@@ -19,6 +20,7 @@ describe('HttpServer', () => {
   const makeServer = (options: HttpServerOptions) =>
     new HttpServer(
       {
+        auth: authenticator,
         daemon: mockDaemon,
         office: mockOffice,
         ceo: mockCEOWorker,
@@ -27,12 +29,47 @@ describe('HttpServer', () => {
       },
       options
     );
+  const project = {
+    id: 'p1',
+    description: 'd',
+    rootDirectory: '/tmp',
+    status: 'planning',
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+  };
+  const team = { projectId: 'p1', status: 'proposed' };
+  const status = {
+    isActive: true,
+    currentProjectId: null,
+    managedTeamsCount: 0,
+    activeWorkersCount: 0,
+    isGenerating: false,
+    scheduler: {
+      maxParallelTurns: 8,
+      running: [],
+      waiting: [],
+      backends: {},
+      faults: [],
+      queuedProjects: [],
+    },
+  };
+  const json = (method: string, body: unknown) => ({
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
   let server: HttpServer;
   let httpServer: Server;
   // Bound to a free port per test, so parallel runs never share a server
   let BASE_URL: string;
 
+  let authenticator: Awaited<ReturnType<typeof testAuth>>['auth'];
+  let authorization: { Authorization: string };
+
   beforeEach(async () => {
+    const access = await testAuth();
+    authenticator = access.auth;
+    authorization = bearer(await access.token());
     mockDaemon = { stop: vi.fn() };
     recordEvent = vi.fn().mockResolvedValue(undefined);
     mockBus = { publish: vi.fn().mockResolvedValue(undefined) };
@@ -50,9 +87,13 @@ describe('HttpServer', () => {
         .fn()
         .mockResolvedValue({ projectId: '123', projectUrl: 'url' }),
       approveTeam: vi.fn().mockResolvedValue(undefined),
-      updateProject: vi.fn().mockResolvedValue({}),
-      updateProjectTeam: vi.fn().mockResolvedValue({ status: 'planning' }),
-      getStatus: vi.fn().mockReturnValue({ isActive: true }),
+      getProject: vi.fn((id: string) => (id === 'p1' ? project : undefined)),
+      updateProject: vi.fn().mockResolvedValue(project),
+      getProjectTeam: vi.fn().mockReturnValue(team),
+      updateProjectTeam: vi.fn().mockResolvedValue(team),
+      approveTeamProposal: vi.fn().mockResolvedValue(undefined),
+      respondToInbox: vi.fn().mockResolvedValue(undefined),
+      getStatus: vi.fn().mockReturnValue(status),
       getExecutionStatus: vi.fn().mockResolvedValue({
         configured: 'auto',
         available: false,
@@ -81,33 +122,44 @@ describe('HttpServer', () => {
     expect(server).toBeDefined();
   });
 
+  const api = (path: string, init?: RequestInit) =>
+    fetch(`${BASE_URL}/api/v1${path}`, {
+      ...init,
+      headers: { ...authorization, ...init?.headers },
+    });
+  const errorOf = async (response: Response) =>
+    ((await response.json()) as { error: { code: string; message: string } })
+      .error;
+
   it('should handle status request', async () => {
-    const response = await fetch(`${BASE_URL}/office/status`);
-    const body = await response.json();
+    const response = await api('/office/status');
 
     expect(response.status).toBe(200);
-    expect(body).toEqual({ isActive: true });
+    expect(await response.json()).toEqual(status);
     expect(mockCEOWorker.getStatus).toHaveBeenCalled();
   });
 
   it('should report the execution sandbox status', async () => {
-    const response = await fetch(`${BASE_URL}/office/execution`);
-    const body = await response.json();
+    const response = await api('/office/execution');
 
     expect(response.status).toBe(200);
-    expect(body).toMatchObject({ available: false, configured: 'auto' });
+    expect(await response.json()).toMatchObject({
+      available: false,
+      configured: 'auto',
+    });
   });
 
   it('should handle project submission', async () => {
-    const response = await fetch(`${BASE_URL}/projects/project`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ description: 'test', rootDirectory: '/tmp' }),
-    });
-    const body = await response.json();
+    const response = await api(
+      '/projects',
+      json('POST', { description: 'test', rootDirectory: '/tmp' })
+    );
 
-    expect(response.status).toBe(200);
-    expect(body).toEqual({ projectId: '123', projectUrl: 'url' });
+    expect(response.status).toBe(201);
+    expect(await response.json()).toEqual({
+      projectId: '123',
+      projectUrl: 'url',
+    });
     expect(mockCEOWorker.submitProject).toHaveBeenCalledWith({
       description: 'test',
       name: undefined,
@@ -115,24 +167,33 @@ describe('HttpServer', () => {
     });
   });
 
+  it('answers 404 for a project that does not exist', async () => {
+    for (const [method, path] of [
+      ['GET', '/projects/nope'],
+      ['GET', '/projects/nope/team'],
+      ['DELETE', '/projects/nope'],
+      ['POST', '/projects/nope/resume'],
+    ] as const) {
+      const response = await api(path, { method });
+      expect(response.status).toBe(404);
+      expect((await errorOf(response)).code).toBe('not_found');
+    }
+  });
+
   it('only lets a team patch change its status', async () => {
     const patch = (body: unknown) =>
-      fetch(`${BASE_URL}/projects/p1/team`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      });
+      api('/projects/p1/team', json('PATCH', body));
 
     const rejected = await patch({ projectId: 'other', status: 'planning' });
     expect(rejected.status).toBe(400);
-    expect((await rejected.json()).error).toContain('projectId');
+    expect((await errorOf(rejected)).message).toContain('projectId');
     expect((await patch({ status: 42 })).status).toBe(400);
     expect(mockCEOWorker.updateProjectTeam).not.toHaveBeenCalled();
 
-    const ok = await patch({ status: 'planning' });
+    const ok = await patch({ status: 'approved' });
     expect(ok.status).toBe(200);
     expect(mockCEOWorker.updateProjectTeam).toHaveBeenCalledWith('p1', {
-      status: 'planning',
+      status: 'approved',
     });
   });
 
@@ -140,127 +201,237 @@ describe('HttpServer', () => {
     mockCEOWorker.updateProjectTeam.mockRejectedValueOnce(
       new InvalidTransition('team', 'proposed', 'move to active:')
     );
-    const response = await fetch(`${BASE_URL}/projects/p1/team`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ status: 'active' }),
-    });
+    const response = await api(
+      '/projects/p1/team',
+      json('PATCH', { status: 'active' })
+    );
     expect(response.status).toBe(409);
-    expect((await response.json()).error).toContain('team that is proposed');
+    expect(await errorOf(response)).toMatchObject({
+      code: 'invalid_transition',
+      message: expect.stringContaining('team that is proposed'),
+    });
   });
 
   it('answers 400 for a team status that does not exist', async () => {
     mockCEOWorker.updateProjectTeam.mockRejectedValueOnce(
       new ValidationError('status', 'must be one of proposed, approved')
     );
-    const response = await fetch(`${BASE_URL}/projects/p1/team`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ status: 'staffed' }),
-    });
+    const response = await api(
+      '/projects/p1/team',
+      json('PATCH', { status: 'staffed' })
+    );
     expect(response.status).toBe(400);
   });
 
   it('answers 409 when an inbox answer is not a valid transition', async () => {
-    mockCEOWorker.respondToInbox = vi
-      .fn()
-      .mockRejectedValue(new InvalidTransition('team', 'active', 'approve'));
-    const response = await fetch(`${BASE_URL}/inbox/respond`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ messageId: 'm1', response: 'yes' }),
-    });
+    mockCEOWorker.respondToInbox.mockRejectedValue(
+      new InvalidTransition('team', 'active', 'approve')
+    );
+    const response = await api(
+      '/inbox/m1/respond',
+      json('POST', { response: 'yes' })
+    );
     expect(response.status).toBe(409);
   });
 
-  it('should handle team approval', async () => {
-    const response = await fetch(`${BASE_URL}/teams/approve`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ teamId: 'team1' }),
+  it('does not show what went wrong inside', async () => {
+    mockCEOWorker.getStatus.mockImplementation(() => {
+      throw new Error('secret detail');
     });
-    const body = await response.json();
+    const response = await api('/office/status');
+    expect(response.status).toBe(500);
+    expect(await errorOf(response)).toEqual({
+      code: 'internal_error',
+      message: 'Internal Server Error',
+    });
+  });
+
+  it('should handle team approval', async () => {
+    const response = await api('/projects/p1/team-proposal/approve', {
+      method: 'POST',
+    });
     expect(response.status).toBe(200);
-    expect(body).toEqual({ success: true });
-    expect(mockCEOWorker.approveTeam).toHaveBeenCalledWith('team1');
+    expect(await response.json()).toEqual({ success: true });
+    expect(mockCEOWorker.approveTeamProposal).toHaveBeenCalledWith('p1', {
+      budget: undefined,
+    });
+  });
+
+  it('refuses a body that is not JSON, rather than ignoring it', async () => {
+    const response = await api('/projects/p1/team-proposal/approve', {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain' },
+      body: '{"budget":{"cost":1}}',
+    });
+    expect(response.status).toBe(415);
+    expect(mockCEOWorker.approveTeamProposal).not.toHaveBeenCalled();
+  });
+
+  it('refuses a body or a query a route does not take', async () => {
+    const body = await api('/projects/p1/pause', json('POST', { now: true }));
+    expect(body.status).toBe(400);
+    expect((await api('/office/status?verbose=1')).status).toBe(400);
   });
 
   it('should handle worker queue request', async () => {
+    const queued = {
+      id: 'm1',
+      type: 'EXECUTE_TASK',
+      sender: 'ceo',
+      payload: {},
+      priority: 50,
+      createdAt: '2026-01-01T00:00:00.000Z',
+    };
     const mockWorker = {
-      getMessageQueue: vi.fn().mockReturnValue([{ id: 'm1' }]),
-      getConfig: vi.fn().mockReturnValue({ id: 'w1' }),
+      getMessageQueue: vi.fn().mockResolvedValue([queued]),
+      getConfig: vi.fn().mockReturnValue({ id: 'w1', name: 'Ada' }),
     };
     mockOffice.getActiveWorkers.mockReturnValue(new Map([['w1', mockWorker]]));
 
-    const response = await fetch(`${BASE_URL}/workers/w1/queue`);
-    const body = await response.json();
+    const response = await api('/workers/w1/queue');
     expect(response.status).toBe(200);
-    expect(body).toEqual([{ id: 'm1' }]);
+    expect(await response.json()).toEqual({ items: [queued] });
+  });
+
+  it('pages a list with a cursor', async () => {
+    const item = (id: string) => ({
+      id,
+      senderId: 'ceo',
+      senderName: 'CEO',
+      text: id,
+      createdAt: '2026-01-01T00:00:00.000Z',
+    });
+    mockCEOWorker.listInbox.mockResolvedValue(['c', 'a', 'b'].map(item));
+
+    const first = await (await api('/inbox?limit=2')).json();
+    expect(first.items.map((i: { id: string }) => i.id)).toEqual(['a', 'b']);
+    const rest = await (
+      await api(`/inbox?limit=2&cursor=${first.nextCursor}`)
+    ).json();
+    expect(rest).toEqual({ items: [item('c')] });
+    expect((await api('/inbox?limit=0')).status).toBe(400);
+    expect((await api('/inbox?cursor=%25%25')).status).toBe(400);
+  });
+
+  it('refuses a change to a resource that has changed since', async () => {
+    const read = await api('/projects/p1');
+    const etag = read.headers.get('etag')!;
+    expect(etag).toBeTruthy();
+    const unchanged = await new Promise<number>(resolve => {
+      http.get(
+        `${BASE_URL}/api/v1/projects/p1`,
+        { headers: { ...authorization, 'If-None-Match': etag } },
+        res => {
+          res.resume();
+          resolve(res.statusCode ?? 0);
+        }
+      );
+    });
+    expect(unchanged).toBe(304);
+
+    const patch = (ifMatch: string) =>
+      api('/projects/p1', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', 'If-Match': ifMatch },
+        body: JSON.stringify({ name: 'n' }),
+      });
+    const stale = await patch('"old"');
+    expect(stale.status).toBe(412);
+    expect((await errorOf(stale)).code).toBe('precondition_failed');
+    expect(mockCEOWorker.updateProject).not.toHaveBeenCalled();
+
+    const ok = await patch(etag);
+    expect(ok.status).toBe(200);
+    expect(ok.headers.get('etag')).toBeTruthy();
+  });
+
+  it('lets only one of two changes from the same version through', async () => {
+    let current = { ...project };
+    mockCEOWorker.getProject.mockImplementation(() => current);
+    mockCEOWorker.updateProject.mockImplementation(
+      async (_id: string, update: object) => {
+        await new Promise(r => setTimeout(r, 20));
+        current = { ...current, ...update };
+        return current;
+      }
+    );
+    const etag = (await api('/projects/p1')).headers.get('etag')!;
+    const answers = await Promise.all(
+      ['a', 'b'].map(name =>
+        api('/projects/p1', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json', 'If-Match': etag },
+          body: JSON.stringify({ name }),
+        })
+      )
+    );
+    expect(answers.map(a => a.status).sort()).toEqual([200, 412]);
   });
 
   it('should handle inbox request', async () => {
-    const response = await fetch(`${BASE_URL}/inbox`);
+    const response = await api('/inbox');
     expect(response.status).toBe(200);
     expect(mockCEOWorker.listInbox).toHaveBeenCalled();
   });
 
-  it('should handle inbox publish request', async () => {
-    const mockMessageBus = mockBus;
+  it('sends a message as the user', async () => {
+    const message = { to: 'ceo', subject: 'Test', markdown: 'Test message' };
+    const response = await api('/messages', json('POST', message));
 
-    const message = {
-      id: '1',
-      from: 'user',
-      to: 'ceo',
+    expect(response.status).toBe(202);
+    expect(mockBus.publish).toHaveBeenCalledWith({
+      ...message,
       intent: 'inform',
-      subject: 'Test',
-      markdown: 'Test message',
-      createdAt: new Date().toISOString(),
-    };
-
-    const response = await fetch(`${BASE_URL}/inbox/publish`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(message),
+      from: 'user',
+      id: expect.any(String),
+      createdAt: expect.any(String),
     });
-
-    expect(response.status).toBe(204);
-    expect(mockMessageBus.publish).toHaveBeenCalledWith(message);
   });
 
-  it('should handle inbox publish request failure', async () => {
-    mockBus.publish.mockRejectedValue(new Error('Bus error'));
+  it('does not let a client choose who a message is from', async () => {
+    for (const body of [
+      { to: 'ceo', subject: 's', markdown: 'm', from: 'ceo' },
+      { to: 'user', subject: 's', markdown: 'm' },
+    ]) {
+      const response = await api('/messages', json('POST', body));
+      expect(response.status).toBe(400);
+    }
+    expect(mockBus.publish).not.toHaveBeenCalled();
+  });
 
-    const response = await fetch(`${BASE_URL}/inbox/publish`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({}),
-    });
-
-    expect(response.status).toBe(400);
-    const body = await response.json();
-    expect(body.error).toBe('Bus error');
+  it('answers 422 to a message nobody can receive', async () => {
+    mockBus.publish.mockRejectedValue(
+      new UnknownAddressError('worker:nobody', 'no such worker')
+    );
+    const response = await api(
+      '/messages',
+      json('POST', { to: 'worker:nobody', subject: 's', markdown: 'm' })
+    );
+    expect(response.status).toBe(422);
   });
 
   it('lists backends without their secrets', async () => {
-    const response = await fetch(`${BASE_URL}/office/backends`);
+    const response = await api('/backends');
     const body = await response.json();
     expect(response.status).toBe(200);
-    expect(body[0]).toMatchObject({ id: 'local', has_api_key: true });
+    expect(body.items[0]).toMatchObject({ id: 'local', has_api_key: true });
     expect(JSON.stringify(body)).not.toContain('sk-secret');
   });
 
   it('audits mutations, but not reads', async () => {
-    await fetch(`${BASE_URL}/office/status`);
-    await fetch(`${BASE_URL}/teams/approve?token=secret`, {
+    await api('/office/status');
+    await api('/projects/p1/team-proposal/approve?token=secret', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ teamId: 'team1' }),
     });
     await vi.waitFor(() => expect(recordEvent).toHaveBeenCalledTimes(1));
     expect(recordEvent).toHaveBeenCalledWith({
       type: 'api.mutation',
       actor: 'api',
-      data: { method: 'POST', path: '/teams/approve', status: 200 },
+      data: {
+        method: 'POST',
+        path: '/api/v1/projects/p1/team-proposal/approve',
+        status: 400,
+      },
     });
   });
 
@@ -268,26 +439,19 @@ describe('HttpServer', () => {
     vi.spyOn(BackendService.prototype, 'listModels').mockResolvedValue([
       { id: 'gpt-4o', name: 'gpt-4o', provider: 'openai' },
     ]);
-    const models = await fetch(`${BASE_URL}/office/backends/local/models`);
+    const models = await api('/backends/local/models');
     expect(models.status).toBe(200);
-    expect(await models.json()).toEqual([
-      { id: 'gpt-4o', name: 'gpt-4o', provider: 'openai' },
-    ]);
-    const test = await fetch(`${BASE_URL}/office/backends/local/test`, {
-      method: 'POST',
+    expect(await models.json()).toEqual({
+      items: [{ id: 'gpt-4o', name: 'gpt-4o', provider: 'openai' }],
     });
+    const test = await api('/backends/local/test', { method: 'POST' });
     expect(await test.json()).toMatchObject({ ok: true, modelCount: 1 });
-    const missing = await fetch(`${BASE_URL}/office/backends/nope/models`);
-    expect(missing.status).toBe(404);
+    expect((await api('/backends/nope/models')).status).toBe(404);
     vi.restoreAllMocks();
   });
 
   it('records backend changes without their values', async () => {
-    await fetch(`${BASE_URL}/office/backends/local`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ api_key: 'sk-new' }),
-    });
+    await api('/backends/local', json('PATCH', { api_key: 'sk-new' }));
     await vi.waitFor(() =>
       expect(recordEvent).toHaveBeenCalledWith({
         type: 'config.updated',
@@ -298,11 +462,22 @@ describe('HttpServer', () => {
     expect(JSON.stringify(recordEvent.mock.calls)).not.toContain('sk-new');
   });
 
+  it('adds a backend, and refuses unknown fields', async () => {
+    const add = (body: unknown) => api('/backends', json('POST', body));
+    expect((await add({ id: 'x', type: 'ollama', nope: 1 })).status).toBe(400);
+    expect((await add({ id: 'x', type: 'ollama' })).status).toBe(201);
+    expect((await add({ id: 'x', type: 'ollama' })).status).toBe(409);
+    expect(backends.get('x')).toEqual({ type: 'ollama', timeout: 30000 });
+  });
+
   it('should handle 404', async () => {
-    const response = await fetch(`${BASE_URL}/non-existent`);
-    const body = await response.json();
-    expect(response.status).toBe(404);
-    expect(body).toEqual({ error: 'Not Found' });
+    for (const path of ['/non-existent', '/projects', '/teams/approve']) {
+      const response = await fetch(`${BASE_URL}${path}`);
+      expect(response.status).toBe(404);
+      expect(await response.json()).toEqual({
+        error: { code: 'not_found', message: 'Not Found' },
+      });
+    }
   });
 
   describe('network lockdown', () => {
@@ -330,7 +505,7 @@ describe('HttpServer', () => {
     const port = () => (httpServer.address() as AddressInfo).port;
 
     it('answers 421 for an unexpected Host header', async () => {
-      expect(await rawGet('/office/status', 'evil.example')).toBe(421);
+      expect(await rawGet('/api/v1/office/status', 'evil.example')).toBe(421);
       expect(await rawGet('/health', `evil.example:${port()}`)).toBe(421);
     });
 
@@ -382,18 +557,18 @@ describe('HttpServer', () => {
         { id: 'other' },
         { name: 5 },
       ]) {
-        const response = await fetch(`${BASE_URL}/projects/p1`, {
+        const response = await fetch(`${BASE_URL}/api/v1/projects/p1`, {
           method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { ...authorization, 'Content-Type': 'application/json' },
           body: JSON.stringify(body),
         });
         expect(response.status).toBe(400);
       }
       expect(mockCEOWorker.updateProject).not.toHaveBeenCalled();
 
-      const ok = await fetch(`${BASE_URL}/projects/p1`, {
+      const ok = await fetch(`${BASE_URL}/api/v1/projects/p1`, {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { ...authorization, 'Content-Type': 'application/json' },
         body: JSON.stringify({ name: 'n', rootDirectory: '/tmp/x' }),
       });
       expect(ok.status).toBe(200);
@@ -432,9 +607,9 @@ describe('HttpServer', () => {
     });
 
     it('rejects request bodies over 256kb', async () => {
-      const response = await fetch(`${BASE_URL}/projects/project`, {
+      const response = await fetch(`${BASE_URL}/api/v1/projects`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { ...authorization, 'Content-Type': 'application/json' },
         body: JSON.stringify({
           description: 'x'.repeat(300 * 1024),
           rootDirectory: '/tmp',
@@ -446,9 +621,9 @@ describe('HttpServer', () => {
 
     it('rejects a rootDirectory outside the workspace roots', async () => {
       for (const rootDirectory of ['/etc', '/tmp/../etc', 'relative/dir', 5]) {
-        const response = await fetch(`${BASE_URL}/projects/project`, {
+        const response = await fetch(`${BASE_URL}/api/v1/projects`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { ...authorization, 'Content-Type': 'application/json' },
           body: JSON.stringify({ description: 'test', rootDirectory }),
         });
         expect(response.status).toBe(400);

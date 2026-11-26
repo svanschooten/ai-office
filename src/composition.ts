@@ -26,6 +26,9 @@ import { notifyUserOnce } from './runtime/user-notices';
 import { CEOWorker } from './agents/ceo/agent';
 import type { ExecutionService } from './runtime/execution/service';
 import { HttpServer } from './api/http-server';
+import { Authenticator } from './api/auth/authenticator';
+import { TokenService } from './api/auth/tokens';
+import { credentialsFile } from './core/credentials';
 import { EventBus, emitSafely } from './runtime/event-bus';
 import type { DaemonInterface } from './api/types';
 
@@ -76,6 +79,7 @@ export function createOffice(
       },
     });
   const events = new EventBus(database.events);
+  const auth = new Authenticator(new TokenService(database.apiTokens));
   const templates = config.positions;
   const messageBus =
     options.messageBus ??
@@ -306,6 +310,8 @@ export function createOffice(
     async start() {
       await ceo.start();
       started = true;
+      // The CLI's token is there before anything can call
+      await auth.tokens.bootstrap(credentialsFile(paths.home));
       watchFiles();
       app.api.listen();
     },
@@ -317,6 +323,7 @@ export function createOffice(
 
   app.api = new HttpServer(
     {
+      auth,
       daemon: options.daemon ?? { stop: () => app.stop() },
       office,
       ceo,
@@ -326,6 +333,8 @@ export function createOffice(
       templates,
       tasks: ceo.board,
       messages: database.messages,
+      messageBus,
+      eventLog: database.events,
       usage: budgets,
       events,
       shutdownSeconds: () => global.shutdown.timeout_seconds,
@@ -336,6 +345,7 @@ export function createOffice(
       allowedHosts: server.allowedHosts,
       workspaceRoots: server.workspaceRoots,
       deniedRoots: [paths.home],
+      socketPath: server.socketPath,
     }
   );
 

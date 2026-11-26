@@ -1,37 +1,17 @@
-import { InvalidTransition } from '../core/lifecycle';
-import {
-  ValidationError,
-  LimitExceededError,
-  ConflictError,
-  UnprocessableError,
-  NotFoundError,
-} from '../core/errors';
 import express, { Express, NextFunction, Request, Response } from 'express';
 import * as http from 'http';
-import { CEOWorker } from '../agents/ceo/agent';
-import { Office } from '../agents/office';
 import { Logger } from '../core/logger';
-import { OfficeResource } from './resources/OfficeResource';
-import { CeoResource } from './resources/CeoResource';
-import { ProjectResource } from './resources/ProjectResource';
-import { InboxResource } from './resources/InboxResource';
-import { TeamResource } from './resources/TeamResource';
-import { WorkerResource } from './resources/WorkerResource';
-import { UsageResource } from './resources/UsageResource';
-import { PositionResource } from './resources/PositionResource';
-import { TaskResource } from './resources/TaskResource';
-import { ReportResource } from './resources/ReportResource';
-import type { MessageRepository } from '../store/repositories/messages';
-import { TeamProposalResource } from './resources/TeamProposalResource';
-import type { TaskBoard } from '../core/tasks';
-import type { TemplateRegistry } from '../config/template-registry';
-import type { BudgetService } from '../runtime/budget-service';
-import type { DaemonInterface } from './types';
-import { hostGuard, hostHeaderName, isLoopbackAddress } from './guards';
-import type { BackendsStore } from '../config/backends';
-import { BackendService } from '../runtime/backends/backend-service';
 import { EventSink, NO_EVENTS } from '../core/events';
-import type { Scheduler } from '../runtime/scheduler';
+import { BackendService } from '../runtime/backends/backend-service';
+import { ApiError, errorBody, toApiError } from './errors';
+import { hostGuard, hostHeaderName, isLoopbackAddress } from './guards';
+import { buildOpenApi } from './openapi';
+import { mountRoutes, Route } from './route';
+import { apiRoutes, ApiDeps } from './routes';
+import { listenOnSocket } from './unix-socket';
+
+/** Where every route lives. */
+export const API_PREFIX = '/api/v1';
 
 export interface HttpServerOptions {
   port?: number | undefined;
@@ -43,30 +23,19 @@ export interface HttpServerOptions {
   workspaceRoots?: readonly string[] | undefined;
   /** Folders a project may never be in, such as the office home. */
   deniedRoots?: readonly string[] | undefined;
+  /** A Unix socket to also listen on; whoever may open it is let in. */
+  socketPath?: string | undefined;
 }
 
-/** The services the API is built on. */
-export interface HttpServerDeps {
-  daemon: DaemonInterface;
-  office: Office;
-  ceo: CEOWorker;
-  backends: BackendsStore;
+/** The services the server is built on. */
+export interface HttpServerDeps extends Omit<
+  ApiDeps,
+  'workspace' | 'events' | 'backendService'
+> {
   /** Defaults to a service over `backends`. */
   backendService?: BackendService | undefined;
   /** Records api.mutation and config.updated; defaults to nowhere. */
   events?: EventSink | undefined;
-  /** Resumes agents once a backend is fixed. */
-  scheduler?: Pick<Scheduler, 'resumeBackend'> | undefined;
-  /** Behind `/api/v1/positions`; without it there is none. */
-  templates?: TemplateRegistry | undefined;
-  /** How long stopping may wind down running turns, in seconds. */
-  shutdownSeconds?: (() => number) | undefined;
-  /** Behind `/api/v1/projects/:id/tasks`; without it there is none. */
-  tasks?: Pick<TaskBoard, 'list'> | undefined;
-  /** Behind `/api/v1/projects/:id/messages`; without it there is none. */
-  messages?: Pick<MessageRepository, 'templated'> | undefined;
-  /** Behind `/api/v1/usage`; without it there is none. */
-  usage?: Pick<BudgetService, 'report'> | undefined;
 }
 
 /**
@@ -76,6 +45,7 @@ export interface HttpServerDeps {
 export class HttpServer {
   private app: Express;
   private server: http.Server | null = null;
+  private socketServer: http.Server | null = null;
   private port: number;
   private host: string;
   private options: HttpServerOptions;
@@ -97,6 +67,8 @@ export class HttpServer {
    * Set up Express middleware.
    */
   private setupMiddleware(): void {
+    // Responses carry the version of their resource, where it has one
+    this.app.set('etag', false);
     // The bound address is always an accepted name, so binding to a LAN IP works
     const bound = hostHeaderName(this.host);
     this.app.use(
@@ -106,7 +78,6 @@ export class HttpServer {
       ])
     );
     this.app.use(this.auditMutations());
-    this.app.use(express.json({ limit: '256kb' }));
     this.app.get('/health', (_req: Request, res: Response) => {
       res.json({ status: 'ok' });
     });
@@ -143,100 +114,47 @@ export class HttpServer {
   }
 
   /**
-   * Set up API routes by mounting resource components.
+   * Mount the declared routes under the API prefix.
    */
   private setupRoutes(): void {
-    const { daemon, office, ceo, backends, events } = this.deps;
-    const officeResource = new OfficeResource(
-      daemon,
-      ceo,
-      backends,
-      this.deps.backendService ?? new BackendService(backends),
-      events ?? NO_EVENTS,
-      this.deps.scheduler,
-      this.deps.shutdownSeconds
+    const { deps } = this;
+    // Described on first request: the description never changes
+    let description: unknown;
+    const routes: Route[] = apiRoutes(
+      {
+        ...deps,
+        backendService:
+          deps.backendService ?? new BackendService(deps.backends),
+        events: deps.events ?? NO_EVENTS,
+        workspace: {
+          roots: this.options.workspaceRoots,
+          denied: this.options.deniedRoots ?? [],
+        },
+      },
+      () => (description ??= buildOpenApi(routes))
     );
-    const ceoResource = new CeoResource(ceo);
-    const projectResource = new ProjectResource(ceo, {
-      roots: this.options.workspaceRoots,
-      denied: this.options.deniedRoots ?? [],
-    });
-    const inboxResource = new InboxResource(ceo, office.getMessageBus());
-    const teamResource = new TeamResource(ceo);
-    const workerResource = new WorkerResource(office, ceo);
-
-    // Mount resources
-    this.app.use('/office', officeResource.getRouter());
-    this.app.use('/ceo', ceoResource.getRouter());
-    this.app.use('/projects', projectResource.getRouter());
-    this.app.use('/inbox', inboxResource.getRouter());
-    this.app.use('/teams', teamResource.getRouter());
-    this.app.use('/workers', workerResource.getRouter());
-    if (this.deps.templates !== undefined) {
-      const positions = new PositionResource(this.deps.templates, office);
-      this.app.use('/api/v1/positions', positions.getRouter());
-    }
-    const proposals = new TeamProposalResource(ceo);
-    this.app.use('/api/v1/projects', proposals.getRouter());
-    if (this.deps.tasks !== undefined) {
-      const tasks = new TaskResource(this.deps.tasks, office);
-      this.app.use('/api/v1/projects', tasks.getRouter());
-    }
-    if (this.deps.messages !== undefined) {
-      const reports = new ReportResource(this.deps.messages, office);
-      this.app.use('/api/v1/projects', reports.getRouter());
-    }
-    if (this.deps.usage !== undefined) {
-      const usageResource = new UsageResource(this.deps.usage);
-      this.app.use('/api/v1/usage', usageResource.getRouter());
-    }
+    this.app.use(API_PREFIX, mountRoutes(routes, deps.auth));
   }
 
   /**
    * Set up global error handling and 404 middleware.
    */
   private setupErrorHandling(): void {
-    // 404 handler
-    this.app.use((_req: Request, res: Response, next: NextFunction) => {
-      // If no route matched, send 404
-      if (!res.headersSent) {
-        res.status(404).json({ error: 'Not Found' });
-      } else {
-        next();
-      }
+    this.app.use((_req: Request, _res: Response, next: NextFunction) => {
+      next(new ApiError('not_found', 'Not Found'));
     });
 
-    // Global error handler
     this.app.use(
-      (err: any, req: Request, res: Response, _next: NextFunction) => {
+      (error: unknown, req: Request, res: Response, next: NextFunction) => {
+        const answer = toApiError(error);
         Logger.error('API Server: Request error', {
           method: req.method,
           pathname: req.path,
-          error: err instanceof Error ? err.message : String(err),
+          status: answer.status,
+          error: error instanceof Error ? error.message : String(error),
         });
-
-        if (!res.headersSent) {
-          // body-parser errors (too large, malformed) carry a 4xx status
-          const status =
-            err instanceof NotFoundError
-              ? 404
-              : err instanceof InvalidTransition ||
-                  err instanceof ConflictError ||
-                  err instanceof LimitExceededError
-                ? 409
-                : err instanceof UnprocessableError
-                  ? 422
-                  : err instanceof ValidationError
-                    ? 400
-                    : typeof err?.status === 'number' &&
-                        err.status >= 400 &&
-                        err.status < 500
-                      ? err.status
-                      : 500;
-          res.status(status).json({
-            error: err instanceof Error ? err.message : 'Internal Server Error',
-          });
-        }
+        if (res.headersSent) next(error);
+        else res.status(answer.status).json(errorBody(answer));
       }
     );
   }
@@ -254,30 +172,42 @@ export class HttpServer {
   public listen(): void {
     if (!isLoopbackAddress(this.host)) {
       Logger.warn(
-        `API Server: binding to ${this.host}. The API has NO authentication yet: anyone who can reach this address can control the office and run code.`
+        `API Server: binding to ${this.host}. The API speaks plain HTTP: tokens and project content travel unencrypted.`
       );
     }
     this.server = this.app.listen(this.port, this.host, () => {
       Logger.info(`API Server: Listening on ${this.host}:${this.port}`);
     });
+    if (this.options.socketPath !== undefined) {
+      this.socketServer = listenOnSocket(
+        http.createServer(this.app),
+        this.options.socketPath,
+        socket => this.deps.auth.trust(socket)
+      );
+    }
   }
 
   /**
    * Stop the server.
    */
   public async close(graceMs = 5000): Promise<void> {
-    const server = this.server;
-    if (!server) return;
+    const servers = [this.server, this.socketServer].filter(s => s !== null);
+    if (servers.length === 0) return;
     this.server = null;
-    await new Promise<void>(resolve => {
-      // Requests under way get a moment; open streams are then cut
-      const cut = setTimeout(() => server.closeAllConnections(), graceMs);
-      server.close(() => {
-        clearTimeout(cut);
-        resolve();
-      });
-      server.closeIdleConnections();
-    });
+    this.socketServer = null;
+    await Promise.all(servers.map(server => closeServer(server, graceMs)));
     Logger.info('API Server: Stopped');
   }
+}
+
+function closeServer(server: http.Server, graceMs: number): Promise<void> {
+  return new Promise<void>(resolve => {
+    // Requests under way get a moment; open streams are then cut
+    const cut = setTimeout(() => server.closeAllConnections(), graceMs);
+    server.close(() => {
+      clearTimeout(cut);
+      resolve();
+    });
+    server.closeIdleConnections();
+  });
 }
