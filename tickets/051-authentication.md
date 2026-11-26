@@ -21,14 +21,14 @@ One token-based scheme that all clients use, with two small browser adapters. Wi
 
 ## Tasks
 
-- [ ] Personal access tokens: 32 random bytes, prefixed (`aio_…`), shown once. Only a SHA-256 hash is stored (`api_tokens`: id, name, hash, scopes, created, last_used, expires, revoked).
-- [ ] Bootstrap: on first start, write an admin token to `~/.ai-office/credentials` (`0600`). The CLI reads it automatically on the same machine.
-- [ ] `Authorization: Bearer <token>` for every native client.
-- [ ] Browser session: `POST /api/v1/auth/session` with a token returns an `HttpOnly; Secure; SameSite=Strict` cookie. Cookie requests must also carry an `X-Requested-With` header (CSRF protection on top of SameSite).
-- [ ] Stream tickets: `POST /api/v1/auth/stream-ticket` returns a single-use ticket valid for 30 seconds, used as `?ticket=` on SSE and WebSocket connections.
-- [ ] CLI: `ai-office token create --name <n> --scopes <list> [--expires 30d]`, `token list`, `token revoke`.
-- [ ] Compare tokens in constant time. Rate-limit failed authentication attempts.
-- [ ] Optional Unix socket for the CLI with `0600` permissions, where the socket's permissions act as authentication.
+- [x] Personal access tokens: 32 random bytes, prefixed (`aio_…`), shown once. Only a SHA-256 hash is stored (`api_tokens`: id, name, hash, scopes, created, last_used, expires, revoked).
+- [x] Bootstrap: on first start, write an admin token to `~/.ai-office/credentials` (`0600`). The CLI reads it automatically on the same machine.
+- [x] `Authorization: Bearer <token>` for every native client.
+- [x] Browser session: `POST /api/v1/auth/session` with a token returns an `HttpOnly; Secure; SameSite=Strict` cookie. Cookie requests must also carry an `X-Requested-With` header (CSRF protection on top of SameSite).
+- [x] Stream tickets: `POST /api/v1/auth/stream-ticket` returns a single-use ticket valid for 30 seconds, used as `?ticket=` on SSE and WebSocket connections.
+- [x] CLI: `ai-office token create --name <n> --scopes <list> [--expires 30d]`, `token list`, `token revoke`.
+- [x] Compare tokens in constant time. Rate-limit failed authentication attempts.
+- [x] Optional Unix socket for the CLI with `0600` permissions, where the socket's permissions act as authentication.
 
 ## Acceptance criteria
 
