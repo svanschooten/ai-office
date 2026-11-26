@@ -103,6 +103,27 @@ The lead project manager puts the work on the board (`task_create`, `task_assign
 - `ai-office respond <id> <text>`: Respond to a question or request in your inbox.
 - `ai-office dismiss <id>`: Dismisses an inbox message.
 
+## API
+
+The daemon serves a REST API under `/api/v1`; the CLI uses nothing else. [`openapi.json`](openapi.json) (OpenAPI 3.1, also served at `GET /api/v1/openapi.json`) describes every route, so clients can be generated from it.
+
+| Resource | Routes |
+|---|---|
+| Office | `/health`, `/office/status`, `/office/execution`, `/office/ceo/queue`, `/office/stop` |
+| Projects | `/projects`, `…/:id`, `…/:id/{pause,resume,archive,re-evaluate,approve-plan,budget,team,tasks,messages}`, `…/:id/team-proposal`, `/staff-requests/:id/{approve,reject}` |
+| Workers | `/workers`, `…/:id`, `…/:id/{queue,reload,pause,resume,terminate}` |
+| Messages | `/messages` (list with filters; `POST` sends as you), `/messages/board`, `/messages/:id` |
+| Inbox | `/inbox`, `…/:id`, `…/:id/{respond,dismiss}` |
+| Positions, backends | `/positions`, `/backends`, `…/:id/{models,test,resume}` |
+| Usage, events | `/usage`, `/events` |
+
+- Request bodies are JSON and every field is checked: unknown fields are refused.
+- Lists take `?cursor=&limit=` (default 50, at most 200) and answer `{ "items": [...], "nextCursor": "…" }`.
+- Errors are `{ "error": { "code", "message", "details"? } }`.
+- Projects, teams, proposals, backends and positions are answered with an `ETag`; send it as `If-Match` with a change to have it refused (412) if the resource changed meanwhile.
+
+After changing a route, run `npm run generate:openapi` (CI fails otherwise).
+
 ## Configuration
 
 `config.yaml` and `backends.yaml` are reloaded as you save them: limits, budgets and backends apply at once. The server address, `workspace_roots`, folders, the embedding model and `execution` need a restart (the inbox says so). An invalid file is not applied.
@@ -119,7 +140,7 @@ This file controls the general behavior of the office:
 - `features`: Toggle requirements like `require_team_approval` or `require_plan_approval`. With `auto_terminate_idle_workers`, a worker idle for `idle_timeout_minutes` is terminated (not while its project waits for you or for a team slot).
 - `execution`: The sandbox for `execute_code` and `execute_command` (`runner: auto | docker | podman | bwrap | disabled`, `network: none | egress`, image and resource limits). Without Docker or Podman these tools are disabled; `ai-office doctor` shows the status.
 - `server`: `host` (default `127.0.0.1`: loopback only; any other address logs a warning because the API has no authentication yet) and `allowed_hosts` (extra Host header names; the bound address is always accepted, others get HTTP 421). When the daemon binds something other than `127.0.0.1`, point the CLI at it with `AI_OFFICE_HOST` (and `AI_OFFICE_PORT`).
-- `workspace_roots`: Folders a project's `rootDirectory` must be inside. Default: your home folder, never `~/.ai-office`. If set, it must list at least one folder. `PATCH /projects/:id` only accepts `name`, `description` and `rootDirectory`, and checks `rootDirectory` the same way.
+- `workspace_roots`: Folders a project's `rootDirectory` must be inside. Default: your home folder, never `~/.ai-office`. If set, it must list at least one folder. `PATCH /api/v1/projects/:id` only accepts `name`, `description` and `rootDirectory`, and checks `rootDirectory` the same way.
 - `turns`: How workers take their messages. An agent runs one turn at a time: its current task plus a batch of mail (`mail_batch`, `mail_tokens`), highest priority first, with waiting messages gaining `aging_per_minute`, and each conversation thread kept in order. A turn holds its messages with a lease (`lease_seconds`), so after a crash they are delivered again. A message whose turn fails is retried with backoff (`backoff_base_ms`, `backoff_max_ms`) and after `max_attempts` is marked dead, with a notice in your inbox. A worker that asks another worker a question (`ask_worker`) ends its turn and waits; the reply, or after `reply_timeout_seconds` a timeout notice, wakes it with the task it asked for.
 - `budgets`: Every model call is metered (tokens, duration and, with `pricing` on a backend, estimated cost). A project's budget comes from `ai-office approve --budget-tokens/--budget-cost`, `ai-office project budget`, or `budgets.project`; a worker's from its position's `limits.token_budget_per_project`. At `warn_at` you get a notice; when a budget is used up the project is paused with one in your inbox: raise it and run `ai-office project resume`. `budgets.daily` stops all turns until the next day (UTC). `budgets.turn` ends a single turn's agent loop after `max_steps` or `max_tokens`.
 - `model_calls`: One policy for failed model calls. Rate limits (following `Retry-After`) and server or network errors are retried up to `max_retries` times with exponential backoff; an invalid structured answer is asked for again at most twice; a refused request fails the message at once, and a too long prompt does after one more try with a shorter history. An authentication, quota or model-not-found error pauses the agents using that backend, keeps their messages and puts one notice in your inbox: fix the backend, then run `ai-office backend resume <id>` (updating the backend or restarting also resumes).
