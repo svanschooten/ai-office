@@ -109,4 +109,34 @@ describe('Office Concurrency', () => {
     // close() waited for the engine to start, then stopped and removed it
     expect(engine).toBeUndefined();
   });
+
+  it('indexes only projects that can still be worked on when it starts', async () => {
+    const database = office.getDatabase();
+    const now = new Date().toISOString();
+    for (const [id, status] of [
+      ['done', 'completed'],
+      ['gone', 'archived'],
+      ['busy', 'executing'],
+      ['held', 'paused'],
+    ] as const) {
+      await database.projects.save({
+        id,
+        description: id,
+        rootDirectory: projectRoot,
+        status,
+        createdAt: now,
+        updatedAt: now,
+      });
+    }
+    const restarted = createTestOffice({ database });
+    await restarted.initialize();
+    const engines = (restarted as any).projectEngines as Map<string, unknown>;
+    await vi.waitFor(() => expect(engines.size).toBe(2));
+
+    expect(Array.from(engines.keys()).sort()).toEqual(['busy', 'held']);
+    // A finished project gets its index back when it is taken up again
+    restarted.startProjectEngine('done');
+    await vi.waitFor(() => expect(engines.has('done')).toBe(true));
+    (restarted as any).projectEngines.clear();
+  });
 });

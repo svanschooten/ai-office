@@ -33,6 +33,8 @@ export interface SyncEngineOptions {
   /** The embedding model, when not the embedder's default. */
   model?: string | undefined;
   debounceMs?: number | undefined;
+  /** The most files indexed. */
+  maxFiles?: number | undefined;
 }
 
 /**
@@ -59,6 +61,9 @@ export class SyncEngine {
   private watcher: chokidar.FSWatcher | null = null;
   private debounceTimer: NodeJS.Timeout | null = null;
   private pendingFiles: Set<string> = new Set();
+  /** The files in the index, up to `maxFiles`. */
+  private readonly known = new Set<string>();
+  private warnedFull = false;
   /** Serializes index mutations, so a file is never indexed twice at once. */
   private work: Promise<void> = Promise.resolve();
   private stopped = false;
@@ -150,6 +155,7 @@ export class SyncEngine {
     Logger.info('SyncEngine: Performing cold boot integrity check...');
     const files = this.scan();
     const currentFiles = new Set(files);
+    for (const file of files) this.known.add(file);
 
     // Check for new or changed files
     for (const file of files) {
@@ -186,7 +192,7 @@ export class SyncEngine {
           a.name.localeCompare(b.name)
       );
       for (const entry of entries) {
-        if (found.length >= MAX_FILES) return;
+        if (found.length >= this.maxFiles) return;
         const full = path.join(dir, entry.name);
         if (isIgnored(entry.name)) continue;
         // Symbolic links are neither files nor folders here
@@ -195,11 +201,7 @@ export class SyncEngine {
       }
     };
     walk(this.projectRoot, 0);
-    if (found.length >= MAX_FILES) {
-      Logger.warn(
-        `SyncEngine: only the first ${MAX_FILES} markdown files of ${this.projectRoot} are indexed`
-      );
-    }
+    if (found.length >= this.maxFiles) this.warnFull();
     return found;
   }
 
@@ -251,12 +253,33 @@ export class SyncEngine {
       .digest('hex');
   }
 
+  private get maxFiles(): number {
+    return this.options.maxFiles ?? MAX_FILES;
+  }
+
+  private warnFull(): void {
+    if (this.warnedFull) return;
+    this.warnedFull = true;
+    Logger.warn(
+      `SyncEngine: only the first ${this.maxFiles} markdown files of ${this.projectRoot} are indexed`
+    );
+  }
+
   private onFileChange(filePath: string) {
+    // New files count against the same cap as the first scan
+    if (!this.known.has(filePath)) {
+      if (this.known.size >= this.maxFiles) {
+        this.warnFull();
+        return;
+      }
+      this.known.add(filePath);
+    }
     this.pendingFiles.add(filePath);
     this.triggerDebounce();
   }
 
   private onFileDelete(filePath: string): Promise<void> {
+    this.known.delete(filePath);
     return this.enqueue(() => this.deleteFromIndex(filePath));
   }
 

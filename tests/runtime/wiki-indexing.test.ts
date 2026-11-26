@@ -112,6 +112,35 @@ describe('project wiki', () => {
     );
   });
 
+  it('keeps to the file cap for files added while it runs', async () => {
+    await engine.stop();
+    write('one.md', '# One\nalpha');
+    engine = new SyncEngine(root, database.docs, { embed }, { maxFiles: 2 });
+    await engine.start();
+
+    write('two.md', '# Two\nbravo');
+    await found('bravo', 'two.md');
+    write('three.md', '# Three\ncharlie');
+    // A change to a file in the index still counts
+    write('one.md', '# One\ndelta');
+    await found('delta', 'one.md');
+    expect((await database.docs.listPaths(root)).sort()).toEqual(
+      [path.join(root, 'one.md'), path.join(root, 'two.md')].sort()
+    );
+
+    // Room again once one is gone
+    fs.rmSync(path.join(root, 'two.md'));
+    await vi.waitFor(
+      async () =>
+        expect(await database.docs.listPaths(root)).toEqual([
+          path.join(root, 'one.md'),
+        ]),
+      { timeout: 5000 }
+    );
+    write('four.md', '# Four\necho');
+    await found('echo', 'four.md');
+  }, 20_000);
+
   it('returns the section that matches, deep in a long document', async () => {
     const filler = Array.from(
       { length: 30 },

@@ -97,17 +97,10 @@ export class Office {
     for (const teamId of this.pendingTeams.keys()) {
       this.savedTeams.add(teamId);
     }
-    // Index each project's documents again, in the background
+    // Index the documents of projects that can still be worked on, in the
+    // background; one that ended gets its index back when it is taken up
     for (const project of records) {
-      if (project.status === 'archived') continue;
-      if (!project.rootDirectory || !fs.existsSync(project.rootDirectory)) {
-        continue;
-      }
-      this.initializeProjectEngine(project).catch((error: unknown) => {
-        Logger.error(`Could not index project ${project.id}`, {
-          error: error instanceof Error ? error.message : String(error),
-        });
-      });
+      if (isIndexed(project.status)) this.startProjectEngine(project.id);
     }
     Logger.info('Office initialized from database', {
       projects: records.length,
@@ -219,6 +212,22 @@ export class Office {
     if (project.rootDirectory) {
       await this.initializeProjectEngine(project);
     }
+  }
+
+  /**
+   * Index a project's documents and keep them current, in the background.
+   * Nothing happens when that already runs.
+   */
+  public startProjectEngine(id: ProjectId): void {
+    const project = this.projects.get(id);
+    if (!project?.rootDirectory || !fs.existsSync(project.rootDirectory)) {
+      return;
+    }
+    this.initializeProjectEngine(project).catch((error: unknown) => {
+      Logger.error(`Could not index project ${project.id}`, {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    });
   }
 
   private async initializeProjectEngine(project: Project): Promise<void> {
@@ -467,4 +476,12 @@ export class Office {
     this.savedTeams.delete(teamId);
     await this.database.teams.delete(teamId);
   }
+}
+
+/** Whether a project's documents are indexed: it can still be worked on. */
+function isIndexed(status: ProjectStatus): boolean {
+  return (
+    status === 'paused' ||
+    (ACTIVE_PROJECT_STATES as readonly string[]).includes(status)
+  );
 }
