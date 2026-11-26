@@ -46,6 +46,24 @@ export class TeamResource {
       res.json({ success: true });
     });
 
+    /**
+     * @openapi
+     * /teams/staff/{id}/{decision}:
+     *   post:
+     *     summary: Approve or reject staff proposed for a running team
+     *     parameters:
+     *       - { in: path, name: decision, schema: { enum: [approve, reject] } }
+     */
+    router.post('/staff/:id/approve', async (req: Request, res: Response) => {
+      await this.hiring.approveStaff(req.params.id as string);
+      res.json({ success: true });
+    });
+
+    router.post('/staff/:id/reject', async (req: Request, res: Response) => {
+      await this.hiring.rejectStaff(req.params.id as string);
+      res.json({ success: true });
+    });
+
     return router;
   }
 }

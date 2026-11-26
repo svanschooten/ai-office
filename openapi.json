@@ -14,7 +14,7 @@
   "paths": {
     "/workers": {
       "get": {
-        "summary": "List all active workers"
+        "summary": "List all active workers with their status"
       }
     },
     "/workers/{id}": {
@@ -27,6 +27,42 @@
         "summary": "Get worker message queue"
       }
     },
+    "/workers/{id}/{command}": {
+      "post": {
+        "summary": "Pause, resume or terminate a worker, by id or name",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "command",
+            "schema": {
+              "enum": ["pause", "resume", "terminate"]
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/usage": {
+      "get": {
+        "summary": "Token usage and estimated cost",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "project",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "since",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        ]
+      }
+    },
     "/teams/approve": {
       "post": {
         "summary": "Approve a team proposal"
@@ -35,6 +71,20 @@
     "/teams/reject": {
       "post": {
         "summary": "Reject a team proposal"
+      }
+    },
+    "/teams/staff/{id}/{decision}": {
+      "post": {
+        "summary": "Approve or reject staff proposed for a running team",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "decision",
+            "schema": {
+              "enum": ["approve", "reject"]
+            }
+          }
+        ]
       }
     },
     "/projects": {
@@ -67,6 +117,11 @@
     "/projects/{id}/pause": {
       "post": {
         "summary": "Pause project"
+      }
+    },
+    "/projects/{id}/budget": {
+      "put": {
+        "summary": "Change what a project may spend"
       }
     },
     "/projects/{id}/resume": {
@@ -128,6 +183,21 @@
       },
       "patch": {
         "summary": "Update backend configuration"
+      }
+    },
+    "/office/backends/{id}/models": {
+      "get": {
+        "summary": "List the models a backend offers"
+      }
+    },
+    "/office/backends/{id}/resume": {
+      "post": {
+        "summary": "Resume the agents paused because a backend could not be used"
+      }
+    },
+    "/office/backends/{id}/test": {
+      "post": {
+        "summary": "Check that a backend answers"
       }
     },
     "/inbox": {

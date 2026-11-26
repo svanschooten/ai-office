@@ -7,10 +7,10 @@ import { budgetOf, budgetOptions } from '../budget';
 export function registerTeamCommands(program: Command, client: DaemonClient) {
   const approve = program
     .command('approve')
-    .description('Approve a team proposal or a project plan')
+    .description('Approve a team proposal, proposed staff or a project plan')
     .argument(
       '[id]',
-      'Team ID or Project ID (optional if in project directory)'
+      'Team, staff request or project ID (optional if in project directory)'
     )
     .action(async (id, options) => {
       try {
@@ -21,6 +21,12 @@ export function registerTeamCommands(program: Command, client: DaemonClient) {
             chalk.red('Error: ID required or must be in a project directory')
           );
           process.exit(1);
+        }
+
+        if (effectiveId.startsWith('staff-')) {
+          await client.answerStaffRequest(effectiveId, 'approve');
+          console.log(chalk.green(`Staff request ${effectiveId} approved.`));
+          return;
         }
 
         // 1. If it starts with team-, it's definitely a team
@@ -79,8 +85,8 @@ export function registerTeamCommands(program: Command, client: DaemonClient) {
 
   program
     .command('reject')
-    .description('Reject a proposed team')
-    .argument('[id]', 'Team ID or Project ID')
+    .description('Reject a proposed team or proposed staff')
+    .argument('[id]', 'Team, staff request or project ID')
     .action(async id => {
       try {
         const effectiveId = id || (await getProjectIdFromCwd());
@@ -89,6 +95,12 @@ export function registerTeamCommands(program: Command, client: DaemonClient) {
             chalk.red('Error: ID required or must be in a project directory')
           );
           process.exit(1);
+        }
+
+        if (effectiveId.startsWith('staff-')) {
+          await client.answerStaffRequest(effectiveId, 'reject');
+          console.log(chalk.green(`Staff request ${effectiveId} rejected.`));
+          return;
         }
 
         let teamId = effectiveId;
