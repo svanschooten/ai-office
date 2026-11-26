@@ -122,10 +122,14 @@ export const WorkerResource = z
     id: z.string(),
     name: z.string(),
     position: z.string(),
-    projectId: z.string().optional(),
-    team: z.string().optional(),
-    workstream: z.string().optional(),
-    lead: z.boolean().optional(),
+    // Where it is in the office: its project, team and workstream
+    projectId: z.string().optional().describe('The project it works on'),
+    team: z.string().optional().describe('Its team in that project'),
+    workstream: z
+      .string()
+      .optional()
+      .describe('The part of the work it takes on in its team'),
+    lead: z.boolean().optional().describe('Whether it leads its team'),
     backend: z.string(),
     model: z.string(),
     status: z.string().optional(),

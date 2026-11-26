@@ -45,15 +45,29 @@ curl -N -H "Authorization: Bearer $AI_OFFICE_TOKEN" http://127.0.0.1:5300/api/v1
 
 ## Resuming
 
-Remember the `seq` of the last event you handled. After a disconnect, connect again with `since=<seq>` (an SSE client that reconnects by itself sends `Last-Event-ID`, which wins over `since`). Nothing is lost or sent twice. A ticket works once: a browser fetches a new one for each connection and passes `since`.
+Remember the `seq` of the last event you handled. After a disconnect, connect again with `since=<seq>` (an SSE client that reconnects by itself sends `Last-Event-ID`, which wins over `since`). Nothing is lost or sent twice.
 
-To start from scratch, `GET /api/v1/office/snapshot` returns the projects, the workers (what they work on, their state and queue depth) and a `seq`; draw that, then follow the stream with `since=<seq>`. The snapshot may already include a change that the stream repeats, so apply events as updates.
+A ticket works once, so a browser's `EventSource` can't reconnect by itself: it retries the same URL, its used ticket gets a 401 and it gives up (`readyState` becomes `CLOSED`). Handle `error` yourself: when the source is closed, fetch a new ticket and open a new `EventSource` with `since=<seq>` of the last event you handled.
+
+```js
+let last = snapshot.seq;
+async function connect() {
+  const { ticket } = await post('/api/v1/auth/stream-ticket');
+  const source = new EventSource(`/api/v1/events?ticket=${ticket}&since=${last}`);
+  source.onmessage = e => { const event = JSON.parse(e.data); last = event.seq; apply(event); };
+  source.onerror = () => { if (source.readyState === EventSource.CLOSED) setTimeout(connect, 3000); };
+}
+```
+
+A `since` or `Last-Event-ID` after the last event in the log is answered with `409 conflict`: the client followed another log (another office, or this one before a restore). Start again from the snapshot.
+
+To start from scratch, `GET /api/v1/office/snapshot` returns the projects, the workers and a `seq`. A worker's location in the office is its `projectId`, `team` and `workstream` (and `lead` for a team's lead); its state is `status` and `waitReason`, and `queueDepth` counts the messages waiting for it. Draw that, then follow the stream with `since=<seq>`. The snapshot may already include a change that the stream repeats, so apply events as updates.
 
 The server ends a stream when its token is revoked or expires (reconnecting then fails with 401), when the office stops, and when the client falls too far behind. A token can hold 20 streams.
 
 ## What a token sees
 
-A token limited to projects receives only their events. `api.mutation`, `config.updated` and `position.updated` go to tokens with `admin` and no project limit.
+A token limited to projects receives only their events; `project=` with another project gives an empty stream, as the lists of the REST API do. `api.mutation`, `config.updated` and `position.updated` go to tokens with `admin` and no project limit.
 
 ## Catalogue
 

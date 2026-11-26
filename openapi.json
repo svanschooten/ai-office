@@ -6099,15 +6099,19 @@
             "type": "string"
           },
           "projectId": {
+            "description": "The project it works on",
             "type": "string"
           },
           "team": {
+            "description": "Its team in that project",
             "type": "string"
           },
           "workstream": {
+            "description": "The part of the work it takes on in its team",
             "type": "string"
           },
           "lead": {
+            "description": "Whether it leads its team",
             "type": "boolean"
           },
           "backend": {
@@ -6607,15 +6611,19 @@
             "type": "string"
           },
           "projectId": {
+            "description": "The project it works on",
             "type": "string"
           },
           "team": {
+            "description": "Its team in that project",
             "type": "string"
           },
           "workstream": {
+            "description": "The part of the work it takes on in its team",
             "type": "string"
           },
           "lead": {
+            "description": "Whether it leads its team",
             "type": "boolean"
           },
           "backend": {

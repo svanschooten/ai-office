@@ -74,6 +74,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  vi.restoreAllMocks();
   for (const controller of open.splice(0)) controller.abort();
   await server?.close(0);
   await access.database.close();
@@ -289,6 +290,56 @@ describe('server-sent events', () => {
     }
   });
 
+  it('counts streams opened at the same time', async () => {
+    await serve({ maxPerToken: 2 });
+    const { secret } = await token();
+    // A slow log: each stream is still opening as the next one asks
+    const head = access.database.events.head.bind(access.database.events);
+    vi.spyOn(access.database.events, 'head').mockImplementation(async () => {
+      await new Promise(resolve => setTimeout(resolve, 50));
+      return head();
+    });
+    const statuses = await Promise.all(
+      Array.from({ length: 6 }, async () => {
+        const stream = await follow('', bearer(secret));
+        return stream.response.status;
+      })
+    );
+    expect(statuses.filter(s => s === 200)).toHaveLength(2);
+    expect(statuses.filter(s => s === 429)).toHaveLength(4);
+  });
+
+  it('gives a place back when a stream ends', async () => {
+    await serve({ maxPerToken: 1 });
+    const { secret } = await token();
+    const first = await follow('', bearer(secret));
+    expect(first.response.status).toBe(200);
+    first.stop();
+    await soon(async () =>
+      expect((await follow('', bearer(secret))).response.status).toBe(200)
+    );
+  });
+
+  it('refuses to resume after an event the log does not have', async () => {
+    await serve();
+    await bus.emit(paused('p1'));
+    const { secret } = await token();
+    expect((await follow('?since=1', bearer(secret))).response.status).toBe(
+      200
+    );
+    const ahead = await follow('?since=5', bearer(secret));
+    expect(ahead.response.status).toBe(409);
+    expect(await ahead.response.json()).toMatchObject({
+      error: { code: 'conflict' },
+    });
+    const header = { ...bearer(secret), 'Last-Event-ID': '2' };
+    expect((await follow('', header)).response.status).toBe(409);
+    const page = await fetch(`http://${base}/events?since=5`, {
+      headers: { ...bearer(secret), accept: 'application/json' },
+    });
+    expect(page.status).toBe(409);
+  });
+
   it('does not hold up a stopping office', async () => {
     await serve();
     const stream = await follow('', bearer((await token()).secret));
@@ -324,6 +375,21 @@ describe('slow clients', () => {
     filter: {},
     tokenId: 't',
     allowed: async () => true,
+  });
+
+  it('gives its place back when the log can not be read', async () => {
+    const log = {
+      list: async () => [],
+      head: vi.fn().mockRejectedValueOnce(new Error('database down')),
+    };
+    const streams = new EventStreams(log, bus, { maxPerToken: 1 });
+    await expect(streams.open(sink({}), request(0))).rejects.toThrow(
+      'database down'
+    );
+    log.head.mockResolvedValue(0);
+    await streams.open(sink({}), request(0));
+    expect(streams.size).toBe(1);
+    streams.close();
   });
 
   it('is disconnected once too much waits to be sent', async () => {
@@ -416,6 +482,27 @@ describe('WebSocket', () => {
     );
     expect(await connect(`?ticket=${ticket}`).outcome).toBe(101);
     expect(await connect(`?ticket=${ticket}`).outcome).toBe(401);
+  });
+
+  it('survives a stream that can not start', async () => {
+    await serve();
+    const { secret } = await token();
+    vi.spyOn(access.database.events, 'head')
+      .mockResolvedValueOnce(0)
+      .mockRejectedValueOnce(new Error('database down'));
+    const client = connect('', bearer(secret));
+    expect(await client.outcome).toBe(101);
+    expect(await client.closed).toBe(1011);
+    vi.restoreAllMocks();
+    const again = connect('', bearer(secret));
+    expect(await again.outcome).toBe(101);
+    again.socket.close();
+  });
+
+  it('refuses to resume ahead of the log', async () => {
+    await serve();
+    const { secret } = await token();
+    expect(await connect('?since=3', bearer(secret)).outcome).toBe(409);
   });
 
   it('takes no commands', async () => {

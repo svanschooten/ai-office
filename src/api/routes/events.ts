@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { WebSocketServer } from 'ws';
 import type { Principal } from '../../core/auth';
 import { EVENT_TYPES } from '../../core/events';
+import { Logger } from '../../core/logger';
 import { cookie, SESSION_COOKIE } from '../auth/authenticator';
 import { ApiError } from '../errors';
 import { PageQuery, pageOf, seqCursor, toPage } from '../pagination';
@@ -73,6 +74,20 @@ function resumeAfter({
   return parsed.data;
 }
 
+/**
+ * Refuse to resume after an event the log doesn't have: the client followed
+ * another log (another office, or this one before a restore) and would
+ * silently miss everything up to there.
+ */
+function checkResume(after: number | undefined, head: number): void {
+  if (after === undefined || after <= head) return;
+  throw new ApiError(
+    'conflict',
+    `There is no event ${after}: the log ends at ${head}. Start again from GET /office/snapshot.`,
+    [{ path: 'since', message: `at most ${head}` }]
+  );
+}
+
 /** The stream of a caller who may read, for as long as it still may. */
 async function streamFor(
   deps: ApiDeps,
@@ -80,9 +95,11 @@ async function streamFor(
 ) {
   const streams = available(deps.streams);
   const { principal, query } = context;
-  streams.admit(principal.tokenId);
+  const filter = filterFor(query, principal);
   const requested = resumeAfter(context);
-  const after = requested ?? (await streams.head());
+  const head = await streams.head();
+  checkResume(requested, head);
+  const after = requested ?? head;
   // A stream opened with a cookie ends with its session, too
   const session =
     principal.via === 'session'
@@ -90,9 +107,11 @@ async function streamFor(
       : undefined;
   return {
     streams,
+    // Last, with nothing awaited until the stream holds it
+    admission: streams.admit(principal.tokenId),
     request: {
       after,
-      filter: filterFor(query, principal),
+      filter,
       tokenId: principal.tokenId,
       allowed: async () =>
         principal.via === 'socket' ||
@@ -131,12 +150,18 @@ export function eventRoutes(deps: ApiDeps): Route[] {
       query: EventQuery,
       response: pageOf(EventResource),
       sse: async (context, res) => {
-        const { streams, request } = await streamFor(deps, context);
-        await streams.open(sseSink(res, request.after), request);
+        const { streams, request, admission } = await streamFor(deps, context);
+        try {
+          await streams.open(sseSink(res, request.after), request, admission);
+        } catch (error) {
+          admission.release();
+          throw error;
+        }
       },
       handler: async ({ query, principal }) => {
         const log = available(deps.eventLog);
         const { types, ...filter } = filterFor(query, principal);
+        checkResume(query.since, await log.head());
         const rows =
           types?.length === 0
             ? []
@@ -162,10 +187,20 @@ export function eventRoutes(deps: ApiDeps): Route[] {
       response: EventResource,
       socket: async (context, upgrade) => {
         checkOrigin(context.request.headers, deps.corsOrigins ?? []);
-        const { streams, request } = await streamFor(deps, context);
+        const { streams, request, admission } = await streamFor(deps, context);
         const { req, socket, head } = upgrade.accept();
+        // A handshake that fails never calls back
+        socket.once('close', () => admission.release());
         sockets.handleUpgrade(req, socket, head, client => {
-          void streams.open(socketSink(client), request);
+          streams
+            .open(socketSink(client), request, admission)
+            .catch((error: unknown) => {
+              // Nothing else would hear of it, and the process must go on
+              Logger.error('API Server: a WebSocket stream failed to open', {
+                error: error instanceof Error ? error.message : String(error),
+              });
+              client.close(1011, 'The stream could not start');
+            });
         });
       },
       handler: () => {

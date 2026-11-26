@@ -61,6 +61,7 @@ const BATCH = 100;
 
 interface Stream {
   sink: Sink;
+  admission: Admission;
   request: StreamRequest;
   cursor: number;
   /** Up to here is history, sent at the client's pace. */
@@ -70,12 +71,20 @@ interface Stream {
   again: boolean;
 }
 
+/** A place held for one stream of a token, until it is released. */
+export interface Admission {
+  /** Give the place up; only the first call counts. */
+  release(): void;
+}
+
 export interface ChangeSource {
   subscribe(listener: (event: OfficeEvent) => void): () => void;
 }
 
 export class EventStreams {
   private readonly streams = new Set<Stream>();
+  /** Places held per token: open streams and those still opening. */
+  private readonly held = new Map<string, number>();
   private readonly options: StreamOptions;
   private timers: NodeJS.Timeout[] = [];
   private unsubscribe: (() => void) | undefined;
@@ -94,18 +103,30 @@ export class EventStreams {
     return this.streams.size;
   }
 
-  /** Refuse a token that holds too many streams already. */
-  admit(tokenId: string): void {
-    let held = 0;
-    for (const { request } of this.streams) {
-      if (request.tokenId === tokenId) held++;
-    }
+  /**
+   * Hold a place for a stream of the token, or refuse one that holds too
+   * many already. Taken at once, so that streams opened together can't all
+   * get in before any of them is counted.
+   */
+  admit(tokenId: string): Admission {
+    const held = this.held.get(tokenId) ?? 0;
     if (held >= this.options.maxPerToken) {
       throw new ApiError(
         'rate_limited',
         `This token already has ${held} streams open`
       );
     }
+    this.held.set(tokenId, held + 1);
+    let released = false;
+    return {
+      release: () => {
+        if (released) return;
+        released = true;
+        const left = (this.held.get(tokenId) ?? 1) - 1;
+        if (left > 0) this.held.set(tokenId, left);
+        else this.held.delete(tokenId);
+      },
+    };
   }
 
   /** Where a stream without `after` starts. */
@@ -113,9 +134,15 @@ export class EventStreams {
     return this.log.head();
   }
 
-  async open(sink: Sink, request: StreamRequest): Promise<void> {
+  /** Start a stream in the place `admission` holds; without one, take one. */
+  async open(
+    sink: Sink,
+    request: StreamRequest,
+    admission: Admission = this.admit(request.tokenId)
+  ): Promise<void> {
     const stream: Stream = {
       sink,
+      admission,
       request,
       cursor: 0,
       replayTo: 0,
@@ -125,7 +152,13 @@ export class EventStreams {
     };
     // Heard even while the head is being read
     sink.onClose(() => this.forget(stream));
-    const head = await this.log.head();
+    let head: number;
+    try {
+      head = await this.log.head();
+    } catch (error) {
+      admission.release();
+      throw error;
+    }
     if (stream.closed) return;
     stream.cursor = request.after ?? head;
     stream.replayTo = head;
@@ -163,6 +196,7 @@ export class EventStreams {
 
   private forget(stream: Stream): void {
     stream.closed = true;
+    stream.admission.release();
     this.streams.delete(stream);
     if (this.streams.size > 0) return;
     for (const timer of this.timers) clearInterval(timer);
