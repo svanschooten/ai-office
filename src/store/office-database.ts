@@ -14,6 +14,7 @@ import { DocRepository } from './repositories/docs';
 import { EventRepository } from './repositories/events';
 import { UsageRepository } from './repositories/usage';
 import { StaffRequestRepository } from './repositories/staff-requests';
+import { TemplateVersionRepository } from './repositories/template-versions';
 import {
   hasLegacyData,
   importLegacyData,
@@ -43,6 +44,7 @@ export class OfficeDatabase {
   readonly events: EventRepository;
   readonly usage: UsageRepository;
   readonly staffRequests: StaffRequestRepository;
+  readonly templateVersions: TemplateVersionRepository;
   private migrated: Promise<void> | null = null;
 
   /**
@@ -64,6 +66,7 @@ export class OfficeDatabase {
     this.events = new EventRepository(this.db);
     this.usage = new UsageRepository(this.db);
     this.staffRequests = new StaffRequestRepository(this.db);
+    this.templateVersions = new TemplateVersionRepository(this.db);
   }
 
   /**

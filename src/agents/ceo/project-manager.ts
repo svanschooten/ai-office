@@ -219,7 +219,12 @@ ${content}
       throw new AIOfficeError('Mastra agent not initialized');
     }
 
-    const positionsInfo = this.getAvailablePositionsInfo();
+    // With the project's own templates
+    const root =
+      projectId === undefined
+        ? undefined
+        : this.office.getProject(projectId)?.rootDirectory;
+    const positionsInfo = this.getAvailablePositionsInfo(root);
     const systemInstruction = `Available positions you can use for the team:\n${positionsInfo}\n\nPlease ensure the "position_id" in "team_composition" matches one of the available position IDs.`;
 
     try {
@@ -248,7 +253,7 @@ ${content}
           // The analysis is saved before the project can be paused
           enforceBudget: false,
           validate: answer =>
-            this.validateTeamComposition(answer.object as ProjectAnalysis)
+            this.validateTeamComposition(answer.object as ProjectAnalysis, root)
               .feedback,
         }
       );
@@ -256,7 +261,7 @@ ${content}
       return {
         ...analysis,
         team_composition: withProjectManagers(analysis, id =>
-          this.positions.get(id)
+          this.positions.get(id, root)
         ),
       };
     } catch (error) {
@@ -267,11 +272,14 @@ ${content}
     }
   }
 
-  private validateTeamComposition(analysis: ProjectAnalysis): {
+  private validateTeamComposition(
+    analysis: ProjectAnalysis,
+    root: string | undefined
+  ): {
     valid: boolean;
     feedback?: string;
   } {
-    const availablePositions = this.positions.list();
+    const availablePositions = this.positions.list(root);
     const availableIds = availablePositions.map(p => p.id);
     const errors: string[] = [];
 
@@ -302,9 +310,11 @@ ${content}
     return { valid: true };
   }
 
-  private getAvailablePositionsInfo(): string {
+  private getAvailablePositionsInfo(root: string | undefined): string {
     // Project managers are added by the office, not picked by the model
-    const positions = this.positions.list().filter(p => roleOf(p) === 'worker');
+    const positions = this.positions
+      .list(root)
+      .filter(p => roleOf(p) === 'worker');
     return positions
       .map(p => {
         const tools =

@@ -45,8 +45,9 @@ export class Oversight implements ProjectOversight {
     input: StaffRequestInput
   ): Promise<string> {
     const { project, record } = await this.managerOf(manager);
-    if (this.deps.positions.get(input.positionId) === undefined) {
-      const available = this.deps.positions.list().map(p => p.id);
+    const root = project.rootDirectory;
+    if (this.deps.positions.get(input.positionId, root) === undefined) {
+      const available = this.deps.positions.list(root).map(p => p.id);
       throw new AIOfficeError(
         `Unknown position "${input.positionId}". Available: ${available.join(', ')}`
       );

@@ -118,6 +118,13 @@ describe('CEOWorker', () => {
       get: vi.fn((id: string) => positionFor(id)),
       require: vi.fn((id: string) => positionFor(id)),
       list: vi.fn(() => [positionFor('coder')]),
+      find: vi.fn((id: string) => ({
+        config: (positions.require as any)(id),
+        version: 'v1',
+        level: 'builtin' as const,
+        file: '',
+        warnings: [],
+      })),
     };
     agent = newCEO();
   });

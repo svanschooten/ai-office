@@ -1,5 +1,6 @@
 import { newId } from '../../core/ids';
 import { InvalidTransition, WorkerEvent } from '../../core/lifecycle';
+import { ValidationError } from '../../core/errors';
 import { z } from 'zod';
 import { WorkerSchema, PositionSchema } from '../../config/schemas';
 import { WorkerStore } from '../../store/worker-store';
@@ -84,6 +85,12 @@ export interface WorkerDeps {
   mayRetire?: ((config: WorkerConfig) => boolean) | undefined;
   /** What a project manager asks the office to do. */
   oversight?: ProjectOversight | undefined;
+  /** Keeps the template versions workers are pinned to. */
+  templates?:
+    | { save(version: string, config: PositionConfig): Promise<void> }
+    | undefined;
+  /** Configured variable values per position. */
+  variableDefaults?: Record<string, Record<string, string>> | undefined;
   /** How turns lease, batch and retry messages. */
   turns?: Partial<TurnOptions> | undefined;
   /** How the prompt context is kept small. */
@@ -144,6 +151,11 @@ export class WorkerInstance extends BaseAgent {
   private onTerminated: WorkerDeps['onTerminated'];
   private mayRetire: WorkerDeps['mayRetire'];
   private oversight: WorkerDeps['oversight'];
+  private templates: WorkerDeps['templates'];
+  private variableDefaults: WorkerDeps['variableDefaults'];
+  /** A template version to work from at the next turn. */
+  private nextTemplate: { config: PositionConfig; version: string } | null =
+    null;
 
   /**
    * Create a new worker instance
@@ -163,6 +175,8 @@ export class WorkerInstance extends BaseAgent {
     this.onTerminated = deps.onTerminated;
     this.mayRetire = deps.mayRetire;
     this.oversight = deps.oversight;
+    this.templates = deps.templates;
+    this.variableDefaults = deps.variableDefaults;
     this.turnOptions = deps.turns;
     this.contextSettings = deps.context ?? {};
     this.position = position;
@@ -213,6 +227,57 @@ export class WorkerInstance extends BaseAgent {
       );
     }
 
+    await this.buildAgent(toolIds);
+
+    /**
+     * Save initial state and config to DB
+     */
+    await this.db.updateState(
+      this.config.id,
+      {
+        currentProject: this.config.current_project,
+        awaitingInput: false,
+      },
+      this.config
+    );
+
+    // A new worker is ready now; one that was mid-task when the daemon
+    // stopped is not working any more. One that still waits for replies
+    // keeps waiting (the waits are stored).
+    const stored = await this.db.status();
+    if (stored === 'hired') await this.setState('ready');
+    else if (stored === 'working') await this.setState('finish');
+    else if (stored === 'waiting' && (await this.db.waits()).length === 0) {
+      await this.setState('finish');
+      await this.db.updateState(this.config.id, { waitReason: null });
+    }
+
+    // A restart tries its backend again
+    await this.resumeFromBackendPause();
+
+    this.context = this.createContext();
+
+    // Put back what a previous run was working on, then start taking turns
+    await this.startTurns(
+      new TurnRunner({
+        database: this.db.database,
+        events: this.events,
+        options: this.turnOptions,
+      })
+    );
+
+    // Messages sent while this worker was offline
+    await this.messageBus.deliverPending?.(`worker:${this.config.id}`);
+
+    Logger.info(`Worker initialized`, {
+      name: this.config.name,
+      id: this.config.id,
+      position: this.config.position,
+    });
+  }
+
+  /** The model agent, with the position's prompt and only its tools. */
+  private async buildAgent(toolIds: readonly ToolId[]): Promise<void> {
     /**
      * Resolve Mastra agent
      */
@@ -340,6 +405,7 @@ export class WorkerInstance extends BaseAgent {
     }
 
     const baseInstructions = renderTemplate(this.position.system_prompt, {
+      ...promptVariablesOf(this.position, this.variableDefaults),
       ...this.config.variables,
       name: this.config.name,
       id: this.config.id,
@@ -368,34 +434,10 @@ CRITICAL COMMUNICATION GUIDELINES:
       },
       tools: wrappedTools,
     });
+  }
 
-    /**
-     * Save initial state and config to DB
-     */
-    await this.db.updateState(
-      this.config.id,
-      {
-        currentProject: this.config.current_project,
-        awaitingInput: false,
-      },
-      this.config
-    );
-
-    // A new worker is ready now; one that was mid-task when the daemon
-    // stopped is not working any more. One that still waits for replies
-    // keeps waiting (the waits are stored).
-    const stored = await this.db.status();
-    if (stored === 'hired') await this.setState('ready');
-    else if (stored === 'working') await this.setState('finish');
-    else if (stored === 'waiting' && (await this.db.waits()).length === 0) {
-      await this.setState('finish');
-      await this.db.updateState(this.config.id, { waitReason: null });
-    }
-
-    // A restart tries its backend again
-    await this.resumeFromBackendPause();
-
-    this.context = new ConversationContext(this.db.conversations, {
+  private createContext(): ConversationContext {
+    return new ConversationContext(this.db.conversations, {
       maxMessages: this.position.limits?.max_context_messages ?? 50,
       maxSummaryChars:
         this.contextSettings.maxSummaryChars ?? DEFAULT_MAX_SUMMARY_CHARS,
@@ -403,24 +445,44 @@ CRITICAL COMMUNICATION GUIDELINES:
       cacheHistory: this.backendType === 'anthropic',
       summarize: (previous, entries) => this.summarize(previous, entries),
     });
+  }
 
-    // Put back what a previous run was working on, then start taking turns
-    await this.startTurns(
-      new TurnRunner({
-        database: this.db.database,
-        events: this.events,
-        options: this.turnOptions,
-      })
-    );
+  /**
+   * Work from another version of the template from the next turn on. Its
+   * role and the worker's backend and model stay as they are.
+   */
+  async reload(position: PositionConfig, version: string): Promise<void> {
+    if (this.terminated) return;
+    validatePositionTools(position.tools, roleOf(position));
+    if (roleOf(position) !== roleOf(this.position)) {
+      throw new ValidationError(
+        'role',
+        `the template's role changed to ${roleOf(position)}; hire a new worker instead`
+      );
+    }
+    await this.templates?.save(version, position);
+    this.config = { ...this.config, template_version: version };
+    await this.db.updateState(this.config.id, {}, this.config);
+    this.nextTemplate = { config: position, version };
+  }
 
-    // Messages sent while this worker was offline
-    await this.messageBus.deliverPending?.(`worker:${this.config.id}`);
-
-    Logger.info(`Worker initialized`, {
-      name: this.config.name,
-      id: this.config.id,
-      position: this.config.position,
-    });
+  private async applyNextTemplate(): Promise<void> {
+    const next = this.nextTemplate;
+    if (next === null) return;
+    const previous = this.position;
+    this.position = next.config;
+    try {
+      await this.buildAgent(
+        validatePositionTools(next.config.tools, roleOf(next.config))
+      );
+    } catch (error) {
+      this.position = previous;
+      throw error;
+    }
+    await this.context?.idle();
+    this.context = this.createContext();
+    // A newer one may have arrived meanwhile
+    if (this.nextTemplate === next) this.nextTemplate = null;
   }
 
   isRunning(): boolean {
@@ -448,6 +510,7 @@ CRITICAL COMMUNICATION GUIDELINES:
    * A failure is thrown, so the turn runner retries the messages.
    */
   async runTurn(turn: Turn): Promise<TurnResult> {
+    await this.applyNextTemplate();
     if (!this.mastraAgent) {
       throw new Error(`Worker ${this.config.name} is not initialized`);
     }
@@ -689,6 +752,11 @@ CRITICAL COMMUNICATION GUIDELINES:
     await this.setState('resume');
     await this.rest();
     this.wake();
+  }
+
+  override refreshModel(): void {
+    super.refreshModel();
+    this.summarizer = null;
   }
 
   /** Paused while its backend can't be used. */
@@ -1375,6 +1443,17 @@ function controlOf(
   return subject === 'pause' || subject === 'resume' || subject === 'terminate'
     ? subject
     : undefined;
+}
+
+/** The template's variables with their defaults, then configured values. */
+function promptVariablesOf(
+  position: PositionConfig,
+  configured: Record<string, Record<string, string>> | undefined
+): Record<string, string> {
+  const defaults = Object.fromEntries(
+    (position.variables ?? []).map(v => [v.name, v.default ?? ''])
+  );
+  return { ...defaults, ...configured?.[position.id] };
 }
 
 /** Who in the team a worker turns to. */
