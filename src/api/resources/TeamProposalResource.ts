@@ -26,8 +26,9 @@ export class TeamProposalResource {
     router.patch('/:id/team-proposal', async (req: Request, res: Response) => {
       const body = ProposalPatchSchema.safeParse(req.body);
       if (!body.success) {
+        const field = body.error.issues[0]?.path.join('.') ?? '';
         throw new ValidationError(
-          body.error.issues[0]?.path.join('.') || 'body',
+          field === '' ? 'body' : field,
           body.error.issues.map(i => i.message).join('; ')
         );
       }

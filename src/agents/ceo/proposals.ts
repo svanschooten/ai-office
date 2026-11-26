@@ -48,8 +48,8 @@ export function slotsOf(
         template_id: member.position_id,
         template_version: template?.version ?? '',
         variables: {},
-        backend: template?.config.default_backend || context.defaults.backend,
-        model: template?.config.default_model || context.defaults.model,
+        backend: or(template?.config.default_backend, context.defaults.backend),
+        model: or(template?.config.default_model, context.defaults.model),
         reason: member.reason,
       });
     }
@@ -171,8 +171,8 @@ export function applyOperations(
   > => ({
     template_id: template.config.id,
     template_version: template.version,
-    backend: template.config.default_backend || context.defaults.backend,
-    model: template.config.default_model || context.defaults.model,
+    backend: or(template.config.default_backend, context.defaults.backend),
+    model: or(template.config.default_model, context.defaults.model),
     variables: {},
   });
   const add = (template: Template, reason: string): TeamSlot => {
@@ -321,4 +321,9 @@ function setVariables(
     );
   }
   slot.variables = { ...slot.variables, ...values };
+}
+
+/** A template's setting, or the default when it names none. */
+function or(value: string | undefined, fallback: string): string {
+  return value === undefined || value === '' ? fallback : value;
 }

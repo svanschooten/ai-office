@@ -163,7 +163,13 @@ function slotChoice(
   previous: [string, string][] = []
 ): [string, string][] {
   const [slot, template, ...rest] = value.split('=');
-  if (!slot || !template || rest.length > 0) {
+  if (
+    slot === undefined ||
+    slot === '' ||
+    template === undefined ||
+    template === '' ||
+    rest.length > 0
+  ) {
     throw new InvalidArgumentError('expected <slot>=<template>');
   }
   return [...previous, [slot, template]];
@@ -192,7 +198,7 @@ export function registerApproveTeam(approve: Command, client: DaemonClient) {
           /^team-/,
           ''
         );
-        if (!projectId) {
+        if (projectId === undefined || projectId === '') {
           throw new Error(
             'Project ID required or must be in a project directory'
           );
