@@ -63,6 +63,12 @@ export class TokenService {
     return this.repository.revoke(id, new Date(this.now()).toISOString());
   }
 
+  /** Whether anyone but this machine's CLI has a token that works. */
+  async hasClientToken(): Promise<boolean> {
+    const tokens = await this.repository.list();
+    return tokens.some(t => !t.bootstrap && this.isLive(t));
+  }
+
   /** Whether a stored token may be used now. */
   private isLive(token: ApiToken): boolean {
     return (

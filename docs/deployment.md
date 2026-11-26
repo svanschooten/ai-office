@@ -1,0 +1,105 @@
+# Running the office on another machine
+
+The daemon runs workers and holds your project files and API keys. By default only the machine it runs on can reach it. This guide opens it to your other machines.
+
+Two things are required before it listens on anything but loopback, and it refuses to start without them:
+
+1. **Encryption**: `server.tls`, or `server.trusted_proxy` for a proxy that terminates TLS.
+2. **A token** for your client, besides the one the daemon writes for its own machine.
+
+Do not expose the daemon to the public internet. Use a private network such as Tailscale or WireGuard.
+
+## Create a token first
+
+With the daemon still on `127.0.0.1`:
+
+```bash
+ai-office token create --name laptop --scopes read,interact,approve --expires 90d
+```
+
+The token is shown once. Add `admin` only for a client that manages backends, templates and tokens, and `--projects <ids>` to limit it to some projects. See [Scopes](../README.md#scopes).
+
+## A home server over Tailscale or WireGuard (recommended)
+
+On the server, in `~/.ai-office/config/config.yaml`:
+
+```yaml
+server:
+  # The server's address on the private network, not 0.0.0.0
+  host: 100.64.0.10
+  tls: self-signed
+  # Names and addresses clients use besides `host`
+  allowed_hosts: [office, office.example.ts.net]
+```
+
+Restart the daemon (`ai-office stop`, `ai-office start`). `start` prints the certificate's fingerprint; later `ai-office tls fingerprint` prints it again.
+
+On your laptop:
+
+```bash
+ai-office context add home --url https://office:5300 --fingerprint AB:CD:… --token aio_…
+ai-office status
+```
+
+`--token` puts the token in your shell history and process list; setting `AI_OFFICE_TOKEN` for that one command avoids the latter. The context is saved in `~/.ai-office/contexts.yaml`, readable only by you. `ai-office context use local` goes back to the daemon of the machine you are on.
+
+With the fingerprint pinned, the CLI accepts exactly that certificate and sends nothing, your token included, to a server presenting another one. The self-signed certificate is made once, kept in `~/.ai-office/tls/` and lasts ten years. Delete both files and restart to replace it; clients then need the new fingerprint.
+
+To use your own certificate (for example from `tailscale cert`):
+
+```yaml
+server:
+  host: 100.64.0.10
+  tls:
+    cert: ~/certs/office.crt
+    key: ~/certs/office.key
+  allowed_hosts: [office.example.ts.net]
+```
+
+A certificate a public authority signed needs no `--fingerprint`. Restart the daemon after renewing it.
+
+### What differs from a local daemon
+
+- `ai-office project create` sends the folder you are in; it must exist on the server, inside its `workspace_roots`.
+- `ai-office events` and `ai-office position validate` work on the files of the machine you run them on.
+- `ai-office stop` stops the daemon the context names (it needs the `admin` scope).
+
+## Behind a Caddy reverse proxy
+
+Caddy obtains the certificate and terminates TLS; the daemon speaks plain HTTP to it. With both on one machine:
+
+```yaml
+# config.yaml
+server:
+  host: 127.0.0.1
+  trusted_proxy: true # the proxy runs on this machine
+  allowed_hosts: [office.example.com]
+```
+
+```
+# Caddyfile
+office.example.com {
+	reverse_proxy 127.0.0.1:5300
+}
+```
+
+Clients use `--url https://office.example.com` and no fingerprint. Caddy passes the event stream and WebSocket through as they are; with nginx, turn buffering off for `/api/v1/events` and pass the `Upgrade` headers for `/api/v1/ws`.
+
+With the proxy on another machine, bind an address it can reach and name it:
+
+```yaml
+server:
+  host: 10.0.0.5
+  trusted_proxy: 10.0.0.2 # or a range such as 10.0.0.0/24
+  allowed_hosts: [office.example.com]
+```
+
+On this machine, set `AI_OFFICE_HOST=10.0.0.5` and `AI_OFFICE_TOKEN` for the CLI. The daemon then answers plain HTTP only to that proxy and to itself, and believes `X-Forwarded-*` headers only from the proxy. The connection between the two is not encrypted: keep it on a network you trust.
+
+## What protects the API
+
+- Every request needs a token (see [Authentication](../README.md#authentication)); failed attempts are rate limited per address.
+- `server.rate_limit_per_minute` (default 600) limits each token; `server.request_timeout_seconds` (default 30) is how long a client may take to send a request, and bodies are at most 256 KB.
+- Only `Host` names in `allowed_hosts`, the bound address and loopback names are answered. A port in `Host` must be the daemon's own, except on requests from the `trusted_proxy`, which may serve on any port (`https://office.example.com:8443`).
+- Browser pages may call the API only from the origins in `server.cors_origins` (default: none).
+- Security headers are sent with every response, with HSTS over TLS.

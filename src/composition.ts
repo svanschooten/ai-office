@@ -29,6 +29,10 @@ import { HttpServer } from './api/http-server';
 import { Authenticator } from './api/auth/authenticator';
 import { TokenService } from './api/auth/tokens';
 import { credentialsFile } from './core/credentials';
+import { removeEndpoint, writeEndpoint } from './core/endpoint';
+import { hostHeaderName } from './api/guards';
+import { assertSafeBinding } from './api/remote';
+import { loadTls } from './api/tls';
 import { EventBus, emitSafely } from './runtime/event-bus';
 import type { DaemonInterface } from './api/types';
 
@@ -80,6 +84,27 @@ export function createOffice(
     });
   const events = new EventBus(database.events);
   const auth = new Authenticator(new TokenService(database.apiTokens));
+  /** Start listening, and tell the CLI of this machine where. */
+  const serve = async () => {
+    const tls =
+      server.tls === undefined
+        ? undefined
+        : await loadTls(server.tls, paths.home, [
+            ...(isWildcard(server.host) ? [] : [server.host]),
+            ...server.allowedHosts,
+          ]);
+    const port = await app.api.listen(tls);
+    if (tls !== undefined) {
+      Logger.info(
+        `API Server: certificate fingerprint (SHA-256) ${tls.fingerprint}: clients pin it with --fingerprint`
+      );
+    }
+    writeEndpoint(paths.home, {
+      url: localUrl(server.host, port, tls !== undefined),
+      fingerprint: tls?.fingerprint,
+      pid: process.pid,
+    });
+  };
   const templates = config.positions;
   const messageBus =
     options.messageBus ??
@@ -298,6 +323,7 @@ export function createOffice(
       await ceo.stop();
     }
     scheduler.close();
+    removeEndpoint(paths.home, process.pid);
     await app.api.close();
     await office.close();
     await embeddings.close?.();
@@ -308,12 +334,15 @@ export function createOffice(
     ceo,
     api: undefined as unknown as HttpServer,
     async start() {
+      // Refused before anything runs
+      await database.initializeSchema();
+      await assertSafeBinding(server, () => auth.tokens.hasClientToken());
       await ceo.start();
       started = true;
       // The CLI's token is there before anything can call
       await auth.tokens.bootstrap(credentialsFile(paths.home));
       watchFiles();
-      app.api.listen();
+      await serve();
     },
     stop() {
       stopping ??= shutDown();
@@ -346,10 +375,26 @@ export function createOffice(
       workspaceRoots: server.workspaceRoots,
       deniedRoots: [paths.home],
       socketPath: server.socketPath,
+      trustedProxy: server.trustedProxy,
+      corsOrigins: server.corsOrigins,
+      rateLimitPerMinute: server.rateLimitPerMinute,
+      requestTimeoutMs: server.requestTimeoutMs,
     }
   );
 
   return app;
+}
+
+const isWildcard = (host: string) => hostHeaderName(host) === undefined;
+
+/** The address this machine reaches a server bound to `host` at. */
+function localUrl(host: string, port: number, secure: boolean): string {
+  const local = !isWildcard(host)
+    ? hostHeaderName(host)
+    : host === '0.0.0.0'
+      ? '127.0.0.1'
+      : '[::1]';
+  return `${secure ? 'https' : 'http'}://${local}:${port}`;
 }
 
 function budgetSettings(global: OfficeConfig['global']): BudgetSettings {

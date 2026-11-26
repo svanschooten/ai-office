@@ -3,39 +3,39 @@ import type { Task } from '../core/tasks';
 import type { ProposalOperation, TeamProposal } from '../core/team-proposal';
 import type { UsageReport } from '../runtime/budget-service';
 import * as http from 'http';
-import { credentialsFile, readCredentials } from '../core/credentials';
+import * as https from 'https';
+import { getAIOfficeHome } from '../core/paths';
+import { PinnedAgent } from './pinned-agent';
+import { DaemonClientOptions, resolveTarget, Target } from './target';
+export type { DaemonClientOptions } from './target';
 import { ModelInfo, Project, ProjectId } from '../core/types';
-import { RequestOptions } from 'node:http';
 import type { ExecutionStatus } from '../runtime/execution/service';
 import type { BackendTestResult } from '../runtime/backends/backend-service';
-
-export interface DaemonClientOptions {
-  host?: string | undefined;
-  port?: number | undefined;
-  /** The access token to send. */
-  token?: string | undefined;
-  /** Talk to a local daemon over its Unix socket instead. */
-  socketPath?: string | undefined;
-  /** Where a local daemon's token is, if none is given. */
-  credentialsFile?: string | undefined;
-}
 
 const nonEmpty = (value: string | undefined) =>
   value !== '' ? value : undefined;
 
 /**
- * Daemon address and credentials from `AI_OFFICE_HOST`, `AI_OFFICE_PORT`,
- * `AI_OFFICE_TOKEN` and `AI_OFFICE_SOCKET`.
+ * The daemon the environment names: `AI_OFFICE_URL` (or `AI_OFFICE_HOST` and
+ * `AI_OFFICE_PORT`), `AI_OFFICE_TOKEN`, `AI_OFFICE_FINGERPRINT` and
+ * `AI_OFFICE_SOCKET`. Without an address, the current context or this
+ * machine's daemon.
  */
 export function clientOptionsFromEnv(
   env: NodeJS.ProcessEnv = process.env
 ): DaemonClientOptions {
   return {
+    url: nonEmpty(env.AI_OFFICE_URL),
     // Set the host when the daemon binds something other than 127.0.0.1
     host: nonEmpty(env.AI_OFFICE_HOST),
-    port: env.AI_OFFICE_PORT ? parseInt(env.AI_OFFICE_PORT) : undefined,
+    port:
+      nonEmpty(env.AI_OFFICE_PORT) === undefined
+        ? undefined
+        : parseInt(env.AI_OFFICE_PORT!),
     token: nonEmpty(env.AI_OFFICE_TOKEN),
+    fingerprint: nonEmpty(env.AI_OFFICE_FINGERPRINT),
     socketPath: nonEmpty(env.AI_OFFICE_SOCKET),
+    home: getAIOfficeHome(env),
   };
 }
 
@@ -105,12 +105,11 @@ const projectQuery = (project: string | undefined) =>
  * Client for communicating with the AI.Office daemon
  */
 export class DaemonClient {
-  private readonly host: string;
-  private readonly port: number;
+  constructor(private readonly options: DaemonClientOptions = {}) {}
 
-  constructor(private readonly options: DaemonClientOptions = {}) {
-    this.host = (options.host ?? '127.0.0.1').replace(/^\[|\]$/g, '');
-    this.port = options.port ?? 5300;
+  /** Looked up for each request: a starting daemon records where it is. */
+  private target(): Target {
+    return resolveTarget(this.options);
   }
 
   /**
@@ -206,10 +205,7 @@ export class DaemonClient {
 
   /** Whether the daemon runs on this machine. */
   get isLocal(): boolean {
-    return (
-      this.options.socketPath !== undefined ||
-      ['127.0.0.1', 'localhost', '::1'].includes(this.host)
-    );
+    return this.target().local;
   }
 
   /** Access tokens. */
@@ -464,20 +460,6 @@ export class DaemonClient {
     return { success: true };
   }
 
-  /**
-   * The token given, or else the one a daemon on this machine wrote for us.
-   * That one is never sent anywhere else.
-   */
-  private authorization(): { Authorization?: string } {
-    if (this.options.socketPath !== undefined) return {};
-    const token =
-      this.options.token ??
-      (this.isLocal
-        ? readCredentials(this.options.credentialsFile ?? credentialsFile())
-        : undefined);
-    return token === undefined ? {} : { Authorization: `Bearer ${token}` };
-  }
-
   /** Every item of a list, page by page. */
   private async list<T = any>(
     path: string,
@@ -504,39 +486,26 @@ export class DaemonClient {
    */
   private request(method: string, path: string, body?: any): Promise<any> {
     return new Promise((resolve, reject) => {
-      const options: RequestOptions | string | null = {
-        _defaultAgent: undefined,
-        agent: undefined,
-        auth: undefined,
-        createConnection: undefined,
-        defaultPort: undefined,
-        family: undefined,
-        hints: undefined,
-        host: undefined,
-        insecureHTTPParser: undefined,
-        joinDuplicateHeaders: undefined,
-        localAddress: undefined,
-        localPort: undefined,
-        lookup: undefined,
-        maxHeaderSize: undefined,
-        protocol: undefined,
-        setDefaultHeaders: undefined,
-        setHost: undefined,
-        signal: undefined,
-        timeout: undefined,
-        uniqueHeaders: undefined,
-        ...(this.options.socketPath === undefined
-          ? { hostname: this.host, port: this.port }
-          : { socketPath: this.options.socketPath }),
+      const target = this.target();
+      const options: https.RequestOptions = {
+        ...(target.socketPath === undefined
+          ? { hostname: target.host, port: target.port }
+          : { socketPath: target.socketPath }),
         path: `${API}${path}`,
         method,
         headers: {
           'Content-Type': 'application/json',
-          ...this.authorization(),
+          ...(target.token === undefined
+            ? {}
+            : { Authorization: `Bearer ${target.token}` }),
         },
+        ...(target.fingerprint === undefined
+          ? {}
+          : { agent: new PinnedAgent(target.fingerprint) }),
       };
 
-      const req = http.request(options, res => {
+      const transport = target.secure ? https : http;
+      const req = transport.request(options, res => {
         let responseBody = '';
         res.on('data', chunk => {
           responseBody += chunk.toString();

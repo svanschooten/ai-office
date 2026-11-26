@@ -50,6 +50,13 @@ export interface ServerSettings {
   workspaceRoots: string[] | undefined;
   /** The Unix socket to also listen on, if any. */
   socketPath?: string | undefined;
+  /** The certificate to serve HTTPS with, if any. */
+  tls?: 'self-signed' | { cert: string; key: string } | undefined;
+  /** Addresses of the proxy that terminates TLS; empty without one. */
+  trustedProxy: string[];
+  corsOrigins: string[];
+  rateLimitPerMinute: number;
+  requestTimeoutMs: number;
 }
 
 export interface OfficeConfig {
@@ -93,13 +100,19 @@ export function officePaths(home: string, global?: GlobalConfig): OfficePaths {
   };
 }
 
-function parsePort(value: string | undefined): number {
-  if (value === undefined || value === '') return 5300;
+function parsePort(value: string | undefined, configured = 5300): number {
+  if (value === undefined || value === '') return configured;
   const port = Number(value);
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
     throw new ConfigurationError(`Invalid AI_OFFICE_PORT: ${value}`);
   }
   return port;
+}
+
+function proxies(value: boolean | string | string[] | undefined): string[] {
+  if (value === undefined || value === false) return [];
+  if (value === true) return ['loopback'];
+  return typeof value === 'string' ? [value] : value;
 }
 
 /** The user's `ceo.yaml`, else the bundled one. */
@@ -138,7 +151,7 @@ export function loadOfficeConfig(options: LoadOptions = {}): OfficeConfig {
     }),
     messages: new MessageTemplates(path.join(home, 'templates', 'messages')),
     server: {
-      port: parsePort(env.AI_OFFICE_PORT),
+      port: parsePort(env.AI_OFFICE_PORT, server.port),
       host: server.host,
       allowedHosts: server.allowed_hosts,
       workspaceRoots: global.workspace_roots?.map(p => resolvePath(p, home)),
@@ -148,6 +161,17 @@ export function loadOfficeConfig(options: LoadOptions = {}): OfficeConfig {
           : typeof server.socket === 'string'
             ? resolvePath(server.socket, home)
             : undefined,
+      tls:
+        server.tls === undefined || server.tls === 'self-signed'
+          ? server.tls
+          : {
+              cert: resolvePath(server.tls.cert, home),
+              key: resolvePath(server.tls.key, home),
+            },
+      trustedProxy: proxies(server.trusted_proxy),
+      corsOrigins: server.cors_origins.map(o => new URL(o).origin),
+      rateLimitPerMinute: server.rate_limit_per_minute,
+      requestTimeoutMs: server.request_timeout_seconds * 1000,
     },
   };
 }

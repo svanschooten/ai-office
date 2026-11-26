@@ -35,9 +35,13 @@ export function hostHeaderName(bindHost: string): string | undefined {
 /**
  * Only answer requests addressed to a known name. A website that rebinds its
  * DNS to 127.0.0.1 still sends its own name in the Host header, so it is refused.
- * A port in the header must match the port the request actually arrived on.
+ * A port in the header must match the port the request actually arrived on,
+ * unless `viaProxy` says a proxy passed it on: the port is then the proxy's.
  */
-export function hostGuard(extraHosts: readonly string[] = []) {
+export function hostGuard(
+  extraHosts: readonly string[] = [],
+  viaProxy: (req: Request) => boolean = () => false
+) {
   const allowed = new Set(
     [...LOOPBACK_HOSTS, ...extraHosts].map(h => h.toLowerCase())
   );
@@ -46,7 +50,8 @@ export function hostGuard(extraHosts: readonly string[] = []) {
     const parsed = typeof header === 'string' ? parseHost(header) : undefined;
     const portOk =
       parsed?.port === undefined ||
-      parsed.port === String(req.socket.localPort);
+      parsed.port === String(req.socket.localPort) ||
+      viaProxy(req);
     if (!parsed || !allowed.has(parsed.hostname) || !portOk) {
       const error = new ApiError(
         'misdirected_request',
@@ -64,7 +69,7 @@ export function isLoopbackAddress(host: string): boolean {
     host === 'localhost' ||
     host === '::1' ||
     host === '[::1]' ||
-    /^127\./.test(host)
+    /^(::ffff:)?127(\.\d{1,3}){3}$/.test(host)
   );
 }
 

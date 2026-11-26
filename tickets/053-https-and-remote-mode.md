@@ -14,11 +14,11 @@ The daemon can safely be reached from other machines, over HTTPS (REST and SSE) 
 
 ## Tasks
 
-- [ ] `server` config: `host`, `port`, `tls: { cert, key }` or `tls: self-signed` (generated and saved, with its fingerprint printed for the client to pin), `trusted_proxy` (to run behind Caddy or nginx, which then terminates TLS).
-- [ ] Remote mode: binding to a non-loopback address **refuses to start** unless TLS (or `trusted_proxy`) is configured **and** at least one non-bootstrap token exists.
-- [ ] Security headers with `helmet` (HSTS when TLS is on), an explicit CORS origin list (empty by default), request size and time limits, per-token rate limiting (`express-rate-limit`).
-- [ ] `ai-office context add <name> --url https://host:5300 --token … [--fingerprint …]` ([060](060-cli-foundation.md)).
-- [ ] Deployment docs: a home server with Tailscale or WireGuard (recommended), and with a Caddy reverse proxy.
+- [x] `server` config: `host`, `port`, `tls: { cert, key }` or `tls: self-signed` (generated and saved, with its fingerprint printed for the client to pin), `trusted_proxy` (to run behind Caddy or nginx, which then terminates TLS).
+- [x] Remote mode: binding to a non-loopback address **refuses to start** unless TLS (or `trusted_proxy`) is configured **and** at least one non-bootstrap token exists.
+- [x] Security headers with `helmet` (HSTS when TLS is on), an explicit CORS origin list (empty by default), request size and time limits, per-token rate limiting (`express-rate-limit`).
+- [x] `ai-office context add <name> --url https://host:5300 --token … [--fingerprint …]` ([060](060-cli-foundation.md)). Done here with `context list`, `use` and `remove`; 060 builds on `contexts.yaml`.
+- [x] Deployment docs: a home server with Tailscale or WireGuard (recommended), and with a Caddy reverse proxy.
 
 ## Acceptance criteria
 

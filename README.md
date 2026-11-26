@@ -101,6 +101,13 @@ The lead project manager puts the work on the board (`task_create`, `task_assign
 - `ai-office token list [--json]`: Tokens, when they expire and when they were last used.
 - `ai-office token revoke <id>`: Stops a token at once.
 
+### Remote Daemons
+- `ai-office context add <name> --url <url> [--token <token>] [--fingerprint <sha256>] [--use]`: Saves a daemon on another machine; the first one is used at once.
+- `ai-office context list`, `ai-office context use <name|local>`, `ai-office context remove <name>`.
+- `ai-office tls fingerprint`: The fingerprint of this machine's daemon certificate, for clients to pin.
+
+See [running the office on another machine](docs/deployment.md).
+
 ### Inquiries
 - `ai-office inbox`: Lists all pending questions, approval requests, and resumption prompts.
 - `ai-office inbox show <id>`: Shows full details of an inbox item.
@@ -135,7 +142,7 @@ After changing a route, run `npm run generate:openapi` (CI fails otherwise).
 Every API route except `/health` and `/auth/session` needs a token.
 
 - On its first start the daemon writes an admin token to `~/.ai-office/credentials` (only you can read it). The CLI on the same machine uses it by itself. Delete the file and restart for a new one.
-- Elsewhere, set `AI_OFFICE_TOKEN`. The CLI never sends the local credentials file to another host.
+- Elsewhere, use a context (below) or set `AI_OFFICE_TOKEN`. The CLI never sends the local credentials file to another host.
 - `ai-office token create --name <n> --scopes <list> [--expires 30d]` makes a token and shows it once; only its hash is stored. A revoked token stops working at once.
 - Clients send `Authorization: Bearer <token>`.
 - Browsers can exchange a token for an `HttpOnly` session cookie (`POST /api/v1/auth/session`; send `X-Requested-With` with every request) and open streams with a single-use ticket (`POST /api/v1/auth/stream-ticket`, then `?ticket=` within 30 seconds).
@@ -173,7 +180,7 @@ This file controls the general behavior of the office:
 - `scheduler`: One scheduler gives agents their turns, fairly across projects and by priority within a project. `max_parallel_turns` caps turns running at once; per-backend limits go in `backends.yaml`. An agent with work but no free slot is `waiting` for `capacity` (`ai-office worker list`, `ai-office status`).
 - `features`: Toggle requirements like `require_team_approval` or `require_plan_approval`. With `auto_terminate_idle_workers`, a worker idle for `idle_timeout_minutes` is terminated (not while its project waits for you or for a team slot).
 - `execution`: The sandbox for `execute_code` and `execute_command` (`runner: auto | docker | podman | bwrap | disabled`, `network: none | egress`, image and resource limits). Without Docker or Podman these tools are disabled; `ai-office doctor` shows the status.
-- `server`: `host` (default `127.0.0.1`: loopback only; any other address logs a warning because the API speaks plain HTTP) and `allowed_hosts` (extra Host header names; the bound address is always accepted, others get HTTP 421). When the daemon binds something other than `127.0.0.1`, point the CLI at it with `AI_OFFICE_HOST` (and `AI_OFFICE_PORT`).
+- `server`: `host` (default `127.0.0.1`: loopback only) and `port` (5300; `AI_OFFICE_PORT` overrides it). Any other `host` needs `tls` (a `cert` and `key`, or `self-signed`) or `trusted_proxy`, plus a token for your clients, or the daemon doesn't start: see [running the office on another machine](docs/deployment.md). Also `allowed_hosts` (extra Host header names; the bound address is always accepted, others get HTTP 421), `cors_origins` (default none), `rate_limit_per_minute` (per token, default 600, `0` for none), `request_timeout_seconds` (30) and `socket`. The CLI on the daemon's machine finds it by itself; elsewhere use `ai-office context add`, or `AI_OFFICE_URL`, `AI_OFFICE_TOKEN` and `AI_OFFICE_FINGERPRINT`.
 - `workspace_roots`: Folders a project's `rootDirectory` must be inside. Default: your home folder, never `~/.ai-office`. If set, it must list at least one folder. `PATCH /api/v1/projects/:id` only accepts `name`, `description` and `rootDirectory`, and checks `rootDirectory` the same way.
 - `turns`: How workers take their messages. An agent runs one turn at a time: its current task plus a batch of mail (`mail_batch`, `mail_tokens`), highest priority first, with waiting messages gaining `aging_per_minute`, and each conversation thread kept in order. A turn holds its messages with a lease (`lease_seconds`), so after a crash they are delivered again. A message whose turn fails is retried with backoff (`backoff_base_ms`, `backoff_max_ms`) and after `max_attempts` is marked dead, with a notice in your inbox. A worker that asks another worker a question (`ask_worker`) ends its turn and waits; the reply, or after `reply_timeout_seconds` a timeout notice, wakes it with the task it asked for.
 - `budgets`: Every model call is metered (tokens, duration and, with `pricing` on a backend, estimated cost). A project's budget comes from `ai-office approve --budget-tokens/--budget-cost`, `ai-office project budget`, or `budgets.project`; a worker's from its position's `limits.token_budget_per_project`. At `warn_at` you get a notice; when a budget is used up the project is paused with one in your inbox: raise it and run `ai-office project resume`. `budgets.daily` stops all turns until the next day (UTC). `budgets.turn` ends a single turn's agent loop after `max_steps` or `max_tokens`.

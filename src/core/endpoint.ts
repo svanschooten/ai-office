@@ -1,0 +1,44 @@
+/**
+ * Where the daemon of this home folder listens, written by it while it runs,
+ * so that the CLI on the same machine finds it however it is configured.
+ */
+import * as fs from 'fs';
+import * as path from 'path';
+
+export interface Endpoint {
+  url: string;
+  /** SHA-256 fingerprint of its TLS certificate, to pin. */
+  fingerprint?: string | undefined;
+  pid: number;
+}
+
+export function endpointFile(home: string): string {
+  return path.join(home, 'endpoint.json');
+}
+
+export function writeEndpoint(home: string, endpoint: Endpoint): void {
+  fs.writeFileSync(endpointFile(home), `${JSON.stringify(endpoint)}\n`, {
+    mode: 0o600,
+  });
+}
+
+/** The endpoint on record; undefined when there is none to use. */
+export function readEndpoint(home: string): Endpoint | undefined {
+  try {
+    const found = JSON.parse(
+      fs.readFileSync(endpointFile(home), 'utf8')
+    ) as Partial<Endpoint>;
+    return typeof found.url === 'string' && typeof found.pid === 'number'
+      ? (found as Endpoint)
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Remove the record, if it is the one `pid` wrote. */
+export function removeEndpoint(home: string, pid: number): void {
+  if (readEndpoint(home)?.pid === pid) {
+    fs.rmSync(endpointFile(home), { force: true });
+  }
+}
