@@ -17,6 +17,7 @@ import type {
 } from '../../core/services';
 import type { Project, ProjectId } from '../../core/types';
 import type { EventSink } from '../../core/events';
+import { CLOSED_TASK_STATUSES, Task } from '../../core/tasks';
 import type { PositionCatalog } from '../../config/positions';
 import type { MessageBus, Address } from '../../core/message-bus';
 import { notifyUser } from '../../runtime/user-notices';
@@ -29,6 +30,12 @@ export interface OversightDeps {
   positions: PositionCatalog;
   messageBus: MessageBus;
   events: EventSink;
+  board: {
+    settle<T>(
+      projectId: ProjectId,
+      decide: (tasks: Task[]) => Promise<T>
+    ): Promise<T>;
+  };
 }
 
 /** The most staff one proposal may ask for. */
@@ -86,18 +93,35 @@ export class Oversight implements ProjectOversight {
         `The project is ${project.status}; only an executing project can be completed`
       );
     }
-    const { office, events } = this.deps;
-    await office.lifecycle.project(project, 'complete', `worker:${record.id}`);
+    const { office, events, board } = this.deps;
+    // Checked and done with the board held, so no task slips in between
+    await board.settle(project.id, async tasks => {
+      const open = tasks.filter(t => !CLOSED_TASK_STATUSES.includes(t.status));
+      if (open.length > 0) {
+        throw new AIOfficeError(
+          `Not every task is done or cancelled: ${open.map(t => `${t.id} (${t.status})`).join(', ')}`
+        );
+      }
+      if (!tasks.some(t => t.status === 'done')) {
+        throw new AIOfficeError(
+          'No task on the board is done: put the work on the board as tasks, and complete the project once they are done'
+        );
+      }
+      await office.lifecycle.project(
+        project,
+        'complete',
+        `worker:${record.id}`
+      );
+    });
     await events.emit({
       type: 'project.completed',
       actor: `worker:${record.id}`,
       projectId: project.id,
       data: {},
     });
-    await new ProjectDocument(project.rootDirectory).update(doc => {
-      doc.setStatus(project.status);
-      doc.tick('TODO', 'Execute project');
-    });
+    await new ProjectDocument(project.rootDirectory).update(doc =>
+      doc.setStatus(project.status)
+    );
     await notifyUser(office.getDatabase().messages, {
       subject: 'Project Completed',
       markdown: `Project '${project.name ?? project.id}' has been completed.\n\n${summary}`,

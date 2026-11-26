@@ -87,6 +87,7 @@ import {
   workstreamNames,
 } from './team';
 import { Oversight } from './oversight';
+import { TaskBoardService } from '../../runtime/task-board';
 import { isProjectManager, roleOf } from '../../core/roles';
 import type { TeamCompositionMember } from './types';
 import type { Workstream } from '../../store/repositories/teams';
@@ -168,6 +169,8 @@ export class CEOWorker
   private spawner: WorkerSpawner;
   private projectManager: ProjectManager;
   private oversight: Oversight;
+  /** The projects' task boards. */
+  readonly board: TaskBoardService;
   /** Workers terminated while the office stops are not lost. */
   private isStopping = false;
   private messageBus: MessageBus;
@@ -185,7 +188,14 @@ export class CEOWorker
     this.globalConfig = deps.globalConfig;
     this.positions = deps.positions;
     this.messageBus = deps.messageBus;
+    this.board = new TaskBoardService({
+      database: deps.office.getDatabase(),
+      messageBus: deps.messageBus,
+      events: deps.events,
+      project: id => deps.office.getProject(id),
+    });
     this.oversight = new Oversight({
+      board: this.board,
       office: deps.office,
       positions: deps.positions,
       messageBus: deps.messageBus,
@@ -200,6 +210,7 @@ export class CEOWorker
       events: deps.events,
       scheduler,
       oversight: this.oversight,
+      board: this.board,
       onTerminated: id => this.onWorkerTerminated(id),
       mayRetire: config => this.mayRetireWorker(config),
     });
@@ -387,6 +398,12 @@ export class CEOWorker
   private async onWorkerTerminated(workerId: string): Promise<void> {
     this.office.removeWorker(workerId);
     if (this.isStopping) return;
+    await this.board.releaseOwner(workerId).catch((error: unknown) => {
+      Logger.warn('Could not release the tasks of a worker', {
+        workerId,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    });
     await this.managerLost(workerId, 'it was terminated');
   }
 
@@ -816,7 +833,9 @@ export class CEOWorker
    * @param projectId Project ID to approve plan for
    */
   async approveProjectPlan(projectId: ProjectId): Promise<void> {
-    return this.projectManager.approveProjectPlan(projectId);
+    await this.projectManager.approveProjectPlan(projectId);
+    // Tasks planned beforehand go out now
+    await this.board.dispatch(projectId);
   }
 
   /**
@@ -922,10 +941,9 @@ export class CEOWorker
     await this.office.lifecycle.project(project, 'approve_team', 'user');
     this.managedTeams.add(teamId);
 
-    await new ProjectDocument(project.rootDirectory).update(doc => {
-      doc.setStatus(project.status);
-      doc.tick('TODO', 'Approve team');
-    });
+    await new ProjectDocument(project.rootDirectory).update(doc =>
+      doc.setStatus(project.status)
+    );
 
     await this.assembleTeam(project, teamId, pendingTeam, teamComposition);
   }
@@ -1567,6 +1585,7 @@ export class CEOWorker
     }
 
     await this.requireManager(project);
+    if (project.status === 'executing') await this.board.dispatch(projectId);
     if (project.status === 'staffing') await this.resumeStaffing(project);
     if (project.status === 'planning') await this.ensurePlanning(project);
 
@@ -2078,10 +2097,9 @@ export class CEOWorker
           });
           await this.office.lifecycle.project(project, 'plan_submitted', 'ceo');
 
-          await new ProjectDocument(project.rootDirectory).update(doc => {
-            doc.setStatus(project.status);
-            doc.tick('TODO', 'Generate execution plan');
-          });
+          await new ProjectDocument(project.rootDirectory).update(doc =>
+            doc.setStatus(project.status)
+          );
         }
       }
     }

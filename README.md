@@ -44,7 +44,7 @@ ai-office approve
 5. **Plan Creation** → The lead project manager writes the execution plan in `project.md`, with input from the team.
 6. **Plan Approval** → User reviews and approves plan via `ai-office approve-plan`.
 7. **Execution** → Team works, strictly sandboxed to the project root.
-8. **Completion** → The lead project manager declares the project complete; you review, workers rest.
+8. **Completion** → When every task on the board is done or cancelled (and at least one is done), the lead project manager declares the project complete; you review, workers rest.
 
 ## CLI Reference
 
@@ -62,6 +62,11 @@ ai-office approve
 
 ### Stopping, Restarting and Crashes
 `ai-office stop` starts no new turns, interrupts the running ones (their messages wait), waits up to `shutdown.timeout_seconds` (default 30) and returns once the daemon process has exited (for a daemon on another machine: once it no longer answers). The next start brings back the workers of active projects, each with the template version it was hired with, and work carries on. After a crash, projects that were staffing, planning or executing are paused with a notice in your inbox: check their files, then `ai-office project resume`. Nothing is analysed again.
+
+### Task Board
+- `ai-office board show [id] [--json]`: The project's tasks, with their status and owner (`GET /api/v1/projects/:id/tasks`).
+
+The lead project manager puts the work on the board (`task_create`, `task_assign`, `task_update`, `task_list`); workers report on their own tasks (`task_list_mine`, `task_start`, `task_block`, `task_submit`). A task is `ready` once its dependencies are done or cancelled, and a ready task is sent to its owner while the project is executing. The manager hears about blocked and submitted tasks. A project is complete only when the lead calls `project_complete` , every task is done or cancelled and at least one is done. `project.md` shows the board; its checkboxes mean nothing to the office. If nothing moves for `stall.minutes` (default 30, `0` turns it off), the manager is asked once, and after as long again you get one notice.
 
 ### Worker Commands
 - `ai-office worker list`: Lists active workers and what they are doing.

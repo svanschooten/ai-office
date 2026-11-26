@@ -21,6 +21,7 @@ import { reportBackendFault } from './runtime/backend-notices';
 import { BudgetService, BudgetSettings } from './runtime/budget-service';
 import { ConfigReloader } from './runtime/config-reload';
 import { projectTemplatesDir } from './config/template-registry';
+import { StallMonitor } from './runtime/stall-monitor';
 import { notifyUserOnce } from './runtime/user-notices';
 import { CEOWorker } from './agents/ceo/agent';
 import type { ExecutionService } from './runtime/execution/service';
@@ -181,6 +182,18 @@ export function createOffice(
     });
   }
 
+  const stalls = new StallMonitor({
+    database,
+    messageBus,
+    projects: () => office.listProjects(),
+    isBusy: id =>
+      office.admission(id) !== 'run' ||
+      Array.from(office.getActiveWorkers().values()).some(
+        w => w.getConfig().current_project === id && w.isGenerating
+      ),
+    minutes: global.stall.minutes,
+  });
+
   // A changed backend takes effect at once
   config.backends.onChange(id => scheduler.backendChanged(id));
 
@@ -202,6 +215,7 @@ export function createOffice(
       office.setMaxConcurrentTeams(next.max_concurrent_teams);
       budgets.configure(budgetSettings(next));
       scheduler.configure(schedulerSettings(next));
+      stalls.configure(next.stall.minutes);
     },
     backendReloaded: id => {
       if (!scheduler.resumeBackend(id)) return;
@@ -255,11 +269,13 @@ export function createOffice(
     }
     templates.watch();
     reloader.watch();
+    stalls.start();
   };
 
   let started = false;
   let stopping: Promise<void> | undefined;
   const shutDown = async () => {
+    await stalls.close();
     await reloader.close();
     await templates.close();
     if (started && ceo.getStatus().isActive) {
@@ -295,6 +311,7 @@ export function createOffice(
       backendService: backends,
       scheduler,
       templates,
+      tasks: ceo.board,
       usage: budgets,
       events,
       shutdownSeconds: () => global.shutdown.timeout_seconds,

@@ -131,6 +131,62 @@ export const TOOL_CATALOG = [
     alwaysGranted: false,
     role: 'project_manager',
   },
+  {
+    id: 'task_create',
+    category: 'project',
+    risk: 'low',
+    alwaysGranted: false,
+    role: 'project_manager',
+  },
+  {
+    id: 'task_assign',
+    category: 'project',
+    risk: 'low',
+    alwaysGranted: false,
+    role: 'project_manager',
+  },
+  {
+    id: 'task_update',
+    category: 'project',
+    risk: 'low',
+    alwaysGranted: false,
+    role: 'project_manager',
+  },
+  {
+    id: 'task_list',
+    category: 'project',
+    risk: 'low',
+    alwaysGranted: false,
+    role: 'project_manager',
+  },
+  {
+    id: 'task_list_mine',
+    category: 'project',
+    risk: 'low',
+    alwaysGranted: false,
+    role: 'worker',
+  },
+  {
+    id: 'task_start',
+    category: 'project',
+    risk: 'low',
+    alwaysGranted: false,
+    role: 'worker',
+  },
+  {
+    id: 'task_block',
+    category: 'project',
+    risk: 'low',
+    alwaysGranted: false,
+    role: 'worker',
+  },
+  {
+    id: 'task_submit',
+    category: 'project',
+    risk: 'low',
+    alwaysGranted: false,
+    role: 'worker',
+  },
 ] as const satisfies readonly ToolMeta[];
 
 export type ToolId = (typeof TOOL_CATALOG)[number]['id'];

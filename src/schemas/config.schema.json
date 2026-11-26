@@ -288,6 +288,18 @@
       "required": ["timeout_seconds"],
       "additionalProperties": false
     },
+    "stall": {
+      "type": "object",
+      "properties": {
+        "minutes": {
+          "default": 30,
+          "type": "number",
+          "minimum": 0
+        }
+      },
+      "required": ["minutes"],
+      "additionalProperties": false
+    },
     "model_calls": {
       "type": "object",
       "properties": {
@@ -476,6 +488,7 @@
     "turns",
     "scheduler",
     "shutdown",
+    "stall",
     "model_calls",
     "budgets",
     "context"

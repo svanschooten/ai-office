@@ -20,6 +20,9 @@ export interface EventDataMap {
   'project.status_reported': StatusReport;
   'project.manager_lost': { workerId: string; reason: string };
 
+  'task.created': TaskEventData;
+  'task.updated': TaskEventData;
+
   'staff.requested': StaffEventData;
   'staff.approved': StaffEventData;
   'staff.rejected': StaffEventData;
@@ -100,6 +103,13 @@ export interface StatusReport {
   risks: string;
 }
 
+export interface TaskEventData {
+  taskId: string;
+  from?: string | undefined;
+  to: string;
+  owner?: string | undefined;
+}
+
 export interface StaffEventData {
   requestId: string;
   positionId: string;
@@ -141,6 +151,8 @@ export const EVENT_TYPES = [
   'project.archived',
   'project.status_reported',
   'project.manager_lost',
+  'task.created',
+  'task.updated',
   'staff.requested',
   'staff.approved',
   'staff.rejected',

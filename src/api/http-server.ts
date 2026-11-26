@@ -18,6 +18,8 @@ import { TeamResource } from './resources/TeamResource';
 import { WorkerResource } from './resources/WorkerResource';
 import { UsageResource } from './resources/UsageResource';
 import { PositionResource } from './resources/PositionResource';
+import { TaskResource } from './resources/TaskResource';
+import type { TaskBoard } from '../core/tasks';
 import type { TemplateRegistry } from '../config/template-registry';
 import type { BudgetService } from '../runtime/budget-service';
 import type { DaemonInterface } from './types';
@@ -55,6 +57,8 @@ export interface HttpServerDeps {
   templates?: TemplateRegistry | undefined;
   /** How long stopping may wind down running turns, in seconds. */
   shutdownSeconds?: (() => number) | undefined;
+  /** Behind `/api/v1/projects/:id/tasks`; without it there is none. */
+  tasks?: Pick<TaskBoard, 'list'> | undefined;
   /** Behind `/api/v1/usage`; without it there is none. */
   usage?: Pick<BudgetService, 'report'> | undefined;
 }
@@ -165,6 +169,10 @@ export class HttpServer {
     if (this.deps.templates !== undefined) {
       const positions = new PositionResource(this.deps.templates, office);
       this.app.use('/api/v1/positions', positions.getRouter());
+    }
+    if (this.deps.tasks !== undefined) {
+      const tasks = new TaskResource(this.deps.tasks, office);
+      this.app.use('/api/v1/projects', tasks.getRouter());
     }
     if (this.deps.usage !== undefined) {
       const usageResource = new UsageResource(this.deps.usage);

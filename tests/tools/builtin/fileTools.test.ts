@@ -138,15 +138,6 @@ describe('File Tools (Sandboxed)', () => {
       expect(updatedContent).toContain(`## Plan\n${newPlan}\n\n## TODO`);
     });
 
-    it('should update the todo section', async () => {
-      const tool = createProjectDocTool(sandboxRoot);
-      const newTodo = '- [ ] Project 1\n- [ ] Project 2';
-      await tool.execute({ action: 'update_todo', content: newTodo });
-
-      const updatedContent = fs.readFileSync(projectMdPath, 'utf8');
-      expect(updatedContent).toContain(`## TODO\n${newTodo}`);
-    });
-
     it('should throw error if project.md does not exist', async () => {
       fs.unlinkSync(projectMdPath);
       const tool = createProjectDocTool(sandboxRoot);

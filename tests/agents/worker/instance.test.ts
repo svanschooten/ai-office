@@ -132,6 +132,10 @@ describe('WorkerInstance', () => {
         'notify_worker',
         'read_file',
         'respond',
+        'task_block',
+        'task_list_mine',
+        'task_start',
+        'task_submit',
         'write_file',
       ]);
       expect(writerTools).not.toContain('execute_command');
@@ -147,11 +151,15 @@ describe('WorkerInstance', () => {
       expect(tools).toContain('execute_command');
     });
 
-    it('grants only the communication tools without an allowlist', async () => {
+    it('grants only the communication and task tools without an allowlist', async () => {
       expect(await initializeWith(undefined)).toEqual([
         'mark_handled',
         'notify_worker',
         'respond',
+        'task_block',
+        'task_list_mine',
+        'task_start',
+        'task_submit',
       ]);
     });
 

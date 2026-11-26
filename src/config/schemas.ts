@@ -105,6 +105,12 @@ const ShutdownConfigSchema = z.object({
   timeout_seconds: z.number().min(0).optional().default(30),
 });
 
+// Executing projects where nothing moves (see src/runtime/stall-monitor.ts)
+const StallConfigSchema = z.object({
+  /** Minutes without progress before the manager is asked; 0 turns it off. */
+  minutes: z.number().min(0).optional().default(30),
+});
+
 // Which agent runs a turn next (see src/runtime/scheduler.ts)
 const SchedulerConfigSchema = z.object({
   /** Most turns running at once, over all agents. */
@@ -376,6 +382,7 @@ export const GlobalConfigSchema = z.object({
   turns: TurnsConfigSchema.prefault({}),
   scheduler: SchedulerConfigSchema.prefault({}),
   shutdown: ShutdownConfigSchema.prefault({}),
+  stall: StallConfigSchema.prefault({}),
   model_calls: ModelCallsConfigSchema.prefault({}),
   budgets: BudgetsConfigSchema.prefault({}),
   context: ContextConfigSchema.prefault({}),

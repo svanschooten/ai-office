@@ -1,0 +1,312 @@
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
+import { TaskBoardService } from '../../src/runtime/task-board';
+import { StallMonitor } from '../../src/runtime/stall-monitor';
+import { OfficeDatabase } from '../../src/store/office-database';
+import { MessageService } from '../../src/runtime/message-service';
+import { ProjectDocument } from '../../src/core/project-document';
+import { renderBoard } from '../../src/core/tasks';
+import type { Project } from '../../src/core/types';
+import { NO_EVENTS } from '../../src/core/events';
+
+describe('task board', () => {
+  let database: OfficeDatabase;
+  let messages: MessageService;
+  let board: TaskBoardService;
+  let project: Project;
+  let root: string;
+
+  const lead = { workerId: 'worker-lead', projectId: 'p1' };
+  const ada = { workerId: 'worker-ada', projectId: 'p1' };
+
+  const hire = (id: string, name: string, extra: object = {}) =>
+    database.workers.saveConfig(
+      {
+        id,
+        name,
+        position: 'coder',
+        root_directory: root,
+        backend: 'b',
+        model: 'm',
+        brave_mode: false,
+        spawned_by: 'ceo',
+        spawned_at: new Date().toISOString(),
+        current_project: 'p1',
+        ...extra,
+      },
+      'idle'
+    );
+
+  beforeEach(async () => {
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-board-'));
+    database = new OfficeDatabase(':memory:');
+    await database.initializeSchema();
+    messages = new MessageService({
+      database: database.db,
+      workers: database.workers,
+    });
+    const now = new Date().toISOString();
+    project = {
+      id: 'p1',
+      description: 'd',
+      rootDirectory: root,
+      status: 'executing',
+      createdAt: now,
+      updatedAt: now,
+    };
+    await database.projects.save(project);
+    await new ProjectDocument(root).regenerate(
+      () => '# P\n\n## Tasks\n*No tasks yet.*\n'
+    );
+    await hire('worker-lead', 'Lea', {
+      position: 'project-manager',
+      role: 'project_manager',
+      lead: true,
+    });
+    await hire('worker-ada', 'Ada');
+    await hire('worker-bob', 'Bob');
+    board = new TaskBoardService({
+      database,
+      messageBus: messages,
+      events: NO_EVENTS,
+      project: id => (id === 'p1' ? project : undefined),
+    });
+  });
+
+  afterEach(async () => {
+    await database.close();
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+
+  const create = (title: string, extra: object = {}) =>
+    board.create(lead, {
+      title,
+      description: `Do ${title}`,
+      definitionOfDone: 'It works',
+      ...extra,
+    });
+  const mail = async (id: string) =>
+    (await database.messages.mailbox(`worker:${id}`)).filter(
+      m => m.status !== 'cancelled'
+    );
+  const subjects = async (id: string) => (await mail(id)).map(m => m.subject);
+
+  it('hands a ready task to its owner and a dependent one afterwards', async () => {
+    const design = await create('design', { owner: 'Ada' });
+    const build = await create('build', {
+      owner: 'worker-bob',
+      dependsOn: [design.id],
+    });
+
+    expect(design.status).toBe('ready');
+    expect(build.status).toBe('todo');
+    expect(await subjects('worker-ada')).toEqual(['Task T1: design']);
+    expect(await subjects('worker-bob')).toEqual([]);
+    expect((await mail('worker-ada'))[0]).toMatchObject({
+      lane: 'task',
+      from: 'worker:worker-lead',
+      metadata: expect.objectContaining({ taskId: 'T1' }),
+    });
+
+    await board.start(ada, 'T1');
+    await board.submit(ada, 'T1', 'The design is in design.md');
+    expect(await subjects('worker-lead')).toEqual([
+      'Task T1 submitted: design',
+    ]);
+    await board.update(lead, 'T1', { status: 'done' });
+
+    expect(await subjects('worker-bob')).toEqual(['Task T2: build']);
+    expect((await board.list('p1')).map(t => t.status)).toEqual([
+      'done',
+      'ready',
+    ]);
+    // Handed out once, however often the board changes
+    await board.dispatch('p1');
+    expect(await subjects('worker-bob')).toHaveLength(1);
+  });
+
+  it('holds tasks back until the project executes', async () => {
+    project.status = 'planning';
+    await create('design', { owner: 'Ada' });
+    expect(await subjects('worker-ada')).toEqual([]);
+
+    project.status = 'executing';
+    await board.dispatch('p1');
+
+    expect(await subjects('worker-ada')).toEqual(['Task T1: design']);
+  });
+
+  it('tells the manager about a blocked task and sends it out again', async () => {
+    await create('design', { owner: 'Ada' });
+    await board.block(ada, 'T1', 'No brief');
+    expect(await subjects('worker-lead')).toEqual(['Task T1 blocked: design']);
+
+    await board.update(lead, 'T1', {
+      status: 'ready',
+      note: 'Brief is in docs/',
+    });
+
+    const sent = await mail('worker-ada');
+    expect(sent.at(-1)?.markdown).toContain('Brief is in docs/');
+    expect((await board.mine(ada))[0]?.status).toBe('ready');
+  });
+
+  it('moves a task to a new owner, withdrawing the old hand-out', async () => {
+    await create('design', { owner: 'Ada' });
+
+    await board.assign(lead, 't1', 'Bob');
+
+    expect(await subjects('worker-ada')).toEqual([]);
+    expect(await subjects('worker-bob')).toEqual(['Task T1: design']);
+  });
+
+  it('withdraws a hand-out when the manager closes the task first', async () => {
+    await create('design', { owner: 'Ada' });
+    await create('review', { owner: 'Bob' });
+    expect(await subjects('worker-ada')).toEqual(['Task T1: design']);
+
+    await board.update(lead, 'T1', { status: 'done' });
+    await board.update(lead, 'T2', { status: 'review' });
+
+    expect(await subjects('worker-ada')).toEqual([]);
+    expect(await subjects('worker-bob')).toEqual([]);
+  });
+
+  it('decides on the board with no change in between', async () => {
+    await create('design');
+    let release!: () => void;
+    const decided = board.settle('p1', async tasks => {
+      await new Promise<void>(resolve => (release = resolve));
+      return tasks.map(t => t.id);
+    });
+    const added = create('late');
+    await new Promise(resolve => setTimeout(resolve, 20));
+    expect((await board.list('p1')).map(t => t.id)).toEqual(['T1']);
+
+    release();
+    expect(await decided).toEqual(['T1']);
+    expect((await added).id).toBe('T2');
+  });
+
+  it('releases the tasks of a worker who left', async () => {
+    await create('design', { owner: 'Ada' });
+    await board.start(ada, 'T1');
+
+    await board.releaseOwner('worker-ada');
+
+    const [task] = await board.list('p1');
+    expect(task).toMatchObject({ status: 'ready' });
+    expect(task?.owner).toBeUndefined();
+    expect(await subjects('worker-lead')).toContain('Tasks need a new owner');
+  });
+
+  it('keeps to the rules', async () => {
+    await create('design', { owner: 'Ada' });
+    await create('build', { dependsOn: ['T1'] });
+    const bob = { workerId: 'worker-bob', projectId: 'p1' };
+
+    await expect(board.start(bob, 'T1')).rejects.toThrow('not assigned to you');
+    await expect(
+      board.create(ada, {
+        title: 'x',
+        description: '',
+        definitionOfDone: 'y',
+      })
+    ).rejects.toThrow('project manager');
+    await expect(
+      board.update(lead, 'T1', { dependsOn: ['T2'] })
+    ).rejects.toThrow('cycle');
+    await expect(create('x', { dependsOn: ['T9'] })).rejects.toThrow('T9');
+    await expect(create('x', { owner: 'Lea' })).rejects.toThrow('No worker');
+    await expect(board.submit(ada, 'T9', 's')).rejects.toThrow('T9');
+    await board.update(lead, 'T1', { status: 'cancelled' });
+    await expect(board.start(ada, 'T1')).rejects.toThrow('cancelled');
+    // A cancelled dependency no longer holds anything back
+    expect((await board.list('p1'))[1]?.status).toBe('ready');
+    expect((await board.openTasks('p1')).map(t => t.id)).toEqual(['T2']);
+  });
+
+  it('numbers tasks made at the same time apart', async () => {
+    const made = await Promise.all(['a', 'b', 'c'].map(t => create(t)));
+    expect(made.map(t => t.id).sort()).toEqual(['T1', 'T2', 'T3']);
+  });
+
+  it('shows the board in project.md', async () => {
+    await create('design | draft', { owner: 'Ada' });
+
+    const text = (await new ProjectDocument(root).read())!;
+
+    expect(text).toContain('| T1 | ready | design \\| draft | Ada |  |  |');
+    expect(renderBoard([])).toBe('*No tasks yet.*');
+  });
+
+  describe('stalls', () => {
+    const MINUTE = 60_000;
+    let now: number;
+    let busy: boolean;
+    let monitor: StallMonitor;
+
+    beforeEach(() => {
+      now = Date.parse(project.updatedAt);
+      busy = false;
+      monitor = new StallMonitor({
+        database,
+        messageBus: messages,
+        projects: () => [project],
+        isBusy: () => busy,
+        minutes: 10,
+        now: () => now,
+      });
+    });
+
+    const after = async (minutes: number) => {
+      now += minutes * MINUTE;
+      await monitor.check();
+    };
+    const pings = async () =>
+      (await subjects('worker-lead')).filter(s => s === 'The project stalled')
+        .length;
+    const escalations = async () =>
+      (await database.getInbox()).filter(m => m.subject === 'Project stalled')
+        .length;
+
+    it('asks the manager once, then tells the user once', async () => {
+      await after(5);
+      expect(await pings()).toBe(0);
+      await after(6);
+      await after(1);
+      expect(await pings()).toBe(1);
+      expect(await escalations()).toBe(0);
+      await after(10);
+      await after(60);
+      await after(600);
+
+      expect(await pings()).toBe(1);
+      expect(await escalations()).toBe(1);
+    });
+
+    it('starts over once the board moves', async () => {
+      await after(11);
+      // Progress, stamped later than the stall that was noticed
+      project.updatedAt = new Date(now + 1).toISOString();
+      await after(5);
+      expect(await pings()).toBe(1);
+      await after(6);
+
+      expect(await pings()).toBe(2);
+      expect(await escalations()).toBe(0);
+    });
+
+    it('leaves a busy or paused project alone', async () => {
+      busy = true;
+      await after(60);
+      busy = false;
+      project.status = 'paused';
+      await after(60);
+
+      expect(await pings()).toBe(0);
+    });
+  });
+});

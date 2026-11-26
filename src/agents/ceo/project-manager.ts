@@ -28,8 +28,7 @@ const DEFAULT_WORKER_QUESTIONS =
 const GENERATED_SECTIONS = new Set(
   ['Description', 'Details', 'Questions', 'Team Proposal'].map(sectionKey)
 );
-const DEFAULT_TODO =
-  '- [ ] Approve team\n- [ ] Generate execution plan\n- [ ] Execute project';
+const DEFAULT_TASKS = '*No tasks yet.*';
 
 /** The user's name for the project, else the analysis' formal name. */
 function projectName(project: Project, analysis: ProjectAnalysis): string {
@@ -72,8 +71,8 @@ Please answer these questions to clarify the project:
 ## Plan
 {{{existingPlan}}}
 
-## TODO
-{{{existingTodo}}}
+## Tasks
+{{{existingTasks}}}
 `;
 
   constructor(
@@ -335,7 +334,7 @@ ${content}
       this.renderProjectDocument(project, analysis, existing, {
         existingAnswers: '',
         existingPlan: DEFAULT_PLAN,
-        existingTodo: DEFAULT_TODO,
+        existingTasks: DEFAULT_TASKS,
         existingWorkerQuestions:
           existing.get('Worker Questions') ?? DEFAULT_WORKER_QUESTIONS,
       })
@@ -359,7 +358,7 @@ ${content}
       this.renderProjectDocument(project, analysis, existing, {
         existingAnswers: existing.get('Answers') ?? '',
         existingPlan: existing.get('Plan') ?? DEFAULT_PLAN,
-        existingTodo: existing.get('TODO') ?? DEFAULT_TODO,
+        existingTasks: existing.get('Tasks') ?? DEFAULT_TASKS,
         existingWorkerQuestions:
           existing.get('Worker Questions') ?? DEFAULT_WORKER_QUESTIONS,
       })
@@ -378,7 +377,7 @@ ${content}
     kept: {
       existingAnswers: string;
       existingPlan: string;
-      existingTodo: string;
+      existingTasks: string;
       existingWorkerQuestions: string;
     }
   ): string {
@@ -438,10 +437,9 @@ ${content}
     });
     await this.office.lifecycle.project(project, 'approve_plan', 'user');
 
-    await new ProjectDocument(project.rootDirectory).update(doc => {
-      doc.setStatus(project.status);
-      doc.tick('TODO', 'Generate execution plan');
-    });
+    await new ProjectDocument(project.rootDirectory).update(doc =>
+      doc.setStatus(project.status)
+    );
 
     await this.startExecution(projectId);
 

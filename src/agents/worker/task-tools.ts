@@ -1,0 +1,200 @@
+/**
+ * The task board tools: planning for project managers, reporting for
+ * workers. The role grants them.
+ */
+
+import { z } from 'zod';
+import { createTool } from '@mastra/core/tools';
+import { AIOfficeError } from '../../core/errors';
+import { Task, TaskActor, TaskBoard, renderBoard } from '../../core/tasks';
+
+export interface TaskToolsContext {
+  config: { id: string; current_project?: string | undefined };
+  board(): TaskBoard | undefined;
+}
+
+const taskId = z.string().min(1).describe('Task id, e.g. T3');
+
+/** A task as a tool answers with it. */
+function describe(task: Task): string {
+  const lines = [
+    `${task.id} [${task.status}] ${task.title}`,
+    task.owner === undefined ? 'Owner: nobody' : `Owner: ${task.owner}`,
+    ...(task.dependsOn.length === 0
+      ? []
+      : [`Depends on: ${task.dependsOn.join(', ')}`]),
+    task.description,
+    `Definition of done: ${task.definitionOfDone}`,
+    ...(task.note === undefined ? [] : [`Note: ${task.note}`]),
+  ];
+  return lines.filter(line => line !== '').join('\n');
+}
+
+export function createTaskTools(ctx: TaskToolsContext) {
+  const use = (): { board: TaskBoard; actor: TaskActor } => {
+    const board = ctx.board();
+    const projectId = ctx.config.current_project;
+    if (board === undefined || projectId === undefined) {
+      throw new AIOfficeError('There is no task board for this worker');
+    }
+    return { board, actor: { workerId: ctx.config.id, projectId } };
+  };
+  const answer = z.object({ result: z.string() });
+  const done = async (task: Promise<Task>) => ({
+    result: describe(await task),
+  });
+
+  return {
+    task_create: () =>
+      createTool({
+        id: 'task_create',
+        description:
+          'Add a task to the board. It becomes ready once the tasks it depends on are finished, and an assigned ready task is sent to its owner when the project is executing.',
+        inputSchema: z.object({
+          title: z.string().min(1),
+          description: z.string().describe('What to do, in markdown'),
+          definition_of_done: z
+            .string()
+            .min(1)
+            .describe('How to tell that it is finished'),
+          depends_on: z.array(z.string()).optional().describe('Task ids'),
+          owner: z.string().optional().describe('Worker id or name'),
+          workstream: z.string().optional(),
+        }),
+        outputSchema: answer,
+        execute: async input => {
+          const { board, actor } = use();
+          return done(
+            board.create(actor, {
+              title: input.title,
+              description: input.description,
+              definitionOfDone: input.definition_of_done,
+              dependsOn: input.depends_on,
+              owner: input.owner,
+              workstream: input.workstream,
+            })
+          );
+        },
+      }),
+
+    task_assign: () =>
+      createTool({
+        id: 'task_assign',
+        description:
+          'Assign a task to a worker. Give each worker at most one active task at a time.',
+        inputSchema: z.object({
+          task_id: taskId,
+          owner: z.string().min(1).describe('Worker id or name'),
+        }),
+        outputSchema: answer,
+        execute: async ({ task_id, owner }) => {
+          const { board, actor } = use();
+          return done(board.assign(actor, task_id, owner));
+        },
+      }),
+
+    task_update: () =>
+      createTool({
+        id: 'task_update',
+        description:
+          "Change a task. Status 'done' accepts it (only when its definition of done is met), 'ready' sends it back to its owner (say why in note), 'cancelled' drops it.",
+        inputSchema: z.object({
+          task_id: taskId,
+          status: z.enum(['todo', 'ready', 'done', 'cancelled']).optional(),
+          title: z.string().optional(),
+          description: z.string().optional(),
+          definition_of_done: z.string().optional(),
+          depends_on: z.array(z.string()).optional(),
+          note: z.string().optional(),
+        }),
+        outputSchema: answer,
+        execute: async ({
+          task_id,
+          definition_of_done,
+          depends_on,
+          ...rest
+        }) => {
+          const { board, actor } = use();
+          return done(
+            board.update(actor, task_id, {
+              ...rest,
+              definitionOfDone: definition_of_done,
+              dependsOn: depends_on,
+            })
+          );
+        },
+      }),
+
+    task_list: () =>
+      createTool({
+        id: 'task_list',
+        description: "The project's task board.",
+        inputSchema: z.object({}),
+        outputSchema: answer,
+        execute: async () => {
+          const { board, actor } = use();
+          return { result: renderBoard(await board.list(actor.projectId)) };
+        },
+      }),
+
+    task_list_mine: () =>
+      createTool({
+        id: 'task_list_mine',
+        description: 'The tasks assigned to you.',
+        inputSchema: z.object({}),
+        outputSchema: answer,
+        execute: async () => {
+          const { board, actor } = use();
+          const tasks = await board.mine(actor);
+          return {
+            result:
+              tasks.map(describe).join('\n\n') || 'You have no tasks assigned.',
+          };
+        },
+      }),
+
+    task_start: () =>
+      createTool({
+        id: 'task_start',
+        description: 'Say that you begin working on your task.',
+        inputSchema: z.object({ task_id: taskId }),
+        outputSchema: answer,
+        execute: async ({ task_id }) => {
+          const { board, actor } = use();
+          return done(board.start(actor, task_id));
+        },
+      }),
+
+    task_block: () =>
+      createTool({
+        id: 'task_block',
+        description:
+          "Say that you can't go on with your task, and why. Your project manager is told.",
+        inputSchema: z.object({ task_id: taskId, reason: z.string().min(1) }),
+        outputSchema: answer,
+        execute: async ({ task_id, reason }) => {
+          const { board, actor } = use();
+          return done(board.block(actor, task_id, reason));
+        },
+      }),
+
+    task_submit: () =>
+      createTool({
+        id: 'task_submit',
+        description:
+          'Hand in a task that meets its definition of done. Your project manager reviews it.',
+        inputSchema: z.object({
+          task_id: taskId,
+          summary: z
+            .string()
+            .min(1)
+            .describe('What you delivered and where it is'),
+        }),
+        outputSchema: answer,
+        execute: async ({ task_id, summary }) => {
+          const { board, actor } = use();
+          return done(board.submit(actor, task_id, summary));
+        },
+      }),
+  };
+}

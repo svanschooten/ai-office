@@ -56,6 +56,8 @@ import { renderTemplate } from '../../core/template-renderer';
 import { isProjectManager, roleOf } from '../../core/roles';
 import type { ProjectOversight } from '../../core/services';
 import { createManagerTools } from './manager-tools';
+import { createTaskTools } from './task-tools';
+import type { TaskBoard } from '../../core/tasks';
 
 /**
  * Type for worker configuration
@@ -86,6 +88,8 @@ export interface WorkerDeps {
   mayRetire?: ((config: WorkerConfig) => boolean) | undefined;
   /** What a project manager asks the office to do. */
   oversight?: ProjectOversight | undefined;
+  /** The project's task board. */
+  board?: TaskBoard | undefined;
   /** Keeps the template versions workers are pinned to. */
   templates?:
     | { save(version: string, config: PositionConfig): Promise<void> }
@@ -153,6 +157,7 @@ export class WorkerInstance extends BaseAgent {
   private mayRetire: WorkerDeps['mayRetire'];
   private oversight: WorkerDeps['oversight'];
   private templates: WorkerDeps['templates'];
+  private board: WorkerDeps['board'];
   private variableDefaults: WorkerDeps['variableDefaults'];
   /** A template version to work from at the next turn. */
   private nextTemplate: { config: PositionConfig; version: string } | null =
@@ -177,6 +182,7 @@ export class WorkerInstance extends BaseAgent {
     this.mayRetire = deps.mayRetire;
     this.oversight = deps.oversight;
     this.templates = deps.templates;
+    this.board = deps.board;
     this.variableDefaults = deps.variableDefaults;
     this.turnOptions = deps.turns;
     this.contextSettings = deps.context ?? {};
@@ -312,6 +318,10 @@ export class WorkerInstance extends BaseAgent {
           post: fields => this.post(fields),
           oversight: () => this.oversight,
         }),
+        ...createTaskTools({
+          config: this.config,
+          board: () => this.board,
+        }),
       },
     });
 
@@ -420,7 +430,7 @@ CRITICAL COMMUNICATION GUIDELINES:
 - Use 'notify_worker' ONLY for essential status updates (e.g., when you complete a task others depend on).
 - Do NOT send "thank you", "okay", "received", or "confirmed" messages.
 - Do NOT ask for permission to start a task that is already in the approved plan.
-- Rely on project.md (Plan and TODO sections) to track team progress.
+- The task board tracks progress; project.md shows the plan and the board.
 - If you receive a notification via 'notify_worker', do NOT respond unless you have a critical technical question.
 `;
 
@@ -1506,6 +1516,7 @@ function teamInstructions(config: WorkerConfig): string {
     return '';
   }
   return `
+- Report on your tasks with task_start, task_block and task_submit; task_list_mine shows them.
 - Your project manager answers questions about scope and priorities: send them to 'pm'. Ask peers technical questions directly. Don't ask the CEO.
 `;
 }

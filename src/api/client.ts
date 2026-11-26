@@ -1,4 +1,5 @@
 import type { ProjectBudget } from '../core/types';
+import type { Task } from '../core/tasks';
 import type { UsageReport } from '../runtime/budget-service';
 import * as http from 'http';
 import { ModelInfo, ProjectId } from '../core/types';
@@ -300,6 +301,14 @@ export class DaemonClient {
    */
   async pauseProject(id: ProjectId): Promise<any> {
     return this.request('POST', `/projects/${id}/pause`);
+  }
+
+  /** A project's task board. */
+  async listTasks(id: ProjectId): Promise<Task[]> {
+    return this.request(
+      'GET',
+      `/api/v1/projects/${encodeURIComponent(id)}/tasks`
+    );
   }
 
   /** Archive a project that has ended. */

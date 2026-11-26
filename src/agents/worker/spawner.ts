@@ -72,6 +72,7 @@ export class WorkerSpawner {
       scheduler: deps.scheduler,
       onTerminated: deps.onTerminated,
       oversight: deps.oversight,
+      board: deps.board,
       templates: deps.store.templateVersions,
       variableDefaults: globalConfig.default_position_variables,
       mayRetire: deps.mayRetire,
