@@ -122,10 +122,14 @@ export const WorkerResource = z
     id: z.string(),
     name: z.string(),
     position: z.string(),
-    projectId: z.string().optional(),
-    team: z.string().optional(),
-    workstream: z.string().optional(),
-    lead: z.boolean().optional(),
+    // Where it is in the office: its project, team and workstream
+    projectId: z.string().optional().describe('The project it works on'),
+    team: z.string().optional().describe('Its team in that project'),
+    workstream: z
+      .string()
+      .optional()
+      .describe('The part of the work it takes on in its team'),
+    lead: z.boolean().optional().describe('Whether it leads its team'),
     backend: z.string(),
     model: z.string(),
     status: z.string().optional(),
@@ -133,6 +137,22 @@ export const WorkerResource = z
     waitReason: z.string().nullable(),
   })
   .meta({ id: 'Worker' });
+
+export const SnapshotResource = z
+  .object({
+    /** The last event the snapshot may be missing nothing before. */
+    seq: z.number(),
+    projects: z.array(ProjectResource),
+    workers: z.array(
+      WorkerResource.extend({
+        /** Messages still waiting for it. */
+        queueDepth: z.number(),
+      }).meta({ id: 'SnapshotWorker' })
+    ),
+    /** Messages waiting for the CEO and for you. */
+    queues: z.object({ ceo: z.number(), user: z.number() }).optional(),
+  })
+  .meta({ id: 'Snapshot' });
 
 export const QueuedMessageResource = z
   .object({

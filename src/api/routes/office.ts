@@ -1,10 +1,8 @@
 import { z } from 'zod';
-import { EVENT_TYPES } from '../../core/events';
 import { Logger } from '../../core/logger';
-import { PageQuery, pageOf, paginate, seqCursor, toPage } from '../pagination';
+import { PageQuery, pageOf, paginate } from '../pagination';
 import { Route, route } from '../route';
 import {
-  EventResource,
   ExecutionStatusResource,
   OfficeStatusResource,
   QueuedMessageResource,
@@ -13,31 +11,6 @@ import {
 import { ApiDeps, available } from './deps';
 
 export const HealthResource = z.object({ status: z.literal('ok') });
-
-/** `a,b` as a list of event types; `message.*` means every `message.` type. */
-const EventTypes = z.string().transform((value, context) => {
-  const types = value.split(',').flatMap(pattern => {
-    const found = EVENT_TYPES.filter(type =>
-      pattern.endsWith('*')
-        ? type.startsWith(pattern.slice(0, -1))
-        : type === pattern
-    );
-    if (found.length === 0) {
-      context.addIssue({
-        code: 'custom',
-        message: `No event type matches "${pattern}"`,
-      });
-    }
-    return found;
-  });
-  return Array.from(new Set(types));
-});
-
-const EventQuery = PageQuery.extend({
-  project: z.string().optional(),
-  worker: z.string().optional(),
-  types: EventTypes.optional(),
-});
 
 export function officeRoutes(deps: ApiDeps, describe: () => unknown): Route[] {
   const { ceo, daemon } = deps;
@@ -143,33 +116,6 @@ export function officeRoutes(deps: ApiDeps, describe: () => unknown): Route[] {
               ? undefined
               : new Date(query.since).toISOString(),
         }),
-    }),
-    route({
-      method: 'get',
-      path: '/events',
-      summary: 'The event log, oldest first',
-      tag: 'events',
-      access: 'read',
-      forProjects: 'filtered',
-      stream: true,
-      query: EventQuery,
-      response: pageOf(EventResource),
-      handler: async ({ query, principal }) => {
-        const rows = await available(deps.eventLog).list({
-          projectIds: principal.projects,
-          after: seqCursor(query.cursor),
-          limit: query.limit + 1,
-          types: query.types,
-          projectId: query.project,
-          workerId: query.worker,
-        });
-        return toPage(
-          rows,
-          query.limit,
-          e => String(e.seq),
-          e => ({ ...e, project_id: e.projectId, worker_id: e.workerId })
-        );
-      },
     }),
   ];
 }

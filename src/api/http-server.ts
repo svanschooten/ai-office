@@ -13,6 +13,8 @@ import { apiRoutes, ApiDeps } from './routes';
 import { cors, proxyOnly, securityHeaders, tokenThrottle } from './security';
 import type { TlsMaterial } from './tls';
 import { listenOnSocket } from './unix-socket';
+import { ChangeSource, EventStreams, StreamOptions } from './stream/hub';
+import { handleUpgrades } from './stream/upgrade';
 
 /** Where every route lives. */
 export const API_PREFIX = '/api/v1';
@@ -48,6 +50,10 @@ export interface HttpServerDeps extends Omit<
   backendService?: BackendService | undefined;
   /** Records api.mutation and config.updated; defaults to nowhere. */
   events?: EventSink | undefined;
+  /** Announces new events to the live streams, which also look for them. */
+  changes?: ChangeSource | undefined;
+  /** How the live streams behave; the defaults suit a real office. */
+  streaming?: Partial<StreamOptions> | undefined;
 }
 
 /**
@@ -58,6 +64,7 @@ export class HttpServer {
   private app: Express;
   private server: http.Server | null = null;
   private socketServer: http.Server | null = null;
+  private readonly streams: EventStreams | undefined;
   private port: number;
   private host: string;
   private options: HttpServerOptions;
@@ -70,6 +77,10 @@ export class HttpServer {
     this.port = options.port ?? 5300;
     this.host = options.host ?? '127.0.0.1';
     this.app = express();
+    this.streams =
+      deps.eventLog === undefined
+        ? undefined
+        : new EventStreams(deps.eventLog, deps.changes, deps.streaming);
     this.setupMiddleware();
     this.setupRoutes();
     this.setupErrorHandling();
@@ -147,6 +158,8 @@ export class HttpServer {
     const routes: Route[] = apiRoutes(
       {
         ...deps,
+        streams: this.streams,
+        corsOrigins: this.options.corsOrigins,
         backendService:
           deps.backendService ?? new BackendService(deps.backends),
         events: deps.events ?? NO_EVENTS,
@@ -247,12 +260,14 @@ export class HttpServer {
     // The time to send a request; answers and streams may take longer
     server.requestTimeout = timeout;
     server.headersTimeout = Math.min(timeout, 10_000);
+    handleUpgrades(server, this.app);
   }
 
   /**
    * Stop the server.
    */
   public async close(graceMs = 5000): Promise<void> {
+    this.streams?.close();
     const servers = [this.server, this.socketServer].filter(s => s !== null);
     if (servers.length === 0) return;
     this.server = null;

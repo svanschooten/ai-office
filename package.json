@@ -48,6 +48,7 @@
     "mustache": "^4.2.0",
     "selfsigned": "^5.5.0",
     "undici": "^8.12.4",
+    "ws": "^8.23.0",
     "yaml": "^2.5.0",
     "zod": "^4.6.6"
   },
@@ -57,6 +58,7 @@
     "@types/express": "^5.0.6",
     "@types/mustache": "^4.2.6",
     "@types/node": "^26.3.0",
+    "@types/ws": "^8.18.2",
     "@vitest/coverage-v8": "^5.1.0",
     "eslint": "^10.8.1",
     "prettier": "^3.9.6",

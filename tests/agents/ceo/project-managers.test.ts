@@ -230,7 +230,7 @@ describe('a team led by a project manager', { timeout: 20_000 }, () => {
     const read = async (route: string) => {
       const answer = await fetch(
         `http://127.0.0.1:${server.address().port}/api/v1${route}`,
-        { headers: officeHeaders(home) }
+        { headers: { ...officeHeaders(home), accept: 'application/json' } }
       );
       expect([route, answer.status]).toEqual([route, 200]);
       return (await answer.json()) as { items: { id: string }[] };
@@ -251,6 +251,7 @@ describe('a team led by a project manager', { timeout: 20_000 }, () => {
       `/usage?project=${projectId}`,
       '/events?types=project.*,task.created',
       '/openapi.json',
+      '/office/snapshot',
     ]) {
       await read(route);
     }

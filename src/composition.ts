@@ -364,6 +364,7 @@ export function createOffice(
       messages: database.messages,
       messageBus,
       eventLog: database.events,
+      changes: events,
       usage: budgets,
       events,
       shutdownSeconds: () => global.shutdown.timeout_seconds,

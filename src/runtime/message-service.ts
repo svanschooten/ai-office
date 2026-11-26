@@ -53,6 +53,7 @@ export class MessageService implements MessageBus {
       emitSafely(this.events, {
         type: 'message.failed',
         actor: message.from,
+        projectId: message.projectId,
         data: {
           ...eventData(message),
           reason: error instanceof Error ? error.message : String(error),
@@ -69,6 +70,7 @@ export class MessageService implements MessageBus {
       emitSafely(this.events, {
         type: 'message.failed',
         actor: message.from,
+        projectId: message.projectId,
         data: { ...eventData(message), reason: 'no recipients' },
       });
       return [];

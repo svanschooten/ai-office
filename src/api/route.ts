@@ -13,6 +13,7 @@ import { Logger } from '../core/logger';
 import type { Authenticator, Credentials } from './auth/authenticator';
 import { ApiError, toApiError } from './errors';
 import type { Throttle } from './security';
+import { Upgrade, upgradeOf } from './stream/upgrade';
 
 export type Method = 'get' | 'post' | 'put' | 'patch' | 'delete';
 
@@ -97,6 +98,24 @@ export interface RouteSpec<
       Infer<B, undefined>
     >
   ) => unknown;
+  /** Answers instead of `handler` a caller that takes server-sent events. */
+  sse?: (
+    context: RouteContext<
+      Infer<P, NoFields>,
+      Infer<Q, NoFields>,
+      Infer<B, undefined>
+    >,
+    res: Response
+  ) => Promise<void>;
+  /** Answers an upgrade request; any other gets `handler`. */
+  socket?: (
+    context: RouteContext<
+      Infer<P, NoFields>,
+      Infer<Q, NoFields>,
+      Infer<B, undefined>
+    >,
+    upgrade: Upgrade
+  ) => Promise<void>;
 }
 
 /** A declared route, whatever its types. */
@@ -341,6 +360,25 @@ function handlerFor(
       }
       res.status(status).json(shown);
     };
+
+    if (spec.socket !== undefined) {
+      const upgrade = upgradeOf(req);
+      if (upgrade !== undefined) {
+        await spec.socket(context, upgrade);
+        return;
+      }
+    }
+    // `*/*`, as curl sends, takes the stream
+    if (
+      spec.sse !== undefined &&
+      // A `HEAD` request would hold a stream open and see nothing of it
+      req.method === 'GET' &&
+      req.accepts(['text/event-stream', 'application/json']) ===
+        'text/event-stream'
+    ) {
+      await spec.sse(context, res);
+      return;
+    }
 
     if (version === undefined || spec.method === 'get') {
       send(await spec.handler(context));

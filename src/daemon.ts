@@ -1,4 +1,5 @@
 import * as fs from 'fs';
+import { ConfigurationError } from './core/errors';
 import { Logger } from './core/logger';
 import type { OfficeConfig } from './config';
 import { createOffice, CreateOfficeOptions, OfficeApp } from './composition';
@@ -31,9 +32,12 @@ export class Daemon implements DaemonInterface {
       await this.app.start();
       Logger.info('Daemon: office started');
     } catch (error) {
-      Logger.error('Daemon: Failed to start the office', {
-        error: error instanceof Error ? error.message : String(error),
-      });
+      const message = error instanceof Error ? error.message : String(error);
+      Logger.error('Daemon: Failed to start the office', { error: message });
+      // In full, for `ai-office start` to show: the log shortens long values
+      if (error instanceof ConfigurationError) {
+        process.stderr.write(`${message}\n`);
+      }
       this.cleanup();
       process.exit(1);
     }

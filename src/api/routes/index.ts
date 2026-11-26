@@ -2,6 +2,7 @@ import type { Route } from '../route';
 import { authRoutes } from './auth';
 import { backendRoutes } from './backends';
 import type { ApiDeps } from './deps';
+import { eventRoutes } from './events';
 import { messageRoutes } from './messages';
 import { officeRoutes } from './office';
 import { positionRoutes } from './positions';
@@ -18,6 +19,7 @@ export function apiRoutes(
   return [
     ...officeRoutes(deps, describe),
     ...authRoutes(deps),
+    ...eventRoutes(deps),
     ...projectRoutes(deps),
     ...workerRoutes(deps),
     ...messageRoutes(deps),

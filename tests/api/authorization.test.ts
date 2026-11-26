@@ -97,7 +97,11 @@ describe('authorization', () => {
     return (method: string, route: string, body?: unknown) =>
       fetch(`${url}${route}`, {
         method,
-        headers: { 'content-type': 'application/json', ...bearer(secret) },
+        headers: {
+          accept: 'application/json',
+          'content-type': 'application/json',
+          ...bearer(secret),
+        },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       });
   };
