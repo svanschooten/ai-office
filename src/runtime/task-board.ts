@@ -46,6 +46,9 @@ const WORKER_MOVES = {
   { from: readonly TaskStatus[]; to: TaskStatus }
 >;
 
+/** Statuses a PM can set that leave a pending hand-out with its owner. */
+const STILL_HANDED_OUT: readonly TaskStatus[] = ['in_progress', 'blocked'];
+
 export class TaskBoardService implements TaskBoard {
   /** One change at a time: ids, dependencies and hand-outs stay consistent. */
   private queue: Promise<unknown> = Promise.resolve();
@@ -134,12 +137,13 @@ export class TaskBoardService implements TaskBoard {
       }
       if (changes.note !== undefined) task.note = changes.note;
       if (changes.status !== undefined) {
-        // `ready` hands the task out again, if its dependencies allow it
-        if (changes.status === 'ready' || changes.status === 'todo') {
+        // A hand-out the owner hasn't picked up is out of date now, unless
+        // the task stays with its owner as it is. `ready` hands it out
+        // again, if its dependencies allow it.
+        if (!STILL_HANDED_OUT.includes(changes.status)) {
           await this.withdraw(task);
         }
         task.status = changes.status === 'ready' ? 'todo' : changes.status;
-        if (task.status === 'cancelled') await this.withdraw(task);
       }
       await this.touch(actor.workerId, task, from);
       return task;
@@ -171,6 +175,21 @@ export class TaskBoardService implements TaskBoard {
   async openTasks(projectId: ProjectId): Promise<Task[]> {
     const tasks = await this.list(projectId);
     return tasks.filter(t => !CLOSED_TASK_STATUSES.includes(t.status));
+  }
+
+  /**
+   * Run `decide` on the board with no change to it in between: whatever it
+   * concludes from the tasks still holds when it acts.
+   */
+  settle<T>(
+    projectId: ProjectId,
+    decide: (tasks: Task[]) => Promise<T>
+  ): Promise<T> {
+    const run = this.queue.then(async () =>
+      decide((await this.repo.list(projectId)).map(publicTask))
+    );
+    this.queue = run.catch(() => undefined);
+    return run;
   }
 
   /** Hand out every ready task; used when a project starts executing. */

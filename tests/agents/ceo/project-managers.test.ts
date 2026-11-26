@@ -119,8 +119,17 @@ describe('a team led by a project manager', { timeout: 20_000 }, () => {
       [/"\{\\"success\\":true\}"/, { text: 'The page is written' }],
       [
         /The page is written/,
-        tool('project_complete', { summary: 'The page is up' }),
-      ]
+        tool('task_create', {
+          title: 'Write the page',
+          description: 'index.html',
+          definition_of_done: 'The page exists',
+        }),
+      ],
+      [
+        /T1 \[(todo|ready)\]/,
+        tool('task_update', { task_id: 'T1', status: 'done' }),
+      ],
+      [/T1 \[done\]/, tool('project_complete', { summary: 'The page is up' })]
     );
 
     await app.ceo.approveTeam(`team-${projectId}`);
@@ -143,6 +152,30 @@ describe('a team led by a project manager', { timeout: 20_000 }, () => {
         .messages.mailbox(byPosition('coder').address)
     ).filter(m => m.from === 'ceo');
     expect(kickoffs).toEqual([]);
+  });
+
+  it('does not complete a project with nothing done on the board', async () => {
+    const projectId = await submit();
+    script.push([
+      /Plan the project now/,
+      tool('submit_plan', { planSummary: 'One page' }),
+    ]);
+    await app.ceo.approveTeam(`team-${projectId}`);
+    await eventually(() => status(projectId, 'awaiting_plan_approval'));
+    script.push(
+      [/EXECUTION phase/, tool('project_complete', { summary: 'Nothing' })],
+      [/No task on the board is done/, { text: 'understood' }]
+    );
+
+    await app.ceo.approveProjectPlan(projectId);
+    await eventually(() =>
+      expect(
+        backend.requests.some(r =>
+          r.messages.includes('No task on the board is done')
+        )
+      ).toBe(true)
+    );
+    status(projectId, 'executing');
   });
 
   it('runs the work over the task board', async () => {

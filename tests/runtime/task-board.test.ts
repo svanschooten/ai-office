@@ -162,6 +162,34 @@ describe('task board', () => {
     expect(await subjects('worker-bob')).toEqual(['Task T1: design']);
   });
 
+  it('withdraws a hand-out when the manager closes the task first', async () => {
+    await create('design', { owner: 'Ada' });
+    await create('review', { owner: 'Bob' });
+    expect(await subjects('worker-ada')).toEqual(['Task T1: design']);
+
+    await board.update(lead, 'T1', { status: 'done' });
+    await board.update(lead, 'T2', { status: 'review' });
+
+    expect(await subjects('worker-ada')).toEqual([]);
+    expect(await subjects('worker-bob')).toEqual([]);
+  });
+
+  it('decides on the board with no change in between', async () => {
+    await create('design');
+    let release!: () => void;
+    const decided = board.settle('p1', async tasks => {
+      await new Promise<void>(resolve => (release = resolve));
+      return tasks.map(t => t.id);
+    });
+    const added = create('late');
+    await new Promise(resolve => setTimeout(resolve, 20));
+    expect((await board.list('p1')).map(t => t.id)).toEqual(['T1']);
+
+    release();
+    expect(await decided).toEqual(['T1']);
+    expect((await added).id).toBe('T2');
+  });
+
   it('releases the tasks of a worker who left', async () => {
     await create('design', { owner: 'Ada' });
     await board.start(ada, 'T1');
