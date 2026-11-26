@@ -127,7 +127,7 @@ The daemon serves a REST API under `/api/v1`; the CLI uses nothing else. [`opena
 | Messages | `/messages` (list with filters; `POST` sends as you), `/messages/board`, `/messages/:id` |
 | Inbox | `/inbox`, `…/:id`, `…/:id/{respond,dismiss}` |
 | Positions, backends | `/positions`, `/positions/:id`, `/backends`, `…/:id/{models,test,resume}` |
-| Usage, events | `/usage`, `/events` |
+| Usage, events | `/usage`, `/events` (live), `/ws`, `/office/snapshot` |
 | Access | `/auth/session`, `/auth/stream-ticket`, `/tokens`, `/tokens/:id` |
 
 - Request bodies are JSON and every field is checked: unknown fields are refused.
@@ -136,6 +136,16 @@ The daemon serves a REST API under `/api/v1`; the CLI uses nothing else. [`opena
 - Projects, teams, proposals, backends and positions are answered with an `ETag`; send it as `If-Match` with a change to have it refused (412) if the resource changed meanwhile.
 
 After changing a route, run `npm run generate:openapi` (CI fails otherwise).
+
+## Live Events
+
+Clients follow the office instead of polling it: `GET /api/v1/events` streams events as server-sent events and `GET /api/v1/ws` over a WebSocket, both resumable from the last event seen. `GET /api/v1/office/snapshot` gives the state to start drawing from.
+
+```bash
+curl -N -H "Authorization: Bearer $(cat ~/.ai-office/credentials)" http://127.0.0.1:5300/api/v1/events
+```
+
+See the [event catalogue](docs/events.md) for the format, filters and every event type.
 
 ## Authentication
 

@@ -14,13 +14,13 @@ One event schema delivered over SSE and WebSocket, which clients can resume from
 
 ## Tasks
 
-- [ ] `GET /api/v1/events` (SSE) and `GET /api/v1/ws` (WebSocket) stream rows from the event log ([022](022-event-log.md)) as `{ seq, ts, type, project_id, worker_id, data }`.
-- [ ] Resume: `?since=<seq>` or SSE `Last-Event-ID` replays missed events, then continues live.
-- [ ] Filters: `?project=&types=worker.*,message.*`. Events are filtered by the token's scopes and projects.
-- [ ] Heartbeats (comment line or ping) every 15 seconds. Slow clients are disconnected once a buffer limit is reached; they can resume.
-- [ ] WebSocket: server → client events only in the MVP. Commands still go over REST, which keeps a single path for validation and auth.
-- [ ] Derived **snapshot** endpoints so clients can draw the initial state before streaming: `GET /api/v1/office/snapshot` (projects, workers with state and location data, queue depths).
-- [ ] Documented in OpenAPI and an AsyncAPI-style markdown event catalogue.
+- [x] `GET /api/v1/events` (SSE) and `GET /api/v1/ws` (WebSocket) stream rows from the event log ([022](022-event-log.md)) as `{ seq, ts, type, project_id, worker_id, data }`.
+- [x] Resume: `?since=<seq>` or SSE `Last-Event-ID` replays missed events, then continues live.
+- [x] Filters: `?project=&types=worker.*,message.*`. Events are filtered by the token's scopes and projects.
+- [x] Heartbeats (comment line or ping) every 15 seconds. Slow clients are disconnected once a buffer limit is reached; they can resume.
+- [x] WebSocket: server → client events only in the MVP. Commands still go over REST, which keeps a single path for validation and auth.
+- [x] Derived **snapshot** endpoints so clients can draw the initial state before streaming: `GET /api/v1/office/snapshot` (projects, workers with state and location data, queue depths).
+- [x] Documented in OpenAPI and an AsyncAPI-style markdown event catalogue.
 
 ## Acceptance criteria
 
