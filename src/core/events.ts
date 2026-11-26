@@ -99,7 +99,22 @@ export interface EventDataMap {
     version?: string | undefined;
   };
   'config.updated': { file: string; key?: string | undefined; action: string };
-  'api.mutation': { method: string; path: string; status: number };
+  'api.mutation': ApiMutation;
+}
+
+/** A change asked for through the API, and how it ended. */
+export interface ApiMutation {
+  method: string;
+  path: string;
+  /** The declared route, e.g. `/projects/:id/approve-plan`. */
+  route: string;
+  /** What it was about. */
+  resourceId?: string | undefined;
+  /** The response status. */
+  status: number;
+  /** The name and id of the token that asked. */
+  token: string;
+  tokenId: string;
 }
 
 /** A project manager's report. */

@@ -131,6 +131,7 @@ export class Authenticator {
       );
     }
     if (hash !== undefined) this.known.add(hash);
-    return { tokenId: token.id, name: token.name, scopes: token.scopes, via };
+    const { id, name, scopes, projects } = token;
+    return { tokenId: id, name, scopes, projects, via };
   }
 }

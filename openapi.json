@@ -3,20 +3,12 @@
   "info": {
     "title": "AI.Office Daemon API",
     "version": "1.0.0",
-    "description": "Manage the AI.Office daemon: projects, teams, workers, messages and backends. Lists take `cursor` and `limit` and answer `{ items, nextCursor }`. Errors are `{ error: { code, message, details? } }`."
+    "description": "Manage the AI.Office daemon: projects, teams, workers, messages and backends. Each operation names the token scope it needs. Lists take `cursor` and `limit` and answer `{ items, nextCursor }`. Errors are `{ error: { code, message, details? } }`."
   },
   "servers": [
     {
       "url": "http://localhost:5300/api/v1",
       "description": "Local daemon"
-    }
-  ],
-  "security": [
-    {
-      "bearerAuth": []
-    },
-    {
-      "sessionCookie": []
     }
   ],
   "paths": {
@@ -69,6 +61,14 @@
         "tags": [
           "office"
         ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "Success",
@@ -104,6 +104,18 @@
         "tags": [
           "office"
         ],
+        "security": [
+          {
+            "bearerAuth": [
+              "read"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "read"
+            ]
+          }
+        ],
         "responses": {
           "200": {
             "description": "Success",
@@ -135,6 +147,18 @@
         "tags": [
           "office"
         ],
+        "security": [
+          {
+            "bearerAuth": [
+              "read"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "read"
+            ]
+          }
+        ],
         "responses": {
           "200": {
             "description": "Success",
@@ -165,6 +189,18 @@
         "summary": "The CEO's message queue",
         "tags": [
           "office"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "read"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "read"
+            ]
+          }
         ],
         "parameters": [
           {
@@ -235,6 +271,18 @@
         "tags": [
           "office"
         ],
+        "security": [
+          {
+            "bearerAuth": [
+              "admin"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "admin"
+            ]
+          }
+        ],
         "responses": {
           "200": {
             "description": "Success",
@@ -282,6 +330,18 @@
         "summary": "Token usage and estimated cost",
         "tags": [
           "usage"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "read"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "read"
+            ]
+          }
         ],
         "parameters": [
           {
@@ -334,13 +394,19 @@
         ],
         "security": [
           {
-            "bearerAuth": []
+            "bearerAuth": [
+              "read"
+            ]
           },
           {
-            "sessionCookie": []
+            "sessionCookie": [
+              "read"
+            ]
           },
           {
-            "streamTicket": []
+            "streamTicket": [
+              "read"
+            ]
           }
         ],
         "parameters": [
@@ -509,6 +575,14 @@
         "tags": [
           "auth"
         ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "Success",
@@ -539,6 +613,18 @@
         "summary": "A single-use ticket to open a stream with, as `?ticket=`",
         "tags": [
           "auth"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "read"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "read"
+            ]
+          }
         ],
         "responses": {
           "201": {
@@ -583,6 +669,18 @@
         "summary": "Access tokens, revoked ones included",
         "tags": [
           "tokens"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "admin"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "admin"
+            ]
+          }
         ],
         "parameters": [
           {
@@ -651,6 +749,18 @@
         "tags": [
           "tokens"
         ],
+        "security": [
+          {
+            "bearerAuth": [
+              "admin"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "admin"
+            ]
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -674,6 +784,15 @@
                         "approve",
                         "admin"
                       ]
+                    }
+                  },
+                  "projects": {
+                    "minItems": 1,
+                    "maxItems": 100,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
                     }
                   },
                   "expiresAt": {
@@ -715,6 +834,12 @@
                           "approve",
                           "admin"
                         ]
+                      }
+                    },
+                    "projects": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
                       }
                     },
                     "bootstrap": {
@@ -769,6 +894,18 @@
         "tags": [
           "tokens"
         ],
+        "security": [
+          {
+            "bearerAuth": [
+              "admin"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "admin"
+            ]
+          }
+        ],
         "parameters": [
           {
             "name": "id",
@@ -810,6 +947,18 @@
         "summary": "List projects",
         "tags": [
           "projects"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "read"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "read"
+            ]
+          }
         ],
         "parameters": [
           {
@@ -877,6 +1026,18 @@
         "summary": "Submit a new project",
         "tags": [
           "projects"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "approve"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "approve"
+            ]
+          }
         ],
         "requestBody": {
           "required": true,
@@ -950,6 +1111,18 @@
         "tags": [
           "projects"
         ],
+        "security": [
+          {
+            "bearerAuth": [
+              "read"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "read"
+            ]
+          }
+        ],
         "parameters": [
           {
             "name": "id",
@@ -996,6 +1169,18 @@
         "summary": "Change a project's name, description or folder",
         "tags": [
           "projects"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "approve"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "approve"
+            ]
+          }
         ],
         "parameters": [
           {
@@ -1085,6 +1270,18 @@
         "tags": [
           "projects"
         ],
+        "security": [
+          {
+            "bearerAuth": [
+              "approve"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "approve"
+            ]
+          }
+        ],
         "parameters": [
           {
             "name": "id",
@@ -1144,6 +1341,18 @@
         "summary": "Change what a project may spend",
         "tags": [
           "projects"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "approve"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "approve"
+            ]
+          }
         ],
         "parameters": [
           {
@@ -1239,6 +1448,18 @@
         "tags": [
           "projects"
         ],
+        "security": [
+          {
+            "bearerAuth": [
+              "approve"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "approve"
+            ]
+          }
+        ],
         "parameters": [
           {
             "name": "id",
@@ -1305,6 +1526,18 @@
         "summary": "Archive a project that has ended; it becomes read-only",
         "tags": [
           "projects"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "approve"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "approve"
+            ]
+          }
         ],
         "parameters": [
           {
@@ -1373,6 +1606,18 @@
         "tags": [
           "projects"
         ],
+        "security": [
+          {
+            "bearerAuth": [
+              "approve"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "approve"
+            ]
+          }
+        ],
         "parameters": [
           {
             "name": "id",
@@ -1432,6 +1677,18 @@
         "summary": "Analyse a project again",
         "tags": [
           "projects"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "approve"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "approve"
+            ]
+          }
         ],
         "parameters": [
           {
@@ -1493,6 +1750,18 @@
         "tags": [
           "projects"
         ],
+        "security": [
+          {
+            "bearerAuth": [
+              "approve"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "approve"
+            ]
+          }
+        ],
         "parameters": [
           {
             "name": "id",
@@ -1553,6 +1822,18 @@
         "tags": [
           "projects"
         ],
+        "security": [
+          {
+            "bearerAuth": [
+              "read"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "read"
+            ]
+          }
+        ],
         "parameters": [
           {
             "name": "id",
@@ -1599,6 +1880,18 @@
         "summary": "Change a team's status",
         "tags": [
           "projects"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "approve"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "approve"
+            ]
+          }
         ],
         "parameters": [
           {
@@ -1687,6 +1980,18 @@
         "tags": [
           "projects"
         ],
+        "security": [
+          {
+            "bearerAuth": [
+              "read"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "read"
+            ]
+          }
+        ],
         "parameters": [
           {
             "name": "id",
@@ -1733,6 +2038,18 @@
         "summary": "Adjust the proposal; all operations apply, or none",
         "tags": [
           "projects"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "approve"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "approve"
+            ]
+          }
         ],
         "parameters": [
           {
@@ -2018,6 +2335,18 @@
         "tags": [
           "projects"
         ],
+        "security": [
+          {
+            "bearerAuth": [
+              "approve"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "approve"
+            ]
+          }
+        ],
         "parameters": [
           {
             "name": "id",
@@ -2111,6 +2440,18 @@
         "tags": [
           "projects"
         ],
+        "security": [
+          {
+            "bearerAuth": [
+              "approve"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "approve"
+            ]
+          }
+        ],
         "parameters": [
           {
             "name": "id",
@@ -2187,6 +2528,18 @@
         "summary": "The project's task board",
         "tags": [
           "projects"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "read"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "read"
+            ]
+          }
         ],
         "parameters": [
           {
@@ -2265,6 +2618,18 @@
         "summary": "Templated messages, with their fields",
         "tags": [
           "projects"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "read"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "read"
+            ]
+          }
         ],
         "parameters": [
           {
@@ -2352,6 +2717,18 @@
         "tags": [
           "projects"
         ],
+        "security": [
+          {
+            "bearerAuth": [
+              "approve"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "approve"
+            ]
+          }
+        ],
         "parameters": [
           {
             "name": "id",
@@ -2394,6 +2771,18 @@
         "tags": [
           "projects"
         ],
+        "security": [
+          {
+            "bearerAuth": [
+              "approve"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "approve"
+            ]
+          }
+        ],
         "parameters": [
           {
             "name": "id",
@@ -2435,6 +2824,18 @@
         "summary": "Active workers and what they are doing",
         "tags": [
           "workers"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "read"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "read"
+            ]
+          }
         ],
         "parameters": [
           {
@@ -2505,6 +2906,18 @@
         "tags": [
           "workers"
         ],
+        "security": [
+          {
+            "bearerAuth": [
+              "read"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "read"
+            ]
+          }
+        ],
         "parameters": [
           {
             "name": "id",
@@ -2546,6 +2959,18 @@
         "summary": "A worker's message queue",
         "tags": [
           "workers"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "read"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "read"
+            ]
+          }
         ],
         "parameters": [
           {
@@ -2625,6 +3050,18 @@
         "tags": [
           "workers"
         ],
+        "security": [
+          {
+            "bearerAuth": [
+              "approve"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "approve"
+            ]
+          }
+        ],
         "parameters": [
           {
             "name": "id",
@@ -2683,6 +3120,18 @@
         "tags": [
           "workers"
         ],
+        "security": [
+          {
+            "bearerAuth": [
+              "approve"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "approve"
+            ]
+          }
+        ],
         "parameters": [
           {
             "name": "id",
@@ -2738,6 +3187,18 @@
         "summary": "Resume a worker, by id or name",
         "tags": [
           "workers"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "approve"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "approve"
+            ]
+          }
         ],
         "parameters": [
           {
@@ -2795,6 +3256,18 @@
         "tags": [
           "workers"
         ],
+        "security": [
+          {
+            "bearerAuth": [
+              "approve"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "approve"
+            ]
+          }
+        ],
         "parameters": [
           {
             "name": "id",
@@ -2850,6 +3323,18 @@
         "summary": "Messages, oldest first",
         "tags": [
           "messages"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "read"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "read"
+            ]
+          }
         ],
         "parameters": [
           {
@@ -2974,6 +3459,18 @@
         "tags": [
           "messages"
         ],
+        "security": [
+          {
+            "bearerAuth": [
+              "interact"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "interact"
+            ]
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -3070,6 +3567,18 @@
         "tags": [
           "messages"
         ],
+        "security": [
+          {
+            "bearerAuth": [
+              "read"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "read"
+            ]
+          }
+        ],
         "parameters": [
           {
             "name": "cursor",
@@ -3148,6 +3657,18 @@
         "tags": [
           "messages"
         ],
+        "security": [
+          {
+            "bearerAuth": [
+              "read"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "read"
+            ]
+          }
+        ],
         "parameters": [
           {
             "name": "id",
@@ -3189,6 +3710,18 @@
         "summary": "Everything that waits for you",
         "tags": [
           "inbox"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "read"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "read"
+            ]
+          }
         ],
         "parameters": [
           {
@@ -3259,6 +3792,18 @@
         "tags": [
           "inbox"
         ],
+        "security": [
+          {
+            "bearerAuth": [
+              "read"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "read"
+            ]
+          }
+        ],
         "parameters": [
           {
             "name": "id",
@@ -3300,6 +3845,18 @@
         "summary": "Answer an inbox item",
         "tags": [
           "inbox"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "interact"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "interact"
+            ]
+          }
         ],
         "parameters": [
           {
@@ -3363,6 +3920,18 @@
         "tags": [
           "inbox"
         ],
+        "security": [
+          {
+            "bearerAuth": [
+              "interact"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "interact"
+            ]
+          }
+        ],
         "parameters": [
           {
             "name": "id",
@@ -3404,6 +3973,18 @@
         "summary": "Position templates, and the files that are invalid",
         "tags": [
           "positions"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "admin"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "admin"
+            ]
+          }
         ],
         "parameters": [
           {
@@ -3487,6 +4068,18 @@
         "tags": [
           "positions"
         ],
+        "security": [
+          {
+            "bearerAuth": [
+              "admin"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "admin"
+            ]
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -3540,6 +4133,18 @@
         "summary": "Replace your own copy of a template",
         "tags": [
           "positions"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "admin"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "admin"
+            ]
+          }
         ],
         "parameters": [
           {
@@ -3626,6 +4231,18 @@
         "tags": [
           "positions"
         ],
+        "security": [
+          {
+            "bearerAuth": [
+              "admin"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "admin"
+            ]
+          }
+        ],
         "parameters": [
           {
             "name": "id",
@@ -3682,6 +4299,18 @@
         "summary": "Configured backends",
         "tags": [
           "backends"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "admin"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "admin"
+            ]
+          }
         ],
         "parameters": [
           {
@@ -3749,6 +4378,18 @@
         "summary": "Add a backend",
         "tags": [
           "backends"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "admin"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "admin"
+            ]
+          }
         ],
         "requestBody": {
           "required": true,
@@ -3881,6 +4522,18 @@
         "tags": [
           "backends"
         ],
+        "security": [
+          {
+            "bearerAuth": [
+              "admin"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "admin"
+            ]
+          }
+        ],
         "parameters": [
           {
             "name": "id",
@@ -3927,6 +4580,18 @@
         "summary": "Change a backend",
         "tags": [
           "backends"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "admin"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "admin"
+            ]
+          }
         ],
         "parameters": [
           {
@@ -4131,6 +4796,18 @@
         "tags": [
           "backends"
         ],
+        "security": [
+          {
+            "bearerAuth": [
+              "admin"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "admin"
+            ]
+          }
+        ],
         "parameters": [
           {
             "name": "id",
@@ -4209,6 +4886,18 @@
         "tags": [
           "backends"
         ],
+        "security": [
+          {
+            "bearerAuth": [
+              "admin"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "admin"
+            ]
+          }
+        ],
         "parameters": [
           {
             "name": "id",
@@ -4250,6 +4939,18 @@
         "summary": "Resume the agents paused because a backend could not be used",
         "tags": [
           "backends"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "admin"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "admin"
+            ]
+          }
         ],
         "parameters": [
           {
@@ -5489,6 +6190,12 @@
                 "approve",
                 "admin"
               ]
+            }
+          },
+          "projects": {
+            "type": "array",
+            "items": {
+              "type": "string"
             }
           },
           "bootstrap": {

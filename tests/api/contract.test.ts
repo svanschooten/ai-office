@@ -8,6 +8,7 @@ import { HttpServer } from '../../src/api/http-server';
 import { allRoutes, buildOpenApi, openApiText } from '../../src/api/openapi';
 import { DECLARED, pathParams, Route } from '../../src/api/route';
 import { BackendsStore } from '../../src/config/backends';
+import { SCOPES } from '../../src/core/auth';
 
 /** What an express router is made of. */
 interface Layer {
@@ -53,6 +54,38 @@ describe('API contract', () => {
       .map(r => r.path);
     expect(undeclared).toEqual(['/health']);
     expect(routes.length).toBe(allRoutes().length + 1);
+  });
+
+  it('declares a scope for every route of the router', () => {
+    // The liveness check at the root is not part of the API
+    const api = mountedRoutes().filter(
+      r => r.stack[0]!.handle[DECLARED] !== undefined
+    );
+    expect(api.length).toBe(allRoutes().length);
+    for (const { path, stack } of api) {
+      expect([...SCOPES, 'public', 'authenticated'], path).toContain(
+        stack.at(-1)!.handle[DECLARED]?.access
+      );
+    }
+  });
+
+  // Each of these shows or changes nothing outside a token's projects
+  it('opens few routes to limited tokens without naming a project', () => {
+    const open = allRoutes()
+      .filter(r => typeof r.forProjects === 'string')
+      .map(r => `${r.forProjects} ${r.method} ${r.path}`)
+      .sort();
+    expect(open).toEqual([
+      'filtered get /events',
+      'filtered get /inbox',
+      'filtered get /messages',
+      'filtered get /projects',
+      'filtered get /workers',
+      'unrestricted delete /auth/session',
+      'unrestricted get /office/execution',
+      'unrestricted get /openapi.json',
+      'unrestricted post /auth/stream-ticket',
+    ]);
   });
 
   it('has a strict schema for everything a route takes', () => {

@@ -76,18 +76,60 @@ export function messageRoutes(deps: ApiDeps): Route[] {
     return item;
   };
 
+  const projectOfItem = async (id: string) =>
+    (await ceo.listInbox()).find(i => i.id === id)?.projectId;
+
+  /**
+   * The project a worker works on, by id or name; empty when no one worker is
+   * meant (`worker:<position>` reaches that position in every project).
+   */
+  const projectOfWorker = async (target: string) => {
+    const workers = await deps.office.getDatabase().workers.listActive();
+    const found =
+      workers.find(w => w.id === target) ??
+      workers.find(w => w.config.name.toLowerCase() === target.toLowerCase());
+    return found?.currentProject ?? found?.config.current_project ?? '';
+  };
+
+  /**
+   * The one project a message stays in: it must say which, and its recipient
+   * and what it replies to must be of that one.
+   */
+  const projectOfSend = async (body: z.output<typeof SendBody>) => {
+    const { projectId } = body;
+    if (projectId === undefined) return undefined;
+    const [kind, ...rest] = body.to.split(':');
+    const target = rest.join(':');
+    const involved: string[] = [];
+    if (kind === 'worker') involved.push(await projectOfWorker(target));
+    else if (kind === 'position') involved.push(target.split('@')[1] ?? '');
+    else if (kind !== 'ceo') involved.push(target);
+    if (body.replyTo !== undefined) {
+      const replied = await available(deps.messages).get(body.replyTo);
+      involved.push(replied?.projectId ?? '');
+    }
+    return involved.every(p => p === projectId) ? projectId : undefined;
+  };
+
   return [
     route({
       method: 'get',
       path: '/messages',
       summary: 'Messages, oldest first',
       tag,
+      access: 'read',
+      forProjects: 'filtered',
       query: MessageFilter,
       response: pageOf(MessageResource),
-      handler: async ({ query }) => {
+      handler: async ({ query, principal }) => {
         const { cursor, limit, project, thread, ...filter } = query;
         const rows = await available(deps.messages).search(
-          { ...filter, projectId: project, threadId: thread },
+          {
+            ...filter,
+            projectId: project,
+            projectIds: principal.projects,
+            threadId: thread,
+          },
           seqCursor(cursor),
           limit + 1
         );
@@ -99,6 +141,8 @@ export function messageRoutes(deps: ApiDeps): Route[] {
       path: '/messages/board',
       summary: "A project's conversations",
       tag,
+      access: 'read',
+      forProjects: ({ query }) => query.project,
       query: PageQuery.extend({ project: z.string().min(1) }),
       response: pageOf(ThreadResource),
       handler: async ({ query }) => {
@@ -116,6 +160,9 @@ export function messageRoutes(deps: ApiDeps): Route[] {
       path: '/messages/:id',
       summary: 'A message',
       tag,
+      access: 'read',
+      forProjects: async ({ params }) =>
+        (await available(deps.messages).get(params.id))?.projectId,
       params: IdParams,
       response: MessageResource,
       handler: async ({ params }) => {
@@ -129,6 +176,8 @@ export function messageRoutes(deps: ApiDeps): Route[] {
       path: '/messages',
       summary: 'Send a message as the user',
       tag,
+      access: 'interact',
+      forProjects: ({ body }) => projectOfSend(body),
       body: SendBody,
       status: 202,
       response: z.object({
@@ -158,16 +207,25 @@ export function messageRoutes(deps: ApiDeps): Route[] {
       path: '/inbox',
       summary: 'Everything that waits for you',
       tag: 'inbox',
+      access: 'read',
+      forProjects: 'filtered',
       query: PageQuery,
       response: pageOf(InboxItemResource),
-      handler: async ({ query }) =>
-        paginate(await ceo.listInbox(), query, i => i.id),
+      handler: async ({ query, principal }) => {
+        const { projects } = principal;
+        const items = (await ceo.listInbox()).filter(
+          i => projects === undefined || projects.includes(i.projectId ?? '')
+        );
+        return paginate(items, query, i => i.id);
+      },
     }),
     route({
       method: 'get',
       path: '/inbox/:id',
       summary: 'An inbox item',
       tag: 'inbox',
+      access: 'read',
+      forProjects: ({ params }) => projectOfItem(params.id),
       params: IdParams,
       response: InboxItemResource,
       handler: ({ params }) => inboxItem(params.id),
@@ -177,6 +235,8 @@ export function messageRoutes(deps: ApiDeps): Route[] {
       path: '/inbox/:id/respond',
       summary: 'Answer an inbox item',
       tag: 'inbox',
+      access: 'interact',
+      forProjects: ({ params }) => projectOfItem(params.id),
       params: IdParams,
       body: z.strictObject({ response: z.string().min(1) }),
       response: Success,
@@ -190,6 +250,8 @@ export function messageRoutes(deps: ApiDeps): Route[] {
       path: '/inbox/:id/dismiss',
       summary: 'Dismiss an inbox item',
       tag: 'inbox',
+      access: 'interact',
+      forProjects: ({ params }) => projectOfItem(params.id),
       params: IdParams,
       response: Success,
       handler: async ({ params }) => {

@@ -323,7 +323,21 @@ describe('a team led by a project manager', { timeout: 20_000 }, () => {
 
     // Changed while the office runs
     await new Promise(r => setTimeout(r, 600));
-    await app.ceo.approveProjectPlan(projectId);
+    const approval = await fetch(
+      `http://127.0.0.1:${server.address().port}/api/v1/projects/${projectId}/approve-plan`,
+      { method: 'POST', headers: officeHeaders(home) }
+    );
+    expect(approval.status).toBe(200);
+    await eventually(async () =>
+      expect(
+        await app.office.getDatabase().events.list({
+          types: ['api.mutation'],
+          projectId,
+        })
+      ).toMatchObject([
+        { data: { route: '/projects/:id/approve-plan', token: 'bootstrap' } },
+      ])
+    );
     await eventually(() => status(projectId, 'completed'));
     await eventually(async () =>
       expect(await inbox()).toEqual(

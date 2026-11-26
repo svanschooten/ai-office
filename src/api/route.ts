@@ -7,13 +7,18 @@
 import { createHash } from 'crypto';
 import express, { Request, Response, Router, NextFunction } from 'express';
 import { z } from 'zod';
-import type { Principal } from '../core/auth';
-import { canonicalJson } from '../core/events';
+import type { Principal, Scope } from '../core/auth';
+import { ApiMutation, canonicalJson } from '../core/events';
 import { Logger } from '../core/logger';
 import type { Authenticator, Credentials } from './auth/authenticator';
-import { ApiError } from './errors';
+import { ApiError, toApiError } from './errors';
 
 export type Method = 'get' | 'post' | 'put' | 'patch' | 'delete';
+
+export type Access = Scope | 'public' | 'authenticated';
+
+/** What is recorded of a request that may change something. */
+export type Audit = (change: ApiMutation, projectId?: string) => void;
 
 /** A resource with a version: its `ETag`, checked against `If-Match`. */
 export interface Versioned<P> {
@@ -34,6 +39,8 @@ export interface RouteContext<P, Q, B> {
   /** What a route needs to check credentials itself. */
   request: Pick<Credentials, 'headers' | 'address'>;
   setHeader: (name: string, value: string) => void;
+  /** Say who a public route turned out to be called by. */
+  identify: (principal: Principal) => void;
 }
 
 type Infer<T, Fallback> = T extends z.ZodType ? z.output<T> : Fallback;
@@ -49,8 +56,27 @@ export interface RouteSpec<
   path: string;
   summary: string;
   tag: string;
-  /** `public` routes check no credentials; every other needs them. */
-  access?: 'public';
+  /**
+   * The scope a token needs. `public` checks no credentials,
+   * `authenticated` takes any valid ones.
+   */
+  access: Access;
+  /**
+   * How a token limited to some projects may call the route; without it,
+   * not at all. `unrestricted` shows no project's data, `filtered` shows
+   * only those of `principal.projects`, and a function names the one
+   * project the request is about.
+   */
+  forProjects?:
+    | 'unrestricted'
+    | 'filtered'
+    | ((
+        context: RouteContext<
+          Infer<P, NoFields>,
+          Infer<Q, NoFields>,
+          Infer<B, undefined>
+        >
+      ) => string | undefined | Promise<string | undefined>);
   /** A stream: also opened with a single-use `?ticket=`. */
   stream?: boolean;
   /** One strict object per part of the request the route takes. */
@@ -175,16 +201,57 @@ const NOBODY: Principal = {
   via: 'token',
 };
 
+function requireScope(access: Access, principal: Principal): void {
+  if (access === 'public' || access === 'authenticated') return;
+  if (principal.scopes.includes(access)) return;
+  throw new ApiError('forbidden', `This needs a token with scope "${access}"`);
+}
+
+/** Refuse a token limited to some projects anything outside them. */
+function requireProjectAccess(
+  spec: Route,
+  { projects }: Principal,
+  project: string | undefined
+): void {
+  const rule = spec.forProjects;
+  if (projects === undefined || spec.access === 'public') return;
+  if (rule === 'unrestricted' || rule === 'filtered') return;
+  const named = typeof rule === 'function' ? project : undefined;
+  if (named === undefined || !projects.includes(named)) {
+    throw new ApiError('forbidden', 'This token is limited to other projects');
+  }
+}
+
+/** The id a request was about: from its path, or the thing it made. */
+function resourceId(
+  params: Record<string, unknown>,
+  result: unknown
+): string | undefined {
+  const made = result as { id?: unknown; projectId?: unknown } | undefined;
+  const id = params['id'] ?? made?.id ?? made?.projectId;
+  return typeof id === 'string' ? id : undefined;
+}
+
 function handlerFor(
   spec: Route,
   queue: KeyedQueue,
-  auth: Authenticator
+  auth: Authenticator,
+  audit: Audit
 ): DeclaredHandler {
   const params = spec.params ?? z.strictObject({});
   const query = spec.query ?? NoQuery;
   const version = spec.version;
 
-  const handle = async (req: Request, res: Response) => {
+  /** Run the request; `seen` learns what it turns out to be about. */
+  const handle = async (
+    req: Request,
+    res: Response,
+    seen: {
+      principal?: Principal;
+      projectId?: string | undefined;
+      result?: unknown;
+    }
+  ) => {
     const request = {
       headers: req.headers,
       address: req.ip ?? req.socket.remoteAddress ?? 'local',
@@ -199,6 +266,11 @@ function handlerFor(
             socket: req.socket,
             ticket: spec.stream === true ? ticket : undefined,
           });
+    if (spec.access !== 'public') seen.principal = principal;
+    if (spec.path.startsWith('/projects/:id')) {
+      seen.projectId = req.params['id'] as string;
+    }
+    requireScope(spec.access, principal);
     // A body that isn't JSON would otherwise be ignored without a word
     if (hasBody(req) && !req.is('application/json')) {
       throw new ApiError(
@@ -216,12 +288,26 @@ function handlerFor(
       setHeader: (name: string, value: string) => {
         res.setHeader(name, value);
       },
+      identify: (caller: Principal) => {
+        seen.principal = caller;
+      },
     };
     if (spec.body !== undefined) {
       context.body = parse(spec.body, req.body ?? {}, 'body') as never;
     } else if (req.body !== undefined) {
       parse(z.strictObject({}), req.body, 'body');
     }
+
+    // Looked up before the handler, which may delete what is asked about;
+    // only needed to limit a token, or to record a change
+    const rule = spec.forProjects;
+    const project =
+      typeof rule === 'function' &&
+      (principal.projects !== undefined || spec.method !== 'get')
+        ? await rule(context)
+        : undefined;
+    seen.projectId ??= project;
+    requireProjectAccess(spec, principal, project);
 
     /** The resource's version as it is now. */
     const current = async (): Promise<string | undefined> => {
@@ -233,6 +319,11 @@ function handlerFor(
     const send = (result: unknown) => {
       const status = spec.status ?? 200;
       const shown = spec.response.parse(result);
+      seen.result = shown;
+      const made = shown as { projectId?: unknown } | undefined;
+      if (typeof made?.projectId === 'string') {
+        seen.projectId ??= made.projectId;
+      }
       // Only an answer that is the resource itself carries its version
       if (version !== undefined && spec.response === version.schema) {
         res.setHeader('ETag', etagOf(shown));
@@ -260,9 +351,30 @@ function handlerFor(
   };
 
   const declared = (async (req, res, next) => {
+    const seen: Parameters<typeof handle>[2] = {};
+    /** Every attempt to change something is attributed to its token. */
+    const record = (status: number) => {
+      const { principal } = seen;
+      if (spec.method === 'get' || principal === undefined) return;
+      const path = req.originalUrl.split('?')[0] ?? req.originalUrl;
+      audit(
+        {
+          method: spec.method.toUpperCase(),
+          path,
+          route: spec.path,
+          resourceId: resourceId(req.params, seen.result),
+          status,
+          token: principal.name,
+          tokenId: principal.tokenId,
+        },
+        seen.projectId
+      );
+    };
     try {
-      await handle(req, res);
+      await handle(req, res, seen);
+      record(res.statusCode);
     } catch (error) {
+      record(toApiError(error).status);
       if (error instanceof z.ZodError) {
         // Only responses are parsed outside `parse`: our fault
         Logger.error('API Server: a response did not match its schema', {
@@ -280,7 +392,8 @@ function handlerFor(
 /** A router serving the declared routes. */
 export function mountRoutes(
   routes: readonly Route[],
-  auth: Authenticator
+  auth: Authenticator,
+  audit: Audit = () => undefined
 ): Router {
   const router = Router();
   const queue = new KeyedQueue();
@@ -292,7 +405,7 @@ export function mountRoutes(
     if (declared.sort().join() !== inPath.sort().join()) {
       throw new Error(`Params of ${spec.path} don't match its schema`);
     }
-    router[spec.method](spec.path, handlerFor(spec, queue, auth));
+    router[spec.method](spec.path, handlerFor(spec, queue, auth, audit));
   }
   return router;
 }

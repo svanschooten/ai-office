@@ -81,6 +81,9 @@ describe('HttpServer', () => {
     mockOffice = {
       getActiveWorkers: vi.fn().mockReturnValue(new Map()),
       getMessageBus: vi.fn().mockReturnValue(mockBus),
+      getDatabase: vi.fn().mockReturnValue({
+        workers: { listActive: vi.fn().mockResolvedValue([]) },
+      }),
     };
     mockCEOWorker = {
       submitProject: vi
@@ -427,10 +430,15 @@ describe('HttpServer', () => {
     expect(recordEvent).toHaveBeenCalledWith({
       type: 'api.mutation',
       actor: 'api',
+      projectId: 'p1',
       data: {
         method: 'POST',
         path: '/api/v1/projects/p1/team-proposal/approve',
+        route: '/projects/:id/team-proposal/approve',
+        resourceId: 'p1',
         status: 400,
+        token: 'test',
+        tokenId: expect.any(String),
       },
     });
   });

@@ -2120,6 +2120,7 @@ export class CEOWorker
           senderId: msg.from,
           senderName: msg.from,
           text: `[${msg.intent}] ${msg.subject}: ${msg.markdown.substring(0, 100)}${msg.markdown.length > 100 ? '...' : ''}`,
+          projectId: msg.projectId,
           createdAt: msg.receivedAt,
         });
       }

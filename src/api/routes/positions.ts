@@ -71,6 +71,7 @@ export function positionRoutes(deps: ApiDeps): Route[] {
       path: '/positions',
       summary: 'Position templates, and the files that are invalid',
       tag,
+      access: 'admin',
       query: PageQuery.extend(ProjectQuery.shape),
       response: pageOf(PositionResource).extend({
         invalid: z.array(InvalidTemplateResource),
@@ -92,6 +93,7 @@ export function positionRoutes(deps: ApiDeps): Route[] {
       path: '/positions',
       summary: 'Validate a custom template and save it for the user',
       tag,
+      access: 'admin',
       body: z.strictObject({
         yaml: Source,
         overwrite: z.boolean().optional(),
@@ -110,6 +112,7 @@ export function positionRoutes(deps: ApiDeps): Route[] {
       path: '/positions/:id',
       summary: 'Replace your own copy of a template',
       tag,
+      access: 'admin',
       params: IdParams,
       body: z.strictObject({ yaml: Source }),
       response: PositionDetailResource,
@@ -130,6 +133,7 @@ export function positionRoutes(deps: ApiDeps): Route[] {
       path: '/positions/:id',
       summary: 'A position template, with its source',
       tag,
+      access: 'admin',
       params: IdParams,
       query: ProjectQuery,
       response: PositionDetailResource,

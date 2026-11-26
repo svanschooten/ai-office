@@ -1,7 +1,7 @@
 import type { Row } from '@libsql/client';
 import type { ApiToken, Scope } from '../../core/auth';
 import type { Executor } from '../database';
-import { json, now, optStr, str } from './rows';
+import { json, now, optStr, str, toJson } from './rows';
 
 /** API access tokens. */
 export class ApiTokenRepository {
@@ -10,8 +10,8 @@ export class ApiTokenRepository {
   async insert(token: ApiToken): Promise<void> {
     await this.db.execute({
       sql: `INSERT INTO api_tokens (id, name, hash, scopes, bootstrap,
-              created_at, expires_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?)`,
+              created_at, expires_at, projects)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
       args: [
         token.id,
         token.name,
@@ -20,6 +20,7 @@ export class ApiTokenRepository {
         token.bootstrap ? 1 : 0,
         token.createdAt,
         token.expiresAt ?? null,
+        toJson(token.projects),
       ],
     });
   }
@@ -75,6 +76,7 @@ function toToken(row: Row): ApiToken {
     name: str(row, 'name'),
     hash: str(row, 'hash'),
     scopes: json<Scope[]>(row, 'scopes') ?? [],
+    projects: json<string[]>(row, 'projects'),
     bootstrap: Number(row['bootstrap']) === 1,
     createdAt: str(row, 'created_at'),
     lastUsedAt: optStr(row, 'last_used_at'),

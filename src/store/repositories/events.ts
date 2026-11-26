@@ -15,6 +15,8 @@ export interface EventQuery {
   limit?: number | undefined;
   types?: readonly string[] | undefined;
   projectId?: string | undefined;
+  /** Only events of these projects. */
+  projectIds?: readonly string[] | undefined;
   workerId?: string | undefined;
 }
 
@@ -98,6 +100,12 @@ export class EventRepository {
     if (query.projectId !== undefined) {
       where.push('project_id = ?');
       args.push(query.projectId);
+    }
+    if (query.projectIds !== undefined) {
+      where.push(
+        `project_id IN (${query.projectIds.map(() => '?').join(', ')})`
+      );
+      args.push(...query.projectIds);
     }
     if (query.workerId !== undefined) {
       where.push('worker_id = ?');

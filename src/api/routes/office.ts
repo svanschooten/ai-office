@@ -58,6 +58,8 @@ export function officeRoutes(deps: ApiDeps, describe: () => unknown): Route[] {
       path: '/openapi.json',
       summary: 'This description of the API',
       tag,
+      access: 'authenticated',
+      forProjects: 'unrestricted',
       response: z.record(z.string(), z.unknown()),
       handler: () => describe(),
     }),
@@ -66,6 +68,7 @@ export function officeRoutes(deps: ApiDeps, describe: () => unknown): Route[] {
       path: '/office/status',
       summary: 'What the office is doing',
       tag,
+      access: 'read',
       response: OfficeStatusResource,
       handler: () => ceo.getStatus(),
     }),
@@ -74,6 +77,8 @@ export function officeRoutes(deps: ApiDeps, describe: () => unknown): Route[] {
       path: '/office/execution',
       summary: 'Which sandbox runs code, or why execution is disabled',
       tag,
+      access: 'read',
+      forProjects: 'unrestricted',
       response: ExecutionStatusResource,
       handler: () => ceo.getExecutionStatus(),
     }),
@@ -82,6 +87,7 @@ export function officeRoutes(deps: ApiDeps, describe: () => unknown): Route[] {
       path: '/office/ceo/queue',
       summary: "The CEO's message queue",
       tag,
+      access: 'read',
       query: PageQuery,
       response: pageOf(QueuedMessageResource),
       handler: async ({ query }) =>
@@ -96,6 +102,7 @@ export function officeRoutes(deps: ApiDeps, describe: () => unknown): Route[] {
       path: '/office/stop',
       summary: 'Stop the daemon',
       tag,
+      access: 'admin',
       response: z.object({
         message: z.string(),
         /** The process to wait for. */
@@ -118,6 +125,8 @@ export function officeRoutes(deps: ApiDeps, describe: () => unknown): Route[] {
       path: '/usage',
       summary: 'Token usage and estimated cost',
       tag: 'usage',
+      access: 'read',
+      forProjects: ({ query }) => query.project,
       query: z.strictObject({
         project: z.string().optional(),
         since: z
@@ -140,11 +149,14 @@ export function officeRoutes(deps: ApiDeps, describe: () => unknown): Route[] {
       path: '/events',
       summary: 'The event log, oldest first',
       tag: 'events',
+      access: 'read',
+      forProjects: 'filtered',
       stream: true,
       query: EventQuery,
       response: pageOf(EventResource),
-      handler: async ({ query }) => {
+      handler: async ({ query, principal }) => {
         const rows = await available(deps.eventLog).list({
+          projectIds: principal.projects,
           after: seqCursor(query.cursor),
           limit: query.limit + 1,
           types: query.types,
