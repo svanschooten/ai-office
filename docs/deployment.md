@@ -41,7 +41,7 @@ ai-office context add home --url https://office:5300 --fingerprint AB:CD:… --t
 ai-office status
 ```
 
-`--token` puts the token in your shell history and process list; setting `AI_OFFICE_TOKEN` for that one command avoids the latter. The context is saved in `~/.ai-office/contexts.yaml`, readable only by you. `ai-office context use local` goes back to the daemon of the machine you are on.
+`--token` puts the token in your shell history and process list; setting `AI_OFFICE_TOKEN` for that one command avoids the latter. The context is saved in `~/.ai-office/cli.yaml`, readable only by you; `--token-env <VAR>` or `--token-file <file>` keep the token itself out of it. `ai-office context use local` goes back to the daemon of the machine you are on.
 
 With the fingerprint pinned, the CLI accepts exactly that certificate and sends nothing, your token included, to a server presenting another one. The self-signed certificate is made once, kept in `~/.ai-office/tls/` and lasts ten years. Delete both files and restart to replace it; clients then need the new fingerprint.
 
@@ -60,8 +60,8 @@ A certificate a public authority signed needs no `--fingerprint`. Restart the da
 
 ### What differs from a local daemon
 
-- `ai-office project create` sends the folder you are in; it must exist on the server, inside its `workspace_roots`.
-- `ai-office events` and `ai-office position validate` work on the files of the machine you run them on.
+- `ai-office project create` sends the folder you are in, or `--dir`; it must exist on the server, inside its `workspace_roots`.
+- `ai-office position validate <paths>` checks files of the machine you run it on; without paths it reports on the daemon's templates.
 - `ai-office stop` stops the daemon the context names (it needs the `admin` scope).
 
 ## Behind a Caddy reverse proxy
