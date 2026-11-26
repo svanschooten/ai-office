@@ -51,6 +51,9 @@ import type { ModelResolver } from '../../runtime/backends/backend-service';
 import type { Embedder } from '../../runtime/embedding-service';
 import { Logger } from '../../core/logger';
 import { renderTemplate } from '../../core/template-renderer';
+import { isProjectManager, roleOf } from '../../core/roles';
+import type { ProjectOversight } from '../../core/services';
+import { createManagerTools } from './manager-tools';
 
 /**
  * Type for worker configuration
@@ -76,9 +79,11 @@ export interface WorkerDeps {
   /** Gives workers their turns; a worker without one schedules itself. */
   scheduler?: Scheduler | undefined;
   /** Called when the worker has terminated. */
-  onTerminated?: ((workerId: string) => void) | undefined;
+  onTerminated?: ((workerId: string) => unknown) | undefined;
   /** Whether an idle worker may be retired now. */
-  mayRetire?: ((projectId: string | undefined) => boolean) | undefined;
+  mayRetire?: ((config: WorkerConfig) => boolean) | undefined;
+  /** What a project manager asks the office to do. */
+  oversight?: ProjectOversight | undefined;
   /** How turns lease, batch and retry messages. */
   turns?: Partial<TurnOptions> | undefined;
   /** How the prompt context is kept small. */
@@ -138,6 +143,7 @@ export class WorkerInstance extends BaseAgent {
   private runningTools = new Set<Promise<unknown>>();
   private onTerminated: WorkerDeps['onTerminated'];
   private mayRetire: WorkerDeps['mayRetire'];
+  private oversight: WorkerDeps['oversight'];
 
   /**
    * Create a new worker instance
@@ -156,6 +162,7 @@ export class WorkerInstance extends BaseAgent {
     this.config = config;
     this.onTerminated = deps.onTerminated;
     this.mayRetire = deps.mayRetire;
+    this.oversight = deps.oversight;
     this.turnOptions = deps.turns;
     this.contextSettings = deps.context ?? {};
     this.position = position;
@@ -173,7 +180,10 @@ export class WorkerInstance extends BaseAgent {
   async initialize(): Promise<void> {
     // Fail fast, before registering anything, if the position names an unknown
     // tool or configures one in a way the runtime can't honour
-    const toolIds: ToolId[] = validatePositionTools(this.position.tools);
+    const toolIds: ToolId[] = validatePositionTools(
+      this.position.tools,
+      roleOf(this.position)
+    );
 
     /**
      * Initialize database schema
@@ -231,6 +241,11 @@ export class WorkerInstance extends BaseAgent {
         write_note: () => this.createWriteNoteTool(),
         submit_plan: () => this.createSubmitPlanTool(),
         ask_user: () => this.createUserQuestionTool(),
+        ...createManagerTools({
+          config: this.config,
+          post: fields => this.post(fields),
+          oversight: () => this.oversight,
+        }),
       },
     });
 
@@ -345,7 +360,8 @@ CRITICAL COMMUNICATION GUIDELINES:
     this.setupMastraAgent({
       id: this.config.id,
       name: this.config.name,
-      instructions: baseInstructions + extraInstructions,
+      instructions:
+        baseInstructions + extraInstructions + teamInstructions(this.config),
       model: {
         backend: this.config.backend,
         id: this.config.model,
@@ -701,7 +717,7 @@ CRITICAL COMMUNICATION GUIDELINES:
   /** Terminate a worker that has had nothing to do for too long. */
   async retire(): Promise<void> {
     if (this.terminated || (await this.db.status()) !== 'idle') return;
-    if (this.mayRetire?.(this.config.current_project) === false) return;
+    if (this.mayRetire?.(this.config) === false) return;
     Logger.info(`Worker ${this.config.name} was idle too long`, {
       workerId: this.config.id,
     });
@@ -750,9 +766,7 @@ CRITICAL COMMUNICATION GUIDELINES:
    */
   private async pickRecipient(target: string): Promise<Address> {
     if (target === 'ceo' || target === 'user') return target;
-    const address = (
-      target.includes(':') ? target : `worker:${target}`
-    ) as Address;
+    const address = this.addressOf(target);
     const candidates = (
       await this.messageBus.resolve?.(address, this.address)
     )?.filter(a => a !== this.address);
@@ -768,6 +782,14 @@ CRITICAL COMMUNICATION GUIDELINES:
       }
     }
     return best;
+  }
+
+  /** The address a model means by a worker id, name, position or `pm`. */
+  private addressOf(target: string): Address {
+    if (target === 'pm' && this.config.current_project !== undefined) {
+      return `pm:${this.config.current_project}`;
+    }
+    return (target.includes(':') ? target : `worker:${target}`) as Address;
   }
 
   /**
@@ -944,18 +966,25 @@ CRITICAL COMMUNICATION GUIDELINES:
     return createTool({
       id: 'ask_worker',
       description:
-        'Ask another worker (by ID, name or position) or the CEO a question. This does NOT wait: the question is sent and your turn should end. The reply arrives in a later turn, together with the task you asked it for. Use it only when you cannot go on without the answer.',
+        'Ask another worker (by ID, name or position), your project manager ("pm") or the CEO a question. This does NOT wait: the question is sent and your turn should end. The reply arrives in a later turn, together with the task you asked it for. Use it only when you cannot go on without the answer.',
       inputSchema: z.object({
         workerId: z
           .string()
-          .describe('ID, name or position of the worker to ask, or "ceo"'),
+          .describe(
+            'ID, name or position of the worker to ask, or "pm" or "ceo"'
+          ),
         message: z.string().describe('The question'),
       }),
       outputSchema: z.object({
         response: z.string(),
       }),
       execute: async ({ workerId, message: text }) => {
-        if (this.teamMembers.length > 0 && workerId !== 'ceo') {
+        if (
+          this.teamMembers.length > 0 &&
+          workerId !== 'ceo' &&
+          workerId !== 'pm' &&
+          !workerId.startsWith('pm:')
+        ) {
           const bare = workerId.replace(/^worker:/, '');
           const known = this.teamMembers.some(
             m => m.id === bare || m.position === bare || m.name === bare
@@ -1001,12 +1030,7 @@ CRITICAL COMMUNICATION GUIDELINES:
         success: z.boolean(),
       }),
       execute: async ({ workerId, message: text }) => {
-        const toAddress =
-          workerId === 'ceo'
-            ? 'ceo'
-            : workerId.startsWith('worker:')
-              ? (workerId as Address)
-              : (`worker:${workerId}` as Address);
+        const toAddress = workerId === 'ceo' ? 'ceo' : this.addressOf(workerId);
 
         await this.post({
           to: toAddress,
@@ -1264,7 +1288,7 @@ CRITICAL COMMUNICATION GUIDELINES:
     }
 
     await this.db.close();
-    this.onTerminated?.(this.config.id);
+    await this.onTerminated?.(this.config.id);
 
     /**
      * Notify about termination
@@ -1351,6 +1375,16 @@ function controlOf(
   return subject === 'pause' || subject === 'resume' || subject === 'terminate'
     ? subject
     : undefined;
+}
+
+/** Who in the team a worker turns to. */
+function teamInstructions(config: WorkerConfig): string {
+  if (config.current_project === undefined || isProjectManager(config)) {
+    return '';
+  }
+  return `
+- Your project manager answers questions about scope and priorities: send them to 'pm'. Ask peers technical questions directly. Don't ask the CEO.
+`;
 }
 
 /** The tokens a loop's finished steps used. */

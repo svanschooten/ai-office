@@ -18,6 +18,11 @@
     "icon": {
       "type": "string"
     },
+    "role": {
+      "description": "Which kind of team slot the template fills (default `worker`). Only `project_manager` templates can manage a team.",
+      "type": "string",
+      "enum": ["worker", "project_manager"]
+    },
     "default_backend": {
       "type": "string"
     },
@@ -75,7 +80,11 @@
               "notify_worker",
               "respond",
               "mark_handled",
-              "write_note"
+              "write_note",
+              "report_status",
+              "escalate",
+              "request_staff",
+              "project_complete"
             ]
           }
         },

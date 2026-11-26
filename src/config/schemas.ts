@@ -6,6 +6,7 @@
 
 import { z } from 'zod';
 import { TOOL_IDS } from '../core/tool-catalog';
+import { POSITION_ROLES } from '../core/roles';
 
 /** What a backend allows, enforced by the scheduler. A missing limit is no limit. */
 const BackendLimitsSchema = z.object({
@@ -223,6 +224,12 @@ export const PositionSchema = z.object({
   name: z.string().min(1).max(50),
   description: z.string().max(200).optional(),
   icon: z.string().optional(),
+  role: z
+    .enum(POSITION_ROLES)
+    .optional()
+    .describe(
+      'Which kind of team slot the template fills (default `worker`). Only `project_manager` templates can manage a team.'
+    ),
   default_backend: z.string().optional(),
   default_model: z.string().optional(),
   default_brave_mode: z.boolean().optional().default(false),
@@ -270,6 +277,12 @@ export const WorkerSchema = z.object({
   status: z.string().optional(),
   current_project: z.string().optional(),
   variables: z.record(z.string(), z.string()).optional(),
+  /** The role of the slot the worker fills. */
+  role: z.enum(POSITION_ROLES).optional(),
+  /** The lead project manager: the CEO's one contact for the project. */
+  lead: z.boolean().optional(),
+  /** The workstream this worker manages or works in. */
+  workstream: z.string().optional(),
 });
 
 // Team member schema

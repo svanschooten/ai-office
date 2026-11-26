@@ -8,7 +8,9 @@ import {
   ALWAYS_GRANTED_TOOL_IDS,
   ToolId,
   isToolId,
+  roleToolIds,
 } from '../core/tool-catalog';
+import { PositionRole, roleOf } from '../core/roles';
 import type { Language } from './builtin/codeTools';
 import { loadCEOConfig, loadPositionConfig } from '../config/loader';
 
@@ -60,15 +62,28 @@ export function resolveToolIds(
 }
 
 /**
- * Check a position's tools block without building anything: unknown tool IDs
- * and per-tool settings the runtime can't honour both throw. Returns the
- * granted tool IDs.
+ * Check a position's tools block without building anything: unknown tool IDs,
+ * another role's tools and per-tool settings the runtime can't honour all
+ * throw. Returns the granted tool IDs, with those of the position's role.
  */
 export function validatePositionTools(
   tools:
-    ({ allowed?: readonly string[] | undefined } & ToolSettings) | undefined
+    ({ allowed?: readonly string[] | undefined } & ToolSettings) | undefined,
+  role: PositionRole = 'worker'
 ): ToolId[] {
-  const ids = resolveToolIds(tools?.allowed);
+  const own = roleToolIds(role);
+  const foreign = (tools?.allowed ?? []).filter(
+    id =>
+      isToolId(id) &&
+      !own.includes(id) &&
+      roleToolIds('project_manager').includes(id)
+  );
+  if (foreign.length > 0) {
+    throw new ToolConfigError(
+      `Only a project_manager position may use ${foreign.join(', ')}`
+    );
+  }
+  const ids = Array.from(new Set([...resolveToolIds(tools?.allowed), ...own]));
   const languages = tools?.execute_code?.languages;
   if (ids.includes('execute_code') && languages?.length === 0) {
     throw new ToolConfigError(
@@ -96,7 +111,8 @@ export function validatePositionFiles(
       if (path.basename(file) === 'ceo.yaml') {
         loadCEOConfig(file);
       } else {
-        validatePositionTools(loadPositionConfig(file).tools);
+        const position = loadPositionConfig(file);
+        validatePositionTools(position.tools, roleOf(position));
       }
       return { file, ok: true };
     } catch (error) {

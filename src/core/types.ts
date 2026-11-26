@@ -100,6 +100,9 @@ export interface AgentMessage<T = any> extends Partial<Message> {
   createdAt: string;
 }
 
+/** `project_manager`: it lost one, and waits for a replacement. */
+export type PauseReason = 'budget' | 'project_manager';
+
 /**
  * Represents a project in the system
  */
@@ -116,7 +119,7 @@ export interface Project {
   /** The state a paused project returns to on resume. */
   pausedFrom?: ProjectStatus | undefined;
   /** Why the office paused it itself. */
-  pauseReason?: 'budget' | undefined;
+  pauseReason?: PauseReason | undefined;
   /** Its own spending limits; the configured default otherwise. */
   budget?: ProjectBudget | undefined;
   createdAt: string;

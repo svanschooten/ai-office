@@ -1,0 +1,249 @@
+/**
+ * What the office does for a team's project managers: staff proposals, the
+ * lead's completion call and replacing a manager that was lost. The CEO
+ * never manages a project itself.
+ */
+
+import { newId } from '../../core/ids';
+import { AIOfficeError, NotFoundError } from '../../core/errors';
+import { Logger } from '../../core/logger';
+import { ProjectDocument } from '../../core/project-document';
+import { TEAM_PROJECT_STATES } from '../../core/lifecycle';
+import { isProjectManager } from '../../core/roles';
+import type {
+  ManagerRef,
+  ProjectOversight,
+  StaffRequestInput,
+} from '../../core/services';
+import type { Project, ProjectId } from '../../core/types';
+import type { EventSink } from '../../core/events';
+import type { PositionCatalog } from '../../config/positions';
+import type { MessageBus, Address } from '../../core/message-bus';
+import { notifyUser } from '../../runtime/user-notices';
+import type { StaffRequest } from '../../store/repositories/staff-requests';
+import type { WorkerRecord } from '../../store/repositories/workers';
+import type { Office } from '../office';
+
+export interface OversightDeps {
+  office: Office;
+  positions: PositionCatalog;
+  messageBus: MessageBus;
+  events: EventSink;
+}
+
+/** The most staff one proposal may ask for. */
+const MAX_REQUESTED = 5;
+
+export class Oversight implements ProjectOversight {
+  /** One loss at a time, so one manager gets one replacement proposal. */
+  private losses: Promise<unknown> = Promise.resolve();
+
+  constructor(private readonly deps: OversightDeps) {}
+
+  async requestStaff(
+    manager: ManagerRef,
+    input: StaffRequestInput
+  ): Promise<string> {
+    const { project, record } = await this.managerOf(manager);
+    if (this.deps.positions.get(input.positionId) === undefined) {
+      const available = this.deps.positions.list().map(p => p.id);
+      throw new AIOfficeError(
+        `Unknown position "${input.positionId}". Available: ${available.join(', ')}`
+      );
+    }
+    if (
+      !Number.isInteger(input.count) ||
+      input.count < 1 ||
+      input.count > MAX_REQUESTED
+    ) {
+      throw new AIOfficeError(`count must be from 1 to ${MAX_REQUESTED}`);
+    }
+    const open = await this.openRequests(project.id);
+    const same = open.find(
+      r => r.positionId === input.positionId && r.requestedBy === record.id
+    );
+    if (same !== undefined) return same.id;
+    return this.propose(project, {
+      positionId: input.positionId,
+      count: input.count,
+      reason: input.reason,
+      requestedBy: record.id,
+      lead: false,
+      workstream: record.config.workstream,
+    });
+  }
+
+  async completeProject(manager: ManagerRef, summary: string): Promise<void> {
+    const { project, record } = await this.managerOf(manager);
+    if (record.config.lead === false) {
+      throw new AIOfficeError(
+        'Only the lead project manager can complete the project; report to the lead instead'
+      );
+    }
+    if (project.status !== 'executing') {
+      throw new AIOfficeError(
+        `The project is ${project.status}; only an executing project can be completed`
+      );
+    }
+    const { office, events } = this.deps;
+    await office.lifecycle.project(project, 'complete', `worker:${record.id}`);
+    await events.emit({
+      type: 'project.completed',
+      actor: `worker:${record.id}`,
+      projectId: project.id,
+      data: {},
+    });
+    await new ProjectDocument(project.rootDirectory).update(doc => {
+      doc.setStatus(project.status);
+      doc.tick('TODO', 'Execute project');
+    });
+    await notifyUser(office.getDatabase().messages, {
+      subject: 'Project Completed',
+      markdown: `Project '${project.name ?? project.id}' has been completed.\n\n${summary}`,
+      projectId: project.id,
+      metadata: { projectId: project.id },
+    });
+    Logger.info(`Project ${project.id} completed`, { by: record.id });
+  }
+
+  /**
+   * A project manager was terminated or can't do its job: pause the project
+   * and propose a replacement to the user.
+   */
+  managerLost(workerId: string, reason: string): Promise<void> {
+    const run = this.losses.then(() => this.replace(workerId, reason));
+    this.losses = run.catch(() => undefined);
+    return run;
+  }
+
+  private async replace(workerId: string, reason: string): Promise<void> {
+    const { office, events } = this.deps;
+    const record = await office.getDatabase().workers.get(workerId);
+    if (record === undefined || !isProjectManager(record.config)) return;
+    const projectId = record.config.current_project;
+    const project =
+      projectId === undefined ? undefined : office.getProject(projectId);
+    if (project === undefined) return;
+    const active =
+      TEAM_PROJECT_STATES.includes(project.status) ||
+      (project.status === 'paused' &&
+        project.pausedFrom !== undefined &&
+        TEAM_PROJECT_STATES.includes(project.pausedFrom));
+    if (!active) return;
+    const requests = await office
+      .getDatabase()
+      .staffRequests.list({ projectId: project.id });
+    // One that was rejected is proposed again
+    if (
+      requests.some(r => r.replaces === workerId && r.status !== 'rejected')
+    ) {
+      return;
+    }
+
+    Logger.warn(`Project ${project.id} lost a project manager`, {
+      workerId,
+      reason,
+    });
+    await office.pauseBySystem(project.id, 'project_manager');
+    await events.emit({
+      type: 'project.manager_lost',
+      actor: 'system',
+      projectId: project.id,
+      workerId,
+      data: { workerId, reason },
+    });
+    await this.propose(project, {
+      positionId: record.config.position,
+      count: 1,
+      reason: `Replaces project manager ${record.config.name}: ${reason}`,
+      requestedBy: 'ceo',
+      replaces: workerId,
+      lead: record.config.lead !== false,
+      workstream: record.config.workstream,
+    });
+  }
+
+  openRequests(projectId?: ProjectId): Promise<StaffRequest[]> {
+    return this.deps.office.getDatabase().staffRequests.list({
+      ...(projectId === undefined ? {} : { projectId }),
+      status: 'proposed',
+    });
+  }
+
+  async requireOpenRequest(id: string): Promise<StaffRequest> {
+    const request = await this.deps.office.getDatabase().staffRequests.get(id);
+    if (request === undefined) throw new NotFoundError('Staff request', id);
+    return request;
+  }
+
+  /** Tell the manager who asked what the user decided. */
+  async answer(request: StaffRequest, markdown: string): Promise<void> {
+    if (request.requestedBy === 'ceo') return;
+    await this.deps.messageBus
+      .publish({
+        id: newId(),
+        from: 'ceo',
+        to: `worker:${request.requestedBy}` as Address,
+        intent: 'inform',
+        subject: 'Staff request',
+        markdown,
+        projectId: request.projectId,
+        createdAt: new Date().toISOString(),
+      })
+      .catch(error => {
+        Logger.warn('Could not answer a staff request', {
+          requestId: request.id,
+          error: error instanceof Error ? error.message : String(error),
+        });
+      });
+  }
+
+  private async propose(
+    project: Project,
+    fields: Omit<
+      StaffRequest,
+      'id' | 'projectId' | 'status' | 'createdAt' | 'updatedAt'
+    >
+  ): Promise<string> {
+    const id = `staff-${newId()}`;
+    await this.deps.office
+      .getDatabase()
+      .staffRequests.add({ ...fields, id, projectId: project.id });
+    await this.deps.events.emit({
+      type: 'staff.requested',
+      actor:
+        fields.requestedBy === 'ceo' ? 'ceo' : `worker:${fields.requestedBy}`,
+      projectId: project.id,
+      data: {
+        requestId: id,
+        positionId: fields.positionId,
+        count: fields.count,
+        replaces: fields.replaces,
+      },
+    });
+    return id;
+  }
+
+  private async managerOf(
+    manager: ManagerRef
+  ): Promise<{ project: Project; record: WorkerRecord }> {
+    const record = await this.deps.office
+      .getDatabase()
+      .workers.get(manager.workerId);
+    if (
+      record === undefined ||
+      record.status === 'terminated' ||
+      !isProjectManager(record.config) ||
+      record.config.current_project !== manager.projectId
+    ) {
+      throw new AIOfficeError(
+        `${manager.name} is not a project manager of project ${manager.projectId}`
+      );
+    }
+    const project = this.deps.office.getProject(manager.projectId);
+    if (project === undefined) {
+      throw new NotFoundError('Project', manager.projectId);
+    }
+    return { project, record };
+  }
+}

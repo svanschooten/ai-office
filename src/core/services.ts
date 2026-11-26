@@ -45,7 +45,33 @@ export interface InboxService {
   dismissInboxItem(messageId: string): Promise<void>;
 }
 
+/** A project manager, as the office knows it. */
+export interface ManagerRef {
+  workerId: string;
+  name: string;
+  projectId: ProjectId;
+}
+
+export interface StaffRequestInput {
+  positionId: string;
+  count: number;
+  reason: string;
+}
+
+/** What a project manager can ask the office to do. */
+export interface ProjectOversight {
+  /** Propose more staff to the user; returns the proposal's id. */
+  requestStaff(
+    manager: ManagerRef,
+    request: StaffRequestInput
+  ): Promise<string>;
+  /** The lead declares the project done. Throws when it can't be. */
+  completeProject(manager: ManagerRef, summary: string): Promise<void>;
+}
+
 export interface HiringService {
+  approveStaff(requestId: string): Promise<void>;
+  rejectStaff(requestId: string): Promise<void>;
   approveTeam(
     teamId: TeamId,
     options?: { budget?: ProjectBudget | undefined }

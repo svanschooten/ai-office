@@ -9,7 +9,8 @@
  * - `ceo`, `user`
  * - `worker:<id>` or `worker:<name>`: one worker
  * - `position:<position>@<project>`: every worker in that position and project
- * - `pm:<project>`: the project's manager
+ * - `pm:<project>`: one project manager: the sender's workstream's, else the
+ *   lead
  * - `project:<id>`: the CEO and every worker of that project
  */
 export type Address =

@@ -1,3 +1,4 @@
+import { UnknownAddressError } from '../../src/core/errors';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
@@ -187,14 +188,40 @@ describe('MessageService', () => {
       expect(new Set(rows.map(r => r.threadId))).toEqual(new Set(['m1']));
     });
 
-    it('resolves pm:<project> to the manager, or the CEO without one', async () => {
+    it('resolves pm:<project> to the manager', async () => {
       const service = serviceFor(db);
       expect((await service.send(msg('m1', { to: 'pm:p1' })))[0]?.to).toBe(
         'worker:worker-pm-3'
       );
-      expect((await service.send(msg('m2', { to: 'pm:p2' })))[0]?.to).toBe(
-        'ceo'
+      await expect(service.send(msg('m2', { to: 'pm:p2' }))).rejects.toThrow(
+        UnknownAddressError
       );
+    });
+
+    it("sends pm:<project> to the sender's workstream manager, else the lead", async () => {
+      const pm = (id: string, name: string, extra: object) =>
+        db.workers.saveConfig(
+          worker(id, name, {
+            position: 'pm-lean',
+            role: 'project_manager',
+            ...extra,
+          }),
+          'idle'
+        );
+      await pm('worker-lea-6', 'Lea', { lead: true });
+      await pm('worker-wes-7', 'Wes', { lead: false, workstream: 'web' });
+      await db.workers.saveConfig(
+        worker('worker-ada-1', 'Ada', { workstream: 'web' }),
+        'idle'
+      );
+      const service = serviceFor(db);
+      const to = async (id: string, from: string) =>
+        (await service.send(msg(id, { to: 'pm:p1', from: from as any })))[0]
+          ?.to;
+
+      expect(await to('m1', 'worker:worker-ada-1')).toBe('worker:worker-wes-7');
+      expect(await to('m2', 'worker:worker-bob-2')).toBe('worker:worker-lea-6');
+      expect(await to('m3', 'worker:worker-wes-7')).toBe('worker:worker-lea-6');
     });
 
     it('sends a project message to the CEO and its workers, not the sender', async () => {

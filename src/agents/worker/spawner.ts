@@ -14,6 +14,7 @@ import {
 import { AIOfficeError } from '../../core/errors';
 import type { PositionCatalog } from '../../config/positions';
 import { Logger } from '../../core/logger';
+import type { PositionRole } from '../../core/roles';
 import { ExecutionService } from '../../runtime/execution/service';
 
 type GlobalConfig = z.infer<typeof GlobalConfigSchema>;
@@ -56,6 +57,7 @@ export class WorkerSpawner {
       web: globalConfig.web,
       scheduler: deps.scheduler,
       onTerminated: deps.onTerminated,
+      oversight: deps.oversight,
       mayRetire: deps.mayRetire,
       turns: turnOptions(globalConfig.turns),
       context: {
@@ -88,7 +90,10 @@ export class WorkerSpawner {
       rootDirectory: string;
       projectId?: string | undefined;
       spawnReason?: string;
-      variables?: Record<string, string>;
+      variables?: Record<string, string> | undefined;
+      role?: PositionRole | undefined;
+      lead?: boolean | undefined;
+      workstream?: string | undefined;
     }
   ): Promise<WorkerInstance> {
     // The name is for people; the id only has to be unique
@@ -115,6 +120,9 @@ export class WorkerSpawner {
       spawn_reason: options.spawnReason,
       variables: options.variables,
       current_project: options.projectId,
+      role: options.role,
+      lead: options.lead,
+      workstream: options.workstream,
     };
 
     /**

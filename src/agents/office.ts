@@ -1,4 +1,10 @@
-import { Project, ProjectId, ProjectStatus, TeamId } from '../core/types';
+import {
+  PauseReason,
+  Project,
+  ProjectId,
+  ProjectStatus,
+  TeamId,
+} from '../core/types';
 import { ACTIVE_PROJECT_STATES, TEAM_PROJECT_STATES } from '../core/lifecycle';
 import type { Admission } from '../runtime/scheduler';
 import { MessageBus } from '../core/message-bus';
@@ -291,10 +297,21 @@ export class Office {
    * Pause a project that used up its budget. Returns false when there is
    * nothing to pause.
    */
-  public async pauseForBudget(id: ProjectId): Promise<boolean> {
+  public pauseForBudget(id: ProjectId): Promise<boolean> {
+    return this.pauseBySystem(id, 'budget');
+  }
+
+  /**
+   * Pause a project for a reason of the office's own. Returns false when
+   * there is nothing to pause.
+   */
+  public async pauseBySystem(
+    id: ProjectId,
+    reason: PauseReason
+  ): Promise<boolean> {
     const project = this.projects.get(id);
     if (!project || !isActive(project.status)) return false;
-    await this.lifecycle.project(project, 'pause', 'system', 'budget');
+    await this.lifecycle.project(project, 'pause', 'system', reason);
     await this.events.emit({
       type: 'project.paused',
       actor: 'system',

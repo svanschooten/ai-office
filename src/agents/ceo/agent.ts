@@ -80,10 +80,17 @@ import {
 import { NameAllocator } from '../../core/names';
 import { renderTemplate } from '../../core/template-renderer';
 import {
-  canOwnPlan,
-  renderPlanningInstruction,
-  withPlanOwner,
-} from './planning';
+  RosterMember,
+  renderPlanningKickoff,
+  validateTeam,
+  withProjectManagers,
+  workstreamNames,
+} from './team';
+import { Oversight } from './oversight';
+import { isProjectManager, roleOf } from '../../core/roles';
+import type { TeamCompositionMember } from './types';
+import type { Workstream } from '../../store/repositories/teams';
+import type { StaffRequest } from '../../store/repositories/staff-requests';
 
 /**
  * Type for CEO configuration
@@ -113,6 +120,14 @@ export interface CEODeps {
   /** Gives the CEO and its workers their turns; its own when omitted. */
   scheduler?: Scheduler | undefined;
 }
+
+const StatusReportSchema = z.object({
+  status: z.string(),
+  done: z.string(),
+  next: z.string(),
+  blockers: z.string(),
+  risks: z.string(),
+});
 
 /**
  * CEO Agent class. The composition root creates exactly one per office.
@@ -144,6 +159,9 @@ export class CEOWorker
   private positions: PositionCatalog;
   private spawner: WorkerSpawner;
   private projectManager: ProjectManager;
+  private oversight: Oversight;
+  /** Workers terminated while the office stops are not lost. */
+  private isStopping = false;
   private messageBus: MessageBus;
   private nameAllocator: NameAllocator;
   private messageHandler = this.handleIncomingMessage.bind(this);
@@ -159,6 +177,12 @@ export class CEOWorker
     this.globalConfig = deps.globalConfig;
     this.positions = deps.positions;
     this.messageBus = deps.messageBus;
+    this.oversight = new Oversight({
+      office: deps.office,
+      positions: deps.positions,
+      messageBus: deps.messageBus,
+      events: deps.events,
+    });
     this.spawner = new WorkerSpawner(deps.globalConfig, {
       messageBus: deps.messageBus,
       models: deps.models,
@@ -167,8 +191,9 @@ export class CEOWorker
       store: deps.office.getDatabase(),
       events: deps.events,
       scheduler,
-      onTerminated: id => deps.office.removeWorker(id),
-      mayRetire: projectId => this.mayRetireWorker(projectId),
+      oversight: this.oversight,
+      onTerminated: id => this.onWorkerTerminated(id),
+      mayRetire: config => this.mayRetireWorker(config),
     });
     this.projectManager = new ProjectManager(
       deps.office,
@@ -197,6 +222,7 @@ export class CEOWorker
     await this.office.initialize();
 
     this.isActive = true;
+    this.isStopping = false;
 
     /**
      * Detect the execution sandbox in the background and report the result
@@ -261,11 +287,24 @@ export class CEOWorker
 
   /**
    * An idle worker is not retired while its project only waits: for the
-   * user, or for a team slot.
+   * user, or for a team slot. A project manager stays while its project
+   * lasts.
    */
-  private mayRetireWorker(projectId: string | undefined): boolean {
+  private mayRetireWorker(config: {
+    position: string;
+    role?: 'worker' | 'project_manager' | undefined;
+    current_project?: string | undefined;
+  }): boolean {
+    const projectId = config.current_project;
     if (projectId === undefined) return true;
     const status = this.office.getProject(projectId)?.status;
+    if (
+      isProjectManager(config) &&
+      status !== undefined &&
+      !FINAL_PROJECT_STATES.includes(status)
+    ) {
+      return false;
+    }
     if (status === 'awaiting_plan_approval' || status === 'paused') {
       return false;
     }
@@ -274,6 +313,28 @@ export class CEOWorker
 
   isRunning(): boolean {
     return this.isActive;
+  }
+
+  private async onWorkerTerminated(workerId: string): Promise<void> {
+    this.office.removeWorker(workerId);
+    if (this.isStopping) return;
+    await this.managerLost(workerId, 'it was terminated');
+  }
+
+  /**
+   * A project manager was terminated or can't do its work: its project
+   * pauses until the user approves a replacement. Other workers are ignored.
+   */
+  async managerLost(workerId: string, reason: string): Promise<void> {
+    if (!this.isActive) return;
+    try {
+      await this.oversight.managerLost(workerId, reason);
+    } catch (error) {
+      Logger.error('Could not replace a project manager', {
+        workerId,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
   }
 
   readonly address: Address = 'ceo';
@@ -395,7 +456,16 @@ export class CEOWorker
    * CEO's model, so the asker is never left waiting.
    */
   private async handleWorkerRequest(request: Message): Promise<void> {
-    if (request.subject === 'Submit Plan') return;
+    const manager = await this.managerFor(request);
+    if (request.subject === 'Submit Plan' && manager === undefined) return;
+    // The CEO never manages a project: its workers ask their manager
+    if (manager !== undefined) {
+      await this.reply(
+        request,
+        "Ask your project manager: send this to 'pm' with ask_worker."
+      );
+      return;
+    }
     if (this.mastraAgent === null) {
       throw new Error('CEO model is not set up');
     }
@@ -420,13 +490,18 @@ export class CEOWorker
         }),
       { projectId }
     );
+    await this.reply(request, response.text);
+  }
+
+  private async reply(request: Message, markdown: string): Promise<void> {
+    const projectId = projectOf(request);
     await this.messageBus.publish({
       id: newId(),
       from: 'ceo',
       to: request.from,
       intent: 'response',
       subject: `Re: ${request.subject}`,
-      markdown: response.text,
+      markdown,
       replyTo: request.id,
       projectId,
       metadata: projectId === undefined ? undefined : { projectId },
@@ -435,26 +510,40 @@ export class CEOWorker
   }
 
   /**
-   * Handle messages from workers (progress, questions, etc.)
+   * The project manager the sender of a request should have asked: set when
+   * it is a plain worker whose project has one.
    */
+  private async managerFor(request: Message): Promise<string | undefined> {
+    const workers = await this.office.getDatabase().workers.listActive();
+    const sender = workers.find(w => `worker:${w.id}` === request.from);
+    if (sender === undefined || isProjectManager(sender.config)) {
+      return undefined;
+    }
+    const projectId = sender.config.current_project;
+    if (projectId === undefined) return undefined;
+    return workers.find(
+      w => w.config.current_project === projectId && isProjectManager(w.config)
+    )?.id;
+  }
+
+  /** Mail from workers; the lead managers' reports are recorded. */
   private async handleWorkerMessage(message: AgentMessage): Promise<void> {
     const busMsg = message.payload as Message;
     const projectId = projectOf(busMsg);
-
-    if (projectId === undefined) return;
-
-    const project = this.office.getProject(projectId);
-    if (!project) return;
-
-    // If a worker says they finished something during execution
-    if (project.status === 'executing' && busMsg.intent === 'response') {
-      Logger.info(
-        `CEO received progress report from ${message.sender} for project ${projectId}`
-      );
-
-      // Check if the project is now completed
-      await this.projectManager.checkProjectCompletion(projectId);
-    }
+    if (projectId === undefined || !this.office.getProject(projectId)) return;
+    if (busMsg.metadata?.['report'] !== true) return;
+    const report = StatusReportSchema.safeParse(busMsg.metadata['fields']);
+    if (!report.success) return;
+    Logger.info(`Status report for project ${projectId}`, {
+      from: busMsg.from,
+      status: report.data.status,
+    });
+    await this.events.emit({
+      type: 'project.status_reported',
+      actor: busMsg.from,
+      projectId,
+      data: report.data,
+    });
   }
 
   /**
@@ -498,6 +587,7 @@ export class CEOWorker
      * Terminate all active workers first
      * This ensures they can still send termination notifications to 'ceo' address
      */
+    this.isStopping = true;
     for (const worker of this.office.getActiveWorkers().values()) {
       await worker.terminate();
     }
@@ -724,11 +814,8 @@ export class CEOWorker
 
     const loadPosition = (positionId: string) =>
       this.positions.require(positionId);
-    // Every team needs one member who can write and submit the plan
-    const teamComposition = withPlanOwner(
-      pendingTeam.analysis.team_composition,
-      loadPosition
-    );
+    const teamComposition = teamOf(pendingTeam.analysis, loadPosition);
+    validateTeam(teamComposition, loadPosition);
     await this.checkHiringLimits(
       teamComposition.reduce((sum, m) => sum + (m.count || 1), 0)
     );
@@ -762,92 +849,40 @@ export class CEOWorker
 
     // Actual worker spawning logic
     try {
-      Logger.info(
-        `Spawning ${teamComposition.length} worker types for team ${teamId}`
+      const hired = await this.staffTeam(
+        project,
+        teamId,
+        pendingTeam,
+        teamComposition
       );
-
-      for (const member of teamComposition) {
-        const positionId = member.position_id;
-        const count = member.count || 1;
-
-        // Load position config
-        const positionConfig = loadPosition(positionId);
-
-        for (let i = 0; i < count; i++) {
-          const name = this.nameAllocator.allocate(
-            this.globalConfig.name_collision_strategy
-          );
-
-          Logger.info(`Spawning worker: ${name} (${positionId})`);
-
-          const worker = await this.spawner.spawn(name, positionConfig, {
-            team: teamId,
-            rootDirectory: project.rootDirectory,
-            projectId: project.id,
-            spawnReason: member.reason,
-            backend: positionConfig.default_backend || this.config.backend,
-            model: positionConfig.default_model || this.config.model,
-          });
-
-          // Register in office
-          this.office.addWorker(worker.getConfig().id, worker);
-        }
-      }
 
       await this.office.lifecycle.team(teamId, pendingTeam, 'activate', 'ceo');
       await this.office.lifecycle.project(project, 'team_ready', 'ceo');
       Logger.info('Team assembly complete', { teamId });
 
-      const workers = Array.from(
-        this.office.getActiveWorkers().values()
-      ).filter(w => w.getConfig().team === teamId);
-
-      const teamMembers = workers.map(w => ({
-        id: w.getConfig().id,
-        name: w.getConfig().name,
-        position: w.getPosition().id,
-      }));
-
-      // Notify workers to start planning. The plan owner writes and submits
-      // the plan; everyone else sends their input to the owner.
-      const projectTitle = project.name || project.id;
-      const ownerWorker = workers.find(w => canOwnPlan(w.getPosition()));
-      if (!ownerWorker) {
-        throw new AIOfficeError(
-          `Team ${teamId} has no member that can own the project plan`
-        );
+      // The lead manager plans; it brings in the others as it needs them
+      const lead = hired.find(w => w.getConfig().lead === true);
+      if (!lead) {
+        throw new AIOfficeError(`Team ${teamId} has no lead project manager`);
       }
-      const owner = teamMembers.find(m => m.id === ownerWorker.getConfig().id);
-
-      for (const worker of workers) {
-        // Filter out the current worker from team members to avoid self-questioning
-        const otherMembers = teamMembers.filter(
-          m => m.id !== worker.getConfig().id
-        );
-
-        const planningInstruction = renderPlanningInstruction({
+      const members = hired.filter(w => w !== lead).map(rosterEntry);
+      await this.messageBus.publish({
+        id: newId(),
+        from: 'ceo',
+        to: `worker:${lead.getConfig().id}` as Address,
+        intent: 'delegate',
+        subject: 'project',
+        markdown: renderPlanningKickoff({
           teamId,
-          projectTitle,
+          projectTitle: project.name || project.id,
           description: project.description,
-          teamMembers: otherMembers,
-          owner: worker === ownerWorker ? undefined : owner,
-        });
-
-        await this.messageBus.publish({
-          id: newId(),
-          from: 'ceo',
-          to: `worker:${worker.getConfig().id}` as Address,
-          intent: 'delegate',
-          subject: 'project',
-          markdown: planningInstruction,
-          metadata: {
-            projectId: project.id,
-            teamMembers: otherMembers,
-          },
-          priority: MessagePriority.HIGH,
-          createdAt: new Date().toISOString(),
-        });
-      }
+          members,
+        }),
+        projectId: project.id,
+        metadata: { projectId: project.id, teamMembers: members },
+        priority: MessagePriority.HIGH,
+        createdAt: new Date().toISOString(),
+      });
     } catch (error) {
       Logger.error('Failed to assemble team', {
         teamId,
@@ -860,6 +895,260 @@ export class CEOWorker
     }
 
     await this.persistProject(project.id);
+  }
+
+  /**
+   * Hire a team: the managers first, then the workers, spread over the
+   * workstreams of the managers after the lead.
+   */
+  private async staffTeam(
+    project: Project,
+    teamId: TeamId,
+    team: PendingTeam,
+    composition: readonly TeamCompositionMember[]
+  ): Promise<WorkerInstance[]> {
+    const slots = composition.flatMap(member =>
+      Array.from({ length: member.count || 1 }, () => member)
+    );
+    const managers = slots.filter(m => m.role === 'project_manager');
+    const workers = slots.filter(m => m.role !== 'project_manager');
+    const names = workstreamNames(team.analysis, managers.length);
+    const workstreams: Workstream[] = [];
+    const hired: WorkerInstance[] = [];
+
+    for (const [index, member] of managers.entries()) {
+      const workstream = index === 0 ? undefined : names[index - 1];
+      const worker = await this.hireWorker(project, teamId, member, {
+        lead: index === 0,
+        workstream,
+      });
+      hired.push(worker);
+      if (workstream !== undefined) {
+        workstreams.push({
+          name: workstream,
+          managerId: worker.getConfig().id,
+          workerIds: [],
+        });
+      }
+    }
+    for (const [index, member] of workers.entries()) {
+      const stream = workstreams[index % workstreams.length];
+      const worker = await this.hireWorker(project, teamId, member, {
+        workstream: stream?.name,
+      });
+      hired.push(worker);
+      stream?.workerIds.push(worker.getConfig().id);
+    }
+    if (workstreams.length > 0) {
+      team.workstreams = workstreams;
+      await this.office.saveTeam(teamId, team);
+    }
+    return hired;
+  }
+
+  private async hireWorker(
+    project: Project,
+    teamId: TeamId,
+    member: Pick<TeamCompositionMember, 'position_id' | 'reason'>,
+    assignment: { lead?: boolean; workstream?: string | undefined }
+  ): Promise<WorkerInstance> {
+    const position = this.positions.require(member.position_id);
+    const role = roleOf(position);
+    const name = this.nameAllocator.allocate(
+      this.globalConfig.name_collision_strategy
+    );
+    Logger.info(`Spawning worker: ${name} (${position.id})`);
+
+    const worker = await this.spawner.spawn(name, position, {
+      team: teamId,
+      rootDirectory: project.rootDirectory,
+      projectId: project.id,
+      spawnReason: member.reason.slice(0, 500),
+      backend: position.default_backend || this.config.backend,
+      model: position.default_model || this.config.model,
+      role,
+      lead: role === 'project_manager' ? assignment.lead === true : undefined,
+      workstream: assignment.workstream,
+      // An empty value switches off a `{{#lead}}` part of the prompt
+      variables:
+        role === 'project_manager'
+          ? {
+              lead: assignment.lead === true ? 'true' : '',
+              workstream: assignment.workstream ?? '',
+            }
+          : undefined,
+    });
+    this.office.addWorker(worker.getConfig().id, worker);
+    return worker;
+  }
+
+  /** Hire the staff the user approves, replacing a lost manager. */
+  async approveStaff(requestId: string): Promise<void> {
+    const approval = this.hiring.then(() => this.hireStaff(requestId));
+    this.hiring = approval.catch(() => undefined);
+    return approval;
+  }
+
+  private async hireStaff(requestId: string): Promise<void> {
+    if (!this.isActive) {
+      throw new AIOfficeError('CEO agent is not running');
+    }
+    const request = await this.oversight.requireOpenRequest(requestId);
+    if (request.status !== 'proposed') {
+      throw new InvalidTransition('staff request', request.status, 'approve');
+    }
+    const project = this.office.getProject(request.projectId);
+    const teamId = project?.teamId;
+    const team = teamId === undefined ? undefined : this.office.getTeam(teamId);
+    if (!project || !teamId || !team) {
+      throw new NotFoundError('Project team', request.projectId);
+    }
+    if (FINAL_PROJECT_STATES.includes(project.status)) {
+      throw new InvalidTransition('project', project.status, 'staff');
+    }
+    const position = this.positions.require(request.positionId);
+    const requests = this.office.getDatabase().staffRequests;
+
+    // The manager being replaced makes room first
+    if (request.replaces !== undefined) {
+      await this.office.getActiveWorkers().get(request.replaces)?.terminate();
+    }
+    const current = (
+      await this.office.getDatabase().workers.listActive()
+    ).filter(w => w.config.team === teamId && w.id !== request.replaces).length;
+    await this.checkHiringLimits(request.count, current);
+    if (!(await requests.setStatus(requestId, 'proposed', 'approved'))) {
+      throw new InvalidTransition('staff request', 'answered', 'approve');
+    }
+
+    const hired: WorkerInstance[] = [];
+    try {
+      for (let i = 0; i < request.count; i++) {
+        hired.push(
+          await this.hireAdditional(project, teamId, team, position, request)
+        );
+      }
+    } catch (error) {
+      // What could not be hired stays open
+      if (hired.length === 0) {
+        await requests.setStatus(requestId, 'approved', 'proposed');
+      }
+      throw error;
+    }
+    await this.events.emit({
+      type: 'staff.approved',
+      actor: 'user',
+      projectId: project.id,
+      data: staffData(request),
+    });
+    const roster = hired.map(
+      w => `${w.getConfig().name} ('${w.getConfig().id}')`
+    );
+    await this.oversight.answer(
+      request,
+      `The user approved your staff request. Hired: ${roster.join(', ')}.`
+    );
+
+    if (request.replaces === undefined) return;
+    if (
+      project.status === 'paused' &&
+      project.pauseReason === 'project_manager' &&
+      (await this.oversight.openRequests(project.id)).every(
+        r => r.replaces === undefined
+      )
+    ) {
+      await this.resumeProject(project.id);
+    }
+    await this.handOver(project, hired[0]!);
+  }
+
+  /** One more member of a running team, in the requested place. */
+  private async hireAdditional(
+    project: Project,
+    teamId: TeamId,
+    team: PendingTeam,
+    position: { id: string; role?: 'worker' | 'project_manager' | undefined },
+    request: StaffRequest
+  ): Promise<WorkerInstance> {
+    const manager = roleOf(position) === 'project_manager';
+    let workstream = request.workstream;
+    // An added manager owns a workstream of its own
+    if (manager && request.replaces === undefined) {
+      workstream = `workstream-${(team.workstreams?.length ?? 0) + 1}`;
+    }
+    const worker = await this.hireWorker(
+      project,
+      teamId,
+      { position_id: position.id, reason: request.reason },
+      { lead: manager && request.lead, workstream }
+    );
+    const id = worker.getConfig().id;
+    const streams = [...(team.workstreams ?? [])];
+    const index = streams.findIndex(s => s.name === workstream);
+    const stream = streams[index];
+    if (workstream !== undefined) {
+      if (stream === undefined) {
+        if (manager) {
+          streams.push({ name: workstream, managerId: id, workerIds: [] });
+        }
+      } else {
+        streams[index] = manager
+          ? { ...stream, managerId: id }
+          : { ...stream, workerIds: [...stream.workerIds, id] };
+      }
+      team.workstreams = streams;
+      await this.office.saveTeam(teamId, team);
+    }
+    return worker;
+  }
+
+  /** Bring a replacement manager up to date. */
+  private async handOver(
+    project: Project,
+    manager: WorkerInstance
+  ): Promise<void> {
+    const members = Array.from(this.office.getActiveWorkers().values())
+      .filter(
+        w => w !== manager && w.getConfig().current_project === project.id
+      )
+      .map(rosterEntry);
+    const list = members
+      .map(m => `- ${m.name} (${m.position}): use '${m.id}'`)
+      .join('\n');
+    await this.messageBus.publish({
+      id: newId(),
+      from: 'ceo',
+      to: `worker:${manager.getConfig().id}` as Address,
+      intent: 'delegate',
+      subject: 'Take over the project',
+      markdown: `You replace a project manager of project "${project.name || project.id}". The project is ${project.status}.\n\nThe project objective is: ${project.description}\n\nYour team:\n${list}\n\nRead project.md, find where the work stands and carry on from there.`,
+      projectId: project.id,
+      metadata: { projectId: project.id, teamMembers: members },
+      priority: MessagePriority.HIGH,
+      createdAt: new Date().toISOString(),
+    });
+  }
+
+  /** Turn down proposed staff. A project short of a manager stays paused. */
+  async rejectStaff(requestId: string): Promise<void> {
+    if (!this.isActive) {
+      throw new AIOfficeError('CEO agent is not running');
+    }
+    const request = await this.oversight.requireOpenRequest(requestId);
+    const requests = this.office.getDatabase().staffRequests;
+    if (!(await requests.setStatus(requestId, 'proposed', 'rejected'))) {
+      throw new InvalidTransition('staff request', request.status, 'reject');
+    }
+    await this.events.emit({
+      type: 'staff.rejected',
+      actor: 'user',
+      projectId: request.projectId,
+      data: staffData(request),
+    });
+    await this.oversight.answer(
+      request,
+      'The user rejected your staff request. Carry on with the team you have.'
+    );
   }
 
   /**
@@ -894,11 +1183,15 @@ export class CEOWorker
    * Refuse to hire a team that would pass `max_workers_per_team` or
    * `max_total_workers`. Workers of ended projects rest and don't count.
    */
-  private async checkHiringLimits(size: number): Promise<void> {
+  private async checkHiringLimits(
+    size: number,
+    /** Already in the team. */
+    inTeam = 0
+  ): Promise<void> {
     const perTeam = this.globalConfig.max_workers_per_team;
-    if (perTeam !== undefined && size > perTeam) {
+    if (perTeam !== undefined && inTeam + size > perTeam) {
       throw new LimitExceededError(
-        `The team needs ${size} workers; max_workers_per_team is ${perTeam}`
+        `The team needs ${inTeam + size} workers; max_workers_per_team is ${perTeam}`
       );
     }
     const total = this.globalConfig.max_total_workers;
@@ -1025,6 +1318,16 @@ export class CEOWorker
         projectId,
       }
     );
+    if (
+      project.status === 'paused' &&
+      (await this.oversight.openRequests(projectId)).some(
+        r => r.replaces !== undefined
+      )
+    ) {
+      throw new LimitExceededError(
+        `Project ${projectId} waits for a new project manager. Approve the replacement first (see ai-office inbox list).`
+      );
+    }
     if (project.status === 'paused') {
       const over = await this.scheduler.budgets?.over(projectId);
       if (over !== undefined) {
@@ -1078,6 +1381,8 @@ export class CEOWorker
       }
     }
 
+    await this.requireManager(project);
+
     /**
      * Only a project that is still being analysed, or failed, is analysed
      * again; one that has moved on continues where it was.
@@ -1094,6 +1399,27 @@ export class CEOWorker
 
     await this.persistProject(projectId);
     Logger.info(`Project ${projectId} resumption process initiated`);
+  }
+
+  /**
+   * A staffed project can't go on without a project manager: one that lost
+   * all of them (a rejected replacement, say) gets a new proposal.
+   */
+  private async requireManager(project: Project): Promise<void> {
+    if (!TEAM_PROJECT_STATES.includes(project.status)) return;
+    const members = (
+      await this.office.getDatabase().workers.listActive()
+    ).filter(w => w.config.current_project === project.id);
+    if (members.some(w => isProjectManager(w.config))) return;
+    const lost = (await this.office.getDatabase().workers.list()).filter(
+      w => w.config.current_project === project.id && isProjectManager(w.config)
+    );
+    const last = lost.find(w => w.config.lead !== false) ?? lost[0];
+    if (last === undefined) return;
+    await this.managerLost(last.id, 'the team has no project manager');
+    throw new LimitExceededError(
+      `Project ${project.id} has no project manager. Approve the proposed replacement (see ai-office inbox list).`
+    );
   }
 
   /**
@@ -1209,6 +1535,15 @@ export class CEOWorker
           projectId: msg.projectId,
           createdAt: msg.receivedAt,
         });
+      } else if (msg.status === 'pending' && msg.intent === 'escalation') {
+        questionsMap.set(msg.id, {
+          id: msg.id,
+          senderId: msg.from,
+          senderName: (msg.metadata?.workerName as string) || msg.from,
+          text: `${msg.subject}\n\n${msg.markdown}`,
+          projectId: msg.projectId,
+          createdAt: msg.receivedAt,
+        });
       } else if (msg.status === 'pending') {
         questionsMap.set(msg.id, {
           id: msg.id,
@@ -1270,6 +1605,18 @@ export class CEOWorker
           createdAt: new Date().toISOString(),
         });
       }
+    }
+
+    // Staff proposed for a running team
+    for (const request of await this.oversight.openRequests()) {
+      questionsMap.set(request.id, {
+        id: request.id,
+        senderId: 'ceo',
+        senderName: 'CEO',
+        text: `${request.replaces === undefined ? 'Staff request' : 'Replacement'}: ${request.count} x ${request.positionId} for project ${request.projectId}. ${request.reason}. Run 'ai-office approve ${request.id}' or 'ai-office reject ${request.id}'.`,
+        projectId: request.projectId,
+        createdAt: request.createdAt,
+      });
     }
 
     // 4. Resumption prompts for paused or interrupted projects
@@ -1336,6 +1683,7 @@ export class CEOWorker
         subject: `Re: ${originalMessage.subject}`,
         markdown: response,
         replyTo: messageId,
+        projectId: originalMessage.projectId,
         createdAt: new Date().toISOString(),
       });
 
@@ -1350,6 +1698,12 @@ export class CEOWorker
     if (messageId.startsWith('q-approval-')) {
       throw new AIOfficeError(
         `This is a team approval request. Please use 'ai-office approve ${messageId.replace('q-approval-', '')}' instead.`
+      );
+    }
+
+    if (messageId.startsWith('staff-')) {
+      throw new AIOfficeError(
+        `This is a staff proposal. Please use 'ai-office approve ${messageId}' or 'ai-office reject ${messageId}'.`
       );
     }
 
@@ -1398,6 +1752,12 @@ export class CEOWorker
       );
     }
 
+    if (messageId.startsWith('staff-')) {
+      throw new AIOfficeError(
+        `This is a staff proposal. Use 'ai-office approve' or 'ai-office reject'.`
+      );
+    }
+
     if (messageId.startsWith('resume-')) {
       throw new AIOfficeError(
         `This is a project resumption prompt. Use 'ai-office project resume' to continue.`
@@ -1434,7 +1794,10 @@ export class CEOWorker
       const projectId = message.metadata?.projectId as string;
       if (projectId) {
         const project = this.office.getProject(projectId);
-        if (project?.status === 'planning') {
+        if (
+          project?.status === 'planning' &&
+          (await this.managerFor(message)) === undefined
+        ) {
           Logger.info(`CEO received plan submission for project ${projectId}`, {
             from: message.from,
           });
@@ -1476,6 +1839,39 @@ export class CEOWorker
       }
     }
   }
+}
+
+/**
+ * The team of a proposal; one saved before teams had manager slots gets
+ * them now.
+ */
+function teamOf(
+  analysis: PendingTeam['analysis'],
+  loadPosition: (id: string) => { id: string } | undefined
+): TeamCompositionMember[] {
+  return analysis.team_composition.some(m => m.role !== undefined)
+    ? analysis.team_composition
+    : withProjectManagers(analysis, loadPosition);
+}
+
+function rosterEntry(worker: WorkerInstance): RosterMember {
+  const config = worker.getConfig();
+  return {
+    id: config.id,
+    name: config.name,
+    position: worker.getPosition().id,
+    role: isProjectManager(config) ? 'project_manager' : 'worker',
+    workstream: config.workstream,
+  };
+}
+
+function staffData(request: StaffRequest) {
+  return {
+    requestId: request.id,
+    positionId: request.positionId,
+    count: request.count,
+    replaces: request.replaces,
+  };
 }
 
 /** A worker's question for the user, sent through the CEO. */

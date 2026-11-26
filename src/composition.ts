@@ -8,7 +8,10 @@ import { OfficeDatabase } from './store/office-database';
 import type { MessageBus } from './core/message-bus';
 import { MessageService } from './runtime/message-service';
 import { EmbeddingService, Embedder } from './runtime/embedding-service';
-import { BackendService } from './runtime/backends/backend-service';
+import {
+  BackendService,
+  ModelResolver,
+} from './runtime/backends/backend-service';
 import { Logger } from './core/logger';
 import { Office } from './agents/office';
 import { Scheduler } from './runtime/scheduler';
@@ -30,6 +33,7 @@ export interface CreateOfficeOptions {
   embeddings?: Embedder;
   execution?: ExecutionService;
   messageBus?: MessageBus;
+  models?: ModelResolver;
 }
 
 export interface OfficeApp {
@@ -72,7 +76,7 @@ export function createOffice(
   const embeddings =
     options.embeddings ?? new EmbeddingService(global.embedding_model);
   const backends = new BackendService(config.backends);
-  const models = backends.resolver();
+  const models = options.models ?? backends.resolver();
 
   const office = new Office({
     database,
@@ -143,6 +147,22 @@ export function createOffice(
     namesFile: paths.namesFile,
     execution: options.execution,
     scheduler,
+  });
+
+  // A manager that gave up on its work can't manage: propose a replacement
+  events.subscribe(event => {
+    if (
+      event.type !== 'message.failed' ||
+      !event.data.reason.startsWith('dead after') ||
+      (event.data.intent !== 'delegate' && event.data.intent !== 'request') ||
+      !event.data.to.startsWith('worker:')
+    ) {
+      return;
+    }
+    return ceo.managerLost(
+      event.data.to.slice('worker:'.length),
+      `it gave up on "${event.data.subject}"`
+    );
   });
 
   // The message service stores messages to the user; a bus that keeps
