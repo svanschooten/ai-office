@@ -1,4 +1,5 @@
 /** What every command gets: the daemon, the global flags and the terminal. */
+import confirm from '@inquirer/confirm';
 import * as readline from 'readline/promises';
 import { ApiClient, clientOptionsFromEnv } from '../api/client';
 import { getAIOfficeHome } from '../core/paths';
@@ -44,16 +45,16 @@ export interface CliEnvironment {
 }
 
 async function askOnTerminal(question: string): Promise<boolean> {
-  const prompt = readline.createInterface({
-    input: process.stdin,
-    // Not stdout, which may be piped
-    output: process.stderr,
-  });
   try {
-    const answer = await prompt.question(`${question} [y/N] `);
-    return /^y(es)?$/i.test(answer.trim());
-  } finally {
-    prompt.close();
+    return await confirm(
+      { message: question, default: false },
+      // Not stdout, which may be piped
+      { input: process.stdin, output: process.stderr }
+    );
+  } catch (error) {
+    // Ctrl+C at the prompt is a no
+    if ((error as Error).name === 'ExitPromptError') return false;
+    throw error;
   }
 }
 
