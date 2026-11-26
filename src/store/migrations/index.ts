@@ -6,6 +6,7 @@ import { migration005 } from './005-leases';
 import { migration006 } from './006-waits';
 import { migration007 } from './007-summaries';
 import { migration008 } from './008-usage';
+import { migration009 } from './009-project-managers';
 
 /** A numbered schema change. Never edit one that has shipped; add a new one. */
 export interface Migration {
@@ -24,4 +25,5 @@ export const MIGRATIONS: readonly Migration[] = [
   migration006,
   migration007,
   migration008,
+  migration009,
 ];

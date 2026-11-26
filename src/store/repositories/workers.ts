@@ -88,6 +88,14 @@ export class WorkerRepository {
     return row === undefined ? undefined : toWorker(row);
   }
 
+  /** Every worker ever hired, oldest first. */
+  async list(): Promise<WorkerRecord[]> {
+    const result = await this.db.execute(
+      'SELECT * FROM workers ORDER BY created_at, id'
+    );
+    return result.rows.map(toWorker);
+  }
+
   /** Workers that are not terminated, oldest first. */
   async listActive(): Promise<WorkerRecord[]> {
     const result = await this.db.execute(
