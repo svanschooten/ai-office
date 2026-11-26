@@ -134,7 +134,7 @@ A secure, versioned API that any frontend can use: HTTPS, SSE and WebSocket.
 A complete CLI on the generated API client, working locally and remotely.
 
 - [x] 060 · [CLI foundation](060-cli-foundation.md) · P0 · M
-- [ ] 061 · [CLI command structure](061-cli-command-structure.md) · P0 · M
+- [x] 061 · [CLI command structure](061-cli-command-structure.md) · P0 · M
 - [ ] 062 · [CLI live commands](062-cli-live-commands.md) · P1 · M
 - [ ] 063 · [Daemon lifecycle and operations](063-daemon-lifecycle.md) · P1 · M
 
