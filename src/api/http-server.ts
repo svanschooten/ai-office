@@ -53,6 +53,8 @@ export interface HttpServerDeps {
   scheduler?: Pick<Scheduler, 'resumeBackend'> | undefined;
   /** Behind `/api/v1/positions`; without it there is none. */
   templates?: TemplateRegistry | undefined;
+  /** How long stopping may wind down running turns, in seconds. */
+  shutdownSeconds?: (() => number) | undefined;
   /** Behind `/api/v1/usage`; without it there is none. */
   usage?: Pick<BudgetService, 'report'> | undefined;
 }
@@ -141,7 +143,8 @@ export class HttpServer {
       backends,
       this.deps.backendService ?? new BackendService(backends),
       events ?? NO_EVENTS,
-      this.deps.scheduler
+      this.deps.scheduler,
+      this.deps.shutdownSeconds
     );
     const ceoResource = new CeoResource(ceo);
     const projectResource = new ProjectResource(ceo, {
@@ -240,10 +243,19 @@ export class HttpServer {
   /**
    * Stop the server.
    */
-  public close(): void {
-    if (this.server) {
-      this.server.close();
-      Logger.info('API Server: Stopped');
-    }
+  public async close(graceMs = 5000): Promise<void> {
+    const server = this.server;
+    if (!server) return;
+    this.server = null;
+    await new Promise<void>(resolve => {
+      // Requests under way get a moment; open streams are then cut
+      const cut = setTimeout(() => server.closeAllConnections(), graceMs);
+      server.close(() => {
+        clearTimeout(cut);
+        resolve();
+      });
+      server.closeIdleConnections();
+    });
+    Logger.info('API Server: Stopped');
   }
 }

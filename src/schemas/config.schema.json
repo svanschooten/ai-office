@@ -276,6 +276,18 @@
       "required": ["max_parallel_turns"],
       "additionalProperties": false
     },
+    "shutdown": {
+      "type": "object",
+      "properties": {
+        "timeout_seconds": {
+          "default": 30,
+          "type": "number",
+          "minimum": 0
+        }
+      },
+      "required": ["timeout_seconds"],
+      "additionalProperties": false
+    },
     "model_calls": {
       "type": "object",
       "properties": {
@@ -463,6 +475,7 @@
     "server",
     "turns",
     "scheduler",
+    "shutdown",
     "model_calls",
     "budgets",
     "context"

@@ -58,6 +58,10 @@ ai-office approve
 - `ai-office project pause [id]`: Pauses a project.
 - `ai-office project budget [id] [--tokens <n>] [--cost <dollars>] [--worker-tokens <n>]`: Changes what a project may spend. `project show` lists spend against the budget.
 - `ai-office project delete [id]`: Removes a project.
+- `ai-office project archive [id]`: Archives a project that has ended: its workers are terminated, its history is kept and it becomes read-only.
+
+### Stopping, Restarting and Crashes
+`ai-office stop` starts no new turns, interrupts the running ones (their messages wait), waits up to `shutdown.timeout_seconds` (default 30) and returns once the daemon process has exited (for a daemon on another machine: once it no longer answers). The next start brings back the workers of active projects, each with the template version it was hired with, and work carries on. After a crash, projects that were staffing, planning or executing are paused with a notice in your inbox: check their files, then `ai-office project resume`. Nothing is analysed again.
 
 ### Worker Commands
 - `ai-office worker list`: Lists active workers and what they are doing.

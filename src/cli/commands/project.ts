@@ -173,6 +173,35 @@ export function registerProjectCommands(
     });
 
   project
+    .command('archive')
+    .description(
+      'Archive a project that has ended: workers are terminated, history kept'
+    )
+    .argument('[id]', 'Project ID (optional if in project directory)')
+    .action(async id => {
+      try {
+        const projectId = id || (await getProjectIdFromCwd());
+        if (!projectId) {
+          console.error(
+            chalk.red(
+              'Error: Project ID required or must be in a project directory'
+            )
+          );
+          process.exit(1);
+        }
+        await client.archiveProject(projectId);
+        console.log(chalk.green(`Project ${projectId} archived.`));
+      } catch (error) {
+        console.error(
+          chalk.red(
+            `Error: ${error instanceof Error ? error.message : String(error)}`
+          )
+        );
+        process.exit(1);
+      }
+    });
+
+  project
     .command('approve-plan')
     .description('Approve the project plan in project.md')
     .argument('[id]', 'Project ID (optional if in project directory)')

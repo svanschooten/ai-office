@@ -124,6 +124,11 @@
         "summary": "Pause project"
       }
     },
+    "/projects/{id}/archive": {
+      "post": {
+        "summary": "Archive a project that has ended; it becomes read-only"
+      }
+    },
     "/projects/{id}/budget": {
       "put": {
         "summary": "Change what a project may spend"

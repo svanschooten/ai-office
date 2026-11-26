@@ -171,7 +171,18 @@ export class DaemonClient {
   /**
    * Stop the daemon
    */
-  async stopDaemon(): Promise<{ message: string }> {
+  /** Whether the daemon runs on this machine. */
+  get isLocal(): boolean {
+    return ['127.0.0.1', 'localhost', '::1'].includes(this.host);
+  }
+
+  async stopDaemon(): Promise<{
+    message: string;
+    /** The daemon's process, which exits once it has stopped. */
+    pid?: number;
+    /** How long it may wind down running turns. */
+    shutdownSeconds?: number;
+  }> {
     return this.request('POST', '/office/stop');
   }
 
@@ -289,6 +300,11 @@ export class DaemonClient {
    */
   async pauseProject(id: ProjectId): Promise<any> {
     return this.request('POST', `/projects/${id}/pause`);
+  }
+
+  /** Archive a project that has ended. */
+  async archiveProject(id: ProjectId): Promise<any> {
+    return this.request('POST', `/projects/${id}/archive`);
   }
 
   /**

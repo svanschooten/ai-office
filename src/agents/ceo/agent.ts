@@ -24,7 +24,6 @@ import {
   ProjectStatus,
 } from '../../core/types';
 import {
-  ACTIVE_PROJECT_STATES,
   InvalidTransition,
   TEAM_PROJECT_STATES,
   TEAM_STATES,
@@ -53,6 +52,7 @@ import {
 import { toAgentMessage } from '../../store/repositories/agent-queue';
 import { Office, PendingTeam } from '../office';
 import { Logger } from '../../core/logger';
+import { notifyUser } from '../../runtime/user-notices';
 import { z } from 'zod';
 import { createTool } from '@mastra/core/tools';
 import * as path from 'path';
@@ -132,8 +132,16 @@ const StatusReportSchema = z.object({
 /**
  * CEO Agent class. The composition root creates exactly one per office.
  */
-/** How long stopping waits for a running CEO turn to finish. */
+/** How long stopping waits for running turns, unless configured. */
 const STOP_GRACE_MS = 30_000;
+/** `1` in the office state while the office runs. */
+const RUNNING_KEY = 'running';
+/** Project states in which a crash can leave work half done. */
+const CRASH_PAUSED_STATES: readonly ProjectStatus[] = [
+  'staffing',
+  'planning',
+  'executing',
+];
 
 /** States a project is done in; a failed one can still be re-evaluated. */
 const ENDED_PROJECT_STATES: readonly ProjectStatus[] = [
@@ -264,6 +272,13 @@ export class CEOWorker
       },
     });
 
+    const database = this.office.getDatabase();
+    const crashed = (await database.state.get(RUNNING_KEY)) === '1';
+    await database.state.set(RUNNING_KEY, '1');
+    // Before any turn runs, so none works on a project about to pause
+    if (crashed) await this.pauseAfterCrash();
+    this.scheduler.accept();
+
     // Put back what a previous run was working on, then start taking turns
     await this.startTurns(
       new TurnRunner({
@@ -276,6 +291,8 @@ export class CEOWorker
     // Messages sent while the CEO was offline
     await this.messageBus.deliverPending?.('ceo');
 
+    await this.restoreTeams();
+
     Logger.info('CEO agent started', {
       backend: this.config.backend,
       model: this.config.model,
@@ -283,6 +300,58 @@ export class CEOWorker
     Logger.debug('CEO initialization details', {
       dataDirectory: this.globalConfig.data_directory,
     });
+  }
+
+  /**
+   * The office did not stop cleanly: projects that were at work are paused,
+   * and wait for the user to look and resume them.
+   */
+  private async pauseAfterCrash(): Promise<void> {
+    for (const project of this.office.listProjects()) {
+      if (!CRASH_PAUSED_STATES.includes(project.status)) continue;
+      const was = project.status;
+      await this.office.pauseBySystem(project.id, 'recovered_after_crash');
+      await notifyUser(this.office.getDatabase().messages, {
+        subject: 'Project paused after a crash',
+        markdown: `The office stopped unexpectedly while project '${project.name ?? project.id}' was ${was}. Check its files, then run \`ai-office project resume ${project.id}\` to carry on.`,
+        projectId: project.id,
+        metadata: { projectId: project.id },
+      });
+    }
+  }
+
+  /** Rebuild the workers of the projects that are at work. */
+  private async restoreTeams(): Promise<void> {
+    for (const project of this.office.listProjects()) {
+      if (!TEAM_PROJECT_STATES.includes(project.status)) continue;
+      try {
+        await this.restoreWorkers(project);
+        await this.requireManager(project);
+      } catch (error) {
+        Logger.error(`Could not restore the team of project ${project.id}`, {
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+    }
+  }
+
+  /** Bring back a project's workers that aren't running. */
+  private async restoreWorkers(project: Project): Promise<void> {
+    const teamId = project.teamId || `team-${project.id}`;
+    const workers = await this.spawner.recoverWorkers(
+      this.positions,
+      ({ id, config }) =>
+        !this.office.getActiveWorkers().has(id) &&
+        (config.current_project === project.id || config.team === teamId)
+    );
+    if (workers.length === 0) return;
+    Logger.info(
+      `Recovered ${workers.length} workers for project ${project.id}`
+    );
+    for (const worker of workers) {
+      this.office.addWorker(worker.getConfig().id, worker);
+    }
+    this.managedTeams.add(teamId);
   }
 
   /**
@@ -583,14 +652,24 @@ export class CEOWorker
       throw new AIOfficeError('CEO agent is not running');
     }
 
-    /**
-     * Terminate all active workers first
-     * This ensures they can still send termination notifications to 'ceo' address
-     */
     this.isStopping = true;
-    for (const worker of this.office.getActiveWorkers().values()) {
-      await worker.terminate();
+    const graceMs =
+      this.globalConfig.shutdown?.timeout_seconds === undefined
+        ? STOP_GRACE_MS
+        : this.globalConfig.shutdown.timeout_seconds * 1000;
+
+    // No new turns; running ones are interrupted, their input waits
+    const stuck = await this.scheduler.drain('office stopping', graceMs);
+    if (stuck.length > 0) {
+      Logger.warn('Stopping with turns still running', { agents: stuck });
     }
+    // Workers keep their state, and are rebuilt at the next start
+    const left = stuck.length > 0 ? 1000 : graceMs;
+    await Promise.all(
+      Array.from(this.office.getActiveWorkers().values(), worker =>
+        worker.unload(left)
+      )
+    );
     this.office.getActiveWorkers().clear();
 
     /**
@@ -616,8 +695,8 @@ export class CEOWorker
     /**
      * Clean up resources
      */
-    // Let a running turn finish (bounded) before the CEO is inactive
-    await this.stopTurns(STOP_GRACE_MS);
+    await this.stopTurns(left);
+    await this.office.getDatabase().state.set(RUNNING_KEY, '0');
     this.isActive = false;
     this.currentProjectId = null;
     this.managedTeams.clear();
@@ -848,16 +927,22 @@ export class CEOWorker
       doc.tick('TODO', 'Approve team');
     });
 
-    // Actual worker spawning logic
-    try {
-      const hired = await this.staffTeam(
-        project,
-        teamId,
-        pendingTeam,
-        teamComposition
-      );
+    await this.assembleTeam(project, teamId, pendingTeam, teamComposition);
+  }
 
-      await this.office.lifecycle.team(teamId, pendingTeam, 'activate', 'ceo');
+  /** Hire an approved team and brief its lead. */
+  private async assembleTeam(
+    project: Project,
+    teamId: TeamId,
+    team: PendingTeam,
+    composition: readonly TeamCompositionMember[]
+  ): Promise<void> {
+    try {
+      const hired = await this.staffTeam(project, teamId, team, composition);
+
+      if (team.status === 'approved') {
+        await this.office.lifecycle.team(teamId, team, 'activate', 'ceo');
+      }
       await this.office.lifecycle.project(project, 'team_ready', 'ceo');
       Logger.info('Team assembly complete', { teamId });
 
@@ -866,36 +951,48 @@ export class CEOWorker
       if (!lead) {
         throw new AIOfficeError(`Team ${teamId} has no lead project manager`);
       }
-      const members = hired.filter(w => w !== lead).map(rosterEntry);
-      await this.messageBus.publish({
-        id: newId(),
-        from: 'ceo',
-        to: `worker:${lead.getConfig().id}` as Address,
-        intent: 'delegate',
-        subject: 'project',
-        markdown: renderPlanningKickoff({
-          teamId,
-          projectTitle: project.name || project.id,
-          description: project.description,
-          members,
-        }),
-        projectId: project.id,
-        metadata: { projectId: project.id, teamMembers: members },
-        priority: MessagePriority.HIGH,
-        createdAt: new Date().toISOString(),
-      });
+      await this.kickOff(project, teamId, lead, hired);
     } catch (error) {
       Logger.error('Failed to assemble team', {
         teamId,
         error: error instanceof Error ? error.message : String(error),
       });
-      await this.office.lifecycle
-        .project(project, 'fail', 'ceo')
-        .catch(() => undefined);
+      // A pause or a stop meanwhile is not a failure
+      if (!this.isStopping && project.status !== 'paused') {
+        await this.office.lifecycle
+          .project(project, 'fail', 'ceo')
+          .catch(() => undefined);
+      }
       throw error;
     }
 
     await this.persistProject(project.id);
+  }
+
+  private async kickOff(
+    project: Project,
+    teamId: TeamId,
+    lead: WorkerInstance,
+    team: readonly WorkerInstance[]
+  ): Promise<void> {
+    const members = team.filter(w => w !== lead).map(rosterEntry);
+    await this.messageBus.publish({
+      id: newId(),
+      from: 'ceo',
+      to: `worker:${lead.getConfig().id}` as Address,
+      intent: 'delegate',
+      subject: 'project',
+      markdown: renderPlanningKickoff({
+        teamId,
+        projectTitle: project.name || project.id,
+        description: project.description,
+        members,
+      }),
+      projectId: project.id,
+      metadata: { projectId: project.id, teamMembers: members },
+      priority: MessagePriority.HIGH,
+      createdAt: new Date().toISOString(),
+    });
   }
 
   /**
@@ -916,13 +1013,33 @@ export class CEOWorker
     const names = workstreamNames(team.analysis, managers.length);
     const workstreams: Workstream[] = [];
     const hired: WorkerInstance[] = [];
+    // Hired already, when an assembly cut short is finished
+    const present = Array.from(this.office.getActiveWorkers().values()).filter(
+      w => w.getConfig().team === teamId
+    );
+    const claim = (
+      position: string,
+      matches: (w: WorkerInstance) => boolean
+    ) => {
+      const index = present.findIndex(
+        w => w.getConfig().position === position && matches(w)
+      );
+      return index === -1 ? undefined : present.splice(index, 1)[0];
+    };
 
     for (const [index, member] of managers.entries()) {
       const workstream = index === 0 ? undefined : names[index - 1];
-      const worker = await this.hireWorker(project, teamId, member, {
-        lead: index === 0,
-        workstream,
-      });
+      const worker =
+        claim(
+          member.position_id,
+          w =>
+            (w.getConfig().lead === true) === (index === 0) &&
+            w.getConfig().workstream === workstream
+        ) ??
+        (await this.hireWorker(project, teamId, member, {
+          lead: index === 0,
+          workstream,
+        }));
       hired.push(worker);
       if (workstream !== undefined) {
         workstreams.push({
@@ -938,9 +1055,14 @@ export class CEOWorker
         workstreams.length === 0
           ? undefined
           : workstreams[(index % (workstreams.length + 1)) - 1];
-      const worker = await this.hireWorker(project, teamId, member, {
-        workstream: stream?.name,
-      });
+      const worker =
+        claim(
+          member.position_id,
+          w => w.getConfig().workstream === stream?.name
+        ) ??
+        (await this.hireWorker(project, teamId, member, {
+          workstream: stream?.name,
+        }));
       hired.push(worker);
       stream?.workerIds.push(worker.getConfig().id);
     }
@@ -1177,6 +1299,7 @@ export class CEOWorker
   ): Promise<Project> {
     const project = this.office.getProject(projectId);
     if (!project) throw new NotFoundError('Project', projectId);
+    this.requireNotArchived(projectId, 'budget');
     await this.applyBudget(project, budget);
     await this.events.emit({
       type: 'project.updated',
@@ -1294,7 +1417,72 @@ export class CEOWorker
     id: ProjectId,
     update: Partial<Project>
   ): Promise<Project> {
+    this.requireNotArchived(id, 'update');
     const project = await this.office.updateProject(id, update);
+    this.updateProjectSubscriptions();
+    return project;
+  }
+
+  /** An archived project is history: it can be read and deleted only. */
+  private requireNotArchived(id: ProjectId, operation: string): void {
+    if (this.office.getProject(id)?.status === 'archived') {
+      throw new InvalidTransition('project', 'archived', operation);
+    }
+  }
+
+  /**
+   * Archive a project that has ended: its workers are terminated, its
+   * history is kept and it becomes read-only.
+   */
+  async archiveProject(id: ProjectId): Promise<Project> {
+    if (!this.isActive) {
+      throw new AIOfficeError('CEO agent is not running');
+    }
+    const project = this.office.getProject(id);
+    if (!project) throw new NotFoundError('Project', id);
+    // Refused before anything is touched
+    nextProjectState(project.status, 'archive');
+
+    const database = this.office.getDatabase();
+    for (const record of await database.workers.listActive()) {
+      if (record.config.current_project !== id) continue;
+      const active = this.office.getActiveWorkers().get(record.id);
+      if (active !== undefined) await active.terminate();
+      else {
+        await this.office.lifecycle.worker(record.id, 'terminate', 'user');
+      }
+    }
+    for (const request of await this.oversight.openRequests(id)) {
+      await database.staffRequests.setStatus(
+        request.id,
+        'proposed',
+        'rejected'
+      );
+    }
+    const team =
+      project.teamId === undefined
+        ? undefined
+        : this.office.getTeam(project.teamId);
+    if (team !== undefined && team.status !== 'disbanded') {
+      await this.office.lifecycle.team(
+        project.teamId!,
+        team,
+        'disband',
+        'user'
+      );
+    }
+    await this.office.lifecycle.project(project, 'archive', 'user');
+    await this.events.emit({
+      type: 'project.archived',
+      actor: 'user',
+      projectId: id,
+      data: {},
+    });
+    await new ProjectDocument(project.rootDirectory).update(doc =>
+      doc.setStatus(project.status)
+    );
+    await this.office.stopProjectEngine(id);
+    this.positions.release?.(project.rootDirectory);
     this.updateProjectSubscriptions();
     return project;
   }
@@ -1373,42 +1561,24 @@ export class CEOWorker
       nextProjectState(project.status, 'resume');
     }
 
-    /**
-     * Workers exist from staffing on: bring back the ones that were running
-     */
+    // Workers exist from staffing on: bring back the ones that were running
     if (TEAM_PROJECT_STATES.includes(project.status)) {
-      const teamId = project.teamId || `team-${projectId}`;
-
-      // 1. Recover the project's workers that aren't running already
-      const projectWorkers = await this.spawner.recoverWorkers(
-        this.positions,
-        ({ id, config }) =>
-          !this.office.getActiveWorkers().has(id) &&
-          (config.current_project === projectId || config.team === teamId)
-      );
-
-      if (projectWorkers.length > 0) {
-        Logger.info(
-          `Recovered ${projectWorkers.length} workers for project ${projectId}`
-        );
-        for (const worker of projectWorkers) {
-          this.office.addWorker(worker.getConfig().id, worker);
-        }
-        this.managedTeams.add(teamId);
-      } else {
-        Logger.warn(
-          `No workers found to recover for project ${projectId} in state ${project.status}.`
-        );
-      }
+      await this.restoreWorkers(project);
     }
 
     await this.requireManager(project);
+    if (project.status === 'staffing') await this.resumeStaffing(project);
+    if (project.status === 'planning') await this.ensurePlanning(project);
 
     /**
      * Only a project that is still being analysed, or failed, is analysed
      * again; one that has moved on continues where it was.
      */
-    if (project.status === 'analyzing' || project.status === 'failed') {
+    if (
+      project.status === 'failed' ||
+      (project.status === 'analyzing' &&
+        !(await this.hasQueuedAnalysis(projectId)))
+    ) {
       const hasDocument = await new ProjectDocument(
         project.rootDirectory
       ).exists();
@@ -1420,6 +1590,49 @@ export class CEOWorker
 
     await this.persistProject(projectId);
     Logger.info(`Project ${projectId} resumption process initiated`);
+  }
+
+  private async hasQueuedAnalysis(projectId: ProjectId): Promise<boolean> {
+    return (await this.getMessageQueue()).some(
+      m =>
+        (m.type === AgentMessageType.ANALYZE_PROJECT ||
+          m.type === AgentMessageType.REEVALUATE_PROJECT) &&
+        (m.payload as { projectId?: string }).projectId === projectId
+    );
+  }
+
+  /** Finish hiring a team whose assembly was cut short. */
+  private async resumeStaffing(project: Project): Promise<void> {
+    const teamId = project.teamId || `team-${project.id}`;
+    const team = this.office.getTeam(teamId);
+    if (team === undefined) return;
+    const run = this.hiring.then(async () => {
+      if (project.status !== 'staffing') return;
+      const loadPosition = (id: string) =>
+        this.positions.require(id, project.rootDirectory);
+      await this.assembleTeam(
+        project,
+        teamId,
+        team,
+        teamOf(team.analysis, loadPosition)
+      );
+    });
+    this.hiring = run.catch(() => undefined);
+    await run;
+  }
+
+  /** The lead of a project in planning has its kick-off, or gets it now. */
+  private async ensurePlanning(project: Project): Promise<void> {
+    const team = Array.from(this.office.getActiveWorkers().values()).filter(
+      w => w.getConfig().current_project === project.id
+    );
+    const lead = team.find(w => w.getConfig().lead === true);
+    if (lead === undefined) return;
+    const mail = await this.office
+      .getDatabase()
+      .messages.mailbox(`worker:${lead.getConfig().id}`);
+    if (mail.some(m => m.from === 'ceo')) return;
+    await this.kickOff(project, project.teamId!, lead, team);
   }
 
   /**
@@ -1681,7 +1894,7 @@ export class CEOWorker
     // 4. Resumption prompts for paused or interrupted projects
     for (const project of this.office.listProjects()) {
       const isInterrupted =
-        (ACTIVE_PROJECT_STATES as readonly string[]).includes(project.status) &&
+        TEAM_PROJECT_STATES.includes(project.status) &&
         this.currentProjectId !== project.id &&
         !Array.from(this.office.getActiveWorkers().values()).some(
           w => w.getConfig().current_project === project.id
@@ -1692,6 +1905,9 @@ export class CEOWorker
         let reason =
           project.status === 'paused' ? 'is paused' : 'was interrupted';
         let action = `Run 'ai-office project resume ${project.id}' to continue.`;
+        if (project.pauseReason === 'recovered_after_crash') {
+          reason = 'was paused after a crash';
+        }
 
         if (project.status === 'awaiting_plan_approval') {
           reason = 'is awaiting plan approval';

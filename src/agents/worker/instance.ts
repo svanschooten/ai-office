@@ -1346,26 +1346,19 @@ CRITICAL COMMUNICATION GUIDELINES:
   }
 
   /**
-   * Terminate the worker
+   * Stop serving this worker without changing its state: the office is
+   * stopping, and rebuilds it from the store when it starts again.
    */
-  async terminate(): Promise<void> {
+  async unload(graceMs = TERMINATE_GRACE_MS): Promise<void> {
     if (this.terminated) return;
     this.terminated = true;
-    // Stop the running turn; its tools refuse to act from now on
-    await this.interruptTurn('worker terminated', TERMINATE_GRACE_MS);
-    await this.stopTurns(TERMINATE_GRACE_MS);
-    // Nothing will wake it any more: drop its waits and their timeouts
-    await this.db.clearWaits();
-    await this.setState('terminate');
-    this.record({
-      type: 'worker.terminated',
-      ...this.eventScope(),
-      data: { name: this.config.name },
-    });
+    await this.interruptTurn('office stopping', graceMs);
+    await this.stopTurns(graceMs);
+    await this.context?.idle();
+    this.unregister();
+  }
 
-    /**
-     * Unregister from message bus
-     */
+  private unregister(): void {
     this.messageBus.unregister(
       `worker:${this.config.id}` as Address,
       this.messageHandler
@@ -1384,6 +1377,27 @@ CRITICAL COMMUNICATION GUIDELINES:
         this.messageHandler
       );
     }
+  }
+
+  /**
+   * Terminate the worker
+   */
+  async terminate(): Promise<void> {
+    if (this.terminated) return;
+    this.terminated = true;
+    // Stop the running turn; its tools refuse to act from now on
+    await this.interruptTurn('worker terminated', TERMINATE_GRACE_MS);
+    await this.stopTurns(TERMINATE_GRACE_MS);
+    // Nothing will wake it any more: drop its waits and their timeouts
+    await this.db.clearWaits();
+    await this.setState('terminate');
+    this.record({
+      type: 'worker.terminated',
+      ...this.eventScope(),
+      data: { name: this.config.name },
+    });
+
+    this.unregister();
 
     await this.db.close();
     await this.onTerminated?.(this.config.id);

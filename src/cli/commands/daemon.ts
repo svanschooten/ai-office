@@ -33,6 +33,78 @@ async function startDaemon() {
   console.log(`Logs available at: ${logPath}`);
 }
 
+/** How long `stop` waits besides the daemon's own time for running turns. */
+const STOP_MARGIN_MS = 30_000;
+
+export interface StopOptions {
+  /** Overrides the wait the daemon's shutdown timeout gives. */
+  waitMs?: number | undefined;
+  pollMs?: number | undefined;
+  /** Whether a process on this machine still runs; unset for a remote daemon. */
+  isAlive?: ((pid: number) => boolean) | undefined;
+}
+
+/** Whether a process on this machine runs. */
+export function processAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    // EPERM: it runs, as another user
+    return (error as NodeJS.ErrnoException).code === 'EPERM';
+  }
+}
+
+/**
+ * Ask the daemon to stop and wait until it has: running turns are wound down
+ * first, then its stores are closed and the process exits. A remote daemon
+ * is waited for until it no longer answers.
+ */
+export async function stopDaemon(
+  client: Pick<DaemonClient, 'stopDaemon' | 'getHealth'>,
+  options: StopOptions = {}
+): Promise<void> {
+  const { pid, shutdownSeconds } = await client.stopDaemon();
+  // Draining the turns, then unloading the workers, each up to the timeout
+  const waitMs =
+    options.waitMs ?? (shutdownSeconds ?? 30) * 2 * 1000 + STOP_MARGIN_MS;
+  const pollMs = options.pollMs ?? 200;
+  const stopped = async (): Promise<boolean> => {
+    if (pid !== undefined && options.isAlive !== undefined) {
+      return !options.isAlive(pid);
+    }
+    try {
+      await client.getHealth();
+      return false;
+    } catch {
+      return true;
+    }
+  };
+  const deadline = Date.now() + waitMs;
+  while (Date.now() < deadline) {
+    if (await stopped()) return;
+    await new Promise(resolve => setTimeout(resolve, pollMs));
+  }
+  throw new Error(`The daemon did not stop within ${waitMs / 1000}s`);
+}
+
+async function stop(client: DaemonClient) {
+  try {
+    console.log(chalk.blue('Stopping the daemon...'));
+    await stopDaemon(client, {
+      isAlive: client.isLocal ? processAlive : undefined,
+    });
+    console.log(chalk.green('Daemon stopped.'));
+  } catch (error) {
+    console.error(
+      chalk.red(
+        `Error: ${error instanceof Error ? error.message : String(error)}`
+      )
+    );
+    process.exit(1);
+  }
+}
+
 /** What the scheduler runs and what waits for capacity. */
 async function printScheduler(client: DaemonClient) {
   try {
@@ -109,19 +181,7 @@ export function registerDaemonCommands(program: Command, client: DaemonClient) {
   daemon
     .command('stop')
     .description('Stop the AI.Office daemon')
-    .action(async () => {
-      try {
-        const response = await client.stopDaemon();
-        console.log(chalk.green(response.message));
-      } catch (error) {
-        console.error(
-          chalk.red(
-            `Error: ${error instanceof Error ? error.message : String(error)}`
-          )
-        );
-        process.exit(1);
-      }
-    });
+    .action(() => stop(client));
 
   // Top-level aliases for convenience
   program
@@ -137,17 +197,5 @@ export function registerDaemonCommands(program: Command, client: DaemonClient) {
   program
     .command('stop')
     .description('Stop the AI.Office daemon')
-    .action(async () => {
-      try {
-        const response = await client.stopDaemon();
-        console.log(chalk.green(response.message));
-      } catch (error) {
-        console.error(
-          chalk.red(
-            `Error: ${error instanceof Error ? error.message : String(error)}`
-          )
-        );
-        process.exit(1);
-      }
-    });
+    .action(() => stop(client));
 }

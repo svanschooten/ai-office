@@ -16,6 +16,7 @@ export interface EventDataMap {
   'project.analyzed': { teamId: string; positions: string[] };
   'project.plan_approved': Record<string, never>;
   'project.completed': Record<string, never>;
+  'project.archived': Record<string, never>;
   'project.status_reported': StatusReport;
   'project.manager_lost': { workerId: string; reason: string };
 
@@ -137,6 +138,7 @@ export const EVENT_TYPES = [
   'project.analyzed',
   'project.plan_approved',
   'project.completed',
+  'project.archived',
   'project.status_reported',
   'project.manager_lost',
   'staff.requested',
