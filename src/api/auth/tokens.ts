@@ -88,14 +88,21 @@ export class TokenService {
     return found;
   }
 
+  /**
+   * Looked up by the secret's SHA-256, then compared in constant time. The
+   * lookup's timing can only tell something about the hash of what was sent,
+   * never about a stored token, and it costs the same however many tokens,
+   * revoked ones included, the office keeps for its audit trail.
+   */
   private async find(secret: string): Promise<ApiToken | undefined> {
-    const hash = Buffer.from(hashSecret(secret), 'hex');
-    let found: ApiToken | undefined;
-    // Every token is compared, so timing says nothing about which matched
-    for (const token of await this.repository.list()) {
-      if (timingSafeEqual(hash, Buffer.from(token.hash, 'hex'))) found = token;
-    }
-    return found;
+    const hash = hashSecret(secret);
+    const found = await this.repository.findByHash(hash);
+    if (found === undefined) return undefined;
+    const same = timingSafeEqual(
+      Buffer.from(hash, 'hex'),
+      Buffer.from(found.hash, 'hex')
+    );
+    return same ? found : undefined;
   }
 
   private async touch(token: ApiToken): Promise<void> {

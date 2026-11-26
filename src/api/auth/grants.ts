@@ -8,6 +8,11 @@ import { hashSecret, newSecret } from './tokens';
 export const SESSION_SECONDS = 12 * 60 * 60;
 export const TICKET_SECONDS = 30;
 const MAX_GRANTS = 1000;
+/**
+ * Most grants one token holds. Asking for more ends its own oldest, never
+ * someone else's: no token can crowd the others out of `MAX_GRANTS`.
+ */
+export const MAX_GRANTS_PER_TOKEN = 50;
 
 export class Grants {
   private readonly grants = new Map<
@@ -22,8 +27,15 @@ export class Grants {
 
   /** A new secret standing for the token. */
   issue(tokenId: string): string {
+    const own: string[] = [];
     for (const [key, grant] of this.grants) {
       if (grant.until <= this.now()) this.grants.delete(key);
+      else if (grant.tokenId === tokenId) own.push(key);
+    }
+    // Oldest first, as the map keeps them in the order they were issued
+    const excess = own.length - MAX_GRANTS_PER_TOKEN + 1;
+    for (const key of own.slice(0, Math.max(0, excess))) {
+      this.grants.delete(key);
     }
     while (this.grants.size >= MAX_GRANTS) {
       this.grants.delete(this.grants.keys().next().value!);

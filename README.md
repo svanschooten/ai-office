@@ -140,7 +140,7 @@ Every API route except `/health` and `/auth/session` needs a token.
 - Clients send `Authorization: Bearer <token>`.
 - Browsers can exchange a token for an `HttpOnly` session cookie (`POST /api/v1/auth/session`; send `X-Requested-With` with every request) and open streams with a single-use ticket (`POST /api/v1/auth/stream-ticket`, then `?ticket=` within 30 seconds).
 - With `server.socket: true` the daemon also listens on `~/.ai-office/office.sock`. Whoever may open it (only you) needs no token: set `AI_OFFICE_SOCKET` to its path.
-- Twenty failed attempts from one address within a minute and it has to wait.
+- Twenty failed attempts from one address within a minute and it has to wait. A credential that worked in the last day still gets in from there, so a guesser on the same network doesn't shut you out. One token holds at most 50 sessions or tickets; more end its own oldest.
 
 ### Scopes
 A token only does what its scopes allow. They don't include one another, so give each client every one it needs.
