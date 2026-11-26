@@ -64,7 +64,7 @@ export function isLoopbackAddress(host: string): boolean {
     host === 'localhost' ||
     host === '::1' ||
     host === '[::1]' ||
-    /^127\./.test(host)
+    /^(::ffff:)?127(\.\d{1,3}){3}$/.test(host)
   );
 }
 

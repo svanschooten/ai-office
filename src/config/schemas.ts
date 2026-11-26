@@ -163,9 +163,34 @@ const ContextConfigSchema = z.object({
 });
 
 // HTTP API server (see src/api/http-server.ts)
+const TlsConfigSchema = z.union([
+  z.literal('self-signed'),
+  z.strictObject({ cert: z.string().min(1), key: z.string().min(1) }),
+]);
+
 export const ServerConfigSchema = z.object({
-  /** Interface to bind. Loopback by default; the API speaks plain HTTP. */
+  /**
+   * Interface to bind. Loopback by default. Any other needs `tls` or
+   * `trusted_proxy`, and a token for its clients.
+   */
   host: z.string().min(1).optional().default('127.0.0.1'),
+  /** `AI_OFFICE_PORT` overrides it. */
+  port: z.number().int().min(1).max(65535).optional(),
+  /** Serve HTTPS with this certificate, or one the daemon makes and keeps. */
+  tls: TlsConfigSchema.optional(),
+  /**
+   * Addresses of a proxy that terminates TLS (`true`: on this machine), e.g.
+   * `10.0.0.2` or `10.0.0.0/24`. Its `X-Forwarded-*` headers are believed.
+   */
+  trusted_proxy: z
+    .union([z.boolean(), z.string().min(1), z.array(z.string().min(1))])
+    .optional(),
+  /** Origins whose web pages may call the API, e.g. `https://app.example`. */
+  cors_origins: z.array(z.url()).optional().default([]),
+  /** Most requests per token per minute; 0 for no limit. */
+  rate_limit_per_minute: z.number().int().min(0).optional().default(600),
+  /** How long a client may take to send a request. */
+  request_timeout_seconds: z.number().int().positive().optional().default(30),
   /** Extra Host header names to accept (besides localhost / 127.0.0.1 / [::1]). */
   allowed_hosts: z.array(z.string()).optional().default([]),
   /**

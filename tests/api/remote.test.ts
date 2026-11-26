@@ -1,0 +1,405 @@
+/** HTTPS and remote mode (ticket 053). */
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
+import * as https from 'https';
+import { EventEmitter } from 'events';
+import * as yaml from 'yaml';
+import { loadOfficeConfig, OfficeConfig } from '../../src/config';
+import { createOffice, OfficeApp } from '../../src/composition';
+import { DaemonClient } from '../../src/api/client';
+import { HttpServer, HttpServerOptions } from '../../src/api/http-server';
+import { assertSafeBinding } from '../../src/api/remote';
+import { proxyOnly } from '../../src/api/security';
+import { resolveTarget } from '../../src/api/target';
+import { loadTls } from '../../src/api/tls';
+import { waitForStart } from '../../src/cli/commands/daemon';
+import { BackendsStore } from '../../src/config/backends';
+import { ContextStore } from '../../src/core/contexts';
+import { readEndpoint, writeEndpoint } from '../../src/core/endpoint';
+import { OfficeDatabase } from '../../src/store/office-database';
+import { ExecutionService } from '../../src/runtime/execution/service';
+import { stubEmbedder } from '../helpers/office';
+import { bearer, testAuth } from '../helpers/auth';
+
+let home: string;
+
+beforeEach(() => {
+  home = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-remote-'));
+});
+
+afterEach(() => {
+  fs.rmSync(home, { recursive: true, force: true });
+});
+
+const FINGERPRINT = Array.from({ length: 32 }, () => 'AB').join(':');
+
+describe('remote mode', () => {
+  const none = async () => false;
+  const some = async () => true;
+  const exposed = { host: '0.0.0.0', trustedProxy: [] };
+
+  it('needs encryption and a token to listen beyond this machine', async () => {
+    for (const host of ['127.0.0.1', 'localhost', '::1']) {
+      await assertSafeBinding({ host, trustedProxy: [] }, none);
+    }
+    await expect(assertSafeBinding(exposed, some)).rejects.toThrow(
+      /server\.tls.*server\.trusted_proxy/
+    );
+    for (const secured of [
+      { ...exposed, tls: 'self-signed' },
+      { ...exposed, trustedProxy: ['10.0.0.2'] },
+    ]) {
+      await expect(assertSafeBinding(secured, none)).rejects.toThrow(
+        'ai-office token create'
+      );
+      await assertSafeBinding(secured, some);
+    }
+  });
+
+  it('does not count the token of the local CLI', async () => {
+    const { auth, database } = await testAuth();
+    await auth.tokens.bootstrap(path.join(home, 'credentials'));
+    expect(await auth.tokens.hasClientToken()).toBe(false);
+    const own = await auth.tokens.create({ name: 'n', scopes: ['read'] });
+    expect(await auth.tokens.hasClientToken()).toBe(true);
+    await auth.tokens.revoke(own.id);
+    expect(await auth.tokens.hasClientToken()).toBe(false);
+    await database.close();
+  });
+
+  it('lets only the proxy and this machine speak plain HTTP', () => {
+    const gate = proxyOnly(address => address === '10.0.0.2');
+    const from = (remoteAddress: string | undefined) => {
+      const next = vi.fn();
+      const res = { status: vi.fn().mockReturnThis(), json: vi.fn() };
+      gate({ socket: { remoteAddress } } as never, res as never, next);
+      return next.mock.calls.length === 1;
+    };
+    expect(from('10.0.0.2')).toBe(true);
+    expect(from('127.0.0.1')).toBe(true);
+    expect(from('::ffff:127.0.0.1')).toBe(true);
+    expect(from(undefined)).toBe(true);
+    expect(from('10.0.0.3')).toBe(false);
+  });
+});
+
+describe('the certificate', () => {
+  it('is made once, for the names given, and kept', async () => {
+    const first = await loadTls('self-signed', home, [
+      'office.lan',
+      '10.1.2.3',
+    ]);
+    const key = path.join(home, 'tls', 'self-signed.key');
+    expect(fs.statSync(key).mode & 0o777).toBe(0o600);
+    expect(first.cert).toContain('BEGIN CERTIFICATE');
+    const { X509Certificate } = await import('crypto');
+    const names = new X509Certificate(first.cert).subjectAltName;
+    expect(names).toContain('DNS:office.lan');
+    expect(names).toContain('IP Address:10.1.2.3');
+    expect((await loadTls('self-signed', home)).fingerprint).toBe(
+      first.fingerprint
+    );
+  });
+
+  it('says which file can not be used', async () => {
+    const files = { cert: path.join(home, 'no.crt'), key: 'no.key' };
+    await expect(loadTls(files, home)).rejects.toThrow(files.cert);
+  });
+});
+
+describe('an office others can reach', () => {
+  let config: OfficeConfig;
+  let app: OfficeApp | undefined;
+
+  const configure = (server: Record<string, unknown>) => {
+    const first = loadOfficeConfig({ home, env: {} });
+    const data = yaml.parse(fs.readFileSync(first.paths.configFile, 'utf8'));
+    data.server = server;
+    fs.writeFileSync(first.paths.configFile, yaml.stringify(data));
+    config = loadOfficeConfig({ home, env: {} });
+    config.server.port = 0;
+  };
+  const office = (database = new OfficeDatabase(config.paths.officeDb)) =>
+    createOffice(config, {
+      database,
+      embeddings: stubEmbedder(),
+      execution: new ExecutionService({ runner: 'disabled' } as never),
+    });
+
+  afterEach(async () => {
+    await app?.stop();
+    app = undefined;
+  });
+
+  it('does not start without TLS', async () => {
+    configure({ host: '0.0.0.0' });
+    app = office();
+    await expect(app.start()).rejects.toThrow('nothing encrypts');
+    expect(app.ceo.getStatus().isActive).toBe(false);
+    expect(readEndpoint(home)).toBeUndefined();
+  });
+
+  it('is managed over HTTPS with its certificate pinned', async () => {
+    configure({ host: '0.0.0.0', tls: 'self-signed' });
+    const database = new OfficeDatabase(config.paths.officeDb);
+    await database.initializeSchema();
+    const { auth } = await testAuth(database);
+    const { secret } = await auth.tokens.create({
+      name: 'laptop',
+      scopes: ['read', 'approve'],
+    });
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-site-'));
+    config.server.workspaceRoots = [root];
+    app = office(database);
+    await app.start();
+
+    const endpoint = readEndpoint(home)!;
+    expect(endpoint.url).toMatch(/^https:\/\/127\.0\.0\.1:\d+$/);
+    const { port } = new URL(endpoint.url);
+
+    // Another machine's home, with a context for this one
+    const elsewhere = path.join(home, 'laptop');
+    new ContextStore(elsewhere).add('office', {
+      url: `https://localhost:${port}`,
+      token: secret,
+      fingerprint: endpoint.fingerprint,
+    });
+    const remote = new DaemonClient({ home: elsewhere });
+    expect(await remote.listProjects()).toEqual([]);
+    const { projectId } = await remote.submitProject({
+      description: 'A site',
+      rootDirectory: root,
+    });
+    expect((await remote.pauseProject(projectId)).status).toBe('paused');
+
+    // The CLI of the machine itself finds it without being told
+    const local = new DaemonClient({ home });
+    expect((await local.getHealth()).status).toBe('ok');
+    expect((await local.listTokens()).map(t => t.name).sort()).toEqual([
+      'bootstrap',
+      'laptop',
+    ]);
+
+    // Another certificate, or no pin for a self-signed one
+    for (const fingerprint of [FINGERPRINT, undefined]) {
+      const wrong = new DaemonClient({
+        url: endpoint.url,
+        token: secret,
+        fingerprint,
+      });
+      await expect(wrong.listProjects()).rejects.toThrow(
+        fingerprint === undefined ? /self.signed/ : 'not the pinned one'
+      );
+    }
+
+    await app.stop();
+    expect(readEndpoint(home)).toBeUndefined();
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+});
+
+describe('protections', () => {
+  const serve = async (options: HttpServerOptions) => {
+    const { auth, token } = await testAuth();
+    const server = new HttpServer(
+      {
+        auth,
+        daemon: { stop: async () => undefined },
+        office: {} as never,
+        ceo: { listInbox: async () => [] } as never,
+        backends: new BackendsStore({ backends: {} }),
+      },
+      { port: 0, ...options }
+    );
+    const tls = await loadTls('self-signed', home);
+    return { server, token, tls, port: await server.listen(tls) };
+  };
+
+  const get = (
+    port: number,
+    route: string,
+    headers: Record<string, string> = {},
+    method = 'GET'
+  ) =>
+    new Promise<{ status: number; headers: Record<string, unknown> }>(
+      (resolve, reject) => {
+        https
+          .request(
+            {
+              port,
+              path: route,
+              method,
+              headers,
+              rejectUnauthorized: false,
+              agent: false,
+            },
+            res => {
+              res.resume();
+              resolve({ status: res.statusCode!, headers: res.headers });
+            }
+          )
+          .on('error', reject)
+          .end();
+      }
+    );
+
+  it('sends security headers, with HSTS over TLS', async () => {
+    const { server, port } = await serve({});
+    const { headers } = await get(port, '/health');
+    expect(headers['strict-transport-security']).toContain('max-age=');
+    expect(headers['x-content-type-options']).toBe('nosniff');
+    expect(headers['x-powered-by']).toBeUndefined();
+    await server.close(0);
+
+    const plain = new HttpServer(
+      {
+        auth: (await testAuth()).auth,
+        daemon: { stop: async () => undefined },
+        office: {} as never,
+        ceo: {} as never,
+        backends: new BackendsStore({ backends: {} }),
+      },
+      { port: 0 }
+    );
+    const at = await plain.listen();
+    const response = await fetch(`http://127.0.0.1:${at}/health`);
+    expect(response.headers.get('strict-transport-security')).toBeNull();
+    await plain.close(0);
+  });
+
+  it('answers pages of listed origins only', async () => {
+    const origin = 'https://app.example';
+    const { server, port } = await serve({ corsOrigins: [origin] });
+    const preflight = (from: string) =>
+      get(
+        port,
+        '/api/v1/inbox',
+        { origin: from, 'access-control-request-method': 'GET' },
+        'OPTIONS'
+      );
+    const allowed = await preflight(origin);
+    expect(allowed.status).toBe(204);
+    expect(allowed.headers['access-control-allow-origin']).toBe(origin);
+    expect(allowed.headers['access-control-allow-headers']).toContain(
+      'Authorization'
+    );
+    const other = await preflight('https://evil.example');
+    expect(other.headers['access-control-allow-origin']).toBeUndefined();
+    await server.close(0);
+  });
+
+  it('limits how often each token may ask', async () => {
+    const { server, token, port } = await serve({ rateLimitPerMinute: 2 });
+    const first = bearer(await token());
+    const second = bearer(await token());
+    const ask = async (headers: Record<string, string>) =>
+      (await get(port, '/api/v1/inbox', headers)).status;
+    expect(await ask(first)).toBe(200);
+    expect(await ask(first)).toBe(200);
+    expect(await ask(first)).toBe(429);
+    expect(await ask(second)).toBe(200);
+    await server.close(0);
+  });
+});
+
+describe('which daemon the CLI talks to', () => {
+  const own = () => {
+    fs.writeFileSync(path.join(home, 'credentials'), 'aio_own\n');
+    writeEndpoint(home, { url: 'http://127.0.0.1:6000', pid: 1 });
+    return { home, credentialsFile: path.join(home, 'credentials') };
+  };
+
+  it('finds the daemon of this machine by its record', () => {
+    expect(resolveTarget(own())).toMatchObject({
+      port: 6000,
+      token: 'aio_own',
+      local: true,
+    });
+  });
+
+  it('never sends the local token to another daemon', () => {
+    const options = own();
+    for (const url of ['https://office.example', 'http://10.0.0.5:5300']) {
+      expect(resolveTarget({ ...options, url }).token).toBeUndefined();
+    }
+    expect(
+      resolveTarget({ ...options, host: '10.0.0.5' }).token
+    ).toBeUndefined();
+    const store = new ContextStore(home);
+    store.add('away', { url: 'https://office.example' });
+    expect(resolveTarget(options)).toMatchObject({
+      host: 'office.example',
+      port: 443,
+      token: undefined,
+      local: false,
+    });
+    // Even one that looks local, such as a tunnel
+    store.add('tunnel', { url: 'http://localhost:9000' }, true);
+    expect(resolveTarget(options).token).toBeUndefined();
+  });
+
+  it('ignores a record of an unencrypted address elsewhere', () => {
+    const options = own();
+    writeEndpoint(home, { url: 'http://10.0.0.5:5300', pid: 1 });
+    expect(resolveTarget(options)).toMatchObject({
+      host: '127.0.0.1',
+      port: 5300,
+    });
+  });
+
+  it('prefers an address given, then the context', () => {
+    const options = own();
+    const store = new ContextStore(home);
+    store.add('away', {
+      url: 'https://office.example:7000',
+      token: 'aio_away',
+      fingerprint: `sha256:${FINGERPRINT.replaceAll(':', '').toLowerCase()}`,
+    });
+    expect(fs.statSync(store.file).mode & 0o777).toBe(0o600);
+    expect(resolveTarget(options)).toMatchObject({
+      port: 7000,
+      token: 'aio_away',
+      fingerprint: FINGERPRINT,
+    });
+    expect(
+      resolveTarget({ ...options, url: 'https://other.example' })
+    ).toMatchObject({ host: 'other.example', token: undefined });
+    expect(resolveTarget({ ...options, local: true }).port).toBe(6000);
+    store.use('local');
+    expect(resolveTarget(options).port).toBe(6000);
+  });
+
+  it('stops rather than guess', () => {
+    const store = new ContextStore(home);
+    expect(() => store.use('nope')).toThrow('Context not found');
+    expect(() => store.add('local', { url: 'https://x.example' })).toThrow();
+    expect(() =>
+      store.add('x', { url: 'http://x.example', fingerprint: FINGERPRINT })
+    ).toThrow('https');
+    fs.writeFileSync(store.file, 'current: gone\ncontexts: {}\n');
+    expect(() => resolveTarget({ home })).toThrow('gone');
+  });
+});
+
+describe('start', () => {
+  const process = () => Object.assign(new EventEmitter(), { pid: 7 });
+
+  it('waits until the new daemon says it listens', async () => {
+    writeEndpoint(home, { url: 'http://127.0.0.1:1', pid: 6 });
+    const daemon = process();
+    setTimeout(
+      () => writeEndpoint(home, { url: 'http://127.0.0.1:1', pid: 7 }),
+      30
+    );
+    expect(await waitForStart(daemon, home, 2000, 5)).toBe('started');
+  });
+
+  it('notices a daemon that exits, or takes long', async () => {
+    const daemon = process();
+    setTimeout(() => daemon.emit('exit', 1), 10);
+    expect(await waitForStart(daemon, home, 2000, 5)).toBe('failed');
+    expect(await waitForStart(process(), home, 20, 5)).toBe('starting');
+  });
+});

@@ -1,5 +1,7 @@
 import express, { Express, NextFunction, Request, Response } from 'express';
 import * as http from 'http';
+import * as https from 'https';
+import type { AddressInfo } from 'net';
 import { Logger } from '../core/logger';
 import { EventSink, NO_EVENTS } from '../core/events';
 import { BackendService } from '../runtime/backends/backend-service';
@@ -8,6 +10,8 @@ import { hostGuard, hostHeaderName, isLoopbackAddress } from './guards';
 import { buildOpenApi } from './openapi';
 import { Audit, mountRoutes, Route } from './route';
 import { apiRoutes, ApiDeps } from './routes';
+import { cors, proxyOnly, securityHeaders, tokenThrottle } from './security';
+import type { TlsMaterial } from './tls';
 import { listenOnSocket } from './unix-socket';
 
 /** Where every route lives. */
@@ -25,6 +29,14 @@ export interface HttpServerOptions {
   deniedRoots?: readonly string[] | undefined;
   /** A Unix socket to also listen on; whoever may open it is let in. */
   socketPath?: string | undefined;
+  /** Addresses of a proxy that terminates TLS in front of the server. */
+  trustedProxy?: readonly string[] | undefined;
+  /** Origins whose web pages may call the API. */
+  corsOrigins?: readonly string[] | undefined;
+  /** Most requests per token per minute; 0 for no limit. */
+  rateLimitPerMinute?: number | undefined;
+  /** How long a client may take to send a request. */
+  requestTimeoutMs?: number | undefined;
 }
 
 /** The services the server is built on. */
@@ -69,6 +81,20 @@ export class HttpServer {
   private setupMiddleware(): void {
     // Responses carry the version of their resource, where it has one
     this.app.set('etag', false);
+    const proxies = this.options.trustedProxy ?? [];
+    if (proxies.length > 0) this.app.set('trust proxy', [...proxies]);
+    this.app.disable('x-powered-by');
+    this.app.use(securityHeaders());
+    if (proxies.length > 0) {
+      const trusts = this.app.get('trust proxy fn') as (
+        address: string,
+        hop: number
+      ) => boolean;
+      this.app.use((req, res, next) =>
+        // Over TLS of our own there is nothing to protect
+        'encrypted' in req.socket ? next() : proxyOnly(trusts)(req, res, next)
+      );
+    }
     // The bound address is always an accepted name, so binding to a LAN IP works
     const bound = hostHeaderName(this.host);
     this.app.use(
@@ -77,6 +103,7 @@ export class HttpServer {
         ...(bound !== undefined ? [bound] : []),
       ])
     );
+    this.app.use(cors(this.options.corsOrigins ?? []));
     this.app.get('/health', (_req: Request, res: Response) => {
       res.json({ status: 'ok' });
     });
@@ -121,7 +148,14 @@ export class HttpServer {
       },
       () => (description ??= buildOpenApi(routes))
     );
-    this.app.use(API_PREFIX, mountRoutes(routes, deps.auth, this.audit()));
+    this.app.use(
+      API_PREFIX,
+      mountRoutes(routes, {
+        auth: deps.auth,
+        audit: this.audit(),
+        throttle: tokenThrottle(this.options.rateLimitPerMinute ?? 0),
+      })
+    );
   }
 
   /**
@@ -155,24 +189,55 @@ export class HttpServer {
   }
 
   /**
-   * Start listening for requests.
+   * Start listening for requests, over HTTPS when given a certificate.
+   * Resolves with the port once it listens.
    */
-  public listen(): void {
-    if (!isLoopbackAddress(this.host)) {
+  public listen(tls?: Pick<TlsMaterial, 'cert' | 'key'>): Promise<number> {
+    const server =
+      tls === undefined
+        ? http.createServer(this.app)
+        : https.createServer(
+            { cert: tls.cert, key: tls.key, minVersion: 'TLSv1.2' },
+            this.app
+          );
+    this.configure(server);
+    if (
+      tls === undefined &&
+      !isLoopbackAddress(this.host) &&
+      (this.options.trustedProxy?.length ?? 0) === 0
+    ) {
       Logger.warn(
-        `API Server: binding to ${this.host}. The API speaks plain HTTP: tokens and project content travel unencrypted.`
+        `API Server: ${this.host} speaks plain HTTP: tokens and project content travel unencrypted.`
       );
     }
-    this.server = this.app.listen(this.port, this.host, () => {
-      Logger.info(`API Server: Listening on ${this.host}:${this.port}`);
-    });
+    this.server = server;
     if (this.options.socketPath !== undefined) {
+      const local = http.createServer(this.app);
+      this.configure(local);
       this.socketServer = listenOnSocket(
-        http.createServer(this.app),
+        local,
         this.options.socketPath,
         socket => this.deps.auth.trust(socket)
       );
     }
+    return new Promise((resolve, reject) => {
+      server.once('error', reject);
+      server.listen(this.port, this.host, () => {
+        const { port } = server.address() as AddressInfo;
+        Logger.info(
+          `API Server: Listening on ${tls === undefined ? 'http' : 'https'}://${this.host}:${port}`
+        );
+        resolve(port);
+      });
+    });
+  }
+
+  /** Limits on how long a client may take. */
+  private configure(server: http.Server): void {
+    const timeout = this.options.requestTimeoutMs ?? 30_000;
+    // The time to send a request; answers and streams may take longer
+    server.requestTimeout = timeout;
+    server.headersTimeout = Math.min(timeout, 10_000);
   }
 
   /**

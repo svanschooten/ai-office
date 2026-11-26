@@ -1,0 +1,141 @@
+/** Which daemon the client talks to, and with what. */
+import { ContextStore, normalizeFingerprint } from '../core/contexts';
+import { credentialsFile, readCredentials } from '../core/credentials';
+import { readEndpoint } from '../core/endpoint';
+import { ConfigurationError } from '../core/errors';
+
+export interface DaemonClientOptions {
+  /** The daemon's address, e.g. `https://host:5300`. */
+  url?: string | undefined;
+  /** Or just its host and port, over plain HTTP. */
+  host?: string | undefined;
+  port?: number | undefined;
+  /** The access token to send. */
+  token?: string | undefined;
+  /** The TLS certificate to expect, instead of one a public CA signed. */
+  fingerprint?: string | undefined;
+  /** Talk to a local daemon over its Unix socket instead. */
+  socketPath?: string | undefined;
+  /** Where a local daemon's token is, if none is given. */
+  credentialsFile?: string | undefined;
+  /**
+   * The office home: without an address, its current context and then the
+   * running daemon's own record of where it listens are used.
+   */
+  home?: string | undefined;
+  /** Use this machine's daemon, whatever the context says. */
+  local?: boolean | undefined;
+}
+
+export interface Target {
+  secure: boolean;
+  host: string;
+  port: number;
+  socketPath?: string | undefined;
+  token?: string | undefined;
+  fingerprint?: string | undefined;
+  /** Whether the daemon runs on this machine. */
+  local: boolean;
+}
+
+const LOOPBACK = /^(localhost|::1|127(\.\d{1,3}){3})$/;
+
+function fromUrl(url: string): Pick<Target, 'secure' | 'host' | 'port'> {
+  const parsed = URL.parse(url);
+  if (parsed === null || !/^https?:$/.test(parsed.protocol)) {
+    throw new ConfigurationError(`Not an http or https URL: ${url}`);
+  }
+  if (parsed.pathname !== '/' || parsed.username !== '') {
+    throw new ConfigurationError(
+      `The daemon's URL is only a scheme, host and port: ${url}`
+    );
+  }
+  const secure = parsed.protocol === 'https:';
+  return {
+    secure,
+    host: parsed.hostname.replace(/^\[|\]$/g, ''),
+    port: parsed.port === '' ? (secure ? 443 : 80) : Number(parsed.port),
+  };
+}
+
+export function resolveTarget(options: DaemonClientOptions): Target {
+  const port = options.port ?? 5300;
+  if (options.socketPath !== undefined) {
+    return {
+      secure: false,
+      host: 'localhost',
+      port,
+      socketPath: options.socketPath,
+      local: true,
+    };
+  }
+
+  /** The token a daemon on this machine wrote: never for another one. */
+  const ownToken = () =>
+    readCredentials(options.credentialsFile ?? credentialsFile(options.home));
+  const complete = (
+    address: Pick<Target, 'secure' | 'host' | 'port'>,
+    fingerprint: string | undefined,
+    token: string | undefined,
+    local = LOOPBACK.test(address.host)
+  ): Target => {
+    if (fingerprint !== undefined && !address.secure) {
+      throw new ConfigurationError('Only an https URL has a fingerprint');
+    }
+    return {
+      ...address,
+      fingerprint:
+        fingerprint === undefined
+          ? undefined
+          : normalizeFingerprint(fingerprint),
+      token: token ?? (local ? ownToken() : undefined),
+      local,
+    };
+  };
+
+  if (options.url !== undefined) {
+    return complete(fromUrl(options.url), options.fingerprint, options.token);
+  }
+  if (options.host !== undefined) {
+    const host = options.host.replace(/^\[|\]$/g, '');
+    return complete(
+      { secure: false, host, port },
+      options.fingerprint,
+      options.token
+    );
+  }
+  if (options.home !== undefined) {
+    const context =
+      options.local === true
+        ? undefined
+        : new ContextStore(options.home).current();
+    if (context !== undefined) {
+      // A context's token goes to its address and nowhere else
+      const address = fromUrl(context.url);
+      return {
+        ...complete(address, context.fingerprint, undefined, false),
+        token: options.token ?? context.token,
+        local: LOOPBACK.test(address.host),
+      };
+    }
+    const endpoint = readEndpoint(options.home);
+    if (endpoint !== undefined) {
+      const address = fromUrl(endpoint.url);
+      // Our own daemon, if it proves it with its certificate or can only be
+      // on this machine
+      if (endpoint.fingerprint !== undefined || LOOPBACK.test(address.host)) {
+        return complete(
+          { ...address, port: options.port ?? address.port },
+          endpoint.fingerprint,
+          options.token,
+          true
+        );
+      }
+    }
+  }
+  return complete(
+    { secure: false, host: '127.0.0.1', port },
+    options.fingerprint,
+    options.token
+  );
+}

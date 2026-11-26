@@ -16,8 +16,8 @@ describe('DaemonClient', () => {
   it('reads the daemon address from the environment', () => {
     expect(
       clientOptionsFromEnv({ AI_OFFICE_HOST: '::1', AI_OFFICE_PORT: '6000' })
-    ).toEqual({ host: '::1', port: 6000 });
-    expect(clientOptionsFromEnv({})).toEqual({
+    ).toMatchObject({ host: '::1', port: 6000 });
+    expect(clientOptionsFromEnv({})).toMatchObject({
       host: undefined,
       port: undefined,
     });

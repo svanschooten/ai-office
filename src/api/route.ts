@@ -12,6 +12,7 @@ import { ApiMutation, canonicalJson } from '../core/events';
 import { Logger } from '../core/logger';
 import type { Authenticator, Credentials } from './auth/authenticator';
 import { ApiError, toApiError } from './errors';
+import type { Throttle } from './security';
 
 export type Method = 'get' | 'post' | 'put' | 'patch' | 'delete';
 
@@ -232,11 +233,17 @@ function resourceId(
   return typeof id === 'string' ? id : undefined;
 }
 
+/** What every route is mounted with. */
+export interface Gate {
+  auth: Authenticator;
+  audit?: Audit;
+  throttle?: Throttle;
+}
+
 function handlerFor(
   spec: Route,
   queue: KeyedQueue,
-  auth: Authenticator,
-  audit: Audit
+  { auth, audit = () => undefined, throttle }: Gate
 ): DeclaredHandler {
   const params = spec.params ?? z.strictObject({});
   const query = spec.query ?? NoQuery;
@@ -269,6 +276,10 @@ function handlerFor(
     if (spec.access !== 'public') seen.principal = principal;
     if (spec.path.startsWith('/projects/:id')) {
       seen.projectId = req.params['id'] as string;
+    }
+    // The local socket is the owner's own; public routes count failures
+    if (spec.access !== 'public' && principal.via !== 'socket') {
+      await throttle?.(req, res, principal.tokenId);
     }
     requireScope(spec.access, principal);
     // A body that isn't JSON would otherwise be ignored without a word
@@ -355,7 +366,9 @@ function handlerFor(
     /** Every attempt to change something is attributed to its token. */
     const record = (status: number) => {
       const { principal } = seen;
+      // What was only told to slow down would flood the log
       if (spec.method === 'get' || principal === undefined) return;
+      if (status === 429) return;
       const path = req.originalUrl.split('?')[0] ?? req.originalUrl;
       audit(
         {
@@ -390,11 +403,7 @@ function handlerFor(
 }
 
 /** A router serving the declared routes. */
-export function mountRoutes(
-  routes: readonly Route[],
-  auth: Authenticator,
-  audit: Audit = () => undefined
-): Router {
+export function mountRoutes(routes: readonly Route[], gate: Gate): Router {
   const router = Router();
   const queue = new KeyedQueue();
   for (const spec of routes) {
@@ -405,7 +414,7 @@ export function mountRoutes(
     if (declared.sort().join() !== inPath.sort().join()) {
       throw new Error(`Params of ${spec.path} don't match its schema`);
     }
-    router[spec.method](spec.path, handlerFor(spec, queue, auth, audit));
+    router[spec.method](spec.path, handlerFor(spec, queue, gate));
   }
   return router;
 }

@@ -2,10 +2,11 @@ import { Command } from 'commander';
 import chalk from 'chalk';
 import * as path from 'path';
 import * as fs from 'fs';
-import { spawn } from 'child_process';
+import { ChildProcess, spawn } from 'child_process';
+import { readEndpoint } from '../../core/endpoint';
 import { DaemonClient } from '../../api/client';
 import { getProjectIdFromCwd } from '../utils';
-import { getLogsDir } from '../../core/paths';
+import { getAIOfficeHome, getLogsDir } from '../../core/paths';
 import { packageRoot } from '../../config/defaults';
 
 async function startDaemon() {
@@ -22,15 +23,62 @@ async function startDaemon() {
   // The built daemon entry point, also when the CLI runs from src/ with tsx
   const daemonPath = path.join(packageRoot(), 'dist', 'server.js');
 
+  const offset = fs.fstatSync(out).size;
   const subprocess = spawn('node', [daemonPath], {
     detached: true,
     stdio: ['ignore', out, err],
   });
 
+  const outcome = await waitForStart(subprocess, getAIOfficeHome());
   subprocess.unref();
 
-  console.log(chalk.green('Daemon started in background.'));
+  if (outcome === 'failed') {
+    console.error(chalk.red('The daemon did not start:'));
+    const written = fs.readFileSync(logPath).subarray(offset).toString();
+    console.error(written.trim().split('\n').slice(-10).join('\n'));
+    console.error(`Logs available at: ${logPath}`);
+    process.exit(1);
+  }
+  console.log(
+    chalk.green(
+      outcome === 'started'
+        ? 'Daemon started in background.'
+        : 'Daemon is still starting in background.'
+    )
+  );
+  const endpoint = readEndpoint(getAIOfficeHome());
+  if (outcome === 'started' && endpoint !== undefined) {
+    console.log(`Listening on ${endpoint.url}`);
+    if (endpoint.fingerprint !== undefined) {
+      console.log(`Certificate fingerprint: ${endpoint.fingerprint}`);
+    }
+  }
   console.log(`Logs available at: ${logPath}`);
+}
+
+/** How long `start` waits to hear that the daemon listens. */
+const START_WAIT_MS = 60_000;
+
+/** Until the daemon records that it listens, or its process ends. */
+export function waitForStart(
+  daemon: Pick<ChildProcess, 'pid' | 'once'>,
+  home: string,
+  waitMs = START_WAIT_MS,
+  pollMs = 100
+): Promise<'started' | 'failed' | 'starting'> {
+  return new Promise(resolve => {
+    const deadline = Date.now() + waitMs;
+    const finish = (outcome: 'started' | 'failed' | 'starting') => {
+      clearInterval(poll);
+      resolve(outcome);
+    };
+    const poll = setInterval(() => {
+      if (readEndpoint(home)?.pid === daemon.pid) finish('started');
+      else if (Date.now() >= deadline) finish('starting');
+    }, pollMs);
+    daemon.once('exit', () => finish('failed'));
+    daemon.once('error', () => finish('failed'));
+  });
 }
 
 /** How long `stop` waits besides the daemon's own time for running turns. */
