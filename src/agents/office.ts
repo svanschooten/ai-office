@@ -9,7 +9,7 @@ import {
 import { ACTIVE_PROJECT_STATES, TEAM_PROJECT_STATES } from '../core/lifecycle';
 import type { Admission } from '../runtime/scheduler';
 import { MessageBus } from '../core/message-bus';
-import { AIOfficeError } from '../core/errors';
+import { NotFoundError } from '../core/errors';
 import { WorkerInstance } from './worker/instance';
 import { ProjectAnalysis } from './ceo/types';
 import { OfficeDatabase } from '../store/office-database';
@@ -279,7 +279,7 @@ export class Office {
   ): Promise<Project> {
     const project = this.projects.get(id);
     if (!project) {
-      throw new AIOfficeError(`Project not found: ${id}`);
+      throw new NotFoundError('Project', id);
     }
 
     const oldPath = project.rootDirectory;
@@ -314,7 +314,7 @@ export class Office {
   public async pauseProject(id: ProjectId): Promise<Project> {
     const project = this.projects.get(id);
     if (!project) {
-      throw new AIOfficeError(`Project not found: ${id}`);
+      throw new NotFoundError('Project', id);
     }
     await this.lifecycle.project(project, 'pause', 'user');
     await this.events.emit({

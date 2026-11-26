@@ -36,10 +36,7 @@ export class ConfigurationError extends AIOfficeError {
  */
 export class NotFoundError extends AIOfficeError {
   constructor(resource: string, identifier: string) {
-    super(
-      `Resource '${resource}' with identifier '${identifier}' not found`,
-      'NOT_FOUND'
-    );
+    super(`${resource} not found: ${identifier}`, 'NOT_FOUND');
   }
 }
 
@@ -89,6 +86,27 @@ export class DatabaseError extends AIOfficeError {
 export class UnprocessableError extends AIOfficeError {
   constructor(message: string) {
     super(message, 'UNPROCESSABLE');
+  }
+}
+
+/** The office can't take the request right now. The API answers 503. */
+export class UnavailableError extends AIOfficeError {
+  constructor(message: string) {
+    super(message, 'UNAVAILABLE');
+  }
+}
+
+/** A service the office depends on failed. The API answers 502. */
+export class UpstreamError extends AIOfficeError {
+  constructor(message: string) {
+    super(message, 'UPSTREAM_ERROR');
+  }
+}
+
+/** The resource changed since the caller read it. The API answers 412. */
+export class PreconditionFailedError extends AIOfficeError {
+  constructor(message: string) {
+    super(message, 'PRECONDITION_FAILED');
   }
 }
 

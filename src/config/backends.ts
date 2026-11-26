@@ -2,11 +2,23 @@ import { z } from 'zod';
 import { BackendSchema, BackendsConfigSchema } from './schemas';
 import { saveBackendsConfig } from './loader';
 import { redactBackend } from './secrets';
-import { AIOfficeError } from '../core/errors';
+import { ConflictError, NotFoundError, ValidationError } from '../core/errors';
 import { canonicalJson } from '../core/events';
 
 export type BackendConfig = z.infer<typeof BackendSchema>;
 export type BackendsConfig = z.infer<typeof BackendsConfigSchema>;
+
+function parseBackend(value: unknown): BackendConfig {
+  const result = BackendSchema.safeParse(value);
+  if (!result.success) {
+    const issue = result.error.issues[0];
+    throw new ValidationError(
+      issue?.path.join('.') || 'backend',
+      result.error.issues.map(i => i.message).join('; ')
+    );
+  }
+  return result.data;
+}
 
 /**
  * The configured backends. Changes are validated, kept
@@ -67,23 +79,23 @@ export class BackendsStore {
 
   add(id: string, backend: Record<string, unknown>) {
     if (this.config.backends[id]) {
-      throw new AIOfficeError(`Backend already exists: ${id}`);
+      throw new ConflictError(`Backend already exists: ${id}`);
     }
-    return this.put(id, BackendSchema.parse(backend));
+    return this.put(id, parseBackend(backend));
   }
 
   /** Merge an update; `null` removes a field, e.g. `{ api_key: null }`. */
   update(id: string, update: Record<string, unknown>) {
     const current = this.config.backends[id];
     if (!current) {
-      throw new AIOfficeError(`Backend not found: ${id}`);
+      throw new NotFoundError('Backend', id);
     }
     const merged: Record<string, unknown> = { ...current, ...update };
     for (const [key, value] of Object.entries(update)) {
       if (value === null) delete merged[key];
     }
     // Store what the schema accepts, not the raw request body
-    return this.put(id, BackendSchema.parse(merged));
+    return this.put(id, parseBackend(merged));
   }
 
   private put(id: string, backend: BackendConfig) {
