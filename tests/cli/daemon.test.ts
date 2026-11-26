@@ -12,9 +12,49 @@ describe('stop', () => {
         .mockRejectedValue(new Error('refused')),
     };
 
-    await stopDaemon(client, 1000, 1);
+    await stopDaemon(client, { waitMs: 1000, pollMs: 1 });
 
     expect(client.getHealth).toHaveBeenCalledTimes(3);
+  });
+
+  it('waits for a local daemon to exit, not just to stop answering', async () => {
+    const client = {
+      stopDaemon: vi
+        .fn()
+        .mockResolvedValue({
+          message: 'Stopping',
+          pid: 42,
+          shutdownSeconds: 1,
+        }),
+      getHealth: vi.fn().mockRejectedValue(new Error('refused')),
+    };
+    // The API closed, but the stores are still being flushed
+    const isAlive = vi
+      .fn()
+      .mockReturnValueOnce(true)
+      .mockReturnValueOnce(true)
+      .mockReturnValue(false);
+
+    await stopDaemon(client, { pollMs: 1, isAlive });
+
+    expect(isAlive).toHaveBeenCalledTimes(3);
+    expect(isAlive).toHaveBeenCalledWith(42);
+  });
+
+  it("waits as long as the daemon's shutdown timeout allows", async () => {
+    vi.useFakeTimers();
+    try {
+      const client = {
+        stopDaemon: vi.fn().mockResolvedValue({ pid: 42, shutdownSeconds: 90 }),
+        getHealth: vi.fn(),
+      };
+      const stopping = stopDaemon(client, { isAlive: () => true });
+      const failed = expect(stopping).rejects.toThrow('within 210s');
+      await vi.advanceTimersByTimeAsync(210_000);
+      await failed;
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('fails when the daemon keeps answering', async () => {
@@ -23,6 +63,8 @@ describe('stop', () => {
       getHealth: vi.fn().mockResolvedValue({ status: 'ok' }),
     };
 
-    await expect(stopDaemon(client, 20, 1)).rejects.toThrow('did not stop');
+    await expect(stopDaemon(client, { waitMs: 20, pollMs: 1 })).rejects.toThrow(
+      'did not stop'
+    );
   });
 });

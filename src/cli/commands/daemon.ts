@@ -33,26 +33,56 @@ async function startDaemon() {
   console.log(`Logs available at: ${logPath}`);
 }
 
-/** How long `stop` waits, on top of the daemon's own timeout for turns. */
-const STOP_WAIT_MS = 60_000;
+/** How long `stop` waits besides the daemon's own time for running turns. */
+const STOP_MARGIN_MS = 30_000;
+
+export interface StopOptions {
+  /** Overrides the wait the daemon's shutdown timeout gives. */
+  waitMs?: number | undefined;
+  pollMs?: number | undefined;
+  /** Whether a process on this machine still runs; unset for a remote daemon. */
+  isAlive?: ((pid: number) => boolean) | undefined;
+}
+
+/** Whether a process on this machine runs. */
+export function processAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    // EPERM: it runs, as another user
+    return (error as NodeJS.ErrnoException).code === 'EPERM';
+  }
+}
 
 /**
  * Ask the daemon to stop and wait until it has: running turns are wound down
- * first.
+ * first, then its stores are closed and the process exits. A remote daemon
+ * is waited for until it no longer answers.
  */
 export async function stopDaemon(
   client: Pick<DaemonClient, 'stopDaemon' | 'getHealth'>,
-  waitMs = STOP_WAIT_MS,
-  pollMs = 200
+  options: StopOptions = {}
 ): Promise<void> {
-  await client.stopDaemon();
-  const deadline = Date.now() + waitMs;
-  while (Date.now() < deadline) {
+  const { pid, shutdownSeconds } = await client.stopDaemon();
+  // Draining the turns, then unloading the workers, each up to the timeout
+  const waitMs =
+    options.waitMs ?? (shutdownSeconds ?? 30) * 2 * 1000 + STOP_MARGIN_MS;
+  const pollMs = options.pollMs ?? 200;
+  const stopped = async (): Promise<boolean> => {
+    if (pid !== undefined && options.isAlive !== undefined) {
+      return !options.isAlive(pid);
+    }
     try {
       await client.getHealth();
+      return false;
     } catch {
-      return;
+      return true;
     }
+  };
+  const deadline = Date.now() + waitMs;
+  while (Date.now() < deadline) {
+    if (await stopped()) return;
     await new Promise(resolve => setTimeout(resolve, pollMs));
   }
   throw new Error(`The daemon did not stop within ${waitMs / 1000}s`);
@@ -61,7 +91,9 @@ export async function stopDaemon(
 async function stop(client: DaemonClient) {
   try {
     console.log(chalk.blue('Stopping the daemon...'));
-    await stopDaemon(client);
+    await stopDaemon(client, {
+      isAlive: client.isLocal ? processAlive : undefined,
+    });
     console.log(chalk.green('Daemon stopped.'));
   } catch (error) {
     console.error(

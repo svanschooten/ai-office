@@ -122,6 +122,7 @@ describe('office restarts', { timeout: 20_000 }, () => {
   it('pauses an executing project after a crash, and resumes it', async () => {
     const first = await boot();
     const { projectId, release } = await executing(first);
+    const seen = (await first.office.getDatabase().events.list()).at(-1)!.seq;
     // The process dies: nothing is wound down or saved
     (first.ceo as any).scheduler.close();
     await first.api.close(0);
@@ -138,6 +139,11 @@ describe('office restarts', { timeout: 20_000 }, () => {
     const inbox = (await second.ceo.listInbox()).map(i => i.text);
     expect(inbox.join('\n')).toContain('stopped unexpectedly');
     expect(workers(second)).toEqual([]);
+    // Paused before any turn could work on it
+    const [firstEvent] = await second.office
+      .getDatabase()
+      .events.list({ after: seen, types: ['project.paused', 'turn.started'] });
+    expect(firstEvent?.type).toBe('project.paused');
 
     hold = undefined;
     const calls = asked('EXECUTION phase');

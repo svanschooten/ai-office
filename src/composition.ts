@@ -297,6 +297,7 @@ export function createOffice(
       templates,
       usage: budgets,
       events,
+      shutdownSeconds: () => global.shutdown.timeout_seconds,
     },
     {
       port: server.port,

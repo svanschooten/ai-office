@@ -53,6 +53,8 @@ export interface HttpServerDeps {
   scheduler?: Pick<Scheduler, 'resumeBackend'> | undefined;
   /** Behind `/api/v1/positions`; without it there is none. */
   templates?: TemplateRegistry | undefined;
+  /** How long stopping may wind down running turns, in seconds. */
+  shutdownSeconds?: (() => number) | undefined;
   /** Behind `/api/v1/usage`; without it there is none. */
   usage?: Pick<BudgetService, 'report'> | undefined;
 }
@@ -141,7 +143,8 @@ export class HttpServer {
       backends,
       this.deps.backendService ?? new BackendService(backends),
       events ?? NO_EVENTS,
-      this.deps.scheduler
+      this.deps.scheduler,
+      this.deps.shutdownSeconds
     );
     const ceoResource = new CeoResource(ceo);
     const projectResource = new ProjectResource(ceo, {

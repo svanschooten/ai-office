@@ -23,7 +23,8 @@ export class OfficeResource {
     private backends: BackendsStore,
     private backendService: BackendService,
     private events: EventSink,
-    private scheduler?: Pick<Scheduler, 'resumeBackend'> | undefined
+    private scheduler?: Pick<Scheduler, 'resumeBackend'> | undefined,
+    private shutdownSeconds: () => number = () => 30
   ) {}
 
   /** Give the agents of a fixed backend turns again. */
@@ -80,7 +81,12 @@ export class OfficeResource {
      */
     router.post('/stop', (_req: Request, res: Response) => {
       Logger.info('API Server: Received stop request via HTTP');
-      res.json({ message: 'Stopping daemon...' });
+      // The process to wait for, and about how long it may take
+      res.json({
+        message: 'Stopping daemon...',
+        pid: process.pid,
+        shutdownSeconds: this.shutdownSeconds(),
+      });
       setTimeout(() => void this.daemon.stop(), 100);
     });
 

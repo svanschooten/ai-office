@@ -275,6 +275,8 @@ export class CEOWorker
     const database = this.office.getDatabase();
     const crashed = (await database.state.get(RUNNING_KEY)) === '1';
     await database.state.set(RUNNING_KEY, '1');
+    // Before any turn runs, so none works on a project about to pause
+    if (crashed) await this.pauseAfterCrash();
     this.scheduler.accept();
 
     // Put back what a previous run was working on, then start taking turns
@@ -289,7 +291,6 @@ export class CEOWorker
     // Messages sent while the CEO was offline
     await this.messageBus.deliverPending?.('ceo');
 
-    if (crashed) await this.pauseAfterCrash();
     await this.restoreTeams();
 
     Logger.info('CEO agent started', {
