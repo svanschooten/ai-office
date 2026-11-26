@@ -36,9 +36,14 @@ describe('office restarts', { timeout: 20_000 }, () => {
     home = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-restart-'));
     fs.rmSync(home, { recursive: true });
     config = loadOfficeConfig({ home, env: {} });
+    // A message a crash held is redelivered at once, not after seconds. Set
+    // in the file: the running office reloads it
+    fs.appendFileSync(
+      config.paths.configFile,
+      '\nturns:\n  backoff_base_ms: 10\n'
+    );
+    config = loadOfficeConfig({ home, env: {} });
     config.server.port = 0;
-    // A message a crash held is redelivered at once, not after seconds
-    config.global.turns.backoff_base_ms = 10;
     backend = await fakeBackend();
     apps = [];
     analyses = 0;
