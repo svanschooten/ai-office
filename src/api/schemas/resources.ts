@@ -352,6 +352,34 @@ export const EventResource = z
   })
   .meta({ id: 'Event' });
 
+/** An event as the audit log holds it. */
+export const LogEntryResource = z
+  .object({
+    seq: z.number(),
+    ts: z.string(),
+    type: z.enum(EVENT_TYPES),
+    actor: z.string(),
+    projectId: z.string().optional(),
+    workerId: z.string().optional(),
+    data: z.unknown(),
+    prevHash: z.string(),
+    hash: z.string(),
+  })
+  .meta({ id: 'LogEntry' });
+
+export const VerifyResource = z
+  .object({
+    ok: z.boolean(),
+    /** Events verified. */
+    count: z.number(),
+    /** The hash of the last one, if the chain is intact. */
+    head: z.string().optional(),
+    /** The first event that doesn't match the chain, and why. */
+    seq: z.number().optional(),
+    reason: z.string().optional(),
+  })
+  .meta({ id: 'VerifyResult' });
+
 export const OfficeStatusResource = z
   .object({
     isActive: z.boolean(),

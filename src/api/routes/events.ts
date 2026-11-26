@@ -7,7 +7,12 @@ import { cookie, SESSION_COOKIE } from '../auth/authenticator';
 import { ApiError } from '../errors';
 import { PageQuery, pageOf, seqCursor, toPage } from '../pagination';
 import { Route, route, RouteContext } from '../route';
-import { EventResource, SnapshotResource } from '../schemas/resources';
+import {
+  EventResource,
+  LogEntryResource,
+  SnapshotResource,
+  VerifyResource,
+} from '../schemas/resources';
 import { eventView, visibleTypes } from '../stream/view';
 import { sseSink } from '../stream/sse';
 import { socketSink } from '../stream/websocket';
@@ -173,6 +178,40 @@ export function eventRoutes(deps: ApiDeps): Route[] {
               });
         return toPage(rows, query.limit, e => String(e.seq), eventView);
       },
+    }),
+    route({
+      method: 'get',
+      path: '/events/log',
+      summary: 'The audit log: every event with its place in the hash chain',
+      tag,
+      access: 'admin',
+      query: PageQuery.extend({
+        project: z.string().optional(),
+        types: EventTypes.optional(),
+        since: Sequence.optional(),
+      }),
+      response: pageOf(LogEntryResource),
+      handler: async ({ query }) => {
+        const rows =
+          query.types?.length === 0
+            ? []
+            : await available(deps.eventLog).list({
+                types: query.types,
+                projectId: query.project,
+                after: Math.max(seqCursor(query.cursor), query.since ?? 0),
+                limit: query.limit + 1,
+              });
+        return toPage(rows, query.limit, e => String(e.seq));
+      },
+    }),
+    route({
+      method: 'get',
+      path: '/events/verify',
+      summary: 'Check the hash chain of the audit log',
+      tag,
+      access: 'admin',
+      response: VerifyResource,
+      handler: () => available(deps.eventLog).verify(),
     }),
     route({
       method: 'get',

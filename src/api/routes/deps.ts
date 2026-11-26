@@ -61,7 +61,7 @@ export interface ApiDeps {
   /** Behind `/messages`; defaults to the office's bus. */
   messageBus?: Pick<MessageBus, 'publish'> | undefined;
   /** Behind `/events`. */
-  eventLog?: Pick<EventRepository, 'list' | 'head'> | undefined;
+  eventLog?: Pick<EventRepository, 'list' | 'head' | 'verify'> | undefined;
   /** Behind the live streams; made from `eventLog`. */
   streams?: EventStreams | undefined;
   /** Origins whose pages may open a stream. */
