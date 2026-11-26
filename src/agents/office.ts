@@ -1,3 +1,4 @@
+import * as fs from 'fs';
 import {
   PauseReason,
   Project,
@@ -95,6 +96,18 @@ export class Office {
     this.pendingTeams = await this.database.teams.list<ProjectAnalysis>();
     for (const teamId of this.pendingTeams.keys()) {
       this.savedTeams.add(teamId);
+    }
+    // Index each project's documents again, in the background
+    for (const project of records) {
+      if (project.status === 'archived') continue;
+      if (!project.rootDirectory || !fs.existsSync(project.rootDirectory)) {
+        continue;
+      }
+      this.initializeProjectEngine(project).catch((error: unknown) => {
+        Logger.error(`Could not index project ${project.id}`, {
+          error: error instanceof Error ? error.message : String(error),
+        });
+      });
     }
     Logger.info('Office initialized from database', {
       projects: records.length,
@@ -228,8 +241,15 @@ export class Office {
         this.embeddings
       );
 
-      await engine.start();
+      // Known while it starts, so stopping can cut its first scan short
       this.projectEngines.set(project.id, engine);
+      try {
+        await engine.start();
+      } catch (error) {
+        this.projectEngines.delete(project.id);
+        await engine.stop();
+        throw error;
+      }
       Logger.info(`Project engine initialized for project: ${project.id}`);
     })();
 
@@ -330,11 +350,10 @@ export class Office {
    * Stop all project engines and close databases.
    */
   public async close(): Promise<void> {
-    // Engines still starting are added to the map when they finish
-    await Promise.allSettled(this.initializationPromises.values());
     const engines = Array.from(this.projectEngines.values());
     this.projectEngines.clear();
     await Promise.all(engines.map(engine => engine.stop()));
+    await Promise.allSettled(this.initializationPromises.values());
     await this.database.close();
   }
 

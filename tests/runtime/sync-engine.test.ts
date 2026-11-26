@@ -18,6 +18,7 @@ describe('SyncEngine', () => {
     mockIndex = {
       getHash: vi.fn().mockResolvedValue(undefined),
       listPaths: vi.fn().mockResolvedValue([]),
+      chunkHashes: vi.fn().mockResolvedValue(new Set()),
       put: vi.fn().mockResolvedValue(undefined),
       remove: vi.fn().mockResolvedValue(undefined),
     };
@@ -41,14 +42,21 @@ describe('SyncEngine', () => {
     await engine.start();
 
     expect(mockEmbeddingService.embed).toHaveBeenCalledWith(
-      '# Test Content',
+      'Test Content\nTest Content',
       undefined
     );
     expect(mockIndex.put).toHaveBeenCalledWith(
       projectRoot,
       testFile,
       expect.any(String),
-      [{ text: '# Test Content', embedding: [0.1, 0.2, 0.3] }]
+      [
+        {
+          heading: 'Test Content',
+          text: 'Test Content',
+          hash: expect.any(String),
+          embedding: [0.1, 0.2, 0.3],
+        },
+      ]
     );
   });
 
@@ -87,10 +95,14 @@ describe('SyncEngine', () => {
     const content = '# Test Content';
     fs.writeFileSync(testFile, content);
 
-    const crypto = require('crypto');
-    const hash = crypto.createHash('sha256').update(content).digest('hex');
-
+    // The first run records the hash; the second finds it unchanged
+    await engine.start();
+    const hash = mockIndex.put.mock.calls[0][2];
+    await engine.stop();
     mockIndex.getHash.mockResolvedValue(hash);
+    mockIndex.put.mockClear();
+    mockEmbeddingService.embed.mockClear();
+    engine = new SyncEngine(projectRoot, mockIndex, mockEmbeddingService);
 
     await engine.start();
 
@@ -109,26 +121,19 @@ describe('SyncEngine', () => {
   });
 
   it('should index files when they change (debounced)', async () => {
-    vi.useFakeTimers();
     await engine.start();
     mockEmbeddingService.embed.mockClear();
 
     const testFile = path.join(projectRoot, '.ai-office', 'change.md');
     fs.writeFileSync(testFile, 'initial content');
 
-    // Simulate chokidar event
-    (engine as any).onFileChange(testFile);
-
-    // Fast-forward time and wait for async tasks
-    vi.advanceTimersByTime(1000);
-
-    // We need to wait for the async processPending to complete
-    await vi.runAllTimersAsync();
-
-    expect(mockEmbeddingService.embed).toHaveBeenCalledWith(
-      'initial content',
-      undefined
+    await vi.waitFor(
+      () =>
+        expect(mockEmbeddingService.embed).toHaveBeenCalledWith(
+          'initial content',
+          undefined
+        ),
+      { timeout: 4000 }
     );
-    vi.useRealTimers();
   });
 });

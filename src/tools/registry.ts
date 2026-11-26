@@ -95,7 +95,12 @@ export const TOOL_FACTORIES: Record<ToolId, ToolFactory> = {
   write_file: ctx => createWriteFileTool(ctx.rootDirectory, ctx.fsPolicy),
   list_files: ctx => createListFilesTool(ctx.rootDirectory, ctx.fsPolicy),
   search_wiki: ctx =>
-    createSearchWikiTool(ctx.rootDirectory, ctx.embeddings, ctx.docs),
+    createSearchWikiTool(
+      ctx.rootDirectory,
+      ctx.embeddings,
+      ctx.docs,
+      ctx.fsPolicy.forbiddenPaths
+    ),
   manage_project_doc: ctx => createProjectDocTool(ctx.rootDirectory),
   web_search: ctx => createWebSearchTool(ctx.web),
   web_browse: ctx => createWebBrowseTool(ctx.web),
