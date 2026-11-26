@@ -21,7 +21,11 @@ export interface ProtectedPath {
 const SKIPPED_DIRS = new Set(['node_modules']);
 
 /** Patterns whose matches stay readable (but not writable) in the sandbox. */
-const READ_ONLY_PATTERNS = new Set(['.git', '.ai-office/project.md']);
+const READ_ONLY_PATTERNS = new Set([
+  '.git',
+  '.ai-office/project.md',
+  '.ai-office/positions',
+]);
 
 function isReadOnlyPattern(pattern: string): boolean {
   return READ_ONLY_PATTERNS.has(

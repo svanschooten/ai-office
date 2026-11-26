@@ -1,19 +1,47 @@
-import * as fs from 'fs';
-import * as path from 'path';
-import { z } from 'zod';
-import { PositionSchema } from './schemas';
-import { loadPositionConfig } from './loader';
+import { createHash } from 'crypto';
+import type { z } from 'zod';
+import type { PositionSchema } from './schemas';
 import { NotFoundError } from '../core/errors';
-import { Logger } from '../core/logger';
+import { canonicalJson } from '../core/events';
 
 export type PositionConfig = z.infer<typeof PositionSchema>;
 
-/** The position templates the office can hire from. */
+/** Where a template comes from; a later level overrides an earlier one. */
+export type TemplateLevel = 'builtin' | 'user' | 'project';
+
+/** A valid position template, as it is now. */
+export interface Template {
+  config: PositionConfig;
+  /** A hash of its content: workers keep the one they were hired with. */
+  version: string;
+  level: TemplateLevel;
+  /** The file it was read from; empty for one made in code. */
+  file: string;
+  /** Things that are allowed but probably wrong. */
+  warnings: string[];
+}
+
+/**
+ * The position templates the office can hire from. `projectRoot` adds that
+ * project's own templates.
+ */
 export interface PositionCatalog {
-  get(id: string): PositionConfig | undefined;
+  get(id: string, projectRoot?: string): PositionConfig | undefined;
   /** Like `get`, but throws when the position doesn't exist. */
-  require(id: string): PositionConfig;
-  list(): PositionConfig[];
+  require(id: string, projectRoot?: string): PositionConfig;
+  list(projectRoot?: string): PositionConfig[];
+  /** A template with its version and origin. */
+  find(id: string, projectRoot?: string): Template | undefined;
+  /** Stop watching a project's own templates. */
+  release?(projectRoot: string): void;
+}
+
+/** The version of a template: the same content, the same version. */
+export function templateVersion(config: PositionConfig): string {
+  return createHash('sha256')
+    .update(canonicalJson(config))
+    .digest('hex')
+    .slice(0, 16);
 }
 
 /** A catalog over a fixed set of positions. */
@@ -37,25 +65,17 @@ export class StaticPositionCatalog implements PositionCatalog {
   list(): PositionConfig[] {
     return Array.from(this.positions.values());
   }
-}
 
-/**
- * Load every position template in a folder, except `ceo.yaml`. Invalid
- * templates are skipped with a warning, so one typo can't stop the office.
- */
-export function loadPositions(dir: string): StaticPositionCatalog {
-  const positions: PositionConfig[] = [];
-  if (fs.existsSync(dir)) {
-    for (const file of fs.readdirSync(dir).sort()) {
-      if (!file.endsWith('.yaml') || file === 'ceo.yaml') continue;
-      try {
-        positions.push(loadPositionConfig(path.join(dir, file)));
-      } catch (error) {
-        Logger.warn(`Skipping invalid position template ${file}`, {
-          error: error instanceof Error ? error.message : String(error),
-        });
-      }
-    }
+  find(id: string): Template | undefined {
+    const config = this.positions.get(id);
+    return config === undefined
+      ? undefined
+      : {
+          config,
+          version: templateVersion(config),
+          level: 'builtin',
+          file: '',
+          warnings: [],
+        };
   }
-  return new StaticPositionCatalog(positions);
 }

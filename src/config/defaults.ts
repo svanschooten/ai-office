@@ -10,16 +10,21 @@ export function packageRoot(): string {
   return path.join(__dirname, '..', '..');
 }
 
-/** The folders copied to a new home folder on first run. */
-const BUNDLED_FOLDERS = ['config', 'positions'] as const;
+/**
+ * The folders copied to a new home folder on first run. Position templates
+ * are not: the bundled ones are read from the package, and a file in the
+ * home's `positions/` overrides one.
+ */
+const BUNDLED_FOLDERS = ['config'] as const;
 
 /**
  * Create the home folder and copy the bundled defaults into it, for each
  * folder that doesn't exist yet. Existing files are never overwritten.
- * After this, runtime code only reads from the home folder.
+ * `positions/` is created empty.
  */
 export function ensureHome(home: string, defaultsRoot = packageRoot()): void {
   fs.mkdirSync(path.join(home, 'log'), { recursive: true });
+  fs.mkdirSync(path.join(home, 'positions'), { recursive: true });
   for (const folder of BUNDLED_FOLDERS) {
     const target = path.join(home, folder);
     const source = path.join(defaultsRoot, folder);

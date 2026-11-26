@@ -1,6 +1,7 @@
 /**
  * Office configuration: resolved once at startup from one home folder.
  */
+import * as fs from 'fs';
 import * as path from 'path';
 import { z } from 'zod';
 import {
@@ -18,8 +19,8 @@ import {
 } from '../core/paths';
 import { ConfigurationError } from '../core/errors';
 import { BackendsStore } from './backends';
-import { ensureHome } from './defaults';
-import { loadPositions, PositionCatalog } from './positions';
+import { ensureHome, packageRoot } from './defaults';
+import { TemplateRegistry } from './template-registry';
 
 export type GlobalConfig = z.infer<typeof GlobalConfigSchema>;
 export type CEOConfig = z.infer<typeof CEOPositionSchema>;
@@ -53,7 +54,7 @@ export interface OfficeConfig {
   global: GlobalConfig;
   backends: BackendsStore;
   ceo: CEOConfig;
-  positions: PositionCatalog;
+  positions: TemplateRegistry;
   server: ServerSettings;
 }
 
@@ -97,6 +98,14 @@ function parsePort(value: string | undefined): number {
   return port;
 }
 
+/** The user's `ceo.yaml`, else the bundled one. */
+function ceoFile(paths: OfficePaths): string {
+  const own = path.join(paths.positionsDir, 'ceo.yaml');
+  return fs.existsSync(own)
+    ? own
+    : path.join(packageRoot(), 'positions', 'ceo.yaml');
+}
+
 /**
  * Load and validate the whole office configuration: `config.yaml`,
  * `backends.yaml`, `ceo.yaml` and the position templates.
@@ -118,8 +127,11 @@ export function loadOfficeConfig(options: LoadOptions = {}): OfficeConfig {
       loadBackendsConfig(paths.backendsFile),
       paths.backendsFile
     ),
-    ceo: loadCEOConfig(path.join(paths.positionsDir, 'ceo.yaml')),
-    positions: loadPositions(paths.positionsDir),
+    ceo: loadCEOConfig(ceoFile(paths)),
+    positions: new TemplateRegistry({
+      builtin: path.join(packageRoot(), 'positions'),
+      user: paths.positionsDir,
+    }),
     server: {
       port: parsePort(env.AI_OFFICE_PORT),
       host: server.host,
@@ -132,9 +144,11 @@ export function loadOfficeConfig(options: LoadOptions = {}): OfficeConfig {
 export { BackendsStore } from './backends';
 export type { BackendConfig, BackendsConfig } from './backends';
 export {
-  loadPositions,
   StaticPositionCatalog,
   type PositionCatalog,
   type PositionConfig,
+  type Template,
+  type TemplateLevel,
 } from './positions';
+export { TemplateRegistry } from './template-registry';
 export { ensureHome, packageRoot } from './defaults';
