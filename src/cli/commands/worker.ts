@@ -57,6 +57,37 @@ export function registerWorkerCommands(program: Command, run: Runner) {
     );
 
   worker
+    .command('show <name>')
+    .description('Show a worker and what waits in its queue (name or id)')
+    .action(
+      run.action(async (context: CommandContext, name: string) => {
+        const found = await context.client.getWorkersById(name);
+        const queue = await allPages(query =>
+          context.client.getWorkersByIdQueue(found.id, query)
+        );
+        const facts: [string, string | undefined][] = [
+          ['ID', found.id],
+          ['Position', found.position],
+          ['Project', found.projectId],
+          ['Team', found.team],
+          ['Workstream', found.workstream],
+          ['Model', `${found.backend}/${found.model}`],
+        ];
+        return {
+          data: { ...found, queue },
+          text: [
+            describeWorker(found),
+            ...facts.flatMap(([label, value]) =>
+              value === undefined ? [] : [`${label}: ${value}`]
+            ),
+            `Queue: ${queue.length}`,
+            ...queue.map(m => `  ${m.createdAt}  ${m.type}  from ${m.sender}`),
+          ],
+        };
+      })
+    );
+
+  worker
     .command('reload <name>')
     .description(
       'Move a worker to the latest version of its template at its next turn'
@@ -83,11 +114,19 @@ export function registerWorkerCommands(program: Command, run: Runner) {
       .description(description)
       .action(
         run.action(async (context: CommandContext, name: string) => {
-          const data = await act(context.client, name);
-          return {
-            data,
-            text: chalk.green(`Worker ${name} (${data.id}) ${done}.`),
+          const perform = async () => {
+            const data = await act(context.client, name);
+            return {
+              data,
+              text: chalk.green(`Worker ${name} (${data.id}) ${done}.`),
+            };
           };
+          if (command !== 'terminate') return perform();
+          const found = await context.client.getWorkersById(name);
+          return context.ifConfirmed(
+            `terminate ${found.name} (${found.position}) for good`,
+            perform
+          );
         })
       );
   }

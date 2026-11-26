@@ -11,7 +11,7 @@ const describe = (model: Model) =>
 /** Ask the daemon, so this works against a remote office too. */
 export function registerModelCommands(program: Command, run: Runner) {
   program
-    .command('models')
+    .command('model')
     .description('Look at the models the backends offer')
     .command('list')
     .description('List available models')

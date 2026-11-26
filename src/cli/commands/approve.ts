@@ -1,89 +1,118 @@
+/**
+ * `approve` and `reject`: each names what it answers, shows it and asks before
+ * doing it.
+ */
 import { Command } from 'commander';
 import chalk from 'chalk';
+import { StaffRequest } from '../../api/client';
 import { ConflictError } from '../../core/errors';
 import { Runner } from '../action';
 import { budgetOf, budgetOptions } from '../budget';
 import { CommandContext } from '../context';
-import { UsageError } from '../errors';
-import { registerApproveTeam } from './approve-team';
+import { proposalLines, registerApproveTeam } from './approve-team';
+
+const PROJECT_ARGUMENT = 'Project ID (default: --project or this folder)';
 
 /** A team is named after its project: `team-<project>`. */
-const projectOfTeam = (id: string) => id.replace(/^team-/, '');
+export const projectOfTeam = (id: string) => id.replace(/^team-/, '');
 
-export function registerTeamCommands(program: Command, run: Runner) {
+function staffLines(request: StaffRequest): string[] {
+  return [
+    `Staff request ${request.id} for project ${request.projectId}`,
+    `  ${request.count} x ${request.positionId}${request.replaces === undefined ? '' : `, replacing ${request.replaces}`}`,
+    `  ${request.reason}`,
+  ];
+}
+
+/** The project and its plan, shown; refused unless it awaits an answer. */
+async function showPlan(context: CommandContext, projectId: string) {
+  const { client } = context;
+  const project = await client.getProjectsById(projectId);
+  if (project.status !== 'awaiting_plan_approval') {
+    throw new ConflictError(
+      `Project ${projectId} is "${project.status}": no plan awaits an answer`
+    );
+  }
+  const { plan } = await client.getProjectsByIdPlan(projectId);
+  context.print(
+    chalk.bold(`Plan of project ${project.name ?? 'Unnamed'} (${projectId})`)
+  );
+  context.print(plan === '' ? '(project.md has no Plan section)' : plan);
+  context.print();
+}
+
+async function showStaff(context: CommandContext, id: string) {
+  const request = await context.client.getStaffRequestsById(id);
+  if (request.status !== 'proposed') {
+    throw new ConflictError(`Staff request ${id} was ${request.status}`);
+  }
+  staffLines(request).forEach(line => context.print(line));
+}
+
+function registerApprove(program: Command, run: Runner) {
   const approve = program
     .command('approve')
-    .description('Approve a team proposal, proposed staff or a project plan')
-    .argument(
-      '[id]',
-      'Team, staff request or project ID (default: the current folder)'
-    )
-    .action(
-      run.action(
-        async (
-          context: CommandContext,
-          id: string | undefined,
-          options: Record<string, unknown>
-        ) => {
-          const budget = budgetOf(options, 'budget');
-          const target = await context.requireProject(id);
-          const { client } = context;
+    .description('Approve a team, a plan or proposed staff');
 
-          if (target.startsWith('staff-')) {
-            const data = await client.postStaffRequestsByIdApprove(target);
-            return {
-              data,
-              text: chalk.green(`Staff request ${target} approved.`),
-            };
-          }
-          if (target.startsWith('team-')) {
-            const data = await client.postProjectsByIdTeamProposalApprove(
-              projectOfTeam(target),
-              { budget }
-            );
-            return { data, text: chalk.green(`Team ${target} approved.`) };
-          }
+  registerApproveTeam(approve, run);
 
-          const project = await client.getProjectsById(target);
-          if (project.status === 'proposed') {
-            const data = await client.postProjectsByIdTeamProposalApprove(
-              target,
-              { budget }
-            );
-            const teamId = project.teamId ?? `team-${target}`;
-            return {
-              data,
-              text: chalk.green(
-                `Team ${teamId} for project ${target} approved.`
-              ),
-            };
-          }
-          if (project.status !== 'awaiting_plan_approval') {
-            throw new ConflictError(
-              `Project ${target} is "${project.status}" and doesn't await approval`
-            );
-          }
+  budgetOptions(
+    approve
+      .command('plan')
+      .description('Approve the execution plan and start the work')
+      .argument('[project]', PROJECT_ARGUMENT),
+    'budget-'
+  ).action(
+    run.action(
+      async (
+        context: CommandContext,
+        id: string | undefined,
+        options: Record<string, unknown>
+      ) => {
+        const projectId = await context.requireProject(id);
+        const budget = budgetOf(options, 'budget');
+        await showPlan(context, projectId);
+        return context.ifConfirmed('approve this plan', async () => {
           if (budget !== undefined) {
-            await client.putProjectsByIdBudget(target, budget);
+            await context.client.putProjectsByIdBudget(projectId, budget);
           }
-          const data = await client.postProjectsByIdApprovePlan(target);
+          const data =
+            await context.client.postProjectsByIdApprovePlan(projectId);
           return {
             data,
             text: chalk.green(
-              `Plan for project ${target} approved. Execution started.`
+              `Plan for project ${projectId} approved. Execution started.`
             ),
           };
-        }
-      )
+        });
+      }
+    )
+  );
+
+  approve
+    .command('staff')
+    .description('Hire the staff proposed for a running team')
+    .argument('<request>', 'Staff request ID, from the inbox')
+    .action(
+      run.action(async (context: CommandContext, id: string) => {
+        await showStaff(context, id);
+        return context.ifConfirmed('hire them', async () => ({
+          data: await context.client.postStaffRequestsByIdApprove(id),
+          text: chalk.green(`Staff request ${id} approved.`),
+        }));
+      })
     );
+}
 
-  budgetOptions(approve, 'budget-');
-  registerApproveTeam(approve, run);
-
-  program
+function registerReject(program: Command, run: Runner) {
+  const reject = program
     .command('reject')
-    .description('Reject a proposed team or proposed staff')
-    .argument('[id]', 'Team, staff request or project ID')
+    .description('Reject a team, a plan or proposed staff');
+
+  reject
+    .command('team')
+    .description('Turn down a team proposal, or send it back with a reason')
+    .argument('[project]', PROJECT_ARGUMENT)
     .option(
       '--reason <text>',
       'Send the proposal back to the CEO with what to change'
@@ -95,33 +124,67 @@ export function registerTeamCommands(program: Command, run: Runner) {
           id: string | undefined,
           options: { reason?: string }
         ) => {
-          const target = await context.requireProject(id);
-          if (target.startsWith('staff-')) {
-            if (options.reason !== undefined) {
-              throw new UsageError('A staff request takes no --reason');
-            }
-            const data =
-              await context.client.postStaffRequestsByIdReject(target);
-            return {
-              data,
-              text: chalk.green(`Staff request ${target} rejected.`),
-            };
-          }
-          const projectId = projectOfTeam(target);
-          const teamId = `team-${projectId}`;
-          const data = await context.client.postProjectsByIdTeamProposalReject(
-            projectId,
-            { reason: options.reason }
-          );
-          return {
-            data,
+          const projectId = projectOfTeam(await context.requireProject(id));
+          const proposal =
+            await context.client.getProjectsByIdTeamProposal(projectId);
+          proposalLines(proposal).forEach(line => context.print(line));
+          return context.ifConfirmed('reject this team', async () => ({
+            data: await context.client.postProjectsByIdTeamProposalReject(
+              projectId,
+              { reason: options.reason }
+            ),
             text: chalk.green(
               options.reason === undefined
-                ? `Team ${teamId} rejected.`
-                : `Team ${teamId} rejected; the CEO proposes a new one.`
+                ? `Team ${proposal.teamId} rejected.`
+                : `Team ${proposal.teamId} rejected; the CEO proposes a new one.`
             ),
-          };
+          }));
         }
       )
     );
+
+  reject
+    .command('plan')
+    .description('Send the plan back to the lead project manager')
+    .argument('[project]', PROJECT_ARGUMENT)
+    .requiredOption('--reason <text>', 'What to change')
+    .action(
+      run.action(
+        async (
+          context: CommandContext,
+          id: string | undefined,
+          options: { reason: string }
+        ) => {
+          const projectId = await context.requireProject(id);
+          await showPlan(context, projectId);
+          return context.ifConfirmed('reject this plan', async () => ({
+            data: await context.client.postProjectsByIdRejectPlan(projectId, {
+              reason: options.reason,
+            }),
+            text: chalk.green(
+              `Plan of project ${projectId} rejected; it is being revised.`
+            ),
+          }));
+        }
+      )
+    );
+
+  reject
+    .command('staff')
+    .description('Turn down the staff proposed for a running team')
+    .argument('<request>', 'Staff request ID, from the inbox')
+    .action(
+      run.action(async (context: CommandContext, id: string) => {
+        await showStaff(context, id);
+        return context.ifConfirmed('reject this request', async () => ({
+          data: await context.client.postStaffRequestsByIdReject(id),
+          text: chalk.green(`Staff request ${id} rejected.`),
+        }));
+      })
+    );
+}
+
+export function registerApprovalCommands(program: Command, run: Runner) {
+  registerApprove(program, run);
+  registerReject(program, run);
 }

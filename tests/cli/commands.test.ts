@@ -1,0 +1,352 @@
+/** The commands of ticket 061, against a daemon with a fake model backend. */
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
+import type { Command } from 'commander';
+import { createOffice, OfficeApp } from '../../src/composition';
+import { loadOfficeConfig } from '../../src/config';
+import { ProjectDocument } from '../../src/core/project-document';
+import { OfficeDatabase } from '../../src/store/office-database';
+import { ExecutionService } from '../../src/runtime/execution/service';
+import { EXIT } from '../../src/cli/errors';
+import { EXAMPLES } from '../../src/cli/examples';
+import { buildCli } from '../../src/cli/program';
+import { stubEmbedder } from '../helpers/office';
+import { eventually } from '../helpers/eventually';
+import { FakeBackend, fakeBackend } from '../helpers/fake-backend';
+import { CliRun, runCli } from '../helpers/cli';
+
+describe('the command set', () => {
+  const { program } = buildCli();
+  const tree = (command: Command): Record<string, string[]> =>
+    Object.fromEntries(
+      command
+        .createHelp()
+        .visibleCommands(command)
+        .map(c => [
+          c.name(),
+          c
+            .createHelp()
+            .visibleCommands(c)
+            .map(sub => sub.name()),
+        ])
+    );
+
+  it('is the one of the ticket', () => {
+    expect(tree(program)).toEqual({
+      office: ['start', 'stop', 'status', 'doctor'],
+      project: [
+        'create',
+        'status',
+        'list',
+        'show',
+        'pause',
+        'resume',
+        're-evaluate',
+        'archive',
+        'delete',
+        'budget',
+      ],
+      approve: ['team', 'plan', 'staff'],
+      reject: ['team', 'plan', 'staff'],
+      worker: ['list', 'show', 'reload', 'pause', 'resume', 'terminate'],
+      message: ['send', 'list', 'show', 'reply'],
+      inbox: ['list', 'show', 'reply', 'dismiss'],
+      board: ['show'],
+      task: ['list', 'show', 'cancel'],
+      position: ['list', 'show', 'new', 'validate'],
+      backend: ['list', 'test', 'resume', 'limits', 'usage', 'add', 'update'],
+      model: ['list'],
+      token: ['create', 'list', 'revoke'],
+      context: ['add', 'list', 'use', 'remove'],
+      events: ['list', 'verify', 'export'],
+      start: [],
+      stop: [],
+      status: [],
+      completion: [],
+      tls: ['fingerprint'],
+    });
+  });
+
+  it('shows examples for every command, and only real ones', () => {
+    const paths: string[] = [];
+    const walk = (command: Command, at: string[]) => {
+      paths.push(at.join(' '));
+      command
+        .createHelp()
+        .visibleCommands(command)
+        .forEach(c => walk(c, [...at, c.name()]));
+    };
+    walk(program, []);
+    expect(Object.keys(EXAMPLES).sort()).toEqual(paths.sort());
+  });
+
+  it('prints them with the help', () => {
+    let shown = '';
+    const { program } = buildCli({
+      env: {},
+      cwd: '.',
+      io: { out: text => (shown += text), err: () => {} },
+    });
+    program.commands.find(c => c.name() === 'board')!.commands[0]!.outputHelp();
+    expect(shown).toContain('$ ai-office board show <project>');
+  });
+});
+
+const ANALYSIS = {
+  formal_name: 'Site',
+  details: 'A small site',
+  subprojects: [],
+  team_composition: [{ position_id: 'coder', count: 1, reason: 'code' }],
+  complexity_estimate: 'low',
+};
+
+describe('working with a project', () => {
+  let home: string;
+  let root: string;
+  let backend: FakeBackend;
+  let app: OfficeApp;
+  let projectId: string;
+  /** What the user answers; each question is recorded. */
+  let answer: boolean;
+  let asked: string[];
+
+  const cli = (...args: string[]): Promise<CliRun> =>
+    runCli(args, {
+      home,
+      cwd: root,
+      ask: async question => {
+        asked.push(question);
+        return answer;
+      },
+    });
+  const json = async (...args: string[]) => {
+    const run = await cli(...args, '--json', '--yes');
+    expect({ code: run.code, err: run.err }).toEqual({ code: 0, err: '' });
+    return JSON.parse(run.out);
+  };
+  const project = () => app.office.getProject(projectId)!;
+  const workers = () => Array.from(app.office.getActiveWorkers().values());
+  const submitPlan = async () => {
+    await new ProjectDocument(root).update(doc =>
+      doc.set('Plan', '1. Build the page')
+    );
+    await app.office.lifecycle.project(project(), 'plan_submitted', 'ceo');
+  };
+
+  beforeEach(async () => {
+    answer = true;
+    asked = [];
+    home = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-commands-'));
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-site-'));
+    const config = loadOfficeConfig({ home, env: {} });
+    config.server.port = 0;
+    config.server.workspaceRoots = [root];
+    backend = await fakeBackend();
+    backend.reply = request =>
+      request.messages.includes('Available positions you can use')
+        ? { text: JSON.stringify(ANALYSIS) }
+        : { text: 'noted' };
+    app = createOffice(config, {
+      database: new OfficeDatabase(':memory:'),
+      embeddings: stubEmbedder(),
+      execution: new ExecutionService({ runner: 'disabled' } as never),
+      models: backend.models,
+    });
+    await app.start();
+    projectId = (await json('project', 'create', 'A site')).projectId;
+    await eventually(() => expect(project().status).toBe('proposed'));
+  });
+
+  afterEach(async () => {
+    await app.stop();
+    await backend.close();
+    fs.rmSync(home, { recursive: true, force: true });
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+
+  it('asks before approving, and needs --yes without a terminal', async () => {
+    answer = false;
+    const declined = await cli('approve', 'team');
+    expect(declined.out).toContain('coder-1');
+    expect(declined.out).toContain('Nothing was changed.');
+    expect(asked).toEqual(['Approve this team?']);
+
+    const unattended = await runCli(['approve', 'team', projectId], { home });
+    expect(unattended.code).toBe(EXIT.usage);
+    expect(unattended.err).toContain('--yes');
+    // JSON output has nowhere to ask
+    expect((await cli('approve', 'team', '--json')).code).toBe(EXIT.usage);
+    expect(project().status).toBe('proposed');
+
+    answer = true;
+    expect((await cli('approve', 'team')).code).toBe(EXIT.ok);
+    expect(workers()).toHaveLength(2);
+  });
+
+  it('names the subject: approve alone does nothing', async () => {
+    const bare = await cli('approve', projectId);
+    expect(bare.code).not.toBe(EXIT.ok);
+    expect(project().status).toBe('proposed');
+    // And never falls back to approving the team
+    expect((await cli('approve', 'plan', '--yes')).code).toBe(EXIT.conflict);
+    expect(project().status).toBe('proposed');
+  });
+
+  it('sends a plan back, then approves the revised one', async () => {
+    await json('approve', 'team');
+    await submitPlan();
+
+    const rejected = await cli(
+      'reject',
+      'plan',
+      '--reason',
+      'Add tests',
+      '--yes'
+    );
+    expect(rejected.out).toContain('1. Build the page');
+    expect(rejected.code).toBe(EXIT.ok);
+    expect(project().status).toBe('planning');
+    await eventually(() =>
+      expect(backend.requests.some(r => r.messages.includes('Add tests'))).toBe(
+        true
+      )
+    );
+
+    await submitPlan();
+    const approved = await cli('approve', 'plan');
+    expect(asked.at(-1)).toBe('Approve this plan?');
+    expect(approved.code).toBe(EXIT.ok);
+    expect(project().status).toBe('executing');
+  });
+
+  it('shows proposed staff before answering it', async () => {
+    await json('approve', 'team');
+    const id = 'staff-1';
+    await app.office.getDatabase().staffRequests.add({
+      id,
+      projectId,
+      positionId: 'writer',
+      count: 1,
+      reason: 'Docs are needed',
+      requestedBy: 'ceo',
+      lead: false,
+    });
+
+    answer = false;
+    const shown = await cli('reject', 'staff', id);
+    expect(shown.out).toContain('1 x writer');
+    expect(asked).toEqual(['Reject this request?']);
+
+    await json('reject', 'staff', id);
+    expect((await cli('approve', 'staff', id, '--yes')).code).toBe(
+      EXIT.conflict
+    );
+    expect((await cli('approve', 'staff', 'staff-9')).code).toBe(EXIT.notFound);
+  });
+
+  it('shows the board and calls a task off', async () => {
+    await json('approve', 'team');
+    const lead = workers()[0]!.getConfig();
+    await app.ceo.board.create(
+      { workerId: lead.id, projectId },
+      { title: 'Page', description: 'd', definitionOfDone: 'works' }
+    );
+
+    expect((await json('task', 'list')).map((t: any) => t.id)).toEqual(['T1']);
+    expect((await cli('task', 'show', 't1')).out).toContain('Done when: works');
+    const board = await cli('board', 'show');
+    expect(board.out).toContain('| T1 |');
+    expect(board.out).toContain(`${lead.name} (project-manager)`);
+
+    answer = false;
+    await cli('task', 'cancel', 'T1');
+    expect((await json('task', 'show', 'T1')).status).toBe('ready');
+    expect((await json('task', 'cancel', 'T1')).status).toBe('cancelled');
+    expect((await cli('task', 'cancel', 'T1', '--yes')).code).toBe(
+      EXIT.conflict
+    );
+    expect((await cli('task', 'show', 'T9')).code).toBe(EXIT.notFound);
+  });
+
+  it('writes to agents and answers in the thread', async () => {
+    await json('approve', 'team');
+    const [, coder] = workers().map(w => w.getConfig());
+    const sent = await json(
+      'message',
+      'send',
+      `worker:${coder!.name}`,
+      'Use SQLite',
+      '--project',
+      projectId
+    );
+    expect(await json('message', 'show', sent.id)).toMatchObject({
+      from: 'user',
+      subject: 'Use SQLite',
+      markdown: 'Use SQLite',
+    });
+    const reply = await json('message', 'reply', sent.id, 'Or Postgres');
+    expect(reply.threadId).toBe(sent.threadId);
+    expect(await json('message', 'list', '--from', 'user')).toHaveLength(2);
+
+    const piped = await runCli(['message', 'send', 'ceo', '-', '--json'], {
+      home,
+      read: async () => 'From a pipe\n',
+    });
+    expect(piped.code).toBe(EXIT.ok);
+    expect((await cli('message', 'send', 'nobody', 'hi')).code).toBe(
+      EXIT.usage
+    );
+  });
+
+  it('confirms before ending or deleting anything', async () => {
+    await json('approve', 'team');
+    const coder = workers()[1]!.getConfig();
+    const token = await json(
+      'token',
+      'create',
+      '--name',
+      'x',
+      '--scopes',
+      'read'
+    );
+    answer = false;
+    await cli('worker', 'terminate', coder.name);
+    await cli('token', 'revoke', token.id);
+    await cli('project', 'delete');
+    expect(asked).toEqual([
+      `Terminate ${coder.name} (coder) for good?`,
+      'Revoke token x?',
+      expect.stringContaining('Delete project'),
+    ]);
+    expect(workers()).toHaveLength(2);
+    expect(project()).toBeDefined();
+    expect((await json('token', 'list')).at(-1).revokedAt).toBeUndefined();
+
+    expect((await json('worker', 'show', coder.name)).queue).toEqual(
+      expect.any(Array)
+    );
+    await json('worker', 'terminate', coder.name);
+    await json('token', 'revoke', token.id);
+    await json('project', 'delete');
+    expect(app.office.getProject(projectId)).toBeUndefined();
+  });
+
+  it('shows the latest events and changes backend limits', async () => {
+    const latest = await json('events', 'list', '--limit', '3');
+    expect(latest).toHaveLength(3);
+    const all = await json('events', 'export');
+    expect(latest.at(-1).seq).toBeGreaterThanOrEqual(all.at(-1).seq - 1);
+
+    const [{ id }] = await json('backend', 'list');
+    expect(
+      await json('backend', 'limits', id, '--max-concurrent', '2')
+    ).toEqual({ max_concurrent: 2 });
+    expect(await json('backend', 'limits', id, '--rpm', '30')).toEqual({
+      max_concurrent: 2,
+      rpm: 30,
+    });
+    expect(await json('backend', 'limits', id, '--clear')).toEqual({});
+  });
+});

@@ -1,4 +1,4 @@
-import { Command } from 'commander';
+import { Command, InvalidArgumentError } from 'commander';
 import chalk from 'chalk';
 import { allPages, Backend, PostBackendsBody } from '../../api/client';
 import { Runner } from '../action';
@@ -20,6 +20,25 @@ const API_KEY = [
   '--api-key <apiKey>',
   'API Key (stored in plain text; prefer --api-key-env)',
 ] as const;
+
+const LIMITS = [
+  ['--max-concurrent', 'max_concurrent', 'Calls at once'],
+  ['--rpm', 'rpm', 'Requests per minute'],
+  ['--tpm', 'tpm', 'Tokens per minute'],
+  ['--max-tokens-per-call', 'max_tokens_per_call', 'Tokens of one answer'],
+] as const;
+
+/** The name commander gives an option's value. */
+const camelCase = (flag: string) =>
+  flag.slice(2).replace(/-(\w)/g, (_, letter: string) => letter.toUpperCase());
+
+function positiveInteger(value: string): number {
+  const n = Number(value);
+  if (!Number.isInteger(n) || n <= 0) {
+    throw new InvalidArgumentError('must be a positive whole number');
+  }
+  return n;
+}
 
 const describe = (b: Backend) => ({
   ID: b.id,
@@ -87,6 +106,51 @@ export function registerBackendCommands(program: Command, run: Runner) {
         };
       })
     );
+
+  const limits = backend
+    .command('limits <id>')
+    .description("Show or change a backend's limits")
+    .option('--clear', 'Remove all of them');
+  for (const [flag, , description] of LIMITS) {
+    limits.option(`${flag} <n>`, description, positiveInteger);
+  }
+  limits.action(
+    run.action(
+      async (
+        context: CommandContext,
+        id: string,
+        options: Record<string, unknown>
+      ) => {
+        const { client } = context;
+        const found = await client.getBackendsById(id);
+        const asked = Object.fromEntries(
+          LIMITS.flatMap(([flag, key]) => {
+            const value = options[camelCase(flag)];
+            return value === undefined ? [] : [[key, value]];
+          })
+        );
+        const clear = options['clear'] === true;
+        const changes = Object.keys(asked).length > 0;
+        if (clear && changes) {
+          throw new UsageError('Give either limits or --clear');
+        }
+        const changed =
+          clear || changes
+            ? await client.patchBackendsById(id, {
+                limits: clear ? null : { ...found.limits, ...asked },
+              })
+            : found;
+        const set = Object.entries(changed.limits ?? {});
+        return {
+          data: changed.limits ?? {},
+          text:
+            set.length === 0
+              ? `${id}: no limits.`
+              : set.map(([key, value]) => `${key}: ${value}`),
+        };
+      }
+    )
+  );
 
   backend
     .command('usage')

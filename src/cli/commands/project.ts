@@ -64,12 +64,6 @@ const ACTIONS = [
     (c: ApiClient, id: string) => c.postProjectsByIdReEvaluate(id),
   ],
   [
-    'approve-plan',
-    'Approve the plan in project.md',
-    'plan approved; execution started',
-    (c: ApiClient, id: string) => c.postProjectsByIdApprovePlan(id),
-  ],
-  [
     'archive',
     'Archive a project that has ended: workers are terminated, history kept',
     'archived',
@@ -88,60 +82,64 @@ const ID_ARGUMENT = 'Project ID (default: --project or the current folder)';
 export function registerProjectCommands(program: Command, run: Runner) {
   const project = program.command('project').description('Manage projects');
 
-  project
-    .command('init')
-    .alias('create')
-    .description('Submit a new project, by default in the current folder')
-    .argument('<description>', 'Project description')
-    .option('-n, --name <name>', 'Project name')
-    .option(
-      '-d, --dir <folder>',
-      "The project's folder, on the daemon's machine (default: this one)"
-    )
-    .action(
-      run.action(
-        async (
-          context: CommandContext,
-          description: string,
-          options: { name?: string; dir?: string }
-        ) => {
-          const { cwd } = context.environment;
-          // A remote daemon's folders are not ours to resolve or look into
-          const rootDirectory =
-            options.dir === undefined
-              ? cwd
-              : context.client.isLocal
-                ? path.resolve(cwd, options.dir)
-                : options.dir;
-          if (context.client.isLocal) {
-            const existing = await readManifest(rootDirectory);
-            const known = (await listProjects(context.client)).find(
-              p => p.id === existing?.id
-            );
-            if (known !== undefined && known.status !== 'archived') {
-              throw new ConflictError(
-                `${rootDirectory} already holds project ${known.id} (${known.status}). Archive or delete it first.`
-              );
-            }
-          }
-          const created = await context.client.postProjects({
-            description,
-            name: options.name,
-            rootDirectory,
-          });
-          context.info(
-            'The CEO is analyzing your project and proposing a team. Follow it with: ai-office project status'
+  const create = run.action(
+    async (
+      context: CommandContext,
+      description: string,
+      options: { name?: string; dir?: string }
+    ) => {
+      const { cwd } = context.environment;
+      // A remote daemon's folders are not ours to resolve or look into
+      const rootDirectory =
+        options.dir === undefined
+          ? cwd
+          : context.client.isLocal
+            ? path.resolve(cwd, options.dir)
+            : options.dir;
+      if (context.client.isLocal) {
+        const existing = await readManifest(rootDirectory);
+        const known = (await listProjects(context.client)).find(
+          p => p.id === existing?.id
+        );
+        if (known !== undefined && known.status !== 'archived') {
+          throw new ConflictError(
+            `${rootDirectory} already holds project ${known.id} (${known.status}). Archive or delete it first.`
           );
-          return {
-            data: created,
-            text: [
-              chalk.green(`Project initialized: ${created.projectId}`),
-              chalk.blue(`Project document: ${created.projectUrl}`),
-            ],
-          };
         }
+      }
+      const created = await context.client.postProjects({
+        description,
+        name: options.name,
+        rootDirectory,
+      });
+      context.info(
+        'The CEO is analyzing your project and proposing a team. Follow it with: ai-office project status'
+      );
+      return {
+        data: created,
+        text: [
+          chalk.green(`Project created: ${created.projectId}`),
+          chalk.blue(`Project document: ${created.projectUrl}`),
+        ],
+      };
+    }
+  );
+  // `init` is the former name, kept for one release
+  for (const [name, hidden] of [
+    ['create', false],
+    ['init', true],
+  ] as const) {
+    project
+      .command(name, { hidden })
+      .description('Submit a new project, by default in the current folder')
+      .argument('<description>', 'Project description')
+      .option('-n, --name <name>', 'Project name')
+      .option(
+        '-d, --dir <folder>',
+        "The project's folder, on the daemon's machine (default: this one)"
       )
-    );
+      .action(create);
+  }
 
   project
     .command('status')
@@ -222,11 +220,17 @@ export function registerProjectCommands(program: Command, run: Runner) {
       .action(
         run.action(async (context: CommandContext, id: string | undefined) => {
           const projectId = await context.requireProject(id);
-          const data = await act(context.client, projectId);
-          return {
-            data,
+          const perform = async () => ({
+            data: await act(context.client, projectId),
             text: chalk.green(`Project ${projectId} ${done}.`),
-          };
+          });
+          if (verb !== 'delete') return perform();
+          const { name, status } =
+            await context.client.getProjectsById(projectId);
+          return context.ifConfirmed(
+            `delete project ${name ?? projectId} (${status})`,
+            perform
+          );
         })
       );
   }
