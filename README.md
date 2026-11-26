@@ -39,7 +39,7 @@ ai-office approve
 
 1. **Submit Project** → CEO receives, analyzes, and creates `.ai-office/project.md`.
 2. **Refine (Optional)** → User edits `project.md` and runs `ai-office project re-evaluate`.
-3. **Team Approval** → Review and approve team via `ai-office approve`.
+3. **Team Approval** → Review the proposal, adjust it if you like and approve it with `ai-office approve team`.
 4. **Team Assembly** → CEO spawns workers in the project root sandbox.
 5. **Plan Creation** → The lead project manager writes the execution plan in `project.md`, with input from the team.
 6. **Plan Approval** → User reviews and approves plan via `ai-office approve-plan`.
@@ -82,6 +82,8 @@ The lead project manager puts the work on the board (`task_create`, `task_assign
 - `ai-office position validate [paths...]`: Checks templates before you use them.
 
 ### Approval Commands
+- `ai-office approve team [project] [--pm-template <id>] [--set <slot>=<template>] [--pm-count <n>] [--budget <dollars>] [--yes]`: Shows the team proposal and your changes, then asks before approving. `--budget-tokens` and `--budget-worker-tokens` work too.
+- `ai-office reject [id] --reason "<what to change>"`: Sends the proposal back to the CEO for a new one.
 - `ai-office approve [id]`: Approves a proposed team, proposed staff or an execution plan. Defaults to current directory's project.
 - `ai-office reject [id]`: Rejects a proposed team or proposed staff.
 
@@ -162,6 +164,9 @@ Core fields include:
 Every team has at least one project manager ([ADR-016](DESIGN.md)): a position with `role: project_manager`, `positions/project-manager.yaml` by default. The CEO adds one manager slot, or more for large projects with independent workstreams. The first manager is the **lead**: it gets the planning and execution kick-offs, hands out the work and decides when the project is complete. Further managers each own a workstream; the workers are spread over the lead and the workstreams. Workers ask scope questions to their manager (the `pm` address).
 
 The role grants tools no other position can have: `report_status` (to the CEO; a workstream manager reports to the lead), `escalate` (a decision for your inbox), `request_staff` (staff the CEO proposes to you; answer with `ai-office approve staff-…` or `reject`) and `project_complete` (lead only). A manager template must also allow `manage_project_doc` and `submit_plan`. If a manager is terminated, or gives up on its work for a reason other than a failing model or backend, the project pauses and a replacement is proposed in your inbox; approving it resumes the project.
+
+### Adjusting a Team Proposal
+A proposal has one slot per hire (`pm-1`, `coder-1`, …). `PATCH /api/v1/projects/:id/team-proposal` takes `{ "operations": [...], "dry_run": false }` with `set_template`, `set_variables`, `set_model`, `add_slot`, `remove_slot`, `set_pm_count` and `set_budget`; all apply, or none (422 says why). `set_template` and `add_slot` take a `template_id`, or a `template` (YAML text) that is validated and saved in the project's `.ai-office/positions/`. Approve or reject it at `.../team-proposal/approve` and `/reject` (`{ "reason": "…" }`). Every change is recorded in the event log.
 
 ### Customization Options & Limits
 You can highly customize positions:
