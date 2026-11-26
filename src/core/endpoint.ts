@@ -42,3 +42,30 @@ export function removeEndpoint(home: string, pid: number): void {
     fs.rmSync(endpointFile(home), { force: true });
   }
 }
+
+const logLocationFile = (home: string) => path.join(home, 'logs.json');
+
+/**
+ * Where the daemon of this home folder last logged to: kept when it stops, so
+ * that its log is found when it doesn't run.
+ */
+export function writeLogLocation(home: string, directory: string): void {
+  fs.writeFileSync(
+    logLocationFile(home),
+    `${JSON.stringify({ directory })}\n`,
+    {
+      mode: 0o600,
+    }
+  );
+}
+
+export function readLogLocation(home: string): string | undefined {
+  try {
+    const { directory } = JSON.parse(
+      fs.readFileSync(logLocationFile(home), 'utf8')
+    ) as { directory?: unknown };
+    return typeof directory === 'string' ? directory : undefined;
+  } catch {
+    return undefined;
+  }
+}

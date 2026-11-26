@@ -4,6 +4,7 @@
  */
 import { z } from 'zod';
 import { SCOPES } from '../../core/auth';
+import { CHECK_STATUSES } from '../../core/diagnosis';
 import { EVENT_TYPES } from '../../core/events';
 import { TEAM_STATES } from '../../core/lifecycle';
 import { POSITION_ROLES } from '../../core/roles';
@@ -407,6 +408,20 @@ export const VerifyResource = z
     reason: z.string().optional(),
   })
   .meta({ id: 'VerifyResult' });
+
+export const DiagnosisResource = z
+  .object({
+    checks: z.array(
+      z
+        .object({
+          name: z.string(),
+          status: z.enum(CHECK_STATUSES),
+          message: z.string(),
+        })
+        .meta({ id: 'Check' })
+    ),
+  })
+  .meta({ id: 'Diagnosis' });
 
 export const LogsResource = z
   .object({

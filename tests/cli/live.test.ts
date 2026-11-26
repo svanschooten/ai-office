@@ -10,7 +10,7 @@ import { EXIT } from '../../src/cli/errors';
 import { followEvents } from '../../src/cli/follow';
 import { createOffice, OfficeApp } from '../../src/composition';
 import { loadOfficeConfig } from '../../src/config';
-import { logFile, readLog } from '../../src/core/log-files';
+import { LogWriter, readLog } from '../../src/core/log-files';
 import { OfficeDatabase } from '../../src/store/office-database';
 import { ExecutionService } from '../../src/runtime/execution/service';
 import { stubEmbedder } from '../helpers/office';
@@ -216,24 +216,24 @@ describe('watching and talking to the office', () => {
   });
 
   it("reads the daemon's log, and the file when it is down", async () => {
-    fs.mkdirSync(path.join(home, 'log'), { recursive: true });
-    fs.writeFileSync(
-      logFile(path.join(home, 'log')),
-      'one\n{"level":30,"msg":"two"}\n'
-    );
+    // Besides what this test's office logs to the console
+    const writer = new LogWriter(path.join(home, 'log'), 30);
+    writer.write('one');
+    writer.write('{"level":"info","message":"two"}');
+    writer.close();
     const read = await runCli(['office', 'logs', '-n', '2'], { home });
-    expect(read.out).toBe('one\n{"level":30,"msg":"two"}\n');
+    expect(read.out).toBe('one\n{"level":"info","message":"two"}\n');
     const json = await runCli(['office', 'logs', '--json'], { home });
     expect(jsonLines(json.out)).toEqual([
       { msg: 'one' },
-      { level: 30, msg: 'two' },
+      { level: 'info', message: 'two' },
     ]);
 
     await app.stop();
     const down = await runCli(['office', 'logs', '-n', '1'], { home });
     expect(down).toMatchObject({
       code: EXIT.ok,
-      out: '{"level":30,"msg":"two"}\n',
+      out: '{"level":"info","message":"two"}\n',
     });
   });
 });
@@ -307,30 +307,65 @@ describe('following the stream', () => {
   });
 });
 
-describe('reading a log', () => {
+describe('log files', () => {
   let dir: string;
-  let file: string;
+  let now: number;
+  let writer: LogWriter;
+  const file = (day: string) => path.join(dir, `office-${day}.log`);
+
   beforeEach(() => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-log-'));
-    file = logFile(dir);
+    now = Date.parse('2026-03-01T12:00:00Z');
+    writer = new LogWriter(dir, 2, () => now);
   });
-  afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+  afterEach(() => {
+    writer.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
 
-  it('gives the last lines, then only what is new and complete', () => {
-    expect(readLog(file, { lines: 5 })).toEqual({ lines: [], cursor: '0' });
-    fs.writeFileSync(file, 'a\nb\nc\nhalf');
-    const first = readLog(file, { lines: 2 });
+  it('starts a file each day and keeps the days of the retention', () => {
+    for (const line of ['a', 'b', 'c']) {
+      writer.write(line);
+      now += 86_400_000;
+    }
+    expect(fs.readdirSync(dir).sort()).toEqual([
+      'office-2026-03-02.log',
+      'office-2026-03-03.log',
+    ]);
+    expect(fs.statSync(file('2026-03-03')).mode & 0o777).toBe(0o600);
+  });
+
+  it('reads the last lines across days, then only what is new', () => {
+    expect(readLog(dir, { lines: 5 })).toEqual({ lines: [], cursor: '0' });
+    writer.write('a');
+    writer.write('b');
+    now += 86_400_000;
+    writer.write('c');
+    fs.appendFileSync(file('2026-03-02'), 'half');
+    const first = readLog(dir, { lines: 2 });
     expect(first.lines).toEqual(['b', 'c']);
-    fs.appendFileSync(file, ' done\nd\ne\n');
-    const next = readLog(file, { lines: 2, after: Number(first.cursor) });
+
+    fs.appendFileSync(file('2026-03-02'), ' done\n');
+    now += 86_400_000;
+    writer.write('d');
+    writer.write('e');
+    const next = readLog(dir, { lines: 2, after: first.cursor });
     expect(next.lines).toEqual(['half done', 'd']);
-    expect(
-      readLog(file, { lines: 2, after: Number(next.cursor) }).lines
-    ).toEqual(['e']);
+    expect(readLog(dir, { lines: 2, after: next.cursor }).lines).toEqual(['e']);
+  });
+
+  it('reads everything after the start, or after a file that is gone', () => {
+    writer.write('a');
+    expect(readLog(dir, { lines: 9, after: '0' }).lines).toEqual(['a']);
+    expect(readLog(dir, { lines: 9, after: '2026-01-01:50' }).lines).toEqual([
+      'a',
+    ]);
   });
 
   it('starts again on a file that got shorter', () => {
-    fs.writeFileSync(file, 'new\n');
-    expect(readLog(file, { lines: 9, after: 500 }).lines).toEqual(['new']);
+    writer.write('new');
+    expect(readLog(dir, { lines: 9, after: '2026-03-01:500' }).lines).toEqual([
+      'new',
+    ]);
   });
 });

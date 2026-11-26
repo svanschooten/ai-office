@@ -37,6 +37,16 @@ export type BackendTest = {
   error?: string | undefined;
 };
 
+export type Check = {
+  name: string;
+  status: 'ok' | 'warn' | 'fail';
+  message: string;
+};
+
+export type Diagnosis = {
+  checks: Array<Check>;
+};
+
 export type ErrorBody = {
   error: {
     code:
@@ -593,6 +603,8 @@ export type GetOfficeLogsQuery = {
 
 export type GetOfficeLogsResponse = Logs;
 
+export type GetOfficeDoctorResponse = Diagnosis;
+
 export type PostOfficeStopResponse = {
   message: string;
   pid: number;
@@ -1118,6 +1130,13 @@ export class ApiClient extends Transport {
     options: RequestOptions = {}
   ): Promise<GetOfficeLogsResponse> {
     return this.request('GET', `/office/logs`, { query, ...options });
+  }
+
+  /** Check the configuration, backends, sandbox, files and database */
+  getOfficeDoctor(
+    options: RequestOptions = {}
+  ): Promise<GetOfficeDoctorResponse> {
+    return this.request('GET', `/office/doctor`, { ...options });
   }
 
   /** Stop the daemon */

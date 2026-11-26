@@ -301,7 +301,7 @@
             "required": false,
             "schema": {
               "type": "string",
-              "pattern": "^\\d{1,15}$"
+              "pattern": "^(0|\\d{4}-\\d\\d-\\d\\d:\\d{1,15})$"
             }
           }
         ],
@@ -312,6 +312,49 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Logs"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/office/doctor": {
+      "get": {
+        "operationId": "getOfficeDoctor",
+        "summary": "Check the configuration, backends, sandbox, files and database",
+        "tags": [
+          "office"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "admin"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "admin"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Diagnosis"
                 }
               }
             }
@@ -5758,6 +5801,46 @@
         "required": [
           "ok",
           "latencyMs"
+        ],
+        "additionalProperties": false
+      },
+      "Check": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "warn",
+              "fail"
+            ]
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "status",
+          "message"
+        ],
+        "additionalProperties": false
+      },
+      "Diagnosis": {
+        "type": "object",
+        "properties": {
+          "checks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Check"
+            }
+          }
+        },
+        "required": [
+          "checks"
         ],
         "additionalProperties": false
       },

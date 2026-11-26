@@ -453,21 +453,29 @@ describe('which daemon the CLI talks to', () => {
 
 describe('start', () => {
   const process = () => Object.assign(new EventEmitter(), { pid: 7 });
+  const healthy = async () => true;
+  const options = (waitMs = 2000) => ({ waitMs, pollMs: 5, healthy });
+  const listening = (pid: number) =>
+    writeEndpoint(home, { url: 'http://127.0.0.1:1', pid });
 
-  it('waits until the new daemon says it listens', async () => {
-    writeEndpoint(home, { url: 'http://127.0.0.1:1', pid: 6 });
+  it('waits until the new daemon listens and answers', async () => {
+    listening(6);
     const daemon = process();
-    setTimeout(
-      () => writeEndpoint(home, { url: 'http://127.0.0.1:1', pid: 7 }),
-      30
-    );
-    expect(await waitForStart(daemon, home, 2000, 5)).toBe('started');
+    setTimeout(() => listening(7), 30);
+    let asked = 0;
+    expect(
+      await waitForStart(daemon, home, {
+        ...options(),
+        healthy: async () => ++asked > 2,
+      })
+    ).toBe('started');
+    expect(asked).toBe(3);
   });
 
   it('notices a daemon that exits, or takes long', async () => {
     const daemon = process();
     setTimeout(() => daemon.emit('exit', 1), 10);
-    expect(await waitForStart(daemon, home, 2000, 5)).toBe('failed');
-    expect(await waitForStart(process(), home, 20, 5)).toBe('starting');
+    expect(await waitForStart(daemon, home, options())).toBe('failed');
+    expect(await waitForStart(process(), home, options(20))).toBe('timeout');
   });
 });

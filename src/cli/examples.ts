@@ -6,7 +6,10 @@ export const EXAMPLES: Record<string, readonly string[]> = {
     'ai-office approve team',
   ],
   office: ['ai-office office status', 'ai-office office doctor'],
-  'office start': ['ai-office office start'],
+  'office start': [
+    'ai-office office start',
+    'ai-office office start --foreground',
+  ],
   'office stop': [
     'ai-office office stop',
     'ai-office --context home office stop',
@@ -18,6 +21,12 @@ export const EXAMPLES: Record<string, readonly string[]> = {
     'ai-office office watch --json | jq .type',
   ],
   'office logs': ['ai-office office logs -f'],
+  'office service': ['ai-office office service install --user'],
+  'office service install': [
+    'ai-office office service install --user',
+    'sudo ai-office office service install --run-as office',
+    'ai-office office service install --print',
+  ],
   project: ['ai-office project list'],
   'project create': [
     'ai-office project create "A blog with markdown support"',
@@ -115,7 +124,7 @@ export const EXAMPLES: Record<string, readonly string[]> = {
     'ai-office events export --type api.mutation -o audit.jsonl',
   ],
   'events verify': ['ai-office events verify'],
-  start: ['ai-office start'],
+  start: ['ai-office start', 'ai-office start --foreground'],
   stop: ['ai-office stop'],
   status: ['ai-office status'],
   completion: ['source <(ai-office completion bash)'],
