@@ -3,6 +3,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
+import * as http from 'http';
 import * as https from 'https';
 import { EventEmitter } from 'events';
 import * as yaml from 'yaml';
@@ -267,6 +268,42 @@ describe('protections', () => {
     const response = await fetch(`http://127.0.0.1:${at}/health`);
     expect(response.headers.get('strict-transport-security')).toBeNull();
     await plain.close(0);
+  });
+
+  it("takes the proxy's port in Host only from the proxy", async () => {
+    const ask = async (trustedProxy: string[]) => {
+      const server = new HttpServer(
+        {
+          auth: (await testAuth()).auth,
+          daemon: { stop: async () => undefined },
+          office: {} as never,
+          ceo: {} as never,
+          backends: new BackendsStore({ backends: {} }),
+        },
+        { port: 0, allowedHosts: ['office.example.com'], trustedProxy }
+      );
+      const at = await server.listen();
+      const status = await new Promise<number>((resolve, reject) => {
+        http
+          .get(
+            {
+              host: '127.0.0.1',
+              port: at,
+              path: '/health',
+              headers: { host: 'office.example.com:8443' },
+            },
+            res => {
+              res.resume();
+              resolve(res.statusCode!);
+            }
+          )
+          .on('error', reject);
+      });
+      await server.close(0);
+      return status;
+    };
+    expect(await ask(['loopback'])).toBe(200);
+    expect(await ask([])).toBe(421);
   });
 
   it('answers pages of listed origins only', async () => {
