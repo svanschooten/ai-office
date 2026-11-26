@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeAll } from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { createExecuteCodeTool } from '../../../src/tools/builtin/codeTools';
@@ -11,9 +11,11 @@ import type {
 } from '../../../src/runtime/execution/types';
 import {
   TEST_IMAGE,
+  WARM_UP_TIMEOUT_MS,
   dockerWithImage,
   execConfig,
   tempDir,
+  warmUpDocker,
 } from '../../runtime/execution/helpers';
 
 const ok: RunResult = {
@@ -109,6 +111,8 @@ describe.skipIf(!dockerWithImage())('execution tools in docker', () => {
     'docker',
     execConfig({ image: TEST_IMAGE })
   );
+
+  beforeAll(warmUpDocker, WARM_UP_TIMEOUT_MS + 10_000);
 
   it('keeps the audit escape inside the sandbox', async () => {
     const workspace = tempDir('tool-ws');
