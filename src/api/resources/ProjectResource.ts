@@ -174,6 +174,16 @@ export class ProjectResource {
 
     /**
      * @openapi
+     * /projects/{id}/archive:
+     *   post:
+     *     summary: Archive a project that has ended; it becomes read-only
+     */
+    router.post('/:id/archive', async (req: Request, res: Response) => {
+      res.json(await this.projects.archiveProject(req.params.id as string));
+    });
+
+    /**
+     * @openapi
      * /projects/{id}/budget:
      *   put:
      *     summary: Change what a project may spend

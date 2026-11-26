@@ -33,6 +33,46 @@ async function startDaemon() {
   console.log(`Logs available at: ${logPath}`);
 }
 
+/** How long `stop` waits, on top of the daemon's own timeout for turns. */
+const STOP_WAIT_MS = 60_000;
+
+/**
+ * Ask the daemon to stop and wait until it has: running turns are wound down
+ * first.
+ */
+export async function stopDaemon(
+  client: Pick<DaemonClient, 'stopDaemon' | 'getHealth'>,
+  waitMs = STOP_WAIT_MS,
+  pollMs = 200
+): Promise<void> {
+  await client.stopDaemon();
+  const deadline = Date.now() + waitMs;
+  while (Date.now() < deadline) {
+    try {
+      await client.getHealth();
+    } catch {
+      return;
+    }
+    await new Promise(resolve => setTimeout(resolve, pollMs));
+  }
+  throw new Error(`The daemon did not stop within ${waitMs / 1000}s`);
+}
+
+async function stop(client: DaemonClient) {
+  try {
+    console.log(chalk.blue('Stopping the daemon...'));
+    await stopDaemon(client);
+    console.log(chalk.green('Daemon stopped.'));
+  } catch (error) {
+    console.error(
+      chalk.red(
+        `Error: ${error instanceof Error ? error.message : String(error)}`
+      )
+    );
+    process.exit(1);
+  }
+}
+
 /** What the scheduler runs and what waits for capacity. */
 async function printScheduler(client: DaemonClient) {
   try {
@@ -109,19 +149,7 @@ export function registerDaemonCommands(program: Command, client: DaemonClient) {
   daemon
     .command('stop')
     .description('Stop the AI.Office daemon')
-    .action(async () => {
-      try {
-        const response = await client.stopDaemon();
-        console.log(chalk.green(response.message));
-      } catch (error) {
-        console.error(
-          chalk.red(
-            `Error: ${error instanceof Error ? error.message : String(error)}`
-          )
-        );
-        process.exit(1);
-      }
-    });
+    .action(() => stop(client));
 
   // Top-level aliases for convenience
   program
@@ -137,17 +165,5 @@ export function registerDaemonCommands(program: Command, client: DaemonClient) {
   program
     .command('stop')
     .description('Stop the AI.Office daemon')
-    .action(async () => {
-      try {
-        const response = await client.stopDaemon();
-        console.log(chalk.green(response.message));
-      } catch (error) {
-        console.error(
-          chalk.red(
-            `Error: ${error instanceof Error ? error.message : String(error)}`
-          )
-        );
-        process.exit(1);
-      }
-    });
+    .action(() => stop(client));
 }

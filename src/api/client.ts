@@ -291,6 +291,11 @@ export class DaemonClient {
     return this.request('POST', `/projects/${id}/pause`);
   }
 
+  /** Archive a project that has ended. */
+  async archiveProject(id: ProjectId): Promise<any> {
+    return this.request('POST', `/projects/${id}/archive`);
+  }
+
   /**
    * Change what a project may spend
    */

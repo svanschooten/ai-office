@@ -240,10 +240,19 @@ export class HttpServer {
   /**
    * Stop the server.
    */
-  public close(): void {
-    if (this.server) {
-      this.server.close();
-      Logger.info('API Server: Stopped');
-    }
+  public async close(graceMs = 5000): Promise<void> {
+    const server = this.server;
+    if (!server) return;
+    this.server = null;
+    await new Promise<void>(resolve => {
+      // Requests under way get a moment; open streams are then cut
+      const cut = setTimeout(() => server.closeAllConnections(), graceMs);
+      server.close(() => {
+        clearTimeout(cut);
+        resolve();
+      });
+      server.closeIdleConnections();
+    });
+    Logger.info('API Server: Stopped');
   }
 }
