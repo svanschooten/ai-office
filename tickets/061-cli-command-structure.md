@@ -40,7 +40,7 @@ Top-level shortcuts: `start`, `stop`, `status`, `inbox`, `approve`, `reject`.
 ## Tasks
 
 - [x] Implement the table above on the generated client.
-- [ ] `approve` and `reject` take an explicit subject (`team`/`plan`), show a summary of what's being approved, and ask for confirmation in a TTY unless `--yes` (using `inquirer`). *Done except `inquirer`: the prompt is still the built-in one.*
+- [x] `approve` and `reject` take an explicit subject (`team`/`plan`), show a summary of what's being approved, and ask for confirmation in a TTY unless `--yes` (using `inquirer`).
 - [x] Destructive commands (`delete`, `terminate`, `token revoke`) always confirm unless `--yes`.
 - [x] Remove the duplicate and legacy commands. Keep `project init` as a hidden alias of `create` for one release.
 - [x] Inline help with examples for every command.
