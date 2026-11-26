@@ -326,6 +326,8 @@ export function createOffice(
       templates,
       tasks: ceo.board,
       messages: database.messages,
+      messageBus,
+      eventLog: database.events,
       usage: budgets,
       events,
       shutdownSeconds: () => global.shutdown.timeout_seconds,

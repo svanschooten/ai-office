@@ -30,7 +30,9 @@ export type WorkerCommand = 'pause' | 'resume' | 'terminate';
 /** A worker as `GET /workers` lists it. */
 export interface WorkerSummary {
   id: string;
-  config: { name: string; position: string; current_project?: string };
+  name: string;
+  position: string;
+  projectId?: string | undefined;
   status?: string | undefined;
   /** Why it is `waiting`: for a `reply` or for `capacity`. */
   waitReason?: string | null | undefined;
@@ -47,8 +49,26 @@ export interface PositionSummary {
   warnings: string[];
 }
 
+const API = '/api/v1';
+
+/** The most items one page may hold. */
+const PAGE_SIZE = 200;
+
+/** An error the daemon answered with. */
+export class ApiRequestError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    /** The API's error code, e.g. `invalid_transition`. */
+    readonly code?: string | undefined
+  ) {
+    super(message);
+    this.name = 'ApiRequestError';
+  }
+}
+
 const proposalPath = (id: string) =>
-  `/api/v1/projects/${encodeURIComponent(id)}/team-proposal`;
+  `/projects/${encodeURIComponent(id)}/team-proposal`;
 
 const projectQuery = (project: string | undefined) =>
   project === undefined ? '' : `?project=${encodeURIComponent(project)}`;
@@ -95,7 +115,7 @@ export class DaemonClient {
    * List the active workers and what they are doing
    */
   async listWorkers(): Promise<WorkerSummary[]> {
-    return this.request('GET', '/workers');
+    return this.list('/workers');
   }
 
   /**
@@ -126,7 +146,7 @@ export class DaemonClient {
     name?: string;
     rootDirectory: string;
   }): Promise<{ projectId: ProjectId; projectUrl: string }> {
-    return this.request('POST', '/projects/project', params);
+    return this.request('POST', '/projects', params);
   }
 
   /**
@@ -145,23 +165,6 @@ export class DaemonClient {
     return this.request('POST', `/projects/${projectId}/approve-plan`);
   }
 
-  /**
-   * Approve a team proposal
-   */
-  async approveTeam(
-    teamId: string,
-    budget?: ProjectBudget
-  ): Promise<{ success: boolean }> {
-    return this.request('POST', '/teams/approve', { teamId, budget });
-  }
-
-  /**
-   * Reject a team proposal
-   */
-  async rejectTeam(teamId: string): Promise<{ success: boolean }> {
-    return this.request('POST', '/teams/reject', { teamId });
-  }
-
   /** Approve or reject staff proposed for a running team. */
   async answerStaffRequest(
     requestId: string,
@@ -169,18 +172,18 @@ export class DaemonClient {
   ): Promise<{ success: boolean }> {
     return this.request(
       'POST',
-      `/teams/staff/${encodeURIComponent(requestId)}/${decision}`
+      `/staff-requests/${encodeURIComponent(requestId)}/${decision}`
     );
   }
 
-  /**
-   * Stop the daemon
-   */
   /** Whether the daemon runs on this machine. */
   get isLocal(): boolean {
     return ['127.0.0.1', 'localhost', '::1'].includes(this.host);
   }
 
+  /**
+   * Stop the daemon
+   */
   async stopDaemon(): Promise<{
     message: string;
     /** The daemon's process, which exits once it has stopped. */
@@ -195,44 +198,35 @@ export class DaemonClient {
    * List all backends
    */
   async listBackends(): Promise<any[]> {
-    return this.request('GET', '/office/backends');
+    return this.list('/backends');
   }
 
   /**
    * Add a new backend
    */
   async addBackend(id: string, config: any): Promise<any> {
-    return this.request('POST', '/office/backends', { id, ...config });
+    return this.request('POST', '/backends', { id, ...config });
   }
 
   /**
    * List the models a backend offers
    */
   async listBackendModels(id: string): Promise<ModelInfo[]> {
-    return this.request(
-      'GET',
-      `/office/backends/${encodeURIComponent(id)}/models`
-    );
+    return this.list(`/backends/${encodeURIComponent(id)}/models`);
   }
 
   /**
    * Resume the agents paused because a backend could not be used
    */
   async resumeBackend(id: string): Promise<{ resumed: boolean }> {
-    return this.request(
-      'POST',
-      `/office/backends/${encodeURIComponent(id)}/resume`
-    );
+    return this.request('POST', `/backends/${encodeURIComponent(id)}/resume`);
   }
 
   /**
    * Check that a backend answers
    */
   async testBackend(id: string): Promise<BackendTestResult> {
-    return this.request(
-      'POST',
-      `/office/backends/${encodeURIComponent(id)}/test`
-    );
+    return this.request('POST', `/backends/${encodeURIComponent(id)}/test`);
   }
 
   /**
@@ -242,11 +236,7 @@ export class DaemonClient {
     id: string,
     update: Record<string, unknown>
   ): Promise<unknown> {
-    return this.request(
-      'PATCH',
-      `/office/backends/${encodeURIComponent(id)}`,
-      update
-    );
+    return this.request('PATCH', `/backends/${encodeURIComponent(id)}`, update);
   }
 
   /** Position templates, with a project's own when named. */
@@ -254,7 +244,14 @@ export class DaemonClient {
     positions: PositionSummary[];
     invalid: { file: string; level: string; error: string }[];
   }> {
-    return this.request('GET', `/api/v1/positions${projectQuery(project)}`);
+    let invalid: { file: string; level: string; error: string }[] = [];
+    const positions = await this.list<PositionSummary>(
+      `/positions${projectQuery(project)}`,
+      page => {
+        invalid = page.invalid as typeof invalid;
+      }
+    );
+    return { positions, invalid };
   }
 
   /** A position template with its YAML source. */
@@ -264,7 +261,7 @@ export class DaemonClient {
   ): Promise<PositionSummary & { yaml: string }> {
     return this.request(
       'GET',
-      `/api/v1/positions/${encodeURIComponent(id)}${projectQuery(project)}`
+      `/positions/${encodeURIComponent(id)}${projectQuery(project)}`
     );
   }
 
@@ -273,7 +270,7 @@ export class DaemonClient {
     yaml: string,
     overwrite = false
   ): Promise<PositionSummary> {
-    return this.request('POST', '/api/v1/positions', { yaml, overwrite });
+    return this.request('POST', '/positions', { yaml, overwrite });
   }
 
   /** Move a worker to the latest version of its template. */
@@ -290,7 +287,7 @@ export class DaemonClient {
    * List all projects
    */
   async listProjects(): Promise<any[]> {
-    return this.request('GET', '/projects');
+    return this.list('/projects');
   }
 
   /**
@@ -331,20 +328,17 @@ export class DaemonClient {
     return this.request('POST', `${proposalPath(id)}/approve`, { budget });
   }
 
-  /** Send a proposal back to the CEO. */
+  /** Turn a proposal down; with a reason, the CEO makes a new one. */
   async rejectTeamProposal(
     id: ProjectId,
-    reason: string
+    reason?: string
   ): Promise<{ success: boolean }> {
     return this.request('POST', `${proposalPath(id)}/reject`, { reason });
   }
 
   /** A project's task board. */
   async listTasks(id: ProjectId): Promise<Task[]> {
-    return this.request(
-      'GET',
-      `/api/v1/projects/${encodeURIComponent(id)}/tasks`
-    );
+    return this.list(`/projects/${encodeURIComponent(id)}/tasks`);
   }
 
   /** Archive a project that has ended. */
@@ -370,10 +364,7 @@ export class DaemonClient {
         (entry): entry is [string, string] => entry[1] !== undefined
       )
     ).toString();
-    return this.request(
-      'GET',
-      `/api/v1/usage${query === '' ? '' : `?${query}`}`
-    );
+    return this.request('GET', `/usage${query === '' ? '' : `?${query}`}`);
   }
 
   /**
@@ -394,7 +385,7 @@ export class DaemonClient {
    * List incoming questions
    */
   async listInbox(): Promise<any[]> {
-    return this.request('GET', '/inbox');
+    return this.list('/inbox');
   }
 
   /**
@@ -404,7 +395,11 @@ export class DaemonClient {
     messageId: string,
     response: string
   ): Promise<{ success: boolean }> {
-    await this.request('POST', '/inbox/respond', { messageId, response });
+    await this.request(
+      'POST',
+      `/inbox/${encodeURIComponent(messageId)}/respond`,
+      { response }
+    );
     return { success: true };
   }
 
@@ -412,8 +407,32 @@ export class DaemonClient {
    * Dismiss an inbox item
    */
   async dismissInboxItem(messageId: string): Promise<{ success: boolean }> {
-    await this.request('POST', '/inbox/dismiss', { messageId });
+    await this.request(
+      'POST',
+      `/inbox/${encodeURIComponent(messageId)}/dismiss`
+    );
     return { success: true };
+  }
+
+  /** Every item of a list, page by page. */
+  private async list<T = any>(
+    path: string,
+    seen: (page: Record<string, unknown>) => void = () => undefined
+  ): Promise<T[]> {
+    const items: T[] = [];
+    let cursor: string | undefined;
+    do {
+      const query = new URLSearchParams({ limit: String(PAGE_SIZE) });
+      if (cursor !== undefined) query.set('cursor', cursor);
+      const page = await this.request(
+        'GET',
+        `${path}${path.includes('?') ? '&' : '?'}${query.toString()}`
+      );
+      items.push(...(page.items as T[]));
+      seen(page);
+      cursor = page.nextCursor as string | undefined;
+    } while (cursor !== undefined);
+    return items;
   }
 
   /**
@@ -445,7 +464,7 @@ export class DaemonClient {
         uniqueHeaders: undefined,
         hostname: this.host,
         port: this.port,
-        path,
+        path: `${API}${path}`,
         method,
         headers: {
           'Content-Type': 'application/json',
@@ -467,7 +486,13 @@ export class DaemonClient {
             ) {
               resolve(data);
             } else {
-              reject(new Error(data.error || `HTTP ${res.statusCode}`));
+              reject(
+                new ApiRequestError(
+                  data.error?.message ?? `HTTP ${res.statusCode}`,
+                  res.statusCode ?? 0,
+                  data.error?.code
+                )
+              );
             }
           } catch {
             reject(new Error(`Failed to parse response: ${responseBody}`));

@@ -1,17 +1,27 @@
 import { describe, it, expect, vi } from 'vitest';
-import express from 'express';
 import type { AddressInfo } from 'net';
-import { parseBudget } from '../../src/api/budget-body';
-import { UsageResource } from '../../src/api/resources/UsageResource';
+import { HttpServer } from '../../src/api/http-server';
+import { BackendsStore } from '../../src/config/backends';
 import { budgetOf } from '../../src/cli/budget';
 
 describe('GET /api/v1/usage', () => {
+  const totals = {
+    calls: 2,
+    inputTokens: 0,
+    outputTokens: 0,
+    cachedTokens: 0,
+    cost: 0,
+  };
+
   const serve = async () => {
-    const report = vi
-      .fn()
-      .mockResolvedValue({ totals: { calls: 2 }, groups: [] });
-    const app = express();
-    app.use('/api/v1/usage', new UsageResource({ report }).getRouter());
+    const report = vi.fn().mockResolvedValue({ totals, groups: [] });
+    const app = new HttpServer({
+      daemon: { stop: vi.fn() },
+      office: {} as never,
+      ceo: {} as never,
+      backends: new BackendsStore({ backends: {} }),
+      usage: { report },
+    }).getApp();
     const server = await new Promise<ReturnType<typeof app.listen>>(resolve => {
       const s = app.listen(0, '127.0.0.1', () => resolve(s));
     });
@@ -29,7 +39,7 @@ describe('GET /api/v1/usage', () => {
     try {
       const res = await api.get('?project=p1&since=2026-11-01');
       expect(res.status).toBe(200);
-      expect(await res.json()).toEqual({ totals: { calls: 2 }, groups: [] });
+      expect(await res.json()).toEqual({ totals, groups: [] });
       expect(api.report).toHaveBeenCalledWith({
         projectId: 'p1',
         since: '2026-11-01T00:00:00.000Z',
@@ -58,25 +68,6 @@ describe('GET /api/v1/usage', () => {
 });
 
 describe('budget input', () => {
-  it('takes positive limits only', () => {
-    expect(parseBudget({ tokens: 10, cost: 0.5, workerTokens: 3 })).toEqual({
-      tokens: 10,
-      cost: 0.5,
-      workerTokens: 3,
-    });
-    for (const bad of [
-      {},
-      [],
-      null,
-      { tokens: 0 },
-      { tokens: 1.5 },
-      { cost: '1' },
-      { warned: true },
-    ]) {
-      expect(() => parseBudget(bad)).toThrow('Validation failed');
-    }
-  });
-
   it('reads the CLI options, with or without the budget prefix', () => {
     expect(budgetOf({ tokens: 5, workerTokens: 2 })).toEqual({
       tokens: 5,

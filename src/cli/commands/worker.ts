@@ -83,5 +83,5 @@ function describeWorker(w: WorkerSummary): string {
     w.status === 'waiting' && typeof w.waitReason === 'string'
       ? `waiting: ${w.waitReason}`
       : (w.status ?? 'unknown');
-  return `${w.config.name} (${w.config.position})  ${chalk.cyan(state)}  ${chalk.gray(w.id)}`;
+  return `${w.name} (${w.position})  ${chalk.cyan(state)}  ${chalk.gray(w.id)}`;
 }

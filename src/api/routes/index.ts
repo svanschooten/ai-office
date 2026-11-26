@@ -1,0 +1,25 @@
+import type { Route } from '../route';
+import { backendRoutes } from './backends';
+import type { ApiDeps } from './deps';
+import { messageRoutes } from './messages';
+import { officeRoutes } from './office';
+import { positionRoutes } from './positions';
+import { projectRoutes } from './projects';
+import { workerRoutes } from './workers';
+
+export type { ApiDeps, CeoApi } from './deps';
+
+/** Every route of `/api/v1`; `describe` answers `/openapi.json`. */
+export function apiRoutes(
+  deps: ApiDeps,
+  describe: () => unknown = () => ({})
+): Route[] {
+  return [
+    ...officeRoutes(deps, describe),
+    ...projectRoutes(deps),
+    ...workerRoutes(deps),
+    ...messageRoutes(deps),
+    ...positionRoutes(deps),
+    ...backendRoutes(deps),
+  ];
+}

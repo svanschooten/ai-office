@@ -97,9 +97,9 @@ describe('hot reload', () => {
     const dir = config.paths.positionsDir;
     const list = async () => {
       const body = (await (await api('/api/v1/positions')).json()) as {
-        positions: { id: string; level: string }[];
+        items: { id: string; level: string }[];
       };
-      return body.positions;
+      return body.items;
     };
 
     fs.writeFileSync(

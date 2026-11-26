@@ -41,7 +41,7 @@ describe('DaemonClient', () => {
     const isRunning = await client.isRunning();
     expect(isRunning).toBe(true);
     expect(http.request).toHaveBeenCalledWith(
-      expect.objectContaining({ path: '/health', method: 'GET' }),
+      expect.objectContaining({ path: '/api/v1/health', method: 'GET' }),
       expect.any(Function)
     );
   });
@@ -83,7 +83,7 @@ describe('DaemonClient', () => {
     });
     expect(result.projectId).toBe('project-123');
     expect(http.request).toHaveBeenCalledWith(
-      expect.objectContaining({ path: '/projects/project', method: 'POST' }),
+      expect.objectContaining({ path: '/api/v1/projects', method: 'POST' }),
       expect.any(Function)
     );
     expect(mockReq.write).toHaveBeenCalledWith(
@@ -94,7 +94,7 @@ describe('DaemonClient', () => {
     );
   });
 
-  it('should approve a team', async () => {
+  it('should approve a team proposal', async () => {
     const mockReq = new EventEmitter() as any;
     mockReq.end = vi.fn();
     mockReq.write = vi.fn();
@@ -110,15 +110,16 @@ describe('DaemonClient', () => {
       return mockReq;
     });
 
-    const result = await client.approveTeam('team-123');
+    const result = await client.approveTeamProposal('p1');
     expect(result.success).toBe(true);
     expect(http.request).toHaveBeenCalledWith(
-      expect.objectContaining({ path: '/teams/approve', method: 'POST' }),
+      expect.objectContaining({
+        path: '/api/v1/projects/p1/team-proposal/approve',
+        method: 'POST',
+      }),
       expect.any(Function)
     );
-    expect(mockReq.write).toHaveBeenCalledWith(
-      JSON.stringify({ teamId: 'team-123' })
-    );
+    expect(mockReq.write).toHaveBeenCalledWith(JSON.stringify({}));
   });
 
   it('should respond to an inbox message', async () => {
@@ -139,11 +140,59 @@ describe('DaemonClient', () => {
     const result = await client.respondToInbox('msg-123', 'Response text');
     expect(result.success).toBe(true);
     expect(http.request).toHaveBeenCalledWith(
-      expect.objectContaining({ path: '/inbox/respond', method: 'POST' }),
+      expect.objectContaining({
+        path: '/api/v1/inbox/msg-123/respond',
+        method: 'POST',
+      }),
       expect.any(Function)
     );
     expect(mockReq.write).toHaveBeenCalledWith(
-      JSON.stringify({ messageId: 'msg-123', response: 'Response text' })
+      JSON.stringify({ response: 'Response text' })
     );
+  });
+
+  /** Answer each request with the next of `responses`. */
+  const answer = (...responses: { status: number; body: unknown }[]) => {
+    const paths: string[] = [];
+    vi.mocked(http.request).mockImplementation((options, callback) => {
+      paths.push((options as http.RequestOptions).path as string);
+      const request = new EventEmitter() as any;
+      request.end = vi.fn();
+      request.write = vi.fn();
+      const response = responses.shift()!;
+      const res = new EventEmitter() as any;
+      res.statusCode = response.status;
+      setTimeout(() => {
+        callback!(res);
+        res.emit('data', JSON.stringify(response.body));
+        res.emit('end');
+      }, 0);
+      return request;
+    });
+    return paths;
+  };
+
+  it('follows a list to its last page', async () => {
+    const paths = answer(
+      { status: 200, body: { items: [{ id: 'a' }], nextCursor: 'next' } },
+      { status: 200, body: { items: [{ id: 'b' }] } }
+    );
+    expect(await client.listProjects()).toEqual([{ id: 'a' }, { id: 'b' }]);
+    expect(paths).toEqual([
+      '/api/v1/projects?limit=200',
+      '/api/v1/projects?limit=200&cursor=next',
+    ]);
+  });
+
+  it('reports the message and code of an error', async () => {
+    answer({
+      status: 409,
+      body: { error: { code: 'invalid_transition', message: 'Not now' } },
+    });
+    await expect(client.pauseProject('p1')).rejects.toMatchObject({
+      message: 'Not now',
+      status: 409,
+      code: 'invalid_transition',
+    });
   });
 });

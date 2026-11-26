@@ -221,9 +221,43 @@ describe('a team led by a project manager', { timeout: 20_000 }, () => {
     const response = await fetch(
       `http://127.0.0.1:${server.address().port}/api/v1/projects/${projectId}/tasks`
     );
-    expect(await response.json()).toMatchObject([
-      { id: 'T1', status: 'done', owner: coder.id, note: 'Written' },
-    ]);
+    expect(await response.json()).toMatchObject({
+      items: [{ id: 'T1', status: 'done', owner: coder.id, note: 'Written' }],
+    });
+    // What a real office holds fits the schemas it is shown with
+    const read = async (route: string) => {
+      const answer = await fetch(
+        `http://127.0.0.1:${server.address().port}/api/v1${route}`
+      );
+      expect([route, answer.status]).toEqual([route, 200]);
+      return (await answer.json()) as { items: { id: string }[] };
+    };
+    for (const route of [
+      '/projects',
+      `/projects/${projectId}`,
+      `/projects/${projectId}/team`,
+      `/projects/${projectId}/team-proposal`,
+      '/inbox',
+      `/messages?project=${projectId}`,
+      `/messages/board?project=${projectId}`,
+      '/office/status',
+      '/office/ceo/queue',
+      '/positions',
+      '/positions/project-manager',
+      '/backends',
+      `/usage?project=${projectId}`,
+      '/events?types=project.*,task.created',
+      '/openapi.json',
+    ]) {
+      await read(route);
+    }
+    for (const worker of (await read('/workers')).items) {
+      await read(`/workers/${worker.id}`);
+      await read(`/workers/${worker.id}/queue`);
+    }
+    const [first] = (await read('/messages?limit=1')).items;
+    await read(`/messages/${first!.id}`);
+
     const text = fs.readFileSync(
       path.join(home, 'site', '.ai-office', 'project.md'),
       'utf8'
@@ -273,13 +307,15 @@ describe('a team led by a project manager', { timeout: 20_000 }, () => {
     const response = await fetch(
       `http://127.0.0.1:${server.address().port}/api/v1/projects/${projectId}/messages?template=status_report`
     );
-    expect(await response.json()).toMatchObject([
-      {
-        template: 'status_report',
-        fields: { status: 'Planning', done: 'Read the brief', next: 'Plan' },
-        markdown: expect.stringContaining('## Blockers\nNone'),
-      },
-    ]);
+    expect(await response.json()).toMatchObject({
+      items: [
+        {
+          template: 'status_report',
+          fields: { status: 'Planning', done: 'Read the brief', next: 'Plan' },
+          markdown: expect.stringContaining('## Blockers\nNone'),
+        },
+      ],
+    });
 
     // Changed while the office runs
     await new Promise(r => setTimeout(r, 600));

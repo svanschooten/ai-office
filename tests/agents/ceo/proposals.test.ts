@@ -213,9 +213,9 @@ describe('team proposals', { timeout: 20_000 }, () => {
     ]);
 
     expect(response.status).toBe(422);
-    expect(((await response.json()) as { error: string }).error).toContain(
-      message
-    );
+    expect(
+      ((await response.json()) as { error: { message: string } }).error.message
+    ).toContain(message);
     expect(await slotIds()).toEqual(['pm-1', 'coder-1', 'coder-2']);
   });
 
