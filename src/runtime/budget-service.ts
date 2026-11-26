@@ -104,12 +104,20 @@ export class BudgetService {
   /** Backend models without pricing the user was told about. */
   private readonly unpriced = new Set<string>();
 
+  private settings: BudgetDeps['settings'];
+
   constructor(private readonly deps: BudgetDeps) {
+    this.settings = deps.settings;
     this.events = deps.events ?? NO_EVENTS;
   }
 
+  /** Apply changed limits. */
+  configure(settings: BudgetDeps['settings']): void {
+    this.settings = settings;
+  }
+
   get turnLimits(): TurnLimits {
-    return this.deps.settings?.turn ?? {};
+    return this.settings?.turn ?? {};
   }
 
   /**
@@ -165,7 +173,7 @@ export class BudgetService {
    * When the daily cap is reached: until when nobody should get a turn.
    */
   async blockedUntil(): Promise<Date | undefined> {
-    const daily = this.deps.settings?.daily;
+    const daily = this.settings?.daily;
     if (daily?.tokens === undefined && daily?.cost === undefined) {
       return undefined;
     }
@@ -212,7 +220,7 @@ export class BudgetService {
 
   /** A project's own limits, each falling back to the configured default. */
   private limit(project: Project): ProjectBudget {
-    const fallback = this.deps.settings?.project;
+    const fallback = this.settings?.project;
     return {
       tokens: project.budget?.tokens ?? fallback?.tokens,
       cost: project.budget?.cost ?? fallback?.cost,
@@ -262,7 +270,7 @@ export class BudgetService {
       }
       return;
     }
-    const warnAt = this.deps.settings?.warnAt ?? DEFAULT_WARN_AT;
+    const warnAt = this.settings?.warnAt ?? DEFAULT_WARN_AT;
     const near = spent.find(s => s.used >= s.limit * warnAt);
     if (near === undefined || project.budget?.warned === true) return;
     project.budget = { ...project.budget, warned: true };
@@ -313,7 +321,7 @@ export class BudgetService {
         ? undefined
         : this.deps.projects.get(call.projectId);
     const costLimited =
-      this.deps.settings?.daily?.cost !== undefined ||
+      this.settings?.daily?.cost !== undefined ||
       (project !== undefined && this.limit(project).cost !== undefined);
     if (!costLimited) return;
     this.unpriced.add(key);
