@@ -1,0 +1,9 @@
+# Only what the Dockerfile copies
+*
+!package.json
+!package-lock.json
+!tsconfig.json
+!src
+!config
+!positions
+!templates
