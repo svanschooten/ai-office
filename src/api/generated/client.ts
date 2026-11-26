@@ -1,0 +1,1638 @@
+// Generated from openapi.json by `npm run generate:openapi`; do not edit.
+import { RequestOptions, Transport } from '../transport';
+
+export type Backend = {
+  id: string;
+  type: 'ollama' | 'openai' | 'anthropic' | 'openai-compatible';
+  url?: string | undefined;
+  api_key_env?: string | undefined;
+  priority?: number | undefined;
+  timeout?: number | undefined;
+  limits?:
+    | {
+        max_concurrent?: number | undefined;
+        rpm?: number | undefined;
+        tpm?: number | undefined;
+        max_tokens_per_call?: number | undefined;
+      }
+    | undefined;
+  pricing?:
+    | Record<
+        string,
+        {
+          input_per_mtok: number;
+          output_per_mtok: number;
+        }
+      >
+    | undefined;
+  has_api_key: boolean;
+  api_key_source: 'env' | 'literal' | 'none';
+  literal_api_key_stored: boolean;
+};
+
+export type BackendTest = {
+  ok: boolean;
+  latencyMs: number;
+  modelCount?: number | undefined;
+  error?: string | undefined;
+};
+
+export type ErrorBody = {
+  error: {
+    code:
+      | 'validation_error'
+      | 'unauthorized'
+      | 'forbidden'
+      | 'not_found'
+      | 'conflict'
+      | 'invalid_transition'
+      | 'limit_exceeded'
+      | 'precondition_failed'
+      | 'payload_too_large'
+      | 'unsupported_media_type'
+      | 'misdirected_request'
+      | 'unprocessable'
+      | 'upgrade_required'
+      | 'rate_limited'
+      | 'internal_error'
+      | 'bad_gateway'
+      | 'unavailable';
+    message: string;
+    details?:
+      | Array<{
+          path: string;
+          message: string;
+        }>
+      | undefined;
+  };
+};
+
+export type ApiEvent = {
+  seq: number;
+  ts: string;
+  type:
+    | 'project.created'
+    | 'project.updated'
+    | 'project.status_changed'
+    | 'project.paused'
+    | 'project.resumed'
+    | 'project.deleted'
+    | 'project.analyzed'
+    | 'project.plan_approved'
+    | 'project.completed'
+    | 'project.archived'
+    | 'project.status_reported'
+    | 'project.manager_lost'
+    | 'task.created'
+    | 'task.updated'
+    | 'staff.requested'
+    | 'staff.approved'
+    | 'staff.rejected'
+    | 'team.proposed'
+    | 'team.approved'
+    | 'team.rejected'
+    | 'team.overridden'
+    | 'team.status_changed'
+    | 'team.updated'
+    | 'worker.hired'
+    | 'worker.recovered'
+    | 'worker.status_changed'
+    | 'worker.terminated'
+    | 'worker.reloaded'
+    | 'message.sent'
+    | 'message.delivered'
+    | 'message.failed'
+    | 'turn.started'
+    | 'turn.finished'
+    | 'llm.call'
+    | 'tool.call'
+    | 'backend.unavailable'
+    | 'backend.resumed'
+    | 'budget.exceeded'
+    | 'budget.warning'
+    | 'position.updated'
+    | 'config.updated'
+    | 'api.mutation';
+  actor: string;
+  project_id?: string | undefined;
+  worker_id?: string | undefined;
+  data: unknown;
+};
+
+export type ExecutionStatus = {
+  configured: 'auto' | 'docker' | 'podman' | 'bwrap' | 'disabled';
+  runner?: 'docker' | 'podman' | 'bwrap' | undefined;
+  available: boolean;
+  version?: string | undefined;
+  reason?: string | undefined;
+};
+
+export type InboxItem = {
+  id: string;
+  senderId: string;
+  senderName: string;
+  text: string;
+  projectId?: string | undefined;
+  fields?: Record<string, unknown> | undefined;
+  createdAt: string;
+};
+
+export type InvalidTemplate = {
+  file: string;
+  level: string;
+  error: string;
+};
+
+export type LogEntry = {
+  seq: number;
+  ts: string;
+  type:
+    | 'project.created'
+    | 'project.updated'
+    | 'project.status_changed'
+    | 'project.paused'
+    | 'project.resumed'
+    | 'project.deleted'
+    | 'project.analyzed'
+    | 'project.plan_approved'
+    | 'project.completed'
+    | 'project.archived'
+    | 'project.status_reported'
+    | 'project.manager_lost'
+    | 'task.created'
+    | 'task.updated'
+    | 'staff.requested'
+    | 'staff.approved'
+    | 'staff.rejected'
+    | 'team.proposed'
+    | 'team.approved'
+    | 'team.rejected'
+    | 'team.overridden'
+    | 'team.status_changed'
+    | 'team.updated'
+    | 'worker.hired'
+    | 'worker.recovered'
+    | 'worker.status_changed'
+    | 'worker.terminated'
+    | 'worker.reloaded'
+    | 'message.sent'
+    | 'message.delivered'
+    | 'message.failed'
+    | 'turn.started'
+    | 'turn.finished'
+    | 'llm.call'
+    | 'tool.call'
+    | 'backend.unavailable'
+    | 'backend.resumed'
+    | 'budget.exceeded'
+    | 'budget.warning'
+    | 'position.updated'
+    | 'config.updated'
+    | 'api.mutation';
+  actor: string;
+  projectId?: string | undefined;
+  workerId?: string | undefined;
+  data: unknown;
+  prevHash: string;
+  hash: string;
+};
+
+export type Message = {
+  id: string;
+  seq: number;
+  threadId: string;
+  replyTo?: string | undefined;
+  from: string;
+  to: string;
+  intent: string;
+  lane: string;
+  subject: string;
+  markdown: string;
+  priority?: number | undefined;
+  projectId?: string | undefined;
+  metadata?: Record<string, unknown> | undefined;
+  status: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type Model = {
+  id: string;
+  name: string;
+  provider: string;
+  description?: string | undefined;
+  contextWindow?: number | undefined;
+  capabilities?: Array<string> | undefined;
+};
+
+export type OfficeStatus = {
+  isActive: boolean;
+  currentProjectId: string | null;
+  managedTeamsCount: number;
+  activeWorkersCount: number;
+  isGenerating: boolean;
+  scheduler: {
+    maxParallelTurns: number | null;
+    running: Array<string>;
+    waiting: Array<string>;
+    backends: Record<string, number>;
+    faults: Array<{
+      backend: string;
+      model?: string | undefined;
+      failure: {
+        kind: string;
+        reason: string;
+        message: string;
+        status?: number | undefined;
+        retryAfterMs?: number | undefined;
+      };
+      since: string;
+      resumedAt?: string | undefined;
+    }>;
+    queuedProjects: Array<string>;
+  };
+};
+
+export type Position = {
+  id: string;
+  name: string;
+  description?: string | undefined;
+  role: 'worker' | 'project_manager';
+  level: 'builtin' | 'user' | 'project';
+  version: string;
+  file: string;
+  warnings: Array<string>;
+};
+
+export type PositionDetail = {
+  id: string;
+  name: string;
+  description?: string | undefined;
+  role: 'worker' | 'project_manager';
+  level: 'builtin' | 'user' | 'project';
+  version: string;
+  file: string;
+  warnings: Array<string>;
+  config: Record<string, unknown>;
+  yaml: string;
+};
+
+export type Project = {
+  id: string;
+  name?: string | undefined;
+  description: string;
+  rootDirectory: string;
+  details?: string | undefined;
+  questions?: Array<string> | undefined;
+  answers?: Record<string, string> | undefined;
+  status:
+    | 'draft'
+    | 'analyzing'
+    | 'proposed'
+    | 'staffing'
+    | 'planning'
+    | 'awaiting_plan_approval'
+    | 'executing'
+    | 'completed'
+    | 'archived'
+    | 'paused'
+    | 'failed'
+    | 'cancelled';
+  teamId?: string | undefined;
+  pausedFrom?:
+    | 'draft'
+    | 'analyzing'
+    | 'proposed'
+    | 'staffing'
+    | 'planning'
+    | 'awaiting_plan_approval'
+    | 'executing'
+    | 'completed'
+    | 'archived'
+    | 'paused'
+    | 'failed'
+    | 'cancelled'
+    | undefined;
+  pauseReason?:
+    'budget' | 'project_manager' | 'recovered_after_crash' | undefined;
+  budget?: ProjectBudget | undefined;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type ProjectBudget = {
+  tokens?: number | undefined;
+  cost?: number | undefined;
+  workerTokens?: number | undefined;
+  warned?: boolean | undefined;
+};
+
+export type QueuedMessage = {
+  id: string;
+  type: string;
+  sender: string;
+  payload: unknown;
+  priority: number;
+  createdAt: string;
+};
+
+export type Report = {
+  id: string;
+  from: string;
+  to: string;
+  subject: string;
+  template?: string | undefined;
+  fields?: Record<string, unknown> | undefined;
+  markdown: string;
+  createdAt: string;
+};
+
+export type Snapshot = {
+  seq: number;
+  projects: Array<Project>;
+  workers: Array<SnapshotWorker>;
+  queues?:
+    | {
+        ceo: number;
+        user: number;
+      }
+    | undefined;
+};
+
+export type SnapshotWorker = {
+  id: string;
+  name: string;
+  position: string;
+  /** The project it works on */
+  projectId?: string | undefined;
+  /** Its team in that project */
+  team?: string | undefined;
+  /** The part of the work it takes on in its team */
+  workstream?: string | undefined;
+  /** Whether it leads its team */
+  lead?: boolean | undefined;
+  backend: string;
+  model: string;
+  status?: string | undefined;
+  waitReason: string | null;
+  queueDepth: number;
+};
+
+export type Success = {
+  success: true;
+};
+
+export type Task = {
+  id: string;
+  projectId: string;
+  workstream?: string | undefined;
+  title: string;
+  description: string;
+  owner?: string | undefined;
+  status:
+    | 'todo'
+    | 'ready'
+    | 'in_progress'
+    | 'blocked'
+    | 'review'
+    | 'done'
+    | 'cancelled';
+  dependsOn: Array<string>;
+  definitionOfDone: string;
+  note?: string | undefined;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type Team = {
+  projectId: string;
+  status: 'proposed' | 'approved' | 'active' | 'disbanded';
+  proposal?:
+    | {
+        slots: Array<TeamSlot>;
+        budget?: ProjectBudget | undefined;
+      }
+    | undefined;
+  workstreams?:
+    | Array<{
+        name: string;
+        managerId: string;
+        workerIds: Array<string>;
+      }>
+    | undefined;
+};
+
+export type TeamProposal = {
+  projectId: string;
+  teamId: string;
+  status: string;
+  project_managers: number;
+  slots: Array<TeamSlot>;
+  budget?: ProjectBudget | undefined;
+};
+
+export type TeamSlot = {
+  slot_id: string;
+  role: 'worker' | 'project_manager';
+  template_id: string;
+  template_version: string;
+  variables: Record<string, string>;
+  backend: string;
+  model: string;
+  reason: string;
+};
+
+export type Thread = {
+  threadId: string;
+  subject: string;
+  participants: Array<string>;
+  messages: number;
+  open: number;
+  startedAt: string;
+  lastAt: string;
+};
+
+export type Token = {
+  id: string;
+  name: string;
+  scopes: Array<'read' | 'interact' | 'approve' | 'admin'>;
+  projects?: Array<string> | undefined;
+  bootstrap: boolean;
+  createdAt: string;
+  lastUsedAt?: string | undefined;
+  expiresAt?: string | undefined;
+  revokedAt?: string | undefined;
+};
+
+export type Usage = {
+  totals: {
+    calls: number;
+    inputTokens: number;
+    outputTokens: number;
+    cachedTokens: number;
+    cost: number;
+  };
+  groups: Array<{
+    calls: number;
+    inputTokens: number;
+    outputTokens: number;
+    cachedTokens: number;
+    cost: number;
+    backend: string;
+    model: string;
+    projectId?: string | undefined;
+  }>;
+  budget?:
+    | {
+        limit: {
+          tokens?: number | undefined;
+          cost?: number | undefined;
+          workerTokens?: number | undefined;
+        };
+        spent: Array<{
+          scope: string;
+          limit: number;
+          used: number;
+          workerId?: string | undefined;
+        }>;
+      }
+    | undefined;
+};
+
+export type VerifyResult = {
+  ok: boolean;
+  count: number;
+  head?: string | undefined;
+  seq?: number | undefined;
+  reason?: string | undefined;
+};
+
+export type Worker = {
+  id: string;
+  name: string;
+  position: string;
+  /** The project it works on */
+  projectId?: string | undefined;
+  /** Its team in that project */
+  team?: string | undefined;
+  /** The part of the work it takes on in its team */
+  workstream?: string | undefined;
+  /** Whether it leads its team */
+  lead?: boolean | undefined;
+  backend: string;
+  model: string;
+  status?: string | undefined;
+  waitReason: string | null;
+};
+
+export type GetHealthResponse = {
+  status: 'ok';
+};
+
+export type GetOpenapiJsonResponse = Record<string, unknown>;
+
+export type GetOfficeStatusResponse = OfficeStatus;
+
+export type GetOfficeExecutionResponse = ExecutionStatus;
+
+export type GetOfficeCeoQueueQuery = {
+  cursor?: string | undefined;
+  limit?: number | undefined;
+};
+
+export type GetOfficeCeoQueueResponse = {
+  items: Array<QueuedMessage>;
+  nextCursor?: string | undefined;
+};
+
+export type PostOfficeStopResponse = {
+  message: string;
+  pid: number;
+  shutdownSeconds: number;
+};
+
+export type GetUsageQuery = {
+  project?: string | undefined;
+  since?: string | undefined;
+};
+
+export type GetUsageResponse = Usage;
+
+export type PostAuthSessionBody = {
+  token?: string | undefined;
+};
+
+export type PostAuthSessionResponse = {
+  name: string;
+  scopes: Array<'read' | 'interact' | 'approve' | 'admin'>;
+  expiresIn: number;
+};
+
+export type DeleteAuthSessionResponse = Success;
+
+export type PostAuthStreamTicketResponse = {
+  ticket: string;
+  expiresIn: number;
+};
+
+export type GetTokensQuery = {
+  cursor?: string | undefined;
+  limit?: number | undefined;
+};
+
+export type GetTokensResponse = {
+  items: Array<Token>;
+  nextCursor?: string | undefined;
+};
+
+export type PostTokensBody = {
+  name: string;
+  scopes: Array<'read' | 'interact' | 'approve' | 'admin'>;
+  projects?: Array<string> | undefined;
+  expiresAt?: string | undefined;
+};
+
+export type PostTokensResponse = {
+  id: string;
+  name: string;
+  scopes: Array<'read' | 'interact' | 'approve' | 'admin'>;
+  projects?: Array<string> | undefined;
+  bootstrap: boolean;
+  createdAt: string;
+  lastUsedAt?: string | undefined;
+  expiresAt?: string | undefined;
+  revokedAt?: string | undefined;
+  token: string;
+};
+
+export type DeleteTokensByIdResponse = Success;
+
+export type GetEventsQuery = {
+  cursor?: string | undefined;
+  limit?: number | undefined;
+  project?: string | undefined;
+  worker?: string | undefined;
+  types?: string | undefined;
+  since?: number | undefined;
+};
+
+export type GetEventsResponse = {
+  items: Array<ApiEvent>;
+  nextCursor?: string | undefined;
+};
+
+export type GetEventsLogQuery = {
+  cursor?: string | undefined;
+  limit?: number | undefined;
+  project?: string | undefined;
+  types?: string | undefined;
+  since?: number | undefined;
+};
+
+export type GetEventsLogResponse = {
+  items: Array<LogEntry>;
+  nextCursor?: string | undefined;
+};
+
+export type GetEventsVerifyResponse = VerifyResult;
+
+export type GetOfficeSnapshotResponse = Snapshot;
+
+export type GetProjectsQuery = {
+  cursor?: string | undefined;
+  limit?: number | undefined;
+};
+
+export type GetProjectsResponse = {
+  items: Array<Project>;
+  nextCursor?: string | undefined;
+};
+
+export type PostProjectsBody = {
+  description: string;
+  name?: string | undefined;
+  rootDirectory: string;
+};
+
+export type PostProjectsResponse = {
+  projectId: string;
+  projectUrl: string;
+};
+
+export type GetProjectsByIdResponse = Project;
+
+export type PatchProjectsByIdBody = {
+  name?: string | undefined;
+  description?: string | undefined;
+  rootDirectory?: string | undefined;
+};
+
+export type PatchProjectsByIdResponse = Project;
+
+export type DeleteProjectsByIdResponse = Success;
+
+export type PutProjectsByIdBudgetBody = {
+  tokens?: number | undefined;
+  cost?: number | undefined;
+  workerTokens?: number | undefined;
+};
+
+export type PutProjectsByIdBudgetResponse = Project;
+
+export type PostProjectsByIdPauseResponse = Project;
+
+export type PostProjectsByIdArchiveResponse = Project;
+
+export type PostProjectsByIdResumeResponse = Success;
+
+export type PostProjectsByIdReEvaluateResponse = Success;
+
+export type PostProjectsByIdApprovePlanResponse = Success;
+
+export type GetProjectsByIdTeamResponse = Team;
+
+export type PatchProjectsByIdTeamBody = {
+  status: string;
+};
+
+export type PatchProjectsByIdTeamResponse = Team;
+
+export type GetProjectsByIdTeamProposalResponse = TeamProposal;
+
+export type PatchProjectsByIdTeamProposalBody = {
+  operations: Array<
+    | {
+        op: 'set_template';
+        slot_id: string;
+        template_id?: string | undefined;
+        template?: string | undefined;
+      }
+    | {
+        op: 'set_variables';
+        slot_id: string;
+        variables: Record<string, string>;
+      }
+    | {
+        op: 'set_model';
+        slot_id: string;
+        backend?: string | undefined;
+        model?: string | undefined;
+      }
+    | {
+        op: 'add_slot';
+        template_id?: string | undefined;
+        template?: string | undefined;
+        variables?: Record<string, string> | undefined;
+        reason?: string | undefined;
+      }
+    | {
+        op: 'remove_slot';
+        slot_id: string;
+      }
+    | {
+        op: 'set_pm_count';
+        count: number;
+      }
+    | {
+        op: 'set_budget';
+        budget: {
+          tokens?: number | undefined;
+          cost?: number | undefined;
+          workerTokens?: number | undefined;
+        };
+      }
+  >;
+  dry_run?: boolean | undefined;
+};
+
+export type PatchProjectsByIdTeamProposalResponse = TeamProposal;
+
+export type PostProjectsByIdTeamProposalApproveBody = {
+  budget?:
+    | {
+        tokens?: number | undefined;
+        cost?: number | undefined;
+        workerTokens?: number | undefined;
+      }
+    | undefined;
+};
+
+export type PostProjectsByIdTeamProposalApproveResponse = Success;
+
+export type PostProjectsByIdTeamProposalRejectBody = {
+  reason?: string | undefined;
+};
+
+export type PostProjectsByIdTeamProposalRejectResponse = Success;
+
+export type GetProjectsByIdTasksQuery = {
+  cursor?: string | undefined;
+  limit?: number | undefined;
+};
+
+export type GetProjectsByIdTasksResponse = {
+  items: Array<Task>;
+  nextCursor?: string | undefined;
+};
+
+export type GetProjectsByIdMessagesQuery = {
+  cursor?: string | undefined;
+  limit?: number | undefined;
+  template?: string | undefined;
+};
+
+export type GetProjectsByIdMessagesResponse = {
+  items: Array<Report>;
+  nextCursor?: string | undefined;
+};
+
+export type PostStaffRequestsByIdApproveResponse = Success;
+
+export type PostStaffRequestsByIdRejectResponse = Success;
+
+export type GetWorkersQuery = {
+  cursor?: string | undefined;
+  limit?: number | undefined;
+};
+
+export type GetWorkersResponse = {
+  items: Array<Worker>;
+  nextCursor?: string | undefined;
+};
+
+export type GetWorkersByIdResponse = Worker;
+
+export type GetWorkersByIdQueueQuery = {
+  cursor?: string | undefined;
+  limit?: number | undefined;
+};
+
+export type GetWorkersByIdQueueResponse = {
+  items: Array<QueuedMessage>;
+  nextCursor?: string | undefined;
+};
+
+export type PostWorkersByIdReloadResponse = {
+  id: string;
+  from?: string | undefined;
+  to: string;
+};
+
+export type PostWorkersByIdPauseResponse = {
+  success: true;
+  id: string;
+};
+
+export type PostWorkersByIdResumeResponse = {
+  success: true;
+  id: string;
+};
+
+export type PostWorkersByIdTerminateResponse = {
+  success: true;
+  id: string;
+};
+
+export type GetMessagesQuery = {
+  cursor?: string | undefined;
+  limit?: number | undefined;
+  project?: string | undefined;
+  from?: string | undefined;
+  to?: string | undefined;
+  intent?: string | undefined;
+  status?: string | undefined;
+  thread?: string | undefined;
+  template?: string | undefined;
+};
+
+export type GetMessagesResponse = {
+  items: Array<Message>;
+  nextCursor?: string | undefined;
+};
+
+export type PostMessagesBody = {
+  to: string;
+  subject: string;
+  markdown: string;
+  intent?: 'inform' | 'request' | 'delegate' | 'response' | undefined;
+  projectId?: string | undefined;
+  replyTo?: string | undefined;
+  priority?: number | undefined;
+};
+
+export type PostMessagesResponse = {
+  id: string;
+  threadId: string;
+};
+
+export type GetMessagesBoardQuery = {
+  cursor?: string | undefined;
+  limit?: number | undefined;
+  project: string;
+};
+
+export type GetMessagesBoardResponse = {
+  items: Array<Thread>;
+  nextCursor?: string | undefined;
+};
+
+export type GetMessagesByIdResponse = Message;
+
+export type GetInboxQuery = {
+  cursor?: string | undefined;
+  limit?: number | undefined;
+};
+
+export type GetInboxResponse = {
+  items: Array<InboxItem>;
+  nextCursor?: string | undefined;
+};
+
+export type GetInboxByIdResponse = InboxItem;
+
+export type PostInboxByIdRespondBody = {
+  response: string;
+};
+
+export type PostInboxByIdRespondResponse = Success;
+
+export type PostInboxByIdDismissResponse = Success;
+
+export type GetPositionsQuery = {
+  cursor?: string | undefined;
+  limit?: number | undefined;
+  project?: string | undefined;
+};
+
+export type GetPositionsResponse = {
+  items: Array<Position>;
+  nextCursor?: string | undefined;
+  invalid: Array<InvalidTemplate>;
+};
+
+export type PostPositionsBody = {
+  yaml: string;
+  overwrite?: boolean | undefined;
+};
+
+export type PostPositionsResponse = Position;
+
+export type PutPositionsByIdBody = {
+  yaml: string;
+};
+
+export type PutPositionsByIdResponse = PositionDetail;
+
+export type GetPositionsByIdQuery = {
+  project?: string | undefined;
+};
+
+export type GetPositionsByIdResponse = PositionDetail;
+
+export type GetBackendsQuery = {
+  cursor?: string | undefined;
+  limit?: number | undefined;
+};
+
+export type GetBackendsResponse = {
+  items: Array<Backend>;
+  nextCursor?: string | undefined;
+};
+
+export type PostBackendsBody = {
+  type: 'ollama' | 'openai' | 'anthropic' | 'openai-compatible';
+  url?: string | undefined;
+  api_key?: string | undefined;
+  api_key_env?: string | undefined;
+  priority?: number | undefined;
+  timeout?: number | undefined;
+  limits?:
+    | {
+        max_concurrent?: number | undefined;
+        rpm?: number | undefined;
+        tpm?: number | undefined;
+        max_tokens_per_call?: number | undefined;
+      }
+    | undefined;
+  pricing?:
+    | Record<
+        string,
+        {
+          input_per_mtok: number;
+          output_per_mtok: number;
+        }
+      >
+    | undefined;
+  id: string;
+};
+
+export type PostBackendsResponse = Backend;
+
+export type GetBackendsByIdResponse = Backend;
+
+export type PatchBackendsByIdBody = {
+  type?: 'ollama' | 'openai' | 'anthropic' | 'openai-compatible' | undefined;
+  url?: string | null | undefined;
+  api_key?: string | null | undefined;
+  api_key_env?: string | null | undefined;
+  priority?: number | null | undefined;
+  timeout?: number | null | undefined;
+  limits?:
+    | {
+        max_concurrent?: number | undefined;
+        rpm?: number | undefined;
+        tpm?: number | undefined;
+        max_tokens_per_call?: number | undefined;
+      }
+    | null
+    | undefined;
+  pricing?:
+    | Record<
+        string,
+        {
+          input_per_mtok: number;
+          output_per_mtok: number;
+        }
+      >
+    | null
+    | undefined;
+};
+
+export type PatchBackendsByIdResponse = Backend;
+
+export type GetBackendsByIdModelsQuery = {
+  cursor?: string | undefined;
+  limit?: number | undefined;
+};
+
+export type GetBackendsByIdModelsResponse = {
+  items: Array<Model>;
+  nextCursor?: string | undefined;
+};
+
+export type PostBackendsByIdTestResponse = BackendTest;
+
+export type PostBackendsByIdResumeResponse = {
+  resumed: boolean;
+};
+
+export class ApiClient extends Transport {
+  /** Whether the daemon answers; shows no data */
+  getHealth(options: RequestOptions = {}): Promise<GetHealthResponse> {
+    return this.request('GET', `/health`, { ...options });
+  }
+
+  /** This description of the API */
+  getOpenapiJson(
+    options: RequestOptions = {}
+  ): Promise<GetOpenapiJsonResponse> {
+    return this.request('GET', `/openapi.json`, { ...options });
+  }
+
+  /** What the office is doing */
+  getOfficeStatus(
+    options: RequestOptions = {}
+  ): Promise<GetOfficeStatusResponse> {
+    return this.request('GET', `/office/status`, { ...options });
+  }
+
+  /** Which sandbox runs code, or why execution is disabled */
+  getOfficeExecution(
+    options: RequestOptions = {}
+  ): Promise<GetOfficeExecutionResponse> {
+    return this.request('GET', `/office/execution`, { ...options });
+  }
+
+  /** The CEO's message queue */
+  getOfficeCeoQueue(
+    query: GetOfficeCeoQueueQuery = {},
+    options: RequestOptions = {}
+  ): Promise<GetOfficeCeoQueueResponse> {
+    return this.request('GET', `/office/ceo/queue`, { query, ...options });
+  }
+
+  /** Stop the daemon */
+  postOfficeStop(
+    options: RequestOptions = {}
+  ): Promise<PostOfficeStopResponse> {
+    return this.request('POST', `/office/stop`, { ...options });
+  }
+
+  /** Token usage and estimated cost */
+  getUsage(
+    query: GetUsageQuery = {},
+    options: RequestOptions = {}
+  ): Promise<GetUsageResponse> {
+    return this.request('GET', `/usage`, { query, ...options });
+  }
+
+  /** Start a browser session: a token for an HttpOnly cookie */
+  postAuthSession(
+    body: PostAuthSessionBody | undefined = {},
+    options: RequestOptions = {}
+  ): Promise<PostAuthSessionResponse> {
+    return this.request('POST', `/auth/session`, { body, ...options });
+  }
+
+  /** End the browser session */
+  deleteAuthSession(
+    options: RequestOptions = {}
+  ): Promise<DeleteAuthSessionResponse> {
+    return this.request('DELETE', `/auth/session`, { ...options });
+  }
+
+  /** A single-use ticket to open a stream with, as `?ticket=` */
+  postAuthStreamTicket(
+    options: RequestOptions = {}
+  ): Promise<PostAuthStreamTicketResponse> {
+    return this.request('POST', `/auth/stream-ticket`, { ...options });
+  }
+
+  /** Access tokens, revoked ones included */
+  getTokens(
+    query: GetTokensQuery = {},
+    options: RequestOptions = {}
+  ): Promise<GetTokensResponse> {
+    return this.request('GET', `/tokens`, { query, ...options });
+  }
+
+  /** Create a token; it is shown only in this answer */
+  postTokens(
+    body: PostTokensBody,
+    options: RequestOptions = {}
+  ): Promise<PostTokensResponse> {
+    return this.request('POST', `/tokens`, { body, ...options });
+  }
+
+  /** Revoke a token; it stops working at once */
+  deleteTokensById(
+    id: string,
+    options: RequestOptions = {}
+  ): Promise<DeleteTokensByIdResponse> {
+    return this.request('DELETE', `/tokens/${encodeURIComponent(id)}`, {
+      ...options,
+    });
+  }
+
+  /** The event log: a live stream (server-sent events), or a page of it for `Accept: application/json` */
+  getEvents(
+    query: GetEventsQuery = {},
+    options: RequestOptions = {}
+  ): Promise<GetEventsResponse> {
+    return this.request('GET', `/events`, { query, ...options });
+  }
+
+  /** The audit log: every event with its place in the hash chain */
+  getEventsLog(
+    query: GetEventsLogQuery = {},
+    options: RequestOptions = {}
+  ): Promise<GetEventsLogResponse> {
+    return this.request('GET', `/events/log`, { query, ...options });
+  }
+
+  /** Check the hash chain of the audit log */
+  getEventsVerify(
+    options: RequestOptions = {}
+  ): Promise<GetEventsVerifyResponse> {
+    return this.request('GET', `/events/verify`, { ...options });
+  }
+
+  /** The office as it is now, to draw before following the stream from `seq` */
+  getOfficeSnapshot(
+    options: RequestOptions = {}
+  ): Promise<GetOfficeSnapshotResponse> {
+    return this.request('GET', `/office/snapshot`, { ...options });
+  }
+
+  /** List projects */
+  getProjects(
+    query: GetProjectsQuery = {},
+    options: RequestOptions = {}
+  ): Promise<GetProjectsResponse> {
+    return this.request('GET', `/projects`, { query, ...options });
+  }
+
+  /** Submit a new project */
+  postProjects(
+    body: PostProjectsBody,
+    options: RequestOptions = {}
+  ): Promise<PostProjectsResponse> {
+    return this.request('POST', `/projects`, { body, ...options });
+  }
+
+  /** A project */
+  getProjectsById(
+    id: string,
+    options: RequestOptions = {}
+  ): Promise<GetProjectsByIdResponse> {
+    return this.request('GET', `/projects/${encodeURIComponent(id)}`, {
+      ...options,
+    });
+  }
+
+  /** Change a project's name, description or folder */
+  patchProjectsById(
+    id: string,
+    body: PatchProjectsByIdBody | undefined = {},
+    options: RequestOptions = {}
+  ): Promise<PatchProjectsByIdResponse> {
+    return this.request('PATCH', `/projects/${encodeURIComponent(id)}`, {
+      body,
+      ...options,
+    });
+  }
+
+  /** Delete a project */
+  deleteProjectsById(
+    id: string,
+    options: RequestOptions = {}
+  ): Promise<DeleteProjectsByIdResponse> {
+    return this.request('DELETE', `/projects/${encodeURIComponent(id)}`, {
+      ...options,
+    });
+  }
+
+  /** Change what a project may spend */
+  putProjectsByIdBudget(
+    id: string,
+    body: PutProjectsByIdBudgetBody,
+    options: RequestOptions = {}
+  ): Promise<PutProjectsByIdBudgetResponse> {
+    return this.request('PUT', `/projects/${encodeURIComponent(id)}/budget`, {
+      body,
+      ...options,
+    });
+  }
+
+  /** Pause a project */
+  postProjectsByIdPause(
+    id: string,
+    options: RequestOptions = {}
+  ): Promise<PostProjectsByIdPauseResponse> {
+    return this.request('POST', `/projects/${encodeURIComponent(id)}/pause`, {
+      ...options,
+    });
+  }
+
+  /** Archive a project that has ended; it becomes read-only */
+  postProjectsByIdArchive(
+    id: string,
+    options: RequestOptions = {}
+  ): Promise<PostProjectsByIdArchiveResponse> {
+    return this.request('POST', `/projects/${encodeURIComponent(id)}/archive`, {
+      ...options,
+    });
+  }
+
+  /** Resume a project */
+  postProjectsByIdResume(
+    id: string,
+    options: RequestOptions = {}
+  ): Promise<PostProjectsByIdResumeResponse> {
+    return this.request('POST', `/projects/${encodeURIComponent(id)}/resume`, {
+      ...options,
+    });
+  }
+
+  /** Analyse a project again */
+  postProjectsByIdReEvaluate(
+    id: string,
+    options: RequestOptions = {}
+  ): Promise<PostProjectsByIdReEvaluateResponse> {
+    return this.request(
+      'POST',
+      `/projects/${encodeURIComponent(id)}/re-evaluate`,
+      { ...options }
+    );
+  }
+
+  /** Approve the execution plan */
+  postProjectsByIdApprovePlan(
+    id: string,
+    options: RequestOptions = {}
+  ): Promise<PostProjectsByIdApprovePlanResponse> {
+    return this.request(
+      'POST',
+      `/projects/${encodeURIComponent(id)}/approve-plan`,
+      { ...options }
+    );
+  }
+
+  /** A project's team */
+  getProjectsByIdTeam(
+    id: string,
+    options: RequestOptions = {}
+  ): Promise<GetProjectsByIdTeamResponse> {
+    return this.request('GET', `/projects/${encodeURIComponent(id)}/team`, {
+      ...options,
+    });
+  }
+
+  /** Change a team's status */
+  patchProjectsByIdTeam(
+    id: string,
+    body: PatchProjectsByIdTeamBody,
+    options: RequestOptions = {}
+  ): Promise<PatchProjectsByIdTeamResponse> {
+    return this.request('PATCH', `/projects/${encodeURIComponent(id)}/team`, {
+      body,
+      ...options,
+    });
+  }
+
+  /** The team proposal, one slot per hire */
+  getProjectsByIdTeamProposal(
+    id: string,
+    options: RequestOptions = {}
+  ): Promise<GetProjectsByIdTeamProposalResponse> {
+    return this.request(
+      'GET',
+      `/projects/${encodeURIComponent(id)}/team-proposal`,
+      { ...options }
+    );
+  }
+
+  /** Adjust the proposal; all operations apply, or none */
+  patchProjectsByIdTeamProposal(
+    id: string,
+    body: PatchProjectsByIdTeamProposalBody,
+    options: RequestOptions = {}
+  ): Promise<PatchProjectsByIdTeamProposalResponse> {
+    return this.request(
+      'PATCH',
+      `/projects/${encodeURIComponent(id)}/team-proposal`,
+      { body, ...options }
+    );
+  }
+
+  /** Hire the proposed team */
+  postProjectsByIdTeamProposalApprove(
+    id: string,
+    body: PostProjectsByIdTeamProposalApproveBody | undefined = {},
+    options: RequestOptions = {}
+  ): Promise<PostProjectsByIdTeamProposalApproveResponse> {
+    return this.request(
+      'POST',
+      `/projects/${encodeURIComponent(id)}/team-proposal/approve`,
+      { body, ...options }
+    );
+  }
+
+  /** Turn the proposal down, or send it back with a reason */
+  postProjectsByIdTeamProposalReject(
+    id: string,
+    body: PostProjectsByIdTeamProposalRejectBody | undefined = {},
+    options: RequestOptions = {}
+  ): Promise<PostProjectsByIdTeamProposalRejectResponse> {
+    return this.request(
+      'POST',
+      `/projects/${encodeURIComponent(id)}/team-proposal/reject`,
+      { body, ...options }
+    );
+  }
+
+  /** The project's task board */
+  getProjectsByIdTasks(
+    id: string,
+    query: GetProjectsByIdTasksQuery = {},
+    options: RequestOptions = {}
+  ): Promise<GetProjectsByIdTasksResponse> {
+    return this.request('GET', `/projects/${encodeURIComponent(id)}/tasks`, {
+      query,
+      ...options,
+    });
+  }
+
+  /** Templated messages, with their fields */
+  getProjectsByIdMessages(
+    id: string,
+    query: GetProjectsByIdMessagesQuery = {},
+    options: RequestOptions = {}
+  ): Promise<GetProjectsByIdMessagesResponse> {
+    return this.request('GET', `/projects/${encodeURIComponent(id)}/messages`, {
+      query,
+      ...options,
+    });
+  }
+
+  /** Approve staff proposed for a running team */
+  postStaffRequestsByIdApprove(
+    id: string,
+    options: RequestOptions = {}
+  ): Promise<PostStaffRequestsByIdApproveResponse> {
+    return this.request(
+      'POST',
+      `/staff-requests/${encodeURIComponent(id)}/approve`,
+      { ...options }
+    );
+  }
+
+  /** Reject staff proposed for a running team */
+  postStaffRequestsByIdReject(
+    id: string,
+    options: RequestOptions = {}
+  ): Promise<PostStaffRequestsByIdRejectResponse> {
+    return this.request(
+      'POST',
+      `/staff-requests/${encodeURIComponent(id)}/reject`,
+      { ...options }
+    );
+  }
+
+  /** Active workers and what they are doing */
+  getWorkers(
+    query: GetWorkersQuery = {},
+    options: RequestOptions = {}
+  ): Promise<GetWorkersResponse> {
+    return this.request('GET', `/workers`, { query, ...options });
+  }
+
+  /** A worker, by id or name */
+  getWorkersById(
+    id: string,
+    options: RequestOptions = {}
+  ): Promise<GetWorkersByIdResponse> {
+    return this.request('GET', `/workers/${encodeURIComponent(id)}`, {
+      ...options,
+    });
+  }
+
+  /** A worker's message queue */
+  getWorkersByIdQueue(
+    id: string,
+    query: GetWorkersByIdQueueQuery = {},
+    options: RequestOptions = {}
+  ): Promise<GetWorkersByIdQueueResponse> {
+    return this.request('GET', `/workers/${encodeURIComponent(id)}/queue`, {
+      query,
+      ...options,
+    });
+  }
+
+  /** Move a worker to the latest version of its template */
+  postWorkersByIdReload(
+    id: string,
+    options: RequestOptions = {}
+  ): Promise<PostWorkersByIdReloadResponse> {
+    return this.request('POST', `/workers/${encodeURIComponent(id)}/reload`, {
+      ...options,
+    });
+  }
+
+  /** Pause a worker, by id or name */
+  postWorkersByIdPause(
+    id: string,
+    options: RequestOptions = {}
+  ): Promise<PostWorkersByIdPauseResponse> {
+    return this.request('POST', `/workers/${encodeURIComponent(id)}/pause`, {
+      ...options,
+    });
+  }
+
+  /** Resume a worker, by id or name */
+  postWorkersByIdResume(
+    id: string,
+    options: RequestOptions = {}
+  ): Promise<PostWorkersByIdResumeResponse> {
+    return this.request('POST', `/workers/${encodeURIComponent(id)}/resume`, {
+      ...options,
+    });
+  }
+
+  /** Terminate a worker, by id or name */
+  postWorkersByIdTerminate(
+    id: string,
+    options: RequestOptions = {}
+  ): Promise<PostWorkersByIdTerminateResponse> {
+    return this.request(
+      'POST',
+      `/workers/${encodeURIComponent(id)}/terminate`,
+      { ...options }
+    );
+  }
+
+  /** Messages, oldest first */
+  getMessages(
+    query: GetMessagesQuery = {},
+    options: RequestOptions = {}
+  ): Promise<GetMessagesResponse> {
+    return this.request('GET', `/messages`, { query, ...options });
+  }
+
+  /** Send a message as the user */
+  postMessages(
+    body: PostMessagesBody,
+    options: RequestOptions = {}
+  ): Promise<PostMessagesResponse> {
+    return this.request('POST', `/messages`, { body, ...options });
+  }
+
+  /** A project's conversations */
+  getMessagesBoard(
+    query: GetMessagesBoardQuery,
+    options: RequestOptions = {}
+  ): Promise<GetMessagesBoardResponse> {
+    return this.request('GET', `/messages/board`, { query, ...options });
+  }
+
+  /** A message */
+  getMessagesById(
+    id: string,
+    options: RequestOptions = {}
+  ): Promise<GetMessagesByIdResponse> {
+    return this.request('GET', `/messages/${encodeURIComponent(id)}`, {
+      ...options,
+    });
+  }
+
+  /** Everything that waits for you */
+  getInbox(
+    query: GetInboxQuery = {},
+    options: RequestOptions = {}
+  ): Promise<GetInboxResponse> {
+    return this.request('GET', `/inbox`, { query, ...options });
+  }
+
+  /** An inbox item */
+  getInboxById(
+    id: string,
+    options: RequestOptions = {}
+  ): Promise<GetInboxByIdResponse> {
+    return this.request('GET', `/inbox/${encodeURIComponent(id)}`, {
+      ...options,
+    });
+  }
+
+  /** Answer an inbox item */
+  postInboxByIdRespond(
+    id: string,
+    body: PostInboxByIdRespondBody,
+    options: RequestOptions = {}
+  ): Promise<PostInboxByIdRespondResponse> {
+    return this.request('POST', `/inbox/${encodeURIComponent(id)}/respond`, {
+      body,
+      ...options,
+    });
+  }
+
+  /** Dismiss an inbox item */
+  postInboxByIdDismiss(
+    id: string,
+    options: RequestOptions = {}
+  ): Promise<PostInboxByIdDismissResponse> {
+    return this.request('POST', `/inbox/${encodeURIComponent(id)}/dismiss`, {
+      ...options,
+    });
+  }
+
+  /** Position templates, and the files that are invalid */
+  getPositions(
+    query: GetPositionsQuery = {},
+    options: RequestOptions = {}
+  ): Promise<GetPositionsResponse> {
+    return this.request('GET', `/positions`, { query, ...options });
+  }
+
+  /** Validate a custom template and save it for the user */
+  postPositions(
+    body: PostPositionsBody,
+    options: RequestOptions = {}
+  ): Promise<PostPositionsResponse> {
+    return this.request('POST', `/positions`, { body, ...options });
+  }
+
+  /** Replace your own copy of a template */
+  putPositionsById(
+    id: string,
+    body: PutPositionsByIdBody,
+    options: RequestOptions = {}
+  ): Promise<PutPositionsByIdResponse> {
+    return this.request('PUT', `/positions/${encodeURIComponent(id)}`, {
+      body,
+      ...options,
+    });
+  }
+
+  /** A position template, with its source */
+  getPositionsById(
+    id: string,
+    query: GetPositionsByIdQuery = {},
+    options: RequestOptions = {}
+  ): Promise<GetPositionsByIdResponse> {
+    return this.request('GET', `/positions/${encodeURIComponent(id)}`, {
+      query,
+      ...options,
+    });
+  }
+
+  /** Configured backends */
+  getBackends(
+    query: GetBackendsQuery = {},
+    options: RequestOptions = {}
+  ): Promise<GetBackendsResponse> {
+    return this.request('GET', `/backends`, { query, ...options });
+  }
+
+  /** Add a backend */
+  postBackends(
+    body: PostBackendsBody,
+    options: RequestOptions = {}
+  ): Promise<PostBackendsResponse> {
+    return this.request('POST', `/backends`, { body, ...options });
+  }
+
+  /** A backend */
+  getBackendsById(
+    id: string,
+    options: RequestOptions = {}
+  ): Promise<GetBackendsByIdResponse> {
+    return this.request('GET', `/backends/${encodeURIComponent(id)}`, {
+      ...options,
+    });
+  }
+
+  /** Change a backend */
+  patchBackendsById(
+    id: string,
+    body: PatchBackendsByIdBody | undefined = {},
+    options: RequestOptions = {}
+  ): Promise<PatchBackendsByIdResponse> {
+    return this.request('PATCH', `/backends/${encodeURIComponent(id)}`, {
+      body,
+      ...options,
+    });
+  }
+
+  /** The models a backend offers */
+  getBackendsByIdModels(
+    id: string,
+    query: GetBackendsByIdModelsQuery = {},
+    options: RequestOptions = {}
+  ): Promise<GetBackendsByIdModelsResponse> {
+    return this.request('GET', `/backends/${encodeURIComponent(id)}/models`, {
+      query,
+      ...options,
+    });
+  }
+
+  /** Check that a backend answers */
+  postBackendsByIdTest(
+    id: string,
+    options: RequestOptions = {}
+  ): Promise<PostBackendsByIdTestResponse> {
+    return this.request('POST', `/backends/${encodeURIComponent(id)}/test`, {
+      ...options,
+    });
+  }
+
+  /** Resume the agents paused because a backend could not be used */
+  postBackendsByIdResume(
+    id: string,
+    options: RequestOptions = {}
+  ): Promise<PostBackendsByIdResumeResponse> {
+    return this.request('POST', `/backends/${encodeURIComponent(id)}/resume`, {
+      ...options,
+    });
+  }
+}
