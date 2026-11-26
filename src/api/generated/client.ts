@@ -79,6 +79,7 @@ export type ApiEvent = {
     | 'project.deleted'
     | 'project.analyzed'
     | 'project.plan_approved'
+    | 'project.plan_rejected'
     | 'project.completed'
     | 'project.archived'
     | 'project.status_reported'
@@ -155,6 +156,7 @@ export type LogEntry = {
     | 'project.deleted'
     | 'project.analyzed'
     | 'project.plan_approved'
+    | 'project.plan_rejected'
     | 'project.completed'
     | 'project.archived'
     | 'project.status_reported'
@@ -251,6 +253,24 @@ export type OfficeStatus = {
     }>;
     queuedProjects: Array<string>;
   };
+};
+
+export type Plan = {
+  projectId: string;
+  status:
+    | 'draft'
+    | 'analyzing'
+    | 'proposed'
+    | 'staffing'
+    | 'planning'
+    | 'awaiting_plan_approval'
+    | 'executing'
+    | 'completed'
+    | 'archived'
+    | 'paused'
+    | 'failed'
+    | 'cancelled';
+  plan: string;
 };
 
 export type Position = {
@@ -376,6 +396,21 @@ export type SnapshotWorker = {
   status?: string | undefined;
   waitReason: string | null;
   queueDepth: number;
+};
+
+export type StaffRequest = {
+  id: string;
+  projectId: string;
+  positionId: string;
+  count: number;
+  reason: string;
+  requestedBy: string;
+  replaces?: string | undefined;
+  lead: boolean;
+  workstream?: string | undefined;
+  status: 'proposed' | 'approved' | 'rejected';
+  createdAt: string;
+  updatedAt: string;
 };
 
 export type Success = {
@@ -615,6 +650,7 @@ export type GetEventsQuery = {
   worker?: string | undefined;
   types?: string | undefined;
   since?: number | undefined;
+  last?: number | undefined;
 };
 
 export type GetEventsResponse = {
@@ -689,6 +725,16 @@ export type PostProjectsByIdResumeResponse = Success;
 export type PostProjectsByIdReEvaluateResponse = Success;
 
 export type PostProjectsByIdApprovePlanResponse = Success;
+
+export type GetProjectsByIdPlanResponse = Plan;
+
+export type PostProjectsByIdRejectPlanBody = {
+  reason: string;
+};
+
+export type PostProjectsByIdRejectPlanResponse = Success;
+
+export type PostProjectsByIdTasksByTaskIdCancelResponse = Task;
 
 export type GetProjectsByIdTeamResponse = Team;
 
@@ -786,6 +832,8 @@ export type GetProjectsByIdMessagesResponse = {
   items: Array<Report>;
   nextCursor?: string | undefined;
 };
+
+export type GetStaffRequestsByIdResponse = StaffRequest;
 
 export type PostStaffRequestsByIdApproveResponse = Success;
 
@@ -1259,6 +1307,42 @@ export class ApiClient extends Transport {
     );
   }
 
+  /** The execution plan in project.md */
+  getProjectsByIdPlan(
+    id: string,
+    options: RequestOptions = {}
+  ): Promise<GetProjectsByIdPlanResponse> {
+    return this.request('GET', `/projects/${encodeURIComponent(id)}/plan`, {
+      ...options,
+    });
+  }
+
+  /** Send the plan back to be revised */
+  postProjectsByIdRejectPlan(
+    id: string,
+    body: PostProjectsByIdRejectPlanBody,
+    options: RequestOptions = {}
+  ): Promise<PostProjectsByIdRejectPlanResponse> {
+    return this.request(
+      'POST',
+      `/projects/${encodeURIComponent(id)}/reject-plan`,
+      { body, ...options }
+    );
+  }
+
+  /** Call off a task */
+  postProjectsByIdTasksByTaskIdCancel(
+    id: string,
+    taskId: string,
+    options: RequestOptions = {}
+  ): Promise<PostProjectsByIdTasksByTaskIdCancelResponse> {
+    return this.request(
+      'POST',
+      `/projects/${encodeURIComponent(id)}/tasks/${encodeURIComponent(taskId)}/cancel`,
+      { ...options }
+    );
+  }
+
   /** A project's team */
   getProjectsByIdTeam(
     id: string,
@@ -1352,6 +1436,16 @@ export class ApiClient extends Transport {
   ): Promise<GetProjectsByIdMessagesResponse> {
     return this.request('GET', `/projects/${encodeURIComponent(id)}/messages`, {
       query,
+      ...options,
+    });
+  }
+
+  /** Staff proposed for a running team */
+  getStaffRequestsById(
+    id: string,
+    options: RequestOptions = {}
+  ): Promise<GetStaffRequestsByIdResponse> {
+    return this.request('GET', `/staff-requests/${encodeURIComponent(id)}`, {
       ...options,
     });
   }

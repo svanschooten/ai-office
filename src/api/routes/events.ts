@@ -48,7 +48,11 @@ const StreamQuery = z.strictObject({
   since: Sequence.optional(),
 });
 
-const EventQuery = PageQuery.extend(StreamQuery.shape);
+const EventQuery = PageQuery.extend({
+  ...StreamQuery.shape,
+  /** Instead of a page: the newest this many, oldest first. */
+  last: z.coerce.number().int().min(1).max(200).optional(),
+});
 
 type Filter = z.output<typeof StreamQuery>;
 
@@ -174,8 +178,10 @@ export function eventRoutes(deps: ApiDeps): Route[] {
                 ...filter,
                 types,
                 after: Math.max(seqCursor(query.cursor), query.since ?? 0),
-                limit: query.limit + 1,
+                limit: query.last ?? query.limit + 1,
+                latest: query.last !== undefined,
               });
+        if (query.last !== undefined) return { items: rows.map(eventView) };
         return toPage(rows, query.limit, e => String(e.seq), eventView);
       },
     }),

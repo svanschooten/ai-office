@@ -33,6 +33,7 @@ export interface ProjectService {
   resumeProject(id: ProjectId): Promise<void>;
   reEvaluateProject(id: ProjectId, description?: string): Promise<void>;
   approveProjectPlan(id: ProjectId): Promise<void>;
+  rejectProjectPlan(id: ProjectId, reason: string): Promise<void>;
   getProjectTeam(id: ProjectId): unknown;
   updateProjectTeam(
     id: ProjectId,

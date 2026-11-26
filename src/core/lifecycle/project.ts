@@ -22,6 +22,7 @@ export type ProjectEvent =
   | 'team_ready'
   | 'plan_submitted'
   | 'approve_plan'
+  | 'reject_plan'
   | 'complete'
   | 'archive'
   | 'pause'
@@ -72,6 +73,7 @@ export const PROJECT_MACHINE: Machine<ProjectState, ProjectEvent> =
     }),
     awaiting_plan_approval: fromActive({
       approve_plan: 'executing',
+      reject_plan: 'planning',
     }),
     executing: fromActive({ complete: 'completed' }),
     completed: { archive: 'archived' },

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { NotFoundError, ValidationError } from '../../core/errors';
+import { ParsedDocument, ProjectDocument } from '../../core/project-document';
 import { ProposalPatchSchema } from '../../core/team-proposal';
 import type { Project, ProjectId } from '../../core/types';
 import { ApiError } from '../errors';
@@ -7,8 +8,10 @@ import { validateRootDirectory } from '../guards';
 import { PageQuery, byAge, pageOf, paginate } from '../pagination';
 import { Route, route, Versioned } from '../route';
 import {
+  PlanResource,
   ProjectResource,
   ReportResource,
+  StaffRequestResource,
   Success,
   TaskResource,
   TeamProposalResource,
@@ -70,6 +73,9 @@ export function projectRoutes(deps: ApiDeps): Route[] {
       );
     }
   };
+
+  const staffRequest = (id: string) =>
+    deps.office.getDatabase().staffRequests.get(id);
 
   /** A `POST` that does one thing to an existing project. */
   const command = (
@@ -243,6 +249,57 @@ export function projectRoutes(deps: ApiDeps): Route[] {
 
     route({
       method: 'get',
+      path: '/projects/:id/plan',
+      summary: 'The execution plan in project.md',
+      tag,
+      access: 'read',
+      forProjects: ({ params }) => params.id,
+      params: IdParams,
+      response: PlanResource,
+      handler: async ({ params }) => {
+        const found = requireProject(deps, params.id);
+        const text = await new ProjectDocument(found.rootDirectory).read();
+        return {
+          projectId: found.id,
+          status: found.status,
+          plan: new ParsedDocument(text ?? '').get('Plan') ?? '',
+        };
+      },
+    }),
+    route({
+      method: 'post',
+      path: '/projects/:id/reject-plan',
+      summary: 'Send the plan back to be revised',
+      tag,
+      access: 'approve',
+      forProjects: ({ params }) => params.id,
+      params: IdParams,
+      body: z.strictObject({ reason: z.string().trim().min(1) }),
+      response: Success,
+      version: project,
+      handler: async ({ params, body }) => {
+        requireProject(deps, params.id);
+        await ceo.rejectProjectPlan(params.id, body.reason);
+        return done;
+      },
+    }),
+    route({
+      method: 'post',
+      path: '/projects/:id/tasks/:taskId/cancel',
+      summary: 'Call off a task',
+      tag,
+      access: 'approve',
+      forProjects: ({ params }) => params.id,
+      params: IdParams.extend({ taskId: z.string().min(1) }),
+      response: TaskResource,
+      handler: ({ params }) => {
+        requireProject(deps, params.id);
+        return available(deps.tasks).cancel(params.id, params.taskId);
+      },
+    }),
+
+    route({
+      method: 'get',
       path: '/projects/:id/team',
       summary: "A project's team",
       tag,
@@ -402,6 +459,24 @@ export function projectRoutes(deps: ApiDeps): Route[] {
       },
     }),
 
+    route({
+      method: 'get',
+      path: '/staff-requests/:id',
+      summary: 'Staff proposed for a running team',
+      tag,
+      access: 'read',
+      forProjects: async ({ params }) =>
+        (await staffRequest(params.id))?.projectId,
+      params: IdParams,
+      response: StaffRequestResource,
+      handler: async ({ params }) => {
+        const found = await staffRequest(params.id);
+        if (found === undefined) {
+          throw new NotFoundError('Staff request', params.id);
+        }
+        return found;
+      },
+    }),
     ...(['approve', 'reject'] as const).map(decision =>
       route({
         method: 'post',
@@ -410,8 +485,7 @@ export function projectRoutes(deps: ApiDeps): Route[] {
         tag,
         access: 'approve',
         forProjects: async ({ params }) =>
-          (await deps.office.getDatabase().staffRequests.get(params.id))
-            ?.projectId,
+          (await staffRequest(params.id))?.projectId,
         params: IdParams,
         response: Success,
         handler: async ({ params }) => {

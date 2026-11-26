@@ -6,6 +6,7 @@
  */
 
 import { AIOfficeError, NotFoundError } from '../core/errors';
+import { InvalidTransition } from '../core/lifecycle';
 import { newId } from '../core/ids';
 import { Logger } from '../core/logger';
 import { isProjectManager } from '../core/roles';
@@ -147,6 +148,25 @@ export class TaskBoardService implements TaskBoard {
         task.status = changes.status === 'ready' ? 'todo' : changes.status;
       }
       await this.touch(actor.workerId, task, from);
+      return task;
+    });
+  }
+
+  /** The user calls off a task; its project manager hears of it. */
+  cancel(projectId: ProjectId, taskId: string): Promise<Task> {
+    return this.change(projectId, async tasks => {
+      const task = find(tasks, taskId);
+      if (CLOSED_TASK_STATUSES.includes(task.status)) {
+        throw new InvalidTransition('task', task.status, 'cancel');
+      }
+      await this.withdraw(task);
+      const from = task.status;
+      task.status = 'cancelled';
+      await this.touch('user', task, from);
+      await this.tellManager(projectId, 'user', {
+        subject: `Task ${task.id} cancelled: ${task.title}`,
+        markdown: `The user cancelled task ${task.id}. Adjust the work that depends on it if needed.`,
+      });
       return task;
     });
   }
@@ -497,7 +517,8 @@ export class TaskBoardService implements TaskBoard {
     task: Task,
     from: TaskStatus | undefined
   ): void {
-    const workerActor = actor === 'system' ? actor : `worker:${actor}`;
+    const workerActor =
+      actor === 'system' || actor === 'user' ? actor : `worker:${actor}`;
     emitSafely(this.deps.events, {
       type: from === undefined ? 'task.created' : 'task.updated',
       actor: workerActor,

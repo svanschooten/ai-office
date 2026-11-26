@@ -117,6 +117,34 @@ export const TaskResource = z
   })
   .meta({ id: 'Task' });
 
+export const PlanResource = z
+  .object({
+    projectId: z.string(),
+    status: z.enum(PROJECT_STATES),
+    /** The Plan section of project.md, as markdown; empty without one. */
+    plan: z.string(),
+  })
+  .meta({ id: 'Plan' });
+
+export const StaffRequestResource = z
+  .object({
+    id: z.string(),
+    projectId: z.string(),
+    positionId: z.string(),
+    count: z.number(),
+    reason: z.string(),
+    /** A worker id, or `ceo`. */
+    requestedBy: z.string(),
+    /** The worker the new one replaces. */
+    replaces: z.string().optional(),
+    lead: z.boolean(),
+    workstream: z.string().optional(),
+    status: z.enum(['proposed', 'approved', 'rejected']),
+    createdAt: z.string(),
+    updatedAt: z.string(),
+  })
+  .meta({ id: 'StaffRequest' });
+
 export const WorkerResource = z
   .object({
     id: z.string(),

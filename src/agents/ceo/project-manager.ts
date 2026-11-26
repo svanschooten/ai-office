@@ -439,7 +439,8 @@ ${
     return rendered.render();
   }
 
-  public async approveProjectPlan(projectId: ProjectId): Promise<void> {
+  /** The project, whose plan the user has yet to answer. */
+  private awaitingPlan(projectId: ProjectId): Project {
     const project = this.office.getProject(projectId);
     if (!project) {
       throw new NotFoundError('Project', projectId);
@@ -450,6 +451,52 @@ ${
         `Project is not awaiting plan approval: ${project.status}`
       );
     }
+    return project;
+  }
+
+  /** Send the plan back to the lead manager with what to change. */
+  public async rejectProjectPlan(
+    projectId: ProjectId,
+    reason: string
+  ): Promise<void> {
+    const project = this.awaitingPlan(projectId);
+    await this.events.emit({
+      type: 'project.plan_rejected',
+      actor: 'user',
+      projectId,
+      data: { reason },
+    });
+    await this.office.lifecycle.project(project, 'reject_plan', 'user');
+    await new ProjectDocument(project.rootDirectory).update(doc =>
+      doc.setStatus(project.status)
+    );
+    const lead = this.leadOf(projectId);
+    if (lead === undefined) {
+      Logger.warn(`Project ${projectId} has no project manager to replan`);
+      return;
+    }
+    await this.messageBus.publish({
+      id: newId(),
+      from: 'user',
+      to: `worker:${lead.id}` as Address,
+      intent: 'delegate',
+      subject: 'Revise the plan',
+      markdown: `The user did not approve the plan in project.md:\n\n${reason}\n\nRevise the Plan section, then submit it again with submit_plan.`,
+      projectId,
+      priority: MessagePriority.HIGH,
+      createdAt: new Date().toISOString(),
+    });
+  }
+
+  private leadOf(projectId: ProjectId) {
+    const managers = Array.from(this.office.getActiveWorkers().values())
+      .map(w => w.getConfig())
+      .filter(c => c.current_project === projectId && isProjectManager(c));
+    return managers.find(c => c.lead === true) ?? managers[0];
+  }
+
+  public async approveProjectPlan(projectId: ProjectId): Promise<void> {
+    const project = this.awaitingPlan(projectId);
 
     Logger.info('Approving project plan', { projectId });
 
@@ -476,8 +523,7 @@ ${
       w => w.getConfig().current_project === projectId
     );
     const workers = team.map(w => w.getConfig());
-    const managers = workers.filter(isProjectManager);
-    const lead = managers.find(c => c.lead === true) ?? managers[0];
+    const lead = this.leadOf(projectId);
     if (lead === undefined) {
       Logger.warn(`Project ${projectId} has no project manager to start`);
       return;

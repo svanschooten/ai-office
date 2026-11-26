@@ -154,6 +154,8 @@ export class Transport {
       const response = await undiciFetch(urlOf(target, path, query), {
         method,
         headers: {
+          // Without it `/events` would answer with its endless stream
+          accept: 'application/json',
           ...(body === undefined ? {} : { 'content-type': 'application/json' }),
           ...(target.token === undefined
             ? {}
