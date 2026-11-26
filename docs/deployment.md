@@ -1,5 +1,7 @@
 # Running the office on another machine
 
+See also [running the daemon](operations.md): starting it, its logs, running it as a service or in a container.
+
 The daemon runs workers and holds your project files and API keys. By default only the machine it runs on can reach it. This guide opens it to your other machines.
 
 Two things are required before it listens on anything but loopback, and it refuses to start without them:

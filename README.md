@@ -75,11 +75,12 @@ Shell completion: `source <(ai-office completion bash)` (or `zsh`; for fish, `ai
 Commands read `ai-office <noun> <verb>`; `--help` on any of them shows examples. `start`, `stop`, `status`, `inbox`, `approve` and `reject` work without `office` in front. Nothing is guessed: a command does what it names or fails. Deleting a project, terminating a worker, revoking a token, cancelling a task and every approval or rejection ask first; without a terminal, pass `--yes`.
 
 ### Office
-- `ai-office office start` / `stop`: Starts or stops the daemon.
+- `ai-office office start [--foreground] [--timeout <s>]` / `stop`: Starts the daemon and waits until it answers, or stops it.
 - `ai-office office status`: Whether it answers, and what it runs.
-- `ai-office office doctor`: Checks the configuration, backends and execution sandbox.
+- `ai-office office doctor`: Checks the configuration, backends and their models, execution sandbox, network safety, file permissions, disk space and database. Works without a running daemon.
+- `ai-office office service install [--user]`: Writes a systemd unit. See [running the daemon](docs/operations.md), which also covers macOS and containers.
 - `ai-office office watch [--types <list>] [--since <seq>]`: What happens, live (`--project` for one project). It picks up where it left off after a reconnect.
-- `ai-office office logs [-n <lines>] [-f]`: The daemon's log (`admin`). With this machine's daemon down, the file is read directly.
+- `ai-office office logs [-n <lines>] [-f]`: The daemon's log (`admin`). With this machine's daemon down, the files are read directly.
 
 Live commands run until Ctrl+C. With `--json` they print one JSON value per line, so `ai-office office watch --json | jq` works; messages about the connection go to stderr.
 
@@ -172,7 +173,7 @@ The daemon serves a REST API under `/api/v1`; the CLI uses nothing else. [`opena
 
 | Resource | Routes |
 |---|---|
-| Office | `/health`, `/office/status`, `/office/execution`, `/office/ceo/queue`, `/office/logs`, `/office/stop` |
+| Office | `/health`, `/office/status`, `/office/execution`, `/office/ceo/queue`, `/office/logs`, `/office/doctor`, `/office/stop` |
 | Projects | `/projects`, `…/:id`, `…/:id/{pause,resume,archive,re-evaluate,plan,approve-plan,reject-plan,budget,team,tasks,messages}`, `…/:id/tasks/:taskId/cancel`, `…/:id/team-proposal`, `/staff-requests/:id`, `…/:id/{approve,reject}` |
 | Workers | `/workers`, `…/:id`, `…/:id/{queue,reload,pause,resume,terminate}` |
 | Messages | `/messages` (list with filters; `POST` sends as you), `/messages/board`, `/messages/:id` |

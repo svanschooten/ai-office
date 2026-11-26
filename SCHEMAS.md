@@ -623,11 +623,11 @@ features:
   require_plan_approval: true
   require_team_approval: true
 
-# Logging
+# Logging: one file per day in log_directory (see docs/operations.md)
 logging:
   level: info
-  format: json
-  retention_days: 30
+  format: json          # terminal output of a foreground daemon; files are always JSON
+  retention_days: 30    # 0 keeps every file
 
 # Execution sandbox for execute_code and execute_command
 execution:

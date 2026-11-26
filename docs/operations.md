@@ -1,0 +1,151 @@
+# Running the daemon
+
+## Start and stop
+
+```bash
+ai-office start
+```
+
+`start` runs the daemon in the background with the same Node.js as the command, waits until it answers `/health` (`--timeout`, default 60 s) and prints its address and the context your CLI uses. If it doesn't start, for example because of an invalid configuration, `start` prints why and exits with a non-zero code.
+
+`ai-office start --foreground` runs it in the terminal instead, until it is stopped: use it in containers and under a service manager. `ai-office stop` winds down the running turns first.
+
+## Logs
+
+The daemon writes one file per day, `office-<date>.log`, in `log_directory` (default `~/.ai-office/log`), and removes files older than `logging.retention_days` (default 30; `0` keeps them all). Each line is a JSON object with `timestamp`, `level`, `message` and the entry's fields; lines written during a worker's turn also carry `actor`, `workerId`, `projectId` and `turnId`. Secret-named fields are redacted. `logging.level` sets what is written; `logging.format` only affects the terminal output of a foreground daemon.
+
+```bash
+ai-office office logs -f
+```
+
+```bash
+ai-office office logs -n 1000 --json | jq 'select(.turnId == "…")'
+```
+
+What a background daemon prints before it can log, such as a crash while starting, is in `startup.log` in `~/.ai-office/log`.
+
+## Doctor
+
+`ai-office office doctor` checks:
+
+| Check | Fails or warns when |
+|---|---|
+| configuration | A file is invalid, also one changed since the daemon started |
+| backend | A backend doesn't answer (fail) or doesn't offer a configured model |
+| api key | A literal key is in `backends.yaml` |
+| execution runner | No sandbox is available, so execution tools are off |
+| network, certificate | Others could reach the daemon unsafely, or a certificate expires |
+| permissions | A file with secrets can be read by others |
+| disk space | Less than 1 GB (warn) or 200 MB (fail) is free |
+| database | Migrations are pending, or the schema is newer than this build |
+
+It exits with 1 if anything fails. With this machine's daemon not running, it checks the installation all the same.
+
+## As a service
+
+### Linux (systemd)
+
+A service of your own, without root:
+
+```bash
+ai-office office service install --user
+```
+
+```bash
+systemctl --user daemon-reload
+```
+
+```bash
+systemctl --user enable --now ai-office.service
+```
+
+`loginctl enable-linger` keeps it running while you are logged out.
+
+A system service runs as an ordinary account, never as root:
+
+```bash
+sudo "$(command -v node)" "$(command -v ai-office)" office service install --run-as office
+```
+
+`--print` shows the unit without writing it. The unit records the Node.js, program and home folder of the command that wrote it: run `install` again after moving any of them. API keys named by `api_key_env` go in `~/.ai-office/environment` as `NAME=value` lines (`chmod 600`). The output of a service also goes to the journal (`journalctl --user -u ai-office`).
+
+### macOS (launchd)
+
+Save as `~/Library/LaunchAgents/com.ai-office.daemon.plist`, with your paths (`which node`, `npm root -g`):
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.ai-office.daemon</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/usr/local/bin/node</string>
+    <string>/usr/local/lib/node_modules/ai-office/dist/server.js</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key><string>/usr/local/bin:/usr/bin:/bin</string>
+  </dict>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key>
+  <dict><key>SuccessfulExit</key><false/></dict>
+  <key>StandardErrorPath</key><string>/tmp/ai-office.err</string>
+</dict>
+</plist>
+```
+
+```bash
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.ai-office.daemon.plist
+```
+
+## In a container
+
+```bash
+docker build -t ai-office .
+```
+
+The image runs the daemon as the user `node`, with its home folder in the volume `/data`. The CLI is inside: `docker exec <name> ai-office …`.
+
+### Projects and the execution sandbox
+
+Workers' commands run in sandbox containers that **the host's Docker** starts. The daemon only asks for them, through the host's socket, and the host resolves the folders to mount. So a project folder must have **the same path** inside the daemon's container as on the host, and be writable by the user the daemon runs as:
+
+```bash
+docker run -d --name office \
+  --user "$(id -u):$(id -g)" \
+  --group-add "$(stat -c %g /var/run/docker.sock)" \
+  -v /var/run/docker.sock:/var/run/docker.sock \
+  -v "$HOME/office-data:/data" \
+  -v "$HOME/projects:$HOME/projects" \
+  --add-host host.docker.internal:host-gateway \
+  -p 127.0.0.1:5300:5300 \
+  ai-office
+```
+
+Create `~/office-data` first, so that it is yours. In `/data/config/config.yaml` set `workspace_roots` to the project folder. A backend on the host, such as Ollama, is at `http://host.docker.internal:<port>`.
+
+**Whoever can use the Docker socket controls the host.** Prefer a rootless Docker: mount its socket instead (`-v "$XDG_RUNTIME_DIR/docker.sock:/var/run/docker.sock"`), which limits that to your own account. With rootless Docker, run the container as `--user 0:0`: that is your account on the host. With Podman, mounting its API socket (`podman.socket`) at the same place should work through the same Docker client; this setup is untested. Without a socket the daemon works, with `execute_code` and `execute_command` unavailable; `doctor` says so.
+
+### Reaching it from outside the container
+
+The daemon listens on loopback, which in a container is the container's own. To publish it, follow [running the office on another machine](deployment.md): create a token first, then listen on all of the container's addresses with TLS, and restart.
+
+```bash
+docker exec office ai-office token create --name laptop --scopes read,interact,approve
+```
+
+```yaml
+# /data/config/config.yaml
+server:
+  host: 0.0.0.0
+  tls: self-signed
+  allowed_hosts: [localhost]
+```
+
+```bash
+docker restart office
+```
+
+`docker exec office ai-office tls fingerprint` prints the fingerprint to pin. `-p 127.0.0.1:5300:5300` keeps the published port on the host's loopback; remove the address only on a private network.
