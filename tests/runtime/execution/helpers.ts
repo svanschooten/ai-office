@@ -3,6 +3,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { ExecutionConfigSchema } from '../../../src/config/schemas';
+import { ContainerRunner } from '../../../src/runtime/execution/container-runner';
 import type { ExecutionConfig } from '../../../src/runtime/execution/types';
 
 /** Small image for container integration tests. */
@@ -36,6 +37,37 @@ export function dockerWithImage(): boolean {
     timeout: 300_000,
   });
   return pull.status === 0;
+}
+
+/**
+ * The first container on a fresh host, such as a CI runner, can take well
+ * over a minute to start; later ones take about a second.
+ */
+export const WARM_UP_TIMEOUT_MS = 5 * 60_000;
+
+/**
+ * Run a throwaway container, so that cold start doesn't count against the
+ * timeout of whichever test happens to run first.
+ */
+export async function warmUpDocker(): Promise<void> {
+  const workspace = tempDir('container-warmup');
+  try {
+    const runner = new ContainerRunner(
+      'docker',
+      execConfig({ image: TEST_IMAGE })
+    );
+    const result = await runner.run({
+      cmd: 'node',
+      args: ['-e', '0'],
+      workspace,
+      timeoutMs: WARM_UP_TIMEOUT_MS,
+    });
+    if (result.exitCode !== 0) {
+      throw new Error(`Docker warm-up failed: ${result.stderr}`);
+    }
+  } finally {
+    fs.rmSync(workspace, { recursive: true, force: true });
+  }
 }
 
 /** True when bubblewrap can create a sandbox on this host. */

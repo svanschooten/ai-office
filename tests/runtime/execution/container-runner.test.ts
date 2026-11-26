@@ -5,11 +5,13 @@ import * as path from 'node:path';
 import { ContainerRunner } from '../../../src/runtime/execution/container-runner';
 import {
   TEST_IMAGE,
+  WARM_UP_TIMEOUT_MS,
   dockerWithImage,
   engineCalls,
   execConfig,
   fakeEngine,
   tempDir,
+  warmUpDocker,
 } from './helpers';
 
 function valueAfter(args: string[], flag: string): string | undefined {
@@ -251,12 +253,13 @@ describe.skipIf(!dockerAvailable)('ContainerRunner with docker', () => {
     execConfig({ image: TEST_IMAGE })
   );
 
-  beforeAll(() => {
+  beforeAll(async () => {
+    await warmUpDocker();
     workspace = tempDir('container-ws');
     outside = tempDir('container-outside');
     marker = path.join(outside, 'host-secret.txt');
     fs.writeFileSync(marker, 'host secret');
-  });
+  }, WARM_UP_TIMEOUT_MS + 10_000);
 
   afterAll(() => {
     fs.rmSync(workspace, { recursive: true, force: true });
