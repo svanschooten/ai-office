@@ -831,6 +831,8 @@ export class CEOWorker
     if (description) {
       project.description = description;
     }
+    // A project taken up again is searchable again
+    this.office.startProjectEngine(projectId);
 
     if (project.status === 'analyzing') {
       project.updatedAt = new Date().toISOString();
@@ -1800,6 +1802,7 @@ export class CEOWorker
       throw new AIOfficeError(`Project not found: ${projectId}`);
     }
 
+    this.office.startProjectEngine(projectId);
     Logger.info(
       `Resuming project ${projectId} (current status: ${project.status})`,
       {

@@ -16,11 +16,11 @@
 
 ## Tasks
 
-- [ ] Watch the `.ai-office` folder itself. Filter by `.md` extension and ignore dotfiles by **basename** inside the handler. Debounce.
-- [ ] Split by heading (keeping the heading path as context), with a size cap and overlap. Embed each chunk. Re-embed only chunks whose hash changed.
-- [ ] Store chunks and vectors in `doc_chunks` in `office.db` with a libSQL vector index ([021](021-single-office-database.md)).
-- [ ] `search_wiki` returns the file, heading path, snippet and score. It can also include the project's `notes/` and documents produced by tasks.
-- [ ] The embedding model runs off the main thread (worker thread) so indexing doesn't block the API.
+- [x] Watch the `.ai-office` folder itself. Filter by `.md` extension and ignore dotfiles by **basename** inside the handler. Debounce.
+- [x] Split by heading (keeping the heading path as context), with a size cap and overlap. Embed each chunk. Re-embed only chunks whose hash changed.
+- [x] Store chunks and vectors in `doc_chunks` in `office.db` with a libSQL vector index ([021](021-single-office-database.md)).
+- [x] `search_wiki` returns the file, heading path, snippet and score. It can also include the project's `notes/` and documents produced by tasks.
+- [x] The embedding model runs off the main thread (worker thread) so indexing doesn't block the API.
 
 ## Acceptance criteria
 

@@ -1,75 +1,113 @@
-import { pipeline, env } from '@huggingface/transformers';
-import { Logger } from '../core/logger';
+import { Worker } from 'worker_threads';
+import * as fs from 'fs';
+import * as path from 'path';
+import { DEFAULT_EMBEDDING_MODEL } from './embedding-model';
 
 /** Turns text into an embedding vector. */
 export interface Embedder {
   embed(text: string, modelName?: string): Promise<number[]>;
+  /** The default model, so an index knows when it changes. */
+  readonly model?: string | undefined;
+  /** Release what it holds. */
+  close?(): Promise<void>;
+}
+
+type Reply = { id: number } & ({ vector: number[] } | { error: string });
+
+interface Pending {
+  resolve: (vector: number[]) => void;
+  reject: (error: Error) => void;
+}
+
+/** What the worker thread runs: a file, or a line of code that loads it. */
+interface WorkerScript {
+  code: string;
+  eval: boolean;
+}
+
+/** The built worker, or its source when the office runs from `src/` (tsx). */
+function workerScript(): WorkerScript {
+  const built = path.join(__dirname, 'embedding-worker.js');
+  if (fs.existsSync(built)) return { code: built, eval: false };
+  const source = path.join(__dirname, 'embedding-worker.ts');
+  // A new thread has to be told to understand TypeScript itself
+  return {
+    code: `require('tsx/cjs'); require(${JSON.stringify(source)});`,
+    eval: true,
+  };
 }
 
 /**
- * Local embeddings with Transformers.js. Create one per office and share it:
- * each instance loads its own models.
+ * Embeddings computed in a worker thread, so indexing doesn't block the API.
+ * Create one per office and share it: it loads its models once. The thread
+ * starts with the first text, and again after a crash.
  */
 export class EmbeddingService implements Embedder {
-  private defaultEmbedder: any = null;
-  private projectEmbedders: Map<string, any> = new Map();
-  private defaultModel = 'Xenova/all-MiniLM-L6-v2';
-  /**
-   * @xenova/transformers loaded quantized weights by default; @huggingface/transformers
-   * loads full precision. Pin q8 to keep model size, offline model folders and
-   * stored vectors compatible.
-   */
-  private readonly pipelineOptions = { dtype: 'q8' } as const;
+  readonly model: string;
+  private worker: Worker | undefined;
+  private readonly pending = new Map<number, Pending>();
+  private nextId = 0;
+  private closed = false;
 
-  constructor(defaultModel?: string) {
-    if (defaultModel !== undefined) this.defaultModel = defaultModel;
-    // Configure environment for Transformers.js
-    // Default to allow remote models unless AI_OFFICE_OFFLINE is set
-    env.allowRemoteModels = process.env.AI_OFFICE_OFFLINE !== 'true';
+  private readonly script: WorkerScript;
 
-    // Allow setting local model path
-    const modelsPath = process.env.AI_OFFICE_MODELS_PATH;
-    if (modelsPath !== undefined && modelsPath !== '') {
-      env.localModelPath = modelsPath;
-    }
+  constructor(model: string = DEFAULT_EMBEDDING_MODEL, script?: string) {
+    this.model = model;
+    this.script =
+      script === undefined ? workerScript() : { code: script, eval: false };
   }
 
-  private async getEmbedder(modelName?: string) {
-    const model =
-      modelName === undefined || modelName === ''
-        ? this.defaultModel
-        : modelName;
-
-    if (model === this.defaultModel) {
-      if (!this.defaultEmbedder) {
-        Logger.info(`Initializing shared embedding model: ${model}`);
-        this.defaultEmbedder = await pipeline(
-          'feature-extraction',
-          model,
-          this.pipelineOptions
-        );
-      }
-      return this.defaultEmbedder;
+  embed(text: string, modelName?: string): Promise<number[]> {
+    if (this.closed) {
+      return Promise.reject(new Error('The embedding service is closed'));
     }
-
-    if (!this.projectEmbedders.has(model)) {
-      Logger.info(`Initializing project-specific embedding model: ${model}`);
-      const embedder = await pipeline(
-        'feature-extraction',
-        model,
-        this.pipelineOptions
-      );
-      this.projectEmbedders.set(model, embedder);
-    }
-    return this.projectEmbedders.get(model);
-  }
-
-  public async embed(text: string, modelName?: string): Promise<number[]> {
-    const embedder = await this.getEmbedder(modelName);
-    const output = await embedder(text, {
-      pooling: 'mean',
-      normalize: true,
+    const worker = this.start();
+    const id = ++this.nextId;
+    return new Promise((resolve, reject) => {
+      this.pending.set(id, { resolve, reject });
+      // The process stays alive while an answer is due
+      worker.ref();
+      worker.postMessage({ id, text, model: modelName });
     });
-    return Array.from(output.data);
+  }
+
+  async close(): Promise<void> {
+    this.closed = true;
+    const worker = this.worker;
+    this.worker = undefined;
+    this.fail(new Error('The embedding service is closed'));
+    await worker?.terminate();
+  }
+
+  private start(): Worker {
+    if (this.worker !== undefined) return this.worker;
+    const worker = new Worker(this.script.code, {
+      eval: this.script.eval,
+      workerData: { model: this.model },
+    });
+    worker.on('message', (reply: Reply) => {
+      const waiting = this.pending.get(reply.id);
+      this.pending.delete(reply.id);
+      if (this.pending.size === 0) worker.unref();
+      if ('error' in reply) waiting?.reject(new Error(reply.error));
+      else waiting?.resolve(reply.vector);
+    });
+    const lost = (error: Error) => {
+      if (this.worker !== worker) return;
+      this.worker = undefined;
+      this.fail(error);
+    };
+    worker.on('error', lost);
+    worker.on('exit', code =>
+      lost(new Error(`The embedding worker stopped (exit ${code})`))
+    );
+    this.worker = worker;
+    return worker;
+  }
+
+  private fail(error: Error): void {
+    const waiting = Array.from(this.pending.values());
+    this.pending.clear();
+    for (const { reject } of waiting) reject(error);
   }
 }

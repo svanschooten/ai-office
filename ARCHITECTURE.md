@@ -306,7 +306,7 @@ ADR-017). The schema is defined by numbered migrations in
 | `agent_queue` | The CEO's and each worker's work queue |
 | `inbox` | The user's and each worker's inbox |
 | `questions` | Questions for the user (until ticket 023) |
-| `doc_files`, `doc_chunks` | Indexed project documents with `F32_BLOB` embeddings |
+| `doc_files`, `doc_chunks` | Markdown sections of project documents with `F32_BLOB` embeddings and a libSQL vector index |
 
 #### 4.3 Workspace Sandbox
 
@@ -589,6 +589,10 @@ Tasks are rows in `tasks` (`src/runtime/task-board.ts`). Every change runs one a
 ## Team Proposals
 
 A proposal is a list of slots stored with the team (`teams.proposal`). `src/agents/ceo/proposals.ts` makes them from the analysis, applies the user's operations to a copy and checks the result; approval validates the slots again against the current templates and hires one worker per slot, which records its `slot_id`.
+
+## Wiki Index
+
+`SyncEngine` watches a project and splits each markdown file by heading (`doc-chunker.ts`, with a size cap and overlap). `doc_chunks` keeps the sections and vectors, scoped by project root; unchanged sections keep their vectors. Search compares a project's sections one by one up to 5000 of them, and uses the (approximate) libSQL vector index beyond that. Embeddings are computed in a worker thread (`embedding-worker.ts`).
 
 ## Module Structure
 

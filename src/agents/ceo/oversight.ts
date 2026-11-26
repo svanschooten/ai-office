@@ -122,6 +122,12 @@ export class Oversight implements ProjectOversight {
     await new ProjectDocument(project.rootDirectory).update(doc =>
       doc.setStatus(project.status)
     );
+    // Nobody searches its documents any more; reopening it starts again
+    await office.stopProjectEngine(project.id).catch((error: unknown) => {
+      Logger.warn(`Could not stop indexing project ${project.id}`, {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    });
     await notifyUser(office.getDatabase().messages, {
       subject: 'Project Completed',
       markdown: `Project '${project.name ?? project.id}' has been completed.\n\n${summary}`,

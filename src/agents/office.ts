@@ -1,3 +1,4 @@
+import * as fs from 'fs';
 import {
   PauseReason,
   Project,
@@ -95,6 +96,11 @@ export class Office {
     this.pendingTeams = await this.database.teams.list<ProjectAnalysis>();
     for (const teamId of this.pendingTeams.keys()) {
       this.savedTeams.add(teamId);
+    }
+    // Index the documents of projects that can still be worked on, in the
+    // background; one that ended gets its index back when it is taken up
+    for (const project of records) {
+      if (isIndexed(project.status)) this.startProjectEngine(project.id);
     }
     Logger.info('Office initialized from database', {
       projects: records.length,
@@ -208,6 +214,22 @@ export class Office {
     }
   }
 
+  /**
+   * Index a project's documents and keep them current, in the background.
+   * Nothing happens when that already runs.
+   */
+  public startProjectEngine(id: ProjectId): void {
+    const project = this.projects.get(id);
+    const root = project?.rootDirectory;
+    if (project === undefined || root === undefined || root === '') return;
+    if (!fs.existsSync(root)) return;
+    this.initializeProjectEngine(project).catch((error: unknown) => {
+      Logger.error(`Could not index project ${project.id}`, {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    });
+  }
+
   private async initializeProjectEngine(project: Project): Promise<void> {
     if (!project.rootDirectory) return;
 
@@ -228,8 +250,15 @@ export class Office {
         this.embeddings
       );
 
-      await engine.start();
+      // Known while it starts, so stopping can cut its first scan short
       this.projectEngines.set(project.id, engine);
+      try {
+        await engine.start();
+      } catch (error) {
+        this.projectEngines.delete(project.id);
+        await engine.stop();
+        throw error;
+      }
       Logger.info(`Project engine initialized for project: ${project.id}`);
     })();
 
@@ -330,11 +359,10 @@ export class Office {
    * Stop all project engines and close databases.
    */
   public async close(): Promise<void> {
-    // Engines still starting are added to the map when they finish
-    await Promise.allSettled(this.initializationPromises.values());
     const engines = Array.from(this.projectEngines.values());
     this.projectEngines.clear();
     await Promise.all(engines.map(engine => engine.stop()));
+    await Promise.allSettled(this.initializationPromises.values());
     await this.database.close();
   }
 
@@ -448,4 +476,12 @@ export class Office {
     this.savedTeams.delete(teamId);
     await this.database.teams.delete(teamId);
   }
+}
+
+/** Whether a project's documents are indexed: it can still be worked on. */
+function isIndexed(status: ProjectStatus): boolean {
+  return (
+    status === 'paused' ||
+    (ACTIVE_PROJECT_STATES as readonly string[]).includes(status)
+  );
 }

@@ -1,3 +1,4 @@
+import { DocRepository } from '../../src/store/repositories/docs';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
@@ -183,24 +184,76 @@ describe('OfficeDatabase', () => {
     ]);
   });
 
+  const section = (text: string, embedding: number[]) => ({
+    heading: '',
+    text,
+    hash: text,
+    embedding,
+  });
+
   it('searches documents only within a scope and vector size', async () => {
-    await store.docs.put('/a', '/a/x.md', 'h', [
-      { text: 'x', embedding: [1, 0] },
-    ]);
-    await store.docs.put('/a', '/a/y.md', 'h', [
-      { text: 'y', embedding: [1, 0, 0] },
-    ]);
-    await store.docs.put('/b', '/b/z.md', 'h', [
-      { text: 'z', embedding: [1, 0] },
-    ]);
+    await store.docs.put('/a', '/a/x.md', 'h', [section('x', [1, 0])]);
+    await store.docs.put('/b', '/b/z.md', 'h', [section('z', [1, 0])]);
     const hits = await store.docs.search('/a', [1, 0]);
     expect(hits.map(h => h.path)).toEqual(['/a/x.md']);
     expect(hits[0]!.distance).toBeCloseTo(0);
     expect(await store.docs.getHash('/a', '/a/x.md')).toBe('h');
+    expect(await store.docs.search('/a', [1, 0, 0])).toEqual([]);
 
     await store.docs.remove('/a', '/a/x.md');
     expect(await store.docs.search('/a', [1, 0])).toEqual([]);
+    expect(await store.docs.listPaths('/a')).toEqual([]);
+  });
+
+  it('rebuilds the index for another vector size', async () => {
+    await store.docs.put('/a', '/a/x.md', 'h', [section('x', [1, 0])]);
+    await store.docs.put('/a', '/a/y.md', 'h', [section('y', [1, 0, 0])]);
+
+    // The old vectors are gone, so their files are indexed again
     expect(await store.docs.listPaths('/a')).toEqual(['/a/y.md']);
+    const hits = await store.docs.search('/a', [1, 0, 0]);
+    expect(hits.map(h => h.text)).toEqual(['y']);
+  });
+
+  it('keeps the vectors of unchanged sections', async () => {
+    await store.docs.put('/a', '/a/x.md', 'h1', [
+      section('same', [1, 0]),
+      section('old', [0, 1]),
+    ]);
+
+    await store.docs.put('/a', '/a/x.md', 'h2', [
+      { heading: '', text: 'same', hash: 'same' },
+      section('new', [0, 1]),
+    ]);
+
+    const hits = await store.docs.search('/a', [1, 0]);
+    expect(hits.map(h => h.text)).toEqual(['same', 'new']);
+    expect(hits[0]!.distance).toBeCloseTo(0);
+    await expect(
+      store.docs.put('/a', '/a/x.md', 'h3', [
+        { heading: '', text: 'unknown', hash: 'unknown' },
+      ])
+    ).rejects.toThrow('No vector');
+  });
+
+  it('finds a project crowded out of the vector index neighbours', async () => {
+    // Search through the index from the first chunk on
+    const docs = new DocRepository(store.db, 0);
+    for (let i = 0; i < 60; i++) {
+      await store.docs.put('/big', `/big/${i}.md`, 'h', [
+        section(`big ${i}`, [1, i / 1000]),
+      ]);
+    }
+    await store.docs.put('/small', '/small/a.md', 'h', [
+      section('small', [0, 1]),
+    ]);
+
+    expect((await docs.search('/small', [1, 0], 3)).map(h => h.text)).toEqual([
+      'small',
+    ]);
+    expect((await docs.search('/big', [1, 0], 1)).map(h => h.text)).toEqual([
+      'big 0',
+    ]);
   });
 });
 
