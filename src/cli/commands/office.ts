@@ -1,6 +1,7 @@
 import { Command } from 'commander';
 import chalk from 'chalk';
 import * as path from 'path';
+import { logFile } from '../../core/log-files';
 import * as fs from 'fs';
 import { ChildProcess, spawn } from 'child_process';
 import { readEndpoint } from '../../core/endpoint';
@@ -10,13 +11,15 @@ import { packageRoot } from '../../config/defaults';
 import { Outcome, Runner } from '../action';
 import { CommandContext } from '../context';
 import { doctor } from './doctor';
+import { registerLogsCommand } from './logs';
+import { registerWatchCommand } from './watch';
 
 async function startDaemon(context: CommandContext): Promise<Outcome> {
   context.info('Starting AI.Office daemon...');
 
   const logsDir = getLogsDir(context.home);
   fs.mkdirSync(logsDir, { recursive: true });
-  const logPath = path.join(logsDir, 'log.txt');
+  const logPath = logFile(logsDir);
   const log = fs.openSync(logPath, 'a');
 
   // The built daemon entry point, also when the CLI runs from src/ with tsx
@@ -216,6 +219,8 @@ export function registerOfficeCommands(program: Command, run: Runner) {
   for (const [name, description, handler] of SHORTCUTS) {
     office.command(name).description(description).action(run.action(handler));
   }
+  registerWatchCommand(office, run);
+  registerLogsCommand(office, run);
   office
     .command('doctor')
     .description('Check the system configuration and backends')

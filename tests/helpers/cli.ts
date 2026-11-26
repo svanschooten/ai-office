@@ -16,6 +16,11 @@ export async function runCli(
     env?: NodeJS.ProcessEnv;
     ask?: (question: string) => Promise<boolean>;
     read?: () => Promise<string>;
+    /** What the user types. */
+    lines?: () => AsyncIterable<string>;
+    interrupted?: AbortSignal;
+    /** Hears what is printed while the command still runs. */
+    onOutput?: (out: string) => void;
   }
 ): Promise<CliRun> {
   let out = '';
@@ -23,11 +28,26 @@ export async function runCli(
   const { program, runner } = buildCli({
     env: { AI_OFFICE_HOME: options.home, ...options.env },
     cwd: options.cwd ?? options.home,
+    interrupted: () => options.interrupted ?? new AbortController().signal,
     io: {
-      out: text => (out += text),
+      out: text => {
+        out += text;
+        options.onOutput?.(out);
+      },
       err: text => (err += text),
       ask: options.ask,
       read: options.read,
+      lines:
+        options.lines === undefined
+          ? undefined
+          : () => {
+              const typed = options.lines!();
+              return {
+                [Symbol.asyncIterator]: () => typed[Symbol.asyncIterator](),
+                prompt: () => {},
+                close: () => {},
+              };
+            },
     },
   });
   // Commander would end the process on wrong usage and after `--help`
