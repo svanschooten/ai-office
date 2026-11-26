@@ -17,6 +17,8 @@ import type {
 } from '../store/repositories/usage';
 import type { ModelPricing } from './backends/backend-service';
 import { emitSafely } from './event-bus';
+import type { MessageRenderer } from '../core/message-templates';
+import { builtinMessageTemplates } from '../config/message-templates';
 import { notifyUser, notifyUserOnce } from './user-notices';
 
 /** Tokens (input and output) and cost in US dollars. */
@@ -60,6 +62,8 @@ export interface BudgetDeps {
   /** The token budget a worker's position gives it per project. */
   workerLimit?: ((workerId: string) => Promise<number | undefined>) | undefined;
   settings?: BudgetSettings | undefined;
+  /** The wording of its notices. */
+  templates?: MessageRenderer | undefined;
   now?: (() => Date) | undefined;
 }
 
@@ -105,9 +109,11 @@ export class BudgetService {
   private readonly unpriced = new Set<string>();
 
   private settings: BudgetDeps['settings'];
+  private readonly templates: MessageRenderer;
 
   constructor(private readonly deps: BudgetDeps) {
     this.settings = deps.settings;
+    this.templates = deps.templates ?? builtinMessageTemplates();
     this.events = deps.events ?? NO_EVENTS;
   }
 
@@ -190,10 +196,10 @@ export class BudgetService {
       this.emit('budget.exceeded', full);
       await notifyUser(this.deps.messages, {
         subject: 'Daily budget reached',
-        markdown:
-          `The office reached its daily budget (${describe(full)}). No agent ` +
-          `gets a turn until ${until.toISOString()}. Raise \`budgets.daily\` ` +
-          'in config.yaml and restart to go on sooner.',
+        markdown: this.templates.render('daily_budget', {
+          spent: describe(full),
+          until: until.toISOString(),
+        }),
       });
     }
     return until;
@@ -266,7 +272,7 @@ export class BudgetService {
     if (full !== undefined) {
       if (await this.deps.projects.pauseForBudget(projectId)) {
         this.emit('budget.exceeded', full, projectId);
-        await this.tell(project, 'Budget reached', full, 'It is paused.');
+        await this.tell(project, 'budget_reached', 'Budget reached', full);
       }
       return;
     }
@@ -276,19 +282,14 @@ export class BudgetService {
     project.budget = { ...project.budget, warned: true };
     await this.deps.projects.save(projectId);
     this.emit('budget.warning', near, projectId);
-    await this.tell(
-      project,
-      'Budget running low',
-      near,
-      `It is paused when the budget is used up.`
-    );
+    await this.tell(project, 'budget_warning', 'Budget running low', near);
   }
 
   private async tell(
     project: Project,
+    template: 'budget_warning' | 'budget_reached',
     subject: string,
-    spend: Spend,
-    consequence: string
+    spend: Spend
   ): Promise<void> {
     const name = project.name ?? project.id;
     const option = spend.scope.startsWith('worker')
@@ -299,11 +300,12 @@ export class BudgetService {
     Logger.warn(`${subject}: project ${project.id}`, { ...spend });
     await notifyUser(this.deps.messages, {
       subject: `${subject}: ${name}`,
-      markdown:
-        `Project '${name}' used ${describe(spend)}. ${consequence}\n\n` +
-        'To go on, raise the budget and resume:\n\n' +
-        `\`ai-office project budget ${project.id} ${option} <number>\`\n` +
-        `\`ai-office project resume ${project.id}\``,
+      markdown: this.templates.render(template, {
+        projectName: name,
+        projectId: project.id,
+        spent: describe(spend),
+        option,
+      }),
       projectId: project.id,
       metadata: { projectId: project.id, budget: spend.scope },
     });

@@ -231,6 +231,57 @@ describe('a team led by a project manager', { timeout: 20_000 }, () => {
     expect(text).toContain(`| T1 | done | Write the page | ${coder.name} |`);
   });
 
+  it('gives report fields over the API and picks up a changed notice', async () => {
+    const projectId = await submit();
+    fs.writeFileSync(
+      path.join(home, 'templates', 'messages', 'project_completed.md'),
+      'ALL DONE: {{projectName}} ({{summary}})'
+    );
+    script.push(
+      [
+        /Plan the project now/,
+        tool('report_status', {
+          status: 'Planning',
+          done: 'Read the brief',
+          next: 'Plan',
+          blockers: '',
+          risks: '',
+        }),
+      ],
+      [/Report sent/, tool('submit_plan', { planSummary: 'p' })],
+      [/EXECUTION phase/, tool('project_complete', { summary: 'shipped' })]
+    );
+    await app.ceo.approveTeam(`team-${projectId}`);
+    await eventually(() => status(projectId, 'awaiting_plan_approval'));
+
+    const server = (app.api as any).server;
+    if (!server.listening) {
+      await new Promise(r => server.once('listening', r));
+    }
+    const response = await fetch(
+      `http://127.0.0.1:${server.address().port}/api/v1/projects/${projectId}/messages?template=status_report`
+    );
+    expect(await response.json()).toMatchObject([
+      {
+        template: 'status_report',
+        fields: { status: 'Planning', done: 'Read the brief', next: 'Plan' },
+        markdown: expect.stringContaining('## Blockers\nNone'),
+      },
+    ]);
+
+    // Changed while the office runs
+    await new Promise(r => setTimeout(r, 600));
+    await app.ceo.approveProjectPlan(projectId);
+    await eventually(() => status(projectId, 'completed'));
+    await eventually(async () =>
+      expect(await inbox()).toEqual(
+        expect.arrayContaining([
+          expect.stringContaining('ALL DONE: Site (shipped)'),
+        ])
+      )
+    );
+  });
+
   it('records the lead reports and puts escalations in the inbox', async () => {
     const projectId = await submit();
     script.push(

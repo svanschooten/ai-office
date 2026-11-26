@@ -7,10 +7,22 @@ import { z } from 'zod';
 import { createTool } from '@mastra/core/tools';
 import { AIOfficeError } from '../../core/errors';
 import { Task, TaskActor, TaskBoard, renderBoard } from '../../core/tasks';
+import type {
+  MessageRenderer,
+  MessageTemplateSet,
+} from '../../core/message-templates';
+import { fieldsSchema, textFields } from './message-fields';
 
 export interface TaskToolsContext {
-  config: { id: string; current_project?: string | undefined };
+  config: {
+    id: string;
+    name: string;
+    current_project?: string | undefined;
+  };
   board(): TaskBoard | undefined;
+  templates: MessageRenderer;
+  /** The position's own message templates. */
+  own?: MessageTemplateSet | undefined;
 }
 
 const taskId = z.string().min(1).describe('Task id, e.g. T3');
@@ -183,17 +195,33 @@ export function createTaskTools(ctx: TaskToolsContext) {
         id: 'task_submit',
         description:
           'Hand in a task that meets its definition of done. Your project manager reviews it.',
-        inputSchema: z.object({
-          task_id: taskId,
-          summary: z
-            .string()
-            .min(1)
-            .describe('What you delivered and where it is'),
-        }),
+        inputSchema: fieldsSchema(
+          ctx.templates.fields('task_submission', ctx.own),
+          { summary: 'What you delivered and where it is' },
+          { task_id: taskId }
+        ),
         outputSchema: answer,
-        execute: async ({ task_id, summary }) => {
+        execute: async input => {
           const { board, actor } = use();
-          return done(board.submit(actor, task_id, summary));
+          const { task_id: id = '', ...fields } = textFields(input);
+          return done(
+            board.submit(actor, id, fields['summary'] ?? '', {
+              fields,
+              render: task =>
+                ctx.templates.render(
+                  'task_submission',
+                  {
+                    ...fields,
+                    taskId: task.id,
+                    title: task.title,
+                    definitionOfDone: task.definitionOfDone,
+                    name: ctx.config.name,
+                    projectId: task.projectId,
+                  },
+                  ctx.own
+                ),
+            })
+          );
         },
       }),
   };

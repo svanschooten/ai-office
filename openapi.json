@@ -115,6 +115,20 @@
         "summary": "The project's task board"
       }
     },
+    "/api/v1/projects/{id}/messages": {
+      "get": {
+        "summary": "Templated messages, with their fields",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "template",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
     "/projects": {
       "post": {
         "summary": "Submit a new project"

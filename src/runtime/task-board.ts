@@ -21,6 +21,7 @@ import {
   TaskBoard,
   TaskChanges,
   TaskStatus,
+  TaskSubmission,
   renderBoard,
 } from '../core/tasks';
 import type { Project, ProjectId } from '../core/types';
@@ -167,8 +168,19 @@ export class TaskBoardService implements TaskBoard {
     return this.work(actor, taskId, 'block', required('reason', reason));
   }
 
-  submit(actor: TaskActor, taskId: string, summary: string): Promise<Task> {
-    return this.work(actor, taskId, 'submit', required('summary', summary));
+  submit(
+    actor: TaskActor,
+    taskId: string,
+    summary: string,
+    message?: TaskSubmission
+  ): Promise<Task> {
+    return this.work(
+      actor,
+      taskId,
+      'submit',
+      required('summary', summary),
+      message
+    );
   }
 
   /** Why a project can't be completed yet: its unfinished tasks. */
@@ -232,7 +244,8 @@ export class TaskBoardService implements TaskBoard {
     actor: TaskActor,
     taskId: string,
     move: keyof typeof WORKER_MOVES,
-    note: string | undefined
+    note: string | undefined,
+    submission?: TaskSubmission
   ): Promise<Task> {
     return this.change(actor.projectId, async tasks => {
       const task = find(tasks, taskId);
@@ -256,7 +269,16 @@ export class TaskBoardService implements TaskBoard {
           markdown:
             move === 'block'
               ? `Task ${task.id} is blocked: ${note}`
-              : `Task ${task.id} is ready for review.\n\n${note}\n\nDefinition of done: ${task.definitionOfDone}\n\nAccept it with task_update status 'done', or send it back with status 'ready' and a note.`,
+              : (submission?.render(task) ??
+                `Task ${task.id} is ready for review.\n\n${note}`),
+          metadata:
+            submission === undefined
+              ? undefined
+              : {
+                  template: 'task_submission',
+                  fields: submission.fields,
+                  taskId: task.id,
+                },
         });
       }
       return task;
@@ -373,7 +395,7 @@ export class TaskBoardService implements TaskBoard {
   private async tellManager(
     projectId: ProjectId,
     from: string,
-    message: Pick<Message, 'subject' | 'markdown'>
+    message: Pick<Message, 'subject' | 'markdown' | 'metadata'>
   ): Promise<void> {
     try {
       await this.deps.messageBus.publish({
@@ -383,7 +405,7 @@ export class TaskBoardService implements TaskBoard {
         intent: 'inform',
         ...message,
         projectId,
-        metadata: { projectId },
+        metadata: { ...message.metadata, projectId },
         createdAt: new Date().toISOString(),
       });
     } catch (error) {

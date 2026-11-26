@@ -96,7 +96,9 @@ export function createOffice(
     events,
     maxConcurrentTeams: global.max_concurrent_teams,
   });
+  const messageTemplates = config.messages;
   const budgets = new BudgetService({
+    templates: messageTemplates,
     usage: database.usage,
     messages: database.messages,
     events,
@@ -133,6 +135,7 @@ export function createOffice(
     config: config.ceo,
     globalConfig: global,
     positions: templates,
+    messageTemplates,
     messageBus,
     models,
     embeddings,
@@ -264,6 +267,14 @@ export function createOffice(
         metadata: { templateFile: invalid.file, hash: invalid.hash },
       });
     });
+    messageTemplates.onInvalid(invalid => {
+      notifyOnce({
+        subject: 'Invalid message template',
+        markdown: `\`${invalid.file}\` is not valid; a previous version of it, if the office had one, or the built-in stays in use.\n\n${invalid.error}`,
+        metadata: { templateFile: invalid.file, hash: invalid.hash },
+      });
+    });
+    messageTemplates.watch();
     for (const project of office.listProjects()) {
       templates.list(project.rootDirectory);
     }
@@ -278,6 +289,7 @@ export function createOffice(
     await stalls.close();
     await reloader.close();
     await templates.close();
+    await messageTemplates.close();
     if (started && ceo.getStatus().isActive) {
       await ceo.stop();
     }
@@ -313,6 +325,7 @@ export function createOffice(
       scheduler,
       templates,
       tasks: ceo.board,
+      messages: database.messages,
       usage: budgets,
       events,
       shutdownSeconds: () => global.shutdown.timeout_seconds,

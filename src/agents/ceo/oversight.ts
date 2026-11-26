@@ -18,6 +18,7 @@ import type {
 import type { Project, ProjectId } from '../../core/types';
 import type { EventSink } from '../../core/events';
 import { CLOSED_TASK_STATUSES, Task } from '../../core/tasks';
+import type { MessageRenderer } from '../../core/message-templates';
 import type { PositionCatalog } from '../../config/positions';
 import type { MessageBus, Address } from '../../core/message-bus';
 import { notifyUser } from '../../runtime/user-notices';
@@ -30,6 +31,7 @@ export interface OversightDeps {
   positions: PositionCatalog;
   messageBus: MessageBus;
   events: EventSink;
+  templates: MessageRenderer;
   board: {
     settle<T>(
       projectId: ProjectId,
@@ -130,7 +132,16 @@ export class Oversight implements ProjectOversight {
     });
     await notifyUser(office.getDatabase().messages, {
       subject: 'Project Completed',
-      markdown: `Project '${project.name ?? project.id}' has been completed.\n\n${summary}`,
+      markdown: this.deps.templates.render(
+        'project_completed',
+        {
+          projectName: project.name ?? project.id,
+          projectId: project.id,
+          summary,
+        },
+        this.deps.positions.get(record.config.position, project.rootDirectory)
+          ?.messages
+      ),
       projectId: project.id,
       metadata: { projectId: project.id },
     });

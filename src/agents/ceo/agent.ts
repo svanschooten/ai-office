@@ -86,6 +86,8 @@ import {
   workstreamNames,
 } from './team';
 import { Oversight } from './oversight';
+import type { MessageRenderer } from '../../core/message-templates';
+import { builtinMessageTemplates } from '../../config/message-templates';
 import {
   ProposalContext,
   applyOperations,
@@ -127,6 +129,8 @@ export interface CEODeps {
   embeddings: Embedder;
   /** Where events are recorded. */
   events: EventSink;
+  /** Message templates; the package's alone when omitted. */
+  messageTemplates?: MessageRenderer | undefined;
   /** The file new worker names are drawn from. */
   namesFile: string;
   /** Sandbox for execution tools; created from the config when omitted. */
@@ -180,6 +184,7 @@ export class CEOWorker
   private globalConfig: GlobalConfig;
   private positions: PositionCatalog;
   private spawner: WorkerSpawner;
+  private messageTemplates: MessageRenderer;
   private projectManager: ProjectManager;
   private oversight: Oversight;
   /** The projects' task boards. */
@@ -202,6 +207,7 @@ export class CEOWorker
     this.config = deps.config;
     this.globalConfig = deps.globalConfig;
     this.positions = deps.positions;
+    this.messageTemplates = deps.messageTemplates ?? builtinMessageTemplates();
     this.messageBus = deps.messageBus;
     this.board = new TaskBoardService({
       database: deps.office.getDatabase(),
@@ -211,6 +217,7 @@ export class CEOWorker
     });
     this.oversight = new Oversight({
       board: this.board,
+      templates: this.messageTemplates,
       office: deps.office,
       positions: deps.positions,
       messageBus: deps.messageBus,
@@ -226,6 +233,7 @@ export class CEOWorker
       scheduler,
       oversight: this.oversight,
       board: this.board,
+      messageTemplates: this.messageTemplates,
       onTerminated: id => this.onWorkerTerminated(id),
       mayRetire: config => this.mayRetireWorker(config),
     });
@@ -238,6 +246,7 @@ export class CEOWorker
       (call, options) => this.callModel(call, options),
       deps.events,
       (project, analysis) => this.proposedSlots(project, analysis),
+      this.messageTemplates,
       async projectId => scheduler.budgets?.enforce(projectId)
     );
     this.nameAllocator = new NameAllocator(deps.namesFile);
@@ -1035,12 +1044,16 @@ export class CEOWorker
       to: `worker:${lead.getConfig().id}` as Address,
       intent: 'delegate',
       subject: 'project',
-      markdown: renderPlanningKickoff({
-        teamId,
-        projectTitle: project.name || project.id,
-        description: project.description,
-        members,
-      }),
+      markdown: renderPlanningKickoff(
+        {
+          teamId,
+          projectTitle: project.name || project.id,
+          description: project.description,
+          members,
+        },
+        this.messageTemplates,
+        lead.getPosition().messages
+      ),
       projectId: project.id,
       metadata: { projectId: project.id, teamMembers: members },
       priority: MessagePriority.HIGH,
@@ -2095,6 +2108,8 @@ export class CEOWorker
           senderName: (msg.metadata?.workerName as string) || msg.from,
           text: `${msg.subject}\n\n${msg.markdown}`,
           projectId: msg.projectId,
+          fields: msg.metadata?.['fields'] as
+            Record<string, unknown> | undefined,
           createdAt: msg.receivedAt,
         });
       } else if (msg.status === 'pending') {

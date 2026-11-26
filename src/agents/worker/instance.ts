@@ -57,6 +57,8 @@ import { isProjectManager, roleOf } from '../../core/roles';
 import type { ProjectOversight } from '../../core/services';
 import { createManagerTools } from './manager-tools';
 import { createTaskTools } from './task-tools';
+import type { MessageRenderer } from '../../core/message-templates';
+import { builtinMessageTemplates } from '../../config/message-templates';
 import type { TaskBoard } from '../../core/tasks';
 
 /**
@@ -88,6 +90,8 @@ export interface WorkerDeps {
   mayRetire?: ((config: WorkerConfig) => boolean) | undefined;
   /** What a project manager asks the office to do. */
   oversight?: ProjectOversight | undefined;
+  /** Message templates; the package's alone when omitted. */
+  messageTemplates?: MessageRenderer | undefined;
   /** The project's task board. */
   board?: TaskBoard | undefined;
   /** Keeps the template versions workers are pinned to. */
@@ -158,6 +162,7 @@ export class WorkerInstance extends BaseAgent {
   private oversight: WorkerDeps['oversight'];
   private templates: WorkerDeps['templates'];
   private board: WorkerDeps['board'];
+  private messageTemplates: MessageRenderer;
   private variableDefaults: WorkerDeps['variableDefaults'];
   /** A template version to work from at the next turn. */
   private nextTemplate: { config: PositionConfig; version: string } | null =
@@ -183,6 +188,7 @@ export class WorkerInstance extends BaseAgent {
     this.oversight = deps.oversight;
     this.templates = deps.templates;
     this.board = deps.board;
+    this.messageTemplates = deps.messageTemplates ?? builtinMessageTemplates();
     this.variableDefaults = deps.variableDefaults;
     this.turnOptions = deps.turns;
     this.contextSettings = deps.context ?? {};
@@ -317,10 +323,14 @@ export class WorkerInstance extends BaseAgent {
           config: this.config,
           post: fields => this.post(fields),
           oversight: () => this.oversight,
+          templates: this.messageTemplates,
+          own: this.position.messages,
         }),
         ...createTaskTools({
           config: this.config,
           board: () => this.board,
+          templates: this.messageTemplates,
+          own: this.position.messages,
         }),
       },
     });
