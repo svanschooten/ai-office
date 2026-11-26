@@ -230,6 +230,39 @@ describe('office restarts', { timeout: 20_000 }, () => {
     expect(second.office.getTeam(`team-${projectId}`)?.status).toBe('active');
   });
 
+  it('counts a worker hired before slots had ids when finishing a team', async () => {
+    const first = await boot();
+    const projectId = await propose(first);
+    const ceo = first.ceo as any;
+    const hire = ceo.hireWorker.bind(ceo);
+    let hires = 0;
+    ceo.hireWorker = async (...args: unknown[]) => {
+      if (++hires === 1) return hire(...args);
+      await first.ceo.pauseProject(projectId);
+      throw new Error('cut short');
+    };
+    await expect(first.ceo.approveTeam(`team-${projectId}`)).rejects.toThrow(
+      'cut short'
+    );
+    // As stored by a version without slot ids
+    const workers = first.office.getDatabase().workers;
+    for (const record of await workers.list()) {
+      const { slot_id: _, ...config } = record.config;
+      await workers.saveConfig(config, record.status);
+    }
+    await first.stop();
+
+    const second = await boot();
+    await second.ceo.resumeProject(projectId);
+
+    await eventually(() => status(second, projectId, 'awaiting_plan_approval'));
+    expect(
+      (await second.office.getDatabase().workers.list()).map(
+        w => w.config.position
+      )
+    ).toEqual(['project-manager', 'coder']);
+  });
+
   it('archives a finished project: workers go, history stays, read-only', async () => {
     const app = await boot();
     const { projectId, release } = await executing(app);

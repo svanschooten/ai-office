@@ -75,10 +75,10 @@ function nextSlotId(
  */
 export function validateSlots(
   slots: readonly TeamSlot[],
-  lookup: (templateId: string) => Template | undefined
+  lookup: (templateId: string, slot?: TeamSlot) => Template | undefined
 ): void {
   for (const slot of slots) {
-    const template = lookup(slot.template_id);
+    const template = lookup(slot.template_id, slot);
     if (template === undefined) {
       throw new UnprocessableError(
         `Slot ${slot.slot_id}: there is no template "${slot.template_id}"`
@@ -287,9 +287,14 @@ function customTemplate(source: string, context: ProposalContext): Template {
     parsed.config.id,
     context.projectRoot
   );
-  if (existing?.level === 'project' && existing.version !== version) {
+  // Saved in the project, it would replace that template for every slot
+  // and later hire of the project
+  if (
+    existing !== undefined &&
+    !(existing.level === 'project' && existing.version === version)
+  ) {
     throw new UnprocessableError(
-      `The project already has another template "${parsed.config.id}"; give yours another id`
+      `There is already a ${existing.level} template "${parsed.config.id}"; give yours another id`
     );
   }
   return {

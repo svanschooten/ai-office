@@ -192,6 +192,11 @@ describe('team proposals', { timeout: 20_000 }, () => {
       'invalid',
     ],
     [
+      'a custom template with the id of a shared one',
+      [{ op: 'add_slot', template: custom('coder') }],
+      'already a builtin template "coder"',
+    ],
+    [
       'an unknown backend',
       [{ op: 'set_model', slot_id: 'coder-1', backend: 'nope' }],
       'nope',
@@ -212,6 +217,31 @@ describe('team proposals', { timeout: 20_000 }, () => {
       message
     );
     expect(await slotIds()).toEqual(['pm-1', 'coder-1', 'coder-2']);
+  });
+
+  it('hires the template versions the proposal showed', async () => {
+    const templates = (app.ceo as any).positions;
+    await patch([
+      { op: 'set_template', slot_id: 'pm-1', template_id: 'pm-lean' },
+    ]);
+    const reviewed = (await client.getTeamProposal(projectId)).slots[0]!;
+    // The user's lean manager changes after the proposal was reviewed
+    fs.writeFileSync(
+      path.join(templates.userDir, 'pm-lean.yaml'),
+      custom('pm-lean', 'project_manager').replace('plain', 'changed')
+    );
+    templates.refresh();
+    expect(templates.find('pm-lean').version).not.toBe(
+      reviewed.template_version
+    );
+
+    await client.approveTeamProposal(projectId);
+
+    const manager = workers().find(w => w.getPosition().id === 'pm-lean')!;
+    expect(manager.getConfig().template_version).toBe(
+      reviewed.template_version
+    );
+    expect(manager.getPosition().variables?.[0]?.default).toBe('plain');
   });
 
   it('answers 400 to a malformed change', async () => {

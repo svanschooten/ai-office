@@ -59,7 +59,7 @@ import * as path from 'path';
 import { ProjectDocument } from '../../core/project-document';
 import { ProjectManager } from './project-manager';
 import { CEOPositionSchema, GlobalConfigSchema } from '../../config/schemas';
-import type { PositionCatalog } from '../../config/positions';
+import type { PositionCatalog, Template } from '../../config/positions';
 import { WorkerInstance } from '../worker/instance';
 import { WorkerSpawner } from '../worker/spawner';
 import type {
@@ -191,6 +191,8 @@ export class CEOWorker
   private messageHandler = this.handleIncomingMessage.bind(this);
   /** Team approvals hire one after the other, so limits hold. */
   private hiring: Promise<unknown> = Promise.resolve();
+  /** Template versions of proposals being kept. */
+  private remembering: Promise<void> = Promise.resolve();
 
   constructor(deps: CEODeps) {
     // The CEO and its workers share one scheduler
@@ -934,8 +936,16 @@ export class CEOWorker
       throw new AIOfficeError(`Project not found: ${pendingTeam.projectId}`);
     }
     const proposal = this.proposalOf(proposed, pendingTeam);
-    validateSlots(proposal.slots, id =>
-      this.positions.find(id, proposed.rootDirectory)
+    // The versions the user saw, as they will be hired
+    const pinned = new Map<string, Template | undefined>();
+    for (const slot of proposal.slots) {
+      pinned.set(
+        slot.slot_id,
+        await this.slotTemplate(slot, proposed.rootDirectory)
+      );
+    }
+    validateSlots(proposal.slots, (_id, slot) =>
+      slot === undefined ? undefined : pinned.get(slot.slot_id)
     );
     await this.checkHiringLimits(proposal.slots.length);
 
@@ -1055,13 +1065,35 @@ export class CEOWorker
     const present = Array.from(this.office.getActiveWorkers().values()).filter(
       w => w.getConfig().team === teamId
     );
-    const claim = (slot: TeamSlot) =>
-      present.find(w => w.getConfig().slot_id === slot.slot_id);
+    const claim = (
+      slot: TeamSlot,
+      legacy: (w: WorkerInstance) => boolean
+    ): WorkerInstance | undefined => {
+      // Workers hired before slots had ids match by position and place
+      const index = present.findIndex(
+        w => w.getConfig().slot_id === slot.slot_id
+      );
+      const at =
+        index !== -1
+          ? index
+          : present.findIndex(
+              w =>
+                w.getConfig().slot_id === undefined &&
+                w.getConfig().position === slot.template_id &&
+                legacy(w)
+            );
+      return at === -1 ? undefined : present.splice(at, 1)[0];
+    };
 
     for (const [index, slot] of managers.entries()) {
       const workstream = index === 0 ? undefined : names[index - 1];
       const worker =
-        claim(slot) ??
+        claim(
+          slot,
+          w =>
+            (w.getConfig().lead === true) === (index === 0) &&
+            w.getConfig().workstream === workstream
+        ) ??
         (await this.hireWorker(project, teamId, slot, {
           lead: index === 0,
           workstream,
@@ -1082,7 +1114,7 @@ export class CEOWorker
           ? undefined
           : workstreams[(index % (workstreams.length + 1)) - 1];
       const worker =
-        claim(slot) ??
+        claim(slot, w => w.getConfig().workstream === stream?.name) ??
         (await this.hireWorker(project, teamId, slot, {
           workstream: stream?.name,
         }));
@@ -1100,13 +1132,15 @@ export class CEOWorker
     project: Project,
     teamId: TeamId,
     slot: Pick<TeamSlot, 'template_id' | 'reason'> &
-      Partial<Pick<TeamSlot, 'slot_id' | 'variables' | 'backend' | 'model'>>,
+      Partial<
+        Pick<
+          TeamSlot,
+          'slot_id' | 'variables' | 'backend' | 'model' | 'template_version'
+        >
+      >,
     assignment: { lead?: boolean; workstream?: string | undefined }
   ): Promise<WorkerInstance> {
-    const template = this.positions.find(
-      slot.template_id,
-      project.rootDirectory
-    );
+    const template = await this.slotTemplate(slot, project.rootDirectory);
     if (template === undefined) {
       throw new NotFoundError('Position', slot.template_id);
     }
@@ -1335,7 +1369,67 @@ export class CEOWorker
       : withProjectManagers(analysis, id =>
           this.positions.get(id, project.rootDirectory)
         );
-    return slotsOf(withManagers, this.proposalContext(project));
+    const slots = slotsOf(withManagers, this.proposalContext(project));
+    this.rememberTemplates(project, slots);
+    return slots;
+  }
+
+  /**
+   * Keep the template versions a proposal's slots show, so the team is hired
+   * from what the user reviewed even if a template changes meanwhile.
+   */
+  private rememberTemplates(project: Project, slots: readonly TeamSlot[]) {
+    const versions = this.office.getDatabase().templateVersions;
+    this.remembering = this.remembering
+      .then(async () => {
+        for (const slot of slots) {
+          const template = this.positions.find(
+            slot.template_id,
+            project.rootDirectory
+          );
+          if (template?.version === slot.template_version) {
+            await versions.save(template.version, template.config);
+          }
+        }
+      })
+      .catch((error: unknown) => {
+        Logger.warn('Could not keep the templates of a team proposal', {
+          projectId: project.id,
+          error: error instanceof Error ? error.message : String(error),
+        });
+      });
+  }
+
+  /**
+   * The template a slot is hired from: the version the proposal showed, or
+   * the current one when that version is not known.
+   */
+  private async slotTemplate(
+    slot: Pick<TeamSlot, 'template_id'> &
+      Partial<Pick<TeamSlot, 'template_version'>>,
+    projectRoot: string
+  ): Promise<Template | undefined> {
+    const current = this.positions.find(slot.template_id, projectRoot);
+    const wanted = slot.template_version;
+    if (wanted === undefined || wanted === '' || current?.version === wanted) {
+      return current;
+    }
+    await this.remembering;
+    const kept = await this.office.getDatabase().templateVersions.get(wanted);
+    if (kept === undefined) {
+      Logger.warn(
+        `Template ${slot.template_id} changed since it was proposed; hiring the current version`,
+        { wanted, current: current?.version }
+      );
+      return current;
+    }
+    return {
+      config: kept,
+      version: wanted,
+      level: current?.level ?? 'project',
+      file: current?.file ?? '',
+      warnings: [],
+    };
   }
 
   /** A team's proposal; one saved before proposals had slots gets them now. */
@@ -1403,6 +1497,7 @@ export class CEOWorker
     }
     team.proposal = state;
     await this.office.saveTeam(teamId, team);
+    this.rememberTemplates(project, state.slots);
     for (const operation of operations) {
       await this.events.emit({
         type: 'team.overridden',

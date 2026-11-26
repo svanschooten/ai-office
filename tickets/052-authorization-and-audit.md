@@ -23,6 +23,7 @@ Tokens are limited to what their client needs, and every change made through the
 - [ ] Optional project restriction: `projects: [id…]` on a token limits it to those projects.
 - [ ] Every change made through the API emits an `api.mutation` event (token name, route, resource ID, result) to the event log ([022](022-event-log.md)).
 - [ ] A test that walks the router fails if any route has no scope declared.
+- [ ] A position template grants tools, so writing one needs `admin` wherever it happens: `POST /api/v1/positions`, and a `PATCH /api/v1/projects/:id/team-proposal` whose operations carry an inline `template` (the other proposal operations need `approve`).
 
 ## Acceptance criteria
 
