@@ -371,6 +371,8 @@ function handlerFor(
     // `*/*`, as curl sends, takes the stream
     if (
       spec.sse !== undefined &&
+      // A `HEAD` request would hold a stream open and see nothing of it
+      req.method === 'GET' &&
       req.accepts(['text/event-stream', 'application/json']) ===
         'text/event-stream'
     ) {

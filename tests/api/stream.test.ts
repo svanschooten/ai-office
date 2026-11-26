@@ -276,6 +276,19 @@ describe('server-sent events', () => {
     expect((await follow('', {})).response.status).toBe(401);
   });
 
+  it('answers HEAD without opening a stream', async () => {
+    await serve({ maxPerToken: 1 });
+    const { secret } = await token();
+    for (let i = 0; i < 2; i++) {
+      const response = await fetch(`http://${base}/events`, {
+        method: 'HEAD',
+        headers: bearer(secret),
+        signal: AbortSignal.timeout(2000),
+      });
+      expect(response.status).toBe(200);
+    }
+  });
+
   it('does not hold up a stopping office', async () => {
     await serve();
     const stream = await follow('', bearer((await token()).secret));
