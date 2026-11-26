@@ -41,6 +41,16 @@ export class ApiTokenRepository {
     return row === undefined ? undefined : toToken(row);
   }
 
+  /** The token with this hash; `hash` is unique, and indexed. */
+  async findByHash(hash: string): Promise<ApiToken | undefined> {
+    const result = await this.db.execute({
+      sql: 'SELECT * FROM api_tokens WHERE hash = ?',
+      args: [hash],
+    });
+    const row = result.rows[0];
+    return row === undefined ? undefined : toToken(row);
+  }
+
   /** Returns false when there is no such token, or it was revoked already. */
   async revoke(id: string, at: string = now()): Promise<boolean> {
     const result = await this.db.execute({
