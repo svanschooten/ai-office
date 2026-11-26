@@ -15,12 +15,12 @@ You can review a team proposal, adjust slots (including PM templates), set a bud
 
 ## Tasks
 
-- [ ] A saved team proposal: slots with `{ slot_id, role, template_id, template_version, variables, backend, model, reason }`, plus `project_managers` and an optional budget.
-- [ ] `PATCH /api/v1/projects/:id/team-proposal` with a Zod-validated set of operations: `set_template`, `set_variables`, `set_model`, `add_slot`, `remove_slot` (never the last PM slot), `set_pm_count`, `set_budget`. The template must exist, be valid and have a role that matches the slot.
-- [ ] `POST /api/v1/projects/:id/team-proposal/approve` and `/reject` (with a reason, which is sent back to the CEO for a new proposal).
-- [ ] Templates can come from the built-in, user or project level, or as an inline custom template that is validated and saved to the project's `.ai-office/positions/`.
-- [ ] CLI: `ai-office approve team [--pm-template <id>] [--set <slot>=<template>] [--pm-count N] [--budget <amount>] [--yes]`. It shows the proposal and the changes, then asks for confirmation.
-- [ ] Every override is recorded as an event.
+- [x] A saved team proposal: slots with `{ slot_id, role, template_id, template_version, variables, backend, model, reason }`, plus `project_managers` and an optional budget.
+- [x] `PATCH /api/v1/projects/:id/team-proposal` with a Zod-validated set of operations: `set_template`, `set_variables`, `set_model`, `add_slot`, `remove_slot` (never the last PM slot), `set_pm_count`, `set_budget`. The template must exist, be valid and have a role that matches the slot.
+- [x] `POST /api/v1/projects/:id/team-proposal/approve` and `/reject` (with a reason, which is sent back to the CEO for a new proposal).
+- [x] Templates can come from the built-in, user or project level, or as an inline custom template that is validated and saved to the project's `.ai-office/positions/`.
+- [x] CLI: `ai-office approve team [--pm-template <id>] [--set <slot>=<template>] [--pm-count N] [--budget <amount>] [--yes]`. It shows the proposal and the changes, then asks for confirmation.
+- [x] Every override is recorded as an event.
 
 ## Acceptance criteria
 

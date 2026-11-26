@@ -85,6 +85,13 @@ export class DatabaseError extends AIOfficeError {
   }
 }
 
+/** A well-formed request that can't be done as asked. The API answers 422. */
+export class UnprocessableError extends AIOfficeError {
+  constructor(message: string) {
+    super(message, 'UNPROCESSABLE');
+  }
+}
+
 /** Thrown when something already exists. The API answers 409. */
 export class ConflictError extends AIOfficeError {
   constructor(message: string) {

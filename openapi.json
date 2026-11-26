@@ -92,6 +92,24 @@
         ]
       }
     },
+    "/api/v1/projects/{id}/team-proposal": {
+      "get": {
+        "summary": "The team proposal, one slot per hire"
+      },
+      "patch": {
+        "summary": "Adjust the proposal; all operations apply, or none"
+      }
+    },
+    "/api/v1/projects/{id}/team-proposal/approve": {
+      "post": {
+        "summary": "Hire the proposed team"
+      }
+    },
+    "/api/v1/projects/{id}/team-proposal/reject": {
+      "post": {
+        "summary": "Send the proposal back to the CEO with a reason"
+      }
+    },
     "/api/v1/projects/{id}/tasks": {
       "get": {
         "summary": "The project's task board"

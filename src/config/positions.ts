@@ -32,6 +32,8 @@ export interface PositionCatalog {
   list(projectRoot?: string): PositionConfig[];
   /** A template with its version and origin. */
   find(id: string, projectRoot?: string): Template | undefined;
+  /** Save a template in a project's own folder. */
+  save?(source: string, options: { projectRoot: string }): Template;
   /** Stop watching a project's own templates. */
   release?(projectRoot: string): void;
 }

@@ -180,8 +180,8 @@ export function registerProjectCommands(
     .argument('[id]', 'Project ID (optional if in project directory)')
     .action(async id => {
       try {
-        const projectId = id || (await getProjectIdFromCwd());
-        if (!projectId) {
+        const projectId = id ?? (await getProjectIdFromCwd());
+        if (projectId === null || projectId === '') {
           console.error(
             chalk.red(
               'Error: Project ID required or must be in a project directory'

@@ -3,18 +3,42 @@ import * as path from 'path';
 import {
   canOwnPlan,
   renderPlanningKickoff,
-  validateTeam,
   withProjectManagers,
   workstreamNames,
 } from '../../../src/agents/ceo/team';
 import type { ProjectAnalysis } from '../../../src/agents/ceo/types';
 import { loadPositionConfig } from '../../../src/config/loader';
-import { ValidationError } from '../../../src/core/errors';
-import { roleOf } from '../../../src/core/roles';
+import { UnprocessableError } from '../../../src/core/errors';
+import { validateSlots } from '../../../src/agents/ceo/proposals';
+import { PositionRole, roleOf } from '../../../src/core/roles';
 import { validatePositionTools } from '../../../src/core/position-tools';
 
 const shipped = (id: string) =>
   loadPositionConfig(path.join(process.cwd(), 'positions', `${id}.yaml`));
+
+/** Validate slots against templates, the shipped ones by default. */
+const validate = (
+  slots: [string, PositionRole][],
+  load: (id: string) => any = id => (id === 'nobody' ? undefined : shipped(id))
+) =>
+  validateSlots(
+    slots.map(([template_id, role], i) => ({
+      slot_id: `s${i}`,
+      template_id,
+      role,
+      template_version: 'v',
+      variables: {},
+      backend: 'b',
+      model: 'm',
+      reason: 'r',
+    })),
+    id => {
+      const config = load(id);
+      return config === undefined
+        ? undefined
+        : { config, version: 'v', level: 'builtin', file: '', warnings: [] };
+    }
+  );
 
 const analysis = (
   team: [string, number][],
@@ -64,40 +88,33 @@ describe('project teams', () => {
       count: managers,
     });
     expect(team.filter(m => m.role === 'project_manager')).toHaveLength(1);
-    expect(() => validateTeam(team, shipped)).not.toThrow();
+    expect(() =>
+      validate(team.map(m => [m.position_id, m.role!]))
+    ).not.toThrow();
   });
 
-  it.each([
-    ['no manager', [{ position_id: 'coder', role: 'worker' }]],
-    [
-      'a worker in a manager slot',
-      [{ position_id: 'coder', role: 'project_manager' }],
-    ],
+  it.each<[string, [string, PositionRole][]]>([
+    ['no manager', [['coder', 'worker']]],
+    ['a worker in a manager slot', [['coder', 'project_manager']]],
     [
       'a manager in a worker slot',
       [
-        { position_id: 'project-manager', role: 'project_manager' },
-        { position_id: 'project-manager', role: 'worker' },
+        ['project-manager', 'project_manager'],
+        ['project-manager', 'worker'],
       ],
     ],
+    ['a template that does not exist', [['nobody', 'worker']]],
   ])('rejects a team with %s', (_name, slots) => {
-    const team = slots.map(s => ({ ...s, count: 1, reason: 'r' }) as any);
-    expect(() => validateTeam(team, shipped)).toThrow(ValidationError);
+    expect(() => validate(slots)).toThrow(UnprocessableError);
   });
 
   it('rejects a manager template that cannot own the plan', () => {
     expect(() =>
-      validateTeam(
-        [
-          {
-            position_id: 'pm',
-            role: 'project_manager',
-            count: 1,
-            reason: 'r',
-          },
-        ],
-        () => ({ role: 'project_manager', tools: { allowed: ['read_file'] } })
-      )
+      validate([['pm', 'project_manager']], () => ({
+        id: 'pm',
+        role: 'project_manager',
+        tools: { allowed: ['read_file'] },
+      }))
     ).toThrow(/submit_plan/);
   });
 

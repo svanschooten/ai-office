@@ -1,8 +1,9 @@
 import type { ProjectBudget } from '../core/types';
 import type { Task } from '../core/tasks';
+import type { ProposalOperation, TeamProposal } from '../core/team-proposal';
 import type { UsageReport } from '../runtime/budget-service';
 import * as http from 'http';
-import { ModelInfo, ProjectId } from '../core/types';
+import { ModelInfo, Project, ProjectId } from '../core/types';
 import { RequestOptions } from 'node:http';
 import type { ExecutionStatus } from '../runtime/execution/service';
 import type { BackendTestResult } from '../runtime/backends/backend-service';
@@ -45,6 +46,9 @@ export interface PositionSummary {
   file: string;
   warnings: string[];
 }
+
+const proposalPath = (id: string) =>
+  `/api/v1/projects/${encodeURIComponent(id)}/team-proposal`;
 
 const projectQuery = (project: string | undefined) =>
   project === undefined ? '' : `?project=${encodeURIComponent(project)}`;
@@ -303,6 +307,38 @@ export class DaemonClient {
     return this.request('POST', `/projects/${id}/pause`);
   }
 
+  /** A project's team proposal, one slot per hire. */
+  async getTeamProposal(id: ProjectId): Promise<TeamProposal> {
+    return this.request('GET', proposalPath(id));
+  }
+
+  /** Change a team proposal; `dryRun` only shows the result. */
+  async changeTeamProposal(
+    id: ProjectId,
+    operations: readonly ProposalOperation[],
+    dryRun = false
+  ): Promise<TeamProposal> {
+    return this.request('PATCH', proposalPath(id), {
+      operations,
+      dry_run: dryRun,
+    });
+  }
+
+  async approveTeamProposal(
+    id: ProjectId,
+    budget?: ProjectBudget
+  ): Promise<{ success: boolean }> {
+    return this.request('POST', `${proposalPath(id)}/approve`, { budget });
+  }
+
+  /** Send a proposal back to the CEO. */
+  async rejectTeamProposal(
+    id: ProjectId,
+    reason: string
+  ): Promise<{ success: boolean }> {
+    return this.request('POST', `${proposalPath(id)}/reject`, { reason });
+  }
+
   /** A project's task board. */
   async listTasks(id: ProjectId): Promise<Task[]> {
     return this.request(
@@ -312,7 +348,7 @@ export class DaemonClient {
   }
 
   /** Archive a project that has ended. */
-  async archiveProject(id: ProjectId): Promise<any> {
+  async archiveProject(id: ProjectId): Promise<Project> {
     return this.request('POST', `/projects/${id}/archive`);
   }
 

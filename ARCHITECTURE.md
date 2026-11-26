@@ -586,6 +586,10 @@ The manager's tools post messages (reports to the CEO, escalations to the user) 
 
 Tasks are rows in `tasks` (`src/runtime/task-board.ts`). Every change runs one at a time and then does the mechanical work: readiness from dependencies, sending a `task` lane message to the owner of a ready task, and rendering the board into `project.md`. Agents reach it through role-granted tools; the API reads it. `StallMonitor` (`src/runtime/stall-monitor.ts`) pings the manager once, then notifies the user once, per stall.
 
+## Team Proposals
+
+A proposal is a list of slots stored with the team (`teams.proposal`). `src/agents/ceo/proposals.ts` makes them from the analysis, applies the user's operations to a copy and checks the result; approval validates the slots again against the current templates and hires one worker per slot, which records its `slot_id`.
+
 ## Module Structure
 
 The source is split into layers. A layer only imports from the layers listed

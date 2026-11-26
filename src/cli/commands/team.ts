@@ -3,6 +3,7 @@ import chalk from 'chalk';
 import { DaemonClient } from '../../api/client';
 import { getProjectIdFromCwd } from '../utils';
 import { budgetOf, budgetOptions } from '../budget';
+import { registerApproveTeam } from './approve-team';
 
 export function registerTeamCommands(program: Command, client: DaemonClient) {
   const approve = program
@@ -36,40 +37,30 @@ export function registerTeamCommands(program: Command, client: DaemonClient) {
           return;
         }
 
-        // 2. Check if it's a project ID
-        try {
-          const project = await client.getProject(effectiveId);
-          if (project.status === 'proposed') {
-            const teamId = project.teamId || `team-${effectiveId}`;
-            await client.approveTeam(teamId, budget);
-            console.log(
-              chalk.green(`Team ${teamId} for project ${effectiveId} approved.`)
-            );
-          } else if (project.status === 'awaiting_plan_approval') {
-            if (budget !== undefined) {
-              await client.setProjectBudget(effectiveId, budget);
-            }
-            await client.approveProjectPlan(effectiveId);
-            console.log(
-              chalk.green(
-                `Plan for project ${effectiveId} approved. Execution started.`
-              )
-            );
-          } else {
-            console.log(
-              chalk.yellow(
-                `Project ${effectiveId} is in status "${project.status}" and doesn't require approval.`
-              )
-            );
-          }
-          // eslint-disable-next-line @typescript-eslint/no-unused-vars
-        } catch (error) {
-          // If not a project, maybe it's a team ID without prefix?
-          const teamId = effectiveId.startsWith('team-')
-            ? effectiveId
-            : `team-${effectiveId}`;
+        // 2. Else it is a project
+        const project = await client.getProject(effectiveId);
+        if (project.status === 'proposed') {
+          const teamId = project.teamId ?? `team-${effectiveId}`;
           await client.approveTeam(teamId, budget);
-          console.log(chalk.green(`Team ${teamId} approved.`));
+          console.log(
+            chalk.green(`Team ${teamId} for project ${effectiveId} approved.`)
+          );
+        } else if (project.status === 'awaiting_plan_approval') {
+          if (budget !== undefined) {
+            await client.setProjectBudget(effectiveId, budget);
+          }
+          await client.approveProjectPlan(effectiveId);
+          console.log(
+            chalk.green(
+              `Plan for project ${effectiveId} approved. Execution started.`
+            )
+          );
+        } else {
+          console.log(
+            chalk.yellow(
+              `Project ${effectiveId} is in status "${project.status}" and doesn't require approval.`
+            )
+          );
         }
       } catch (error) {
         console.error(
@@ -82,12 +73,17 @@ export function registerTeamCommands(program: Command, client: DaemonClient) {
     });
 
   budgetOptions(approve, 'budget-');
+  registerApproveTeam(approve, client);
 
   program
     .command('reject')
     .description('Reject a proposed team or proposed staff')
     .argument('[id]', 'Team, staff request or project ID')
-    .action(async id => {
+    .option(
+      '--reason <text>',
+      'Send the proposal back to the CEO with what to change'
+    )
+    .action(async (id, options: { reason?: string }) => {
       try {
         const effectiveId = id || (await getProjectIdFromCwd());
         if (!effectiveId) {
@@ -113,6 +109,16 @@ export function registerTeamCommands(program: Command, client: DaemonClient) {
           }
         }
 
+        if (options.reason !== undefined) {
+          await client.rejectTeamProposal(
+            teamId.replace(/^team-/, ''),
+            options.reason
+          );
+          console.log(
+            chalk.green(`Team ${teamId} rejected; the CEO proposes a new one.`)
+          );
+          return;
+        }
         await client.rejectTeam(teamId);
         console.log(chalk.green(`Team ${teamId} rejected.`));
       } catch (error) {

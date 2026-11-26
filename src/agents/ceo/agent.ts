@@ -59,7 +59,7 @@ import * as path from 'path';
 import { ProjectDocument } from '../../core/project-document';
 import { ProjectManager } from './project-manager';
 import { CEOPositionSchema, GlobalConfigSchema } from '../../config/schemas';
-import type { PositionCatalog } from '../../config/positions';
+import type { PositionCatalog, Template } from '../../config/positions';
 import { WorkerInstance } from '../worker/instance';
 import { WorkerSpawner } from '../worker/spawner';
 import type {
@@ -82,14 +82,27 @@ import { renderTemplate } from '../../core/template-renderer';
 import {
   RosterMember,
   renderPlanningKickoff,
-  validateTeam,
   withProjectManagers,
   workstreamNames,
 } from './team';
 import { Oversight } from './oversight';
+import {
+  ProposalContext,
+  applyOperations,
+  slotsOf,
+  validateSlots,
+} from './proposals';
+import type {
+  ProposalOperation,
+  ProposalService,
+  ProposalState,
+  TeamProposal,
+  TeamSlot,
+} from '../../core/team-proposal';
+import { parseTemplate } from '../../config/template-validation';
+import { templateVersion } from '../../config/positions';
 import { TaskBoardService } from '../../runtime/task-board';
 import { isProjectManager, roleOf } from '../../core/roles';
-import type { TeamCompositionMember } from './types';
 import type { Workstream } from '../../store/repositories/teams';
 import type { StaffRequest } from '../../store/repositories/staff-requests';
 
@@ -157,7 +170,7 @@ const FINAL_PROJECT_STATES: readonly ProjectStatus[] = [
 
 export class CEOWorker
   extends BaseAgent
-  implements ProjectService, InboxService, HiringService
+  implements ProjectService, InboxService, HiringService, ProposalService
 {
   private isActive: boolean = false;
   private currentProjectId: ProjectId | null = null;
@@ -178,6 +191,8 @@ export class CEOWorker
   private messageHandler = this.handleIncomingMessage.bind(this);
   /** Team approvals hire one after the other, so limits hold. */
   private hiring: Promise<unknown> = Promise.resolve();
+  /** Template versions of proposals being kept. */
+  private remembering: Promise<void> = Promise.resolve();
 
   constructor(deps: CEODeps) {
     // The CEO and its workers share one scheduler
@@ -222,6 +237,7 @@ export class CEOWorker
       () => this.backendType,
       (call, options) => this.callModel(call, options),
       deps.events,
+      (project, analysis) => this.proposedSlots(project, analysis),
       async projectId => scheduler.budgets?.enforce(projectId)
     );
     this.nameAllocator = new NameAllocator(deps.namesFile);
@@ -348,7 +364,7 @@ export class CEOWorker
 
   /** Bring back a project's workers that aren't running. */
   private async restoreWorkers(project: Project): Promise<void> {
-    const teamId = project.teamId || `team-${project.id}`;
+    const teamId = project.teamId ?? `team-${project.id}`;
     const workers = await this.spawner.recoverWorkers(
       this.positions,
       ({ id, config }) =>
@@ -515,7 +531,10 @@ export class CEOWorker
       case AgentMessageType.REEVALUATE_PROJECT: {
         const projectId = message.payload.projectId;
         this.currentProjectId = projectId;
-        await this.projectManager.handleReEvaluateProject(projectId);
+        await this.projectManager.handleReEvaluateProject(
+          projectId,
+          (message.payload as { rejection?: string }).rejection
+        );
         return;
       }
       case AgentMessageType.PEER_MESSAGE:
@@ -793,10 +812,12 @@ export class CEOWorker
    * Re-evaluate a project based on updated project.md or a new description
    * @param projectId Project ID to re-evaluate
    * @param description Optional description if project.md is missing
+   * @param rejection Why the user turned the team proposal down
    */
   async reEvaluateProject(
     projectId: ProjectId,
-    description?: string
+    description?: string,
+    rejection?: string
   ): Promise<void> {
     if (!this.isActive) {
       throw new AIOfficeError('CEO agent is not running');
@@ -822,7 +843,7 @@ export class CEOWorker
       id: newId(),
       type: AgentMessageType.REEVALUATE_PROJECT,
       sender: 'user',
-      payload: { projectId },
+      payload: { projectId, rejection },
       priority: MessagePriority.HIGH,
       createdAt: new Date().toISOString(),
     });
@@ -910,14 +931,23 @@ export class CEOWorker
       throw new InvalidTransition('team', pendingTeam.status, 'approve');
     }
 
-    const root = this.office.getProject(pendingTeam.projectId)?.rootDirectory;
-    const loadPosition = (positionId: string) =>
-      this.positions.require(positionId, root);
-    const teamComposition = teamOf(pendingTeam.analysis, loadPosition);
-    validateTeam(teamComposition, loadPosition);
-    await this.checkHiringLimits(
-      teamComposition.reduce((sum, m) => sum + (m.count || 1), 0)
+    const proposed = this.office.getProject(pendingTeam.projectId);
+    if (!proposed) {
+      throw new AIOfficeError(`Project not found: ${pendingTeam.projectId}`);
+    }
+    const proposal = this.proposalOf(proposed, pendingTeam);
+    // The versions the user saw, as they will be hired
+    const pinned = new Map<string, Template | undefined>();
+    for (const slot of proposal.slots) {
+      pinned.set(
+        slot.slot_id,
+        await this.slotTemplate(slot, proposed.rootDirectory)
+      );
+    }
+    validateSlots(proposal.slots, (_id, slot) =>
+      slot === undefined ? undefined : pinned.get(slot.slot_id)
     );
+    await this.checkHiringLimits(proposal.slots.length);
 
     Logger.info('Approving team proposal', {
       teamId,
@@ -936,7 +966,8 @@ export class CEOWorker
     }
     // Check both lifecycles before changing either
     nextProjectState(project.status, 'approve_team');
-    if (budget !== undefined) await this.applyBudget(project, budget);
+    const wanted = budget ?? proposal.budget;
+    if (wanted !== undefined) await this.applyBudget(project, wanted);
     await this.office.lifecycle.team(teamId, pendingTeam, 'approve', 'user');
     await this.office.lifecycle.project(project, 'approve_team', 'user');
     this.managedTeams.add(teamId);
@@ -945,7 +976,9 @@ export class CEOWorker
       doc.setStatus(project.status)
     );
 
-    await this.assembleTeam(project, teamId, pendingTeam, teamComposition);
+    pendingTeam.proposal = proposal;
+    await this.office.saveTeam(teamId, pendingTeam);
+    await this.assembleTeam(project, teamId, pendingTeam, proposal.slots);
   }
 
   /** Hire an approved team and brief its lead. */
@@ -953,10 +986,10 @@ export class CEOWorker
     project: Project,
     teamId: TeamId,
     team: PendingTeam,
-    composition: readonly TeamCompositionMember[]
+    slots: readonly TeamSlot[]
   ): Promise<void> {
     try {
-      const hired = await this.staffTeam(project, teamId, team, composition);
+      const hired = await this.staffTeam(project, teamId, team, slots);
 
       if (team.status === 'approved') {
         await this.office.lifecycle.team(teamId, team, 'activate', 'ceo');
@@ -1021,13 +1054,10 @@ export class CEOWorker
     project: Project,
     teamId: TeamId,
     team: PendingTeam,
-    composition: readonly TeamCompositionMember[]
+    slots: readonly TeamSlot[]
   ): Promise<WorkerInstance[]> {
-    const slots = composition.flatMap(member =>
-      Array.from({ length: member.count || 1 }, () => member)
-    );
-    const managers = slots.filter(m => m.role === 'project_manager');
-    const workers = slots.filter(m => m.role !== 'project_manager');
+    const managers = slots.filter(s => s.role === 'project_manager');
+    const workers = slots.filter(s => s.role !== 'project_manager');
     const names = workstreamNames(team.analysis, managers.length);
     const workstreams: Workstream[] = [];
     const hired: WorkerInstance[] = [];
@@ -1036,25 +1066,35 @@ export class CEOWorker
       w => w.getConfig().team === teamId
     );
     const claim = (
-      position: string,
-      matches: (w: WorkerInstance) => boolean
-    ) => {
+      slot: TeamSlot,
+      legacy: (w: WorkerInstance) => boolean
+    ): WorkerInstance | undefined => {
+      // Workers hired before slots had ids match by position and place
       const index = present.findIndex(
-        w => w.getConfig().position === position && matches(w)
+        w => w.getConfig().slot_id === slot.slot_id
       );
-      return index === -1 ? undefined : present.splice(index, 1)[0];
+      const at =
+        index !== -1
+          ? index
+          : present.findIndex(
+              w =>
+                w.getConfig().slot_id === undefined &&
+                w.getConfig().position === slot.template_id &&
+                legacy(w)
+            );
+      return at === -1 ? undefined : present.splice(at, 1)[0];
     };
 
-    for (const [index, member] of managers.entries()) {
+    for (const [index, slot] of managers.entries()) {
       const workstream = index === 0 ? undefined : names[index - 1];
       const worker =
         claim(
-          member.position_id,
+          slot,
           w =>
             (w.getConfig().lead === true) === (index === 0) &&
             w.getConfig().workstream === workstream
         ) ??
-        (await this.hireWorker(project, teamId, member, {
+        (await this.hireWorker(project, teamId, slot, {
           lead: index === 0,
           workstream,
         }));
@@ -1068,17 +1108,14 @@ export class CEOWorker
       }
     }
     // The lead keeps a share of the workers: theirs have no workstream
-    for (const [index, member] of workers.entries()) {
+    for (const [index, slot] of workers.entries()) {
       const stream =
         workstreams.length === 0
           ? undefined
           : workstreams[(index % (workstreams.length + 1)) - 1];
       const worker =
-        claim(
-          member.position_id,
-          w => w.getConfig().workstream === stream?.name
-        ) ??
-        (await this.hireWorker(project, teamId, member, {
+        claim(slot, w => w.getConfig().workstream === stream?.name) ??
+        (await this.hireWorker(project, teamId, slot, {
           workstream: stream?.name,
         }));
       hired.push(worker);
@@ -1094,15 +1131,18 @@ export class CEOWorker
   private async hireWorker(
     project: Project,
     teamId: TeamId,
-    member: Pick<TeamCompositionMember, 'position_id' | 'reason'>,
+    slot: Pick<TeamSlot, 'template_id' | 'reason'> &
+      Partial<
+        Pick<
+          TeamSlot,
+          'slot_id' | 'variables' | 'backend' | 'model' | 'template_version'
+        >
+      >,
     assignment: { lead?: boolean; workstream?: string | undefined }
   ): Promise<WorkerInstance> {
-    const template = this.positions.find(
-      member.position_id,
-      project.rootDirectory
-    );
+    const template = await this.slotTemplate(slot, project.rootDirectory);
     if (template === undefined) {
-      throw new NotFoundError('Position', member.position_id);
+      throw new NotFoundError('Position', slot.template_id);
     }
     const position = template.config;
     const role = roleOf(position);
@@ -1115,10 +1155,11 @@ export class CEOWorker
       team: teamId,
       rootDirectory: project.rootDirectory,
       projectId: project.id,
-      spawnReason: member.reason.slice(0, 500),
+      spawnReason: slot.reason.slice(0, 500),
+      slotId: slot.slot_id,
       version: template.version,
-      backend: position.default_backend || this.config.backend,
-      model: position.default_model || this.config.model,
+      backend: slot.backend ?? position.default_backend ?? this.config.backend,
+      model: slot.model ?? position.default_model ?? this.config.model,
       role,
       lead: role === 'project_manager' ? assignment.lead === true : undefined,
       workstream: assignment.workstream,
@@ -1126,10 +1167,11 @@ export class CEOWorker
       variables:
         role === 'project_manager'
           ? {
+              ...slot.variables,
               lead: assignment.lead === true ? 'true' : '',
               workstream: assignment.workstream ?? '',
             }
-          : undefined,
+          : slot.variables,
     });
     this.office.addWorker(worker.getConfig().id, worker);
     return worker;
@@ -1153,7 +1195,7 @@ export class CEOWorker
     const project = this.office.getProject(request.projectId);
     const teamId = project?.teamId;
     const team = teamId === undefined ? undefined : this.office.getTeam(teamId);
-    if (!project || !teamId || !team) {
+    if (project === undefined || teamId === undefined || team === undefined) {
       throw new NotFoundError('Project team', request.projectId);
     }
     if (FINAL_PROJECT_STATES.includes(project.status)) {
@@ -1235,7 +1277,7 @@ export class CEOWorker
     const worker = await this.hireWorker(
       project,
       teamId,
-      { position_id: position.id, reason: request.reason },
+      { template_id: position.id, reason: request.reason },
       { lead: manager && request.lead, workstream }
     );
     const id = worker.getConfig().id;
@@ -1305,6 +1347,225 @@ export class CEOWorker
       request,
       'The user rejected your staff request. Carry on with the team you have.'
     );
+  }
+
+  private proposalContext(project: Project): ProposalContext {
+    return {
+      positions: this.positions,
+      projectRoot: project.rootDirectory,
+      defaults: { backend: this.config.backend, model: this.config.model },
+      checkModel: (backend, model) => void this.models(backend, model),
+    };
+  }
+
+  private proposedSlots(
+    project: Project,
+    analysis: PendingTeam['analysis']
+  ): TeamSlot[] {
+    const withManagers = analysis.team_composition.some(
+      m => m.role !== undefined
+    )
+      ? analysis.team_composition
+      : withProjectManagers(analysis, id =>
+          this.positions.get(id, project.rootDirectory)
+        );
+    const slots = slotsOf(withManagers, this.proposalContext(project));
+    this.rememberTemplates(project, slots);
+    return slots;
+  }
+
+  /**
+   * Keep the template versions a proposal's slots show, so the team is hired
+   * from what the user reviewed even if a template changes meanwhile.
+   */
+  private rememberTemplates(project: Project, slots: readonly TeamSlot[]) {
+    const versions = this.office.getDatabase().templateVersions;
+    this.remembering = this.remembering
+      .then(async () => {
+        for (const slot of slots) {
+          const template = this.positions.find(
+            slot.template_id,
+            project.rootDirectory
+          );
+          if (template?.version === slot.template_version) {
+            await versions.save(template.version, template.config);
+          }
+        }
+      })
+      .catch((error: unknown) => {
+        Logger.warn('Could not keep the templates of a team proposal', {
+          projectId: project.id,
+          error: error instanceof Error ? error.message : String(error),
+        });
+      });
+  }
+
+  /**
+   * The template a slot is hired from: the version the proposal showed, or
+   * the current one when that version is not known.
+   */
+  private async slotTemplate(
+    slot: Pick<TeamSlot, 'template_id'> &
+      Partial<Pick<TeamSlot, 'template_version'>>,
+    projectRoot: string
+  ): Promise<Template | undefined> {
+    const current = this.positions.find(slot.template_id, projectRoot);
+    const wanted = slot.template_version;
+    if (wanted === undefined || wanted === '' || current?.version === wanted) {
+      return current;
+    }
+    await this.remembering;
+    const kept = await this.office.getDatabase().templateVersions.get(wanted);
+    if (kept === undefined) {
+      Logger.warn(
+        `Template ${slot.template_id} changed since it was proposed; hiring the current version`,
+        { wanted, current: current?.version }
+      );
+      return current;
+    }
+    return {
+      config: kept,
+      version: wanted,
+      level: current?.level ?? 'project',
+      file: current?.file ?? '',
+      warnings: [],
+    };
+  }
+
+  /** A team's proposal; one saved before proposals had slots gets them now. */
+  private proposalOf(project: Project, team: PendingTeam): ProposalState {
+    return (
+      team.proposal ?? { slots: this.proposedSlots(project, team.analysis) }
+    );
+  }
+
+  /** A project with its team, proposed or hired. */
+  private teamFor(projectId: ProjectId) {
+    const project = this.office.getProject(projectId);
+    if (!project) throw new NotFoundError('Project', projectId);
+    const teamId = project.teamId ?? `team-${projectId}`;
+    const team = this.office.getTeam(teamId);
+    if (!team) throw new NotFoundError('Team proposal', projectId);
+    return { project, teamId, team };
+  }
+
+  async getTeamProposal(projectId: ProjectId): Promise<TeamProposal> {
+    const { project, teamId, team } = this.teamFor(projectId);
+    return describeProposal(
+      projectId,
+      teamId,
+      team.status,
+      this.proposalOf(project, team)
+    );
+  }
+
+  async changeTeamProposal(
+    projectId: ProjectId,
+    operations: readonly ProposalOperation[],
+    options: { dryRun?: boolean | undefined } = {}
+  ): Promise<TeamProposal> {
+    // Not while the team is being hired
+    const run = this.hiring.then(() =>
+      this.applyProposalChange(projectId, operations, options.dryRun === true)
+    );
+    this.hiring = run.catch(() => undefined);
+    return run;
+  }
+
+  private async applyProposalChange(
+    projectId: ProjectId,
+    operations: readonly ProposalOperation[],
+    dryRun: boolean
+  ): Promise<TeamProposal> {
+    if (!this.isActive) {
+      throw new AIOfficeError('CEO agent is not running');
+    }
+    const { project, teamId, team } = this.teamFor(projectId);
+    if (team.status !== 'proposed') {
+      throw new InvalidTransition('team', team.status, 'change');
+    }
+    const { state, templates } = applyOperations(
+      this.proposalOf(project, team),
+      operations,
+      this.proposalContext(project)
+    );
+    const result = describeProposal(projectId, teamId, team.status, state);
+    if (dryRun) return result;
+
+    for (const source of templates) {
+      this.saveProjectTemplate(source, project);
+    }
+    team.proposal = state;
+    await this.office.saveTeam(teamId, team);
+    this.rememberTemplates(project, state.slots);
+    for (const operation of operations) {
+      await this.events.emit({
+        type: 'team.overridden',
+        actor: 'user',
+        projectId,
+        data: overrideData(teamId, operation),
+      });
+    }
+    await new ProjectDocument(project.rootDirectory).update(doc =>
+      doc.set(
+        'Team Proposal',
+        state.slots
+          .map(s => `- **${s.template_id}** (${s.slot_id}): ${s.reason}`)
+          .join('\n')
+      )
+    );
+    return result;
+  }
+
+  /** Save a custom template in the project, unless it is there already. */
+  private saveProjectTemplate(source: string, project: Project): void {
+    const { config } = parseTemplate(source);
+    const existing = this.positions.find(config.id, project.rootDirectory);
+    if (
+      existing?.level === 'project' &&
+      existing.version === templateVersion(config)
+    ) {
+      return;
+    }
+    if (this.positions.save === undefined) {
+      throw new AIOfficeError('Custom templates can not be saved here');
+    }
+    this.positions.save(source, { projectRoot: project.rootDirectory });
+  }
+
+  async approveTeamProposal(
+    projectId: ProjectId,
+    options: { budget?: ProjectBudget | undefined } = {}
+  ): Promise<void> {
+    await this.approveTeam(this.teamFor(projectId).teamId, options);
+  }
+
+  /** Turn a proposal down; the CEO makes a new one with the reason. */
+  async rejectTeamProposal(
+    projectId: ProjectId,
+    reason: string
+  ): Promise<void> {
+    const run = this.hiring.then(async () => {
+      if (!this.isActive) {
+        throw new AIOfficeError('CEO agent is not running');
+      }
+      const { project, teamId, team } = this.teamFor(projectId);
+      if (team.status !== 'proposed') {
+        throw new InvalidTransition('team', team.status, 'reject');
+      }
+      nextProjectState(project.status, 'reevaluate');
+      await this.office.lifecycle.team(teamId, team, 'disband', 'user');
+      await this.office.deleteTeam(teamId);
+      await this.events.emit({
+        type: 'team.rejected',
+        actor: 'user',
+        projectId,
+        data: { teamId, reason },
+      });
+      await this.reEvaluateProject(projectId, undefined, reason);
+    });
+    this.hiring = run.catch(() => undefined);
+    return run;
   }
 
   /**
@@ -1622,18 +1883,16 @@ export class CEOWorker
 
   /** Finish hiring a team whose assembly was cut short. */
   private async resumeStaffing(project: Project): Promise<void> {
-    const teamId = project.teamId || `team-${project.id}`;
+    const teamId = project.teamId ?? `team-${project.id}`;
     const team = this.office.getTeam(teamId);
     if (team === undefined) return;
     const run = this.hiring.then(async () => {
       if (project.status !== 'staffing') return;
-      const loadPosition = (id: string) =>
-        this.positions.require(id, project.rootDirectory);
       await this.assembleTeam(
         project,
         teamId,
         team,
-        teamOf(team.analysis, loadPosition)
+        this.proposalOf(project, team).slots
       );
     });
     this.hiring = run.catch(() => undefined);
@@ -2134,17 +2393,42 @@ export class CEOWorker
   }
 }
 
-/**
- * The team of a proposal; one saved before teams had manager slots gets
- * them now.
- */
-function teamOf(
-  analysis: PendingTeam['analysis'],
-  loadPosition: (id: string) => { id: string } | undefined
-): TeamCompositionMember[] {
-  return analysis.team_composition.some(m => m.role !== undefined)
-    ? analysis.team_composition
-    : withProjectManagers(analysis, loadPosition);
+function describeProposal(
+  projectId: ProjectId,
+  teamId: TeamId,
+  status: string,
+  state: ProposalState
+): TeamProposal {
+  return {
+    projectId,
+    teamId,
+    status,
+    project_managers: state.slots.filter(s => s.role === 'project_manager')
+      .length,
+    ...state,
+  };
+}
+
+/** An operation as it is recorded; custom templates by id only. */
+function overrideData(teamId: TeamId, operation: ProposalOperation) {
+  const { op, ...rest } = operation;
+  const {
+    slot_id: slotId,
+    template_id: templateId,
+    template,
+    ...detail
+  } = rest as Record<string, unknown>;
+  return {
+    teamId,
+    operation: op,
+    slotId: slotId as string | undefined,
+    templateId:
+      (templateId as string | undefined) ??
+      (typeof template === 'string'
+        ? parseTemplate(template).config.id
+        : undefined),
+    detail,
+  };
 }
 
 function rosterEntry(worker: WorkerInstance): RosterMember {

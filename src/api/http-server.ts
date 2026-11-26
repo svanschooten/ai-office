@@ -3,6 +3,7 @@ import {
   ValidationError,
   LimitExceededError,
   ConflictError,
+  UnprocessableError,
   NotFoundError,
 } from '../core/errors';
 import express, { Express, NextFunction, Request, Response } from 'express';
@@ -19,6 +20,7 @@ import { WorkerResource } from './resources/WorkerResource';
 import { UsageResource } from './resources/UsageResource';
 import { PositionResource } from './resources/PositionResource';
 import { TaskResource } from './resources/TaskResource';
+import { TeamProposalResource } from './resources/TeamProposalResource';
 import type { TaskBoard } from '../core/tasks';
 import type { TemplateRegistry } from '../config/template-registry';
 import type { BudgetService } from '../runtime/budget-service';
@@ -170,6 +172,8 @@ export class HttpServer {
       const positions = new PositionResource(this.deps.templates, office);
       this.app.use('/api/v1/positions', positions.getRouter());
     }
+    const proposals = new TeamProposalResource(ceo);
+    this.app.use('/api/v1/projects', proposals.getRouter());
     if (this.deps.tasks !== undefined) {
       const tasks = new TaskResource(this.deps.tasks, office);
       this.app.use('/api/v1/projects', tasks.getRouter());
@@ -212,13 +216,15 @@ export class HttpServer {
                   err instanceof ConflictError ||
                   err instanceof LimitExceededError
                 ? 409
-                : err instanceof ValidationError
-                  ? 400
-                  : typeof err?.status === 'number' &&
-                      err.status >= 400 &&
-                      err.status < 500
-                    ? err.status
-                    : 500;
+                : err instanceof UnprocessableError
+                  ? 422
+                  : err instanceof ValidationError
+                    ? 400
+                    : typeof err?.status === 'number' &&
+                        err.status >= 400 &&
+                        err.status < 500
+                      ? err.status
+                      : 500;
           res.status(status).json({
             error: err instanceof Error ? err.message : 'Internal Server Error',
           });

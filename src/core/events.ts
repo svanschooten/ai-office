@@ -29,7 +29,15 @@ export interface EventDataMap {
 
   'team.proposed': { teamId: string; positions: string[] };
   'team.approved': { teamId: string };
-  'team.rejected': { teamId: string };
+  'team.rejected': { teamId: string; reason?: string | undefined };
+  /** The user changed the proposal. */
+  'team.overridden': {
+    teamId: string;
+    operation: string;
+    slotId?: string | undefined;
+    templateId?: string | undefined;
+    detail?: unknown;
+  };
   'team.status_changed': { teamId: string; from: string; to: string };
   'team.updated': { teamId: string; fields: string[] };
 
@@ -159,6 +167,7 @@ export const EVENT_TYPES = [
   'team.proposed',
   'team.approved',
   'team.rejected',
+  'team.overridden',
   'team.status_changed',
   'team.updated',
   'worker.hired',

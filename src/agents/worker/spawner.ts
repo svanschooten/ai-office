@@ -108,6 +108,8 @@ export class WorkerSpawner {
       projectId?: string | undefined;
       spawnReason?: string;
       variables?: Record<string, string> | undefined;
+      /** The slot of the team proposal the worker fills. */
+      slotId?: string | undefined;
       /** The template's version, to pin the worker to. */
       version?: string | undefined;
       role?: PositionRole | undefined;
@@ -139,6 +141,7 @@ export class WorkerSpawner {
       spawn_reason: options.spawnReason,
       variables: options.variables,
       current_project: options.projectId,
+      slot_id: options.slotId,
       template_version: options.version ?? templateVersion(position),
       role: options.role,
       lead: options.lead,

@@ -28,7 +28,7 @@ export function registerBoardCommands(program: Command, client: DaemonClient) {
     .action(async (id: string | undefined, options: { json?: boolean }) => {
       try {
         const projectId = id ?? (await getProjectIdFromCwd());
-        if (!projectId) {
+        if (projectId === null || projectId === '') {
           throw new Error(
             'Project ID required or must be in a project directory'
           );
