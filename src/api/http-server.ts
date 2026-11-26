@@ -6,7 +6,7 @@ import { BackendService } from '../runtime/backends/backend-service';
 import { ApiError, errorBody, toApiError } from './errors';
 import { hostGuard, hostHeaderName, isLoopbackAddress } from './guards';
 import { buildOpenApi } from './openapi';
-import { mountRoutes, Route } from './route';
+import { Audit, mountRoutes, Route } from './route';
 import { apiRoutes, ApiDeps } from './routes';
 import { listenOnSocket } from './unix-socket';
 
@@ -77,39 +77,27 @@ export class HttpServer {
         ...(bound !== undefined ? [bound] : []),
       ])
     );
-    this.app.use(this.auditMutations());
     this.app.get('/health', (_req: Request, res: Response) => {
       res.json({ status: 'ok' });
     });
   }
 
-  /**
-   * Record every request that may change state as an `api.mutation` event,
-   * once its response is sent.
-   */
-  private auditMutations() {
+  /** Record a change asked for through the API as an `api.mutation` event. */
+  private audit(): Audit {
     const events = this.deps.events ?? NO_EVENTS;
-    return (req: Request, res: Response, next: NextFunction): void => {
-      if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
-        next();
-        return;
-      }
-      // The path without the query string: queries may carry secrets later
-      const path = req.originalUrl.split('?')[0] ?? req.originalUrl;
-      res.on('finish', () => {
-        events
-          .emit({
-            type: 'api.mutation',
-            actor: 'api',
-            data: { method: req.method, path, status: res.statusCode },
-          })
-          .catch(error => {
-            Logger.error('API Server: failed to record mutation', {
-              error: error instanceof Error ? error.message : String(error),
-            });
+    return (change, projectId) => {
+      events
+        .emit({
+          type: 'api.mutation',
+          actor: 'api',
+          ...(projectId === undefined ? {} : { projectId }),
+          data: change,
+        })
+        .catch(error => {
+          Logger.error('API Server: failed to record mutation', {
+            error: error instanceof Error ? error.message : String(error),
           });
-      });
-      next();
+        });
     };
   }
 
@@ -133,7 +121,7 @@ export class HttpServer {
       },
       () => (description ??= buildOpenApi(routes))
     );
-    this.app.use(API_PREFIX, mountRoutes(routes, deps.auth));
+    this.app.use(API_PREFIX, mountRoutes(routes, deps.auth, this.audit()));
   }
 
   /**

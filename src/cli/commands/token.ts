@@ -32,8 +32,14 @@ export function describeToken(token: TokenSummary, now = Date.now()): string {
           ? chalk.green(`expires ${token.expiresAt.slice(0, 10)}`)
           : chalk.green('active');
   const used = token.lastUsedAt?.slice(0, 10) ?? 'never';
-  return `${token.id}  ${token.name}  [${token.scopes.join(',')}]  ${state}  last used ${used}`;
+  const limit =
+    token.projects === undefined
+      ? ''
+      : `  projects ${token.projects.join(',')}`;
+  return `${token.id}  ${token.name}  [${token.scopes.join(',')}]  ${state}  last used ${used}${limit}`;
 }
+
+const listOf = (value: string) => value.split(',').map(v => v.trim());
 
 function fail(error: unknown): never {
   console.error(
@@ -58,12 +64,22 @@ export function registerTokenCommands(program: Command, client: DaemonClient) {
       `Comma-separated: ${SCOPES.join(', ')}`
     )
     .option('-e, --expires <duration>', 'How long it works, e.g. 30d')
+    .option('-p, --projects <list>', 'Comma-separated: only these projects')
     .action(
-      async (options: { name: string; scopes: string; expires?: string }) => {
+      async (options: {
+        name: string;
+        scopes: string;
+        expires?: string;
+        projects?: string;
+      }) => {
         try {
           const created = await client.createToken({
             name: options.name,
-            scopes: options.scopes.split(',').map(s => s.trim()),
+            scopes: listOf(options.scopes),
+            projects:
+              options.projects === undefined
+                ? undefined
+                : listOf(options.projects),
             expiresAt:
               options.expires === undefined
                 ? undefined

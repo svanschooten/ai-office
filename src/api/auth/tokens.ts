@@ -28,6 +28,7 @@ export interface NewToken {
   name: string;
   scopes: readonly Scope[];
   expiresAt?: string | undefined;
+  projects?: readonly string[] | undefined;
   bootstrap?: boolean | undefined;
 }
 
@@ -48,6 +49,7 @@ export class TokenService {
       bootstrap: input.bootstrap === true,
       createdAt: new Date(this.now()).toISOString(),
       expiresAt: input.expiresAt,
+      projects: input.projects === undefined ? undefined : [...input.projects],
     };
     await this.repository.insert(token);
     return { ...token, secret };

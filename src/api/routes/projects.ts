@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { NotFoundError, ValidationError } from '../../core/errors';
 import { ProposalPatchSchema } from '../../core/team-proposal';
 import type { Project, ProjectId } from '../../core/types';
+import { ApiError } from '../errors';
 import { validateRootDirectory } from '../guards';
 import { PageQuery, byAge, pageOf, paginate } from '../pagination';
 import { Route, route, Versioned } from '../route';
@@ -81,6 +82,8 @@ export function projectRoutes(deps: ApiDeps): Route[] {
       path: `/projects/:id/${name}`,
       summary,
       tag,
+      access: 'approve',
+      forProjects: ({ params }) => params.id,
       params: IdParams,
       response: Success,
       version: project,
@@ -97,15 +100,24 @@ export function projectRoutes(deps: ApiDeps): Route[] {
       path: '/projects',
       summary: 'List projects',
       tag,
+      access: 'read',
+      forProjects: 'filtered',
       query: PageQuery,
       response: pageOf(ProjectResource),
-      handler: ({ query }) => paginate(ceo.listProjects(), query, byAge),
+      handler: ({ query, principal }) => {
+        const { projects } = principal;
+        const visible = ceo
+          .listProjects()
+          .filter(p => projects === undefined || projects.includes(p.id));
+        return paginate(visible, query, byAge);
+      },
     }),
     route({
       method: 'post',
       path: '/projects',
       summary: 'Submit a new project',
       tag,
+      access: 'approve',
       body: SubmitBody,
       status: 201,
       response: z.object({ projectId: z.string(), projectUrl: z.string() }),
@@ -121,6 +133,8 @@ export function projectRoutes(deps: ApiDeps): Route[] {
       path: '/projects/:id',
       summary: 'A project',
       tag,
+      access: 'read',
+      forProjects: ({ params }) => params.id,
       params: IdParams,
       response: ProjectResource,
       version: project,
@@ -131,12 +145,24 @@ export function projectRoutes(deps: ApiDeps): Route[] {
       path: '/projects/:id',
       summary: "Change a project's name, description or folder",
       tag,
+      access: 'approve',
+      forProjects: ({ params }) => params.id,
       params: IdParams,
       body: ProjectPatchBody,
       response: ProjectResource,
       version: project,
-      handler: ({ params, body }) => {
+      handler: ({ params, body, principal }) => {
         requireProject(deps, params.id);
+        // Another folder could be another project's
+        if (
+          body.rootDirectory !== undefined &&
+          principal.projects !== undefined
+        ) {
+          throw new ApiError(
+            'forbidden',
+            'A token limited to projects can not move one'
+          );
+        }
         // Fields the body leaves out are absent, not undefined
         const update = { ...body } as Partial<Project>;
         if (body.rootDirectory !== undefined) {
@@ -150,6 +176,8 @@ export function projectRoutes(deps: ApiDeps): Route[] {
       path: '/projects/:id',
       summary: 'Delete a project',
       tag,
+      access: 'approve',
+      forProjects: ({ params }) => params.id,
       params: IdParams,
       response: Success,
       version: project,
@@ -164,6 +192,8 @@ export function projectRoutes(deps: ApiDeps): Route[] {
       path: '/projects/:id/budget',
       summary: 'Change what a project may spend',
       tag,
+      access: 'approve',
+      forProjects: ({ params }) => params.id,
       params: IdParams,
       body: BudgetBody,
       response: ProjectResource,
@@ -178,6 +208,8 @@ export function projectRoutes(deps: ApiDeps): Route[] {
       path: '/projects/:id/pause',
       summary: 'Pause a project',
       tag,
+      access: 'approve',
+      forProjects: ({ params }) => params.id,
       params: IdParams,
       response: ProjectResource,
       version: project,
@@ -191,6 +223,8 @@ export function projectRoutes(deps: ApiDeps): Route[] {
       path: '/projects/:id/archive',
       summary: 'Archive a project that has ended; it becomes read-only',
       tag,
+      access: 'approve',
+      forProjects: ({ params }) => params.id,
       params: IdParams,
       response: ProjectResource,
       version: project,
@@ -212,6 +246,8 @@ export function projectRoutes(deps: ApiDeps): Route[] {
       path: '/projects/:id/team',
       summary: "A project's team",
       tag,
+      access: 'read',
+      forProjects: ({ params }) => params.id,
       params: IdParams,
       response: TeamResource,
       version: team,
@@ -227,6 +263,8 @@ export function projectRoutes(deps: ApiDeps): Route[] {
       path: '/projects/:id/team',
       summary: "Change a team's status",
       tag,
+      access: 'approve',
+      forProjects: ({ params }) => params.id,
       params: IdParams,
       body: TeamPatchBody,
       response: TeamResource,
@@ -242,6 +280,8 @@ export function projectRoutes(deps: ApiDeps): Route[] {
       path: '/projects/:id/team-proposal',
       summary: 'The team proposal, one slot per hire',
       tag,
+      access: 'read',
+      forProjects: ({ params }) => params.id,
       params: IdParams,
       response: TeamProposalResource,
       version: proposal,
@@ -252,20 +292,38 @@ export function projectRoutes(deps: ApiDeps): Route[] {
       path: '/projects/:id/team-proposal',
       summary: 'Adjust the proposal; all operations apply, or none',
       tag,
+      access: 'approve',
+      forProjects: ({ params }) => params.id,
       params: IdParams,
       body: ProposalPatchSchema,
       response: TeamProposalResource,
       version: proposal,
-      handler: ({ params, body }) =>
-        ceo.changeTeamProposal(params.id, body.operations, {
+      handler: ({ params, body, principal }) => {
+        // A template grants tools: writing one needs `admin` wherever it is
+        const writes = body.operations.some(
+          o => 'template' in o && o.template !== undefined
+        );
+        const admin =
+          principal.scopes.includes('admin') &&
+          principal.projects === undefined;
+        if (writes && !admin) {
+          throw new ApiError(
+            'forbidden',
+            'A custom template needs a token with scope "admin"'
+          );
+        }
+        return ceo.changeTeamProposal(params.id, body.operations, {
           dryRun: body.dry_run,
-        }),
+        });
+      },
     }),
     route({
       method: 'post',
       path: '/projects/:id/team-proposal/approve',
       summary: 'Hire the proposed team',
       tag,
+      access: 'approve',
+      forProjects: ({ params }) => params.id,
       params: IdParams,
       body: ApproveBody,
       response: Success,
@@ -280,6 +338,8 @@ export function projectRoutes(deps: ApiDeps): Route[] {
       path: '/projects/:id/team-proposal/reject',
       summary: 'Turn the proposal down, or send it back with a reason',
       tag,
+      access: 'approve',
+      forProjects: ({ params }) => params.id,
       params: IdParams,
       body: RejectBody,
       response: Success,
@@ -300,6 +360,8 @@ export function projectRoutes(deps: ApiDeps): Route[] {
       path: '/projects/:id/tasks',
       summary: "The project's task board",
       tag,
+      access: 'read',
+      forProjects: ({ params }) => params.id,
       params: IdParams,
       query: PageQuery,
       response: pageOf(TaskResource),
@@ -315,6 +377,8 @@ export function projectRoutes(deps: ApiDeps): Route[] {
       path: '/projects/:id/messages',
       summary: 'Templated messages, with their fields',
       tag,
+      access: 'read',
+      forProjects: ({ params }) => params.id,
       params: IdParams,
       query: PageQuery.extend({ template: z.string().optional() }),
       response: pageOf(ReportResource),
@@ -344,6 +408,10 @@ export function projectRoutes(deps: ApiDeps): Route[] {
         path: `/staff-requests/:id/${decision}`,
         summary: `${decision === 'approve' ? 'Approve' : 'Reject'} staff proposed for a running team`,
         tag,
+        access: 'approve',
+        forProjects: async ({ params }) =>
+          (await deps.office.getDatabase().staffRequests.get(params.id))
+            ?.projectId,
         params: IdParams,
         response: Success,
         handler: async ({ params }) => {

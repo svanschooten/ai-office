@@ -26,6 +26,15 @@ export function workerRoutes(deps: ApiDeps): Route[] {
     return found;
   };
 
+  const projectOfWorker = (target: string) => {
+    try {
+      return find(target).getConfig().current_project ?? undefined;
+    } catch {
+      // Unknown: a limited token learns nothing about it
+      return undefined;
+    }
+  };
+
   const describe = async (worker: ReturnType<typeof find>) => {
     const config = worker.getConfig();
     const record = await office.getDatabase().workers.get(config.id);
@@ -43,14 +52,18 @@ export function workerRoutes(deps: ApiDeps): Route[] {
       path: '/workers',
       summary: 'Active workers and what they are doing',
       tag,
+      access: 'read',
+      forProjects: 'filtered',
       query: PageQuery,
       response: pageOf(WorkerResource),
-      handler: async ({ query }) => {
-        const page = paginate(
-          Array.from(office.getActiveWorkers().values()),
-          query,
-          w => w.getConfig().id
+      handler: async ({ query, principal }) => {
+        const { projects } = principal;
+        const visible = Array.from(office.getActiveWorkers().values()).filter(
+          w =>
+            projects === undefined ||
+            projects.includes(w.getConfig().current_project ?? '')
         );
+        const page = paginate(visible, query, w => w.getConfig().id);
         return { ...page, items: await Promise.all(page.items.map(describe)) };
       },
     }),
@@ -59,6 +72,8 @@ export function workerRoutes(deps: ApiDeps): Route[] {
       path: '/workers/:id',
       summary: 'A worker, by id or name',
       tag,
+      access: 'read',
+      forProjects: ({ params }) => projectOfWorker(params.id),
       params: IdParams,
       response: WorkerResource,
       handler: ({ params }) => describe(find(params.id)),
@@ -68,6 +83,8 @@ export function workerRoutes(deps: ApiDeps): Route[] {
       path: '/workers/:id/queue',
       summary: "A worker's message queue",
       tag,
+      access: 'read',
+      forProjects: ({ params }) => projectOfWorker(params.id),
       params: IdParams,
       query: PageQuery,
       response: pageOf(QueuedMessageResource),
@@ -81,6 +98,8 @@ export function workerRoutes(deps: ApiDeps): Route[] {
       path: '/workers/:id/reload',
       summary: 'Move a worker to the latest version of its template',
       tag,
+      access: 'approve',
+      forProjects: ({ params }) => projectOfWorker(params.id),
       params: IdParams,
       response: z.object({
         id: z.string(),
@@ -95,6 +114,8 @@ export function workerRoutes(deps: ApiDeps): Route[] {
         path: `/workers/:id/${command}`,
         summary: `${command.charAt(0).toUpperCase()}${command.slice(1)} a worker, by id or name`,
         tag,
+        access: 'approve',
+        forProjects: ({ params }) => projectOfWorker(params.id),
         params: IdParams,
         response: Success.extend({ id: z.string() }),
         handler: async ({ params }) => {

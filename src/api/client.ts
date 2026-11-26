@@ -71,6 +71,7 @@ export interface TokenSummary {
   id: string;
   name: string;
   scopes: string[];
+  projects?: string[] | undefined;
   bootstrap: boolean;
   createdAt: string;
   lastUsedAt?: string | undefined;
@@ -220,6 +221,7 @@ export class DaemonClient {
   async createToken(input: {
     name: string;
     scopes: string[];
+    projects?: string[] | undefined;
     expiresAt?: string | undefined;
   }): Promise<TokenSummary & { token: string }> {
     return this.request('POST', '/tokens', input);

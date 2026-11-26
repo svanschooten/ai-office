@@ -11,6 +11,7 @@ import { Authenticator } from '../../src/api/auth/authenticator';
 import { TokenService } from '../../src/api/auth/tokens';
 import { expiryOf } from '../../src/cli/commands/token';
 import { BackendsStore } from '../../src/config/backends';
+import { SCOPES } from '../../src/core/auth';
 import { readCredentials } from '../../src/core/credentials';
 import { OfficeDatabase } from '../../src/store/office-database';
 import { bearer } from '../helpers/auth';
@@ -64,7 +65,7 @@ describe('authentication', () => {
       headers: { 'content-type': 'application/json', ...headers },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
-  const newToken = () => tokens.create({ name: 't', scopes: ['admin'] });
+  const newToken = () => tokens.create({ name: 't', scopes: SCOPES });
 
   it('answers 401 on every route but health and the session', async () => {
     const open: string[] = [];

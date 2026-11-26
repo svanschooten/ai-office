@@ -120,6 +120,7 @@ export class Authenticator {
         'The credential is wrong, expired or revoked'
       );
     }
-    return { tokenId: token.id, name: token.name, scopes: token.scopes, via };
+    const { id, name, scopes, projects } = token;
+    return { tokenId: id, name, scopes, projects, via };
   }
 }

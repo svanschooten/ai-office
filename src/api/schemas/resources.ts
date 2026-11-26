@@ -380,6 +380,7 @@ export const TokenResource = z
     id: z.string(),
     name: z.string(),
     scopes: z.array(z.enum(SCOPES)),
+    projects: z.array(z.string()).optional(),
     bootstrap: z.boolean(),
     createdAt: z.string(),
     lastUsedAt: z.string().optional(),

@@ -7,7 +7,16 @@ import { apiRoutes, ApiDeps } from './routes';
 
 type Json = Record<string, unknown>;
 
-const SECURITY = [{ bearerAuth: [] }, { sessionCookie: [] }];
+/** Either credential, with the scope its token needs. */
+function securityFor(spec: Route): Json[] {
+  if (spec.access === 'public') return [];
+  const scopes = spec.access === 'authenticated' ? [] : [spec.access];
+  return [
+    { bearerAuth: scopes },
+    { sessionCookie: scopes },
+    ...(spec.stream === true ? [{ streamTicket: scopes }] : []),
+  ];
+}
 
 /** Move a schema's named definitions into the shared components. */
 function toSchema(
@@ -96,17 +105,11 @@ function operation(spec: Route, components: Json): Json {
     description,
     content: json(error),
   });
-  const security =
-    spec.access === 'public'
-      ? []
-      : spec.stream === true
-        ? [...SECURITY, { streamTicket: [] }]
-        : undefined;
   return {
     operationId: operationId(spec),
     summary: spec.summary,
     tags: [spec.tag],
-    ...(security === undefined ? {} : { security }),
+    security: securityFor(spec),
     ...(found.length === 0 ? {} : { parameters: found }),
     ...(spec.body === undefined
       ? {}
@@ -151,12 +154,11 @@ export function buildOpenApi(routes: readonly Route[] = allRoutes()): Json {
       title: 'AI.Office Daemon API',
       version: '1.0.0',
       description:
-        'Manage the AI.Office daemon: projects, teams, workers, messages and backends. Lists take `cursor` and `limit` and answer `{ items, nextCursor }`. Errors are `{ error: { code, message, details? } }`.',
+        'Manage the AI.Office daemon: projects, teams, workers, messages and backends. Each operation names the token scope it needs. Lists take `cursor` and `limit` and answer `{ items, nextCursor }`. Errors are `{ error: { code, message, details? } }`.',
     },
     servers: [
       { url: 'http://localhost:5300/api/v1', description: 'Local daemon' },
     ],
-    security: SECURITY,
     paths,
     components: {
       securitySchemes: {

@@ -25,6 +25,8 @@ export interface InsertOptions {
 /** What messages can be searched by; unset fields match everything. */
 export interface MessageSearch {
   projectId?: string | undefined;
+  /** Only messages of these projects. */
+  projectIds?: readonly string[] | undefined;
   from?: string | undefined;
   to?: string | undefined;
   intent?: string | undefined;
@@ -42,6 +44,10 @@ const SEARCH_COLUMNS = [
   ['threadId', 'thread_id'],
   ['template', "json_extract(metadata, '$.template')"],
 ] as const satisfies readonly (readonly [keyof MessageSearch, string])[];
+
+/** `?, ?, ?` for the values. */
+const placeholders = (values: readonly unknown[]) =>
+  values.map(() => '?').join(', ');
 
 const OPEN = OPEN_STATUSES.map(s => `'${s}'`).join(', ');
 
@@ -131,6 +137,10 @@ export class MessageRepository {
       if (value === undefined) continue;
       where.push(`${column} = ?`);
       args.push(value);
+    }
+    if (filter.projectIds !== undefined) {
+      where.push(`project_id IN (${placeholders(filter.projectIds)})`);
+      args.push(...filter.projectIds);
     }
     const result = await this.db.execute({
       sql: `SELECT * FROM messages WHERE ${where.join(' AND ')}
