@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { EmbeddingService } from '../../src/runtime/embedding-service';
+import { LocalEmbeddingModel } from '../../src/runtime/embedding-model';
 
 // Mock transformers
 vi.mock('@huggingface/transformers', () => ({
@@ -12,11 +12,11 @@ vi.mock('@huggingface/transformers', () => ({
   },
 }));
 
-describe('EmbeddingService', () => {
+describe('LocalEmbeddingModel', () => {
   it('should reuse the loaded model across calls', async () => {
     const { pipeline } = await import('@huggingface/transformers');
     vi.mocked(pipeline).mockClear();
-    const service = new EmbeddingService();
+    const service = new LocalEmbeddingModel();
     await service.embed('a');
     await service.embed('b');
     expect(pipeline).toHaveBeenCalledTimes(1);
@@ -24,7 +24,7 @@ describe('EmbeddingService', () => {
 
   it('should use the configured default model', async () => {
     const { pipeline } = await import('@huggingface/transformers');
-    await new EmbeddingService('custom/model').embed('a');
+    await new LocalEmbeddingModel('custom/model').embed('a');
     expect(pipeline).toHaveBeenCalledWith(
       'feature-extraction',
       'custom/model',
@@ -35,7 +35,7 @@ describe('EmbeddingService', () => {
   });
 
   it('should return embeddings', async () => {
-    const service = new EmbeddingService();
+    const service = new LocalEmbeddingModel();
     const vector = await service.embed('hello world');
     expect(vector).toBeInstanceOf(Array);
     expect(vector).toHaveLength(3);
@@ -44,7 +44,7 @@ describe('EmbeddingService', () => {
 
   it('should load quantized (q8) weights', async () => {
     const { pipeline } = await import('@huggingface/transformers');
-    await new EmbeddingService().embed('hello world');
+    await new LocalEmbeddingModel().embed('hello world');
     expect(pipeline).toHaveBeenCalledWith(
       'feature-extraction',
       'Xenova/all-MiniLM-L6-v2',
@@ -58,7 +58,7 @@ describe('EmbeddingService', () => {
     process.env.AI_OFFICE_OFFLINE = 'true';
     process.env.AI_OFFICE_MODELS_PATH = '/custom/path';
 
-    new EmbeddingService();
+    new LocalEmbeddingModel();
 
     expect(env.allowRemoteModels).toBe(false);
     expect(env.localModelPath).toBe('/custom/path');

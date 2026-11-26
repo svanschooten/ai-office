@@ -284,6 +284,7 @@ export function createOffice(
     scheduler.close();
     await app.api.close();
     await office.close();
+    await embeddings.close?.();
   };
   const app: OfficeApp = {
     office,
