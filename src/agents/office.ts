@@ -138,6 +138,11 @@ export class Office {
     return this.teamSlots.has(projectId) ? 'run' : 'queued';
   }
 
+  /** Change how many teams may work at once. */
+  public setMaxConcurrentTeams(max: number | undefined): void {
+    this.maxConcurrentTeams = max ?? Infinity;
+  }
+
   /** Projects with a team that wait for a slot. */
   public queuedProjects(): ProjectId[] {
     this.assignTeamSlots();

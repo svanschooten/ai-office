@@ -37,6 +37,8 @@ export interface EventDataMap {
   'worker.recovered': { name: string; position: string };
   'worker.status_changed': { from?: string | undefined; to: string };
   'worker.terminated': { name: string };
+  /** Moved to another version of its template. */
+  'worker.reloaded': { from?: string | undefined; to: string };
 
   'message.sent': MessageEventData;
   'message.delivered': MessageEventData;
@@ -78,7 +80,12 @@ export interface EventDataMap {
 
   'budget.exceeded': { scope: string; limit: number; used: number };
   'budget.warning': { scope: string; limit: number; used: number };
-  'position.updated': { positionId: string };
+  'position.updated': {
+    positionId: string;
+    level: string;
+    /** Unset when the template was removed. */
+    version?: string | undefined;
+  };
   'config.updated': { file: string; key?: string | undefined; action: string };
   'api.mutation': { method: string; path: string; status: number };
 }
@@ -144,6 +151,7 @@ export const EVENT_TYPES = [
   'worker.recovered',
   'worker.status_changed',
   'worker.terminated',
+  'worker.reloaded',
   'message.sent',
   'message.delivered',
   'message.failed',

@@ -5,7 +5,14 @@ import { Office } from '../../agents/office';
  * Resource for worker management and status.
  */
 export class WorkerResource {
-  constructor(private office: Office) {}
+  constructor(
+    private office: Office,
+    private workers: {
+      reloadWorker(
+        target: string
+      ): Promise<{ id: string; from: string | undefined; to: string }>;
+    }
+  ) {}
 
   /** An active worker by id, or else by name. */
   private find(target: string) {
@@ -76,6 +83,16 @@ export class WorkerResource {
         return;
       }
       res.json(await worker.getMessageQueue());
+    });
+
+    /**
+     * @openapi
+     * /workers/{id}/reload:
+     *   post:
+     *     summary: Move a worker to the latest version of its template
+     */
+    router.post('/:id/reload', async (req: Request, res: Response) => {
+      res.json(await this.workers.reloadWorker(req.params.id as string));
     });
 
     /**

@@ -17,13 +17,13 @@ Adding a worker template means adding one file, which is picked up live and vali
 
 ## Tasks
 
-- [ ] A `TemplateRegistry` with lookup order: built-in (package `positions/`) < user (`~/.ai-office/positions/`) < project (`<project>/.ai-office/positions/`). A template with the same `id` at a higher level overrides the lower one.
-- [ ] Watch each folder itself (not a glob, see [046](046-project-wiki-indexing.md)), filter for `.yaml`/`.yml` and debounce. On change: parse and validate. If valid, swap it in with a version (content hash) and emit `position.updated`. If invalid, keep the previous version, log the error and post an inbox notice.
-- [ ] Apply variable defaults: render with `{ ...defaults(position.variables), ...overrides, name, id, team, project }`. Warn about unknown `{{vars}}` when validating.
-- [ ] Workers save the template version they were hired with. `ai-office worker reload <name>` moves them to the latest version at their next turn.
-- [ ] Hot reload of `backends.yaml` and `config.yaml` with the same watch-validate-swap mechanism (limits apply immediately; bind address and port need a restart).
-- [ ] `ai-office position list|show|validate <file>|new <id> --from <template>`.
-- [ ] Custom templates uploaded through the API (`POST /api/v1/positions`, admin scope) are written to the user folder after validation.
+- [x] A `TemplateRegistry` with lookup order: built-in (package `positions/`) < user (`~/.ai-office/positions/`) < project (`<project>/.ai-office/positions/`). A template with the same `id` at a higher level overrides the lower one.
+- [x] Watch each folder itself (not a glob, see [046](046-project-wiki-indexing.md)), filter for `.yaml`/`.yml` and debounce. On change: parse and validate. If valid, swap it in with a version (content hash) and emit `position.updated`. If invalid, keep the previous version, log the error and post an inbox notice.
+- [x] Apply variable defaults: render with `{ ...defaults(position.variables), ...overrides, name, id, team, project }`. Warn about unknown `{{vars}}` when validating.
+- [x] Workers save the template version they were hired with. `ai-office worker reload <name>` moves them to the latest version at their next turn.
+- [x] Hot reload of `backends.yaml` and `config.yaml` with the same watch-validate-swap mechanism (limits apply immediately; bind address and port need a restart).
+- [x] `ai-office position list|show|validate <file>|new <id> --from <template>`.
+- [x] Custom templates uploaded through the API (`POST /api/v1/positions`, admin scope) are written to the user folder after validation.
 
 ## Acceptance criteria
 

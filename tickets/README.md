@@ -113,7 +113,7 @@ Project managers, the task board, templates and a reliable project lifecycle.
 
 - [x] 040 · [Project manager role](040-project-manager-role.md) · P0 · M
 - [ ] 041 · [Task board and completion detection](041-task-board-and-completion.md) · P0 · M
-- [ ] 042 · [Template registry and hot reload](042-template-registry-and-hot-reload.md) · P1 · M
+- [x] 042 · [Template registry and hot reload](042-template-registry-and-hot-reload.md) · P1 · M
 - [ ] 043 · [Team approval with template overrides](043-team-approval-overrides.md) · P1 · M
 - [ ] 044 · [Project lifecycle persistence and recovery](044-project-lifecycle-persistence.md) · P0 · M
 - [ ] 045 · [Message templates](045-message-templates.md) · P2 · S

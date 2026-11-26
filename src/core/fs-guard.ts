@@ -20,6 +20,8 @@ export const DEFAULT_FORBIDDEN_PATHS = [
   '.ai-office/*.db*',
   '.ai-office/lancedb/',
   '.ai-office/project.md',
+  // A template grants tools: only the user writes them
+  '.ai-office/positions/',
 ];
 const DEFAULT_MAX_FILE_BYTES = 10 * 1024 * 1024;
 

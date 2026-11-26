@@ -30,6 +30,8 @@ export interface ScheduledAgent extends TurnAgent {
    * (and only by it) use that slot.
    */
   withPermit?<T>(permit: Permit | undefined, run: () => Promise<T>): Promise<T>;
+  /** Its backend's settings changed. */
+  refreshModel?(): void;
   /** Paused agents get no turns. */
   isPaused?(): Promise<boolean>;
   /** It has input but no slot (or got one, or lost the input). */
@@ -130,7 +132,7 @@ export class Scheduler {
   private closed = false;
   private readonly unsubscribe: Array<() => void> = [];
 
-  constructor(private readonly options: SchedulerOptions = {}) {
+  constructor(private options: SchedulerOptions = {}) {
     this.limiters = options.limiters ?? new BackendLimiters();
     this.faults = options.faults ?? new BackendFaults();
     this.unsubscribe.push(this.limiters.onRelease(() => this.wake()));
@@ -159,6 +161,26 @@ export class Scheduler {
     const resumed = this.faults.clear(backendId);
     this.wake();
     return resumed;
+  }
+
+  /** A backend's config changed: apply its limits and settings. */
+  backendChanged(backendId: string): void {
+    this.limiters.reconfigure(backendId);
+    for (const { agent } of this.entries.values()) {
+      if (agent.backendId === backendId) agent.refreshModel?.();
+    }
+    this.wake();
+  }
+
+  /** Apply changed settings. */
+  configure(
+    settings: Pick<
+      SchedulerOptions,
+      'maxParallelTurns' | 'retry' | 'idleTimeoutMs'
+    >
+  ): void {
+    this.options = { ...this.options, ...settings };
+    this.wake();
   }
 
   /** Look again when something relevant happens. */

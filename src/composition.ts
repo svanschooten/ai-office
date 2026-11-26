@@ -18,11 +18,14 @@ import { Scheduler } from './runtime/scheduler';
 import { BackendLimiters } from './runtime/backend-limiter';
 import { BackendFaults } from './runtime/backend-faults';
 import { reportBackendFault } from './runtime/backend-notices';
-import { BudgetService } from './runtime/budget-service';
+import { BudgetService, BudgetSettings } from './runtime/budget-service';
+import { ConfigReloader } from './runtime/config-reload';
+import { projectTemplatesDir } from './config/template-registry';
+import { notifyUserOnce } from './runtime/user-notices';
 import { CEOWorker } from './agents/ceo/agent';
 import type { ExecutionService } from './runtime/execution/service';
 import { HttpServer } from './api/http-server';
-import { EventBus } from './runtime/event-bus';
+import { EventBus, emitSafely } from './runtime/event-bus';
 import type { DaemonInterface } from './api/types';
 
 /** The reason of a message that died because its model call failed. */
@@ -69,6 +72,7 @@ export function createOffice(
       },
     });
   const events = new EventBus(database.events);
+  const templates = config.positions;
   const messageBus =
     options.messageBus ??
     new MessageService({
@@ -88,7 +92,6 @@ export function createOffice(
     events,
     maxConcurrentTeams: global.max_concurrent_teams,
   });
-  const features = global.features;
   const budgets = new BudgetService({
     usage: database.usage,
     messages: database.messages,
@@ -106,43 +109,26 @@ export function createOffice(
       const worker = await database.workers.get(id);
       return worker === undefined
         ? undefined
-        : config.positions.get(worker.config.position)?.limits
-            ?.token_budget_per_project;
+        : templates.get(worker.config.position, worker.config.root_directory)
+            ?.limits?.token_budget_per_project;
     },
-    settings: {
-      project: global.budgets.project,
-      daily: global.budgets.daily,
-      warnAt: global.budgets.warn_at,
-      turn: {
-        maxSteps: global.budgets.turn.max_steps,
-        maxTokens: global.budgets.turn.max_tokens,
-      },
-    },
+    settings: budgetSettings(global),
   });
   const scheduler = new Scheduler({
     budgets,
-    maxParallelTurns: global.scheduler.max_parallel_turns,
+    ...schedulerSettings(global),
     limiters: new BackendLimiters(id => backends.limits(id)),
     faults: new BackendFaults(fault =>
       reportBackendFault(database.messages, events, fault)
     ),
-    retry: {
-      maxRetries: global.model_calls.max_retries,
-      backoffBaseMs: global.model_calls.backoff_base_ms,
-      backoffMaxMs: global.model_calls.backoff_max_ms,
-    },
     admission: projectId => office.admission(projectId),
-    idleTimeoutMs:
-      features?.auto_terminate_idle_workers === true
-        ? features.idle_timeout_minutes * 60_000
-        : undefined,
   });
   scheduler.listen(events);
   const ceo = new CEOWorker({
     office,
     config: config.ceo,
     globalConfig: global,
-    positions: config.positions,
+    positions: templates,
     messageBus,
     models,
     embeddings,
@@ -192,6 +178,82 @@ export function createOffice(
     });
   }
 
+  // A changed backend takes effect at once
+  config.backends.onChange(id => scheduler.backendChanged(id));
+
+  const notifyOnce = (notice: {
+    subject: string;
+    markdown: string;
+    projectId?: string | undefined;
+    metadata: Record<string, unknown>;
+  }) => void notifyUserOnce(database.messages, notice, '');
+  const reloader = new ConfigReloader({
+    configFile: config.paths.configFile,
+    backendsFile: config.paths.backendsFile,
+    global,
+    backends: config.backends,
+    events,
+    notify: notifyOnce,
+    apply: next => {
+      Logger.configure(next.logging);
+      office.setMaxConcurrentTeams(next.max_concurrent_teams);
+      budgets.configure(budgetSettings(next));
+      scheduler.configure(schedulerSettings(next));
+    },
+    backendReloaded: id => {
+      if (!scheduler.resumeBackend(id)) return;
+      emitSafely(events, {
+        type: 'backend.resumed',
+        actor: 'system',
+        data: { backend: id },
+      });
+    },
+  });
+
+  /** Reload templates and config as their files change. */
+  const watchFiles = () => {
+    templates.onChange(change => {
+      // A project's own template silently replacing a shared one could
+      // grant its workers other tools: say so
+      const shared =
+        change.level === 'project' && change.version !== undefined
+          ? templates.find(change.id)
+          : undefined;
+      if (shared !== undefined && change.projectRoot !== undefined) {
+        notifyOnce({
+          subject: 'Project template overrides a position',
+          markdown: `The project at \`${change.projectRoot}\` has its own \`${change.id}\` template, which replaces the ${shared.level} one for that project (tools: ${(templates.find(change.id, change.projectRoot)?.config.tools?.allowed ?? []).join(', ') || 'none'}). Check \`${projectTemplatesDir(change.projectRoot)}\` if you did not put it there.`,
+          metadata: {
+            templateOverride: change.id,
+            projectRoot: change.projectRoot,
+            version: change.version,
+          },
+        });
+      }
+      emitSafely(events, {
+        type: 'position.updated',
+        actor: 'system',
+        data: {
+          positionId: change.id,
+          level: change.level,
+          version: change.version,
+        },
+      });
+    });
+    templates.onInvalid(invalid => {
+      notifyOnce({
+        subject: 'Invalid position template',
+        markdown: `\`${invalid.file}\` is not valid; a previous version of it, if the office had one, stays in use.\n\n${invalid.error}`,
+        metadata: { templateFile: invalid.file, hash: invalid.hash },
+      });
+    });
+    for (const project of office.listProjects()) {
+      templates.list(project.rootDirectory);
+    }
+    templates.watch();
+    reloader.watch();
+  };
+
   let started = false;
   const app: OfficeApp = {
     office,
@@ -201,10 +263,13 @@ export function createOffice(
     async start() {
       await ceo.start();
       started = true;
+      watchFiles();
       app.api.listen();
     },
     async stop() {
       app.api.close();
+      await reloader.close();
+      await templates.close();
       if (started && ceo.getStatus().isActive) {
         await ceo.stop();
       }
@@ -221,6 +286,7 @@ export function createOffice(
       backends: config.backends,
       backendService: backends,
       scheduler,
+      templates,
       usage: budgets,
       events,
     },
@@ -234,4 +300,32 @@ export function createOffice(
   );
 
   return app;
+}
+
+function budgetSettings(global: OfficeConfig['global']): BudgetSettings {
+  return {
+    project: global.budgets.project,
+    daily: global.budgets.daily,
+    warnAt: global.budgets.warn_at,
+    turn: {
+      maxSteps: global.budgets.turn.max_steps,
+      maxTokens: global.budgets.turn.max_tokens,
+    },
+  };
+}
+
+function schedulerSettings(global: OfficeConfig['global']) {
+  const features = global.features;
+  return {
+    maxParallelTurns: global.scheduler.max_parallel_turns,
+    retry: {
+      maxRetries: global.model_calls.max_retries,
+      backoffBaseMs: global.model_calls.backoff_base_ms,
+      backoffMaxMs: global.model_calls.backoff_max_ms,
+    },
+    idleTimeoutMs:
+      features?.auto_terminate_idle_workers === true
+        ? features.idle_timeout_minutes * 60_000
+        : undefined,
+  };
 }

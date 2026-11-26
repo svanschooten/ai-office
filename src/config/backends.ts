@@ -3,16 +3,18 @@ import { BackendSchema, BackendsConfigSchema } from './schemas';
 import { saveBackendsConfig } from './loader';
 import { redactBackend } from './secrets';
 import { AIOfficeError } from '../core/errors';
+import { canonicalJson } from '../core/events';
 
 export type BackendConfig = z.infer<typeof BackendSchema>;
 export type BackendsConfig = z.infer<typeof BackendsConfigSchema>;
 
 /**
- * The configured backends, read once at startup. Changes are validated, kept
+ * The configured backends. Changes are validated, kept
  * in memory and written through to `backends.yaml` (when a file is given).
  */
 export class BackendsStore {
   private config: BackendsConfig;
+  private readonly listeners = new Set<(id: string) => void>();
 
   constructor(
     config: BackendsConfig,
@@ -42,6 +44,27 @@ export class BackendsStore {
     return backend === undefined ? undefined : redactBackend(id, backend);
   }
 
+  /** Told of each backend whose config changes. */
+  onChange(listener: (id: string) => void): void {
+    this.listeners.add(listener);
+  }
+
+  /**
+   * Take on the config as it is in the file now; returns the ids of the
+   * backends that were added, changed or removed.
+   */
+  replace(config: BackendsConfig): string[] {
+    const before = this.config.backends;
+    const changed = Array.from(
+      new Set([...Object.keys(before), ...Object.keys(config.backends)])
+    ).filter(
+      id => canonicalJson(before[id]) !== canonicalJson(config.backends[id])
+    );
+    this.config = { ...config, backends: { ...config.backends } };
+    for (const id of changed) this.notify(id);
+    return changed;
+  }
+
   add(id: string, backend: Record<string, unknown>) {
     if (this.config.backends[id]) {
       throw new AIOfficeError(`Backend already exists: ${id}`);
@@ -68,6 +91,11 @@ export class BackendsStore {
     next.backends[id] = backend;
     if (this.filePath !== undefined) saveBackendsConfig(this.filePath, next);
     this.config = next;
+    this.notify(id);
     return redactBackend(id, backend);
+  }
+
+  private notify(id: string): void {
+    for (const listener of this.listeners) listener(id);
   }
 }

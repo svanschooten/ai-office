@@ -21,12 +21,35 @@ export interface ProtectedPath {
 const SKIPPED_DIRS = new Set(['node_modules']);
 
 /** Patterns whose matches stay readable (but not writable) in the sandbox. */
-const READ_ONLY_PATTERNS = new Set(['.git', '.ai-office/project.md']);
+const READ_ONLY_PATTERNS = new Set([
+  '.git',
+  '.ai-office/project.md',
+  '.ai-office/positions',
+]);
 
 function isReadOnlyPattern(pattern: string): boolean {
   return READ_ONLY_PATTERNS.has(
     pattern.replace(/\\/g, '/').replace(/\/+$/, '')
   );
+}
+
+/**
+ * Folders that must be protected before anything is in them: only paths that
+ * exist are mounted read-only, so code could otherwise create one and plant
+ * files the office trusts (a position template grants tools).
+ */
+const GUARDED_FOLDERS = ['.ai-office/positions'];
+
+/** Create the guarded folders of a project workspace that are missing. */
+function ensureGuardedFolders(workspace: string): void {
+  // Only a project root has the office folder
+  if (!fs.existsSync(path.join(workspace, '.ai-office'))) return;
+  for (const folder of GUARDED_FOLDERS) {
+    const full = path.join(workspace, folder);
+    const parent = fs.lstatSync(path.dirname(full), { throwIfNoEntry: false });
+    if (parent?.isDirectory() !== true) continue;
+    fs.mkdirSync(full, { recursive: true });
+  }
 }
 
 /**
@@ -43,6 +66,7 @@ export function findProtectedPaths(
   workspace: string,
   extraPatterns: readonly string[] = []
 ): ProtectedPath[] {
+  ensureGuardedFolders(workspace);
   const patterns = [...DEFAULT_FORBIDDEN_PATHS, ...extraPatterns];
   const found: ProtectedPath[] = [];
 

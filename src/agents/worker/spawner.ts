@@ -11,7 +11,8 @@ import {
   PositionSchema,
   WorkerSchema,
 } from '../../config/schemas';
-import { AIOfficeError } from '../../core/errors';
+import { AIOfficeError, NotFoundError } from '../../core/errors';
+import { templateVersion } from '../../config/positions';
 import type { PositionCatalog } from '../../config/positions';
 import { Logger } from '../../core/logger';
 import type { PositionRole } from '../../core/roles';
@@ -21,7 +22,10 @@ type GlobalConfig = z.infer<typeof GlobalConfigSchema>;
 type PositionConfig = z.infer<typeof PositionSchema>;
 type WorkerConfig = z.infer<typeof WorkerSchema>;
 
-export interface SpawnerDeps extends Omit<WorkerDeps, 'web' | 'docs'> {
+export interface SpawnerDeps extends Omit<
+  WorkerDeps,
+  'web' | 'docs' | 'templates' | 'variableDefaults'
+> {
   /** The office store; workers keep their state in office.db. */
   store: OfficeDatabase;
 }
@@ -35,7 +39,7 @@ export interface SpawnerDeps extends Omit<WorkerDeps, 'web' | 'docs'> {
 export class WorkerSpawner {
   private globalConfig: GlobalConfig;
   private execution: ExecutionService;
-  private workerDeps: WorkerDeps;
+  private readonly deps: SpawnerDeps;
   private store: OfficeDatabase;
 
   constructor(globalConfig: GlobalConfig, deps: SpawnerDeps) {
@@ -47,7 +51,17 @@ export class WorkerSpawner {
         // Parsed configs always have it; only partial test configs don't.
         globalConfig.execution ?? ExecutionConfigSchema.parse({})
       );
-    this.workerDeps = {
+    this.deps = deps;
+  }
+
+  /**
+   * What new workers are given. Read from the config each time, which may be
+   * reloaded.
+   */
+  private get workerDeps(): WorkerDeps {
+    const deps = this.deps;
+    const globalConfig = this.globalConfig;
+    return {
       messageBus: deps.messageBus,
       models: deps.models,
       embeddings: deps.embeddings,
@@ -58,6 +72,8 @@ export class WorkerSpawner {
       scheduler: deps.scheduler,
       onTerminated: deps.onTerminated,
       oversight: deps.oversight,
+      templates: deps.store.templateVersions,
+      variableDefaults: globalConfig.default_position_variables,
       mayRetire: deps.mayRetire,
       turns: turnOptions(globalConfig.turns),
       context: {
@@ -91,6 +107,8 @@ export class WorkerSpawner {
       projectId?: string | undefined;
       spawnReason?: string;
       variables?: Record<string, string> | undefined;
+      /** The template's version, to pin the worker to. */
+      version?: string | undefined;
       role?: PositionRole | undefined;
       lead?: boolean | undefined;
       workstream?: string | undefined;
@@ -120,6 +138,7 @@ export class WorkerSpawner {
       spawn_reason: options.spawnReason,
       variables: options.variables,
       current_project: options.projectId,
+      template_version: options.version ?? templateVersion(position),
       role: options.role,
       lead: options.lead,
       workstream: options.workstream,
@@ -139,6 +158,10 @@ export class WorkerSpawner {
       throw error;
     }
 
+    await this.store.templateVersions.save(
+      workerConfig.template_version!,
+      position
+    );
     const db = new WorkerStore(this.store, workerId, this.workerDeps.events);
 
     /**
@@ -168,6 +191,36 @@ export class WorkerSpawner {
   }
 
   /**
+   * The template a stored worker works from: the version it was hired with,
+   * or, for one hired before versions were kept, the current one.
+   */
+  private async pinned(
+    record: WorkerRecord,
+    positions: PositionCatalog
+  ): Promise<{ position: PositionConfig; config: WorkerRecord['config'] }> {
+    const version = record.config.template_version;
+    const stored =
+      version === undefined
+        ? undefined
+        : await this.store.templateVersions.get(version);
+    if (stored !== undefined) {
+      return { position: stored, config: record.config };
+    }
+    const current = positions.find(
+      record.config.position,
+      record.config.root_directory
+    );
+    if (current === undefined) {
+      throw new NotFoundError('Position', record.config.position);
+    }
+    await this.store.templateVersions.save(current.version, current.config);
+    return {
+      position: current.config,
+      config: { ...record.config, template_version: current.version },
+    };
+  }
+
+  /**
    * Recover every worker that isn't terminated
    * @param positions The position templates workers were hired from
    * @param include Which of them to bring back; all by default
@@ -180,9 +233,9 @@ export class WorkerSpawner {
     for (const record of await this.store.workers.listActive()) {
       if (!include(record)) continue;
       try {
-        const position = positions.require(record.config.position);
+        const { position, config } = await this.pinned(record, positions);
         const instance = new WorkerInstance(
-          record.config,
+          config,
           position,
           new WorkerStore(this.store, record.id, this.workerDeps.events),
           this.workerDeps

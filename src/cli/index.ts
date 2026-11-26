@@ -32,7 +32,7 @@ async function main() {
   registerDaemonCommands(program, client);
   registerConfigCommands(program, client);
   registerModelCommands(program, client);
-  registerPositionCommands(program);
+  registerPositionCommands(program, client);
   registerEventCommands(program);
 
   // Global welcome

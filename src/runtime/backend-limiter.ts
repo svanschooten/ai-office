@@ -45,6 +45,17 @@ class TokenBucket {
     this.level = Math.min(this.level, remaining);
   }
 
+  /**
+   * The same bucket at another rate: what was spent stays spent, and a
+   * lower rate also lowers what is left.
+   */
+  withRate(perMinute: number): TokenBucket {
+    this.refill();
+    const bucket = new TokenBucket(perMinute, this.now);
+    bucket.level = Math.min(perMinute, this.level);
+    return bucket;
+  }
+
   /** When at least one unit is available, in epoch milliseconds. */
   readyAt(): number {
     this.refill();
@@ -59,6 +70,16 @@ class TokenBucket {
     this.level = Math.min(this.perMinute, this.level + gained);
     this.filledAt = at;
   }
+}
+
+/** A bucket for a new rate, keeping what the old one had spent. */
+function rebucket(
+  bucket: TokenBucket | undefined,
+  perMinute: number | undefined,
+  now: () => number
+): TokenBucket | undefined {
+  if (perMinute === undefined) return undefined;
+  return bucket?.withRate(perMinute) ?? new TokenBucket(perMinute, now);
 }
 
 /** One of a backend's concurrent slots. */
@@ -130,19 +151,34 @@ export class BackendLimiter {
   private active = 0;
   private blockedUntil = 0;
   private readonly waiters: Waiter[] = [];
-  private readonly requests: TokenBucket | undefined;
-  private readonly tokens: TokenBucket | undefined;
+  private requests: TokenBucket | undefined;
+  private tokens: TokenBucket | undefined;
 
   constructor(
     readonly backendId: string,
-    private readonly limits: BackendLimits = {},
+    private limits: BackendLimits = {},
     private readonly now: () => number = Date.now,
     private readonly onRelease: () => void = () => undefined
   ) {
-    this.requests =
-      limits.rpm === undefined ? undefined : new TokenBucket(limits.rpm, now);
-    this.tokens =
-      limits.tpm === undefined ? undefined : new TokenBucket(limits.tpm, now);
+    this.reconfigure(limits);
+  }
+
+  /** Apply new limits; calls in flight keep their slots. */
+  reconfigure(limits: BackendLimits): void {
+    const previous = this.limits;
+    this.limits = limits;
+    // An unchanged rate keeps what was already spent
+    if (this.requests === undefined || previous.rpm !== limits.rpm) {
+      this.requests = rebucket(this.requests, limits.rpm, this.now);
+    }
+    if (this.tokens === undefined || previous.tpm !== limits.tpm) {
+      this.tokens = rebucket(this.tokens, limits.tpm, this.now);
+    }
+    // More slots: let waiting calls in
+    while (this.waiters.length > 0 && this.hasSlot()) {
+      this.active++;
+      this.waiters.shift()!.resolve(new Permit(this, this.backendId));
+    }
   }
 
   /** Slots in use. */
@@ -290,6 +326,12 @@ export class BackendLimiters {
       this.limiters.set(backendId, limiter);
     }
     return limiter;
+  }
+
+  /** A backend's limits changed. */
+  reconfigure(backendId: string): void {
+    this.limiters.get(backendId)?.reconfigure(this.limits(backendId));
+    for (const listener of this.listeners) listener();
   }
 
   /** Calls in flight per backend used so far. */

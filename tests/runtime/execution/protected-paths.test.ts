@@ -46,7 +46,19 @@ describe('findProtectedPaths', () => {
       '.ai-office/worker-1.db': 'hidden',
       '.ai-office/worker-1.db-wal': 'hidden',
       '.ai-office/project.md': 'readonly',
+      // Made so it can be mounted: code can't plant templates there
+      '.ai-office/positions': 'readonly/',
     });
+  });
+
+  it('makes the positions folder only in a project root', () => {
+    const plain = tempDir('protected-plain');
+    try {
+      findProtectedPaths(plain);
+      expect(fs.existsSync(path.join(plain, '.ai-office'))).toBe(false);
+    } finally {
+      fs.rmSync(plain, { recursive: true, force: true });
+    }
   });
 
   it("hides the position's own forbidden paths", () => {

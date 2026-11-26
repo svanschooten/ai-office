@@ -85,6 +85,13 @@ export class DatabaseError extends AIOfficeError {
   }
 }
 
+/** Thrown when something already exists. The API answers 409. */
+export class ConflictError extends AIOfficeError {
+  constructor(message: string) {
+    super(message, 'CONFLICT');
+  }
+}
+
 /** Thrown when an office limit would be passed. The API answers 409. */
 export class LimitExceededError extends AIOfficeError {
   constructor(message: string) {

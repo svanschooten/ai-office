@@ -27,6 +27,11 @@
         "summary": "Get worker message queue"
       }
     },
+    "/workers/{id}/reload": {
+      "post": {
+        "summary": "Move a worker to the latest version of its template"
+      }
+    },
     "/workers/{id}/{command}": {
       "post": {
         "summary": "Pause, resume or terminate a worker, by id or name",
@@ -137,6 +142,28 @@
     "/projects/{id}/approve-plan": {
       "post": {
         "summary": "Approve project execution plan"
+      }
+    },
+    "/api/v1/positions": {
+      "get": {
+        "summary": "List position templates, and the files that are invalid",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "project",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "post": {
+        "summary": "Validate a custom template and save it for the user (admin)"
+      }
+    },
+    "/api/v1/positions/{id}": {
+      "get": {
+        "summary": "A position template, with its source"
       }
     },
     "/office/status": {

@@ -2,6 +2,7 @@ import { InvalidTransition } from '../core/lifecycle';
 import {
   ValidationError,
   LimitExceededError,
+  ConflictError,
   NotFoundError,
 } from '../core/errors';
 import express, { Express, NextFunction, Request, Response } from 'express';
@@ -16,6 +17,8 @@ import { InboxResource } from './resources/InboxResource';
 import { TeamResource } from './resources/TeamResource';
 import { WorkerResource } from './resources/WorkerResource';
 import { UsageResource } from './resources/UsageResource';
+import { PositionResource } from './resources/PositionResource';
+import type { TemplateRegistry } from '../config/template-registry';
 import type { BudgetService } from '../runtime/budget-service';
 import type { DaemonInterface } from './types';
 import { hostGuard, hostHeaderName, isLoopbackAddress } from './guards';
@@ -48,6 +51,8 @@ export interface HttpServerDeps {
   events?: EventSink | undefined;
   /** Resumes agents once a backend is fixed. */
   scheduler?: Pick<Scheduler, 'resumeBackend'> | undefined;
+  /** Behind `/api/v1/positions`; without it there is none. */
+  templates?: TemplateRegistry | undefined;
   /** Behind `/api/v1/usage`; without it there is none. */
   usage?: Pick<BudgetService, 'report'> | undefined;
 }
@@ -145,7 +150,7 @@ export class HttpServer {
     });
     const inboxResource = new InboxResource(ceo, office.getMessageBus());
     const teamResource = new TeamResource(ceo);
-    const workerResource = new WorkerResource(office);
+    const workerResource = new WorkerResource(office, ceo);
 
     // Mount resources
     this.app.use('/office', officeResource.getRouter());
@@ -154,6 +159,10 @@ export class HttpServer {
     this.app.use('/inbox', inboxResource.getRouter());
     this.app.use('/teams', teamResource.getRouter());
     this.app.use('/workers', workerResource.getRouter());
+    if (this.deps.templates !== undefined) {
+      const positions = new PositionResource(this.deps.templates, office);
+      this.app.use('/api/v1/positions', positions.getRouter());
+    }
     if (this.deps.usage !== undefined) {
       const usageResource = new UsageResource(this.deps.usage);
       this.app.use('/api/v1/usage', usageResource.getRouter());
@@ -189,6 +198,7 @@ export class HttpServer {
             err instanceof NotFoundError
               ? 404
               : err instanceof InvalidTransition ||
+                  err instanceof ConflictError ||
                   err instanceof LimitExceededError
                 ? 409
                 : err instanceof ValidationError

@@ -26,6 +26,31 @@ export function registerWorkerCommands(program: Command, client: DaemonClient) {
       }
     });
 
+  worker
+    .command('reload <name>')
+    .description(
+      'Move a worker to the latest version of its template at its next turn'
+    )
+    .action(async (name: string) => {
+      try {
+        const { id, from, to } = await client.reloadWorker(name);
+        console.log(
+          from === to
+            ? chalk.yellow(`Worker ${name} (${id}) is up to date (${to}).`)
+            : chalk.green(
+                `Worker ${name} (${id}) moves to version ${to} at its next turn.`
+              )
+        );
+      } catch (error) {
+        console.error(
+          chalk.red(
+            `Error: ${error instanceof Error ? error.message : String(error)}`
+          )
+        );
+        process.exit(1);
+      }
+    });
+
   for (const [command, description, done] of COMMANDS) {
     worker
       .command(`${command} <name>`)

@@ -64,6 +64,13 @@ ai-office approve
 - `ai-office worker pause <name>`: Interrupts a worker at once; its messages wait until it is resumed.
 - `ai-office worker resume <name>`: Lets a paused worker work again.
 - `ai-office worker terminate <name>`: Stops a worker for good.
+- `ai-office worker reload <name>`: Moves a worker to the latest version of its position template at its next turn.
+
+### Position Commands
+- `ai-office position list [--project <id>]`: The templates the office can hire from, where each comes from and its version; invalid files are listed too.
+- `ai-office position show <id>`: A template's source.
+- `ai-office position new <id> --from <template>`: Copies a template into your own folder to edit.
+- `ai-office position validate [paths...]`: Checks templates before you use them.
 
 ### Approval Commands
 - `ai-office approve [id]`: Approves a proposed team, proposed staff or an execution plan. Defaults to current directory's project.
@@ -86,6 +93,8 @@ ai-office approve
 - `ai-office dismiss <id>`: Dismisses an inbox message.
 
 ## Configuration
+
+`config.yaml` and `backends.yaml` are reloaded as you save them: limits, budgets and backends apply at once. The server address, `workspace_roots`, folders, the embedding model and `execution` need a restart (the inbox says so). An invalid file is not applied.
 
 AI.Office stores its configuration in the `config/` directory (or `~/.ai-office/` if installed globally).
 
@@ -125,7 +134,15 @@ A simple text file with one name per line. When the CEO hires a worker, it picks
 Positions are "job descriptions" for agents. They define what an agent is capable of, what tools they can use, and how they should behave. Workers are "employees" hired by the CEO to fill these positions for a specific project.
 
 ### Basic Definition
-A position is defined in a YAML file in the `positions/` directory. Core fields include:
+A position is defined in a YAML file. Templates are looked up in three places, each overriding the one before by `id`:
+
+1. the templates that ship with AI.Office,
+2. your own in `~/.ai-office/positions/`,
+3. a project's in `<project>/.ai-office/positions/` (workers can't write there; read a project's templates before approving a team in a project you didn't create).
+
+Adding a template means adding one file. The folders are watched: a valid change applies within seconds, an invalid one keeps the previous version and puts the error in your inbox. Workers keep the version they were hired with until you run `ai-office worker reload <name>`. `POST /api/v1/positions` (`{ "yaml": "…" }`) saves a template into your folder. Offices created before templates were layered have copies of the shipped ones in `~/.ai-office/positions/`; delete those you didn't change to follow updates.
+
+Core fields include:
 - `id`: Unique identifier (e.g., `coder`).
 - `name`: Human-readable title (e.g., `Senior Developer`).
 - `role`: `worker` (default) or `project_manager`.
@@ -139,13 +156,13 @@ The role grants tools no other position can have: `report_status` (to the CEO; a
 
 ### Customization Options & Limits
 You can highly customize positions:
-- **Variables**: Define placeholders in the `system_prompt` (e.g., `{{specialization}}`) that the CEO can fill when spawning a worker.
+- **Variables**: Define placeholders in the `system_prompt` (e.g., `{{specialization}}`) with defaults. `default_position_variables` in `config.yaml` overrides them per position. `{{name}}`, `{{id}}`, `{{team}}` and `{{project}}` are always there.
 - **Model Defaults**: Specify which backend and model this position should prefer.
 - **Workspace Limits**: Define which file extensions the worker can touch or the maximum size of their sandbox.
 - **Resource Limits**: Control token budgets and context window sizes.
 
 ### Example: Custom Position
-Create a `positions/researcher.yaml`:
+Create `~/.ai-office/positions/researcher.yaml`:
 ```yaml
 id: researcher
 name: "Lead Researcher"

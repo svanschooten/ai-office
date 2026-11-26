@@ -812,8 +812,9 @@ export class CEOWorker
       throw new InvalidTransition('team', pendingTeam.status, 'approve');
     }
 
+    const root = this.office.getProject(pendingTeam.projectId)?.rootDirectory;
     const loadPosition = (positionId: string) =>
-      this.positions.require(positionId);
+      this.positions.require(positionId, root);
     const teamComposition = teamOf(pendingTeam.analysis, loadPosition);
     validateTeam(teamComposition, loadPosition);
     await this.checkHiringLimits(
@@ -956,7 +957,14 @@ export class CEOWorker
     member: Pick<TeamCompositionMember, 'position_id' | 'reason'>,
     assignment: { lead?: boolean; workstream?: string | undefined }
   ): Promise<WorkerInstance> {
-    const position = this.positions.require(member.position_id);
+    const template = this.positions.find(
+      member.position_id,
+      project.rootDirectory
+    );
+    if (template === undefined) {
+      throw new NotFoundError('Position', member.position_id);
+    }
+    const position = template.config;
     const role = roleOf(position);
     const name = this.nameAllocator.allocate(
       this.globalConfig.name_collision_strategy
@@ -968,6 +976,7 @@ export class CEOWorker
       rootDirectory: project.rootDirectory,
       projectId: project.id,
       spawnReason: member.reason.slice(0, 500),
+      version: template.version,
       backend: position.default_backend || this.config.backend,
       model: position.default_model || this.config.model,
       role,
@@ -1010,7 +1019,10 @@ export class CEOWorker
     if (FINAL_PROJECT_STATES.includes(project.status)) {
       throw new InvalidTransition('project', project.status, 'staff');
     }
-    const position = this.positions.require(request.positionId);
+    const position = this.positions.require(
+      request.positionId,
+      project.rootDirectory
+    );
     const requests = this.office.getDatabase().staffRequests;
 
     // Checked before anything changes; the manager being replaced makes room
@@ -1300,6 +1312,8 @@ export class CEOWorker
    * Delete a project
    */
   public async deleteProject(id: ProjectId): Promise<void> {
+    const root = this.office.getProject(id)?.rootDirectory;
+    if (root !== undefined) this.positions.release?.(root);
     this.messageBus.unregister(`project:${id}` as Address, this.messageHandler);
     // Also removes the project's analysis and team proposals
     await this.office.deleteProject(id);
@@ -1429,6 +1443,42 @@ export class CEOWorker
     throw new LimitExceededError(
       `Project ${project.id} has no project manager. Approve the proposed replacement (see ai-office inbox list).`
     );
+  }
+
+  /**
+   * Move a worker, by id or name, to the latest version of its template from
+   * its next turn on.
+   */
+  async reloadWorker(
+    target: string
+  ): Promise<{ id: string; from: string | undefined; to: string }> {
+    const workers = this.office.getActiveWorkers();
+    const worker =
+      workers.get(target) ??
+      Array.from(workers.values()).find(
+        w => w.getConfig().name.toLowerCase() === target.toLowerCase()
+      );
+    if (worker === undefined) throw new NotFoundError('Worker', target);
+    const config = worker.getConfig();
+    const template = this.positions.find(
+      config.position,
+      config.root_directory
+    );
+    if (template === undefined) {
+      throw new NotFoundError('Position', config.position);
+    }
+    const from = config.template_version;
+    if (from !== template.version) {
+      await worker.reload(template.config, template.version);
+      await this.events.emit({
+        type: 'worker.reloaded',
+        actor: 'user',
+        workerId: config.id,
+        projectId: config.current_project,
+        data: { from, to: template.version },
+      });
+    }
+    return { id: config.id, from, to: template.version };
   }
 
   /**

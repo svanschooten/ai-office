@@ -1,6 +1,6 @@
 import { createTool } from '@mastra/core/tools';
 import { TOOL_CATALOG, ToolId } from '../core/tool-catalog';
-import { ToolSettings } from './validation';
+import { ToolSettings } from '../core/position-tools';
 import { FsPolicy } from '../core/fs-guard';
 import { WebPolicy } from './web-guard';
 import {
@@ -123,8 +123,8 @@ export {
   UnknownToolError,
   resolveToolIds,
   validatePositionTools,
-} from './validation';
-export type { ToolSettings } from './validation';
+} from '../core/position-tools';
+export type { ToolSettings } from '../core/position-tools';
 
 /** Build exactly the given tools (from `validatePositionTools`). */
 export function buildTools(

@@ -135,7 +135,20 @@ export abstract class BaseAgent implements ScheduledAgent {
 
   /** A backend that works again may have new settings: pick them up. */
   async setBackendFault(faulted: boolean): Promise<void> {
-    if (!faulted && this.setup !== null) this.setupMastraAgent(this.setup);
+    if (!faulted) this.refreshModel();
+  }
+
+  /** Set the model up again from the backend's current settings. */
+  refreshModel(): void {
+    if (this.setup === null) return;
+    try {
+      this.setupMastraAgent(this.setup);
+    } catch (error) {
+      // A removed backend: the next call fails and says so
+      Logger.warn(`${this.label}: could not set up its model again`, {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
   }
 
   withPermit<T>(permit: Permit | undefined, run: () => Promise<T>): Promise<T> {

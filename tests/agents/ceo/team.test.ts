@@ -11,7 +11,7 @@ import type { ProjectAnalysis } from '../../../src/agents/ceo/types';
 import { loadPositionConfig } from '../../../src/config/loader';
 import { ValidationError } from '../../../src/core/errors';
 import { roleOf } from '../../../src/core/roles';
-import { validatePositionTools } from '../../../src/tools/validation';
+import { validatePositionTools } from '../../../src/core/position-tools';
 
 const shipped = (id: string) =>
   loadPositionConfig(path.join(process.cwd(), 'positions', `${id}.yaml`));

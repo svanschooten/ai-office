@@ -7,7 +7,6 @@ import {
   BackendsStore,
   ensureHome,
   loadOfficeConfig,
-  loadPositions,
   packageRoot,
 } from '../../src/config';
 
@@ -26,7 +25,7 @@ describe('office config', () => {
   it('copies the bundled defaults into a new home folder', () => {
     ensureHome(home);
     expect(fs.existsSync(path.join(home, 'config', 'config.yaml'))).toBe(true);
-    expect(fs.existsSync(path.join(home, 'positions', 'ceo.yaml'))).toBe(true);
+    expect(fs.readdirSync(path.join(home, 'positions'))).toEqual([]);
     expect(fs.existsSync(path.join(home, 'log'))).toBe(true);
   });
 
@@ -70,19 +69,6 @@ describe('office config', () => {
     expect(() =>
       loadOfficeConfig({ home, env: {}, initialize: false })
     ).toThrow('Configuration file not found');
-  });
-
-  it('skips invalid position templates', () => {
-    const dir = path.join(home, 'positions');
-    fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(path.join(dir, 'broken.yaml'), 'id: 1');
-    fs.copyFileSync(
-      path.join(packageRoot(), 'positions', 'coder.yaml'),
-      path.join(dir, 'coder.yaml')
-    );
-    const catalog = loadPositions(dir);
-    expect(catalog.list().map(p => p.id)).toEqual(['coder']);
-    expect(() => catalog.require('broken')).toThrow('Position');
   });
 });
 

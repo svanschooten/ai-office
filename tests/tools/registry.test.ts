@@ -15,7 +15,7 @@ import {
   resolveToolIds,
   validatePositionTools,
 } from '../../src/tools/registry';
-import { validatePositionFiles } from '../../src/tools/validation';
+import { validatePositionFiles } from '../../src/config/template-validation';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';

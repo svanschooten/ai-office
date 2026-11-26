@@ -131,8 +131,10 @@ describe('a team led by a project manager', { timeout: 20_000 }, () => {
     expect(fs.readFileSync(path.join(home, 'site', 'index.html'), 'utf8')).toBe(
       '<p>hi</p>'
     );
-    expect(await inbox()).toEqual(
-      expect.arrayContaining([expect.stringContaining('The page is up')])
+    await eventually(async () =>
+      expect(await inbox()).toEqual(
+        expect.arrayContaining([expect.stringContaining('The page is up')])
+      )
     );
     // Only the lead was briefed
     const kickoffs = (
