@@ -491,35 +491,11 @@ input says it is a retry, since what it did before failing is not undone.
 An agent that handles several messages in a turn (the CEO) reports the ones
 that failed on their own, so the rest of the turn is not repeated.
 
-### Flow 3: Crash Recovery
+### Flow 3: Stop, Crash and Restart
 
-```
-Orchestrator crashes mid-execution
-   │
-   ▼
-1. User restarts: ai-office start
-   │
-   ▼
-2. System reads Event Log
-   │
-   ▼
-3. System reads all Worker States from Turso
-   │
-   ▼
-4. For each worker:
-   │   - If executing → mark as error (was interrupted)
-   │   - If awaiting_* → restore waiting state
-   │   - If idle → remain idle
-   │
-   ▼
-5. CEO assesses: "Team X was executing phase 2"
-   │
-   ▼
-6. CEO asks user: "Resume from checkpoint or restart phase?"
-   │
-   ▼
-7. User decides, execution continues
-```
+The office records in `office_state` that it is running, and clears that on a clean stop. A stop drains the scheduler (no new turns; running ones are interrupted and their messages released), unloads the workers without changing their state, then closes the API and the database.
+
+At the next start, turn runners put leased messages back in the queue. If the office was still marked as running, projects that were staffing, planning or executing are paused (`pause_reason = recovered_after_crash`) with an inbox item. Workers of projects still at work are rebuilt from the `workers` table with their pinned template versions; a paused project gets its workers on `resume`, which also finishes a team assembly that was cut short.
 
 ## Scheduling and Capacity
 

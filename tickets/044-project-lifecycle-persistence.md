@@ -17,14 +17,14 @@ Stop, restart and crash leave every project in a well-defined state, and you dec
 
 ## Tasks
 
-- [ ] Save analyses and proposals ([021](021-single-office-database.md), [043](043-team-approval-overrides.md)).
-- [ ] Graceful shutdown:
+- [x] Save analyses and proposals ([021](021-single-office-database.md), [043](043-team-approval-overrides.md)).
+- [x] Graceful shutdown:
   - stop accepting turns
   - send a `control: pause` to running turns ([033](033-interrupts-and-control-messages.md)) and wait up to N seconds
   - close streams and the HTTP server, flush the database
-- [ ] Startup recovery: expired leases go back to the queue. Projects that were `executing` at an unclean shutdown go to `paused` with the reason `recovered_after_crash`, plus an inbox item. `ai-office project resume` continues from the saved state.
-- [ ] Workers are rebuilt from the `workers` table for active projects only, with their pinned template version.
-- [ ] `ai-office project archive` moves a completed project to `archived`: workers are terminated, history is kept, and it becomes read-only.
+- [x] Startup recovery: expired leases go back to the queue. Projects that were `executing` at an unclean shutdown go to `paused` with the reason `recovered_after_crash`, plus an inbox item. `ai-office project resume` continues from the saved state.
+- [x] Workers are rebuilt from the `workers` table for active projects only, with their pinned template version.
+- [x] `ai-office project archive` moves a completed project to `archived`: workers are terminated, history is kept, and it becomes read-only.
 
 ## Acceptance criteria
 
