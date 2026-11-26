@@ -9,6 +9,7 @@ import { migration008 } from './008-usage';
 import { migration009 } from './009-project-managers';
 import { migration010 } from './010-template-versions';
 import { migration011 } from './011-office-state';
+import { migration012 } from './012-tasks';
 
 /** A numbered schema change. Never edit one that has shipped; add a new one. */
 export interface Migration {
@@ -30,4 +31,5 @@ export const MIGRATIONS: readonly Migration[] = [
   migration009,
   migration010,
   migration011,
+  migration012,
 ];

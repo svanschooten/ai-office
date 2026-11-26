@@ -115,20 +115,6 @@ export class ParsedDocument {
     }
   }
 
-  /**
-   * Tick the first unticked checkbox in `section` whose text starts with
-   * `label`. Returns whether a box was ticked.
-   */
-  tick(section: string, label: string): boolean {
-    const chunk = this.find(section);
-    if (!chunk) return false;
-    const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const re = new RegExp(`^(\\s*[-*] )\\[ \\]( ${escaped})`, 'm');
-    if (!re.test(chunk.body)) return false;
-    chunk.body = chunk.body.replace(re, '$1[x]$2');
-    return true;
-  }
-
   render(): string {
     return this.chunks
       .map(c => (c.heading === undefined ? c.body : `${c.heading}\n${c.body}`))

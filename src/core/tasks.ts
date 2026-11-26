@@ -1,0 +1,109 @@
+/**
+ * The task board (ticket 041): a project's tasks are structured state. The
+ * project managers plan and decide, workers report on their own tasks, and
+ * the office moves tasks along as their dependencies finish.
+ */
+import type { ProjectId } from './types';
+
+export const TASK_STATUSES = [
+  'todo',
+  'ready',
+  'in_progress',
+  'blocked',
+  'review',
+  'done',
+  'cancelled',
+] as const;
+export type TaskStatus = (typeof TASK_STATUSES)[number];
+
+/** Statuses a task is finished in. */
+export const CLOSED_TASK_STATUSES: readonly TaskStatus[] = [
+  'done',
+  'cancelled',
+];
+
+export interface Task {
+  /** `T1`, `T2`, …: unique within its project. */
+  id: string;
+  projectId: ProjectId;
+  workstream?: string | undefined;
+  title: string;
+  description: string;
+  /** The worker it is assigned to. */
+  owner?: string | undefined;
+  status: TaskStatus;
+  /** Tasks that must be finished before it is ready. */
+  dependsOn: string[];
+  definitionOfDone: string;
+  /** The owner's last word: why it is blocked, or what was delivered. */
+  note?: string | undefined;
+  /** A worker id. */
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Who uses the board. */
+export interface TaskActor {
+  workerId: string;
+  projectId: ProjectId;
+}
+
+export interface NewTask {
+  title: string;
+  description: string;
+  definitionOfDone: string;
+  dependsOn?: string[] | undefined;
+  /** A worker's id or name. */
+  owner?: string | undefined;
+  workstream?: string | undefined;
+}
+
+export interface TaskChanges {
+  status?: 'todo' | 'ready' | 'done' | 'cancelled' | undefined;
+  title?: string | undefined;
+  description?: string | undefined;
+  definitionOfDone?: string | undefined;
+  dependsOn?: string[] | undefined;
+  /** Added to the task, and sent to its owner when the task is ready again. */
+  note?: string | undefined;
+}
+
+/** The board as the agents use it. */
+export interface TaskBoard {
+  /** Project managers. */
+  create(actor: TaskActor, task: NewTask): Promise<Task>;
+  assign(actor: TaskActor, taskId: string, owner: string): Promise<Task>;
+  update(actor: TaskActor, taskId: string, changes: TaskChanges): Promise<Task>;
+  list(projectId: ProjectId): Promise<Task[]>;
+  /** Workers, on their own tasks. */
+  mine(actor: TaskActor): Promise<Task[]>;
+  start(actor: TaskActor, taskId: string): Promise<Task>;
+  block(actor: TaskActor, taskId: string, reason: string): Promise<Task>;
+  submit(actor: TaskActor, taskId: string, summary: string): Promise<Task>;
+}
+
+/** The board as markdown, for project.md and the terminal. */
+export function renderBoard(
+  tasks: readonly Task[],
+  ownerName: (workerId: string) => string = id => id
+): string {
+  if (tasks.length === 0) return '*No tasks yet.*';
+  const cell = (text: string) =>
+    text.replace(/\|/g, '\\|').replace(/\s*\n\s*/g, ' ');
+  const rows = tasks.map(t =>
+    [
+      t.id,
+      t.status,
+      cell(t.title),
+      t.owner === undefined ? '' : cell(ownerName(t.owner)),
+      t.dependsOn.join(', '),
+      cell(t.workstream ?? ''),
+    ].join(' | ')
+  );
+  return [
+    '| ID | Status | Task | Owner | Depends on | Workstream |',
+    '|---|---|---|---|---|---|',
+    ...rows.map(row => `| ${row} |`),
+  ].join('\n');
+}

@@ -16,6 +16,7 @@ import { UsageRepository } from './repositories/usage';
 import { StaffRequestRepository } from './repositories/staff-requests';
 import { TemplateVersionRepository } from './repositories/template-versions';
 import { OfficeStateRepository } from './repositories/office-state';
+import { TaskRepository } from './repositories/tasks';
 import {
   hasLegacyData,
   importLegacyData,
@@ -47,6 +48,7 @@ export class OfficeDatabase {
   readonly staffRequests: StaffRequestRepository;
   readonly templateVersions: TemplateVersionRepository;
   readonly state: OfficeStateRepository;
+  readonly tasks: TaskRepository;
   private migrated: Promise<void> | null = null;
 
   /**
@@ -70,6 +72,7 @@ export class OfficeDatabase {
     this.staffRequests = new StaffRequestRepository(this.db);
     this.templateVersions = new TemplateVersionRepository(this.db);
     this.state = new OfficeStateRepository(this.db);
+    this.tasks = new TaskRepository(this.db);
   }
 
   /**

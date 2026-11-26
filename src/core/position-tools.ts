@@ -9,7 +9,7 @@ import {
   isToolId,
   roleToolIds,
 } from './tool-catalog';
-import type { PositionRole } from './roles';
+import { POSITION_ROLES, PositionRole } from './roles';
 
 /** Per-tool settings from the position's `tools` block. */
 export interface ToolSettings {
@@ -69,16 +69,14 @@ export function validatePositionTools(
   role: PositionRole = 'worker'
 ): ToolId[] {
   const own = roleToolIds(role);
-  const foreign = (tools?.allowed ?? []).filter(
-    id =>
-      isToolId(id) &&
-      !own.includes(id) &&
-      roleToolIds('project_manager').includes(id)
-  );
-  if (foreign.length > 0) {
-    throw new ToolConfigError(
-      `Only a project_manager position may use ${foreign.join(', ')}`
-    );
+  for (const other of POSITION_ROLES.filter(r => r !== role)) {
+    const granted: readonly string[] = roleToolIds(other);
+    const foreign = (tools?.allowed ?? []).filter(id => granted.includes(id));
+    if (foreign.length > 0) {
+      throw new ToolConfigError(
+        `Only a ${other} position may use ${foreign.join(', ')}`
+      );
+    }
   }
   const ids = Array.from(new Set([...resolveToolIds(tools?.allowed), ...own]));
   const languages = tools?.execute_code?.languages;
