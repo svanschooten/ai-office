@@ -602,6 +602,10 @@ Teams are shaped in `src/agents/ceo/team.ts`: the office puts the manager slots 
 
 The manager's tools post messages (reports to the CEO, escalations to the user) or call `Oversight` (`src/agents/ceo/oversight.ts`) to propose staff or complete the project. A manager that is terminated, or whose task message goes dead, pauses the project (`pause_reason = project_manager`) and creates a replacement proposal in `staff_requests`. Plain workers' requests to the CEO are sent back to their manager: the CEO never manages a project.
 
+## Templates and Reload
+
+`TemplateRegistry` (`src/config/template-registry.ts`) merges the packaged, user and project position folders, watches them and keeps the last valid version of every file. A template's version is a hash of its content; hired workers store theirs, and `template_versions` keeps the content, so a restart or an edit changes nothing until `worker reload`. `ConfigReloader` (`src/runtime/config-reload.ts`) swaps in changed `config.yaml` and `backends.yaml` and pushes them into the scheduler, limiters, budgets and agents.
+
 ## Module Structure
 
 The source is split into layers. A layer only imports from the layers listed
