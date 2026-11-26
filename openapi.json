@@ -92,6 +92,11 @@
         ]
       }
     },
+    "/api/v1/projects/{id}/tasks": {
+      "get": {
+        "summary": "The project's task board"
+      }
+    },
     "/projects": {
       "post": {
         "summary": "Submit a new project"
