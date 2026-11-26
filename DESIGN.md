@@ -757,7 +757,7 @@ Implement a persistent background daemon process that hosts the `CEOAgent`. The 
 
 ## ADR-016: Project Manager in Every Team
 
-**Status:** Proposed  
+**Status:** Accepted  
 **Date:** 2026-11-18
 
 ### Context
