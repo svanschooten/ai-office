@@ -7,6 +7,7 @@ import { defaultLane } from '../core/message';
 import { EventSink, NO_EVENTS } from '../core/events';
 import { UnknownAddressError } from '../core/errors';
 import { newId } from '../core/ids';
+import { isProjectManager } from '../core/roles';
 import { Logger } from '../core/logger';
 import { emitSafely } from './event-bus';
 
@@ -155,6 +156,9 @@ export class MessageService implements MessageBus {
       name: w.config.name,
       position: w.config.position,
       project: w.currentProject ?? w.config.current_project ?? undefined,
+      manager: isProjectManager(w.config),
+      lead: w.config.lead === true,
+      workstream: w.config.workstream,
     }));
     const ids = (list: typeof workers): Address[] =>
       list.map(w => `worker:${w.id}` as const);
@@ -192,11 +196,27 @@ export class MessageService implements MessageBus {
         return ids(found);
       }
       case 'pm': {
-        const found = workers.filter(
-          w => w.project === target && w.position === 'project-manager'
+        // One manager: the sender's workstream's, else the lead
+        const managers = workers.filter(
+          w => w.project === target && w.manager && `worker:${w.id}` !== from
         );
-        // Until a project has a manager, the CEO answers for it
-        return found.length > 0 ? ids(found) : ['ceo'];
+        const sender = workers.find(w => `worker:${w.id}` === from);
+        const own =
+          sender === undefined || sender.manager
+            ? undefined
+            : managers.find(
+                w =>
+                  w.workstream !== undefined &&
+                  w.workstream === sender.workstream
+              );
+        const found = own ?? managers.find(w => w.lead) ?? managers[0];
+        if (found === undefined) {
+          throw new UnknownAddressError(
+            to,
+            'the project has no project manager'
+          );
+        }
+        return ids([found]);
       }
       case 'project': {
         const members = ids(workers.filter(w => w.project === target));

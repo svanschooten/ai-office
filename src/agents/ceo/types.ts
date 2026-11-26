@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { PositionRole } from '../../core/roles';
 
 /**
  * Structured output for project analysis
@@ -51,6 +52,21 @@ export const ProjectAnalysisSchema = z.object({
       })
     )
     .describe('Proposed team members based on required skills'),
+  project_managers: z
+    .number()
+    .int()
+    .min(1)
+    .max(5)
+    .optional()
+    .describe(
+      'How many project managers the team needs: 1 for most projects, more only for large ones with independent workstreams. Do not list them in team_composition.'
+    ),
+  workstreams: z
+    .array(z.string())
+    .optional()
+    .describe(
+      'With more than one project manager: a short name for the workstream of each manager after the first'
+    ),
   complexity_estimate: z
     .enum(['low', 'medium', 'high'])
     .describe('Estimated overall complexity of the project'),
@@ -68,4 +84,15 @@ export const ProjectAnalysisSchema = z.object({
     ),
 });
 
-export type ProjectAnalysis = z.infer<typeof ProjectAnalysisSchema>;
+type GeneratedAnalysis = z.infer<typeof ProjectAnalysisSchema>;
+
+/** A slot in the team; the office marks the project managers' slot. */
+export type TeamCompositionMember =
+  GeneratedAnalysis['team_composition'][number] & {
+    role?: PositionRole | undefined;
+  };
+
+/** The CEO's analysis, with the team as the office proposes it. */
+export type ProjectAnalysis = Omit<GeneratedAnalysis, 'team_composition'> & {
+  team_composition: TeamCompositionMember[];
+};

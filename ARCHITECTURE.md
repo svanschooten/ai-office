@@ -596,6 +596,12 @@ cut short. Urgent input that arrives in the last step gets one more call, but
 a turn's step and token ceilings count over all of its calls: at a ceiling the
 input waits for the next turn.
 
+## Project Managers
+
+Teams are shaped in `src/agents/ceo/team.ts`: the office puts the manager slots first in every proposal and checks them at approval. The first manager is the lead and gets the kick-offs; the others own workstreams, stored on the team. `pm:<project>` resolves to the sender's workstream manager, else the lead.
+
+The manager's tools post messages (reports to the CEO, escalations to the user) or call `Oversight` (`src/agents/ceo/oversight.ts`) to propose staff or complete the project. A manager that is terminated, or whose task message goes dead, pauses the project (`pause_reason = project_manager`) and creates a replacement proposal in `staff_requests`. Plain workers' requests to the CEO are sent back to their manager: the CEO never manages a project.
+
 ## Module Structure
 
 The source is split into layers. A layer only imports from the layers listed

@@ -14,16 +14,18 @@ Every project team automatically has at least one project manager, as decided in
 
 ## Tasks
 
-- [ ] Add `role: worker | project_manager` to `PositionSchema` (default `worker`) and the generated JSON schema. Set `role: project_manager` in `positions/project-manager.yaml` and remove its TODO comment.
-- [ ] The team proposal always starts with `project_managers` PM slots (from the analysis, minimum 1, default 1), filled with the `project-manager` template. Validation rejects a team with no PM, or with a non-PM template in a PM slot.
-- [ ] The CEO analysis schema gets a `project_managers` field with guidance: 1 for most projects, more for large ones with independent workstreams.
-- [ ] The first PM is the **lead** (`lead: true` variable). Other PMs own a **workstream**: a named group of tasks and workers, stored on the team.
-- [ ] PM-only tools (granted by role, see [011](011-enforce-position-tool-allowlist.md)): task board management ([041](041-task-board-and-completion.md)), `report_status` (to the CEO, using a message template from [045](045-message-templates.md)), `escalate` (to the user inbox, labelled with the project, CEO copied), and `request_staff` (to the CEO, which proposes it to the user).
-- [ ] Routing:
+- [x] Add `role: worker | project_manager` to `PositionSchema` (default `worker`) and the generated JSON schema. Set `role: project_manager` in `positions/project-manager.yaml` and remove its TODO comment.
+- [x] The team proposal always starts with `project_managers` PM slots (from the analysis, minimum 1, default 1), filled with the `project-manager` template. Validation rejects a team with no PM, or with a non-PM template in a PM slot.
+- [x] The CEO analysis schema gets a `project_managers` field with guidance: 1 for most projects, more for large ones with independent workstreams.
+- [x] The first PM is the **lead** (`lead: true` variable). Other PMs own a **workstream**: a named group of tasks and workers, stored on the team.
+- [x] PM-only tools (granted by role, see [011](011-enforce-position-tool-allowlist.md)): task board management (added with [041](041-task-board-and-completion.md)), `report_status` (to the CEO, a fixed layout until the message templates of [045](045-message-templates.md)), `escalate` (to the user inbox, labelled with the project, CEO copied), and `request_staff` (to the CEO, which proposes it to the user).
+- [x] Routing:
   - the planning and execution kick-off goes to the lead PM, not to every worker
   - workers' scope questions go to their PM (`pm:<project>` address)
   - the CEO receives PM reports and never acts as PM
-- [ ] If a PM fails or is terminated, the project pauses and the CEO proposes a replacement for approval.
+- [x] If a PM fails or is terminated, the project pauses and the CEO proposes a replacement for approval.
+
+- [x] `project_complete(summary)` for the lead, which replaces the checkbox completion check ([041](041-task-board-and-completion.md) adds the task check)
 
 ## Acceptance criteria
 

@@ -3,6 +3,8 @@
  * both derive from it, so a template can never name a tool that does not exist.
  */
 
+import type { PositionRole } from './roles';
+
 export type ToolCategory =
   | 'filesystem'
   | 'knowledge'
@@ -19,6 +21,8 @@ export interface ToolMeta {
   risk: ToolRisk;
   /** Granted to every worker without being listed in `tools.allowed`. */
   alwaysGranted: boolean;
+  /** Granted by this role, and refused to every other. */
+  role?: PositionRole;
 }
 
 export const TOOL_CATALOG = [
@@ -99,6 +103,34 @@ export const TOOL_CATALOG = [
   },
   // Opt-in: a position lists it in tools.allowed
   { id: 'write_note', category: 'project', risk: 'low', alwaysGranted: false },
+  {
+    id: 'report_status',
+    category: 'communication',
+    risk: 'low',
+    alwaysGranted: false,
+    role: 'project_manager',
+  },
+  {
+    id: 'escalate',
+    category: 'communication',
+    risk: 'low',
+    alwaysGranted: false,
+    role: 'project_manager',
+  },
+  {
+    id: 'request_staff',
+    category: 'project',
+    risk: 'low',
+    alwaysGranted: false,
+    role: 'project_manager',
+  },
+  {
+    id: 'project_complete',
+    category: 'project',
+    risk: 'low',
+    alwaysGranted: false,
+    role: 'project_manager',
+  },
 ] as const satisfies readonly ToolMeta[];
 
 export type ToolId = (typeof TOOL_CATALOG)[number]['id'];
@@ -112,6 +144,13 @@ export const TOOL_IDS = TOOL_CATALOG.map(tool => tool.id) as unknown as [
 export const ALWAYS_GRANTED_TOOL_IDS: readonly ToolId[] = TOOL_CATALOG.filter(
   tool => tool.alwaysGranted
 ).map(tool => tool.id);
+
+/** The tools a role grants. */
+export function roleToolIds(role: PositionRole): ToolId[] {
+  return (TOOL_CATALOG as readonly ToolMeta[])
+    .filter(tool => tool.role === role)
+    .map(tool => tool.id as ToolId);
+}
 
 export function isToolId(id: string): id is ToolId {
   return (TOOL_IDS as readonly string[]).includes(id);

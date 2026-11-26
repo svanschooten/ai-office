@@ -41,10 +41,10 @@ ai-office approve
 2. **Refine (Optional)** → User edits `project.md` and runs `ai-office project re-evaluate`.
 3. **Team Approval** → Review and approve team via `ai-office approve`.
 4. **Team Assembly** → CEO spawns workers in the project root sandbox.
-5. **Plan Creation** → Team collaborates on execution plan in `project.md`.
+5. **Plan Creation** → The lead project manager writes the execution plan in `project.md`, with input from the team.
 6. **Plan Approval** → User reviews and approves plan via `ai-office approve-plan`.
 7. **Execution** → Team works, strictly sandboxed to the project root.
-8. **Completion** → Team delivers, you review, workers rest.
+8. **Completion** → The lead project manager declares the project complete; you review, workers rest.
 
 ## CLI Reference
 
@@ -66,8 +66,8 @@ ai-office approve
 - `ai-office worker terminate <name>`: Stops a worker for good.
 
 ### Approval Commands
-- `ai-office approve [id]`: Approves a proposed team or execution plan. Defaults to current directory's project.
-- `ai-office reject [id]`: Rejects a proposed team.
+- `ai-office approve [id]`: Approves a proposed team, proposed staff or an execution plan. Defaults to current directory's project.
+- `ai-office reject [id]`: Rejects a proposed team or proposed staff.
 
 ### Backend Management
 - `ai-office backend list`: Lists all configured LLM backends.
@@ -128,8 +128,14 @@ Positions are "job descriptions" for agents. They define what an agent is capabl
 A position is defined in a YAML file in the `positions/` directory. Core fields include:
 - `id`: Unique identifier (e.g., `coder`).
 - `name`: Human-readable title (e.g., `Senior Developer`).
+- `role`: `worker` (default) or `project_manager`.
 - `system_prompt`: The core instructions for the LLM.
 - `tools`: List of allowed capabilities (e.g., `read_file`, `web_search`).
+
+### Project Managers
+Every team has at least one project manager ([ADR-016](DESIGN.md)): a position with `role: project_manager`, `positions/project-manager.yaml` by default. The CEO adds one manager slot, or more for large projects with independent workstreams. The first manager is the **lead**: it gets the planning and execution kick-offs, hands out the work and decides when the project is complete. Further managers each own a workstream; the workers are spread over the lead and the workstreams. Workers ask scope questions to their manager (the `pm` address).
+
+The role grants tools no other position can have: `report_status` (to the CEO; a workstream manager reports to the lead), `escalate` (a decision for your inbox), `request_staff` (staff the CEO proposes to you; answer with `ai-office approve staff-…` or `reject`) and `project_complete` (lead only). A manager template must also allow `manage_project_doc` and `submit_plan`. If a manager is terminated, or gives up on its work for a reason other than a failing model or backend, the project pauses and a replacement is proposed in your inbox; approving it resumes the project.
 
 ### Customization Options & Limits
 You can highly customize positions:

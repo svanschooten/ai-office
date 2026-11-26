@@ -143,6 +143,17 @@ export class DaemonClient {
     return this.request('POST', '/teams/reject', { teamId });
   }
 
+  /** Approve or reject staff proposed for a running team. */
+  async answerStaffRequest(
+    requestId: string,
+    decision: 'approve' | 'reject'
+  ): Promise<{ success: boolean }> {
+    return this.request(
+      'POST',
+      `/teams/staff/${encodeURIComponent(requestId)}/${decision}`
+    );
+  }
+
   /**
    * Stop the daemon
    */

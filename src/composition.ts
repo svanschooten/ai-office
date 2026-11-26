@@ -8,7 +8,10 @@ import { OfficeDatabase } from './store/office-database';
 import type { MessageBus } from './core/message-bus';
 import { MessageService } from './runtime/message-service';
 import { EmbeddingService, Embedder } from './runtime/embedding-service';
-import { BackendService } from './runtime/backends/backend-service';
+import {
+  BackendService,
+  ModelResolver,
+} from './runtime/backends/backend-service';
 import { Logger } from './core/logger';
 import { Office } from './agents/office';
 import { Scheduler } from './runtime/scheduler';
@@ -22,6 +25,9 @@ import { HttpServer } from './api/http-server';
 import { EventBus } from './runtime/event-bus';
 import type { DaemonInterface } from './api/types';
 
+/** The reason of a message that died because its model call failed. */
+const MODEL_FAILURE = /: Model \S+ on \S+: /;
+
 export interface CreateOfficeOptions {
   /** Called by `POST /office/stop`; defaults to the returned `stop`. */
   daemon?: DaemonInterface;
@@ -30,6 +36,7 @@ export interface CreateOfficeOptions {
   embeddings?: Embedder;
   execution?: ExecutionService;
   messageBus?: MessageBus;
+  models?: ModelResolver;
 }
 
 export interface OfficeApp {
@@ -72,7 +79,7 @@ export function createOffice(
   const embeddings =
     options.embeddings ?? new EmbeddingService(global.embedding_model);
   const backends = new BackendService(config.backends);
-  const models = backends.resolver();
+  const models = options.models ?? backends.resolver();
 
   const office = new Office({
     database,
@@ -143,6 +150,30 @@ export function createOffice(
     namesFile: paths.namesFile,
     execution: options.execution,
     scheduler,
+  });
+
+  // A manager that gave up on its work can't manage: propose a replacement.
+  // Not when its model or backend failed: that is no fault of the manager's,
+  // and the backend's own notice and pause deal with it.
+  events.subscribe(async event => {
+    if (
+      event.type !== 'message.failed' ||
+      !event.data.reason.startsWith('dead after') ||
+      MODEL_FAILURE.test(event.data.reason) ||
+      (event.data.intent !== 'delegate' && event.data.intent !== 'request') ||
+      !event.data.to.startsWith('worker:')
+    ) {
+      return;
+    }
+    const workerId = event.data.to.slice('worker:'.length);
+    const worker = await database.workers.get(workerId);
+    if (
+      worker !== undefined &&
+      scheduler.faults.blocks(worker.config.backend, worker.config.model)
+    ) {
+      return;
+    }
+    return ceo.managerLost(workerId, `it gave up on "${event.data.subject}"`);
   });
 
   // The message service stores messages to the user; a bus that keeps

@@ -30,7 +30,11 @@ export type WorkerBoundToolId =
   | 'mark_handled'
   | 'write_note'
   | 'submit_plan'
-  | 'ask_user';
+  | 'ask_user'
+  | 'report_status'
+  | 'escalate'
+  | 'request_staff'
+  | 'project_complete';
 
 /** The sandbox that execution tools run in. */
 export type ExecutionContext = Pick<
@@ -108,6 +112,10 @@ export const TOOL_FACTORIES: Record<ToolId, ToolFactory> = {
   respond: ctx => ctx.workerTools.respond(),
   mark_handled: ctx => ctx.workerTools.mark_handled(),
   write_note: ctx => ctx.workerTools.write_note(),
+  report_status: ctx => ctx.workerTools.report_status(),
+  escalate: ctx => ctx.workerTools.escalate(),
+  request_staff: ctx => ctx.workerTools.request_staff(),
+  project_complete: ctx => ctx.workerTools.project_complete(),
 };
 
 export {

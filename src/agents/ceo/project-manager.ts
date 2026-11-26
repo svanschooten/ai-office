@@ -7,8 +7,10 @@ import {
 } from '../../core/project-document';
 import { Logger } from '../../core/logger';
 import { Office } from '../office';
-import { MessageBus, Address, InboxMessage } from '../../core/message-bus';
-import { ProjectId, Project } from '../../core/types';
+import { MessageBus, Address } from '../../core/message-bus';
+import { ProjectId, Project, MessagePriority } from '../../core/types';
+import { isProjectManager, roleOf } from '../../core/roles';
+import { renderExecutionKickoff, withProjectManagers } from './team';
 import { ProjectAnalysis, ProjectAnalysisSchema } from './types';
 import { AIOfficeError } from '../../core/errors';
 import { renderTemplate } from '../../core/template-renderer';
@@ -250,7 +252,13 @@ ${content}
               .feedback,
         }
       );
-      return result.object as ProjectAnalysis;
+      const analysis = result.object as ProjectAnalysis;
+      return {
+        ...analysis,
+        team_composition: withProjectManagers(analysis, id =>
+          this.positions.get(id)
+        ),
+      };
     } catch (error) {
       if (!(error instanceof InvalidOutputError)) throw error;
       throw new AIOfficeError(
@@ -295,7 +303,8 @@ ${content}
   }
 
   private getAvailablePositionsInfo(): string {
-    const positions = this.positions.list();
+    // Project managers are added by the office, not picked by the model
+    const positions = this.positions.list().filter(p => roleOf(p) === 'worker');
     return positions
       .map(p => {
         const tools =
@@ -422,96 +431,46 @@ ${content}
     await new ProjectDocument(project.rootDirectory).update(doc => {
       doc.setStatus(project.status);
       doc.tick('TODO', 'Generate execution plan');
-      doc.tick('TODO', 'Execute project');
     });
 
-    // Notify workers to start execution
-    const workers = Array.from(this.office.getActiveWorkers().values()).filter(
-      w => w.getConfig().current_project === projectId
-    );
-
-    for (const worker of workers) {
-      await this.messageBus.publish({
-        id: newId(),
-        from: 'ceo',
-        to: `worker:${worker.getConfig().id}` as Address,
-        intent: 'request',
-        subject: 'Start Execution',
-        markdown: `The plan for project ${projectId} has been approved. You are now in the EXECUTION phase.
-
-CRITICAL: You MUST now proceed with execution of your assigned tasks.
-1. Read project.md to find your assigned tasks in the 'Plan' section.
-2. Start working on your first task immediately using your available tools (write_file, read_file, etc.).
-3. Update the 'TODO' section in project.md as you make progress. You MUST mark tasks as completed using [x].
-4. Do NOT just acknowledge this message; you MUST show progress in this turn by performing actual work.
-5. Use the notify_worker tool to inform your peers of your progress instead of asking for permission.
-
-Keep working until all tasks assigned to you in project.md are complete and marked with [x].`,
-        createdAt: new Date().toISOString(),
-      });
-    }
+    await this.startExecution(projectId);
 
     Logger.info(`Plan for project ${projectId} approved. Execution begins.`);
   }
 
-  public async checkProjectCompletion(projectId: ProjectId): Promise<void> {
-    const project = this.office.getProject(projectId);
-    if (project?.status !== 'executing') {
+  /** Execution is the lead manager's to run: it gets the kick-off. */
+  private async startExecution(projectId: ProjectId): Promise<void> {
+    const workers = Array.from(this.office.getActiveWorkers().values())
+      .map(w => w.getConfig())
+      .filter(c => c.current_project === projectId);
+    const managers = workers.filter(isProjectManager);
+    const lead = managers.find(c => c.lead === true) ?? managers[0];
+    if (lead === undefined) {
+      Logger.warn(`Project ${projectId} has no project manager to start`);
       return;
     }
-
-    const document = new ProjectDocument(project.rootDirectory);
-
-    try {
-      const todoContent = new ParsedDocument((await document.read()) ?? '').get(
-        'TODO'
-      );
-      if (!todoContent) {
-        return;
-      }
-
-      // Check if there are any unfinished tasks
-      const lines = todoContent.split(/\r?\n/);
-      const tasks = lines.filter(line => line.trim().startsWith('- ['));
-      const hasUnfinishedTasks = tasks.some(task => task.includes('[ ]'));
-      const hasFinishedTasks = tasks.some(task => task.includes('[x]'));
-
-      // If all tasks are finished (and there was at least one task)
-      if (!hasUnfinishedTasks && hasFinishedTasks) {
-        Logger.info(`Project ${projectId} completion detected`, { projectId });
-
-        await this.office.lifecycle.project(project, 'complete', 'ceo');
-        await this.events.emit({
-          type: 'project.completed',
-          actor: 'ceo',
-          projectId,
-          data: {},
-        });
-
-        // Update project.md status
-        await document.update(doc => doc.setStatus('completed'));
-
-        // Notify user via inbox
-        const completionMessage: InboxMessage = {
-          id: newId(),
-          from: 'ceo' as Address,
-          to: 'user' as Address,
-          intent: 'notification',
-          subject: 'Project Completed',
-          markdown: `Project '${project.name || project.id}' has been completed successfully. All tasks in the TODO list are finished.`,
-          status: 'pending',
-          receivedAt: new Date().toISOString(),
-          createdAt: new Date().toISOString(),
-          metadata: { projectId },
-        };
-
-        await this.office.getDatabase().addToInbox(completionMessage);
-      }
-    } catch (error) {
-      Logger.error(`Error checking project completion for ${projectId}`, {
-        error: error instanceof Error ? error.message : String(error),
-      });
-    }
+    await this.messageBus.publish({
+      id: newId(),
+      from: 'ceo',
+      to: `worker:${lead.id}` as Address,
+      intent: 'delegate',
+      subject: 'Start Execution',
+      markdown: renderExecutionKickoff(
+        projectId,
+        workers
+          .filter(c => c.id !== lead.id)
+          .map(c => ({
+            id: c.id,
+            name: c.name,
+            position: c.position,
+            role: isProjectManager(c) ? 'project_manager' : 'worker',
+            workstream: c.workstream,
+          }))
+      ),
+      projectId,
+      priority: MessagePriority.HIGH,
+      createdAt: new Date().toISOString(),
+    });
   }
 
   /** Fail a project, unless it already ended or was paused. */

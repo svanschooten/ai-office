@@ -21,6 +21,13 @@ const coder = {
   tools: { allowed: ['manage_project_doc', 'submit_plan'] },
 };
 
+const manager = {
+  ...coder,
+  id: 'project-manager',
+  name: 'Project Manager',
+  role: 'project_manager',
+};
+
 describe('office limits', () => {
   let office: Office;
   let ceo: CEOWorker;
@@ -29,7 +36,7 @@ describe('office limits', () => {
   const start = async (limits: Record<string, number>) => {
     office = createTestOffice();
     ceo = createTestCEO(office, {
-      positions: positionsOf(coder as any),
+      positions: positionsOf(coder as any, manager as any),
       globalConfig: {
         data_directory: root,
         name_collision_strategy: 'numerical_suffix',
@@ -84,7 +91,7 @@ describe('office limits', () => {
   });
 
   it('refuses hiring past max_total_workers, also at the same time', async () => {
-    await start({ max_total_workers: 3 });
+    await start({ max_total_workers: 4 });
     const first = await propose('p1', 2);
     const second = await propose('p2', 2);
 
@@ -94,7 +101,7 @@ describe('office limits', () => {
     ]);
 
     expect(results.map(r => r.status)).toEqual(['fulfilled', 'rejected']);
-    expect(office.getActiveWorkers().size).toBe(2);
+    expect(office.getActiveWorkers().size).toBe(3);
   });
 
   it('queues projects past max_concurrent_teams', async () => {
@@ -141,7 +148,9 @@ describe('office limits', () => {
   it('forgets a retired worker', async () => {
     await start({});
     await ceo.approveTeam(await propose('p1', 1));
-    const [worker] = Array.from(office.getActiveWorkers().values());
+    const worker = Array.from(office.getActiveWorkers().values()).find(
+      w => w.getPosition().id === 'coder'
+    );
     await vi.waitFor(async () => {
       await worker!.waitForQueue();
       expect(await worker!.getStatus()).toBe('idle');
@@ -150,10 +159,19 @@ describe('office limits', () => {
     const project = office.getProject('p1')!;
     project.status = 'awaiting_plan_approval' as ProjectStatus;
     await worker!.retire();
-    expect(office.getActiveWorkers().size).toBe(1);
+    expect(office.getActiveWorkers().size).toBe(2);
 
     project.status = 'executing';
     await worker!.retire();
-    expect(office.getActiveWorkers().size).toBe(0);
+    expect(office.getActiveWorkers().size).toBe(1);
+
+    // The manager stays as long as the project
+    const lead = Array.from(office.getActiveWorkers().values())[0]!;
+    await vi.waitFor(async () => {
+      await lead.waitForQueue();
+      expect(await lead.getStatus()).toBe('idle');
+    });
+    await lead.retire();
+    expect(office.getActiveWorkers().size).toBe(1);
   });
 });

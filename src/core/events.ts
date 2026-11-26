@@ -16,6 +16,12 @@ export interface EventDataMap {
   'project.analyzed': { teamId: string; positions: string[] };
   'project.plan_approved': Record<string, never>;
   'project.completed': Record<string, never>;
+  'project.status_reported': StatusReport;
+  'project.manager_lost': { workerId: string; reason: string };
+
+  'staff.requested': StaffEventData;
+  'staff.approved': StaffEventData;
+  'staff.rejected': StaffEventData;
 
   'team.proposed': { teamId: string; positions: string[] };
   'team.approved': { teamId: string };
@@ -77,6 +83,23 @@ export interface EventDataMap {
   'api.mutation': { method: string; path: string; status: number };
 }
 
+/** A project manager's report. */
+export interface StatusReport {
+  status: string;
+  done: string;
+  next: string;
+  blockers: string;
+  risks: string;
+}
+
+export interface StaffEventData {
+  requestId: string;
+  positionId: string;
+  count: number;
+  /** The worker being replaced. */
+  replaces?: string | undefined;
+}
+
 export interface TurnEventData {
   /** The first message of the turn: its task, or else its first mail. */
   messageId: string;
@@ -107,6 +130,11 @@ export const EVENT_TYPES = [
   'project.analyzed',
   'project.plan_approved',
   'project.completed',
+  'project.status_reported',
+  'project.manager_lost',
+  'staff.requested',
+  'staff.approved',
+  'staff.rejected',
   'team.proposed',
   'team.approved',
   'team.rejected',

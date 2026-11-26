@@ -272,24 +272,7 @@ describe('CEOWorker', () => {
     }
   });
 
-  it('adds a plan owner and only briefs the owner on the plan tools', async () => {
-    vi.mocked(positions.require).mockImplementation(
-      (id: string) =>
-        ({
-          id,
-          name: id,
-          description: 'Test position',
-          system_prompt: 'You are a test worker',
-          default_backend: 'openai',
-          default_model: 'gpt-4',
-          tools: {
-            allowed:
-              id === 'project-manager'
-                ? ['manage_project_doc', 'submit_plan', 'ask_user']
-                : ['read_file', 'ask_user'],
-          },
-        }) as any
-    );
+  it('adds a manager to the team and briefs only the lead', async () => {
     await agent.start();
     const { projectId } = await simulateSubmitProject();
     await agent.waitForQueue();
@@ -297,18 +280,18 @@ describe('CEOWorker', () => {
 
     await agent.approveTeam(`team-${projectId}`);
 
+    const workers = Array.from(office.getActiveWorkers().values());
+    expect(workers.map(w => w.getPosition().id).sort()).toEqual([
+      'coder',
+      'project-manager',
+    ]);
+    const lead = workers.find(w => w.getConfig().lead === true)!;
+    expect(lead.getPosition().id).toBe('project-manager');
     const briefs = publishSpy.mock.calls
       .map(call => call[0])
       .filter(m => m.intent === 'delegate' && m.subject === 'project');
-    // The proposed coder plus the project manager that was added
-    expect(briefs).toHaveLength(2);
-    const ownerBriefs = briefs.filter(m =>
-      String(m.markdown).includes('You own the project plan')
-    );
-    expect(ownerBriefs).toHaveLength(1);
-    const contributor = briefs.find(m => m !== ownerBriefs[0])!;
-    expect(String(contributor.markdown)).not.toContain('submit_plan');
-    expect(String(contributor.markdown)).toContain('owns the project plan');
+    expect(briefs.map(m => m.to)).toEqual([`worker:${lead.getConfig().id}`]);
+    expect(String(briefs[0]!.markdown)).toContain('submit_plan');
   });
 
   it('should reject a team', async () => {
@@ -698,48 +681,6 @@ describe('CEOWorker', () => {
 
       const content = fs.readFileSync(projectMdPath, 'utf8');
       expect(content).toContain('Status: awaiting_plan_approval');
-
-      // Cleanup
-      fs.rmSync(projectDir, { recursive: true, force: true });
-    });
-
-    it('should complete project when all tasks are done', async () => {
-      const projectId = 'project-done';
-      const projectDir = path.join(tmpRoot, 'test-data', projectId);
-      if (!fs.existsSync(projectDir)) {
-        fs.mkdirSync(projectDir, { recursive: true });
-      }
-      fs.mkdirSync(path.join(projectDir, '.ai-office'), { recursive: true });
-
-      const project = {
-        id: projectId,
-        name: 'Done Project',
-        description: 'Test',
-        status: 'executing',
-        rootDirectory: projectDir,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      };
-
-      await office.addProject(project as any);
-
-      const projectMdPath = path.join(projectDir, '.ai-office', 'project.md');
-      fs.writeFileSync(
-        projectMdPath,
-        `# Project: Done Project\nStatus: executing\n\n## TODO\n- [x] Task 1\n- [x] Task 2\n`
-      );
-
-      // @ts-ignore
-      await (agent as any).projectManager.checkProjectCompletion(projectId);
-
-      const updatedProject = office.getProject(projectId);
-      expect(updatedProject?.status).toBe('completed');
-
-      const content = fs.readFileSync(projectMdPath, 'utf8');
-      expect(content).toContain('Status: completed');
-
-      const inbox = await agent.listInbox();
-      expect(inbox.some(m => m.text.includes('Project Completed'))).toBe(true);
 
       // Cleanup
       fs.rmSync(projectDir, { recursive: true, force: true });
