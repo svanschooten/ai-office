@@ -9,7 +9,7 @@ import { DaemonClientOptions, resolveTarget, Target } from './target';
 const API = '/api/v1';
 
 /** How long a request may take unless it says otherwise. */
-export const DEFAULT_TIMEOUT_MS = 60_000;
+const DEFAULT_TIMEOUT_MS = 60_000;
 
 /** The most items one page may hold. */
 const PAGE_SIZE = 200;
@@ -18,6 +18,11 @@ export interface RequestOptions {
   timeoutMs?: number | undefined;
   /** Refuse the change if the resource is no longer at this `ETag`. */
   ifMatch?: string | undefined;
+  /**
+   * Told the `ETag` of a successful answer, if it has one: the version to
+   * pass as `ifMatch`, so that a change applies only to what was read.
+   */
+  onVersion?: ((etag: string | undefined) => void) | undefined;
 }
 
 interface Request extends RequestOptions {
@@ -269,11 +274,18 @@ export class Transport {
   protected async request<T>(
     method: string,
     path: string,
-    { query, body, timeoutMs = DEFAULT_TIMEOUT_MS, ifMatch }: Request = {}
+    {
+      query,
+      body,
+      timeoutMs = DEFAULT_TIMEOUT_MS,
+      ifMatch,
+      onVersion,
+    }: Request = {}
   ): Promise<T> {
     const target = this.target();
     let status: number;
     let text: string;
+    let etag: string | undefined;
     try {
       const response = await undiciFetch(urlOf(target, path, query), {
         method,
@@ -291,6 +303,7 @@ export class Transport {
         dispatcher: agentFor(target),
       });
       status = response.status;
+      etag = response.headers.get('etag') ?? undefined;
       text = await response.text();
     } catch (error) {
       const reason =
@@ -300,11 +313,14 @@ export class Transport {
       throw unreachable(target, reason, error);
     }
     if (status < 200 || status >= 300) throw answerError(status, text);
+    let data: T;
     try {
-      return JSON.parse(text === '' ? '{}' : text) as T;
+      data = JSON.parse(text === '' ? '{}' : text) as T;
     } catch {
       throw answerError(status, text);
     }
+    onVersion?.(etag);
+    return data;
   }
 }
 

@@ -20,7 +20,7 @@ function workerLine(w: SnapshotWorker, tasks: readonly Task[]): string {
 }
 
 /** The board for the terminal: the table, what needs attention, the team. */
-export function boardReport(
+function boardReport(
   tasks: readonly Task[],
   workers: readonly SnapshotWorker[]
 ): string[] {
@@ -37,7 +37,7 @@ export function boardReport(
   ];
 }
 
-export async function loadBoard(client: ApiClient, projectId: string) {
+async function loadBoard(client: ApiClient, projectId: string) {
   const [tasks, snapshot] = await Promise.all([
     listTasks(client, projectId),
     client.getOfficeSnapshot(),

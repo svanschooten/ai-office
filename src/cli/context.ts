@@ -34,6 +34,8 @@ export interface LineSource extends AsyncIterable<string> {
   /** Show that a line is expected. */
   prompt(): void;
   close(): void;
+  /** Whether the user ended the input with Ctrl+C, rather than it running out. */
+  interrupted?: (() => boolean) | undefined;
 }
 
 export interface CliEnvironment {
@@ -72,14 +74,19 @@ function terminalLines(): LineSource {
     terminal,
     prompt: '> ',
   });
-  // Ctrl+C leaves, as `/quit` does
-  input.on('SIGINT', () => input.close());
+  // On a terminal readline takes Ctrl+C itself: it leaves, as `/quit` does
+  let interrupted = false;
+  input.on('SIGINT', () => {
+    interrupted = true;
+    input.close();
+  });
   return {
     [Symbol.asyncIterator]: () => input[Symbol.asyncIterator](),
     prompt: () => {
       if (terminal) input.prompt(true);
     },
     close: () => input.close(),
+    interrupted: () => interrupted,
   };
 }
 
@@ -185,13 +192,12 @@ export class CommandContext {
   }
 
   /**
-   * A text given as an argument, or piped in: `-`, or nothing when no
-   * terminal is attached.
+   * A text given as an argument, or read from stdin with `-`. Only asked
+   * for: stdin that is open but never written to would wait forever.
    */
   async text(argument: string | undefined): Promise<string> {
-    const { ask, read } = this.environment.io;
-    const piped =
-      argument === '-' || (argument === undefined && ask === undefined);
+    const { read } = this.environment.io;
+    const piped = argument === '-';
     const text = piped ? await read?.() : argument;
     if (text === undefined || text.trim() === '') {
       throw new UsageError('Give the text, or - to read it from stdin');

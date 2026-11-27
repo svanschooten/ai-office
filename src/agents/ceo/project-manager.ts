@@ -460,13 +460,14 @@ ${
     reason: string
   ): Promise<void> {
     const project = this.awaitingPlan(projectId);
+    // Recorded once it has happened: a refused transition records nothing
+    await this.office.lifecycle.project(project, 'reject_plan', 'user');
     await this.events.emit({
       type: 'project.plan_rejected',
       actor: 'user',
       projectId,
       data: { reason },
     });
-    await this.office.lifecycle.project(project, 'reject_plan', 'user');
     await new ProjectDocument(project.rootDirectory).update(doc =>
       doc.setStatus(project.status)
     );
@@ -495,18 +496,27 @@ ${
     return managers.find(c => c.lead === true) ?? managers[0];
   }
 
-  public async approveProjectPlan(projectId: ProjectId): Promise<void> {
+  /**
+   * Start the plan the user approved. `beforeStart` runs once the project is
+   * known to await the answer, before anything starts: a budget, say.
+   */
+  public async approveProjectPlan(
+    projectId: ProjectId,
+    beforeStart?: (project: Project) => Promise<void>
+  ): Promise<void> {
     const project = this.awaitingPlan(projectId);
 
     Logger.info('Approving project plan', { projectId });
 
+    await beforeStart?.(project);
+    // Recorded once it has happened: a refused transition records nothing
+    await this.office.lifecycle.project(project, 'approve_plan', 'user');
     await this.events.emit({
       type: 'project.plan_approved',
       actor: 'user',
       projectId,
       data: {},
     });
-    await this.office.lifecycle.project(project, 'approve_plan', 'user');
 
     await new ProjectDocument(project.rootDirectory).update(doc =>
       doc.setStatus(project.status)

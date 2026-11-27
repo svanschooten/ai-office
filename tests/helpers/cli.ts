@@ -18,6 +18,8 @@ export async function runCli(
     read?: () => Promise<string>;
     /** What the user types. */
     lines?: () => AsyncIterable<string>;
+    /** The lines end with Ctrl+C rather than running out. */
+    linesInterrupted?: boolean;
     interrupted?: AbortSignal;
     /** Hears what is printed while the command still runs. */
     onOutput?: (out: string) => void;
@@ -46,6 +48,7 @@ export async function runCli(
                 [Symbol.asyncIterator]: () => typed[Symbol.asyncIterator](),
                 prompt: () => {},
                 close: () => {},
+                interrupted: () => options.linesInterrupted === true,
               };
             },
     },

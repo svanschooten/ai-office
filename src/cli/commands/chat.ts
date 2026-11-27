@@ -1,7 +1,7 @@
 /** `worker chat`: talking with a worker while seeing what it does. */
 import { Command } from 'commander';
 import chalk from 'chalk';
-import { ApiEvent, Worker } from '../../api/client';
+import { ApiEvent, ApiRequestError, Message, Worker } from '../../api/client';
 import { Runner } from '../action';
 import { CommandContext } from '../context';
 import { UsageError } from '../errors';
@@ -66,9 +66,20 @@ class Chat {
     const { id, name } = this.worker;
     if (event.type === 'message.sent') {
       if (data['from'] !== `worker:${id}` || data['to'] !== 'user') return;
-      const reply = await this.context.client.getMessagesById(
-        data['messageId']!
-      );
+      let reply: Message;
+      try {
+        reply = await this.context.client.getMessagesById(data['messageId']!);
+      } catch (error) {
+        // One that can't be read (gone, or outside the token's projects)
+        // ends nothing; the daemon being away is the stream's to retry
+        if (!(error instanceof ApiRequestError) || error.status >= 500) {
+          throw error;
+        }
+        this.context.notice(
+          `${name} answered, but the answer can't be read: ${error.message}`
+        );
+        return;
+      }
       this.say(
         { type: 'reply', message: reply },
         `${chalk.cyan(`${name}:`)} ${reply.markdown}`
@@ -154,9 +165,13 @@ async function chat(context: CommandContext, name: string) {
       if (signal.aborted) break;
       source.prompt();
     }
-    // Input that ran out, as piped questions do, still wants its answers
+    // Input that ran out, as piped questions do, still wants its answers;
+    // Ctrl+C means leave now, as /quit does
     const complete =
-      quit || signal.aborted || (await talk.drain(signal, REPLY_TIMEOUT_MS));
+      quit ||
+      source.interrupted?.() === true ||
+      signal.aborted ||
+      (await talk.drain(signal, REPLY_TIMEOUT_MS));
     stop.abort();
     await following;
     if (!complete && !context.interrupted.aborted) {

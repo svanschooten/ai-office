@@ -133,8 +133,9 @@ describe('the generated client', () => {
       { AI_OFFICE_URL: 'http://other:1', AI_OFFICE_TOKEN: 't' },
       'work'
     );
-    expect(named).toMatchObject({ context: 'work', token: 't' });
+    expect(named).toMatchObject({ context: 'work', envToken: 't' });
     expect(named.url).toBeUndefined();
+    expect(named.token).toBeUndefined();
   });
 });
 

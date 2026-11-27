@@ -748,6 +748,16 @@ export type PostProjectsByIdResumeResponse = Success;
 
 export type PostProjectsByIdReEvaluateResponse = Success;
 
+export type PostProjectsByIdApprovePlanBody = {
+  budget?:
+    | {
+        tokens?: number | undefined;
+        cost?: number | undefined;
+        workerTokens?: number | undefined;
+      }
+    | undefined;
+};
+
 export type PostProjectsByIdApprovePlanResponse = Success;
 
 export type GetProjectsByIdPlanResponse = Plan;
@@ -1334,15 +1344,16 @@ export class ApiClient extends Transport {
     );
   }
 
-  /** Approve the execution plan */
+  /** Approve the execution plan, with the budget to run it on */
   postProjectsByIdApprovePlan(
     id: string,
+    body: PostProjectsByIdApprovePlanBody | undefined = {},
     options: RequestOptions = {}
   ): Promise<PostProjectsByIdApprovePlanResponse> {
     return this.request(
       'POST',
       `/projects/${encodeURIComponent(id)}/approve-plan`,
-      { ...options }
+      { body, ...options }
     );
   }
 

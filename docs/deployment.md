@@ -43,7 +43,7 @@ ai-office context add home --url https://office:5300 --fingerprint AB:CD:… --t
 ai-office status
 ```
 
-`--token` puts the token in your shell history and process list; setting `AI_OFFICE_TOKEN` for that one command avoids the latter. The context is saved in `~/.ai-office/cli.yaml`, readable only by you; `--token-env <VAR>` or `--token-file <file>` keep the token itself out of it. `ai-office context use local` goes back to the daemon of the machine you are on.
+`--token` puts the token in your shell history and process list; setting `AI_OFFICE_TOKEN` for that one command avoids the latter. The context is saved in `~/.ai-office/cli.yaml`, readable only by you; `--token-env <VAR>` or `--token-file <file>` keep the token itself out of it. `ai-office context use local` goes back to the daemon of the machine you are on. A context only ever sends its own token: `AI_OFFICE_TOKEN` goes with `AI_OFFICE_URL` or to the daemon of this machine, never to a context, so a token for one daemon can't reach another. To have a context use that variable, add it with `--token-env AI_OFFICE_TOKEN`.
 
 With the fingerprint pinned, the CLI accepts exactly that certificate and sends nothing, your token included, to a server presenting another one. The self-signed certificate is made once, kept in `~/.ai-office/tls/` and lasts ten years. Delete both files and restart to replace it; clients then need the new fingerprint.
 
