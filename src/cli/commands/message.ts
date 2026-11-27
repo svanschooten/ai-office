@@ -53,7 +53,7 @@ export function registerMessageCommands(program: Command, run: Runner) {
     .command('send')
     .description('Send a message as you (--project to keep it in one project)')
     .argument('<to>', TO)
-    .argument('[text]', 'The message; - or nothing to read it from stdin')
+    .argument('[text]', 'The message; - to read it from stdin')
     .option('-s, --subject <text>', 'Default: the start of the message')
     .option('--intent <intent>', INTENTS.join(', '))
     .action(
@@ -133,7 +133,7 @@ export function registerMessageCommands(program: Command, run: Runner) {
     .command('reply')
     .description('Answer a message, in its thread')
     .argument('<id>', 'Message ID')
-    .argument('[text]', 'The answer; - or nothing to read it from stdin')
+    .argument('[text]', 'The answer; - to read it from stdin')
     .action(
       run.action(async (context: CommandContext, id: string, text?: string) => {
         const found = await context.client.getMessagesById(id);

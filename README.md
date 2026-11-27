@@ -109,7 +109,7 @@ The lead project manager puts the work on the board (`task_create`, `task_assign
 - `ai-office worker reload <name>`: Moves a worker to the latest version of its position template at its next turn.
 
 ### Messages
-- `ai-office message send <to> [text]`: Writes to `ceo`, `worker:<name>`, `pm:<project>`, `project:<id>` or `position:<position>@<project>`. `-` (or piped input) reads the text from stdin; `--subject`, `--intent` and `--project` are optional.
+- `ai-office message send <to> [text]`: Writes to `ceo`, `worker:<name>`, `pm:<project>`, `project:<id>` or `position:<position>@<project>`. `-` reads the text from stdin; `--subject`, `--intent` and `--project` are optional.
 - `ai-office message list [--to <address>] [--from <address>]`, `message show <id>`.
 - `ai-office message reply <id> [text]`: Answers in the same thread.
 

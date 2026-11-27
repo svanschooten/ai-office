@@ -68,7 +68,7 @@ export function registerInboxCommands(program: Command, run: Runner) {
     .command('reply')
     .description('Answer an item')
     .argument('<id>', 'Inbox item ID')
-    .argument('[text]', 'Your answer; - or nothing to read it from stdin')
+    .argument('[text]', 'Your answer; - to read it from stdin')
     .action(
       run.action(async (context: CommandContext, id: string, text?: string) => {
         const data = await context.client.postInboxByIdRespond(id, {

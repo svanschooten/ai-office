@@ -185,6 +185,26 @@ describe('working with a project', () => {
     expect(workers()).toHaveLength(2);
   });
 
+  it('approves only the proposal it showed', async () => {
+    const run = await runCli(['approve', 'team'], {
+      home,
+      cwd: root,
+      // The CEO changes the proposal while the user reads it
+      ask: async () => {
+        await app.ceo.changeTeamProposal(
+          projectId,
+          [{ op: 'set_pm_count', count: 2 }],
+          { dryRun: false }
+        );
+        return true;
+      },
+    });
+    expect(run.code).toBe(EXIT.conflict);
+    expect(run.err).toContain('changed since you read it');
+    expect(project().status).toBe('proposed');
+    expect(workers()).toEqual([]);
+  });
+
   it('names the subject: approve alone does nothing', async () => {
     const bare = await cli('approve', projectId);
     expect(bare.code).not.toBe(EXIT.ok);
@@ -215,10 +235,28 @@ describe('working with a project', () => {
     );
 
     await submitPlan();
-    const approved = await cli('approve', 'plan');
+    // A project changed since its plan was shown is not approved
+    const changed = await runCli(
+      ['approve', 'plan', '--budget-tokens', '500'],
+      {
+        home,
+        cwd: root,
+        ask: async () => {
+          await app.ceo.setProjectBudget(projectId, { cost: 3 });
+          return true;
+        },
+      }
+    );
+    expect(changed.code).toBe(EXIT.conflict);
+    expect(project().status).toBe('awaiting_plan_approval');
+    expect(project().budget?.tokens).toBeUndefined();
+
+    const approved = await cli('approve', 'plan', '--budget-tokens', '500');
     expect(asked.at(-1)).toBe('Approve this plan?');
     expect(approved.code).toBe(EXIT.ok);
     expect(project().status).toBe('executing');
+    // The budget came with the approval
+    expect(project().budget).toMatchObject({ tokens: 500, cost: 3 });
   });
 
   it('shows proposed staff before answering it', async () => {
@@ -295,6 +333,12 @@ describe('working with a project', () => {
       read: async () => 'From a pipe\n',
     });
     expect(piped.code).toBe(EXIT.ok);
+    // Without `-`, stdin is not waited for: it may never be written to
+    const unasked = await runCli(['message', 'send', 'ceo'], {
+      home,
+      read: () => new Promise<string>(() => {}),
+    });
+    expect(unasked.code).toBe(EXIT.usage);
     expect((await cli('message', 'send', 'nobody', 'hi')).code).toBe(
       EXIT.usage
     );
