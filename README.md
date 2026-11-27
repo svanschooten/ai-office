@@ -351,6 +351,7 @@ tools:
 - [ARCHITECTURE.md](ARCHITECTURE.md) - Technical architecture and component design
 - [DESIGN.md](DESIGN.md) - Design decisions, patterns, and rationale
 - [SCHEMAS.md](SCHEMAS.md) - YAML configuration schemas (with JSON Schema IDE support)
+- [docs/testing.md](docs/testing.md) - Test suites, the fake backend and the smoke test
 
 ## Project Status
 
