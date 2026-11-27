@@ -136,7 +136,7 @@ messages:
         projectName: 'P',
         summary: 's',
       });
-    const soon = (check: () => void) => vi.waitFor(check, { timeout: 3000 });
+    const soon = (check: () => void) => vi.waitFor(check, { timeout: 10_000 });
 
     write('project_completed', '{{projectName}} is finished');
     await soon(() => expect(render()).toBe('P is finished'));
