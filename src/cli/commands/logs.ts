@@ -17,7 +17,7 @@ function count(value: string): number {
 }
 
 /** A log line as JSON: structured ones as they are. */
-export function logRecord(line: string): unknown {
+function logRecord(line: string): unknown {
   try {
     const parsed = JSON.parse(line) as unknown;
     if (typeof parsed === 'object' && parsed !== null) return parsed;

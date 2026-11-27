@@ -14,7 +14,7 @@ import { proposalLines, registerApproveTeam } from './approve-team';
 const PROJECT_ARGUMENT = 'Project ID (default: --project or this folder)';
 
 /** A team is named after its project: `team-<project>`. */
-export const projectOfTeam = (id: string) => id.replace(/^team-/, '');
+const projectOfTeam = (id: string) => id.replace(/^team-/, '');
 
 function staffLines(request: StaffRequest): string[] {
   return [

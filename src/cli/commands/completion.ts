@@ -14,7 +14,7 @@ export interface CommandNode {
 }
 
 /** Every command of the program, itself first. */
-export function commandTree(program: Command): CommandNode[] {
+function commandTree(program: Command): CommandNode[] {
   const globals = program.options.flatMap(o => o.long ?? []);
   const walk = (command: Command, path: string[]): CommandNode[] => {
     const below = command

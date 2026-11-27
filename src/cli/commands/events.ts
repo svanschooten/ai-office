@@ -46,7 +46,7 @@ function count(value: string): number {
 }
 
 /** One line per event. */
-export function describeEvent(event: ApiEvent): string {
+function describeEvent(event: ApiEvent): string {
   const about = [event.project_id, event.worker_id]
     .filter(id => id !== undefined)
     .join(' ');

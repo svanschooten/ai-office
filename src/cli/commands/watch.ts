@@ -31,7 +31,7 @@ function color(type: string): (text: string) => string {
 }
 
 /** `12:00:00  task.updated  worker:…  {…}` */
-export function watchLine(event: ApiEvent): string {
+function watchLine(event: ApiEvent): string {
   const data = JSON.stringify(event.data ?? {});
   return [
     chalk.gray(new Date(event.ts).toLocaleTimeString('en-GB')),

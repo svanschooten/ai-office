@@ -24,7 +24,7 @@ function collectPositionFiles(cwd: string, paths: string[]): string[] {
 }
 
 /** The template's source with another id (and name, if given). */
-export function renameTemplate(
+function renameTemplate(
   source: string,
   id: string,
   name: string | undefined
@@ -36,7 +36,7 @@ export function renameTemplate(
 }
 
 /** The templates the daemon has, with the files it couldn't use. */
-export async function listPositions(client: ApiClient, project?: string) {
+async function listPositions(client: ApiClient, project?: string) {
   let invalid: InvalidTemplate[] = [];
   const positions = await allPages(async page => {
     const found = await client.getPositions({ ...page, project });
