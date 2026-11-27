@@ -243,9 +243,23 @@ export function projectRoutes(deps: ApiDeps): Route[] {
     command('re-evaluate', 'Analyse a project again', id =>
       ceo.reEvaluateProject(id)
     ),
-    command('approve-plan', 'Approve the execution plan', id =>
-      ceo.approveProjectPlan(id)
-    ),
+    route({
+      method: 'post',
+      path: '/projects/:id/approve-plan',
+      summary: 'Approve the execution plan, with the budget to run it on',
+      tag,
+      access: 'approve',
+      forProjects: ({ params }) => params.id,
+      params: IdParams,
+      body: ApproveBody,
+      response: Success,
+      version: project,
+      handler: async ({ params, body }) => {
+        requireProject(deps, params.id);
+        await ceo.approveProjectPlan(params.id, body.budget);
+        return done;
+      },
+    }),
 
     route({
       method: 'get',

@@ -866,8 +866,17 @@ export class CEOWorker
    * Approve a plan for a project
    * @param projectId Project ID to approve plan for
    */
-  async approveProjectPlan(projectId: ProjectId): Promise<void> {
-    await this.projectManager.approveProjectPlan(projectId);
+  async approveProjectPlan(
+    projectId: ProjectId,
+    budget?: ProjectBudget
+  ): Promise<void> {
+    // The budget comes with the approval: set only if the plan is approved
+    await this.projectManager.approveProjectPlan(
+      projectId,
+      budget === undefined
+        ? undefined
+        : project => this.setProjectBudget(project.id, budget).then(() => {})
+    );
     // Tasks planned beforehand go out now
     await this.board.dispatch(projectId);
   }

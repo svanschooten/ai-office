@@ -18,6 +18,11 @@ export interface RequestOptions {
   timeoutMs?: number | undefined;
   /** Refuse the change if the resource is no longer at this `ETag`. */
   ifMatch?: string | undefined;
+  /**
+   * Told the `ETag` of a successful answer, if it has one: the version to
+   * pass as `ifMatch`, so that a change applies only to what was read.
+   */
+  onVersion?: ((etag: string | undefined) => void) | undefined;
 }
 
 interface Request extends RequestOptions {
@@ -145,11 +150,18 @@ export class Transport {
   protected async request<T>(
     method: string,
     path: string,
-    { query, body, timeoutMs = DEFAULT_TIMEOUT_MS, ifMatch }: Request = {}
+    {
+      query,
+      body,
+      timeoutMs = DEFAULT_TIMEOUT_MS,
+      ifMatch,
+      onVersion,
+    }: Request = {}
   ): Promise<T> {
     const target = this.target();
     let status: number;
     let text: string;
+    let etag: string | undefined;
     try {
       const response = await undiciFetch(urlOf(target, path, query), {
         method,
@@ -169,6 +181,7 @@ export class Transport {
         dispatcher: agentFor(target),
       });
       status = response.status;
+      etag = response.headers.get('etag') ?? undefined;
       text = await response.text();
     } catch (error) {
       const where = target.socketPath ?? `${target.host}:${target.port}`;
@@ -190,7 +203,10 @@ export class Transport {
         status
       );
     }
-    if (status >= 200 && status < 300) return data as T;
+    if (status >= 200 && status < 300) {
+      onVersion?.(etag);
+      return data as T;
+    }
     const { error } = data as {
       error?: { code?: string; message?: string };
     };
