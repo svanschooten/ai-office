@@ -4,6 +4,7 @@
  */
 import * as fs from 'fs';
 import * as path from 'path';
+import type { TLSSocket } from 'tls';
 import { WebSocket } from 'ws';
 import { buildCli } from '../../src/cli/program';
 import { readEndpoint } from '../../src/core/endpoint';
@@ -47,6 +48,39 @@ describe('the CLI against a remote office', () => {
   });
   afterAll(() => office?.destroy());
 
+  // The steps build on each other: after a failure, the rest would only fail
+  // for its sake
+  let failed = false;
+  beforeEach(context => {
+    if (failed) context.skip();
+  });
+  afterEach(context => {
+    if (context.task.result?.state === 'fail') failed = true;
+  });
+
+  // What the steps pass on
+  let fingerprint = '';
+  let token = '';
+  let url = '';
+  let done = '';
+
+  /** A project, analysed; its folder is on the daemon's machine. */
+  async function create(name: string): Promise<string> {
+    const folder = path.join(office.work, name);
+    fs.mkdirSync(folder);
+    const { projectId } = await cli(
+      'project',
+      'create',
+      'Write a post',
+      '--name',
+      name,
+      '--dir',
+      folder
+    );
+    await office.event('project.analyzed', { projectId });
+    return projectId as string;
+  }
+
   /** Run on the daemon's machine. */
   async function local<T = any>(...args: string[]): Promise<T> {
     note(args);
@@ -77,22 +111,19 @@ describe('the CLI against a remote office', () => {
     ) as T;
   }
 
-  it('does everything the local one does', async () => {
+  it('connects with a token and the pinned certificate', async () => {
     fs.mkdirSync(laptop);
-    const { fingerprint } = await local('tls', 'fingerprint');
+    ({ fingerprint } = await local('tls', 'fingerprint'));
     await local('office', 'status');
-    const { token } = await local(
+    ({ token } = await local(
       'token',
       'create',
       '--name',
       'laptop',
       '--scopes',
       'read,interact,approve,admin'
-    );
-    const url = readEndpoint(office.home)!.url.replace(
-      '127.0.0.1',
-      'localhost'
-    );
+    ));
+    url = readEndpoint(office.home)!.url.replace('127.0.0.1', 'localhost');
     remote['OFFICE_TOKEN'] = token;
     await cli(
       'context',
@@ -107,7 +138,9 @@ describe('the CLI against a remote office', () => {
     );
     await cli('context', 'list');
     await cli('context', 'use', 'office');
+  });
 
+  it('manages the office, backends and positions', async () => {
     await cli('status');
     await cli('office', 'status');
     await cli('office', 'doctor');
@@ -123,28 +156,14 @@ describe('the CLI against a remote office', () => {
     await cli('position', 'show', 'writer');
     await cli('position', 'new', 'reviewer', '--from', 'writer');
     await cli('position', 'validate');
+  });
 
-    // A project's folder is on the daemon's machine
-    const create = async (name: string) => {
-      const folder = path.join(office.work, name);
-      fs.mkdirSync(folder);
-      const { projectId } = await cli(
-        'project',
-        'create',
-        'Write a post',
-        '--name',
-        name,
-        '--dir',
-        folder
-      );
-      await office.event('project.analyzed', { projectId });
-      return projectId as string;
-    };
+  it('takes projects through approvals and rejections', async () => {
     const dropped = await create('dropped');
     await cli('reject', 'team', dropped);
     await cli('project', 'delete', dropped);
 
-    const done = await create('done');
+    done = await create('done');
     await cli('project', 're-evaluate', done);
     await office.event('project.analyzed', { projectId: done }, 2);
     await cli('reject', 'team', done, '--reason', 'Think again');
@@ -163,7 +182,9 @@ describe('the CLI against a remote office', () => {
     await cli('board', 'show', done);
     await cli('task', 'list', '--project', done);
     await cli('task', 'show', 'T1', '--project', done);
+  });
 
+  it('controls workers, staff, the inbox and messages', async () => {
     const writer = await office.worker('writer');
     const manager = await office.worker('project-manager');
     await cli('worker', 'list');
@@ -212,7 +233,9 @@ describe('the CLI against a remote office', () => {
     await cli('task', 'cancel', 'T1', '--project', done);
     await cli('worker', 'terminate', writer.name);
     await cli('project', 'pause', done);
+  });
 
+  it('finishes and archives a project', async () => {
     const finished = await create('finished');
     await cli('approve', 'team', finished);
     await office.status(finished, 'awaiting_plan_approval');
@@ -230,7 +253,9 @@ describe('the CLI against a remote office', () => {
     await cli('worker', 'resume', other!.id);
     await office.status(finished, 'completed');
     await cli('project', 'archive', finished);
+  });
 
+  it('manages tokens and the audit log', async () => {
     await cli('backend', 'usage');
     const tokens = await cli<{ id: string; name: string }[]>('token', 'list');
     const extra = await cli(
@@ -249,7 +274,9 @@ describe('the CLI against a remote office', () => {
     expect(fs.statSync(path.join(laptop, 'audit.jsonl')).size).toBeGreaterThan(
       0
     );
+  });
 
+  it('streams live over SSE and WebSocket', async () => {
     // Live commands run until they are ended
     for (const live of [
       ['office', 'watch', '--since', '0'],
@@ -259,21 +286,30 @@ describe('the CLI against a remote office', () => {
       expect(await office.firstLine(live, laptop, remote)).toBeDefined();
     }
 
-    // The stream's other channel, over the same TLS
+    // The stream's other channel, over the same TLS, trusting the pinned
+    // certificate as the CLI does: by its fingerprint, not an authority
     const socket = new WebSocket(
       `${url.replace('https', 'wss')}/api/v1/ws?since=0`,
       {
         headers: { authorization: `Bearer ${token}` },
-        ca: fs.readFileSync(path.join(office.home, 'tls/self-signed.crt')),
+        rejectUnauthorized: false,
       }
     );
+    let presented: string | undefined;
+    socket.once('upgrade', response => {
+      presented = (response.socket as TLSSocket).getPeerCertificate()
+        .fingerprint256;
+    });
     const first = await new Promise<string>((resolve, reject) => {
       socket.once('message', data => resolve(String(data)));
       socket.once('error', reject);
     });
     socket.close();
+    expect(presented).toBe(fingerprint);
     expect(JSON.parse(first)).toMatchObject({ seq: 1 });
+  });
 
+  it('runs the commands that remain, and has run every one', async () => {
     const completion = await office.runCli(['completion', 'bash'], laptop);
     expect(completion.code).toBe(0);
     note(['completion']);
@@ -299,5 +335,5 @@ describe('the CLI against a remote office', () => {
     await local('office', 'stop');
 
     expect(allCommands().filter(c => !ran.has(c))).toEqual([]);
-  }, 150_000);
+  });
 });
