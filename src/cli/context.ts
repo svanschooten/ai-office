@@ -34,6 +34,8 @@ export interface LineSource extends AsyncIterable<string> {
   /** Show that a line is expected. */
   prompt(): void;
   close(): void;
+  /** Whether the user ended the input with Ctrl+C, rather than it running out. */
+  interrupted?: (() => boolean) | undefined;
 }
 
 export interface CliEnvironment {
@@ -72,14 +74,19 @@ function terminalLines(): LineSource {
     terminal,
     prompt: '> ',
   });
-  // Ctrl+C leaves, as `/quit` does
-  input.on('SIGINT', () => input.close());
+  // On a terminal readline takes Ctrl+C itself: it leaves, as `/quit` does
+  let interrupted = false;
+  input.on('SIGINT', () => {
+    interrupted = true;
+    input.close();
+  });
   return {
     [Symbol.asyncIterator]: () => input[Symbol.asyncIterator](),
     prompt: () => {
       if (terminal) input.prompt(true);
     },
     close: () => input.close(),
+    interrupted: () => interrupted,
   };
 }
 

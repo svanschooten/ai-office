@@ -127,6 +127,30 @@ describe('watching and talking to the office', () => {
     });
   });
 
+  it('leaves a chat on Ctrl+C without waiting for answers', async () => {
+    const coder = workers()[1]!.getConfig();
+    const answer = backend.reply;
+    let release = () => {};
+    backend.reply = request =>
+      request.messages.includes('Take your time')
+        ? new Promise(resolve => {
+            release = () => resolve({ text: 'late' });
+          })
+        : answer(request);
+    try {
+      const result = await runCli(['worker', 'chat', coder.name], {
+        home,
+        lines: async function* () {
+          yield 'Take your time';
+        },
+        linesInterrupted: true,
+      });
+      expect(result.code).toBe(EXIT.ok);
+    } finally {
+      release();
+    }
+  });
+
   it('leaves a chat on /quit and knows no other command', async () => {
     const coder = workers()[1]!.getConfig();
     const result = await runCli(['worker', 'chat', coder.name], {
@@ -286,6 +310,27 @@ describe('following the stream', () => {
       )
     ).rejects.toThrow('gone');
     expect(asked).toEqual([undefined, 9, undefined]);
+  });
+
+  it('skips an event that is not JSON instead of asking for it again', async () => {
+    const asked: (number | undefined)[] = [];
+    const seen: number[] = [];
+    const notices: string[] = [];
+    await expect(
+      followEvents(
+        client([[{ id: 7, data: '{not json' }, frame(8)]], asked),
+        {},
+        event => void seen.push(event.seq),
+        {
+          signal: new AbortController().signal,
+          onNotice: text => notices.push(text),
+          retryMs: 1,
+        }
+      )
+    ).rejects.toThrow('gone');
+    expect(seen).toEqual([8]);
+    expect(asked).toEqual([undefined, 8]);
+    expect(notices).toContain('Skipped event 7: it is not JSON');
   });
 
   it('fails when it can not connect at all', async () => {

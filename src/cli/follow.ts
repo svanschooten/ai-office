@@ -30,6 +30,14 @@ function isFinal(error: unknown): boolean {
   );
 }
 
+function parseEvent(data: string): ApiEvent | undefined {
+  try {
+    return JSON.parse(data) as ApiEvent;
+  } catch {
+    return undefined;
+  }
+}
+
 const sleep = (ms: number, signal: AbortSignal) =>
   new Promise<void>(resolve => {
     const done = () => {
@@ -68,7 +76,11 @@ export async function followEvents(
           onOpen?.();
         }
         if (frame.data !== undefined) {
-          await onEvent(JSON.parse(frame.data) as ApiEvent);
+          const event = parseEvent(frame.data);
+          // Getting it again would not mend it: skip it, said
+          if (event === undefined) {
+            onNotice?.(`Skipped event ${frame.id ?? '?'}: it is not JSON`);
+          } else await onEvent(event);
         }
         // Only once handled: a failure before that gets it again
         if (frame.id !== undefined) since = frame.id;
