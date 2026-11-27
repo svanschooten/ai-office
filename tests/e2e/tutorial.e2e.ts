@@ -50,10 +50,12 @@ describe('the tutorial', () => {
       const args = words(command)
         .slice(1)
         .map(word => word.replace('<id>', question).replace('<name>', worker));
-      const result = await office.runCli(args, folder);
+      // As the reader sees it, not as JSON
+      const result = await office.asWritten(args, folder);
       expect(result.code, `${command}\n${result.err}${result.out}`).toBe(0);
+      expect(result.out.trim(), command).not.toMatch(/^[[{]/);
       if (`${noun} ${verb}` === 'project create') {
-        project = (JSON.parse(result.out) as { projectId: string }).projectId;
+        project = (await office.event('project.created')).projectId!;
       }
     }
     expect(fs.existsSync(path.join(folder, 'post.md'))).toBe(true);

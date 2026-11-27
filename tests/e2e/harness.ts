@@ -197,6 +197,24 @@ export class TestOffice {
     return this.cli('office', 'stop');
   }
 
+  /**
+   * Run a command as a reader types it: its output for people, not JSON.
+   * `--yes` stands in for the reader's answer to a question.
+   */
+  async asWritten(args: string[], cwd = this.work): Promise<CliResult> {
+    try {
+      const { stdout, stderr } = await run(
+        process.execPath,
+        [CLI, ...args, '--yes'],
+        { cwd, env: this.env, timeout: 30_000 }
+      );
+      return { code: 0, out: stdout, err: stderr };
+    } catch (error) {
+      const failed = error as { code?: number; stdout: string; stderr: string };
+      return { code: failed.code ?? 1, out: failed.stdout, err: failed.stderr };
+    }
+  }
+
   /** End the daemon the way a crash would. */
   async crash(): Promise<void> {
     const pid = this.pid();
