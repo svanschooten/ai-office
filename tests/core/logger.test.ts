@@ -257,6 +257,40 @@ describe('Logger children and sinks', () => {
     expect(outside).not.toHaveProperty('workerId');
   });
 
+  it('writes each field once, whatever the context repeats', () => {
+    const lines: string[] = [];
+    Logger.writeTo(
+      { write: line => void lines.push(line) },
+      { console: false }
+    );
+    Logger.child({ projectId: 'p1' }, () =>
+      Logger.info('100% %s done', {
+        projectId: 'p1',
+        level: 'loud',
+        message: 'other',
+      })
+    );
+
+    expect(lines[0]!.match(/"projectId"/g)).toHaveLength(1);
+    expect(JSON.parse(lines[0]!)).toEqual({
+      level: 'info',
+      timestamp: expect.any(String),
+      projectId: 'p1',
+      message: '100% %s done',
+    });
+  });
+
+  it('redacts the fields a child carries', () => {
+    const lines: string[] = [];
+    Logger.writeTo(
+      { write: line => void lines.push(line) },
+      { console: false }
+    );
+    Logger.child({ apiKey: 'sk-secret' }, () => Logger.info('x'));
+
+    expect(lines[0]).not.toContain('sk-secret');
+  });
+
   it('carries on when the sink fails', () => {
     const stderr = vi
       .spyOn(process.stderr, 'write')

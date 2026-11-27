@@ -2,10 +2,12 @@
  * Structured logger for AI.Office
  *
  * Provides level-based filtering and supports both JSON and text formats.
+ * `pino` writes the JSON lines; text for a terminal is rendered here.
  */
 
 import { AsyncLocalStorage } from 'async_hooks';
 import chalk from 'chalk';
+import { pino, type Logger as PinoLogger } from 'pino';
 
 /**
  * Log levels supported by the system
@@ -101,8 +103,11 @@ function sanitizeLogValue(
   return value;
 }
 
-/** Fields added to every line logged while some work runs. */
-const bindings = new AsyncLocalStorage<Record<string, unknown>>();
+/** What an entry says itself: no field of the same name replaces it. */
+const RESERVED_KEYS = ['timestamp', 'level', 'message'];
+
+/** The child logger of the work running now, with its fields. */
+const children = new AsyncLocalStorage<PinoLogger>();
 
 /** Where lines go besides the console, e.g. the daemon's log files. */
 export interface LogSink {
@@ -119,12 +124,26 @@ export class Logger {
   private static sink: LogSink | undefined;
   private static console = true;
 
+  /** Writes each entry as a line of JSON to the sink and a JSON console. */
+  private static readonly root = pino(
+    {
+      // Entries below the configured level never get here
+      level: 'debug',
+      base: null,
+      messageKey: 'message',
+      timestamp: () => `,"timestamp":"${new Date().toISOString()}"`,
+      formatters: { level: label => ({ level: label }) },
+    },
+    { write: chunk => Logger.emit(chunk.trimEnd()) }
+  );
+
   /**
    * Run `work` as a child of the current logger: every line logged during it,
    * however deep, carries `fields`, e.g. the worker, project and turn.
    */
   public static child<T>(fields: Record<string, unknown>, work: () => T): T {
-    return bindings.run({ ...bindings.getStore(), ...fields }, work);
+    const parent = children.getStore() ?? this.root;
+    return children.run(parent.child(this.fields(fields)), work);
   }
 
   /** Also write to `sink`; with `console: false`, only there. */
@@ -305,26 +324,24 @@ export class Logger {
       return;
     }
 
-    const timestamp = new Date().toISOString();
-    const bound = bindings.getStore();
-    const fields =
-      bound === undefined ? context : { ...bound, ...(context ?? {}) };
+    const child = children.getStore();
+    const json = this.format === 'json';
 
-    if (this.sink !== undefined) {
-      try {
-        this.sink.write(this.entry(timestamp, level, message, fields));
-      } catch (error) {
-        // A full disk must not take the office down; say so where possible
-        process.stderr.write(`Can't write the log: ${String(error)}\n`);
+    if (this.sink !== undefined || (this.console && json)) {
+      const bound = child?.bindings() ?? {};
+      const fields = this.fields(context ?? {});
+      // A field the child already carries would appear twice in the line
+      for (const [key, value] of Object.entries(fields)) {
+        if (bound[key] === value) delete fields[key];
       }
+      (child ?? this.root)[level](fields, message);
     }
-    if (!this.console) return;
+    if (!this.console || json) return;
 
-    if (this.format === 'json') {
-      return console.log(this.entry(timestamp, level, message, fields));
-    }
-
-    const contextStr = this.formatContext(fields);
+    const timestamp = new Date().toISOString();
+    const contextStr = this.formatContext(
+      child ? { ...child.bindings(), ...context } : context
+    );
     if (useLevelColor) {
       const colorize = this.getColorizer(level);
       return console.log(
@@ -336,28 +353,27 @@ export class Logger {
     );
   }
 
-  /** One entry as a line of JSON. */
-  private static entry(
-    timestamp: string,
-    level: LogLevel,
-    message: string,
-    context?: Record<string, unknown>
-  ): string {
-    const entry: Record<string, unknown> = { timestamp, level, message };
-    if (context) {
-      const { json, truncated } = this.serializeContext(context);
-      if (truncated) {
-        entry['context_truncated'] = json;
-      } else {
-        // What the entry itself says wins over a field of the same name
-        for (const [key, value] of Object.entries(
-          JSON.parse(json) as Record<string, unknown>
-        )) {
-          if (!(key in entry)) entry[key] = value;
-        }
+  /** The context as the fields of an entry: redacted, shortened and capped. */
+  private static fields(
+    context: Record<string, unknown>
+  ): Record<string, unknown> {
+    const { json, truncated } = this.serializeContext(context);
+    if (truncated) return { context_truncated: json };
+    const fields = JSON.parse(json) as Record<string, unknown>;
+    for (const key of RESERVED_KEYS) delete fields[key];
+    return fields;
+  }
+
+  private static emit(line: string): void {
+    if (this.sink !== undefined) {
+      try {
+        this.sink.write(line);
+      } catch (error) {
+        // A full disk must not take the office down; say so where possible
+        process.stderr.write(`Can't write the log: ${String(error)}\n`);
       }
     }
-    return JSON.stringify(entry);
+    if (this.console && this.format === 'json') console.log(line);
   }
 
   /**
