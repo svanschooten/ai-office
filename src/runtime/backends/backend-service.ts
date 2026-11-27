@@ -2,6 +2,8 @@ import { BackendId, ModelInfo } from '../../core/types';
 import { BackendError, NotFoundError } from '../../core/errors';
 import type { BackendConfig } from '../../config/backends';
 import { resolveApiKey } from '../../config/secrets';
+import { fakeModel, FakeProvider } from './fake/model';
+import { loadFakeScript, ScriptPlayer } from './fake/script';
 
 /** A Mastra model config and the backend type it came from. */
 export interface ResolvedModel {
@@ -49,6 +51,9 @@ export interface BackendTestResult {
  * the service.
  */
 export class BackendService {
+  /** One per script, so its counting outlasts a model set up again. */
+  private readonly fakes = new Map<string, FakeProvider>();
+
   constructor(private readonly backends: BackendLookup) {}
 
   /** Backend ids, in the order they are configured. */
@@ -72,7 +77,28 @@ export class BackendService {
    */
   getModel(backendId: BackendId, modelId: string): ResolvedModel {
     const config = this.getBackend(backendId);
-    return { modelConfig: modelConfigFor(config, modelId), type: config.type };
+    const modelConfig =
+      config.type === 'fake'
+        ? fakeModel(this.fake(backendId, config), modelId)
+        : modelConfigFor(config, modelId);
+    return { modelConfig, type: config.type };
+  }
+
+  private fake(id: BackendId, config: BackendConfig): FakeProvider {
+    const { script, record } = config;
+    if (script === undefined) {
+      throw new BackendError(id, 'A fake backend needs a script');
+    }
+    const key = JSON.stringify([id, script, record]);
+    let provider = this.fakes.get(key);
+    if (provider === undefined) {
+      provider = new FakeProvider(
+        new ScriptPlayer(loadFakeScript(script)),
+        record
+      );
+      this.fakes.set(key, provider);
+    }
+    return provider;
   }
 
   /** `getModel` as the function agents are given. */
@@ -124,6 +150,10 @@ export class BackendService {
         return this.listOpenAICompatibleModels(id, config);
       case 'anthropic':
         return this.listAnthropicModels(id, config);
+      case 'fake':
+        // Fails like any backend if its script can't be used
+        this.fake(id, config);
+        return [{ id: 'fake', name: 'Scripted model', provider: 'fake' }];
       default:
         throw new BackendError(
           id,

@@ -5736,8 +5736,15 @@
               "ollama",
               "openai",
               "anthropic",
-              "openai-compatible"
+              "openai-compatible",
+              "fake"
             ]
+          },
+          "script": {
+            "type": "string"
+          },
+          "record": {
+            "type": "string"
           },
           "url": {
             "type": "string"

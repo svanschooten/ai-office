@@ -12,7 +12,21 @@
         "properties": {
           "type": {
             "type": "string",
-            "enum": ["ollama", "openai", "anthropic", "openai-compatible"]
+            "enum": [
+              "ollama",
+              "openai",
+              "anthropic",
+              "openai-compatible",
+              "fake"
+            ]
+          },
+          "script": {
+            "type": "string",
+            "minLength": 1
+          },
+          "record": {
+            "type": "string",
+            "minLength": 1
           },
           "url": {
             "type": "string",

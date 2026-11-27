@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { BackendSchema } from '../../config/schemas';
+import { BackendSchema, PROVIDER_BACKEND_TYPES } from '../../config/schemas';
 import { NotFoundError, UpstreamError } from '../../core/errors';
 import { PageQuery, pageOf, paginate } from '../pagination';
 import { Route, route, Versioned } from '../route';
@@ -11,7 +11,14 @@ import {
 import { IdParams } from './common';
 import type { ApiDeps } from './deps';
 
-const fields = BackendSchema.shape;
+// A `fake` backend reads and writes files of the host's choosing: only
+// `backends.yaml` can set one up
+const {
+  script: _script,
+  record: _record,
+  ...providerFields
+} = BackendSchema.shape;
+const fields = { ...providerFields, type: z.enum(PROVIDER_BACKEND_TYPES) };
 
 const CreateBody = z.strictObject({
   ...fields,

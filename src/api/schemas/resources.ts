@@ -282,7 +282,15 @@ export const InvalidTemplateResource = z
 export const BackendResource = z
   .object({
     id: z.string(),
-    type: z.enum(['ollama', 'openai', 'anthropic', 'openai-compatible']),
+    type: z.enum([
+      'ollama',
+      'openai',
+      'anthropic',
+      'openai-compatible',
+      'fake',
+    ]),
+    script: z.string().optional(),
+    record: z.string().optional(),
     url: z.string().optional(),
     api_key_env: z.string().optional(),
     priority: z.number().optional(),

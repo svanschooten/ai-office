@@ -3,7 +3,9 @@ import { RequestOptions, Transport } from '../transport';
 
 export type Backend = {
   id: string;
-  type: 'ollama' | 'openai' | 'anthropic' | 'openai-compatible';
+  type: 'ollama' | 'openai' | 'anthropic' | 'openai-compatible' | 'fake';
+  script?: string | undefined;
+  record?: string | undefined;
   url?: string | undefined;
   api_key_env?: string | undefined;
   priority?: number | undefined;
