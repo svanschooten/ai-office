@@ -11,7 +11,7 @@ export const listTasks = (client: ApiClient, projectId: string) =>
   allPages(query => client.getProjectsByIdTasks(projectId, query));
 
 /** Names of the active workers, by id. */
-export async function workerNames(
+async function workerNames(
   client: ApiClient
 ): Promise<(id: string) => string> {
   const names = new Map((await listWorkers(client)).map(w => [w.id, w.name]));
