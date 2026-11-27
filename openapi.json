@@ -264,6 +264,71 @@
         }
       }
     },
+    "/office/logs": {
+      "get": {
+        "operationId": "getOfficeLogs",
+        "summary": "The daemon's log: its last lines, or those after a cursor",
+        "tags": [
+          "office"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "admin"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "admin"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "lines",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{1,15}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Logs"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/office/stop": {
       "post": {
         "operationId": "postOfficeStop",
@@ -6046,6 +6111,25 @@
           "data",
           "prevHash",
           "hash"
+        ],
+        "additionalProperties": false
+      },
+      "Logs": {
+        "type": "object",
+        "properties": {
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "cursor": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "lines",
+          "cursor"
         ],
         "additionalProperties": false
       },

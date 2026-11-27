@@ -4,27 +4,70 @@ import { allPages } from '../../api/client';
 import { Runner } from '../action';
 import { CommandContext } from '../context';
 import { excerpt, table } from '../format';
+import { showOnChange } from '../watch';
+
+const WATCH = [
+  '-w, --watch',
+  'Show what waits, then each new item as it arrives, until Ctrl+C',
+] as const;
+
+/** What may put something in the inbox. */
+const INBOX_EVENTS =
+  'message.sent,team.proposed,staff.requested,project.status_changed,project.paused';
+
+/** Your inbox; with `--project`, what is about that one. */
+async function loadInbox(context: CommandContext) {
+  const items = await allPages(query => context.client.getInbox(query));
+  const { project } = context.options;
+  return project === undefined
+    ? items
+    : items.filter(i => i.projectId === project);
+}
+
+async function watchInbox(context: CommandContext) {
+  const seen = new Set<string>();
+  await showOnChange(
+    context,
+    { project: context.options.project, types: INBOX_EVENTS },
+    async () => {
+      for (const item of await loadInbox(context)) {
+        if (seen.has(item.id)) continue;
+        seen.add(item.id);
+        context.stream(
+          item,
+          `${chalk.gray(item.createdAt)}  ${chalk.cyan(item.senderName)}  ${item.id}\n  ${item.text.replace(/\n/g, '\n  ')}`
+        );
+      }
+    }
+  );
+}
 
 export function registerInboxCommands(program: Command, run: Runner) {
-  const list = run.action(async (context: CommandContext) => {
-    const items = await allPages(query => context.client.getInbox(query));
-    if (items.length === 0) {
-      return { data: items, text: 'Your inbox is empty.' };
+  const list = run.action(
+    async (context: CommandContext, options: { watch?: boolean }) => {
+      if (options.watch === true) {
+        await watchInbox(context);
+        return undefined;
+      }
+      const items = await loadInbox(context);
+      if (items.length === 0) {
+        return { data: items, text: 'Your inbox is empty.' };
+      }
+      context.info('Read one with: ai-office inbox show <id>');
+      context.info('Answer with: ai-office inbox reply <id> <text>');
+      return {
+        data: items,
+        text: table(
+          items.map(i => ({
+            ID: i.id,
+            From: i.senderName,
+            Message: excerpt(i.text),
+            Date: i.createdAt,
+          }))
+        ),
+      };
     }
-    context.info('Read one with: ai-office inbox show <id>');
-    context.info('Answer with: ai-office inbox reply <id> <text>');
-    return {
-      data: items,
-      text: table(
-        items.map(i => ({
-          ID: i.id,
-          From: i.senderName,
-          Message: excerpt(i.text),
-          Date: i.createdAt,
-        }))
-      ),
-    };
-  });
+  );
 
   const dismiss = run.action(async (context: CommandContext, id: string) => {
     const data = await context.client.postInboxByIdDismiss(id);
@@ -34,11 +77,13 @@ export function registerInboxCommands(program: Command, run: Runner) {
   const inbox = program
     .command('inbox')
     .description('Manage your inbox')
+    .option(...WATCH)
     .action(list);
 
   inbox
     .command('list')
     .description('List all items in your inbox')
+    .option(...WATCH)
     .action(list);
 
   inbox

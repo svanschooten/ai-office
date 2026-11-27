@@ -72,6 +72,8 @@ export interface ApiDeps {
   corsOrigins?: readonly string[] | undefined;
   /** Behind `/usage`. */
   usage?: Pick<BudgetService, 'report'> | undefined;
+  /** The daemon's log, behind `/office/logs`. */
+  logFile?: string | undefined;
   /** Who may call. */
   auth: Authenticator;
   /** Where projects may be. */

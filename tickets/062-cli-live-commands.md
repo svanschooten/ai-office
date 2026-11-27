@@ -10,12 +10,12 @@ Watch and talk to the office from the terminal. This is the MVP stand-in for the
 
 ## Tasks
 
-- [ ] `office watch [--project] [--types]`: a live, colour-coded event feed from the event stream ([054](054-event-stream.md)) that resumes after a reconnect.
-- [ ] `office logs [-f]`: daemon logs (structured logs from [063](063-daemon-lifecycle.md)).
-- [ ] `worker chat <name>`: an interactive session that sends `interact` messages to the worker and streams its replies and state changes. `/quit` to leave, `/task` to show its current task.
-- [ ] `board show [project] [--watch]`: the task board grouped by status, with each worker's state, current task and queue depth, refreshed live with `--watch`.
-- [ ] `inbox --watch`: new questions and escalations as they arrive.
-- [ ] Plain output when not attached to a TTY or with `--json` (one JSON event per line).
+- [x] `office watch [--project] [--types]`: a live, colour-coded event feed from the event stream ([054](054-event-stream.md)) that resumes after a reconnect.
+- [x] `office logs [-f]`: daemon logs (structured logs from [063](063-daemon-lifecycle.md)).
+- [x] `worker chat <name>`: an interactive session that sends `interact` messages to the worker and streams its replies and state changes. `/quit` to leave, `/task` to show its current task.
+- [x] `board show [project] [--watch]`: the task board grouped by status, with each worker's state, current task and queue depth, refreshed live with `--watch`.
+- [x] `inbox --watch`: new questions and escalations as they arrive.
+- [x] Plain output when not attached to a TTY or with `--json` (one JSON event per line).
 
 ## Acceptance criteria
 

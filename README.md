@@ -78,6 +78,10 @@ Commands read `ai-office <noun> <verb>`; `--help` on any of them shows examples.
 - `ai-office office start` / `stop`: Starts or stops the daemon.
 - `ai-office office status`: Whether it answers, and what it runs.
 - `ai-office office doctor`: Checks the configuration, backends and execution sandbox.
+- `ai-office office watch [--types <list>] [--since <seq>]`: What happens, live (`--project` for one project). It picks up where it left off after a reconnect.
+- `ai-office office logs [-n <lines>] [-f]`: The daemon's log (`admin`). With this machine's daemon down, the file is read directly.
+
+Live commands run until Ctrl+C. With `--json` they print one JSON value per line, so `ai-office office watch --json | jq` works; messages about the connection go to stderr.
 
 ### Project Management
 - `ai-office project create <description> [--name <name>] [--dir <folder>]`: Submits a new project, by default in the current directory. A folder that already holds a project is refused until that one is archived or deleted. (`project init` still works for one release.)
@@ -94,7 +98,7 @@ Commands read `ai-office <noun> <verb>`; `--help` on any of them shows examples.
 `ai-office stop` starts no new turns, interrupts the running ones (their messages wait), waits up to `shutdown.timeout_seconds` (default 30) and returns once the daemon process has exited (for a daemon on another machine: once it no longer answers). The next start brings back the workers of active projects, each with the template version it was hired with, and work carries on. After a crash, projects that were staffing, planning or executing are paused with a notice in your inbox: check their files, then `ai-office project resume`. Nothing is analysed again.
 
 ### Task Board
-- `ai-office board show [project]`: The tasks with their status and owner, and each worker's current task and queue.
+- `ai-office board show [project] [--watch]`: The tasks with their status and owner, and each worker's current task and queue; `--watch` keeps it up to date.
 - `ai-office task list [--status <status>]`, `task show <id>`: The project's tasks (`--project`, or the current folder's).
 - `ai-office task cancel <id>`: Calls a task off; its project manager is told.
 
@@ -103,6 +107,7 @@ The lead project manager puts the work on the board (`task_create`, `task_assign
 ### Worker Commands
 - `ai-office worker list`: Lists active workers and what they are doing.
 - `ai-office worker show <name>`: A worker and what waits in its queue.
+- `ai-office worker chat <name>`: Talk with a worker: each line is sent as a request, and its replies and state changes appear as they come. `/task` shows its task, `/quit` leaves. Piped lines are sent, and the command ends once they are answered.
 - `ai-office worker pause <name>`: Interrupts a worker at once; its messages wait until it is resumed.
 - `ai-office worker resume <name>`: Lets a paused worker work again.
 - `ai-office worker terminate <name>`: Stops a worker for good.
@@ -151,7 +156,7 @@ Each shows what you are answering and asks before doing it.
 See [running the office on another machine](docs/deployment.md).
 
 ### Inbox
-- `ai-office inbox` (or `inbox list`): Pending questions, approval requests and resumption prompts.
+- `ai-office inbox` (or `inbox list`) `[--watch]`: Pending questions, approval requests and resumption prompts; `--watch` shows new ones as they arrive.
 - `ai-office inbox show <id>`: An item in full.
 - `ai-office inbox reply <id> [text]`: Answers it.
 - `ai-office inbox dismiss <id>`: Dismisses it.
@@ -167,7 +172,7 @@ The daemon serves a REST API under `/api/v1`; the CLI uses nothing else. [`opena
 
 | Resource | Routes |
 |---|---|
-| Office | `/health`, `/office/status`, `/office/execution`, `/office/ceo/queue`, `/office/stop` |
+| Office | `/health`, `/office/status`, `/office/execution`, `/office/ceo/queue`, `/office/logs`, `/office/stop` |
 | Projects | `/projects`, `…/:id`, `…/:id/{pause,resume,archive,re-evaluate,plan,approve-plan,reject-plan,budget,team,tasks,messages}`, `…/:id/tasks/:taskId/cancel`, `…/:id/team-proposal`, `/staff-requests/:id`, `…/:id/{approve,reject}` |
 | Workers | `/workers`, `…/:id`, `…/:id/{queue,reload,pause,resume,terminate}` |
 | Messages | `/messages` (list with filters; `POST` sends as you), `/messages/board`, `/messages/:id` |

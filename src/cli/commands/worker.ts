@@ -3,6 +3,7 @@ import chalk from 'chalk';
 import { ApiClient, allPages, Worker } from '../../api/client';
 import { Runner } from '../action';
 import { CommandContext } from '../context';
+import { registerChatCommand } from './chat';
 
 export const listWorkers = (client: ApiClient) =>
   allPages(query => client.getWorkers(query));
@@ -86,6 +87,8 @@ export function registerWorkerCommands(program: Command, run: Runner) {
         };
       })
     );
+
+  registerChatCommand(worker, run);
 
   worker
     .command('reload <name>')

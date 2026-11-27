@@ -199,6 +199,11 @@ export type LogEntry = {
   hash: string;
 };
 
+export type Logs = {
+  lines: Array<string>;
+  cursor: string;
+};
+
 export type Message = {
   id: string;
   seq: number;
@@ -580,6 +585,13 @@ export type GetOfficeCeoQueueResponse = {
   items: Array<QueuedMessage>;
   nextCursor?: string | undefined;
 };
+
+export type GetOfficeLogsQuery = {
+  lines?: number | undefined;
+  after?: string | undefined;
+};
+
+export type GetOfficeLogsResponse = Logs;
 
 export type PostOfficeStopResponse = {
   message: string;
@@ -1108,6 +1120,14 @@ export class ApiClient extends Transport {
     options: RequestOptions = {}
   ): Promise<GetOfficeCeoQueueResponse> {
     return this.request('GET', `/office/ceo/queue`, { query, ...options });
+  }
+
+  /** The daemon's log: its last lines, or those after a cursor */
+  getOfficeLogs(
+    query: GetOfficeLogsQuery = {},
+    options: RequestOptions = {}
+  ): Promise<GetOfficeLogsResponse> {
+    return this.request('GET', `/office/logs`, { query, ...options });
   }
 
   /** Stop the daemon */

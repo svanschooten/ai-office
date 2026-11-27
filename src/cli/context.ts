@@ -1,5 +1,6 @@
 /** What every command gets: the daemon, the global flags and the terminal. */
 import confirm from '@inquirer/confirm';
+import * as readline from 'readline/promises';
 import { ApiClient, clientOptionsFromEnv } from '../api/client';
 import { getAIOfficeHome } from '../core/paths';
 import { UsageError } from './errors';
@@ -23,12 +24,26 @@ export interface CliIo {
   ask?: ((question: string) => Promise<boolean>) | undefined;
   /** Everything piped in. */
   read?: (() => Promise<string>) | undefined;
+  /** What the user types, line by line. */
+  lines?: (() => LineSource) | undefined;
+  /** Whether the output is a terminal, to redraw on. */
+  interactive?: boolean | undefined;
+}
+
+export interface LineSource extends AsyncIterable<string> {
+  /** Show that a line is expected. */
+  prompt(): void;
+  close(): void;
+  /** Whether the user ended the input with Ctrl+C, rather than it running out. */
+  interrupted?: (() => boolean) | undefined;
 }
 
 export interface CliEnvironment {
   env: NodeJS.ProcessEnv;
   cwd: string;
   io: CliIo;
+  /** Aborted when the user interrupts; ends what would run on. */
+  interrupted?: (() => AbortSignal) | undefined;
 }
 
 async function askOnTerminal(question: string): Promise<boolean> {
@@ -51,21 +66,58 @@ async function readStdin(): Promise<string> {
   return Buffer.concat(chunks).toString('utf8');
 }
 
+function terminalLines(): LineSource {
+  const terminal = process.stdin.isTTY === true;
+  const input = readline.createInterface({
+    input: process.stdin,
+    output: process.stderr,
+    terminal,
+    prompt: '> ',
+  });
+  // On a terminal readline takes Ctrl+C itself: it leaves, as `/quit` does
+  let interrupted = false;
+  input.on('SIGINT', () => {
+    interrupted = true;
+    input.close();
+  });
+  return {
+    [Symbol.asyncIterator]: () => input[Symbol.asyncIterator](),
+    prompt: () => {
+      if (terminal) input.prompt(true);
+    },
+    close: () => input.close(),
+    interrupted: () => interrupted,
+  };
+}
+
+/** The first interrupt ends the command in good order; the next, the process. */
+function onInterrupt(): AbortSignal {
+  const controller = new AbortController();
+  for (const name of ['SIGINT', 'SIGTERM'] as const) {
+    process.once(name, () => controller.abort());
+  }
+  return controller.signal;
+}
+
 export function processEnvironment(): CliEnvironment {
   return {
     env: process.env,
     cwd: process.cwd(),
+    interrupted: onInterrupt,
     io: {
       out: text => process.stdout.write(text),
       err: text => process.stderr.write(text),
       ask: process.stdin.isTTY === true ? askOnTerminal : undefined,
       read: readStdin,
+      lines: terminalLines,
+      interactive: process.stdout.isTTY === true,
     },
   };
 }
 
 export class CommandContext {
   private made: ApiClient | undefined;
+  private signal: AbortSignal | undefined;
   /** The office home: contexts and the local daemon's records. */
   readonly home: string;
 
@@ -84,6 +136,13 @@ export class CommandContext {
     return this.made;
   }
 
+  /** Aborted when the user wants a running command to end. */
+  get interrupted(): AbortSignal {
+    this.signal ??=
+      this.environment.interrupted?.() ?? new AbortController().signal;
+    return this.signal;
+  }
+
   get json(): boolean {
     return this.options.json === true;
   }
@@ -96,6 +155,21 @@ export class CommandContext {
   /** What is nice to know but not the result: left out by `--quiet`. */
   info(line: string): void {
     if (this.options.quiet !== true) this.print(line);
+  }
+
+  /** One line of a result that keeps coming: JSON takes one per line. */
+  stream(data: unknown, text: string | readonly string[]): void {
+    const lines = this.json
+      ? [JSON.stringify(data)]
+      : typeof text === 'string'
+        ? [text]
+        : text;
+    for (const line of lines) this.environment.io.out(`${line}\n`);
+  }
+
+  /** About the command itself, kept out of its output. */
+  notice(text: string): void {
+    if (this.options.quiet !== true) this.environment.io.err(`${text}\n`);
   }
 
   /** The project asked for: the argument, `--project` or the folder's. */
