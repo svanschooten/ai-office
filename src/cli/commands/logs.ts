@@ -1,7 +1,8 @@
 /** `office logs`: what the daemon wrote. */
 import { Command, InvalidArgumentError } from 'commander';
 import { Logs, UnreachableError } from '../../api/client';
-import { logFile, readLog } from '../../core/log-files';
+import { readLogLocation } from '../../core/endpoint';
+import { readLog } from '../../core/log-files';
 import { getLogsDir } from '../../core/paths';
 import { Runner } from '../action';
 import { CommandContext } from '../context';
@@ -42,10 +43,8 @@ async function read(
     if (!(error instanceof UnreachableError) || !context.client.isLocal) {
       throw error;
     }
-    return readLog(logFile(getLogsDir(context.home)), {
-      lines,
-      after: after === undefined ? undefined : Number(after),
-    });
+    const directory = readLogLocation(context.home) ?? getLogsDir(context.home);
+    return readLog(directory, { lines, after });
   }
 }
 

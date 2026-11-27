@@ -1,5 +1,4 @@
 import * as fs from 'fs';
-import { ConfigurationError } from './core/errors';
 import { Logger } from './core/logger';
 import type { OfficeConfig } from './config';
 import { createOffice, CreateOfficeOptions, OfficeApp } from './composition';
@@ -34,10 +33,9 @@ export class Daemon implements DaemonInterface {
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       Logger.error('Daemon: Failed to start the office', { error: message });
-      // In full, for `ai-office start` to show: the log shortens long values
-      if (error instanceof ConfigurationError) {
-        process.stderr.write(`${message}\n`);
-      }
+      // In full, for `ai-office start` to show: the log shortens long values,
+      // and may only go to files
+      process.stderr.write(`${message}\n`);
       this.cleanup();
       process.exit(1);
     }
@@ -91,9 +89,10 @@ export class Daemon implements DaemonInterface {
     }
 
     if (running) {
-      Logger.error(
-        `Daemon: Another instance is already running (PID: ${pid}).`
-      );
+      const message = `Daemon: Another instance is already running (PID: ${pid}).`;
+      Logger.error(message);
+      // The log may only go to files
+      process.stderr.write(`${message}\n`);
       process.exit(1);
     } else {
       Logger.warn(`Daemon: Found stale PID file for PID ${pid}. Overwriting.`);

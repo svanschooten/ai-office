@@ -224,3 +224,87 @@ describe('Logger redaction details', () => {
     expect(JSON.parse(line).context_truncated).toEqual(expect.any(String));
   });
 });
+
+describe('Logger children and sinks', () => {
+  afterEach(() => {
+    Logger.writeTo(undefined);
+    Logger.configure({ level: 'info', format: 'text' });
+  });
+
+  it('tags every line of a piece of work, also after it waited', async () => {
+    const lines: string[] = [];
+    Logger.writeTo(
+      { write: line => void lines.push(line) },
+      { console: false }
+    );
+    await Logger.child({ workerId: 'w1', projectId: 'p1' }, () =>
+      Logger.child({ turnId: 't1' }, async () => {
+        await new Promise(resolve => setTimeout(resolve, 1));
+        Logger.info('inside', { apiKey: 'sk-secret' });
+      })
+    );
+    Logger.info('outside');
+
+    const [inside, outside] = lines.map(line => JSON.parse(line));
+    expect(inside).toMatchObject({
+      level: 'info',
+      message: 'inside',
+      workerId: 'w1',
+      projectId: 'p1',
+      turnId: 't1',
+      apiKey: '[redacted]',
+    });
+    expect(outside).not.toHaveProperty('workerId');
+  });
+
+  it('writes each field once, whatever the context repeats', () => {
+    const lines: string[] = [];
+    Logger.writeTo(
+      { write: line => void lines.push(line) },
+      { console: false }
+    );
+    Logger.child({ projectId: 'p1' }, () =>
+      Logger.info('100% %s done', {
+        projectId: 'p1',
+        level: 'loud',
+        message: 'other',
+      })
+    );
+
+    expect(lines[0]!.match(/"projectId"/g)).toHaveLength(1);
+    expect(JSON.parse(lines[0]!)).toEqual({
+      level: 'info',
+      timestamp: expect.any(String),
+      projectId: 'p1',
+      message: '100% %s done',
+    });
+  });
+
+  it('redacts the fields a child carries', () => {
+    const lines: string[] = [];
+    Logger.writeTo(
+      { write: line => void lines.push(line) },
+      { console: false }
+    );
+    Logger.child({ apiKey: 'sk-secret' }, () => Logger.info('x'));
+
+    expect(lines[0]).not.toContain('sk-secret');
+  });
+
+  it('carries on when the sink fails', () => {
+    const stderr = vi
+      .spyOn(process.stderr, 'write')
+      .mockImplementation(() => true);
+    Logger.writeTo(
+      {
+        write: () => {
+          throw new Error('disk full');
+        },
+      },
+      { console: false }
+    );
+    expect(() => Logger.info('x')).not.toThrow();
+    expect(stderr).toHaveBeenCalledWith(expect.stringContaining('disk full'));
+    stderr.mockRestore();
+  });
+});

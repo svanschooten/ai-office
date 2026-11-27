@@ -1,62 +1,53 @@
+/** `doctor`: what is wrong with the installation, if anything. */
+import { execFile } from 'child_process';
+import { promisify } from 'util';
 import chalk from 'chalk';
-import { allPages, Backend, ExecutionStatus } from '../../api/client';
+import { Check, Diagnosis, UnreachableError } from '../../api/client';
 import { Outcome } from '../action';
 import { CommandContext } from '../context';
+import { daemonEntry } from '../daemon-entry';
+import { EXIT } from '../errors';
 
-/**
- * Doctor output for the execution sandbox.
- */
-export function executionReport(status: ExecutionStatus): string[] {
-  if (status.available) {
-    const runner = `${status.runner ?? ''} ${status.version ?? ''}`.trim();
-    const lines = [chalk.green(`OK (${runner})`)];
-    if (status.reason !== undefined) {
-      lines.push(chalk.yellow(`  - ${status.reason}`));
-    }
-    return lines;
-  }
-  return [
-    chalk.yellow('DISABLED'),
-    `  - ${status.reason ?? 'No runner available'}`,
-    '  - execute_code and execute_command are unavailable to workers',
-  ];
-}
+const MARKS = {
+  ok: () => chalk.green('OK  '),
+  warn: () => chalk.yellow('WARN'),
+  fail: () => chalk.red('FAIL'),
+};
 
-function keyWarning(b: Backend): string | undefined {
-  if (b.api_key_source === 'literal') {
-    return 'API key is stored in plain text in backends.yaml; use api_key_env instead';
-  }
-  return b.literal_api_key_stored
-    ? `An unused plain-text API key is still in backends.yaml; remove it with: ai-office backend update ${b.id} --clear-api-key`
-    : undefined;
+export const checkLine = (check: Check) =>
+  `${MARKS[check.status]()} ${check.name}: ${check.message}`;
+
+/** Have this machine's daemon program examine itself, without running. */
+async function checkLocally(context: CommandContext): Promise<Diagnosis> {
+  const { stdout } = await promisify(execFile)(
+    process.execPath,
+    [daemonEntry(), '--check'],
+    { env: context.environment.env, timeout: 5 * 60_000 }
+  );
+  return JSON.parse(stdout.trim().split('\n').at(-1)!) as Diagnosis;
 }
 
 export async function doctor(context: CommandContext): Promise<Outcome> {
   const { client } = context;
-  const backends = (await allPages(q => client.getBackends(q))).map(b => ({
-    id: b.id,
-    type: b.type,
-    warning: keyWarning(b),
-  }));
-  // There is no ping: a daemon that lists projects has its CEO
-  const ceo = await client.getProjects({ limit: 1 }).then(
-    () => true,
-    () => false
-  );
-  const execution = await client.getOfficeExecution().catch(() => undefined);
-  const lines = [
-    chalk.bold('AI.Office Doctor - System Check'),
-    '',
-    `Checking backends... ${backends.length > 0 ? chalk.green('OK') : chalk.red('FAIL (No backends configured)')}`,
-    ...backends.flatMap(b => [
-      `  - ${b.id} (${b.type})`,
-      ...(b.warning === undefined ? [] : [chalk.yellow(`    ! ${b.warning}`)]),
-    ]),
-    `Checking CEO agent... ${ceo ? chalk.green('OK') : chalk.red('FAIL (CEO not responsive)')}`,
-    `Checking execution runner... ${(execution === undefined
-      ? [chalk.red('FAIL (could not get execution status)')]
-      : executionReport(execution)
-    ).join('\n')}`,
-  ];
-  return { data: { backends, ceo, execution }, text: lines };
+  let running = true;
+  let found: Diagnosis;
+  try {
+    // Each backend may take as long as its own timeout
+    found = await client.getOfficeDoctor({ timeoutMs: 5 * 60_000 });
+  } catch (error) {
+    if (!(error instanceof UnreachableError) || !client.isLocal) throw error;
+    running = false;
+    found = await checkLocally(context);
+    found.checks.unshift({
+      name: 'daemon',
+      status: 'warn',
+      message: 'Not running; checked without it. Start it: ai-office start',
+    });
+  }
+  const failed = found.checks.some(c => c.status === 'fail');
+  return {
+    data: { running, ...found },
+    text: found.checks.map(checkLine),
+    exitCode: failed ? EXIT.usage : EXIT.ok,
+  };
 }

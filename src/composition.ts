@@ -3,7 +3,7 @@
  * Every dependency is created here and passed in; nothing is looked up
  * globally.
  */
-import { logFile } from './core/log-files';
+import { diagnose } from './doctor';
 import type { OfficeConfig } from './config';
 import { OfficeDatabase } from './store/office-database';
 import type { MessageBus } from './core/message-bus';
@@ -369,7 +369,8 @@ export function createOffice(
       usage: budgets,
       events,
       shutdownSeconds: () => global.shutdown.timeout_seconds,
-      logFile: logFile(paths.logsDir),
+      logsDir: paths.logsDir,
+      diagnose: () => diagnose({ home: paths.home, execution: ceo, database }),
     },
     {
       port: server.port,

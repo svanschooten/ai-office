@@ -85,7 +85,10 @@ export function officePaths(home: string, global?: GlobalConfig): OfficePaths {
     home,
     configDir,
     positionsDir: getPositionsDir(home),
-    logsDir: getLogsDir(home),
+    logsDir:
+      global?.log_directory === undefined
+        ? getLogsDir(home)
+        : resolvePath(global.log_directory, home),
     dataDir,
     configFile: path.join(configDir, 'config.yaml'),
     backendsFile: path.join(configDir, 'backends.yaml'),

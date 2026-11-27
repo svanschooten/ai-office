@@ -17,11 +17,11 @@ Starting, stopping, diagnosing and hosting the daemon is reliable and observable
 
 ## Tasks
 
-- [ ] `start`: use `process.execPath`, wait for `/health` (with a timeout) and print the URL and context. On failure, print the last log lines and exit non-zero. `--foreground` for containers and systemd.
-- [ ] Structured logging with `pino`: child loggers per worker, project and turn, file output with rotation (`retention_days`), and redaction ([014](014-secrets-handling.md)).
-- [ ] `doctor` checks: config validity, each backend's connectivity and model, an available execution runner ([012](012-isolated-execution-runner.md)), TLS and remote-mode safety, file permissions on credentials, disk space, pending migrations.
-- [ ] `office service install [--user]` writes a systemd unit (user or system) with the right `ExecStart` and environment. Docs cover macOS (launchd) and running the daemon in a container.
-- [ ] A container image (Dockerfile) for the daemon, with the docs explaining how the execution runner reaches the host's Docker or Podman (or runs rootless).
+- [x] `start`: use `process.execPath`, wait for `/health` (with a timeout) and print the URL and context. On failure, print the last log lines and exit non-zero. `--foreground` for containers and systemd.
+- [x] Structured logging with `pino`: child loggers per worker, project and turn, file output with rotation (`retention_days`), and redaction ([014](014-secrets-handling.md)).
+- [x] `doctor` checks: config validity, each backend's connectivity and model, an available execution runner ([012](012-isolated-execution-runner.md)), TLS and remote-mode safety, file permissions on credentials, disk space, pending migrations.
+- [x] `office service install [--user]` writes a systemd unit (user or system) with the right `ExecStart` and environment. Docs cover macOS (launchd) and running the daemon in a container.
+- [x] A container image (Dockerfile) for the daemon, with the docs explaining how the execution runner reaches the host's Docker or Podman (or runs rootless).
 
 ## Acceptance criteria
 

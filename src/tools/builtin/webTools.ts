@@ -1,5 +1,6 @@
 import { createTool } from '@mastra/core/tools';
 import { z } from 'zod';
+import { Logger } from '../../core/logger';
 import {
   DEFAULT_WEB_POLICY,
   GuardDeps,
@@ -140,12 +141,12 @@ async function acquireLock(label?: string) {
   if (activeWebRequests < MAX_CONCURRENT_WEB_REQUESTS) {
     activeWebRequests++;
     if (label) {
-      console.log(`[DEBUG] Web lock acquired immediately by ${label}`);
+      Logger.debug(`Web lock acquired immediately by ${label}`);
     }
     return;
   }
   if (label) {
-    console.log(`[DEBUG] Web lock queued for ${label}`);
+    Logger.debug(`Web lock queued for ${label}`);
   }
   return new Promise<void>(resolve => {
     semaphoreQueue.push(resolve);

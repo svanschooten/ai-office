@@ -35,7 +35,7 @@ describe('the command set', () => {
 
   it('is the one of the ticket', () => {
     expect(tree(program)).toEqual({
-      office: ['start', 'stop', 'status', 'watch', 'logs', 'doctor'],
+      office: ['start', 'stop', 'status', 'watch', 'logs', 'service', 'doctor'],
       project: [
         'create',
         'status',

@@ -1,3 +1,4 @@
+import type { Check } from '../../core/diagnosis';
 import type { BackendsStore } from '../../config/backends';
 import type { TemplateRegistry } from '../../config/template-registry';
 import type { EventSink } from '../../core/events';
@@ -72,8 +73,10 @@ export interface ApiDeps {
   corsOrigins?: readonly string[] | undefined;
   /** Behind `/usage`. */
   usage?: Pick<BudgetService, 'report'> | undefined;
-  /** The daemon's log, behind `/office/logs`. */
-  logFile?: string | undefined;
+  /** Where the daemon's log files are, behind `/office/logs`. */
+  logsDir?: string | undefined;
+  /** Behind `/office/doctor`. */
+  diagnose?: (() => Promise<Check[]>) | undefined;
   /** Who may call. */
   auth: Authenticator;
   /** Where projects may be. */

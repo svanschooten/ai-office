@@ -1,92 +1,173 @@
-import { Command } from 'commander';
+import { Command, InvalidArgumentError } from 'commander';
 import chalk from 'chalk';
 import * as path from 'path';
-import { logFile } from '../../core/log-files';
+import { ContextStore, LOCAL_CONTEXT } from '../../core/contexts';
+import { readLog } from '../../core/log-files';
 import * as fs from 'fs';
 import { ChildProcess, spawn } from 'child_process';
-import { readEndpoint } from '../../core/endpoint';
-import { ApiClient, OfficeStatus } from '../../api/client';
+import { readEndpoint, readLogLocation } from '../../core/endpoint';
+import {
+  ApiClient,
+  clientOptionsFromEnv,
+  OfficeStatus,
+  UnreachableError,
+} from '../../api/client';
 import { getLogsDir } from '../../core/paths';
-import { packageRoot } from '../../config/defaults';
 import { Outcome, Runner } from '../action';
 import { CommandContext } from '../context';
 import { doctor } from './doctor';
 import { registerLogsCommand } from './logs';
+import { registerServiceCommand } from './service';
 import { registerWatchCommand } from './watch';
+import { daemonEntry } from '../daemon-entry';
+import { UsageError } from '../errors';
 
-async function startDaemon(context: CommandContext): Promise<Outcome> {
+interface StartOptions {
+  foreground?: boolean;
+  timeout: number;
+}
+
+/** The last lines a daemon that failed left behind. */
+function lastWords(file: string, from: number): string {
+  const written = fs.readFileSync(file).subarray(from).toString().trim();
+  return written.split('\n').slice(-20).join('\n');
+}
+
+/** Run the daemon as this command's own process, until it ends. */
+function runInForeground(context: CommandContext): Promise<number> {
+  const daemon = spawn(process.execPath, [daemonEntry()], {
+    stdio: 'inherit',
+    env: context.environment.env,
+  });
+  const forward = (signal: NodeJS.Signals) => daemon.kill(signal);
+  process.on('SIGINT', forward).on('SIGTERM', forward);
+  return new Promise((resolve, reject) => {
+    daemon.once('error', reject);
+    daemon.once('exit', code => {
+      process.off('SIGINT', forward).off('SIGTERM', forward);
+      resolve(code ?? 1);
+    });
+  });
+}
+
+async function startDaemon(
+  context: CommandContext,
+  options: StartOptions
+): Promise<Outcome | void> {
+  const asked = context.options.context;
+  if (asked !== undefined && asked !== LOCAL_CONTEXT) {
+    throw new UsageError('`start` starts the daemon of this machine');
+  }
+  if (options.foreground === true) {
+    const code = await runInForeground(context);
+    return { data: { state: 'exited', code }, exitCode: code === 0 ? 0 : 1 };
+  }
   context.info('Starting AI.Office daemon...');
 
   const logsDir = getLogsDir(context.home);
   fs.mkdirSync(logsDir, { recursive: true });
-  const logPath = logFile(logsDir);
-  const log = fs.openSync(logPath, 'a');
-
-  // The built daemon entry point, also when the CLI runs from src/ with tsx
-  const daemonPath = path.join(packageRoot(), 'dist', 'server.js');
-
+  // What the process prints before, and besides, its own log files
+  const startupLog = path.join(logsDir, 'startup.log');
+  const log = fs.openSync(startupLog, 'a', 0o600);
   const offset = fs.fstatSync(log).size;
-  const subprocess = spawn('node', [daemonPath], {
+  const subprocess = spawn(process.execPath, [daemonEntry()], {
     detached: true,
     stdio: ['ignore', log, log],
-    env: context.environment.env,
+    env: { ...context.environment.env, AI_OFFICE_DETACHED: '1' },
   });
 
-  const outcome = await waitForStart(subprocess, context.home);
+  // This machine's daemon, whatever daemon the current context names
+  const local = new ApiClient(
+    clientOptionsFromEnv(context.environment.env, LOCAL_CONTEXT)
+  );
+  const outcome = await waitForStart(subprocess, context.home, {
+    waitMs: options.timeout * 1000,
+    healthy: () =>
+      local.getHealth({ timeoutMs: 2000 }).then(
+        () => true,
+        () => false
+      ),
+  });
   subprocess.unref();
   fs.closeSync(log);
 
-  if (outcome === 'failed') {
-    const written = fs.readFileSync(logPath).subarray(offset).toString();
-    const last = written.trim().split('\n').slice(-10).join('\n');
-    throw new Error(`The daemon did not start:\n${last}\nLogs: ${logPath}`);
+  if (outcome !== 'started') {
+    const why =
+      outcome === 'failed'
+        ? 'The daemon did not start'
+        : `The daemon did not answer within ${options.timeout}s (it still runs)`;
+    const found = readLog(readLogLocation(context.home) ?? logsDir, {
+      lines: 10,
+    }).lines;
+    const said = lastWords(startupLog, offset) || found.join('\n');
+    const text = `${why}:\n${said}\nLogs: ${readLogLocation(context.home) ?? logsDir}`;
+    throw outcome === 'failed' ? new Error(text) : new UnreachableError(text);
   }
-  const endpoint =
-    outcome === 'started' ? readEndpoint(context.home) : undefined;
+  const endpoint = readEndpoint(context.home);
+  const current = new ContextStore(context.home).read().current;
+  const logs = readLogLocation(context.home) ?? logsDir;
   return {
     data: {
       state: outcome,
       url: endpoint?.url,
       fingerprint: endpoint?.fingerprint,
-      logs: logPath,
+      context: current ?? LOCAL_CONTEXT,
+      logs,
     },
     text: [
-      chalk.green(
-        outcome === 'started'
-          ? 'Daemon started in background.'
-          : 'Daemon is still starting in background.'
-      ),
+      chalk.green('Daemon started in background.'),
       ...(endpoint === undefined ? [] : [`Listening on ${endpoint.url}`]),
       ...(endpoint?.fingerprint === undefined
         ? []
         : [`Certificate fingerprint: ${endpoint.fingerprint}`]),
-      `Logs available at: ${logPath}`,
+      current === undefined
+        ? `Context: ${LOCAL_CONTEXT}`
+        : chalk.yellow(
+            `Context: ${current}, another daemon. Reach this one with --context ${LOCAL_CONTEXT}.`
+          ),
+      `Logs: ${logs} (ai-office office logs)`,
     ],
   };
 }
 
-/** How long `start` waits to hear that the daemon listens. */
-const START_WAIT_MS = 60_000;
+/** How long `start` waits for the daemon to answer. */
+const START_WAIT_SECONDS = 60;
 
-/** Until the daemon records that it listens, or its process ends. */
+export interface WaitOptions {
+  waitMs?: number | undefined;
+  pollMs?: number | undefined;
+  /** Whether the daemon answers `/health`. */
+  healthy: () => Promise<boolean>;
+}
+
+/**
+ * Until the daemon records that it listens and answers, its process ends, or
+ * the time is up.
+ */
 export function waitForStart(
   daemon: Pick<ChildProcess, 'pid' | 'once'>,
   home: string,
-  waitMs = START_WAIT_MS,
-  pollMs = 100
-): Promise<'started' | 'failed' | 'starting'> {
+  { waitMs = START_WAIT_SECONDS * 1000, pollMs = 100, healthy }: WaitOptions
+): Promise<'started' | 'failed' | 'timeout'> {
   return new Promise(resolve => {
     const deadline = Date.now() + waitMs;
-    const finish = (outcome: 'started' | 'failed' | 'starting') => {
-      clearInterval(poll);
+    let done = false;
+    let timer: NodeJS.Timeout | undefined;
+    const finish = (outcome: 'started' | 'failed' | 'timeout') => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
       resolve(outcome);
     };
-    const poll = setInterval(() => {
-      if (readEndpoint(home)?.pid === daemon.pid) finish('started');
-      else if (Date.now() >= deadline) finish('starting');
-    }, pollMs);
+    const poll = async () => {
+      if (readEndpoint(home)?.pid === daemon.pid && (await healthy())) {
+        finish('started');
+      } else if (Date.now() >= deadline) finish('timeout');
+      else if (!done) timer = setTimeout(() => void poll(), pollMs);
+    };
     daemon.once('exit', () => finish('failed'));
     daemon.once('error', () => finish('failed'));
+    void poll();
   });
 }
 
@@ -204,9 +285,33 @@ async function checkStatus(context: CommandContext): Promise<Outcome> {
   };
 }
 
+function seconds(value: string): number {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n <= 0) {
+    throw new InvalidArgumentError('must be a positive number of seconds');
+  }
+  return n;
+}
+
+function registerStart(parent: Command, run: Runner) {
+  parent
+    .command('start')
+    .description('Start the daemon on this machine')
+    .option(
+      '--foreground',
+      'Run it in this terminal, as containers and systemd want it'
+    )
+    .option(
+      '--timeout <seconds>',
+      'How long to wait for it to answer',
+      seconds,
+      START_WAIT_SECONDS
+    )
+    .action(run.action(startDaemon));
+}
+
 /** The commands also available without `office` in front. */
 const SHORTCUTS = [
-  ['start', 'Start the daemon on this machine', startDaemon],
   ['stop', 'Stop the daemon', stop],
   ['status', 'Whether the daemon answers and what it runs', checkStatus],
 ] as const;
@@ -216,11 +321,13 @@ export function registerOfficeCommands(program: Command, run: Runner) {
     .command('office')
     .description('Run and check the office');
 
+  registerStart(office, run);
   for (const [name, description, handler] of SHORTCUTS) {
     office.command(name).description(description).action(run.action(handler));
   }
   registerWatchCommand(office, run);
   registerLogsCommand(office, run);
+  registerServiceCommand(office, run);
   office
     .command('doctor')
     .description('Check the system configuration and backends')
@@ -228,6 +335,7 @@ export function registerOfficeCommands(program: Command, run: Runner) {
 }
 
 export function registerShortcuts(program: Command, run: Runner) {
+  registerStart(program, run);
   for (const [name, description, handler] of SHORTCUTS) {
     program.command(name).description(description).action(run.action(handler));
   }
