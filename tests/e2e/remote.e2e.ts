@@ -4,6 +4,7 @@
  */
 import * as fs from 'fs';
 import * as path from 'path';
+import { WebSocket } from 'ws';
 import { buildCli } from '../../src/cli/program';
 import { readEndpoint } from '../../src/core/endpoint';
 import { TestOffice } from './harness';
@@ -257,6 +258,21 @@ describe('the CLI against a remote office', () => {
       note(live);
       expect(await office.firstLine(live, laptop, remote)).toBeDefined();
     }
+
+    // The stream's other channel, over the same TLS
+    const socket = new WebSocket(
+      `${url.replace('https', 'wss')}/api/v1/ws?since=0`,
+      {
+        headers: { authorization: `Bearer ${token}` },
+        ca: fs.readFileSync(path.join(office.home, 'tls/self-signed.crt')),
+      }
+    );
+    const first = await new Promise<string>((resolve, reject) => {
+      socket.once('message', data => resolve(String(data)));
+      socket.once('error', reject);
+    });
+    socket.close();
+    expect(JSON.parse(first)).toMatchObject({ seq: 1 });
 
     const completion = await office.runCli(['completion', 'bash'], laptop);
     expect(completion.code).toBe(0);
