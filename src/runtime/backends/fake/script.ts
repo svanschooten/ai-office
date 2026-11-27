@@ -57,7 +57,11 @@ const RuleSchema = z.strictObject({
   match: pattern.optional(),
   /** For the step that follows the result of this tool. */
   after_tool: z.string().optional(),
-  /** Only that agent's nth call, counted from 1. */
+  /**
+   * Only the nth call, counted from 1, among the calls whose system prompt
+   * `agent` matches (all calls without `agent`). Counted by the pattern, so a
+   * prompt that changes from call to call doesn't start the count again.
+   */
   turn: z.number().int().min(1).optional(),
   /** Answers at most this often. */
   times: z.number().int().min(1).optional(),
@@ -93,7 +97,7 @@ export interface FakePrompt {
 export interface FakeAnswer {
   /** The rule that answered; undefined for the default reply. */
   rule: string | undefined;
-  /** This agent's calls so far, this one included. */
+  /** Calls with this exact system prompt so far, this one included. */
   turn: number;
   reply: FakeReply;
 }
@@ -129,16 +133,21 @@ export function loadFakeScript(file: string): FakeScript {
 export class ScriptPlayer {
   private readonly turns = new Map<string, number>();
   private readonly used = new Map<number, number>();
+  /** The system prompt of every call so far, this one included. */
+  private readonly systems: string[] = [];
 
   constructor(private readonly script: FakeScript) {}
 
   answer(prompt: FakePrompt): FakeAnswer {
     const turn = (this.turns.get(prompt.system) ?? 0) + 1;
     this.turns.set(prompt.system, turn);
+    this.systems.push(prompt.system);
     for (const [index, rule] of this.script.rules.entries()) {
       const used = this.used.get(index) ?? 0;
       if (rule.times !== undefined && used >= rule.times) continue;
-      if (rule.turn !== undefined && rule.turn !== turn) continue;
+      if (rule.turn !== undefined && rule.turn !== this.callsOf(rule.agent)) {
+        continue;
+      }
       // The step after a tool result is only for a rule that expects it
       if (rule.after_tool !== prompt.afterTool) continue;
       if (!fits(rule.agent, prompt.system)) continue;
@@ -153,6 +162,13 @@ export class ScriptPlayer {
       };
     }
     return { rule: undefined, turn, reply: this.script.default };
+  }
+
+  /** How many calls so far an `agent` pattern matches. */
+  private callsOf(agent: string | undefined): number {
+    if (agent === undefined) return this.systems.length;
+    const pattern = new RegExp(agent);
+    return this.systems.filter(system => pattern.test(system)).length;
   }
 }
 

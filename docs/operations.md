@@ -124,7 +124,7 @@ docker run -d --name office \
   ai-office
 ```
 
-Create `~/office-data` first, so that it is yours. In `/data/config/config.yaml` set `workspace_roots` to the project folder. A backend on the host, such as Ollama, is at `http://host.docker.internal:<port>`.
+Create `~/office-data` first, so that it is yours. In `/data/config/config.yaml` set `workspace_roots` to the project folder. A backend on the host, such as Ollama, is at `http://host.docker.internal:<port>`; point the shipped one there with `ai-office backend update ollama-local --url http://host.docker.internal:11434`.
 
 **Whoever can use the Docker socket controls the host.** Prefer a rootless Docker: mount its socket instead (`-v "$XDG_RUNTIME_DIR/docker.sock:/var/run/docker.sock"`), which limits that to your own account. With rootless Docker, run the container as `--user 0:0`: that is your account on the host. With Podman, mounting its API socket (`podman.socket`) at the same place should work through the same Docker client; this setup is untested. Without a socket the daemon works, with `execute_code` and `execute_command` unavailable; `doctor` says so.
 

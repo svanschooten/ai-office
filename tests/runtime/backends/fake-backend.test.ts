@@ -41,7 +41,7 @@ describe('fake backend scripts', () => {
 
   it('counts turns per agent and limits how often a rule answers', () => {
     const script = player([
-      { turn: 2, reply: { text: 'second' } },
+      { agent: 'Ada', turn: 2, reply: { text: 'second' } },
       { times: 1, reply: { text: 'once' } },
     ]);
     expect(script.answer(prompt()).reply.text).toBe('once');
@@ -50,6 +50,17 @@ describe('fake backend scripts', () => {
       turn: 2,
       reply: { text: 'second' },
     });
+  });
+
+  it("counts an agent's turns by its pattern, though its prompt changes", () => {
+    const script = player([
+      { agent: 'Alice', turn: 3, reply: { text: 'third' } },
+    ]);
+    const as = (system: string) => script.answer(prompt({ system })).reply.text;
+    expect(as('Alice, at 10:00')).toBe('Done.');
+    expect(as('Bob')).toBe('Done.');
+    expect(as('Alice, at 10:01')).toBe('Done.');
+    expect(as('Alice, at 10:02')).toBe('third');
   });
 
   it('fills the reply with what it captured', () => {

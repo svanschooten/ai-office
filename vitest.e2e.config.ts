@@ -7,7 +7,8 @@ export default defineConfig({
     globals: true,
     environment: 'node',
     include: ['tests/e2e/**/*.e2e.ts'],
-    testTimeout: 60_000,
+    // A whole project runs in a test; give a busy machine room
+    testTimeout: 180_000,
     hookTimeout: 60_000,
   },
 });

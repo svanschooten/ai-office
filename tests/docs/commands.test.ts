@@ -34,8 +34,10 @@ function problem(line: string): string | undefined {
     w => w === 'ai-office' || w.endsWith('/ai-office')
   );
   let current: Command = program;
+  // The global flags, and those of every command on the way down
   const options = [...program.options];
   let named = false;
+  let positionals = 0;
   for (let i = at + 1; i < given.length; i++) {
     const word = given[i]!;
     // Running text: "…", or a placeholder for the command itself
@@ -48,17 +50,33 @@ function problem(line: string): string | undefined {
       if (option === undefined && !['--help', '--version'].includes(flag)) {
         return `${current.name()} has no option ${flag}`;
       }
-      if (option?.required === true || option?.optional === true) i++;
+      if (
+        !word.includes('=') &&
+        (option?.required === true || option?.optional === true)
+      ) {
+        i++;
+      }
       continue;
     }
-    const below = current.commands.find(c => c.name() === word);
+    const below =
+      positionals === 0
+        ? current.commands.find(
+            c => c.name() === word || c.aliases().includes(word)
+          )
+        : undefined;
     if (below !== undefined) {
+      options.push(...current.options);
       current = below;
       named = true;
-    } else if (current.registeredArguments.length === 0) {
+      continue;
+    }
+    const declared = current.registeredArguments;
+    if (declared.length === 0) {
       return `${current.name()} has no command ${word}`;
-    } else {
-      break;
+    }
+    positionals++;
+    if (positionals > declared.length && declared.at(-1)?.variadic !== true) {
+      return `${current.name()} takes no argument ${word}`;
     }
   }
   return undefined;
@@ -69,6 +87,15 @@ describe('the commands in the documents', () => {
     expect(problem('ai-office team list')).toBeDefined();
     expect(problem('ai-office office status --nope')).toBeDefined();
     expect(problem('ai-office -p x board show [--watch]')).toBeUndefined();
+    // Options after the arguments count too
+    expect(problem('ai-office approve team <id> --nope')).toBeDefined();
+    expect(
+      problem('ai-office project create "x" --name y --nope')
+    ).toBeDefined();
+    expect(problem('ai-office worker show a b')).toBeDefined();
+    expect(
+      problem('ai-office project create "x" --name y --dir z')
+    ).toBeUndefined();
   });
 
   it.each(DOCUMENTS)('all exist: %s', file => {

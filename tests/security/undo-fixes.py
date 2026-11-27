@@ -1,0 +1,161 @@
+#!/usr/bin/env python3
+"""
+Undo each security fix of tickets 010-015 and 051-053, one at a time, in a
+throwaway worktree of HEAD, and run the tests of that fix's area: one must
+fail. Run by hand, with Docker (the sandbox tests need it):
+
+    npm run test:security-fixes          # every fix
+    npm run test:security-fixes -- 013   # those whose id starts with 013
+
+Prints `caught`, `MISSED` (no test failed) or `NOMATCH` (the code changed, so
+the undo below needs updating) per fix, and exits 1 unless all were caught.
+"""
+import os, pathlib, subprocess, sys, tempfile
+
+REPO = pathlib.Path(__file__).resolve().parents[2]
+# The tests of each ticket's area: a failure elsewhere proves nothing
+SUITES = {
+ '010': ['tests/core/fs-guard','tests/tools/builtin','tests/runtime/execution/protected-paths'],
+ '011': ['tests/tools/registry','tests/agents/worker'],
+ '012': ['tests/tools/builtin/executionTools','tests/runtime/execution'],
+ '013': ['tests/tools/web-guard','tests/tools/builtin/webTools'],
+ '014': ['tests/config','tests/core/logger','tests/security','tests/api/http-server'],
+ '015': ['tests/security','tests/api/http-server','tests/api/guards','tests/config'],
+ '051': ['tests/api/auth.','tests/api/stream','tests/security'],
+ '052': ['tests/api/authorization','tests/api/contract'],
+ '053': ['tests/api/remote','tests/api/auth.'],
+}
+M = []
+def m(id, file, old, new, count=1):
+    M.append((id, file, old, new, count))
+G='src/core/fs-guard.ts'
+m('010 prefix containment', G, "  const rel = path.relative(root, target);\n  return (", "  const rel = path.relative(root, target);\n  return target.startsWith(root) || (")
+m('010 no symlink resolution', G, "  const real = realpathLenient(target);", "  const real = target;")
+m('010 dangling symlink', G, "      if (isDangling) {", "      if (isDangling && false) {")
+m('010 hard link', G, "if (stat.nlink > 1) {", "if (stat.nlink > 99) {")
+m('010 null byte', G, "if (userPath.includes('\\0')) {", "if (false) {")
+m('010 .env allowed', G, "  '.env',\n  '.env.*',\n", "")
+m('010 .git allowed', G, "  '.git/',\n", "")
+m('010 templates writable', G, "  '.ai-office/positions/',\n", "")
+m('010 position forbidden paths', G, "      ...(policy.forbiddenPaths ?? []),\n", "")
+m('010 extensions', G, "if (!allowed.includes(path.extname(real).toLowerCase())) {", "if (false) {")
+m('010 write size', G, "  if (bytes > maxFile) {", "  if (false) {")
+m('010 read size', G, "    if (stat.size > maxFile) {", "    if (false) {")
+m('010 total size', G, "    if (projected > policy.maxTotalBytes) {", "    if (false) {")
+P='src/core/position-tools.ts'
+m('011 every tool', P, "  const requested = allowed ?? [];", "  const requested: readonly string[] = [...(allowed ?? []), 'execute_code', 'execute_command', 'web_browse'];")
+m('011 unknown tool accepted', P, "  if (unknown.length > 0) throw new UnknownToolError(unknown);", "")
+m('011 foreign role tool', P, "    if (foreign.length > 0) {", "    if (false) {")
+m('012 command allowlist', 'src/tools/builtin/shellTools.ts', "if (!allowedCommands.includes(command)) {", "if (false) {")
+m('012 daemon env inherited', 'src/runtime/execution/process.ts', "      env: options.env,", "      env: { ...process.env, ...options.env },")
+C='src/runtime/execution/container-runner.ts'
+m('012 network on', C, "network === 'egress' ? 'bridge' : 'none'", "'bridge'")
+m('012 writable root fs', C, "      '--read-only',\n", "")
+m('012 capabilities kept', C, "      '--cap-drop',\n      'ALL',\n", "")
+m('012 new privileges', C, "      '--security-opt',\n      'no-new-privileges',\n", "")
+m('012 no memory limit', C, "      '--memory',\n      `${this.config.memory_mb}m`,\n      '--memory-swap',\n      `${this.config.memory_mb}m`,\n", "")
+m('012 no pids limit', C, "      '--pids-limit',\n      String(this.config.pids),\n", "")
+m('012 no cpu limit', C, "      '--cpus',\n      String(this.config.cpus),\n", "")
+m('012 root user', C, "      return NOBODY;", "      return '0:0';")
+m('012 protected paths', C, "for (const entry of findProtectedPaths(workspace, request.forbiddenPaths)) {", "for (const entry of [] as ReturnType<typeof findProtectedPaths>) {")
+m('012 bwrap env', 'src/runtime/execution/bwrap-runner.ts', "      '--clearenv',\n", "")
+W='src/tools/web-guard.ts'
+m('013 private allowed', W, "  if (!policy.allow_private) {", "  if (false) {")
+m('013 metadata range', W, "  ['169.254.0.0', 16], // link-local, cloud metadata\n", "")
+m('013 embedded ipv4', W, "if (embedded !== undefined && isPrivateAddress(embedded)) return true;", "")
+m('013 any scheme', W, "if (url.protocol !== 'http:' && url.protocol !== 'https:') {", "if (false) {")
+m('013 redirects followed unchecked', W, "        redirect: 'manual',", "        redirect: 'follow',")
+m('013 only first hop checked', W, "    const addresses = await checkUrl(url, policy, resolver);", "    const addresses = hop === 0 ? await checkUrl(url, policy, resolver) : await resolver(url.hostname);")
+m('013 not pinned', W, "    const pinned = addresses[0]!;", "    const pinned = (await resolver(url.hostname))[0] ?? addresses[0]!;")
+m('013 redirect cap', W, "      if (hop >= policy.max_redirects) {", "      if (hop >= 99) {")
+m('013 body size', W, "      if (total > maxBytes) {", "      if (false) {")
+m('014 key in responses', 'src/config/secrets.ts', "  const { api_key: _key, ...rest } = backend;", "  const rest = backend;\n  const _key = 0;")
+m('014 log redaction', 'src/core/logger.ts', "if (key !== '' && isSensitiveKey(key)) return '[redacted]';", "")
+m('014 backends file mode', 'src/config/loader.ts', "      mode: 0o600,\n      flag: 'wx',\n    });\n    fs.chmodSync(tmp, 0o600);", "      mode: 0o644,\n      flag: 'wx',\n    });\n    fs.chmodSync(tmp, 0o644);")
+S='src/api/guards.ts'
+m('015 any Host', S, "if (!parsed || !allowed.has(parsed.hostname) || !portOk) {", "if (false) {")
+m('015 any Host port', S, "if (!parsed || !allowed.has(parsed.hostname) || !portOk) {", "if (!parsed || !allowed.has(parsed.hostname)) {")
+m('015 any project root', S, "  if (!allowedRoots.some(r => isInside(real, r))) {", "  if (false) {")
+m('015 office home as project', S, "  if (denied.some(d => isInside(real, realpathLoose(d)))) {", "  if (false) {")
+m('015 bind all by default', 'src/config/schemas.ts', "default('127.0.0.1'),\n  /** `AI_OFFICE_PORT`", "default('0.0.0.0'),\n  /** `AI_OFFICE_PORT`")
+m('015 server default host', 'src/api/http-server.ts', "this.host = options.host ?? '127.0.0.1';", "this.host = options.host ?? '0.0.0.0';")
+R='src/api/route.ts'
+m('015 body limit', R, "express.json({ limit: '256kb' })", "express.json({ limit: '50mb' })")
+T='src/api/auth/tokens.ts'
+m('051 token stored plain', T, "      hash: hashSecret(secret),", "      hash: secret,")
+m('051 revoked works', T, "      token.revokedAt === undefined &&\n", "")
+m('051 expiry ignored', T, "        Date.parse(token.expiresAt) > this.now())", "        true)")
+m('051 credentials mode', 'src/core/credentials.ts', "{ mode: 0o600, flag: 'wx' }", "{ mode: 0o644, flag: 'wx' }")
+m('051 ticket reuse', 'src/api/auth/grants.ts', "    this.end(secret);\n    return tokenId;", "    return tokenId;")
+m('051 grant lasts forever', 'src/api/auth/grants.ts', "return grant === undefined || grant.until <= this.now()", "return grant === undefined")
+A='src/api/auth/authenticator.ts'
+m('051 no CSRF header', A, "      if (request.headers[CSRF_HEADER] === undefined) {", "      if (false) {")
+m('051 guessing unlimited', A, "      this.failures.record(address);\n", "")
+m('051 cookie not HttpOnly', 'src/api/routes/auth.ts', "HttpOnly; ", "")
+m('051 cookie not SameSite', 'src/api/routes/auth.ts', "; SameSite=Strict", "")
+m('051 cookie not Secure', 'src/api/routes/auth.ts', " Secure;", "")
+m('051 socket mode', 'src/api/unix-socket.ts', "process.umask(0o177)", "process.umask(0o000)")
+m('051 ticket on any route', R, "ticket: spec.stream === true ? ticket : undefined,", "ticket,")
+m('052 no scopes', R, "  if (principal.scopes.includes(access)) return;", "  return;")
+m('052 project limit', R, "  if (projects === undefined || spec.access === 'public') return;", "  return;")
+m('052 no audit', R, "      if (spec.method === 'get' || principal === undefined) return;", "      return;")
+m('052 template without admin', 'src/api/routes/projects.ts', "if (writes && !admin) {", "if (false) {")
+RM='src/api/remote.ts'
+m('053 no TLS needed', RM, "  if (tls === undefined && trustedProxy.length === 0) {", "  if (false) {")
+m('053 no client token needed', RM, "  if (!(await hasClientToken())) {", "  if (false) {")
+m('053 bootstrap counts', T, "tokens.some(t => !t.bootstrap && this.isLive(t))", "tokens.some(t => this.isLive(t))")
+m('053 bind unchecked', 'src/composition.ts', "      await assertSafeBinding(server, () => auth.tokens.hasClientToken());", "")
+SE='src/api/security.ts'
+m('053 proxy only', SE, "      trusts(address, 0)\n    ) {", "      true\n    ) {")
+m('053 no security headers', SE, "(req.secure ? secure : plain)(req, res, next)", "next()")
+m('053 any origin', SE, "if (origin === undefined || !allowed.has(origin)) {", "if (origin === undefined) {")
+m('053 no token throttle', SE, "  if (perMinute === 0) return", "  if (perMinute >= 0) return")
+m('053 TLS key mode', 'src/api/tls.ts', "made.private, { mode: 0o600 })", "made.private, { mode: 0o644 })")
+m('053 pin ignored', 'src/api/transport.ts', "if (presented === fingerprint) {", "if (presented !== '') {")
+
+def run(root, only):
+    """Returns the ids that were not caught."""
+    bad = []
+    for id, file, old, new, count in M:
+        if only and not any(id.startswith(o) for o in only):
+            continue
+        path = root / file
+        source = path.read_text()
+        if source.count(old) < 1:
+            print(f'NOMATCH  {id}', flush=True)
+            bad.append(id)
+            continue
+        path.write_text(source.replace(old, new, count))
+        try:
+            r = subprocess.run(
+                ['npx', 'vitest', 'run', *SUITES[id[:3]], '--testTimeout=30000'],
+                cwd=root, capture_output=True, text=True, timeout=600)
+            lines = r.stdout.splitlines() + r.stderr.splitlines()
+            failed = [l.strip() for l in lines if l.strip().startswith('FAIL ')]
+            names = sorted({l.split(' [')[0][5:].strip() for l in failed})
+            if r.returncode == 0:
+                bad.append(id)
+            print(f"{'caught ' if r.returncode else 'MISSED '}  {id}  "
+                  f"{' || '.join(names)[:260]}", flush=True)
+        finally:
+            path.write_text(source)
+    return bad
+
+
+def main():
+    only = sys.argv[1:]
+    with tempfile.TemporaryDirectory(prefix='ai-office-undo-fixes-') as tmp:
+        root = pathlib.Path(tmp) / 'tree'
+        subprocess.run(['git', 'worktree', 'add', '--detach', '-q', str(root), 'HEAD'],
+                       cwd=REPO, check=True)
+        try:
+            os.symlink(REPO / 'node_modules', root / 'node_modules')
+            bad = run(root, only)
+        finally:
+            subprocess.run(['git', 'worktree', 'remove', '--force', str(root)], cwd=REPO)
+    print('all caught' if not bad else f'not caught: {", ".join(bad)}')
+    sys.exit(1 if bad else 0)
+
+
+if __name__ == '__main__':
+    main()
