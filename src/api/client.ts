@@ -20,6 +20,8 @@ const nonEmpty = (value: string | undefined) =>
  * `AI_OFFICE_PORT`), `AI_OFFICE_TOKEN`, `AI_OFFICE_FINGERPRINT` and
  * `AI_OFFICE_SOCKET`. Without an address, the current context or this
  * machine's daemon. A named `context` wins over any address given here.
+ * `AI_OFFICE_TOKEN` goes with an address from the environment or to this
+ * machine's daemon, never to a context.
  */
 export function clientOptionsFromEnv(
   env: NodeJS.ProcessEnv = process.env,
@@ -30,7 +32,8 @@ export function clientOptionsFromEnv(
       nonEmpty(env.AI_OFFICE_PORT) === undefined
         ? undefined
         : parseInt(env.AI_OFFICE_PORT!),
-    token: nonEmpty(env.AI_OFFICE_TOKEN),
+    // Not for a context: it names its own token
+    envToken: nonEmpty(env.AI_OFFICE_TOKEN),
     home: getAIOfficeHome(env),
     env,
   };
