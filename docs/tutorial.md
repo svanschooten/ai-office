@@ -14,11 +14,13 @@ The daemon runs in the background and keeps everything in `~/.ai-office/`. `ai-o
 
 ## 2. Choose the models
 
-Point the shipped backend at the Ollama on this machine and check it:
+The shipped backend, `ollama-local`, expects Ollama on this machine at `http://localhost:11434`. For Ollama elsewhere, give its address:
 
 ```bash
 ai-office backend update ollama-local --url http://localhost:11434
 ```
+
+Then check it:
 
 ```bash
 ai-office backend test ollama-local

@@ -2,7 +2,7 @@
 backends:
   ollama-local:
     type: "ollama"
-    url: "http://host.docker.internal:11434"
+    url: "http://localhost:11434"
     timeout: 60000
     # Optional. A missing limit means no limit; the scheduler enforces these.
     # limits:

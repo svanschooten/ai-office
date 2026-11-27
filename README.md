@@ -34,10 +34,9 @@ Start the office. It creates `~/.ai-office/` with its configuration:
 ai-office start
 ```
 
-Point it at your models. The shipped `ollama-local` backend expects Ollama at `host.docker.internal`, for a daemon in a container; on the same machine:
+Point it at your models. The shipped `ollama-local` backend expects Ollama on this machine, at `http://localhost:11434` (elsewhere: `ai-office backend update ollama-local --url <url>`):
 
 ```bash
-ai-office backend update ollama-local --url http://localhost:11434
 ai-office backend test ollama-local
 ```
 
