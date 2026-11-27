@@ -292,6 +292,23 @@ describe('guardedFetch against a real server', () => {
     await new Promise<void>(r => server.close(() => r()));
   });
 
+  // A name that rebinds answers the second lookup with another address
+  it('connects to the address it checked, looking the name up once', async () => {
+    const resolver = vi
+      .fn()
+      .mockResolvedValueOnce([{ address: '127.0.0.1', family: 4 }])
+      // Nothing listens there
+      .mockResolvedValue([{ address: '127.0.0.2', family: 4 }]);
+    const response = await guardedFetch(
+      `http://rebinding.test:${port}/ok`,
+      {},
+      local(),
+      { resolver }
+    );
+    expect(response.status).toBe(200);
+    expect(resolver).toHaveBeenCalledTimes(1);
+  });
+
   it('connects to the pinned address and follows redirects', async () => {
     const response = await guardedFetch(
       `http://pinned.test:${port}/redirect`,
