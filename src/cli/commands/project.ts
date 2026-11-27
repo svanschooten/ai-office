@@ -10,7 +10,7 @@ import { CommandContext } from '../context';
 import { UsageError } from '../errors';
 import { table } from '../format';
 
-export const listProjects = (client: ApiClient) =>
+const listProjects = (client: ApiClient) =>
   allPages(query => client.getProjects(query));
 
 function summary(project: Project): string[] {
