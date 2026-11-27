@@ -1,0 +1,56 @@
+# What the remote CLI test makes the project manager do
+rules:
+  # Two projects get as far as their board
+  - name: board
+    agent: lead Project Manager
+    match: now in the EXECUTION phase
+    times: 2
+    capture:
+      writer: "\\(writer[^)]*\\): use '(worker-[a-z0-9-]+)'"
+    reply:
+      tools:
+        - name: task_create
+          args:
+            title: Write the post
+            description: Write post.md.
+            definition_of_done: post.md exists.
+            owner: '${writer}'
+  - name: ask for staff
+    agent: lead Project Manager
+    match: We need a proofreader
+    reply:
+      tools:
+        - name: request_staff
+          args:
+            { position: proofreader, count: 1, reason: A second pair of eyes. }
+  - name: escalate
+    agent: lead Project Manager
+    match: Ask me about the title
+    reply:
+      tools:
+        - name: escalate
+          args: { title: The title, details: Which title should the post have? }
+  - name: answer chat
+    agent: lead Project Manager
+    match: Are you there
+    capture:
+      message: "ID: ([\\w-]+)\\s*\\n- From: user"
+    reply:
+      tools:
+        - name: respond
+          args: { messageId: '${message}', response: I am here. }
+  - name: plan again
+    agent: lead Project Manager
+    match: did not approve the plan
+    reply:
+      tools:
+        - name: submit_plan
+          args: { planSummary: Revised. }
+  # The first writer's three turns, which are interrupted or never end, and
+  # the second's first
+  - name: slow
+    agent: content writer
+    match: Write the post
+    times: 4
+    reply:
+      latency_ms: 600000

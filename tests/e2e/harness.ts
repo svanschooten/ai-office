@@ -3,7 +3,7 @@
  * a `fake` backend that answers from a scenario (or a real model). Tests drive it with the CLI
  * and the API, and read what happened from the event log.
  */
-import { execFile } from 'child_process';
+import { execFile, spawn } from 'child_process';
 import * as fs from 'fs';
 import * as net from 'net';
 import * as os from 'os';
@@ -167,13 +167,22 @@ export class TestOffice {
     return JSON.parse(result.out) as T;
   }
 
-  async runCli(args: string[], cwd = this.work): Promise<CliResult> {
+  async runCli(
+    args: string[],
+    cwd = this.work,
+    /** Over the office's own, e.g. another machine's home. */
+    env: NodeJS.ProcessEnv = {},
+    /** What is piped to the command. */
+    input?: string
+  ): Promise<CliResult> {
     try {
-      const { stdout, stderr } = await run(
-        process.execPath,
-        [CLI, ...args, '--json', '--yes'],
-        { cwd, env: this.env, timeout: 30_000 }
-      );
+      const running = run(process.execPath, [CLI, ...args, '--json', '--yes'], {
+        cwd,
+        env: { ...this.env, ...env },
+        timeout: 30_000,
+      });
+      if (input !== undefined) running.child.stdin?.end(input);
+      const { stdout, stderr } = await running;
       return { code: 0, out: stdout, err: stderr };
     } catch (error) {
       const failed = error as { code?: number; stdout: string; stderr: string };
@@ -183,6 +192,34 @@ export class TestOffice {
         err: failed.stderr,
       };
     }
+  }
+
+  /** The first line a command that runs until ended prints; then ends it. */
+  firstLine(
+    args: string[],
+    cwd: string,
+    env: NodeJS.ProcessEnv = {}
+  ): Promise<string> {
+    const child = spawn(process.execPath, [CLI, ...args, '--json'], {
+      cwd,
+      env: { ...this.env, ...env },
+    });
+    return new Promise((resolve, reject) => {
+      let out = '';
+      let err = '';
+      const timer = setTimeout(() => child.kill('SIGKILL'), this.timeoutMs);
+      child.stderr.on('data', chunk => (err += chunk));
+      child.stdout.on('data', chunk => {
+        out += chunk;
+        if (out.includes('\n')) child.kill('SIGINT');
+      });
+      child.on('exit', () => {
+        clearTimeout(timer);
+        const line = out.split('\n')[0];
+        if (line) resolve(line);
+        else reject(new Error(`${args.join(' ')} printed nothing: ${err}`));
+      });
+    });
   }
 
   api(): ApiClient {
