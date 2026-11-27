@@ -38,6 +38,13 @@ describe('a small project with a real model', () => {
     office = await TestOffice.create({
       model: realModel(),
       timeoutMs: MINUTES * 60_000,
+      // A small project: a short context keeps each call quick, also for a
+      // small model on a CPU, and a confused turn ends instead of looping
+      config: {
+        turns: { mail_batch: 3, mail_tokens: 1500 },
+        budgets: { turn: { max_steps: 8, max_tokens: 40_000 } },
+        context: { max_entry_chars: 2000, max_summary_chars: 1000 },
+      },
     });
     const { id, root } = await office.createProject(
       'Haiku',
