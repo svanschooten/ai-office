@@ -156,6 +156,16 @@ describe('TemplateRegistry', () => {
     expect(warnings.join()).not.toContain('{{inner}}');
   });
 
+  // The request carries the name as written: `ollama/x` is no model of Ollama's
+  it('names the shipped models without a backend prefix', () => {
+    const shipped = path.join(process.cwd(), 'positions');
+    for (const file of fs.readdirSync(shipped)) {
+      const source = fs.readFileSync(path.join(shipped, file), 'utf8');
+      const named = source.match(/^(?:default_)?model: *(\S+)/m)?.[1];
+      expect(named, file).not.toMatch(/^(ollama|openai|anthropic)\//);
+    }
+  });
+
   it('has no warnings for the shipped templates', () => {
     const shipped = path.join(process.cwd(), 'positions');
     for (const file of fs.readdirSync(shipped)) {
