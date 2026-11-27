@@ -185,13 +185,12 @@ export class CommandContext {
   }
 
   /**
-   * A text given as an argument, or piped in: `-`, or nothing when no
-   * terminal is attached.
+   * A text given as an argument, or read from stdin with `-`. Only asked
+   * for: stdin that is open but never written to would wait forever.
    */
   async text(argument: string | undefined): Promise<string> {
-    const { ask, read } = this.environment.io;
-    const piped =
-      argument === '-' || (argument === undefined && ask === undefined);
+    const { read } = this.environment.io;
+    const piped = argument === '-';
     const text = piped ? await read?.() : argument;
     if (text === undefined || text.trim() === '') {
       throw new UsageError('Give the text, or - to read it from stdin');

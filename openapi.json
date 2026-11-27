@@ -2114,7 +2114,7 @@
     "/projects/{id}/approve-plan": {
       "post": {
         "operationId": "postProjectsByIdApprovePlan",
-        "summary": "Approve the execution plan",
+        "summary": "Approve the execution plan, with the budget to run it on",
         "tags": [
           "projects"
         ],
@@ -2149,6 +2149,39 @@
             }
           }
         ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "budget": {
+                    "type": "object",
+                    "properties": {
+                      "tokens": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "cost": {
+                        "type": "number",
+                        "exclusiveMinimum": 0
+                      },
+                      "workerTokens": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Success",

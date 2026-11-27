@@ -24,10 +24,33 @@ function staffLines(request: StaffRequest): string[] {
   ];
 }
 
-/** The project and its plan, shown; refused unless it awaits an answer. */
-async function showPlan(context: CommandContext, projectId: string) {
+/**
+ * The `ETag` of what an answer showed, for `ifMatch`: the answer then applies
+ * to that version only, and a change since is refused with 412.
+ */
+function versionOf() {
+  const seen: { etag?: string | undefined } = {};
+  return {
+    seen,
+    onVersion: (etag: string | undefined) => {
+      seen.etag = etag;
+    },
+  };
+}
+
+/**
+ * The project and its plan, shown; refused unless it awaits an answer.
+ * Returns the project's version.
+ */
+async function showPlan(
+  context: CommandContext,
+  projectId: string
+): Promise<string | undefined> {
   const { client } = context;
-  const project = await client.getProjectsById(projectId);
+  const version = versionOf();
+  const project = await client.getProjectsById(projectId, {
+    onVersion: version.onVersion,
+  });
   if (project.status !== 'awaiting_plan_approval') {
     throw new ConflictError(
       `Project ${projectId} is "${project.status}": no plan awaits an answer`
@@ -39,6 +62,7 @@ async function showPlan(context: CommandContext, projectId: string) {
   );
   context.print(plan === '' ? '(project.md has no Plan section)' : plan);
   context.print();
+  return version.seen.etag;
 }
 
 async function showStaff(context: CommandContext, id: string) {
@@ -71,13 +95,14 @@ function registerApprove(program: Command, run: Runner) {
       ) => {
         const projectId = await context.requireProject(id);
         const budget = budgetOf(options, 'budget');
-        await showPlan(context, projectId);
+        const shown = await showPlan(context, projectId);
         return context.ifConfirmed('approve this plan', async () => {
-          if (budget !== undefined) {
-            await context.client.putProjectsByIdBudget(projectId, budget);
-          }
-          const data =
-            await context.client.postProjectsByIdApprovePlan(projectId);
+          // One request: the budget is set only if the plan is approved
+          const data = await context.client.postProjectsByIdApprovePlan(
+            projectId,
+            { budget },
+            { ifMatch: shown }
+          );
           return {
             data,
             text: chalk.green(
@@ -125,13 +150,17 @@ function registerReject(program: Command, run: Runner) {
           options: { reason?: string }
         ) => {
           const projectId = projectOfTeam(await context.requireProject(id));
-          const proposal =
-            await context.client.getProjectsByIdTeamProposal(projectId);
+          const version = versionOf();
+          const proposal = await context.client.getProjectsByIdTeamProposal(
+            projectId,
+            { onVersion: version.onVersion }
+          );
           proposalLines(proposal).forEach(line => context.print(line));
           return context.ifConfirmed('reject this team', async () => ({
             data: await context.client.postProjectsByIdTeamProposalReject(
               projectId,
-              { reason: options.reason }
+              { reason: options.reason },
+              { ifMatch: version.seen.etag }
             ),
             text: chalk.green(
               options.reason === undefined
@@ -156,11 +185,13 @@ function registerReject(program: Command, run: Runner) {
           options: { reason: string }
         ) => {
           const projectId = await context.requireProject(id);
-          await showPlan(context, projectId);
+          const shown = await showPlan(context, projectId);
           return context.ifConfirmed('reject this plan', async () => ({
-            data: await context.client.postProjectsByIdRejectPlan(projectId, {
-              reason: options.reason,
-            }),
+            data: await context.client.postProjectsByIdRejectPlan(
+              projectId,
+              { reason: options.reason },
+              { ifMatch: shown }
+            ),
             text: chalk.green(
               `Plan of project ${projectId} rejected; it is being revised.`
             ),
