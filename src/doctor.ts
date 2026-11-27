@@ -284,6 +284,40 @@ async function checkMigrations(
   }
 }
 
+/**
+ * Settings that are accepted but change nothing, set as if they would. Most
+ * are kept so that older files stay valid.
+ */
+function checkUnusedSettings(config: OfficeConfig): Check {
+  const unused: string[] = [];
+  const features = config.global.features;
+  if (features?.require_team_approval === false) {
+    unused.push('features.require_team_approval: teams always need approval');
+  }
+  if (features?.require_plan_approval === false) {
+    unused.push('features.require_plan_approval: plans always need approval');
+  }
+  for (const id of config.backends.ids()) {
+    if (config.backends.get(id)?.priority !== undefined) {
+      unused.push(`priority of backend ${id}`);
+    }
+  }
+  for (const position of config.positions.list()) {
+    if (position.default_brave_mode === true) {
+      unused.push(`default_brave_mode of position ${position.id}`);
+    }
+    const sandbox = position.workspace?.sandbox_path;
+    if (sandbox !== undefined && sandbox !== './workspace') {
+      unused.push(
+        `workspace.sandbox_path of position ${position.id}: workers work in the project folder`
+      );
+    }
+  }
+  return unused.length === 0
+    ? ok('settings', 'None set that has no effect')
+    : warn('settings', `These have no effect: ${unused.join('; ')}`);
+}
+
 export async function diagnose(options: DiagnoseOptions): Promise<Check[]> {
   const { home, env = process.env } = options;
   let config: OfficeConfig | undefined;
@@ -304,6 +338,7 @@ export async function diagnose(options: DiagnoseOptions): Promise<Check[]> {
   try {
     if (config !== undefined) {
       checks.push(
+        checkUnusedSettings(config),
         ...(await checkBackends(config)),
         await checkExecution(config, options.execution),
         ...(await checkNetwork(config, database))

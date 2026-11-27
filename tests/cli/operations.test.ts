@@ -63,6 +63,43 @@ describe('doctor', () => {
     expect(JSON.stringify(checks)).not.toContain('sk-literal');
   });
 
+  it('flags settings that have no effect', async () => {
+    loadOfficeConfig({ home, env: {} });
+    expect(named(await diagnose({ home, env: {} }), 'settings')).toMatchObject({
+      status: 'ok',
+    });
+
+    configure('config', {
+      features: { require_plan_approval: false, require_team_approval: true },
+    });
+    configure('backends', {
+      backends: {
+        'ollama-local': {
+          type: 'ollama',
+          url: 'http://127.0.0.1:1',
+          priority: 1,
+        },
+      },
+    });
+    const shipped = yaml.parse(
+      fs.readFileSync(path.resolve('positions/writer.yaml'), 'utf8')
+    );
+    fs.writeFileSync(
+      path.join(home, 'positions', 'writer.yaml'),
+      yaml.stringify({ ...shipped, default_brave_mode: true })
+    );
+
+    const { status, message } = named(
+      await diagnose({ home, env: {} }),
+      'settings'
+    )!;
+    expect(status).toBe('warn');
+    expect(message).toContain('features.require_plan_approval');
+    expect(message).not.toContain('require_team_approval');
+    expect(message).toContain('priority of backend ollama-local');
+    expect(message).toContain('default_brave_mode of position writer');
+  });
+
   it('reports an invalid configuration and checks what it can', async () => {
     configure('config', { max_total_workers: 'many' });
     const checks = await diagnose({ home, env: {} });
