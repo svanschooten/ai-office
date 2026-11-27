@@ -14,7 +14,7 @@ icon: "📋"
 # Planning and coordination benefit from a strong model; override per project
 # at team approval for small projects.
 default_backend: ollama-local
-default_model: ollama/gemma4:cloud
+default_model: gemma4:cloud
 default_brave_mode: false
 
 # System prompt template

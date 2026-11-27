@@ -7,7 +7,7 @@ icon: "🏗️"
 
 # Default model configuration
 default_backend: ollama-local
-default_model: ollama/gemma4:cloud
+default_model: gemma4:cloud
 default_brave_mode: false
 
 # System prompt template
