@@ -71,8 +71,9 @@ function reasonFor(error: unknown): string {
  * that nothing, the token included, reaches anyone else.
  */
 function pinned(fingerprint: string): buildConnector.connector {
+  // The fingerprint is checked instead of a chain of authorities
+  // nosemgrep: bypass-tls-verification
   const connect = buildConnector({
-    // The fingerprint is checked instead of a chain of authorities
     rejectUnauthorized: false,
     // A resumed session shows no certificate to check
     maxCachedSessions: 0,
