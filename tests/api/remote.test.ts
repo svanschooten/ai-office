@@ -397,6 +397,8 @@ describe('which daemon the CLI talks to', () => {
       'current: old\ncontexts:\n  old:\n    url: http://old.example:1\n'
     );
     expect(resolveTarget({ home }).host).toBe('old.example');
+    fs.writeFileSync(path.join(home, 'contexts.yaml'), 'bogus: 1\n');
+    expect(() => resolveTarget({ home })).toThrow('contexts.yaml');
   });
 
   it('looks up a token that a context only refers to', () => {
@@ -406,6 +408,8 @@ describe('which daemon the CLI talks to', () => {
     store.add('f', { url: 'https://a.example', token_file: file }, true);
     expect(resolveTarget({ home }).token).toBe('from-file');
     expect(resolveTarget({ home, token: 'given' }).token).toBe('given');
+    // The environment's token may be another daemon's
+    expect(resolveTarget({ home, envToken: 'env' }).token).toBe('from-file');
     fs.rmSync(file);
     expect(() => resolveTarget({ home })).toThrow('missing or empty');
     expect(() =>
@@ -435,6 +439,13 @@ describe('which daemon the CLI talks to', () => {
       resolveTarget({ ...options, url: 'https://other.example' })
     ).toMatchObject({ host: 'other.example', token: undefined });
     expect(resolveTarget({ ...options, context: 'local' }).port).toBe(6000);
+    // The environment's token goes to this machine's daemon, not a context's
+    expect(resolveTarget({ ...options, envToken: 'env' }).token).toBe(
+      'aio_away'
+    );
+    expect(
+      resolveTarget({ ...options, envToken: 'env', context: 'local' }).token
+    ).toBe('env');
     store.use('local');
     expect(resolveTarget(options).port).toBe(6000);
   });

@@ -101,11 +101,16 @@ export class ContextStore {
 
   read(): Contexts {
     // Missing one would send commands to this machine's daemon instead
-    const text = readIfAny(this.file) ?? readIfAny(this.formerFile);
+    let file = this.file;
+    let text = readIfAny(file);
+    if (text === undefined) {
+      file = this.formerFile;
+      text = readIfAny(file);
+    }
     if (text === undefined) return { contexts: {} };
     const parsed = ContextsSchema.safeParse(YAML.parse(text) ?? {});
     if (!parsed.success) {
-      throw new ConfigurationError(`${this.file} is not valid`);
+      throw new ConfigurationError(`${file} is not valid`);
     }
     return parsed.data;
   }

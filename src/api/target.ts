@@ -14,8 +14,14 @@ export interface DaemonClientOptions {
   /** Or just its host and port, over plain HTTP. */
   host?: string | undefined;
   port?: number | undefined;
-  /** The access token to send. */
+  /** The access token to send, to whichever daemon is used. */
   token?: string | undefined;
+  /**
+   * The token the environment gives (`AI_OFFICE_TOKEN`): for an address the
+   * environment gives, or this machine's daemon. Never sent to a context,
+   * which names its own token: it may belong to another daemon.
+   */
+  envToken?: string | undefined;
   /** The TLS certificate to expect, instead of one a public CA signed. */
   fingerprint?: string | undefined;
   /** Talk to a local daemon over its Unix socket instead. */
@@ -66,6 +72,7 @@ function fromUrl(url: string): Pick<Target, 'secure' | 'host' | 'port'> {
 
 export function resolveTarget(options: DaemonClientOptions): Target {
   const port = options.port ?? 5300;
+  const givenToken = options.token ?? options.envToken;
   if (options.socketPath !== undefined) {
     return {
       secure: false,
@@ -100,14 +107,14 @@ export function resolveTarget(options: DaemonClientOptions): Target {
   };
 
   if (options.url !== undefined) {
-    return complete(fromUrl(options.url), options.fingerprint, options.token);
+    return complete(fromUrl(options.url), options.fingerprint, givenToken);
   }
   if (options.host !== undefined) {
     const host = options.host.replace(/^\[|\]$/g, '');
     return complete(
       { secure: false, host, port },
       options.fingerprint,
-      options.token
+      givenToken
     );
   }
   if (options.home !== undefined) {
@@ -134,7 +141,7 @@ export function resolveTarget(options: DaemonClientOptions): Target {
         return complete(
           { ...address, port: options.port ?? address.port },
           endpoint.fingerprint,
-          options.token,
+          givenToken,
           true
         );
       }
@@ -143,6 +150,6 @@ export function resolveTarget(options: DaemonClientOptions): Target {
   return complete(
     { secure: false, host: '127.0.0.1', port },
     options.fingerprint,
-    options.token
+    givenToken
   );
 }
