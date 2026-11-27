@@ -166,6 +166,7 @@ export class TaskBoardService implements TaskBoard {
       await this.tellManager(projectId, 'user', {
         subject: `Task ${task.id} cancelled: ${task.title}`,
         markdown: `The user cancelled task ${task.id}. Adjust the work that depends on it if needed.`,
+        metadata: { taskId: task.id },
       });
       return task;
     });
@@ -293,7 +294,7 @@ export class TaskBoardService implements TaskBoard {
                 `Task ${task.id} is ready for review.\n\n${note}`),
           metadata:
             submission === undefined
-              ? undefined
+              ? { taskId: task.id }
               : {
                   template: 'task_submission',
                   fields: submission.fields,
@@ -554,8 +555,22 @@ export class TaskBoardService implements TaskBoard {
 function find(tasks: readonly TaskRecord[], id: string): TaskRecord {
   const wanted = id.trim().toUpperCase();
   const task = tasks.find(t => t.id === wanted);
-  if (task === undefined) throw new NotFoundError('Task', id);
+  if (task === undefined) throw new TaskNotFound(id, tasks);
   return task;
+}
+
+/** Names the tasks there are, so a model that guessed can correct itself. */
+class TaskNotFound extends NotFoundError {
+  constructor(id: string, tasks: readonly TaskRecord[]) {
+    super('Task', id);
+    const known =
+      tasks.length === 0
+        ? 'The board has no tasks yet.'
+        : `Task IDs look like T1; this board has: ${tasks
+            .map(t => `${t.id} (${t.status})`)
+            .join(', ')}.`;
+    this.message = `${this.message}. ${known}`;
+  }
 }
 
 function required(field: string, value: string): string {

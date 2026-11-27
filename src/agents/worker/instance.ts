@@ -608,7 +608,17 @@ CRITICAL COMMUNICATION GUIDELINES:
     // history: name it, don't repeat it
     const resumed =
       task !== undefined &&
-      (await this.context!.inWindow(this.config.id, thread, taskMarker(task)));
+      ((await this.context!.inWindow(
+        this.config.id,
+        thread,
+        taskMarker(task)
+      )) ||
+        // As histories from before 0.2.0 name it
+        (await this.context!.inWindow(
+          this.config.id,
+          thread,
+          `- ID: ${task.id}`
+        )));
     const prompt = [
       task === undefined
         ? undefined
@@ -1582,9 +1592,13 @@ function isContextTooLong(error: unknown): boolean {
   );
 }
 
-/** The line that names a task in its prompt. */
+/** The line that names a task message in its prompt, and the board's task. */
 function taskMarker(task: StoredMessage): string {
-  return `- ID: ${task.id}`;
+  const boardTask = task.metadata?.['taskId'];
+  return [
+    `- Message ID: ${task.id}`,
+    ...(typeof boardTask === 'string' ? [`- Task: ${boardTask}`] : []),
+  ].join('\n');
 }
 
 /** Where a worker's notes live: one file per worker, by its unique id. */

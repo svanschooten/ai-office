@@ -603,10 +603,23 @@ describe('selectTurnInput', () => {
       msg('m2', { intent: 'response', replyTo: 'q1' }),
     ]);
     expect(digest).toContain('## Inbox: 2 new messages');
-    expect(digest).toContain('- ID: m1');
+    expect(digest).toContain('- Message ID: m1');
     expect(digest).toContain('- From: worker:w2');
     expect(digest).toContain('(reply to q1)');
     expect(digest).toContain('mark_handled');
+  });
+
+  it("names a message's task apart from the message", () => {
+    const digest = mailDigest([
+      msg('8e7d7754', {
+        subject: 'Task T1 submitted: Draft',
+        metadata: { taskId: 'T1' },
+      }),
+      msg('m2'),
+    ]);
+    expect(digest).toContain('- Message ID: 8e7d7754\n- Task: T1\n');
+    expect(digest.match(/- Task:/g)).toHaveLength(1);
+    expect(digest).toContain('never a message ID');
   });
 
   it('tells the model when a message is tried again', () => {
