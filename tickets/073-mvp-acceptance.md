@@ -18,7 +18,8 @@ Confirm that the MVP definition in `tickets/README.md` is met, then release it.
 - [x] **Worker communication:** async ask/notify/respond, a PM in every team, task board, escalations to the inbox ([034](034-async-worker-communication.md), [040](040-project-manager-role.md), [041](041-task-board-and-completion.md)).
 - [x] e2e and security suites pass ([070](070-e2e-tests-with-fake-backend.md), [071](071-security-test-suite.md)). `npm audit` is clean at high severity.
 - [ ] A manual smoke test with a real local model (Ollama) and one API backend: a small project runs to completion within budget.
-- [ ] Docs updated ([072](072-documentation-refresh.md)). Version `0.2.0`, changelog, npm publish via the release workflow. Version, changelog and docs are done; see Still to do.
+- [x] Docs updated ([072](072-documentation-refresh.md)). Version `0.2.0` and a changelog.
+- [ ] npm publish via the release workflow; see Still to do.
 
 ## Verification
 
@@ -38,7 +39,6 @@ Checked on 2026-11-27, on Linux with Docker.
 ## Still to do
 
 - [ ] Smoke test with Ollama and with one API backend (see [testing](../docs/testing.md#smoke-test)).
-- [ ] Add a `LICENSE` file: `package.json` says MIT and lists the file, which doesn't exist.
 - [ ] Date the 0.2.0 entry of `CHANGELOG.md`, make sure the repository has the `NPM_TOKEN` secret, and create the GitHub release `v0.2.0`, which publishes to npm.
 
 ## Related
