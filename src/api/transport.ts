@@ -9,7 +9,7 @@ import { DaemonClientOptions, resolveTarget, Target } from './target';
 const API = '/api/v1';
 
 /** How long a request may take unless it says otherwise. */
-export const DEFAULT_TIMEOUT_MS = 60_000;
+const DEFAULT_TIMEOUT_MS = 60_000;
 
 /** The most items one page may hold. */
 const PAGE_SIZE = 200;

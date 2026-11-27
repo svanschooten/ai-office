@@ -55,7 +55,7 @@ export function proposalLines(proposal: TeamProposal): string[] {
 }
 
 /** What differs between two versions of a proposal. */
-export function changeLines(
+function changeLines(
   before: TeamProposal,
   after: TeamProposal
 ): string[] {

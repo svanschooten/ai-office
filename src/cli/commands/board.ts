@@ -6,7 +6,7 @@ import { CommandContext } from '../context';
 import { listWorkers } from './worker';
 
 /** The board for the terminal: the table, then what needs attention. */
-export function boardReport(
+function boardReport(
   tasks: readonly Task[],
   names: ReadonlyMap<string, string>
 ): string {
