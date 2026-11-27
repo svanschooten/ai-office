@@ -14,4 +14,12 @@ describe('HashEmbedder', () => {
     expect(await similarity('deploy blog', 'paint fence')).toBeLessThan(0.5);
     expect(await similarity('', 'anything')).toBe(0);
   });
+
+  it('refuses to stand in for another model', async () => {
+    const embedder = new HashEmbedder();
+    await expect(embedder.embed('x', 'hash')).resolves.toHaveLength(384);
+    await expect(
+      embedder.embed('x', 'Xenova/all-MiniLM-L6-v2')
+    ).rejects.toThrow("can't embed with Xenova/all-MiniLM-L6-v2");
+  });
 });

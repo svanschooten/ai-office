@@ -13,7 +13,19 @@ const DIMENSIONS = 384;
 export class HashEmbedder implements Embedder {
   readonly model = HASH_EMBEDDING_MODEL;
 
-  embed(text: string): Promise<number[]> {
+  embed(text: string, modelName?: string): Promise<number[]> {
+    // Hashed words are no stand-in for another model's vectors
+    if (
+      modelName !== undefined &&
+      modelName !== '' &&
+      modelName !== HASH_EMBEDDING_MODEL
+    ) {
+      return Promise.reject(
+        new Error(
+          `The hash embedder can't embed with ${modelName}: set embedding_model to that model`
+        )
+      );
+    }
     const vector = new Array<number>(DIMENSIONS).fill(0);
     for (const word of text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []) {
       const index = createHash('sha256').update(word).digest().readUInt16BE(0);

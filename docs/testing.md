@@ -31,7 +31,7 @@ rules:
     agent: lead Project Manager       # regex on the system prompt
     match: now in the EXECUTION phase # regex on the message to answer
     after_tool: task_create           # instead: the step after this tool's result
-    turn: 2                           # only that agent's second call
+    turn: 2                           # only the second call `agent` matches
     times: 1                          # answers at most once
     capture:                          # ${writer} in the reply; all must be found
       writer: "use '(worker-[a-z0-9-]+)'"
