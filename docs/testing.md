@@ -93,4 +93,4 @@ AI_OFFICE_SMOKE_TYPE=anthropic AI_OFFICE_SMOKE_API_KEY_ENV=ANTHROPIC_API_KEY AI_
 | `AI_OFFICE_SMOKE_TOKENS` | The project's token budget | 1000000 |
 | `AI_OFFICE_SMOKE_MINUTES` | How long each step may take | 30 |
 
-It uses a temporary home, so your own office is not touched.
+It uses a temporary home, so your own office is not touched. Its context is kept short (3 mail messages and 1500 tokens of mail a turn, history entries cut at 2000 characters) and a turn stops after 8 steps, so that a small local model answers quickly and a confused one doesn't loop. Ollama's own context window is set on the Ollama server (`OLLAMA_CONTEXT_LENGTH`, or the app's settings), not by the office; about 8k tokens is enough for this project, and a much larger one makes a model on a CPU slow.
