@@ -74,6 +74,9 @@ function terminalLines(): LineSource {
     terminal,
     prompt: '> ',
   });
+  // Collects from now on: what is piped in arrives while the command still
+  // connects, and would be lost to an iterator made later
+  const lines = input[Symbol.asyncIterator]();
   // On a terminal readline takes Ctrl+C itself: it leaves, as `/quit` does
   let interrupted = false;
   input.on('SIGINT', () => {
@@ -81,7 +84,7 @@ function terminalLines(): LineSource {
     input.close();
   });
   return {
-    [Symbol.asyncIterator]: () => input[Symbol.asyncIterator](),
+    [Symbol.asyncIterator]: () => lines,
     prompt: () => {
       if (terminal) input.prompt(true);
     },
