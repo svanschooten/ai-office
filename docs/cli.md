@@ -2,7 +2,7 @@
 
 # CLI reference
 
-Every command, as `--help` describes it. See the [README](../README.md#cli) for the global flags and exit codes.
+Every command, as `--help` describes it. See the [README](../README.md#cli-reference) for the global flags and exit codes.
 
 ## ai-office
 

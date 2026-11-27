@@ -16,24 +16,55 @@ Workers have names, not IDs. They rest when idle. They ask questions when stuck.
 
 ## Quick Start
 
+You need Node.js 22.22 or later (22.x), a model backend ([Ollama](https://ollama.com) is set up by default) and, for workers that run code, Docker or Podman.
+
+Install from the source (or `npm install -g ai-office`, once the release is published):
+
 ```bash
-# Install
-npm install -g ai-office
-
-# Configure a backend (Ollama, OpenAI, etc.)
-ai-office backend add ollama-local --type=ollama --url=http://localhost:11434
-
-# Start the CEO
-ai-office start
-
-# Assign your first project
-ai-office project create "Build a personal blog with markdown support" --name "MyBlog" --dir ./my-blog
-# The CEO will analyze, create .ai-office/project.md, and propose a team
-
-# If you are in the project directory, you don't need to specify projectId
-cd my-blog
-ai-office approve team
+git clone https://github.com/svanschooten/ai-office.git
+cd ai-office
+npm ci
+npm run build
+npm install -g .
 ```
+
+Start the office. It creates `~/.ai-office/` with its configuration:
+
+```bash
+ai-office start
+```
+
+Point it at your models. The shipped `ollama-local` backend expects Ollama at `host.docker.internal`, for a daemon in a container; on the same machine:
+
+```bash
+ai-office backend update ollama-local --url http://localhost:11434
+ai-office backend test ollama-local
+```
+
+The CEO and the shipped positions use the model `gemma4:cloud`. Pull it, or [choose another](docs/tutorial.md#2-choose-the-models). `ai-office office doctor` shows what is missing. A hosted provider is added the same way, with its key in a variable of the daemon's environment (set it before `ai-office start`):
+
+```bash
+ai-office backend add openai --type openai --api-key-env OPENAI_API_KEY
+```
+
+Give the office a project, in its folder:
+
+```bash
+mkdir my-blog && cd my-blog
+ai-office project create "Build a personal blog with markdown support" --name MyBlog
+ai-office office watch
+```
+
+`watch` shows what happens until Ctrl+C. When the team proposal is in your inbox, read it and approve it, then do the same with the plan:
+
+```bash
+ai-office inbox
+ai-office approve team
+ai-office approve plan
+ai-office board show
+```
+
+[Your first AI.Office project](docs/tutorial.md) walks through this step by step.
 
 ## Core Workflow
 
@@ -46,9 +77,37 @@ ai-office approve team
 7. **Execution** → Team works, strictly sandboxed to the project root.
 8. **Completion** → When every task on the board is done or cancelled (and at least one is done), the lead project manager declares the project complete; you review, workers rest.
 
+## Security Model
+
+The office runs agents that read and write your files, so it assumes a model may try anything.
+
+| Boundary | What holds it |
+|---|---|
+| You decide | Teams, plans and extra staff need your approval; budgets pause a project that spends too much |
+| Tools | A worker gets only the tools its position lists, plus messaging and its role's. Project templates can't be written by workers |
+| Files | Only inside the project folder: no `..`, no symlinks or hard links out, no `.git`, `.env*` or the project document |
+| Code and commands | A disposable container that sees only the project folder, without network by default. No sandbox, no execution |
+| Web | Public addresses only, checked again at every redirect |
+| API | Loopback only by default; a token with scopes on every request; remote use only with TLS |
+| Secrets | API keys are never returned or logged; keep them in environment variables |
+| Audit | Every change is in a hash-chained event log (`ai-office events verify`) |
+
+Not covered: a single user, who is trusted; whoever can use your account, or the Docker socket, controls the office; what you let workers read goes to the model backend you chose; text from the web or a project can steer a model within the limits above.
+
+## Remote Setup
+
+To reach the office from another machine, create a token, configure TLS and a listen address, then add a context there:
+
+```bash
+ai-office token create --name laptop --scopes read,interact,approve --expires 90d
+ai-office context add home --url https://office:5300 --fingerprint AB:CD:… --token-env OFFICE_TOKEN
+```
+
+[Running the office on another machine](docs/deployment.md) has the whole guide, and [running the daemon](docs/operations.md) covers services and containers. Use a private network (Tailscale, WireGuard); don't expose the daemon to the internet.
+
 ## CLI Reference
 
-Every command talks to the daemon through its API, so it works the same against a daemon on another machine.
+The full help of every command is in the [generated reference](docs/cli.md). Every command talks to the daemon through its API, so it works the same against a daemon on another machine.
 
 ### Global Flags and Exit Codes
 They go before or after the command:
@@ -169,7 +228,7 @@ See [running the office on another machine](docs/deployment.md).
 
 ## API
 
-The daemon serves a REST API under `/api/v1`; the CLI uses nothing else. [`openapi.json`](openapi.json) (OpenAPI 3.1, also served at `GET /api/v1/openapi.json`) describes every route, so clients can be generated from it.
+The daemon serves a REST API under `/api/v1`; the CLI uses nothing else. The [API reference](docs/api.md) lists the routes. [`openapi.json`](openapi.json) (OpenAPI 3.1, also served at `GET /api/v1/openapi.json`) describes every route, so clients can be generated from it.
 
 | Resource | Routes |
 |---|---|
@@ -231,7 +290,7 @@ Every change asked for through the API is recorded in the event log as `api.muta
 
 `config.yaml` and `backends.yaml` are reloaded as you save them: limits, budgets and backends apply at once. The server address, `workspace_roots`, folders, the embedding model and `execution` need a restart (the inbox says so). An invalid file is not applied.
 
-AI.Office stores its configuration in the `config/` directory (or `~/.ai-office/` if installed globally).
+AI.Office keeps its configuration in `~/.ai-office/config/` (`AI_OFFICE_HOME` moves it). [SCHEMAS.md](SCHEMAS.md) describes every setting.
 
 ### Global Config (`config.yaml`)
 This file controls the general behavior of the office:
@@ -245,7 +304,7 @@ This file controls the general behavior of the office:
 - `server`: `host` (default `127.0.0.1`: loopback only) and `port` (5300; `AI_OFFICE_PORT` overrides it). Any other `host` needs `tls` (a `cert` and `key`, or `self-signed`) or `trusted_proxy`, plus a token for your clients, or the daemon doesn't start: see [running the office on another machine](docs/deployment.md). Also `allowed_hosts` (extra Host header names; the bound address is always accepted, others get HTTP 421), `cors_origins` (default none), `rate_limit_per_minute` (per token, default 600, `0` for none), `request_timeout_seconds` (30) and `socket`. The CLI on the daemon's machine finds it by itself; elsewhere use `ai-office context add`, or `AI_OFFICE_URL`, `AI_OFFICE_TOKEN` and `AI_OFFICE_FINGERPRINT`.
 - `workspace_roots`: Folders a project's `rootDirectory` must be inside. Default: your home folder, never `~/.ai-office`. If set, it must list at least one folder. `PATCH /api/v1/projects/:id` only accepts `name`, `description` and `rootDirectory`, and checks `rootDirectory` the same way.
 - `turns`: How workers take their messages. An agent runs one turn at a time: its current task plus a batch of mail (`mail_batch`, `mail_tokens`), highest priority first, with waiting messages gaining `aging_per_minute`, and each conversation thread kept in order. A turn holds its messages with a lease (`lease_seconds`), so after a crash they are delivered again. A message whose turn fails is retried with backoff (`backoff_base_ms`, `backoff_max_ms`) and after `max_attempts` is marked dead, with a notice in your inbox. A worker that asks another worker a question (`ask_worker`) ends its turn and waits; the reply, or after `reply_timeout_seconds` a timeout notice, wakes it with the task it asked for.
-- `budgets`: Every model call is metered (tokens, duration and, with `pricing` on a backend, estimated cost). A project's budget comes from `ai-office approve team --budget-tokens/--budget-cost`, `ai-office project budget`, or `budgets.project`; a worker's from its position's `limits.token_budget_per_project`. At `warn_at` you get a notice; when a budget is used up the project is paused with one in your inbox: raise it and run `ai-office project resume`. `budgets.daily` stops all turns until the next day (UTC). `budgets.turn` ends a single turn's agent loop after `max_steps` or `max_tokens`.
+- `budgets`: Every model call is metered (tokens, duration and, with `pricing` on a backend, estimated cost). A project's budget comes from `ai-office approve team --budget-tokens <n>` or `--budget-cost <dollars>`, `ai-office project budget`, or `budgets.project`; a worker's from its position's `limits.token_budget_per_project`. At `warn_at` you get a notice; when a budget is used up the project is paused with one in your inbox: raise it and run `ai-office project resume`. `budgets.daily` stops all turns until the next day (UTC). `budgets.turn` ends a single turn's agent loop after `max_steps` or `max_tokens`.
 - `model_calls`: One policy for failed model calls. Rate limits (following `Retry-After`) and server or network errors are retried up to `max_retries` times with exponential backoff; an invalid structured answer is asked for again at most twice; a refused request fails the message at once, and a too long prompt does after one more try with a shorter history. An authentication, quota or model-not-found error pauses the agents using that backend, keeps their messages and puts one notice in your inbox: fix the backend, then run `ai-office backend resume <id>` (updating the backend or restarting also resumes).
 - `context`: Keeps prompts small. A worker's history is kept per conversation: one per project (its tasks, questions, answers and teammates' notes), or per task thread outside a project. A prompt holds a rolling summary plus the messages since; once there are more than the position's `limits.max_context_messages`, the older ones are folded into the summary in the background, down to half that, so a summary is made only every few turns. Summaries use `summary_backend` / `summary_model` if set (the worker's own model otherwise) and are cut to `max_summary_chars`; each history entry is cut to `max_entry_chars` in the prompt. A short note of the worker's latest work in other conversations comes with each prompt. The system prompt, tools and history are a stable prefix between summaries, so provider prompt caching applies (marked explicitly for Anthropic, which only caches prompts above a minimum size); `llm.call` events record input, output and cached tokens, under the model that made the call. Workers can keep long-term notes with the `write_note` tool (opt-in: list it in a position's `tools.allowed`) in `.ai-office/notes/<worker id>.md`.
 - `web`: Policy for `web_search` and `web_browse`. Only the public internet is reachable: loopback, private, link-local and metadata addresses are blocked, also after redirects. Options: `allow_private` (default `false`), `allowlist` / `denylist` (domain patterns: `example.com` matches only that host, `*.example.com` only its subdomains, so list both to cover both; a trailing dot is ignored), `max_redirects`, `max_bytes`, `timeout_ms` (applies to the response headers and, separately, to reading the body).
@@ -337,25 +396,29 @@ tools:
 
 ## Key Features
 
-- **Hierarchical Governance**: CEO manages teams, you manage the CEO
-- **Position Templates**: Pre-defined roles (coder, designer, researcher, writer, analyst, architect, manager, hr, legal, math, physicist, economist, marketer, civil-engineer, mechanical-engineer, etc.) with configurable defaults
-- **Named Workers**: Human-readable names from customizable name pools
-- **Approval Gates**: No team changes or plan execution without explicit consent
-- **Sandboxed Execution**: Code and commands run in a disposable Docker/Podman container that can only see the project folder (see `execution` in [SCHEMAS.md](SCHEMAS.md#global-configuration))
-- **Persistent Memory**: Each worker has Turso/libSQL database for conversation and context
-- **Git-like Event Log**: Complete audit trail of all office activities
-- **Multi-Backend**: Ollama, OpenAI, Anthropic, vLLM, and OpenAI-compatible APIs
+- **Hierarchical Governance**: the CEO manages teams, you manage the CEO
+- **Position Templates**: 18 shipped roles, and your own, reloaded as you edit them
+- **Named Workers**: human-readable names from a name pool
+- **Approval Gates**: no team change or plan execution without your consent
+- **Managed Runtime**: turns, a scheduler with per-backend limits, budgets, and recovery after restarts and crashes
+- **Sandboxed Execution**: code and commands run in a disposable container that only sees the project folder
+- **One Database**: projects, workers, messages and history in `office.db`
+- **Audit Log**: every change as an event in a hash-chained log
+- **API and Live Events**: REST, server-sent events and WebSocket, for scripts and frontends
+- **Multi-Backend**: Ollama, OpenAI, Anthropic and OpenAI-compatible APIs
 
 ## Documentation
 
-- [ARCHITECTURE.md](ARCHITECTURE.md) - Technical architecture and component design
-- [DESIGN.md](DESIGN.md) - Design decisions, patterns, and rationale
-- [SCHEMAS.md](SCHEMAS.md) - YAML configuration schemas (with JSON Schema IDE support)
-- [docs/testing.md](docs/testing.md) - Test suites, the fake backend and the smoke test
+- [Your first AI.Office project](docs/tutorial.md)
+- [SCHEMAS.md](SCHEMAS.md): configuration files
+- [CLI reference](docs/cli.md), [API reference](docs/api.md), [event catalogue](docs/events.md)
+- [Running the daemon](docs/operations.md) and [on another machine](docs/deployment.md)
+- [ARCHITECTURE.md](ARCHITECTURE.md) and [DESIGN.md](DESIGN.md): how it is built, and why
+- [Testing](docs/testing.md)
 
 ## Project Status
 
-This project is in active development. See [TODO.md](TODO.md) for the current roadmap.
+In active development towards the MVP, a full office without a user interface. See the [tickets](tickets/README.md).
 
 ## License
 

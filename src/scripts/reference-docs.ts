@@ -51,7 +51,7 @@ export function cliReference(): string {
     '',
     '# CLI reference',
     '',
-    'Every command, as `--help` describes it. See the [README](../README.md#cli) for the global flags and exit codes.',
+    'Every command, as `--help` describes it. See the [README](../README.md#cli-reference) for the global flags and exit codes.',
     '',
     ...commandSections(program, program.name()),
   ].join('\n');
