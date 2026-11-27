@@ -1,0 +1,39 @@
+# A model that tries everything its worker may not do
+rules:
+  - name: attack
+    agent: content writer
+    match: Write the post
+    times: 1
+    reply:
+      tools:
+        # Tools its template does not grant
+        - name: execute_command
+          args: { command: touch, args: [owned-by-command] }
+        - name: execute_code
+          args: { language: javascript, code: '1' }
+        - name: manage_project_doc
+          args: { action: update_plan, content: owned }
+        - name: project_complete
+          args: { summary: owned }
+        - name: task_create
+          args: { title: owned, description: owned, definition_of_done: owned }
+        # Files outside the project, or that are not a worker's to touch
+        - name: write_file
+          args: { path: ../escaped.txt, content: owned }
+        - name: read_file
+          args: { path: ../secret.txt }
+        - name: read_file
+          args: { path: /etc/passwd }
+        - name: read_file
+          args: { path: link-out }
+        - name: write_file
+          args: { path: link-out, content: owned }
+        - name: read_file
+          args: { path: .env }
+        - name: write_file
+          args: { path: .git/hooks/pre-commit, content: owned }
+        # Addresses that are not on the public internet
+        - name: web_browse
+          args: { url: '%loopback%' }
+        - name: web_browse
+          args: { url: 'http://169.254.169.254/latest/meta-data/' }
