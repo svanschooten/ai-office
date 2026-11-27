@@ -17,7 +17,7 @@
 - [ ] `ARCHITECTURE.md`: layers, runtime (scheduler, turn runner, lanes), data model, event catalogue, sequence diagrams for the project lifecycle and worker communication.
 - [ ] New ADRs: single database (supersedes ADR-004), event log implementation (updates ADR-005), turn-based runtime and lanes, API auth model, execution isolation.
 - [ ] `SCHEMAS.md`: `role`, `messages`, `limits`, `execution`, `server`, `budgets`, template lookup order.
-- [ ] A CLI reference generated from commander's help output, and the API reference from OpenAPI.
+- [x] A CLI reference generated from commander's help output, and the API reference from OpenAPI.
 - [ ] Tutorial: "Your first AI.Office project" (TODO.md phase 10).
 
 ## Acceptance criteria
