@@ -71,7 +71,7 @@ jobs:
       - name: Comment on PR
         continue-on-error: true
         if: github.event_name == 'pull_request'
-        uses: thollander/actions-comment-pull-request@65f9e5c9a1f2cd378bd74b2e057c9736982a8e74 # v3
+        uses: thollander/actions-comment-pull-request@24bffb9b452ba05a4f3f77933840a6a841d1b32b # v3.0.1
         with:
           file-path: fallow-report.md
           github-token: ${{ secrets.GITHUB_TOKEN }}
@@ -82,11 +82,11 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    container:
+      # Pinned by digest, like the actions
+      image: semgrep/semgrep:1.187.0@sha256:0c8dfa7aa1ca8c50233ec9110e8cd88d139dedd603d56507493f74c6f4b3e062
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Install Semgrep
-        run: pipx install semgrep==1.187.0
 
       - name: Semgrep
         run: >

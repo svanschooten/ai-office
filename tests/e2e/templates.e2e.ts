@@ -14,6 +14,17 @@ describe('a hot-reloaded template', () => {
     await office.cli('approve', 'team', id);
     await office.status(id, 'awaiting_plan_approval');
     const writer = await office.worker('writer');
+    const asWriter = () =>
+      office.calls().filter(c => c.system.includes('content writer'));
+
+    // A turn on the template it was hired with, so the reload has to change it
+    await office.cli('message', 'send', `worker:${writer.name}`, 'Hello');
+    await office.event('turn.finished', { workerId: writer.id });
+    const before = asWriter();
+    expect(before).not.toHaveLength(0);
+    for (const call of before) {
+      expect(call.system).not.toContain('You love semicolons.');
+    }
 
     const shipped = fs.readFileSync(
       path.resolve(__dirname, '../../positions/writer.yaml'),
@@ -35,11 +46,9 @@ describe('a hot-reloaded template', () => {
     await office.cli('approve', 'plan', id);
     await office.status(id, 'completed');
 
-    const asWriter = office
-      .calls()
-      .filter(c => c.system.includes('content writer'));
-    expect(asWriter).not.toHaveLength(0);
-    for (const call of asWriter) {
+    const after = asWriter().slice(before.length);
+    expect(after).not.toHaveLength(0);
+    for (const call of after) {
       expect(call.system).toContain('You love semicolons.');
     }
   });
