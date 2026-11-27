@@ -9,6 +9,7 @@ import { OfficeDatabase } from './store/office-database';
 import type { MessageBus } from './core/message-bus';
 import { MessageService } from './runtime/message-service';
 import { EmbeddingService, Embedder } from './runtime/embedding-service';
+import { HashEmbedder, HASH_EMBEDDING_MODEL } from './runtime/hash-embedder';
 import {
   BackendService,
   ModelResolver,
@@ -114,8 +115,11 @@ export function createOffice(
       workers: database.workers,
       events,
     });
-  const embeddings =
-    options.embeddings ?? new EmbeddingService(global.embedding_model);
+  const embeddings: Embedder =
+    options.embeddings ??
+    (global.embedding_model === HASH_EMBEDDING_MODEL
+      ? new HashEmbedder()
+      : new EmbeddingService(global.embedding_model));
   const backends = new BackendService(config.backends);
   const models = options.models ?? backends.resolver();
 
