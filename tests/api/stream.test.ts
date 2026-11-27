@@ -77,6 +77,7 @@ afterEach(async () => {
   vi.restoreAllMocks();
   for (const controller of open.splice(0)) controller.abort();
   await server?.close(0);
+  vi.useRealTimers();
   await access.database.close();
 });
 
@@ -514,12 +515,22 @@ describe('WebSocket', () => {
   });
 
   it('closes when access or the office ends', async () => {
-    await serve({ heartbeatMs: 20 });
+    // Beats only when told: a short heartbeat would also cut off a client
+    // whose pong a busy machine delays past the next one
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    await serve({ heartbeatMs: 60_000 });
     const gone = await token();
     const revoked = connect('', bearer(gone.secret));
     const kept = connect('', bearer((await token()).secret));
     await Promise.all([revoked.outcome, kept.outcome]);
+    // A client is open before its stream is: an event shows both are
+    await bus.emit(paused('p1'));
+    await soon(() => {
+      expect(revoked.events).toHaveLength(1);
+      expect(kept.events).toHaveLength(1);
+    });
     await access.auth.tokens.revoke(gone.id);
+    await vi.advanceTimersByTimeAsync(60_000);
     expect(await revoked.closed).toBe(1008);
     await server.close(0);
     expect(await kept.closed).toBe(1001);
