@@ -21,8 +21,22 @@ export function tempDir(prefix: string): string {
   );
 }
 
-/** True when docker works and the test image is present (pulled if needed). */
+/**
+ * True when docker works and the test image is present (pulled if needed).
+ * With `AI_OFFICE_REQUIRE_DOCKER` set, as in CI, it must be: the isolation
+ * tests are then never skipped without anyone noticing.
+ */
 export function dockerWithImage(): boolean {
+  const available = findDocker();
+  if (!available && process.env.AI_OFFICE_REQUIRE_DOCKER === 'true') {
+    throw new Error(
+      'AI_OFFICE_REQUIRE_DOCKER is set, but docker is not usable'
+    );
+  }
+  return available;
+}
+
+function findDocker(): boolean {
   const info = spawnSync('docker', ['info'], { timeout: 15_000 });
   if (info.status !== 0) {
     return false;

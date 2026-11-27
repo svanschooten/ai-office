@@ -40,6 +40,9 @@ jobs:
         run: npm run check:openapi
 
       - name: Test
+        env:
+          # The isolation tests must not be skipped here
+          AI_OFFICE_REQUIRE_DOCKER: 'true'
         run: npm run test:coverage
 
       - name: End-to-end tests
