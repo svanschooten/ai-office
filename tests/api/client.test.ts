@@ -1,16 +1,123 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { DaemonClient, clientOptionsFromEnv } from '../../src/api/client';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import * as fs from 'fs';
 import * as http from 'http';
-import { EventEmitter } from 'events';
+import {
+  allPages,
+  ApiClient,
+  ApiRequestError,
+  clientOptionsFromEnv,
+  UnreachableError,
+} from '../../src/api/client';
+import { generateClient, typeOf } from '../../src/scripts/client-generator';
 
-vi.mock('http');
+interface Seen {
+  method: string;
+  url: string;
+  headers: http.IncomingHttpHeaders;
+  body: string;
+}
 
-describe('DaemonClient', () => {
-  let client: DaemonClient;
+describe('the generated client', () => {
+  let server: http.Server;
+  let client: ApiClient;
+  let seen: Seen[];
+  let answers: { status: number; body: unknown }[];
 
-  beforeEach(() => {
-    client = new DaemonClient();
-    vi.clearAllMocks();
+  beforeEach(async () => {
+    seen = [];
+    answers = [];
+    server = http.createServer((req, res) => {
+      let body = '';
+      req.on('data', chunk => (body += String(chunk)));
+      req.on('end', () => {
+        seen.push({
+          method: req.method!,
+          url: req.url!,
+          headers: req.headers,
+          body,
+        });
+        const answer = answers.shift();
+        if (answer === undefined) return; // Never answers
+        res.writeHead(answer.status, { location: '/elsewhere' });
+        res.end(
+          typeof answer.body === 'string'
+            ? answer.body
+            : JSON.stringify(answer.body)
+        );
+      });
+    });
+    await new Promise<void>(done => server.listen(0, '127.0.0.1', done));
+    const { port } = server.address() as { port: number };
+    client = new ApiClient({ port, token: 'secret' });
+  });
+
+  afterEach(async () => {
+    server.closeAllConnections();
+    await new Promise(done => server.close(done));
+  });
+
+  it('sends path, query, body and token', async () => {
+    answers.push({ status: 200, body: { success: true } });
+    await client.postInboxByIdRespond('a/b', { response: 'Yes' });
+    answers.push({ status: 200, body: { totals: {}, groups: [] } });
+    await client.getUsage({ project: 'p 1', since: undefined });
+
+    expect(seen[0]).toMatchObject({
+      method: 'POST',
+      url: '/api/v1/inbox/a%2Fb/respond',
+      body: '{"response":"Yes"}',
+      headers: { authorization: 'Bearer secret' },
+    });
+    expect(seen[1]!.url).toBe('/api/v1/usage?project=p+1');
+    expect(seen[1]!.headers['content-type']).toBeUndefined();
+  });
+
+  it('follows a list to its last page', async () => {
+    answers.push(
+      { status: 200, body: { items: [{ id: 'a' }], nextCursor: 'next' } },
+      { status: 200, body: { items: [{ id: 'b' }] } }
+    );
+    const found = await allPages(query => client.getProjects(query));
+    expect(found).toEqual([{ id: 'a' }, { id: 'b' }]);
+    expect(seen.map(s => s.url)).toEqual([
+      '/api/v1/projects?limit=200',
+      '/api/v1/projects?limit=200&cursor=next',
+    ]);
+  });
+
+  it('reports the message and code of an error', async () => {
+    answers.push({
+      status: 409,
+      body: { error: { code: 'invalid_transition', message: 'Not now' } },
+    });
+    await expect(client.postProjectsByIdPause('p1')).rejects.toMatchObject({
+      message: 'Not now',
+      status: 409,
+      code: 'invalid_transition',
+    });
+  });
+
+  it('reports an answer that is not the API’s', async () => {
+    answers.push({ status: 502, body: '<html>Bad gateway</html>' });
+    await expect(client.getProjects()).rejects.toBeInstanceOf(ApiRequestError);
+  });
+
+  it('does not follow a redirect with the token', async () => {
+    answers.push({ status: 307, body: {} });
+    await expect(client.getProjects()).rejects.toBeInstanceOf(UnreachableError);
+    expect(seen).toHaveLength(1);
+  });
+
+  it('gives up after its deadline', async () => {
+    await expect(client.getHealth({ timeoutMs: 100 })).rejects.toThrow(
+      /Can't reach the daemon at 127\.0\.0\.1:\d+: no answer within 0\.1s/
+    );
+  });
+
+  it('says why nobody answers', async () => {
+    await expect(new ApiClient({ port: 1 }).getHealth()).rejects.toThrow(
+      UnreachableError
+    );
   });
 
   it('reads the daemon address from the environment', () => {
@@ -21,178 +128,42 @@ describe('DaemonClient', () => {
       host: undefined,
       port: undefined,
     });
+    // A named context is not overridden by an address in the environment
+    const named = clientOptionsFromEnv(
+      { AI_OFFICE_URL: 'http://other:1', AI_OFFICE_TOKEN: 't' },
+      'work'
+    );
+    expect(named).toMatchObject({ context: 'work', envToken: 't' });
+    expect(named.url).toBeUndefined();
+    expect(named.token).toBeUndefined();
+  });
+});
+
+describe('the client generator', () => {
+  it('types the schemas the description uses', () => {
+    expect(typeOf({ $ref: '#/components/schemas/Event' })).toBe('ApiEvent');
+    expect(typeOf({ type: 'array', items: { enum: ['a', 'b'] } })).toBe(
+      'Array<"a" | "b">'
+    );
+    expect(typeOf({ anyOf: [{ type: 'string' }, { type: 'null' }] })).toBe(
+      'string | null'
+    );
+    expect(
+      typeOf({ type: 'object', additionalProperties: { type: 'integer' } })
+    ).toBe('Record<string, number>');
   });
 
-  it('should check if daemon is running', async () => {
-    const mockReq = new EventEmitter() as any;
-    mockReq.end = vi.fn();
-
-    vi.mocked(http.request).mockImplementation((options, callback) => {
-      const mockRes = new EventEmitter() as any;
-      mockRes.statusCode = 200;
-      setTimeout(() => {
-        callback!(mockRes);
-        mockRes.emit('data', JSON.stringify({ isActive: true }));
-        mockRes.emit('end');
-      }, 0);
-      return mockReq;
-    });
-
-    const isRunning = await client.isRunning();
-    expect(isRunning).toBe(true);
-    expect(http.request).toHaveBeenCalledWith(
-      expect.objectContaining({ path: '/api/v1/health', method: 'GET' }),
-      expect.any(Function)
-    );
-  });
-
-  it('should return false if daemon is not running', async () => {
-    const mockReq = new EventEmitter() as any;
-    mockReq.end = vi.fn();
-
-    vi.mocked(http.request).mockImplementation(() => {
-      setTimeout(() => {
-        mockReq.emit('error', new Error('Connection refused'));
-      }, 0);
-      return mockReq;
-    });
-
-    const isRunning = await client.isRunning();
-    expect(isRunning).toBe(false);
-  });
-
-  it('should submit a project', async () => {
-    const mockReq = new EventEmitter() as any;
-    mockReq.end = vi.fn();
-    mockReq.write = vi.fn();
-
-    vi.mocked(http.request).mockImplementation((options, callback) => {
-      const mockRes = new EventEmitter() as any;
-      mockRes.statusCode = 200;
-      setTimeout(() => {
-        callback!(mockRes);
-        mockRes.emit('data', JSON.stringify({ projectId: 'project-123' }));
-        mockRes.emit('end');
-      }, 0);
-      return mockReq;
-    });
-
-    const result = await client.submitProject({
-      description: 'test project',
-      rootDirectory: process.cwd(),
-    });
-    expect(result.projectId).toBe('project-123');
-    expect(http.request).toHaveBeenCalledWith(
-      expect.objectContaining({ path: '/api/v1/projects', method: 'POST' }),
-      expect.any(Function)
-    );
-    expect(mockReq.write).toHaveBeenCalledWith(
-      JSON.stringify({
-        description: 'test project',
-        rootDirectory: process.cwd(),
-      })
-    );
-  });
-
-  it('should approve a team proposal', async () => {
-    const mockReq = new EventEmitter() as any;
-    mockReq.end = vi.fn();
-    mockReq.write = vi.fn();
-
-    vi.mocked(http.request).mockImplementation((options, callback) => {
-      const mockRes = new EventEmitter() as any;
-      mockRes.statusCode = 200;
-      setTimeout(() => {
-        callback!(mockRes);
-        mockRes.emit('data', JSON.stringify({ success: true }));
-        mockRes.emit('end');
-      }, 0);
-      return mockReq;
-    });
-
-    const result = await client.approveTeamProposal('p1');
-    expect(result.success).toBe(true);
-    expect(http.request).toHaveBeenCalledWith(
-      expect.objectContaining({
-        path: '/api/v1/projects/p1/team-proposal/approve',
-        method: 'POST',
-      }),
-      expect.any(Function)
-    );
-    expect(mockReq.write).toHaveBeenCalledWith(JSON.stringify({}));
-  });
-
-  it('should respond to an inbox message', async () => {
-    const mockReq = new EventEmitter() as any;
-    mockReq.end = vi.fn();
-    mockReq.write = vi.fn();
-
-    vi.mocked(http.request).mockImplementation((options, callback) => {
-      const mockRes = new EventEmitter() as any;
-      mockRes.statusCode = 204;
-      setTimeout(() => {
-        callback!(mockRes);
-        mockRes.emit('end');
-      }, 0);
-      return mockReq;
-    });
-
-    const result = await client.respondToInbox('msg-123', 'Response text');
-    expect(result.success).toBe(true);
-    expect(http.request).toHaveBeenCalledWith(
-      expect.objectContaining({
-        path: '/api/v1/inbox/msg-123/respond',
-        method: 'POST',
-      }),
-      expect.any(Function)
-    );
-    expect(mockReq.write).toHaveBeenCalledWith(
-      JSON.stringify({ response: 'Response text' })
-    );
-  });
-
-  /** Answer each request with the next of `responses`. */
-  const answer = (...responses: { status: number; body: unknown }[]) => {
-    const paths: string[] = [];
-    vi.mocked(http.request).mockImplementation((options, callback) => {
-      paths.push((options as http.RequestOptions).path as string);
-      const request = new EventEmitter() as any;
-      request.end = vi.fn();
-      request.write = vi.fn();
-      const response = responses.shift()!;
-      const res = new EventEmitter() as any;
-      res.statusCode = response.status;
-      setTimeout(() => {
-        callback!(res);
-        res.emit('data', JSON.stringify(response.body));
-        res.emit('end');
-      }, 0);
-      return request;
-    });
-    return paths;
-  };
-
-  it('follows a list to its last page', async () => {
-    const paths = answer(
-      { status: 200, body: { items: [{ id: 'a' }], nextCursor: 'next' } },
-      { status: 200, body: { items: [{ id: 'b' }] } }
-    );
-    expect(await client.listProjects()).toEqual([{ id: 'a' }, { id: 'b' }]);
-    expect(paths).toEqual([
-      '/api/v1/projects?limit=200',
-      '/api/v1/projects?limit=200&cursor=next',
-    ]);
-  });
-
-  it('reports the message and code of an error', async () => {
-    answer({
-      status: 409,
-      body: { error: { code: 'invalid_transition', message: 'Not now' } },
-    });
-    await expect(client.pauseProject('p1')).rejects.toMatchObject({
-      message: 'Not now',
-      status: 409,
-      code: 'invalid_transition',
-    });
+  it('has a method for every operation but the WebSocket', () => {
+    const api = JSON.parse(fs.readFileSync('openapi.json', 'utf8'));
+    const source = generateClient(api);
+    for (const operations of Object.values(api.paths)) {
+      for (const { operationId } of Object.values(
+        operations as Record<string, { operationId: string }>
+      )) {
+        expect(source.includes(`\n${operationId}(`)).toBe(
+          operationId !== 'getWs'
+        );
+      }
+    }
   });
 });

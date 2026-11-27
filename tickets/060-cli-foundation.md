@@ -17,13 +17,13 @@ A CLI that works the same locally and remotely, can be scripted, and has predict
 
 ## Tasks
 
-- [ ] Generate a TypeScript client from `openapi.json` ([050](050-api-v1-contract.md)) that uses `fetch` with `AbortSignal.timeout`.
-- [ ] **Contexts** like kubectl, stored in `~/.ai-office/cli.yaml`: `context add|use|list|remove`. Each has a URL, a token reference and an optional TLS fingerprint. The default context is local with the bootstrap token. Overrides: `--context`, `AI_OFFICE_URL`, `AI_OFFICE_TOKEN`.
-- [ ] One `action(fn)` wrapper for error formatting, `--json` output and exit codes: 0 ok, 1 usage, 2 daemon unreachable, 3 not found, 4 not allowed, 5 conflict or invalid state.
-- [ ] Global flags: `--json`, `--project/-p`, `--yes`, `--quiet`.
-- [ ] Find the project by walking up to `.ai-office/project.json` ([026](026-project-document-module.md)).
-- [ ] The CLI never reads daemon config files. Everything goes through the API.
-- [ ] Shell completion (`ai-office completion bash|zsh|fish`).
+- [x] Generate a TypeScript client from `openapi.json` ([050](050-api-v1-contract.md)) that uses `fetch` with `AbortSignal.timeout`.
+- [x] **Contexts** like kubectl, stored in `~/.ai-office/cli.yaml`: `context add|use|list|remove`. Each has a URL, a token reference and an optional TLS fingerprint. The default context is local with the bootstrap token. Overrides: `--context`, `AI_OFFICE_URL`, `AI_OFFICE_TOKEN`.
+- [x] One `action(fn)` wrapper for error formatting, `--json` output and exit codes: 0 ok, 1 usage, 2 daemon unreachable, 3 not found, 4 not allowed, 5 conflict or invalid state.
+- [x] Global flags: `--json`, `--project/-p`, `--yes`, `--quiet`.
+- [x] Find the project by walking up to `.ai-office/project.json` ([026](026-project-document-module.md)).
+- [x] The CLI never reads daemon config files. Everything goes through the API.
+- [x] Shell completion (`ai-office completion bash|zsh|fish`).
 
 ## Acceptance criteria
 

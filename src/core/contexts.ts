@@ -1,21 +1,32 @@
 /**
- * The daemons the CLI knows besides its own machine's: `contexts.yaml` in the
- * home folder. It holds tokens, so only its owner may read it.
+ * The daemons the CLI knows besides its own machine's: `cli.yaml` in the home
+ * folder. It may hold tokens, so only its owner may read it.
  */
 import * as fs from 'fs';
 import * as path from 'path';
 import * as YAML from 'yaml';
 import { z } from 'zod';
+import { readCredentials } from './credentials';
 import { ConfigurationError, NotFoundError } from './errors';
 
 /** The name that stands for the daemon on this machine. */
 export const LOCAL_CONTEXT = 'local';
 
-const ContextSchema = z.strictObject({
-  url: z.url({ protocol: /^https?$/ }),
-  token: z.string().min(1).optional(),
-  fingerprint: z.string().min(1).optional(),
-});
+const ContextSchema = z
+  .strictObject({
+    url: z.url({ protocol: /^https?$/ }),
+    /** The token, or where to find it: at most one of the three. */
+    token: z.string().min(1).optional(),
+    token_env: z.string().min(1).optional(),
+    token_file: z.string().min(1).optional(),
+    fingerprint: z.string().min(1).optional(),
+  })
+  .refine(
+    c =>
+      [c.token, c.token_env, c.token_file].filter(t => t !== undefined)
+        .length <= 1,
+    'names more than one token'
+  );
 
 const ContextsSchema = z.strictObject({
   current: z.string().optional(),
@@ -40,28 +51,76 @@ export function normalizeFingerprint(value: string): string {
   return hex.match(/../g)!.join(':');
 }
 
+/**
+ * The token a context refers to. A reference that leads nowhere is an error:
+ * the daemon would only say that there was no token.
+ */
+export function contextToken(
+  context: Context,
+  env: NodeJS.ProcessEnv = process.env
+): string | undefined {
+  if (context.token_env !== undefined) {
+    const value = env[context.token_env];
+    if (value === undefined || value === '') {
+      throw new ConfigurationError(
+        `The context's token is in ${context.token_env}, which is not set`
+      );
+    }
+    return value;
+  }
+  if (context.token_file !== undefined) {
+    const value = readCredentials(context.token_file);
+    if (value === undefined) {
+      throw new ConfigurationError(
+        `The context's token file ${context.token_file} is missing or empty`
+      );
+    }
+    return value;
+  }
+  return context.token;
+}
+
+function readIfAny(file: string): string | undefined {
+  try {
+    return fs.readFileSync(file, 'utf8');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
+    throw error;
+  }
+}
+
 export class ContextStore {
   readonly file: string;
+  /** Where they were kept before; read until `cli.yaml` is written. */
+  private readonly formerFile: string;
 
   constructor(home: string) {
-    this.file = path.join(home, 'contexts.yaml');
+    this.file = path.join(home, 'cli.yaml');
+    this.formerFile = path.join(home, 'contexts.yaml');
   }
 
   read(): Contexts {
-    let text: string;
-    try {
-      text = fs.readFileSync(this.file, 'utf8');
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-        return { contexts: {} };
-      }
-      throw error;
+    // Missing one would send commands to this machine's daemon instead
+    let file = this.file;
+    let text = readIfAny(file);
+    if (text === undefined) {
+      file = this.formerFile;
+      text = readIfAny(file);
     }
+    if (text === undefined) return { contexts: {} };
     const parsed = ContextsSchema.safeParse(YAML.parse(text) ?? {});
     if (!parsed.success) {
-      throw new ConfigurationError(`${this.file} is not valid`);
+      throw new ConfigurationError(`${file} is not valid`);
     }
     return parsed.data;
+  }
+
+  /** A context by name; undefined for this machine's daemon. */
+  get(name: string): Context | undefined {
+    if (name === LOCAL_CONTEXT) return undefined;
+    const found = this.read().contexts[name];
+    if (found === undefined) throw new NotFoundError('Context', name);
+    return found;
   }
 
   /** The context in use; undefined for this machine's daemon. */

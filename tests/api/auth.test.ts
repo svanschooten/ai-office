@@ -5,7 +5,7 @@ import * as path from 'path';
 import type { AddressInfo } from 'net';
 import { HttpServer } from '../../src/api/http-server';
 import { allRoutes } from '../../src/api/openapi';
-import { DaemonClient } from '../../src/api/client';
+import { ApiClient } from '../../src/api/client';
 import { FailureLimiter } from '../../src/api/auth/failures';
 import { Authenticator } from '../../src/api/auth/authenticator';
 import { MAX_GRANTS_PER_TOKEN } from '../../src/api/auth/grants';
@@ -290,20 +290,20 @@ describe('authentication', () => {
   it('lets the CLI in with the credentials file', async () => {
     const file = path.join(home, 'credentials');
     await tokens.bootstrap(file);
-    const client = new DaemonClient({ port, credentialsFile: file });
-    expect(await client.listInbox()).toEqual([]);
-    const other = new DaemonClient({
+    const client = new ApiClient({ port, credentialsFile: file });
+    expect(await client.getInbox()).toEqual({ items: [] });
+    const other = new ApiClient({
       port,
       credentialsFile: path.join(home, 'none'),
     });
-    await expect(other.listInbox()).rejects.toMatchObject({ status: 401 });
+    await expect(other.getInbox()).rejects.toMatchObject({ status: 401 });
   });
 
   it('lets the owner of the Unix socket in without a token', async () => {
     const socketPath = path.join(home, 'office.sock');
     expect(fs.statSync(socketPath).mode & 0o777).toBe(0o600);
-    const client = new DaemonClient({ socketPath });
-    expect(await client.listInbox()).toEqual([]);
+    const client = new ApiClient({ socketPath });
+    expect(await client.getInbox()).toEqual({ items: [] });
   });
 
   it('reads how long a token should last', () => {

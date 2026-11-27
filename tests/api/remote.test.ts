@@ -9,7 +9,7 @@ import { EventEmitter } from 'events';
 import * as yaml from 'yaml';
 import { loadOfficeConfig, OfficeConfig } from '../../src/config';
 import { createOffice, OfficeApp } from '../../src/composition';
-import { DaemonClient } from '../../src/api/client';
+import { ApiClient } from '../../src/api/client';
 import { HttpServer, HttpServerOptions } from '../../src/api/http-server';
 import { assertSafeBinding } from '../../src/api/remote';
 import { proxyOnly } from '../../src/api/security';
@@ -167,30 +167,32 @@ describe('an office others can reach', () => {
       token: secret,
       fingerprint: endpoint.fingerprint,
     });
-    const remote = new DaemonClient({ home: elsewhere });
-    expect(await remote.listProjects()).toEqual([]);
-    const { projectId } = await remote.submitProject({
+    const remote = new ApiClient({ home: elsewhere });
+    expect(await remote.getProjects()).toEqual({ items: [] });
+    const { projectId } = await remote.postProjects({
       description: 'A site',
       rootDirectory: root,
     });
-    expect((await remote.pauseProject(projectId)).status).toBe('paused');
+    expect((await remote.postProjectsByIdPause(projectId)).status).toBe(
+      'paused'
+    );
 
     // The CLI of the machine itself finds it without being told
-    const local = new DaemonClient({ home });
+    const local = new ApiClient({ home });
     expect((await local.getHealth()).status).toBe('ok');
-    expect((await local.listTokens()).map(t => t.name).sort()).toEqual([
+    expect((await local.getTokens()).items.map(t => t.name).sort()).toEqual([
       'bootstrap',
       'laptop',
     ]);
 
     // Another certificate, or no pin for a self-signed one
     for (const fingerprint of [FINGERPRINT, undefined]) {
-      const wrong = new DaemonClient({
+      const wrong = new ApiClient({
         url: endpoint.url,
         token: secret,
         fingerprint,
       });
-      await expect(wrong.listProjects()).rejects.toThrow(
+      await expect(wrong.getProjects()).rejects.toThrow(
         fingerprint === undefined ? /self.signed/ : 'not the pinned one'
       );
     }
@@ -389,6 +391,36 @@ describe('which daemon the CLI talks to', () => {
     });
   });
 
+  it('reads the contexts saved before cli.yaml', () => {
+    fs.writeFileSync(
+      path.join(home, 'contexts.yaml'),
+      'current: old\ncontexts:\n  old:\n    url: http://old.example:1\n'
+    );
+    expect(resolveTarget({ home }).host).toBe('old.example');
+    fs.writeFileSync(path.join(home, 'contexts.yaml'), 'bogus: 1\n');
+    expect(() => resolveTarget({ home })).toThrow('contexts.yaml');
+  });
+
+  it('looks up a token that a context only refers to', () => {
+    const file = path.join(home, 'token');
+    fs.writeFileSync(file, 'from-file\n');
+    const store = new ContextStore(home);
+    store.add('f', { url: 'https://a.example', token_file: file }, true);
+    expect(resolveTarget({ home }).token).toBe('from-file');
+    expect(resolveTarget({ home, token: 'given' }).token).toBe('given');
+    // The environment's token may be another daemon's
+    expect(resolveTarget({ home, envToken: 'env' }).token).toBe('from-file');
+    fs.rmSync(file);
+    expect(() => resolveTarget({ home })).toThrow('missing or empty');
+    expect(() =>
+      store.add('both', {
+        url: 'https://a.example',
+        token: 't',
+        token_env: 'T',
+      })
+    ).toThrow('more than one token');
+  });
+
   it('prefers an address given, then the context', () => {
     const options = own();
     const store = new ContextStore(home);
@@ -406,7 +438,14 @@ describe('which daemon the CLI talks to', () => {
     expect(
       resolveTarget({ ...options, url: 'https://other.example' })
     ).toMatchObject({ host: 'other.example', token: undefined });
-    expect(resolveTarget({ ...options, local: true }).port).toBe(6000);
+    expect(resolveTarget({ ...options, context: 'local' }).port).toBe(6000);
+    // The environment's token goes to this machine's daemon, not a context's
+    expect(resolveTarget({ ...options, envToken: 'env' }).token).toBe(
+      'aio_away'
+    );
+    expect(
+      resolveTarget({ ...options, envToken: 'env', context: 'local' }).token
+    ).toBe('env');
     store.use('local');
     expect(resolveTarget(options).port).toBe(6000);
   });

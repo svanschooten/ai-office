@@ -6,14 +6,13 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { Command } from 'commander';
 import { loadOfficeConfig } from '../../../src/config';
 import { createOffice, OfficeApp } from '../../../src/composition';
 import { OfficeDatabase } from '../../../src/store/office-database';
 import { ExecutionService } from '../../../src/runtime/execution/service';
-import { DaemonClient } from '../../../src/api/client';
+import { ApiClient } from '../../../src/api/client';
 import { approveTeam } from '../../../src/cli/commands/approve-team';
-import { registerTeamCommands } from '../../../src/cli/commands/team';
+import { buildCli } from '../../../src/cli/program';
 import { stubEmbedder } from '../../helpers/office';
 import { officeHeaders } from '../../helpers/auth';
 import { eventually } from '../../helpers/eventually';
@@ -43,7 +42,7 @@ describe('team proposals', { timeout: 20_000 }, () => {
   let home: string;
   let backend: FakeBackend;
   let app: OfficeApp;
-  let client: DaemonClient;
+  let client: ApiClient;
   let url: string;
   let projectId: string;
   let root: string;
@@ -77,7 +76,7 @@ describe('team proposals', { timeout: 20_000 }, () => {
     }
     const { port } = server.address();
     url = `http://127.0.0.1:${port}`;
-    client = new DaemonClient({
+    client = new ApiClient({
       port,
       credentialsFile: path.join(home, 'credentials'),
     });
@@ -106,10 +105,12 @@ describe('team proposals', { timeout: 20_000 }, () => {
     });
   const workers = () => Array.from(app.office.getActiveWorkers().values());
   const slotIds = async () =>
-    (await client.getTeamProposal(projectId)).slots.map(s => s.slot_id);
+    (await client.getProjectsByIdTeamProposal(projectId)).slots.map(
+      s => s.slot_id
+    );
 
   it('proposes one slot per hire, managers first', async () => {
-    const proposal = await client.getTeamProposal(projectId);
+    const proposal = await client.getProjectsByIdTeamProposal(projectId);
 
     expect(proposal.project_managers).toBe(1);
     expect(proposal.slots.map(s => [s.slot_id, s.role])).toEqual([
@@ -138,7 +139,7 @@ describe('team proposals', { timeout: 20_000 }, () => {
       fs.existsSync(path.join(root, '.ai-office', 'positions', 'poet.yaml'))
     ).toBe(true);
 
-    await client.approveTeamProposal(projectId);
+    await client.postProjectsByIdTeamProposalApprove(projectId, {});
 
     expect(workers().map(w => w.getPosition().id)).toEqual([
       'project-manager',
@@ -228,7 +229,8 @@ describe('team proposals', { timeout: 20_000 }, () => {
     await patch([
       { op: 'set_template', slot_id: 'pm-1', template_id: 'pm-lean' },
     ]);
-    const reviewed = (await client.getTeamProposal(projectId)).slots[0]!;
+    const reviewed = (await client.getProjectsByIdTeamProposal(projectId))
+      .slots[0]!;
     // The user's lean manager changes after the proposal was reviewed
     fs.writeFileSync(
       path.join(templates.userDir, 'pm-lean.yaml'),
@@ -239,7 +241,7 @@ describe('team proposals', { timeout: 20_000 }, () => {
       reviewed.template_version
     );
 
-    await client.approveTeamProposal(projectId);
+    await client.postProjectsByIdTeamProposalApprove(projectId, {});
 
     const manager = workers().find(w => w.getPosition().id === 'pm-lean')!;
     expect(manager.getConfig().template_version).toBe(
@@ -254,7 +256,7 @@ describe('team proposals', { timeout: 20_000 }, () => {
   });
 
   it('refuses changes once the team is hired', async () => {
-    await client.approveTeamProposal(projectId);
+    await client.postProjectsByIdTeamProposalApprove(projectId, {});
 
     expect(
       (await patch([{ op: 'set_budget', budget: { tokens: 1 } }])).status
@@ -262,7 +264,9 @@ describe('team proposals', { timeout: 20_000 }, () => {
   });
 
   it('sends a rejected proposal back to the CEO with the reason', async () => {
-    await client.rejectTeamProposal(projectId, 'Hire a writer too');
+    await client.postProjectsByIdTeamProposalReject(projectId, {
+      reason: 'Hire a writer too',
+    });
 
     await eventually(() =>
       expect(app.office.getProject(projectId)?.status).toBe('proposed')
@@ -303,35 +307,35 @@ describe('team proposals', { timeout: 20_000 }, () => {
     expect(approved).toBe(false);
     expect(workers()).toEqual([]);
     expect(
-      (await client.getTeamProposal(projectId)).slots[0]?.template_id
+      (await client.getProjectsByIdTeamProposal(projectId)).slots[0]
+        ?.template_id
     ).toBe('project-manager');
   });
 
   it('reads the options of approve team', async () => {
-    const program = new Command().exitOverride();
-    registerTeamCommands(program, client);
-    const log = console.log;
-    console.log = () => {};
-    try {
-      await program.parseAsync(
-        [
-          'approve',
-          'team',
-          projectId,
-          '--pm-template',
-          'pm-lean',
-          '--budget',
-          '2',
-          '--budget-tokens',
-          '900',
-          '--yes',
-        ],
-        { from: 'user' }
-      );
-    } finally {
-      console.log = log;
-    }
+    const { program, runner } = buildCli({
+      env: { AI_OFFICE_HOME: home, AI_OFFICE_URL: url },
+      cwd: root,
+      io: { out: () => {}, err: () => {} },
+    });
 
+    await program.parseAsync(
+      [
+        'approve',
+        'team',
+        projectId,
+        '--pm-template',
+        'pm-lean',
+        '--budget',
+        '2',
+        '--budget-tokens',
+        '900',
+        '--yes',
+      ],
+      { from: 'user' }
+    );
+
+    expect(runner.exitCode).toBe(0);
     expect(workers()[0]?.getPosition().id).toBe('pm-lean');
     expect(app.office.getProject(projectId)?.budget).toMatchObject({
       cost: 2,

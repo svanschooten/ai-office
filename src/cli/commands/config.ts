@@ -1,7 +1,8 @@
 import { Command } from 'commander';
 import chalk from 'chalk';
-import { DaemonClient } from '../../api/client';
-import type { ExecutionStatus } from '../../runtime/execution/service';
+import { allPages, Backend, ExecutionStatus } from '../../api/client';
+import { Runner } from '../action';
+import { CommandContext } from '../context';
 
 /**
  * Doctor output for the execution sandbox.
@@ -22,63 +23,50 @@ export function executionReport(status: ExecutionStatus): string[] {
   ];
 }
 
-export function registerConfigCommands(program: Command, client: DaemonClient) {
+function keyWarning(b: Backend): string | undefined {
+  if (b.api_key_source === 'literal') {
+    return 'API key is stored in plain text in backends.yaml; use api_key_env instead';
+  }
+  return b.literal_api_key_stored
+    ? `An unused plain-text API key is still in backends.yaml; remove it with: ai-office backend update ${b.id} --clear-api-key`
+    : undefined;
+}
+
+export function registerConfigCommands(program: Command, run: Runner) {
   program
     .command('doctor')
     .description('Check the system configuration and backends')
-    .action(async () => {
-      try {
-        console.log(chalk.bold('AI.Office Doctor - System Check\n'));
-
-        // Check backends
-        process.stdout.write('Checking backends... ');
-        const backends = await client.listBackends();
-        if (backends.length > 0) {
-          console.log(chalk.green('OK'));
-          backends.forEach((b: any) => {
-            console.log(`  - ${b.id} (${b.type})`);
-            const keyWarning =
-              b.api_key_source === 'literal'
-                ? 'API key is stored in plain text in backends.yaml; use api_key_env instead'
-                : b.literal_api_key_stored === true
-                  ? `An unused plain-text API key is still in backends.yaml; remove it with: ai-office backend update ${b.id} --clear-api-key`
-                  : undefined;
-            if (keyWarning !== undefined) {
-              console.log(chalk.yellow(`    ! ${keyWarning}`));
-            }
-          });
-        } else {
-          console.log(chalk.red('FAIL (No backends configured)'));
-        }
-
-        // Check CEO
-        process.stdout.write('Checking CEO agent... ');
-        // Since we don't have a direct ping, we check if we can list projects
-        try {
-          await client.listProjects();
-          console.log(chalk.green('OK'));
-        } catch {
-          console.log(chalk.red('FAIL (CEO not responsive)'));
-        }
-
-        // Check execution sandbox
-        process.stdout.write('Checking execution runner... ');
-        let report: string[];
-        try {
-          report = executionReport(await client.getExecutionStatus());
-        } catch {
-          report = [chalk.red('FAIL (could not get execution status)')];
-        }
-        process.stdout.write(`${report.join('\n')}\n`);
-
-        console.log(chalk.bold('\nSystem check complete.'));
-      } catch (error) {
-        console.error(
-          chalk.red(
-            `\nError during check: ${error instanceof Error ? error.message : String(error)}`
-          )
+    .action(
+      run.action(async (context: CommandContext) => {
+        const { client } = context;
+        const backends = (await allPages(q => client.getBackends(q))).map(
+          b => ({ id: b.id, type: b.type, warning: keyWarning(b) })
         );
-        process.exit(1);
-      }
-    });
+        // There is no ping: a daemon that lists projects has its CEO
+        const ceo = await client.getProjects({ limit: 1 }).then(
+          () => true,
+          () => false
+        );
+        const execution = await client
+          .getOfficeExecution()
+          .catch(() => undefined);
+        const lines = [
+          chalk.bold('AI.Office Doctor - System Check'),
+          '',
+          `Checking backends... ${backends.length > 0 ? chalk.green('OK') : chalk.red('FAIL (No backends configured)')}`,
+          ...backends.flatMap(b => [
+            `  - ${b.id} (${b.type})`,
+            ...(b.warning === undefined
+              ? []
+              : [chalk.yellow(`    ! ${b.warning}`)]),
+          ]),
+          `Checking CEO agent... ${ceo ? chalk.green('OK') : chalk.red('FAIL (CEO not responsive)')}`,
+          `Checking execution runner... ${(execution === undefined
+            ? [chalk.red('FAIL (could not get execution status)')]
+            : executionReport(execution)
+          ).join('\n')}`,
+        ];
+        return { data: { backends, ceo, execution }, text: lines };
+      })
+    );
 }

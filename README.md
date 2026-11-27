@@ -48,8 +48,32 @@ ai-office approve
 
 ## CLI Reference
 
+Every command talks to the daemon through its API, so it works the same against a daemon on another machine.
+
+### Global Flags and Exit Codes
+They go before or after the command:
+
+| Flag | Meaning |
+|---|---|
+| `--json` | Print the result as JSON; errors go to stderr as `{ "error": { "code", "message", "status"? } }` |
+| `-p, --project <id>` | The project to act on or filter by. Commands that need one otherwise use the project of the current folder (the nearest `.ai-office/project.json` upwards) |
+| `-y, --yes` | Go ahead without asking |
+| `-q, --quiet` | Print the result only |
+| `--context <name>` | The daemon to talk to, instead of the current context; `local` for this machine's |
+
+| Exit code | Meaning |
+|---|---|
+| 0 | Done |
+| 1 | Wrong usage, or a failure without a code of its own |
+| 2 | The daemon can't be reached |
+| 3 | Not found |
+| 4 | Not allowed |
+| 5 | Conflict, or not in a state for this |
+
+Shell completion: `source <(ai-office completion bash)` (or `zsh`; for fish, `ai-office completion fish | source`).
+
 ### Project Management
-- `ai-office project create <description> [--name <name>]`: Submits a new project in current directory.
+- `ai-office project create <description> [--name <name>] [--dir <folder>]`: Submits a new project, by default in the current directory. A folder that already holds a project is refused until that one is archived or deleted.
 - `ai-office project re-evaluate [id]`: Triggers CEO to re-read `project.md` and update proposal.
 - `ai-office project resume [id]`: Resumes a paused or interrupted project.
 - `ai-office project list`: Lists all projects.
@@ -102,7 +126,7 @@ The lead project manager puts the work on the board (`task_create`, `task_assign
 - `ai-office token revoke <id>`: Stops a token at once.
 
 ### Remote Daemons
-- `ai-office context add <name> --url <url> [--token <token>] [--fingerprint <sha256>] [--use]`: Saves a daemon on another machine; the first one is used at once.
+- `ai-office context add <name> --url <url> [--token <token> | --token-env <VAR> | --token-file <file>] [--fingerprint <sha256>] [--use]`: Saves a daemon on another machine in `~/.ai-office/cli.yaml`; the first one is used at once.
 - `ai-office context list`, `ai-office context use <name|local>`, `ai-office context remove <name>`.
 - `ai-office tls fingerprint`: The fingerprint of this machine's daemon certificate, for clients to pin.
 
@@ -127,7 +151,7 @@ The daemon serves a REST API under `/api/v1`; the CLI uses nothing else. [`opena
 | Messages | `/messages` (list with filters; `POST` sends as you), `/messages/board`, `/messages/:id` |
 | Inbox | `/inbox`, `…/:id`, `…/:id/{respond,dismiss}` |
 | Positions, backends | `/positions`, `/positions/:id`, `/backends`, `…/:id/{models,test,resume}` |
-| Usage, events | `/usage`, `/events` (live), `/ws`, `/office/snapshot` |
+| Usage, events | `/usage`, `/events` (live), `/ws`, `/office/snapshot`, `/events/{log,verify}` (audit, `admin`) |
 | Access | `/auth/session`, `/auth/stream-ticket`, `/tokens`, `/tokens/:id` |
 
 - Request bodies are JSON and every field is checked: unknown fields are refused.

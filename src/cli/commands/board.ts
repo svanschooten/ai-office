@@ -1,11 +1,12 @@
 import { Command } from 'commander';
-import chalk from 'chalk';
-import { DaemonClient } from '../../api/client';
+import { allPages } from '../../api/client';
 import { renderBoard, Task } from '../../core/tasks';
-import { getProjectIdFromCwd } from '../utils';
+import { Runner } from '../action';
+import { CommandContext } from '../context';
+import { listWorkers } from './worker';
 
 /** The board for the terminal: the table, then what needs attention. */
-export function boardReport(
+function boardReport(
   tasks: readonly Task[],
   names: ReadonlyMap<string, string>
 ): string {
@@ -15,7 +16,7 @@ export function boardReport(
   return [renderBoard(tasks, id => names.get(id) ?? id), ...notes].join('\n');
 }
 
-export function registerBoardCommands(program: Command, client: DaemonClient) {
+export function registerBoardCommands(program: Command, run: Runner) {
   const board = program
     .command('board')
     .description("Look at a project's tasks");
@@ -23,32 +24,21 @@ export function registerBoardCommands(program: Command, client: DaemonClient) {
   board
     .command('show')
     .description('Show the task board of a project')
-    .argument('[id]', 'Project ID (optional if in project directory)')
-    .option('--json', 'Print the tasks as the API returns them')
-    .action(async (id: string | undefined, options: { json?: boolean }) => {
-      try {
-        const projectId = id ?? (await getProjectIdFromCwd());
-        if (projectId === null || projectId === '') {
-          throw new Error(
-            'Project ID required or must be in a project directory'
-          );
-        }
-        const tasks = await client.listTasks(projectId);
-        if (options.json === true) {
-          console.log(JSON.stringify(tasks, null, 2));
-          return;
-        }
-        const workers = await client.listWorkers();
-        console.log(
-          boardReport(tasks, new Map(workers.map(w => [w.id, w.name])))
+    .argument('[id]', 'Project ID (default: the current folder)')
+    .action(
+      run.action(async (context: CommandContext, id: string | undefined) => {
+        const projectId = await context.requireProject(id);
+        const tasks = await allPages(query =>
+          context.client.getProjectsByIdTasks(projectId, query)
         );
-      } catch (error) {
-        console.error(
-          chalk.red(
-            `Error: ${error instanceof Error ? error.message : String(error)}`
-          )
-        );
-        process.exit(1);
-      }
-    });
+        const workers = await listWorkers(context.client);
+        return {
+          data: tasks,
+          text: boardReport(
+            tasks as Task[],
+            new Map(workers.map(w => [w.id, w.name]))
+          ),
+        };
+      })
+    );
 }

@@ -1,6 +1,6 @@
 import { Command, InvalidArgumentError } from 'commander';
 import type { ProjectBudget } from '../core/types';
-import type { UsageReport } from '../runtime/budget-service';
+import type { Usage } from '../api/client';
 
 /** The `--tokens`, `--cost` and `--worker-tokens` options. */
 export function budgetOptions(command: Command, prefix = ''): Command {
@@ -41,7 +41,7 @@ export function budgetOf(
 }
 
 /** Lines such as `project tokens: 120 of 1000`. */
-export function spendLines(report: UsageReport): string[] {
+export function spendLines(report: Usage): string[] {
   const { totals, budget } = report;
   const lines = [
     `Spent: ${totals.inputTokens + totals.outputTokens} tokens, $${totals.cost.toFixed(4)} in ${totals.calls} calls`,

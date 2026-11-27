@@ -957,6 +957,156 @@
         }
       }
     },
+    "/events/log": {
+      "get": {
+        "operationId": "getEventsLog",
+        "summary": "The audit log: every event with its place in the hash chain",
+        "tags": [
+          "events"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "admin"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "admin"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            }
+          },
+          {
+            "name": "project",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "types",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "since",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/LogEntry"
+                      }
+                    },
+                    "nextCursor": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/events/verify": {
+      "get": {
+        "operationId": "getEventsVerify",
+        "summary": "Check the hash chain of the audit log",
+        "tags": [
+          "events"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "admin"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "admin"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerifyResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/ws": {
       "get": {
         "operationId": "getWs",
@@ -5507,6 +5657,90 @@
         ],
         "additionalProperties": false
       },
+      "LogEntry": {
+        "type": "object",
+        "properties": {
+          "seq": {
+            "type": "number"
+          },
+          "ts": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "project.created",
+              "project.updated",
+              "project.status_changed",
+              "project.paused",
+              "project.resumed",
+              "project.deleted",
+              "project.analyzed",
+              "project.plan_approved",
+              "project.completed",
+              "project.archived",
+              "project.status_reported",
+              "project.manager_lost",
+              "task.created",
+              "task.updated",
+              "staff.requested",
+              "staff.approved",
+              "staff.rejected",
+              "team.proposed",
+              "team.approved",
+              "team.rejected",
+              "team.overridden",
+              "team.status_changed",
+              "team.updated",
+              "worker.hired",
+              "worker.recovered",
+              "worker.status_changed",
+              "worker.terminated",
+              "worker.reloaded",
+              "message.sent",
+              "message.delivered",
+              "message.failed",
+              "turn.started",
+              "turn.finished",
+              "llm.call",
+              "tool.call",
+              "backend.unavailable",
+              "backend.resumed",
+              "budget.exceeded",
+              "budget.warning",
+              "position.updated",
+              "config.updated",
+              "api.mutation"
+            ]
+          },
+          "actor": {
+            "type": "string"
+          },
+          "projectId": {
+            "type": "string"
+          },
+          "workerId": {
+            "type": "string"
+          },
+          "data": {},
+          "prevHash": {
+            "type": "string"
+          },
+          "hash": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "seq",
+          "ts",
+          "type",
+          "actor",
+          "data",
+          "prevHash",
+          "hash"
+        ],
+        "additionalProperties": false
+      },
       "Message": {
         "type": "object",
         "properties": {
@@ -6595,6 +6829,31 @@
         "required": [
           "totals",
           "groups"
+        ],
+        "additionalProperties": false
+      },
+      "VerifyResult": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "count": {
+            "type": "number"
+          },
+          "head": {
+            "type": "string"
+          },
+          "seq": {
+            "type": "number"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ok",
+          "count"
         ],
         "additionalProperties": false
       },

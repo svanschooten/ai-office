@@ -1,21 +1,18 @@
-import { Command } from 'commander';
+import { Command, InvalidArgumentError } from 'commander';
 import chalk from 'chalk';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as YAML from 'yaml';
-import { getAIOfficeHome } from '../../core/paths';
-import { GENESIS_HASH, type OfficeEvent } from '../../core/events';
-import { OfficeDatabase } from '../../store/office-database';
-import type { EventQuery, VerifyResult } from '../../store/repositories/events';
+import { allPages, LogEntry, VerifyResult } from '../../api/client';
+import { Runner } from '../action';
+import { CommandContext } from '../context';
+import { EXIT, UsageError } from '../errors';
 
 export type ExportFormat = 'jsonl' | 'yaml';
 
-const out = (line: string) => process.stdout.write(`${line}\n`);
-const err = (line: string) => process.stderr.write(`${line}\n`);
-
 /** Events as JSON Lines (one event per line) or a YAML list. */
 export function formatEvents(
-  events: readonly OfficeEvent[],
+  events: readonly LogEntry[],
   format: ExportFormat
 ): string {
   if (format === 'yaml') {
@@ -31,15 +28,18 @@ export function describeVerify(result: VerifyResult): string {
     : `Event log broken at event ${result.seq}: ${result.reason} (${result.count} events verified before it)`;
 }
 
-/**
- * Open the local office.db to read the event log. It is never migrated: the
- * daemon owns the schema, and these commands only read.
- */
-function openStore(): OfficeDatabase {
-  return OfficeDatabase.openExisting(path.join(getAIOfficeHome(), 'office.db'));
+function sequence(value: string): number {
+  const n = Number(value);
+  if (!Number.isInteger(n) || n < 0) {
+    throw new InvalidArgumentError('must be a sequence number');
+  }
+  return n;
 }
 
-export function registerEventCommands(program: Command) {
+/** Going through a long log takes a while. */
+const VERIFY_TIMEOUT_MS = 10 * 60_000;
+
+export function registerEventCommands(program: Command, run: Runner) {
   const events = program
     .command('events')
     .description('Inspect the audit event log');
@@ -47,64 +47,70 @@ export function registerEventCommands(program: Command) {
   events
     .command('verify')
     .description('Check the hash chain of the event log')
-    .action(async () => {
-      const store = openStore();
-      try {
-        const result = (await store.events.exists())
-          ? await store.events.verify()
-          : ({ ok: true, count: 0, head: GENESIS_HASH } as const);
-        if (result.ok) {
-          out(chalk.green(describeVerify(result)));
-        } else {
-          err(chalk.red(describeVerify(result)));
-          process.exitCode = 1;
-        }
-      } finally {
-        await store.close();
-      }
-    });
+    .action(
+      run.action(async (context: CommandContext) => {
+        const result = await context.client.getEventsVerify({
+          timeoutMs: VERIFY_TIMEOUT_MS,
+        });
+        const line = describeVerify(result);
+        return {
+          data: result,
+          text: result.ok ? chalk.green(line) : chalk.red(line),
+          exitCode: result.ok ? EXIT.ok : EXIT.usage,
+        };
+      })
+    );
 
   events
     .command('export')
-    .description('Export the event log')
+    .description('Export the event log (--project for one project)')
     .option('-f, --format <format>', 'jsonl or yaml', 'jsonl')
-    .option('--after <seq>', 'Only events after this sequence number')
+    .option('--after <seq>', 'Only events after this number', sequence)
     .option('--type <types...>', 'Only these event types')
-    .option('--project <id>', 'Only events for this project')
     .option('-o, --output <file>', 'Write to a file instead of stdout')
     .action(
-      async (options: {
-        format: string;
-        after?: string;
-        type?: string[];
-        project?: string;
-        output?: string;
-      }) => {
-        if (options.format !== 'jsonl' && options.format !== 'yaml') {
-          throw new Error(
-            `Unknown format: ${options.format} (use jsonl or yaml)`
-          );
-        }
-        const query: EventQuery = {
-          after:
-            options.after === undefined ? undefined : Number(options.after),
-          types: options.type,
-          projectId: options.project,
-        };
-        const store = openStore();
-        try {
-          const text = formatEvents(
-            (await store.events.exists()) ? await store.events.list(query) : [],
-            options.format
-          );
-          if (options.output === undefined) {
-            process.stdout.write(text);
-          } else {
-            fs.writeFileSync(options.output, text);
+      run.action(
+        async (
+          context: CommandContext,
+          options: {
+            format: string;
+            after?: number;
+            type?: string[];
+            output?: string;
           }
-        } finally {
-          await store.close();
+        ) => {
+          const { format } = options;
+          if (format !== 'jsonl' && format !== 'yaml') {
+            throw new UsageError(
+              `Unknown format: ${format} (use jsonl or yaml)`
+            );
+          }
+          const found = await allPages(page =>
+            context.client.getEventsLog({
+              ...page,
+              since: options.after,
+              types: options.type?.join(','),
+              project: context.options.project,
+            })
+          );
+          if (options.output !== undefined) {
+            const file = path.resolve(context.environment.cwd, options.output);
+            fs.writeFileSync(
+              file,
+              formatEvents(found, context.json ? 'jsonl' : format)
+            );
+            return {
+              data: { file, count: found.length },
+              text: `Wrote ${found.length} events to ${file}`,
+            };
+          }
+          // As is, so that it can be piped: no line is added
+          if (!context.json) {
+            context.environment.io.out(formatEvents(found, format));
+            return undefined;
+          }
+          return { data: found };
         }
-      }
+      )
     );
 }
