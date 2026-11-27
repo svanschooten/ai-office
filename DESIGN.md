@@ -197,7 +197,7 @@ Each worker database includes:
 
 ## ADR-005: Event Log with Git-like Properties
 
-**Status:** Accepted  
+**Status:** Accepted; implemented as ADR-018 describes (SQLite with a hash chain, no git storage)  
 **Date:** 2026-05-20
 
 ### Context
@@ -239,15 +239,13 @@ Implement an append-only event log with optional git-based storage for tamper ev
 | Plain JSONL | Simplicity, no verification |
 
 **Chosen (ticket 022):** SQLite with hash chaining, in the `events` table of
-`office.db`. See ARCHITECTURE.md §4.1.
-
-Default: SQLite with optional git export for important milestones.
+`office.db` (ADR-018).
 
 ---
 
 ## ADR-006: Sandboxed Workspaces
 
-**Status:** Accepted  
+**Status:** Superseded by ADR-021  
 **Date:** 2026-05-20
 
 ### Context
@@ -569,10 +567,10 @@ All significant actions emit events:
 
 ### State Machine Pattern
 
-Workers and teams use explicit state machines:
+Projects, teams and workers use explicit state machines:
 - Clear lifecycle understanding
 - Prevent invalid transitions
-- Easy to debug ("Alice is in state: awaiting_input")
+- Easy to debug ("Alice is `waiting` for a `reply`")
 
 ### Repository Pattern
 
@@ -592,7 +590,7 @@ Data access abstracted behind repositories:
 
 ### ❌ Shared Memory Between Workers
 
-**Avoided:** Workers reading each other's databases  
+**Avoided:** Workers reading each other's history  
 **Why:** Breaks isolation, creates coupling, hard to debug
 
 ### ❌ Implicit Tool Access
@@ -680,7 +678,7 @@ Implement an enhanced communication system:
 
 ## ADR-013: Native Node.js Events for Communication
 
-**Status:** Accepted  
+**Status:** Superseded by ADR-018  
 **Date:** 2026-05-21
 
 ### Context
@@ -711,7 +709,7 @@ Use Node.js's native `events.EventEmitter` as the foundation for the `EventBus`.
 
 ## ADR-014: Persistent Daemon for CLI State
 
-**Status:** Accepted  
+**Status:** Accepted; the API and its security are ADR-020  
 **Date:** 2026-05-28
 
 ### Context
@@ -843,3 +841,118 @@ Embeddings use libSQL's native `F32_BLOB` vectors in `doc_chunks`.
   re-indexes on start.
 - The markdown in each project's `.ai-office/` folder stays the readable,
   portable layer.
+
+---
+
+## ADR-018: The Event Log in office.db
+
+**Status:** Accepted  
+**Date:** 2026-11-20  
+**Updates:** ADR-005, supersedes ADR-013
+
+### Context
+
+The log of ADR-005 was never written. State changes were announced on an
+in-memory bus, so a crash lost them and no client could catch up.
+
+### Decision
+
+One append-only `events` table. Each row has a sequence number and a hash over
+the previous row's hash and its own content. An `EventBus` commits an event
+first and only then tells in-process subscribers; a change that must not be
+separated from its event appends it in the same transaction. Live streams read
+the table from each client's position.
+
+### Consequences
+
+- `events verify` detects an edited or removed row. It does not stop someone
+  who can rewrite the whole file: export the log if you need a copy elsewhere.
+- Clients resume without loss.
+- State is not rebuilt from events; the other tables hold it.
+- The log grows without rotation.
+
+---
+
+## ADR-019: A Turn-Based Runtime with Lanes
+
+**Status:** Accepted  
+**Date:** 2026-11-22
+
+### Context
+
+Agents ran several model calls at once, direct messages skipped the queue,
+failed messages were dropped, and nothing limited load or spend.
+
+### Decision
+
+- All communication is a stored message in a lane: `task`, `mail` or `control`.
+- An agent works in turns, one at a time. A turn leases its input and commits it
+  in one transaction. Delivery is at least once.
+- One scheduler gives turns, fairly across projects, within per-backend limits
+  and budgets. It is event driven; nothing polls.
+- Asking another agent ends the turn; the reply wakes the asker.
+
+### Consequences
+
+- Restarts and crashes lose no message.
+- A retried turn may repeat an effect; the agent is told it is a retry.
+- No deadlocks between agents, at the price of an extra turn per question.
+
+---
+
+## ADR-020: API Authentication with Scoped Tokens
+
+**Status:** Accepted  
+**Date:** 2026-11-23
+
+### Context
+
+The API listened on every interface without authentication.
+
+### Decision
+
+- Loopback by default. Any other address needs TLS (or a trusted proxy) and a
+  token that is not the local CLI's, or the daemon does not start.
+- Personal access tokens with the scopes `read`, `interact`, `approve` and
+  `admin`, optionally limited to projects. Only SHA-256 hashes are stored.
+- Browsers trade a token for an `HttpOnly` session cookie (with a required
+  header against cross-site requests) and open streams with single-use tickets.
+- The optional Unix socket trusts its file permissions.
+- Every route declares its scope; changes are recorded as `api.mutation`.
+- Self-signed certificates are pinned by fingerprint.
+
+### Consequences
+
+- One mechanism for the CLI, scripts and future frontends.
+- No users or passwords: multi-user support needs a new decision.
+- Sessions and tickets live in memory and end with a restart.
+
+---
+
+## ADR-021: Isolated Execution
+
+**Status:** Accepted  
+**Date:** 2026-11-18  
+**Supersedes:** ADR-006
+
+### Context
+
+`execute_code` ran in `node:vm`, which gives access to the host process, and a
+command allowlist could be walked around (`node -e`, `git -c`).
+
+### Decision
+
+- Code and commands run only in a disposable Docker or Podman container (or,
+  by choice, bubblewrap) that sees the project folder and nothing else, without
+  network by default, as a non-root user, with resource limits.
+- Without a runner the tools are disabled. There is no fallback to the host.
+- The command allowlist is policy, not the boundary.
+- File tools are confined to the project folder by one path guard. Positions get
+  only the tools they list.
+
+### Consequences
+
+- Execution needs a container engine on the host.
+- bubblewrap has no memory, CPU or process limits, so it is never picked
+  automatically.
+- Workers have no workspace of their own: they work in the project folder.
