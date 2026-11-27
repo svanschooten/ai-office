@@ -1,0 +1,61 @@
+/**
+ * The tutorial, run as written: each of its `ai-office` commands, in order,
+ * against a scripted model.
+ */
+import * as fs from 'fs';
+import * as path from 'path';
+import { shellCommands, words } from '../docs/commands';
+import { TestOffice } from './harness';
+
+const commands = shellCommands(
+  path.resolve(__dirname, '../../docs/tutorial.md')
+)
+  .map(line => line.trim())
+  .filter(line => line.startsWith('ai-office '));
+
+describe('the tutorial', () => {
+  let office: TestOffice;
+  beforeAll(async () => {
+    office = await TestOffice.create({
+      scenario: ['user-question.yaml', 'happy.yaml'],
+    });
+    await office.stop();
+  });
+  afterAll(() => office?.destroy());
+
+  it('works as written', async () => {
+    const folder = path.join(office.work, 'office-tutorial');
+    fs.mkdirSync(folder);
+    let project = '';
+    let question = '';
+    let worker = '';
+
+    /** What the office does before the reader gets to a command. */
+    const before: Record<string, () => Promise<unknown>> = {
+      'approve team': () => office.event('project.analyzed'),
+      'inbox show': async () => {
+        question = (await office.inboxItem('Which tone')).id;
+      },
+      'approve plan': () => office.status(project, 'awaiting_plan_approval'),
+      'worker show': async () => {
+        worker = (await office.worker('writer')).name;
+      },
+      'project status': () => office.status(project, 'completed'),
+    };
+
+    expect(commands.length).toBeGreaterThan(15);
+    for (const command of commands) {
+      const [noun = '', verb = ''] = words(command).slice(1);
+      await before[`${noun} ${verb}`]?.();
+      const args = words(command)
+        .slice(1)
+        .map(word => word.replace('<id>', question).replace('<name>', worker));
+      const result = await office.runCli(args, folder);
+      expect(result.code, `${command}\n${result.err}${result.out}`).toBe(0);
+      if (`${noun} ${verb}` === 'project create') {
+        project = (JSON.parse(result.out) as { projectId: string }).projectId;
+      }
+    }
+    expect(fs.existsSync(path.join(folder, 'post.md'))).toBe(true);
+  });
+});

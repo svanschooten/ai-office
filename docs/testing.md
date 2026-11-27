@@ -49,6 +49,10 @@ default:
 
 A rule without `after_tool` never answers the step that follows a tool result.
 
+## Documentation tests
+
+`tests/docs/commands.test.ts` checks that every `ai-office` command in the documents exists with the options shown, and `tests/e2e/tutorial.e2e.ts` runs the [tutorial](tutorial.md) as written. `npm run check:docs` fails when the generated references are out of date (`npm run generate:docs`).
+
 ## Security tests
 
 Every security finding of the November 2026 audit, and the tickets' fixes, have regression tests. Undoing one of those fixes makes a test fail.
