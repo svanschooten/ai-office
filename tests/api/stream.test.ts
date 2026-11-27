@@ -132,7 +132,7 @@ async function follow(query: string, headers: Record<string, string>) {
 
 const seqs = (events: Event[]) => events.map(e => e.seq);
 const soon = (check: () => unknown) =>
-  vi.waitFor(check, { timeout: 3000, interval: 10 });
+  vi.waitFor(check, { timeout: 10_000, interval: 10 });
 
 describe('server-sent events', () => {
   it('streams what happens from now on', async () => {

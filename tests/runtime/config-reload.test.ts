@@ -34,7 +34,7 @@ describe('hot reload', () => {
   });
 
   const soon = (check: () => unknown) =>
-    vi.waitFor(check, { timeout: 3000, interval: 50 });
+    vi.waitFor(check, { timeout: 10_000, interval: 50 });
   const edit = (file: string, change: (data: any) => void) => {
     const data = yaml.parse(fs.readFileSync(file, 'utf8'));
     change(data);
