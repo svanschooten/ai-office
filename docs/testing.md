@@ -49,6 +49,25 @@ default:
 
 A rule without `after_tool` never answers the step that follows a tool result.
 
+## Security tests
+
+Every security finding of the November 2026 audit, and the tickets' fixes, have regression tests. Undoing one of those fixes makes a test fail.
+
+| Area | Finding, ticket | Tests |
+|---|---|---|
+| File sandbox | C2, 010 | `tests/core/fs-guard.test.ts` |
+| Code and command execution | C1, S2, 012 | `tests/runtime/execution/`, `tests/tools/builtin/executionTools.test.ts` |
+| Tool allowlists | S1, 011 | `tests/tools/registry.test.ts`, `tests/e2e/security.e2e.ts` |
+| Web access (SSRF) | S4, 013 | `tests/tools/web-guard.test.ts` |
+| Secrets | S3, 014 | `tests/security/api.test.ts`, `tests/config/secrets.test.ts`, `tests/core/logger.test.ts` |
+| Network exposure | S3, 015 | `tests/security/api.test.ts`, `tests/api/http-server.test.ts`, `tests/api/guards.test.ts` |
+| Authentication, scopes, audit | S3, 051, 052 | `tests/api/auth.test.ts`, `tests/api/authorization.test.ts`, `tests/api/contract.test.ts` |
+| HTTPS and remote mode | S3, 053 | `tests/api/remote.test.ts` |
+
+A new route is covered by itself: the sweeps walk the route table, and the one for unknown fields fails until the route has an example body in `tests/security/api.test.ts`. A new tool must be listed in the catalog and registry, and positions only get what they list.
+
+The tests that run real containers are skipped without Docker. CI sets `AI_OFFICE_REQUIRE_DOCKER=true`, which makes that a failure. CI also runs `npm audit --omit=dev --audit-level=high` and Semgrep; mark a false positive with `// nosemgrep: <rule>` and say why on the line above.
+
 ## Smoke test
 
 ```bash
