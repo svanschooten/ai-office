@@ -13,6 +13,8 @@ export interface EventQuery {
   /** Only events after this sequence number. */
   after?: number | undefined;
   limit?: number | undefined;
+  /** The limit keeps the newest events instead of the oldest. */
+  latest?: boolean | undefined;
   types?: readonly string[] | undefined;
   projectId?: string | undefined;
   /** Only events of these projects. */
@@ -117,13 +119,15 @@ export class EventRepository {
       where.push('worker_id = ?');
       args.push(query.workerId);
     }
-    let sql = `SELECT * FROM events WHERE ${where.join(' AND ')} ORDER BY seq`;
+    const order = query.latest === true ? ' DESC' : '';
+    let sql = `SELECT * FROM events WHERE ${where.join(' AND ')} ORDER BY seq${order}`;
     if (query.limit !== undefined) {
       sql += ' LIMIT ?';
       args.push(query.limit);
     }
     const result = await this.db.execute({ sql, args });
-    return result.rows.map(toEvent);
+    const events = result.rows.map(toEvent);
+    return query.latest === true ? events.reverse() : events;
   }
 
   /**

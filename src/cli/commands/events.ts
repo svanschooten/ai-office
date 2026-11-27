@@ -3,10 +3,11 @@ import chalk from 'chalk';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as YAML from 'yaml';
-import { allPages, LogEntry, VerifyResult } from '../../api/client';
+import { allPages, ApiEvent, LogEntry, VerifyResult } from '../../api/client';
 import { Runner } from '../action';
 import { CommandContext } from '../context';
 import { EXIT, UsageError } from '../errors';
+import { excerpt } from '../format';
 
 export type ExportFormat = 'jsonl' | 'yaml';
 
@@ -36,6 +37,29 @@ function sequence(value: string): number {
   return n;
 }
 
+function count(value: string): number {
+  const n = sequence(value);
+  if (n < 1 || n > 200) {
+    throw new InvalidArgumentError('must be between 1 and 200');
+  }
+  return n;
+}
+
+/** One line per event. */
+function describeEvent(event: ApiEvent): string {
+  const about = [event.project_id, event.worker_id]
+    .filter(id => id !== undefined)
+    .join(' ');
+  return [
+    String(event.seq).padStart(6),
+    event.ts,
+    event.type,
+    event.actor,
+    ...(about === '' ? [] : [about]),
+    excerpt(JSON.stringify(event.data ?? {}), 80),
+  ].join('  ');
+}
+
 /** Going through a long log takes a while. */
 const VERIFY_TIMEOUT_MS = 10 * 60_000;
 
@@ -43,6 +67,33 @@ export function registerEventCommands(program: Command, run: Runner) {
   const events = program
     .command('events')
     .description('Inspect the audit event log');
+
+  events
+    .command('list')
+    .description('Show the latest events (--project for one project)')
+    .option('--type <types...>', 'Only these event types')
+    .option('--after <seq>', 'The first events after this number', sequence)
+    .option('--limit <n>', 'How many, at most 200', count, 20)
+    .action(
+      run.action(
+        async (
+          context: CommandContext,
+          options: { type?: string[]; after?: number; limit: number }
+        ) => {
+          const { items } = await context.client.getEvents({
+            project: context.options.project,
+            types: options.type?.join(','),
+            ...(options.after === undefined
+              ? { last: options.limit }
+              : { since: options.after, limit: options.limit }),
+          });
+          return {
+            data: items,
+            text: items.length === 0 ? 'No events.' : items.map(describeEvent),
+          };
+        }
+      )
+    );
 
   events
     .command('verify')

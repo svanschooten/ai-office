@@ -9,6 +9,7 @@ import { getLogsDir } from '../../core/paths';
 import { packageRoot } from '../../config/defaults';
 import { Outcome, Runner } from '../action';
 import { CommandContext } from '../context';
+import { doctor } from './doctor';
 
 async function startDaemon(context: CommandContext): Promise<Outcome> {
   context.info('Starting AI.Office daemon...');
@@ -200,23 +201,29 @@ async function checkStatus(context: CommandContext): Promise<Outcome> {
   };
 }
 
-export function registerDaemonCommands(program: Command, run: Runner) {
-  const daemon = program
-    .command('daemon')
-    .description('Manage AI.Office daemon');
+/** The commands also available without `office` in front. */
+const SHORTCUTS = [
+  ['start', 'Start the daemon on this machine', startDaemon],
+  ['stop', 'Stop the daemon', stop],
+  ['status', 'Whether the daemon answers and what it runs', checkStatus],
+] as const;
 
-  for (const parent of [daemon, program]) {
-    parent
-      .command('start')
-      .description('Start the AI.Office daemon')
-      .action(run.action(startDaemon));
-    parent
-      .command('status')
-      .description('Check AI.Office status')
-      .action(run.action(checkStatus));
-    parent
-      .command('stop')
-      .description('Stop the AI.Office daemon')
-      .action(run.action(stop));
+export function registerOfficeCommands(program: Command, run: Runner) {
+  const office = program
+    .command('office')
+    .description('Run and check the office');
+
+  for (const [name, description, handler] of SHORTCUTS) {
+    office.command(name).description(description).action(run.action(handler));
+  }
+  office
+    .command('doctor')
+    .description('Check the system configuration and backends')
+    .action(run.action(doctor));
+}
+
+export function registerShortcuts(program: Command, run: Runner) {
+  for (const [name, description, handler] of SHORTCUTS) {
+    program.command(name).description(description).action(run.action(handler));
   }
 }

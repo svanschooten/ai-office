@@ -15,7 +15,7 @@ import { assertSafeBinding } from '../../src/api/remote';
 import { proxyOnly } from '../../src/api/security';
 import { resolveTarget } from '../../src/api/target';
 import { loadTls } from '../../src/api/tls';
-import { waitForStart } from '../../src/cli/commands/daemon';
+import { waitForStart } from '../../src/cli/commands/office';
 import { BackendsStore } from '../../src/config/backends';
 import { ContextStore } from '../../src/core/contexts';
 import { readEndpoint, writeEndpoint } from '../../src/core/endpoint';

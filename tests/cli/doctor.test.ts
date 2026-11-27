@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { executionReport } from '../../src/cli/commands/config';
+import { executionReport } from '../../src/cli/commands/doctor';
 
 describe('doctor execution report', () => {
   it('shows the runner in use', () => {

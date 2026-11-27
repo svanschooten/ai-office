@@ -12,7 +12,7 @@ export function registerInboxCommands(program: Command, run: Runner) {
       return { data: items, text: 'Your inbox is empty.' };
     }
     context.info('Read one with: ai-office inbox show <id>');
-    context.info('Reply with: ai-office respond <id> <text>');
+    context.info('Answer with: ai-office inbox reply <id> <text>');
     return {
       data: items,
       text: table(
@@ -44,7 +44,7 @@ export function registerInboxCommands(program: Command, run: Runner) {
   inbox
     .command('show')
     .description('Show full details of an inbox item')
-    .argument('<messageId>', 'Message ID')
+    .argument('<id>', 'Inbox item ID')
     .action(
       run.action(async (context: CommandContext, id: string) => {
         const item = await context.client.getInboxById(id);
@@ -65,30 +65,22 @@ export function registerInboxCommands(program: Command, run: Runner) {
     );
 
   inbox
-    .command('dismiss')
-    .description('Dismiss an inbox item')
-    .argument('<messageId>', 'Message ID')
-    .action(dismiss);
-
-  program
-    .command('respond')
-    .description('Respond to a message')
-    .argument('<messageId>', 'Message ID')
-    .argument('<response>', 'Your response')
+    .command('reply')
+    .description('Answer an item')
+    .argument('<id>', 'Inbox item ID')
+    .argument('[text]', 'Your answer; - to read it from stdin')
     .action(
-      run.action(
-        async (context: CommandContext, id: string, response: string) => {
-          const data = await context.client.postInboxByIdRespond(id, {
-            response,
-          });
-          return { data, text: chalk.green('Response sent.') };
-        }
-      )
+      run.action(async (context: CommandContext, id: string, text?: string) => {
+        const data = await context.client.postInboxByIdRespond(id, {
+          response: await context.text(text),
+        });
+        return { data, text: chalk.green('Reply sent.') };
+      })
     );
 
-  program
+  inbox
     .command('dismiss')
-    .description('Dismiss an inbox message')
-    .argument('<messageId>', 'Message ID')
+    .description('Dismiss an inbox item')
+    .argument('<id>', 'Inbox item ID')
     .action(dismiss);
 }

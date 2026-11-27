@@ -1,21 +1,23 @@
 import { Command } from 'commander';
 import packageInfo from '../../package.json';
 import { createRunner, Runner } from './action';
+import { registerApprovalCommands } from './commands/approve';
 import { registerBackendCommands } from './commands/backend';
 import { registerBoardCommands } from './commands/board';
 import { registerCompletionCommand } from './commands/completion';
-import { registerConfigCommands } from './commands/config';
 import { registerContextCommands } from './commands/context';
-import { registerDaemonCommands } from './commands/daemon';
 import { registerEventCommands } from './commands/events';
 import { registerInboxCommands } from './commands/inbox';
+import { registerMessageCommands } from './commands/message';
 import { registerModelCommands } from './commands/models';
+import { registerOfficeCommands, registerShortcuts } from './commands/office';
 import { registerPositionCommands } from './commands/position';
 import { registerProjectCommands } from './commands/project';
-import { registerTeamCommands } from './commands/team';
+import { registerTaskCommands } from './commands/task';
 import { registerTokenCommands } from './commands/token';
 import { registerWorkerCommands } from './commands/worker';
 import { CliEnvironment, processEnvironment } from './context';
+import { EXAMPLES } from './examples';
 
 /** The flags every command takes, before or after its name. */
 function addGlobalOptions(program: Command) {
@@ -35,6 +37,21 @@ export interface Cli {
   runner: Runner;
 }
 
+/** Put each command's examples under its help. */
+function addExamples(command: Command, path: readonly string[] = []) {
+  const examples = EXAMPLES[path.join(' ')];
+  if (examples !== undefined) {
+    command.addHelpText(
+      'after',
+      `\nExamples:\n${examples.map(e => `  $ ${e}`).join('\n')}`
+    );
+  }
+  command.helpCommand(false);
+  for (const below of command.commands) {
+    addExamples(below, [...path, below.name()]);
+  }
+}
+
 export function buildCli(
   environment: CliEnvironment = processEnvironment()
 ): Cli {
@@ -49,23 +66,27 @@ export function buildCli(
     .configureOutput({ writeOut: io.out, writeErr: io.err });
   addGlobalOptions(program);
 
+  // In the order `--help` lists them
   for (const register of [
+    registerOfficeCommands,
     registerProjectCommands,
+    registerApprovalCommands,
     registerWorkerCommands,
-    registerTeamCommands,
+    registerMessageCommands,
     registerInboxCommands,
     registerBoardCommands,
+    registerTaskCommands,
+    registerPositionCommands,
     registerBackendCommands,
     registerModelCommands,
-    registerPositionCommands,
     registerTokenCommands,
     registerContextCommands,
     registerEventCommands,
-    registerConfigCommands,
-    registerDaemonCommands,
+    registerShortcuts,
     registerCompletionCommand,
   ]) {
     register(program, runner);
   }
+  addExamples(program);
   return { program, runner };
 }

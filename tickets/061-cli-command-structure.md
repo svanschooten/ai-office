@@ -20,27 +20,30 @@ A consistent `ai-office <noun> <verb>` command set covering the MVP, with a few 
 | Noun | Verbs |
 |---|---|
 | `office` | `start`, `stop`, `status`, `logs [-f]`, `watch`, `doctor`, `service install` |
-| `project` | `create`, `list`, `show`, `status`, `pause`, `resume`, `re-evaluate`, `archive`, `delete` |
-| `approve` / `reject` | `team [--pm-template …] [--set …] [--budget …]`, `plan` |
+| `project` | `create`, `list`, `show`, `status`, `pause`, `resume`, `re-evaluate`, `archive`, `delete`, `budget` |
+| `approve` / `reject` | `team [--pm-template …] [--set …] [--budget …]`, `plan`, `staff` |
 | `worker` | `list`, `show`, `chat`, `pause`, `resume`, `reload`, `terminate` |
 | `message` | `send <to> <text|-->`, `list [--to --from --project]`, `show`, `reply` |
 | `inbox` | `list`, `show`, `reply`, `dismiss` |
 | `board` | `show [project]` (tasks plus per-worker queues) |
 | `task` | `list`, `show` (read-only for the user in the MVP, except `cancel`) |
 | `position` | `list`, `show`, `validate`, `new` |
-| `backend` / `model` | `list`, `add`, `test`, `limits`, `usage` / `list` |
+| `backend` / `model` | `list`, `add`, `update`, `test`, `limits`, `resume`, `usage` / `list` |
 | `token` / `context` | `create`, `list`, `revoke` / `add`, `use`, `list`, `remove` |
 | `events` | `list`, `export`, `verify` |
+| other | `completion` ([060](060-cli-foundation.md)), `tls fingerprint` ([053](053-https-and-remote-mode.md)) |
 
 Top-level shortcuts: `start`, `stop`, `status`, `inbox`, `approve`, `reject`.
 
+`office logs` and `office watch` come with [062](062-cli-live-commands.md), `office service install` with [063](063-daemon-lifecycle.md). `project budget`, `approve staff`, `backend update`, `backend resume`, `completion` and `tls` were added to the table: other features and the daemon's own notices depend on them.
+
 ## Tasks
 
-- [ ] Implement the table above on the generated client.
-- [ ] `approve` and `reject` take an explicit subject (`team`/`plan`), show a summary of what's being approved, and ask for confirmation in a TTY unless `--yes` (using `inquirer`).
-- [ ] Destructive commands (`delete`, `terminate`, `token revoke`) always confirm unless `--yes`.
-- [ ] Remove the duplicate and legacy commands. Keep `project init` as a hidden alias of `create` for one release.
-- [ ] Inline help with examples for every command.
+- [x] Implement the table above on the generated client.
+- [x] `approve` and `reject` take an explicit subject (`team`/`plan`), show a summary of what's being approved, and ask for confirmation in a TTY unless `--yes` (using `inquirer`).
+- [x] Destructive commands (`delete`, `terminate`, `token revoke`) always confirm unless `--yes`.
+- [x] Remove the duplicate and legacy commands. Keep `project init` as a hidden alias of `create` for one release.
+- [x] Inline help with examples for every command.
 
 ## Acceptance criteria
 

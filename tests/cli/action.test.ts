@@ -143,13 +143,11 @@ describe('the CLI against a daemon', () => {
   });
 
   it('verifies and exports the audit log through the API', async () => {
-    await app.office
-      .getDatabase()
-      .events.append({
-        type: 'project.resumed',
-        actor: 'system',
-        data: {},
-      } as never);
+    await app.office.getDatabase().events.append({
+      type: 'project.resumed',
+      actor: 'system',
+      data: {},
+    } as never);
     const verified = await cli(['events', 'verify', '--json']);
     expect(JSON.parse(verified.out)).toMatchObject({ ok: true });
 

@@ -396,7 +396,7 @@ interface Model {
 6. CLI displays proposal, awaits approval
    │
    ▼
-7. User: ai-office approve team-123
+7. User: ai-office approve team 123
    │
    ▼
 8. CEO.WorkerSpawner creates instances
@@ -420,7 +420,7 @@ interface Model {
 12. CLI displays plan, awaits approval
     │
     ▼
-13. User: ai-office approve plan-456
+13. User: ai-office approve plan 123
     │
     ▼
 14. Event: plan_approved → Event Log

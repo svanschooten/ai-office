@@ -82,15 +82,29 @@ export async function approveTeam(
   options: ApproveTeamOptions,
   io: ApproveTeamIo
 ): Promise<boolean> {
-  const proposal = await client.getProjectsByIdTeamProposal(projectId);
+  // What is approved is what was shown: a proposal changed since then (the
+  // CEO made a new one, say) is refused with 412
+  let version: string | undefined;
+  const pinned = () => ({
+    ifMatch: version,
+    onVersion: (etag: string | undefined) => {
+      version = etag;
+    },
+  });
+  const proposal = await client.getProjectsByIdTeamProposal(
+    projectId,
+    pinned()
+  );
   proposalLines(proposal).forEach(io.print);
 
   const operations: ProposalOperation[] = [];
   const change = (asked: ProposalOperation[], dryRun: boolean) =>
-    client.patchProjectsByIdTeamProposal(projectId, {
-      operations: asked,
-      dry_run: dryRun,
-    });
+    client.patchProjectsByIdTeamProposal(
+      projectId,
+      { operations: asked, dry_run: dryRun },
+      // A dry run's answer is not the proposal's version
+      dryRun ? { ifMatch: version } : pinned()
+    );
   if (options.pmCount !== undefined) {
     operations.push({ op: 'set_pm_count', count: options.pmCount });
   }
@@ -134,7 +148,11 @@ export async function approveTeam(
   if (operations.length > 0) {
     await change(operations, false);
   }
-  await client.postProjectsByIdTeamProposalApprove(projectId, {});
+  await client.postProjectsByIdTeamProposalApprove(
+    projectId,
+    {},
+    { ifMatch: version }
+  );
   io.print(`Team ${proposal.teamId} approved.`);
   return true;
 }

@@ -866,10 +866,24 @@ export class CEOWorker
    * Approve a plan for a project
    * @param projectId Project ID to approve plan for
    */
-  async approveProjectPlan(projectId: ProjectId): Promise<void> {
-    await this.projectManager.approveProjectPlan(projectId);
+  async approveProjectPlan(
+    projectId: ProjectId,
+    budget?: ProjectBudget
+  ): Promise<void> {
+    // The budget comes with the approval: set only if the plan is approved
+    await this.projectManager.approveProjectPlan(
+      projectId,
+      budget === undefined
+        ? undefined
+        : project => this.setProjectBudget(project.id, budget).then(() => {})
+    );
     // Tasks planned beforehand go out now
     await this.board.dispatch(projectId);
+  }
+
+  /** Have the lead manager revise the plan the user turned down. */
+  async rejectProjectPlan(projectId: ProjectId, reason: string): Promise<void> {
+    await this.projectManager.rejectProjectPlan(projectId, reason);
   }
 
   /**
@@ -2184,7 +2198,7 @@ export class CEOWorker
         id: request.id,
         senderId: 'ceo',
         senderName: 'CEO',
-        text: `${request.replaces === undefined ? 'Staff request' : 'Replacement'}: ${request.count} x ${request.positionId} for project ${request.projectId}. ${request.reason}. Run 'ai-office approve ${request.id}' or 'ai-office reject ${request.id}'.`,
+        text: `${request.replaces === undefined ? 'Staff request' : 'Replacement'}: ${request.count} x ${request.positionId} for project ${request.projectId}. ${request.reason}. Run 'ai-office approve staff ${request.id}' or 'ai-office reject staff ${request.id}'.`,
         projectId: request.projectId,
         createdAt: request.createdAt,
       });
@@ -2210,7 +2224,7 @@ export class CEOWorker
 
         if (project.status === 'awaiting_plan_approval') {
           reason = 'is awaiting plan approval';
-          action = `Run 'ai-office approve ${project.id}' to approve the plan and start execution.`;
+          action = `Run 'ai-office approve plan ${project.id}' to approve the plan and start execution.`;
         }
 
         questionsMap.set(id, {
@@ -2271,13 +2285,13 @@ export class CEOWorker
     // 2. Handle synthetic IDs
     if (messageId.startsWith('q-approval-')) {
       throw new ConflictError(
-        `This is a team approval request. Please use 'ai-office approve ${messageId.replace('q-approval-', '')}' instead.`
+        `This is a team approval request. Please use 'ai-office approve team ${messageId.replace('q-approval-team-', '')}' instead.`
       );
     }
 
     if (messageId.startsWith('staff-')) {
       throw new ConflictError(
-        `This is a staff proposal. Please use 'ai-office approve ${messageId}' or 'ai-office reject ${messageId}'.`
+        `This is a staff proposal. Please use 'ai-office approve staff ${messageId}' or 'ai-office reject staff ${messageId}'.`
       );
     }
 
@@ -2322,13 +2336,13 @@ export class CEOWorker
     // 2. Handle synthetic IDs
     if (messageId.startsWith('q-approval-')) {
       throw new ConflictError(
-        `This is a team approval request. Use 'ai-office approve' to approve or it will stay in the inbox.`
+        `This is a team approval request. Use 'ai-office approve team' to approve or it will stay in the inbox.`
       );
     }
 
     if (messageId.startsWith('staff-')) {
       throw new ConflictError(
-        `This is a staff proposal. Use 'ai-office approve' or 'ai-office reject'.`
+        `This is a staff proposal. Use 'ai-office approve staff' or 'ai-office reject staff'.`
       );
     }
 

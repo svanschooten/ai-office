@@ -1,3 +1,4 @@
+import { Command, CommanderError } from 'commander';
 import { buildCli } from '../../src/cli/program';
 
 export interface CliRun {
@@ -14,6 +15,7 @@ export async function runCli(
     cwd?: string;
     env?: NodeJS.ProcessEnv;
     ask?: (question: string) => Promise<boolean>;
+    read?: () => Promise<string>;
   }
 ): Promise<CliRun> {
   let out = '';
@@ -25,8 +27,20 @@ export async function runCli(
       out: text => (out += text),
       err: text => (err += text),
       ask: options.ask,
+      read: options.read,
     },
   });
-  await program.parseAsync(args, { from: 'user' });
+  // Commander would end the process on wrong usage and after `--help`
+  const stayAlive = (command: Command) => {
+    command.exitOverride();
+    command.commands.forEach(stayAlive);
+  };
+  stayAlive(program);
+  try {
+    await program.parseAsync(args, { from: 'user' });
+  } catch (error) {
+    if (!(error instanceof CommanderError)) throw error;
+    return { code: error.exitCode, out, err };
+  }
   return { code: runner.exitCode, out, err };
 }

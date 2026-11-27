@@ -7,7 +7,7 @@ import type {
   InboxService,
   ProjectService,
 } from '../../core/services';
-import type { TaskBoard } from '../../core/tasks';
+import type { Task, TaskBoard } from '../../core/tasks';
 import type { ProposalService } from '../../core/team-proposal';
 import type { AgentMessage } from '../../core/types';
 import type { Office } from '../../agents/office';
@@ -50,7 +50,11 @@ export interface ApiDeps {
   /** How long stopping may wind down running turns, in seconds. */
   shutdownSeconds?: (() => number) | undefined;
   /** Behind `/projects/:id/tasks`. */
-  tasks?: Pick<TaskBoard, 'list'> | undefined;
+  tasks?:
+    | (Pick<TaskBoard, 'list'> & {
+        cancel(projectId: string, taskId: string): Promise<Task>;
+      })
+    | undefined;
   /** Behind `/messages` and `/projects/:id/messages`. */
   messages?:
     | Pick<

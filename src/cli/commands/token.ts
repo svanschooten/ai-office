@@ -2,6 +2,7 @@ import { Command } from 'commander';
 import chalk from 'chalk';
 import { allPages, Token } from '../../api/client';
 import { Scope, SCOPES } from '../../core/auth';
+import { NotFoundError } from '../../core/errors';
 import { Runner } from '../action';
 import { CommandContext } from '../context';
 import { UsageError } from '../errors';
@@ -108,8 +109,14 @@ export function registerTokenCommands(program: Command, run: Runner) {
     .description('Revoke a token; it stops working at once')
     .action(
       run.action(async (context: CommandContext, id: string) => {
-        const data = await context.client.deleteTokensById(id);
-        return { data, text: chalk.green(`Token ${id} revoked.`) };
+        const tokens = await allPages(q => context.client.getTokens(q));
+        const found = tokens.find(t => t.id === id);
+        if (found === undefined) throw new NotFoundError('Token', id);
+        context.print(describeToken(found));
+        return context.ifConfirmed(`revoke token ${found.name}`, async () => ({
+          data: await context.client.deleteTokensById(id),
+          text: chalk.green(`Token ${id} revoked.`),
+        }));
       })
     );
 }

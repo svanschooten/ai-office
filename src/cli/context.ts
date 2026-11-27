@@ -1,8 +1,9 @@
 /** What every command gets: the daemon, the global flags and the terminal. */
-import * as readline from 'readline/promises';
+import confirm from '@inquirer/confirm';
 import { ApiClient, clientOptionsFromEnv } from '../api/client';
 import { getAIOfficeHome } from '../core/paths';
 import { UsageError } from './errors';
+import type { Outcome } from './action';
 import { findProject } from './project-folder';
 
 /** The flags every command takes. */
@@ -20,6 +21,8 @@ export interface CliIo {
   err: (text: string) => void;
   /** Ask a yes or no question; undefined when there is nobody to ask. */
   ask?: ((question: string) => Promise<boolean>) | undefined;
+  /** Everything piped in. */
+  read?: (() => Promise<string>) | undefined;
 }
 
 export interface CliEnvironment {
@@ -29,17 +32,23 @@ export interface CliEnvironment {
 }
 
 async function askOnTerminal(question: string): Promise<boolean> {
-  const prompt = readline.createInterface({
-    input: process.stdin,
-    // Not stdout, which may be piped
-    output: process.stderr,
-  });
   try {
-    const answer = await prompt.question(`${question} [y/N] `);
-    return /^y(es)?$/i.test(answer.trim());
-  } finally {
-    prompt.close();
+    return await confirm(
+      { message: question, default: false },
+      // Not stdout, which may be piped
+      { input: process.stdin, output: process.stderr }
+    );
+  } catch (error) {
+    // Ctrl+C at the prompt is a no
+    if ((error as Error).name === 'ExitPromptError') return false;
+    throw error;
   }
+}
+
+async function readStdin(): Promise<string> {
+  const chunks: Buffer[] = [];
+  for await (const chunk of process.stdin) chunks.push(chunk as Buffer);
+  return Buffer.concat(chunks).toString('utf8');
 }
 
 export function processEnvironment(): CliEnvironment {
@@ -50,6 +59,7 @@ export function processEnvironment(): CliEnvironment {
       out: text => process.stdout.write(text),
       err: text => process.stderr.write(text),
       ask: process.stdin.isTTY === true ? askOnTerminal : undefined,
+      read: readStdin,
     },
   };
 }
@@ -105,6 +115,30 @@ export class CommandContext {
       );
     }
     return found;
+  }
+
+  /**
+   * A text given as an argument, or read from stdin with `-`. Only asked
+   * for: stdin that is open but never written to would wait forever.
+   */
+  async text(argument: string | undefined): Promise<string> {
+    const { read } = this.environment.io;
+    const piped = argument === '-';
+    const text = piped ? await read?.() : argument;
+    if (text === undefined || text.trim() === '') {
+      throw new UsageError('Give the text, or - to read it from stdin');
+    }
+    return piped ? text.replace(/\n$/, '') : text;
+  }
+
+  /** Do something only if the user agrees to it. */
+  async ifConfirmed(
+    action: string,
+    act: () => Promise<Outcome>
+  ): Promise<Outcome> {
+    return (await this.confirm(action))
+      ? act()
+      : { data: { cancelled: true }, text: 'Nothing was changed.' };
   }
 
   /**
