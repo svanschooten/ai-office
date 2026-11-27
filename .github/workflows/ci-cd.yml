@@ -42,6 +42,11 @@ jobs:
       - name: Test
         run: npm run test:coverage
 
+      - name: End-to-end tests
+        # The build step has run; no network is needed
+        timeout-minutes: 5
+        run: npx vitest --config vitest.e2e.config.ts
+
       - name: Fallow Code Analysis
         continue-on-error: true
         run: |

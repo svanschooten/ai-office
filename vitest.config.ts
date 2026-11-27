@@ -17,7 +17,11 @@ export default defineConfig({
         'vitest.config.ts',
         'src/index.ts',
         'src/cli/**'
-      ]
+      ],
+      thresholds: {
+        'src/runtime/**': { lines: 80 },
+        'src/agents/**': { lines: 80 }
+      }
     }
   }
 });
