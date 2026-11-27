@@ -8,6 +8,9 @@ export default defineConfig({
     environment: 'node',
     setupFiles: ['./tests/setup.ts'],
     include: ['tests/**/*.test.ts'],
+    // Tests that start a server, a TLS handshake or a sandbox take seconds
+    // each on a busy machine; vitest's 5 s made them fail there
+    testTimeout: 20_000,
     coverage: {
       reporter: ['text', 'json', 'html'],
       exclude: [
