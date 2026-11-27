@@ -1,0 +1,17 @@
+# The analysis fails three ways before it is answered
+rules:
+  - name: analysis rate limited
+    match: Available positions
+    times: 1
+    reply:
+      error: { status: 429, retry_after: 0 }
+  - name: analysis server error
+    match: Available positions
+    times: 1
+    reply:
+      error: { status: 503 }
+  - name: analysis invalid
+    match: Available positions
+    times: 1
+    reply:
+      text: '{"formal_name": "Blog"}'

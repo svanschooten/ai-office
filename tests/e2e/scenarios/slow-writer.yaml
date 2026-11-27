@@ -1,0 +1,8 @@
+# The writer's model takes longer than any test, so it can be interrupted
+rules:
+  - name: slow
+    agent: content writer
+    match: Write the post
+    times: 2
+    reply:
+      latency_ms: 600000

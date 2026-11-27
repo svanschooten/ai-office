@@ -1,0 +1,30 @@
+# The writer asks its project manager before it writes
+rules:
+  - name: ask the manager
+    agent: content writer
+    match: Write the post
+    times: 1
+    reply:
+      tools:
+        - name: ask_worker
+          args: { workerId: pm, message: How long should the post be? }
+  - name: answer the writer
+    agent: lead Project Manager
+    match: How long should the post be
+    capture:
+      message: "ID: ([\\w-]+)\\s*\\n- From: worker-"
+    reply:
+      tools:
+        - name: respond
+          args:
+            messageId: '${message}'
+            response: One hundred words.
+  - name: start with the answer
+    agent: content writer
+    match: One hundred words
+    capture:
+      task: "\\b(T\\d+)\\b"
+    reply:
+      tools:
+        - name: task_start
+          args: { task_id: '${task}' }

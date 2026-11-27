@@ -1,0 +1,389 @@
+/**
+ * A whole office for a test: a real daemon process in a temporary home, with
+ * a `fake` backend that answers from a scenario (or a real model). Tests drive it with the CLI
+ * and the API, and read what happened from the event log.
+ */
+import { execFile } from 'child_process';
+import * as fs from 'fs';
+import * as net from 'net';
+import * as os from 'os';
+import * as path from 'path';
+import { promisify } from 'util';
+import * as yaml from 'yaml';
+import { ApiClient } from '../../src/api/client';
+import type { OfficeEvent } from '../../src/core/events';
+import type { FakeCall } from '../../src/runtime/backends/fake/model';
+
+const ROOT = path.resolve(__dirname, '../..');
+const CLI = path.join(ROOT, 'dist/cli/index.js');
+const run = promisify(execFile);
+
+type Worker = Awaited<ReturnType<ApiClient['getWorkersById']>>;
+type InboxItem = Awaited<ReturnType<ApiClient['getInboxById']>>;
+
+export interface RealModel {
+  model: string;
+  /** The backend, as an entry of `backends.yaml`. */
+  backend: { type: string; url?: string; api_key_env?: string };
+}
+
+export interface CliResult {
+  code: number;
+  out: string;
+  err: string;
+}
+
+export interface OfficeOptions {
+  /** Files in `scenarios/`; the rules of an earlier one come first. */
+  scenario?: string[];
+  /** A real model for every agent, instead of the fake backend. */
+  model?: RealModel;
+  /** How long to wait for something to happen. */
+  timeoutMs?: number;
+  /** Merged over the test's `config.yaml`. */
+  config?: Record<string, unknown>;
+}
+
+export class TestOffice {
+  readonly home: string;
+  /** Where projects live. */
+  readonly work: string;
+  private readonly env: NodeJS.ProcessEnv;
+  private readonly script: string;
+  private readonly record: string;
+
+  private constructor(
+    private readonly dir: string,
+    port: number,
+    private readonly timeoutMs = 20_000
+  ) {
+    this.home = path.join(dir, 'home');
+    this.work = path.join(dir, 'work');
+    this.script = path.join(dir, 'scenario.yaml');
+    this.record = path.join(dir, 'calls.jsonl');
+    // Nothing of the user's own office or keys reaches the test's
+    this.env = {
+      PATH: process.env.PATH,
+      HOME: dir,
+      AI_OFFICE_HOME: this.home,
+      AI_OFFICE_PORT: String(port),
+    };
+  }
+
+  static async create(options: OfficeOptions): Promise<TestOffice> {
+    if (!fs.existsSync(CLI)) throw new Error('Run `npm run build` first');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-e2e-'));
+    const office = new TestOffice(dir, await freePort(), options.timeoutMs);
+    office.configure(options);
+    await office.start();
+    return office;
+  }
+
+  private configure(options: OfficeOptions): void {
+    const config = path.join(this.home, 'config');
+    fs.mkdirSync(config, { recursive: true });
+    fs.mkdirSync(this.work);
+    if (options.model === undefined) {
+      this.setScenario(...(options.scenario ?? []));
+    } else {
+      this.useModel(options.model);
+    }
+    fs.copyFileSync(
+      path.join(ROOT, 'config/names.txt'),
+      path.join(config, 'names.txt')
+    );
+    write(path.join(config, 'backends.yaml'), {
+      // The id the shipped positions and the CEO use
+      backends: {
+        'ollama-local': options.model?.backend ?? {
+          type: 'fake',
+          script: this.script,
+          record: this.record,
+        },
+      },
+    });
+    write(path.join(config, 'config.yaml'), {
+      default_backend: 'ollama-local',
+      embedding_model: 'hash',
+      workspace_roots: [this.work],
+      execution: { runner: 'disabled' },
+      server: { rate_limit_per_minute: 0 },
+      model_calls: { backoff_base_ms: 20, backoff_max_ms: 100 },
+      turns: { backoff_base_ms: 20, backoff_max_ms: 100 },
+      shutdown: { timeout_seconds: 5 },
+      stall: { minutes: 0 },
+      logging: { level: 'info', format: 'json' },
+      ...options.config,
+    });
+  }
+
+  /**
+   * Give every position the model, and the daemon the variable its key is in.
+   */
+  private useModel({ model, backend }: RealModel): void {
+    const key = backend.api_key_env;
+    if (key !== undefined) this.env[key] = process.env[key];
+    const positions = path.join(this.home, 'positions');
+    fs.mkdirSync(positions, { recursive: true });
+    for (const file of fs.readdirSync(path.join(ROOT, 'positions'))) {
+      const source = fs.readFileSync(
+        path.join(ROOT, 'positions', file),
+        'utf8'
+      );
+      fs.writeFileSync(
+        path.join(positions, file),
+        source.replace(
+          /^(default_model|model):.*$/m,
+          `$1: ${JSON.stringify(model)}`
+        )
+      );
+    }
+  }
+
+  /** The scenario the next start answers from. */
+  setScenario(...names: string[]): void {
+    const rules = names.flatMap(name => {
+      const file = path.join(__dirname, 'scenarios', name);
+      return (yaml.parse(fs.readFileSync(file, 'utf8')) as { rules: unknown[] })
+        .rules;
+    });
+    write(this.script, { rules });
+  }
+
+  /** Run a command; fails the test if it fails. Returns its `--json` result. */
+  async cli<T = any>(...args: string[]): Promise<T> {
+    const result = await this.runCli(args);
+    if (result.code !== 0) {
+      throw new Error(
+        `ai-office ${args.join(' ')} exited with ${result.code}:\n${result.err}${result.out}`
+      );
+    }
+    return JSON.parse(result.out) as T;
+  }
+
+  async runCli(args: string[], cwd = this.work): Promise<CliResult> {
+    try {
+      const { stdout, stderr } = await run(
+        process.execPath,
+        [CLI, ...args, '--json', '--yes'],
+        { cwd, env: this.env, timeout: 30_000 }
+      );
+      return { code: 0, out: stdout, err: stderr };
+    } catch (error) {
+      const failed = error as { code?: number; stdout: string; stderr: string };
+      return {
+        code: failed.code ?? 1,
+        out: failed.stdout,
+        err: failed.stderr,
+      };
+    }
+  }
+
+  api(): ApiClient {
+    return new ApiClient({ home: this.home });
+  }
+
+  start() {
+    return this.cli('office', 'start', '--timeout', '30');
+  }
+
+  stop() {
+    return this.cli('office', 'stop');
+  }
+
+  /** End the daemon the way a crash would. */
+  async crash(): Promise<void> {
+    const pid = this.pid();
+    if (pid === undefined) throw new Error('No daemon runs');
+    process.kill(pid, 'SIGKILL');
+    await this.until(() => !alive(pid), 'the daemon to die');
+  }
+
+  /** Stop the daemon, however it is doing, and remove everything. */
+  async destroy(): Promise<void> {
+    const pid = this.pid();
+    if (pid !== undefined && alive(pid)) {
+      await this.runCli(['office', 'stop']);
+      if (alive(pid)) process.kill(pid, 'SIGKILL');
+    }
+    fs.rmSync(this.dir, { recursive: true, force: true });
+  }
+
+  private async until<T>(
+    check: () => T | Promise<T>,
+    what: string,
+    detail: () => string = () => ''
+  ): Promise<NonNullable<T>> {
+    const deadline = Date.now() + this.timeoutMs;
+    for (;;) {
+      const value = await check();
+      if (value) return value as NonNullable<T>;
+      if (Date.now() > deadline) {
+        throw new Error(`Timed out waiting for ${what}. ${detail()}`);
+      }
+      await new Promise(resolve => setTimeout(resolve, 100));
+    }
+  }
+
+  private pid(): number | undefined {
+    const file = path.join(this.home, 'daemon.pid');
+    return fs.existsSync(file)
+      ? Number(fs.readFileSync(file, 'utf8'))
+      : undefined;
+  }
+
+  /** The whole event log. */
+  async events(): Promise<OfficeEvent[]> {
+    const api = this.api();
+    const all: OfficeEvent[] = [];
+    let cursor: string | undefined;
+    do {
+      const page = await api.getEventsLog({ cursor, limit: 200 });
+      all.push(...(page.items as OfficeEvent[]));
+      cursor = page.nextCursor;
+    } while (cursor !== undefined);
+    return all;
+  }
+
+  /** Wait for an event of `type` whose data and scope include `like`. */
+  async event(
+    type: string,
+    like: Record<string, unknown> = {},
+    /** How many such events there must be. */
+    count = 1
+  ): Promise<OfficeEvent> {
+    let seen: OfficeEvent[] = [];
+    return this.until(
+      async () => {
+        seen = await this.events();
+        return matching(seen, type, like)[count - 1];
+      },
+      `${count} ${type} ${JSON.stringify(like)}`,
+      () =>
+        `The log ends with:\n${seen
+          .slice(-40)
+          .map(e => `${e.seq} ${e.type} ${JSON.stringify(e.data)}`)
+          .join('\n')}`
+    );
+  }
+
+  /** Wait for the backend to get a call that `rule` answers. */
+  called(rule: string, count = 1): Promise<FakeCall> {
+    return this.until(
+      () => this.calls().filter(c => c.rule === rule)[count - 1],
+      `${count} calls answered by "${rule}"`,
+      () =>
+        `Calls: ${this.calls()
+          .map(c => c.rule ?? `default (${c.last.slice(0, 80)})`)
+          .join(', ')}`
+    );
+  }
+
+  /** The calls the fake backend got. */
+  calls(): FakeCall[] {
+    if (!fs.existsSync(this.record)) return [];
+    return fs
+      .readFileSync(this.record, 'utf8')
+      .split('\n')
+      .filter(line => line !== '')
+      .map(line => JSON.parse(line) as FakeCall);
+  }
+
+  /** The project's worker of a position. */
+  async worker(position: string): Promise<Worker> {
+    const workers = await this.cli<Worker[]>('worker', 'list');
+    const found = workers.find(w => w.position === position);
+    if (found === undefined) throw new Error(`No ${position} in the office`);
+    return found;
+  }
+
+  /** Wait for an item in the user's inbox that mentions `text`. */
+  inboxItem(text: string): Promise<InboxItem> {
+    let items: InboxItem[] = [];
+    return this.until(
+      async () => {
+        items = await this.cli<InboxItem[]>('inbox', 'list');
+        return items.find(item => item.text.includes(text));
+      },
+      `an inbox item with "${text}"`,
+      () => `The inbox holds: ${items.map(i => i.text).join(' | ')}`
+    );
+  }
+
+  /** Submit a project; resolves once its team is proposed. */
+  async createProject(
+    name = 'Blog',
+    description = 'Write a short blog post about offices'
+  ): Promise<{ id: string; root: string }> {
+    const root = path.join(this.work, name.toLowerCase());
+    fs.mkdirSync(root);
+    const { projectId } = await this.cli<{ projectId: string }>(
+      'project',
+      'create',
+      description,
+      '--name',
+      name,
+      '--dir',
+      root
+    );
+    await this.event('project.analyzed', { projectId });
+    return { id: projectId, root };
+  }
+
+  /** From a new project to one that executes. */
+  async startProject(): Promise<{ id: string; root: string }> {
+    const project = await this.createProject();
+    await this.cli('approve', 'team', project.id);
+    await this.status(project.id, 'awaiting_plan_approval');
+    await this.cli('approve', 'plan', project.id);
+    await this.status(project.id, 'executing');
+    return project;
+  }
+
+  /** Wait until the project reaches a status. */
+  status(projectId: string, to: string, count = 1): Promise<OfficeEvent> {
+    return this.event('project.status_changed', { projectId, to }, count);
+  }
+}
+
+/** The events of a type whose data, or scope, includes `like`. */
+export function matching(
+  events: OfficeEvent[],
+  type: string,
+  like: Record<string, unknown> = {}
+): OfficeEvent[] {
+  return events.filter(event => {
+    if (event.type !== type) return false;
+    const fields: Record<string, unknown> = {
+      actor: event.actor,
+      projectId: event.projectId,
+      workerId: event.workerId,
+      ...(event.data as Record<string, unknown>),
+    };
+    return Object.entries(like).every(([k, v]) => fields[k] === v);
+  });
+}
+
+function alive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function write(file: string, value: unknown): void {
+  fs.writeFileSync(file, yaml.stringify(value));
+}
+
+function freePort(): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const server = net.createServer();
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', () => {
+      const { port } = server.address() as net.AddressInfo;
+      server.close(() => resolve(port));
+    });
+  });
+}

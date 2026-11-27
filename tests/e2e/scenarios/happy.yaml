@@ -1,0 +1,89 @@
+# Create → analyse → approve team → the PM plans → approve plan → tasks →
+# complete. Other scenarios put their own rules before these.
+rules:
+  - name: analysis
+    match: Available positions
+    reply:
+      object:
+        formal_name: Blog
+        details: A short blog post.
+        subprojects:
+          - id: post
+            title: The post
+            description: Write the post.
+            required_skills: [writing]
+        team_composition:
+          - position_id: writer
+            count: 1
+            reason: Writes the post.
+        complexity_estimate: low
+
+  - name: plan
+    agent: lead Project Manager
+    match: Plan the project now
+    reply:
+      tools:
+        - name: manage_project_doc
+          args: { action: update_plan, content: '1. Write post.md' }
+        - name: submit_plan
+          args: { planSummary: One writer writes post.md. }
+
+  - name: board
+    agent: lead Project Manager
+    match: now in the EXECUTION phase
+    # A kick-off that is interrupted comes again: the board is filled once
+    times: 1
+    capture:
+      writer: "\\(writer[^)]*\\): use '(worker-[a-z0-9-]+)'"
+    reply:
+      tools:
+        - name: task_create
+          args:
+            title: Write the post
+            description: Write post.md.
+            definition_of_done: post.md exists.
+            owner: '${writer}'
+
+  - name: start
+    agent: content writer
+    match: Write the post
+    capture:
+      task: "\\b(T\\d+)\\b"
+    times: 1
+    reply:
+      tools:
+        - name: task_start
+          args: { task_id: '${task}' }
+  - name: write
+    agent: content writer
+    after_tool: task_start
+    reply:
+      tools:
+        - name: write_file
+          args: { path: post.md, content: "# Offices\n\nThey have desks.\n" }
+  - name: submit
+    agent: content writer
+    after_tool: write_file
+    capture:
+      task: "\\b(T\\d+)\\b"
+    reply:
+      tools:
+        - name: task_submit
+          args: { task_id: '${task}', summary: The post is in post.md. }
+
+  - name: accept
+    agent: lead Project Manager
+    match: is ready for review
+    capture:
+      task: "Task (T\\d+) is ready for review"
+    reply:
+      tools:
+        - name: task_update
+          args: { task_id: '${task}', status: done }
+  - name: complete
+    agent: lead Project Manager
+    after_tool: task_update
+    reply:
+      tools:
+        - name: project_complete
+          args: { summary: The post is written. }

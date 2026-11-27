@@ -1,0 +1,18 @@
+# The PM asks the user before it plans
+rules:
+  - name: ask the user
+    agent: lead Project Manager
+    match: Plan the project now
+    reply:
+      tools:
+        - name: ask_user
+          args: { question: Which tone should the post have? }
+  - name: plan with the answer
+    agent: lead Project Manager
+    match: Make it cheerful
+    reply:
+      tools:
+        - name: manage_project_doc
+          args: { action: update_plan, content: '1. Write a cheerful post.md' }
+        - name: submit_plan
+          args: { planSummary: A cheerful post. }
