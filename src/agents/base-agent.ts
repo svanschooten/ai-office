@@ -15,7 +15,7 @@ import {
 } from '../runtime/turn-runner';
 import { Scheduler, ScheduledAgent } from '../runtime/scheduler';
 import type { CallReport, Permit } from '../runtime/backend-limiter';
-import { runModelCall } from '../runtime/model-call';
+import { DEFAULT_CALL_TIMEOUT_MS, runModelCall } from '../runtime/model-call';
 import { Logger } from '../core/logger';
 
 export type { EventScope } from '../runtime/turn-runner';
@@ -254,11 +254,23 @@ export abstract class BaseAgent implements ScheduledAgent {
         held ??
         (await this.scheduler.backends.for(model.backend).acquire(signal));
       try {
-        const meter = new CallMeter(signal);
+        // The call's own deadline, besides the turn's interruption
+        const ms =
+          this.scheduler.retryPolicy.callTimeoutMs ?? DEFAULT_CALL_TIMEOUT_MS;
+        const deadline = { signal: AbortSignal.timeout(ms), ms };
+        const meter = new CallMeter(
+          signal === undefined
+            ? deadline.signal
+            : AbortSignal.any([signal, deadline.signal])
+        );
         return await this.callPermit.run(permit, () =>
           permit.run(
             () =>
-              this.recordedCall(() => call(feedback, meter), meter, context),
+              this.recordedCall(
+                () => withDeadline(() => call(feedback, meter), deadline),
+                meter,
+                context
+              ),
             callReport,
             signal
           )
@@ -457,4 +469,37 @@ async function within(done: Promise<void>, graceMs?: number): Promise<void> {
   });
   await Promise.race([done, timeout]);
   clearTimeout(timer);
+}
+
+/** A model call that outlasted `model_calls.timeout_seconds`. */
+export class ModelCallTimeoutError extends Error {
+  constructor(ms: number, cause?: unknown) {
+    super(
+      `The model call took longer than ${Math.round(ms / 1000)} s (model_calls.timeout_seconds)`,
+      { cause }
+    );
+    // Classified as a timeout, so it is retried
+    this.name = 'TimeoutError';
+  }
+}
+
+/**
+ * A call past its deadline fails, also when the model's client returns what
+ * it had when it was cut off as though it were an answer.
+ */
+async function withDeadline<T>(
+  call: () => Promise<T>,
+  deadline: { signal: AbortSignal; ms: number }
+): Promise<T> {
+  let result: T;
+  try {
+    result = await call();
+  } catch (error) {
+    if (deadline.signal.aborted) {
+      throw new ModelCallTimeoutError(deadline.ms, error);
+    }
+    throw error;
+  }
+  if (deadline.signal.aborted) throw new ModelCallTimeoutError(deadline.ms);
+  return result;
 }

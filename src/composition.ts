@@ -36,6 +36,7 @@ import { assertSafeBinding } from './api/remote';
 import { loadTls } from './api/tls';
 import { EventBus, emitSafely } from './runtime/event-bus';
 import type { DaemonInterface } from './api/types';
+import { useModelCallTimeout } from './runtime/model-http';
 
 /** The reason of a message that died because its model call failed. */
 const MODEL_FAILURE = /: Model \S+ on \S+: /;
@@ -150,6 +151,7 @@ export function createOffice(
     },
     settings: budgetSettings(global),
   });
+  useModelCallTimeout(global.model_calls.timeout_seconds * 1000);
   const scheduler = new Scheduler({
     budgets,
     ...schedulerSettings(global),
@@ -248,6 +250,7 @@ export function createOffice(
       office.setMaxConcurrentTeams(next.max_concurrent_teams);
       budgets.configure(budgetSettings(next));
       scheduler.configure(schedulerSettings(next));
+      useModelCallTimeout(next.model_calls.timeout_seconds * 1000);
       stalls.configure(next.stall.minutes);
     },
     backendReloaded: id => {
@@ -421,6 +424,7 @@ function schedulerSettings(global: OfficeConfig['global']) {
       maxRetries: global.model_calls.max_retries,
       backoffBaseMs: global.model_calls.backoff_base_ms,
       backoffMaxMs: global.model_calls.backoff_max_ms,
+      callTimeoutMs: global.model_calls.timeout_seconds * 1000,
     },
     idleTimeoutMs:
       features?.auto_terminate_idle_workers === true

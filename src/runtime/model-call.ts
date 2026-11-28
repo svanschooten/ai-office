@@ -21,7 +21,11 @@ export interface RetryPolicy {
   backoffMaxMs: number;
   /** A backend asking for a longer wait than this is not waited for. */
   maxRetryAfterMs: number;
+  /** How long one call may take; then it fails as a timeout and is retried. */
+  callTimeoutMs: number;
 }
+
+export const DEFAULT_CALL_TIMEOUT_MS = 600_000;
 
 const DEFAULT_RETRY_POLICY: RetryPolicy = {
   maxRetries: 3,
@@ -29,6 +33,7 @@ const DEFAULT_RETRY_POLICY: RetryPolicy = {
   backoffBaseMs: 1_000,
   backoffMaxMs: 30_000,
   maxRetryAfterMs: 60_000,
+  callTimeoutMs: DEFAULT_CALL_TIMEOUT_MS,
 };
 
 export interface ModelCall<T> {
