@@ -1,6 +1,6 @@
 {
   "name": "ai-office",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A 'company' modeled multi-agent orchestration system that manages LLM workers through a hierarchal governance model",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -83,6 +83,11 @@
     "positions/",
     "templates/",
     "docs/",
+    "openapi.json",
+    "ARCHITECTURE.md",
+    "CHANGELOG.md",
+    "DESIGN.md",
+    "SCHEMAS.md",
     "README.md",
     "LICENSE"
   ],

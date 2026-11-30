@@ -1,0 +1,339 @@
+/**
+ * Every command of the CLI with `--json`, from "another machine": a home of
+ * its own, over HTTPS, with a token and the daemon's certificate pinned.
+ */
+import * as fs from 'fs';
+import * as path from 'path';
+import type { TLSSocket } from 'tls';
+import { WebSocket } from 'ws';
+import { buildCli } from '../../src/cli/program';
+import { readEndpoint } from '../../src/core/endpoint';
+import { TestOffice } from './harness';
+
+/** Every command that can be run, as the CLI declares them. */
+function allCommands(): string[] {
+  const { program } = buildCli({
+    env: {},
+    cwd: '/',
+    interrupted: () => new AbortController().signal,
+    io: { out: () => {}, err: () => {} },
+  });
+  const leaves = (command: typeof program, name: string): string[] => {
+    const visible = command.createHelp().visibleCommands(command);
+    if (visible.length === 0) return [name];
+    return visible.flatMap(c =>
+      leaves(c, name === '' ? c.name() : `${name} ${c.name()}`)
+    );
+  };
+  return leaves(program, '');
+}
+
+describe('the CLI against a remote office', () => {
+  let office: TestOffice;
+  let laptop: string;
+  const ran = new Set<string>();
+  const remote: NodeJS.ProcessEnv = {};
+
+  beforeAll(async () => {
+    office = await TestOffice.create({
+      scenario: ['remote.yaml', 'happy.yaml'],
+      config: {
+        server: { tls: 'self-signed', rate_limit_per_minute: 0 },
+      },
+    });
+    laptop = path.join(office.work, '..', 'laptop');
+    remote['AI_OFFICE_HOME'] = laptop;
+    // No port of the daemon's: only the context says where it is
+    remote['AI_OFFICE_PORT'] = '';
+  });
+  afterAll(() => office?.destroy());
+
+  // The steps build on each other: after a failure, the rest would only fail
+  // for its sake
+  let failed = false;
+  beforeEach(context => {
+    if (failed) context.skip();
+  });
+  afterEach(context => {
+    if (context.task.result?.state === 'fail') failed = true;
+  });
+
+  // What the steps pass on
+  let fingerprint = '';
+  let token = '';
+  let url = '';
+  let done = '';
+
+  /** A project, analysed; its folder is on the daemon's machine. */
+  async function create(name: string): Promise<string> {
+    const folder = path.join(office.work, name);
+    fs.mkdirSync(folder);
+    const { projectId } = await cli(
+      'project',
+      'create',
+      'Write a post',
+      '--name',
+      name,
+      '--dir',
+      folder
+    );
+    await office.event('project.analyzed', { projectId });
+    return projectId as string;
+  }
+
+  /** Run on the daemon's machine. */
+  async function local<T = any>(...args: string[]): Promise<T> {
+    note(args);
+    return office.cli<T>(...args);
+  }
+
+  function note(args: string[]): void {
+    const words = args.join(' ');
+    const name = allCommands()
+      .filter(c => words === c || words.startsWith(`${c} `))
+      .sort((a, b) => b.length - a.length)[0];
+    if (name !== undefined) ran.add(name);
+  }
+
+  /** Run from the laptop; the answer must be JSON. */
+  async function cli<T = any>(...args: string[]): Promise<T> {
+    note(args);
+    const result = await office.runCli(args, laptop, remote);
+    expect(result.code, `${args.join(' ')}\n${result.err}`).toBe(0);
+    // Commands that stream print one value per line
+    return (
+      args[1] === 'logs'
+        ? result.out
+            .trim()
+            .split('\n')
+            .map(line => JSON.parse(line))
+        : JSON.parse(result.out)
+    ) as T;
+  }
+
+  it('connects with a token and the pinned certificate', async () => {
+    fs.mkdirSync(laptop);
+    ({ fingerprint } = await local('tls', 'fingerprint'));
+    await local('office', 'status');
+    ({ token } = await local(
+      'token',
+      'create',
+      '--name',
+      'laptop',
+      '--scopes',
+      'read,interact,approve,admin'
+    ));
+    url = readEndpoint(office.home)!.url.replace('127.0.0.1', 'localhost');
+    remote['OFFICE_TOKEN'] = token;
+    await cli(
+      'context',
+      'add',
+      'office',
+      '--url',
+      url,
+      '--fingerprint',
+      fingerprint,
+      '--token-env',
+      'OFFICE_TOKEN'
+    );
+    await cli('context', 'list');
+    await cli('context', 'use', 'office');
+  });
+
+  it('manages the office, backends and positions', async () => {
+    await cli('status');
+    await cli('office', 'status');
+    await cli('office', 'doctor');
+    await cli('office', 'logs', '-n', '5');
+    await cli('backend', 'list');
+    await cli('backend', 'test', 'ollama-local');
+    await cli('backend', 'add', 'spare', '--type', 'ollama');
+    await cli('backend', 'update', 'spare', '--url', 'http://127.0.0.1:9');
+    await cli('backend', 'limits', 'spare', '--max-concurrent', '2');
+    await cli('backend', 'resume', 'spare');
+    await cli('model', 'list', '--backend', 'ollama-local');
+    await cli('position', 'list');
+    await cli('position', 'show', 'writer');
+    await cli('position', 'new', 'reviewer', '--from', 'writer');
+    await cli('position', 'validate');
+  });
+
+  it('takes projects through approvals and rejections', async () => {
+    const dropped = await create('dropped');
+    await cli('reject', 'team', dropped);
+    await cli('project', 'delete', dropped);
+
+    done = await create('done');
+    await cli('project', 're-evaluate', done);
+    await office.event('project.analyzed', { projectId: done }, 2);
+    await cli('reject', 'team', done, '--reason', 'Think again');
+    await office.event('project.analyzed', { projectId: done }, 3);
+    await cli('approve', 'team', done);
+    await office.status(done, 'awaiting_plan_approval');
+    await cli('reject', 'plan', done, '--reason', 'Shorter');
+    await office.status(done, 'awaiting_plan_approval', 2);
+    await cli('approve', 'plan', done);
+    // The writer's model takes its time: the project stays at work
+    await office.called('slow');
+    await cli('project', 'list');
+    await cli('project', 'show', done);
+    await cli('project', 'status', done);
+    await cli('project', 'budget', done, '--tokens', '1000000');
+    await cli('board', 'show', done);
+    await cli('task', 'list', '--project', done);
+    await cli('task', 'show', 'T1', '--project', done);
+  });
+
+  it('controls workers, staff, the inbox and messages', async () => {
+    const writer = await office.worker('writer');
+    const manager = await office.worker('project-manager');
+    await cli('worker', 'list');
+    await cli('worker', 'show', writer.name);
+    await cli('worker', 'pause', writer.name);
+    await cli('worker', 'resume', writer.name);
+    await cli('worker', 'reload', writer.name);
+    await cli('project', 'pause', done);
+    await cli('project', 'resume', done);
+
+    const pm = `worker:${manager.id}`;
+    for (const staffAnswer of ['approve', 'reject']) {
+      await cli('message', 'send', pm, 'We need a proofreader');
+      const requested = await office.event(
+        'staff.requested',
+        {},
+        staffAnswer === 'approve' ? 1 : 2
+      );
+      const { requestId } = requested.data as { requestId: string };
+      await cli(staffAnswer, 'staff', requestId);
+    }
+    await cli('message', 'send', pm, 'Ask me about the title');
+    const question = await office.inboxItem('Which title');
+    await cli('inbox');
+    await cli('inbox', 'list');
+    await cli('inbox', 'show', question.id);
+    await cli('inbox', 'reply', question.id, 'Offices');
+    await cli('message', 'send', pm, 'Ask me about the title');
+    await office.event('message.sent', { to: 'user' }, 2);
+    const again = await office.inboxItem('Which title');
+    await cli('inbox', 'dismiss', again.id);
+
+    const messages = await cli<{ id: string }[]>('message', 'list', '--to', pm);
+    await cli('message', 'show', messages[0]!.id);
+    await cli('message', 'reply', messages[0]!.id, 'Noted');
+    note(['worker', 'chat']);
+    const chat = await office.runCli(
+      ['worker', 'chat', manager.name],
+      laptop,
+      remote,
+      'Are you there?\n'
+    );
+    expect(chat.code, chat.err).toBe(0);
+    expect(chat.out).toContain('I am here.');
+
+    await cli('task', 'cancel', 'T1', '--project', done);
+    await cli('worker', 'terminate', writer.name);
+    await cli('project', 'pause', done);
+  });
+
+  it('finishes and archives a project', async () => {
+    const finished = await create('finished');
+    await cli('approve', 'team', finished);
+    await office.status(finished, 'awaiting_plan_approval');
+    // Its writer's first turn is the scenario's last slow one
+    await cli('approve', 'plan', finished);
+    await office.called('slow', 4);
+    const [other] = (
+      await cli<{ id: string; position: string; projectId: string }[]>(
+        'worker',
+        'list'
+      )
+    ).filter(w => w.projectId === finished && w.position === 'writer');
+    // Interrupted, its task comes again and is done this time
+    await cli('worker', 'pause', other!.id);
+    await cli('worker', 'resume', other!.id);
+    await office.status(finished, 'completed');
+    await cli('project', 'archive', finished);
+  });
+
+  it('manages tokens and the audit log', async () => {
+    await cli('backend', 'usage');
+    const tokens = await cli<{ id: string; name: string }[]>('token', 'list');
+    const extra = await cli(
+      'token',
+      'create',
+      '--name',
+      'x',
+      '--scopes',
+      'read'
+    );
+    expect(tokens.map(t => t.name)).toContain('laptop');
+    await cli('token', 'revoke', extra.id);
+    await cli('events', 'list', '--limit', '5');
+    await cli('events', 'verify');
+    await cli('events', 'export', '-o', path.join(laptop, 'audit.jsonl'));
+    expect(fs.statSync(path.join(laptop, 'audit.jsonl')).size).toBeGreaterThan(
+      0
+    );
+  });
+
+  it('streams live over SSE and WebSocket', async () => {
+    // Live commands run until they are ended
+    for (const live of [
+      ['office', 'watch', '--since', '0'],
+      ['inbox', '--watch'],
+    ]) {
+      note(live);
+      expect(await office.firstLine(live, laptop, remote)).toBeDefined();
+    }
+
+    // The stream's other channel, over the same TLS, trusting the pinned
+    // certificate as the CLI does: by its fingerprint, not an authority
+    const socket = new WebSocket(
+      `${url.replace('https', 'wss')}/api/v1/ws?since=0`,
+      {
+        headers: { authorization: `Bearer ${token}` },
+        rejectUnauthorized: false,
+      }
+    );
+    let presented: string | undefined;
+    socket.once('upgrade', response => {
+      presented = (response.socket as TLSSocket).getPeerCertificate()
+        .fingerprint256;
+    });
+    const first = await new Promise<string>((resolve, reject) => {
+      socket.once('message', data => resolve(String(data)));
+      socket.once('error', reject);
+    });
+    socket.close();
+    expect(presented).toBe(fingerprint);
+    expect(JSON.parse(first)).toMatchObject({ seq: 1 });
+  });
+
+  it('runs the commands that remain, and has run every one', async () => {
+    const completion = await office.runCli(['completion', 'bash'], laptop);
+    expect(completion.code).toBe(0);
+    note(['completion']);
+    await local('office', 'service', 'install', '--print');
+    await cli('context', 'use', 'local');
+    await cli('context', 'remove', 'office');
+    await cli(
+      'context',
+      'add',
+      'office',
+      '--url',
+      url,
+      '--fingerprint',
+      fingerprint,
+      '--token-env',
+      'OFFICE_TOKEN',
+      '--use'
+    );
+    await cli('stop');
+    await local('start');
+    await cli('office', 'stop');
+    await local('office', 'start');
+    await local('office', 'stop');
+
+    expect(allCommands().filter(c => !ran.has(c))).toEqual([]);
+  });
+});
