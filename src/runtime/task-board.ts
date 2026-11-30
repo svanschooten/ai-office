@@ -52,6 +52,8 @@ const WORKER_MOVES = {
 const STILL_HANDED_OUT: readonly TaskStatus[] = ['in_progress', 'blocked'];
 /** How often a review may send one task back. */
 export const MAX_SEND_BACKS = 2;
+/** How often a task goes back to an owner whose turn ended without it. */
+export const MAX_CARRY_ONS = 2;
 /** A file its owner writes counts for a task in these. */
 const WORKED_ON: readonly TaskStatus[] = ['ready', 'in_progress', 'blocked'];
 
@@ -62,6 +64,8 @@ export class TaskBoardService implements TaskBoard {
   private readonly written = new Map<string, Set<string>>();
   /** How often a review sent a task back, per `project/task`. */
   private readonly sentBack = new Map<string, number>();
+  /** How often a task went back to an owner who stopped, per `project/task`. */
+  private readonly carriedOn = new Map<string, number>();
 
   constructor(private readonly deps: TaskBoardDeps) {}
 
@@ -231,6 +235,40 @@ export class TaskBoardService implements TaskBoard {
       );
     }
     this.sentBack.set(key, times + 1);
+  }
+
+  /**
+   * A turn of the owner ended with its task still in progress, and nothing
+   * would wake it again. The task goes back to it, twice at most; then it is
+   * blocked, so that the manager hears of it.
+   */
+  async carryOn(actor: TaskActor, taskId: string): Promise<void> {
+    const task = (await this.mine(actor)).find(t => t.id === taskId);
+    // Started, or handed out and never started
+    if (task?.status !== 'in_progress' && task?.status !== 'ready') return;
+    const key = `${actor.projectId}/${taskId}`;
+    const times = this.carriedOn.get(key) ?? 0;
+    if (times >= MAX_CARRY_ONS) {
+      await this.block(
+        actor,
+        taskId,
+        `Its owner ended ${times + 1} turns without handing it in or saying what stops it.`
+      );
+      return;
+    }
+    this.carriedOn.set(key, times + 1);
+    await this.deps.messageBus.publish({
+      id: newId(),
+      from: `worker:${actor.workerId}`,
+      to: `worker:${actor.workerId}`,
+      intent: 'delegate',
+      lane: 'task',
+      subject: `Task ${taskId} (continued): ${task.title}`,
+      markdown: `Task ${taskId} is not finished: ${task.title}\n\nDefinition of done: ${task.definitionOfDone}\n\nFinish it and hand it in with task_submit, or say what stops you with task_block.`,
+      projectId: actor.projectId,
+      metadata: { projectId: actor.projectId, taskId },
+      createdAt: new Date().toISOString(),
+    });
   }
 
   async noteWrite(actor: TaskActor, file: string): Promise<void> {
@@ -560,6 +598,7 @@ export class TaskBoardService implements TaskBoard {
       const key = `${task.projectId}/${task.id}`;
       this.written.delete(key);
       this.sentBack.delete(key);
+      this.carriedOn.delete(key);
     }
     this.record(actor, task, from);
   }

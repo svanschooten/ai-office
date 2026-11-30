@@ -763,6 +763,7 @@ CRITICAL COMMUNICATION GUIDELINES:
         });
       }
 
+      await this.carryOn(task, state);
       // A submission whose task waits in review comes back next turn
       const undecided = await this.undecided([...state.mail]);
       const handled =
@@ -1325,6 +1326,33 @@ CRITICAL COMMUNICATION GUIDELINES:
       if (inReview.has(taskId)) waiting.set(id, taskId);
     }
     return waiting;
+  }
+
+  /**
+   * The turn's task is still in progress, and the turn waits for no answer:
+   * nothing would wake this worker for it again, so the board hands it back.
+   */
+  private async carryOn(
+    task: StoredMessage | undefined,
+    state: TurnState
+  ): Promise<void> {
+    const taskId = task?.metadata?.['taskId'];
+    const projectId = this.config.current_project;
+    if (
+      typeof taskId !== 'string' ||
+      state.asked.length > 0 ||
+      this.board === undefined ||
+      projectId === undefined
+    ) {
+      return;
+    }
+    try {
+      await this.board.carryOn({ workerId: this.config.id, projectId }, taskId);
+    } catch (error) {
+      Logger.warn(`Worker ${this.config.name}: could not carry on ${taskId}`, {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
   }
 
   /** A message is dealt with: by this turn, or else in the store. */

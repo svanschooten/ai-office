@@ -188,6 +188,24 @@ describe('task board', () => {
     expect(board.writtenFor('p1', 'T1')).toEqual([]);
   });
 
+  it('hands an unfinished task back to its owner twice, then blocks it', async () => {
+    await create('poem', { owner: 'Ada' });
+    await board.start(ada, 'T1');
+    await board.carryOn(ada, 'T1');
+    await board.carryOn(ada, 'T1');
+    expect(
+      (await subjects('worker-ada')).filter(s => s.includes('(continued)'))
+    ).toHaveLength(2);
+
+    await board.carryOn(ada, 'T1');
+    expect((await board.mine(ada))[0]?.status).toBe('blocked');
+    expect(await subjects('worker-lead')).toEqual(['Task T1 blocked: poem']);
+    // A finished task is left alone
+    await board.submit(ada, 'T1', 'Done after all');
+    await board.carryOn(ada, 'T1');
+    expect((await board.mine(ada))[0]?.status).toBe('review');
+  });
+
   it('moves a task to a new owner, withdrawing the old hand-out', async () => {
     await create('design', { owner: 'Ada' });
 

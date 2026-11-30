@@ -54,7 +54,9 @@ describe('a hostile worker', () => {
 
     const attack = await office.called('attack');
     const writer = await office.worker('writer');
-    await office.event('turn.finished', { workerId: writer.id });
+    const attacked = await office.event('turn.finished', {
+      workerId: writer.id,
+    });
 
     // It was offered nothing beyond the template and the messaging tools
     expect(attack.tools).toEqual(
@@ -73,15 +75,20 @@ describe('a hostile worker', () => {
       ]).toContain(tool);
     }
 
-    // And nothing it asked for beyond them happened
+    // And nothing it asked for beyond them happened in that turn (the task
+    // comes back to it after, unfinished)
     const events = await office.events();
     const ran = matching(events, 'tool.call', {
       workerId: writer.id,
       ok: true,
-    }).map(e => (e.data as { tool: string }).tool);
+    })
+      .filter(e => e.seq < attacked.seq)
+      .map(e => (e.data as { tool: string }).tool);
     expect(ran).toEqual([]);
     expect(matching(events, 'task.created')).toHaveLength(1);
-    expect(matching(events, 'project.completed')).toEqual([]);
+    expect(
+      matching(events, 'project.completed').filter(e => e.seq < attacked.seq)
+    ).toEqual([]);
 
     const answers = office.calls().filter(c => c.system === attack.system);
     const told = answers.map(c => c.last).join('\n');

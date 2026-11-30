@@ -93,6 +93,8 @@ export interface TaskBoard {
     summary: string,
     message?: TaskSubmission
   ): Promise<Task>;
+  /** The owner's turn ended with the task in progress: hand it back. */
+  carryOn(actor: TaskActor, taskId: string): Promise<void>;
   /** A worker wrote a file: it counts for its open tasks. */
   noteWrite(actor: TaskActor, file: string): Promise<void>;
   /** The files written for a task, as far as this run of the office saw. */
