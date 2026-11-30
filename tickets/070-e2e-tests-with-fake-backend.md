@@ -14,11 +14,11 @@ The whole office runs deterministically in CI with a scripted model backend.
 
 ## Tasks
 
-- [ ] `fake` backend type: a scripted provider that maps (agent, turn number, or a prompt matcher) to responses and tool calls, records every call, and can simulate latency, 429, 5xx and invalid output.
-- [ ] Scenario files (YAML) for: the happy path (create → analyse → approve team → PM plans → approve plan → tasks → complete), a question to the user and its answer, a worker asking a peer, budget exhaustion, a crash and resume, pause and terminate mid-turn, and a hot-reloaded template.
-- [ ] Run against a real daemon process with a temp `AI_OFFICE_HOME`, driven through the CLI with `--json` and the API.
-- [ ] Coverage target: `runtime/` and `agents/` at 80% lines or more.
-- [ ] Replace `test_full.sh` with `npm run test:e2e`, and keep a manual smoke test against a real model as `npm run test:smoke`.
+- [x] `fake` backend type: a scripted provider that maps (agent, turn number, or a prompt matcher) to responses and tool calls, records every call, and can simulate latency, 429, 5xx and invalid output.
+- [x] Scenario files (YAML) for: the happy path (create → analyse → approve team → PM plans → approve plan → tasks → complete), a question to the user and its answer, a worker asking a peer, budget exhaustion, a crash and resume, pause and terminate mid-turn, and a hot-reloaded template.
+- [x] Run against a real daemon process with a temp `AI_OFFICE_HOME`, driven through the CLI with `--json` and the API.
+- [x] Coverage target: `runtime/` and `agents/` at 80% lines or more.
+- [x] Replace `test_full.sh` with `npm run test:e2e`, and keep a manual smoke test against a real model as `npm run test:smoke`.
 
 ## Acceptance criteria
 

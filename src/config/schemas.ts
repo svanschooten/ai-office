@@ -27,8 +27,21 @@ const ModelPricingSchema = z.object({
 });
 
 // Backend configuration schema
+/** The backends that call a real provider. */
+export const PROVIDER_BACKEND_TYPES = [
+  'ollama',
+  'openai',
+  'anthropic',
+  'openai-compatible',
+] as const;
+
 export const BackendSchema = z.object({
-  type: z.enum(['ollama', 'openai', 'anthropic', 'openai-compatible']),
+  /** `fake` answers from a script, for tests. */
+  type: z.enum([...PROVIDER_BACKEND_TYPES, 'fake']),
+  /** The script a `fake` backend answers from. */
+  script: z.string().min(1).optional(),
+  /** Where a `fake` backend writes each call it gets, as JSON lines. */
+  record: z.string().min(1).optional(),
   url: z.string().url().optional(),
   api_key: z.string().optional(),
   /** Name of the environment variable holding the key (preferred over `api_key`). */

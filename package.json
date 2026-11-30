@@ -15,6 +15,8 @@
     "test:clean": "rm -rf test-data coverage",
     "test:watch": "vitest --watch",
     "test:coverage": "vitest --coverage",
+    "test:e2e": "npm run build && vitest --config vitest.e2e.config.ts",
+    "test:smoke": "npm run build && vitest --config vitest.smoke.config.ts",
     "lint": "eslint src --max-warnings 200",
     "lint:fix": "eslint src --fix",
     "format": "prettier --write src/ tests/",

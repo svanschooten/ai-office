@@ -142,7 +142,7 @@ A complete CLI on the generated API client, working locally and remotely.
 
 Prove it works, prove it's safe, document it, ship it.
 
-- [ ] 070 · [End-to-end tests with a fake model backend](070-e2e-tests-with-fake-backend.md) · P0 · M
+- [x] 070 · [End-to-end tests with a fake model backend](070-e2e-tests-with-fake-backend.md) · P0 · M
 - [ ] 071 · [Security test suite](071-security-test-suite.md) · P0 · M
 - [ ] 072 · [Documentation refresh](072-documentation-refresh.md) · P1 · M
 - [ ] 073 · [MVP acceptance and release](073-mvp-acceptance.md) · P0 · S

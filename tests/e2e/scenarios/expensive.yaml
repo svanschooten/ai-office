@@ -1,0 +1,11 @@
+# The writer's first step uses up the project's budget
+rules:
+  - name: expensive step
+    agent: content writer
+    match: Write the post
+    times: 1
+    reply:
+      tools:
+        - name: list_files
+          args: { path: . }
+      tokens: { input: 60000, output: 100 }

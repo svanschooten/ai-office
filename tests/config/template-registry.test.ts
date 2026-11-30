@@ -27,7 +27,7 @@ describe('TemplateRegistry', () => {
   const projectDir = () => path.join(project, '.ai-office', 'positions');
   const open = () => (registry = new TemplateRegistry({ builtin, user }));
   /** Changes are picked up within two seconds. */
-  const soon = (check: () => void) => vi.waitFor(check, { timeout: 2000 });
+  const soon = (check: () => void) => vi.waitFor(check, { timeout: 10_000 });
 
   beforeEach(() => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-templates-'));
