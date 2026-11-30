@@ -234,8 +234,12 @@ export class TaskBoardService implements TaskBoard {
   }
 
   async noteWrite(actor: TaskActor, file: string): Promise<void> {
-    for (const task of await this.mine(actor)) {
-      if (!WORKED_ON.includes(task.status)) continue;
+    const open = (await this.mine(actor)).filter(t =>
+      WORKED_ON.includes(t.status)
+    );
+    // The task being worked on; a ready one only if none is started
+    const started = open.filter(t => t.status === 'in_progress');
+    for (const task of started.length > 0 ? started : open) {
       const key = `${actor.projectId}/${task.id}`;
       this.written.set(key, (this.written.get(key) ?? new Set()).add(file));
     }
@@ -551,6 +555,12 @@ export class TaskBoardService implements TaskBoard {
   ): Promise<void> {
     task.updatedAt = new Date().toISOString();
     await this.repo.save(task);
+    if (CLOSED_TASK_STATUSES.includes(task.status)) {
+      // Reviews of it are over
+      const key = `${task.projectId}/${task.id}`;
+      this.written.delete(key);
+      this.sentBack.delete(key);
+    }
     this.record(actor, task, from);
   }
 

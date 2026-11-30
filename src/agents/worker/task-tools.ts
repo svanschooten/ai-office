@@ -138,10 +138,11 @@ export function createTaskTools(ctx: TaskToolsContext) {
           const { board, actor } = use();
           if (rest.status === 'done') {
             const files = board.writtenFor(actor.projectId, task_id);
+            const hasRead = ctx.hasRead;
             if (
+              hasRead !== undefined &&
               files.length > 0 &&
-              ctx.hasRead !== undefined &&
-              !files.some(file => ctx.hasRead!(file))
+              !files.some(file => hasRead(file))
             ) {
               throw new AIOfficeError(
                 `Check the work before you accept it: read ${files.join(', ')} with read_file and compare it with the definition of done. Then accept it, or send it back with status 'ready' and a note.`

@@ -175,6 +175,19 @@ describe('task board', () => {
     await board.update(lead, 'T1', { status: 'done' });
   });
 
+  it('counts a write for the task being worked on, and forgets it once done', async () => {
+    await create('intro', { owner: 'Ada' });
+    await create('outro', { owner: 'Ada' });
+    await board.start(ada, 'T1');
+    await board.noteWrite(ada, 'intro.md');
+    expect(board.writtenFor('p1', 'T1')).toEqual(['intro.md']);
+    expect(board.writtenFor('p1', 'T2')).toEqual([]);
+
+    await board.submit(ada, 'T1', 'Written');
+    await board.update(lead, 'T1', { status: 'done' });
+    expect(board.writtenFor('p1', 'T1')).toEqual([]);
+  });
+
   it('moves a task to a new owner, withdrawing the old hand-out', async () => {
     await create('design', { owner: 'Ada' });
 

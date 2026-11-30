@@ -307,11 +307,15 @@ export class WorkerInstance extends BaseAgent {
   }
 
   /** Remember a file a tool read or wrote, for the turn and the board. */
-  private async noteFile(toolId: string, file: string): Promise<void> {
+  private async noteFile(
+    toolId: string,
+    file: string,
+    rewrite: boolean
+  ): Promise<void> {
     const ledger = this.turnLedger();
     if (toolId === 'read_file') ledger.read(file);
     if (toolId !== 'write_file') return;
-    ledger.wrote(file);
+    if (rewrite) ledger.wrote(file);
     const projectId = this.config.current_project;
     if (this.board === undefined || projectId === undefined) return;
     try {
@@ -401,9 +405,10 @@ export class WorkerInstance extends BaseAgent {
               throw new Error(`Tool ${toolId} has no execute function`);
             }
             const file: unknown = args?.path;
-            const ledger = this.turnLedger();
-            if (toolId === 'write_file' && typeof file === 'string') {
-              ledger.checkWrite(file);
+            // Appending adds to a file; replacing it again and again loops
+            const rewrite = toolId === 'write_file' && args?.mode !== 'append';
+            if (rewrite && typeof file === 'string') {
+              this.turnLedger().checkWrite(file);
             }
             this.toolRuns++;
             const running = Promise.resolve(
@@ -413,7 +418,9 @@ export class WorkerInstance extends BaseAgent {
             const result = await running.finally(() =>
               this.runningTools.delete(running)
             );
-            if (typeof file === 'string') await this.noteFile(toolId, file);
+            if (typeof file === 'string') {
+              await this.noteFile(toolId, file, rewrite);
+            }
             Logger.debug(
               `Worker ${this.config.name} tool ${toolId} completed successfully`
             );
@@ -1263,8 +1270,8 @@ CRITICAL COMMUNICATION GUIDELINES:
     });
   }
 
-  /** A message is dealt with, without a reply. */
-  private async handledWithoutReply(messageId: string): Promise<void> {
+  /** A message is dealt with: by this turn, or else in the store. */
+  private async markDealtWith(messageId: string): Promise<void> {
     const turn = this.currentTurn;
     if (
       turn !== null &&
@@ -1306,7 +1313,7 @@ CRITICAL COMMUNICATION GUIDELINES:
         // Thanks for thanks: replies to replies loop between two agents. Not
         // an error, which costs a step to recover from: it is dealt with.
         if (originalMessage.intent === 'response') {
-          await this.handledWithoutReply(messageId);
+          await this.markDealtWith(messageId);
           return {
             success: true,
             message: `Not sent: message ${messageId} is itself a reply and needs no answer. It is marked handled.`,
@@ -1324,17 +1331,8 @@ CRITICAL COMMUNICATION GUIDELINES:
           projectId: originalMessage.projectId,
         });
 
-        if (
-          turn !== null &&
-          (turn.mail.has(messageId) || turn.taskId === messageId)
-        ) {
-          // The turn acknowledges its own messages
-          turn.handled.add(messageId);
-          turn.responded.add(messageId);
-        } else {
-          turn?.responded.add(messageId);
-          await this.db.updateInboxMessageStatus(messageId, 'completed');
-        }
+        turn?.responded.add(messageId);
+        await this.markDealtWith(messageId);
 
         return {
           success: true,

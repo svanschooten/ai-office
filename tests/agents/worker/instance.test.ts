@@ -508,8 +508,14 @@ describe('WorkerInstance', () => {
       await expect(write('four', './poem.md')).rejects.toThrow(
         'already wrote ./poem.md 3 times'
       );
-      // Another file is not a loop
+      // Another file is not a loop, nor is adding to one
       await write('other', 'other.md');
+      for (const line of ['a', 'b', 'c', 'd']) {
+        await tools.write_file.execute(
+          { path: 'other.md', content: line, mode: 'append' },
+          {}
+        );
+      }
       expect(fs.readFileSync(path.join(root, 'poem.md'), 'utf8')).toBe('three');
     } finally {
       await writer.terminate().catch(() => undefined);
