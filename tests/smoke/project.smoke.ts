@@ -22,6 +22,8 @@ function realModel(): RealModel {
       type,
       ...(url === undefined ? {} : { url }),
       ...(key === undefined ? {} : { api_key_env: key }),
+      // As the shipped lmstudio backend
+      limits: { max_tokens_per_call: 4096 },
     },
   };
 }

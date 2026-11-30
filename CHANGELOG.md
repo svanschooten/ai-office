@@ -30,6 +30,7 @@ The MVP: a complete office without a user interface.
 - Security findings of the November 2026 audit: sandbox escapes through `execute_code` and file tools, ignored tool allowlists, requests to private addresses and an unauthenticated API.
 - Input piped to `worker chat` could be lost.
 - A turn started by another agent's turn logged that agent's fields too.
+- A backend's `max_tokens_per_call` had no effect; it now caps every answer.
 
 ## 0.1.0
 

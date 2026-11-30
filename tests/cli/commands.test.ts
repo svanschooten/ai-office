@@ -392,11 +392,14 @@ describe('working with a project', () => {
     expect(latest.at(-1).seq).toBeGreaterThanOrEqual(all.at(-1).seq - 1);
 
     const [{ id }] = await json('backend', 'list');
+    // The shipped backend caps an answer
+    const shipped = { max_tokens_per_call: 4096 };
     expect(
-      await json('backend', 'limits', id, '--max-concurrent', '2')
-    ).toEqual({ max_concurrent: 2 });
+      await json('backend', 'limits', id, '--max-concurrent', '3')
+    ).toEqual({ ...shipped, max_concurrent: 3 });
     expect(await json('backend', 'limits', id, '--rpm', '30')).toEqual({
-      max_concurrent: 2,
+      ...shipped,
+      max_concurrent: 3,
       rpm: 30,
     });
     expect(await json('backend', 'limits', id, '--clear')).toEqual({});
