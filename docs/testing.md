@@ -77,7 +77,7 @@ The tests that run real containers are skipped without Docker. CI sets `AI_OFFIC
 ## Smoke test
 
 ```bash
-AI_OFFICE_SMOKE_MODEL=qwen3.5-9b AI_OFFICE_SMOKE_URL=http://<host>:1234/v1 npm run test:smoke
+AI_OFFICE_SMOKE_URL=http://<host>:1234/v1 npm run test:smoke
 ```
 
 ```bash
@@ -86,7 +86,7 @@ AI_OFFICE_SMOKE_TYPE=anthropic AI_OFFICE_SMOKE_API_KEY_ENV=ANTHROPIC_API_KEY AI_
 
 | Variable | Meaning | Default |
 |---|---|---|
-| `AI_OFFICE_SMOKE_MODEL` | The model every agent uses | required |
+| `AI_OFFICE_SMOKE_MODEL` | The model every agent uses | `qwen3.5-4b`, as shipped |
 | `AI_OFFICE_SMOKE_TYPE` | Backend type | `openai-compatible` |
 | `AI_OFFICE_SMOKE_URL` | Backend URL | LM Studio on this machine (`http://localhost:1234/v1`), else the type's own |
 | `AI_OFFICE_SMOKE_API_KEY_ENV` | Name of the variable holding the key | none |

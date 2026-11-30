@@ -17,7 +17,7 @@ backends:
     #   max_tokens_per_call: 8000
     # Optional price per model, in US dollars per million tokens.
     # pricing:
-    #   qwen3.5-9b:
+    #   qwen3.5-4b:
     #     input_per_mtok: 0
     #     output_per_mtok: 0
 

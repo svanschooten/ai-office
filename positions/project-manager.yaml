@@ -14,7 +14,7 @@ icon: "📋"
 # Planning and coordination benefit from a strong model; override per project
 # at team approval for small projects.
 default_backend: lmstudio
-default_model: qwen3.5-9b
+default_model: qwen3.5-4b
 default_brave_mode: false
 
 # System prompt template

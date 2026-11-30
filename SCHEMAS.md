@@ -87,7 +87,7 @@ icon: "💻"
 role: worker                      # worker (default) | project_manager
 
 default_backend: lmstudio
-default_model: inkling-2-mini
+default_model: qwen3.5-4b
 
 system_prompt: |
   You are {{name}}, an expert developer specializing in {{specialization}}.
@@ -171,7 +171,7 @@ A position listing an unknown tool, or another role's, is invalid.
 id: ceo                           # fixed
 name: "Chief Executive Officer"
 backend: lmstudio
-model: qwen3.5-9b
+model: qwen3.5-4b
 user_prompt_extension: |          # at most 2000 characters
   Prefer small teams.
 system_prompt: |                  # shows the extension as {{user_prompt_extension}}

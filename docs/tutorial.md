@@ -30,7 +30,7 @@ ai-office backend test lmstudio
 ai-office office doctor
 ```
 
-The doctor lists models that are asked for but not offered. The CEO, the project managers and most positions use `qwen3.5-9b`; writers and proofreaders `qwen3.5-4b`, and coders and testers `inkling-2-mini`. Download them in LM Studio, and load them with a context length of at least 16k tokens. Or use your own:
+The doctor lists models that are asked for but not offered. Everything uses one small model, `qwen3.5-4b`, so that the office runs on modest hardware with one model loaded; load it in LM Studio with a context length of at least 16k tokens. For real work, give the CEO, the project managers and the positions you use larger models:
 
 - **A position:** copy it into your folder, then change `default_backend` and `default_model` in the file it names. The change applies within seconds.
 

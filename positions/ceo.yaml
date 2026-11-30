@@ -7,7 +7,7 @@ icon: "👔"
 
 # User-configurable
 backend: lmstudio
-model: qwen3.5-9b
+model: qwen3.5-4b
 user_prompt_extension: |
   You have a particular focus on security and code quality.
   You prefer to over-communicate rather than under-communicate.

@@ -12,7 +12,7 @@ The MVP: a complete office without a user interface.
 - All state is in one database, `office.db`; the databases of 0.1.0 are imported once.
 - Every team has a project manager. Work is tracked on a task board, which decides when a project is complete.
 - Code and commands run only in a Docker, Podman or bubblewrap sandbox.
-- The shipped configuration is local-first, on LM Studio (`lmstudio`, at `http://localhost:1234/v1`): `qwen3.5-9b` for the CEO, managers and most positions, `qwen3.5-4b` for writing positions and summaries, `inkling-2-mini` for coders and testers. Ollama works as before when you add it.
+- The shipped configuration is a lightweight, local-first start: every agent uses `qwen3.5-4b` in LM Studio (`lmstudio`, at `http://localhost:1234/v1`). Ollama works as before when you add it.
 
 ### Added
 

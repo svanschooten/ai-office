@@ -9,12 +9,8 @@ const env = process.env;
 
 function realModel(): RealModel {
   const type = env.AI_OFFICE_SMOKE_TYPE ?? 'openai-compatible';
-  const model = env.AI_OFFICE_SMOKE_MODEL;
-  if (model === undefined || model === '') {
-    throw new Error(
-      'Set AI_OFFICE_SMOKE_MODEL, e.g. AI_OFFICE_SMOKE_MODEL=qwen3.5-9b'
-    );
-  }
+  // The shipped model
+  const model = env.AI_OFFICE_SMOKE_MODEL ?? 'qwen3.5-4b';
   // LM Studio on this machine, as in the shipped backends.yaml
   const url =
     env.AI_OFFICE_SMOKE_URL ??

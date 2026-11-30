@@ -34,21 +34,14 @@ Start the office. It creates `~/.ai-office/` with its configuration:
 ai-office start
 ```
 
-Point it at your models. The shipped `lmstudio` backend expects LM Studio's server on this machine, at `http://localhost:1234/v1`. For LM Studio on another machine, such as a desktop with a GPU, turn on "Serve on Local Network" there and give its address: `ai-office backend update lmstudio --url http://<host>:1234/v1`.
+Point it at your models. **The shipped setup is a lightweight starting point, not a recommendation: change it before real use.** It runs everything on one small local model, `qwen3.5-4b`, in [LM Studio](https://lmstudio.ai) at `http://localhost:1234/v1`. Load the model with a context length of at least 16k tokens. LM Studio on another machine needs "Serve on Local Network" and its address:
 
 ```bash
+ai-office backend update lmstudio --url http://<host>:1234/v1
 ai-office backend test lmstudio
 ```
 
-The shipped models need about 20 GB of GPU memory together, less when LM Studio loads only the ones in use:
-
-| Model | Used by |
-|---|---|
-| `qwen3.5-9b` | The CEO, the project managers and most positions |
-| `qwen3.5-4b` | `writer`, `proofreader`, `marketer`, `hr`, and conversation summaries |
-| `inkling-2-mini` | `coder` and `tester` |
-
-Download them in LM Studio and load each with a context length of at least 16k tokens; LM Studio's default is too short for an agent. The names must be the ones `ai-office model list --backend lmstudio` shows. Or [choose others](docs/tutorial.md#2-choose-the-models). `ai-office office doctor` shows what is missing. A hosted provider is added the same way, with its key in a variable of the daemon's environment (set it before `ai-office start`):
+Larger models do better work: give the CEO, the project managers and the positions you use the [models you choose](docs/tutorial.md#2-choose-the-models), for example a coding model for `coder`. `ai-office office doctor` shows what is missing. A hosted provider is a backend too, with its key in a variable of the daemon's environment (set it before `ai-office start`):
 
 ```bash
 ai-office backend add openai --type openai --api-key-env OPENAI_API_KEY
