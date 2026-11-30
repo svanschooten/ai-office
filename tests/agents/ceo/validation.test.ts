@@ -171,6 +171,52 @@ describe('CEOWorker Validation', () => {
 
     const project = agent.getProject(projectId);
     expect(project?.status).toBe('failed');
+
+    // The user hears of it, with how to try again
+    const inbox = await office.getDatabase().messages.mailbox('user');
+    expect(inbox.map(m => m.subject)).toEqual([
+      'Analysis failed: ' + projectId,
+    ]);
+    expect(inbox[0]!.markdown).toContain('ai-office project resume');
+
+    // A retried message for the failed project does nothing
+    await (agent as any).projectManager.handleAnalyzeProject(projectId);
+    expect(mockMastraInstance.generate).toHaveBeenCalledTimes(3);
+    expect(project?.status).toBe('failed');
+  });
+
+  it('drops an analysis that comes after the project was paused', async () => {
+    const projectId = 'test-project-paused';
+    agent.addProject({
+      id: projectId,
+      description: 'Test',
+      rootDirectory: testDir,
+      status: 'analyzing',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    });
+    mockMastraInstance.generate.mockImplementation(async () => {
+      // The user pauses while the model works
+      await office.lifecycle.project(
+        agent.getProject(projectId)!,
+        'pause',
+        'user'
+      );
+      return {
+        object: {
+          formal_name: 'Test Project',
+          team_composition: [
+            { position_id: 'coder', count: 1, reason: 'Good' },
+          ],
+        },
+      };
+    });
+
+    await (agent as any).projectManager.handleAnalyzeProject(projectId);
+
+    expect(agent.getProject(projectId)?.status).toBe('paused');
+    expect(office.getTeam(`team-${projectId}`)).toBeUndefined();
+    expect(await office.getDatabase().messages.mailbox('user')).toEqual([]);
   });
 
   it('should include available positions in the prompt', async () => {

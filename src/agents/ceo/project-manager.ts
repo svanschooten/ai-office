@@ -1,4 +1,5 @@
 import { newId } from '../../core/ids';
+import { notifyUser } from '../../runtime/user-notices';
 import * as path from 'path';
 import {
   ParsedDocument,
@@ -108,12 +109,14 @@ Please answer these questions to clarify the project:
     const project = this.office.getProject(projectId);
     const mastraAgent = this.getMastraAgent();
     if (!project || !mastraAgent) return;
+    if (!this.stillAnalyzing(project)) return;
 
     try {
       const analysis = await this.generateAnalysis(
         project.description,
         projectId
       );
+      if (!this.stillAnalyzing(project)) return;
 
       if (!project.name) {
         project.name = analysis.formal_name;
@@ -152,12 +155,42 @@ Please answer these questions to clarify the project:
         `CEO has proposed a team for project ${projectId}. Please approve team ${teamId}.`
       );
     } catch (error) {
-      // An unusable backend puts the analysis aside; it runs again later
-      if (!(error instanceof BackendUnavailableError)) {
-        await this.failProject(project);
-      }
+      await this.analysisFailed(project, error);
       throw error;
     }
+  }
+
+  /**
+   * Only a project that is still being analysed is: a retried message, or an
+   * answer that came after the project was paused, failed or cancelled, does
+   * nothing. The project's own state says what happens next.
+   */
+  private stillAnalyzing(project: Project): boolean {
+    if (project.status === 'analyzing') return true;
+    Logger.info(`Not analysing project ${project.id}: it is ${project.status}`);
+    return false;
+  }
+
+  /**
+   * Fail the project and say so, unless its backend is unusable (the
+   * analysis is put aside and runs again later) or it moved on meanwhile.
+   */
+  private async analysisFailed(project: Project, error: unknown) {
+    if (
+      error instanceof BackendUnavailableError ||
+      project.status !== 'analyzing'
+    ) {
+      return;
+    }
+    await this.failProject(project);
+    await notifyUser(this.office.getDatabase().messages, {
+      subject: `Analysis failed: ${project.name ?? project.id}`,
+      markdown: `The CEO could not analyse the project: ${
+        error instanceof Error ? error.message : String(error)
+      }\n\nFix the cause, then try again with \`ai-office project resume ${project.id}\`.`,
+      projectId: project.id,
+      metadata: { projectId: project.id, notice: 'analysis_failed' },
+    });
   }
 
   private proposalFor(project: Project, analysis: ProjectAnalysis) {
@@ -173,6 +206,7 @@ Please answer these questions to clarify the project:
     const project = this.office.getProject(projectId);
     const mastraAgent = this.getMastraAgent();
     if (!project || !mastraAgent) return;
+    if (!this.stillAnalyzing(project)) return;
 
     try {
       const content =
@@ -193,6 +227,7 @@ ${
     : `\nThe user rejected your previous team proposal. Make a new one that meets this: ${rejection}\n`
 }`;
       const analysis = await this.generateAnalysis(prompt, projectId);
+      if (!this.stillAnalyzing(project)) return;
 
       project.name = analysis.formal_name || project.name;
       project.details = analysis.details;
@@ -225,10 +260,7 @@ ${
 
       Logger.info(`Project ${projectId} re-evaluation complete`);
     } catch (error) {
-      // An unusable backend puts the analysis aside; it runs again later
-      if (!(error instanceof BackendUnavailableError)) {
-        await this.failProject(project);
-      }
+      await this.analysisFailed(project, error);
       throw error;
     }
   }

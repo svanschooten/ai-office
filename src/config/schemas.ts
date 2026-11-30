@@ -137,6 +137,11 @@ const ModelCallsConfigSchema = z.object({
   /** First retry delay; doubles per retry up to backoff_max_ms. */
   backoff_base_ms: z.number().int().positive().optional().default(1_000),
   backoff_max_ms: z.number().int().positive().optional().default(30_000),
+  /**
+   * How long one model call may take before it is given up and retried. A
+   * small model on a CPU, or a long reasoning call, can take minutes.
+   */
+  timeout_seconds: z.number().positive().optional().default(600),
 });
 
 const LimitSchema = z.object({
