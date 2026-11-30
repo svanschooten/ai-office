@@ -9,6 +9,7 @@ import { MessagePriority } from '../../../src/core/types';
 import { ExecutionService } from '../../../src/runtime/execution/service';
 import { OfficeDatabase } from '../../../src/store/office-database';
 import { WorkerStore } from '../../../src/store/worker-store';
+import { WaitRepository } from '../../../src/store/repositories/waits';
 import { workerDeps } from '../../helpers/office';
 
 /** An execution service with a stubbed docker runner. */
@@ -434,6 +435,10 @@ describe('WorkerInstance', () => {
   });
 
   it('does not answer a reply, so two workers cannot thank each other for ever', async () => {
+    const sent: Message[] = [];
+    messageBus.register('worker:worker-2', async m => {
+      sent.push(m);
+    });
     await worker.initialize();
     await office.messages.insert({
       id: 'thanks',
@@ -445,11 +450,39 @@ describe('WorkerInstance', () => {
       replyTo: 'earlier',
       createdAt: new Date().toISOString(),
     });
+    const answer = await (worker as any)
+      .createRespondTool()
+      .execute({ messageId: 'thanks', response: 'You too!' });
+    expect(answer.message).toContain('Not sent');
+    expect(sent).toEqual([]);
+    expect(await statusOf('thanks')).toBe('completed');
+  });
+
+  it('asks a colleague one question at a time, and says a thing once', async () => {
+    await worker.initialize();
+    const ask = (worker as any).createAskWorkerTool();
+    const notify = (worker as any).createNotifyWorkerTool();
+    // A question of an earlier turn is still open
+    await new WaitRepository(office.db).add({
+      requestId: 'q1',
+      agent: 'worker:worker-1',
+      peer: 'worker:worker-2',
+      deadline: new Date(Date.now() + 60_000).toISOString(),
+      createdAt: new Date().toISOString(),
+    });
+    expect(
+      (await ask.execute({ workerId: 'worker-2', message: 'Done yet?' }))
+        .response
+    ).toContain('You already asked worker:worker-2 (message q1)');
+    expect(
+      (await ask.execute({ workerId: 'worker-4', message: 'Free?' })).response
+    ).toContain('Question sent');
+
+    await notify.execute({ workerId: 'worker-3', message: 'T1 is yours.' });
     await expect(
-      (worker as any)
-        .createRespondTool()
-        .execute({ messageId: 'thanks', response: 'You too!' })
-    ).rejects.toThrow('needs no answer');
+      notify.execute({ workerId: 'worker-3', message: ' T1 is  yours.' })
+    ).rejects.toThrow('You already sent');
+    await notify.execute({ workerId: 'worker-3', message: 'T2 too.' });
   });
 
   it('stops a turn that keeps rewriting the same file', async () => {

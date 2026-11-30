@@ -153,6 +153,25 @@ describe('task board', () => {
     expect((await board.mine(ada))[0]?.status).toBe('ready');
   });
 
+  it('sends a task back twice at most, and notes the files it wrote', async () => {
+    await create('poem', { owner: 'Ada' });
+    const review = async () => {
+      await board.start(ada, 'T1');
+      await board.noteWrite(ada, 'poem.md');
+      await board.submit(ada, 'T1', 'Written');
+    };
+    await review();
+    await board.update(lead, 'T1', { status: 'ready', note: 'Shorter' });
+    await review();
+    await board.update(lead, 'T1', { status: 'ready', note: 'Shorter!' });
+    await review();
+    await expect(
+      board.update(lead, 'T1', { status: 'ready', note: 'Shorter!!' })
+    ).rejects.toThrow('sent back 2 times already');
+    expect(board.writtenFor('p1', 'T1')).toEqual(['poem.md']);
+    await board.update(lead, 'T1', { status: 'done' });
+  });
+
   it('moves a task to a new owner, withdrawing the old hand-out', async () => {
     await create('design', { owner: 'Ada' });
 

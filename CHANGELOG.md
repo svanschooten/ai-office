@@ -23,7 +23,7 @@ The MVP: a complete office without a user interface.
 - A CLI for every task, against a local or a remote daemon, with `--json`.
 - A hash-chained audit log, `office doctor`, logs, a systemd unit and a container image.
 - Wiki search over a project's documents.
-- Guardrails for small models: `write_file` appends with `mode: 'append'` and says when it replaced a file, a turn can't rewrite one file more than 3 times, a manager must read the files a task wrote before accepting it, and a reply can't be answered with another reply.
+- Guardrails for small models: `write_file` appends with `mode: 'append'` and says when it replaced a file, a turn can't rewrite one file more than 3 times, a manager must read the files a task wrote before accepting it and may send a task back twice, a reply to a reply isn't sent, and a worker can't ask a colleague a second question before the first is answered or send the same note twice.
 
 ### Fixed
 

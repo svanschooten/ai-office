@@ -50,6 +50,8 @@ const WORKER_MOVES = {
 
 /** Statuses a PM can set that leave a pending hand-out with its owner. */
 const STILL_HANDED_OUT: readonly TaskStatus[] = ['in_progress', 'blocked'];
+/** How often a review may send one task back. */
+export const MAX_SEND_BACKS = 2;
 /** A file its owner writes counts for a task in these. */
 const WORKED_ON: readonly TaskStatus[] = ['ready', 'in_progress', 'blocked'];
 
@@ -58,6 +60,8 @@ export class TaskBoardService implements TaskBoard {
   private queue: Promise<unknown> = Promise.resolve();
   /** Files written per task (`project/task`); in memory, for reviews. */
   private readonly written = new Map<string, Set<string>>();
+  /** How often a review sent a task back, per `project/task`. */
+  private readonly sentBack = new Map<string, number>();
 
   constructor(private readonly deps: TaskBoardDeps) {}
 
@@ -142,6 +146,12 @@ export class TaskBoardService implements TaskBoard {
         task.dependsOn = this.dependencies(tasks, task.id, changes.dependsOn);
       }
       if (changes.note !== undefined) task.note = changes.note;
+      if (
+        from === 'review' &&
+        (changes.status === 'ready' || changes.status === 'todo')
+      ) {
+        this.sendBack(actor.projectId, task.id);
+      }
       if (changes.status !== undefined) {
         // A hand-out the owner hasn't picked up is out of date now, unless
         // the task stays with its owner as it is. `ready` hands it out
@@ -205,6 +215,21 @@ export class TaskBoardService implements TaskBoard {
       required('summary', summary),
       message
     );
+  }
+
+  /**
+   * Count a review that sends a task back. A small model can hold work to a
+   * standard it can't meet itself, e.g. counting syllables, for ever.
+   */
+  private sendBack(projectId: ProjectId, taskId: string): void {
+    const key = `${projectId}/${taskId}`;
+    const times = this.sentBack.get(key) ?? 0;
+    if (times >= MAX_SEND_BACKS) {
+      throw new AIOfficeError(
+        `${taskId} was sent back ${times} times already. Accept it with status 'done' if it is good enough, or cancel it and tell the user with escalate.`
+      );
+    }
+    this.sentBack.set(key, times + 1);
   }
 
   async noteWrite(actor: TaskActor, file: string): Promise<void> {

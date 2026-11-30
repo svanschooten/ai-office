@@ -158,6 +158,8 @@ export class WorkerInstance extends BaseAgent {
   /** How many tools have run, to tell whether a model call had effects. */
   private toolRuns = 0;
   private runningTools = new Set<Promise<unknown>>();
+  /** The last note sent to each address, to refuse saying it again. */
+  private readonly lastNotes = new Map<string, string>();
   /** What this turn's tools did with files. */
   private ledger = new TurnLedger(undefined);
   private onTerminated: WorkerDeps['onTerminated'];
@@ -1187,6 +1189,16 @@ CRITICAL COMMUNICATION GUIDELINES:
         }
 
         const to = await this.pickRecipient(workerId);
+        // A second question before the first is answered only adds noise
+        const open = [
+          ...(await this.db.waits()),
+          ...(this.currentTurn?.asked ?? []),
+        ].find(wait => wait.peer === to);
+        if (open !== undefined) {
+          return {
+            response: `You already asked ${to} (message ${open.requestId}) and its reply will wake you. Don't ask again: end your turn, or go on with other work.`,
+          };
+        }
         const requestId = await this.post({
           to,
           intent: 'request',
@@ -1221,6 +1233,13 @@ CRITICAL COMMUNICATION GUIDELINES:
       }),
       execute: async ({ workerId, message: text }) => {
         const toAddress = workerId === 'ceo' ? 'ceo' : this.addressOf(workerId);
+        const said = text.replace(/\s+/g, ' ').trim();
+        if (this.lastNotes.get(toAddress) === said) {
+          throw new AIOfficeError(
+            `You already sent ${workerId} exactly this. Don't repeat it: they are told about task changes by the board.`
+          );
+        }
+        this.lastNotes.set(toAddress, said);
 
         await this.post({
           to: toAddress,
@@ -1232,6 +1251,19 @@ CRITICAL COMMUNICATION GUIDELINES:
         return { success: true };
       },
     });
+  }
+
+  /** A message is dealt with, without a reply. */
+  private async handledWithoutReply(messageId: string): Promise<void> {
+    const turn = this.currentTurn;
+    if (
+      turn !== null &&
+      (turn.mail.has(messageId) || turn.taskId === messageId)
+    ) {
+      turn.handled.add(messageId);
+    } else {
+      await this.db.updateInboxMessageStatus(messageId, 'completed');
+    }
   }
 
   /**
@@ -1248,7 +1280,7 @@ CRITICAL COMMUNICATION GUIDELINES:
           .describe(
             'The ID of the message you are responding to (e.g., msg-123...). Do NOT use a worker ID.'
           ),
-        response: z.string().describe('Your response message'),
+        response: z.string().min(1).describe('Your response message'),
       }),
       outputSchema: z.object({
         success: z.boolean(),
@@ -1260,16 +1292,19 @@ CRITICAL COMMUNICATION GUIDELINES:
         if (!originalMessage) {
           throw new Error(`Message ${messageId} not found in inbox`);
         }
-        // Thanks for thanks: replies to replies loop between two agents
+        const turn = this.currentTurn;
+        // Thanks for thanks: replies to replies loop between two agents. Not
+        // an error, which costs a step to recover from: it is dealt with.
         if (originalMessage.intent === 'response') {
-          throw new AIOfficeError(
-            `Message ${messageId} is itself a reply and needs no answer: mark it handled. To tell or ask something new, use notify_worker or ask_worker.`
-          );
+          await this.handledWithoutReply(messageId);
+          return {
+            success: true,
+            message: `Not sent: message ${messageId} is itself a reply and needs no answer. It is marked handled.`,
+          };
         }
 
         Logger.info(`Worker ${this.config.name} is responding to ${messageId}`);
 
-        const turn = this.currentTurn;
         await this.post({
           to: originalMessage.from,
           intent: 'response',
