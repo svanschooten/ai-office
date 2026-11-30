@@ -378,6 +378,7 @@ export abstract class BaseAgent implements ScheduledAgent {
     this.backendType = type;
     this.model = { ...options.model };
 
+    const backend = options.model.backend;
     this.mastraAgent = new Agent({
       ...NO_PROVIDER_RETRIES,
       id: options.id,
@@ -385,6 +386,14 @@ export abstract class BaseAgent implements ScheduledAgent {
       instructions: cacheable(options.instructions, type),
       model: modelConfig,
       tools: options.tools,
+      // The backend's max_tokens_per_call, as it is now: a model that
+      // generates without end stops there, not at the call's timeout
+      defaultOptions: () => {
+        const max = this.scheduler.backends.for(backend).maxTokensPerCall;
+        return max === undefined
+          ? {}
+          : { modelSettings: { maxOutputTokens: max } };
+      },
     });
   }
 }

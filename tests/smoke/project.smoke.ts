@@ -22,6 +22,8 @@ function realModel(): RealModel {
       type,
       ...(url === undefined ? {} : { url }),
       ...(key === undefined ? {} : { api_key_env: key }),
+      // As the shipped lmstudio backend
+      limits: { max_tokens_per_call: 4096 },
     },
   };
 }
@@ -43,6 +45,9 @@ describe('a small project with a real model', () => {
         turns: { mail_batch: 3, mail_tokens: 1500 },
         budgets: { turn: { max_steps: 8, max_tokens: 40_000 } },
         context: { max_entry_chars: 2000, max_summary_chars: 1000 },
+        // A call to a small model takes up to about 2 minutes; one that hangs
+        // is tried again well before the step's time is up
+        model_calls: { timeout_seconds: 240 },
       },
     });
     const { id, root } = await office.createProject(

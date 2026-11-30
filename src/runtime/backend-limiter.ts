@@ -154,6 +154,11 @@ export class BackendLimiter {
   private requests: TokenBucket | undefined;
   private tokens: TokenBucket | undefined;
 
+  /** How many tokens one answer may have; unset means the model's own. */
+  get maxTokensPerCall(): number | undefined {
+    return this.limits.max_tokens_per_call;
+  }
+
   constructor(
     readonly backendId: string,
     private limits: BackendLimits = {},

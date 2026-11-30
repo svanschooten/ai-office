@@ -308,8 +308,10 @@ ${
           // The analysis is saved before the project can be paused
           enforceBudget: false,
           validate: answer =>
-            this.validateTeamComposition(answer.object as ProjectAnalysis, root)
-              .feedback,
+            this.validateTeamComposition(
+              answer.object as ProjectAnalysis | undefined,
+              root
+            ).feedback,
         }
       );
       const analysis = result.object as ProjectAnalysis;
@@ -328,12 +330,20 @@ ${
   }
 
   private validateTeamComposition(
-    analysis: ProjectAnalysis,
+    analysis: ProjectAnalysis | undefined,
     root: string | undefined
   ): {
     valid: boolean;
     feedback?: string;
   } {
+    // A small model's answer can hold no object at all, without an error
+    if (!Array.isArray(analysis?.team_composition)) {
+      return {
+        valid: false,
+        feedback:
+          'Your answer had no team_composition. Answer with the JSON object of the schema only, with no other text.',
+      };
+    }
     const availablePositions = this.positions.list(root);
     const availableIds = availablePositions.map(p => p.id);
     const errors: string[] = [];

@@ -175,6 +175,37 @@ describe('task board', () => {
     await board.update(lead, 'T1', { status: 'done' });
   });
 
+  it('counts a write for the task being worked on, and forgets it once done', async () => {
+    await create('intro', { owner: 'Ada' });
+    await create('outro', { owner: 'Ada' });
+    await board.start(ada, 'T1');
+    await board.noteWrite(ada, 'intro.md');
+    expect(board.writtenFor('p1', 'T1')).toEqual(['intro.md']);
+    expect(board.writtenFor('p1', 'T2')).toEqual([]);
+
+    await board.submit(ada, 'T1', 'Written');
+    await board.update(lead, 'T1', { status: 'done' });
+    expect(board.writtenFor('p1', 'T1')).toEqual([]);
+  });
+
+  it('hands an unfinished task back to its owner twice, then blocks it', async () => {
+    await create('poem', { owner: 'Ada' });
+    await board.start(ada, 'T1');
+    await board.carryOn(ada, 'T1');
+    await board.carryOn(ada, 'T1');
+    expect(
+      (await subjects('worker-ada')).filter(s => s.includes('(continued)'))
+    ).toHaveLength(2);
+
+    await board.carryOn(ada, 'T1');
+    expect((await board.mine(ada))[0]?.status).toBe('blocked');
+    expect(await subjects('worker-lead')).toEqual(['Task T1 blocked: poem']);
+    // A finished task is left alone
+    await board.submit(ada, 'T1', 'Done after all');
+    await board.carryOn(ada, 'T1');
+    expect((await board.mine(ada))[0]?.status).toBe('review');
+  });
+
   it('moves a task to a new owner, withdrawing the old hand-out', async () => {
     await create('design', { owner: 'Ada' });
 

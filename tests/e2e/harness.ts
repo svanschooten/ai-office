@@ -24,7 +24,12 @@ type InboxItem = Awaited<ReturnType<ApiClient['getInboxById']>>;
 export interface RealModel {
   model: string;
   /** The backend, as an entry of `backends.yaml`. */
-  backend: { type: string; url?: string; api_key_env?: string };
+  backend: {
+    type: string;
+    url?: string;
+    api_key_env?: string;
+    limits?: Record<string, number>;
+  };
 }
 
 export interface CliResult {

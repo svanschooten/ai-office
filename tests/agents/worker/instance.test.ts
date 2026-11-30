@@ -458,6 +458,47 @@ describe('WorkerInstance', () => {
     expect(await statusOf('thanks')).toBe('completed');
   });
 
+  it('answers a submission only by deciding on its task', async () => {
+    const lead = create({ ...mockConfig, current_project: 'p1' });
+    (lead as any).board = {
+      list: async () => [{ id: 'T1', status: 'review' }],
+    };
+    await lead.initialize();
+    await office.messages.insert({
+      id: 'sub-1',
+      from: 'worker:worker-2',
+      to: 'worker:worker-1',
+      intent: 'inform',
+      subject: 'Task T1 submitted: Poem',
+      markdown: 'Done.',
+      metadata: { taskId: 'T1' },
+      createdAt: new Date().toISOString(),
+    });
+    (lead as any).currentTurn = {
+      mail: new Set(['sub-1']),
+      submissions: new Map([['sub-1', 'T1']]),
+      handled: new Set(),
+      responded: new Set(),
+      asked: [],
+      marked: false,
+    };
+    try {
+      await expect(
+        (lead as any)
+          .createRespondTool()
+          .execute({ messageId: 'sub-1', response: 'Nice, but shorter?' })
+      ).rejects.toThrow('answer a submission by deciding on T1');
+      const marked = await (lead as any)
+        .createMarkHandledTool()
+        .execute({ messageIds: ['sub-1'] });
+      expect(marked.handled).toEqual([]);
+      expect(marked.note).toContain('T1 still waits in review');
+    } finally {
+      (lead as any).currentTurn = null;
+      await lead.terminate().catch(() => undefined);
+    }
+  });
+
   it('asks a colleague one question at a time, and says a thing once', async () => {
     await worker.initialize();
     const ask = (worker as any).createAskWorkerTool();
@@ -508,8 +549,14 @@ describe('WorkerInstance', () => {
       await expect(write('four', './poem.md')).rejects.toThrow(
         'already wrote ./poem.md 3 times'
       );
-      // Another file is not a loop
+      // Another file is not a loop, nor is adding to one
       await write('other', 'other.md');
+      for (const line of ['a', 'b', 'c', 'd']) {
+        await tools.write_file.execute(
+          { path: 'other.md', content: line, mode: 'append' },
+          {}
+        );
+      }
       expect(fs.readFileSync(path.join(root, 'poem.md'), 'utf8')).toBe('three');
     } finally {
       await writer.terminate().catch(() => undefined);

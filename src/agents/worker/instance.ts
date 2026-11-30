@@ -124,10 +124,30 @@ interface TurnState {
   /** Questions asked in this turn; the turn ends to wait for the replies. */
   asked: AskedQuestion[];
   mail: Set<string>;
+  /** Task submissions in the mail: message id to task id. */
+  submissions: Map<string, string>;
   handled: Set<string>;
   responded: Set<string>;
   /** Whether the model reported what it handled with `mark_handled`. */
   marked: boolean;
+}
+
+/** The task submissions among a turn's mail: message id to task id. */
+function submissionsIn(mail: readonly StoredMessage[]): Map<string, string> {
+  const submissions = new Map<string, string>();
+  for (const message of mail) {
+    const taskId = message.metadata?.['taskId'];
+    if (typeof taskId === 'string' && / submitted: /.test(message.subject)) {
+      submissions.set(message.id, taskId);
+    }
+  }
+  return submissions;
+}
+
+/** What a manager is told about submissions it hasn't decided on. */
+function decideNote(waiting: ReadonlyMap<string, string>): string {
+  const tasks = [...new Set(waiting.values())].join(', ');
+  return `${tasks} still waits in review, so its submission stays in your inbox: accept it with task_update status 'done', or send it back with status 'ready' and a note.`;
 }
 
 /**
@@ -307,11 +327,15 @@ export class WorkerInstance extends BaseAgent {
   }
 
   /** Remember a file a tool read or wrote, for the turn and the board. */
-  private async noteFile(toolId: string, file: string): Promise<void> {
+  private async noteFile(
+    toolId: string,
+    file: string,
+    rewrite: boolean
+  ): Promise<void> {
     const ledger = this.turnLedger();
     if (toolId === 'read_file') ledger.read(file);
     if (toolId !== 'write_file') return;
-    ledger.wrote(file);
+    if (rewrite) ledger.wrote(file);
     const projectId = this.config.current_project;
     if (this.board === undefined || projectId === undefined) return;
     try {
@@ -401,9 +425,10 @@ export class WorkerInstance extends BaseAgent {
               throw new Error(`Tool ${toolId} has no execute function`);
             }
             const file: unknown = args?.path;
-            const ledger = this.turnLedger();
-            if (toolId === 'write_file' && typeof file === 'string') {
-              ledger.checkWrite(file);
+            // Appending adds to a file; replacing it again and again loops
+            const rewrite = toolId === 'write_file' && args?.mode !== 'append';
+            if (rewrite && typeof file === 'string') {
+              this.turnLedger().checkWrite(file);
             }
             this.toolRuns++;
             const running = Promise.resolve(
@@ -413,7 +438,9 @@ export class WorkerInstance extends BaseAgent {
             const result = await running.finally(() =>
               this.runningTools.delete(running)
             );
-            if (typeof file === 'string') await this.noteFile(toolId, file);
+            if (typeof file === 'string') {
+              await this.noteFile(toolId, file, rewrite);
+            }
             Logger.debug(
               `Worker ${this.config.name} tool ${toolId} completed successfully`
             );
@@ -684,6 +711,7 @@ CRITICAL COMMUNICATION GUIDELINES:
       taskId: task?.id,
       asked: [],
       mail: new Set(turn.mail.map(m => m.id)),
+      submissions: submissionsIn(turn.mail),
       handled: new Set(),
       responded: new Set(),
       marked: false,
@@ -735,9 +763,18 @@ CRITICAL COMMUNICATION GUIDELINES:
         });
       }
 
+      await this.carryOn(task, state);
+      // A submission whose task waits in review comes back next turn
+      const undecided = await this.undecided([...state.mail]);
+      const handled =
+        state.marked || undecided.size > 0
+          ? [...(state.marked ? state.handled : state.mail)].filter(
+              id => !undecided.has(id)
+            )
+          : undefined;
       return {
         asked: state.asked,
-        handled: state.marked ? [...state.handled] : undefined,
+        handled,
         conversation: {
           workerId: this.config.id,
           threadId: thread,
@@ -1263,9 +1300,65 @@ CRITICAL COMMUNICATION GUIDELINES:
     });
   }
 
-  /** A message is dealt with, without a reply. */
-  private async handledWithoutReply(messageId: string): Promise<void> {
+  /**
+   * The submissions among `ids` whose task still waits in review. Marked
+   * handled, a manager that answered without deciding would never see the
+   * task again, and the project would stall.
+   */
+  private async undecided(
+    ids: readonly string[]
+  ): Promise<Map<string, string>> {
     const turn = this.currentTurn;
+    const projectId = this.config.current_project;
+    const waiting = new Map<string, string>();
+    if (turn === null || this.board === undefined || projectId === undefined) {
+      return waiting;
+    }
+    const asked = ids.filter(id => turn.submissions.has(id));
+    if (asked.length === 0) return waiting;
+    const inReview = new Set(
+      (await this.board.list(projectId))
+        .filter(task => task.status === 'review')
+        .map(task => task.id)
+    );
+    for (const id of asked) {
+      const taskId = turn.submissions.get(id)!;
+      if (inReview.has(taskId)) waiting.set(id, taskId);
+    }
+    return waiting;
+  }
+
+  /**
+   * The turn's task is still in progress, and the turn waits for no answer:
+   * nothing would wake this worker for it again, so the board hands it back.
+   */
+  private async carryOn(
+    task: StoredMessage | undefined,
+    state: TurnState
+  ): Promise<void> {
+    const taskId = task?.metadata?.['taskId'];
+    const projectId = this.config.current_project;
+    if (
+      typeof taskId !== 'string' ||
+      state.asked.length > 0 ||
+      this.board === undefined ||
+      projectId === undefined
+    ) {
+      return;
+    }
+    try {
+      await this.board.carryOn({ workerId: this.config.id, projectId }, taskId);
+    } catch (error) {
+      Logger.warn(`Worker ${this.config.name}: could not carry on ${taskId}`, {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+
+  /** A message is dealt with: by this turn, or else in the store. */
+  private async markDealtWith(messageId: string): Promise<void> {
+    const turn = this.currentTurn;
+    if ((await this.undecided([messageId])).size > 0) return;
     if (
       turn !== null &&
       (turn.mail.has(messageId) || turn.taskId === messageId)
@@ -1306,11 +1399,21 @@ CRITICAL COMMUNICATION GUIDELINES:
         // Thanks for thanks: replies to replies loop between two agents. Not
         // an error, which costs a step to recover from: it is dealt with.
         if (originalMessage.intent === 'response') {
-          await this.handledWithoutReply(messageId);
+          await this.markDealtWith(messageId);
           return {
             success: true,
             message: `Not sent: message ${messageId} is itself a reply and needs no answer. It is marked handled.`,
           };
+        }
+
+        // A submission is answered by deciding on its task; a reply leaves
+        // the worker unable to hand it in again
+        const waiting = await this.undecided([messageId]);
+        if (waiting.size > 0) {
+          const taskId = [...waiting.values()][0]!;
+          throw new AIOfficeError(
+            `Not sent: answer a submission by deciding on ${taskId}. Accept it with task_update status 'done', or send it back with status 'ready' and your feedback as the note, which reaches its owner.`
+          );
         }
 
         Logger.info(`Worker ${this.config.name} is responding to ${messageId}`);
@@ -1324,17 +1427,8 @@ CRITICAL COMMUNICATION GUIDELINES:
           projectId: originalMessage.projectId,
         });
 
-        if (
-          turn !== null &&
-          (turn.mail.has(messageId) || turn.taskId === messageId)
-        ) {
-          // The turn acknowledges its own messages
-          turn.handled.add(messageId);
-          turn.responded.add(messageId);
-        } else {
-          turn?.responded.add(messageId);
-          await this.db.updateInboxMessageStatus(messageId, 'completed');
-        }
+        turn?.responded.add(messageId);
+        await this.markDealtWith(messageId);
 
         return {
           success: true,
@@ -1388,16 +1482,21 @@ CRITICAL COMMUNICATION GUIDELINES:
       outputSchema: z.object({
         handled: z.array(z.string()),
         unknown: z.array(z.string()),
+        note: z.string().optional(),
       }),
       execute: async ({ messageIds }) => {
         const turn = this.currentTurn;
         if (turn === null) return { handled: [], unknown: messageIds };
         turn.marked = true;
-        const handled = messageIds.filter(id => turn.mail.has(id));
+        const waiting = await this.undecided(messageIds);
+        const handled = messageIds.filter(
+          id => turn.mail.has(id) && !waiting.has(id)
+        );
         for (const id of handled) turn.handled.add(id);
         return {
           handled,
           unknown: messageIds.filter(id => !turn.mail.has(id)),
+          ...(waiting.size === 0 ? {} : { note: decideNote(waiting) }),
         };
       },
     });

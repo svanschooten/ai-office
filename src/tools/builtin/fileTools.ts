@@ -92,37 +92,40 @@ export const createWriteFileTool = (
         checkExtension: true,
       });
       const append = mode === 'append';
-      const before = existingLines(rootDirectory, fullPath, effective);
-      const existingBytes =
-        before === undefined ? 0 : fs.statSync(fullPath).size;
+      const existingBytes = fs.existsSync(fullPath)
+        ? fs.statSync(fullPath).size
+        : 0;
       assertWriteAllowed(
         rootDirectory,
         fullPath,
         Buffer.byteLength(content) + (append ? existingBytes : 0),
         effective
       );
-      writeFileGuarded(rootDirectory, fullPath, content, { append });
       // A small model easily overwrites what it, or a colleague, wrote before
-      return before === undefined || before === 0 || append
+      const replaced =
+        append || existingBytes === 0
+          ? undefined
+          : lineCount(rootDirectory, fullPath, effective);
+      writeFileGuarded(rootDirectory, fullPath, content, { append });
+      return replaced === undefined
         ? { success: true }
         : {
             success: true,
-            note: `Replaced the existing ${filePath}, which had ${before} lines. To add to a file, use mode 'append'.`,
+            note: `Replaced the existing ${filePath}, which had ${replaced} lines. To add to a file, use mode 'append'.`,
           };
     },
   });
 };
 
-/** The number of lines of a file that exists, else undefined. */
-function existingLines(
+/** The number of lines of a file, if it can be read. */
+function lineCount(
   root: string,
   file: string,
   policy: FsPolicy
 ): number | undefined {
-  if (!fs.existsSync(file)) return undefined;
   try {
-    const text = readFileGuarded(root, file, policy);
-    return text === '' ? 0 : text.replace(/\n$/, '').split('\n').length;
+    return readFileGuarded(root, file, policy).replace(/\n$/, '').split('\n')
+      .length;
   } catch {
     return undefined;
   }

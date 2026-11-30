@@ -17,6 +17,8 @@ export interface FakeRequest {
   model: string;
   /** The messages sent, as JSON. */
   messages: string;
+  /** The longest answer asked for, if any. */
+  maxTokens?: number | undefined;
 }
 
 export interface FakeBackend {
@@ -33,11 +35,17 @@ export async function fakeBackend(): Promise<FakeBackend> {
     let body = '';
     req.on('data', chunk => (body += chunk));
     req.on('end', async () => {
-      const parsed = JSON.parse(body) as { model: string; messages: unknown };
+      const parsed = JSON.parse(body) as {
+        model: string;
+        messages: unknown;
+        max_tokens?: number;
+        max_completion_tokens?: number;
+      };
       const request = {
         at: Date.now(),
         model: parsed.model,
         messages: JSON.stringify(parsed.messages),
+        maxTokens: parsed.max_tokens ?? parsed.max_completion_tokens,
       };
       backend.requests.push(request);
       const reply = await backend.reply(request);

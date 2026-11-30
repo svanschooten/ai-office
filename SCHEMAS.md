@@ -63,7 +63,7 @@ backends:
 | `api_key_env` | Name of the environment variable holding the key (preferred; wins over `api_key`) |
 | `api_key` | A literal key, stored in plain text (`doctor` warns). `openai` and `anthropic` need one of the two |
 | `timeout` | Milliseconds, for listing and testing models (default 30000) |
-| `limits` | `max_concurrent`, `rpm`, `tpm`, `max_tokens_per_call`; a missing limit is no limit |
+| `limits` | `max_concurrent`, `rpm`, `tpm`, `max_tokens_per_call` (the longest answer, reasoning included); a missing limit is no limit |
 | `pricing` | Per model: `input_per_mtok`, `output_per_mtok`, for cost estimates and cost budgets |
 | `priority` | Accepted, no effect yet |
 

@@ -11,10 +11,12 @@ backends:
     limits:
       # One GPU: more requests at once only queue up in LM Studio
       max_concurrent: 2
+      # The longest answer, reasoning included. A small model can generate
+      # without end; raise it for models that write long files
+      max_tokens_per_call: 4096
     # Optional, as for every backend. A missing limit means no limit.
     #   rpm: 60
     #   tpm: 100000
-    #   max_tokens_per_call: 8000
     # Optional price per model, in US dollars per million tokens.
     # pricing:
     #   qwen3.5-4b:

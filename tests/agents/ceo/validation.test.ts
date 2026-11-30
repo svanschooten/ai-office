@@ -142,6 +142,37 @@ describe('CEOWorker Validation', () => {
     expect(project?.status).toBe('proposed');
   });
 
+  it('asks again when the answer holds no analysis at all', async () => {
+    mockMastraInstance.generate
+      .mockResolvedValueOnce({
+        text: 'Here is my analysis.',
+        object: undefined,
+      })
+      .mockResolvedValueOnce({
+        object: {
+          formal_name: 'Test Project',
+          team_composition: [
+            { position_id: 'coder', count: 1, reason: 'Good' },
+          ],
+        },
+      });
+    agent.addProject({
+      id: 'empty-answer',
+      description: 'Test',
+      rootDirectory: testDir,
+      status: 'analyzing',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    });
+
+    await (agent as any).projectManager.handleAnalyzeProject('empty-answer');
+
+    expect(mockMastraInstance.generate.mock.calls[1][0]).toContain(
+      'Your answer had no team_composition'
+    );
+    expect(agent.getProject('empty-answer')?.status).toBe('proposed');
+  });
+
   it('should fail after max retries', async () => {
     // All calls return invalid positions
     mockMastraInstance.generate.mockResolvedValue({
