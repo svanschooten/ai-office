@@ -1092,7 +1092,7 @@ Options:
   -h, --help  display help for command
 
 Examples:
-  $ ai-office backend test ollama-local
+  $ ai-office backend test lmstudio
 ```
 
 ## ai-office backend resume
@@ -1125,8 +1125,8 @@ Options:
   -h, --help                 display help for command
 
 Examples:
-  $ ai-office backend limits ollama-local
-  $ ai-office backend limits ollama-local --max-concurrent 2
+  $ ai-office backend limits lmstudio
+  $ ai-office backend limits lmstudio --max-concurrent 2
 ```
 
 ## ai-office backend usage
@@ -1215,7 +1215,7 @@ Options:
   -h, --help          display help for command
 
 Examples:
-  $ ai-office model list --backend ollama-local
+  $ ai-office model list --backend lmstudio
 ```
 
 ## ai-office token

@@ -16,7 +16,7 @@ Workers have names, not IDs. They rest when idle. They ask questions when stuck.
 
 ## Quick Start
 
-You need Node.js 22.22 or later (22.x), a model backend ([Ollama](https://ollama.com) is set up by default) and, for workers that run code, Docker or Podman.
+You need Node.js 22.22 or later (22.x), a model backend ([LM Studio](https://lmstudio.ai) is set up by default) and, for workers that run code, Docker or Podman.
 
 Install from the source (or `npm install -g ai-office`, once the release is published):
 
@@ -34,13 +34,14 @@ Start the office. It creates `~/.ai-office/` with its configuration:
 ai-office start
 ```
 
-Point it at your models. The shipped `ollama-local` backend expects Ollama on this machine, at `http://localhost:11434` (elsewhere: `ai-office backend update ollama-local --url <url>`):
+Point it at your models. **The shipped setup is a lightweight starting point, not a recommendation: change it before real use.** It runs everything on one small local model, `qwen3.5-4b`, in [LM Studio](https://lmstudio.ai) at `http://localhost:1234/v1`. Load the model with a context length of at least 16k tokens. LM Studio on another machine needs "Serve on Local Network" and its address:
 
 ```bash
-ai-office backend test ollama-local
+ai-office backend update lmstudio --url http://<host>:1234/v1
+ai-office backend test lmstudio
 ```
 
-The CEO and the shipped positions use the model `gemma4:cloud`. Pull it, or [choose another](docs/tutorial.md#2-choose-the-models). `ai-office office doctor` shows what is missing. A hosted provider is added the same way, with its key in a variable of the daemon's environment (set it before `ai-office start`):
+Larger models do better work: give the CEO, the project managers and the positions you use the [models you choose](docs/tutorial.md#2-choose-the-models), for example a coding model for `coder`. `ai-office office doctor` shows what is missing. A hosted provider is a backend too, with its key in a variable of the daemon's environment (set it before `ai-office start`):
 
 ```bash
 ai-office backend add openai --type openai --api-key-env OPENAI_API_KEY
@@ -327,12 +328,12 @@ messages:
 ```
 
 ### Backends (`backends.yaml`)
-Defines the LLM providers available to the office. You can configure multiple backends (e.g., a local Ollama for coding and OpenAI for complex reasoning).
-- **Ollama**: Requires `url`.
+Defines the LLM providers available to the office. You can configure multiple backends (e.g., LM Studio for most work and OpenAI for complex reasoning).
+- **Ollama**: `url` defaults to `http://localhost:11434`.
 - **OpenAI/Anthropic**: Requires `api_key_env` (name of an environment variable holding the key, recommended) or a literal `api_key`.
-- **OpenAI-Compatible**: Requires `url` and a key as above.
+- **OpenAI-Compatible** (LM Studio, vLLM, llama.cpp): Requires `url`, ending in `/v1`; a key only if the server asks for one.
 
-Optional `limits` per backend: `max_concurrent` (calls at once, e.g. your `OLLAMA_NUM_PARALLEL`), `rpm` and `tpm` (requests and tokens per minute). `Retry-After` and rate-limit response headers hold further calls back.
+Optional `limits` per backend: `max_concurrent` (calls at once; the shipped `lmstudio` allows 2, for one GPU), `rpm` and `tpm` (requests and tokens per minute). `Retry-After` and rate-limit response headers hold further calls back.
 
 The API never returns keys: backends show `has_api_key` and `api_key_source` instead. `backends.yaml` is written with `0600` permissions, and `ai-office office doctor` warns about literal keys, including unused ones left behind after switching to `api_key_env`. Logs redact secret-named fields and shorten long values.
 

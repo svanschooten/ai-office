@@ -4,7 +4,7 @@ names_file: "~/.ai-office/config/names.txt"
 name_collision_strategy: "numerical_suffix"
 data_directory: "~/.ai-office"
 log_directory: "~/.ai-office/log"
-default_backend: "ollama-local"
+default_backend: "lmstudio"
 embedding_model: "Xenova/all-MiniLM-L6-v2"
 max_concurrent_teams: 3
 max_workers_per_team: 5
@@ -35,6 +35,11 @@ model_calls:
   max_retries: 3
   backoff_base_ms: 1000   # doubled per retry (with jitter); Retry-After wins
   backoff_max_ms: 30000
+
+# Prompt context: old conversation is summarised by the small, fast model
+context:
+  summary_backend: "lmstudio"
+  summary_model: "qwen3.5-4b"
 
 # Scheduling: which agent runs a turn next. Per-backend limits
 # (max_concurrent, rpm, tpm) go in backends.yaml

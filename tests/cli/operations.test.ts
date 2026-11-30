@@ -30,7 +30,7 @@ function configure(file: 'config' | 'backends', change: object) {
 
 const literalKey = {
   backends: {
-    'ollama-local': { type: 'ollama', url: 'http://127.0.0.1:1' },
+    lmstudio: { type: 'openai-compatible', url: 'http://127.0.0.1:1/v1' },
     remote: {
       type: 'openai-compatible',
       url: 'http://127.0.0.1:1/v1',

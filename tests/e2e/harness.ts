@@ -99,7 +99,7 @@ export class TestOffice {
     write(path.join(config, 'backends.yaml'), {
       // The id the shipped positions and the CEO use
       backends: {
-        'ollama-local': options.model?.backend ?? {
+        lmstudio: options.model?.backend ?? {
           type: 'fake',
           script: this.script,
           record: this.record,
@@ -107,7 +107,7 @@ export class TestOffice {
       },
     });
     write(path.join(config, 'config.yaml'), {
-      default_backend: 'ollama-local',
+      default_backend: 'lmstudio',
       embedding_model: 'hash',
       workspace_roots: [this.work],
       execution: { runner: 'disabled' },

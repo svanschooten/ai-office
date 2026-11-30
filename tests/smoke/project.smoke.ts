@@ -8,14 +8,13 @@ import { matching, RealModel, TestOffice } from '../e2e/harness';
 const env = process.env;
 
 function realModel(): RealModel {
-  const type = env.AI_OFFICE_SMOKE_TYPE ?? 'ollama';
-  const model = env.AI_OFFICE_SMOKE_MODEL;
-  if (model === undefined || model === '') {
-    throw new Error(
-      'Set AI_OFFICE_SMOKE_MODEL, e.g. AI_OFFICE_SMOKE_MODEL=qwen2.5:14b'
-    );
-  }
-  const url = env.AI_OFFICE_SMOKE_URL;
+  const type = env.AI_OFFICE_SMOKE_TYPE ?? 'openai-compatible';
+  // The shipped model
+  const model = env.AI_OFFICE_SMOKE_MODEL ?? 'qwen3.5-4b';
+  // LM Studio on this machine, as in the shipped backends.yaml
+  const url =
+    env.AI_OFFICE_SMOKE_URL ??
+    (type === 'openai-compatible' ? 'http://localhost:1234/v1' : undefined);
   const key = env.AI_OFFICE_SMOKE_API_KEY_ENV;
   return {
     model,

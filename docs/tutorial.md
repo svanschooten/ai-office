@@ -14,23 +14,23 @@ The daemon runs in the background and keeps everything in `~/.ai-office/`. `ai-o
 
 ## 2. Choose the models
 
-The shipped backend, `ollama-local`, expects Ollama on this machine at `http://localhost:11434`. For Ollama elsewhere, give its address:
+The shipped backend, `lmstudio`, expects LM Studio's server on this machine at `http://localhost:1234/v1`. Start it in LM Studio's Developer tab. For LM Studio on another machine, turn on "Serve on Local Network" there and give its address:
 
 ```bash
-ai-office backend update ollama-local --url http://localhost:11434
+ai-office backend update lmstudio --url http://localhost:1234/v1
 ```
 
 Then check it:
 
 ```bash
-ai-office backend test ollama-local
+ai-office backend test lmstudio
 ```
 
 ```bash
 ai-office office doctor
 ```
 
-The doctor lists models that are asked for but not offered. The CEO and the shipped positions use `gemma4:cloud`; pull it with `ollama pull gemma4:cloud`, or use your own:
+The doctor lists models that are asked for but not offered. Everything uses one small model, `qwen3.5-4b`, so that the office runs on modest hardware with one model loaded; load it in LM Studio with a context length of at least 16k tokens. For real work, give the CEO, the project managers and the positions you use larger models:
 
 - **A position:** copy it into your folder, then change `default_backend` and `default_model` in the file it names. The change applies within seconds.
 

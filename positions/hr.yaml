@@ -6,8 +6,8 @@ description: "Manages recruitment, employee relations, and organizational polici
 icon: "👥"
 
 # Default model configuration
-default_backend: ollama-local
-default_model: gemma4:cloud
+default_backend: lmstudio
+default_model: qwen3.5-4b
 default_brave_mode: false
 
 # System prompt template

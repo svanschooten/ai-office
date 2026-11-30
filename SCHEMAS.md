@@ -30,11 +30,14 @@ JSON Schemas generated from the code (`npm run generate:schemas`) give completio
 
 ```yaml
 backends:
+  lmstudio:
+    type: openai-compatible
+    url: http://localhost:1234/v1
+    limits:
+      max_concurrent: 2          # calls at once
   ollama-local:
     type: ollama
     url: http://localhost:11434
-    limits:
-      max_concurrent: 2          # calls at once, e.g. OLLAMA_NUM_PARALLEL
   anthropic:
     type: anthropic
     api_key_env: ANTHROPIC_API_KEY
@@ -56,7 +59,7 @@ backends:
 | Field | Meaning |
 |---|---|
 | `type` | `ollama`, `openai`, `anthropic` or `openai-compatible` (`fake` is [for tests](docs/testing.md#the-fake-backend)) |
-| `url` | The endpoint. Needed for `openai-compatible`; Ollama defaults to `http://localhost:11434` |
+| `url` | The endpoint. Needed for `openai-compatible` (LM Studio: `http://<host>:1234/v1`); Ollama defaults to `http://localhost:11434` |
 | `api_key_env` | Name of the environment variable holding the key (preferred; wins over `api_key`) |
 | `api_key` | A literal key, stored in plain text (`doctor` warns). `openai` and `anthropic` need one of the two |
 | `timeout` | Milliseconds, for listing and testing models (default 30000) |
@@ -83,8 +86,8 @@ description: "Writes, reviews, and debugs code"
 icon: "💻"
 role: worker                      # worker (default) | project_manager
 
-default_backend: ollama-local
-default_model: gemma4:cloud
+default_backend: lmstudio
+default_model: qwen3.5-4b
 
 system_prompt: |
   You are {{name}}, an expert developer specializing in {{specialization}}.
@@ -167,8 +170,8 @@ A position listing an unknown tool, or another role's, is invalid.
 ```yaml
 id: ceo                           # fixed
 name: "Chief Executive Officer"
-backend: ollama-local
-model: gemma4:cloud
+backend: lmstudio
+model: qwen3.5-4b
 user_prompt_extension: |          # at most 2000 characters
   Prefer small teams.
 system_prompt: |                  # shows the extension as {{user_prompt_extension}}
@@ -192,7 +195,7 @@ name_collision_strategy: numerical_suffix   # or random_suffix
 data_directory: "~/.ai-office"
 log_directory: "~/.ai-office/log"
 embedding_model: "Xenova/all-MiniLM-L6-v2"  # or `hash`: offline, matches words only
-default_backend: ollama-local               # no default
+default_backend: lmstudio                   # no default
 default_position_variables:                 # no default
   coder: { specialization: "frontend" }
 
@@ -275,8 +278,8 @@ model_calls:
   backoff_max_ms: 30000
 
 context:
-  # summary_backend: ollama-local # a cheaper model for summaries;
-  # summary_model: llama3.2:3b    # default the worker's own
+  summary_backend: lmstudio      # a cheaper model for summaries, as
+  summary_model: qwen3.5-4b      # shipped; no default: the worker's own
   max_summary_chars: 4000
   max_entry_chars: 8000
 ```
