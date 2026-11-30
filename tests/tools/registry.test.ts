@@ -118,6 +118,17 @@ describe('tool registry', () => {
     ]);
   });
 
+  it("fails when a position lists another role's tool", () => {
+    for (const tool of ['project_complete', 'escalate', 'task_create']) {
+      expect(() => validatePositionTools({ allowed: [tool] })).toThrow(
+        'Only a project_manager position may use'
+      );
+    }
+    expect(() =>
+      validatePositionTools({ allowed: ['task_submit'] }, 'project_manager')
+    ).toThrow('Only a worker position may use');
+  });
+
   it('fails when a position lists an unknown tool', () => {
     expect(() =>
       validatePositionTools({ allowed: ['read_file', 'rm_rf'] })

@@ -13,11 +13,11 @@ jobs:
       contents: read
       pull-requests: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '22.22.2'
           cache: 'npm'
@@ -26,8 +26,6 @@ jobs:
         run: npm ci
 
       - name: Audit production dependencies
-        # picomatch (GHSA-fc5q-39xc-vjpf) has no patched release yet; make blocking once fixed
-        continue-on-error: true
         run: npm audit --omit=dev --audit-level=high
 
       - name: Lint
@@ -40,6 +38,9 @@ jobs:
         run: npm run check:openapi
 
       - name: Test
+        env:
+          # The isolation tests must not be skipped here
+          AI_OFFICE_REQUIRE_DOCKER: 'true'
         run: npm run test:coverage
 
       - name: End-to-end tests
@@ -54,14 +55,14 @@ jobs:
           cat fallow-report.md >> $GITHUB_STEP_SUMMARY
 
       - name: Upload coverage
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         continue-on-error: true
         with:
           name: coverage-report
           path: coverage/
 
       - name: Upload Fallow Report
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         continue-on-error: true
         with:
           name: fallow-report
@@ -70,8 +71,27 @@ jobs:
       - name: Comment on PR
         continue-on-error: true
         if: github.event_name == 'pull_request'
-        uses: thollander/actions-comment-pull-request@v3
+        uses: thollander/actions-comment-pull-request@24bffb9b452ba05a4f3f77933840a6a841d1b32b # v3.0.1
         with:
           file-path: fallow-report.md
           github-token: ${{ secrets.GITHUB_TOKEN }}
           comment-tag: 'fallow-report'
+
+  # CodeQL needs GitHub Advanced Security on a private repository
+  static-analysis:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    container:
+      # Pinned by digest, like the actions
+      image: semgrep/semgrep:1.187.0@sha256:0c8dfa7aa1ca8c50233ec9110e8cd88d139dedd603d56507493f74c6f4b3e062
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Semgrep
+        run: >
+          semgrep scan --error --metrics=off
+          --config p/typescript --config p/nodejs
+          --config p/secrets --config p/github-actions
+          --exclude tests
+          src .github Dockerfile config positions

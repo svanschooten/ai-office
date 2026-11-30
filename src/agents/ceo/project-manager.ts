@@ -363,6 +363,8 @@ ${
           existing.get('Worker Questions') ?? DEFAULT_WORKER_QUESTIONS,
       })
     );
+    // A file of the project, not a page's `document`
+    // nosemgrep: react-unsanitized-method
     await document.writeManifest({
       id: project.id,
       name: projectName(project, analysis),

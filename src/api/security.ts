@@ -55,6 +55,8 @@ export function cors(origins: readonly string[]): Middleware {
       next();
       return;
     }
+    // Only an origin from the configured list gets here
+    // nosemgrep: cors-misconfiguration
     res.setHeader('Access-Control-Allow-Origin', origin);
     res.setHeader('Access-Control-Allow-Credentials', 'true');
     res.setHeader('Access-Control-Expose-Headers', 'ETag, Retry-After');

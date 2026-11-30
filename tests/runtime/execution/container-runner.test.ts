@@ -351,9 +351,42 @@ describe.skipIf(!dockerAvailable)('ContainerRunner with docker', () => {
 
   it('has no network by default', async () => {
     const result = await node(
-      `require('dns').lookup('example.com', err => console.log(err ? 'blocked' : 'reachable'));`
+      `require('dns').lookup('example.com', err => console.log(err ? 'blocked' : 'reachable'));
+       const socket = require('net').connect(443, '1.1.1.1');
+       socket.on('connect', () => { console.log('connected'); socket.end(); });
+       socket.on('error', e => console.log(e.code));`
     );
-    expect(result.stdout.trim()).toBe('blocked');
+    // The connect fails with whatever code this kernel gives (ENETUNREACH…)
+    const [code, lookup] = result.stdout.trim().split('\n').sort();
+    expect(lookup).toBe('blocked');
+    expect(code).toMatch(/^E[A-Z]+$/);
+  }, 120_000);
+
+  it('stops a fork bomb at its process limit', async () => {
+    const small = new ContainerRunner(
+      'docker',
+      execConfig({ image: TEST_IMAGE, pids: 32 })
+    );
+    const result = await small.run({
+      cmd: 'node',
+      args: ['-'],
+      stdin: `const { spawn } = require('child_process');
+        let started = 0, refused = 0;
+        for (let i = 0; i < 100; i++) {
+          try {
+            const child = spawn('sleep', ['5'], { stdio: 'ignore' });
+            if (child.pid === undefined) refused++; else started++;
+            child.on('error', () => {});
+          } catch { refused++; }
+        }
+        console.log(JSON.stringify({ started, refused }));
+        process.exit(0);`,
+      workspace,
+      timeoutMs: 60_000,
+    });
+    const { started, refused } = JSON.parse(result.stdout);
+    expect(started).toBeLessThan(32);
+    expect(refused).toBeGreaterThan(0);
   }, 120_000);
 
   it('kills a runaway script at its timeout', async () => {

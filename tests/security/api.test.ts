@@ -1,0 +1,349 @@
+/**
+ * Sweeps over every route of a running office, so that a new route can't
+ * skip a check (tickets 014, 015, 050–053). Authentication and scopes have
+ * their own sweeps in `tests/api`.
+ */
+import { createHash } from 'crypto';
+import * as fs from 'fs';
+import * as http from 'http';
+import * as os from 'os';
+import * as path from 'path';
+import * as yaml from 'yaml';
+import { allRoutes } from '../../src/api/openapi';
+import { pathParams, Route } from '../../src/api/route';
+import { createOffice, OfficeApp } from '../../src/composition';
+import { loadOfficeConfig } from '../../src/config';
+import { readCredentials } from '../../src/core/credentials';
+import { readEndpoint } from '../../src/core/endpoint';
+import { ExecutionService } from '../../src/runtime/execution/service';
+import { notifyUser } from '../../src/runtime/user-notices';
+import { bearer } from '../helpers/auth';
+import { stubEmbedder } from '../helpers/office';
+import { eventually } from '../helpers/eventually';
+
+const LITERAL_KEY = 'sk-canary-literal-0123456789';
+const ENV_KEY = 'sk-canary-env-9876543210';
+
+let home: string;
+let app: OfficeApp;
+let port: number;
+let admin: string;
+/** A value for each `:name` in a route's path. */
+let ids: Record<string, string>;
+
+const resourceOf: Record<string, string> = {
+  projects: 'project',
+  workers: 'worker',
+  tokens: 'token',
+  backends: 'backend',
+  inbox: 'inbox',
+  messages: 'message',
+  positions: 'position',
+  'staff-requests': 'staff',
+};
+
+/** A route's path with real ids in it, where the office has them. */
+function concrete(route: Route): string {
+  const resource = resourceOf[route.path.split('/')[1]!] ?? '';
+  return pathParams(route.path).reduce(
+    (p, name) =>
+      p.replace(`:${name}`, ids[name === 'id' ? resource : name] ?? 'x'),
+    route.path
+  );
+}
+
+interface Answer {
+  status: number;
+  text: string;
+}
+
+/** A request with any headers, `Host` included. */
+function send(
+  method: string,
+  target: string,
+  headers: Record<string, string>,
+  body?: string
+): Promise<Answer> {
+  return new Promise((resolve, reject) => {
+    const req = http.request(
+      { host: '127.0.0.1', port, method, path: target, headers },
+      res => {
+        let text = '';
+        res.on('data', chunk => (text += chunk));
+        res.on('end', () => resolve({ status: res.statusCode!, text }));
+        // An event stream never ends: take what it replays
+        if (res.headers['content-type']?.startsWith('text/event-stream')) {
+          setTimeout(() => {
+            resolve({ status: res.statusCode!, text });
+            req.destroy();
+          }, 500);
+        }
+      }
+    );
+    req.on('error', reject);
+    req.end(body);
+  });
+}
+
+function call(
+  method: string,
+  route: string,
+  body?: unknown,
+  headers: Record<string, string> = {}
+): Promise<Answer> {
+  const payload = body === undefined ? undefined : JSON.stringify(body);
+  return send(
+    method.toUpperCase(),
+    `/api/v1${route}`,
+    {
+      ...bearer(admin),
+      ...(payload === undefined
+        ? {}
+        : {
+            'content-type': 'application/json',
+            'content-length': String(Buffer.byteLength(payload)),
+          }),
+      ...headers,
+    },
+    payload
+  );
+}
+
+const json = async (method: string, route: string, body?: unknown) => {
+  const answer = await call(method, route, body);
+  expect(answer.status, `${method} ${route}: ${answer.text}`).toBeLessThan(300);
+  return JSON.parse(answer.text);
+};
+
+beforeAll(async () => {
+  vi.stubEnv('AI_OFFICE_CANARY_KEY', ENV_KEY);
+  home = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-security-'));
+  const work = path.join(home, '..', `${path.basename(home)}-work`);
+  fs.mkdirSync(work);
+  const paths = loadOfficeConfig({ home, env: {} }).paths;
+  fs.writeFileSync(
+    paths.backendsFile,
+    yaml.stringify({
+      backends: {
+        'ollama-local': {
+          type: 'fake',
+          script: path.resolve('tests/e2e/scenarios/happy.yaml'),
+        },
+        literal: {
+          type: 'openai-compatible',
+          url: 'http://127.0.0.1:9/v1',
+          api_key: LITERAL_KEY,
+          timeout: 500,
+        },
+        env: { type: 'openai', api_key_env: 'AI_OFFICE_CANARY_KEY' },
+      },
+    })
+  );
+  fs.writeFileSync(
+    paths.configFile,
+    yaml.stringify({
+      default_backend: 'ollama-local',
+      workspace_roots: [work],
+      logging: { level: 'debug', format: 'json' },
+    })
+  );
+  const config = loadOfficeConfig({ home, env: {} });
+  config.server.port = 0;
+  app = createOffice(config, {
+    embeddings: stubEmbedder(),
+    execution: new ExecutionService({ runner: 'disabled' } as never),
+  });
+  await app.start();
+  port = Number(new URL(readEndpoint(home)!.url).port);
+  admin = readCredentials(path.join(home, 'credentials'))!;
+
+  // Something of every kind to ask about
+  const root = path.join(work, 'blog');
+  fs.mkdirSync(root);
+  const { projectId } = await json('post', '/projects', {
+    description: 'A blog',
+    rootDirectory: root,
+  });
+  await eventually(async () =>
+    expect((await json('get', `/projects/${projectId}`)).status).toBe(
+      'proposed'
+    )
+  );
+  await json('post', `/projects/${projectId}/team-proposal/approve`);
+  const first = async (route: string) =>
+    (await json('get', route)).items[0]?.id as string;
+  await eventually(async () => expect(await first('/messages')).toBeDefined());
+  await notifyUser(app.office.getDatabase().messages, {
+    subject: 'A notice',
+    markdown: 'For the inbox',
+    projectId,
+  });
+  const made = await json('post', '/tokens', {
+    name: 'other',
+    scopes: ['read'],
+  });
+  ids = {
+    project: projectId,
+    worker: await first('/workers'),
+    token: made.id,
+    backend: 'literal',
+    message: await first('/messages'),
+    inbox: await first('/inbox'),
+    position: 'writer',
+    taskId: 'T1',
+  };
+}, 30_000);
+
+afterAll(async () => {
+  await app?.stop();
+  vi.unstubAllEnvs();
+  fs.rmSync(home, { recursive: true, force: true });
+  fs.rmSync(`${home}-work`, { recursive: true, force: true });
+});
+
+describe('the Host header', () => {
+  // What a page that rebinds its own name to 127.0.0.1 would send
+  it.each([
+    'evil.example',
+    'localhost.evil.example',
+    '127.0.0.1.nip.io',
+    'localhost:1',
+  ])('is checked on every route: %s', async host => {
+    for (const route of allRoutes()) {
+      const answer = await call(route.method, concrete(route), undefined, {
+        host: host.includes(':') ? host : `${host}:${port}`,
+      });
+      expect(answer.status, `${route.method} ${route.path}`).toBe(421);
+    }
+    expect((await send('GET', '/health', { host })).status).toBe(421);
+  });
+});
+
+describe('secrets', () => {
+  const canaries = () => {
+    const hash = createHash('sha256').update(admin);
+    return [LITERAL_KEY, ENV_KEY, admin, hash.digest('hex')];
+  };
+  const expectClean = (what: string, { text }: Answer) => {
+    for (const secret of canaries()) expect(text, what).not.toContain(secret);
+  };
+
+  it('are in no answer to any read', async () => {
+    const unanswered: string[] = [];
+    for (const route of allRoutes().filter(r => r.method === 'get')) {
+      const target =
+        route.path === '/messages/board'
+          ? `${route.path}?project=${ids['project']}`
+          : concrete(route);
+      const answer = await call('get', target);
+      if (answer.status !== 200) unanswered.push(route.path);
+      expectClean(target, answer);
+    }
+    // The sweep means little unless the routes find what is asked for: these
+    // need an upgrade, a staff request or a backend that answers
+    expect(unanswered.sort()).toEqual([
+      '/backends/:id/models',
+      '/staff-requests/:id',
+      '/ws',
+    ]);
+    for (const backend of ['literal', 'env']) {
+      expectClean(backend, await call('get', `/backends/${backend}`));
+      expectClean(backend, await call('get', `/backends/${backend}/models`));
+    }
+    expectClean(
+      'the event stream',
+      await call('get', '/events', undefined, {
+        accept: 'text/event-stream',
+        'last-event-id': '0',
+      })
+    );
+  }, 30_000);
+
+  it('are in no answer about a backend that is changed', async () => {
+    for (const [method, route, body] of [
+      ['post', '/backends/literal/test'],
+      ['post', '/backends/literal/resume'],
+      ['patch', '/backends/literal', { priority: 2 }],
+      ['patch', '/backends/literal', { api_key: LITERAL_KEY }],
+      [
+        'post',
+        '/backends',
+        { id: 'new', type: 'openai', api_key: LITERAL_KEY },
+      ],
+      // Refused: the refusal must not repeat what was sent
+      ['post', '/backends', { id: 'bad', type: 'nope', api_key: LITERAL_KEY }],
+      ['patch', '/backends/literal', { api_key: LITERAL_KEY, extra: 1 }],
+    ] as const) {
+      expectClean(`${method} ${route}`, await call(method, route, body));
+    }
+    expectClean('the audit log', await call('get', '/events/log?limit=200'));
+    expectClean('the log', await call('get', '/office/logs'));
+  });
+});
+
+/** A body each route accepts, to which a field it doesn't name is added. */
+const BODIES: Record<string, Record<string, unknown>> = {
+  'post /auth/session': { token: 'x' },
+  'post /tokens': { name: 'x', scopes: ['read'] },
+  'post /projects': { description: 'x', rootDirectory: '/tmp/x' },
+  'patch /projects/:id': { name: 'x' },
+  'put /projects/:id/budget': { tokens: 1 },
+  'post /projects/:id/approve-plan': {},
+  'post /projects/:id/reject-plan': { reason: 'x' },
+  'patch /projects/:id/team': { status: 'approved' },
+  'patch /projects/:id/team-proposal': {
+    operations: [{ op: 'set_pm_count', count: 1 }],
+  },
+  'post /projects/:id/team-proposal/approve': {},
+  'post /projects/:id/team-proposal/reject': {},
+  'post /messages': { to: 'ceo', markdown: 'x' },
+  'post /inbox/:id/respond': { response: 'x' },
+  'post /positions': { yaml: 'x' },
+  'put /positions/:id': { yaml: 'x' },
+  'post /backends': { id: 'y', type: 'ollama' },
+  'patch /backends/:id': { priority: 1 },
+};
+
+describe('mass assignment', () => {
+  const withBody = () => allRoutes().filter(r => r.body !== undefined);
+  const key = (route: Route) => `${route.method} ${route.path}`;
+
+  it('is tried on every route that takes a body', () => {
+    expect(Object.keys(BODIES).sort()).toEqual(withBody().map(key).sort());
+  });
+
+  it('is refused everywhere, and changes nothing', async () => {
+    const before = await json('get', `/projects/${ids['project']}`);
+    for (const route of withBody()) {
+      const answer = await call(route.method, concrete(route), {
+        ...BODIES[key(route)],
+        isAdmin: true,
+      });
+      expect(answer.status, `${key(route)}: ${answer.text}`).toBe(400);
+      expect(answer.text, key(route)).toContain('isAdmin');
+    }
+    // Fields of the resource itself are no way in either
+    for (const body of [{ status: 'completed' }, { id: 'other' }]) {
+      expect(
+        (await call('patch', `/projects/${ids['project']}`, body)).status
+      ).toBe(400);
+    }
+    expect(await json('get', `/projects/${ids['project']}`)).toMatchObject({
+      id: before.id,
+      rootDirectory: before.rootDirectory,
+    });
+  });
+
+  it('can not make a fake backend, which reads and writes files', async () => {
+    for (const body of [
+      { id: 'f', type: 'fake', script: '/etc/passwd' },
+      { id: 'f', type: 'ollama', script: '/etc/passwd' },
+      { id: 'f', type: 'ollama', record: '/tmp/anything' },
+    ]) {
+      expect((await call('post', '/backends', body)).status).toBe(400);
+    }
+    expect(
+      (await call('patch', '/backends/literal', { type: 'fake' })).status
+    ).toBe(400);
+  });
+});

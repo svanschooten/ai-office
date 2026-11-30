@@ -802,6 +802,8 @@ export class CEOWorker
         `## Description\n${project.description}\n\n` +
         `*Analysis in progress...*\n`
     );
+    // A file of the project, not a page's `document`
+    // nosemgrep: react-unsanitized-method
     await document.writeManifest({
       id: project.id,
       name: project.name ?? '',

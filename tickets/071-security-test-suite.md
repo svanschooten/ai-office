@@ -10,18 +10,18 @@ Every security finding has a regression test, and a new route or tool can't skip
 
 ## Tasks
 
-- [ ] File sandbox: sibling prefix, `..`, absolute paths, symlink escape, forbidden paths, size limits ([010](010-sandbox-path-guard.md)).
-- [ ] Execution: the `node:vm` escape payload, reading host files, network egress, fork bombs and memory exhaustion against the runner ([012](012-isolated-execution-runner.md)).
-- [ ] Tools: a worker without `execute_*` in its template can't call them ([011](011-enforce-position-tool-allowlist.md)).
-- [ ] Web: loopback, private ranges, metadata IP, redirect to private ([013](013-web-tools-ssrf-guard.md)).
-- [ ] API:
+- [x] File sandbox: sibling prefix, `..`, absolute paths, symlink escape, forbidden paths, size limits ([010](010-sandbox-path-guard.md)).
+- [x] Execution: the `node:vm` escape payload, reading host files, network egress, fork bombs and memory exhaustion against the runner ([012](012-isolated-execution-runner.md)).
+- [x] Tools: a worker without `execute_*` in its template can't call them ([011](011-enforce-position-tool-allowlist.md)).
+- [x] Web: loopback, private ranges, metadata IP, redirect to private ([013](013-web-tools-ssrf-guard.md)).
+- [x] API:
   - every route requires auth and declares a scope
   - Host-header and DNS-rebinding checks
   - no secrets in any response
   - mass-assignment attempts are rejected
   - stream tickets can't be reused
   - a non-loopback bind without TLS refuses to start
-- [ ] Run `npm audit --omit=dev --audit-level=high` and CodeQL (or `semgrep`) in CI.
+- [x] Run `npm audit --omit=dev --audit-level=high` and CodeQL (or `semgrep`) in CI.
 
 ## Acceptance criteria
 

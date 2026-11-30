@@ -36,6 +36,8 @@ export interface CliResult {
 export interface OfficeOptions {
   /** Files in `scenarios/`; the rules of an earlier one come first. */
   scenario?: string[];
+  /** Put into the scenarios where they say `%name%`. */
+  values?: Record<string, string>;
   /** A real model for every agent, instead of the fake backend. */
   model?: RealModel;
   /** How long to wait for something to happen. */
@@ -45,6 +47,7 @@ export interface OfficeOptions {
 }
 
 export class TestOffice {
+  private values: Record<string, string> = {};
   readonly home: string;
   /** Where projects live. */
   readonly work: string;
@@ -84,6 +87,7 @@ export class TestOffice {
     fs.mkdirSync(config, { recursive: true });
     fs.mkdirSync(this.work);
     if (options.model === undefined) {
+      this.values = options.values ?? {};
       this.setScenario(...(options.scenario ?? []));
     } else {
       this.useModel(options.model);
@@ -144,8 +148,10 @@ export class TestOffice {
   setScenario(...names: string[]): void {
     const rules = names.flatMap(name => {
       const file = path.join(__dirname, 'scenarios', name);
-      return (yaml.parse(fs.readFileSync(file, 'utf8')) as { rules: unknown[] })
-        .rules;
+      const source = fs
+        .readFileSync(file, 'utf8')
+        .replace(/%(\w+)%/g, (whole, key: string) => this.values[key] ?? whole);
+      return (yaml.parse(source) as { rules: unknown[] }).rules;
     });
     write(this.script, { rules });
   }
