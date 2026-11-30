@@ -50,10 +50,14 @@ const WORKER_MOVES = {
 
 /** Statuses a PM can set that leave a pending hand-out with its owner. */
 const STILL_HANDED_OUT: readonly TaskStatus[] = ['in_progress', 'blocked'];
+/** A file its owner writes counts for a task in these. */
+const WORKED_ON: readonly TaskStatus[] = ['ready', 'in_progress', 'blocked'];
 
 export class TaskBoardService implements TaskBoard {
   /** One change at a time: ids, dependencies and hand-outs stay consistent. */
   private queue: Promise<unknown> = Promise.resolve();
+  /** Files written per task (`project/task`); in memory, for reviews. */
+  private readonly written = new Map<string, Set<string>>();
 
   constructor(private readonly deps: TaskBoardDeps) {}
 
@@ -201,6 +205,18 @@ export class TaskBoardService implements TaskBoard {
       required('summary', summary),
       message
     );
+  }
+
+  async noteWrite(actor: TaskActor, file: string): Promise<void> {
+    for (const task of await this.mine(actor)) {
+      if (!WORKED_ON.includes(task.status)) continue;
+      const key = `${actor.projectId}/${task.id}`;
+      this.written.set(key, (this.written.get(key) ?? new Set()).add(file));
+    }
+  }
+
+  writtenFor(projectId: ProjectId, taskId: string): readonly string[] {
+    return [...(this.written.get(`${projectId}/${taskId}`) ?? [])];
   }
 
   /** Why a project can't be completed yet: its unfinished tasks. */

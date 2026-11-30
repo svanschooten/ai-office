@@ -23,6 +23,8 @@ export interface TaskToolsContext {
   templates: MessageRenderer;
   /** The position's own message templates. */
   own?: MessageTemplateSet | undefined;
+  /** Whether this turn read the file. */
+  hasRead?(file: string): boolean;
 }
 
 const taskId = z.string().min(1).describe('Task id, e.g. T3');
@@ -40,6 +42,13 @@ function describe(task: Task): string {
     ...(task.note === undefined ? [] : [`Note: ${task.note}`]),
   ];
   return lines.filter(line => line !== '').join('\n');
+}
+
+/** The files a submitted task wrote, for its reviewer. */
+function filesLine(files: readonly string[]): string {
+  return files.length === 0
+    ? ''
+    : `\n\nFiles written for this task: ${files.join(', ')}. Read them before you accept it.`;
 }
 
 export function createTaskTools(ctx: TaskToolsContext) {
@@ -127,6 +136,18 @@ export function createTaskTools(ctx: TaskToolsContext) {
           ...rest
         }) => {
           const { board, actor } = use();
+          if (rest.status === 'done') {
+            const files = board.writtenFor(actor.projectId, task_id);
+            if (
+              files.length > 0 &&
+              ctx.hasRead !== undefined &&
+              !files.some(file => ctx.hasRead!(file))
+            ) {
+              throw new AIOfficeError(
+                `Check the work before you accept it: read ${files.join(', ')} with read_file and compare it with the definition of done. Then accept it, or send it back with status 'ready' and a note.`
+              );
+            }
+          }
           return done(
             board.update(actor, task_id, {
               ...rest,
@@ -219,7 +240,7 @@ export function createTaskTools(ctx: TaskToolsContext) {
                     projectId: task.projectId,
                   },
                   ctx.own
-                ),
+                ) + filesLine(board.writtenFor(task.projectId, task.id)),
             })
           );
         },

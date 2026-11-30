@@ -93,6 +93,10 @@ export interface TaskBoard {
     summary: string,
     message?: TaskSubmission
   ): Promise<Task>;
+  /** A worker wrote a file: it counts for its open tasks. */
+  noteWrite(actor: TaskActor, file: string): Promise<void>;
+  /** The files written for a task, as far as this run of the office saw. */
+  writtenFor(projectId: ProjectId, taskId: string): readonly string[];
 }
 
 /** The board as markdown, for project.md and the terminal. */

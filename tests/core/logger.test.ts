@@ -257,6 +257,28 @@ describe('Logger children and sinks', () => {
     expect(outside).not.toHaveProperty('workerId');
   });
 
+  it('starts a fresh piece of work without the fields of the one it began in', () => {
+    const lines: string[] = [];
+    Logger.writeTo(
+      { write: line => void lines.push(line) },
+      { console: false }
+    );
+    // A manager's turn wakes the writer, whose turn runs inside it
+    Logger.child({ workerId: 'manager', turnId: 't1' }, () =>
+      Logger.child(
+        { workerId: 'writer', turnId: 't2' },
+        () => Logger.info('writing'),
+        { fresh: true }
+      )
+    );
+
+    expect(lines[0]!.match(/"workerId"/g)).toHaveLength(1);
+    expect(JSON.parse(lines[0]!)).toMatchObject({
+      workerId: 'writer',
+      turnId: 't2',
+    });
+  });
+
   it('writes each field once, whatever the context repeats', () => {
     const lines: string[] = [];
     Logger.writeTo(

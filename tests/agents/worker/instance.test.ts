@@ -1,4 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
 import { WorkerInstance } from '../../../src/agents/worker/instance';
 import { MessageBus, DefaultMessageBus } from '../../../src/core/message-bus';
 import type { Message } from '../../../src/core/message';
@@ -428,6 +431,57 @@ describe('WorkerInstance', () => {
         .createRespondTool()
         .execute({ messageId: 'not-mine', response: 'hi' })
     ).rejects.toThrow('not found');
+  });
+
+  it('does not answer a reply, so two workers cannot thank each other for ever', async () => {
+    await worker.initialize();
+    await office.messages.insert({
+      id: 'thanks',
+      from: 'worker:worker-2',
+      to: 'worker:worker-1',
+      intent: 'response',
+      subject: 'Re: T1',
+      markdown: 'Thanks!',
+      replyTo: 'earlier',
+      createdAt: new Date().toISOString(),
+    });
+    await expect(
+      (worker as any)
+        .createRespondTool()
+        .execute({ messageId: 'thanks', response: 'You too!' })
+    ).rejects.toThrow('needs no answer');
+  });
+
+  it('stops a turn that keeps rewriting the same file', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-rewrite-'));
+    const writer = create({ ...mockConfig, root_directory: root }, {});
+    (writer as any).position = {
+      ...mockPosition,
+      tools: { allowed: ['read_file', 'write_file'] },
+    };
+    const setup = vi
+      .spyOn(writer as any, 'setupMastraAgent')
+      .mockImplementation(() => {});
+    try {
+      await writer.initialize();
+      const tools = (setup.mock.calls[0]![0] as any).tools;
+      const write = (content: string, file = 'poem.md') =>
+        tools.write_file.execute({ path: file, content }, {});
+      expect(await write('one')).toEqual({ success: true });
+      expect((await write('two')).note).toContain(
+        'Replaced the existing poem.md'
+      );
+      await write('three');
+      await expect(write('four', './poem.md')).rejects.toThrow(
+        'already wrote ./poem.md 3 times'
+      );
+      // Another file is not a loop
+      await write('other', 'other.md');
+      expect(fs.readFileSync(path.join(root, 'poem.md'), 'utf8')).toBe('three');
+    } finally {
+      await writer.terminate().catch(() => undefined);
+      fs.rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it('refuses tool calls once terminated', async () => {

@@ -140,9 +140,16 @@ export class Logger {
   /**
    * Run `work` as a child of the current logger: every line logged during it,
    * however deep, carries `fields`, e.g. the worker, project and turn.
+   * With `fresh`, the fields of the work it runs in are left out: a turn
+   * started from inside another agent's turn is not that turn's.
    */
-  public static child<T>(fields: Record<string, unknown>, work: () => T): T {
-    const parent = children.getStore() ?? this.root;
+  public static child<T>(
+    fields: Record<string, unknown>,
+    work: () => T,
+    options: { fresh?: boolean } = {}
+  ): T {
+    const parent =
+      options.fresh === true ? this.root : (children.getStore() ?? this.root);
     return children.run(parent.child(this.fields(fields)), work);
   }
 

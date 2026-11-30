@@ -55,6 +55,13 @@ describe('a small project with a real model', () => {
     await office.status(id, 'completed');
 
     expect(fs.readdirSync(root)).toContain('haiku.md');
+    // Three haiku: nine lines of verse, whatever headings come with them
+    const verse = fs
+      .readFileSync(`${root}/haiku.md`, 'utf8')
+      .split('\n')
+      .map(line => line.trim())
+      .filter(line => line !== '' && !line.startsWith('#'));
+    expect(verse.length).toBeGreaterThanOrEqual(9);
     expect(await office.cli('events', 'verify')).toMatchObject({ ok: true });
     process.stdout.write(
       `${JSON.stringify(await office.cli('backend', 'usage'), null, 2)}\n`
