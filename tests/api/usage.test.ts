@@ -8,6 +8,7 @@ import { bearer, testAuth } from '../helpers/auth';
 describe('GET /api/v1/usage', () => {
   const totals = {
     calls: 2,
+    requests: 5,
     inputTokens: 0,
     outputTokens: 0,
     cachedTokens: 0,

@@ -519,14 +519,20 @@ export type Token = {
 
 export type Usage = {
   totals: {
+    /** Model calls: one agent loop each, which may make several requests */
     calls: number;
+    /** Requests sent to the model: the steps of those calls */
+    requests: number;
     inputTokens: number;
     outputTokens: number;
     cachedTokens: number;
     cost: number;
   };
   groups: Array<{
+    /** Model calls: one agent loop each, which may make several requests */
     calls: number;
+    /** Requests sent to the model: the steps of those calls */
+    requests: number;
     inputTokens: number;
     outputTokens: number;
     cachedTokens: number;

@@ -7283,7 +7283,12 @@
             "type": "object",
             "properties": {
               "calls": {
-                "type": "number"
+                "type": "number",
+                "description": "Model calls: one agent loop each, which may make several requests"
+              },
+              "requests": {
+                "type": "number",
+                "description": "Requests sent to the model: the steps of those calls"
               },
               "inputTokens": {
                 "type": "number"
@@ -7300,6 +7305,7 @@
             },
             "required": [
               "calls",
+              "requests",
               "inputTokens",
               "outputTokens",
               "cachedTokens",
@@ -7313,7 +7319,12 @@
               "type": "object",
               "properties": {
                 "calls": {
-                  "type": "number"
+                  "type": "number",
+                  "description": "Model calls: one agent loop each, which may make several requests"
+                },
+                "requests": {
+                  "type": "number",
+                  "description": "Requests sent to the model: the steps of those calls"
                 },
                 "inputTokens": {
                   "type": "number"
@@ -7339,6 +7350,7 @@
               },
               "required": [
                 "calls",
+                "requests",
                 "inputTokens",
                 "outputTokens",
                 "cachedTokens",
