@@ -233,10 +233,22 @@ export class TurnRunner {
    * Run one turn for `agent`. Returns false when there was nothing to do.
    * Never throws for a failing turn: its messages are retried.
    */
-  async run(
+  run(
     agent: TurnAgent,
     mayClaim: () => boolean = () => true,
     signal?: AbortSignal
+  ): Promise<boolean> {
+    // The scheduler may start it from inside another agent's turn: nothing
+    // logged for this one, also when it fails, carries that turn's fields
+    return Logger.child({}, () => this.runTurn(agent, mayClaim, signal), {
+      fresh: true,
+    });
+  }
+
+  private async runTurn(
+    agent: TurnAgent,
+    mayClaim: () => boolean,
+    signal: AbortSignal | undefined
   ): Promise<boolean> {
     const now = new Date();
     const selection = await this.prepare(agent, now);
@@ -315,9 +327,7 @@ export class TurnRunner {
           projectId: first.projectId ?? scope.projectId,
           turnId,
         },
-        () => agent.runTurn(turn),
-        // The scheduler may start it from inside another agent's turn
-        { fresh: true }
+        () => agent.runTurn(turn)
       );
     } catch (error) {
       clearInterval(renewal);

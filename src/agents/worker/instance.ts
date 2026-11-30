@@ -1406,6 +1406,16 @@ CRITICAL COMMUNICATION GUIDELINES:
           };
         }
 
+        // A submission is answered by deciding on its task; a reply leaves
+        // the worker unable to hand it in again
+        const waiting = await this.undecided([messageId]);
+        if (waiting.size > 0) {
+          const taskId = [...waiting.values()][0]!;
+          throw new AIOfficeError(
+            `Not sent: answer a submission by deciding on ${taskId}. Accept it with task_update status 'done', or send it back with status 'ready' and your feedback as the note, which reaches its owner.`
+          );
+        }
+
         Logger.info(`Worker ${this.config.name} is responding to ${messageId}`);
 
         await this.post({
@@ -1418,15 +1428,11 @@ CRITICAL COMMUNICATION GUIDELINES:
         });
 
         turn?.responded.add(messageId);
-        const waiting = await this.undecided([messageId]);
         await this.markDealtWith(messageId);
 
         return {
           success: true,
-          message:
-            waiting.size === 0
-              ? 'Response sent successfully'
-              : `Response sent. ${decideNote(waiting)}`,
+          message: 'Response sent successfully',
         };
       },
     });

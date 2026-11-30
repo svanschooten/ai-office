@@ -68,7 +68,7 @@ export class BackendUnavailableError extends ModelCallError {}
 const EXPLAIN: Record<ModelErrorReason, string> = {
   rate_limit: 'rate limited',
   server: 'server error',
-  network: 'could not be reached',
+  network: 'could not be reached, or did not answer in time',
   output: 'invalid output',
   auth: 'authentication failed (check the API key)',
   quota: 'quota or credit used up',
