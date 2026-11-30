@@ -146,12 +146,12 @@ describe('the CLI against a remote office', () => {
     await cli('office', 'doctor');
     await cli('office', 'logs', '-n', '5');
     await cli('backend', 'list');
-    await cli('backend', 'test', 'ollama-local');
+    await cli('backend', 'test', 'lmstudio');
     await cli('backend', 'add', 'spare', '--type', 'ollama');
     await cli('backend', 'update', 'spare', '--url', 'http://127.0.0.1:9');
     await cli('backend', 'limits', 'spare', '--max-concurrent', '2');
     await cli('backend', 'resume', 'spare');
-    await cli('model', 'list', '--backend', 'ollama-local');
+    await cli('model', 'list', '--backend', 'lmstudio');
     await cli('position', 'list');
     await cli('position', 'show', 'writer');
     await cli('position', 'new', 'reviewer', '--from', 'writer');

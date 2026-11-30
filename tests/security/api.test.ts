@@ -125,7 +125,7 @@ beforeAll(async () => {
     paths.backendsFile,
     yaml.stringify({
       backends: {
-        'ollama-local': {
+        lmstudio: {
           type: 'fake',
           script: path.resolve('tests/e2e/scenarios/happy.yaml'),
         },
@@ -142,7 +142,7 @@ beforeAll(async () => {
   fs.writeFileSync(
     paths.configFile,
     yaml.stringify({
-      default_backend: 'ollama-local',
+      default_backend: 'lmstudio',
       workspace_roots: [work],
       logging: { level: 'debug', format: 'json' },
     })

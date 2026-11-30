@@ -6,8 +6,8 @@ description: "Coordinates team activities, monitors progress, and assists the CE
 icon: "📊"
 
 # Default model configuration
-default_backend: ollama-local
-default_model: gemma4:cloud
+default_backend: lmstudio
+default_model: qwen3.5-9b
 default_brave_mode: false
 
 # System prompt template

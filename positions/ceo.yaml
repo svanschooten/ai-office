@@ -6,8 +6,8 @@ description: "Coordinates all office activities"
 icon: "👔"
 
 # User-configurable
-backend: ollama-local
-model: gemma4:cloud
+backend: lmstudio
+model: qwen3.5-9b
 user_prompt_extension: |
   You have a particular focus on security and code quality.
   You prefer to over-communicate rather than under-communicate.

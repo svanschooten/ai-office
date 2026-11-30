@@ -77,7 +77,7 @@ The tests that run real containers are skipped without Docker. CI sets `AI_OFFIC
 ## Smoke test
 
 ```bash
-AI_OFFICE_SMOKE_MODEL=qwen2.5:14b npm run test:smoke
+AI_OFFICE_SMOKE_MODEL=qwen3.5-9b AI_OFFICE_SMOKE_URL=http://<host>:1234/v1 npm run test:smoke
 ```
 
 ```bash
@@ -87,10 +87,10 @@ AI_OFFICE_SMOKE_TYPE=anthropic AI_OFFICE_SMOKE_API_KEY_ENV=ANTHROPIC_API_KEY AI_
 | Variable | Meaning | Default |
 |---|---|---|
 | `AI_OFFICE_SMOKE_MODEL` | The model every agent uses | required |
-| `AI_OFFICE_SMOKE_TYPE` | Backend type | `ollama` |
-| `AI_OFFICE_SMOKE_URL` | Backend URL (`openai-compatible` needs one) | the type's own |
+| `AI_OFFICE_SMOKE_TYPE` | Backend type | `openai-compatible` |
+| `AI_OFFICE_SMOKE_URL` | Backend URL | LM Studio on this machine (`http://localhost:1234/v1`), else the type's own |
 | `AI_OFFICE_SMOKE_API_KEY_ENV` | Name of the variable holding the key | none |
 | `AI_OFFICE_SMOKE_TOKENS` | The project's token budget | 1000000 |
 | `AI_OFFICE_SMOKE_MINUTES` | How long each step may take | 30 |
 
-It uses a temporary home, so your own office is not touched. Its context is kept short (3 mail messages and 1500 tokens of mail a turn, history entries cut at 2000 characters) and a turn stops after 8 steps, so that a small local model answers quickly and a confused one doesn't loop. Ollama's own context window is set on the Ollama server (`OLLAMA_CONTEXT_LENGTH`, or the app's settings), not by the office; about 8k tokens is enough for this project, and a much larger one makes a model on a CPU slow.
+It uses a temporary home, so your own office is not touched. Its context is kept short (3 mail messages and 1500 tokens of mail a turn, history entries cut at 2000 characters) and a turn stops after 8 steps, so that a small local model answers quickly and a confused one doesn't loop. The model's context window is set where it runs, not by the office: in LM Studio when the model is loaded, in Ollama with `OLLAMA_CONTEXT_LENGTH`. About 8k tokens is enough for this project, and a much larger one makes a model on a CPU slow.
