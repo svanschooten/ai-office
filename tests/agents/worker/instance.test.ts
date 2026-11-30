@@ -1,4 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
 import { WorkerInstance } from '../../../src/agents/worker/instance';
 import { MessageBus, DefaultMessageBus } from '../../../src/core/message-bus';
 import type { Message } from '../../../src/core/message';
@@ -6,6 +9,7 @@ import { MessagePriority } from '../../../src/core/types';
 import { ExecutionService } from '../../../src/runtime/execution/service';
 import { OfficeDatabase } from '../../../src/store/office-database';
 import { WorkerStore } from '../../../src/store/worker-store';
+import { WaitRepository } from '../../../src/store/repositories/waits';
 import { workerDeps } from '../../helpers/office';
 
 /** An execution service with a stubbed docker runner. */
@@ -428,6 +432,89 @@ describe('WorkerInstance', () => {
         .createRespondTool()
         .execute({ messageId: 'not-mine', response: 'hi' })
     ).rejects.toThrow('not found');
+  });
+
+  it('does not answer a reply, so two workers cannot thank each other for ever', async () => {
+    const sent: Message[] = [];
+    messageBus.register('worker:worker-2', async m => {
+      sent.push(m);
+    });
+    await worker.initialize();
+    await office.messages.insert({
+      id: 'thanks',
+      from: 'worker:worker-2',
+      to: 'worker:worker-1',
+      intent: 'response',
+      subject: 'Re: T1',
+      markdown: 'Thanks!',
+      replyTo: 'earlier',
+      createdAt: new Date().toISOString(),
+    });
+    const answer = await (worker as any)
+      .createRespondTool()
+      .execute({ messageId: 'thanks', response: 'You too!' });
+    expect(answer.message).toContain('Not sent');
+    expect(sent).toEqual([]);
+    expect(await statusOf('thanks')).toBe('completed');
+  });
+
+  it('asks a colleague one question at a time, and says a thing once', async () => {
+    await worker.initialize();
+    const ask = (worker as any).createAskWorkerTool();
+    const notify = (worker as any).createNotifyWorkerTool();
+    // A question of an earlier turn is still open
+    await new WaitRepository(office.db).add({
+      requestId: 'q1',
+      agent: 'worker:worker-1',
+      peer: 'worker:worker-2',
+      deadline: new Date(Date.now() + 60_000).toISOString(),
+      createdAt: new Date().toISOString(),
+    });
+    expect(
+      (await ask.execute({ workerId: 'worker-2', message: 'Done yet?' }))
+        .response
+    ).toContain('You already asked worker:worker-2 (message q1)');
+    expect(
+      (await ask.execute({ workerId: 'worker-4', message: 'Free?' })).response
+    ).toContain('Question sent');
+
+    await notify.execute({ workerId: 'worker-3', message: 'T1 is yours.' });
+    await expect(
+      notify.execute({ workerId: 'worker-3', message: ' T1 is  yours.' })
+    ).rejects.toThrow('You already sent');
+    await notify.execute({ workerId: 'worker-3', message: 'T2 too.' });
+  });
+
+  it('stops a turn that keeps rewriting the same file', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-rewrite-'));
+    const writer = create({ ...mockConfig, root_directory: root }, {});
+    (writer as any).position = {
+      ...mockPosition,
+      tools: { allowed: ['read_file', 'write_file'] },
+    };
+    const setup = vi
+      .spyOn(writer as any, 'setupMastraAgent')
+      .mockImplementation(() => {});
+    try {
+      await writer.initialize();
+      const tools = (setup.mock.calls[0]![0] as any).tools;
+      const write = (content: string, file = 'poem.md') =>
+        tools.write_file.execute({ path: file, content }, {});
+      expect(await write('one')).toEqual({ success: true });
+      expect((await write('two')).note).toContain(
+        'Replaced the existing poem.md'
+      );
+      await write('three');
+      await expect(write('four', './poem.md')).rejects.toThrow(
+        'already wrote ./poem.md 3 times'
+      );
+      // Another file is not a loop
+      await write('other', 'other.md');
+      expect(fs.readFileSync(path.join(root, 'poem.md'), 'utf8')).toBe('three');
+    } finally {
+      await writer.terminate().catch(() => undefined);
+      fs.rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it('refuses tool calls once terminated', async () => {

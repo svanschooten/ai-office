@@ -37,7 +37,10 @@ export const createReadFileTool = (
     execute: async ({ path: filePath }: z.infer<typeof inputSchema>) => {
       const fullPath = resolveInside(rootDirectory, filePath, {
         mustExist: true,
-        notFoundMessage: `File not found: ${filePath}`,
+        notFoundMessage:
+          path.basename(filePath) === 'project.md'
+            ? `File not found: ${filePath}. The project document is read and changed with manage_project_doc`
+            : `File not found: ${filePath}`,
         policy: effective,
         checkExtension: true,
       });
@@ -62,34 +65,68 @@ export const createWriteFileTool = (
       .string()
       .describe('Relative path to the file from the project root'),
     content: z.string().describe('Content to write to the file'),
+    mode: z
+      .enum(['replace', 'append'])
+      .optional()
+      .describe(
+        "'replace' (the default) overwrites the file; 'append' adds to its end"
+      ),
   });
 
   return createTool({
     id: 'write_file',
-    description: 'Write content to a file in the workspace',
+    description:
+      "Write content to a file in the workspace. It replaces the file unless mode is 'append'.",
     inputSchema,
     outputSchema: z.object({
       success: z.boolean(),
+      note: z.string().optional(),
     }),
     execute: async ({
       path: filePath,
       content,
+      mode,
     }: z.infer<typeof inputSchema>) => {
       const fullPath = resolveInside(rootDirectory, filePath, {
         policy: effective,
         checkExtension: true,
       });
+      const append = mode === 'append';
+      const before = existingLines(rootDirectory, fullPath, effective);
+      const existingBytes =
+        before === undefined ? 0 : fs.statSync(fullPath).size;
       assertWriteAllowed(
         rootDirectory,
         fullPath,
-        Buffer.byteLength(content),
+        Buffer.byteLength(content) + (append ? existingBytes : 0),
         effective
       );
-      writeFileGuarded(rootDirectory, fullPath, content);
-      return { success: true };
+      writeFileGuarded(rootDirectory, fullPath, content, { append });
+      // A small model easily overwrites what it, or a colleague, wrote before
+      return before === undefined || before === 0 || append
+        ? { success: true }
+        : {
+            success: true,
+            note: `Replaced the existing ${filePath}, which had ${before} lines. To add to a file, use mode 'append'.`,
+          };
     },
   });
 };
+
+/** The number of lines of a file that exists, else undefined. */
+function existingLines(
+  root: string,
+  file: string,
+  policy: FsPolicy
+): number | undefined {
+  if (!fs.existsSync(file)) return undefined;
+  try {
+    const text = readFileGuarded(root, file, policy);
+    return text === '' ? 0 : text.replace(/\n$/, '').split('\n').length;
+  } catch {
+    return undefined;
+  }
+}
 
 /**
  * Creates a sandboxed list_files tool

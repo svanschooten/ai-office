@@ -315,7 +315,9 @@ export class TurnRunner {
           projectId: first.projectId ?? scope.projectId,
           turnId,
         },
-        () => agent.runTurn(turn)
+        () => agent.runTurn(turn),
+        // The scheduler may start it from inside another agent's turn
+        { fresh: true }
       );
     } catch (error) {
       clearInterval(renewal);

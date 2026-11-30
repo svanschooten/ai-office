@@ -336,12 +336,14 @@ export function readFileGuarded(
 
 /**
  * Write a file inside `root`, creating parent folders, without following a
- * final symlink. Checks the opened file before truncating it.
+ * final symlink. Checks the opened file before truncating it, or, with
+ * `append`, adds to its end.
  */
 export function writeFileGuarded(
   root: string,
   target: string,
-  content: string
+  content: string,
+  options: { append?: boolean } = {}
 ): void {
   fs.mkdirSync(path.dirname(target), { recursive: true });
   const existed = fs.existsSync(target);
@@ -359,8 +361,12 @@ export function writeFileGuarded(
       if (!existed && actual !== undefined) fs.rmSync(actual, { force: true });
       throw error;
     }
-    fs.ftruncateSync(fd, 0);
-    fs.writeFileSync(fd, content);
+    if (options.append === true) {
+      fs.writeSync(fd, content, fs.fstatSync(fd).size);
+    } else {
+      fs.ftruncateSync(fd, 0);
+      fs.writeFileSync(fd, content);
+    }
   } finally {
     fs.closeSync(fd);
   }

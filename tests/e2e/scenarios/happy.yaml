@@ -71,9 +71,17 @@ rules:
         - name: task_submit
           args: { task_id: '${task}', summary: The post is in post.md. }
 
-  - name: accept
+  # A manager reads the work before it can accept it
+  - name: review
     agent: lead Project Manager
     match: is ready for review
+    reply:
+      tools:
+        - name: read_file
+          args: { path: post.md }
+  - name: accept
+    agent: lead Project Manager
+    after_tool: read_file
     capture:
       task: "Task (T\\d+) is ready for review"
     reply:

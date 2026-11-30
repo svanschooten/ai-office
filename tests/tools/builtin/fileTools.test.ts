@@ -53,6 +53,29 @@ describe('File Tools (Sandboxed)', () => {
   });
 
   describe('write_file', () => {
+    it('adds to a file in append mode, and says when it replaced one', async () => {
+      const tool = createWriteFileTool(sandboxRoot);
+      expect(await tool.execute({ path: 'log.md', content: 'a\n' })).toEqual({
+        success: true,
+      });
+      expect(
+        await tool.execute({ path: 'log.md', content: 'b\n', mode: 'append' })
+      ).toEqual({ success: true });
+      expect(fs.readFileSync(path.join(sandboxRoot, 'log.md'), 'utf8')).toBe(
+        'a\nb\n'
+      );
+      const replaced = await tool.execute({ path: 'log.md', content: 'c' });
+      expect(replaced.note).toBe(
+        "Replaced the existing log.md, which had 2 lines. To add to a file, use mode 'append'."
+      );
+    });
+
+    it('points read_file at the project document tool for project.md', async () => {
+      await expect(
+        createReadFileTool(sandboxRoot).execute({ path: 'project.md' })
+      ).rejects.toThrow('manage_project_doc');
+    });
+
     it('should write a file within the sandbox', async () => {
       const tool = createWriteFileTool(sandboxRoot);
       await tool.execute({ path: 'new.txt', content: 'new content' });

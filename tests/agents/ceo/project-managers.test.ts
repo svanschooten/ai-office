@@ -269,6 +269,52 @@ describe('a team led by a project manager', { timeout: 20_000 }, () => {
     expect(text).toContain(`| T1 | done | Write the page | ${coder.name} |`);
   });
 
+  it('has the manager read what a task wrote before accepting it', async () => {
+    const projectId = await submit();
+    script.push([
+      /Plan the project now/,
+      tool('submit_plan', { planSummary: 'One page' }),
+    ]);
+    await app.ceo.approveTeam(`team-${projectId}`);
+    await eventually(() => status(projectId, 'awaiting_plan_approval'));
+    const coder = byPosition('coder').getConfig();
+    script.push(
+      [
+        /EXECUTION phase/,
+        tool('task_create', {
+          title: 'Write the page',
+          description: 'index.html',
+          definition_of_done: 'The page exists',
+          owner: coder.name,
+        }),
+      ],
+      [/You are assigned task T1/, tool('task_start', { task_id: 'T1' })],
+      [
+        /T1 \[in_progress\]/,
+        tool('write_file', { path: 'index.html', content: '<h1>Hi</h1>' }),
+      ],
+      [
+        /\{\\"success\\":true\}/,
+        tool('task_submit', { task_id: 'T1', summary: 'Up' }),
+      ],
+      [
+        /Files written for this task: index.html/,
+        tool('task_update', { task_id: 'T1', status: 'done' }),
+      ],
+      [
+        /Check the work before you accept it/,
+        tool('read_file', { path: 'index.html' }),
+      ],
+      [/<h1>Hi<\/h1>/, tool('task_update', { task_id: 'T1', status: 'done' })],
+      [/T1 \[done\]/, tool('project_complete', { summary: 'The page is up' })]
+    );
+
+    await app.ceo.approveProjectPlan(projectId);
+    await eventually(() => status(projectId, 'completed'));
+    // Every step of the script was taken: the refusal, the read, the accept
+    expect(script).toEqual([]);
+  });
+
   it('gives report fields over the API and picks up a changed notice', async () => {
     const projectId = await submit();
     fs.writeFileSync(

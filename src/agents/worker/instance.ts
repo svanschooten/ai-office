@@ -1,6 +1,6 @@
 import { newId } from '../../core/ids';
 import { InvalidTransition, WorkerEvent } from '../../core/lifecycle';
-import { ValidationError } from '../../core/errors';
+import { AIOfficeError, ValidationError } from '../../core/errors';
 import { z } from 'zod';
 import { WorkerSchema, PositionSchema } from '../../config/schemas';
 import { templateVersion } from '../../config/positions';
@@ -60,6 +60,7 @@ import { createTaskTools } from './task-tools';
 import type { MessageRenderer } from '../../core/message-templates';
 import { builtinMessageTemplates } from '../../config/message-templates';
 import type { TaskBoard } from '../../core/tasks';
+import { TurnLedger } from './turn-ledger';
 
 /**
  * Type for worker configuration
@@ -157,6 +158,10 @@ export class WorkerInstance extends BaseAgent {
   /** How many tools have run, to tell whether a model call had effects. */
   private toolRuns = 0;
   private runningTools = new Set<Promise<unknown>>();
+  /** The last note sent to each address, to refuse saying it again. */
+  private readonly lastNotes = new Map<string, string>();
+  /** What this turn's tools did with files. */
+  private ledger = new TurnLedger(undefined);
   private onTerminated: WorkerDeps['onTerminated'];
   private mayRetire: WorkerDeps['mayRetire'];
   private oversight: WorkerDeps['oversight'];
@@ -293,6 +298,35 @@ export class WorkerInstance extends BaseAgent {
     });
   }
 
+  /** This turn's ledger; a new turn starts a new one. */
+  private turnLedger(): TurnLedger {
+    if (this.ledger.turnId !== this.turnId) {
+      this.ledger = new TurnLedger(this.turnId);
+    }
+    return this.ledger;
+  }
+
+  /** Remember a file a tool read or wrote, for the turn and the board. */
+  private async noteFile(toolId: string, file: string): Promise<void> {
+    const ledger = this.turnLedger();
+    if (toolId === 'read_file') ledger.read(file);
+    if (toolId !== 'write_file') return;
+    ledger.wrote(file);
+    const projectId = this.config.current_project;
+    if (this.board === undefined || projectId === undefined) return;
+    try {
+      await this.board.noteWrite(
+        { workerId: this.config.id, projectId },
+        TurnLedger.key(file)
+      );
+    } catch (error) {
+      // Only a review hint depends on it
+      Logger.warn(`Worker ${this.config.name}: could not note a write`, {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+
   /** The model agent, with the position's prompt and only its tools. */
   private async buildAgent(toolIds: readonly ToolId[]): Promise<void> {
     this.built = {
@@ -339,6 +373,7 @@ export class WorkerInstance extends BaseAgent {
           board: () => this.board,
           templates: this.messageTemplates,
           own: this.position.messages,
+          hasRead: file => this.turnLedger().hasRead(file),
         }),
       },
     });
@@ -365,6 +400,11 @@ export class WorkerInstance extends BaseAgent {
             if (!originalExecute) {
               throw new Error(`Tool ${toolId} has no execute function`);
             }
+            const file: unknown = args?.path;
+            const ledger = this.turnLedger();
+            if (toolId === 'write_file' && typeof file === 'string') {
+              ledger.checkWrite(file);
+            }
             this.toolRuns++;
             const running = Promise.resolve(
               originalExecute(args, { ...context, abortSignal: signal })
@@ -373,6 +413,7 @@ export class WorkerInstance extends BaseAgent {
             const result = await running.finally(() =>
               this.runningTools.delete(running)
             );
+            if (typeof file === 'string') await this.noteFile(toolId, file);
             Logger.debug(
               `Worker ${this.config.name} tool ${toolId} completed successfully`
             );
@@ -1158,6 +1199,16 @@ CRITICAL COMMUNICATION GUIDELINES:
         }
 
         const to = await this.pickRecipient(workerId);
+        // A second question before the first is answered only adds noise
+        const open = [
+          ...(await this.db.waits()),
+          ...(this.currentTurn?.asked ?? []),
+        ].find(wait => wait.peer === to);
+        if (open !== undefined) {
+          return {
+            response: `You already asked ${to} (message ${open.requestId}) and its reply will wake you. Don't ask again: end your turn, or go on with other work.`,
+          };
+        }
         const requestId = await this.post({
           to,
           intent: 'request',
@@ -1192,6 +1243,13 @@ CRITICAL COMMUNICATION GUIDELINES:
       }),
       execute: async ({ workerId, message: text }) => {
         const toAddress = workerId === 'ceo' ? 'ceo' : this.addressOf(workerId);
+        const said = text.replace(/\s+/g, ' ').trim();
+        if (this.lastNotes.get(toAddress) === said) {
+          throw new AIOfficeError(
+            `You already sent ${workerId} exactly this. Don't repeat it: they are told about task changes by the board.`
+          );
+        }
+        this.lastNotes.set(toAddress, said);
 
         await this.post({
           to: toAddress,
@@ -1205,20 +1263,34 @@ CRITICAL COMMUNICATION GUIDELINES:
     });
   }
 
+  /** A message is dealt with, without a reply. */
+  private async handledWithoutReply(messageId: string): Promise<void> {
+    const turn = this.currentTurn;
+    if (
+      turn !== null &&
+      (turn.mail.has(messageId) || turn.taskId === messageId)
+    ) {
+      turn.handled.add(messageId);
+    } else {
+      await this.db.updateInboxMessageStatus(messageId, 'completed');
+    }
+  }
+
   /**
    * Create respond tool
    */
   private createRespondTool() {
     return createTool({
       id: 'respond',
-      description: 'Respond to a specific message from your inbox.',
+      description:
+        'Respond to a specific message from your inbox. A reply needs no answer.',
       inputSchema: z.object({
         messageId: z
           .string()
           .describe(
             'The ID of the message you are responding to (e.g., msg-123...). Do NOT use a worker ID.'
           ),
-        response: z.string().describe('Your response message'),
+        response: z.string().min(1).describe('Your response message'),
       }),
       outputSchema: z.object({
         success: z.boolean(),
@@ -1230,10 +1302,19 @@ CRITICAL COMMUNICATION GUIDELINES:
         if (!originalMessage) {
           throw new Error(`Message ${messageId} not found in inbox`);
         }
+        const turn = this.currentTurn;
+        // Thanks for thanks: replies to replies loop between two agents. Not
+        // an error, which costs a step to recover from: it is dealt with.
+        if (originalMessage.intent === 'response') {
+          await this.handledWithoutReply(messageId);
+          return {
+            success: true,
+            message: `Not sent: message ${messageId} is itself a reply and needs no answer. It is marked handled.`,
+          };
+        }
 
         Logger.info(`Worker ${this.config.name} is responding to ${messageId}`);
 
-        const turn = this.currentTurn;
         await this.post({
           to: originalMessage.from,
           intent: 'response',
