@@ -24,6 +24,8 @@
     "clean": "rm -rf dist/",
     "generate:schemas": "tsx src/scripts/generate-schemas.ts",
     "generate:openapi": "tsx src/scripts/generate-openapi.ts && tsx src/scripts/generate-client.ts",
+    "generate:docs": "tsx src/scripts/generate-docs.ts",
+    "check:docs": "tsx src/scripts/generate-docs.ts --check",
     "check:openapi": "tsx src/scripts/generate-openapi.ts --check && tsx src/scripts/generate-client.ts --check",
     "prebuild": "npm run clean",
     "postbuild": "echo 'Build completed'",
