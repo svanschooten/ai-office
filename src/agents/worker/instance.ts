@@ -124,10 +124,30 @@ interface TurnState {
   /** Questions asked in this turn; the turn ends to wait for the replies. */
   asked: AskedQuestion[];
   mail: Set<string>;
+  /** Task submissions in the mail: message id to task id. */
+  submissions: Map<string, string>;
   handled: Set<string>;
   responded: Set<string>;
   /** Whether the model reported what it handled with `mark_handled`. */
   marked: boolean;
+}
+
+/** The task submissions among a turn's mail: message id to task id. */
+function submissionsIn(mail: readonly StoredMessage[]): Map<string, string> {
+  const submissions = new Map<string, string>();
+  for (const message of mail) {
+    const taskId = message.metadata?.['taskId'];
+    if (typeof taskId === 'string' && / submitted: /.test(message.subject)) {
+      submissions.set(message.id, taskId);
+    }
+  }
+  return submissions;
+}
+
+/** What a manager is told about submissions it hasn't decided on. */
+function decideNote(waiting: ReadonlyMap<string, string>): string {
+  const tasks = [...new Set(waiting.values())].join(', ');
+  return `${tasks} still waits in review, so its submission stays in your inbox: accept it with task_update status 'done', or send it back with status 'ready' and a note.`;
 }
 
 /**
@@ -691,6 +711,7 @@ CRITICAL COMMUNICATION GUIDELINES:
       taskId: task?.id,
       asked: [],
       mail: new Set(turn.mail.map(m => m.id)),
+      submissions: submissionsIn(turn.mail),
       handled: new Set(),
       responded: new Set(),
       marked: false,
@@ -742,9 +763,17 @@ CRITICAL COMMUNICATION GUIDELINES:
         });
       }
 
+      // A submission whose task waits in review comes back next turn
+      const undecided = await this.undecided([...state.mail]);
+      const handled =
+        state.marked || undecided.size > 0
+          ? [...(state.marked ? state.handled : state.mail)].filter(
+              id => !undecided.has(id)
+            )
+          : undefined;
       return {
         asked: state.asked,
-        handled: state.marked ? [...state.handled] : undefined,
+        handled,
         conversation: {
           workerId: this.config.id,
           threadId: thread,
@@ -1270,9 +1299,38 @@ CRITICAL COMMUNICATION GUIDELINES:
     });
   }
 
+  /**
+   * The submissions among `ids` whose task still waits in review. Marked
+   * handled, a manager that answered without deciding would never see the
+   * task again, and the project would stall.
+   */
+  private async undecided(
+    ids: readonly string[]
+  ): Promise<Map<string, string>> {
+    const turn = this.currentTurn;
+    const projectId = this.config.current_project;
+    const waiting = new Map<string, string>();
+    if (turn === null || this.board === undefined || projectId === undefined) {
+      return waiting;
+    }
+    const asked = ids.filter(id => turn.submissions.has(id));
+    if (asked.length === 0) return waiting;
+    const inReview = new Set(
+      (await this.board.list(projectId))
+        .filter(task => task.status === 'review')
+        .map(task => task.id)
+    );
+    for (const id of asked) {
+      const taskId = turn.submissions.get(id)!;
+      if (inReview.has(taskId)) waiting.set(id, taskId);
+    }
+    return waiting;
+  }
+
   /** A message is dealt with: by this turn, or else in the store. */
   private async markDealtWith(messageId: string): Promise<void> {
     const turn = this.currentTurn;
+    if ((await this.undecided([messageId])).size > 0) return;
     if (
       turn !== null &&
       (turn.mail.has(messageId) || turn.taskId === messageId)
@@ -1332,11 +1390,15 @@ CRITICAL COMMUNICATION GUIDELINES:
         });
 
         turn?.responded.add(messageId);
+        const waiting = await this.undecided([messageId]);
         await this.markDealtWith(messageId);
 
         return {
           success: true,
-          message: 'Response sent successfully',
+          message:
+            waiting.size === 0
+              ? 'Response sent successfully'
+              : `Response sent. ${decideNote(waiting)}`,
         };
       },
     });
@@ -1386,16 +1448,21 @@ CRITICAL COMMUNICATION GUIDELINES:
       outputSchema: z.object({
         handled: z.array(z.string()),
         unknown: z.array(z.string()),
+        note: z.string().optional(),
       }),
       execute: async ({ messageIds }) => {
         const turn = this.currentTurn;
         if (turn === null) return { handled: [], unknown: messageIds };
         turn.marked = true;
-        const handled = messageIds.filter(id => turn.mail.has(id));
+        const waiting = await this.undecided(messageIds);
+        const handled = messageIds.filter(
+          id => turn.mail.has(id) && !waiting.has(id)
+        );
         for (const id of handled) turn.handled.add(id);
         return {
           handled,
           unknown: messageIds.filter(id => !turn.mail.has(id)),
+          ...(waiting.size === 0 ? {} : { note: decideNote(waiting) }),
         };
       },
     });
