@@ -171,7 +171,7 @@ export function registerBackendCommands(program: Command, run: Runner) {
                 ? chalk.yellow('No model calls recorded.')
                 : [
                     ...table(groups),
-                    `Total: ${totals.calls} calls, ${totals.inputTokens} input and ${totals.outputTokens} output tokens, $${totals.cost.toFixed(4)}`,
+                    `Total: ${totals.calls} calls (${totals.requests} requests), ${totals.inputTokens} input and ${totals.outputTokens} output tokens, $${totals.cost.toFixed(4)}`,
                   ],
           };
         }

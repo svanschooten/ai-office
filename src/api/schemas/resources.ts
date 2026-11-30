@@ -339,7 +339,14 @@ export const BackendTestResource = z
   .meta({ id: 'BackendTest' });
 
 const totals = {
-  calls: z.number(),
+  calls: z
+    .number()
+    .describe(
+      'Model calls: one agent loop each, which may make several requests'
+    ),
+  requests: z
+    .number()
+    .describe('Requests sent to the model: the steps of those calls'),
   inputTokens: z.number(),
   outputTokens: z.number(),
   cachedTokens: z.number(),

@@ -198,7 +198,7 @@ Each shows what you are answering and asks before doing it.
 - `ai-office backend update <id> [--url <url>] [--api-key-env <VAR>] [--api-key <key> | --clear-api-key]`: Updates a backend. `--clear-api-key` removes a plain-text key, for example after switching to `--api-key-env`.
 - `ai-office backend test <id>`: Checks that a backend answers.
 - `ai-office backend limits <id> [--max-concurrent <n>] [--rpm <n>] [--tpm <n>] [--max-tokens-per-call <n>] [--clear]`: Shows or changes a backend's limits.
-- `ai-office backend usage [--project <id>] [--since <date>]`: Token usage and estimated cost per backend, model and project (`GET /api/v1/usage`).
+- `ai-office backend usage [--project <id>] [--since <date>]`: Token usage and estimated cost per backend, model and project (`GET /api/v1/usage`). A call is one agent loop; `requests` counts the requests its steps sent to the model.
 - `ai-office backend resume <id>`: Resumes the agents paused because the backend could not be used.
 - `ai-office model list [-b <backendId>]`: Lists the models your backends offer. Asks the daemon, so it works against a remote office too.
 

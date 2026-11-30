@@ -3,7 +3,7 @@
  * budget. Run by hand; see `docs/testing.md`.
  */
 import * as fs from 'fs';
-import { RealModel, TestOffice } from '../e2e/harness';
+import { matching, RealModel, TestOffice } from '../e2e/harness';
 
 const env = process.env;
 
@@ -53,7 +53,14 @@ describe('a small project with a real model', () => {
     await office.cli('approve', 'team', id, '--budget-tokens', TOKENS);
     await office.status(id, 'awaiting_plan_approval');
     await office.cli('approve', 'plan', id);
-    await office.status(id, 'completed');
+    const completed = await office.status(id, 'completed');
+    // The lead completes the project inside a turn, whose usage is only
+    // saved when that turn ends
+    const lead = matching(await office.events(), 'turn.started', {
+      actor: completed.actor,
+    }).filter(e => e.seq < completed.seq);
+    const { turnId } = lead.at(-1)!.data as { turnId: string };
+    await office.event('turn.finished', { turnId });
 
     expect(fs.readdirSync(root)).toContain('haiku.md');
     expect(await office.cli('events', 'verify')).toMatchObject({ ok: true });

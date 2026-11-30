@@ -152,6 +152,10 @@ describe('budgets', () => {
     expect(backend.requests).toHaveLength(calls);
     expect(await subjects()).toEqual(['Budget reached: Loop']);
     expect((await database.projects.get('p1'))?.pauseReason).toBe('budget');
+    // One call per turn, each a loop of requests
+    const { totals } = await budgets.report({ projectId: 'p1' });
+    expect(totals.requests).toBe(calls);
+    expect(totals.calls).toBeLessThan(calls);
   });
 
   it('adds up to what the backend reported', async () => {
@@ -169,6 +173,7 @@ describe('budgets', () => {
     const report = await budgets.report({ projectId: 'p1' });
     expect(report.totals).toMatchObject({
       calls: n,
+      requests: n,
       inputTokens: 7 * n,
       outputTokens: 3 * n,
     });

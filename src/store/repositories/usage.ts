@@ -20,7 +20,10 @@ export interface UsageRecord {
 }
 
 export interface UsageTotals {
+  /** Model calls: one agent loop each, which may make several requests. */
   calls: number;
+  /** Requests sent to the model: the steps of those calls. */
+  requests: number;
   inputTokens: number;
   outputTokens: number;
   cachedTokens: number;
@@ -42,6 +45,7 @@ export interface UsageFilter {
 }
 
 const TOTALS = `COUNT(*) AS calls,
+  COALESCE(SUM(steps), 0) AS requests,
   COALESCE(SUM(input_tokens), 0) AS input_tokens,
   COALESCE(SUM(output_tokens), 0) AS output_tokens,
   COALESCE(SUM(cached_tokens), 0) AS cached_tokens,
@@ -131,6 +135,7 @@ function clause(filter: UsageFilter): { where: string; args: string[] } {
 function toTotals(row: Record<string, unknown>): UsageTotals {
   return {
     calls: Number(row['calls']),
+    requests: Number(row['requests']),
     inputTokens: Number(row['input_tokens']),
     outputTokens: Number(row['output_tokens']),
     cachedTokens: Number(row['cached_tokens']),

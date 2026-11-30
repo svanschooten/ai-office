@@ -53,6 +53,8 @@ describe('pausing and terminating a worker mid-turn', () => {
     await office.event('worker.status_changed', { ...scope, to: 'paused' });
     const interrupted = await office.event('turn.finished', scope);
     expect(interrupted.data).toMatchObject({ ok: false });
+    // The interrupted call is on record all the same
+    await office.event('llm.call', scope);
 
     // Its input waited: resumed, it takes the task again
     await office.cli('worker', 'resume', writer.name);

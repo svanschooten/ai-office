@@ -44,7 +44,7 @@ export function budgetOf(
 export function spendLines(report: Usage): string[] {
   const { totals, budget } = report;
   const lines = [
-    `Spent: ${totals.inputTokens + totals.outputTokens} tokens, $${totals.cost.toFixed(4)} in ${totals.calls} calls`,
+    `Spent: ${totals.inputTokens + totals.outputTokens} tokens, $${totals.cost.toFixed(4)} in ${totals.calls} calls (${totals.requests} requests)`,
   ];
   for (const spend of budget?.spent ?? []) {
     const who = spend.workerId === undefined ? '' : ` (${spend.workerId})`;
