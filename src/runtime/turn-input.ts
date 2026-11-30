@@ -110,8 +110,16 @@ export function selectTurnInput(
   return { task, mail };
 }
 
+/** The task a message is about, if the board sent it. */
+function taskOf(message: StoredMessage): string | undefined {
+  const id = message.metadata?.['taskId'];
+  return typeof id === 'string' ? id : undefined;
+}
+
 /**
  * The mail of a turn as one markdown digest for the model, oldest first.
+ * A message's own ID is labelled as such, apart from the task it is about:
+ * small models take the first thing called an ID for a task's.
  */
 export function mailDigest(
   mail: readonly StoredMessage[],
@@ -121,7 +129,8 @@ export function mailDigest(
     const question = m.replyTo === undefined ? undefined : questions[m.replyTo];
     return [
       `### ${m.subject || '(no subject)'}`,
-      `- ID: ${m.id}`,
+      `- Message ID: ${m.id}`,
+      ...(taskOf(m) === undefined ? [] : [`- Task: ${taskOf(m)}`]),
       `- From: ${m.from}`,
       `- Intent: ${m.intent}${m.replyTo ? ` (reply to ${m.replyTo})` : ''}`,
       ...retryNote(m),
@@ -144,7 +153,7 @@ export function mailDigest(
     '',
     entries.join('\n\n---\n\n'),
     '',
-    'Use `respond` to answer a message by its ID. Call `mark_handled` with the IDs of the messages you have dealt with; if you mark some but not others, the others come back in a later turn.',
+    'Use `respond` to answer a message by its message ID. Call `mark_handled` with the message IDs of the messages you have dealt with; if you mark some but not others, the others come back in a later turn. Task tools take the task ID (e.g. T1), never a message ID.',
   ].join('\n');
 }
 
@@ -156,7 +165,7 @@ export function urgentNote(
   const entries = messages.map(m => {
     const question = m.replyTo === undefined ? undefined : questions[m.replyTo];
     return [
-      `- From ${m.from}: ${m.subject || '(no subject)'} (ID: ${m.id})`,
+      `- From ${m.from}: ${m.subject || '(no subject)'} (message ID: ${m.id}${taskOf(m) === undefined ? '' : `, task ${taskOf(m)}`})`,
       ...(question === undefined
         ? []
         : [`  In reply to: ${question.markdown.trim()}`]),

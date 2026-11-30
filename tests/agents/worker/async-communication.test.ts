@@ -116,7 +116,7 @@ describe('asynchronous worker communication', () => {
     // The second turn names the task again (its text is in the history),
     // with the reply and the question
     expect(prompts[1]).toContain('## Task (continued): task');
-    expect(prompts[1]).toContain('- ID: build');
+    expect(prompts[1]).toContain('- Message ID: build');
     expect(prompts[1]).toContain('Use 8080');
     expect(prompts[1]).toContain('> Which port?');
     expect(replies.map(r => r.markdown)).toEqual(['Built it on port 8080']);

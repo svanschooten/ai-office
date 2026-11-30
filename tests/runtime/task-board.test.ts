@@ -142,6 +142,9 @@ describe('task board', () => {
     await create('design', { owner: 'Ada' });
     await board.block(ada, 'T1', 'No brief');
     expect(await subjects('worker-lead')).toEqual(['Task T1 blocked: design']);
+    expect((await mail('worker-lead'))[0]?.metadata).toMatchObject({
+      taskId: 'T1',
+    });
 
     await board.update(lead, 'T1', {
       status: 'ready',
@@ -226,6 +229,22 @@ describe('task board', () => {
     // A cancelled dependency no longer holds anything back
     expect((await board.list('p1'))[1]?.status).toBe('ready');
     expect((await board.openTasks('p1')).map(t => t.id)).toEqual(['T2']);
+  });
+
+  it('names the tasks there are when one is not found', async () => {
+    await expect(board.update(lead, 'T1', { status: 'done' })).rejects.toThrow(
+      'The board has no tasks yet'
+    );
+    await create('design', { owner: 'Ada' });
+    await create('build');
+    // A model that took a message's ID for the task's
+    await expect(
+      board.update(lead, '8e7d7754-8512-40a8-b5fd-6b4ab09e649b', {
+        status: 'done',
+      })
+    ).rejects.toThrow(
+      'Task not found: 8e7d7754-8512-40a8-b5fd-6b4ab09e649b. Task IDs look like T1; this board has: T1 (ready), T2 (ready).'
+    );
   });
 
   it('numbers tasks made at the same time apart', async () => {
