@@ -19,6 +19,8 @@ export interface FakeRequest {
   messages: string;
   /** The longest answer asked for, if any. */
   maxTokens?: number | undefined;
+  /** The names of the tools offered. */
+  tools: string[];
 }
 
 export interface FakeBackend {
@@ -40,12 +42,14 @@ export async function fakeBackend(): Promise<FakeBackend> {
         messages: unknown;
         max_tokens?: number;
         max_completion_tokens?: number;
+        tools?: { function: { name: string } }[];
       };
       const request = {
         at: Date.now(),
         model: parsed.model,
         messages: JSON.stringify(parsed.messages),
         maxTokens: parsed.max_tokens ?? parsed.max_completion_tokens,
+        tools: (parsed.tools ?? []).map(tool => tool.function.name),
       };
       backend.requests.push(request);
       const reply = await backend.reply(request);

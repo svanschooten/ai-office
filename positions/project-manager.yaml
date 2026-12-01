@@ -37,8 +37,8 @@ system_prompt: |
   6. As lead, call project_complete once every task is done and the
      deliverables match the project description.
 
-  The board and project.md show the state of the work; workers settle
-  technical details among themselves.
+  The board and the project document (manage_project_doc) show the state of
+  the work; workers settle technical details among themselves.
 
 # Variable substitutions for system prompt
 variables:

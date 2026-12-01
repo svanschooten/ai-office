@@ -192,6 +192,8 @@ export class WorkerInstance extends BaseAgent {
   private built:
     | { toolIds: readonly ToolId[]; messageRevision: number | undefined }
     | undefined;
+  /** The tools the model agent was built with, by name. */
+  private toolNames: string[] = [];
   private variableDefaults: WorkerDeps['variableDefaults'];
   /** A template version to work from at the next turn. */
   private nextTemplate: { config: PositionConfig; version: string } | null =
@@ -531,6 +533,7 @@ How you work:
       },
       tools: wrappedTools,
     });
+    this.toolNames = Object.keys(wrappedTools);
   }
 
   private createContext(): ConversationContext {
@@ -1074,10 +1077,23 @@ How you work:
             abortSignal: meter.signal,
             prepareStep: async args => {
               await this.beforeStep(args);
+              // After a refused rewrite, only handing in or blocking is left
+              const activeTools = this.turnLedger().refusedWrite
+                ? this.toolNames.filter(name => name !== 'write_file')
+                : undefined;
               const note = await urgent();
-              if (note === undefined) return undefined;
-              args.messageList.add({ role: 'user', content: note }, 'input');
-              return { messageList: args.messageList };
+              if (note !== undefined) {
+                args.messageList.add({ role: 'user', content: note }, 'input');
+              }
+              if (note === undefined && activeTools === undefined) {
+                return undefined;
+              }
+              return {
+                ...(note === undefined
+                  ? {}
+                  : { messageList: args.messageList }),
+                ...(activeTools === undefined ? {} : { activeTools }),
+              };
             },
             stopWhen: async ({ steps: done }: { steps: unknown[] }) => {
               // The meter may not have heard of the last step yet
@@ -1403,7 +1419,10 @@ How you work:
           turn === null
             ? undefined
             : resolveRef(
-                [...turn.mail, ...(turn.taskId === undefined ? [] : [turn.taskId])],
+                [
+                  ...turn.mail,
+                  ...(turn.taskId === undefined ? [] : [turn.taskId]),
+                ],
                 ref
               );
         const originalMessage = await this.db.received(inTurn ?? ref);
@@ -1527,7 +1546,7 @@ How you work:
     return createTool({
       id: 'submit_plan',
       description:
-        'Submit the completed project plan for user approval. Use this when the Plan section in project.md is ready.',
+        'Submit the completed project plan for user approval. Use this when the Plan section of the project document is ready.',
       inputSchema: z.object({
         planSummary: z
           .string()

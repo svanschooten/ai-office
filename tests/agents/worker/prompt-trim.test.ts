@@ -1,4 +1,7 @@
 import { describe, it, expect, afterEach } from 'vitest';
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
 import { WorkerInstance } from '../../../src/agents/worker/instance';
 import { DefaultMessageBus } from '../../../src/core/message-bus';
 import { OfficeDatabase } from '../../../src/store/office-database';
@@ -28,7 +31,7 @@ describe("a worker's prompt", () => {
   });
 
   /** A worker that answers with `replies`, in turn, then with text. */
-  const start = async (replies: FakeReply[], tools: string[]) => {
+  const start = async (replies: FakeReply[], tools: string[], root = '.') => {
     office = new OfficeDatabase(':memory:');
     await office.initializeSchema();
     backend = await fakeBackend();
@@ -40,7 +43,7 @@ describe("a worker's prompt", () => {
         id: 'w1',
         name: 'Ada',
         position: 'coder',
-        root_directory: '.',
+        root_directory: root,
         backend: 'local',
         model: 'small',
       } as any,
@@ -157,5 +160,40 @@ describe("a worker's prompt", () => {
     });
     await eventually(() => expect(backend.requests).toHaveLength(2));
     expect(sent(1)).toContain('Response sent successfully');
+  });
+
+  it('takes write_file away once a rewrite was refused', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-trim-'));
+    const write = {
+      text: '',
+      tool: {
+        name: 'write_file',
+        arguments: { path: 'haiku.md', content: 'An office hums.' },
+      },
+    };
+    try {
+      const bus = await start(
+        [write, write, write, write],
+        ['read_file', 'write_file'],
+        root
+      );
+      await bus.publish({
+        id: 'm1',
+        from: 'ceo',
+        to: 'worker:w1',
+        intent: 'delegate',
+        subject: 'Write',
+        markdown: 'Write a haiku.',
+        createdAt: new Date().toISOString(),
+      });
+      await eventually(() => expect(backend.requests).toHaveLength(5));
+      // Three writes went through, the fourth was refused
+      expect(backend.requests[3]!.tools).toContain('write_file');
+      expect(sent(4)).toContain('You already wrote haiku.md 3 times');
+      expect(backend.requests[4]!.tools).not.toContain('write_file');
+      expect(backend.requests[4]!.tools).toContain('read_file');
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
   });
 });
