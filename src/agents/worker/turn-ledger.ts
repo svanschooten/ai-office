@@ -12,6 +12,7 @@ export const MAX_WRITES_PER_FILE = 3;
 export class TurnLedger {
   private readonly writes = new Map<string, number>();
   private readonly reads = new Set<string>();
+  private refused = false;
 
   constructor(readonly turnId: string | undefined) {}
 
@@ -27,10 +28,19 @@ export class TurnLedger {
   checkWrite(file: string): void {
     const times = this.writes.get(TurnLedger.key(file)) ?? 0;
     if (times >= MAX_WRITES_PER_FILE) {
+      this.refused = true;
       throw new AIOfficeError(
         `You already wrote ${file} ${times} times in this turn. Stop rewriting it: hand your task in with task_submit, or say what is wrong with task_block.`
       );
     }
+  }
+
+  /**
+   * Whether a write was refused in this turn. A small model calls again and
+   * again after a refusal; the turn then goes on without write_file.
+   */
+  get refusedWrite(): boolean {
+    return this.refused;
   }
 
   wrote(file: string): void {

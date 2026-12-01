@@ -526,7 +526,7 @@ ${
       to: `worker:${lead.id}` as Address,
       intent: 'delegate',
       subject: 'Revise the plan',
-      markdown: `The user did not approve the plan in project.md:\n\n${reason}\n\nRevise the Plan section, then submit it again with submit_plan.`,
+      markdown: `The user did not approve the plan in the project document:\n\n${reason}\n\nRevise the Plan section, then submit it again with submit_plan.`,
       projectId,
       priority: MessagePriority.HIGH,
       createdAt: new Date().toISOString(),

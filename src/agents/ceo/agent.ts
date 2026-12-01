@@ -1352,7 +1352,7 @@ export class CEOWorker
       to: `worker:${manager.getConfig().id}` as Address,
       intent: 'delegate',
       subject: 'Take over the project',
-      markdown: `You replace a project manager of project "${project.name || project.id}". The project is ${project.status}.\n\nThe project objective is: ${project.description}\n\nYour team:\n${list}\n\nRead project.md, find where the work stands and carry on from there.`,
+      markdown: `You replace a project manager of project "${project.name || project.id}". The project is ${project.status}.\n\nThe project objective is: ${project.description}\n\nYour team:\n${list}\n\nRead the project document (manage_project_doc), find where the work stands and carry on from there.`,
       projectId: project.id,
       metadata: { projectId: project.id, teamMembers: members },
       priority: MessagePriority.HIGH,
