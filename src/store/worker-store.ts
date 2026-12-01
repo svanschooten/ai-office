@@ -115,6 +115,11 @@ export class WorkerStore {
     );
   }
 
+  /** This worker's questions for the user that are not answered yet. */
+  openQuestions(): Promise<StoredMessage[]> {
+    return this.store.messages.openQuestions(`worker:${this.workerId}`);
+  }
+
   /** The replies this worker waits for. */
   waits(): Promise<Wait[]> {
     return new WaitRepository(this.store.db).list(`worker:${this.workerId}`);

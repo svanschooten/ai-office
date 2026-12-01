@@ -251,6 +251,28 @@ describe('task board', () => {
     expect(await subjects('worker-bob')).toEqual([]);
   });
 
+  it('withdraws a hand-out its owner started on before reading it', async () => {
+    await create('poem', { owner: 'Ada' });
+    // The hand-out starts the owner's turn
+    const [first] = await mail('worker-ada');
+    await database.messages.setStatus(first!.id, 'reserved');
+    await board.start(ada, 'T1');
+    await board.submit(ada, 'T1', 'Written');
+    await board.update(lead, 'T1', { status: 'ready', note: 'Shorter' });
+    const sentBack = (await mail('worker-ada')).find(m => m.id !== first!.id)!;
+    expect(sentBack.status).toBe('pending');
+    // Busy with other mail, the owner sees the task is back and starts it
+    await board.start(ada, 'T1');
+    expect((await database.messages.get(sentBack.id))?.status).toBe(
+      'cancelled'
+    );
+    // The turn's own hand-out is left to the turn
+    expect((await database.messages.get(first!.id))?.status).toBe('reserved');
+    await board.submit(ada, 'T1', 'Shorter now');
+    await board.update(lead, 'T1', { status: 'done' });
+    expect(await subjects('worker-ada')).toEqual(['Task T1: poem']);
+  });
+
   it('decides on the board with no change in between', async () => {
     await create('design');
     let release!: () => void;

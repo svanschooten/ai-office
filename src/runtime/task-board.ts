@@ -367,6 +367,9 @@ export class TaskBoardService implements TaskBoard {
           `You can't ${move} task ${task.id} while it is ${task.status}`
         );
       }
+      // A hand-out still queued for this task is out of date: its owner is
+      // on it already, and would start it again after it is done
+      await this.withdraw(task);
       const previous = task.status;
       task.status = to;
       if (note !== undefined) task.note = note;

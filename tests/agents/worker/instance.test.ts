@@ -10,6 +10,7 @@ import { ExecutionService } from '../../../src/runtime/execution/service';
 import { OfficeDatabase } from '../../../src/store/office-database';
 import { WorkerStore } from '../../../src/store/worker-store';
 import { WaitRepository } from '../../../src/store/repositories/waits';
+import { eventually } from '../../helpers/eventually';
 import { workerDeps } from '../../helpers/office';
 
 /** An execution service with a stubbed docker runner. */
@@ -476,7 +477,7 @@ describe('WorkerInstance', () => {
     });
     (lead as any).currentTurn = {
       mail: new Set(['sub-1']),
-      submissions: new Map([['sub-1', 'T1']]),
+      submissions: new Map([['sub-1', { taskId: 'T1', waitsIn: 'review' }]]),
       handled: new Set(),
       responded: new Set(),
       asked: [],
@@ -497,6 +498,80 @@ describe('WorkerInstance', () => {
       (lead as any).currentTurn = null;
       await lead.terminate().catch(() => undefined);
     }
+  });
+
+  it('keeps a blocked task in the inbox until the manager decides on it', async () => {
+    const lead = create({ ...mockConfig, current_project: 'p1' });
+    const board = [{ id: 'T3', status: 'blocked' }];
+    (lead as any).board = { list: async () => board };
+    await lead.initialize();
+    await office.messages.insert({
+      id: 'blk-1',
+      from: 'worker:worker-2',
+      to: 'worker:worker-1',
+      intent: 'inform',
+      subject: 'Task T3 blocked: Poem',
+      markdown: 'Task T3 is blocked: its owner ended 3 turns without handing it in.',
+      metadata: { taskId: 'T3' },
+      createdAt: new Date().toISOString(),
+    });
+    (lead as any).currentTurn = {
+      mail: new Set(['blk-1']),
+      submissions: new Map([['blk-1', { taskId: 'T3', waitsIn: 'blocked' }]]),
+      handled: new Set(),
+      responded: new Set(),
+      asked: [],
+      marked: false,
+    };
+    try {
+      await expect(
+        (lead as any)
+          .createRespondTool()
+          .execute({ messageId: 'blk-1', response: 'Why?' })
+      ).rejects.toThrow('T3 is still blocked');
+      const mark = (lead as any).createMarkHandledTool();
+      const marked = await mark.execute({ messageIds: ['blk-1'] });
+      expect(marked.handled).toEqual([]);
+      expect(marked.note).toContain("status 'ready'");
+      // Handed back: the block is dealt with
+      board[0]!.status = 'ready';
+      expect((await mark.execute({ messageIds: ['blk-1'] })).handled).toEqual([
+        'blk-1',
+      ]);
+    } finally {
+      (lead as any).currentTurn = null;
+      await lead.terminate().catch(() => undefined);
+    }
+  });
+
+  it('asks the user one question at a time', async () => {
+    // As the CEO keeps a question: waiting for the user
+    messageBus.register('ceo', async m => {
+      await office.messages.receive('ceo', m, 'awaiting_user');
+    });
+    await worker.initialize();
+    const ask = (worker as any).createUserQuestionTool();
+    expect(
+      (await ask.execute({ question: 'Should Bailey write T3?' })).message
+    ).toContain('Question sent');
+    // The office stores a message as it is sent; this bus delivers later
+    await eventually(async () =>
+      expect(await office.messages.openQuestions('worker:worker-1')).toHaveLength(1)
+    );
+    const second = await ask.execute({
+      question: 'Should Bailey write T3 while T2 is in review?',
+    });
+    expect(second.success).toBe(false);
+    expect(second.message).toContain(
+      'Not sent: the user hasn\'t answered your question'
+    );
+    expect(second.message).toContain('Should Bailey write T3?');
+    // Answered: the next question goes out
+    const [open] = await office.messages.openQuestions('worker:worker-1');
+    await office.messages.setStatus(open!.id, 'completed');
+    expect(
+      (await ask.execute({ question: 'Is T4 still needed?' })).message
+    ).toContain('Question sent');
   });
 
   it('asks a colleague one question at a time, and says a thing once', async () => {

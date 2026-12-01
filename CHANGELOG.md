@@ -23,7 +23,7 @@ The MVP: a complete office without a user interface.
 - A CLI for every task, against a local or a remote daemon, with `--json`.
 - A hash-chained audit log, `office doctor`, logs, a systemd unit and a container image.
 - Wiki search over a project's documents.
-- Guardrails for small models: `write_file` appends with `mode: 'append'` and says when it replaced a file, a turn can't rewrite one file more than 3 times (after a refused rewrite, `write_file` sits out one step, and after a second refusal the rest of the turn), a manager must read the files a task wrote before accepting it and may send a task back once (the second review says so), a reply to a reply isn't sent, and a worker can't ask a colleague a second question before the first is answered or send the same note twice.
+- Guardrails for small models: `write_file` appends with `mode: 'append'` and says when it replaced a file, a turn can't rewrite one file more than 3 times (after a refused rewrite, `write_file` sits out one step, and after a second refusal the rest of the turn), a manager must read the files a task wrote before accepting it and may send a task back once (the second review says so), a reply to a reply isn't sent, and a worker can't ask a colleague, or the user, a second question before the first is answered, or send the same note twice.
 - Smaller prompts: agents see a message by the first 8 characters of its id and may write it back that way (a mistyped tail still finds it), a turn's large lookup results (`read_file`, `task_list`, …) are replaced by a short note once two newer lookups follow (the call stays in view), and the mail rules are in the system prompt once instead of under every inbox. The project manager's and writer's prompts are shorter.
 
 ### Fixed
@@ -34,6 +34,8 @@ The MVP: a complete office without a user interface.
 - A backend's `max_tokens_per_call` had no effect; it now caps every answer.
 - A prompt too long for an LM Studio or llama.cpp model was taken for a bad request, so the turn wasn't tried again with a shorter history.
 - A project manager sending a task back could overwrite its title, description or definition of done, often with the text of the review. These now stay; what to fix goes in the note. Its prompt also says to send work back only for gaps it can see by reading, not for counted syllables or words.
+- A task's hand-out could still be queued after its owner had started the task another way; it then arrived after the task was done, and the owner redid the work. Starting, submitting or blocking a task now withdraws it.
+- A blocked task could stall a project: once the manager had read the news, nothing brought it back. The news now stays in the manager's inbox until the task is handed back, reassigned or cancelled, as a submission does until it is decided.
 - The project manager's prompts named `project.md`, so it tried to open the file with `read_file`, which may not read it. They now name `manage_project_doc`.
 
 ## 0.1.0
