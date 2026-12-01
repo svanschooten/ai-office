@@ -162,18 +162,31 @@ describe("a worker's prompt", () => {
     expect(sent(1)).toContain('Response sent successfully');
   });
 
-  it('takes write_file away once a rewrite was refused', async () => {
+  it('pauses write_file a step after a refused rewrite, and stops it after two', async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-trim-'));
-    const write = {
+    const write = (file: string) => ({
       text: '',
       tool: {
         name: 'write_file',
-        arguments: { path: 'haiku.md', content: 'An office hums.' },
+        arguments: { path: file, content: 'An office hums.' },
       },
+    });
+    const read = {
+      text: '',
+      tool: { name: 'read_file', arguments: { path: 'a.md' } },
     };
     try {
       const bus = await start(
-        [write, write, write, write],
+        [
+          write('a.md'),
+          write('a.md'),
+          write('a.md'),
+          write('a.md'), // refused
+          read,
+          write('b.md'), // another file is fine
+          write('a.md'), // refused again
+          read,
+        ],
         ['read_file', 'write_file'],
         root
       );
@@ -183,15 +196,24 @@ describe("a worker's prompt", () => {
         to: 'worker:w1',
         intent: 'delegate',
         subject: 'Write',
-        markdown: 'Write a haiku.',
+        markdown: 'Write two files.',
         createdAt: new Date().toISOString(),
       });
-      await eventually(() => expect(backend.requests).toHaveLength(5));
-      // Three writes went through, the fourth was refused
-      expect(backend.requests[3]!.tools).toContain('write_file');
-      expect(sent(4)).toContain('You already wrote haiku.md 3 times');
-      expect(backend.requests[4]!.tools).not.toContain('write_file');
-      expect(backend.requests[4]!.tools).toContain('read_file');
+      await eventually(() => expect(backend.requests).toHaveLength(9));
+      const offers = (n: number) =>
+        backend.requests[n]!.tools.includes('write_file');
+      expect(sent(4)).toContain('You already wrote a.md 3 times');
+      expect([3, 4, 5, 6, 7, 8].map(offers)).toEqual([
+        true,
+        false, // the step after the refusal
+        true,
+        true,
+        false, // after the second refusal, for the rest of the turn
+        false,
+      ]);
+      expect(fs.readFileSync(path.join(root, 'b.md'), 'utf8')).toBe(
+        'An office hums.'
+      );
     } finally {
       fs.rmSync(root, { recursive: true, force: true });
     }

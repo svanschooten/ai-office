@@ -1077,8 +1077,8 @@ How you work:
             abortSignal: meter.signal,
             prepareStep: async args => {
               await this.beforeStep(args);
-              // After a refused rewrite, only handing in or blocking is left
-              const activeTools = this.turnLedger().refusedWrite
+              // A refused rewrite isn't tried again right away
+              const activeTools = this.turnLedger().takeWritePause()
                 ? this.toolNames.filter(name => name !== 'write_file')
                 : undefined;
               const note = await urgent();
