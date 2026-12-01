@@ -10,6 +10,7 @@ import {
   StoredMessage,
   defaultLane,
 } from '../../core/message';
+import { refersTo } from '../../core/ids';
 import type { Executor } from '../database';
 import { json, optStr, str, toJson } from './rows';
 
@@ -102,6 +103,27 @@ export class MessageRepository {
     });
     const row = result.rows[0];
     return row === undefined ? undefined : toStored(row);
+  }
+
+  /**
+   * The message sent to `to` that `ref` names: its id, or its short form as
+   * a model writes it (see `refersTo`). None when no message, or more than
+   * one, fits.
+   */
+  async findFor(to: string, ref: string): Promise<StoredMessage | undefined> {
+    const given = ref.trim().replace(/^#/, '');
+    const exact =
+      (await this.get(given)) ??
+      (given.toLowerCase() === given
+        ? undefined
+        : await this.get(given.toLowerCase()));
+    if (exact !== undefined) return exact.to === to ? exact : undefined;
+    const prefix = given.toLowerCase().slice(0, 8);
+    if (prefix.length < 8) return undefined;
+    const found = (
+      await this.query('to_addr = ? AND id LIKE ?', [to, `${prefix}%`], 'seq')
+    ).filter(m => refersTo(m.id, ref));
+    return found.length === 1 ? found[0] : undefined;
   }
 
   /**

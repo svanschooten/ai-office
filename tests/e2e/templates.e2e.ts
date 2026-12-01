@@ -33,8 +33,8 @@ describe('a hot-reloaded template', () => {
     fs.writeFileSync(
       path.join(office.home, 'positions', 'writer.yaml'),
       shipped.replace(
-        'documentation specialist.',
-        'documentation specialist. You love semicolons.'
+        'You are an expert content writer.',
+        'You are an expert content writer. You love semicolons.'
       )
     );
     await office.event('position.updated', {

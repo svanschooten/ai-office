@@ -40,6 +40,31 @@ describe('MessageRepository', () => {
     expect(b!.seq).toBeGreaterThan(a!.seq);
   });
 
+  it("finds a recipient's message by its short or mistyped id", async () => {
+    const id = '7bd2f35f-3074-4834-905c-115a096a63ea';
+    await repo.insert(msg(id));
+    await repo.insert(msg('2df34924-b0b4-4301-9b1e-bd930261b708'));
+    await repo.insert(
+      msg('99999999-0000-4000-8000-000000000000', { to: 'worker:w2' })
+    );
+    const found = (ref: string, to = 'worker:w1') =>
+      repo.findFor(to, ref).then(m => m?.id);
+    expect(await found(id)).toBe(id);
+    expect(await found('7bd2f35f')).toBe(id);
+    expect(await found('7bd2f35f-3074-4834-905c-11a096a63ea')).toBe(id);
+    expect(await found(id, 'worker:w2')).toBeUndefined();
+    expect(await found('99999999')).toBeUndefined();
+    expect(await found('7bd2')).toBeUndefined();
+    await repo.insert(msg('7bd2f35f-0000-4000-8000-000000000000'));
+    expect(await found('7bd2f35f')).toBeUndefined();
+  });
+
+  it('reads an exact id the way a model may write it', async () => {
+    await repo.insert(msg('m1'));
+    expect((await repo.findFor('worker:w1', ' #m1 '))?.id).toBe('m1');
+    expect((await repo.findFor('worker:w1', 'M1'))?.id).toBe('m1');
+  });
+
   it('keeps the first copy when an id is stored twice', async () => {
     expect(await repo.insert(msg('a', { subject: 'First' }))).toBe(true);
     expect(await repo.insert(msg('a', { subject: 'Second' }))).toBe(false);

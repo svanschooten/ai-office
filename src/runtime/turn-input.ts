@@ -1,4 +1,5 @@
 import type { StoredMessage } from '../core/message';
+import { shortId } from '../core/ids';
 import { INTERRUPTED } from './interrupts';
 
 export interface TurnSelectionOptions {
@@ -129,10 +130,10 @@ export function mailDigest(
     const question = m.replyTo === undefined ? undefined : questions[m.replyTo];
     return [
       `### ${m.subject || '(no subject)'}`,
-      `- Message ID: ${m.id}`,
+      `- Message ID: ${shortId(m.id)}`,
       ...(taskOf(m) === undefined ? [] : [`- Task: ${taskOf(m)}`]),
       `- From: ${m.from}`,
-      `- Intent: ${m.intent}${m.replyTo ? ` (reply to ${m.replyTo})` : ''}`,
+      `- Intent: ${m.intent}${m.replyTo ? ` (reply to ${shortId(m.replyTo)})` : ''}`,
       ...retryNote(m),
       ...(question === undefined
         ? []
@@ -152,8 +153,6 @@ export function mailDigest(
     `## Inbox: ${mail.length} new message${mail.length === 1 ? '' : 's'}`,
     '',
     entries.join('\n\n---\n\n'),
-    '',
-    'Use `respond` to answer a message by its message ID. Call `mark_handled` with the message IDs of the messages you have dealt with; if you mark some but not others, the others come back in a later turn. Task tools take the task ID (e.g. T1), never a message ID.',
   ].join('\n');
 }
 
@@ -165,7 +164,7 @@ export function urgentNote(
   const entries = messages.map(m => {
     const question = m.replyTo === undefined ? undefined : questions[m.replyTo];
     return [
-      `- From ${m.from}: ${m.subject || '(no subject)'} (message ID: ${m.id}${taskOf(m) === undefined ? '' : `, task ${taskOf(m)}`})`,
+      `- From ${m.from}: ${m.subject || '(no subject)'} (message ID: ${shortId(m.id)}${taskOf(m) === undefined ? '' : `, task ${taskOf(m)}`})`,
       ...(question === undefined
         ? []
         : [`  In reply to: ${question.markdown.trim()}`]),

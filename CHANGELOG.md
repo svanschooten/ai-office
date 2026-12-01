@@ -24,6 +24,7 @@ The MVP: a complete office without a user interface.
 - A hash-chained audit log, `office doctor`, logs, a systemd unit and a container image.
 - Wiki search over a project's documents.
 - Guardrails for small models: `write_file` appends with `mode: 'append'` and says when it replaced a file, a turn can't rewrite one file more than 3 times, a manager must read the files a task wrote before accepting it and may send a task back twice, a reply to a reply isn't sent, and a worker can't ask a colleague a second question before the first is answered or send the same note twice.
+- Smaller prompts: agents see a message by the first 8 characters of its id and may write it back that way (a mistyped tail still finds it), a turn's large lookup results (`read_file`, `task_list`, …) are replaced by a short note once two newer lookups follow (the call stays in view), and the mail rules are in the system prompt once instead of under every inbox. The project manager's and writer's prompts are shorter.
 
 ### Fixed
 
@@ -31,6 +32,7 @@ The MVP: a complete office without a user interface.
 - Input piped to `worker chat` could be lost.
 - A turn started by another agent's turn logged that agent's fields too.
 - A backend's `max_tokens_per_call` had no effect; it now caps every answer.
+- A prompt too long for an LM Studio or llama.cpp model was taken for a bad request, so the turn wasn't tried again with a shorter history.
 
 ## 0.1.0
 

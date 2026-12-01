@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Address } from '../core/message';
 import { Agent } from '@mastra/core/agent';
+import { LookupFilter } from './lookup-filter';
 
 type JSONValue =
   null | string | number | boolean | JSONValue[] | { [key: string]: JSONValue };
@@ -386,6 +387,8 @@ export abstract class BaseAgent implements ScheduledAgent {
       instructions: cacheable(options.instructions, type),
       model: modelConfig,
       tools: options.tools,
+      // Old lookups leave the prompt of later steps: each step sends it all
+      inputProcessors: [new LookupFilter()],
       // The backend's max_tokens_per_call, as it is now: a model that
       // generates without end stops there, not at the call's timeout
       defaultOptions: () => {

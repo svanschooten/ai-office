@@ -1,0 +1,95 @@
+import type {
+  ProcessLLMRequestArgs,
+  ProcessLLMRequestResult,
+  Processor,
+} from '@mastra/core/processors';
+
+type Prompt = ProcessLLMRequestArgs['prompt'];
+
+/** Tools that only look something up: the agent can call them again. */
+export const LOOKUP_TOOLS: readonly string[] = [
+  'read_file',
+  'list_files',
+  'search_wiki',
+  'task_list',
+  'task_list_mine',
+  'web_search',
+  'web_browse',
+];
+
+/** How many of the latest steps with lookups keep their results. */
+const KEEP_LOOKUP_STEPS = 2;
+
+/**
+ * A result shorter than this stays: clearing it saves little, and every
+ * change to the middle of the prompt makes a local backend reprocess what
+ * follows it (its KV cache is reused only up to the first change).
+ */
+const MIN_CLEARED_CHARS = 400;
+
+/** What the model reads in place of a cleared result. */
+export const CLEARED =
+  'Result cleared to save room. Call the tool again if you need it.';
+
+/**
+ * Tool-result clearing: the results of lookups older than the last few
+ * steps that made one are replaced with a short note in what a model call
+ * is sent. The call stays, with its arguments, so the model can see what it
+ * already looked at. What the agent changed stays in full, and the stored
+ * conversation is not changed.
+ */
+export class LookupFilter implements Processor<'lookup-filter'> {
+  readonly id = 'lookup-filter';
+  readonly name = 'LookupFilter';
+
+  processLLMRequest({
+    prompt,
+  }: ProcessLLMRequestArgs): ProcessLLMRequestResult | undefined {
+    const cleared = clearable(prompt);
+    if (cleared.size === 0) return undefined;
+    return {
+      prompt: prompt.map(message => {
+        if (message.role !== 'tool') return message;
+        if (!message.content.some(part => cleared.has(part.toolCallId))) {
+          return message;
+        }
+        return {
+          ...message,
+          content: message.content.map(part =>
+            cleared.has(part.toolCallId)
+              ? { ...part, output: { type: 'text' as const, value: CLEARED } }
+              : part
+          ),
+        };
+      }) as Prompt,
+    };
+  }
+}
+
+/** The calls whose results are cleared from this prompt. */
+function clearable(prompt: Prompt): Set<string> {
+  // Steps that looked something up, in order: an assistant message each
+  const steps: string[][] = [];
+  for (const message of prompt) {
+    if (message.role !== 'assistant') continue;
+    const lookups = message.content
+      .filter(part => part.type === 'tool-call')
+      .filter(part => LOOKUP_TOOLS.includes(part.toolName))
+      .map(part => part.toolCallId);
+    if (lookups.length > 0) steps.push(lookups);
+  }
+  const old = new Set(steps.slice(0, -KEEP_LOOKUP_STEPS).flat());
+  const cleared = new Set<string>();
+  for (const message of prompt) {
+    if (message.role !== 'tool') continue;
+    for (const part of message.content) {
+      if (
+        old.has(part.toolCallId) &&
+        JSON.stringify(part.output).length >= MIN_CLEARED_CHARS
+      ) {
+        cleared.add(part.toolCallId);
+      }
+    }
+  }
+  return cleared;
+}

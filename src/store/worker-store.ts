@@ -101,10 +101,9 @@ export class WorkerStore {
     return this.store.queue.list(this.workerId);
   }
 
-  /** A message this worker received, by id. */
-  async received(id: string): Promise<StoredMessage | undefined> {
-    const message = await this.store.messages.get(id);
-    return message?.to === `worker:${this.workerId}` ? message : undefined;
+  /** A message this worker received, by id or its short form. */
+  received(ref: string): Promise<StoredMessage | undefined> {
+    return this.store.messages.findFor(`worker:${this.workerId}`, ref);
   }
 
   /** Store a message the worker received; see `MessageRepository.receive`. */
