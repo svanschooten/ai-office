@@ -22,6 +22,15 @@ describe('classifyModelError', () => {
     [http(400), 'fatal', 'bad_request'],
     [http(400, 'prompt is too long: 9 tokens'), 'fatal', 'context_too_long'],
     [http(413), 'fatal', 'context_too_long'],
+    // LM Studio and llama.cpp: the reason is only in the body
+    [
+      Object.assign(http(400, 'Bad Request'), {
+        responseBody:
+          '{"error":"Engine protocol predict request returned 400: {\\"error\\":{\\"code\\":400,\\"message\\":\\"request (9013 tokens) exceeds the available context size (8192 tokens), try increasing it\\",\\"type\\":\\"exceed_context_size_error\\"}}"}',
+      }),
+      'fatal',
+      'context_too_long',
+    ],
     [
       http(429, 'no', { error: { code: 'insufficient_quota' } }),
       'fatal',

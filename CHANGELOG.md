@@ -32,6 +32,7 @@ The MVP: a complete office without a user interface.
 - Input piped to `worker chat` could be lost.
 - A turn started by another agent's turn logged that agent's fields too.
 - A backend's `max_tokens_per_call` had no effect; it now caps every answer.
+- A prompt too long for an LM Studio or llama.cpp model was taken for a bad request, so the turn wasn't tried again with a shorter history.
 
 ## 0.1.0
 
