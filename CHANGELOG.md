@@ -33,6 +33,7 @@ The MVP: a complete office without a user interface.
 - A turn started by another agent's turn logged that agent's fields too.
 - A backend's `max_tokens_per_call` had no effect; it now caps every answer.
 - A prompt too long for an LM Studio or llama.cpp model was taken for a bad request, so the turn wasn't tried again with a shorter history.
+- A project manager sending a task back could overwrite its title, description or definition of done, often with the text of the review. These now stay; what to fix goes in the note. Its prompt also says to send work back only for gaps it can see by reading, not for counted syllables or words.
 - The project manager's prompts named `project.md`, so it tried to open the file with `read_file`, which may not read it. They now name `manage_project_doc`.
 
 ## 0.1.0

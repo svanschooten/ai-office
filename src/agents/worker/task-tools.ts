@@ -118,7 +118,7 @@ export function createTaskTools(ctx: TaskToolsContext) {
       createTool({
         id: 'task_update',
         description:
-          "Change a task. Status 'done' accepts it (only when its definition of done is met), 'ready' sends it back to its owner (say why in note), 'cancelled' drops it.",
+          "Change a task. Status 'done' accepts it (only when its definition of done is met), 'ready' sends it back to its owner (say why in note; the task's title, description and definition of done stay as they are), 'cancelled' drops it.",
         inputSchema: z.object({
           task_id: taskId,
           status: z.enum(['todo', 'ready', 'done', 'cancelled']).optional(),

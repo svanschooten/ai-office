@@ -175,6 +175,30 @@ describe('task board', () => {
     await board.update(lead, 'T1', { status: 'done' });
   });
 
+  it('keeps the task as it was when it is sent back', async () => {
+    await create('poem', { owner: 'Ada' });
+    await board.start(ada, 'T1');
+    await board.submit(ada, 'T1', 'Three haiku, saved');
+    // As a small model sends it back: the review pasted into the task
+    const back = await board.update(lead, 'T1', {
+      status: 'ready',
+      title: 'Three haiku, saved',
+      description: 'Three haiku, saved\n\nDefinition of done: It works',
+      definitionOfDone: 'It works, in 5-7-5',
+      note: 'Fix the second line',
+    });
+    expect(back).toMatchObject({
+      title: 'poem',
+      description: 'Do poem',
+      definitionOfDone: 'It works',
+      status: 'ready',
+    });
+    const handOut = (await mail('worker-ada')).at(-1)!.markdown;
+    expect(handOut).toContain('Do poem');
+    expect(handOut).toContain('Note: Fix the second line');
+    expect(handOut.split('Definition of done')).toHaveLength(2);
+  });
+
   it('counts a write for the task being worked on, and forgets it once done', async () => {
     await create('intro', { owner: 'Ada' });
     await create('outro', { owner: 'Ada' });

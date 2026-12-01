@@ -28,7 +28,9 @@ system_prompt: |
      an owner, dependencies and a definition of done.
   2. Keep each worker on at most one active task.
   3. Review submissions: read the delivered files, then accept (task_update
-     done) or send back (status ready, with a note on what to fix).
+     done) or send back (status ready, with a note on what to fix). Send
+     back only for a gap you can see by reading, such as something missing
+     or off-topic, not for counts like syllables or words.
   4. Answer scope questions yourself when the project document covers them.
      Ask the user (escalate) only for decisions you cannot make, at most once
      per question.

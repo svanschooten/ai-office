@@ -134,13 +134,18 @@ export class TaskBoardService implements TaskBoard {
       await this.manager(actor);
       const task = find(tasks, taskId);
       const from = task.status;
-      if (changes.title !== undefined) {
+      // A small model sending work back copies the review into the task;
+      // what to fix belongs in the note, the task itself stays
+      const sendingBack =
+        from === 'review' &&
+        (changes.status === 'ready' || changes.status === 'todo');
+      if (changes.title !== undefined && !sendingBack) {
         task.title = required('title', changes.title);
       }
-      if (changes.description !== undefined) {
+      if (changes.description !== undefined && !sendingBack) {
         task.description = changes.description.trim();
       }
-      if (changes.definitionOfDone !== undefined) {
+      if (changes.definitionOfDone !== undefined && !sendingBack) {
         task.definitionOfDone = required(
           'definition_of_done',
           changes.definitionOfDone
@@ -150,12 +155,7 @@ export class TaskBoardService implements TaskBoard {
         task.dependsOn = this.dependencies(tasks, task.id, changes.dependsOn);
       }
       if (changes.note !== undefined) task.note = changes.note;
-      if (
-        from === 'review' &&
-        (changes.status === 'ready' || changes.status === 'todo')
-      ) {
-        this.sendBack(actor.projectId, task.id);
-      }
+      if (sendingBack) this.sendBack(actor.projectId, task.id);
       if (changes.status !== undefined) {
         // A hand-out the owner hasn't picked up is out of date now, unless
         // the task stays with its owner as it is. `ready` hands it out
