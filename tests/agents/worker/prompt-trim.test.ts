@@ -1,0 +1,114 @@
+import { describe, it, expect, afterEach } from 'vitest';
+import { WorkerInstance } from '../../../src/agents/worker/instance';
+import { DefaultMessageBus } from '../../../src/core/message-bus';
+import { OfficeDatabase } from '../../../src/store/office-database';
+import { WorkerStore } from '../../../src/store/worker-store';
+import { Scheduler } from '../../../src/runtime/scheduler';
+import { workerDeps } from '../../helpers/office';
+import { eventually } from '../../helpers/eventually';
+import {
+  fakeBackend,
+  FakeBackend,
+  FakeReply,
+} from '../../helpers/fake-backend';
+
+/** What a small model keeps in its prompt from step to step. */
+describe("a worker's prompt", () => {
+  let office: OfficeDatabase;
+  let scheduler: Scheduler;
+  let backend: FakeBackend;
+  let worker: WorkerInstance;
+
+  afterEach(async () => {
+    await worker.terminate();
+    scheduler.close();
+    await office.close();
+    await backend.close();
+  });
+
+  /** A worker that answers with `replies`, in turn, then with text. */
+  const start = async (replies: FakeReply[], tools: string[]) => {
+    office = new OfficeDatabase(':memory:');
+    await office.initializeSchema();
+    backend = await fakeBackend();
+    backend.reply = () => replies.shift() ?? { text: 'Done.' };
+    scheduler = new Scheduler();
+    const bus = new DefaultMessageBus();
+    worker = new WorkerInstance(
+      {
+        id: 'w1',
+        name: 'Ada',
+        position: 'coder',
+        root_directory: '.',
+        backend: 'local',
+        model: 'small',
+      } as any,
+      {
+        id: 'coder',
+        system_prompt: 'You code.',
+        tools: { allowed: tools },
+      } as any,
+      new WorkerStore(office, 'w1'),
+      workerDeps(bus, { scheduler, models: backend.models })
+    );
+    await worker.initialize();
+    return bus;
+  };
+
+  const sent = (n: number) => backend.requests[n]!.messages;
+
+  it('drops the results of older lookups, keeping the last two', async () => {
+    const look = { text: '', tool: { name: 'list_files', arguments: {} } };
+    const bus = await start([look, look, look], ['list_files']);
+    await bus.publish({
+      id: 'm1',
+      from: 'ceo',
+      to: 'worker:w1',
+      intent: 'delegate',
+      subject: 'Look',
+      markdown: 'Look around.',
+      createdAt: new Date().toISOString(),
+    });
+    await eventually(() => expect(backend.requests).toHaveLength(4));
+    expect(sent(2)).toContain('call-1');
+    expect(sent(3)).not.toContain('call-1');
+    expect(sent(3)).toContain('call-2');
+    expect(sent(3)).toContain('call-3');
+  });
+
+  it('names mail by a short id, and takes it back mistyped', async () => {
+    const id = '7bd2f35f-3074-4834-905c-115a096a63ea';
+    const bus = await start(
+      [
+        {
+          text: '',
+          tool: {
+            name: 'mark_handled',
+            // As a small model copied it: the tail is off
+            arguments: { messageIds: ['7bd2f35f-3074-4834-905c-11a096a63ea'] },
+          },
+        },
+      ],
+      []
+    );
+    await bus.publish({
+      id,
+      from: 'worker:w2',
+      to: 'worker:w1',
+      intent: 'inform',
+      lane: 'mail',
+      subject: 'News',
+      markdown: 'The build is green.',
+      createdAt: new Date().toISOString(),
+    });
+    await eventually(() => expect(backend.requests).toHaveLength(2));
+    expect(sent(0)).toContain('Message ID: 7bd2f35f\\n');
+    expect(sent(0)).not.toContain(id);
+    // The guidance is in the system prompt, not repeated with each digest
+    expect(sent(0)).toContain('How you work');
+    expect(sent(1)).toContain('\\"handled\\":[\\"7bd2f35f\\"]');
+    await eventually(async () =>
+      expect((await office.messages.get(id))?.status).toBe('completed')
+    );
+  });
+});

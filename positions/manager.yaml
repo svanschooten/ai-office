@@ -2,7 +2,7 @@
 # Base info
 id: manager
 name: "Operations Manager"
-description: "Coordinates team activities, monitors progress, and assists the CEO in project governance"
+description: "Coordinates several teams and assists the CEO in governance; not needed next to a project's own project manager"
 icon: "📊"
 
 # Default model configuration

@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Address } from '../core/message';
 import { Agent } from '@mastra/core/agent';
+import { ToolCallFilter } from '@mastra/core/processors';
 
 type JSONValue =
   null | string | number | boolean | JSONValue[] | { [key: string]: JSONValue };
@@ -386,6 +387,8 @@ export abstract class BaseAgent implements ScheduledAgent {
       instructions: cacheable(options.instructions, type),
       model: modelConfig,
       tools: options.tools,
+      // Old lookups leave the prompt of later steps: each step sends it all
+      inputProcessors: [lookupFilter()],
       // The backend's max_tokens_per_call, as it is now: a model that
       // generates without end stops there, not at the call's timeout
       defaultOptions: () => {
@@ -396,6 +399,33 @@ export abstract class BaseAgent implements ScheduledAgent {
       },
     });
   }
+}
+
+/** Tools that only look something up: the agent can call them again. */
+const LOOKUP_TOOLS = [
+  'read_file',
+  'list_files',
+  'search_wiki',
+  'task_list',
+  'task_list_mine',
+  'web_search',
+  'web_browse',
+];
+
+/** How many of the latest steps with tool calls keep their lookups. */
+const KEEP_LOOKUP_STEPS = 2;
+
+/**
+ * Drops the results of lookups older than the last few steps from what a
+ * model call is sent (tool-result clearing). Only lookups, which are cheap
+ * to repeat; what the agent changed stays in view. The stored conversation
+ * is not changed.
+ */
+function lookupFilter(): ToolCallFilter {
+  return new ToolCallFilter({
+    exclude: LOOKUP_TOOLS,
+    filterAfterToolSteps: KEEP_LOOKUP_STEPS,
+  });
 }
 
 /**

@@ -606,7 +606,19 @@ describe('selectTurnInput', () => {
     expect(digest).toContain('- Message ID: m1');
     expect(digest).toContain('- From: worker:w2');
     expect(digest).toContain('(reply to q1)');
-    expect(digest).toContain('mark_handled');
+  });
+
+  it('shows a UUID by its short form', () => {
+    const id = '7bd2f35f-3074-4834-905c-115a096a63ea';
+    const digest = mailDigest([
+      msg(id, {
+        subject: 'News',
+        replyTo: '2df34924-b0b4-4301-9b1e-bd930261b708',
+      }),
+    ]);
+    expect(digest).toContain('- Message ID: 7bd2f35f\n');
+    expect(digest).toContain('(reply to 2df34924)');
+    expect(digest).not.toContain(id);
   });
 
   it("names a message's task apart from the message", () => {
@@ -619,7 +631,6 @@ describe('selectTurnInput', () => {
     ]);
     expect(digest).toContain('- Message ID: 8e7d7754\n- Task: T1\n');
     expect(digest.match(/- Task:/g)).toHaveLength(1);
-    expect(digest).toContain('never a message ID');
   });
 
   it('tells the model when a message is tried again', () => {

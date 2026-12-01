@@ -1,4 +1,4 @@
-import { newId } from '../../core/ids';
+import { newId, resolveRef, shortId } from '../../core/ids';
 import { InvalidTransition, WorkerEvent } from '../../core/lifecycle';
 import { AIOfficeError, ValidationError } from '../../core/errors';
 import { z } from 'zod';
@@ -510,14 +510,14 @@ export class WorkerInstance extends BaseAgent {
       project: this.config.current_project,
     });
 
+    // The same for every turn, so it stays at the front of the prompt with
+    // the role, where a backend can cache it
     const extraInstructions = `
-CRITICAL COMMUNICATION GUIDELINES:
-- Minimize direct communication with other workers.
-- Use 'notify_worker' ONLY for essential status updates (e.g., when you complete a task others depend on).
-- Do NOT send "thank you", "okay", "received", or "confirmed" messages.
-- Do NOT ask for permission to start a task that is already in the approved plan.
-- The task board tracks progress; project.md shows the plan and the board.
-- If you receive a notification via 'notify_worker', do NOT respond unless you have a critical technical question.
+How you work:
+- Your inbox lists each message with a short message ID (like 7bd2f35f). Answer one with respond; call mark_handled with the IDs you dealt with. Unmarked messages come back in a later turn.
+- Task tools take a task ID (like T1), never a message ID.
+- Message only when someone must act. No thanks, acknowledgements or "okay"; don't answer a notification or a reply unless you must.
+- Don't ask permission for work that is already in the plan.
 `;
 
     this.setupMastraAgent({
@@ -681,6 +681,12 @@ CRITICAL COMMUNICATION GUIDELINES:
         thread,
         taskMarker(task)
       )) ||
+        // As histories from before short message ids name it
+        (await this.context!.inWindow(
+          this.config.id,
+          thread,
+          `- Message ID: ${task.id}`
+        )) ||
         // As histories from before 0.2.0 name it
         (await this.context!.inWindow(
           this.config.id,
@@ -1381,7 +1387,7 @@ CRITICAL COMMUNICATION GUIDELINES:
         messageId: z
           .string()
           .describe(
-            'The ID of the message you are responding to (e.g., msg-123...). Do NOT use a worker ID.'
+            'The message ID from your inbox (e.g. 7bd2f35f), not a worker or task ID'
           ),
         response: z.string().min(1).describe('Your response message'),
       }),
@@ -1389,12 +1395,13 @@ CRITICAL COMMUNICATION GUIDELINES:
         success: z.boolean(),
         message: z.string(),
       }),
-      execute: async ({ messageId, response }) => {
-        const originalMessage = await this.db.received(messageId);
+      execute: async ({ messageId: ref, response }) => {
+        const originalMessage = await this.db.received(ref);
 
         if (!originalMessage) {
-          throw new Error(`Message ${messageId} not found in inbox`);
+          throw new Error(`Message ${ref} not found in inbox`);
         }
+        const messageId = originalMessage.id;
         const turn = this.currentTurn;
         // Thanks for thanks: replies to replies loop between two agents. Not
         // an error, which costs a step to recover from: it is dealt with.
@@ -1402,7 +1409,7 @@ CRITICAL COMMUNICATION GUIDELINES:
           await this.markDealtWith(messageId);
           return {
             success: true,
-            message: `Not sent: message ${messageId} is itself a reply and needs no answer. It is marked handled.`,
+            message: `Not sent: message ${ref} is itself a reply and needs no answer. It is marked handled.`,
           };
         }
 
@@ -1484,18 +1491,20 @@ CRITICAL COMMUNICATION GUIDELINES:
         unknown: z.array(z.string()),
         note: z.string().optional(),
       }),
-      execute: async ({ messageIds }) => {
+      execute: async ({ messageIds: refs }) => {
         const turn = this.currentTurn;
-        if (turn === null) return { handled: [], unknown: messageIds };
+        if (turn === null) return { handled: [], unknown: refs };
         turn.marked = true;
-        const waiting = await this.undecided(messageIds);
-        const handled = messageIds.filter(
-          id => turn.mail.has(id) && !waiting.has(id)
+        const ids = new Map(refs.map(ref => [ref, resolveRef(turn.mail, ref)]));
+        const known = [...ids.values()].filter(
+          (id): id is string => id !== undefined
         );
+        const waiting = await this.undecided(known);
+        const handled = known.filter(id => !waiting.has(id));
         for (const id of handled) turn.handled.add(id);
         return {
-          handled,
-          unknown: messageIds.filter(id => !turn.mail.has(id)),
+          handled: handled.map(shortId),
+          unknown: refs.filter(ref => ids.get(ref) === undefined),
           ...(waiting.size === 0 ? {} : { note: decideNote(waiting) }),
         };
       },
@@ -1776,7 +1785,7 @@ function isContextTooLong(error: unknown): boolean {
 function taskMarker(task: StoredMessage): string {
   const boardTask = task.metadata?.['taskId'];
   return [
-    `- Message ID: ${task.id}`,
+    `- Message ID: ${shortId(task.id)}`,
     ...(typeof boardTask === 'string' ? [`- Task: ${boardTask}`] : []),
   ].join('\n');
 }

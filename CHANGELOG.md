@@ -24,6 +24,7 @@ The MVP: a complete office without a user interface.
 - A hash-chained audit log, `office doctor`, logs, a systemd unit and a container image.
 - Wiki search over a project's documents.
 - Guardrails for small models: `write_file` appends with `mode: 'append'` and says when it replaced a file, a turn can't rewrite one file more than 3 times, a manager must read the files a task wrote before accepting it and may send a task back twice, a reply to a reply isn't sent, and a worker can't ask a colleague a second question before the first is answered or send the same note twice.
+- Smaller prompts: agents see a message by the first 8 characters of its id and may write it back that way (a mistyped tail still finds it), the lookups of a turn (`read_file`, `task_list`, …) leave its prompt after two more steps, and the mail rules are in the system prompt once instead of under every inbox. The project manager's and writer's prompts are shorter.
 
 ### Fixed
 
