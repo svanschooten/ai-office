@@ -59,6 +59,12 @@ describe('MessageRepository', () => {
     expect(await found('7bd2f35f')).toBeUndefined();
   });
 
+  it('reads an exact id the way a model may write it', async () => {
+    await repo.insert(msg('m1'));
+    expect((await repo.findFor('worker:w1', ' #m1 '))?.id).toBe('m1');
+    expect((await repo.findFor('worker:w1', 'M1'))?.id).toBe('m1');
+  });
+
   it('keeps the first copy when an id is stored twice', async () => {
     expect(await repo.insert(msg('a', { subject: 'First' }))).toBe(true);
     expect(await repo.insert(msg('a', { subject: 'Second' }))).toBe(false);

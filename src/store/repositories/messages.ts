@@ -111,9 +111,14 @@ export class MessageRepository {
    * one, fits.
    */
   async findFor(to: string, ref: string): Promise<StoredMessage | undefined> {
-    const exact = await this.get(ref);
+    const given = ref.trim().replace(/^#/, '');
+    const exact =
+      (await this.get(given)) ??
+      (given.toLowerCase() === given
+        ? undefined
+        : await this.get(given.toLowerCase()));
     if (exact !== undefined) return exact.to === to ? exact : undefined;
-    const prefix = ref.trim().replace(/^#/, '').toLowerCase().slice(0, 8);
+    const prefix = given.toLowerCase().slice(0, 8);
     if (prefix.length < 8) return undefined;
     const found = (
       await this.query('to_addr = ? AND id LIKE ?', [to, `${prefix}%`], 'seq')

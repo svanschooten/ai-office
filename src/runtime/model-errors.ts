@@ -104,7 +104,7 @@ const NETWORK_CODES = new Set([
 const NETWORK_TEXT =
   /fetch failed|cannot connect|socket hang up|network error|timed? ?out|terminated/i;
 const CONTEXT_TEXT =
-  /context[ _](length|window|size)|maximum context|prompt is too long|too many (input )?tokens|input is too long/i;
+  /context[ _](length|window)|maximum context|prompt is too long|too many (input )?tokens|input is too long|exceeds the available context size|exceed_context_size/i;
 const QUOTA_TEXT = /insufficient[ _]quota|credit balance|billing/i;
 const MODEL_TEXT = /model[ _]not[ _]found|unknown model|no such model/i;
 const AUTH_TEXT = /api[ _-]?key|unauthorized|authentication/i;

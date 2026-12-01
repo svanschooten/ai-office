@@ -4,6 +4,7 @@ import { DefaultMessageBus } from '../../../src/core/message-bus';
 import { OfficeDatabase } from '../../../src/store/office-database';
 import { WorkerStore } from '../../../src/store/worker-store';
 import { Scheduler } from '../../../src/runtime/scheduler';
+import { CLEARED } from '../../../src/agents/lookup-filter';
 import { workerDeps } from '../../helpers/office';
 import { eventually } from '../../helpers/eventually';
 import {
@@ -57,9 +58,12 @@ describe("a worker's prompt", () => {
 
   const sent = (n: number) => backend.requests[n]!.messages;
 
-  it('drops the results of older lookups, keeping the last two', async () => {
-    const look = { text: '', tool: { name: 'list_files', arguments: {} } };
-    const bus = await start([look, look, look], ['list_files']);
+  it('clears the results of older lookups, keeping the last two', async () => {
+    const look = {
+      text: '',
+      tool: { name: 'read_file', arguments: { path: 'CHANGELOG.md' } },
+    };
+    const bus = await start([look, look, look], ['read_file']);
     await bus.publish({
       id: 'm1',
       from: 'ceo',
@@ -70,8 +74,10 @@ describe("a worker's prompt", () => {
       createdAt: new Date().toISOString(),
     });
     await eventually(() => expect(backend.requests).toHaveLength(4));
-    expect(sent(2)).toContain('call-1');
-    expect(sent(3)).not.toContain('call-1');
+    expect(sent(2)).not.toContain(CLEARED);
+    // The call stays in view; only its result is cleared
+    expect(sent(3)).toContain('call-1');
+    expect(sent(3).split(CLEARED)).toHaveLength(2);
     expect(sent(3)).toContain('call-2');
     expect(sent(3)).toContain('call-3');
   });
@@ -110,5 +116,46 @@ describe("a worker's prompt", () => {
     await eventually(async () =>
       expect((await office.messages.get(id))?.status).toBe('completed')
     );
+  });
+  it("answers the turn's message when an older one shares its short id", async () => {
+    const id = '7bd2f35f-3074-4834-905c-115a096a63ea';
+    const bus = await start(
+      [
+        {
+          text: '',
+          tool: {
+            name: 'respond',
+            arguments: { messageId: '7bd2f35f', response: 'Thanks, noted.' },
+          },
+        },
+      ],
+      []
+    );
+    await office.messages.insert({
+      id: '7bd2f35f-0000-4000-8000-000000000000',
+      from: 'worker:w3',
+      to: 'worker:w1',
+      intent: 'inform',
+      lane: 'mail',
+      subject: 'Old',
+      markdown: 'Long ago.',
+      createdAt: new Date(0).toISOString(),
+    });
+    await office.messages.setStatus(
+      '7bd2f35f-0000-4000-8000-000000000000',
+      'completed'
+    );
+    await bus.publish({
+      id,
+      from: 'worker:w2',
+      to: 'worker:w1',
+      intent: 'inform',
+      lane: 'mail',
+      subject: 'Question',
+      markdown: 'Is the build green?',
+      createdAt: new Date().toISOString(),
+    });
+    await eventually(() => expect(backend.requests).toHaveLength(2));
+    expect(sent(1)).toContain('Response sent successfully');
   });
 });

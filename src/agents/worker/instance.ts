@@ -1396,13 +1396,22 @@ How you work:
         message: z.string(),
       }),
       execute: async ({ messageId: ref, response }) => {
-        const originalMessage = await this.db.received(ref);
+        const turn = this.currentTurn;
+        // The turn's own mail first: a short id an older message shares
+        // still names the one in front of the model
+        const inTurn =
+          turn === null
+            ? undefined
+            : resolveRef(
+                [...turn.mail, ...(turn.taskId === undefined ? [] : [turn.taskId])],
+                ref
+              );
+        const originalMessage = await this.db.received(inTurn ?? ref);
 
         if (!originalMessage) {
           throw new Error(`Message ${ref} not found in inbox`);
         }
         const messageId = originalMessage.id;
-        const turn = this.currentTurn;
         // Thanks for thanks: replies to replies loop between two agents. Not
         // an error, which costs a step to recover from: it is dealt with.
         if (originalMessage.intent === 'response') {

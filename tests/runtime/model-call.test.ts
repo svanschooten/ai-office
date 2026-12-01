@@ -31,6 +31,12 @@ describe('classifyModelError', () => {
       'fatal',
       'context_too_long',
     ],
+    // Only the overflow itself: a hint about the context size is not one
+    [
+      http(500, 'Failed to load model: try a smaller context size'),
+      'transient',
+      'server',
+    ],
     [
       http(429, 'no', { error: { code: 'insufficient_quota' } }),
       'fatal',
