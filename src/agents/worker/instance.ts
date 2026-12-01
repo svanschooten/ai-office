@@ -1374,27 +1374,35 @@ How you work:
   }
 
   /**
-   * The turn's task is still in progress, and the turn waits for no answer:
-   * nothing would wake this worker for it again, so the board hands it back.
+   * The turn waits for no answer, and tasks of this worker are still open:
+   * its own task, and any it started in this turn or before. Nothing would
+   * wake the worker for them again, so the board hands them back.
    */
   private async carryOn(
     task: StoredMessage | undefined,
     state: TurnState
   ): Promise<void> {
-    const taskId = task?.metadata?.['taskId'];
     const projectId = this.config.current_project;
     if (
-      typeof taskId !== 'string' ||
       state.asked.length > 0 ||
       this.board === undefined ||
       projectId === undefined
     ) {
       return;
     }
+    const actor = { workerId: this.config.id, projectId };
+    const own = task?.metadata?.['taskId'];
     try {
-      await this.board.carryOn({ workerId: this.config.id, projectId }, taskId);
+      const started = (await this.board.mine(actor))
+        .filter(t => t.status === 'in_progress')
+        .map(t => t.id);
+      const ids = new Set([
+        ...(typeof own === 'string' ? [own] : []),
+        ...started,
+      ]);
+      for (const taskId of ids) await this.board.carryOn(actor, taskId);
     } catch (error) {
-      Logger.warn(`Worker ${this.config.name}: could not carry on ${taskId}`, {
+      Logger.warn(`Worker ${this.config.name}: could not carry on its tasks`, {
         error: error instanceof Error ? error.message : String(error),
       });
     }

@@ -57,6 +57,36 @@ export const MAX_CARRY_ONS = 2;
 /** A file its owner writes counts for a task in these. */
 const WORKED_ON: readonly TaskStatus[] = ['ready', 'in_progress', 'blocked'];
 
+/**
+ * Refuse a status a manager may not set. A small model holding work to a
+ * standard it can't check reopens accepted tasks and resets ones being
+ * worked on, which would get around the send-back limit.
+ */
+function managerMove(task: TaskRecord, to: NonNullable<TaskChanges['status']>) {
+  const from = task.status;
+  if (CLOSED_TASK_STATUSES.includes(from)) {
+    throw new AIOfficeError(
+      `${task.id} is ${from} and stays so. If more work is needed, create a new task with task_create.`
+    );
+  }
+  // A task with no owner is never handed in: the manager settles it
+  if (to === 'done' && from !== 'review' && task.owner !== undefined) {
+    throw new AIOfficeError(
+      `${task.id} isn't handed in yet (it is ${from}). It comes to you for review when its owner submits it; cancel it with status 'cancelled' if it isn't needed.`
+    );
+  }
+  const handBack = to === 'ready' || to === 'todo';
+  if (
+    handBack &&
+    task.owner !== undefined &&
+    (from === 'ready' || from === 'in_progress')
+  ) {
+    throw new AIOfficeError(
+      `${task.id} is with its owner already (${from}). It comes back to you when it is submitted or blocked; to tell its owner something, use notify_worker.`
+    );
+  }
+}
+
 export class TaskBoardService implements TaskBoard {
   /** One change at a time: ids, dependencies and hand-outs stay consistent. */
   private queue: Promise<unknown> = Promise.resolve();
@@ -66,6 +96,8 @@ export class TaskBoardService implements TaskBoard {
   private readonly sentBack = new Map<string, number>();
   /** How often a task went back to an owner who stopped, per `project/task`. */
   private readonly carriedOn = new Map<string, number>();
+  /** The carry-on message last sent for a task, by project and task. */
+  private readonly carryOns = new Map<string, string>();
 
   constructor(private readonly deps: TaskBoardDeps) {}
 
@@ -134,6 +166,9 @@ export class TaskBoardService implements TaskBoard {
       await this.manager(actor);
       const task = find(tasks, taskId);
       const from = task.status;
+      // Setting the status a task has already changes nothing
+      if (changes.status === from) changes = { ...changes, status: undefined };
+      if (changes.status !== undefined) managerMove(task, changes.status);
       // A small model sending work back copies the review into the task;
       // what to fix belongs in the note, the task itself stays
       const sendingBack =
@@ -243,10 +278,19 @@ export class TaskBoardService implements TaskBoard {
    * blocked, so that the manager hears of it.
    */
   async carryOn(actor: TaskActor, taskId: string): Promise<void> {
-    const task = (await this.mine(actor)).find(t => t.id === taskId);
+    const task = (await this.repo.list(actor.projectId)).find(
+      t => t.id === taskId && t.owner === actor.workerId
+    );
     // Started, or handed out and never started
     if (task?.status !== 'in_progress' && task?.status !== 'ready') return;
     const key = `${actor.projectId}/${taskId}`;
+    // Something queued will wake the owner for it already
+    if (
+      (await this.queued(task.messageId)) ||
+      (await this.queued(this.carryOns.get(key)))
+    ) {
+      return;
+    }
     const times = this.carriedOn.get(key) ?? 0;
     if (times >= MAX_CARRY_ONS) {
       await this.block(
@@ -257,8 +301,10 @@ export class TaskBoardService implements TaskBoard {
       return;
     }
     this.carriedOn.set(key, times + 1);
+    const id = newId();
+    this.carryOns.set(key, id);
     await this.deps.messageBus.publish({
-      id: newId(),
+      id,
       from: `worker:${actor.workerId}`,
       to: `worker:${actor.workerId}`,
       intent: 'delegate',
@@ -480,8 +526,25 @@ export class TaskBoardService implements TaskBoard {
     await this.repo.save(task);
   }
 
-  /** Take back a hand-out the owner has not started on. */
+  /** Whether a message is queued and not yet taken. */
+  private async queued(id: string | undefined): Promise<boolean> {
+    if (id === undefined) return false;
+    return (await this.deps.database.messages.get(id))?.status === 'pending';
+  }
+
+  /**
+   * Take back a hand-out, or a carry-on, the owner has not started on. One a
+   * turn has taken is left to that turn.
+   */
   private async withdraw(task: TaskRecord): Promise<void> {
+    const key = `${task.projectId}/${task.id}`;
+    const carryOn = this.carryOns.get(key);
+    if (carryOn !== undefined) {
+      await this.deps.database.messages.setStatus(carryOn, 'cancelled', [
+        'pending',
+      ]);
+      this.carryOns.delete(key);
+    }
     if (task.messageId === undefined) return;
     await this.deps.database.messages.setStatus(task.messageId, 'cancelled', [
       'pending',

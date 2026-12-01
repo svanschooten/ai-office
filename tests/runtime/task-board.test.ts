@@ -215,8 +215,21 @@ describe('task board', () => {
   it('hands an unfinished task back to its owner twice, then blocks it', async () => {
     await create('poem', { owner: 'Ada' });
     await board.start(ada, 'T1');
+    /** The owner's next turn takes the carry-on. */
+    const take = async () => {
+      for (const m of await mail('worker-ada')) {
+        await database.messages.setStatus(m.id, 'completed');
+      }
+    };
     await board.carryOn(ada, 'T1');
+    // One queued already: no second one
     await board.carryOn(ada, 'T1');
+    expect(
+      (await subjects('worker-ada')).filter(s => s.includes('(continued)'))
+    ).toHaveLength(1);
+    await take();
+    await board.carryOn(ada, 'T1');
+    await take();
     expect(
       (await subjects('worker-ada')).filter(s => s.includes('(continued)'))
     ).toHaveLength(2);
@@ -228,6 +241,16 @@ describe('task board', () => {
     await board.submit(ada, 'T1', 'Done after all');
     await board.carryOn(ada, 'T1');
     expect((await board.mine(ada))[0]?.status).toBe('review');
+  });
+
+  it('withdraws a carry-on once the task is handed in', async () => {
+    await create('poem', { owner: 'Ada' });
+    await board.start(ada, 'T1');
+    await board.carryOn(ada, 'T1');
+    await board.submit(ada, 'T1', 'Written after all');
+    expect(
+      (await subjects('worker-ada')).filter(s => s.includes('(continued)'))
+    ).toEqual([]);
   });
 
   it('moves a task to a new owner, withdrawing the old hand-out', async () => {
@@ -244,8 +267,8 @@ describe('task board', () => {
     await create('review', { owner: 'Bob' });
     expect(await subjects('worker-ada')).toEqual(['Task T1: design']);
 
-    await board.update(lead, 'T1', { status: 'done' });
-    await board.update(lead, 'T2', { status: 'review' });
+    await board.update(lead, 'T1', { status: 'cancelled' });
+    await board.update(lead, 'T2', { status: 'cancelled' });
 
     expect(await subjects('worker-ada')).toEqual([]);
     expect(await subjects('worker-bob')).toEqual([]);
@@ -271,6 +294,34 @@ describe('task board', () => {
     await board.submit(ada, 'T1', 'Shorter now');
     await board.update(lead, 'T1', { status: 'done' });
     expect(await subjects('worker-ada')).toEqual(['Task T1: poem']);
+  });
+
+  it("keeps a manager from moving tasks around their review", async () => {
+    await create('poem', { owner: 'Ada' });
+    await create('song', { owner: 'Ada' });
+    // Not handed in: not to be accepted, nor handed out again
+    await expect(
+      board.update(lead, 'T1', { status: 'done' })
+    ).rejects.toThrow("T1 isn't handed in yet (it is ready)");
+    await board.start(ada, 'T1');
+    await expect(
+      board.update(lead, 'T1', { status: 'ready', note: 'Again' })
+    ).rejects.toThrow('T1 is with its owner already (in_progress)');
+    await board.submit(ada, 'T1', 'Written');
+    await board.update(lead, 'T1', { status: 'done' });
+    // Accepted is final
+    await expect(
+      board.update(lead, 'T1', { status: 'ready', note: 'One more line' })
+    ).rejects.toThrow('T1 is done and stays so');
+    // The status a task has changes nothing
+    await board.update(lead, 'T1', { status: 'done', note: 'Lovely' });
+    // A blocked task can be handed back
+    await board.block(ada, 'T2', 'Which song?');
+    await board.update(lead, 'T2', { status: 'ready', note: 'Any song' });
+    expect((await board.list('p1')).map(t => t.status)).toEqual([
+      'done',
+      'ready',
+    ]);
   });
 
   it('decides on the board with no change in between', async () => {

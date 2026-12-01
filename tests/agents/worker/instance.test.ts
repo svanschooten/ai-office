@@ -544,6 +544,26 @@ describe('WorkerInstance', () => {
     }
   });
 
+  it('carries on a task it started in a turn on other mail', async () => {
+    const coder = create({ ...mockConfig, current_project: 'p1' });
+    const carried: string[] = [];
+    (coder as any).board = {
+      mine: async () => [
+        { id: 'T1', status: 'in_progress' },
+        { id: 'T2', status: 'review' },
+      ],
+      carryOn: async (_actor: unknown, taskId: string) => {
+        carried.push(taskId);
+      },
+    };
+    // A turn on a question, with no task of its own
+    await (coder as any).carryOn(undefined, { asked: [] });
+    expect(carried).toEqual(['T1']);
+    // A turn that waits for an answer is woken by it
+    await (coder as any).carryOn(undefined, { asked: [{ requestId: 'q' }] });
+    expect(carried).toEqual(['T1']);
+  });
+
   it('asks the user one question at a time', async () => {
     // As the CEO keeps a question: waiting for the user
     messageBus.register('ceo', async m => {
