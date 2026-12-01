@@ -315,6 +315,78 @@ describe('a team led by a project manager', { timeout: 20_000 }, () => {
     expect(script).toEqual([]);
   });
 
+  it('tells the manager when a task can no longer be sent back', async () => {
+    const projectId = await submit();
+    script.push([
+      /Plan the project now/,
+      tool('submit_plan', { planSummary: 'One page' }),
+    ]);
+    await app.ceo.approveTeam(`team-${projectId}`);
+    await eventually(() => status(projectId, 'awaiting_plan_approval'));
+    const coder = byPosition('coder').getConfig();
+    script.push(
+      [
+        /EXECUTION phase/,
+        tool('task_create', {
+          title: 'Write the page',
+          description: 'index.html',
+          definition_of_done: 'The page exists',
+          owner: coder.name,
+        }),
+      ],
+      [/You are assigned task T1/, tool('task_start', { task_id: 'T1' })],
+      [
+        /T1 \[in_progress\]/,
+        tool('write_file', { path: 'index.html', content: '<h1>Hi</h1>' }),
+      ],
+      [
+        /\{\\"success\\":true\}/,
+        tool('task_submit', { task_id: 'T1', summary: 'Up' }),
+      ],
+      [
+        /Files written for this task/,
+        tool('read_file', { path: 'index.html' }),
+      ],
+      [
+        /<h1>Hi<\/h1>/,
+        tool('task_update', {
+          task_id: 'T1',
+          status: 'ready',
+          note: 'Add a title',
+        }),
+      ],
+      // The hand-out, not the manager's own tool result
+      [
+        /Note: Add a title[\s\S]*Call task_start/,
+        tool('task_start', { task_id: 'T1' }),
+      ],
+      [
+        /T1 \[in_progress\]/,
+        tool('write_file', {
+          path: 'index.html',
+          content: '<title>Hi</title><h1>Hi</h1>',
+        }),
+      ],
+      [
+        /Replaced the existing index.html/,
+        tool('task_submit', { task_id: 'T1', summary: 'Titled' }),
+      ],
+      [
+        /sent back before and can't be again/,
+        tool('read_file', { path: 'index.html' }),
+      ],
+      [
+        /<title>Hi<\/title>/,
+        tool('task_update', { task_id: 'T1', status: 'done' }),
+      ],
+      [/T1 \[done\]/, tool('project_complete', { summary: 'The page is up' })]
+    );
+
+    await app.ceo.approveProjectPlan(projectId);
+    await eventually(() => status(projectId, 'completed'));
+    expect(script).toEqual([]);
+  });
+
   it('gives a manager a submission again until it decides on the task', async () => {
     const projectId = await submit();
     script.push([

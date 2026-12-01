@@ -44,6 +44,10 @@ function describe(task: Task): string {
   return lines.filter(line => line !== '').join('\n');
 }
 
+/** Said to a reviewer who can't send the task back again. */
+const LAST_REVIEW =
+  "\n\nThis task was sent back before and can't be again: accept it with status 'done', or cancel it and tell the user with escalate.";
+
 /** The files a submitted task wrote, for its reviewer. */
 function filesLine(files: readonly string[]): string {
   return files.length === 0
@@ -241,7 +245,9 @@ export function createTaskTools(ctx: TaskToolsContext) {
                     projectId: task.projectId,
                   },
                   ctx.own
-                ) + filesLine(board.writtenFor(task.projectId, task.id)),
+                ) +
+                filesLine(board.writtenFor(task.projectId, task.id)) +
+                (board.maySendBack(task.projectId, task.id) ? '' : LAST_REVIEW),
             })
           );
         },

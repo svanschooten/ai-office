@@ -99,6 +99,8 @@ export interface TaskBoard {
   noteWrite(actor: TaskActor, file: string): Promise<void>;
   /** The files written for a task, as far as this run of the office saw. */
   writtenFor(projectId: ProjectId, taskId: string): readonly string[];
+  /** Whether a review may still send the task back. */
+  maySendBack(projectId: ProjectId, taskId: string): boolean;
 }
 
 /** The board as markdown, for project.md and the terminal. */
