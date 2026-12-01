@@ -203,6 +203,8 @@ describe("a worker's prompt", () => {
       const offers = (n: number) =>
         backend.requests[n]!.tools.includes('write_file');
       expect(sent(4)).toContain('You already wrote a.md 3 times');
+      expect(sent(4)).toContain('You can still write other files.');
+      expect(sent(7)).toContain('write_file is off for the rest of this turn.');
       expect([3, 4, 5, 6, 7, 8].map(offers)).toEqual([
         true,
         false, // the step after the refusal
@@ -214,6 +216,70 @@ describe("a worker's prompt", () => {
       expect(fs.readFileSync(path.join(root, 'b.md'), 'utf8')).toBe(
         'An office hums.'
       );
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  /** A write of `file`, as the model calls it. */
+  const writeOf = (file: string) => ({
+    text: '',
+    tool: {
+      name: 'write_file',
+      arguments: { path: file, content: 'An office hums.' },
+    },
+  });
+
+  const delegate = (bus: DefaultMessageBus, id: string) =>
+    bus.publish({
+      id,
+      from: 'ceo',
+      to: 'worker:w1',
+      intent: 'delegate',
+      subject: 'Write',
+      markdown: 'Write a haiku.',
+      createdAt: new Date().toISOString(),
+    });
+
+  it('goes on when the model calls write_file while it sits out', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-trim-'));
+    const a = writeOf('a.md');
+    try {
+      const bus = await start(
+        [a, a, a, a, a], // the 4th is refused, the 5th finds no write_file
+        ['read_file', 'write_file'],
+        root
+      );
+      await delegate(bus, 'm1');
+      await eventually(() => expect(backend.requests).toHaveLength(6));
+      expect(backend.requests[4]!.tools).not.toContain('write_file');
+      expect(sent(5)).toContain('Tool \\"write_file\\" not found');
+      // A call of the missing tool isn't a refusal: the pause is over
+      expect(backend.requests[5]!.tools).toContain('write_file');
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('offers write_file again in the next turn', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-trim-'));
+    const a = writeOf('a.md');
+    const read = {
+      text: '',
+      tool: { name: 'read_file', arguments: { path: 'a.md' } },
+    };
+    try {
+      const bus = await start(
+        [a, a, a, a, read, a], // refused twice: off for the turn
+        ['read_file', 'write_file'],
+        root
+      );
+      await delegate(bus, 'm1');
+      await eventually(() => expect(backend.requests).toHaveLength(7));
+      expect(backend.requests[6]!.tools).not.toContain('write_file');
+      await delegate(bus, 'm2');
+      await eventually(() => expect(backend.requests).toHaveLength(8));
+      expect(backend.requests[7]!.tools).toContain('write_file');
     } finally {
       fs.rmSync(root, { recursive: true, force: true });
     }
