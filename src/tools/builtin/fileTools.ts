@@ -207,7 +207,8 @@ export const createProjectDocTool = (rootDirectory: string) => {
 
   return createTool({
     id: 'manage_project_doc',
-    description: 'Read or update the central project document (project.md)',
+    description:
+      'Read or update the project document, which read_file and write_file cannot reach',
     inputSchema,
     outputSchema: z.object({
       content: z.string().optional(),

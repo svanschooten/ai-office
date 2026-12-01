@@ -31,8 +31,12 @@ export class TurnLedger {
     if (times >= MAX_WRITES_PER_FILE) {
       this.refusals++;
       this.pauseNext = true;
+      const next =
+        this.refusals >= 2
+          ? 'write_file is off for the rest of this turn.'
+          : 'You can still write other files.';
       throw new AIOfficeError(
-        `You already wrote ${file} ${times} times in this turn. Stop rewriting it: hand your task in with task_submit, or say what is wrong with task_block. Other files you can still write.`
+        `You already wrote ${file} ${times} times in this turn. Stop rewriting it: hand your task in with task_submit, or say what is wrong with task_block. ${next}`
       );
     }
   }
