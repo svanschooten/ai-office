@@ -156,7 +156,7 @@ describe('task board', () => {
     expect((await board.mine(ada))[0]?.status).toBe('ready');
   });
 
-  it('sends a task back twice at most, and notes the files it wrote', async () => {
+  it('sends a task back once at most, and notes the files it wrote', async () => {
     await create('poem', { owner: 'Ada' });
     const review = async () => {
       await board.start(ada, 'T1');
@@ -164,13 +164,13 @@ describe('task board', () => {
       await board.submit(ada, 'T1', 'Written');
     };
     await review();
+    expect(board.maySendBack('p1', 'T1')).toBe(true);
     await board.update(lead, 'T1', { status: 'ready', note: 'Shorter' });
-    await review();
-    await board.update(lead, 'T1', { status: 'ready', note: 'Shorter!' });
+    expect(board.maySendBack('p1', 'T1')).toBe(false);
     await review();
     await expect(
-      board.update(lead, 'T1', { status: 'ready', note: 'Shorter!!' })
-    ).rejects.toThrow('sent back 2 times already');
+      board.update(lead, 'T1', { status: 'ready', note: 'Shorter!' })
+    ).rejects.toThrow('sent back once already');
     expect(board.writtenFor('p1', 'T1')).toEqual(['poem.md']);
     await board.update(lead, 'T1', { status: 'done' });
   });

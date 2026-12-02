@@ -51,7 +51,7 @@ const WORKER_MOVES = {
 /** Statuses a PM can set that leave a pending hand-out with its owner. */
 const STILL_HANDED_OUT: readonly TaskStatus[] = ['in_progress', 'blocked'];
 /** How often a review may send one task back. */
-export const MAX_SEND_BACKS = 2;
+export const MAX_SEND_BACKS = 1;
 /** How often a task goes back to an owner whose turn ended without it. */
 export const MAX_CARRY_ONS = 2;
 /** A file its owner writes counts for a task in these. */
@@ -231,7 +231,7 @@ export class TaskBoardService implements TaskBoard {
     const times = this.sentBack.get(key) ?? 0;
     if (times >= MAX_SEND_BACKS) {
       throw new AIOfficeError(
-        `${taskId} was sent back ${times} times already. Accept it with status 'done' if it is good enough, or cancel it and tell the user with escalate.`
+        `${taskId} was sent back ${times === 1 ? 'once' : `${times} times`} already. Accept it with status 'done' if it is good enough, or cancel it and tell the user with escalate.`
       );
     }
     this.sentBack.set(key, times + 1);
@@ -285,6 +285,11 @@ export class TaskBoardService implements TaskBoard {
 
   writtenFor(projectId: ProjectId, taskId: string): readonly string[] {
     return [...(this.written.get(`${projectId}/${taskId}`) ?? [])];
+  }
+
+  /** Whether a review may still send the task back. */
+  maySendBack(projectId: ProjectId, taskId: string): boolean {
+    return (this.sentBack.get(`${projectId}/${taskId}`) ?? 0) < MAX_SEND_BACKS;
   }
 
   /** Why a project can't be completed yet: its unfinished tasks. */
