@@ -56,6 +56,20 @@ export class ConversationRepository {
     return result.rows.map(toEntry);
   }
 
+  /** A worker's entries in every thread after `afterSeq`, oldest first. */
+  async history(
+    workerId: string,
+    afterSeq: number,
+    limit: number
+  ): Promise<ConversationEntry[]> {
+    const result = await this.db.execute({
+      sql: `SELECT * FROM conversations WHERE worker_id = ? AND seq > ?
+            ORDER BY seq LIMIT ?`,
+      args: [workerId, afterSeq, limit],
+    });
+    return result.rows.map(toEntry);
+  }
+
   /**
    * The entries of a thread after `afterSeq`, oldest first; with `limit`,
    * only the last `limit` of them.
