@@ -76,6 +76,14 @@ The tests that run real containers are skipped without Docker. CI sets `AI_OFFIC
 
 ## Smoke test
 
+Three small projects, each from submission to completion in its own temporary office:
+
+| Project | Position it calls for | Done when |
+|---|---|---|
+| `haiku` | writer | `haiku.md` holds nine lines of verse |
+| `page` | coder | `index.html` has a table of opening hours, Monday to Friday |
+| `proofread` | proofreader | `memo-fixed.md` corrects the spelling in a given `memo.txt` |
+
 ```bash
 AI_OFFICE_SMOKE_URL=http://<host>:1234/v1 npm run test:smoke
 ```
@@ -87,10 +95,14 @@ AI_OFFICE_SMOKE_TYPE=anthropic AI_OFFICE_SMOKE_API_KEY_ENV=ANTHROPIC_API_KEY AI_
 | Variable | Meaning | Default |
 |---|---|---|
 | `AI_OFFICE_SMOKE_MODEL` | The model every agent uses | `qwen3.5-4b`, as shipped |
+| `AI_OFFICE_SMOKE_MODELS` | Other models for some positions, e.g. `ceo=qwen/qwen3.5-9b,project-manager=qwen/qwen3.5-9b` | none |
+| `AI_OFFICE_SMOKE_PROJECTS` | The projects to run, e.g. `haiku,page` | all |
 | `AI_OFFICE_SMOKE_TYPE` | Backend type | `openai-compatible` |
 | `AI_OFFICE_SMOKE_URL` | Backend URL | LM Studio on this machine (`http://localhost:1234/v1`), else the type's own |
 | `AI_OFFICE_SMOKE_API_KEY_ENV` | Name of the variable holding the key | none |
-| `AI_OFFICE_SMOKE_TOKENS` | The project's token budget | 1000000 |
-| `AI_OFFICE_SMOKE_MINUTES` | How long each step may take | 30 |
+| `AI_OFFICE_SMOKE_TOKENS` | Each project's token budget | 600000 |
+| `AI_OFFICE_SMOKE_MINUTES` | How long each step may take | 15 |
+
+Each project prints a `SMOKE-RESULT` line with whether it passed, how long it took, the models and their token usage, to compare runs by.
 
 It uses a temporary home, so your own office is not touched. Its context is kept short (3 mail messages and 1500 tokens of mail a turn, history entries cut at 2000 characters) and a turn stops after 8 steps, so that a small local model answers quickly and a confused one doesn't loop. An answer is cut at 4096 tokens, as in the shipped `lmstudio` backend, and a model call that takes over 4 minutes is tried again. The model's context window is set where it runs, not by the office: in LM Studio when the model is loaded, in Ollama with `OLLAMA_CONTEXT_LENGTH`. Give it at least 16k tokens: an answer may take up to 4096 (`max_tokens_per_call`), a thinking model uses most of that, and the prompt has to fit beside it. With 8k, calls fail as too long.

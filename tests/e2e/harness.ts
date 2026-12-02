@@ -23,6 +23,8 @@ type InboxItem = Awaited<ReturnType<ApiClient['getInboxById']>>;
 
 export interface RealModel {
   model: string;
+  /** Another model for some positions, by position id (e.g. `ceo`). */
+  models?: Record<string, string>;
   /** The backend, as an entry of `backends.yaml`. */
   backend: {
     type: string;
@@ -127,9 +129,10 @@ export class TestOffice {
   }
 
   /**
-   * Give every position the model, and the daemon the variable its key is in.
+   * Give every position the model, or its own, and the daemon the variable
+   * its key is in.
    */
-  private useModel({ model, backend }: RealModel): void {
+  private useModel({ model, models, backend }: RealModel): void {
     const key = backend.api_key_env;
     if (key !== undefined) this.env[key] = process.env[key];
     const positions = path.join(this.home, 'positions');
@@ -143,7 +146,7 @@ export class TestOffice {
         path.join(positions, file),
         source.replace(
           /^(default_model|model):.*$/m,
-          `$1: ${JSON.stringify(model)}`
+          `$1: ${JSON.stringify(models?.[path.parse(file).name] ?? model)}`
         )
       );
     }
