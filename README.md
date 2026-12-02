@@ -171,6 +171,7 @@ The lead project manager puts the work on the board (`task_create`, `task_assign
 - `ai-office worker pause <name>`: Interrupts a worker at once; its messages wait until it is resumed.
 - `ai-office worker resume <name>`: Lets a paused worker work again.
 - `ai-office worker terminate <name>`: Stops a worker for good.
+- `ai-office worker export <name>`: Writes a worker's conversation history as markdown, one section per thread, to stdout or `--output <file>`. Works for terminated workers too.
 - `ai-office worker reload <name>`: Moves a worker to the latest version of its position template at its next turn.
 
 ### Messages

@@ -1,6 +1,14 @@
 import { Command } from 'commander';
 import chalk from 'chalk';
-import { ApiClient, allPages, Worker } from '../../api/client';
+import * as fs from 'fs';
+import * as path from 'path';
+import {
+  ApiClient,
+  allPages,
+  GetWorkersByIdHistoryResponse,
+  HistoryEntry,
+  Worker,
+} from '../../api/client';
 import { Runner } from '../action';
 import { CommandContext } from '../context';
 import { registerChatCommand } from './chat';
@@ -36,6 +44,45 @@ function describeWorker(w: Worker): string {
       ? `waiting: ${w.waitReason}`
       : (w.status ?? 'unknown');
   return `${w.name} (${w.position})  ${chalk.cyan(state)}  ${chalk.gray(w.id)}`;
+}
+
+type HistoryWorker = GetWorkersByIdHistoryResponse['worker'];
+
+const ROLES: Record<string, string> = {
+  user: 'Given',
+  assistant: 'Answered',
+};
+
+/** A worker's history as markdown: one section per thread, oldest first. */
+export function formatHistory(
+  worker: HistoryWorker,
+  entries: readonly HistoryEntry[]
+): string {
+  const threads = new Map<string, HistoryEntry[]>();
+  for (const entry of entries) {
+    const thread = threads.get(entry.threadId);
+    if (thread === undefined) threads.set(entry.threadId, [entry]);
+    else thread.push(entry);
+  }
+  const lines = [
+    `# ${worker.name} (${worker.position})`,
+    '',
+    `Worker \`${worker.id}\`, ${worker.status}: ${entries.length} entries in ${threads.size} threads.`,
+  ];
+  if (entries.length === 0) lines.push('', '_No history._');
+  for (const [threadId, thread] of threads) {
+    lines.push('', `## Thread \`${threadId}\``);
+    for (const entry of thread) {
+      const role = ROLES[entry.role] ?? entry.role;
+      lines.push(
+        '',
+        `### ${role} · ${entry.createdAt}`,
+        '',
+        entry.content.trim()
+      );
+    }
+  }
+  return `${lines.join('\n')}\n`;
 }
 
 export function registerWorkerCommands(program: Command, run: Runner) {
@@ -89,6 +136,47 @@ export function registerWorkerCommands(program: Command, run: Runner) {
     );
 
   registerChatCommand(worker, run);
+
+  worker
+    .command('export <name>')
+    .description(
+      "Write a worker's conversation history as markdown (name or id; terminated workers too)"
+    )
+    .option('-o, --output <file>', 'Write to a file instead of stdout')
+    .action(
+      run.action(
+        async (
+          context: CommandContext,
+          name: string,
+          options: { output?: string }
+        ) => {
+          let found: HistoryWorker | undefined;
+          const entries = await allPages(async query => {
+            const page = await context.client.getWorkersByIdHistory(
+              name,
+              query
+            );
+            found = page.worker;
+            return page;
+          });
+          const markdown = formatHistory(found!, entries);
+          if (options.output !== undefined) {
+            const file = path.resolve(context.environment.cwd, options.output);
+            fs.writeFileSync(file, markdown);
+            return {
+              data: { file, count: entries.length },
+              text: `Wrote ${entries.length} entries to ${file}`,
+            };
+          }
+          // As is, so that it can be piped: no line is added
+          if (!context.json) {
+            context.environment.io.out(markdown);
+            return undefined;
+          }
+          return { data: entries };
+        }
+      )
+    );
 
   worker
     .command('reload <name>')
