@@ -82,7 +82,7 @@ function managerMove(task: TaskRecord, to: NonNullable<TaskChanges['status']>) {
     (from === 'ready' || from === 'in_progress')
   ) {
     throw new AIOfficeError(
-      `${task.id} is with its owner already (${from}). It comes back to you when it is submitted or blocked; to tell its owner something, use notify_worker.`
+      `${task.id} is with its owner already (${from}). It comes back to you when it is submitted or blocked; to tell its owner something, use notify_worker. If its owner is stuck, give it to someone else with task_assign, or cancel it with status 'cancelled'.`
     );
   }
 }
@@ -146,6 +146,8 @@ export class TaskBoardService implements TaskBoard {
       }
       const owner = await this.assignable(actor.projectId, ownerRef);
       if (task.owner === owner.id) return task;
+      // Handing a task in review to someone else sends it back as well
+      if (task.status === 'review') this.sendBack(actor.projectId, task.id);
       await this.withdraw(task);
       task.owner = owner.id;
       task.workstream ??= owner.config.workstream;
@@ -166,8 +168,11 @@ export class TaskBoardService implements TaskBoard {
       await this.manager(actor);
       const task = find(tasks, taskId);
       const from = task.status;
-      // Setting the status a task has already changes nothing
-      if (changes.status === from) changes = { ...changes, status: undefined };
+      // Accepting or cancelling a closed task again changes nothing; any
+      // other status is checked, so that a refusal says what to do instead
+      if (changes.status === from && CLOSED_TASK_STATUSES.includes(from)) {
+        changes = { ...changes, status: undefined };
+      }
       if (changes.status !== undefined) managerMove(task, changes.status);
       // A small model sending work back copies the review into the task;
       // what to fix belongs in the note, the task itself stays

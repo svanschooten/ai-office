@@ -511,7 +511,8 @@ describe('WorkerInstance', () => {
       to: 'worker:worker-1',
       intent: 'inform',
       subject: 'Task T3 blocked: Poem',
-      markdown: 'Task T3 is blocked: its owner ended 3 turns without handing it in.',
+      markdown:
+        'Task T3 is blocked: its owner ended 3 turns without handing it in.',
       metadata: { taskId: 'T3' },
       createdAt: new Date().toISOString(),
     });
@@ -564,6 +565,23 @@ describe('WorkerInstance', () => {
     expect(carried).toEqual(['T1']);
   });
 
+  it('carries on its other tasks when one of them fails to', async () => {
+    const coder = create({ ...mockConfig, current_project: 'p1' });
+    const carried: string[] = [];
+    (coder as any).board = {
+      mine: async () => [
+        { id: 'T1', status: 'in_progress' },
+        { id: 'T2', status: 'in_progress' },
+      ],
+      carryOn: async (_actor: unknown, taskId: string) => {
+        if (taskId === 'T1') throw new Error('The project is completed');
+        carried.push(taskId);
+      },
+    };
+    await (coder as any).carryOn(undefined, { asked: [] });
+    expect(carried).toEqual(['T2']);
+  });
+
   it('asks the user one question at a time', async () => {
     // As the CEO keeps a question: waiting for the user
     messageBus.register('ceo', async m => {
@@ -576,14 +594,16 @@ describe('WorkerInstance', () => {
     ).toContain('Question sent');
     // The office stores a message as it is sent; this bus delivers later
     await eventually(async () =>
-      expect(await office.messages.openQuestions('worker:worker-1')).toHaveLength(1)
+      expect(
+        await office.messages.openQuestions('worker:worker-1')
+      ).toHaveLength(1)
     );
     const second = await ask.execute({
       question: 'Should Bailey write T3 while T2 is in review?',
     });
     expect(second.success).toBe(false);
     expect(second.message).toContain(
-      'Not sent: the user hasn\'t answered your question'
+      "Not sent: the user hasn't answered your question"
     );
     expect(second.message).toContain('Should Bailey write T3?');
     // Answered: the next question goes out

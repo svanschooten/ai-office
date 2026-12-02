@@ -142,9 +142,7 @@ interface Decision {
 }
 
 /** The board news among a turn's mail that asks for a decision. */
-function submissionsIn(
-  mail: readonly StoredMessage[]
-): Map<string, Decision> {
+function submissionsIn(mail: readonly StoredMessage[]): Map<string, Decision> {
   const decisions = new Map<string, Decision>();
   for (const message of mail) {
     const taskId = message.metadata?.['taskId'];
@@ -866,7 +864,8 @@ How you work:
     const toolRuns = this.toolRuns;
     let input = messages;
     // A small model reads a submission and ends its turn without deciding;
-    // the submission then wakes it again and again. It is reminded once.
+    // the submission then wakes it again and again. It is reminded once a
+    // turn, so each turn that would end undecided costs one more call.
     let reminded = false;
     for (let call = 0; ; call++) {
       const response = await this.generate(
@@ -1410,20 +1409,30 @@ How you work:
     ) {
       return;
     }
+    const board = this.board;
     const actor = { workerId: this.config.id, projectId };
     const own = task?.metadata?.['taskId'];
+    const warn = (what: string, error: unknown) =>
+      Logger.warn(`Worker ${this.config.name}: could not carry on ${what}`, {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    let started: string[];
     try {
-      const started = (await this.board.mine(actor))
+      started = (await board.mine(actor))
         .filter(t => t.status === 'in_progress')
         .map(t => t.id);
-      const ids = new Set([
-        ...(typeof own === 'string' ? [own] : []),
-        ...started,
-      ]);
-      for (const taskId of ids) await this.board.carryOn(actor, taskId);
     } catch (error) {
-      Logger.warn(`Worker ${this.config.name}: could not carry on its tasks`, {
-        error: error instanceof Error ? error.message : String(error),
+      warn('its tasks', error);
+      started = [];
+    }
+    const ids = new Set([
+      ...(typeof own === 'string' ? [own] : []),
+      ...started,
+    ]);
+    // One task that can't carry on doesn't keep the others from it
+    for (const taskId of ids) {
+      await board.carryOn(actor, taskId).catch((error: unknown) => {
+        warn(taskId, error);
       });
     }
   }

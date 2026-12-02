@@ -146,7 +146,7 @@ export class StallMonitor {
         to: `pm:${project.id}`,
         intent: 'request',
         subject: 'The project stalled',
-        markdown: `No task of project ${project.id} has changed for ${this.minutes} minutes and nobody is working. Look at the board with task_list, unblock or reassign what is stuck, and complete the project if everything is done. Escalate if only the user can help.`,
+        markdown: `No task of project ${project.id} has changed for ${this.minutes} minutes and nobody is working. Look at the board with task_list. Hand a blocked task back with task_update status 'ready' and a note; a task its owner has can't be handed out again, so give it to someone else with task_assign or cancel it. Complete the project if everything is done. Escalate if only the user can help.`,
         projectId: project.id,
         metadata: { projectId: project.id },
         createdAt: new Date().toISOString(),
