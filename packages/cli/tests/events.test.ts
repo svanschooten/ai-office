@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import * as YAML from 'yaml';
-import { describeVerify, formatEvents } from '../../src/cli/commands/events';
+import { describeVerify, formatEvents } from '../src/commands/events';
 
 const events = [
   {

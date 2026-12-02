@@ -5,7 +5,7 @@
 import * as fs from 'fs';
 import type * as http from 'http';
 import type { Socket } from 'net';
-import { Logger } from '../core/logger';
+import { Logger } from '@ai-office/core/logger';
 
 export function listenOnSocket(
   server: http.Server,

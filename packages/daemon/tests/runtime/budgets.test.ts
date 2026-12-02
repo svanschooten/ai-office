@@ -1,12 +1,12 @@
-import { eventually } from '../helpers/eventually';
+import { eventually } from '../../../../tests/helpers/eventually';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { Office } from '../../src/agents/office';
 import { WorkerInstance } from '../../src/agents/worker/instance';
-import { DefaultMessageBus } from '../../src/core/message-bus';
-import type { Project, ProjectBudget } from '../../src/core/types';
+import { DefaultMessageBus } from '@ai-office/core/message-bus';
+import type { Project, ProjectBudget } from '@ai-office/core/types';
 import { OfficeDatabase } from '../../src/store/office-database';
 import { WorkerStore } from '../../src/store/worker-store';
 import {
@@ -14,8 +14,8 @@ import {
   BudgetSettings,
 } from '../../src/runtime/budget-service';
 import { Scheduler } from '../../src/runtime/scheduler';
-import { createTestCEO, createTestOffice, workerDeps } from '../helpers/office';
-import { FakeBackend, fakeBackend } from '../helpers/fake-backend';
+import { createTestCEO, createTestOffice, workerDeps } from '../../../../tests/helpers/office';
+import { FakeBackend, fakeBackend } from '../../../../tests/helpers/fake-backend';
 
 /** Each fake call: 7 input and 3 output tokens. */
 const PER_CALL = 10;

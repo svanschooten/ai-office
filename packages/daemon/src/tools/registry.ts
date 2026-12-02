@@ -1,7 +1,7 @@
 import { createTool } from '@mastra/core/tools';
-import { TOOL_CATALOG, ToolId } from '../core/tool-catalog';
-import { ToolSettings } from '../core/position-tools';
-import { FsPolicy } from '../core/fs-guard';
+import { TOOL_CATALOG, ToolId } from '@ai-office/core/tool-catalog';
+import { ToolSettings } from '@ai-office/core/position-tools';
+import { FsPolicy } from '@ai-office/core/fs-guard';
 import { WebPolicy } from './web-guard';
 import {
   createListFilesTool,
@@ -144,8 +144,8 @@ export {
   UnknownToolError,
   resolveToolIds,
   validatePositionTools,
-} from '../core/position-tools';
-export type { ToolSettings } from '../core/position-tools';
+} from '@ai-office/core/position-tools';
+export type { ToolSettings } from '@ai-office/core/position-tools';
 
 /** Build exactly the given tools (from `validatePositionTools`). */
 export function buildTools(

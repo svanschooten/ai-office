@@ -1,7 +1,7 @@
 /** Works out who is calling, or refuses. */
 import type { IncomingHttpHeaders } from 'http';
 import type { Socket } from 'net';
-import { ApiToken, Principal, SCOPES } from '../../core/auth';
+import { ApiToken, Principal, SCOPES } from '@ai-office/core/auth';
 import { ApiError } from '../errors';
 import { FailureLimiter, KnownCredentials } from './failures';
 import { Grants, SESSION_SECONDS, TICKET_SECONDS } from './grants';

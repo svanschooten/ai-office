@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
-import type { Address } from '../core/message';
+import type { Address } from '@ai-office/core/message';
 import { Agent } from '@mastra/core/agent';
 import { LookupFilter } from './lookup-filter';
 
@@ -7,7 +7,7 @@ type JSONValue =
   null | string | number | boolean | JSONValue[] | { [key: string]: JSONValue };
 import type { ModelResolver } from '../runtime/backends/backend-service';
 import { emitSafely } from '../runtime/event-bus';
-import { EventSink, NO_EVENTS } from '../core/events';
+import { EventSink, NO_EVENTS } from '@ai-office/core/events';
 import {
   EventScope,
   Turn,
@@ -17,7 +17,7 @@ import {
 import { Scheduler, ScheduledAgent } from '../runtime/scheduler';
 import type { CallReport, Permit } from '../runtime/backend-limiter';
 import { DEFAULT_CALL_TIMEOUT_MS, runModelCall } from '../runtime/model-call';
-import { Logger } from '../core/logger';
+import { Logger } from '@ai-office/core/logger';
 
 export type { EventScope } from '../runtime/turn-runner';
 

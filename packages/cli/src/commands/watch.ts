@@ -1,7 +1,7 @@
 /** `office watch`: the events of the office as they happen. */
 import { Command, InvalidArgumentError } from 'commander';
 import chalk from 'chalk';
-import type { ApiEvent } from '../../api/client';
+import type { ApiEvent } from '../api/client';
 import { Runner } from '../action';
 import { CommandContext } from '../context';
 import { followEvents } from '../follow';

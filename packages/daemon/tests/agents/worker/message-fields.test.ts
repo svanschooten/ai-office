@@ -4,7 +4,7 @@ import {
   textFields,
 } from '../../../src/agents/worker/message-fields';
 import { createManagerTools } from '../../../src/agents/worker/manager-tools';
-import { builtinMessageTemplates } from '../../../src/config/message-templates';
+import { builtinMessageTemplates } from '@ai-office/core/config/message-templates';
 
 describe('templated message tools', () => {
   it('asks for the known fields and offers added ones', () => {

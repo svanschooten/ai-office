@@ -1,7 +1,7 @@
 /** `worker chat`: talking with a worker while seeing what it does. */
 import { Command } from 'commander';
 import chalk from 'chalk';
-import { ApiEvent, ApiRequestError, Message, Worker } from '../../api/client';
+import { ApiEvent, ApiRequestError, Message, Worker } from '../api/client';
 import { Runner } from '../action';
 import { CommandContext } from '../context';
 import { UsageError } from '../errors';

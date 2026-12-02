@@ -4,8 +4,8 @@
  */
 import { Command } from 'commander';
 import chalk from 'chalk';
-import { StaffRequest } from '../../api/client';
-import { ConflictError } from '../../core/errors';
+import { StaffRequest } from '../api/client';
+import { ConflictError } from '@ai-office/core/errors';
 import { Runner } from '../action';
 import { budgetOf, budgetOptions } from '../budget';
 import { CommandContext } from '../context';

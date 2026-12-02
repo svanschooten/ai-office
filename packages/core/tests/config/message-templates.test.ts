@@ -8,7 +8,7 @@ import {
   parseMessageFile,
 } from '../../src/config/message-templates';
 import { parseTemplate } from '../../src/config/template-validation';
-import { MESSAGE_KINDS, MessageName } from '../../src/core/message-templates';
+import { MESSAGE_KINDS, MessageName } from '../../src/message-templates';
 
 const REPORT = {
   status: 'On track',

@@ -5,15 +5,15 @@
  * mechanical; no model is asked.
  */
 
-import { AIOfficeError, NotFoundError } from '../core/errors';
-import { InvalidTransition } from '../core/lifecycle';
-import { newId } from '../core/ids';
-import { Logger } from '../core/logger';
-import { isProjectManager } from '../core/roles';
-import type { Address, Message } from '../core/message';
-import type { MessageBus } from '../core/message-bus';
-import type { EventSink } from '../core/events';
-import { ProjectDocument } from '../core/project-document';
+import { AIOfficeError, NotFoundError } from '@ai-office/core/errors';
+import { InvalidTransition } from '@ai-office/core/lifecycle';
+import { newId } from '@ai-office/core/ids';
+import { Logger } from '@ai-office/core/logger';
+import { isProjectManager } from '@ai-office/core/roles';
+import type { Address, Message } from '@ai-office/core/message';
+import type { MessageBus } from '@ai-office/core/message-bus';
+import type { EventSink } from '@ai-office/core/events';
+import { ProjectDocument } from '@ai-office/core/project-document';
 import {
   CLOSED_TASK_STATUSES,
   NewTask,
@@ -24,8 +24,8 @@ import {
   TaskStatus,
   TaskSubmission,
   renderBoard,
-} from '../core/tasks';
-import type { Project, ProjectId } from '../core/types';
+} from '@ai-office/core/tasks';
+import type { Project, ProjectId } from '@ai-office/core/types';
 import type { TaskRecord } from '../store/repositories/tasks';
 import type { OfficeDatabase } from '../store/office-database';
 import type { WorkerRecord } from '../store/repositories/workers';

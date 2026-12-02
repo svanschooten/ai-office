@@ -6,17 +6,17 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { loadOfficeConfig } from '../../../src/config';
+import { loadOfficeConfig } from '@ai-office/core/config';
 import { createOffice, OfficeApp } from '../../../src/composition';
 import { OfficeDatabase } from '../../../src/store/office-database';
 import { ExecutionService } from '../../../src/runtime/execution/service';
-import { ApiClient } from '../../../src/api/client';
-import { approveTeam } from '../../../src/cli/commands/approve-team';
-import { buildCli } from '../../../src/cli/program';
-import { stubEmbedder } from '../../helpers/office';
-import { officeHeaders } from '../../helpers/auth';
-import { eventually } from '../../helpers/eventually';
-import { FakeBackend, fakeBackend } from '../../helpers/fake-backend';
+import { ApiClient } from '@ai-office/cli/api/client';
+import { approveTeam } from '@ai-office/cli/commands/approve-team';
+import { buildCli } from '@ai-office/cli/program';
+import { stubEmbedder } from '../../../../../tests/helpers/office';
+import { officeHeaders } from '../../../../../tests/helpers/auth';
+import { eventually } from '../../../../../tests/helpers/eventually';
+import { FakeBackend, fakeBackend } from '../../../../../tests/helpers/fake-backend';
 
 const ANALYSIS = {
   formal_name: 'Site',

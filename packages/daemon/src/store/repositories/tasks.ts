@@ -1,6 +1,6 @@
 import type { Row } from '@libsql/client';
-import type { Task, TaskStatus } from '../../core/tasks';
-import type { ProjectId } from '../../core/types';
+import type { Task, TaskStatus } from '@ai-office/core/tasks';
+import type { ProjectId } from '@ai-office/core/types';
 import type { Executor } from '../database';
 import { json, optStr, str } from './rows';
 

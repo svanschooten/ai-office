@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { CEOWorker } from '../../../src/agents/ceo/agent';
 import type { Office } from '../../../src/agents/office';
-import type { Message, StoredMessage } from '../../../src/core/message';
-import { createTestCEO, createTestOffice } from '../../helpers/office';
+import type { Message, StoredMessage } from '@ai-office/core/message';
+import { createTestCEO, createTestOffice } from '../../../../../tests/helpers/office';
 
 /** A stored message for the CEO. */
 function stored(

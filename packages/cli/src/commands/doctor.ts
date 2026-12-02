@@ -2,7 +2,7 @@
 import { execFile } from 'child_process';
 import { promisify } from 'util';
 import chalk from 'chalk';
-import { Check, Diagnosis, UnreachableError } from '../../api/client';
+import { Check, Diagnosis, UnreachableError } from '../api/client';
 import { Outcome } from '../action';
 import { CommandContext } from '../context';
 import { daemonEntry } from '../daemon-entry';

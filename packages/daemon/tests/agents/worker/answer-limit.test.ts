@@ -1,14 +1,14 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { WorkerInstance } from '../../../src/agents/worker/instance';
-import { DefaultMessageBus } from '../../../src/core/message-bus';
+import { DefaultMessageBus } from '@ai-office/core/message-bus';
 import { OfficeDatabase } from '../../../src/store/office-database';
 import { WorkerStore } from '../../../src/store/worker-store';
 import { BackendLimiters } from '../../../src/runtime/backend-limiter';
 import { Scheduler } from '../../../src/runtime/scheduler';
 import type { BackendLimits } from '../../../src/runtime/backends/backend-service';
-import { workerDeps } from '../../helpers/office';
-import { eventually } from '../../helpers/eventually';
-import { fakeBackend, FakeBackend } from '../../helpers/fake-backend';
+import { workerDeps } from '../../../../../tests/helpers/office';
+import { eventually } from '../../../../../tests/helpers/eventually';
+import { fakeBackend, FakeBackend } from '../../../../../tests/helpers/fake-backend';
 
 describe("a backend's max_tokens_per_call", () => {
   let office: OfficeDatabase;

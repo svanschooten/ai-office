@@ -3,9 +3,9 @@ import type { AddressInfo } from 'net';
 import type { Server } from 'http';
 import { HttpServer } from '../../src/api/http-server';
 import { allRoutes } from '../../src/api/openapi';
-import { BackendsStore } from '../../src/config/backends';
-import type { Scope } from '../../src/core/auth';
-import { bearer, testAuth } from '../helpers/auth';
+import { BackendsStore } from '@ai-office/core/config/backends';
+import type { Scope } from '@ai-office/core/auth';
+import { bearer, testAuth } from '../../../../tests/helpers/auth';
 
 const project = (id: string) => ({
   id,

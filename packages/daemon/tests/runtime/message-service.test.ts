@@ -1,12 +1,12 @@
-import { UnknownAddressError } from '../../src/core/errors';
+import { UnknownAddressError } from '@ai-office/core/errors';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { OfficeDatabase } from '../../src/store/office-database';
 import { MessageService } from '../../src/runtime/message-service';
-import type { Message } from '../../src/core/message';
-import type { EventInput, EventSink } from '../../src/core/events';
+import type { Message } from '@ai-office/core/message';
+import type { EventInput, EventSink } from '@ai-office/core/events';
 import type { WorkerConfig } from '../../src/store/repositories/workers';
 
 function worker(id: string, name: string, over: Partial<WorkerConfig> = {}) {

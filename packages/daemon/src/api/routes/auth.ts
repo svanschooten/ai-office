@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { ApiToken, SCOPES } from '../../core/auth';
-import { NotFoundError, ValidationError } from '../../core/errors';
+import { ApiToken, SCOPES } from '@ai-office/core/auth';
+import { NotFoundError, ValidationError } from '@ai-office/core/errors';
 import { bearerToken, cookie, SESSION_COOKIE } from '../auth/authenticator';
 import { SESSION_SECONDS, TICKET_SECONDS } from '../auth/grants';
 import { ApiError } from '../errors';

@@ -1,23 +1,23 @@
-import { eventually } from '../../helpers/eventually';
+import { eventually } from '../../../../../tests/helpers/eventually';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { WorkerInstance } from '../../../src/agents/worker/instance';
-import { DefaultMessageBus } from '../../../src/core/message-bus';
-import type { Message } from '../../../src/core/message';
+import { DefaultMessageBus } from '@ai-office/core/message-bus';
+import type { Message } from '@ai-office/core/message';
 import { OfficeDatabase } from '../../../src/store/office-database';
 import { WorkerStore } from '../../../src/store/worker-store';
 import { EventBus } from '../../../src/runtime/event-bus';
 import { Scheduler } from '../../../src/runtime/scheduler';
 import { TurnInterrupted } from '../../../src/runtime/interrupts';
 import type { RunRequest } from '../../../src/runtime/execution/types';
-import { workerDeps } from '../../helpers/office';
+import { workerDeps } from '../../../../../tests/helpers/office';
 import {
   FakeBackend,
   FakeReply,
   fakeBackend,
-} from '../../helpers/fake-backend';
+} from '../../../../../tests/helpers/fake-backend';
 
 const tool = (name: string, args: unknown): FakeReply => ({
   text: '',

@@ -2,7 +2,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { ExecutionConfigSchema } from '../../../src/config/schemas';
+import { ExecutionConfigSchema } from '@ai-office/core/config/schemas';
 import { ContainerRunner } from '../../../src/runtime/execution/container-runner';
 import type { ExecutionConfig } from '../../../src/runtime/execution/types';
 

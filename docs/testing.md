@@ -3,9 +3,11 @@
 | Command | What it runs | Needs |
 |---|---|---|
 | `npm test` | Unit and integration tests | Node |
-| `npm run test:coverage` | The same, with coverage; `src/runtime` and `src/agents` must stay at 80% of lines or more | Node |
+| `npm run test:coverage` | The same, with coverage; `packages/daemon/src/runtime` and `packages/daemon/src/agents` must stay at 80% of lines or more | Node |
 | `npm run test:e2e` | The built office as real processes, driven through the CLI and API, with a scripted model backend | Node, no network |
 | `npm run test:smoke` | One small project with a real model | A model backend |
+
+Run these from the repository root. `npx vitest --project core|daemon|cli|system` runs the tests of one package (`system` is `tests/`, which spans packages); tests import `@ai-office/*` from source, so they need no build, but e2e and smoke run the built output.
 
 ## End-to-end scenarios
 
@@ -59,14 +61,14 @@ Every security finding of the November 2026 audit, and the tickets' fixes, have 
 
 | Area | Finding, ticket | Tests |
 |---|---|---|
-| File sandbox | C2, 010 | `tests/core/fs-guard.test.ts` |
-| Code and command execution | C1, S2, 012 | `tests/runtime/execution/`, `tests/tools/builtin/executionTools.test.ts` |
-| Tool allowlists | S1, 011 | `tests/tools/registry.test.ts`, `tests/e2e/security.e2e.ts` |
-| Web access (SSRF) | S4, 013 | `tests/tools/web-guard.test.ts` |
-| Secrets | S3, 014 | `tests/security/api.test.ts`, `tests/config/secrets.test.ts`, `tests/core/logger.test.ts` |
-| Network exposure | S3, 015 | `tests/security/api.test.ts`, `tests/api/http-server.test.ts`, `tests/api/guards.test.ts` |
-| Authentication, scopes, audit | S3, 051, 052 | `tests/api/auth.test.ts`, `tests/api/authorization.test.ts`, `tests/api/contract.test.ts` |
-| HTTPS and remote mode | S3, 053 | `tests/api/remote.test.ts` |
+| File sandbox | C2, 010 | `packages/core/tests/fs-guard.test.ts` |
+| Code and command execution | C1, S2, 012 | `packages/daemon/tests/runtime/execution/`, `packages/daemon/tests/tools/builtin/executionTools.test.ts` |
+| Tool allowlists | S1, 011 | `packages/daemon/tests/tools/registry.test.ts`, `tests/e2e/security.e2e.ts` |
+| Web access (SSRF) | S4, 013 | `packages/daemon/tests/tools/web-guard.test.ts` |
+| Secrets | S3, 014 | `tests/security/api.test.ts`, `packages/core/tests/config/secrets.test.ts`, `packages/core/tests/logger.test.ts` |
+| Network exposure | S3, 015 | `tests/security/api.test.ts`, `packages/daemon/tests/api/http-server.test.ts`, `packages/daemon/tests/api/guards.test.ts` |
+| Authentication, scopes, audit | S3, 051, 052 | `packages/daemon/tests/api/auth.test.ts`, `packages/daemon/tests/api/authorization.test.ts`, `packages/daemon/tests/api/contract.test.ts` |
+| HTTPS and remote mode | S3, 053 | `packages/daemon/tests/api/remote.test.ts` |
 
 A new route is covered by itself: the sweeps walk the route table, and the one for unknown fields fails until the route has an example body in `tests/security/api.test.ts`. A new tool must be listed in the catalog and registry, and positions only get what they list.
 

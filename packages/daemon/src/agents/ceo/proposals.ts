@@ -3,16 +3,16 @@
  * operations and checked before hiring.
  */
 
-import { UnprocessableError } from '../../core/errors';
-import { PM_TEMPLATE_ID, PositionRole, roleOf } from '../../core/roles';
+import { UnprocessableError } from '@ai-office/core/errors';
+import { PM_TEMPLATE_ID, PositionRole, roleOf } from '@ai-office/core/roles';
 import type {
   ProposalOperation,
   ProposalState,
   TeamSlot,
-} from '../../core/team-proposal';
-import type { PositionCatalog, Template } from '../../config/positions';
-import { parseTemplate } from '../../config/template-validation';
-import { templateVersion } from '../../config/positions';
+} from '@ai-office/core/team-proposal';
+import type { PositionCatalog, Template } from '@ai-office/core/config/positions';
+import { parseTemplate } from '@ai-office/core/config/template-validation';
+import { templateVersion } from '@ai-office/core/config/positions';
 import { canOwnPlan } from './team';
 import type { TeamCompositionMember } from './types';
 

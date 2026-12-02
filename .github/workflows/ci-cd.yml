@@ -7,7 +7,25 @@ on:
     branches: [master]
 
 jobs:
+  # What does this change touch? Each part of the repository is checked only
+  # when it, or something it builds on, changed; see .github/scripts.
+  changes:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      node: ${{ steps.areas.outputs.node }}
+      web: ${{ steps.areas.outputs.web }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - id: areas
+        run: .github/scripts/changed-areas.sh "$GITHUB_EVENT_NAME" "origin/${GITHUB_BASE_REF:-master}" >> "$GITHUB_OUTPUT"
+
   build-and-test:
+    needs: changes
+    if: needs.changes.outputs.node == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -79,6 +97,8 @@ jobs:
 
   # CodeQL needs GitHub Advanced Security on a private repository
   static-analysis:
+    needs: changes
+    if: needs.changes.outputs.node == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -94,4 +114,18 @@ jobs:
           --config p/typescript --config p/nodejs
           --config p/secrets --config p/github-actions
           --exclude tests
-          src .github Dockerfile config positions
+          packages scripts .github Dockerfile
+
+  # The one check to require in branch protection: skipped jobs count as
+  # passed, failed or cancelled ones do not
+  ci-gate:
+    if: always()
+    needs: [changes, build-and-test, static-analysis]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every job that ran passed
+        run: |
+          echo '${{ toJSON(needs) }}'
+          if [ "${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}" = "true" ]; then
+            exit 1
+          fi

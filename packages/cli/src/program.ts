@@ -1,5 +1,4 @@
 import { Command } from 'commander';
-import packageInfo from '../../package.json';
 import { createRunner, Runner } from './action';
 import { registerApprovalCommands } from './commands/approve';
 import { registerBackendCommands } from './commands/backend';
@@ -18,6 +17,14 @@ import { registerTokenCommands } from './commands/token';
 import { registerWorkerCommands } from './commands/worker';
 import { CliEnvironment, processEnvironment } from './context';
 import { EXAMPLES } from './examples';
+
+// The CLI package's own manifest: next to `src/` and to `dist/`
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const packageInfo = require('../package.json') as {
+  name: string;
+  description: string;
+  version: string;
+};
 
 /** The flags every command takes, before or after its name. */
 function addGlobalOptions(program: Command) {

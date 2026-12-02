@@ -4,23 +4,23 @@
  * never manages a project itself.
  */
 
-import { newId } from '../../core/ids';
-import { AIOfficeError, NotFoundError } from '../../core/errors';
-import { Logger } from '../../core/logger';
-import { ProjectDocument } from '../../core/project-document';
-import { TEAM_PROJECT_STATES } from '../../core/lifecycle';
-import { isProjectManager } from '../../core/roles';
+import { newId } from '@ai-office/core/ids';
+import { AIOfficeError, NotFoundError } from '@ai-office/core/errors';
+import { Logger } from '@ai-office/core/logger';
+import { ProjectDocument } from '@ai-office/core/project-document';
+import { TEAM_PROJECT_STATES } from '@ai-office/core/lifecycle';
+import { isProjectManager } from '@ai-office/core/roles';
 import type {
   ManagerRef,
   ProjectOversight,
   StaffRequestInput,
-} from '../../core/services';
-import type { Project, ProjectId } from '../../core/types';
-import type { EventSink } from '../../core/events';
-import { CLOSED_TASK_STATUSES, Task } from '../../core/tasks';
-import type { MessageRenderer } from '../../core/message-templates';
-import type { PositionCatalog } from '../../config/positions';
-import type { MessageBus, Address } from '../../core/message-bus';
+} from '@ai-office/core/services';
+import type { Project, ProjectId } from '@ai-office/core/types';
+import type { EventSink } from '@ai-office/core/events';
+import { CLOSED_TASK_STATUSES, Task } from '@ai-office/core/tasks';
+import type { MessageRenderer } from '@ai-office/core/message-templates';
+import type { PositionCatalog } from '@ai-office/core/config/positions';
+import type { MessageBus, Address } from '@ai-office/core/message-bus';
 import { notifyUser } from '../../runtime/user-notices';
 import type { StaffRequest } from '../../store/repositories/staff-requests';
 import type { WorkerRecord } from '../../store/repositories/workers';

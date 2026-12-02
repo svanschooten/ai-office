@@ -4,11 +4,11 @@ import type { Server } from 'http';
 import * as http from 'http';
 import * as net from 'net';
 import { HttpServer, HttpServerOptions } from '../../src/api/http-server';
-import { InvalidTransition } from '../../src/core/lifecycle';
-import { UnknownAddressError, ValidationError } from '../../src/core/errors';
-import { BackendsStore } from '../../src/config/backends';
+import { InvalidTransition } from '@ai-office/core/lifecycle';
+import { UnknownAddressError, ValidationError } from '@ai-office/core/errors';
+import { BackendsStore } from '@ai-office/core/config/backends';
 import { BackendService } from '../../src/runtime/backends/backend-service';
-import { bearer, testAuth } from '../helpers/auth';
+import { bearer, testAuth } from '../../../../tests/helpers/auth';
 
 describe('HttpServer', () => {
   let mockDaemon: any;

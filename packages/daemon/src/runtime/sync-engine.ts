@@ -4,8 +4,8 @@ import * as path from 'path';
 import { createHash } from 'crypto';
 import type { Embedder } from './embedding-service';
 import type { DocRepository, StoredChunk } from '../store/repositories/docs';
-import { Logger } from '../core/logger';
-import { readFileGuarded } from '../core/fs-guard';
+import { Logger } from '@ai-office/core/logger';
+import { readFileGuarded } from '@ai-office/core/fs-guard';
 import { chunkMarkdown } from './doc-chunker';
 
 /** Where the engine keeps file hashes and sections. */

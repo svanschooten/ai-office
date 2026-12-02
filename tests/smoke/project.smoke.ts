@@ -10,7 +10,7 @@ const env = process.env;
 
 /** The shipped positions, by id. */
 const POSITIONS = fs
-  .readdirSync(path.resolve(__dirname, '../../positions'))
+  .readdirSync(path.resolve(__dirname, '../../packages/core/positions'))
   .map(file => path.parse(file).name);
 
 /** A comma-separated list, or undefined when it is unset or empty. */

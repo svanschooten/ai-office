@@ -4,7 +4,7 @@
  */
 
 import * as path from 'path';
-import { AIOfficeError } from '../../core/errors';
+import { AIOfficeError } from '@ai-office/core/errors';
 
 /** How often a turn may write the same file. */
 export const MAX_WRITES_PER_FILE = 3;

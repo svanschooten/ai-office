@@ -1,5 +1,5 @@
 /** Showing something again whenever the office changes it. */
-import { UnreachableError } from '../api/client';
+import { UnreachableError } from './api/client';
 import { CommandContext } from './context';
 import { coalesced, followEvents, FollowQuery } from './follow';
 

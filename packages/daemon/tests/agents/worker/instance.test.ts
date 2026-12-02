@@ -3,15 +3,15 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { WorkerInstance } from '../../../src/agents/worker/instance';
-import { MessageBus, DefaultMessageBus } from '../../../src/core/message-bus';
-import type { Message } from '../../../src/core/message';
-import { MessagePriority } from '../../../src/core/types';
+import { MessageBus, DefaultMessageBus } from '@ai-office/core/message-bus';
+import type { Message } from '@ai-office/core/message';
+import { MessagePriority } from '@ai-office/core/types';
 import { ExecutionService } from '../../../src/runtime/execution/service';
 import { OfficeDatabase } from '../../../src/store/office-database';
 import { WorkerStore } from '../../../src/store/worker-store';
 import { WaitRepository } from '../../../src/store/repositories/waits';
-import { eventually } from '../../helpers/eventually';
-import { workerDeps } from '../../helpers/office';
+import { eventually } from '../../../../../tests/helpers/eventually';
+import { workerDeps } from '../../../../../tests/helpers/office';
 
 /** An execution service with a stubbed docker runner. */
 function withRunner(): ExecutionService {

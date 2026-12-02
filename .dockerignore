@@ -3,7 +3,9 @@
 !package.json
 !package-lock.json
 !tsconfig.json
-!src
-!config
-!positions
-!templates
+!tsconfig.base.json
+!packages
+packages/*/dist
+packages/*/*.tsbuildinfo
+packages/*/tests
+packages/*/node_modules

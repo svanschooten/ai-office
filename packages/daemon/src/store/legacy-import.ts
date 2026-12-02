@@ -6,10 +6,10 @@
 import { createClient, Client, Row } from '@libsql/client';
 import * as fs from 'fs';
 import * as path from 'path';
-import { Logger } from '../core/logger';
-import { DatabaseError } from '../core/errors';
-import type { Address, InboxMessage, MessageStatus } from '../core/message';
-import type { AgentMessage, Project, WorkerStatus } from '../core/types';
+import { Logger } from '@ai-office/core/logger';
+import { DatabaseError } from '@ai-office/core/errors';
+import type { Address, InboxMessage, MessageStatus } from '@ai-office/core/message';
+import type { AgentMessage, Project, WorkerStatus } from '@ai-office/core/types';
 import type { Executor } from './database';
 import { ProjectRepository } from './repositories/projects';
 import { WorkerRepository, WorkerConfig } from './repositories/workers';

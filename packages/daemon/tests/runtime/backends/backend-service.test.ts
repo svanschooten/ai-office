@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import * as http from 'http';
 import type { AddressInfo } from 'net';
 import { BackendService } from '../../../src/runtime/backends/backend-service';
-import { BackendError, NotFoundError } from '../../../src/core/errors';
+import { BackendError, NotFoundError } from '@ai-office/core/errors';
 
 describe('BackendService', () => {
   let service: BackendService;

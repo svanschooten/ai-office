@@ -1,9 +1,9 @@
 import * as fs from 'fs';
 import { z } from 'zod';
-import type { Template } from '../../config/positions';
-import { parseTemplate } from '../../config/template-validation';
-import { NotFoundError, ValidationError } from '../../core/errors';
-import { roleOf } from '../../core/roles';
+import type { Template } from '@ai-office/core/config/positions';
+import { parseTemplate } from '@ai-office/core/config/template-validation';
+import { NotFoundError, ValidationError } from '@ai-office/core/errors';
+import { roleOf } from '@ai-office/core/roles';
 import { PageQuery, pageOf, paginate } from '../pagination';
 import { Route, route, Versioned } from '../route';
 import {

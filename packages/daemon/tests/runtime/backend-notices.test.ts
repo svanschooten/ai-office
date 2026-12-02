@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import { OfficeDatabase } from '../../src/store/office-database';
 import { BackendFaults } from '../../src/runtime/backend-faults';
 import { reportBackendFault } from '../../src/runtime/backend-notices';
-import { NO_EVENTS } from '../../src/core/events';
+import { NO_EVENTS } from '@ai-office/core/events';
 
 describe('backend notices', () => {
   let office: OfficeDatabase | undefined;

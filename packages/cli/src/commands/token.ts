@@ -1,8 +1,8 @@
 import { Command } from 'commander';
 import chalk from 'chalk';
-import { allPages, Token } from '../../api/client';
-import { Scope, SCOPES } from '../../core/auth';
-import { NotFoundError } from '../../core/errors';
+import { allPages, Token } from '../api/client';
+import { Scope, SCOPES } from '@ai-office/core/auth';
+import { NotFoundError } from '@ai-office/core/errors';
 import { Runner } from '../action';
 import { CommandContext } from '../context';
 import { UsageError } from '../errors';

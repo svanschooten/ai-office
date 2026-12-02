@@ -9,8 +9,8 @@ import {
   OPEN_STATUSES,
   StoredMessage,
   defaultLane,
-} from '../../core/message';
-import { refersTo } from '../../core/ids';
+} from '@ai-office/core/message';
+import { refersTo } from '@ai-office/core/ids';
 import type { Executor } from '../database';
 import { json, optStr, str, toJson } from './rows';
 

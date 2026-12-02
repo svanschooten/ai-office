@@ -1,10 +1,10 @@
 import { describe, it, expect, vi } from 'vitest';
-import { PositionSchema } from '../../src/config/schemas';
+import { PositionSchema } from '@ai-office/core/config/schemas';
 import {
   ALWAYS_GRANTED_TOOL_IDS,
   TOOL_CATALOG,
   TOOL_IDS,
-} from '../../src/core/tool-catalog';
+} from '@ai-office/core/tool-catalog';
 import {
   TOOL_FACTORIES,
   ToolContext,
@@ -15,7 +15,7 @@ import {
   resolveToolIds,
   validatePositionTools,
 } from '../../src/tools/registry';
-import { validatePositionFiles } from '../../src/config/template-validation';
+import { validatePositionFiles } from '@ai-office/core/config/template-validation';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -152,7 +152,7 @@ describe('tool registry', () => {
   });
 
   it('every shipped position passes position validation', () => {
-    const dir = path.join(process.cwd(), 'positions');
+    const dir = path.join(process.cwd(), 'packages/core/positions');
     const files = fs
       .readdirSync(dir)
       .filter(file => file.endsWith('.yaml'))

@@ -1,5 +1,5 @@
-import type { EventSink } from '../core/events';
-import { Logger } from '../core/logger';
+import type { EventSink } from '@ai-office/core/events';
+import { Logger } from '@ai-office/core/logger';
 import type { MessageRepository } from '../store/repositories/messages';
 import type { BackendFault } from './backend-faults';
 import { emitSafely } from './event-bus';

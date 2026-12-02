@@ -1,16 +1,19 @@
 {
-  "name": "ai-office",
+  "name": "ai-office-monorepo",
+  "private": true,
   "version": "0.2.0",
   "description": "A 'company' modeled multi-agent orchestration system that manages LLM workers through a hierarchal governance model",
-  "main": "dist/index.js",
-  "types": "dist/index.d.ts",
-  "bin": {
-    "ai-office": "dist/cli/index.js"
-  },
+  "license": "MIT",
+  "author": "AI.Office Team",
+  "workspaces": [
+    "packages/*"
+  ],
   "scripts": {
-    "build": "tsc",
-    "dev": "tsx watch src/cli/index.ts",
-    "start": "node dist/cli/index.js",
+    "build": "tsc -b",
+    "clean": "rm -rf packages/*/dist packages/*/*.tsbuildinfo",
+    "prebuild": "npm run clean",
+    "dev": "tsx watch packages/cli/src/index.ts",
+    "start": "node packages/cli/dist/index.js",
     "test": "vitest",
     "test:clean": "rm -rf test-data coverage",
     "test:watch": "vitest --watch",
@@ -18,46 +21,15 @@
     "test:e2e": "npm run build && vitest --config vitest.e2e.config.ts",
     "test:smoke": "npm run build && vitest --config vitest.smoke.config.ts",
     "test:security-fixes": "python3 -I tests/security/undo-fixes.py",
-    "lint": "eslint src --max-warnings 200",
-    "lint:fix": "eslint src --fix",
-    "format": "prettier --write src/ tests/",
-    "clean": "rm -rf dist/",
-    "generate:schemas": "tsx src/scripts/generate-schemas.ts",
-    "generate:openapi": "tsx src/scripts/generate-openapi.ts && tsx src/scripts/generate-client.ts",
-    "generate:docs": "tsx src/scripts/generate-docs.ts",
-    "check:docs": "tsx src/scripts/generate-docs.ts --check",
-    "check:openapi": "tsx src/scripts/generate-openapi.ts --check && tsx src/scripts/generate-client.ts --check",
-    "prebuild": "npm run clean",
-    "postbuild": "echo 'Build completed'",
+    "lint": "eslint packages/*/src scripts --max-warnings 200",
+    "lint:fix": "eslint packages/*/src scripts --fix",
+    "format": "prettier --write packages/ scripts/ tests/",
+    "generate:schemas": "tsx packages/core/src/scripts/generate-schemas.ts",
+    "generate:openapi": "tsx packages/daemon/src/scripts/generate-openapi.ts && tsx packages/contract/scripts/generate-client.ts",
+    "generate:docs": "tsx scripts/generate-docs.ts",
+    "check:docs": "tsx scripts/generate-docs.ts --check",
+    "check:openapi": "tsx packages/daemon/src/scripts/generate-openapi.ts --check && tsx packages/contract/scripts/generate-client.ts --check",
     "fallow": "npx fallow"
-  },
-  "keywords": [
-    "ai",
-    "agents",
-    "orchestration",
-    "multi-agent",
-    "llm"
-  ],
-  "author": "AI.Office Team",
-  "license": "MIT",
-  "dependencies": {
-    "@huggingface/transformers": "^4.3.2",
-    "@inquirer/confirm": "^6.4.1",
-    "@libsql/client": "^0.18.0",
-    "@mastra/core": "^1.85.0",
-    "chalk": "^6.0.1",
-    "chokidar": "^6.0.0",
-    "commander": "^15.1.0",
-    "express": "^5.2.1",
-    "express-rate-limit": "^8.7.5",
-    "helmet": "^8.3.0",
-    "mustache": "^4.2.0",
-    "pino": "^10.4.0",
-    "selfsigned": "^5.5.0",
-    "undici": "^8.13.1",
-    "ws": "^8.23.0",
-    "yaml": "^2.5.0",
-    "zod": "^4.6.6"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -77,21 +49,7 @@
   "engines": {
     "node": ">=22.22 <23"
   },
-  "files": [
-    "dist/",
-    "config/",
-    "positions/",
-    "templates/",
-    "docs/",
-    "openapi.json",
-    "ARCHITECTURE.md",
-    "CHANGELOG.md",
-    "DESIGN.md",
-    "SCHEMAS.md",
-    "README.md",
-    "LICENSE"
-  ],
   "overrides": {
-    "@huggingface/transformers": "$@huggingface/transformers"
+    "@huggingface/transformers": "^4.3.2"
   }
 }

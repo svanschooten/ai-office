@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { OfficeDatabase } from '../../src/store/office-database';
-import type { Address, Message, StoredMessage } from '../../src/core/message';
+import type { Address, Message, StoredMessage } from '@ai-office/core/message';
 import {
   backoff,
   UnhandledMessageError,

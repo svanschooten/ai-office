@@ -4,7 +4,7 @@
  */
 import * as fs from 'fs';
 import { Command } from 'commander';
-import { buildCli } from '../../src/cli/program';
+import { buildCli } from '@ai-office/cli/program';
 import { inlineCommands, shellCommands, words } from './commands';
 
 const DOCUMENTS = [

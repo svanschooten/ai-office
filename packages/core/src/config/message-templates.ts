@@ -8,16 +8,16 @@ import { createHash } from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as yaml from 'yaml';
-import { Logger } from '../core/logger';
-import { ConfigurationError } from '../core/errors';
-import { renderTemplate, templateVariables } from '../core/template-renderer';
+import { Logger } from '../logger';
+import { ConfigurationError } from '../errors';
+import { renderTemplate, templateVariables } from '../template-renderer';
 import {
   MESSAGE_KINDS,
   MessageName,
   MessageRenderer,
   MessageTemplate,
   MessageTemplateSet,
-} from '../core/message-templates';
+} from '../message-templates';
 import { packageRoot } from './defaults';
 import { watchFolder } from './watch';
 

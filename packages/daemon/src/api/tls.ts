@@ -6,8 +6,8 @@ import * as os from 'os';
 import * as path from 'path';
 import { createSecureContext } from 'tls';
 import { generate } from 'selfsigned';
-import { ConfigurationError } from '../core/errors';
-import { Logger } from '../core/logger';
+import { ConfigurationError } from '@ai-office/core/errors';
+import { Logger } from '@ai-office/core/logger';
 
 export type TlsSettings = 'self-signed' | { cert: string; key: string };
 

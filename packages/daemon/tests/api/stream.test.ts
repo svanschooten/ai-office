@@ -4,11 +4,11 @@ import * as fs from 'fs';
 import { WebSocket } from 'ws';
 import { HttpServer, HttpServerDeps } from '../../src/api/http-server';
 import { EventStreams, Sink, StreamOptions } from '../../src/api/stream/hub';
-import { BackendsStore } from '../../src/config/backends';
-import type { Scope } from '../../src/core/auth';
-import { EVENT_TYPES, EventInput } from '../../src/core/events';
+import { BackendsStore } from '@ai-office/core/config/backends';
+import type { Scope } from '@ai-office/core/auth';
+import { EVENT_TYPES, EventInput } from '@ai-office/core/events';
 import { EventBus } from '../../src/runtime/event-bus';
-import { bearer, testAuth } from '../helpers/auth';
+import { bearer, testAuth } from '../../../../tests/helpers/auth';
 
 let access: Awaited<ReturnType<typeof testAuth>>;
 let bus: EventBus;

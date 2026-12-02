@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { OfficeDatabase } from '../../src/store/office-database';
-import type { Address } from '../../src/core/message';
+import type { Address } from '@ai-office/core/message';
 import { BackendLimiters, Permit } from '../../src/runtime/backend-limiter';
 import {
   Admission,

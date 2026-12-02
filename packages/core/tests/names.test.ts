@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import * as fs from 'fs';
-import { NameAllocator } from '../../src/core/names';
-import { ConfigurationError } from '../../src';
+import { NameAllocator } from '../src/names';
+import { ConfigurationError } from '../src';
 
 // Mock fs module
 vi.mock('fs', () => ({

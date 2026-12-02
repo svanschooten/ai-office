@@ -1,30 +1,47 @@
 import { defineConfig } from 'vitest/config';
+import { alias } from './vitest.alias';
 
-export default defineConfig({
+/** One project per package, so that `vitest --project cli` runs only its tests. */
+const project = (name: string, include: string[]) => ({
+  resolve: { alias },
   test: {
-    watch: false,
-    dangerouslyIgnoreUnhandledErrors: false,
+    name,
     globals: true,
-    environment: 'node',
+    environment: 'node' as const,
     setupFiles: ['./tests/setup.ts'],
-    include: ['tests/**/*.test.ts'],
+    include,
     // Tests that start a server, a TLS handshake or a sandbox take seconds
     // each on a busy machine; vitest's 5 s made them fail there
     testTimeout: 20_000,
+  },
+});
+
+export default defineConfig({
+  resolve: { alias },
+  test: {
+    watch: false,
+    dangerouslyIgnoreUnhandledErrors: false,
+    projects: [
+      project('core', ['packages/core/tests/**/*.test.ts']),
+      project('daemon', ['packages/daemon/tests/**/*.test.ts']),
+      project('cli', ['packages/cli/tests/**/*.test.ts']),
+      project('system', ['tests/**/*.test.ts']),
+    ],
     coverage: {
       reporter: ['text', 'json', 'html'],
       exclude: [
         'node_modules/',
-        'dist/',
+        '**/dist/',
+        '**/tests/',
         'tests/',
         'vitest.config.ts',
-        'src/index.ts',
-        'src/cli/**'
+        'packages/core/src/index.ts',
+        'packages/cli/src/**',
       ],
       thresholds: {
-        'src/runtime/**': { lines: 80 },
-        'src/agents/**': { lines: 80 }
-      }
-    }
-  }
+        'packages/daemon/src/runtime/**': { lines: 80 },
+        'packages/daemon/src/agents/**': { lines: 80 },
+      },
+    },
+  },
 });

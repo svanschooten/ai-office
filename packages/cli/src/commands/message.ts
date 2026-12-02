@@ -1,7 +1,7 @@
 import { Command } from 'commander';
 import chalk from 'chalk';
-import { allPages, Message, PostMessagesBody } from '../../api/client';
-import { ConflictError } from '../../core/errors';
+import { allPages, Message, PostMessagesBody } from '../api/client';
+import { ConflictError } from '@ai-office/core/errors';
 import { Runner } from '../action';
 import { CommandContext } from '../context';
 import { UsageError } from '../errors';

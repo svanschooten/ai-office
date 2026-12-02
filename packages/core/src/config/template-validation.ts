@@ -5,11 +5,11 @@ import * as path from 'path';
 import * as yaml from 'yaml';
 import { PositionSchema } from './schemas';
 import type { PositionConfig } from './positions';
-import { ConfigurationError } from '../core/errors';
+import { ConfigurationError } from '../errors';
 import { loadCEOConfig } from './loader';
-import { roleOf } from '../core/roles';
-import { validatePositionTools } from '../core/position-tools';
-import { templateVariables } from '../core/template-renderer';
+import { roleOf } from '../roles';
+import { validatePositionTools } from '../position-tools';
+import { templateVariables } from '../template-renderer';
 import { checkMessageTemplate } from './message-templates';
 
 /** Variables every worker prompt gets from the office. */

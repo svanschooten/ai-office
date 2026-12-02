@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { LOG_CURSOR, readLog } from '../../core/log-files';
-import { Logger } from '../../core/logger';
+import { LOG_CURSOR, readLog } from '@ai-office/core/log-files';
+import { Logger } from '@ai-office/core/logger';
 import { PageQuery, pageOf, paginate } from '../pagination';
 import { Route, route } from '../route';
 import {

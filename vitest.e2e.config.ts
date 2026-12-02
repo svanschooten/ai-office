@@ -1,7 +1,9 @@
 import { defineConfig } from 'vitest/config';
+import { alias } from './vitest.alias';
 
 /** The built office, run as real processes; see `tests/e2e/harness.ts`. */
 export default defineConfig({
+  resolve: { alias },
   test: {
     watch: false,
     globals: true,

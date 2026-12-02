@@ -9,9 +9,9 @@
 import { createHash } from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
-import { Logger } from '../core/logger';
-import { ConflictError, NotFoundError, ValidationError } from '../core/errors';
-import { newId } from '../core/ids';
+import { Logger } from '../logger';
+import { ConflictError, NotFoundError, ValidationError } from '../errors';
+import { newId } from '../ids';
 import {
   PositionCatalog,
   PositionConfig,

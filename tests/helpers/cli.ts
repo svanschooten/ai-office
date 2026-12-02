@@ -1,5 +1,5 @@
 import { Command, CommanderError } from 'commander';
-import { buildCli } from '../../src/cli/program';
+import { buildCli } from '@ai-office/cli/program';
 
 export interface CliRun {
   code: number;

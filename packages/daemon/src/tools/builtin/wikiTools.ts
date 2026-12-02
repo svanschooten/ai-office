@@ -1,7 +1,7 @@
 import { createTool } from '@mastra/core/tools';
 import { z } from 'zod';
 import * as path from 'path';
-import { matchesForbidden } from '../../core/fs-guard';
+import { matchesForbidden } from '@ai-office/core/fs-guard';
 import type { Embedder } from '../../runtime/embedding-service';
 import type { DocRepository } from '../../store/repositories/docs';
 

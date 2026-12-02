@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { refersTo, resolveRef, shortId } from '../../src/core/ids';
+import { refersTo, resolveRef, shortId } from '../src/ids';
 
 const id = '7bd2f35f-3074-4834-905c-115a096a63ea';
 

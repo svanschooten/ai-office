@@ -6,19 +6,19 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { loadOfficeConfig } from '../../../src/config';
+import { loadOfficeConfig } from '@ai-office/core/config';
 import { createOffice, OfficeApp } from '../../../src/composition';
 import { OfficeDatabase } from '../../../src/store/office-database';
 import { ExecutionService } from '../../../src/runtime/execution/service';
-import { stubEmbedder } from '../../helpers/office';
-import { officeHeaders } from '../../helpers/auth';
-import { eventually } from '../../helpers/eventually';
+import { stubEmbedder } from '../../../../../tests/helpers/office';
+import { officeHeaders } from '../../../../../tests/helpers/auth';
+import { eventually } from '../../../../../tests/helpers/eventually';
 import {
   FakeBackend,
   FakeReply,
   FakeRequest,
   fakeBackend,
-} from '../../helpers/fake-backend';
+} from '../../../../../tests/helpers/fake-backend';
 
 const tool = (name: string, args: unknown): FakeReply => ({
   text: '',

@@ -1,5 +1,5 @@
 import { turnOptions } from '../../runtime/turn-runner';
-import { newId } from '../../core/ids';
+import { newId } from '@ai-office/core/ids';
 import { WorkerDeps, WorkerInstance } from './instance';
 import type { OfficeDatabase } from '../../store/office-database';
 import { WorkerStore } from '../../store/worker-store';
@@ -10,12 +10,12 @@ import {
   GlobalConfigSchema,
   PositionSchema,
   WorkerSchema,
-} from '../../config/schemas';
-import { AIOfficeError, NotFoundError } from '../../core/errors';
-import { templateVersion } from '../../config/positions';
-import type { PositionCatalog } from '../../config/positions';
-import { Logger } from '../../core/logger';
-import type { PositionRole } from '../../core/roles';
+} from '@ai-office/core/config/schemas';
+import { AIOfficeError, NotFoundError } from '@ai-office/core/errors';
+import { templateVersion } from '@ai-office/core/config/positions';
+import type { PositionCatalog } from '@ai-office/core/config/positions';
+import { Logger } from '@ai-office/core/logger';
+import type { PositionRole } from '@ai-office/core/roles';
 import { ExecutionService } from '../../runtime/execution/service';
 
 type GlobalConfig = z.infer<typeof GlobalConfigSchema>;

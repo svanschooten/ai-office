@@ -1,5 +1,5 @@
 import type { Row } from '@libsql/client';
-import type { ProjectId } from '../../core/types';
+import type { ProjectId } from '@ai-office/core/types';
 import type { Executor } from '../database';
 import { now, optStr, str } from './rows';
 

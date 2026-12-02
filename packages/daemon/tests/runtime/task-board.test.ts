@@ -6,10 +6,10 @@ import { TaskBoardService } from '../../src/runtime/task-board';
 import { StallMonitor } from '../../src/runtime/stall-monitor';
 import { OfficeDatabase } from '../../src/store/office-database';
 import { MessageService } from '../../src/runtime/message-service';
-import { ProjectDocument } from '../../src/core/project-document';
-import { renderBoard } from '../../src/core/tasks';
-import type { Project } from '../../src/core/types';
-import { NO_EVENTS } from '../../src/core/events';
+import { ProjectDocument } from '@ai-office/core/project-document';
+import { renderBoard } from '@ai-office/core/tasks';
+import type { Project } from '@ai-office/core/types';
+import { NO_EVENTS } from '@ai-office/core/events';
 
 describe('task board', () => {
   let database: OfficeDatabase;

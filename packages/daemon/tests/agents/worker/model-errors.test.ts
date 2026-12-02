@@ -1,16 +1,16 @@
-import { eventually } from '../../helpers/eventually';
+import { eventually } from '../../../../../tests/helpers/eventually';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { WorkerInstance } from '../../../src/agents/worker/instance';
-import { DefaultMessageBus } from '../../../src/core/message-bus';
+import { DefaultMessageBus } from '@ai-office/core/message-bus';
 import { OfficeDatabase } from '../../../src/store/office-database';
 import { WorkerStore } from '../../../src/store/worker-store';
 import { Scheduler } from '../../../src/runtime/scheduler';
 import { Permit } from '../../../src/runtime/backend-limiter';
 import { BackendFaults } from '../../../src/runtime/backend-faults';
 import { reportBackendFault } from '../../../src/runtime/backend-notices';
-import { NO_EVENTS } from '../../../src/core/events';
-import { workerDeps } from '../../helpers/office';
-import { FakeBackend, fakeBackend } from '../../helpers/fake-backend';
+import { NO_EVENTS } from '@ai-office/core/events';
+import { workerDeps } from '../../../../../tests/helpers/office';
+import { FakeBackend, fakeBackend } from '../../../../../tests/helpers/fake-backend';
 
 describe('workers and a failing backend', () => {
   let office: OfficeDatabase;

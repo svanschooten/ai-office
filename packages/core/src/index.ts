@@ -6,5 +6,5 @@
  * @packageDocumentation
  */
 
-export * from './core/types';
-export * from './core/errors';
+export * from './types';
+export * from './errors';

@@ -4,9 +4,9 @@
  * globally.
  */
 import { diagnose } from './doctor';
-import type { OfficeConfig } from './config';
+import type { OfficeConfig } from '@ai-office/core/config';
 import { OfficeDatabase } from './store/office-database';
-import type { MessageBus } from './core/message-bus';
+import type { MessageBus } from '@ai-office/core/message-bus';
 import { MessageService } from './runtime/message-service';
 import { EmbeddingService, Embedder } from './runtime/embedding-service';
 import { HashEmbedder, HASH_EMBEDDING_MODEL } from './runtime/hash-embedder';
@@ -14,7 +14,7 @@ import {
   BackendService,
   ModelResolver,
 } from './runtime/backends/backend-service';
-import { Logger } from './core/logger';
+import { Logger } from '@ai-office/core/logger';
 import { Office } from './agents/office';
 import { Scheduler } from './runtime/scheduler';
 import { BackendLimiters } from './runtime/backend-limiter';
@@ -22,7 +22,7 @@ import { BackendFaults } from './runtime/backend-faults';
 import { reportBackendFault } from './runtime/backend-notices';
 import { BudgetService, BudgetSettings } from './runtime/budget-service';
 import { ConfigReloader } from './runtime/config-reload';
-import { projectTemplatesDir } from './config/template-registry';
+import { projectTemplatesDir } from '@ai-office/core/config/template-registry';
 import { StallMonitor } from './runtime/stall-monitor';
 import { notifyUserOnce } from './runtime/user-notices';
 import { CEOWorker } from './agents/ceo/agent';
@@ -30,8 +30,8 @@ import type { ExecutionService } from './runtime/execution/service';
 import { HttpServer } from './api/http-server';
 import { Authenticator } from './api/auth/authenticator';
 import { TokenService } from './api/auth/tokens';
-import { credentialsFile } from './core/credentials';
-import { removeEndpoint, writeEndpoint } from './core/endpoint';
+import { credentialsFile } from '@ai-office/core/credentials';
+import { removeEndpoint, writeEndpoint } from '@ai-office/core/endpoint';
 import { hostHeaderName } from './api/guards';
 import { assertSafeBinding } from './api/remote';
 import { loadTls } from './api/tls';

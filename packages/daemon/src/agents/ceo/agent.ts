@@ -5,7 +5,7 @@
  * and coordination of all office activities.
  */
 
-import { newId } from '../../core/ids';
+import { newId } from '@ai-office/core/ids';
 import {
   AIOfficeError,
   LimitExceededError,
@@ -13,7 +13,7 @@ import {
   ValidationError,
   ConflictError,
   UnavailableError,
-} from '../../core/errors';
+} from '@ai-office/core/errors';
 import {
   ProjectId,
   TeamId,
@@ -24,22 +24,22 @@ import {
   AgentMessageType,
   MessagePriority,
   ProjectStatus,
-} from '../../core/types';
+} from '@ai-office/core/types';
 import {
   InvalidTransition,
   TEAM_PROJECT_STATES,
   TEAM_STATES,
   TeamState,
   nextProjectState,
-} from '../../core/lifecycle';
+} from '@ai-office/core/lifecycle';
 import {
   MessageBus,
   Address,
   Message,
   InboxMessage,
-} from '../../core/message-bus';
+} from '@ai-office/core/message-bus';
 import { BaseAgent } from '../base-agent';
-import type { StoredMessage } from '../../core/message';
+import type { StoredMessage } from '@ai-office/core/message';
 import { Scheduler, SchedulerSnapshot } from '../../runtime/scheduler';
 import { BackendUnavailableError } from '../../runtime/model-errors';
 import {
@@ -53,15 +53,15 @@ import {
 } from '../../runtime/turn-runner';
 import { toAgentMessage } from '../../store/repositories/agent-queue';
 import { Office, PendingTeam } from '../office';
-import { Logger } from '../../core/logger';
+import { Logger } from '@ai-office/core/logger';
 import { notifyUser } from '../../runtime/user-notices';
 import { z } from 'zod';
 import { createTool } from '@mastra/core/tools';
 import * as path from 'path';
-import { ProjectDocument } from '../../core/project-document';
+import { ProjectDocument } from '@ai-office/core/project-document';
 import { ProjectManager } from './project-manager';
-import { CEOPositionSchema, GlobalConfigSchema } from '../../config/schemas';
-import type { PositionCatalog, Template } from '../../config/positions';
+import { CEOPositionSchema, GlobalConfigSchema } from '@ai-office/core/config/schemas';
+import type { PositionCatalog, Template } from '@ai-office/core/config/positions';
 import { WorkerInstance } from '../worker/instance';
 import { WorkerSpawner } from '../worker/spawner';
 import type {
@@ -70,7 +70,7 @@ import type {
 } from '../../runtime/execution/service';
 import type { ModelResolver } from '../../runtime/backends/backend-service';
 import type { Embedder } from '../../runtime/embedding-service';
-import type { EventSink } from '../../core/events';
+import type { EventSink } from '@ai-office/core/events';
 import type { EventScope } from '../base-agent';
 import {
   PATCHABLE_TEAM_FIELDS,
@@ -78,9 +78,9 @@ import {
   type InboxService,
   type ProjectService,
   type SubmitProjectParams,
-} from '../../core/services';
-import { NameAllocator } from '../../core/names';
-import { renderTemplate } from '../../core/template-renderer';
+} from '@ai-office/core/services';
+import { NameAllocator } from '@ai-office/core/names';
+import { renderTemplate } from '@ai-office/core/template-renderer';
 import {
   RosterMember,
   renderPlanningKickoff,
@@ -88,8 +88,8 @@ import {
   workstreamNames,
 } from './team';
 import { Oversight } from './oversight';
-import type { MessageRenderer } from '../../core/message-templates';
-import { builtinMessageTemplates } from '../../config/message-templates';
+import type { MessageRenderer } from '@ai-office/core/message-templates';
+import { builtinMessageTemplates } from '@ai-office/core/config/message-templates';
 import {
   ProposalContext,
   applyOperations,
@@ -102,11 +102,11 @@ import type {
   ProposalState,
   TeamProposal,
   TeamSlot,
-} from '../../core/team-proposal';
-import { parseTemplate } from '../../config/template-validation';
-import { templateVersion } from '../../config/positions';
+} from '@ai-office/core/team-proposal';
+import { parseTemplate } from '@ai-office/core/config/template-validation';
+import { templateVersion } from '@ai-office/core/config/positions';
 import { TaskBoardService } from '../../runtime/task-board';
-import { isProjectManager, roleOf } from '../../core/roles';
+import { isProjectManager, roleOf } from '@ai-office/core/roles';
 import type { Workstream } from '../../store/repositories/teams';
 import type { StaffRequest } from '../../store/repositories/staff-requests';
 

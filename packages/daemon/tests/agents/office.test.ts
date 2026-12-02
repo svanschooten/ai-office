@@ -3,7 +3,7 @@ import { Office } from '../../src/agents/office';
 import * as path from 'path';
 import * as fs from 'fs';
 import * as os from 'os';
-import { createTestOffice } from '../helpers/office';
+import { createTestOffice } from '../../../../tests/helpers/office';
 
 describe('Office', () => {
   let office: Office;

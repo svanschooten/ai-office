@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   renderTemplate,
   renderHtmlTemplate,
-} from '../../src/core/template-renderer';
+} from '../src/template-renderer';
 
 describe('Template Renderer', () => {
   describe('renderTemplate (Markdown/Text)', () => {

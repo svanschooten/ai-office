@@ -1,6 +1,6 @@
 /** An event as the API shows it, and who may see which. */
-import type { Principal } from '../../core/auth';
-import { EVENT_TYPES, EventType, OfficeEvent } from '../../core/events';
+import type { Principal } from '@ai-office/core/auth';
+import { EVENT_TYPES, EventType, OfficeEvent } from '@ai-office/core/events';
 
 export interface EventView {
   seq: number;

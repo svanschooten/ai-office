@@ -16,7 +16,7 @@ import {
   TeamSchema,
   GlobalConfigSchema,
 } from './schemas';
-import { ConfigurationError } from '../core/errors';
+import { ConfigurationError } from '../errors';
 
 /**
  * Load and validate a YAML configuration file

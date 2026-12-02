@@ -3,11 +3,11 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import type { AddressInfo } from 'net';
-import { loadOfficeConfig, OfficeConfig } from '../src/config';
+import { loadOfficeConfig, OfficeConfig } from '@ai-office/core/config';
 import { createOffice } from '../src/composition';
 import { OfficeDatabase } from '../src/store/office-database';
 import { ExecutionService } from '../src/runtime/execution/service';
-import { stubEmbedder } from './helpers/office';
+import { stubEmbedder } from '../../../tests/helpers/office';
 
 describe('createOffice', () => {
   let home: string;

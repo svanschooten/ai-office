@@ -5,17 +5,17 @@ import * as path from 'path';
 import type { AddressInfo } from 'net';
 import { HttpServer } from '../../src/api/http-server';
 import { allRoutes } from '../../src/api/openapi';
-import { ApiClient } from '../../src/api/client';
+import { ApiClient } from '@ai-office/cli/api/client';
 import { FailureLimiter } from '../../src/api/auth/failures';
 import { Authenticator } from '../../src/api/auth/authenticator';
 import { MAX_GRANTS_PER_TOKEN } from '../../src/api/auth/grants';
 import { TokenService } from '../../src/api/auth/tokens';
-import { expiryOf } from '../../src/cli/commands/token';
-import { BackendsStore } from '../../src/config/backends';
-import { SCOPES } from '../../src/core/auth';
-import { readCredentials } from '../../src/core/credentials';
+import { expiryOf } from '@ai-office/cli/commands/token';
+import { BackendsStore } from '@ai-office/core/config/backends';
+import { SCOPES } from '@ai-office/core/auth';
+import { readCredentials } from '@ai-office/core/credentials';
 import { OfficeDatabase } from '../../src/store/office-database';
-import { bearer } from '../helpers/auth';
+import { bearer } from '../../../../tests/helpers/auth';
 
 describe('authentication', () => {
   let home: string;

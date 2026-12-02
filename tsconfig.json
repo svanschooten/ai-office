@@ -1,0 +1,18 @@
+{
+  "extends": "./tsconfig.base.json",
+  "files": [],
+  "references": [
+    {
+      "path": "./packages/core"
+    },
+    {
+      "path": "./packages/contract"
+    },
+    {
+      "path": "./packages/daemon"
+    },
+    {
+      "path": "./packages/cli"
+    }
+  ]
+}

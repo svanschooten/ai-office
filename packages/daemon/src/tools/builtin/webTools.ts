@@ -1,6 +1,6 @@
 import { createTool } from '@mastra/core/tools';
 import { z } from 'zod';
-import { Logger } from '../../core/logger';
+import { Logger } from '@ai-office/core/logger';
 import {
   DEFAULT_WEB_POLICY,
   GuardDeps,

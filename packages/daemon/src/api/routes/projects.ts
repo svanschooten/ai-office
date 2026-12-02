@@ -1,8 +1,8 @@
 import { z } from 'zod';
-import { NotFoundError, ValidationError } from '../../core/errors';
-import { ParsedDocument, ProjectDocument } from '../../core/project-document';
-import { ProposalPatchSchema } from '../../core/team-proposal';
-import type { Project, ProjectId } from '../../core/types';
+import { NotFoundError, ValidationError } from '@ai-office/core/errors';
+import { ParsedDocument, ProjectDocument } from '@ai-office/core/project-document';
+import { ProposalPatchSchema } from '@ai-office/core/team-proposal';
+import type { Project, ProjectId } from '@ai-office/core/types';
 import { ApiError } from '../errors';
 import { validateRootDirectory } from '../guards';
 import { PageQuery, byAge, pageOf, paginate } from '../pagination';

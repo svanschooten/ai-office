@@ -1,0 +1,31 @@
+{
+  "name": "@ai-office/contract",
+  "description": "The AI.Office HTTP API as types and a transport-agnostic client; safe for browsers",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./*": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "files": [
+    "dist/",
+    "openapi.json"
+  ],
+  "version": "0.2.0",
+  "license": "MIT",
+  "author": "AI.Office Team",
+  "engines": {
+    "node": ">=22.22 <23"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/svanschooten/ai-office.git",
+    "directory": "packages/contract"
+  }
+}

@@ -1,5 +1,5 @@
-import type { Address, StoredMessage } from '../../core/message';
-import { OPEN_STATUSES } from '../../core/message';
+import type { Address, StoredMessage } from '@ai-office/core/message';
+import { OPEN_STATUSES } from '@ai-office/core/message';
 import type { Executor } from '../database';
 import { toStored } from './messages';
 

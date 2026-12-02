@@ -7,8 +7,8 @@ import {
   ParsedDocument,
   ProjectDocument,
   readManifest,
-} from '../../../src/core/project-document';
-import type { Project } from '../../../src/core/types';
+} from '@ai-office/core/project-document';
+import type { Project } from '@ai-office/core/types';
 import type { ProjectAnalysis } from '../../../src/agents/ceo/types';
 
 // Only the document rendering is exercised; the collaborators are unused.

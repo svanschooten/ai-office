@@ -1,8 +1,8 @@
 import { z } from 'zod';
 import { WebSocketServer } from 'ws';
-import type { Principal } from '../../core/auth';
-import { EVENT_TYPES } from '../../core/events';
-import { Logger } from '../../core/logger';
+import type { Principal } from '@ai-office/core/auth';
+import { EVENT_TYPES } from '@ai-office/core/events';
+import { Logger } from '@ai-office/core/logger';
 import { cookie, SESSION_COOKIE } from '../auth/authenticator';
 import { ApiError } from '../errors';
 import { PageQuery, pageOf, seqCursor, toPage } from '../pagination';

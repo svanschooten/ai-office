@@ -3,10 +3,10 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { WorkerInstance } from '../../../src/agents/worker/instance';
-import { DefaultMessageBus, MessageBus } from '../../../src/core/message-bus';
+import { DefaultMessageBus, MessageBus } from '@ai-office/core/message-bus';
 import { OfficeDatabase } from '../../../src/store/office-database';
 import { WorkerStore } from '../../../src/store/worker-store';
-import { stubModels, workerDeps } from '../../helpers/office';
+import { stubModels, workerDeps } from '../../../../../tests/helpers/office';
 
 describe('worker prompt context', () => {
   let office: OfficeDatabase;

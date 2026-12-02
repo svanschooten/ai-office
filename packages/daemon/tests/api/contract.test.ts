@@ -7,8 +7,11 @@ import { z } from 'zod';
 import { HttpServer } from '../../src/api/http-server';
 import { allRoutes, buildOpenApi, openApiText } from '../../src/api/openapi';
 import { DECLARED, pathParams, Route } from '../../src/api/route';
-import { BackendsStore } from '../../src/config/backends';
-import { SCOPES } from '../../src/core/auth';
+import { BackendsStore } from '@ai-office/core/config/backends';
+import { SCOPES } from '@ai-office/core/auth';
+import { resolve as resolvePath } from 'path';
+
+const CONTRACT_OPENAPI = resolvePath(__dirname, '../../../contract/openapi.json');
 
 /** What an express router is made of. */
 interface Layer {
@@ -108,7 +111,7 @@ describe('API contract', () => {
 
   // Handlers are only given validated values: nothing else may read a body
   it('reads request bodies in one place', () => {
-    const api = path.resolve('src/api');
+    const api = path.resolve('packages/daemon/src/api');
     const readers = (fs.readdirSync(api, { recursive: true }) as string[])
       .filter(file => file.endsWith('.ts'))
       .filter(file =>
@@ -147,6 +150,6 @@ describe('API contract', () => {
   });
 
   it('is committed up to date (npm run generate:openapi)', () => {
-    expect(fs.readFileSync('openapi.json', 'utf8')).toBe(openApiText());
+    expect(fs.readFileSync(CONTRACT_OPENAPI, 'utf8')).toBe(openApiText());
   });
 });

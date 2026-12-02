@@ -6,7 +6,7 @@ import * as path from 'path';
 import { createClient } from '@libsql/client';
 import { OfficeDatabase } from '../../src/store/office-database';
 import { WorkerStore } from '../../src/store/worker-store';
-import type { Project } from '../../src/core/types';
+import type { Project } from '@ai-office/core/types';
 
 const project = (over: Partial<Project> = {}): Project => ({
   id: 'p1',

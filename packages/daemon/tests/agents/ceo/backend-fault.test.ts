@@ -1,11 +1,11 @@
-import { eventually } from '../../helpers/eventually';
+import { eventually } from '../../../../../tests/helpers/eventually';
 import { describe, it, expect, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { Scheduler } from '../../../src/runtime/scheduler';
-import { createTestCEO, createTestOffice } from '../../helpers/office';
-import { fakeBackend } from '../../helpers/fake-backend';
+import { createTestCEO, createTestOffice } from '../../../../../tests/helpers/office';
+import { fakeBackend } from '../../../../../tests/helpers/fake-backend';
 
 describe('CEO and a failing backend', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-fault-'));

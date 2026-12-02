@@ -7,7 +7,7 @@ import {
   GlobalConfigSchema,
   PositionSchema,
 } from '../../src/config/schemas';
-import { validatePositionTools } from '../../src/core/position-tools';
+import { validatePositionTools } from '../../src/position-tools';
 
 const examples = Array.from(
   fs.readFileSync('SCHEMAS.md', 'utf8').matchAll(/```yaml\n([\s\S]*?)```/g),

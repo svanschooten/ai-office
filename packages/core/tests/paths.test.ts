@@ -7,7 +7,7 @@ import {
   getPositionsDir,
   getLogsDir,
   resolvePath,
-} from '../../src/core/paths';
+} from '../src/paths';
 
 describe('paths', () => {
   describe('getAIOfficeHome', () => {

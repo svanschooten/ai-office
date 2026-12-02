@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import * as fs from 'fs';
 import * as yaml from 'yaml';
 import * as loader from '../../src/config/loader';
-import { ConfigurationError } from '../../src/core/errors';
+import { ConfigurationError } from '../../src/errors';
 import {
   PositionSchema,
   CEOPositionSchema,

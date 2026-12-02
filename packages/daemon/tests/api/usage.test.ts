@@ -1,9 +1,9 @@
 import { describe, it, expect, vi } from 'vitest';
 import type { AddressInfo } from 'net';
 import { HttpServer } from '../../src/api/http-server';
-import { BackendsStore } from '../../src/config/backends';
-import { budgetOf } from '../../src/cli/budget';
-import { bearer, testAuth } from '../helpers/auth';
+import { BackendsStore } from '@ai-office/core/config/backends';
+import { budgetOf } from '@ai-office/cli/budget';
+import { bearer, testAuth } from '../../../../tests/helpers/auth';
 
 describe('GET /api/v1/usage', () => {
   const totals = {

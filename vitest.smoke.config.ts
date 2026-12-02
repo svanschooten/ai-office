@@ -1,7 +1,9 @@
 import { defineConfig } from 'vitest/config';
+import { alias } from './vitest.alias';
 
 /** By hand, against a real model: `tests/smoke`. */
 export default defineConfig({
+  resolve: { alias },
   test: {
     watch: false,
     globals: true,

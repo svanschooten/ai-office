@@ -1,6 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
-import { Logger } from '../core/logger';
+import { Logger } from '../logger';
 import {
   BackendsConfigSchema,
   PositionSchema,
@@ -8,7 +8,7 @@ import {
   GlobalConfigSchema,
 } from '../config/schemas';
 
-const SCHEMAS_DIR = path.join(process.cwd(), 'src', 'schemas');
+const SCHEMAS_DIR = path.resolve(__dirname, '..', 'schemas');
 
 if (!fs.existsSync(SCHEMAS_DIR)) {
   fs.mkdirSync(SCHEMAS_DIR);

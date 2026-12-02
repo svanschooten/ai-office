@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { stopDaemon } from '../../src/cli/commands/office';
+import { stopDaemon } from '../src/commands/office';
 
 describe('stop', () => {
   it('waits until the daemon no longer answers', async () => {

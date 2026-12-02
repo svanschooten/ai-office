@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { DefaultMessageBus, Message } from '../../src/core/message-bus';
+import { DefaultMessageBus, Message } from '../src/message-bus';
 
 describe('MessageBus', () => {
   it('should deliver a message to a registered endpoint', async () => {

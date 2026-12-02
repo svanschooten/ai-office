@@ -10,12 +10,13 @@ import * as os from 'os';
 import * as path from 'path';
 import { promisify } from 'util';
 import * as yaml from 'yaml';
-import { ApiClient } from '../../src/api/client';
-import type { OfficeEvent } from '../../src/core/events';
-import type { FakeCall } from '../../src/runtime/backends/fake/model';
+import { ApiClient } from '@ai-office/cli/api/client';
+import type { OfficeEvent } from '@ai-office/core/events';
+import type { FakeCall } from '@ai-office/daemon/runtime/backends/fake/model';
 
 const ROOT = path.resolve(__dirname, '../..');
-const CLI = path.join(ROOT, 'dist/cli/index.js');
+const CLI = path.join(ROOT, 'packages/cli/dist/index.js');
+const CORE = path.join(ROOT, 'packages/core');
 const run = promisify(execFile);
 
 type Worker = Awaited<ReturnType<ApiClient['getWorkersById']>>;
@@ -100,7 +101,7 @@ export class TestOffice {
       this.useModel(options.model);
     }
     fs.copyFileSync(
-      path.join(ROOT, 'config/names.txt'),
+      path.join(CORE, 'config/names.txt'),
       path.join(config, 'names.txt')
     );
     write(path.join(config, 'backends.yaml'), {
@@ -137,9 +138,9 @@ export class TestOffice {
     if (key !== undefined) this.env[key] = process.env[key];
     const positions = path.join(this.home, 'positions');
     fs.mkdirSync(positions, { recursive: true });
-    for (const file of fs.readdirSync(path.join(ROOT, 'positions'))) {
+    for (const file of fs.readdirSync(path.join(CORE, 'positions'))) {
       const source = fs.readFileSync(
-        path.join(ROOT, 'positions', file),
+        path.join(CORE, 'positions', file),
         'utf8'
       );
       fs.writeFileSync(

@@ -5,7 +5,7 @@ import * as path from 'path';
 import { Database } from '../../src/store/database';
 import { MIGRATIONS } from '../../src/store/migrations';
 import { MessageRepository } from '../../src/store/repositories/messages';
-import type { Message } from '../../src/core/message';
+import type { Message } from '@ai-office/core/message';
 
 function msg(id: string, extra: Partial<Message> = {}): Message {
   return {

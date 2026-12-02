@@ -27,7 +27,7 @@ describe('a hot-reloaded template', () => {
     }
 
     const shipped = fs.readFileSync(
-      path.resolve(__dirname, '../../positions/writer.yaml'),
+      path.resolve(__dirname, '../../packages/core/positions/writer.yaml'),
       'utf8'
     );
     fs.writeFileSync(

@@ -1,8 +1,8 @@
 import { createHash } from 'crypto';
 import type { z } from 'zod';
 import type { PositionSchema } from './schemas';
-import { NotFoundError } from '../core/errors';
-import { canonicalJson } from '../core/events';
+import { NotFoundError } from '../errors';
+import { canonicalJson } from '../events';
 
 export type PositionConfig = z.infer<typeof PositionSchema>;
 

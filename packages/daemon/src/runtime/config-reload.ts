@@ -7,12 +7,12 @@
 import { createHash } from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
-import { loadBackendsConfig, loadGlobalConfig } from '../config/loader';
-import type { BackendsStore } from '../config/backends';
-import type { GlobalConfig } from '../config';
-import { canonicalJson, EventSink } from '../core/events';
-import { Logger } from '../core/logger';
-import { watchFolder } from '../config/watch';
+import { loadBackendsConfig, loadGlobalConfig } from '@ai-office/core/config/loader';
+import type { BackendsStore } from '@ai-office/core/config/backends';
+import type { GlobalConfig } from '@ai-office/core/config';
+import { canonicalJson, EventSink } from '@ai-office/core/events';
+import { Logger } from '@ai-office/core/logger';
+import { watchFolder } from '@ai-office/core/config/watch';
 import { emitSafely } from './event-bus';
 
 /** Settings that are only read at startup. */

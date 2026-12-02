@@ -3,7 +3,7 @@ import chalk from 'chalk';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as YAML from 'yaml';
-import { allPages, ApiEvent, LogEntry, VerifyResult } from '../../api/client';
+import { allPages, ApiEvent, LogEntry, VerifyResult } from '../api/client';
 import { Runner } from '../action';
 import { CommandContext } from '../context';
 import { EXIT, UsageError } from '../errors';

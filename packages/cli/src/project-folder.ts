@@ -1,5 +1,5 @@
 import * as path from 'path';
-import { ProjectManifest, readManifest } from '../core/project-document';
+import { ProjectManifest, readManifest } from '@ai-office/core/project-document';
 
 export interface ProjectFolder {
   id: string;

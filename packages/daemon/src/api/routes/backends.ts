@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { BackendSchema, PROVIDER_BACKEND_TYPES } from '../../config/schemas';
-import { NotFoundError, UpstreamError } from '../../core/errors';
+import { BackendSchema, PROVIDER_BACKEND_TYPES } from '@ai-office/core/config/schemas';
+import { NotFoundError, UpstreamError } from '@ai-office/core/errors';
 import { PageQuery, pageOf, paginate } from '../pagination';
 import { Route, route, Versioned } from '../route';
 import {

@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { WorkerSpawner } from '../../../src/agents/worker/spawner';
-import { DefaultMessageBus } from '../../../src/core/message-bus';
+import { DefaultMessageBus } from '@ai-office/core/message-bus';
 import { OfficeDatabase } from '../../../src/store/office-database';
-import { positionsOf, stubEmbedder, stubModels } from '../../helpers/office';
+import { positionsOf, stubEmbedder, stubModels } from '../../../../../tests/helpers/office';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';

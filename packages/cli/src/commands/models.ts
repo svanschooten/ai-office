@@ -1,6 +1,6 @@
 import { Command } from 'commander';
 import chalk from 'chalk';
-import { allPages, Model } from '../../api/client';
+import { allPages, Model } from '../api/client';
 import { Runner } from '../action';
 import { CommandContext } from '../context';
 import { EXIT } from '../errors';

@@ -1,4 +1,4 @@
-import type { PositionConfig } from '../../config/positions';
+import type { PositionConfig } from '@ai-office/core/config/positions';
 import type { Executor } from '../database';
 import { json, now } from './rows';
 

@@ -1,8 +1,8 @@
 /** What every command gets: the daemon, the global flags and the terminal. */
 import confirm from '@inquirer/confirm';
 import * as readline from 'readline/promises';
-import { ApiClient, clientOptionsFromEnv } from '../api/client';
-import { getAIOfficeHome } from '../core/paths';
+import { ApiClient, clientOptionsFromEnv } from './api/client';
+import { getAIOfficeHome } from '@ai-office/core/paths';
 import { UsageError } from './errors';
 import type { Outcome } from './action';
 import { findProject } from './project-folder';

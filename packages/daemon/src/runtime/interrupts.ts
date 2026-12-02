@@ -1,8 +1,8 @@
 /**
  * Control commands and urgent input for working agents.
  */
-import { MessagePriority } from '../core/types';
-import type { StoredMessage } from '../core/message';
+import { MessagePriority } from '@ai-office/core/types';
+import type { StoredMessage } from '@ai-office/core/message';
 
 /** Why a running turn was told to stop. */
 export class TurnInterrupted extends Error {

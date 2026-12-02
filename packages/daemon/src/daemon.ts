@@ -1,6 +1,6 @@
 import * as fs from 'fs';
-import { Logger } from './core/logger';
-import type { OfficeConfig } from './config';
+import { Logger } from '@ai-office/core/logger';
+import type { OfficeConfig } from '@ai-office/core/config';
 import { createOffice, CreateOfficeOptions, OfficeApp } from './composition';
 import type { DaemonInterface } from './api/types';
 

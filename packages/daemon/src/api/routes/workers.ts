@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { Office } from '../../agents/office';
 import type { WorkerInstance } from '../../agents/worker/instance';
-import { NotFoundError } from '../../core/errors';
+import { NotFoundError } from '@ai-office/core/errors';
 import { PageQuery, pageOf, paginate, seqCursor, toPage } from '../pagination';
 import { Route, route } from '../route';
 import {

@@ -5,7 +5,7 @@ import { BwrapRunner } from './bwrap-runner';
 import { ContainerRunner } from './container-runner';
 import { hostToolEnv, spawnBounded } from './process';
 import type { ExecutionConfig, ExecutionRunner, RunnerKind } from './types';
-import { Logger } from '../../core/logger';
+import { Logger } from '@ai-office/core/logger';
 
 const PROBE_TIMEOUT_MS = 10_000;
 

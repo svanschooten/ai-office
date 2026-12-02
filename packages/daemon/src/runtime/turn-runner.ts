@@ -1,4 +1,4 @@
-import type { Address, StoredMessage } from '../core/message';
+import type { Address, StoredMessage } from '@ai-office/core/message';
 import type { Database, Executor } from '../store/database';
 import {
   MessageLeases,
@@ -7,9 +7,9 @@ import {
 import { MessageRepository } from '../store/repositories/messages';
 import { ConversationRepository } from '../store/repositories/conversations';
 import { WaitRepository } from '../store/repositories/waits';
-import { EventSink, NO_EVENTS } from '../core/events';
-import { newId } from '../core/ids';
-import { Logger } from '../core/logger';
+import { EventSink, NO_EVENTS } from '@ai-office/core/events';
+import { newId } from '@ai-office/core/ids';
+import { Logger } from '@ai-office/core/logger';
 import { emitSafely } from './event-bus';
 import { BackendUnavailableError, ModelCallError } from './model-errors';
 import { INTERRUPTED, TurnInterrupted, isUrgent } from './interrupts';

@@ -3,8 +3,8 @@ import type {
   EventSink,
   EventType,
   OfficeEvent,
-} from '../core/events';
-import { Logger } from '../core/logger';
+} from '@ai-office/core/events';
+import { Logger } from '@ai-office/core/logger';
 import type { EventRepository } from '../store/repositories/events';
 import type { Executor } from '../store/database';
 

@@ -8,8 +8,8 @@
  * sent, a turn finished, a slot came free, a project changed) and on one
  * timer for the next retry, lease, rate limit or idle timeout.
  */
-import type { EventType, OfficeEvent } from '../core/events';
-import { Logger } from '../core/logger';
+import type { EventType, OfficeEvent } from '@ai-office/core/events';
+import { Logger } from '@ai-office/core/logger';
 import { BackendLimiters, Permit } from './backend-limiter';
 import { BackendFault, BackendFaults } from './backend-faults';
 import type { RetryPolicy } from './model-call';

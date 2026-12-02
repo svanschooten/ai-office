@@ -1,5 +1,5 @@
 import type { Row } from '@libsql/client';
-import type { ApiToken, Scope } from '../../core/auth';
+import type { ApiToken, Scope } from '@ai-office/core/auth';
 import type { Executor } from '../database';
 import { json, now, optStr, str, toJson } from './rows';
 

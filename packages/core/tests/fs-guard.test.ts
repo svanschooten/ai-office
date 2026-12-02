@@ -8,13 +8,13 @@ import {
   resolveInside,
   matchesForbidden,
   policyFromWorkspace,
-} from '../../src/core/fs-guard';
+} from '../src/fs-guard';
 import {
   createReadFileTool,
   createWriteFileTool,
   createListFilesTool,
   createProjectDocTool,
-} from '../../src/tools/builtin/fileTools';
+} from '@ai-office/daemon/tools/builtin/fileTools';
 
 describe('fs-guard', () => {
   let base: string;

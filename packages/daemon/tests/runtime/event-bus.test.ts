@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { OfficeDatabase } from '../../src/store/office-database';
 import { EventBus, emitSafely } from '../../src/runtime/event-bus';
-import { Logger } from '../../src/core/logger';
+import { Logger } from '@ai-office/core/logger';
 
 describe('EventBus', () => {
   let store: OfficeDatabase;

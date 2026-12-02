@@ -1,4 +1,4 @@
-import type { InboxMessage, MessageStatus } from '../../core/message';
+import type { InboxMessage, MessageStatus } from '@ai-office/core/message';
 import type { Executor } from '../database';
 import { MessageRepository, toInboxMessage } from './messages';
 

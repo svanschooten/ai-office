@@ -7,8 +7,11 @@ import {
   ApiRequestError,
   clientOptionsFromEnv,
   UnreachableError,
-} from '../../src/api/client';
-import { generateClient, typeOf } from '../../src/scripts/client-generator';
+} from '../src/api/client';
+import { generateClient, typeOf } from '../../contract/scripts/client-generator';
+import { resolve as resolvePath } from 'path';
+
+const CONTRACT_OPENAPI = resolvePath(__dirname, '../../contract/openapi.json');
 
 interface Seen {
   method: string;
@@ -154,7 +157,7 @@ describe('the client generator', () => {
   });
 
   it('has a method for every operation but the WebSocket', () => {
-    const api = JSON.parse(fs.readFileSync('openapi.json', 'utf8'));
+    const api = JSON.parse(fs.readFileSync(CONTRACT_OPENAPI, 'utf8'));
     const source = generateClient(api);
     for (const operations of Object.values(api.paths)) {
       for (const { operationId } of Object.values(

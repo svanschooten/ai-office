@@ -4,13 +4,13 @@ import * as os from 'os';
 import * as path from 'path';
 import type { Office } from '../../../src/agents/office';
 import type { CEOWorker, CEODeps } from '../../../src/agents/ceo/agent';
-import type { ProjectStatus } from '../../../src/core/types';
-import { LimitExceededError } from '../../../src/core/errors';
+import type { ProjectStatus } from '@ai-office/core/types';
+import { LimitExceededError } from '@ai-office/core/errors';
 import {
   createTestCEO,
   createTestOffice,
   positionsOf,
-} from '../../helpers/office';
+} from '../../../../../tests/helpers/office';
 
 const coder = {
   id: 'coder',

@@ -3,12 +3,12 @@
  * them, and approve once confirmed.
  */
 import { Command, InvalidArgumentError } from 'commander';
-import { ApiClient } from '../../api/client';
+import { ApiClient } from '../api/client';
 import type {
   ProposalOperation,
   TeamProposal,
   TeamSlot,
-} from '../../core/team-proposal';
+} from '@ai-office/core/team-proposal';
 import { Runner } from '../action';
 import { budgetOf, budgetOptions, positive } from '../budget';
 import { CommandContext } from '../context';

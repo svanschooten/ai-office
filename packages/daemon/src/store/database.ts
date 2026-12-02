@@ -1,7 +1,7 @@
 import { createClient, Client, InStatement, ResultSet } from '@libsql/client';
 import * as fs from 'fs';
 import * as path from 'path';
-import { DatabaseError } from '../core/errors';
+import { DatabaseError } from '@ai-office/core/errors';
 import { MIGRATIONS, Migration } from './migrations';
 
 /** Something that runs SQL: the database or an open transaction. */

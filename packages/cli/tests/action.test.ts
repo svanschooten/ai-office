@@ -4,16 +4,16 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { execFileSync } from 'child_process';
-import { ApiRequestError, UnreachableError } from '../../src/api/client';
-import { EXIT, exitCodeOf } from '../../src/cli/errors';
-import { completionScript } from '../../src/cli/commands/completion';
-import { createOffice, OfficeApp } from '../../src/composition';
-import { loadOfficeConfig } from '../../src/config';
-import { ContextStore } from '../../src/core/contexts';
-import { OfficeDatabase } from '../../src/store/office-database';
-import { ExecutionService } from '../../src/runtime/execution/service';
-import { stubEmbedder } from '../helpers/office';
-import { runCli } from '../helpers/cli';
+import { ApiRequestError, UnreachableError } from '../src/api/client';
+import { EXIT, exitCodeOf } from '../src/errors';
+import { completionScript } from '../src/commands/completion';
+import { createOffice, OfficeApp } from '@ai-office/daemon/composition';
+import { loadOfficeConfig } from '@ai-office/core/config';
+import { ContextStore } from '@ai-office/core/contexts';
+import { OfficeDatabase } from '@ai-office/daemon/store/office-database';
+import { ExecutionService } from '@ai-office/daemon/runtime/execution/service';
+import { stubEmbedder } from '../../../tests/helpers/office';
+import { runCli } from '../../../tests/helpers/cli';
 
 let home: string;
 

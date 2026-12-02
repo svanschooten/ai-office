@@ -1,26 +1,26 @@
-import { newId } from '../../core/ids';
+import { newId } from '@ai-office/core/ids';
 import { notifyUser } from '../../runtime/user-notices';
 import * as path from 'path';
 import {
   ParsedDocument,
   ProjectDocument,
   sectionKey,
-} from '../../core/project-document';
-import { Logger } from '../../core/logger';
+} from '@ai-office/core/project-document';
+import { Logger } from '@ai-office/core/logger';
 import { Office } from '../office';
-import { MessageBus, Address } from '../../core/message-bus';
-import { ProjectId, Project, MessagePriority } from '../../core/types';
-import { isProjectManager, roleOf } from '../../core/roles';
+import { MessageBus, Address } from '@ai-office/core/message-bus';
+import { ProjectId, Project, MessagePriority } from '@ai-office/core/types';
+import { isProjectManager, roleOf } from '@ai-office/core/roles';
 import { renderExecutionKickoff, withProjectManagers } from './team';
-import type { TeamSlot } from '../../core/team-proposal';
-import type { MessageRenderer } from '../../core/message-templates';
-import { builtinMessageTemplates } from '../../config/message-templates';
+import type { TeamSlot } from '@ai-office/core/team-proposal';
+import type { MessageRenderer } from '@ai-office/core/message-templates';
+import { builtinMessageTemplates } from '@ai-office/core/config/message-templates';
 import { ProjectAnalysis, ProjectAnalysisSchema } from './types';
-import { AIOfficeError, NotFoundError } from '../../core/errors';
-import { renderTemplate } from '../../core/template-renderer';
-import type { PositionCatalog } from '../../config/positions';
+import { AIOfficeError, NotFoundError } from '@ai-office/core/errors';
+import { renderTemplate } from '@ai-office/core/template-renderer';
+import type { PositionCatalog } from '@ai-office/core/config/positions';
 import { Agent } from '@mastra/core/agent';
-import { EventSink, NO_EVENTS } from '../../core/events';
+import { EventSink, NO_EVENTS } from '@ai-office/core/events';
 import type { CallMeter } from '../base-agent';
 import { BackendUnavailableError } from '../../runtime/model-errors';
 import { InvalidOutputError } from '../../runtime/model-call';

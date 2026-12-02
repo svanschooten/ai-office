@@ -9,8 +9,8 @@ import {
   resolveInside,
   writeFileGuarded,
   assertNotOfficeWritten,
-} from '../../core/fs-guard';
-import { ProjectDocument } from '../../core/project-document';
+} from '@ai-office/core/fs-guard';
+import { ProjectDocument } from '@ai-office/core/project-document';
 
 /**
  * Creates a sandboxed read_file tool

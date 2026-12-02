@@ -5,8 +5,6 @@
     "lib": [
       "ES2022"
     ],
-    "outDir": "./dist",
-    "rootDir": "./src",
     "strict": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
@@ -33,14 +31,36 @@
     "noUnusedParameters": true,
     "types": [
       "node"
-    ]
-  },
-  "include": [
-    "src/**/*",
-  ],
-  "exclude": [
-    "node_modules",
-    "dist",
-    "tests"
-  ]
+    ],
+    "composite": true,
+    "paths": {
+      "@ai-office/core": [
+        "./packages/core/src/index.ts"
+      ],
+      "@ai-office/core/*": [
+        "./packages/core/src/*"
+      ],
+      "@ai-office/contract": [
+        "./packages/contract/src/index.ts"
+      ],
+      "@ai-office/contract/*": [
+        "./packages/contract/src/*"
+      ],
+      "@ai-office/daemon": [
+        "./packages/daemon/src/index.ts"
+      ],
+      "@ai-office/daemon/*": [
+        "./packages/daemon/src/*"
+      ],
+      "@ai-office/cli": [
+        "./packages/cli/src/index.ts"
+      ],
+      "@ai-office/cli/*": [
+        "./packages/cli/src/*"
+      ],
+      "@ai-office/core/config": [
+        "./packages/core/src/config/index.ts"
+      ]
+    }
+  }
 }

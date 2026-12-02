@@ -1,5 +1,5 @@
-import type { StoredMessage } from '../core/message';
-import { shortId } from '../core/ids';
+import type { StoredMessage } from '@ai-office/core/message';
+import { shortId } from '@ai-office/core/ids';
 import { INTERRUPTED } from './interrupts';
 
 export interface TurnSelectionOptions {

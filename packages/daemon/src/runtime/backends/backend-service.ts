@@ -1,7 +1,7 @@
-import { BackendId, ModelInfo } from '../../core/types';
-import { BackendError, NotFoundError } from '../../core/errors';
-import type { BackendConfig } from '../../config/backends';
-import { resolveApiKey } from '../../config/secrets';
+import { BackendId, ModelInfo } from '@ai-office/core/types';
+import { BackendError, NotFoundError } from '@ai-office/core/errors';
+import type { BackendConfig } from '@ai-office/core/config/backends';
+import { resolveApiKey } from '@ai-office/core/config/secrets';
 import { fakeModel, FakeProvider } from './fake/model';
 import { loadFakeScript, ScriptPlayer } from './fake/script';
 

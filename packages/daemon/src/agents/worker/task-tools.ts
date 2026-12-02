@@ -5,12 +5,12 @@
 
 import { z } from 'zod';
 import { createTool } from '@mastra/core/tools';
-import { AIOfficeError } from '../../core/errors';
-import { Task, TaskActor, TaskBoard, renderBoard } from '../../core/tasks';
+import { AIOfficeError } from '@ai-office/core/errors';
+import { Task, TaskActor, TaskBoard, renderBoard } from '@ai-office/core/tasks';
 import type {
   MessageRenderer,
   MessageTemplateSet,
-} from '../../core/message-templates';
+} from '@ai-office/core/message-templates';
 import { fieldsSchema, textFields } from './message-fields';
 
 export interface TaskToolsContext {

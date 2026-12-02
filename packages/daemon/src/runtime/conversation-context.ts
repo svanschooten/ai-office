@@ -3,7 +3,7 @@ import type {
   ConversationRepository,
   ThreadSummary,
 } from '../store/repositories/conversations';
-import { Logger } from '../core/logger';
+import { Logger } from '@ai-office/core/logger';
 
 /** A message as the model sees it. */
 export interface ContextMessage {

@@ -3,18 +3,18 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { WorkerInstance } from '../../../src/agents/worker/instance';
-import { DefaultMessageBus } from '../../../src/core/message-bus';
+import { DefaultMessageBus } from '@ai-office/core/message-bus';
 import { OfficeDatabase } from '../../../src/store/office-database';
 import { WorkerStore } from '../../../src/store/worker-store';
 import { Scheduler } from '../../../src/runtime/scheduler';
 import { CLEARED } from '../../../src/agents/lookup-filter';
-import { workerDeps } from '../../helpers/office';
-import { eventually } from '../../helpers/eventually';
+import { workerDeps } from '../../../../../tests/helpers/office';
+import { eventually } from '../../../../../tests/helpers/eventually';
 import {
   fakeBackend,
   FakeBackend,
   FakeReply,
-} from '../../helpers/fake-backend';
+} from '../../../../../tests/helpers/fake-backend';
 
 /** What a small model keeps in its prompt from step to step. */
 describe("a worker's prompt", () => {

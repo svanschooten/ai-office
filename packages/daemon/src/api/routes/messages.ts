@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { NotFoundError } from '../../core/errors';
-import { newId } from '../../core/ids';
-import { Address, OPEN_STATUSES, StoredMessage } from '../../core/message';
+import { NotFoundError } from '@ai-office/core/errors';
+import { newId } from '@ai-office/core/ids';
+import { Address, OPEN_STATUSES, StoredMessage } from '@ai-office/core/message';
 import { PageQuery, pageOf, paginate, seqCursor, toPage } from '../pagination';
 import { Route, route } from '../route';
 import {

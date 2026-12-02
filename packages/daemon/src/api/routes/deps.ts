@@ -1,16 +1,16 @@
-import type { Check } from '../../core/diagnosis';
-import type { BackendsStore } from '../../config/backends';
-import type { TemplateRegistry } from '../../config/template-registry';
-import type { EventSink } from '../../core/events';
-import type { MessageBus } from '../../core/message-bus';
+import type { Check } from '@ai-office/core/diagnosis';
+import type { BackendsStore } from '@ai-office/core/config/backends';
+import type { TemplateRegistry } from '@ai-office/core/config/template-registry';
+import type { EventSink } from '@ai-office/core/events';
+import type { MessageBus } from '@ai-office/core/message-bus';
 import type {
   HiringService,
   InboxService,
   ProjectService,
-} from '../../core/services';
-import type { Task, TaskBoard } from '../../core/tasks';
-import type { ProposalService } from '../../core/team-proposal';
-import type { AgentMessage } from '../../core/types';
+} from '@ai-office/core/services';
+import type { Task, TaskBoard } from '@ai-office/core/tasks';
+import type { ProposalService } from '@ai-office/core/team-proposal';
+import type { AgentMessage } from '@ai-office/core/types';
 import type { Office } from '../../agents/office';
 import type { BackendService } from '../../runtime/backends/backend-service';
 import type { BudgetService } from '../../runtime/budget-service';

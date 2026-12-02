@@ -3,12 +3,12 @@
  * leaves the office, whatever the internal object holds.
  */
 import { z } from 'zod';
-import { SCOPES } from '../../core/auth';
-import { CHECK_STATUSES } from '../../core/diagnosis';
-import { EVENT_TYPES } from '../../core/events';
-import { TEAM_STATES } from '../../core/lifecycle';
-import { POSITION_ROLES } from '../../core/roles';
-import { TASK_STATUSES } from '../../core/tasks';
+import { SCOPES } from '@ai-office/core/auth';
+import { CHECK_STATUSES } from '@ai-office/core/diagnosis';
+import { EVENT_TYPES } from '@ai-office/core/events';
+import { TEAM_STATES } from '@ai-office/core/lifecycle';
+import { POSITION_ROLES } from '@ai-office/core/roles';
+import { TASK_STATUSES } from '@ai-office/core/tasks';
 
 const PROJECT_STATES = [
   'draft',

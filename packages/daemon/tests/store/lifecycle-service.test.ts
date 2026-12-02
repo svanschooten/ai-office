@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { OfficeDatabase } from '../../src/store/office-database';
 import { LifecycleService } from '../../src/store/lifecycle-service';
 import { EventBus } from '../../src/runtime/event-bus';
-import { InvalidTransition } from '../../src/core/lifecycle';
-import type { Project } from '../../src/core/types';
+import { InvalidTransition } from '@ai-office/core/lifecycle';
+import type { Project } from '@ai-office/core/types';
 import type { WorkerConfig } from '../../src/store/repositories/workers';
 
 const project = (over: Partial<Project> = {}): Project => ({

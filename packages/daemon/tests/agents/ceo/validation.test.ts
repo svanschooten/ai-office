@@ -13,7 +13,7 @@ import {
   createTestCEO,
   createTestOffice,
   positionsOf,
-} from '../../helpers/office';
+} from '../../../../../tests/helpers/office';
 import { Agent } from '@mastra/core/agent';
 import * as fs from 'fs';
 import * as path from 'path';

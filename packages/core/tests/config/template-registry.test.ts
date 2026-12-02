@@ -4,7 +4,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { TemplateRegistry } from '../../src/config/template-registry';
 import { parseTemplate } from '../../src/config/template-validation';
-import { ConflictError, ValidationError } from '../../src/core/errors';
+import { ConflictError, ValidationError } from '../../src/errors';
 
 const template = (id: string, name = id, extra = '') =>
   `id: ${id}
@@ -158,7 +158,7 @@ describe('TemplateRegistry', () => {
 
   // The request carries the name as written: `ollama/x` is no model of Ollama's
   it('names the shipped models without a backend prefix', () => {
-    const shipped = path.join(process.cwd(), 'positions');
+    const shipped = path.join(process.cwd(), 'packages/core/positions');
     for (const file of fs.readdirSync(shipped)) {
       const source = fs.readFileSync(path.join(shipped, file), 'utf8');
       const named = source.match(/^(?:default_)?model: *(\S+)/m)?.[1];
@@ -167,7 +167,7 @@ describe('TemplateRegistry', () => {
   });
 
   it('has no warnings for the shipped templates', () => {
-    const shipped = path.join(process.cwd(), 'positions');
+    const shipped = path.join(process.cwd(), 'packages/core/positions');
     for (const file of fs.readdirSync(shipped)) {
       if (file === 'ceo.yaml') continue;
       const source = fs.readFileSync(path.join(shipped, file), 'utf8');

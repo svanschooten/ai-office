@@ -1,11 +1,11 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { WorkerInstance } from '../../../src/agents/worker/instance';
-import { DefaultMessageBus } from '../../../src/core/message-bus';
+import { DefaultMessageBus } from '@ai-office/core/message-bus';
 import { OfficeDatabase } from '../../../src/store/office-database';
 import { WorkerStore } from '../../../src/store/worker-store';
 import { BackendLimiters } from '../../../src/runtime/backend-limiter';
 import { Scheduler } from '../../../src/runtime/scheduler';
-import { workerDeps } from '../../helpers/office';
+import { workerDeps } from '../../../../../tests/helpers/office';
 
 describe('workers on a busy backend', () => {
   let office: OfficeDatabase;

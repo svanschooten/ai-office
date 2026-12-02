@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { BackendsStore } from '../../../src/config/backends';
+import { BackendsStore } from '@ai-office/core/config/backends';
 import { BackendService } from '../../../src/runtime/backends/backend-service';
 import {
   FakePrompt,

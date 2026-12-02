@@ -16,8 +16,8 @@ import {
   getLogsDir,
   getPositionsDir,
   resolvePath,
-} from '../core/paths';
-import { ConfigurationError } from '../core/errors';
+} from '../paths';
+import { ConfigurationError } from '../errors';
 import { BackendsStore } from './backends';
 import { ensureHome, packageRoot } from './defaults';
 import { TemplateRegistry } from './template-registry';

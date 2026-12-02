@@ -4,67 +4,21 @@
  */
 import { buildConnector, Agent, fetch as undiciFetch } from 'undici';
 import type { TLSSocket } from 'tls';
+import {
+  ApiClient,
+  ApiRequest,
+  answerError,
+  FrameParser,
+  reasonFor,
+  StreamFrame,
+  UnreachableError,
+} from '@ai-office/contract';
 import { DaemonClientOptions, resolveTarget, Target } from './target';
 
 const API = '/api/v1';
 
 /** How long a request may take unless it says otherwise. */
 const DEFAULT_TIMEOUT_MS = 60_000;
-
-/** The most items one page may hold. */
-const PAGE_SIZE = 200;
-
-export interface RequestOptions {
-  timeoutMs?: number | undefined;
-  /** Refuse the change if the resource is no longer at this `ETag`. */
-  ifMatch?: string | undefined;
-  /**
-   * Told the `ETag` of a successful answer, if it has one: the version to
-   * pass as `ifMatch`, so that a change applies only to what was read.
-   */
-  onVersion?: ((etag: string | undefined) => void) | undefined;
-}
-
-interface Request extends RequestOptions {
-  query?: object | undefined;
-  body?: unknown;
-}
-
-/** An error the daemon answered with. */
-export class ApiRequestError extends Error {
-  constructor(
-    message: string,
-    readonly status: number,
-    /** The API's error code, e.g. `invalid_transition`. */
-    readonly code?: string | undefined
-  ) {
-    super(message);
-    this.name = 'ApiRequestError';
-  }
-}
-
-/** No answer: not running, not reachable, too slow or not who we expect. */
-export class UnreachableError extends Error {
-  constructor(
-    message: string,
-    override readonly cause?: unknown
-  ) {
-    super(message);
-    this.name = 'UnreachableError';
-  }
-}
-
-/** Why a `fetch` failed: its own message only says that it did. */
-function reasonFor(error: unknown): string {
-  let current = error;
-  while (current instanceof Error && current.cause instanceof Error) {
-    current = current.cause;
-  }
-  if (!(current instanceof Error)) return String(current);
-  return current.message !== ''
-    ? current.message
-    : ((current as NodeJS.ErrnoException).code ?? current.name);
-}
 
 /**
  * Hands a connection over only once its certificate is the pinned one, so
@@ -135,57 +89,6 @@ function unreachable(target: Target, reason: string, cause: unknown) {
   );
 }
 
-/** The error an answer that is no success stands for. */
-function answerError(status: number, text: string): ApiRequestError {
-  try {
-    const { error } = JSON.parse(text) as {
-      error?: { code?: string; message?: string };
-    };
-    if (error?.message !== undefined) {
-      return new ApiRequestError(error.message, status, error.code);
-    }
-  } catch {
-    // Not the API's answer: a proxy's, say
-  }
-  return new ApiRequestError(
-    `HTTP ${status}, and not the API's answer: ${text.slice(0, 200)}`,
-    status
-  );
-}
-
-/** One block of the stream: an event, or just the place to resume from. */
-export interface StreamFrame {
-  id?: number | undefined;
-  /** The event as JSON. */
-  data?: string | undefined;
-}
-
-/** Cuts server-sent events out of text arriving in pieces. */
-export class FrameParser {
-  private rest = '';
-  private frame: StreamFrame = {};
-
-  push(text: string): StreamFrame[] {
-    const lines = (this.rest + text).split('\n');
-    this.rest = lines.pop()!;
-    const frames: StreamFrame[] = [];
-    for (const raw of lines) {
-      const line = raw.replace(/\r$/, '');
-      if (line === '') {
-        if (this.frame.id !== undefined || this.frame.data !== undefined) {
-          frames.push(this.frame);
-        }
-        this.frame = {};
-      } else if (line.startsWith('id:')) {
-        this.frame.id = Number(line.slice(3).trim());
-      } else if (line.startsWith('data:')) {
-        this.frame.data = line.slice(5).trimStart();
-      }
-    }
-    return frames;
-  }
-}
-
 /** The server pings every 15 seconds. */
 const SILENCE_MS = 45_000;
 
@@ -203,8 +106,11 @@ function urlOf(target: Target, path: string, query: object = {}): string {
   return url.href;
 }
 
-export class Transport {
-  constructor(private readonly options: DaemonClientOptions = {}) {}
+/** The generated client, carried by `fetch` from Node: HTTP, pinned HTTPS or the Unix socket. */
+export class DaemonApiClient extends ApiClient {
+  constructor(private readonly options: DaemonClientOptions = {}) {
+    super();
+  }
 
   /** Looked up for each request: a starting daemon records where it is. */
   target(): Target {
@@ -281,7 +187,7 @@ export class Transport {
       timeoutMs = DEFAULT_TIMEOUT_MS,
       ifMatch,
       onVersion,
-    }: Request = {}
+    }: ApiRequest = {}
   ): Promise<T> {
     const target = this.target();
     let status: number;
@@ -323,26 +229,4 @@ export class Transport {
     onVersion?.(etag);
     return data;
   }
-}
-
-interface Page<T> {
-  items: T[];
-  nextCursor?: string | undefined;
-}
-
-/** Every item of a list, page by page. */
-export async function allPages<T>(
-  page: (query: {
-    limit: number;
-    cursor?: string | undefined;
-  }) => Promise<Page<T>>
-): Promise<T[]> {
-  const items: T[] = [];
-  let cursor: string | undefined;
-  do {
-    const found = await page({ limit: PAGE_SIZE, cursor });
-    items.push(...found.items);
-    cursor = found.nextCursor;
-  } while (cursor !== undefined);
-  return items;
 }

@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Says which parts of the repository a change touches, as `name=true|false`
+# lines for $GITHUB_OUTPUT, so that CI runs only what is relevant.
+#
+#   node  the daemon, the CLI and what they share: packages/, scripts/, tests/,
+#         the root build and test configuration, the Dockerfile and docs/
+#   web   clients/web (the web UI), once it exists
+#
+# On a push to master, and when the CI setup itself changes, everything runs.
+set -euo pipefail
+
+event="${1:-pull_request}"
+base="${2:-origin/master}"
+
+if [ "$event" != "pull_request" ]; then
+  changed="*"
+else
+  changed="$(git diff --name-only "$(git merge-base "$base" HEAD)" HEAD)"
+fi
+
+matches() { grep -Eq "$1" <<<"$changed"; }
+
+node=false
+web=false
+if [ "$changed" = "*" ] || matches '^\.github/(workflows|scripts)/'; then
+  node=true
+  web=true
+else
+  if matches '^(packages/|scripts/|tests/|docs/|package(-lock)?\.json$|tsconfig.*\.json$|vitest.*\.ts$|eslint\.config\.mjs$|\.prettierrc|\.fallowrc|Dockerfile$|\.dockerignore$|[A-Z]+\.md$)'; then
+    node=true
+  fi
+  # The web UI builds on the contract package
+  if matches '^(clients/web/|packages/contract/|package-lock\.json$)'; then
+    web=true
+  fi
+fi
+
+echo "node=$node"
+echo "web=$web"

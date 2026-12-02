@@ -1,11 +1,11 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { WorkerInstance } from '../../../src/agents/worker/instance';
-import { DefaultMessageBus, MessageBus } from '../../../src/core/message-bus';
-import type { Address, Message } from '../../../src/core/message';
+import { DefaultMessageBus, MessageBus } from '@ai-office/core/message-bus';
+import type { Address, Message } from '@ai-office/core/message';
 import { OfficeDatabase } from '../../../src/store/office-database';
 import { WorkerStore } from '../../../src/store/worker-store';
 import type { TurnOptions } from '../../../src/runtime/turn-runner';
-import { workerDeps } from '../../helpers/office';
+import { workerDeps } from '../../../../../tests/helpers/office';
 
 const position = {
   id: 'coder',

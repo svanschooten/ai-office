@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import type { Project } from '../../core/types';
-import { NotFoundError } from '../../core/errors';
+import type { Project } from '@ai-office/core/types';
+import { NotFoundError } from '@ai-office/core/errors';
 import type { ApiDeps } from './deps';
 
 export const IdParams = z.strictObject({ id: z.string().min(1) });

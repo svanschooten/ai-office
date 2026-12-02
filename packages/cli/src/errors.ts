@@ -1,6 +1,6 @@
 /** What a failed command exits with, and how it says why. */
-import { ApiRequestError, UnreachableError } from '../api/client';
-import { ConflictError, NotFoundError } from '../core/errors';
+import { ApiRequestError, UnreachableError } from './api/client';
+import { ConflictError, NotFoundError } from '@ai-office/core/errors';
 
 export const EXIT = {
   ok: 0,

@@ -2,7 +2,7 @@
  * The one policy for every model call: what is retried, how long it waits and
  * when it gives up.
  */
-import { Logger } from '../core/logger';
+import { Logger } from '@ai-office/core/logger';
 import {
   BackendUnavailableError,
   classifyModelError,

@@ -1,4 +1,4 @@
-import type { Address } from '../../core/message';
+import type { Address } from '@ai-office/core/message';
 import type { Executor } from '../database';
 import { str, optStr } from './rows';
 

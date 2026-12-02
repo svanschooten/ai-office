@@ -11,17 +11,17 @@ import {
   nextProjectState,
   transition,
   PROJECT_MACHINE,
-} from '../core/lifecycle';
-import type { EventInput, EventSink, OfficeEvent } from '../core/events';
-import { NO_EVENTS } from '../core/events';
-import { NotFoundError } from '../core/errors';
-import type { Project, TeamId } from '../core/types';
+} from '@ai-office/core/lifecycle';
+import type { EventInput, EventSink, OfficeEvent } from '@ai-office/core/events';
+import { NO_EVENTS } from '@ai-office/core/events';
+import { NotFoundError } from '@ai-office/core/errors';
+import type { Project, TeamId } from '@ai-office/core/types';
 import type { Executor } from './database';
 import type { OfficeDatabase } from './office-database';
 import { ProjectRepository } from './repositories/projects';
 import { WorkerRepository } from './repositories/workers';
 import type { TeamRecord } from './repositories/teams';
-import { Logger } from '../core/logger';
+import { Logger } from '@ai-office/core/logger';
 
 /** An event sink that can add an event to a transaction that is already open. */
 export interface TransactionalEvents extends EventSink {

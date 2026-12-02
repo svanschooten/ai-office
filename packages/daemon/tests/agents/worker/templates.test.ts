@@ -5,16 +5,16 @@ import * as os from 'os';
 import * as path from 'path';
 import { WorkerSpawner } from '../../../src/agents/worker/spawner';
 import type { WorkerInstance } from '../../../src/agents/worker/instance';
-import { DefaultMessageBus } from '../../../src/core/message-bus';
+import { DefaultMessageBus } from '@ai-office/core/message-bus';
 import { OfficeDatabase } from '../../../src/store/office-database';
 import { Scheduler } from '../../../src/runtime/scheduler';
 import { EventBus } from '../../../src/runtime/event-bus';
-import { StaticPositionCatalog } from '../../../src/config/positions';
-import { loadPositionConfig } from '../../../src/config/loader';
-import { GlobalConfigSchema } from '../../../src/config/schemas';
-import { stubEmbedder } from '../../helpers/office';
-import { eventually } from '../../helpers/eventually';
-import { FakeBackend, fakeBackend } from '../../helpers/fake-backend';
+import { StaticPositionCatalog } from '@ai-office/core/config/positions';
+import { loadPositionConfig } from '@ai-office/core/config/loader';
+import { GlobalConfigSchema } from '@ai-office/core/config/schemas';
+import { stubEmbedder } from '../../../../../tests/helpers/office';
+import { eventually } from '../../../../../tests/helpers/eventually';
+import { FakeBackend, fakeBackend } from '../../../../../tests/helpers/fake-backend';
 
 const position = (prompt: string) =>
   ({
@@ -112,7 +112,7 @@ describe('worker templates', () => {
 
   it('gives the shipped coder its default specialization', async () => {
     const coder = loadPositionConfig(
-      path.join(process.cwd(), 'positions', 'coder.yaml')
+      path.join(process.cwd(), 'packages/core/positions', 'coder.yaml')
     );
     const worker = await hire(coder);
 

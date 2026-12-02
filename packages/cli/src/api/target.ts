@@ -3,10 +3,10 @@ import {
   contextToken,
   ContextStore,
   normalizeFingerprint,
-} from '../core/contexts';
-import { credentialsFile, readCredentials } from '../core/credentials';
-import { readEndpoint } from '../core/endpoint';
-import { ConfigurationError } from '../core/errors';
+} from '@ai-office/core/contexts';
+import { credentialsFile, readCredentials } from '@ai-office/core/credentials';
+import { readEndpoint } from '@ai-office/core/endpoint';
+import { ConfigurationError } from '@ai-office/core/errors';
 
 export interface DaemonClientOptions {
   /** The daemon's address, e.g. `https://host:5300`. */

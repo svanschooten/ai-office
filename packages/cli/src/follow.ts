@@ -2,7 +2,7 @@
  * Following the office's events, through reconnects: what was seen is
  * remembered, so nothing is missed or shown twice.
  */
-import { ApiClient, ApiEvent, ApiRequestError } from '../api/client';
+import { ApiClient, ApiEvent, ApiRequestError } from './api/client';
 
 export interface FollowQuery {
   project?: string | undefined;

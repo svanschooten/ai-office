@@ -229,7 +229,7 @@ See [running the office on another machine](docs/deployment.md).
 
 ## API
 
-The daemon serves a REST API under `/api/v1`; the CLI uses nothing else. The [API reference](docs/api.md) lists the routes. [`openapi.json`](openapi.json) (OpenAPI 3.1, also served at `GET /api/v1/openapi.json`) describes every route, so clients can be generated from it.
+The daemon serves a REST API under `/api/v1`; the CLI uses nothing else. The [API reference](docs/api.md) lists the routes. [`openapi.json`](packages/contract/openapi.json) (OpenAPI 3.1, also served at `GET /api/v1/openapi.json`) describes every route, so clients can be generated from it.
 
 | Resource | Routes |
 |---|---|

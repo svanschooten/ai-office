@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { Logger } from '../../src/core/logger';
+import { Logger } from '../src/logger';
 import chalk from 'chalk';
 
 describe('Logger', () => {
@@ -129,7 +129,7 @@ describe('Logger', () => {
 
 describe('Logger redaction', () => {
   it('redacts secrets and truncates huge values', async () => {
-    const { Logger } = await import('../../src/core/logger');
+    const { Logger } = await import('../src/logger');
     const spy = vi.spyOn(console, 'log').mockImplementation(() => {});
     Logger.configure({ level: 'debug', format: 'json' });
     Logger.info('tool call', {
@@ -153,7 +153,7 @@ describe('Logger redaction details', () => {
     context: Record<string, unknown>,
     format: 'json' | 'text' = 'json'
   ): Promise<string> {
-    const { Logger } = await import('../../src/core/logger');
+    const { Logger } = await import('../src/logger');
     const spy = vi.spyOn(console, 'log').mockImplementation(() => {});
     Logger.configure({ level: 'debug', format });
     Logger.error('x', context);

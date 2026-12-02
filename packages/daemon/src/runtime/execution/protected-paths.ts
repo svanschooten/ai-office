@@ -4,7 +4,7 @@ import {
   DEFAULT_FORBIDDEN_PATHS,
   matchesForbidden,
   OFFICE_WRITTEN_PATHS,
-} from '../../core/fs-guard';
+} from '@ai-office/core/fs-guard';
 import { assertMountablePath } from './types';
 
 /**

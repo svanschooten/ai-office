@@ -7,9 +7,9 @@
 import { createHash } from 'crypto';
 import express, { Request, Response, Router, NextFunction } from 'express';
 import { z } from 'zod';
-import type { Principal, Scope } from '../core/auth';
-import { ApiMutation, canonicalJson } from '../core/events';
-import { Logger } from '../core/logger';
+import type { Principal, Scope } from '@ai-office/core/auth';
+import { ApiMutation, canonicalJson } from '@ai-office/core/events';
+import { Logger } from '@ai-office/core/logger';
 import type { Authenticator, Credentials } from './auth/authenticator';
 import { ApiError, toApiError } from './errors';
 import type { Throttle } from './security';

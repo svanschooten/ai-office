@@ -178,11 +178,11 @@ export function generateClient(api: ApiDescription): string {
     }
   }
   return `// Generated from openapi.json by \`npm run generate:openapi\`; do not edit.
-import { RequestOptions, Transport } from '../transport';
+import { ApiTransport, RequestOptions } from './transport';
 
 ${types.join('\n\n')}
 
-export class ApiClient extends Transport {
+export abstract class ApiClient extends ApiTransport {
 ${methods.join('\n\n')}
 }
 `;

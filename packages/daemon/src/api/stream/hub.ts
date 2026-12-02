@@ -3,8 +3,8 @@
  * the log from its own place, so nothing is lost or sent twice: being told of
  * a new event only says that it is time to read.
  */
-import type { OfficeEvent } from '../../core/events';
-import { Logger } from '../../core/logger';
+import type { OfficeEvent } from '@ai-office/core/events';
+import { Logger } from '@ai-office/core/logger';
 import type {
   EventQuery,
   EventRepository,

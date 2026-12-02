@@ -1,5 +1,5 @@
-import { newId } from '../core/ids';
-import { Logger } from '../core/logger';
+import { newId } from '@ai-office/core/ids';
+import { Logger } from '@ai-office/core/logger';
 import type { MessageRepository } from '../store/repositories/messages';
 
 /** Put a notification from the office in the user's inbox. Never throws. */

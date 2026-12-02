@@ -6,7 +6,7 @@ import {
   ParsedDocument,
   ProjectDocument,
   readManifest,
-} from '../../src/core/project-document';
+} from '../src/project-document';
 
 const SAMPLE = `# Project: X
 ID: p1

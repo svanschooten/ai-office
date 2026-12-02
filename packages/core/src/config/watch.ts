@@ -1,6 +1,6 @@
 import * as chokidar from 'chokidar';
 import * as path from 'path';
-import { Logger } from '../core/logger';
+import { Logger } from '../logger';
 
 export const WATCH_DEBOUNCE_MS = 200;
 

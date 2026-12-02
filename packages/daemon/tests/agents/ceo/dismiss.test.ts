@@ -4,8 +4,8 @@ import * as os from 'os';
 import * as path from 'path';
 import { CEOWorker } from '../../../src/agents/ceo/agent';
 import { Office } from '../../../src/agents/office';
-import { DefaultMessageBus } from '../../../src/core/message-bus';
-import { createTestCEO, createTestOffice } from '../../helpers/office';
+import { DefaultMessageBus } from '@ai-office/core/message-bus';
+import { createTestCEO, createTestOffice } from '../../../../../tests/helpers/office';
 
 describe('CEOWorker Dismiss', () => {
   let office: Office;

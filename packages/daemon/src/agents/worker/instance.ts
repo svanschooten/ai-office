@@ -1,9 +1,9 @@
-import { newId, resolveRef, shortId } from '../../core/ids';
-import { InvalidTransition, WorkerEvent } from '../../core/lifecycle';
-import { AIOfficeError, ValidationError } from '../../core/errors';
+import { newId, resolveRef, shortId } from '@ai-office/core/ids';
+import { InvalidTransition, WorkerEvent } from '@ai-office/core/lifecycle';
+import { AIOfficeError, ValidationError } from '@ai-office/core/errors';
 import { z } from 'zod';
-import { WorkerSchema, PositionSchema } from '../../config/schemas';
-import { templateVersion } from '../../config/positions';
+import { WorkerSchema, PositionSchema } from '@ai-office/core/config/schemas';
+import { templateVersion } from '@ai-office/core/config/positions';
 import { WorkerStore } from '../../store/worker-store';
 import type { DocSearch } from '../../tools/builtin/wikiTools';
 import { createTool } from '@mastra/core/tools';
@@ -12,8 +12,8 @@ import {
   policyFromWorkspace,
   resolveInside,
   writeFileGuarded,
-} from '../../core/fs-guard';
-import { ToolId } from '../../core/tool-catalog';
+} from '@ai-office/core/fs-guard';
+import { ToolId } from '@ai-office/core/tool-catalog';
 import {
   EXECUTION_TOOL_IDS,
   ExecutionContext,
@@ -22,9 +22,9 @@ import {
 } from '../../tools/registry';
 import type { WebPolicy } from '../../tools/web-guard';
 import type { ExecutionService } from '../../runtime/execution/service';
-import { AgentMessage, WorkerStatus } from '../../core/types';
-import { MessageBus, Address, Message } from '../../core/message-bus';
-import type { StoredMessage } from '../../core/message';
+import { AgentMessage, WorkerStatus } from '@ai-office/core/types';
+import { MessageBus, Address, Message } from '@ai-office/core/message-bus';
+import type { StoredMessage } from '@ai-office/core/message';
 import {
   BaseAgent,
   EventScope,
@@ -39,7 +39,7 @@ import {
   TurnRunner,
 } from '../../runtime/turn-runner';
 import type { Scheduler } from '../../runtime/scheduler';
-import type { MessageIntent } from '../../core/message';
+import type { MessageIntent } from '@ai-office/core/message';
 import { mailDigest, retryNote, urgentNote } from '../../runtime/turn-input';
 import { ModelCallError } from '../../runtime/model-errors';
 import { BudgetExhaustedError } from '../../runtime/budget-service';
@@ -52,18 +52,18 @@ import {
 import type { ConversationEntry } from '../../store/repositories/conversations';
 import { Agent } from '@mastra/core/agent';
 import * as fs from 'fs';
-import type { EventSink } from '../../core/events';
+import type { EventSink } from '@ai-office/core/events';
 import type { ModelResolver } from '../../runtime/backends/backend-service';
 import type { Embedder } from '../../runtime/embedding-service';
-import { Logger } from '../../core/logger';
-import { renderTemplate } from '../../core/template-renderer';
-import { isProjectManager, roleOf } from '../../core/roles';
-import type { ProjectOversight } from '../../core/services';
+import { Logger } from '@ai-office/core/logger';
+import { renderTemplate } from '@ai-office/core/template-renderer';
+import { isProjectManager, roleOf } from '@ai-office/core/roles';
+import type { ProjectOversight } from '@ai-office/core/services';
 import { createManagerTools } from './manager-tools';
 import { createTaskTools } from './task-tools';
-import type { MessageRenderer } from '../../core/message-templates';
-import { builtinMessageTemplates } from '../../config/message-templates';
-import type { TaskBoard } from '../../core/tasks';
+import type { MessageRenderer } from '@ai-office/core/message-templates';
+import { builtinMessageTemplates } from '@ai-office/core/config/message-templates';
+import type { TaskBoard } from '@ai-office/core/tasks';
 import { TurnLedger } from './turn-ledger';
 
 /**

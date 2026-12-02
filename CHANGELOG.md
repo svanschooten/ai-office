@@ -6,6 +6,7 @@ The MVP: a complete office without a user interface.
 
 ### Changed
 
+- The repository is a monorepo of four packages (`core`, `contract`, `daemon`, `cli`) so that other clients can build on the API; the `ai-office` command and the daemon are unchanged. The contract package holds the API description and a client with no Node dependency.
 - **Breaking:** the API is versioned under `/api/v1`, needs a token and listens on loopback only by default.
 - **Breaking:** commands are `ai-office <noun> <verb>`. `approve` and `reject` name what they answer; `project init` stays as an alias of `project create` for this release.
 - **Breaking:** the shipped CEO and positions use the `lmstudio` backend. An office set up before keeps its own `backends.yaml`, without `lmstudio`, and its daemon doesn't start until you add it there (see [Backends](SCHEMAS.md#backends)), or name your own backend in `~/.ai-office/positions/ceo.yaml` and the positions you use.

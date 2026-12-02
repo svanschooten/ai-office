@@ -1,7 +1,7 @@
 import { Command } from 'commander';
 import chalk from 'chalk';
-import { ApiClient, SnapshotWorker, Task } from '../../api/client';
-import { renderBoard } from '../../core/tasks';
+import { ApiClient, SnapshotWorker, Task } from '../api/client';
+import { renderBoard } from '@ai-office/core/tasks';
 import { Runner } from '../action';
 import { CommandContext } from '../context';
 import { showOnChange } from '../watch';

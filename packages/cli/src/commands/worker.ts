@@ -8,7 +8,7 @@ import {
   GetWorkersByIdHistoryResponse,
   HistoryEntry,
   Worker,
-} from '../../api/client';
+} from '../api/client';
 import { Runner } from '../action';
 import { CommandContext } from '../context';
 import { registerChatCommand } from './chat';

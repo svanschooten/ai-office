@@ -1,7 +1,7 @@
 /**
  * What went wrong with a model call, and so what to do about it.
  */
-import { AIOfficeError } from '../core/errors';
+import { AIOfficeError } from '@ai-office/core/errors';
 import { errorReport, retryAfterMs } from './backend-limiter';
 
 /**

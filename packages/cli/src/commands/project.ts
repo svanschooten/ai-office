@@ -1,9 +1,9 @@
 import { Command } from 'commander';
 import chalk from 'chalk';
 import * as path from 'path';
-import { ApiClient, allPages, Project } from '../../api/client';
-import { readManifest } from '../../core/project-document';
-import { ConflictError } from '../../core/errors';
+import { ApiClient, allPages, Project } from '../api/client';
+import { readManifest } from '@ai-office/core/project-document';
+import { ConflictError } from '@ai-office/core/errors';
 import { Runner } from '../action';
 import { budgetOf, budgetOptions, spendLines } from '../budget';
 import { CommandContext } from '../context';

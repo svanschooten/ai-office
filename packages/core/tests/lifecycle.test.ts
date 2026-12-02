@@ -11,7 +11,7 @@ import {
   eventTo,
   nextProjectState,
   transition,
-} from '../../src/core/lifecycle';
+} from '../src/lifecycle';
 
 describe('project lifecycle', () => {
   it('walks the happy path', () => {

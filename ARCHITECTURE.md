@@ -20,7 +20,22 @@ flowchart TB
 
 ## Layers
 
-`src/` is split into layers, lowest first. A layer imports only from the ones before it; ESLint enforces this (`eslint.config.mjs`).
+## Repository
+
+One runtime, many clients. The repository is an npm workspace; each package has one job and ESLint (`eslint.config.mjs`) enforces who may import whom.
+
+| Package | Holds | May import |
+|---|---|---|
+| `packages/core` (`@ai-office/core`) | The kernel (types, errors, paths, lifecycle machines) and the configuration built on it, with the bundled `config/`, `positions/` and `templates/` | nothing |
+| `packages/contract` (`@ai-office/contract`) | The HTTP API as `openapi.json`, generated types, the generated client and its transport base class. No Node modules, so a browser can use it | nothing |
+| `packages/daemon` (`@ai-office/daemon`) | The daemon: store, runtime, tools, agents and the API server | core |
+| `packages/cli` (`ai-office`) | The commands, and the Node transport (HTTP, pinned HTTPS, Unix socket) under the contract's client | core, contract |
+
+A client reaches the daemon only through the API, using the contract. The CLI is one; a web UI (`clients/web`) will be another. CI checks a part of the repository only when it, or what it builds on, changed (`.github/scripts/changed-areas.sh`).
+
+## Layers
+
+Inside the daemon (and, for its configuration, in core) code is split into layers, lowest first. A layer imports only from the ones before it.
 
 | Layer | Holds |
 |---|---|
@@ -33,7 +48,7 @@ flowchart TB
 | `api/` | The HTTP server, authentication, routes, event streams and the generated client |
 | `cli/` | Commands. They reach the daemon only through the generated API client |
 
-`src/composition.ts` is the composition root: the one place that builds everything from the configuration and passes dependencies in. Nothing is looked up globally. `src/server.ts` and `src/daemon.ts` run it as a process with a PID file and signal handling.
+`packages/daemon/src/composition.ts` is the composition root: the one place that builds everything from the configuration and passes dependencies in. Nothing is looked up globally. `server.ts` and `daemon.ts` next to it run it as a process with a PID file and signal handling.
 
 ## Runtime
 
@@ -175,7 +190,7 @@ Every meaningful change is one event, appended to `events` with a hash chain: ea
 
 ## API
 
-REST under `/api/v1`, declared route by route (`api/routes/`): each names its scope and the Zod schemas of what it takes and returns. `openapi.json`, the [API reference](docs/api.md) and the client the CLI uses are generated from those declarations. See the [README](README.md#authentication) for authentication and [running the office on another machine](docs/deployment.md) for remote use.
+REST under `/api/v1`, declared route by route (`api/routes/`): each names its scope and the Zod schemas of what it takes and returns. `packages/contract/openapi.json`, the [API reference](docs/api.md) and the client the CLI uses are generated from those declarations. See the [README](README.md#authentication) for authentication and [running the office on another machine](docs/deployment.md) for remote use.
 
 Event streams read the log from each client's own position, so a resumed stream loses and repeats nothing.
 

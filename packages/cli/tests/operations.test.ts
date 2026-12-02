@@ -5,11 +5,11 @@ import * as net from 'net';
 import * as os from 'os';
 import * as path from 'path';
 import * as yaml from 'yaml';
-import { systemdUnit } from '../../src/cli/commands/service';
-import { EXIT } from '../../src/cli/errors';
-import { loadOfficeConfig } from '../../src/config';
-import { checkDisk, diagnose } from '../../src/doctor';
-import { runCli } from '../helpers/cli';
+import { systemdUnit } from '../src/commands/service';
+import { EXIT } from '../src/errors';
+import { loadOfficeConfig } from '@ai-office/core/config';
+import { checkDisk, diagnose } from '@ai-office/daemon/doctor';
+import { runCli } from '../../../tests/helpers/cli';
 
 let home: string;
 
@@ -82,7 +82,7 @@ describe('doctor', () => {
       },
     });
     const shipped = yaml.parse(
-      fs.readFileSync(path.resolve('positions/writer.yaml'), 'utf8')
+      fs.readFileSync(path.resolve('packages/core/positions/writer.yaml'), 'utf8')
     );
     fs.writeFileSync(
       path.join(home, 'positions', 'writer.yaml'),

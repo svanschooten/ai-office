@@ -1,7 +1,7 @@
 import * as fs from 'fs';
-import { DatabaseError } from '../core/errors';
-import type { AgentMessage } from '../core/types';
-import type { InboxMessage, MessageStatus } from '../core/message';
+import { DatabaseError } from '@ai-office/core/errors';
+import type { AgentMessage } from '@ai-office/core/types';
+import type { InboxMessage, MessageStatus } from '@ai-office/core/message';
 import { Database } from './database';
 import { ProjectRepository } from './repositories/projects';
 import { TeamRepository } from './repositories/teams';

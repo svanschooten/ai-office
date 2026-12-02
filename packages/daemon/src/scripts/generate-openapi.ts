@@ -6,7 +6,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { openApiText } from '../api/openapi';
 
-const file = path.join(process.cwd(), 'openapi.json');
+const file = path.resolve(__dirname, '../../../contract/openapi.json');
 
 if (process.argv.includes('--check')) {
   const committed = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';

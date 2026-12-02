@@ -7,14 +7,14 @@ import {
   workstreamNames,
 } from '../../../src/agents/ceo/team';
 import type { ProjectAnalysis } from '../../../src/agents/ceo/types';
-import { loadPositionConfig } from '../../../src/config/loader';
-import { UnprocessableError } from '../../../src/core/errors';
+import { loadPositionConfig } from '@ai-office/core/config/loader';
+import { UnprocessableError } from '@ai-office/core/errors';
 import { validateSlots } from '../../../src/agents/ceo/proposals';
-import { PositionRole, roleOf } from '../../../src/core/roles';
-import { validatePositionTools } from '../../../src/core/position-tools';
+import { PositionRole, roleOf } from '@ai-office/core/roles';
+import { validatePositionTools } from '@ai-office/core/position-tools';
 
 const shipped = (id: string) =>
-  loadPositionConfig(path.join(process.cwd(), 'positions', `${id}.yaml`));
+  loadPositionConfig(path.join(process.cwd(), 'packages/core/positions', `${id}.yaml`));
 
 /** Validate slots against templates, the shipped ones by default. */
 const validate = (

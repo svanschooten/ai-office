@@ -5,8 +5,8 @@
  */
 
 import { z } from 'zod';
-import { TOOL_IDS } from '../core/tool-catalog';
-import { POSITION_ROLES } from '../core/roles';
+import { TOOL_IDS } from '../tool-catalog';
+import { POSITION_ROLES } from '../roles';
 
 /** What a backend allows, enforced by the scheduler. A missing limit is no limit. */
 const BackendLimitsSchema = z.object({

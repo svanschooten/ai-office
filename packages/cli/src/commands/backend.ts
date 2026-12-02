@@ -1,6 +1,6 @@
 import { Command, InvalidArgumentError } from 'commander';
 import chalk from 'chalk';
-import { allPages, Backend, PostBackendsBody } from '../../api/client';
+import { allPages, Backend, PostBackendsBody } from '../api/client';
 import { Runner } from '../action';
 import { CommandContext } from '../context';
 import { EXIT, UsageError } from '../errors';

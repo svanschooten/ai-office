@@ -3,12 +3,12 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import * as yaml from 'yaml';
-import { loadOfficeConfig, OfficeConfig } from '../../src/config';
+import { loadOfficeConfig, OfficeConfig } from '@ai-office/core/config';
 import { createOffice, OfficeApp } from '../../src/composition';
-import { officeHeaders } from '../helpers/auth';
+import { officeHeaders } from '../../../../tests/helpers/auth';
 import { OfficeDatabase } from '../../src/store/office-database';
 import { ExecutionService } from '../../src/runtime/execution/service';
-import { stubEmbedder } from '../helpers/office';
+import { stubEmbedder } from '../../../../tests/helpers/office';
 
 describe('hot reload', () => {
   let home: string;

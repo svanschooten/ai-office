@@ -1,5 +1,5 @@
 // Generated from openapi.json by `npm run generate:openapi`; do not edit.
-import { RequestOptions, Transport } from '../transport';
+import { ApiTransport, RequestOptions } from './transport';
 
 export type Backend = {
   id: string;
@@ -1131,7 +1131,7 @@ export type PostBackendsByIdResumeResponse = {
   resumed: boolean;
 };
 
-export class ApiClient extends Transport {
+export abstract class ApiClient extends ApiTransport {
   /** Whether the daemon answers; shows no data */
   getHealth(options: RequestOptions = {}): Promise<GetHealthResponse> {
     return this.request('GET', `/health`, { ...options });

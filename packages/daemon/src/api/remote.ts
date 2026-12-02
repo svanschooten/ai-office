@@ -1,5 +1,5 @@
 /** Rules for a daemon other machines can reach (ticket 053). */
-import { ConfigurationError } from '../core/errors';
+import { ConfigurationError } from '@ai-office/core/errors';
 import { isLoopbackAddress } from './guards';
 
 export interface Binding {

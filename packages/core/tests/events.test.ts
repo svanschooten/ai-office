@@ -4,7 +4,7 @@ import {
   GENESIS_HASH,
   canonicalJson,
   hashEvent,
-} from '../../src/core/events';
+} from '../src/events';
 
 describe('event catalogue', () => {
   it('lists each event type once', () => {

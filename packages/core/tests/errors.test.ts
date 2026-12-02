@@ -5,7 +5,7 @@ import {
   ValidationError,
   DatabaseError,
   BackendError,
-} from '../../src/core/errors';
+} from '../src/errors';
 
 describe('Errors', () => {
   it('AIOfficeError should have correct name and message', () => {

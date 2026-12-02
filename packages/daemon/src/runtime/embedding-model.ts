@@ -1,5 +1,5 @@
 import { pipeline, env } from '@huggingface/transformers';
-import { Logger } from '../core/logger';
+import { Logger } from '@ai-office/core/logger';
 
 /** What a feature-extraction pipeline is used as here. */
 type Extractor = (

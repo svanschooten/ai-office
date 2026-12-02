@@ -2,8 +2,8 @@ import { z } from 'zod';
 import { BackendSchema, BackendsConfigSchema } from './schemas';
 import { saveBackendsConfig } from './loader';
 import { redactBackend } from './secrets';
-import { ConflictError, NotFoundError, ValidationError } from '../core/errors';
-import { canonicalJson } from '../core/events';
+import { ConflictError, NotFoundError, ValidationError } from '../errors';
+import { canonicalJson } from '../events';
 
 export type BackendConfig = z.infer<typeof BackendSchema>;
 export type BackendsConfig = z.infer<typeof BackendsConfigSchema>;

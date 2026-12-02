@@ -4,7 +4,7 @@ import chalk from 'chalk';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { getAIOfficeHome } from '../../core/paths';
+import { getAIOfficeHome } from '@ai-office/core/paths';
 import { Runner } from '../action';
 import { CommandContext } from '../context';
 import { daemonEntry } from '../daemon-entry';
