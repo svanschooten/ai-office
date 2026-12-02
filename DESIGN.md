@@ -827,8 +827,8 @@ spread migrations over four schemas and lost team proposals on restart.
 
 All state lives in one libSQL database, `~/.ai-office/office.db`, in WAL
 mode. Schema changes are numbered migrations tracked with
-`PRAGMA user_version` (`src/store/migrations/`). Each table has a
-repository in `src/store/repositories/`; no SQL lives outside `src/store/`.
+`PRAGMA user_version` (`packages/daemon/src/store/migrations/`). Each table has a
+repository in `packages/daemon/src/store/repositories/`; no SQL lives outside `store/`.
 Embeddings use libSQL's native `F32_BLOB` vectors in `doc_chunks`.
 
 ### Consequences

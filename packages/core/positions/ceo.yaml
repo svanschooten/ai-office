@@ -1,4 +1,4 @@
-# yaml-language-server: $schema=../src/schemas/ceo-position.schema.json
+# yaml-language-server: $schema=../schemas/ceo-position.schema.json
 # Base info
 id: ceo
 name: "Chief Executive Officer"

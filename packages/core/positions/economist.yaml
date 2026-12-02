@@ -1,4 +1,4 @@
-# yaml-language-server: $schema=../src/schemas/position.schema.json
+# yaml-language-server: $schema=../schemas/position.schema.json
 # Base info
 id: economist
 name: "Economist"

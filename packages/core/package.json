@@ -23,8 +23,10 @@
   },
   "files": [
     "dist/",
+    "!dist/scripts/",
     "config/",
     "positions/",
+    "schemas/",
     "templates/"
   ],
   "version": "0.2.0",

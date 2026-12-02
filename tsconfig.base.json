@@ -2,9 +2,7 @@
   "compilerOptions": {
     "target": "ES2022",
     "module": "commonjs",
-    "lib": [
-      "ES2022"
-    ],
+    "lib": ["ES2022"],
     "strict": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
@@ -29,38 +27,17 @@
     "alwaysStrict": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
-    "types": [
-      "node"
-    ],
+    "types": ["node"],
     "composite": true,
+    // @ai-office/cli is a name for the cli package's source within this
+    // repository only (tests and scripts); it is published as ai-office
     "paths": {
-      "@ai-office/core": [
-        "./packages/core/src/index.ts"
-      ],
-      "@ai-office/core/*": [
-        "./packages/core/src/*"
-      ],
-      "@ai-office/contract": [
-        "./packages/contract/src/index.ts"
-      ],
-      "@ai-office/contract/*": [
-        "./packages/contract/src/*"
-      ],
-      "@ai-office/daemon": [
-        "./packages/daemon/src/index.ts"
-      ],
-      "@ai-office/daemon/*": [
-        "./packages/daemon/src/*"
-      ],
-      "@ai-office/cli": [
-        "./packages/cli/src/index.ts"
-      ],
-      "@ai-office/cli/*": [
-        "./packages/cli/src/*"
-      ],
-      "@ai-office/core/config": [
-        "./packages/core/src/config/index.ts"
-      ]
+      "@ai-office/core": ["./packages/core/src/index.ts"],
+      "@ai-office/core/*": ["./packages/core/src/*"],
+      "@ai-office/contract": ["./packages/contract/src/index.ts"],
+      "@ai-office/contract/*": ["./packages/contract/src/*"],
+      "@ai-office/daemon/*": ["./packages/daemon/src/*"],
+      "@ai-office/cli/*": ["./packages/cli/src/*"]
     }
   }
 }

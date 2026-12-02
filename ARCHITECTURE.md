@@ -18,8 +18,6 @@ flowchart TB
   Runtime --> Backends[Model backends]
 ```
 
-## Layers
-
 ## Repository
 
 One runtime, many clients. The repository is an npm workspace; each package has one job and ESLint (`eslint.config.mjs`) enforces who may import whom.
@@ -31,7 +29,7 @@ One runtime, many clients. The repository is an npm workspace; each package has 
 | `packages/daemon` (`@ai-office/daemon`) | The daemon: store, runtime, tools, agents and the API server | core |
 | `packages/cli` (`ai-office`) | The commands, and the Node transport (HTTP, pinned HTTPS, Unix socket) under the contract's client | core, contract |
 
-A client reaches the daemon only through the API, using the contract. The CLI is one; a web UI (`clients/web`) will be another. CI checks a part of the repository only when it, or what it builds on, changed (`.github/scripts/changed-areas.sh`).
+A client reaches the daemon only through the API, using the contract. One exception, at the package level only: `ai-office start` runs the daemon on this machine, so the CLI package depends on `@ai-office/daemon` and finds its entry point with `require.resolve` (`packages/cli/src/daemon-entry.ts`). It runs that program and imports none of its code; installing the CLI therefore installs the daemon too. The CLI is one; a web UI (`clients/web`) will be another. CI checks a part of the repository only when it, or what it builds on, changed (`.github/scripts/changed-areas.sh`).
 
 ## Layers
 
@@ -45,8 +43,7 @@ Inside the daemon (and, for its configuration, in core) code is split into layer
 | `runtime/` | Services the agents run on: scheduler, turn runner, message service, budgets, model calls, backends, execution runners, wiki indexing |
 | `tools/` | What workers can do: files, web, code and commands, and the tool registry |
 | `agents/` | The CEO, project managers and workers, and the `Office` that holds projects and teams |
-| `api/` | The HTTP server, authentication, routes, event streams and the generated client |
-| `cli/` | Commands. They reach the daemon only through the generated API client |
+| `api/` | The HTTP server, authentication, routes and event streams |
 
 `packages/daemon/src/composition.ts` is the composition root: the one place that builds everything from the configuration and passes dependencies in. Nothing is looked up globally. `server.ts` and `daemon.ts` next to it run it as a process with a PID file and signal handling.
 

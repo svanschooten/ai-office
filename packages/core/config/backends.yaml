@@ -1,4 +1,4 @@
-# yaml-language-server: $schema=../src/schemas/backends.schema.json
+# yaml-language-server: $schema=../schemas/backends.schema.json
 backends:
   # LM Studio's server (Developer tab), on this machine or another one on
   # your network. For another machine, turn on "Serve on Local Network" there

@@ -1,5 +1,6 @@
 import eslint from '@eslint/js';
 import tseslint from 'typescript-eslint';
+import { builtinModules } from 'node:module';
 
 const COMPOSITION = {
   regex: '^(\\.\\./)+(composition|daemon|server)$',
@@ -30,8 +31,15 @@ const restrict = (files, patterns, paths = []) => ({
  *   contract: nothing
  *   daemon:   core
  *   cli:      core, contract (it reaches the daemon only through the API)
+ *
+ * One exception: `ai-office start` runs the daemon, so the cli package depends
+ * on @ai-office/daemon and finds its entry point with `require.resolve` (see
+ * packages/cli/src/daemon-entry.ts). It runs the program but imports none of
+ * its code.
  */
-const BROWSER_SAFE = ['fs', 'path', 'os', 'http', 'https', 'net', 'tls', 'crypto', 'child_process', 'undici', 'stream', 'zlib'];
+
+/** Modules only Node has: the contract may use none of them. */
+const NODE_ONLY_MODULES = [...builtinModules.filter(name => !name.startsWith('_')), 'undici'];
 
 /**
  * Layers inside the daemon, lowest first. A layer may only import from the
@@ -77,7 +85,7 @@ const layerRules = [
       ...forbidPackages(['core', 'daemon', 'cli'], 'contract imports no other package.'),
       { regex: '^node:', message: 'contract must run in a browser: no Node modules.' },
     ],
-    BROWSER_SAFE.map(name => ({ name, message: 'contract must run in a browser: no Node modules.' }))
+    NODE_ONLY_MODULES.map(name => ({ name, message: 'contract must run in a browser: no Node modules.' }))
   ),
   ...daemonLayerRules,
   restrict(

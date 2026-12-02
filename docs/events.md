@@ -7,7 +7,7 @@ Every meaningful change in the office is one event. They are kept in an append-o
 | Server-sent events | `GET /api/v1/events` | `id: <seq>` and `data: <event>`; `: ping` every 15 s |
 | WebSocket | `GET /api/v1/ws` | one JSON event per text message; ping frames every 15 s |
 
-Commands go over the [REST API](../openapi.json), state changes come back over the stream. A message sent to a WebSocket closes it.
+Commands go over the [REST API](api.md), state changes come back over the stream. A message sent to a WebSocket closes it.
 
 ## Event
 

@@ -23,6 +23,7 @@ export default defineConfig({
     dangerouslyIgnoreUnhandledErrors: false,
     projects: [
       project('core', ['packages/core/tests/**/*.test.ts']),
+      project('contract', ['packages/contract/tests/**/*.test.ts']),
       project('daemon', ['packages/daemon/tests/**/*.test.ts']),
       project('cli', ['packages/cli/tests/**/*.test.ts']),
       project('system', ['tests/**/*.test.ts']),

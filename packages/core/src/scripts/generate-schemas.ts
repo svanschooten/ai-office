@@ -8,7 +8,7 @@ import {
   GlobalConfigSchema,
 } from '../config/schemas';
 
-const SCHEMAS_DIR = path.resolve(__dirname, '..', 'schemas');
+const SCHEMAS_DIR = path.resolve(__dirname, '..', '..', 'schemas');
 
 if (!fs.existsSync(SCHEMAS_DIR)) {
   fs.mkdirSync(SCHEMAS_DIR);

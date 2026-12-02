@@ -19,10 +19,10 @@ An invalid file is refused with the field and the reason; a running office keeps
 JSON Schemas generated from the code (`npm run generate:schemas`) give completion and validation. Add one line to a file:
 
 ```yaml
-# yaml-language-server: $schema=../packages/core/src/schemas/position.schema.json
+# yaml-language-server: $schema=../packages/core/schemas/position.schema.json
 ```
 
-`backends.schema.json`, `config.schema.json`, `position.schema.json` and `ceo-position.schema.json` are in [`packages/core/src/schemas/`](packages/core/src/schemas).
+`backends.schema.json`, `config.schema.json`, `position.schema.json` and `ceo-position.schema.json` are in [`packages/core/schemas/`](packages/core/schemas) (also in the `@ai-office/core` package).
 
 ## Backends
 

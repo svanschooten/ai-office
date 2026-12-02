@@ -16,6 +16,8 @@ jobs:
           cache: 'npm'
       - run: npm ci
       - run: npm run build
-      - run: npm publish --workspaces --access public
+      # In dependency order, so a failure never leaves the CLI pointing at
+      # packages that are not on npm; needs the @ai-office scope on npm
+      - run: .github/scripts/publish.sh
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
