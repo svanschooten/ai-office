@@ -80,9 +80,9 @@ Three small projects, each from submission to completion in its own temporary of
 
 | Project | Position it calls for | Done when |
 |---|---|---|
-| `haiku` | writer | `haiku.md` holds nine lines of verse |
+| `haiku` | writer | `haiku.md` holds nine short lines of verse and no prose |
 | `page` | coder | `index.html` has a table of opening hours, Monday to Friday |
-| `proofread` | proofreader | `memo-fixed.md` corrects the spelling in a given `memo.txt` |
+| `proofread` | proofreader | `memo-fixed.md` corrects the 4 spelling mistakes in a given `memo.txt` |
 
 ```bash
 AI_OFFICE_SMOKE_URL=http://<host>:1234/v1 npm run test:smoke
@@ -102,6 +102,8 @@ AI_OFFICE_SMOKE_TYPE=anthropic AI_OFFICE_SMOKE_API_KEY_ENV=ANTHROPIC_API_KEY AI_
 | `AI_OFFICE_SMOKE_API_KEY_ENV` | Name of the variable holding the key | none |
 | `AI_OFFICE_SMOKE_TOKENS` | Each project's token budget | 600000 |
 | `AI_OFFICE_SMOKE_MINUTES` | How long each step may take | 15 |
+
+An unknown project or position, a pair that isn't `position=model`, or a budget or time that isn't a positive number fails the run before it starts.
 
 Each project prints a `SMOKE-RESULT` line with whether it passed, how long it took, the models and their token usage, to compare runs by.
 

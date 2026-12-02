@@ -8,12 +8,36 @@ import { matching, RealModel, TestOffice } from '../e2e/harness';
 
 const env = process.env;
 
-/** `ceo=a,project-manager=b` as a map. */
+/** The shipped positions, by id. */
+const POSITIONS = fs
+  .readdirSync(path.resolve(__dirname, '../../positions'))
+  .map(file => path.parse(file).name);
+
+/** A comma-separated list, or undefined when it is unset or empty. */
+function list(value: string | undefined): string[] | undefined {
+  const items = (value ?? '')
+    .split(',')
+    .map(item => item.trim())
+    .filter(item => item !== '');
+  return items.length === 0 ? undefined : items;
+}
+
+/** `ceo=a,project-manager=b` as a map; a typo fails rather than goes unused. */
 function perPosition(spec: string | undefined): Record<string, string> {
   const models: Record<string, string> = {};
-  for (const pair of (spec ?? '').split(',')) {
+  for (const pair of list(spec) ?? []) {
     const [position, model] = pair.split('=').map(part => part.trim());
-    if (position && model) models[position] = model;
+    if (!position || !model) {
+      throw new Error(
+        `AI_OFFICE_SMOKE_MODELS: "${pair}" is not position=model`
+      );
+    }
+    if (!POSITIONS.includes(position)) {
+      throw new Error(
+        `AI_OFFICE_SMOKE_MODELS: no position "${position}" (${POSITIONS.join(', ')})`
+      );
+    }
+    models[position] = model;
   }
   return models;
 }
@@ -61,7 +85,12 @@ function lines(file: string): string[] {
     .filter(line => line !== '' && !line.startsWith('#'));
 }
 
+/** How many words a line has. */
+const words = (line: string) => line.split(/\s+/).length;
+
 const TYPOS = ['Teh', 'Pleese', 'tiem', 'befor'];
+/** The words the typos stand for. */
+const FIXES = ['The', 'Please', 'time', 'before'];
 
 const PROJECTS: SmokeProject[] = [
   {
@@ -72,10 +101,13 @@ const PROJECTS: SmokeProject[] = [
       'Write three haiku about offices into haiku.md. One writer is enough; ask no questions.',
     minutes: 15,
     check: root => {
-      // Three haiku: nine lines of verse, whatever headings come with them
-      expect(lines(path.join(root, 'haiku.md')).length).toBeGreaterThanOrEqual(
-        9
-      );
+      // Three haiku: nine short lines of verse, whatever headings or titles
+      // come with them, and no paragraph of prose
+      const text = lines(path.join(root, 'haiku.md'));
+      expect(
+        text.filter(line => words(line) <= 10).length
+      ).toBeGreaterThanOrEqual(9);
+      expect(text.filter(line => words(line) > 15)).toEqual([]);
     },
   },
   {
@@ -106,7 +138,11 @@ const PROJECTS: SmokeProject[] = [
     check: root => {
       const memo = fs.readFileSync(path.join(root, 'memo-fixed.md'), 'utf8');
       for (const typo of TYPOS) {
-        expect(memo).not.toMatch(new RegExp(`\\b${typo}\\b`));
+        expect(memo).not.toMatch(new RegExp(`\\b${typo}\\b`, 'i'));
+      }
+      // Corrected, not left out
+      for (const word of FIXES) {
+        expect(memo).toMatch(new RegExp(`\\b${word}\\b`, 'i'));
       }
       expect(memo).toMatch(/badge/);
       expect(memo).toMatch(/kitchen/);
@@ -115,8 +151,24 @@ const PROJECTS: SmokeProject[] = [
 ];
 
 /** Which projects run: `AI_OFFICE_SMOKE_PROJECTS=haiku,page`, or all. */
-const only = env.AI_OFFICE_SMOKE_PROJECTS?.split(',').map(key => key.trim());
-const TOKENS = env.AI_OFFICE_SMOKE_TOKENS ?? '600000';
+const only = list(env.AI_OFFICE_SMOKE_PROJECTS);
+const unknown = (only ?? []).filter(
+  key => !PROJECTS.some(project => project.key === key)
+);
+if (unknown.length > 0) {
+  throw new Error(
+    `AI_OFFICE_SMOKE_PROJECTS: no project ${unknown.join(', ')} (${PROJECTS.map(p => p.key).join(', ')})`
+  );
+}
+/** A positive number from the environment, or `fallback` when unset. */
+function positive(name: string, fallback: number): number {
+  const value = env[name];
+  if (value === undefined || value.trim() === '') return fallback;
+  const n = Number(value);
+  if (!(n > 0)) throw new Error(`${name}: "${value}" is not a positive number`);
+  return n;
+}
+const TOKENS = String(positive('AI_OFFICE_SMOKE_TOKENS', 600_000));
 
 describe('a small project with a real model', () => {
   let office: TestOffice | undefined;
@@ -129,7 +181,7 @@ describe('a small project with a real model', () => {
     const run = only === undefined || only.includes(project.key) ? it : it.skip;
     run(`${project.key}: runs to completion within its budget`, async () => {
       const model = realModel();
-      const minutes = Number(env.AI_OFFICE_SMOKE_MINUTES ?? project.minutes);
+      const minutes = positive('AI_OFFICE_SMOKE_MINUTES', project.minutes);
       const started = Date.now();
       let ok = false;
       office = await TestOffice.create({
@@ -149,11 +201,9 @@ describe('a small project with a real model', () => {
       try {
         const { id, root } = await office.createProject(
           project.name,
-          project.description
+          project.description,
+          project.seed
         );
-        for (const [file, text] of Object.entries(project.seed ?? {})) {
-          fs.writeFileSync(path.join(root, file), text);
-        }
         await office.cli('approve', 'team', id, '--budget-tokens', TOKENS);
         await office.status(id, 'awaiting_plan_approval');
         await office.cli('approve', 'plan', id);

@@ -382,10 +382,15 @@ export class TestOffice {
   /** Submit a project; resolves once its team is proposed. */
   async createProject(
     name = 'Blog',
-    description = 'Write a short blog post about offices'
+    description = 'Write a short blog post about offices',
+    /** Files in the project folder before the office sees the project. */
+    seed: Record<string, string> = {}
   ): Promise<{ id: string; root: string }> {
     const root = path.join(this.work, name.toLowerCase());
     fs.mkdirSync(root);
+    for (const [file, text] of Object.entries(seed)) {
+      fs.writeFileSync(path.join(root, file), text);
+    }
     const { projectId } = await this.cli<{ projectId: string }>(
       'project',
       'create',
