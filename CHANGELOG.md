@@ -37,6 +37,7 @@ The MVP: a complete office without a user interface.
 - A task's hand-out could still be queued after its owner had started the task another way; it then arrived after the task was done, and the owner redid the work. Starting, submitting or blocking a task now withdraws it.
 - A blocked task could stall a project: once the manager had read the news, nothing brought it back. The news now stays in the manager's inbox until the task is handed back, reassigned or cancelled, as a submission does until it is decided.
 - A task started in a turn on other mail, e.g. answering a question, was never handed back to its owner when the turn ended, and the project stalled. Every task a worker has in progress now carries on, and a carry-on still queued when the task is handed in, accepted or cancelled is withdrawn.
+- A project manager could read a submission and end its turn without deciding, again each time the submission came back. A turn that would end with a submission or block undecided now gets one more call that asks for the decision.
 - The project manager's prompts named `project.md`, so it tried to open the file with `read_file`, which may not read it. They now name `manage_project_doc`.
 
 ## 0.1.0

@@ -165,11 +165,20 @@ function howToDecide({ taskId, waitsIn }: Decision): string {
     : `${taskId} is still blocked: hand it back to its owner with task_update status 'ready' and a note on how to go on, give it to someone else with task_assign, or call it off with status 'cancelled'.`;
 }
 
+/** How to decide on each task the news is about, once per task. */
+function howToDecideAll(waiting: ReadonlyMap<string, Decision>): string {
+  const byTask = new Map([...waiting.values()].map(d => [d.taskId, d]));
+  return [...byTask.values()].map(howToDecide).join(' ');
+}
+
 /** What a manager is told about board news it hasn't decided on. */
 function decideNote(waiting: ReadonlyMap<string, Decision>): string {
-  const byTask = new Map([...waiting.values()].map(d => [d.taskId, d]));
-  const notes = [...byTask.values()].map(howToDecide);
-  return `Its message stays in your inbox until you decide. ${notes.join(' ')}`;
+  return `Its message stays in your inbox until you decide. ${howToDecideAll(waiting)}`;
+}
+
+/** The reminder when a turn would end with board news undecided. */
+function remindToDecide(waiting: ReadonlyMap<string, Decision>): string {
+  return `Decide now, before your turn ends. ${howToDecideAll(waiting)}`;
 }
 
 /**
@@ -856,6 +865,9 @@ How you work:
     const projectId = turn.task?.projectId;
     const toolRuns = this.toolRuns;
     let input = messages;
+    // A small model reads a submission and ends its turn without deciding;
+    // the submission then wakes it again and again. It is reminded once.
+    let reminded = false;
     for (let call = 0; ; call++) {
       const response = await this.generate(
         input,
@@ -892,7 +904,15 @@ How you work:
       if (stepsLeft <= 0 || spent >= (limits?.maxTokens ?? Infinity)) {
         return { response, urgent };
       }
-      const note = await take();
+      let note = await take();
+      if (note === undefined && !reminded && state.asked.length === 0) {
+        const waiting = await this.undecided([...state.mail]);
+        if (waiting.size > 0) {
+          reminded = true;
+          note = remindToDecide(waiting);
+          urgent.push(note);
+        }
+      }
       if (note === undefined) return { response, urgent };
       input = [
         ...input,
