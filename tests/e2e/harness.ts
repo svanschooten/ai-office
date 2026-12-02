@@ -23,6 +23,8 @@ type InboxItem = Awaited<ReturnType<ApiClient['getInboxById']>>;
 
 export interface RealModel {
   model: string;
+  /** Another model for some positions, by position id (e.g. `ceo`). */
+  models?: Record<string, string>;
   /** The backend, as an entry of `backends.yaml`. */
   backend: {
     type: string;
@@ -127,9 +129,10 @@ export class TestOffice {
   }
 
   /**
-   * Give every position the model, and the daemon the variable its key is in.
+   * Give every position the model, or its own, and the daemon the variable
+   * its key is in.
    */
-  private useModel({ model, backend }: RealModel): void {
+  private useModel({ model, models, backend }: RealModel): void {
     const key = backend.api_key_env;
     if (key !== undefined) this.env[key] = process.env[key];
     const positions = path.join(this.home, 'positions');
@@ -143,7 +146,7 @@ export class TestOffice {
         path.join(positions, file),
         source.replace(
           /^(default_model|model):.*$/m,
-          `$1: ${JSON.stringify(model)}`
+          `$1: ${JSON.stringify(models?.[path.parse(file).name] ?? model)}`
         )
       );
     }
@@ -379,10 +382,15 @@ export class TestOffice {
   /** Submit a project; resolves once its team is proposed. */
   async createProject(
     name = 'Blog',
-    description = 'Write a short blog post about offices'
+    description = 'Write a short blog post about offices',
+    /** Files in the project folder before the office sees the project. */
+    seed: Record<string, string> = {}
   ): Promise<{ id: string; root: string }> {
     const root = path.join(this.work, name.toLowerCase());
     fs.mkdirSync(root);
+    for (const [file, text] of Object.entries(seed)) {
+      fs.writeFileSync(path.join(root, file), text);
+    }
     const { projectId } = await this.cli<{ projectId: string }>(
       'project',
       'create',
