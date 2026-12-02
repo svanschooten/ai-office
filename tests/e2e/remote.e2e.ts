@@ -232,6 +232,8 @@ describe('the CLI against a remote office', () => {
 
     await cli('task', 'cancel', 'T1', '--project', done);
     await cli('worker', 'terminate', writer.name);
+    // A terminated worker's history is still there
+    await cli('worker', 'export', writer.name);
     await cli('project', 'pause', done);
   });
 
