@@ -1,12 +1,12 @@
-# 073 · MVP acceptance and release
+# 073 · MVP acceptance
 
 | Wave | Priority | Category | Size | Findings |
 |---|---|---|---|---|
-| 7 · MVP readiness | P0 | Release | S | — |
+| 7 · MVP readiness | P0 | Acceptance | S | — |
 
 ## Goal
 
-Confirm that the MVP definition in `tickets/README.md` is met, then release it.
+Confirm that the MVP definition in `tickets/README.md` is met. A release (npm publish) is not part of the MVP: this is a personal project, without releases for now.
 
 ## Checklist
 
@@ -17,9 +17,8 @@ Confirm that the MVP definition in `tickets/README.md` is met, then release it.
 - [x] **Controlled worker cycles:** team and plan approvals with overrides, pause/resume/terminate within one step, an audited event log ([043](043-team-approval-overrides.md), [033](033-interrupts-and-control-messages.md), [052](052-authorization-and-audit.md)).
 - [x] **Worker communication:** async ask/notify/respond, a PM in every team, task board, escalations to the inbox ([034](034-async-worker-communication.md), [040](040-project-manager-role.md), [041](041-task-board-and-completion.md)).
 - [x] e2e and security suites pass ([070](070-e2e-tests-with-fake-backend.md), [071](071-security-test-suite.md)). `npm audit` is clean at high severity.
-- [ ] A manual smoke test with a real local model (Ollama) and one API backend: a small project runs to completion within budget.
+- [x] A manual smoke test with real models: a small project runs to completion within budget.
 - [x] Docs updated ([072](072-documentation-refresh.md)). Version `0.2.0` and a changelog.
-- [ ] npm publish via the release workflow; see Still to do.
 
 ## Verification
 
@@ -35,11 +34,7 @@ Checked on 2026-11-27, on Linux with Docker.
 | Worker communication | `tests/runtime/task-board.test.ts`, `tests/e2e/questions.e2e.ts`, escalations in `tests/e2e/remote.e2e.ts` |
 | Suites and audit | All pass; `npm audit` reports nothing |
 | Package | `npm pack`, installed into an empty prefix: start, doctor, position list and stop work |
-
-## Still to do
-
-- [ ] Smoke test with Ollama and with one API backend (see [testing](../docs/testing.md#smoke-test)).
-- [ ] Date the 0.2.0 entry of `CHANGELOG.md`, make sure the repository has the `NPM_TOKEN` secret, and create the GitHub release `v0.2.0`, which publishes to npm.
+| Smoke test | Run by hand ([testing](../docs/testing.md#smoke-test)) with Qwen 4B and 9B models in LM Studio, and with a cheap 9B cloud model |
 
 ## Related
 
