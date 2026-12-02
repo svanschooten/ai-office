@@ -1,0 +1,438 @@
+/**
+ * Composition root: the one place that builds the office from its config.
+ * Every dependency is created here and passed in; nothing is looked up
+ * globally.
+ */
+import { diagnose } from './doctor';
+import type { OfficeConfig } from '@ai-office/core/config';
+import { OfficeDatabase } from './store/office-database';
+import type { MessageBus } from '@ai-office/core/message-bus';
+import { MessageService } from './runtime/message-service';
+import { EmbeddingService, Embedder } from './runtime/embedding-service';
+import { HashEmbedder, HASH_EMBEDDING_MODEL } from './runtime/hash-embedder';
+import {
+  BackendService,
+  ModelResolver,
+} from './runtime/backends/backend-service';
+import { Logger } from '@ai-office/core/logger';
+import { Office } from './agents/office';
+import { Scheduler } from './runtime/scheduler';
+import { BackendLimiters } from './runtime/backend-limiter';
+import { BackendFaults } from './runtime/backend-faults';
+import { reportBackendFault } from './runtime/backend-notices';
+import { BudgetService, BudgetSettings } from './runtime/budget-service';
+import { ConfigReloader } from './runtime/config-reload';
+import { projectTemplatesDir } from '@ai-office/core/config/template-registry';
+import { StallMonitor } from './runtime/stall-monitor';
+import { notifyUserOnce } from './runtime/user-notices';
+import { CEOWorker } from './agents/ceo/agent';
+import type { ExecutionService } from './runtime/execution/service';
+import { HttpServer } from './api/http-server';
+import { Authenticator } from './api/auth/authenticator';
+import { TokenService } from './api/auth/tokens';
+import { credentialsFile } from '@ai-office/core/credentials';
+import { removeEndpoint, writeEndpoint } from '@ai-office/core/endpoint';
+import { hostHeaderName } from './api/guards';
+import { assertSafeBinding } from './api/remote';
+import { loadTls } from './api/tls';
+import { EventBus, emitSafely } from './runtime/event-bus';
+import type { DaemonInterface } from './api/types';
+import { useModelCallTimeout } from './runtime/model-http';
+
+/** The reason of a message that died because its model call failed. */
+const MODEL_FAILURE = /: Model \S+ on \S+: /;
+
+export interface CreateOfficeOptions {
+  /** Called by `POST /office/stop`; defaults to the returned `stop`. */
+  daemon?: DaemonInterface;
+  /** Overrides, mainly for tests. */
+  database?: OfficeDatabase;
+  embeddings?: Embedder;
+  execution?: ExecutionService;
+  messageBus?: MessageBus;
+  models?: ModelResolver;
+}
+
+export interface OfficeApp {
+  office: Office;
+  events: EventBus;
+  ceo: CEOWorker;
+  api: HttpServer;
+  /** Start the CEO, then the API server. */
+  start(): Promise<void>;
+  /**
+   * Wind down the running turns, close the API server, then flush and close
+   * the stores. Workers are rebuilt at the next start.
+   */
+  stop(): Promise<void>;
+}
+
+/**
+ * Build the whole office: stores, services, agents and the API server.
+ */
+export function createOffice(
+  config: OfficeConfig,
+  options: CreateOfficeOptions = {}
+): OfficeApp {
+  const { global, paths, server } = config;
+  Logger.configure(global.logging);
+
+  const database =
+    options.database ??
+    new OfficeDatabase(paths.officeDb, {
+      legacy: {
+        ceoDb: paths.legacyCeoDb,
+        workersDir: paths.legacyWorkersDir,
+      },
+    });
+  const events = new EventBus(database.events);
+  const auth = new Authenticator(new TokenService(database.apiTokens));
+  /** Start listening, and tell the CLI of this machine where. */
+  const serve = async () => {
+    const tls =
+      server.tls === undefined
+        ? undefined
+        : await loadTls(server.tls, paths.home, [
+            ...(isWildcard(server.host) ? [] : [server.host]),
+            ...server.allowedHosts,
+          ]);
+    const port = await app.api.listen(tls);
+    if (tls !== undefined) {
+      Logger.info(
+        `API Server: certificate fingerprint (SHA-256) ${tls.fingerprint}: clients pin it with --fingerprint`
+      );
+    }
+    writeEndpoint(paths.home, {
+      url: localUrl(server.host, port, tls !== undefined),
+      fingerprint: tls?.fingerprint,
+      pid: process.pid,
+    });
+  };
+  const templates = config.positions;
+  const messageBus =
+    options.messageBus ??
+    new MessageService({
+      database: database.db,
+      workers: database.workers,
+      events,
+    });
+  const embeddings: Embedder =
+    options.embeddings ??
+    (global.embedding_model === HASH_EMBEDDING_MODEL
+      ? new HashEmbedder()
+      : new EmbeddingService(global.embedding_model));
+  const backends = new BackendService(config.backends);
+  const models = options.models ?? backends.resolver();
+
+  const office = new Office({
+    database,
+    messageBus,
+    embeddings,
+    events,
+    maxConcurrentTeams: global.max_concurrent_teams,
+  });
+  const messageTemplates = config.messages;
+  const budgets = new BudgetService({
+    templates: messageTemplates,
+    usage: database.usage,
+    messages: database.messages,
+    events,
+    projects: {
+      get: id => office.getProject(id),
+      save: id => office.saveProject(id),
+      pauseForBudget: id => office.pauseForBudget(id),
+    },
+    pricing: (backend, model) =>
+      config.backends.get(backend) === undefined
+        ? undefined
+        : backends.pricing(backend, model),
+    workerLimit: async id => {
+      const worker = await database.workers.get(id);
+      return worker === undefined
+        ? undefined
+        : templates.get(worker.config.position, worker.config.root_directory)
+            ?.limits?.token_budget_per_project;
+    },
+    settings: budgetSettings(global),
+  });
+  useModelCallTimeout(global.model_calls.timeout_seconds * 1000);
+  const scheduler = new Scheduler({
+    budgets,
+    ...schedulerSettings(global),
+    limiters: new BackendLimiters(id => backends.limits(id)),
+    faults: new BackendFaults(fault =>
+      reportBackendFault(database.messages, events, fault)
+    ),
+    admission: projectId => office.admission(projectId),
+  });
+  scheduler.listen(events);
+  const ceo = new CEOWorker({
+    office,
+    config: config.ceo,
+    globalConfig: global,
+    positions: templates,
+    messageTemplates,
+    messageBus,
+    models,
+    embeddings,
+    events,
+    namesFile: paths.namesFile,
+    execution: options.execution,
+    scheduler,
+  });
+
+  // A manager that gave up on its work can't manage: propose a replacement.
+  // Not when its model or backend failed: that is no fault of the manager's,
+  // and the backend's own notice and pause deal with it.
+  events.subscribe(async event => {
+    if (
+      event.type !== 'message.failed' ||
+      !event.data.reason.startsWith('dead after') ||
+      MODEL_FAILURE.test(event.data.reason) ||
+      (event.data.intent !== 'delegate' && event.data.intent !== 'request') ||
+      !event.data.to.startsWith('worker:')
+    ) {
+      return;
+    }
+    const workerId = event.data.to.slice('worker:'.length);
+    const worker = await database.workers.get(workerId);
+    if (
+      worker !== undefined &&
+      scheduler.faults.blocks(worker.config.backend, worker.config.model)
+    ) {
+      return;
+    }
+    return ceo.managerLost(workerId, `it gave up on "${event.data.subject}"`);
+  });
+
+  // The message service stores messages to the user; a bus that keeps
+  // nothing needs a handler to put them in the office inbox
+  if (options.messageBus !== undefined) {
+    messageBus.register('user', async message => {
+      await database.addToInbox({
+        ...message,
+        status: 'pending',
+        receivedAt: new Date().toISOString(),
+      });
+      Logger.info('Message delivered to user inbox', {
+        from: message.from,
+        subject: message.subject,
+      });
+    });
+  }
+
+  const stalls = new StallMonitor({
+    database,
+    messageBus,
+    projects: () => office.listProjects(),
+    isBusy: id =>
+      office.admission(id) !== 'run' ||
+      Array.from(office.getActiveWorkers().values()).some(
+        w => w.getConfig().current_project === id && w.isGenerating
+      ),
+    minutes: global.stall.minutes,
+  });
+
+  // A changed backend takes effect at once
+  config.backends.onChange(id => scheduler.backendChanged(id));
+
+  const notifyOnce = (notice: {
+    subject: string;
+    markdown: string;
+    projectId?: string | undefined;
+    metadata: Record<string, unknown>;
+  }) => void notifyUserOnce(database.messages, notice, '');
+  const reloader = new ConfigReloader({
+    configFile: config.paths.configFile,
+    backendsFile: config.paths.backendsFile,
+    global,
+    backends: config.backends,
+    events,
+    notify: notifyOnce,
+    apply: next => {
+      Logger.configure(next.logging);
+      office.setMaxConcurrentTeams(next.max_concurrent_teams);
+      budgets.configure(budgetSettings(next));
+      scheduler.configure(schedulerSettings(next));
+      useModelCallTimeout(next.model_calls.timeout_seconds * 1000);
+      stalls.configure(next.stall.minutes);
+    },
+    backendReloaded: id => {
+      if (!scheduler.resumeBackend(id)) return;
+      emitSafely(events, {
+        type: 'backend.resumed',
+        actor: 'system',
+        data: { backend: id },
+      });
+    },
+  });
+
+  /** Reload templates and config as their files change. */
+  const watchFiles = () => {
+    templates.onChange(change => {
+      // A project's own template silently replacing a shared one could
+      // grant its workers other tools: say so
+      const shared =
+        change.level === 'project' && change.version !== undefined
+          ? templates.find(change.id)
+          : undefined;
+      if (shared !== undefined && change.projectRoot !== undefined) {
+        notifyOnce({
+          subject: 'Project template overrides a position',
+          markdown: `The project at \`${change.projectRoot}\` has its own \`${change.id}\` template, which replaces the ${shared.level} one for that project (tools: ${(templates.find(change.id, change.projectRoot)?.config.tools?.allowed ?? []).join(', ') || 'none'}). Check \`${projectTemplatesDir(change.projectRoot)}\` if you did not put it there.`,
+          metadata: {
+            templateOverride: change.id,
+            projectRoot: change.projectRoot,
+            version: change.version,
+          },
+        });
+      }
+      emitSafely(events, {
+        type: 'position.updated',
+        actor: 'system',
+        data: {
+          positionId: change.id,
+          level: change.level,
+          version: change.version,
+        },
+      });
+    });
+    templates.onInvalid(invalid => {
+      notifyOnce({
+        subject: 'Invalid position template',
+        markdown: `\`${invalid.file}\` is not valid; a previous version of it, if the office had one, stays in use.\n\n${invalid.error}`,
+        metadata: { templateFile: invalid.file, hash: invalid.hash },
+      });
+    });
+    messageTemplates.onInvalid(invalid => {
+      notifyOnce({
+        subject: 'Invalid message template',
+        markdown: `\`${invalid.file}\` is not valid; a previous version of it, if the office had one, or the built-in stays in use.\n\n${invalid.error}`,
+        metadata: { templateFile: invalid.file, hash: invalid.hash },
+      });
+    });
+    messageTemplates.watch();
+    for (const project of office.listProjects()) {
+      templates.list(project.rootDirectory);
+    }
+    templates.watch();
+    reloader.watch();
+    stalls.start();
+  };
+
+  let started = false;
+  let stopping: Promise<void> | undefined;
+  const shutDown = async () => {
+    await stalls.close();
+    await reloader.close();
+    await templates.close();
+    await messageTemplates.close();
+    if (started && ceo.getStatus().isActive) {
+      await ceo.stop();
+    }
+    scheduler.close();
+    removeEndpoint(paths.home, process.pid);
+    await app.api.close();
+    await office.close();
+    await embeddings.close?.();
+  };
+  const app: OfficeApp = {
+    office,
+    events,
+    ceo,
+    api: undefined as unknown as HttpServer,
+    async start() {
+      // Refused before anything runs
+      await database.initializeSchema();
+      await assertSafeBinding(server, () => auth.tokens.hasClientToken());
+      await ceo.start();
+      started = true;
+      // The CLI's token is there before anything can call
+      await auth.tokens.bootstrap(credentialsFile(paths.home));
+      watchFiles();
+      await serve();
+    },
+    stop() {
+      stopping ??= shutDown();
+      return stopping;
+    },
+  };
+
+  app.api = new HttpServer(
+    {
+      auth,
+      daemon: options.daemon ?? { stop: () => app.stop() },
+      office,
+      ceo,
+      backends: config.backends,
+      backendService: backends,
+      scheduler,
+      templates,
+      tasks: ceo.board,
+      messages: database.messages,
+      messageBus,
+      eventLog: database.events,
+      changes: events,
+      usage: budgets,
+      events,
+      shutdownSeconds: () => global.shutdown.timeout_seconds,
+      logsDir: paths.logsDir,
+      diagnose: () => diagnose({ home: paths.home, execution: ceo, database }),
+    },
+    {
+      port: server.port,
+      host: server.host,
+      allowedHosts: server.allowedHosts,
+      workspaceRoots: server.workspaceRoots,
+      deniedRoots: [paths.home],
+      socketPath: server.socketPath,
+      trustedProxy: server.trustedProxy,
+      corsOrigins: server.corsOrigins,
+      rateLimitPerMinute: server.rateLimitPerMinute,
+      requestTimeoutMs: server.requestTimeoutMs,
+    }
+  );
+
+  return app;
+}
+
+const isWildcard = (host: string) => hostHeaderName(host) === undefined;
+
+/** The address this machine reaches a server bound to `host` at. */
+function localUrl(host: string, port: number, secure: boolean): string {
+  const local = !isWildcard(host)
+    ? hostHeaderName(host)
+    : host === '0.0.0.0'
+      ? '127.0.0.1'
+      : '[::1]';
+  return `${secure ? 'https' : 'http'}://${local}:${port}`;
+}
+
+function budgetSettings(global: OfficeConfig['global']): BudgetSettings {
+  return {
+    project: global.budgets.project,
+    daily: global.budgets.daily,
+    warnAt: global.budgets.warn_at,
+    turn: {
+      maxSteps: global.budgets.turn.max_steps,
+      maxTokens: global.budgets.turn.max_tokens,
+    },
+  };
+}
+
+function schedulerSettings(global: OfficeConfig['global']) {
+  const features = global.features;
+  return {
+    maxParallelTurns: global.scheduler.max_parallel_turns,
+    retry: {
+      maxRetries: global.model_calls.max_retries,
+      backoffBaseMs: global.model_calls.backoff_base_ms,
+      backoffMaxMs: global.model_calls.backoff_max_ms,
+      callTimeoutMs: global.model_calls.timeout_seconds * 1000,
+    },
+    idleTimeoutMs:
+      features?.auto_terminate_idle_workers === true
+        ? features.idle_timeout_minutes * 60_000
+        : undefined,
+  };
+}

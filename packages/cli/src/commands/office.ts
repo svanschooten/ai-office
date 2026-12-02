@@ -1,0 +1,342 @@
+import { Command, InvalidArgumentError } from 'commander';
+import chalk from 'chalk';
+import * as path from 'path';
+import { ContextStore, LOCAL_CONTEXT } from '@ai-office/core/contexts';
+import { readLog } from '@ai-office/core/log-files';
+import * as fs from 'fs';
+import { ChildProcess, spawn } from 'child_process';
+import { readEndpoint, readLogLocation } from '@ai-office/core/endpoint';
+import {
+  ApiClient,
+  clientOptionsFromEnv,
+  OfficeStatus,
+  UnreachableError,
+} from '../api/client';
+import { getLogsDir } from '@ai-office/core/paths';
+import { Outcome, Runner } from '../action';
+import { CommandContext } from '../context';
+import { doctor } from './doctor';
+import { registerLogsCommand } from './logs';
+import { registerServiceCommand } from './service';
+import { registerWatchCommand } from './watch';
+import { daemonEntry } from '../daemon-entry';
+import { UsageError } from '../errors';
+
+interface StartOptions {
+  foreground?: boolean;
+  timeout: number;
+}
+
+/** The last lines a daemon that failed left behind. */
+function lastWords(file: string, from: number): string {
+  const written = fs.readFileSync(file).subarray(from).toString().trim();
+  return written.split('\n').slice(-20).join('\n');
+}
+
+/** Run the daemon as this command's own process, until it ends. */
+function runInForeground(context: CommandContext): Promise<number> {
+  const daemon = spawn(process.execPath, [daemonEntry()], {
+    stdio: 'inherit',
+    env: context.environment.env,
+  });
+  const forward = (signal: NodeJS.Signals) => daemon.kill(signal);
+  process.on('SIGINT', forward).on('SIGTERM', forward);
+  return new Promise((resolve, reject) => {
+    daemon.once('error', reject);
+    daemon.once('exit', code => {
+      process.off('SIGINT', forward).off('SIGTERM', forward);
+      resolve(code ?? 1);
+    });
+  });
+}
+
+async function startDaemon(
+  context: CommandContext,
+  options: StartOptions
+): Promise<Outcome | void> {
+  const asked = context.options.context;
+  if (asked !== undefined && asked !== LOCAL_CONTEXT) {
+    throw new UsageError('`start` starts the daemon of this machine');
+  }
+  if (options.foreground === true) {
+    const code = await runInForeground(context);
+    return { data: { state: 'exited', code }, exitCode: code === 0 ? 0 : 1 };
+  }
+  context.info('Starting AI.Office daemon...');
+
+  const logsDir = getLogsDir(context.home);
+  fs.mkdirSync(logsDir, { recursive: true });
+  // What the process prints before, and besides, its own log files
+  const startupLog = path.join(logsDir, 'startup.log');
+  const log = fs.openSync(startupLog, 'a', 0o600);
+  const offset = fs.fstatSync(log).size;
+  const subprocess = spawn(process.execPath, [daemonEntry()], {
+    detached: true,
+    stdio: ['ignore', log, log],
+    env: { ...context.environment.env, AI_OFFICE_DETACHED: '1' },
+  });
+
+  // This machine's daemon, whatever daemon the current context names
+  const local = new ApiClient(
+    clientOptionsFromEnv(context.environment.env, LOCAL_CONTEXT)
+  );
+  const outcome = await waitForStart(subprocess, context.home, {
+    waitMs: options.timeout * 1000,
+    healthy: () =>
+      local.getHealth({ timeoutMs: 2000 }).then(
+        () => true,
+        () => false
+      ),
+  });
+  subprocess.unref();
+  fs.closeSync(log);
+
+  if (outcome !== 'started') {
+    const why =
+      outcome === 'failed'
+        ? 'The daemon did not start'
+        : `The daemon did not answer within ${options.timeout}s (it still runs)`;
+    const found = readLog(readLogLocation(context.home) ?? logsDir, {
+      lines: 10,
+    }).lines;
+    const said = lastWords(startupLog, offset) || found.join('\n');
+    const text = `${why}:\n${said}\nLogs: ${readLogLocation(context.home) ?? logsDir}`;
+    throw outcome === 'failed' ? new Error(text) : new UnreachableError(text);
+  }
+  const endpoint = readEndpoint(context.home);
+  const current = new ContextStore(context.home).read().current;
+  const logs = readLogLocation(context.home) ?? logsDir;
+  return {
+    data: {
+      state: outcome,
+      url: endpoint?.url,
+      fingerprint: endpoint?.fingerprint,
+      context: current ?? LOCAL_CONTEXT,
+      logs,
+    },
+    text: [
+      chalk.green('Daemon started in background.'),
+      ...(endpoint === undefined ? [] : [`Listening on ${endpoint.url}`]),
+      ...(endpoint?.fingerprint === undefined
+        ? []
+        : [`Certificate fingerprint: ${endpoint.fingerprint}`]),
+      current === undefined
+        ? `Context: ${LOCAL_CONTEXT}`
+        : chalk.yellow(
+            `Context: ${current}, another daemon. Reach this one with --context ${LOCAL_CONTEXT}.`
+          ),
+      `Logs: ${logs} (ai-office office logs)`,
+    ],
+  };
+}
+
+/** How long `start` waits for the daemon to answer. */
+const START_WAIT_SECONDS = 60;
+
+export interface WaitOptions {
+  waitMs?: number | undefined;
+  pollMs?: number | undefined;
+  /** Whether the daemon answers `/health`. */
+  healthy: () => Promise<boolean>;
+}
+
+/**
+ * Until the daemon records that it listens and answers, its process ends, or
+ * the time is up.
+ */
+export function waitForStart(
+  daemon: Pick<ChildProcess, 'pid' | 'once'>,
+  home: string,
+  { waitMs = START_WAIT_SECONDS * 1000, pollMs = 100, healthy }: WaitOptions
+): Promise<'started' | 'failed' | 'timeout'> {
+  return new Promise(resolve => {
+    const deadline = Date.now() + waitMs;
+    let done = false;
+    let timer: NodeJS.Timeout | undefined;
+    const finish = (outcome: 'started' | 'failed' | 'timeout') => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      resolve(outcome);
+    };
+    const poll = async () => {
+      if (readEndpoint(home)?.pid === daemon.pid && (await healthy())) {
+        finish('started');
+      } else if (Date.now() >= deadline) finish('timeout');
+      else if (!done) timer = setTimeout(() => void poll(), pollMs);
+    };
+    daemon.once('exit', () => finish('failed'));
+    daemon.once('error', () => finish('failed'));
+    void poll();
+  });
+}
+
+/** How long `stop` waits besides the daemon's own time for running turns. */
+const STOP_MARGIN_MS = 30_000;
+
+export interface StopOptions {
+  /** Overrides the wait the daemon's shutdown timeout gives. */
+  waitMs?: number | undefined;
+  pollMs?: number | undefined;
+  /** Whether a process on this machine still runs; unset for a remote daemon. */
+  isAlive?: ((pid: number) => boolean) | undefined;
+}
+
+/** Whether a process on this machine runs. */
+function processAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    // EPERM: it runs, as another user
+    return (error as NodeJS.ErrnoException).code === 'EPERM';
+  }
+}
+
+/**
+ * Ask the daemon to stop and wait until it has: running turns are wound down
+ * first, then its stores are closed and the process exits. A remote daemon
+ * is waited for until it no longer answers.
+ */
+export async function stopDaemon(
+  client: Pick<ApiClient, 'postOfficeStop' | 'getHealth'>,
+  options: StopOptions = {}
+): Promise<void> {
+  const { pid, shutdownSeconds } = await client.postOfficeStop();
+  // Draining the turns, then unloading the workers, each up to the timeout
+  const waitMs =
+    options.waitMs ?? (shutdownSeconds ?? 30) * 2 * 1000 + STOP_MARGIN_MS;
+  const pollMs = options.pollMs ?? 200;
+  const stopped = async (): Promise<boolean> => {
+    if (pid !== undefined && options.isAlive !== undefined) {
+      return !options.isAlive(pid);
+    }
+    try {
+      await client.getHealth();
+      return false;
+    } catch {
+      return true;
+    }
+  };
+  const deadline = Date.now() + waitMs;
+  while (Date.now() < deadline) {
+    if (await stopped()) return;
+    await new Promise(resolve => setTimeout(resolve, pollMs));
+  }
+  throw new Error(`The daemon did not stop within ${waitMs / 1000}s`);
+}
+
+async function stop(context: CommandContext): Promise<Outcome> {
+  const { client } = context;
+  context.info('Stopping the daemon...');
+  await stopDaemon(client, {
+    isAlive: client.isLocal ? processAlive : undefined,
+  });
+  return {
+    data: { state: 'stopped' },
+    text: chalk.green('Daemon stopped.'),
+  };
+}
+
+/** What the scheduler runs and what waits for capacity. */
+function schedulerLines({ scheduler }: OfficeStatus): string[] {
+  return [
+    `Turns running: ${scheduler.running.length}, waiting for capacity: ${scheduler.waiting.length}`,
+    ...scheduler.faults.map(fault =>
+      chalk.red(
+        `Backend ${fault.backend} can't be used (${fault.failure.reason}). Fix it, then: ai-office backend resume ${fault.backend}`
+      )
+    ),
+    ...(scheduler.queuedProjects.length === 0
+      ? []
+      : [
+          chalk.yellow(
+            `Queued for a team slot: ${scheduler.queuedProjects.join(', ')}`
+          ),
+        ]),
+  ];
+}
+
+async function checkStatus(context: CommandContext): Promise<Outcome> {
+  const { client } = context;
+  // Unreachable is a failure here too, for scripts to tell
+  await client.getHealth();
+  // Health already answered; the details are optional
+  const status = await client.getOfficeStatus().catch(() => undefined);
+  const projectId = await context.findProject();
+  const project =
+    projectId === undefined
+      ? undefined
+      : await client.getProjectsById(projectId).catch(() => undefined);
+  return {
+    data: { running: true, status, project },
+    text: [
+      chalk.green('Daemon is running and responsive.'),
+      ...(status === undefined ? [] : schedulerLines(status)),
+      ...(project === undefined
+        ? []
+        : [
+            '',
+            chalk.blue(`Current Project: ${project.name ?? 'Unnamed'}`),
+            `ID: ${project.id}`,
+            `Status: ${chalk.cyan(project.status)}`,
+          ]),
+    ],
+  };
+}
+
+function seconds(value: string): number {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n <= 0) {
+    throw new InvalidArgumentError('must be a positive number of seconds');
+  }
+  return n;
+}
+
+function registerStart(parent: Command, run: Runner) {
+  parent
+    .command('start')
+    .description('Start the daemon on this machine')
+    .option(
+      '--foreground',
+      'Run it in this terminal, as containers and systemd want it'
+    )
+    .option(
+      '--timeout <seconds>',
+      'How long to wait for it to answer',
+      seconds,
+      START_WAIT_SECONDS
+    )
+    .action(run.action(startDaemon));
+}
+
+/** The commands also available without `office` in front. */
+const SHORTCUTS = [
+  ['stop', 'Stop the daemon', stop],
+  ['status', 'Whether the daemon answers and what it runs', checkStatus],
+] as const;
+
+export function registerOfficeCommands(program: Command, run: Runner) {
+  const office = program
+    .command('office')
+    .description('Run and check the office');
+
+  registerStart(office, run);
+  for (const [name, description, handler] of SHORTCUTS) {
+    office.command(name).description(description).action(run.action(handler));
+  }
+  registerWatchCommand(office, run);
+  registerLogsCommand(office, run);
+  registerServiceCommand(office, run);
+  office
+    .command('doctor')
+    .description('Check the system configuration and backends')
+    .action(run.action(doctor));
+}
+
+export function registerShortcuts(program: Command, run: Runner) {
+  registerStart(program, run);
+  for (const [name, description, handler] of SHORTCUTS) {
+    program.command(name).description(description).action(run.action(handler));
+  }
+}

@@ -30,7 +30,7 @@ describe('a hostile worker', () => {
     // A writer that may also browse, so the guard is what stops it
     const template = yaml.parse(
       fs.readFileSync(
-        path.resolve(__dirname, '../../positions/writer.yaml'),
+        path.resolve(__dirname, '../../packages/core/positions/writer.yaml'),
         'utf8'
       )
     );

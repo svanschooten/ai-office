@@ -1,0 +1,244 @@
+import { Command, InvalidArgumentError } from 'commander';
+import chalk from 'chalk';
+import { allPages, Backend, PostBackendsBody } from '../api/client';
+import { Runner } from '../action';
+import { CommandContext } from '../context';
+import { EXIT, UsageError } from '../errors';
+import { table } from '../format';
+
+interface KeyOptions {
+  url?: string;
+  apiKey?: string;
+  apiKeyEnv?: string;
+}
+
+const API_KEY_ENV = [
+  '--api-key-env <name>',
+  'Environment variable holding the API key (recommended)',
+] as const;
+const API_KEY = [
+  '--api-key <apiKey>',
+  'API Key (stored in plain text; prefer --api-key-env)',
+] as const;
+
+const LIMITS = [
+  ['--max-concurrent', 'max_concurrent', 'Calls at once'],
+  ['--rpm', 'rpm', 'Requests per minute'],
+  ['--tpm', 'tpm', 'Tokens per minute'],
+  ['--max-tokens-per-call', 'max_tokens_per_call', 'Tokens of one answer'],
+] as const;
+
+/** The name commander gives an option's value. */
+const camelCase = (flag: string) =>
+  flag.slice(2).replace(/-(\w)/g, (_, letter: string) => letter.toUpperCase());
+
+function positiveInteger(value: string): number {
+  const n = Number(value);
+  if (!Number.isInteger(n) || n <= 0) {
+    throw new InvalidArgumentError('must be a positive whole number');
+  }
+  return n;
+}
+
+const describe = (b: Backend) => ({
+  ID: b.id,
+  Type: b.type,
+  URL: b.url ?? '',
+  Key: b.api_key_source === 'env' ? `$${b.api_key_env}` : b.api_key_source,
+});
+
+export function registerBackendCommands(program: Command, run: Runner) {
+  const backend = program.command('backend').description('Manage backends');
+
+  backend
+    .command('list')
+    .description('List configured backends')
+    .action(
+      run.action(async (context: CommandContext) => {
+        const backends = await allPages(query =>
+          context.client.getBackends(query)
+        );
+        return {
+          data: backends,
+          text:
+            backends.length === 0
+              ? 'No backends configured.'
+              : table(backends.map(describe)),
+        };
+      })
+    );
+
+  backend
+    .command('test <id>')
+    .description('Check that a backend answers')
+    .action(
+      run.action(async (context: CommandContext, id: string) => {
+        // The daemon waits as long as the backend's own timeout
+        const result = await context.client.postBackendsByIdTest(id, {
+          timeoutMs: 10 * 60_000,
+        });
+        return result.ok
+          ? {
+              data: result,
+              text: chalk.green(
+                `${id}: ok (${result.modelCount ?? 0} models, ${result.latencyMs} ms)`
+              ),
+            }
+          : {
+              data: result,
+              text: chalk.red(`${id}: ${result.error ?? 'failed'}`),
+              exitCode: EXIT.usage,
+            };
+      })
+    );
+
+  backend
+    .command('resume <id>')
+    .description('Resume the agents paused because a backend could not be used')
+    .action(
+      run.action(async (context: CommandContext, id: string) => {
+        const data = await context.client.postBackendsByIdResume(id);
+        return {
+          data,
+          text: data.resumed
+            ? chalk.green(`${id}: its agents are running again.`)
+            : chalk.yellow(`${id}: nothing was paused.`),
+        };
+      })
+    );
+
+  const limits = backend
+    .command('limits <id>')
+    .description("Show or change a backend's limits")
+    .option('--clear', 'Remove all of them');
+  for (const [flag, , description] of LIMITS) {
+    limits.option(`${flag} <n>`, description, positiveInteger);
+  }
+  limits.action(
+    run.action(
+      async (
+        context: CommandContext,
+        id: string,
+        options: Record<string, unknown>
+      ) => {
+        const { client } = context;
+        const found = await client.getBackendsById(id);
+        const asked = Object.fromEntries(
+          LIMITS.flatMap(([flag, key]) => {
+            const value = options[camelCase(flag)];
+            return value === undefined ? [] : [[key, value]];
+          })
+        );
+        const clear = options['clear'] === true;
+        const changes = Object.keys(asked).length > 0;
+        if (clear && changes) {
+          throw new UsageError('Give either limits or --clear');
+        }
+        const changed =
+          clear || changes
+            ? await client.patchBackendsById(id, {
+                limits: clear ? null : { ...found.limits, ...asked },
+              })
+            : found;
+        const set = Object.entries(changed.limits ?? {});
+        return {
+          data: changed.limits ?? {},
+          text:
+            set.length === 0
+              ? `${id}: no limits.`
+              : set.map(([key, value]) => `${key}: ${value}`),
+        };
+      }
+    )
+  );
+
+  backend
+    .command('usage')
+    .description('Show token usage and estimated cost (--project for one)')
+    .option('--since <date>', 'Only calls since this date or time')
+    .action(
+      run.action(
+        async (context: CommandContext, options: { since?: string }) => {
+          const data = await context.client.getUsage({
+            project: context.options.project,
+            since: options.since,
+          });
+          const { totals, groups } = data;
+          return {
+            data,
+            text:
+              groups.length === 0
+                ? chalk.yellow('No model calls recorded.')
+                : [
+                    ...table(groups),
+                    `Total: ${totals.calls} calls (${totals.requests} requests), ${totals.inputTokens} input and ${totals.outputTokens} output tokens, $${totals.cost.toFixed(4)}`,
+                  ],
+          };
+        }
+      )
+    );
+
+  backend
+    .command('add')
+    .description('Add a new backend')
+    .argument('<id>', 'Backend ID')
+    .requiredOption('--type <type>', 'Backend type')
+    .option('--url <url>', 'API URL')
+    .option(...API_KEY_ENV)
+    .option(...API_KEY)
+    .action(
+      run.action(
+        async (
+          context: CommandContext,
+          id: string,
+          options: KeyOptions & { type: PostBackendsBody['type'] }
+        ) => {
+          const data = await context.client.postBackends({
+            id,
+            type: options.type,
+            url: options.url,
+            api_key: options.apiKey,
+            api_key_env: options.apiKeyEnv,
+          });
+          return { data, text: chalk.green(`Backend ${id} added.`) };
+        }
+      )
+    );
+
+  backend
+    .command('update')
+    .description('Update a backend')
+    .argument('<id>', 'Backend ID')
+    .option('--url <url>', 'API URL')
+    .option(...API_KEY_ENV)
+    .option(...API_KEY)
+    .option(
+      '--clear-api-key',
+      'Remove the plain-text API key from backends.yaml'
+    )
+    .action(
+      run.action(
+        async (
+          context: CommandContext,
+          id: string,
+          options: KeyOptions & { clearApiKey?: boolean }
+        ) => {
+          if (options.apiKey !== undefined && options.clearApiKey === true) {
+            throw new UsageError(
+              'Use either --api-key or --clear-api-key, not both'
+            );
+          }
+          const update = {
+            url: options.url,
+            api_key_env: options.apiKeyEnv,
+            api_key: options.clearApiKey === true ? null : options.apiKey,
+          };
+          if (Object.values(update).every(value => value === undefined)) {
+            throw new UsageError('Nothing to update');
+          }
+          const data = await context.client.patchBackendsById(id, update);
+          return { data, text: chalk.green(`Backend ${id} updated.`) };
+        }
+      )
+    );
+}

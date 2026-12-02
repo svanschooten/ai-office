@@ -1,0 +1,472 @@
+/**
+ * Zod schemas for AI.Office configuration files
+ *
+ * These schemas define the structure and validation rules for all YAML configurations.
+ */
+
+import { z } from 'zod';
+import { TOOL_IDS } from '../tool-catalog';
+import { POSITION_ROLES } from '../roles';
+
+/** What a backend allows, enforced by the scheduler. A missing limit is no limit. */
+const BackendLimitsSchema = z.object({
+  /** Calls in flight at once. */
+  max_concurrent: z.number().int().min(1).optional(),
+  /** Requests per minute. */
+  rpm: z.number().int().min(1).optional(),
+  /** Tokens per minute. */
+  tpm: z.number().int().min(1).optional(),
+  /** The most tokens one call may use. */
+  max_tokens_per_call: z.number().int().min(1).optional(),
+});
+
+/** Price of a model in US dollars per million tokens. */
+const ModelPricingSchema = z.object({
+  input_per_mtok: z.number().min(0),
+  output_per_mtok: z.number().min(0),
+});
+
+// Backend configuration schema
+/** The backends that call a real provider. */
+export const PROVIDER_BACKEND_TYPES = [
+  'ollama',
+  'openai',
+  'anthropic',
+  'openai-compatible',
+] as const;
+
+export const BackendSchema = z.object({
+  /** `fake` answers from a script, for tests. */
+  type: z.enum([...PROVIDER_BACKEND_TYPES, 'fake']),
+  /** The script a `fake` backend answers from. */
+  script: z.string().min(1).optional(),
+  /** Where a `fake` backend writes each call it gets, as JSON lines. */
+  record: z.string().min(1).optional(),
+  url: z.string().url().optional(),
+  api_key: z.string().optional(),
+  /** Name of the environment variable holding the key (preferred over `api_key`). */
+  api_key_env: z
+    .string()
+    .regex(/^[A-Za-z_][A-Za-z0-9_]*$/)
+    .optional(),
+  priority: z.number().int().min(1).optional(),
+  timeout: z.number().int().optional().default(30000),
+  limits: BackendLimitsSchema.optional(),
+  /** Optional price per model id, for cost tracking. */
+  pricing: z.record(z.string(), ModelPricingSchema).optional(),
+});
+
+export const BackendsConfigSchema = z.object({
+  backends: z.record(z.string(), BackendSchema),
+});
+
+// Code execution (see src/runtime/execution)
+const ExecutionNetworkSchema = z.enum(['none', 'egress']);
+const ExecutionLanguageSchema = z.enum(['javascript', 'python', 'bash']);
+
+export const ExecutionConfigSchema = z.object({
+  runner: z
+    .enum(['auto', 'docker', 'podman', 'bwrap', 'disabled'])
+    .optional()
+    .default('auto'),
+  network: ExecutionNetworkSchema.optional().default('none'),
+  image: z.string().min(1).optional().default('node:22-bookworm'),
+  memory_mb: z.number().int().positive().optional().default(512),
+  cpus: z.number().positive().optional().default(1),
+  pids: z.number().int().positive().optional().default(256),
+  max_output_bytes: z.number().int().positive().optional().default(1_000_000),
+  env: z
+    .record(z.string().regex(/^[A-Za-z_][A-Za-z0-9_]*$/), z.string())
+    .optional()
+    .default({}),
+});
+
+// Web tools (see src/tools/web-guard.ts)
+const WebConfigSchema = z.object({
+  allow_private: z.boolean().optional().default(false),
+  denylist: z.array(z.string()).optional().default([]),
+  allowlist: z.array(z.string()).optional().default([]),
+  max_redirects: z.number().int().min(0).optional().default(5),
+  max_bytes: z.number().int().positive().optional().default(5_000_000),
+  timeout_ms: z.number().int().positive().optional().default(30_000),
+});
+
+// Worker turns (see src/runtime/turn-runner.ts)
+const TurnsConfigSchema = z.object({
+  /** How long a turn holds its messages before they go back to the queue. */
+  lease_seconds: z.number().int().positive().optional().default(120),
+  /** A message that failed this often is dead, with a notice in the inbox. */
+  max_attempts: z.number().int().positive().optional().default(5),
+  /** Most mail messages in one turn. */
+  mail_batch: z.number().int().positive().optional().default(10),
+  /** Rough token budget for the mail in one turn. */
+  mail_tokens: z.number().int().positive().optional().default(4000),
+  /** Priority points a waiting message gains per minute. */
+  aging_per_minute: z.number().min(0).optional().default(1),
+  /** First retry delay; doubles per attempt up to backoff_max_ms. */
+  backoff_base_ms: z.number().int().positive().optional().default(5_000),
+  backoff_max_ms: z.number().int().positive().optional().default(300_000),
+  /** How long an asker waits for a reply before it is woken anyway. */
+  reply_timeout_seconds: z.number().int().positive().optional().default(600),
+  /** Most urgent messages put into a running turn. */
+  max_urgent_per_turn: z.number().int().min(0).optional().default(3),
+});
+
+// Stopping the office (see src/agents/ceo/agent.ts)
+const ShutdownConfigSchema = z.object({
+  /** How long stopping waits for running turns to wind down. */
+  timeout_seconds: z.number().min(0).optional().default(30),
+});
+
+// Executing projects where nothing moves (see src/runtime/stall-monitor.ts)
+const StallConfigSchema = z.object({
+  /** Minutes without progress before the manager is asked; 0 turns it off. */
+  minutes: z.number().min(0).optional().default(30),
+});
+
+// Which agent runs a turn next (see src/runtime/scheduler.ts)
+const SchedulerConfigSchema = z.object({
+  /** Most turns running at once, over all agents. */
+  max_parallel_turns: z.number().int().positive().optional().default(8),
+});
+
+// Retrying model calls (see src/runtime/model-call.ts)
+const ModelCallsConfigSchema = z.object({
+  /** Retries of a call that failed transiently or was rate limited. */
+  max_retries: z.number().int().min(0).optional().default(3),
+  /** First retry delay; doubles per retry up to backoff_max_ms. */
+  backoff_base_ms: z.number().int().positive().optional().default(1_000),
+  backoff_max_ms: z.number().int().positive().optional().default(30_000),
+  /**
+   * How long one model call may take before it is given up and retried. A
+   * small model on a CPU, or a long reasoning call, can take minutes.
+   */
+  timeout_seconds: z.number().positive().optional().default(600),
+});
+
+const LimitSchema = z.object({
+  /** Input and output tokens. */
+  tokens: z.number().int().positive().optional(),
+  /** US dollars, estimated from the backends' `pricing`. */
+  cost: z.number().positive().optional(),
+});
+
+// Spending limits (see src/runtime/budget-service.ts)
+const BudgetsConfigSchema = z.object({
+  /** For a project without a budget of its own. */
+  project: LimitSchema.optional(),
+  /** For the whole office, per day (UTC). */
+  daily: LimitSchema.optional(),
+  /** The share of a budget at which the user is warned. */
+  warn_at: z.number().gt(0).max(1).optional().default(0.8),
+  turn: z
+    .object({
+      /** Most steps of a turn's agent loop. */
+      max_steps: z.number().int().positive().optional(),
+      /** A turn's agent loop stops once it used this many tokens. */
+      max_tokens: z.number().int().positive().optional().default(200_000),
+    })
+    .prefault({}),
+});
+
+// Prompt context (see src/runtime/conversation-context.ts)
+const ContextConfigSchema = z.object({
+  /** A cheaper backend and model for summarising old conversation. */
+  summary_backend: z.string().optional(),
+  summary_model: z.string().optional(),
+  /** A thread summary is cut to this length. */
+  max_summary_chars: z.number().int().positive().optional().default(4000),
+  /** A history entry is cut to this length in a prompt (the store keeps all). */
+  max_entry_chars: z.number().int().positive().optional().default(8000),
+});
+
+// HTTP API server (see src/api/http-server.ts)
+const TlsConfigSchema = z.union([
+  z.literal('self-signed'),
+  z.strictObject({ cert: z.string().min(1), key: z.string().min(1) }),
+]);
+
+export const ServerConfigSchema = z.object({
+  /**
+   * Interface to bind. Loopback by default. Any other needs `tls` or
+   * `trusted_proxy`, and a token for its clients.
+   */
+  host: z.string().min(1).optional().default('127.0.0.1'),
+  /** `AI_OFFICE_PORT` overrides it. */
+  port: z.number().int().min(1).max(65535).optional(),
+  /** Serve HTTPS with this certificate, or one the daemon makes and keeps. */
+  tls: TlsConfigSchema.optional(),
+  /**
+   * Addresses of a proxy that terminates TLS (`true`: on this machine), e.g.
+   * `10.0.0.2` or `10.0.0.0/24`. Its `X-Forwarded-*` headers are believed.
+   */
+  trusted_proxy: z
+    .union([z.boolean(), z.string().min(1), z.array(z.string().min(1))])
+    .optional(),
+  /** Origins whose web pages may call the API, e.g. `https://app.example`. */
+  cors_origins: z.array(z.url()).optional().default([]),
+  /** Most requests per token per minute; 0 for no limit. */
+  rate_limit_per_minute: z.number().int().min(0).optional().default(600),
+  /** How long a client may take to send a request. */
+  request_timeout_seconds: z.number().int().positive().optional().default(30),
+  /** Extra Host header names to accept (besides localhost / 127.0.0.1 / [::1]). */
+  allowed_hosts: z.array(z.string()).optional().default([]),
+  /**
+   * Also listen on a Unix socket only you can open, which then needs no token:
+   * `true` for `office.sock` in the office home, or a path.
+   */
+  socket: z.union([z.boolean(), z.string().min(1)]).optional(),
+});
+
+const PositionExecutionSchema = z
+  .object({
+    image: z.string().min(1).optional(),
+    network: ExecutionNetworkSchema.optional(),
+  })
+  .optional();
+
+// Position template schema
+const PositionVariableSchema = z.object({
+  name: z.string().regex(/^[a-z][a-z0-9_]*$/),
+  default: z.string().optional(),
+  description: z.string().optional(),
+});
+
+const PositionToolsSchema = z
+  .object({
+    allowed: z.array(z.enum(TOOL_IDS)).optional(),
+    execute_code: z
+      .object({
+        languages: z.array(ExecutionLanguageSchema).min(1).optional(),
+        timeout: z.number().int().optional().default(60000),
+      })
+      .optional(),
+    execute_command: z
+      .object({
+        allowed_commands: z.array(z.string()).optional(),
+        timeout: z.number().int().optional().default(60000),
+      })
+      .optional(),
+  })
+  .optional();
+
+const MessageTemplateSchema = z.object({
+  /** Arguments the sender gives, besides those the message always takes. */
+  fields: z.array(z.string()).optional(),
+  /** Mustache markdown. */
+  template: z.string().min(1),
+});
+
+const PositionWorkspaceSchema = z
+  .object({
+    sandbox_path: z.string().optional().default('./workspace'),
+    max_size_mb: z
+      .number()
+      .int()
+      .optional()
+      .default(100)
+      .describe(
+        'Maximum total workspace size, not counting .git, node_modules and .ai-office.'
+      ),
+    allowed_extensions: z
+      .array(z.string())
+      .optional()
+      .describe(
+        'File extensions the file tools may read and write. Use "" for files without an extension.'
+      ),
+    forbidden_paths: z.array(z.string()).optional(),
+  })
+  .optional();
+
+const PositionLimitsSchema = z
+  .object({
+    max_concurrent_projects: z.number().int().max(1).optional().default(1),
+    max_context_messages: z.number().int().optional().default(50),
+    token_budget_per_project: z.number().int().optional(),
+  })
+  .optional();
+
+export const PositionSchema = z.object({
+  id: z.string().regex(/^[a-z][a-z0-9-]*$/),
+  name: z.string().min(1).max(50),
+  description: z.string().max(200).optional(),
+  icon: z.string().optional(),
+  role: z
+    .enum(POSITION_ROLES)
+    .optional()
+    .describe(
+      'Which kind of team slot the template fills (default `worker`). Only `project_manager` templates can manage a team.'
+    ),
+  default_backend: z.string().optional(),
+  default_model: z.string().optional(),
+  default_brave_mode: z.boolean().optional().default(false),
+  system_prompt: z.string().min(50),
+  variables: z.array(PositionVariableSchema).optional(),
+  tools: PositionToolsSchema,
+  workspace: PositionWorkspaceSchema,
+  limits: PositionLimitsSchema,
+  execution: PositionExecutionSchema,
+  messages: z
+    .record(z.string().regex(/^[a-z][a-z0-9_]*$/), MessageTemplateSchema)
+    .optional()
+    .describe(
+      "The position's own message templates, e.g. `status_report`, over the office's"
+    ),
+});
+
+// CEO position schema (special case)
+export const CEOPositionSchema = z.object({
+  id: z.literal('ceo'),
+  name: z.string().min(1).max(50),
+  description: z.string().max(200).optional(),
+  icon: z.string().optional(),
+  backend: z.string().min(1),
+  model: z.string().min(1),
+  user_prompt_extension: z.string().max(2000).optional(),
+  system_prompt: z.string().min(50),
+  tools: z
+    .object({
+      allowed: z.array(z.string()).optional(),
+      approval_required: z.array(z.string()).optional(),
+    })
+    .optional(),
+});
+
+// Worker instance schema
+export const WorkerSchema = z.object({
+  // `worker-<uuid>`; workers hired before ticket 023 have `worker-<name>-<ms>`
+  id: z.string().regex(/^worker-[a-z0-9-]+$/),
+  name: z.string(),
+  position: z.string(),
+  team: z.string().nullable().optional(),
+  root_directory: z.string(),
+  backend: z.string(),
+  model: z.string(),
+  brave_mode: z.boolean().optional().default(false),
+  spawned_by: z.enum(['ceo', 'user']),
+  spawned_at: z.string().datetime(),
+  spawn_reason: z.string().max(500).optional(),
+  /** Legacy and ignored: a worker's status lives only in the `workers` table. */
+  status: z.string().optional(),
+  current_project: z.string().optional(),
+  variables: z.record(z.string(), z.string()).optional(),
+  /** The slot of the team proposal it fills. */
+  slot_id: z.string().optional(),
+  /** The template version it works from. */
+  template_version: z.string().optional(),
+  /** The role of the slot the worker fills. */
+  role: z.enum(POSITION_ROLES).optional(),
+  /** The lead project manager: the CEO's one contact for the project. */
+  lead: z.boolean().optional(),
+  /** The workstream this worker manages or works in. */
+  workstream: z.string().optional(),
+});
+
+// Team member schema
+const TeamMemberSchema = z.object({
+  worker_id: z.string(),
+  position: z.string(),
+  role: z.string().max(50),
+  responsibilities: z.array(z.string()).optional(),
+});
+
+// Team phase schema
+const TeamPhaseSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  description: z.string(),
+  assigned_to: z.string(), // Worker ID
+  status: z.enum(['pending', 'executing', 'completed', 'blocked']),
+  dependencies: z.array(z.string()).optional(),
+  estimated_duration: z.string().optional(), // Human-readable duration estimate
+});
+
+// Team plan schema
+const TeamPlanSchema = z.object({
+  version: z.number().int(),
+  created_at: z.string().datetime(),
+  approved_at: z.string().datetime().optional(),
+  phases: z.array(TeamPhaseSchema),
+});
+
+// Team approval schema
+const TeamApprovalSchema = z.object({
+  requested_at: z.string().datetime(),
+  approved_at: z.string().datetime().optional(),
+  approved_by: z.enum(['user']).optional(),
+});
+
+// Team configuration schema
+export const TeamSchema = z.object({
+  id: z.string().regex(/^team-[a-z0-9-]+$/),
+  name: z.string().optional(),
+  project: z.string(),
+  status: z.enum([
+    'forming',
+    'planning',
+    'awaiting_approval',
+    'executing',
+    'completed',
+    'terminated',
+  ]),
+  created_at: z.string().datetime(),
+  approved_at: z.string().datetime().optional(),
+  started_at: z.string().datetime().optional(),
+  members: z.array(TeamMemberSchema).min(1),
+  plan: TeamPlanSchema,
+  approvals: z
+    .object({
+      team_composition: TeamApprovalSchema.optional(),
+      plan_execution: TeamApprovalSchema.optional(),
+    })
+    .optional(),
+});
+
+// Global configuration schema
+export const GlobalConfigSchema = z.object({
+  names_file: z.string().optional().default('~/.ai-office/config/names.txt'),
+  name_collision_strategy: z
+    .enum(['numerical_suffix', 'random_suffix'])
+    .optional()
+    .default('numerical_suffix'),
+  data_directory: z.string().optional().default('~/.ai-office'),
+  log_directory: z.string().optional().default('~/.ai-office/log'),
+  default_backend: z.string().optional(),
+  embedding_model: z.string().optional().default('Xenova/all-MiniLM-L6-v2'),
+  default_position_variables: z
+    .record(z.string(), z.record(z.string(), z.string()))
+    .optional(),
+  max_concurrent_teams: z.number().int().optional().default(3),
+  max_workers_per_team: z.number().int().optional().default(5),
+  max_total_workers: z.number().int().optional().default(15),
+  execution: ExecutionConfigSchema.prefault({}),
+  web: WebConfigSchema.prefault({}),
+  server: ServerConfigSchema.prefault({}),
+  turns: TurnsConfigSchema.prefault({}),
+  scheduler: SchedulerConfigSchema.prefault({}),
+  shutdown: ShutdownConfigSchema.prefault({}),
+  stall: StallConfigSchema.prefault({}),
+  model_calls: ModelCallsConfigSchema.prefault({}),
+  budgets: BudgetsConfigSchema.prefault({}),
+  context: ContextConfigSchema.prefault({}),
+  /** Folders a project's rootDirectory must be in. Default: the home folder. */
+  workspace_roots: z.array(z.string().min(1)).min(1).optional(),
+  features: z
+    .object({
+      auto_terminate_idle_workers: z.boolean().optional().default(false),
+      idle_timeout_minutes: z.number().int().optional().default(60),
+      require_plan_approval: z.boolean().optional().default(true),
+      require_team_approval: z.boolean().optional().default(true),
+    })
+    .optional(),
+  logging: z
+    .object({
+      level: z
+        .enum(['error', 'warn', 'info', 'debug'])
+        .optional()
+        .default('info'),
+      format: z.enum(['json', 'text']).optional().default('json'),
+      retention_days: z.number().int().optional().default(30),
+    })
+    .optional(),
+});

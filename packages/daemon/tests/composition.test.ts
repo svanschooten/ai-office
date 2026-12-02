@@ -1,0 +1,151 @@
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
+import type { AddressInfo } from 'net';
+import { loadOfficeConfig, OfficeConfig } from '@ai-office/core/config';
+import { createOffice } from '../src/composition';
+import { OfficeDatabase } from '../src/store/office-database';
+import { ExecutionService } from '../src/runtime/execution/service';
+import { stubEmbedder } from '../../../tests/helpers/office';
+
+describe('createOffice', () => {
+  let home: string;
+  let config: OfficeConfig;
+
+  beforeEach(() => {
+    home = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-compose-'));
+    fs.rmSync(home, { recursive: true });
+    config = loadOfficeConfig({ home, env: {} });
+    // Any free port; the config itself only accepts 1-65535
+    config.server.port = 0;
+  });
+
+  afterEach(() => {
+    fs.rmSync(home, { recursive: true, force: true });
+  });
+
+  const build = () =>
+    createOffice(config, {
+      database: new OfficeDatabase(':memory:'),
+      embeddings: stubEmbedder(),
+      execution: new ExecutionService({ runner: 'disabled' } as any),
+    });
+
+  it('builds a working office from the config alone', async () => {
+    const app = build();
+    await app.start();
+    try {
+      expect(app.ceo.getStatus().isActive).toBe(true);
+      const server = (app.api as any).server;
+      if (!server.listening) {
+        await new Promise(r => server.once('listening', r));
+      }
+      const address = server.address() as AddressInfo;
+      const res = await fetch(`http://127.0.0.1:${address.port}/health`);
+      expect(res.status).toBe(200);
+    } finally {
+      await app.stop();
+    }
+    expect(app.ceo.getStatus().isActive).toBe(false);
+  });
+
+  it('builds independent offices: no shared singletons', () => {
+    const a = build();
+    const b = build();
+    expect(a.ceo).not.toBe(b.ceo);
+    expect(a.office).not.toBe(b.office);
+    expect(a.office.getMessageBus()).not.toBe(b.office.getMessageBus());
+  });
+
+  it('delivers messages to the user inbox', async () => {
+    const app = build();
+    await app.office.initialize();
+    await app.office.getMessageBus().publish({
+      id: 'm1',
+      from: 'ceo',
+      to: 'user',
+      intent: 'inform',
+      subject: 'Hello',
+      markdown: 'Hi',
+      createdAt: new Date().toISOString(),
+    } as any);
+    const inbox = await app.office.getDatabase().getInbox();
+    expect(inbox.map(m => m.id)).toContain('m1');
+    await app.office.close();
+  });
+
+  it('keeps projects, proposals, workers and queued messages across a restart', async () => {
+    const boot = () =>
+      createOffice(config, {
+        embeddings: stubEmbedder(),
+        execution: new ExecutionService({ runner: 'disabled' } as any),
+      });
+    const root = path.join(home, 'work');
+    fs.mkdirSync(root, { recursive: true });
+
+    const first = boot();
+    await first.office.initialize();
+    const now = new Date().toISOString();
+    await first.office.addProject({
+      id: 'p1',
+      name: 'Site',
+      description: 'Build a site',
+      rootDirectory: root,
+      status: 'proposed',
+      teamId: 'team-p1',
+      createdAt: now,
+      updatedAt: now,
+    });
+    const analysis = { team_composition: [{ position_id: 'coder', count: 1 }] };
+    await first.office.saveAnalysis('p1', analysis as any);
+    await first.office.saveTeam('team-p1', {
+      projectId: 'p1',
+      analysis: analysis as any,
+      status: 'awaiting_approval',
+    });
+    const db = first.office.getDatabase();
+    await db.workers.saveConfig({
+      id: 'worker-ada-1',
+      name: 'Ada',
+      position: 'coder',
+      root_directory: root,
+      backend: 'ollama',
+      model: 'llama3',
+      brave_mode: false,
+      spawned_by: 'ceo',
+      spawned_at: now,
+      status: 'active',
+    });
+    await db.enqueueMessage({
+      id: 'm1',
+      type: 'ANALYZE_PROJECT',
+      sender: 'SYSTEM',
+      payload: { projectId: 'p1' },
+      priority: 80,
+      createdAt: now,
+    });
+    await first.office.close();
+
+    const second = boot();
+    await second.office.initialize();
+    try {
+      expect(second.office.getProject('p1')).toMatchObject({
+        name: 'Site',
+        teamId: 'team-p1',
+        createdAt: now,
+      });
+      expect(second.office.getAnalysis('p1')).toEqual(analysis);
+      expect(second.office.getTeam('team-p1')?.status).toBe(
+        'awaiting_approval'
+      );
+      const store = second.office.getDatabase();
+      expect((await store.workers.listActive()).map(w => w.id)).toEqual([
+        'worker-ada-1',
+      ]);
+      expect((await store.getMessages()).map(m => m.id)).toEqual(['m1']);
+    } finally {
+      await second.office.close();
+    }
+  });
+});

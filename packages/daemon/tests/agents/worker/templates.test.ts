@@ -1,0 +1,200 @@
+/** Workers and their templates: variable defaults, pinning and reload. */
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
+import { WorkerSpawner } from '../../../src/agents/worker/spawner';
+import type { WorkerInstance } from '../../../src/agents/worker/instance';
+import { DefaultMessageBus } from '@ai-office/core/message-bus';
+import { OfficeDatabase } from '../../../src/store/office-database';
+import { Scheduler } from '../../../src/runtime/scheduler';
+import { EventBus } from '../../../src/runtime/event-bus';
+import { StaticPositionCatalog } from '@ai-office/core/config/positions';
+import { loadPositionConfig } from '@ai-office/core/config/loader';
+import { GlobalConfigSchema } from '@ai-office/core/config/schemas';
+import { stubEmbedder } from '../../../../../tests/helpers/office';
+import { eventually } from '../../../../../tests/helpers/eventually';
+import { FakeBackend, fakeBackend } from '../../../../../tests/helpers/fake-backend';
+
+const position = (prompt: string) =>
+  ({
+    id: 'poet',
+    name: 'Poet',
+    system_prompt: prompt,
+    variables: [
+      { name: 'style', default: 'haiku' },
+      { name: 'mood', default: 'calm' },
+    ],
+    tools: { allowed: [] },
+  }) as any;
+
+describe('worker templates', () => {
+  let database: OfficeDatabase;
+  let backend: FakeBackend;
+  let scheduler: Scheduler;
+  let bus: DefaultMessageBus;
+  let root: string;
+  const workers: WorkerInstance[] = [];
+
+  beforeEach(async () => {
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-poet-'));
+    database = new OfficeDatabase(':memory:');
+    await database.initializeSchema();
+    backend = await fakeBackend();
+    scheduler = new Scheduler();
+    bus = new DefaultMessageBus();
+  });
+
+  afterEach(async () => {
+    for (const w of workers.splice(0)) await w.terminate();
+    scheduler.close();
+    await database.close();
+    await backend.close();
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+
+  const spawner = (variableDefaults = {}) =>
+    new WorkerSpawner(
+      GlobalConfigSchema.parse({
+        default_position_variables: variableDefaults,
+      }),
+      {
+        store: database,
+        messageBus: bus,
+        models: backend.models,
+        embeddings: stubEmbedder(),
+        events: new EventBus(database.events),
+        scheduler,
+      }
+    );
+
+  const hire = async (config: any, variableDefaults = {}) => {
+    const worker = await spawner(variableDefaults).spawn('Ada', config, {
+      rootDirectory: root,
+      projectId: 'p1',
+      backend: 'fake',
+      model: 'm1',
+    });
+    workers.push(worker);
+    return worker;
+  };
+
+  /** Give the worker something to do; returns the system prompt it used. */
+  const promptOf = async (worker: WorkerInstance, id: string) => {
+    await bus.publish({
+      id,
+      from: 'ceo',
+      to: worker.address,
+      intent: 'delegate',
+      subject: id,
+      markdown: `work on ${id}`,
+      createdAt: new Date().toISOString(),
+    });
+    await eventually(async () =>
+      expect((await database.messages.get(id))?.status).toBe('completed')
+    );
+    const request = backend.requests.find(r =>
+      r.messages.includes(`work on ${id}`)
+    )!;
+    return (JSON.parse(request.messages) as { content: string }[])[0]!.content;
+  };
+
+  const PROMPT =
+    'You are a poet who writes {{style}} in a {{mood}} mood, every single day.';
+
+  it('renders variable defaults, then the configured values', async () => {
+    const worker = await hire(position(PROMPT), { poet: { mood: 'wild' } });
+
+    expect(await promptOf(worker, 'm1')).toContain(
+      'writes haiku in a wild mood'
+    );
+  });
+
+  it('gives the shipped coder its default specialization', async () => {
+    const coder = loadPositionConfig(
+      path.join(process.cwd(), 'packages/core/positions', 'coder.yaml')
+    );
+    const worker = await hire(coder);
+
+    const prompt = await promptOf(worker, 'm1');
+    expect(prompt).toContain('general');
+    expect(prompt).not.toContain('{{');
+  });
+
+  it('keeps the hired version until reloaded, also across restarts', async () => {
+    const worker = await hire(position(PROMPT));
+    const hired = worker.getConfig().template_version!;
+    await worker.waitForQueue();
+    scheduler.close();
+    scheduler = new Scheduler();
+    workers.splice(0);
+
+    // The template changed since: the recovered worker doesn't
+    const changed = position(PROMPT.replace('poet who', 'bard who'));
+    const [recovered] = await spawner().recoverWorkers(
+      new StaticPositionCatalog([changed])
+    );
+    workers.push(recovered!);
+    expect(recovered!.getConfig().template_version).toBe(hired);
+    expect(await promptOf(recovered!, 'm1')).toContain('poet who');
+
+    await recovered!.reload(changed, 'next');
+
+    expect(await promptOf(recovered!, 'm2')).toContain('bard who');
+    const record = await database.workers.get(recovered!.getConfig().id);
+    expect(record?.config.template_version).toBe('next');
+  });
+
+  it('keeps working from its version when a reload can not be applied', async () => {
+    const notices: string[] = [];
+    bus.register('user', async m => void notices.push(m.subject));
+    const worker = await hire(position(PROMPT));
+    const hired = worker.getConfig().template_version!;
+    const changed = position(PROMPT.replace('poet who', 'bard who'));
+    await worker.reload(changed, 'next');
+    const build = (worker as any).buildAgent.bind(worker);
+    let calls = 0;
+    (worker as any).buildAgent = (...args: unknown[]) =>
+      ++calls === 1 ? Promise.reject(new Error('no model')) : build(...args);
+
+    // The turn runs, with the version that worked
+    expect(await promptOf(worker, 'm1')).toContain('poet who');
+    expect(worker.getConfig().template_version).toBe(hired);
+    const record = await database.workers.get(worker.getConfig().id);
+    expect(record?.config.template_version).toBe(hired);
+    expect(notices).toContain('Reload of Ada failed');
+  });
+
+  it('builds its tools again when the message templates change', async () => {
+    const worker = await hire(position(PROMPT));
+    const builtin = (worker as any).messageTemplates;
+    const templates = {
+      revision: 1,
+      fields: builtin.fields.bind(builtin),
+      render: builtin.render.bind(builtin),
+    };
+    (worker as any).messageTemplates = templates;
+    const build = (worker as any).buildAgent.bind(worker);
+    let builds = 0;
+    (worker as any).buildAgent = (...args: unknown[]) => {
+      builds++;
+      return build(...args);
+    };
+
+    await promptOf(worker, 'm1');
+    expect(builds).toBe(1);
+    await promptOf(worker, 'm2');
+    expect(builds).toBe(1);
+    templates.revision = 2;
+    await promptOf(worker, 'm3');
+    expect(builds).toBe(2);
+  });
+
+  it('refuses a reload that changes the role', async () => {
+    const worker = await hire(position(PROMPT));
+
+    await expect(
+      worker.reload({ ...position(PROMPT), role: 'project_manager' }, 'next')
+    ).rejects.toThrow(/role/);
+  });
+});

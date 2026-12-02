@@ -39,3 +39,6 @@ test-data/
 # Fallow files
 .fallow
 
+
+# TypeScript incremental build state
+*.tsbuildinfo

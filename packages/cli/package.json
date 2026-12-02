@@ -1,0 +1,39 @@
+{
+  "name": "ai-office",
+  "description": "A 'company' modeled multi-agent orchestration system that manages LLM workers through a hierarchal governance model",
+  "keywords": [
+    "ai",
+    "agents",
+    "orchestration",
+    "multi-agent",
+    "llm"
+  ],
+  "bin": {
+    "ai-office": "dist/index.js"
+  },
+  "main": "dist/index.js",
+  "files": [
+    "dist/"
+  ],
+  "version": "0.2.0",
+  "license": "MIT",
+  "author": "AI.Office Team",
+  "engines": {
+    "node": ">=22.22 <23"
+  },
+  "dependencies": {
+    "@inquirer/confirm": "^6.4.1",
+    "chalk": "^6.0.1",
+    "commander": "^15.1.0",
+    "undici": "^8.13.1",
+    "yaml": "^2.5.0",
+    "@ai-office/core": "0.2.0",
+    "@ai-office/contract": "0.2.0",
+    "@ai-office/daemon": "0.2.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/svanschooten/ai-office.git",
+    "directory": "packages/cli"
+  }
+}

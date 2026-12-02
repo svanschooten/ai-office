@@ -82,7 +82,7 @@ Save as `~/Library/LaunchAgents/com.ai-office.daemon.plist`, with your paths (`w
   <key>ProgramArguments</key>
   <array>
     <string>/usr/local/bin/node</string>
-    <string>/usr/local/lib/node_modules/ai-office/dist/server.js</string>
+    <string>/usr/local/lib/node_modules/ai-office/node_modules/@ai-office/daemon/dist/server.js</string>
   </array>
   <key>EnvironmentVariables</key>
   <dict>

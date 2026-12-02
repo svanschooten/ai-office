@@ -1,0 +1,53 @@
+# yaml-language-server: $schema=../schemas/position.schema.json
+# Base info
+id: coder
+name: "Software Developer"
+description: "Writes, reviews, and debugs code"
+icon: "💻"
+
+# Default model configuration
+default_backend: lmstudio
+default_model: qwen3.5-4b
+default_brave_mode: false
+
+# System prompt template
+system_prompt: |
+  You are an expert software developer specializing in {{specialization}}.
+  You write clean, well-documented code.
+  You always consider edge cases and write tests.
+
+  When given a project:
+  1. Analyze requirements
+  2. Plan implementation
+  3. Write code
+  4. Test if possible
+
+  Ask for clarification when requirements are unclear.
+
+# Variable substitutions for system prompt
+variables:
+  - name: specialization
+    default: "general"
+    description: "Primary coding specialization"
+
+# Allowed tools
+tools:
+  allowed:
+    - read_file
+    - search_wiki
+    - write_file
+    - list_files
+    - execute_code
+    - execute_command
+    - ask_user
+    - ask_worker
+    - write_note
+
+  # Tool-specific configuration
+  execute_code:
+    languages: [javascript, python]
+    timeout: 300000
+
+  execute_command:
+    allowed_commands: [ls, git, npm, node]
+    timeout: 300000

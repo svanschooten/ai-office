@@ -1,0 +1,325 @@
+import { describe, it, expect, afterEach } from 'vitest';
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
+import { WorkerInstance } from '../../../src/agents/worker/instance';
+import { DefaultMessageBus } from '@ai-office/core/message-bus';
+import { OfficeDatabase } from '../../../src/store/office-database';
+import { WorkerStore } from '../../../src/store/worker-store';
+import { Scheduler } from '../../../src/runtime/scheduler';
+import { CLEARED } from '../../../src/agents/lookup-filter';
+import { workerDeps } from '../../../../../tests/helpers/office';
+import { eventually } from '../../../../../tests/helpers/eventually';
+import {
+  fakeBackend,
+  FakeBackend,
+  FakeReply,
+} from '../../../../../tests/helpers/fake-backend';
+
+/** What a small model keeps in its prompt from step to step. */
+describe("a worker's prompt", () => {
+  let office: OfficeDatabase;
+  let scheduler: Scheduler;
+  let backend: FakeBackend;
+  let worker: WorkerInstance;
+
+  afterEach(async () => {
+    await worker.terminate();
+    scheduler.close();
+    await office.close();
+    await backend.close();
+  });
+
+  /** A worker that answers with `replies`, in turn, then with text. */
+  const start = async (
+    replies: FakeReply[],
+    tools: string[],
+    root = '.',
+    /** More of the worker's config, and of its dependencies. */
+    more: { config?: object; deps?: object } = {}
+  ) => {
+    office = new OfficeDatabase(':memory:');
+    await office.initializeSchema();
+    backend = await fakeBackend();
+    backend.reply = () => replies.shift() ?? { text: 'Done.' };
+    scheduler = new Scheduler();
+    const bus = new DefaultMessageBus();
+    worker = new WorkerInstance(
+      {
+        id: 'w1',
+        name: 'Ada',
+        position: 'coder',
+        root_directory: root,
+        backend: 'local',
+        model: 'small',
+        ...more.config,
+      } as any,
+      {
+        id: 'coder',
+        system_prompt: 'You code.',
+        tools: { allowed: tools },
+      } as any,
+      new WorkerStore(office, 'w1'),
+      workerDeps(bus, { scheduler, models: backend.models, ...more.deps })
+    );
+    await worker.initialize();
+    return bus;
+  };
+
+  const sent = (n: number) => backend.requests[n]!.messages;
+
+  it('clears the results of older lookups, keeping the last two', async () => {
+    const look = {
+      text: '',
+      tool: { name: 'read_file', arguments: { path: 'CHANGELOG.md' } },
+    };
+    const bus = await start([look, look, look], ['read_file']);
+    await bus.publish({
+      id: 'm1',
+      from: 'ceo',
+      to: 'worker:w1',
+      intent: 'delegate',
+      subject: 'Look',
+      markdown: 'Look around.',
+      createdAt: new Date().toISOString(),
+    });
+    await eventually(() => expect(backend.requests).toHaveLength(4));
+    expect(sent(2)).not.toContain(CLEARED);
+    // The call stays in view; only its result is cleared
+    expect(sent(3)).toContain('call-1');
+    expect(sent(3).split(CLEARED)).toHaveLength(2);
+    expect(sent(3)).toContain('call-2');
+    expect(sent(3)).toContain('call-3');
+  });
+
+  it('names mail by a short id, and takes it back mistyped', async () => {
+    const id = '7bd2f35f-3074-4834-905c-115a096a63ea';
+    const bus = await start(
+      [
+        {
+          text: '',
+          tool: {
+            name: 'mark_handled',
+            // As a small model copied it: the tail is off
+            arguments: { messageIds: ['7bd2f35f-3074-4834-905c-11a096a63ea'] },
+          },
+        },
+      ],
+      []
+    );
+    await bus.publish({
+      id,
+      from: 'worker:w2',
+      to: 'worker:w1',
+      intent: 'inform',
+      lane: 'mail',
+      subject: 'News',
+      markdown: 'The build is green.',
+      createdAt: new Date().toISOString(),
+    });
+    await eventually(() => expect(backend.requests).toHaveLength(2));
+    expect(sent(0)).toContain('Message ID: 7bd2f35f\\n');
+    expect(sent(0)).not.toContain(id);
+    // The guidance is in the system prompt, not repeated with each digest
+    expect(sent(0)).toContain('How you work');
+    expect(sent(1)).toContain('\\"handled\\":[\\"7bd2f35f\\"]');
+    await eventually(async () =>
+      expect((await office.messages.get(id))?.status).toBe('completed')
+    );
+  });
+  it("answers the turn's message when an older one shares its short id", async () => {
+    const id = '7bd2f35f-3074-4834-905c-115a096a63ea';
+    const bus = await start(
+      [
+        {
+          text: '',
+          tool: {
+            name: 'respond',
+            arguments: { messageId: '7bd2f35f', response: 'Thanks, noted.' },
+          },
+        },
+      ],
+      []
+    );
+    await office.messages.insert({
+      id: '7bd2f35f-0000-4000-8000-000000000000',
+      from: 'worker:w3',
+      to: 'worker:w1',
+      intent: 'inform',
+      lane: 'mail',
+      subject: 'Old',
+      markdown: 'Long ago.',
+      createdAt: new Date(0).toISOString(),
+    });
+    await office.messages.setStatus(
+      '7bd2f35f-0000-4000-8000-000000000000',
+      'completed'
+    );
+    await bus.publish({
+      id,
+      from: 'worker:w2',
+      to: 'worker:w1',
+      intent: 'inform',
+      lane: 'mail',
+      subject: 'Question',
+      markdown: 'Is the build green?',
+      createdAt: new Date().toISOString(),
+    });
+    await eventually(() => expect(backend.requests).toHaveLength(2));
+    expect(sent(1)).toContain('Response sent successfully');
+  });
+
+  it('pauses write_file a step after a refused rewrite, and stops it after two', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-trim-'));
+    const write = (file: string) => ({
+      text: '',
+      tool: {
+        name: 'write_file',
+        arguments: { path: file, content: 'An office hums.' },
+      },
+    });
+    const read = {
+      text: '',
+      tool: { name: 'read_file', arguments: { path: 'a.md' } },
+    };
+    try {
+      const bus = await start(
+        [
+          write('a.md'),
+          write('a.md'),
+          write('a.md'),
+          write('a.md'), // refused
+          read,
+          write('b.md'), // another file is fine
+          write('a.md'), // refused again
+          read,
+        ],
+        ['read_file', 'write_file'],
+        root
+      );
+      await bus.publish({
+        id: 'm1',
+        from: 'ceo',
+        to: 'worker:w1',
+        intent: 'delegate',
+        subject: 'Write',
+        markdown: 'Write two files.',
+        createdAt: new Date().toISOString(),
+      });
+      await eventually(() => expect(backend.requests).toHaveLength(9));
+      const offers = (n: number) =>
+        backend.requests[n]!.tools.includes('write_file');
+      expect(sent(4)).toContain('You already wrote a.md 3 times');
+      expect(sent(4)).toContain('You can still write other files.');
+      expect(sent(7)).toContain('write_file is off for the rest of this turn.');
+      expect([3, 4, 5, 6, 7, 8].map(offers)).toEqual([
+        true,
+        false, // the step after the refusal
+        true,
+        true,
+        false, // after the second refusal, for the rest of the turn
+        false,
+      ]);
+      expect(fs.readFileSync(path.join(root, 'b.md'), 'utf8')).toBe(
+        'An office hums.'
+      );
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  /** A write of `file`, as the model calls it. */
+  const writeOf = (file: string) => ({
+    text: '',
+    tool: {
+      name: 'write_file',
+      arguments: { path: file, content: 'An office hums.' },
+    },
+  });
+
+  const delegate = (bus: DefaultMessageBus, id: string) =>
+    bus.publish({
+      id,
+      from: 'ceo',
+      to: 'worker:w1',
+      intent: 'delegate',
+      subject: 'Write',
+      markdown: 'Write a haiku.',
+      createdAt: new Date().toISOString(),
+    });
+
+  it('goes on when the model calls write_file while it sits out', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-trim-'));
+    const a = writeOf('a.md');
+    try {
+      const bus = await start(
+        [a, a, a, a, a], // the 4th is refused, the 5th finds no write_file
+        ['read_file', 'write_file'],
+        root
+      );
+      await delegate(bus, 'm1');
+      await eventually(() => expect(backend.requests).toHaveLength(6));
+      expect(backend.requests[4]!.tools).not.toContain('write_file');
+      expect(sent(5)).toContain('Tool \\"write_file\\" not found');
+      // A call of the missing tool isn't a refusal: the pause is over
+      expect(backend.requests[5]!.tools).toContain('write_file');
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('offers write_file again in the next turn', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-trim-'));
+    const a = writeOf('a.md');
+    const read = {
+      text: '',
+      tool: { name: 'read_file', arguments: { path: 'a.md' } },
+    };
+    try {
+      const bus = await start(
+        [a, a, a, a, read, a], // refused twice: off for the turn
+        ['read_file', 'write_file'],
+        root
+      );
+      await delegate(bus, 'm1');
+      await eventually(() => expect(backend.requests).toHaveLength(7));
+      expect(backend.requests[6]!.tools).not.toContain('write_file');
+      await delegate(bus, 'm2');
+      await eventually(() => expect(backend.requests).toHaveLength(8));
+      expect(backend.requests[7]!.tools).toContain('write_file');
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('reminds a manager once to decide on a submission it read', async () => {
+    const bus = await start(
+      [{ text: 'The haiku looks fine.' }, { text: 'Still thinking.' }],
+      [],
+      '.',
+      {
+        config: { current_project: 'p1' },
+        deps: {
+          board: { list: async () => [{ id: 'T1', status: 'review' }] },
+        },
+      }
+    );
+    await bus.publish({
+      id: 'sub-1',
+      from: 'worker:w2',
+      to: 'worker:w1',
+      intent: 'inform',
+      lane: 'mail',
+      subject: 'Task T1 submitted: Haiku',
+      markdown: 'Task T1 is ready for review.',
+      metadata: { taskId: 'T1' },
+      createdAt: new Date().toISOString(),
+    });
+    await eventually(() => expect(backend.requests).toHaveLength(2));
+    expect(sent(1)).toContain('Decide now, before your turn ends.');
+    expect(sent(1)).toContain('T1 still waits in review: accept it');
+    // Once: the turn then ends, and the submission comes back later
+    await new Promise(resolve => setTimeout(resolve, 300));
+    expect(backend.requests).toHaveLength(2);
+  });
+});

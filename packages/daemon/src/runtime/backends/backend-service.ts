@@ -1,0 +1,349 @@
+import { BackendId, ModelInfo } from '@ai-office/core/types';
+import { BackendError, NotFoundError } from '@ai-office/core/errors';
+import type { BackendConfig } from '@ai-office/core/config/backends';
+import { resolveApiKey } from '@ai-office/core/config/secrets';
+import { fakeModel, FakeProvider } from './fake/model';
+import { loadFakeScript, ScriptPlayer } from './fake/script';
+
+/** A Mastra model config and the backend type it came from. */
+export interface ResolvedModel {
+  modelConfig: any;
+  type: string;
+}
+
+/** Turns a backend and model id into a Mastra model config. */
+export type ModelResolver = (
+  backendId: string,
+  modelId: string
+) => ResolvedModel;
+
+/** Where the service looks up backends: the office's `backends.yaml`, read once. */
+export interface BackendLookup {
+  get(id: string): BackendConfig | undefined;
+  ids(): string[];
+}
+
+/** What a backend allows. A missing limit means no limit. */
+export interface BackendLimits {
+  max_concurrent?: number | undefined;
+  rpm?: number | undefined;
+  tpm?: number | undefined;
+  max_tokens_per_call?: number | undefined;
+}
+
+/** Price of a model in US dollars per million tokens. */
+export interface ModelPricing {
+  input_per_mtok: number;
+  output_per_mtok: number;
+}
+
+export interface BackendTestResult {
+  ok: boolean;
+  latencyMs: number;
+  /** How many models the backend lists, when it answered. */
+  modelCount?: number | undefined;
+  error?: string | undefined;
+}
+
+/**
+ * The one place that knows about backends: their config, the Mastra model
+ * for a model id, model discovery, limits and pricing. Everything else asks
+ * the service.
+ */
+export class BackendService {
+  /** One per script, so its counting outlasts a model set up again. */
+  private readonly fakes = new Map<string, FakeProvider>();
+
+  constructor(private readonly backends: BackendLookup) {}
+
+  /** Backend ids, in the order they are configured. */
+  listBackends(): BackendId[] {
+    return this.backends.ids();
+  }
+
+  /** The raw backend config, secrets included. For runtime use only. */
+  getBackend(id: BackendId): BackendConfig {
+    const config = this.backends.get(id);
+    if (!config) {
+      throw new NotFoundError('Backend', id);
+    }
+    return config;
+  }
+
+  /**
+   * The Mastra model for a model on a backend. Mastra routes by a
+   * `provider/model` id: Ollama and OpenAI-compatible servers speak the
+   * OpenAI API and are reached through their own URL.
+   */
+  getModel(backendId: BackendId, modelId: string): ResolvedModel {
+    const config = this.getBackend(backendId);
+    const modelConfig =
+      config.type === 'fake'
+        ? fakeModel(this.fake(backendId, config), modelId)
+        : modelConfigFor(config, modelId);
+    return { modelConfig, type: config.type };
+  }
+
+  private fake(id: BackendId, config: BackendConfig): FakeProvider {
+    const { script, record } = config;
+    if (script === undefined) {
+      throw new BackendError(id, 'A fake backend needs a script');
+    }
+    const key = JSON.stringify([id, script, record]);
+    let provider = this.fakes.get(key);
+    if (provider === undefined) {
+      provider = new FakeProvider(
+        new ScriptPlayer(loadFakeScript(script)),
+        record
+      );
+      this.fakes.set(key, provider);
+    }
+    return provider;
+  }
+
+  /** `getModel` as the function agents are given. */
+  resolver(): ModelResolver {
+    return (backendId, modelId) => this.getModel(backendId, modelId);
+  }
+
+  /** The backend's limits, for the scheduler. */
+  limits(id: BackendId): BackendLimits {
+    return { ...this.getBackend(id).limits };
+  }
+
+  /** What a model costs on a backend, if the config says. */
+  pricing(id: BackendId, modelId: string): ModelPricing | undefined {
+    return this.getBackend(id).pricing?.[modelId];
+  }
+
+  /** Check that a backend answers: it must list its models. */
+  async test(id: BackendId): Promise<BackendTestResult> {
+    const started = Date.now();
+    try {
+      const models = await this.listModels(id);
+      return {
+        ok: true,
+        latencyMs: Date.now() - started,
+        modelCount: models.length,
+      };
+    } catch (error) {
+      return {
+        ok: false,
+        latencyMs: Date.now() - started,
+        error: error instanceof Error ? error.message : String(error),
+      };
+    }
+  }
+
+  /**
+   * List the models a backend offers
+   * @param id Backend identifier
+   */
+  async listModels(id: BackendId): Promise<ModelInfo[]> {
+    const config = this.getBackend(id);
+
+    switch (config.type) {
+      case 'ollama':
+        return this.listOllamaModels(id, config);
+      case 'openai':
+      case 'openai-compatible':
+        return this.listOpenAICompatibleModels(id, config);
+      case 'anthropic':
+        return this.listAnthropicModels(id, config);
+      case 'fake':
+        // Fails like any backend if its script can't be used
+        this.fake(id, config);
+        return [{ id: 'fake', name: 'Scripted model', provider: 'fake' }];
+      default:
+        throw new BackendError(
+          id,
+          `Unsupported backend type: ${(config as any).type}`
+        );
+    }
+  }
+
+  private async listOllamaModels(
+    id: BackendId,
+    config: BackendConfig
+  ): Promise<ModelInfo[]> {
+    const url = nonEmpty(config.url) ? config.url : 'http://localhost:11434';
+    try {
+      const response = await fetch(`${url}/api/tags`, {
+        signal: AbortSignal.timeout(config.timeout || 30000),
+      });
+
+      if (!response.ok) {
+        throw new Error(`Failed to fetch models: ${response.statusText}`);
+      }
+
+      const data = (await response.json()) as {
+        models: Array<{ name: string; details?: { parameter_size?: string } }>;
+      };
+
+      return data.models.map(m => {
+        const modelInfo: ModelInfo = {
+          id: m.name,
+          name: m.name,
+          provider: 'ollama',
+        };
+
+        if (nonEmpty(m.details?.parameter_size)) {
+          modelInfo.description = `Size: ${m.details.parameter_size}`;
+        }
+
+        return modelInfo;
+      });
+    } catch (error) {
+      throw new BackendError(id, this.formatFetchError(error, url, 'Ollama'));
+    }
+  }
+
+  private async listOpenAICompatibleModels(
+    id: BackendId,
+    config: BackendConfig
+  ): Promise<ModelInfo[]> {
+    const url = nonEmpty(config.url) ? config.url : 'https://api.openai.com/v1';
+    const apiKey = resolveApiKey(config);
+
+    if (config.type === 'openai' && !nonEmpty(apiKey)) {
+      throw new BackendError(id, 'API key is required for OpenAI backend');
+    }
+
+    try {
+      const response = await fetch(`${url}/models`, {
+        headers: nonEmpty(apiKey) ? { Authorization: `Bearer ${apiKey}` } : {},
+        signal: AbortSignal.timeout(config.timeout || 30000),
+      });
+
+      if (!response.ok) {
+        if (response.status === 401) {
+          throw new Error('Authentication failed: Invalid API key');
+        }
+        throw new Error(`Failed to fetch models: ${response.statusText}`);
+      }
+
+      const data = (await response.json()) as { data: Array<{ id: string }> };
+
+      return data.data.map(m => ({
+        id: m.id,
+        name: m.id,
+        provider: config.type,
+      }));
+    } catch (error) {
+      throw new BackendError(
+        id,
+        this.formatFetchError(error, url, config.type)
+      );
+    }
+  }
+
+  private async listAnthropicModels(
+    id: BackendId,
+    config: BackendConfig
+  ): Promise<ModelInfo[]> {
+    const url = 'https://api.anthropic.com/v1/models';
+    const apiKey = resolveApiKey(config);
+
+    if (!nonEmpty(apiKey)) {
+      throw new BackendError(id, 'API key is required for Anthropic backend');
+    }
+
+    try {
+      const response = await fetch(url, {
+        headers: {
+          'x-api-key': apiKey,
+          'anthropic-version': '2023-06-01',
+        },
+        signal: AbortSignal.timeout(config.timeout || 30000),
+      });
+
+      if (!response.ok) {
+        if (response.status === 401) {
+          throw new Error('Authentication failed: Invalid API key');
+        }
+        throw new Error(`Failed to fetch models: ${response.statusText}`);
+      }
+
+      const data = (await response.json()) as {
+        data: Array<{ id: string; display_name: string }>;
+      };
+
+      return data.data.map(m => ({
+        id: m.id,
+        name: m.display_name || m.id,
+        provider: 'anthropic',
+      }));
+    } catch (error) {
+      throw new BackendError(
+        id,
+        this.formatFetchError(error, url, 'Anthropic')
+      );
+    }
+  }
+
+  /**
+   * Format a fetch error into a user-friendly message
+   */
+  private formatFetchError(error: any, url: string, provider: string): string {
+    if (error instanceof BackendError) {
+      return error.message;
+    }
+
+    const message = error instanceof Error ? error.message : String(error);
+
+    // Check for common connection errors
+    const cause = error?.cause;
+    const code = cause?.code || error?.code;
+
+    if (code === 'ECONNREFUSED') {
+      return `Could not connect to ${provider} at ${url}. Please ensure the service is running and accessible.`;
+    }
+
+    if (code === 'ENOTFOUND' || code === 'EAI_AGAIN') {
+      return `Could not resolve host for ${provider} at ${url}. Please check your internet connection and the URL.`;
+    }
+
+    if (
+      error.name === 'TimeoutError' ||
+      message.includes('timeout') ||
+      message.includes('timed out')
+    ) {
+      return `Request to ${provider} timed out. The service might be overloaded or slow.`;
+    }
+
+    if (message === 'fetch failed' && !cause) {
+      return `Failed to connect to ${provider} at ${url}.`;
+    }
+
+    return message;
+  }
+}
+
+/** A string that is set and not empty. */
+function nonEmpty(value: string | undefined): value is string {
+  return value !== undefined && value !== '';
+}
+
+function modelConfigFor(config: BackendConfig, modelId: string) {
+  switch (config.type) {
+    case 'ollama':
+      return {
+        id: `openai/${modelId}`,
+        url: `${config.url ?? 'http://localhost:11434'}/v1`,
+        // Ollama ignores the key, but the OpenAI client wants one
+        apiKey: 'ollama',
+      };
+    case 'openai-compatible':
+      return {
+        id: `openai-compatible/${modelId}`,
+        url: config.url,
+        apiKey: resolveApiKey(config),
+      };
+    default:
+      return {
+        id: `${config.type}/${modelId}`,
+        url: config.url,
+        apiKey: resolveApiKey(config),
+      };
+  }
+}

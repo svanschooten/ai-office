@@ -1,9 +1,9 @@
-import { Authenticator } from '../../src/api/auth/authenticator';
-import { TokenService } from '../../src/api/auth/tokens';
-import type { Scope } from '../../src/core/auth';
-import { SCOPES } from '../../src/core/auth';
-import { readCredentials } from '../../src/core/credentials';
-import { OfficeDatabase } from '../../src/store/office-database';
+import { Authenticator } from '@ai-office/daemon/api/auth/authenticator';
+import { TokenService } from '@ai-office/daemon/api/auth/tokens';
+import type { Scope } from '@ai-office/core/auth';
+import { SCOPES } from '@ai-office/core/auth';
+import { readCredentials } from '@ai-office/core/credentials';
+import { OfficeDatabase } from '@ai-office/daemon/store/office-database';
 
 /** Authentication over an in-memory store, with a way to get a token. */
 export async function testAuth(database = new OfficeDatabase(':memory:')) {

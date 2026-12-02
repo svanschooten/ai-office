@@ -1,5 +1,5 @@
 import * as http from 'http';
-import type { ModelResolver } from '../../src/runtime/backends/backend-service';
+import type { ModelResolver } from '@ai-office/daemon/runtime/backends/backend-service';
 
 /** What the fake backend answers to one request. */
 export type FakeReply =

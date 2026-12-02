@@ -1,0 +1,268 @@
+/** Starting, checking and hosting the daemon (ticket 063). */
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import * as fs from 'fs';
+import * as net from 'net';
+import * as os from 'os';
+import * as path from 'path';
+import * as yaml from 'yaml';
+import { systemdUnit } from '../src/commands/service';
+import { EXIT } from '../src/errors';
+import { loadOfficeConfig } from '@ai-office/core/config';
+import { checkDisk, diagnose } from '@ai-office/daemon/doctor';
+import { runCli } from '../../../tests/helpers/cli';
+
+let home: string;
+
+beforeEach(() => {
+  home = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-ops-'));
+});
+
+afterEach(() => {
+  fs.rmSync(home, { recursive: true, force: true });
+});
+
+function configure(file: 'config' | 'backends', change: object) {
+  loadOfficeConfig({ home, env: {} });
+  const target = path.join(home, 'config', `${file}.yaml`);
+  const data = yaml.parse(fs.readFileSync(target, 'utf8'));
+  fs.writeFileSync(target, yaml.stringify({ ...data, ...change }));
+}
+
+const literalKey = {
+  backends: {
+    lmstudio: { type: 'openai-compatible', url: 'http://127.0.0.1:1/v1' },
+    remote: {
+      type: 'openai-compatible',
+      url: 'http://127.0.0.1:1/v1',
+      api_key: 'sk-literal',
+    },
+  },
+};
+
+describe('doctor', () => {
+  const named = (checks: { name: string }[], name: string) =>
+    checks.find(c => c.name === name);
+
+  it('flags a literal key and a missing execution runner', async () => {
+    configure('config', { execution: { runner: 'disabled' } });
+    configure('backends', literalKey);
+
+    const checks = await diagnose({ home, env: {} });
+
+    expect(named(checks, 'api key remote')).toMatchObject({
+      status: 'warn',
+      message: expect.stringContaining('plain text'),
+    });
+    expect(named(checks, 'execution runner')).toMatchObject({
+      status: 'warn',
+      message: expect.stringContaining('execute_code'),
+    });
+    expect(named(checks, 'backend remote')).toMatchObject({ status: 'fail' });
+    expect(named(checks, 'configuration')).toMatchObject({ status: 'ok' });
+    expect(named(checks, 'database')).toMatchObject({ status: 'ok' });
+    expect(JSON.stringify(checks)).not.toContain('sk-literal');
+  });
+
+  it('flags settings that have no effect', async () => {
+    loadOfficeConfig({ home, env: {} });
+    expect(named(await diagnose({ home, env: {} }), 'settings')).toMatchObject({
+      status: 'ok',
+    });
+
+    configure('config', {
+      features: { require_plan_approval: false, require_team_approval: true },
+    });
+    configure('backends', {
+      backends: {
+        'ollama-local': {
+          type: 'ollama',
+          url: 'http://127.0.0.1:1',
+          priority: 1,
+        },
+      },
+    });
+    const shipped = yaml.parse(
+      fs.readFileSync(path.resolve('packages/core/positions/writer.yaml'), 'utf8')
+    );
+    fs.writeFileSync(
+      path.join(home, 'positions', 'writer.yaml'),
+      yaml.stringify({ ...shipped, default_brave_mode: true })
+    );
+
+    const { status, message } = named(
+      await diagnose({ home, env: {} }),
+      'settings'
+    )!;
+    expect(status).toBe('warn');
+    expect(message).toContain('features.require_plan_approval');
+    expect(message).not.toContain('require_team_approval');
+    expect(message).toContain('priority of backend ollama-local');
+    expect(message).toContain('default_brave_mode of position writer');
+  });
+
+  it('reports an invalid configuration and checks what it can', async () => {
+    configure('config', { max_total_workers: 'many' });
+    const checks = await diagnose({ home, env: {} });
+    expect(named(checks, 'configuration')).toMatchObject({
+      status: 'fail',
+      message: expect.stringContaining('max_total_workers'),
+    });
+    expect(named(checks, 'disk space')).toBeDefined();
+  });
+
+  it('flags a daemon others could listen in on', async () => {
+    configure('config', { server: { host: '0.0.0.0' } });
+    configure('backends', { backends: {} });
+    const checks = await diagnose({ home, env: {} });
+    expect(named(checks, 'network')).toMatchObject({ status: 'fail' });
+    expect(named(checks, 'backends')).toMatchObject({ status: 'fail' });
+  });
+
+  it('flags secrets others can read', async () => {
+    loadOfficeConfig({ home, env: {} });
+    const credentials = path.join(home, 'credentials');
+    fs.writeFileSync(credentials, 'aio_x\n', { mode: 0o644 });
+    fs.chmodSync(credentials, 0o644);
+    const checks = await diagnose({ home, env: {} });
+    expect(named(checks, 'permissions')).toMatchObject({
+      status: 'fail',
+      message: expect.stringContaining('chmod 600'),
+    });
+  });
+
+  it('judges the free space', () => {
+    const gib = 1024 ** 3;
+    expect([0.1, 0.5, 5].map(n => checkDisk(n * gib).status)).toEqual([
+      'fail',
+      'warn',
+      'ok',
+    ]);
+  });
+});
+
+/** These run the built daemon: `npm run build` first, as CI does. */
+describe('the daemon from the command line', () => {
+  const freePort = () =>
+    new Promise<number>(resolve => {
+      const server = net.createServer().listen(0, '127.0.0.1', () => {
+        const { port } = server.address() as net.AddressInfo;
+        server.close(() => resolve(port));
+      });
+    });
+  const cli = async (...args: string[]) =>
+    runCli(args, {
+      home,
+      env: { ...process.env, AI_OFFICE_PORT: String(await freePort()) },
+    });
+
+  it('exits non-zero with the validation error of a broken config', async () => {
+    configure('config', { max_total_workers: 'many' });
+    const result = await cli('start');
+    expect(result.code).toBe(EXIT.usage);
+    expect(result.err).toContain('The daemon did not start');
+    expect(result.err).toContain('max_total_workers');
+  }, 60_000);
+
+  it('starts, logs to files, is examined and stops', async () => {
+    configure('config', { execution: { runner: 'disabled' } });
+    configure('backends', literalKey);
+    const started = await cli('start', '--json');
+    try {
+      expect({ code: started.code, err: started.err }).toEqual({
+        code: EXIT.ok,
+        err: '',
+      });
+      const { url, context, logs } = JSON.parse(started.out);
+      expect(url).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
+      expect(context).toBe('local');
+      expect(fs.readdirSync(logs)).toEqual(
+        expect.arrayContaining([expect.stringMatching(/^office-.*\.log$/)])
+      );
+      const log = await runCli(['office', 'logs', '--json'], { home });
+      expect(log.out).toContain('"message":"Daemon: office started"');
+
+      // A backend that does not answer fails the examination
+      const online = await runCli(['office', 'doctor', '--json'], { home });
+      expect(online.code).toBe(EXIT.usage);
+      expect(JSON.parse(online.out).running).toBe(true);
+      expect(online.out).toContain('api key remote');
+
+      const second = await cli('start');
+      expect(second.code).toBe(EXIT.usage);
+      expect(second.err).toContain('already running');
+    } finally {
+      await runCli(['stop'], { home });
+    }
+    const offline = await runCli(['office', 'doctor', '--json'], {
+      home,
+      env: { ...process.env },
+    });
+    const report = JSON.parse(offline.out);
+    expect(report.running).toBe(false);
+    expect(report.checks.map((c: { name: string }) => c.name)).toEqual(
+      expect.arrayContaining(['daemon', 'execution runner', 'database'])
+    );
+  }, 90_000);
+
+  it('starts only this machine’s daemon', async () => {
+    expect((await cli('--context', 'away', 'start')).err).toContain(
+      'this machine'
+    );
+  });
+});
+
+describe('office service install', () => {
+  const settings = {
+    node: '/usr/bin/node',
+    entry: '/opt/my office/dist/server.js',
+    home: '/home/me/.ai-office',
+    path: '/usr/bin',
+  };
+
+  it('writes the command and environment systemd needs', () => {
+    const unit = systemdUnit({ ...settings, user: 'me' });
+    expect(unit).toContain(
+      'ExecStart="/usr/bin/node" "/opt/my office/dist/server.js"'
+    );
+    expect(unit).toContain('Environment="AI_OFFICE_HOME=/home/me/.ai-office"');
+    expect(unit).toContain('User=me\n');
+    expect(unit).toContain('WantedBy=multi-user.target');
+    expect(systemdUnit(settings)).not.toContain('User=');
+    expect(
+      systemdUnit({ ...settings, entry: '/a/100%/$x/server.js' })
+    ).toContain('"/a/100%%/$$x/server.js"');
+    expect(() =>
+      systemdUnit({ ...settings, home: '/a\nExecStartPre=/bin/x' })
+    ).toThrow('line break');
+  });
+
+  it('installs a user unit, asking before replacing another', async () => {
+    const env = { XDG_CONFIG_HOME: path.join(home, 'xdg') };
+    const file = path.join(home, 'xdg', 'systemd', 'user', 'ai-office.service');
+    const install = (...extra: string[]) =>
+      runCli(['office', 'service', 'install', '--user', ...extra], {
+        home,
+        env,
+      });
+
+    const first = await install();
+    expect(first.code).toBe(EXIT.ok);
+    expect(first.out).toContain('systemctl --user enable --now');
+    expect(fs.readFileSync(file, 'utf8')).toContain(`AI_OFFICE_HOME=${home}`);
+    expect((await install()).code).toBe(EXIT.ok);
+
+    fs.writeFileSync(file, 'mine');
+    expect((await install()).err).toContain('--yes');
+    expect(fs.readFileSync(file, 'utf8')).toBe('mine');
+    expect((await install('--yes')).code).toBe(EXIT.ok);
+  });
+
+  it('will not run a system service as root', async () => {
+    const result = await runCli(
+      ['office', 'service', 'install', '--run-as', 'root', '--print'],
+      { home }
+    );
+    expect(result.code).toBe(EXIT.usage);
+    expect(result.err).toContain('--run-as');
+  });
+});

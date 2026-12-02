@@ -2,7 +2,7 @@
 
 # API reference
 
-Every route under `/api/v1` (`/health` is also served at the root). [`openapi.json`](../openapi.json) has the full schemas. "Takes" lists query parameters (`?name`) and body fields; a trailing `?` marks an optional one. See the [README](../README.md#api) for authentication, paging, errors and `ETag`s.
+Every route under `/api/v1` (`/health` is also served at the root). [`openapi.json`](../packages/contract/openapi.json) has the full schemas. "Takes" lists query parameters (`?name`) and body fields; a trailing `?` marks an optional one. See the [README](../README.md#api) for authentication, paging, errors and `ETag`s.
 
 ## office
 

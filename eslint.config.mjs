@@ -1,31 +1,102 @@
 import eslint from '@eslint/js';
 import tseslint from 'typescript-eslint';
+import { builtinModules } from 'node:module';
+
+const COMPOSITION = {
+  regex: '^(\\.\\./)+(composition|daemon|server)$',
+  message: 'Only the composition root wires the office together.',
+};
+
+/** What a package may not import from the other packages. */
+const forbidPackages = (names, why) =>
+  names.length === 0
+    ? []
+    : [
+        {
+          regex: `^@ai-office/(${names.join('|')})(/|$)`,
+          message: why,
+        },
+      ];
+
+const restrict = (files, patterns, paths = []) => ({
+  files,
+  rules: { 'no-restricted-imports': ['error', { patterns, paths }] },
+});
 
 /**
- * Layers, lowest first. A layer may only import from the layers before it.
- * The composition root and the daemon entry (src/*.ts) may import anything.
+ * Packages, lowest first: core, then contract (which stands apart: no Node,
+ * no other package, so that a browser can use it), then daemon and cli. A
+ * package imports only from the ones it is allowed to:
+ *   core:     nothing
+ *   contract: nothing
+ *   daemon:   core
+ *   cli:      core, contract (it reaches the daemon only through the API)
+ *
+ * One exception: `ai-office start` runs the daemon, so the cli package depends
+ * on @ai-office/daemon and finds its entry point with `require.resolve` (see
+ * packages/cli/src/daemon-entry.ts). It runs the program but imports none of
+ * its code.
  */
-const LAYERS = ['core', 'config', 'store', 'runtime', 'tools', 'agents', 'api', 'cli'];
 
-const layerRules = LAYERS.map((layer, i) => {
-  const forbidden = LAYERS.slice(i + 1);
+/** Modules only Node has: the contract may use none of them. */
+const NODE_ONLY_MODULES = [...builtinModules.filter(name => !name.startsWith('_')), 'undici'];
+
+/**
+ * Layers inside the daemon, lowest first. A layer may only import from the
+ * layers before it (and from core). The composition root and the daemon entry
+ * (src/*.ts) may import anything.
+ */
+const DAEMON_LAYERS = ['store', 'runtime', 'tools', 'agents', 'api'];
+
+const daemonLayerRules = DAEMON_LAYERS.map((layer, i) => {
+  const forbidden = DAEMON_LAYERS.slice(i + 1);
   const patterns = [
-    {
-      regex: '^(\\.\\./)+(composition|daemon|server)$',
-      message: 'Only the composition root wires the office together.',
-    },
+    COMPOSITION,
+    ...forbidPackages(['contract', 'cli'], 'The daemon builds on core only.'),
   ];
   if (forbidden.length > 0) {
     patterns.push({
       regex: `^(\\.\\./)+(${forbidden.join('|')})(/|$)`,
-      message: `${layer}/ may only import from: ${LAYERS.slice(0, i).join(', ') || 'nothing (lowest layer)'}.`,
+      message: `${layer}/ may only import from: ${DAEMON_LAYERS.slice(0, i).join(', ') || 'nothing in the daemon (lowest layer)'}.`,
     });
   }
-  return {
-    files: [`src/${layer}/**/*.ts`],
-    rules: { 'no-restricted-imports': ['error', { patterns }] },
-  };
+  return restrict([`packages/daemon/src/${layer}/**/*.ts`], patterns);
 });
+
+const layerRules = [
+  // core: the kernel, then its configuration on top of it
+  restrict(
+    ['packages/core/src/*.ts', 'packages/core/src/lifecycle/**/*.ts'],
+    [
+      ...forbidPackages(['contract', 'daemon', 'cli'], 'core imports no other package.'),
+      {
+        regex: '^(\\./|(\\.\\./)+)config(/|$)',
+        message: 'The kernel may not import the configuration built on it.',
+      },
+    ]
+  ),
+  restrict(
+    ['packages/core/src/config/**/*.ts', 'packages/core/src/scripts/**/*.ts'],
+    forbidPackages(['contract', 'daemon', 'cli'], 'core imports no other package.')
+  ),
+  restrict(
+    ['packages/contract/src/**/*.ts'],
+    [
+      ...forbidPackages(['core', 'daemon', 'cli'], 'contract imports no other package.'),
+      { regex: '^node:', message: 'contract must run in a browser: no Node modules.' },
+    ],
+    NODE_ONLY_MODULES.map(name => ({ name, message: 'contract must run in a browser: no Node modules.' }))
+  ),
+  ...daemonLayerRules,
+  restrict(
+    ['packages/daemon/src/*.ts', 'packages/daemon/src/scripts/**/*.ts'],
+    forbidPackages(['contract', 'cli'], 'The daemon builds on core only.')
+  ),
+  restrict(
+    ['packages/cli/src/**/*.ts'],
+    forbidPackages(['daemon'], 'The CLI reaches the daemon only through the API.')
+  ),
+];
 
 export default tseslint.config(
   eslint.configs.recommended,
@@ -33,7 +104,7 @@ export default tseslint.config(
   {
     languageOptions: {
       parserOptions: {
-        project: './tsconfig.json',
+        projectService: { allowDefaultProject: ['scripts/*.ts'] },
         tsconfigRootDir: import.meta.dirname,
       },
     },
@@ -67,7 +138,7 @@ export default tseslint.config(
   },
   {
     // The CLI prints to the terminal; console is its output channel.
-    files: ["src/cli/**/*.ts"],
+    files: ["packages/cli/src/**/*.ts", "scripts/**/*.ts"],
     rules: { "no-console": "off" }
   },
   ...layerRules,

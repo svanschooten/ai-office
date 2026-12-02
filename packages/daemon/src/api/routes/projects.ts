@@ -1,0 +1,514 @@
+import { z } from 'zod';
+import { NotFoundError, ValidationError } from '@ai-office/core/errors';
+import { ParsedDocument, ProjectDocument } from '@ai-office/core/project-document';
+import { ProposalPatchSchema } from '@ai-office/core/team-proposal';
+import type { Project, ProjectId } from '@ai-office/core/types';
+import { ApiError } from '../errors';
+import { validateRootDirectory } from '../guards';
+import { PageQuery, byAge, pageOf, paginate } from '../pagination';
+import { Route, route, Versioned } from '../route';
+import {
+  PlanResource,
+  ProjectResource,
+  ReportResource,
+  StaffRequestResource,
+  Success,
+  TaskResource,
+  TeamProposalResource,
+  TeamResource,
+} from '../schemas/resources';
+import { BudgetBody, IdParams, done, requireProject } from './common';
+import { ApiDeps, available } from './deps';
+
+const SubmitBody = z.strictObject({
+  description: z.string().min(1),
+  name: z.string().optional(),
+  rootDirectory: z.string().min(1),
+});
+
+const ProjectPatchBody = z.strictObject({
+  name: z.string().optional(),
+  description: z.string().optional(),
+  rootDirectory: z.string().min(1).optional(),
+});
+
+const TeamPatchBody = z.strictObject({ status: z.string().min(1) });
+
+const ApproveBody = z.strictObject({ budget: BudgetBody.optional() });
+
+const RejectBody = z.strictObject({
+  /** What to change; with it, the CEO makes a new proposal. */
+  reason: z.string().trim().min(1).optional(),
+});
+
+type IdOnly = z.output<typeof IdParams>;
+
+export function projectRoutes(deps: ApiDeps): Route[] {
+  const { ceo } = deps;
+  const tag = 'projects';
+
+  const project: Versioned<IdOnly> = {
+    schema: ProjectResource,
+    key: ({ id }) => `project:${id}`,
+    load: ({ id }) => ceo.getProject(id),
+  };
+  const team: Versioned<IdOnly> = {
+    schema: TeamResource,
+    key: ({ id }) => `team:${id}`,
+    load: ({ id }) => ceo.getProjectTeam(id),
+  };
+  const proposal: Versioned<IdOnly> = {
+    schema: TeamProposalResource,
+    key: ({ id }) => `proposal:${id}`,
+    load: ({ id }) => ceo.getTeamProposal(id),
+  };
+
+  const safeRoot = (rootDirectory: string): string => {
+    try {
+      return validateRootDirectory(rootDirectory, deps.workspace);
+    } catch (error) {
+      throw new ValidationError(
+        'rootDirectory',
+        error instanceof Error ? error.message : String(error)
+      );
+    }
+  };
+
+  const staffRequest = (id: string) =>
+    deps.office.getDatabase().staffRequests.get(id);
+
+  /** A `POST` that does one thing to an existing project. */
+  const command = (
+    name: string,
+    summary: string,
+    run: (id: ProjectId) => Promise<unknown>
+  ) =>
+    route({
+      method: 'post',
+      path: `/projects/:id/${name}`,
+      summary,
+      tag,
+      access: 'approve',
+      forProjects: ({ params }) => params.id,
+      params: IdParams,
+      response: Success,
+      version: project,
+      handler: async ({ params }) => {
+        requireProject(deps, params.id);
+        await run(params.id);
+        return done;
+      },
+    });
+
+  return [
+    route({
+      method: 'get',
+      path: '/projects',
+      summary: 'List projects',
+      tag,
+      access: 'read',
+      forProjects: 'filtered',
+      query: PageQuery,
+      response: pageOf(ProjectResource),
+      handler: ({ query, principal }) => {
+        const { projects } = principal;
+        const visible = ceo
+          .listProjects()
+          .filter(p => projects === undefined || projects.includes(p.id));
+        return paginate(visible, query, byAge);
+      },
+    }),
+    route({
+      method: 'post',
+      path: '/projects',
+      summary: 'Submit a new project',
+      tag,
+      access: 'approve',
+      body: SubmitBody,
+      status: 201,
+      response: z.object({ projectId: z.string(), projectUrl: z.string() }),
+      handler: ({ body }) =>
+        ceo.submitProject({
+          description: body.description,
+          name: body.name,
+          rootDirectory: safeRoot(body.rootDirectory),
+        }),
+    }),
+    route({
+      method: 'get',
+      path: '/projects/:id',
+      summary: 'A project',
+      tag,
+      access: 'read',
+      forProjects: ({ params }) => params.id,
+      params: IdParams,
+      response: ProjectResource,
+      version: project,
+      handler: ({ params }) => requireProject(deps, params.id),
+    }),
+    route({
+      method: 'patch',
+      path: '/projects/:id',
+      summary: "Change a project's name, description or folder",
+      tag,
+      access: 'approve',
+      forProjects: ({ params }) => params.id,
+      params: IdParams,
+      body: ProjectPatchBody,
+      response: ProjectResource,
+      version: project,
+      handler: ({ params, body, principal }) => {
+        requireProject(deps, params.id);
+        // Another folder could be another project's
+        if (
+          body.rootDirectory !== undefined &&
+          principal.projects !== undefined
+        ) {
+          throw new ApiError(
+            'forbidden',
+            'A token limited to projects can not move one'
+          );
+        }
+        // Fields the body leaves out are absent, not undefined
+        const update = { ...body } as Partial<Project>;
+        if (body.rootDirectory !== undefined) {
+          update.rootDirectory = safeRoot(body.rootDirectory);
+        }
+        return ceo.updateProject(params.id, update);
+      },
+    }),
+    route({
+      method: 'delete',
+      path: '/projects/:id',
+      summary: 'Delete a project',
+      tag,
+      access: 'approve',
+      forProjects: ({ params }) => params.id,
+      params: IdParams,
+      response: Success,
+      version: project,
+      handler: async ({ params }) => {
+        requireProject(deps, params.id);
+        await ceo.deleteProject(params.id);
+        return done;
+      },
+    }),
+    route({
+      method: 'put',
+      path: '/projects/:id/budget',
+      summary: 'Change what a project may spend',
+      tag,
+      access: 'approve',
+      forProjects: ({ params }) => params.id,
+      params: IdParams,
+      body: BudgetBody,
+      response: ProjectResource,
+      version: project,
+      handler: ({ params, body }) => {
+        requireProject(deps, params.id);
+        return ceo.setProjectBudget(params.id, body);
+      },
+    }),
+    route({
+      method: 'post',
+      path: '/projects/:id/pause',
+      summary: 'Pause a project',
+      tag,
+      access: 'approve',
+      forProjects: ({ params }) => params.id,
+      params: IdParams,
+      response: ProjectResource,
+      version: project,
+      handler: ({ params }) => {
+        requireProject(deps, params.id);
+        return ceo.pauseProject(params.id);
+      },
+    }),
+    route({
+      method: 'post',
+      path: '/projects/:id/archive',
+      summary: 'Archive a project that has ended; it becomes read-only',
+      tag,
+      access: 'approve',
+      forProjects: ({ params }) => params.id,
+      params: IdParams,
+      response: ProjectResource,
+      version: project,
+      handler: ({ params }) => {
+        requireProject(deps, params.id);
+        return ceo.archiveProject(params.id);
+      },
+    }),
+    command('resume', 'Resume a project', id => ceo.resumeProject(id)),
+    command('re-evaluate', 'Analyse a project again', id =>
+      ceo.reEvaluateProject(id)
+    ),
+    route({
+      method: 'post',
+      path: '/projects/:id/approve-plan',
+      summary: 'Approve the execution plan, with the budget to run it on',
+      tag,
+      access: 'approve',
+      forProjects: ({ params }) => params.id,
+      params: IdParams,
+      body: ApproveBody,
+      response: Success,
+      version: project,
+      handler: async ({ params, body }) => {
+        requireProject(deps, params.id);
+        await ceo.approveProjectPlan(params.id, body.budget);
+        return done;
+      },
+    }),
+
+    route({
+      method: 'get',
+      path: '/projects/:id/plan',
+      summary: 'The execution plan in project.md',
+      tag,
+      access: 'read',
+      forProjects: ({ params }) => params.id,
+      params: IdParams,
+      response: PlanResource,
+      handler: async ({ params }) => {
+        const found = requireProject(deps, params.id);
+        const text = await new ProjectDocument(found.rootDirectory).read();
+        return {
+          projectId: found.id,
+          status: found.status,
+          plan: new ParsedDocument(text ?? '').get('Plan') ?? '',
+        };
+      },
+    }),
+    route({
+      method: 'post',
+      path: '/projects/:id/reject-plan',
+      summary: 'Send the plan back to be revised',
+      tag,
+      access: 'approve',
+      forProjects: ({ params }) => params.id,
+      params: IdParams,
+      body: z.strictObject({ reason: z.string().trim().min(1) }),
+      response: Success,
+      version: project,
+      handler: async ({ params, body }) => {
+        requireProject(deps, params.id);
+        await ceo.rejectProjectPlan(params.id, body.reason);
+        return done;
+      },
+    }),
+    route({
+      method: 'post',
+      path: '/projects/:id/tasks/:taskId/cancel',
+      summary: 'Call off a task',
+      tag,
+      access: 'approve',
+      forProjects: ({ params }) => params.id,
+      params: IdParams.extend({ taskId: z.string().min(1) }),
+      response: TaskResource,
+      handler: ({ params }) => {
+        requireProject(deps, params.id);
+        return available(deps.tasks).cancel(params.id, params.taskId);
+      },
+    }),
+
+    route({
+      method: 'get',
+      path: '/projects/:id/team',
+      summary: "A project's team",
+      tag,
+      access: 'read',
+      forProjects: ({ params }) => params.id,
+      params: IdParams,
+      response: TeamResource,
+      version: team,
+      handler: ({ params }) => {
+        requireProject(deps, params.id);
+        const found = ceo.getProjectTeam(params.id);
+        if (found === undefined) throw new NotFoundError('Team', params.id);
+        return found;
+      },
+    }),
+    route({
+      method: 'patch',
+      path: '/projects/:id/team',
+      summary: "Change a team's status",
+      tag,
+      access: 'approve',
+      forProjects: ({ params }) => params.id,
+      params: IdParams,
+      body: TeamPatchBody,
+      response: TeamResource,
+      version: team,
+      handler: ({ params, body }) => {
+        requireProject(deps, params.id);
+        return ceo.updateProjectTeam(params.id, body);
+      },
+    }),
+
+    route({
+      method: 'get',
+      path: '/projects/:id/team-proposal',
+      summary: 'The team proposal, one slot per hire',
+      tag,
+      access: 'read',
+      forProjects: ({ params }) => params.id,
+      params: IdParams,
+      response: TeamProposalResource,
+      version: proposal,
+      handler: ({ params }) => ceo.getTeamProposal(params.id),
+    }),
+    route({
+      method: 'patch',
+      path: '/projects/:id/team-proposal',
+      summary: 'Adjust the proposal; all operations apply, or none',
+      tag,
+      access: 'approve',
+      forProjects: ({ params }) => params.id,
+      params: IdParams,
+      body: ProposalPatchSchema,
+      response: TeamProposalResource,
+      version: proposal,
+      handler: ({ params, body, principal }) => {
+        // A template grants tools: writing one needs `admin` wherever it is
+        const writes = body.operations.some(
+          o => 'template' in o && o.template !== undefined
+        );
+        const admin =
+          principal.scopes.includes('admin') &&
+          principal.projects === undefined;
+        if (writes && !admin) {
+          throw new ApiError(
+            'forbidden',
+            'A custom template needs a token with scope "admin"'
+          );
+        }
+        return ceo.changeTeamProposal(params.id, body.operations, {
+          dryRun: body.dry_run,
+        });
+      },
+    }),
+    route({
+      method: 'post',
+      path: '/projects/:id/team-proposal/approve',
+      summary: 'Hire the proposed team',
+      tag,
+      access: 'approve',
+      forProjects: ({ params }) => params.id,
+      params: IdParams,
+      body: ApproveBody,
+      response: Success,
+      version: proposal,
+      handler: async ({ params, body }) => {
+        await ceo.approveTeamProposal(params.id, { budget: body.budget });
+        return done;
+      },
+    }),
+    route({
+      method: 'post',
+      path: '/projects/:id/team-proposal/reject',
+      summary: 'Turn the proposal down, or send it back with a reason',
+      tag,
+      access: 'approve',
+      forProjects: ({ params }) => params.id,
+      params: IdParams,
+      body: RejectBody,
+      response: Success,
+      version: proposal,
+      handler: async ({ params, body }) => {
+        if (body.reason !== undefined) {
+          await ceo.rejectTeamProposal(params.id, body.reason);
+          return done;
+        }
+        const teamId = requireProject(deps, params.id).teamId;
+        await ceo.rejectTeam(teamId ?? `team-${params.id}`);
+        return done;
+      },
+    }),
+
+    route({
+      method: 'get',
+      path: '/projects/:id/tasks',
+      summary: "The project's task board",
+      tag,
+      access: 'read',
+      forProjects: ({ params }) => params.id,
+      params: IdParams,
+      query: PageQuery,
+      response: pageOf(TaskResource),
+      handler: async ({ params, query }) => {
+        requireProject(deps, params.id);
+        const tasks = await available(deps.tasks).list(params.id);
+        // T2 comes before T10
+        return paginate(tasks, query, t => t.id.padStart(12, ' '));
+      },
+    }),
+    route({
+      method: 'get',
+      path: '/projects/:id/messages',
+      summary: 'Templated messages, with their fields',
+      tag,
+      access: 'read',
+      forProjects: ({ params }) => params.id,
+      params: IdParams,
+      query: PageQuery.extend({ template: z.string().optional() }),
+      response: pageOf(ReportResource),
+      handler: async ({ params, query }) => {
+        requireProject(deps, params.id);
+        const found = await available(deps.messages).templated(
+          params.id,
+          query.template
+        );
+        const page = paginate(found, query, m =>
+          String(m.seq).padStart(16, '0')
+        );
+        return {
+          ...page,
+          items: page.items.map(m => ({
+            ...m,
+            template: m.metadata?.['template'],
+            fields: m.metadata?.['fields'],
+          })),
+        };
+      },
+    }),
+
+    route({
+      method: 'get',
+      path: '/staff-requests/:id',
+      summary: 'Staff proposed for a running team',
+      tag,
+      access: 'read',
+      forProjects: async ({ params }) =>
+        (await staffRequest(params.id))?.projectId,
+      params: IdParams,
+      response: StaffRequestResource,
+      handler: async ({ params }) => {
+        const found = await staffRequest(params.id);
+        if (found === undefined) {
+          throw new NotFoundError('Staff request', params.id);
+        }
+        return found;
+      },
+    }),
+    ...(['approve', 'reject'] as const).map(decision =>
+      route({
+        method: 'post',
+        path: `/staff-requests/:id/${decision}`,
+        summary: `${decision === 'approve' ? 'Approve' : 'Reject'} staff proposed for a running team`,
+        tag,
+        access: 'approve',
+        forProjects: async ({ params }) =>
+          (await staffRequest(params.id))?.projectId,
+        params: IdParams,
+        response: Success,
+        handler: async ({ params }) => {
+          await (decision === 'approve'
+            ? ceo.approveStaff(params.id)
+            : ceo.rejectStaff(params.id));
+          return done;
+        },
+      })
+    ),
+  ];
+}

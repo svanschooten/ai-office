@@ -1,0 +1,356 @@
+/**
+ * The checks behind `ai-office doctor`. The configuration is read from disk
+ * each time, so that a change the running daemon refused shows, and a daemon
+ * that can't start can still be examined.
+ */
+import { X509Certificate } from 'crypto';
+import * as fs from 'fs';
+import * as path from 'path';
+import { isLoopbackAddress } from './api/guards';
+import { selfSignedFiles } from './api/tls';
+import { TokenService } from './api/auth/tokens';
+import { loadOfficeConfig, OfficeConfig } from '@ai-office/core/config';
+import { credentialsFile } from '@ai-office/core/credentials';
+import type { Check } from '@ai-office/core/diagnosis';
+import { BackendService } from './runtime/backends/backend-service';
+import { ExecutionService } from './runtime/execution/service';
+import type { ExecutionStatus } from './runtime/execution/service';
+import { MIGRATIONS } from './store/migrations';
+import { OfficeDatabase } from './store/office-database';
+
+export interface DiagnoseOptions {
+  home: string;
+  env?: NodeJS.ProcessEnv | undefined;
+  /** The running office's; made from the configuration without them. */
+  execution?: { getExecutionStatus(): Promise<ExecutionStatus> } | undefined;
+  database?: OfficeDatabase | undefined;
+}
+
+const message = (error: unknown) =>
+  error instanceof Error ? error.message : String(error);
+
+const ok = (name: string, text: string): Check => ({
+  name,
+  status: 'ok',
+  message: text,
+});
+const warn = (name: string, text: string): Check => ({
+  name,
+  status: 'warn',
+  message: text,
+});
+const fail = (name: string, text: string): Check => ({
+  name,
+  status: 'fail',
+  message: text,
+});
+
+/** The models the configuration asks each backend for. */
+function modelsInUse(config: OfficeConfig): Map<string, Set<string>> {
+  const used = new Map<string, Set<string>>();
+  const add = (backend: string | undefined, model: string | undefined) => {
+    if (backend === undefined || model === undefined) return;
+    used.set(backend, (used.get(backend) ?? new Set()).add(model));
+  };
+  add(config.ceo.backend, config.ceo.model);
+  for (const position of config.positions.list()) {
+    add(
+      position.default_backend ?? config.global.default_backend,
+      position.default_model
+    );
+  }
+  add(
+    config.global.context.summary_backend,
+    config.global.context.summary_model
+  );
+  return used;
+}
+
+/** Ollama lists `llama3` as `llama3:latest`. */
+const offers = (listed: ReadonlySet<string>, model: string) =>
+  listed.has(model) || listed.has(`${model}:latest`);
+
+async function checkBackend(
+  service: BackendService,
+  id: string,
+  models: ReadonlySet<string>
+): Promise<Check> {
+  const name = `backend ${id}`;
+  let listed: Set<string>;
+  try {
+    listed = new Set((await service.listModels(id)).map(m => m.id));
+  } catch (error) {
+    return fail(name, `Does not answer: ${message(error)}`);
+  }
+  const missing = Array.from(models).filter(m => !offers(listed, m));
+  return missing.length > 0
+    ? warn(name, `Answers, but does not offer: ${missing.join(', ')}`)
+    : ok(name, `Answers with ${listed.size} models`);
+}
+
+async function checkBackends(config: OfficeConfig): Promise<Check[]> {
+  const service = new BackendService(config.backends);
+  const ids = service.listBackends();
+  if (ids.length === 0) {
+    return [fail('backends', 'None configured: ai-office backend add')];
+  }
+  const used = modelsInUse(config);
+  const unknown = Array.from(used.keys()).filter(id => !ids.includes(id));
+  const checks = await Promise.all(
+    ids.map(id => checkBackend(service, id, used.get(id) ?? new Set()))
+  );
+  const keys = config.backends
+    .listRedacted()
+    .filter(b => b.literal_api_key_stored)
+    .map(b =>
+      warn(
+        `api key ${b.id}`,
+        b.api_key_source === 'literal'
+          ? 'Stored in plain text in backends.yaml; use api_key_env instead'
+          : `An unused plain-text key is still in backends.yaml; remove it with: ai-office backend update ${b.id} --clear-api-key`
+      )
+    );
+  return [
+    ...checks,
+    ...keys,
+    ...unknown.map(id =>
+      warn(`backend ${id}`, 'Named by a position, but not configured')
+    ),
+  ];
+}
+
+async function checkExecution(
+  config: OfficeConfig,
+  running: DiagnoseOptions['execution']
+): Promise<Check> {
+  const name = 'execution runner';
+  const status = await (running === undefined
+    ? new ExecutionService(config.global.execution).status()
+    : running.getExecutionStatus());
+  if (!status.available) {
+    return warn(
+      name,
+      `${status.reason ?? 'No runner available'}: execute_code and execute_command are unavailable to workers`
+    );
+  }
+  const runner = `${status.runner ?? ''} ${status.version ?? ''}`.trim();
+  return status.reason === undefined
+    ? ok(name, runner)
+    : warn(name, `${runner}: ${status.reason}`);
+}
+
+const EXPIRY_WARNING_DAYS = 30;
+
+function checkCertificate(file: string): Check {
+  const name = 'certificate';
+  try {
+    const expires = Date.parse(
+      new X509Certificate(fs.readFileSync(file)).validTo
+    );
+    const days = Math.floor((expires - Date.now()) / 86_400_000);
+    if (days < 0) return fail(name, `${file} has expired`);
+    return days < EXPIRY_WARNING_DAYS
+      ? warn(name, `${file} expires in ${days} days`)
+      : ok(name, `Valid for ${days} days`);
+  } catch (error) {
+    return fail(name, `Can't read ${file}: ${message(error)}`);
+  }
+}
+
+/** Who can reach the daemon, and whether that is safe. */
+async function checkNetwork(
+  { server, paths }: OfficeConfig,
+  database: OfficeDatabase | undefined
+): Promise<Check[]> {
+  const name = 'network';
+  const { host, tls, trustedProxy } = server;
+  const checks: Check[] = [];
+  if (tls !== undefined) {
+    const cert =
+      tls === 'self-signed' ? selfSignedFiles(paths.home).cert : tls.cert;
+    // A self-signed one is made at the first start
+    if (tls !== 'self-signed' || fs.existsSync(cert)) {
+      checks.push(checkCertificate(cert));
+    }
+  }
+  if (isLoopbackAddress(host)) {
+    return [ok(name, `Listens on ${host}: this machine only`), ...checks];
+  }
+  if (tls === undefined && trustedProxy.length === 0) {
+    return [
+      fail(
+        name,
+        `server.host is ${host} without server.tls or server.trusted_proxy: the daemon will not start`
+      ),
+      ...checks,
+    ];
+  }
+  const tokens =
+    database === undefined ? undefined : new TokenService(database.apiTokens);
+  if ((await tokens?.hasClientToken().catch(() => undefined)) === false) {
+    return [
+      fail(
+        name,
+        `Listens on ${host} but has no token for other machines: ai-office token create`
+      ),
+      ...checks,
+    ];
+  }
+  return [
+    tls === undefined
+      ? warn(
+          name,
+          `Listens on ${host}; plain HTTP between the proxy and the daemon: keep that network trusted`
+        )
+      : ok(name, `Listens on ${host} with TLS`),
+    ...checks,
+  ];
+}
+
+/** Files with secrets in them, which only their owner may read. */
+function checkPermissions(
+  home: string,
+  config: OfficeConfig | undefined
+): Check[] {
+  const files = [
+    credentialsFile(home),
+    selfSignedFiles(home).key,
+    path.join(home, 'cli.yaml'),
+  ];
+  if (config !== undefined) {
+    const literal = config.backends
+      .listRedacted()
+      .some(b => b.literal_api_key_stored);
+    if (literal) files.push(config.paths.backendsFile);
+    const { tls } = config.server;
+    if (tls !== undefined && tls !== 'self-signed') files.push(tls.key);
+  }
+  const open = files.flatMap(file => {
+    const mode = fs.statSync(file, { throwIfNoEntry: false })?.mode;
+    return mode === undefined || (mode & 0o077) === 0
+      ? []
+      : [
+          fail(
+            'permissions',
+            `${file} can be read by others: chmod 600 ${file}`
+          ),
+        ];
+  });
+  return open.length > 0
+    ? open
+    : [ok('permissions', 'Secrets are readable by you only')];
+}
+
+const GIB = 1024 ** 3;
+
+export function checkDisk(free: number): Check {
+  const name = 'disk space';
+  const text = `${(free / GIB).toFixed(1)} GB free`;
+  if (free < 0.2 * GIB) return fail(name, text);
+  return free < GIB ? warn(name, text) : ok(name, text);
+}
+
+function freeSpace(home: string): Check {
+  try {
+    const { bavail, bsize } = fs.statfsSync(home);
+    return checkDisk(bavail * bsize);
+  } catch (error) {
+    return warn('disk space', `Unknown: ${message(error)}`);
+  }
+}
+
+async function checkMigrations(
+  database: OfficeDatabase | undefined
+): Promise<Check> {
+  const name = 'database';
+  if (database === undefined) return ok(name, 'Created at the first start');
+  const latest = MIGRATIONS.at(-1)!.version;
+  try {
+    const version = await database.db.version();
+    if (version > latest) {
+      return fail(
+        name,
+        `Schema version ${version} is newer than this build supports (${latest})`
+      );
+    }
+    return version < latest
+      ? warn(
+          name,
+          `${latest - version} migrations pending; applied at the next start`
+        )
+      : ok(name, `Schema version ${version}`);
+  } catch (error) {
+    return fail(name, `Can't be read: ${message(error)}`);
+  }
+}
+
+/**
+ * Settings that are accepted but change nothing, set as if they would. Most
+ * are kept so that older files stay valid.
+ */
+function checkUnusedSettings(config: OfficeConfig): Check {
+  const unused: string[] = [];
+  const features = config.global.features;
+  if (features?.require_team_approval === false) {
+    unused.push('features.require_team_approval: teams always need approval');
+  }
+  if (features?.require_plan_approval === false) {
+    unused.push('features.require_plan_approval: plans always need approval');
+  }
+  for (const id of config.backends.ids()) {
+    if (config.backends.get(id)?.priority !== undefined) {
+      unused.push(`priority of backend ${id}`);
+    }
+  }
+  for (const position of config.positions.list()) {
+    if (position.default_brave_mode === true) {
+      unused.push(`default_brave_mode of position ${position.id}`);
+    }
+    const sandbox = position.workspace?.sandbox_path;
+    if (sandbox !== undefined && sandbox !== './workspace') {
+      unused.push(
+        `workspace.sandbox_path of position ${position.id}: workers work in the project folder`
+      );
+    }
+  }
+  return unused.length === 0
+    ? ok('settings', 'None set that has no effect')
+    : warn('settings', `These have no effect: ${unused.join('; ')}`);
+}
+
+export async function diagnose(options: DiagnoseOptions): Promise<Check[]> {
+  const { home, env = process.env } = options;
+  let config: OfficeConfig | undefined;
+  const checks: Check[] = [];
+  try {
+    config = loadOfficeConfig({ home, env, initialize: false });
+    checks.push(ok('configuration', 'Valid'));
+  } catch (error) {
+    checks.push(fail('configuration', message(error)));
+  }
+
+  const file = config?.paths.officeDb ?? path.join(home, 'office.db');
+  const own =
+    options.database === undefined && fs.existsSync(file)
+      ? OfficeDatabase.openExisting(file)
+      : undefined;
+  const database = options.database ?? own;
+  try {
+    if (config !== undefined) {
+      checks.push(
+        checkUnusedSettings(config),
+        ...(await checkBackends(config)),
+        await checkExecution(config, options.execution),
+        ...(await checkNetwork(config, database))
+      );
+    }
+    checks.push(
+      ...checkPermissions(home, config),
+      freeSpace(home),
+      await checkMigrations(database)
+    );
+  } finally {
+    await own?.close();
+  }
+  return checks;
+}

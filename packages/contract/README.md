@@ -1,0 +1,46 @@
+# @ai-office/contract
+
+The HTTP API of [AI.Office](https://github.com/svanschooten/ai-office) as data and types: everything a client needs to talk to the daemon, whatever it runs on. It has no dependencies and uses no Node modules, so it works in a browser as well as in Node.
+
+## What it holds
+
+- `openapi.json`: the OpenAPI 3.1 description of `/api/v1`, generated from the daemon's routes. The daemon also serves it at `GET /api/v1/openapi.json`.
+- `ApiClient`: a method for every route (`getHealth`, `getProjects`, `postProjects`, …) with the types of what each takes and returns, generated from `openapi.json`. It leaves open how a request travels.
+- `FetchApiClient`: `ApiClient` over `fetch`, ready to use. It builds the URLs, sends JSON, turns error answers into `ApiRequestError` and no answer into `UnreachableError`, applies timeouts, `If-Match` and `ETag`s, refuses redirects and follows the event stream.
+- What every client shares: `FrameParser` for server-sent events and `allPages` for lists.
+
+## Using it
+
+In a browser served by the daemon, signed in with its session cookie:
+
+```ts
+import { allPages, FetchApiClient } from '@ai-office/contract';
+
+const api = new FetchApiClient({
+  headers: () => ({ 'x-requested-with': 'ai-office-web' }),
+});
+const projects = await allPages(query => api.getProjects(query));
+
+for await (const frame of api.stream({}, abort.signal)) {
+  console.log(JSON.parse(frame.data ?? 'null'));
+}
+```
+
+Anywhere else, name the daemon and send a token:
+
+```ts
+const api = new FetchApiClient({
+  baseUrl: 'https://office.example:5300',
+  headers: () => ({ authorization: `Bearer ${token}` }),
+});
+```
+
+To connect differently, override `connection()`: it returns, for each request, the origin, the headers and the `fetch` to use. The `ai-office` CLI does this to reach the daemon over its Unix socket or over HTTPS pinned to the daemon's certificate.
+
+## Versions
+
+The contract is generated together with the daemon and shares its version: use the same version of both. See the [API reference](https://github.com/svanschooten/ai-office/blob/master/docs/api.md), the [event catalogue](https://github.com/svanschooten/ai-office/blob/master/docs/events.md), and the [README](https://github.com/svanschooten/ai-office/blob/master/README.md#authentication) for authentication.
+
+## License
+
+MIT

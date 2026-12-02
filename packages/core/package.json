@@ -1,0 +1,51 @@
+{
+  "name": "@ai-office/core",
+  "description": "Shared kernel of AI.Office: types, errors, paths, lifecycle machines and configuration",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./config": {
+      "types": "./dist/config/index.d.ts",
+      "default": "./dist/config/index.js"
+    },
+    "./lifecycle": {
+      "types": "./dist/lifecycle/index.d.ts",
+      "default": "./dist/lifecycle/index.js"
+    },
+    "./*": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "files": [
+    "dist/",
+    "!dist/scripts/",
+    "config/",
+    "positions/",
+    "schemas/",
+    "templates/"
+  ],
+  "version": "0.2.0",
+  "license": "MIT",
+  "author": "AI.Office Team",
+  "engines": {
+    "node": ">=22.22 <23"
+  },
+  "dependencies": {
+    "chalk": "^6.0.1",
+    "chokidar": "^6.0.0",
+    "mustache": "^4.2.0",
+    "pino": "^10.4.0",
+    "yaml": "^2.5.0",
+    "zod": "^4.6.6"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/svanschooten/ai-office.git",
+    "directory": "packages/core"
+  }
+}

@@ -1,0 +1,271 @@
+import type {
+  ConversationEntry,
+  ConversationRepository,
+  ThreadSummary,
+} from '../store/repositories/conversations';
+import { Logger } from '@ai-office/core/logger';
+
+/** A message as the model sees it. */
+export interface ContextMessage {
+  role: 'user' | 'assistant';
+  content: string;
+  /** Provider hints, such as a prompt-cache breakpoint. */
+  providerOptions?: Record<string, Record<string, JSONValue>> | undefined;
+}
+
+type JSONValue =
+  null | string | number | boolean | JSONValue[] | { [key: string]: JSONValue };
+
+/**
+ * Fold `entries` into `previous` (the summary so far, if any). Returns the
+ * new summary.
+ */
+export type Summarize = (
+  previous: string | undefined,
+  entries: readonly ConversationEntry[]
+) => Promise<string>;
+
+export interface ConversationContextOptions {
+  /** Most conversation messages in a prompt (`limits.max_context_messages`). */
+  maxMessages: number;
+  /** A summary is cut to this length. */
+  maxSummaryChars: number;
+  /** A history entry is cut to this length in the prompt (not in the store). */
+  maxEntryChars?: number | undefined;
+  /**
+   * Mark the end of the history as a prompt-cache breakpoint (Anthropic);
+   * the history only grows between summaries, so it is a stable prefix.
+   */
+  cacheHistory?: boolean | undefined;
+  /** Without it, older messages are simply left out. */
+  summarize?: Summarize | undefined;
+}
+
+export const DEFAULT_MAX_SUMMARY_CHARS = 4000;
+export const DEFAULT_MAX_ENTRY_CHARS = 8000;
+
+/** How many of the other threads' latest work a prompt mentions. */
+const OTHER_THREADS = 2;
+/** How much of each other thread's latest work it shows. */
+const OTHER_THREAD_CHARS = 600;
+
+/**
+ * Builds a bounded prompt for one thread of a worker's conversation: the
+ * rolling summary of what came before, then the thread's messages since,
+ * then a short note of the worker's latest work in other threads, then the
+ * new input. The system prompt and tools are the stable prefix the model is
+ * set up with, and the history only grows between summaries, so
+ * provider-side prompt caching applies to both.
+ *
+ * Once a thread has more than N messages past its summary, the older ones
+ * are folded into the summary in the background, down to N/2, so a summary
+ * is made once every N/4 turns or so, not on every turn.
+ */
+export class ConversationContext {
+  private readonly running = new Map<string, Promise<void>>();
+
+  constructor(
+    private readonly conversations: ConversationRepository,
+    private readonly options: ConversationContextOptions
+  ) {}
+
+  /**
+   * The prompt for a turn in `threadId`, ending with `input`. A `compact`
+   * prompt, for a model that found the normal one too long, keeps a quarter
+   * of the history, cuts its entries shorter and leaves other threads out.
+   */
+  async build(
+    workerId: string,
+    threadId: string,
+    input: string,
+    options: { compact?: boolean | undefined } = {}
+  ): Promise<ContextMessage[]> {
+    const compact = options.compact === true;
+    const summary = await this.conversations.summary(workerId, threadId);
+    let recent = await this.window(workerId, threadId, summary);
+    if (compact) {
+      recent = recent.slice(-Math.max(1, Math.floor(recent.length / 4)));
+    }
+    const others = compact
+      ? []
+      : await this.conversations.latestElsewhere(
+          workerId,
+          threadId,
+          OTHER_THREADS
+        );
+    const maxEntryChars = this.options.maxEntryChars ?? DEFAULT_MAX_ENTRY_CHARS;
+    return buildContext(summary?.summary, recent, input, {
+      maxEntryChars: compact
+        ? Math.max(500, Math.floor(maxEntryChars / 4))
+        : maxEntryChars,
+      cacheHistory: this.options.cacheHistory ?? false,
+      elsewhere: others.map(
+        o => `- ${clip(o.content.trim(), OTHER_THREAD_CHARS)}`
+      ),
+    });
+  }
+
+  /** Whether `text` is in the history a prompt for `threadId` shows. */
+  async inWindow(
+    workerId: string,
+    threadId: string,
+    text: string
+  ): Promise<boolean> {
+    const summary = await this.conversations.summary(workerId, threadId);
+    const recent = await this.window(workerId, threadId, summary);
+    return recent.some(entry => entry.content.includes(text));
+  }
+
+  /**
+   * The thread's messages past its summary. At most N: if summaries fall
+   * behind (the summary model fails), the oldest are left out.
+   */
+  private window(
+    workerId: string,
+    threadId: string,
+    summary: ThreadSummary | undefined
+  ): Promise<ConversationEntry[]> {
+    return this.conversations.after(
+      workerId,
+      threadId,
+      summary?.throughSeq ?? 0,
+      this.options.maxMessages
+    );
+  }
+
+  /**
+   * Summarise the thread in the background if it outgrew its window.
+   * Never throws; a failed summary is tried again after the next turn.
+   */
+  maybeSummarize(workerId: string, threadId: string): void {
+    const summarize = this.options.summarize;
+    if (summarize === undefined) return;
+    const key = `${workerId}\u0000${threadId}`;
+    if (this.running.has(key)) return;
+    const job = this.summarizeThread(workerId, threadId, summarize)
+      .catch((error: unknown) => {
+        Logger.warn(`Could not summarise thread ${threadId}`, {
+          workerId,
+          error: error instanceof Error ? error.message : String(error),
+        });
+      })
+      .finally(() => this.running.delete(key));
+    this.running.set(key, job);
+  }
+
+  /** Resolves once no summary is being made. */
+  async idle(): Promise<void> {
+    while (this.running.size > 0) {
+      await Promise.all(this.running.values());
+    }
+  }
+
+  private async summarizeThread(
+    workerId: string,
+    threadId: string,
+    summarize: Summarize
+  ): Promise<void> {
+    const previous = await this.conversations.summary(workerId, threadId);
+    const since = previous?.throughSeq ?? 0;
+    const count = await this.conversations.countAfter(
+      workerId,
+      threadId,
+      since
+    );
+    if (count <= this.options.maxMessages) return;
+
+    // Fold down to half the window, so the history is a stable prefix for a
+    // while, and the kept part starts with the user's turn
+    const pending = await this.conversations.after(workerId, threadId, since);
+    let foldCount = count - Math.floor(this.options.maxMessages / 2);
+    while (foldCount < pending.length && pending[foldCount]!.role !== 'user') {
+      foldCount++;
+    }
+    const fold = pending.slice(0, foldCount);
+    const text = await summarize(previous?.summary, fold);
+    const next: ThreadSummary = {
+      summary: clip(text.trim(), this.options.maxSummaryChars),
+      throughSeq: fold[fold.length - 1]!.seq,
+    };
+    await this.conversations.saveSummary(workerId, threadId, next);
+  }
+}
+
+export interface BuildOptions {
+  /** A history entry is cut to this length. */
+  maxEntryChars?: number | undefined;
+  /** Mark the last history message as a prompt-cache breakpoint. */
+  cacheHistory?: boolean | undefined;
+  /** One line per other thread the worker worked in lately. */
+  elsewhere?: readonly string[] | undefined;
+}
+
+/**
+ * Summary first, then the recent messages, then a note of other work, then
+ * the new input. The history never starts with the model's turn.
+ */
+export function buildContext(
+  summary: string | undefined,
+  recent: readonly ConversationEntry[],
+  input: string,
+  options: BuildOptions = {}
+): ContextMessage[] {
+  const max = options.maxEntryChars ?? Infinity;
+  const messages: ContextMessage[] = [];
+  if (summary !== undefined && summary !== '') {
+    messages.push({
+      role: 'user',
+      content: `Summary of earlier work in this thread:\n\n${summary}`,
+    });
+  }
+  let entries = recent;
+  if (messages.length === 0) {
+    const firstUser = entries.findIndex(e => e.role !== 'assistant');
+    entries = firstUser === -1 ? [] : entries.slice(firstUser);
+  }
+  for (const entry of entries) {
+    messages.push({
+      role: entry.role === 'assistant' ? 'assistant' : 'user',
+      content: clip(entry.content, max),
+    });
+  }
+  const last = messages[messages.length - 1];
+  if (options.cacheHistory === true && last !== undefined) {
+    last.providerOptions = {
+      anthropic: { cacheControl: { type: 'ephemeral' } },
+    };
+  }
+  const elsewhere = options.elsewhere ?? [];
+  messages.push({
+    role: 'user',
+    content:
+      elsewhere.length === 0
+        ? input
+        : `Your latest work elsewhere (other threads):\n${elsewhere.join('\n')}\n\n${input}`,
+  });
+  return messages;
+}
+
+/** The instructions for a summarising model call. */
+export function summaryPrompt(
+  previous: string | undefined,
+  entries: readonly ConversationEntry[]
+): string {
+  const transcript = entries
+    .map(e => `${e.role.toUpperCase()}: ${e.content}`)
+    .join('\n\n');
+  return [
+    "Update the running summary of a worker's conversation. Keep decisions, facts, " +
+      'open questions and the state of the work; drop chatter. Write at most 300 words.',
+    '',
+    '## Summary so far',
+    previous ?? '(none)',
+    '',
+    '## New messages',
+    transcript,
+  ].join('\n');
+}
+
+function clip(text: string, max: number): string {
+  return text.length <= max ? text : `${text.slice(0, max - 1)}…`;
+}

@@ -1,0 +1,112 @@
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import {
+  DEFAULT_FORBIDDEN_PATHS,
+  matchesForbidden,
+  OFFICE_WRITTEN_PATHS,
+} from '@ai-office/core/fs-guard';
+import { assertMountablePath } from './types';
+
+/**
+ * A path inside the workspace that the sandbox must not change.
+ * - `readonly`: visible but not writable (the git folder, so `git status`
+ *   and `git log` still work but hooks and config can't be planted, and the
+ *   project doc, which only `manage_project_doc` may change, and the workers'
+ *   notes, which only grow through `write_note`)
+ * - `hidden`: replaced by an empty, unwritable file or folder
+ */
+export interface ProtectedPath {
+  /** Path relative to the workspace, with forward slashes. */
+  rel: string;
+  isDirectory: boolean;
+  mode: 'readonly' | 'hidden';
+}
+
+/** Folders that are not scanned for protected paths, for speed. */
+const SKIPPED_DIRS = new Set(['node_modules']);
+
+/** Patterns whose matches stay readable (but not writable) in the sandbox. */
+const READ_ONLY_PATTERNS = new Set([
+  '.git',
+  '.ai-office/project.md',
+  '.ai-office/positions',
+  '.ai-office/notes',
+]);
+
+function isReadOnlyPattern(pattern: string): boolean {
+  return READ_ONLY_PATTERNS.has(
+    pattern.replace(/\\/g, '/').replace(/\/+$/, '')
+  );
+}
+
+/**
+ * Folders that must be protected before anything is in them: only paths that
+ * exist are mounted read-only, so code could otherwise create one and plant
+ * files the office trusts (a position template grants tools).
+ */
+const GUARDED_FOLDERS = ['.ai-office/positions', '.ai-office/notes'];
+
+/** Create the guarded folders of a project workspace that are missing. */
+function ensureGuardedFolders(workspace: string): void {
+  // Only a project root has the office folder
+  if (!fs.existsSync(path.join(workspace, '.ai-office'))) return;
+  for (const folder of GUARDED_FOLDERS) {
+    const full = path.join(workspace, folder);
+    const parent = fs.lstatSync(path.dirname(full), { throwIfNoEntry: false });
+    if (parent?.isDirectory() !== true) continue;
+    fs.mkdirSync(full, { recursive: true });
+  }
+}
+
+/**
+ * Find the existing paths in `workspace` that match the fs-guard forbidden
+ * patterns (the defaults plus `extraPatterns`). The sandbox mounts these
+ * read-only or hidden, so code can't do there what the file tools refuse:
+ * plant git hooks that later run on the host, read `.env` secrets or
+ * corrupt the worker databases.
+ *
+ * Symbolic links are skipped: inside the sandbox they resolve against the
+ * sandbox filesystem, which only contains the workspace.
+ */
+export function findProtectedPaths(
+  workspace: string,
+  extraPatterns: readonly string[] = []
+): ProtectedPath[] {
+  ensureGuardedFolders(workspace);
+  const patterns = [
+    ...DEFAULT_FORBIDDEN_PATHS,
+    ...OFFICE_WRITTEN_PATHS,
+    ...extraPatterns,
+  ];
+  const found: ProtectedPath[] = [];
+
+  const walk = (dir: string, relDir: string) => {
+    let entries: fs.Dirent[];
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      if (entry.isSymbolicLink()) {
+        continue;
+      }
+      const rel = relDir === '' ? entry.name : `${relDir}/${entry.name}`;
+      const isDirectory = entry.isDirectory();
+      const hit = patterns.filter(p => matchesForbidden(rel, p));
+      if (hit.length > 0) {
+        assertMountablePath(rel);
+        // Hidden wins when a path matches both kinds of pattern.
+        const mode = hit.every(isReadOnlyPattern) ? 'readonly' : 'hidden';
+        found.push({ rel, isDirectory, mode });
+        continue; // Everything below is covered by this mount.
+      }
+      if (isDirectory && !SKIPPED_DIRS.has(entry.name)) {
+        walk(path.join(dir, entry.name), rel);
+      }
+    }
+  };
+
+  walk(workspace, '');
+  return found;
+}

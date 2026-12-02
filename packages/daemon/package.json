@@ -1,0 +1,41 @@
+{
+  "name": "@ai-office/daemon",
+  "description": "The AI.Office daemon: scheduler, agents, store and HTTP API",
+  "main": "dist/server.js",
+  "exports": {
+    "./*": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "files": [
+    "dist/",
+    "!dist/scripts/"
+  ],
+  "version": "0.2.0",
+  "license": "MIT",
+  "author": "AI.Office Team",
+  "engines": {
+    "node": ">=22.22 <23"
+  },
+  "dependencies": {
+    "@huggingface/transformers": "^4.3.2",
+    "@libsql/client": "^0.18.0",
+    "@mastra/core": "^1.85.0",
+    "chokidar": "^6.0.0",
+    "express": "^5.2.1",
+    "express-rate-limit": "^8.7.5",
+    "helmet": "^8.3.0",
+    "selfsigned": "^5.5.0",
+    "undici": "^8.13.1",
+    "ws": "^8.23.0",
+    "yaml": "^2.5.0",
+    "zod": "^4.6.6",
+    "@ai-office/core": "0.2.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/svanschooten/ai-office.git",
+    "directory": "packages/daemon"
+  }
+}

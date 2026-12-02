@@ -1,17 +1,17 @@
 import * as path from 'path';
 import { vi } from 'vitest';
-import { Office } from '../../src/agents/office';
-import { OfficeDatabase } from '../../src/store/office-database';
-import { DefaultMessageBus, MessageBus } from '../../src/core/message-bus';
-import type { Embedder } from '../../src/runtime/embedding-service';
-import type { ModelResolver } from '../../src/runtime/backends/backend-service';
-import { CEOWorker, CEODeps } from '../../src/agents/ceo/agent';
+import { Office } from '@ai-office/daemon/agents/office';
+import { OfficeDatabase } from '@ai-office/daemon/store/office-database';
+import { DefaultMessageBus, MessageBus } from '@ai-office/core/message-bus';
+import type { Embedder } from '@ai-office/daemon/runtime/embedding-service';
+import type { ModelResolver } from '@ai-office/daemon/runtime/backends/backend-service';
+import { CEOWorker, CEODeps } from '@ai-office/daemon/agents/ceo/agent';
 import {
   StaticPositionCatalog,
   PositionConfig,
-} from '../../src/config/positions';
-import type { WorkerDeps } from '../../src/agents/worker/instance';
-import { EventSink, NO_EVENTS } from '../../src/core/events';
+} from '@ai-office/core/config/positions';
+import type { WorkerDeps } from '@ai-office/daemon/agents/worker/instance';
+import { EventSink, NO_EVENTS } from '@ai-office/core/events';
 
 /** Embeddings that are all zeros. */
 export function stubEmbedder(): Embedder {
@@ -67,7 +67,7 @@ export function createTestCEO(
     models: stubModels,
     embeddings: stubEmbedder(),
     events: NO_EVENTS,
-    namesFile: path.resolve('config/names.txt'),
+    namesFile: path.resolve('packages/core/config/names.txt'),
     ...deps,
   });
 }
