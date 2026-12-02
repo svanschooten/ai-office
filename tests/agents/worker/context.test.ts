@@ -195,4 +195,20 @@ describe('worker prompt context', () => {
     expect(notes).toContain('The API uses port 8080.');
     expect(notes).toContain('Tests run with vitest.');
   });
+
+  it('does not follow a link out of the project to write notes', async () => {
+    await hire();
+    const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-out-'));
+    try {
+      fs.mkdirSync(path.join(root, '.ai-office'), { recursive: true });
+      fs.symlinkSync(outside, path.join(root, '.ai-office', 'notes'));
+      const tool = (worker as any).createWriteNoteTool();
+      await expect(tool.execute({ note: 'x' })).rejects.toThrow(
+        'Access denied'
+      );
+      expect(fs.readdirSync(outside)).toEqual([]);
+    } finally {
+      fs.rmSync(outside, { recursive: true, force: true });
+    }
+  });
 });

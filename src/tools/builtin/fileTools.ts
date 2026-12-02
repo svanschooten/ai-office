@@ -8,6 +8,7 @@ import {
   readFileGuarded,
   resolveInside,
   writeFileGuarded,
+  assertNotOfficeWritten,
 } from '../../core/fs-guard';
 import { ProjectDocument } from '../../core/project-document';
 
@@ -91,6 +92,7 @@ export const createWriteFileTool = (
         policy: effective,
         checkExtension: true,
       });
+      assertNotOfficeWritten(rootDirectory, fullPath);
       const append = mode === 'append';
       const existingBytes = fs.existsSync(fullPath)
         ? fs.statSync(fullPath).size

@@ -167,6 +167,17 @@ export const WorkerResource = z
   })
   .meta({ id: 'Worker' });
 
+export const HistoryEntryResource = z
+  .object({
+    seq: z.number(),
+    threadId: z.string(),
+    /** `user` for what the worker was given, `assistant` for its answers. */
+    role: z.string(),
+    content: z.string(),
+    createdAt: z.string(),
+  })
+  .meta({ id: 'HistoryEntry' });
+
 export const SnapshotResource = z
   .object({
     /** The last event the snapshot may be missing nothing before. */

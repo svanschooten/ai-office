@@ -565,16 +565,20 @@ Usage: ai-office worker [options] [command]
 Manage workers
 
 Options:
-  -h, --help        display help for command
+  -h, --help               display help for command
 
 Commands:
-  list              List all active workers
-  show <name>       Show a worker and what waits in its queue (name or id)
-  chat <name>       Talk with a worker and see its replies and states (/task, /quit)
-  reload <name>     Move a worker to the latest version of its template at its next turn
-  pause <name>      Stop a worker, now, until it is resumed (name or id)
-  resume <name>     Let a paused worker work again (name or id)
-  terminate <name>  Stop a worker for good (name or id)
+  list                     List all active workers
+  show <name>              Show a worker and what waits in its queue (name or id)
+  chat <name>              Talk with a worker and see its replies and states (/task,
+                           /quit)
+  export [options] <name>  Write a worker's conversation history as markdown (name or id;
+                           terminated workers too)
+  reload <name>            Move a worker to the latest version of its template at its next
+                           turn
+  pause <name>             Stop a worker, now, until it is resumed (name or id)
+  resume <name>            Let a paused worker work again (name or id)
+  terminate <name>         Stop a worker for good (name or id)
 
 Examples:
   $ ai-office worker list
@@ -621,6 +625,22 @@ Options:
 Examples:
   $ ai-office worker chat Ada
   $ echo "Where are you?" | ai-office worker chat Ada
+```
+
+## ai-office worker export
+
+```text
+Usage: ai-office worker export [options] <name>
+
+Write a worker's conversation history as markdown (name or id; terminated workers too)
+
+Options:
+  -o, --output <file>  Write to a file instead of stdout
+  -h, --help           display help for command
+
+Examples:
+  $ ai-office worker export Ada > ada.md
+  $ ai-office worker export Ada --output ada.md
 ```
 
 ## ai-office worker reload

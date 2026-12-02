@@ -37,7 +37,7 @@ describe('findProtectedPaths', () => {
       ])
     );
 
-  it('keeps git and the project doc read-only and hides secrets and databases', () => {
+  it('keeps git, the project doc and notes read-only and hides secrets and databases', () => {
     expect(byPath()).toEqual({
       '.git': 'readonly/',
       '.env': 'hidden',
@@ -48,6 +48,8 @@ describe('findProtectedPaths', () => {
       '.ai-office/project.md': 'readonly',
       // Made so it can be mounted: code can't plant templates there
       '.ai-office/positions': 'readonly/',
+      // Notes only grow through write_note
+      '.ai-office/notes': 'readonly/',
     });
   });
 

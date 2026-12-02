@@ -1,13 +1,18 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { DEFAULT_FORBIDDEN_PATHS, matchesForbidden } from '../../core/fs-guard';
+import {
+  DEFAULT_FORBIDDEN_PATHS,
+  matchesForbidden,
+  OFFICE_WRITTEN_PATHS,
+} from '../../core/fs-guard';
 import { assertMountablePath } from './types';
 
 /**
  * A path inside the workspace that the sandbox must not change.
  * - `readonly`: visible but not writable (the git folder, so `git status`
  *   and `git log` still work but hooks and config can't be planted, and the
- *   project doc, which only `manage_project_doc` may change)
+ *   project doc, which only `manage_project_doc` may change, and the workers'
+ *   notes, which only grow through `write_note`)
  * - `hidden`: replaced by an empty, unwritable file or folder
  */
 export interface ProtectedPath {
@@ -25,6 +30,7 @@ const READ_ONLY_PATTERNS = new Set([
   '.git',
   '.ai-office/project.md',
   '.ai-office/positions',
+  '.ai-office/notes',
 ]);
 
 function isReadOnlyPattern(pattern: string): boolean {
@@ -38,7 +44,7 @@ function isReadOnlyPattern(pattern: string): boolean {
  * exist are mounted read-only, so code could otherwise create one and plant
  * files the office trusts (a position template grants tools).
  */
-const GUARDED_FOLDERS = ['.ai-office/positions'];
+const GUARDED_FOLDERS = ['.ai-office/positions', '.ai-office/notes'];
 
 /** Create the guarded folders of a project workspace that are missing. */
 function ensureGuardedFolders(workspace: string): void {
@@ -67,7 +73,11 @@ export function findProtectedPaths(
   extraPatterns: readonly string[] = []
 ): ProtectedPath[] {
   ensureGuardedFolders(workspace);
-  const patterns = [...DEFAULT_FORBIDDEN_PATHS, ...extraPatterns];
+  const patterns = [
+    ...DEFAULT_FORBIDDEN_PATHS,
+    ...OFFICE_WRITTEN_PATHS,
+    ...extraPatterns,
+  ];
   const found: ProtectedPath[] = [];
 
   const walk = (dir: string, relDir: string) => {
