@@ -1,0 +1,168 @@
+/*
+ * The four themes of design/DESIGN.md as CSS custom properties. The web
+ * client takes these over as they are; keep them in step with DESIGN.md.
+ *
+ * A theme is chosen by two attributes, on <html> or on any container:
+ *   data-style="cyber" | "retro"    data-mode="light" | "dark"
+ */
+
+/* ---- Shared: spacing and type scale ---- */
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 16px;
+  --space-4: 24px;
+  --space-5: 32px;
+
+  --size-h1: 24px;
+  --size-h2: 18px;
+  --size-h3: 14px;
+  --size-body: 13px;
+  --size-label: 11px;
+  --size-code: 12px;
+  --size-badge: 10px;
+}
+
+/* ---- Cyber: fonts and shape ---- */
+[data-style='cyber'] {
+  --font-display: 'Space Grotesk', system-ui, sans-serif;
+  --font-ui: 'Inter', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --font-badge: var(--font-mono);
+  --radius: 6px;
+  --radius-badge: 6px;
+  --ink-dark: #0b0f19;
+}
+
+/* ---- Retro: fonts and shape ---- */
+[data-style='retro'] {
+  --font-display: 'IBM Plex Serif', Georgia, serif;
+  --font-ui: 'IBM Plex Sans', system-ui, sans-serif;
+  --font-mono: 'Courier Prime', 'Courier New', monospace;
+  --font-badge: var(--font-ui);
+  --radius: 3px;
+  --radius-badge: 2px;
+  --ink-dark: #1c2229;
+}
+
+/* ---- Cyber light ---- */
+[data-style='cyber'][data-mode='light'],
+[data-style='cyber'] [data-mode='light'] {
+  --bg: #f3f6fa;
+  --surface: #ffffff;
+  --sunken: #e6ecf3;
+  --text: #0f172a;
+  --text-muted: #475569;
+  --border: #cbd5e1;
+  --border-strong: #64748b;
+
+  --cyan-fill: #0284c7;   --cyan-fg: #0369a1;   --cyan-on: var(--ink-dark);
+  --violet-fill: #7c3aed; --violet-fg: #6d28d9; --violet-on: #ffffff;
+  --teal-fill: #0d9488;   --teal-fg: #0f766e;   --teal-on: var(--ink-dark);
+  --green-fill: #059669;  --green-fg: #047857;  --green-on: var(--ink-dark);
+  --red-fill: #dc2626;    --red-fg: #b91c1c;    --red-on: #ffffff;
+  --amber-fill: #d97706;  --amber-fg: #b45309;  --amber-on: var(--ink-dark);
+
+  --panel-shadow: 0 1px 2px rgb(15 23 42 / 0.06);
+  --glow: none;
+  --texture: linear-gradient(rgb(203 213 225 / 0.35) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(203 213 225 / 0.35) 1px, transparent 1px);
+  --texture-size: 24px 24px;
+}
+
+/* ---- Cyber dark ---- */
+[data-style='cyber'][data-mode='dark'],
+[data-style='cyber'] [data-mode='dark'] {
+  --bg: #0b0f19;
+  --surface: #121826;
+  --sunken: #080b12;
+  --text: #f1f5f9;
+  --text-muted: #94a3b8;
+  --border: #1e2938;
+  --border-strong: #5b6b82;
+
+  --cyan-fill: #00f0ff;   --cyan-fg: #00f0ff;   --cyan-on: var(--ink-dark);
+  --violet-fill: #a855f7; --violet-fg: #c084fc; --violet-on: var(--ink-dark);
+  --teal-fill: #14b8a6;   --teal-fg: #2dd4bf;   --teal-on: var(--ink-dark);
+  --green-fill: #00ff99;  --green-fg: #00ff99;  --green-on: var(--ink-dark);
+  --red-fill: #ff2e63;    --red-fg: #ff5c7f;    --red-on: var(--ink-dark);
+  --amber-fill: #ffb800;  --amber-fg: #ffb800;  --amber-on: var(--ink-dark);
+
+  --panel-shadow: 0 0 0 1px var(--border), 0 0 12px rgb(0 240 255 / 0.08);
+  --glow: 0 0 10px;
+  --texture: linear-gradient(rgb(30 41 56 / 0.6) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(30 41 56 / 0.6) 1px, transparent 1px);
+  --texture-size: 24px 24px;
+}
+
+/* ---- Retro light ---- */
+[data-style='retro'][data-mode='light'],
+[data-style='retro'] [data-mode='light'] {
+  --bg: #f6f1ea;
+  --surface: #faf7f2;
+  --sunken: #eee6d8;
+  --text: #1c2229;
+  --text-muted: #5b5346;
+  --border: #d6cbb8;
+  --border-strong: #8a7b63;
+
+  --navy-fill: #1e3a60;  --navy-fg: #1e3a60;  --navy-on: #ffffff;
+  --green-fill: #255138; --green-fg: #255138; --green-on: #ffffff;
+  --red-fill: #b91c1c;   --red-fg: #b91c1c;   --red-on: #ffffff;
+  --amber-fill: #d97706; --amber-fg: #92400e; --amber-on: var(--ink-dark);
+  --memo-fill: #fbe696;  --memo-fg: #6b5b10;  --memo-on: var(--ink-dark);
+  --brown-fill: #8b5e34; --brown-fg: #6b4423; --brown-on: #ffffff;
+
+  --panel-shadow: inset 1px 1px 0 #ffffff, 2px 2px 0 var(--border);
+  --glow: none;
+  --texture: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .28 0 0 0 0 .18 0 0 0 .05 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+  --texture-size: 160px 160px;
+}
+
+/* ---- Retro dark ---- */
+[data-style='retro'][data-mode='dark'],
+[data-style='retro'] [data-mode='dark'] {
+  --bg: #14100c;
+  --surface: #1c1712;
+  --sunken: #0e0b08;
+  --text: #f59e0b;
+  --text-muted: #c6b499;
+  --border: #382e22;
+  --border-strong: #7a6750;
+
+  --navy-fill: #1a2140;  --navy-fg: #93a9d6;  --navy-on: #ffffff;
+  --green-fill: #10b981; --green-fg: #10b981; --green-on: var(--ink-dark);
+  --red-fill: #dc2626;   --red-fg: #f87171;   --red-on: #ffffff;
+  --amber-fill: #f59e0b; --amber-fg: #f59e0b; --amber-on: var(--ink-dark);
+  --memo-fill: #c9b458;  --memo-fg: #e9d58a;  --memo-on: var(--ink-dark);
+  --brown-fill: #7a5a3a; --brown-fg: #c9a27a; --brown-on: #ffffff;
+
+  --panel-shadow: inset 1px 1px 0 rgb(255 255 255 / 0.04), 2px 2px 0 #0a0806;
+  --glow: none;
+  --texture: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 .9 0 0 0 0 .7 0 0 0 0 .4 0 0 0 .04 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+  --texture-size: 160px 160px;
+}
+
+/* ---- Semantic colors: what components use ---- */
+[data-style='cyber'] [data-mode],
+[data-style='cyber'][data-mode] {
+  --accent-fill: var(--cyan-fill);     --accent-fg: var(--cyan-fg);     --accent-on: var(--cyan-on);
+  --accent-2-fill: var(--violet-fill); --accent-2-fg: var(--violet-fg); --accent-2-on: var(--violet-on);
+  --info-fill: var(--teal-fill);       --info-fg: var(--teal-fg);       --info-on: var(--teal-on);
+  --highlight-fill: var(--violet-fill); --highlight-fg: var(--violet-fg); --highlight-on: var(--violet-on);
+  --paused-fill: var(--violet-fill);   --paused-fg: var(--violet-fg);   --paused-on: var(--violet-on);
+}
+[data-style='retro'] [data-mode],
+[data-style='retro'][data-mode] {
+  --accent-fill: var(--navy-fill);    --accent-fg: var(--navy-fg);    --accent-on: var(--navy-on);
+  --accent-2-fill: var(--amber-fill); --accent-2-fg: var(--amber-fg); --accent-2-on: var(--amber-on);
+  --info-fill: var(--navy-fill);      --info-fg: var(--navy-fg);      --info-on: var(--navy-on);
+  --highlight-fill: var(--memo-fill); --highlight-fg: var(--memo-fg); --highlight-on: var(--memo-on);
+  --paused-fill: var(--brown-fill);   --paused-fg: var(--brown-fg);   --paused-on: var(--brown-on);
+}
+[data-mode] {
+  --ok-fill: var(--green-fill);   --ok-fg: var(--green-fg);   --ok-on: var(--green-on);
+  --warn-fill: var(--amber-fill); --warn-fg: var(--amber-fg); --warn-on: var(--amber-on);
+  --danger-fill: var(--red-fill); --danger-fg: var(--red-fg); --danger-on: var(--red-on);
+  --muted-fill: var(--text-muted); --muted-fg: var(--text-muted); --muted-on: var(--bg);
+}
