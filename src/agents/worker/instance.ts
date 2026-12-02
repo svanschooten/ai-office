@@ -7,7 +7,12 @@ import { templateVersion } from '../../config/positions';
 import { WorkerStore } from '../../store/worker-store';
 import type { DocSearch } from '../../tools/builtin/wikiTools';
 import { createTool } from '@mastra/core/tools';
-import { policyFromWorkspace } from '../../core/fs-guard';
+import {
+  assertWriteAllowed,
+  policyFromWorkspace,
+  resolveInside,
+  writeFileGuarded,
+} from '../../core/fs-guard';
 import { ToolId } from '../../core/tool-catalog';
 import {
   EXECUTION_TOOL_IDS,
@@ -47,7 +52,6 @@ import {
 import type { ConversationEntry } from '../../store/repositories/conversations';
 import { Agent } from '@mastra/core/agent';
 import * as fs from 'fs';
-import * as path from 'path';
 import type { EventSink } from '../../core/events';
 import type { ModelResolver } from '../../runtime/backends/backend-service';
 import type { Embedder } from '../../runtime/embedding-service';
@@ -1551,14 +1555,21 @@ How you work:
         path: z.string(),
       }),
       execute: async ({ note }) => {
-        const file = notesPath(this.config.root_directory, this.config.id);
-        await fs.promises.mkdir(path.dirname(file), { recursive: true });
-        await fs.promises.appendFile(
+        const root = this.config.root_directory;
+        const rel = notesPath(this.config.id);
+        // Code in the sandbox can't write here, but the folder may predate
+        // that: never follow a link out of the project
+        const file = resolveInside(root, rel);
+        const entry = `\n## ${new Date().toISOString()}\n\n${note.trim()}\n`;
+        assertWriteAllowed(
+          root,
           file,
-          `\n## ${new Date().toISOString()}\n\n${note.trim()}\n`,
-          'utf8'
+          Buffer.byteLength(entry) +
+            (fs.statSync(file, { throwIfNoEntry: false })?.size ?? 0),
+          undefined
         );
-        return { path: path.relative(this.config.root_directory, file) };
+        writeFileGuarded(root, file, entry, { append: true });
+        return { path: rel };
       },
     });
   }
@@ -1897,13 +1908,13 @@ function taskMarker(task: StoredMessage): string {
 }
 
 /** Where a worker's notes live: one file per worker, by its unique id. */
-function notesPath(rootDirectory: string, workerId: string): string {
+function notesPath(workerId: string): string {
   const slug =
     workerId
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-+|-+$/g, '') || 'worker';
-  return path.join(rootDirectory, '.ai-office', 'notes', `${slug}.md`);
+  return `.ai-office/notes/${slug}.md`;
 }
 
 /** How long terminating waits for a running turn to finish. */

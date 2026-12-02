@@ -15,7 +15,7 @@ import os, pathlib, subprocess, sys, tempfile
 REPO = pathlib.Path(__file__).resolve().parents[2]
 # The tests of each ticket's area: a failure elsewhere proves nothing
 SUITES = {
- '010': ['tests/core/fs-guard','tests/tools/builtin','tests/runtime/execution/protected-paths'],
+ '010': ['tests/core/fs-guard','tests/tools/builtin','tests/runtime/execution/protected-paths','tests/agents/worker/context'],
  '011': ['tests/tools/registry','tests/agents/worker'],
  '012': ['tests/tools/builtin/executionTools','tests/runtime/execution'],
  '013': ['tests/tools/web-guard','tests/tools/builtin/webTools'],
@@ -37,6 +37,9 @@ m('010 null byte', G, "if (userPath.includes('\\0')) {", "if (false) {")
 m('010 .env allowed', G, "  '.env',\n  '.env.*',\n", "")
 m('010 .git allowed', G, "  '.git/',\n", "")
 m('010 templates writable', G, "  '.ai-office/positions/',\n", "")
+m('010 notes writable', 'src/tools/builtin/fileTools.ts', "      assertNotOfficeWritten(rootDirectory, fullPath);\n", "")
+m('010 notes mounted writable', 'src/runtime/execution/protected-paths.ts', "    ...OFFICE_WRITTEN_PATHS,\n", "")
+m('010 notes link followed', 'src/agents/worker/instance.ts', "        const file = resolveInside(root, rel);", "        const file = require('path').join(root, rel);")
 m('010 position forbidden paths', G, "      ...(policy.forbiddenPaths ?? []),\n", "")
 m('010 extensions', G, "if (!allowed.includes(path.extname(real).toLowerCase())) {", "if (false) {")
 m('010 write size', G, "  if (bytes > maxFile) {", "  if (false) {")

@@ -254,6 +254,32 @@ describe('fs-guard', () => {
       );
     });
 
+    it("write_file leaves workers' notes to write_note, read_file reads them", async () => {
+      const notes = path.join(root, '.ai-office/notes/w1.md');
+      fs.mkdirSync(path.dirname(notes), { recursive: true });
+      fs.writeFileSync(notes, 'kept');
+      for (const mode of ['replace', 'append'] as const) {
+        await expect(
+          createWriteFileTool(root).execute({
+            path: '.ai-office/notes/w1.md',
+            content: 'x',
+            mode,
+          })
+        ).rejects.toThrow('write_note');
+      }
+      await expect(
+        createWriteFileTool(root).execute({
+          path: '.ai-office/notes/new.md',
+          content: 'x',
+        })
+      ).rejects.toThrow('Access denied');
+      expect(
+        await createReadFileTool(root).execute({
+          path: '.ai-office/notes/w1.md',
+        })
+      ).toEqual({ content: 'kept' });
+    });
+
     it('write_file creates files in new folders', async () => {
       await createWriteFileTool(root).execute({
         path: 'a/b/c.txt',
