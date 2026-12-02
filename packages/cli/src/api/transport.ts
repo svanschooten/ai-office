@@ -1,24 +1,12 @@
 /**
- * How the generated client reaches the daemon: `fetch` with a deadline, over
- * HTTP, HTTPS with a pinned certificate, or the local Unix socket.
+ * How the CLI reaches the daemon: the contract's `FetchApiClient`, connected
+ * by undici over HTTP, HTTPS with a pinned certificate, or the local Unix
+ * socket. Requests, errors and the event stream are the contract's.
  */
 import { buildConnector, Agent, fetch as undiciFetch } from 'undici';
 import type { TLSSocket } from 'tls';
-import {
-  ApiClient,
-  ApiRequest,
-  answerError,
-  FrameParser,
-  reasonFor,
-  StreamFrame,
-  UnreachableError,
-} from '@ai-office/contract';
+import { Connection, FetchAnswer, FetchApiClient } from '@ai-office/contract';
 import { DaemonClientOptions, resolveTarget, Target } from './target';
-
-const API = '/api/v1';
-
-/** How long a request may take unless it says otherwise. */
-const DEFAULT_TIMEOUT_MS = 60_000;
 
 /**
  * Hands a connection over only once its certificate is the pinned one, so
@@ -81,33 +69,15 @@ function authorization(target: Target): Record<string, string> {
     : { authorization: `Bearer ${target.token}` };
 }
 
-function unreachable(target: Target, reason: string, cause: unknown) {
-  const where = target.socketPath ?? `${target.host}:${target.port}`;
-  return new UnreachableError(
-    `Can't reach the daemon at ${where}: ${reason}`,
-    cause
-  );
-}
-
-/** The server pings every 15 seconds. */
-const SILENCE_MS = 45_000;
-
-function urlOf(target: Target, path: string, query: object = {}): string {
-  const host = target.host.includes(':') ? `[${target.host}]` : target.host;
+function originOf(target: Target): string {
   // Over the Unix socket there is no port to name in the Host header
-  const origin =
-    target.socketPath === undefined
-      ? `${target.secure ? 'https' : 'http'}://${host}:${target.port}`
-      : 'http://localhost';
-  const url = new URL(`${origin}${API}${path}`);
-  for (const [name, value] of Object.entries(query)) {
-    if (value !== undefined) url.searchParams.set(name, String(value));
-  }
-  return url.href;
+  if (target.socketPath !== undefined) return 'http://localhost';
+  const host = target.host.includes(':') ? `[${target.host}]` : target.host;
+  return `${target.secure ? 'https' : 'http'}://${host}:${target.port}`;
 }
 
-/** The generated client, carried by `fetch` from Node: HTTP, pinned HTTPS or the Unix socket. */
-export class DaemonApiClient extends ApiClient {
+/** The contract's client over Node's `fetch`: HTTP, pinned HTTPS or the Unix socket. */
+export class DaemonApiClient extends FetchApiClient {
   constructor(private readonly options: DaemonClientOptions = {}) {
     super();
   }
@@ -122,111 +92,15 @@ export class DaemonApiClient extends ApiClient {
     return this.target().local;
   }
 
-  /**
-   * Follow the server-sent events of `GET /events` until the connection ends
-   * or `signal` is aborted. A stream that says nothing for too long, not even
-   * a ping, counts as lost.
-   */
-  async *stream(
-    query: object,
-    signal: AbortSignal,
-    silenceMs = SILENCE_MS
-  ): AsyncGenerator<StreamFrame> {
+  protected override connection(): Connection {
     const target = this.target();
-    const silent = new AbortController();
-    let timer: NodeJS.Timeout | undefined;
-    const heard = () => {
-      clearTimeout(timer);
-      timer = setTimeout(
-        () => silent.abort(new Error('the stream went silent')),
-        silenceMs
-      );
+    const dispatcher = agentFor(target);
+    return {
+      origin: originOf(target),
+      headers: authorization(target),
+      where: target.socketPath ?? `${target.host}:${target.port}`,
+      fetch: (url, init) =>
+        undiciFetch(url, { ...init, dispatcher }) as Promise<FetchAnswer>,
     };
-    heard();
-    try {
-      let response: Awaited<ReturnType<typeof undiciFetch>>;
-      try {
-        response = await undiciFetch(urlOf(target, '/events', query), {
-          headers: {
-            accept: 'text/event-stream',
-            ...authorization(target),
-          },
-          redirect: 'error',
-          signal: AbortSignal.any([signal, silent.signal]),
-          dispatcher: agentFor(target),
-        });
-      } catch (error) {
-        throw unreachable(target, reasonFor(error), error);
-      }
-      if (!response.ok || response.body === null) {
-        throw answerError(response.status, await response.text());
-      }
-      try {
-        const parser = new FrameParser();
-        const decoder = new TextDecoder();
-        for await (const chunk of response.body) {
-          heard();
-          yield* parser.push(
-            decoder.decode(chunk as Uint8Array, { stream: true })
-          );
-        }
-      } catch (error) {
-        throw unreachable(target, reasonFor(error), error);
-      }
-    } finally {
-      clearTimeout(timer);
-    }
-  }
-
-  protected async request<T>(
-    method: string,
-    path: string,
-    {
-      query,
-      body,
-      timeoutMs = DEFAULT_TIMEOUT_MS,
-      ifMatch,
-      onVersion,
-    }: ApiRequest = {}
-  ): Promise<T> {
-    const target = this.target();
-    let status: number;
-    let text: string;
-    let etag: string | undefined;
-    try {
-      const response = await undiciFetch(urlOf(target, path, query), {
-        method,
-        headers: {
-          // Without it `/events` would answer with its endless stream
-          accept: 'application/json',
-          ...(body === undefined ? {} : { 'content-type': 'application/json' }),
-          ...authorization(target),
-          ...(ifMatch === undefined ? {} : { 'if-match': ifMatch }),
-        },
-        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-        // A redirect would take the token somewhere else
-        redirect: 'error',
-        signal: AbortSignal.timeout(timeoutMs),
-        dispatcher: agentFor(target),
-      });
-      status = response.status;
-      etag = response.headers.get('etag') ?? undefined;
-      text = await response.text();
-    } catch (error) {
-      const reason =
-        (error as Error).name === 'TimeoutError'
-          ? `no answer within ${timeoutMs / 1000}s`
-          : reasonFor(error);
-      throw unreachable(target, reason, error);
-    }
-    if (status < 200 || status >= 300) throw answerError(status, text);
-    let data: T;
-    try {
-      data = JSON.parse(text === '' ? '{}' : text) as T;
-    } catch {
-      throw answerError(status, text);
-    }
-    onVersion?.(etag);
-    return data;
   }
 }

@@ -5,39 +5,37 @@ The HTTP API of [AI.Office](https://github.com/svanschooten/ai-office) as data a
 ## What it holds
 
 - `openapi.json`: the OpenAPI 3.1 description of `/api/v1`, generated from the daemon's routes. The daemon also serves it at `GET /api/v1/openapi.json`.
-- `ApiClient`: a method for every route (`getHealth`, `getProjects`, `postProjects`, …) with the types of what each takes and returns, generated from `openapi.json`.
-- `ApiTransport`, the base the client extends, and what every transport shares: `ApiRequestError` (the daemon answered with an error), `UnreachableError` (it did not answer), `FrameParser` for the event stream and `allPages` for lists.
+- `ApiClient`: a method for every route (`getHealth`, `getProjects`, `postProjects`, …) with the types of what each takes and returns, generated from `openapi.json`. It leaves open how a request travels.
+- `FetchApiClient`: `ApiClient` over `fetch`, ready to use. It builds the URLs, sends JSON, turns error answers into `ApiRequestError` and no answer into `UnreachableError`, applies timeouts, `If-Match` and `ETag`s, refuses redirects and follows the event stream.
+- What every client shares: `FrameParser` for server-sent events and `allPages` for lists.
 
 ## Using it
 
-`ApiClient` leaves open how a request travels: extend it with `request` and `stream`.
+In a browser served by the daemon, signed in with its session cookie:
 
 ```ts
-import {
-  ApiClient,
-  ApiRequest,
-  answerError,
-  StreamFrame,
-} from '@ai-office/contract';
+import { allPages, FetchApiClient } from '@ai-office/contract';
 
-class MyClient extends ApiClient {
-  protected async request<T>(
-    method: string,
-    path: string,
-    { query, body }: ApiRequest = {}
-  ): Promise<T> {
-    // send it, throw answerError(status, text) on a failure, return the parsed JSON
-  }
-  async *stream(
-    query: object,
-    signal: AbortSignal
-  ): AsyncGenerator<StreamFrame> {
-    // follow GET /events as server-sent events
-  }
+const api = new FetchApiClient({
+  headers: () => ({ 'x-requested-with': 'ai-office-web' }),
+});
+const projects = await allPages(query => api.getProjects(query));
+
+for await (const frame of api.stream({}, abort.signal)) {
+  console.log(JSON.parse(frame.data ?? 'null'));
 }
 ```
 
-The `ai-office` CLI is one such client.
+Anywhere else, name the daemon and send a token:
+
+```ts
+const api = new FetchApiClient({
+  baseUrl: 'https://office.example:5300',
+  headers: () => ({ authorization: `Bearer ${token}` }),
+});
+```
+
+To connect differently, override `connection()`: it returns, for each request, the origin, the headers and the `fetch` to use. The `ai-office` CLI does this to reach the daemon over its Unix socket or over HTTPS pinned to the daemon's certificate.
 
 ## Versions
 

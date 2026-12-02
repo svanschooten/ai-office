@@ -1,0 +1,156 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  ApiRequestError,
+  FetchApiClient,
+  FetchInit,
+  StreamFrame,
+  UnreachableError,
+} from '@ai-office/contract';
+
+/** An answer as `fetch` gives it, with the body in the given pieces. */
+function answer(
+  status: number,
+  text: string,
+  { etag, chunks = [text] }: { etag?: string; chunks?: string[] } = {}
+) {
+  const encoder = new TextEncoder();
+  const cancel = vi.fn(async () => undefined);
+  let i = 0;
+  return {
+    cancel,
+    response: {
+      status,
+      ok: status >= 200 && status < 300,
+      headers: {
+        get: (name: string) => (name === 'etag' ? (etag ?? null) : null),
+      },
+      text: async () => text,
+      body: {
+        getReader: () => ({
+          read: async () =>
+            i < chunks.length
+              ? { done: false, value: encoder.encode(chunks[i++]) }
+              : { done: true },
+          cancel,
+        }),
+      },
+    },
+  };
+}
+
+function stubFetch(...answers: ReturnType<typeof answer>[]) {
+  const calls: { url: string; init: FetchInit }[] = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init: FetchInit) => {
+      calls.push({ url, init });
+      return answers.shift()!.response;
+    })
+  );
+  return calls;
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe('FetchApiClient', () => {
+  it('sends requests to this origin by default, with the headers given', async () => {
+    const calls = stubFetch(answer(200, '{"items":[],"nextCursor":null}'));
+    const client = new FetchApiClient({
+      headers: () => ({ 'x-requested-with': 'web' }),
+    });
+    await client.getProjects({ limit: 5, cursor: undefined });
+    expect(calls[0]!.url).toBe('/api/v1/projects?limit=5');
+    expect(calls[0]!.init).toMatchObject({
+      method: 'GET',
+      redirect: 'error',
+      headers: { accept: 'application/json', 'x-requested-with': 'web' },
+    });
+  });
+
+  it('sends a JSON body and If-Match, and reports the ETag', async () => {
+    const calls = stubFetch(answer(200, '{}', { etag: '"v2"' }));
+    const client = new FetchApiClient({ baseUrl: 'https://office:5300' });
+    const onVersion = vi.fn();
+    await client.patchProjectsById('p 1', { name: 'New' } as never, {
+      ifMatch: '"v1"',
+      onVersion,
+    });
+    expect(calls[0]!.url).toBe('https://office:5300/api/v1/projects/p%201');
+    expect(calls[0]!.init.body).toBe('{"name":"New"}');
+    expect(calls[0]!.init.headers).toMatchObject({
+      'content-type': 'application/json',
+      'if-match': '"v1"',
+    });
+    expect(onVersion).toHaveBeenCalledWith('"v2"');
+  });
+
+  it("throws the API's error", async () => {
+    stubFetch(
+      answer(
+        404,
+        JSON.stringify({
+          error: { code: 'not_found', message: 'No such project' },
+        })
+      )
+    );
+    const error = await new FetchApiClient().getProjectsById('x').catch(e => e);
+    expect(error).toBeInstanceOf(ApiRequestError);
+    expect(error).toMatchObject({ status: 404, code: 'not_found' });
+  });
+
+  it('names the daemon it cannot reach', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        throw new TypeError('fetch failed', {
+          cause: new Error('ECONNREFUSED'),
+        });
+      })
+    );
+    const error = await new FetchApiClient({ baseUrl: 'http://office:5300' })
+      .getHealth()
+      .catch(e => e);
+    expect(error).toBeInstanceOf(UnreachableError);
+    expect(error.message).toBe(
+      "Can't reach the daemon at http://office:5300: ECONNREFUSED"
+    );
+  });
+
+  it('uses the connection a subclass gives', async () => {
+    const fetch = vi.fn(async () => answer(200, '{"ok":true}').response);
+    class Pinned extends FetchApiClient {
+      protected override connection() {
+        return { origin: 'http://localhost', where: '/run/office.sock', fetch };
+      }
+    }
+    await new Pinned().getHealth();
+    expect(fetch).toHaveBeenCalledWith(
+      'http://localhost/api/v1/health',
+      expect.objectContaining({ method: 'GET' })
+    );
+  });
+
+  it('streams events arriving in pieces and closes when the caller stops', async () => {
+    const stream = answer(200, '', {
+      chunks: ['id: 1\ndata: {"a"', ':1}\n\nid: 2\ndata: {}\n\n', 'id: 3\n\n'],
+    });
+    const calls = stubFetch(stream);
+    const frames: StreamFrame[] = [];
+    for await (const frame of new FetchApiClient().stream(
+      { since: 4 },
+      new AbortController().signal
+    )) {
+      frames.push(frame);
+      if (frames.length === 2) break;
+    }
+    expect(calls[0]!.url).toBe('/api/v1/events?since=4');
+    expect(calls[0]!.init.headers['accept']).toBe('text/event-stream');
+    expect(frames).toEqual([
+      { id: 1, data: '{"a":1}' },
+      { id: 2, data: '{}' },
+    ]);
+    expect(stream.cancel).toHaveBeenCalled();
+  });
+});
