@@ -140,6 +140,14 @@ export type ExecutionStatus = {
   reason?: string | undefined;
 };
 
+export type HistoryEntry = {
+  seq: number;
+  threadId: string;
+  role: string;
+  content: string;
+  createdAt: string;
+};
+
 export type InboxItem = {
   id: string;
   senderId: string;
@@ -903,6 +911,22 @@ export type GetWorkersByIdQueueResponse = {
   nextCursor?: string | undefined;
 };
 
+export type GetWorkersByIdHistoryQuery = {
+  cursor?: string | undefined;
+  limit?: number | undefined;
+};
+
+export type GetWorkersByIdHistoryResponse = {
+  items: Array<HistoryEntry>;
+  nextCursor?: string | undefined;
+  worker: {
+    id: string;
+    name: string;
+    position: string;
+    status: string;
+  };
+};
+
 export type PostWorkersByIdReloadResponse = {
   id: string;
   from?: string | undefined;
@@ -1557,6 +1581,18 @@ export class ApiClient extends Transport {
     options: RequestOptions = {}
   ): Promise<GetWorkersByIdQueueResponse> {
     return this.request('GET', `/workers/${encodeURIComponent(id)}/queue`, {
+      query,
+      ...options,
+    });
+  }
+
+  /** A worker's conversation history in every thread, oldest first; terminated workers too */
+  getWorkersByIdHistory(
+    id: string,
+    query: GetWorkersByIdHistoryQuery = {},
+    options: RequestOptions = {}
+  ): Promise<GetWorkersByIdHistoryResponse> {
+    return this.request('GET', `/workers/${encodeURIComponent(id)}/history`, {
       query,
       ...options,
     });

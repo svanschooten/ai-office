@@ -54,6 +54,7 @@ describe('the command set', () => {
         'list',
         'show',
         'chat',
+        'export',
         'reload',
         'pause',
         'resume',
@@ -350,6 +351,36 @@ describe('working with a project', () => {
     expect((await cli('message', 'send', 'nobody', 'hi')).code).toBe(
       EXIT.usage
     );
+  });
+
+  it("exports a worker's history, after it is gone too", async () => {
+    await json('approve', 'team');
+    const coder = workers()[1]!.getConfig();
+    const history = app.office.getDatabase().conversations;
+    await history.append(coder.id, 'user', 'Build the page', undefined, 'T1');
+    await history.append(coder.id, 'assistant', 'Built it', undefined, 'T1');
+    await history.append(coder.id, 'user', 'Status?');
+    await json('worker', 'terminate', coder.name);
+
+    const shown = await cli('worker', 'export', coder.name);
+    expect(shown.code).toBe(EXIT.ok);
+    expect(shown.out).toContain(`# ${coder.name} (coder)`);
+    expect(shown.out).toContain('terminated: 3 entries in 2 threads.');
+    const t1 = shown.out.indexOf('## Thread `T1`');
+    const main = shown.out.indexOf('## Thread `main`');
+    expect(t1).toBeGreaterThan(-1);
+    expect(main).toBeGreaterThan(t1);
+    expect(shown.out.slice(t1, main)).toMatch(
+      /### Given · .*\n\nBuild the page\n\n### Answered · .*\n\nBuilt it/
+    );
+
+    const written = await json('worker', 'export', coder.id, '-o', 'out.md');
+    expect(written).toEqual({ file: path.join(root, 'out.md'), count: 3 });
+    expect(fs.readFileSync(written.file, 'utf8')).toBe(shown.out);
+    expect(
+      (await json('worker', 'export', coder.id)).map((e: any) => e.content)
+    ).toEqual(['Build the page', 'Built it', 'Status?']);
+    expect((await cli('worker', 'export', 'nobody')).code).toBe(EXIT.notFound);
   });
 
   it('confirms before ending or deleting anything', async () => {

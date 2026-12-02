@@ -59,6 +59,10 @@ export const EXAMPLES: Record<string, readonly string[]> = {
     'ai-office worker chat Ada',
     'echo "Where are you?" | ai-office worker chat Ada',
   ],
+  'worker export': [
+    'ai-office worker export Ada > ada.md',
+    'ai-office worker export Ada --output ada.md',
+  ],
   'worker reload': ['ai-office worker reload Ada'],
   'worker pause': ['ai-office worker pause Ada'],
   'worker resume': ['ai-office worker resume Ada'],

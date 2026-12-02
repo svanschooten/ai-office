@@ -2,9 +2,10 @@ import { z } from 'zod';
 import type { Office } from '../../agents/office';
 import type { WorkerInstance } from '../../agents/worker/instance';
 import { NotFoundError } from '../../core/errors';
-import { PageQuery, pageOf, paginate } from '../pagination';
+import { PageQuery, pageOf, paginate, seqCursor, toPage } from '../pagination';
 import { Route, route } from '../route';
 import {
+  HistoryEntryResource,
   QueuedMessageResource,
   Success,
   WorkerResource,
@@ -45,6 +46,30 @@ export function workerRoutes(deps: ApiDeps): Route[] {
       return find(target).getConfig().current_project ?? undefined;
     } catch {
       // Unknown: a limited token learns nothing about it
+      return undefined;
+    }
+  };
+
+  /**
+   * Any worker ever hired, terminated ones too, by id or else by name; of
+   * several with that name, the latest.
+   */
+  const findHired = async (target: string) => {
+    const workers = office.getDatabase().workers;
+    const found =
+      (await workers.get(target)) ??
+      (await workers.list())
+        .filter(w => w.config.name.toLowerCase() === target.toLowerCase())
+        .at(-1);
+    if (found === undefined) throw new NotFoundError('Worker', target);
+    return found;
+  };
+
+  const projectOfHired = async (target: string) => {
+    try {
+      const found = await findHired(target);
+      return found.currentProject ?? found.config.current_project ?? undefined;
+    } catch {
       return undefined;
     }
   };
@@ -99,6 +124,51 @@ export function workerRoutes(deps: ApiDeps): Route[] {
       handler: async ({ params, query }) => {
         const queue = await find(params.id).getMessageQueue();
         return paginate(queue, query, m => `${m.createdAt}\u0000${m.id}`);
+      },
+    }),
+    route({
+      method: 'get',
+      path: '/workers/:id/history',
+      summary:
+        "A worker's conversation history in every thread, oldest first; terminated workers too",
+      tag,
+      access: 'read',
+      forProjects: ({ params }) => projectOfHired(params.id),
+      params: IdParams,
+      query: PageQuery,
+      response: pageOf(HistoryEntryResource).extend({
+        worker: z.object({
+          id: z.string(),
+          name: z.string(),
+          position: z.string(),
+          status: z.string(),
+        }),
+      }),
+      handler: async ({ params, query }) => {
+        const found = await findHired(params.id);
+        const { id, name, position } = found.config;
+        const rows = await office
+          .getDatabase()
+          .conversations.history(
+            found.id,
+            seqCursor(query.cursor),
+            query.limit + 1
+          );
+        return {
+          worker: { id, name, position, status: found.status },
+          ...toPage(
+            rows,
+            query.limit,
+            e => String(e.seq),
+            ({ seq, threadId, role, content, createdAt }) => ({
+              seq,
+              threadId,
+              role,
+              content,
+              createdAt,
+            })
+          ),
+        };
       },
     }),
     route({
