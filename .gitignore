@@ -42,3 +42,6 @@ test-data/
 
 # TypeScript incremental build state
 *.tsbuildinfo
+
+# Windows download metadata
+*:Zone.Identifier

@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AI.Office design sheet</title>
+<!-- The sheets load fonts from Google Fonts; the web client bundles its own -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;700&family=IBM+Plex+Serif:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=Courier+Prime:wght@400;700&display=block">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="sheet.css">
+<script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js"></script>
+</head>
+<body>
+<div id="sheet"></div>
+<script>
+/* Builds the sheet for ?style=cyber or ?style=retro. Every value comes from tokens.css. */
+const style = new URLSearchParams(location.search).get('style') === 'retro' ? 'retro' : 'cyber';
+const html = document.documentElement;
+html.dataset.style = style;
+// The sheet itself is dark for Cyber and light for Retro, like the first versions
+html.dataset.mode = style === 'cyber' ? 'dark' : 'light';
+
+const S = {
+  cyber: {
+    title: 'Cyber',
+    subtitle: 'Option A · Sci-fi / cybernetic high-tech · v1.1',
+    vibe: 'Cybernetic high-tech, terminal-influenced, neon telemetry, glowing agent avatars',
+    motifs: ['Data matrices and grids', 'Telemetry HUD panels', 'Glowing agent state rings', 'Sandboxed terminal nodes', 'Neon status badges', 'Node pipeline graphs'],
+    lightName: 'Ice Cyber & Tech Slate', darkName: 'Deep Void & Neon Matrix',
+    base: {
+      light: [['Base background', '#F3F6FA', 'Ice Cyber', '--bg'], ['Panel surface', '#FFFFFF', 'Chassis White', '--surface'], ['Text', '#0F172A', 'Deep Slate', '--text'], ['Muted text', '#475569', 'Slate 600', '--text-muted'], ['Sunken', '#E6ECF3', 'Inputs, code', '--sunken'], ['Control border', '#64748B', '≥ 3:1', '--border-strong']],
+      dark: [['Base background', '#0B0F19', 'Deep Void', '--bg'], ['Panel surface', '#121826', 'Slate Chassis', '--surface'], ['Text', '#F1F5F9', 'Glaze Silver', '--text'], ['Muted text', '#94A3B8', 'Slate 400', '--text-muted'], ['Sub-grid border', '#1E2938', 'Decorative', '--border'], ['Control border', '#5B6B82', '≥ 3:1', '--border-strong']],
+    },
+    accents: ['cyan', 'violet', 'teal', 'green', 'red', 'amber'],
+    accentNames: { cyan: 'Cyber cyan', violet: 'Quantum violet', teal: 'Telemetry teal', green: 'Matrix green', red: 'Alert / laser coral', amber: 'Warning amber' },
+    fonts: [['Display', 'Space Grotesk', '--font-display', 'Headers, names'], ['Interface', 'Inter', '--font-ui', 'UI and navigation'], ['Mono / data', 'JetBrains Mono', '--font-mono', 'IDs, code, logs, budgets']],
+    states: { working: 'activity', idle: 'circle', hired: 'user-plus', waiting: 'chevrons-left-right', paused: 'pause', terminated: 'circle-off' },
+    roles: { ceo: 'crown', pm: 'crosshair' },
+    stateNotes: { working: 'Pulsing ring', idle: 'Steady ring', hired: 'Dashed ring', waiting: 'Bracketed pulse', paused: 'Pause bar', terminated: 'Hollow ring' },
+    surfaces: 'Flat chassis panels, hairline borders, HUD corner brackets; a glow in dark mode',
+  },
+  retro: {
+    title: 'Retro',
+    subtitle: 'Option C · Retro office / 70s–90s corporate · v1.1',
+    vibe: 'Tactile vintage corporate, manila filing, dot-matrix lamps, beveled cards',
+    motifs: ['Manila folders and tabs', 'Paperclip attachments', 'Rubber stamps', 'Dot-matrix status lamps', 'Ledger lines', 'Beveled inset panels', 'Cork boards'],
+    lightName: 'Manila & Corporate', darkName: 'Amber CRT & Bakelite',
+    base: {
+      light: [['Base background', '#F6F1EA', 'Manila Cream', '--bg'], ['Card / paper', '#FAF7F2', 'Warm Linen', '--surface'], ['Text / ink', '#1C2229', 'Carbon Ink', '--text'], ['Muted text', '#5B5346', 'Faded ink', '--text-muted'], ['Sunken', '#EEE6D8', 'Filing folder', '--sunken'], ['Control border', '#8A7B63', '≥ 3:1', '--border-strong']],
+      dark: [['Base background', '#14100C', 'Bakelite', '--bg'], ['Panel surface', '#1C1712', 'Deep Walnut', '--surface'], ['Text', '#F59E0B', 'Phosphor Amber', '--text'], ['Muted text', '#C6B499', 'Muted Paper Tan', '--text-muted'], ['Border', '#382E22', 'Filing Rust', '--border'], ['Control border', '#7A6750', '≥ 3:1', '--border-strong']],
+    },
+    accents: ['navy', 'green', 'red', 'amber', 'memo', 'brown'],
+    accentNames: { navy: 'Executive navy', green: 'Ledger / phosphor green', red: 'Stamp red', amber: 'CRT amber', memo: 'Memo yellow', brown: 'Cork' },
+    fonts: [['Display', 'IBM Plex Serif', '--font-display', 'Headers, names'], ['Interface', 'IBM Plex Sans', '--font-ui', 'UI and navigation'], ['Mono / data', 'Courier Prime', '--font-mono', 'IDs, code, logs, budgets']],
+    states: { working: 'lightbulb', idle: 'coffee', hired: 'paperclip', waiting: 'hourglass', paused: 'hand', terminated: 'tag' },
+    roles: { ceo: 'crown', pm: 'award' },
+    stateNotes: { working: 'Blinking lamp', idle: 'Resting stamp', hired: 'Clipped card', waiting: 'Queue bracket', paused: 'On-hold tab', terminated: 'Struck tag' },
+    surfaces: 'Paper cards with a soft bevel, ledger lines, paper grain; Bakelite and phosphor at night',
+  },
+}[style];
+
+const STATES = [
+  ['working', 'Active', 'ok'], ['idle', 'Idle', 'info'], ['hired', 'Hired', 'info'],
+  ['waiting', 'Waiting', 'warn'], ['paused', 'Paused', 'paused'], ['terminated', 'Terminated', 'muted'],
+];
+const POSITIONS = [['coder', 'code'], ['tester', 'bug'], ['architect', 'blocks'], ['designer', 'pen-tool'], ['researcher', 'search'], ['analyst', 'chart-line'], ['writer', 'feather'], ['proofreader', 'spell-check'], ['marketer', 'megaphone'], ['legal', 'scale'], ['hr', 'users'], ['economist', 'landmark'], ['manager', 'briefcase'], ['math', 'sigma'], ['physicist', 'atom'], ['civil-engineer', 'construction'], ['mechanical-engineer', 'cog']];
+
+const i = name => `<i data-lucide="${name}"></i>`;
+const c = token => `--c-fill: var(--${token}-fill); --c-fg: var(--${token}-fg); --c-on: var(--${token}-on);`;
+const badge = (token, text, icon, solid = false) => `<span class="badge${solid ? ' solid' : ''}" style="${c(token)}">${icon ? i(icon) : ''}${text}</span>`;
+const halves = (inner, light = 'Light', dark = 'Dark') => `<div class="halves">
+  <div class="mode" data-mode="light"><div class="mode-title"><h3>${light}</h3><span class="label">data-mode="light"</span></div>${inner('light')}</div>
+  <div class="mode" data-mode="dark"><div class="mode-title"><h3>${dark}</h3><span class="label">data-mode="dark"</span></div>${inner('dark')}</div>
+</div>`;
+
+const palette = mode => `
+  <div class="swatches">${S.base[mode].map(([name, hex, note, token]) => `
+    <div class="swatch"><div class="chip" style="background: var(${token})"></div>
+      <div><div class="name">${name}</div><div class="hex">${hex} · ${note}<br>${token}</div></div></div>`).join('')}
+  </div>
+  <div class="accents">${S.accents.map(a => `
+    <div class="accent" style="${c(a)}">
+      <div class="fill" style="background: var(--c-fill); color: var(--c-on)">${a}</div>
+      <div class="fg"><b style="color: var(--c-fg)">Aa text</b><span class="hex mono"></span>${S.accentNames[a]}</div>
+    </div>`).join('')}
+  </div>`;
+
+const states = mode => `
+  <div class="state-tiles">${STATES.map(([id, word, token]) => `
+    <div class="state" data-state="${id}" style="${c(token)}">
+      <div class="icon">${i(S.states[id])}</div>
+      <div class="word">${word.toUpperCase()}</div>
+      <div class="code">${id}<br>${S.stateNotes[id]}</div>
+    </div>`).join('')}
+  </div>
+  <div class="roles">
+    <div class="role" style="${c('amber')}"><div class="icon">${i(S.roles.ceo)}</div><div><b>CEO</b><span>Governance · amber</span></div></div>
+    <div class="role" style="${c('accent')}"><div class="icon">${i(S.roles.pm)}</div><div><b>Project manager</b><span>Plans, approvals · accent</span></div></div>
+    <div class="role" style="${c('ok')}"><div class="icon">${i('code')}</div><div><b>Worker</b><span>Icon per position · green</span></div></div>
+  </div>
+  <div class="positions">${POSITIONS.slice(0, mode === 'light' ? 9 : 17).filter((_, n) => mode === 'light' || n >= 9).map(([p, ic]) => badge('ok', p, ic)).join('')}</div>
+  <div class="badges" style="margin-top: 8px">${badge('danger', 'Blocked', 'octagon-alert', true)}${badge('danger', 'Audit log', 'shield')}${badge('highlight', 'New', 'sparkles', true)}${badge('accent', 'Plan', 'file-text')}<span class="stamp">Rejected</span></div>`;
+
+const shell = () => `
+  <div class="shell">
+    <nav class="nav">
+      <div class="brand">AI.Office</div>
+      <a class="on">${i('inbox')}Inbox<span class="count">3</span></a>
+      <a>${i('folder-kanban')}Projects</a>
+      <a>${i('users')}Workers</a>
+      <a>${i('activity')}Activity</a>
+      <a>${i('gauge')}Usage</a>
+      <a>${i('shield')}Audit</a>
+    </nav>
+    <div class="main">
+      <div class="topbar">${badge('ok', 'Running', 'circle-dot')}<span class="mono">4 working · 2 idle</span><span class="grow"></span>
+        <span class="theme"><span class="${style === 'cyber' ? 'on' : ''}">Cyber</span><span class="${style === 'retro' ? 'on' : ''}">Retro</span></span></div>
+      <div class="content ledger">
+        <div class="worker" style="${c('ok')}"><div class="avatar">B</div><div class="who"><b>Beatrice</b><div>coder · MyBlog · task #12 Render markdown</div></div>${badge('ok', 'Active', S.states.working)}</div>
+        <div class="worker" style="${c('accent')}"><div class="avatar">O</div><div class="who"><b>Oscar</b><div>project-manager · MyBlog</div></div>${badge('warn', 'Waiting', S.states.waiting)}</div>
+        <div class="worker" style="${c('ok')}"><div class="avatar">L</div><div class="who"><b>Lena</b><div>tester · MyBlog</div></div>${badge('paused', 'Paused', S.states.paused)}</div>
+        <div class="row"><span class="button primary">${i('plus')}New project</span><span class="button focus" style="border-color: var(--border-strong); color: var(--text)">Focused</span></div>
+      </div>
+    </div>
+  </div>`;
+
+const inbox = () => `
+  <div class="panel inbox-item">
+    <span class="clip">${i('paperclip')}</span>
+    <div class="meta">${badge('accent', 'PM', S.roles.pm)}<span>Oscar · MyBlog · 2 min ago</span></div>
+    <h3>Approve the plan for MyBlog</h3>
+    <div class="quote">Six tasks over three workers; the budget estimate is 1.2M tokens. Markdown rendering first, then the theme.</div>
+    <div class="row"><span class="button ok">${i('check')}Approve</span><span class="button danger">${i('x')}Reject</span><span class="grow"></span><span class="mono" style="color: var(--text-muted)">plan v2</span></div>
+  </div>
+  <div class="chat">
+    <div class="bubble"><div class="from">Oscar · PM</div>Should comments be in scope, or later?</div>
+    <div class="bubble mine"><div class="from">You</div>Later. Keep the first version small.</div>
+  </div>`;
+
+const board = () => `
+  <div class="board">
+    <div class="col"><span class="label">To do</span>
+      <div class="card" style="${c('ok')}"><span class="pin"></span><b>Theme switcher</b>${badge('ok', 'Lena', 'bug')}</div></div>
+    <div class="col"><span class="label">Doing</span>
+      <div class="card" style="${c('ok')}"><span class="pin"></span><b>Render markdown</b>${badge('ok', 'Beatrice', 'code')}<span class="mono" style="color: var(--text-muted)">2h in column</span></div></div>
+    <div class="col"><span class="label">Review</span>
+      <div class="card" style="${c('accent')}"><span class="pin"></span><b>Page layout</b>${badge('accent', 'Oscar', S.roles.pm)}</div></div>
+    <div class="col"><span class="label">Blocked</span>
+      <div class="card blocked" style="${c('danger')}"><span class="pin"></span><b>Deploy</b>${badge('danger', 'Blocked', 'octagon-alert', true)}</div></div>
+  </div>
+  <div class="panel events" style="margin-top: 12px">
+    <div class="event" style="${c('ok')}"><span class="t">14:02:11</span><span class="k">task.moved</span><span>Render markdown → doing</span></div>
+    <div class="event" style="${c('accent')}"><span class="t">14:01:47</span><span class="k">plan.submitted</span><span>MyBlog plan v2</span></div>
+    <div class="event" style="${c('warn')}"><span class="t">13:58:02</span><span class="k">budget.warning</span><span>MyBlog at 80%</span></div>
+  </div>`;
+
+document.getElementById('sheet').innerHTML = `
+  <header class="header">
+    <span class="label">AI.Office · Visual design document · ${S.title}</span>
+    <h1>AI OFFICE — ${S.title.toUpperCase()} DESIGN LANGUAGE</h1>
+    <div class="subtitle">${S.subtitle}</div>
+    <p class="lede">Hierarchical multi-agent orchestration: colors, type, spacing, states and components. Tokens in design/sheets/tokens.css; rules in design/DESIGN.md.</p>
+    <div class="vibe"><span><b>Vibe:</b> ${S.vibe}</span><span><b>Themes:</b> data-style="${style}" × data-mode="light | dark"</span></div>
+  </header>
+
+  <div class="grid-2">
+    <section class="panel">
+      <h2>1 · Philosophy & metaphors</h2>
+      <div class="philosophy">
+        <div><h3>An office, not a server farm</h3><ul><li>The CEO governs</li><li>Positions are job descriptions</li><li>Workers are hires, with names</li><li>Teams are temporary project forces</li><li>You are the board of directors</li></ul></div>
+        <div><h3>Visual motifs</h3><ul>${S.motifs.map(m => `<li>${m}</li>`).join('')}</ul></div>
+      </div>
+      <p style="margin-top: 12px; color: var(--text-muted)"><b style="color: var(--text)">Surfaces:</b> ${S.surfaces}.</p>
+    </section>
+    <section class="panel">
+      <h2>2 · Spacing & grid</h2>
+      <div class="spacing">
+        <div><h3>8px modular grid</h3><dl><dt>4px</dt><dd>Fine adjustments</dd><dt>8px</dt><dd>Small items, small cards</dd><dt>16px</dt><dd>Panel padding</dd><dt>24px</dt><dd>Between panels</dd><dt>32px</dt><dd>Page gutters (16px on a phone)</dd><dt>radius</dt><dd>${style === 'cyber' ? '6px; badges 6px' : '3px; badges 2px'}</dd></dl></div>
+        <div class="diagram"><div></div><div></div><div></div>
+          <span class="measure" style="top: 4px; left: 6px">24px</span><span class="measure" style="top: 4px; right: 6px">24px</span>
+          <span class="measure" style="top: 92px; left: 27%">16px</span><span class="measure" style="bottom: 4px; left: 50%">24px</span></div>
+      </div>
+    </section>
+  </div>
+
+  <section class="section">
+    <h2>3 · Color palettes</h2>
+    ${halves(palette, S.lightName, S.darkName)}
+    <p class="label" style="margin-top: 8px">Each accent: fill (as designed, with its on-color for text on it) and a text-safe fg ("Aa text", ≥ 4.5:1 on background and surface)</p>
+  </section>
+
+  <section class="section panel">
+    <h2>4 · Typography</h2>
+    <div class="families">${S.fonts.map(([role, name, token, use]) => `
+      <div class="family"><span class="label">${role} · ${token}</span><div class="big" style="font-family: var(${token})">${name}</div><div style="color: var(--text-muted)">${use}</div></div>`).join('')}
+    </div>
+    <div class="type-rows">
+      <div class="type-row"><span class="label">H1 · 24/32 · 700</span><span style="font: 700 24px/32px var(--font-display)">MyBlog — personal blog with markdown</span><code>--font-display</code></div>
+      <div class="type-row"><span class="label">H2 · 18/26 · 600</span><span style="font: 600 18px/26px var(--font-display)">Team proposal: four hires</span><code>--font-display</code></div>
+      <div class="type-row"><span class="label">H3 · 14/20 · 500</span><span style="font: 500 14px/20px var(--font-display)">Beatrice, Software Developer</span><code>--font-display</code></div>
+      <div class="type-row"><span class="label">Body · 13/20 · 400</span><span>The lead project manager writes the plan in project.md, with input from the team.</span><code>--font-ui</code></div>
+      <div class="type-row"><span class="label">Label · 11/16 · 600</span><span class="label">Position: lead project manager</span><code>--font-ui</code></div>
+      <div class="type-row"><span class="label">Code · 12/18 · 400</span><code>worker:beatrice · 41,206 tokens · $0.38 · seq 1842</code><code>--font-mono</code></div>
+      <div class="type-row"><span class="label">Badge · 10/14 · 700</span><span>${badge('ok', 'Active', S.states.working)}</span><code>--font-badge</code></div>
+    </div>
+  </section>
+
+  <section class="section">
+    <h2>5 · Worker states & roles</h2>
+    ${halves(states)}
+    <p class="label" style="margin-top: 8px">States from the worker lifecycle · every badge has a label and an icon, never color alone · blocked marks tasks, faulted backends and dead messages · no auditor agent: the audit log has its own view</p>
+  </section>
+
+  <section class="section">
+    <h2>6 · Components</h2>
+    ${['light', 'dark'].map(mode => `
+    <div class="mode" data-mode="${mode}" style="margin-bottom: 16px">
+      <div class="mode-title"><h3>${mode === 'light' ? S.lightName : S.darkName}</h3><span class="label">App shell · inbox and messages · task board and events</span></div>
+      <div class="specimens">
+        <div>${shell()}</div>
+        <div>${inbox()}</div>
+        <div>${board()}</div>
+      </div>
+    </div>`).join('')}
+  </section>
+
+  <div class="footer"><span>AI.Office design language · ${S.title} · v1.1</span><span>Rendered from design/sheets/sheet.html?style=${style}</span></div>
+`;
+
+lucide.createIcons({ attrs: { 'stroke-width': 2 } });
+document.fonts.ready.then(() => { document.body.dataset.ready = 'true'; });
+</script>
+</body>
+</html>
