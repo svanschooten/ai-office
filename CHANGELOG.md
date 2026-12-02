@@ -29,6 +29,7 @@ The MVP: a complete office without a user interface.
 
 ### Fixed
 
+- A worker's notes in `.ai-office/notes/` could be overwritten with `write_file` or by code in the sandbox, and a link planted there let `write_note` write outside the project. Notes now only grow through `write_note`.
 - Security findings of the November 2026 audit: sandbox escapes through `execute_code` and file tools, ignored tool allowlists, requests to private addresses and an unauthenticated API.
 - Input piped to `worker chat` could be lost.
 - A turn started by another agent's turn logged that agent's fields too.

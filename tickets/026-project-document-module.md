@@ -20,9 +20,13 @@ Markdown stays the readable, editable interface, written safely by one module.
 - [x] A `ProjectDocument` module that parses `project.md` into sections by heading (tolerating user edits and reordering) and renders it back from a template.
 - [x] Writes go through a per-project async mutex: read → modify → write to a temp file → rename (atomic).
 - [x] Sections the system generates (status, team, task board view) are rendered from the database. Sections humans and agents write (description, answers, notes) are kept as written.
-- [ ] Optional: one append-only file per worker at `.ai-office/notes/<worker>.md` for working notes, which avoids most contention.
+- [x] Optional: one append-only file per worker at `.ai-office/notes/<worker>.md` for working notes, which avoids most contention.
 - [x] Add `.ai-office/project.json` (`{ id, name, created }`) for machine lookup. The CLI walks up from the current folder to find it ([060](060-cli-foundation.md)).
 - [x] Use `fs/promises` throughout.
+
+Notes:
+
+- The notes file is written by `write_note` (an opt-in tool), one file per worker id. Only it writes there: `write_file` refuses `.ai-office/notes/`, the sandbox mounts it read-only, and `write_note` appends through the fs guard. Anyone can read the notes, and wiki search indexes them.
 
 ## Acceptance criteria
 

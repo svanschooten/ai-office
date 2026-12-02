@@ -23,6 +23,13 @@ export const DEFAULT_FORBIDDEN_PATHS = [
   // A template grants tools: only the user writes them
   '.ai-office/positions/',
 ];
+
+/**
+ * Readable, but written only by the office's own tools: each worker's notes
+ * (`.ai-office/notes/<worker>.md`) only grow, through its `write_note`.
+ */
+export const OFFICE_WRITTEN_PATHS = ['.ai-office/notes/'];
+
 const DEFAULT_MAX_FILE_BYTES = 10 * 1024 * 1024;
 
 /** Folders that never count toward the workspace size limit. */
@@ -224,6 +231,20 @@ export function resolveInside(
   }
 
   return real;
+}
+
+/** Throws for a resolved path that only the office's own tools write. */
+export function assertNotOfficeWritten(root: string, real: string): void {
+  const rel = path
+    .relative(fs.realpathSync(root), real)
+    .split(path.sep)
+    .join('/');
+  const hit = OFFICE_WRITTEN_PATHS.find(p => matchesForbidden(rel, p));
+  if (hit !== undefined) {
+    throw new FsGuardError(
+      `Path is written only by the office (${hit}); add to your own notes with write_note`
+    );
+  }
 }
 
 /**
