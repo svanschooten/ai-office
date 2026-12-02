@@ -420,7 +420,7 @@ tools:
 
 ## Project Status
 
-In active development towards the MVP, a full office without a user interface. See the [tickets](tickets/README.md).
+The MVP, a full office without a user interface, is complete (version 0.2.0, not published to npm). The work plan it followed, `tickets/`, is in the git history.
 
 ## License
 
