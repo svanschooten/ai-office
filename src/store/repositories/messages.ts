@@ -270,6 +270,19 @@ export class MessageRepository {
     );
   }
 
+  /**
+   * The questions `from` asked the user that are not answered yet, oldest
+   * first.
+   */
+  async openQuestions(from: string): Promise<StoredMessage[]> {
+    return this.query(
+      `from_addr = ? AND to_addr = 'ceo' AND subject = 'Question'
+       AND status IN (${OPEN}, 'awaiting_user')`,
+      [from],
+      'seq ASC'
+    );
+  }
+
   /** Everything sent to `to`, newest first. */
   async mailbox(to: string): Promise<StoredMessage[]> {
     return this.query('to_addr = ?', [to], 'seq DESC');

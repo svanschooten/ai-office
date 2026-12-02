@@ -31,7 +31,13 @@ describe("a worker's prompt", () => {
   });
 
   /** A worker that answers with `replies`, in turn, then with text. */
-  const start = async (replies: FakeReply[], tools: string[], root = '.') => {
+  const start = async (
+    replies: FakeReply[],
+    tools: string[],
+    root = '.',
+    /** More of the worker's config, and of its dependencies. */
+    more: { config?: object; deps?: object } = {}
+  ) => {
     office = new OfficeDatabase(':memory:');
     await office.initializeSchema();
     backend = await fakeBackend();
@@ -46,6 +52,7 @@ describe("a worker's prompt", () => {
         root_directory: root,
         backend: 'local',
         model: 'small',
+        ...more.config,
       } as any,
       {
         id: 'coder',
@@ -53,7 +60,7 @@ describe("a worker's prompt", () => {
         tools: { allowed: tools },
       } as any,
       new WorkerStore(office, 'w1'),
-      workerDeps(bus, { scheduler, models: backend.models })
+      workerDeps(bus, { scheduler, models: backend.models, ...more.deps })
     );
     await worker.initialize();
     return bus;
@@ -283,5 +290,36 @@ describe("a worker's prompt", () => {
     } finally {
       fs.rmSync(root, { recursive: true, force: true });
     }
+  });
+
+  it('reminds a manager once to decide on a submission it read', async () => {
+    const bus = await start(
+      [{ text: 'The haiku looks fine.' }, { text: 'Still thinking.' }],
+      [],
+      '.',
+      {
+        config: { current_project: 'p1' },
+        deps: {
+          board: { list: async () => [{ id: 'T1', status: 'review' }] },
+        },
+      }
+    );
+    await bus.publish({
+      id: 'sub-1',
+      from: 'worker:w2',
+      to: 'worker:w1',
+      intent: 'inform',
+      lane: 'mail',
+      subject: 'Task T1 submitted: Haiku',
+      markdown: 'Task T1 is ready for review.',
+      metadata: { taskId: 'T1' },
+      createdAt: new Date().toISOString(),
+    });
+    await eventually(() => expect(backend.requests).toHaveLength(2));
+    expect(sent(1)).toContain('Decide now, before your turn ends.');
+    expect(sent(1)).toContain('T1 still waits in review: accept it');
+    // Once: the turn then ends, and the submission comes back later
+    await new Promise(resolve => setTimeout(resolve, 300));
+    expect(backend.requests).toHaveLength(2);
   });
 });

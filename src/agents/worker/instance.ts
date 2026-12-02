@@ -124,30 +124,59 @@ interface TurnState {
   /** Questions asked in this turn; the turn ends to wait for the replies. */
   asked: AskedQuestion[];
   mail: Set<string>;
-  /** Task submissions in the mail: message id to task id. */
-  submissions: Map<string, string>;
+  /** Board news in the mail that asks for a decision, by message id. */
+  submissions: Map<string, Decision>;
   handled: Set<string>;
   responded: Set<string>;
   /** Whether the model reported what it handled with `mark_handled`. */
   marked: boolean;
 }
 
-/** The task submissions among a turn's mail: message id to task id. */
-function submissionsIn(mail: readonly StoredMessage[]): Map<string, string> {
-  const submissions = new Map<string, string>();
-  for (const message of mail) {
-    const taskId = message.metadata?.['taskId'];
-    if (typeof taskId === 'string' && / submitted: /.test(message.subject)) {
-      submissions.set(message.id, taskId);
-    }
-  }
-  return submissions;
+/**
+ * A message from the board that the manager answers by deciding on its task:
+ * a submission while the task is in review, a block while it is blocked.
+ */
+interface Decision {
+  taskId: string;
+  waitsIn: 'review' | 'blocked';
 }
 
-/** What a manager is told about submissions it hasn't decided on. */
-function decideNote(waiting: ReadonlyMap<string, string>): string {
-  const tasks = [...new Set(waiting.values())].join(', ');
-  return `${tasks} still waits in review, so its submission stays in your inbox: accept it with task_update status 'done', or send it back with status 'ready' and a note.`;
+/** The board news among a turn's mail that asks for a decision. */
+function submissionsIn(mail: readonly StoredMessage[]): Map<string, Decision> {
+  const decisions = new Map<string, Decision>();
+  for (const message of mail) {
+    const taskId = message.metadata?.['taskId'];
+    if (typeof taskId !== 'string') continue;
+    if (/ submitted: /.test(message.subject)) {
+      decisions.set(message.id, { taskId, waitsIn: 'review' });
+    } else if (/ blocked: /.test(message.subject)) {
+      decisions.set(message.id, { taskId, waitsIn: 'blocked' });
+    }
+  }
+  return decisions;
+}
+
+/** How to decide on a task, by where it waits. */
+function howToDecide({ taskId, waitsIn }: Decision): string {
+  return waitsIn === 'review'
+    ? `${taskId} still waits in review: accept it with task_update status 'done', or send it back with status 'ready' and a note.`
+    : `${taskId} is still blocked: hand it back to its owner with task_update status 'ready' and a note on how to go on, give it to someone else with task_assign, or call it off with status 'cancelled'.`;
+}
+
+/** How to decide on each task the news is about, once per task. */
+function howToDecideAll(waiting: ReadonlyMap<string, Decision>): string {
+  const byTask = new Map([...waiting.values()].map(d => [d.taskId, d]));
+  return [...byTask.values()].map(howToDecide).join(' ');
+}
+
+/** What a manager is told about board news it hasn't decided on. */
+function decideNote(waiting: ReadonlyMap<string, Decision>): string {
+  return `Its message stays in your inbox until you decide. ${howToDecideAll(waiting)}`;
+}
+
+/** The reminder when a turn would end with board news undecided. */
+function remindToDecide(waiting: ReadonlyMap<string, Decision>): string {
+  return `Decide now, before your turn ends. ${howToDecideAll(waiting)}`;
 }
 
 /**
@@ -773,7 +802,8 @@ How you work:
       }
 
       await this.carryOn(task, state);
-      // A submission whose task waits in review comes back next turn
+      // A submission whose task waits in review, or a block whose task is
+      // still blocked, comes back in a later turn
       const undecided = await this.undecided([...state.mail]);
       const handled =
         state.marked || undecided.size > 0
@@ -833,6 +863,10 @@ How you work:
     const projectId = turn.task?.projectId;
     const toolRuns = this.toolRuns;
     let input = messages;
+    // A small model reads a submission and ends its turn without deciding;
+    // the submission then wakes it again and again. It is reminded once a
+    // turn, so each turn that would end undecided costs one more call.
+    let reminded = false;
     for (let call = 0; ; call++) {
       const response = await this.generate(
         input,
@@ -869,7 +903,15 @@ How you work:
       if (stepsLeft <= 0 || spent >= (limits?.maxTokens ?? Infinity)) {
         return { response, urgent };
       }
-      const note = await take();
+      let note = await take();
+      if (note === undefined && !reminded && state.asked.length === 0) {
+        const waiting = await this.undecided([...state.mail]);
+        if (waiting.size > 0) {
+          reminded = true;
+          note = remindToDecide(waiting);
+          urgent.push(note);
+        }
+      }
       if (note === undefined) return { response, urgent };
       input = [
         ...input,
@@ -1323,56 +1365,74 @@ How you work:
   }
 
   /**
-   * The submissions among `ids` whose task still waits in review. Marked
+   * The board news among `ids` whose task still waits for a decision. Marked
    * handled, a manager that answered without deciding would never see the
    * task again, and the project would stall.
    */
   private async undecided(
     ids: readonly string[]
-  ): Promise<Map<string, string>> {
+  ): Promise<Map<string, Decision>> {
     const turn = this.currentTurn;
     const projectId = this.config.current_project;
-    const waiting = new Map<string, string>();
+    const waiting = new Map<string, Decision>();
     if (turn === null || this.board === undefined || projectId === undefined) {
       return waiting;
     }
     const asked = ids.filter(id => turn.submissions.has(id));
     if (asked.length === 0) return waiting;
-    const inReview = new Set(
-      (await this.board.list(projectId))
-        .filter(task => task.status === 'review')
-        .map(task => task.id)
+    const status = new Map(
+      (await this.board.list(projectId)).map(task => [task.id, task.status])
     );
     for (const id of asked) {
-      const taskId = turn.submissions.get(id)!;
-      if (inReview.has(taskId)) waiting.set(id, taskId);
+      const decision = turn.submissions.get(id)!;
+      if (status.get(decision.taskId) === decision.waitsIn) {
+        waiting.set(id, decision);
+      }
     }
     return waiting;
   }
 
   /**
-   * The turn's task is still in progress, and the turn waits for no answer:
-   * nothing would wake this worker for it again, so the board hands it back.
+   * The turn waits for no answer, and tasks of this worker are still open:
+   * its own task, and any it started in this turn or before. Nothing would
+   * wake the worker for them again, so the board hands them back.
    */
   private async carryOn(
     task: StoredMessage | undefined,
     state: TurnState
   ): Promise<void> {
-    const taskId = task?.metadata?.['taskId'];
     const projectId = this.config.current_project;
     if (
-      typeof taskId !== 'string' ||
       state.asked.length > 0 ||
       this.board === undefined ||
       projectId === undefined
     ) {
       return;
     }
-    try {
-      await this.board.carryOn({ workerId: this.config.id, projectId }, taskId);
-    } catch (error) {
-      Logger.warn(`Worker ${this.config.name}: could not carry on ${taskId}`, {
+    const board = this.board;
+    const actor = { workerId: this.config.id, projectId };
+    const own = task?.metadata?.['taskId'];
+    const warn = (what: string, error: unknown) =>
+      Logger.warn(`Worker ${this.config.name}: could not carry on ${what}`, {
         error: error instanceof Error ? error.message : String(error),
+      });
+    let started: string[];
+    try {
+      started = (await board.mine(actor))
+        .filter(t => t.status === 'in_progress')
+        .map(t => t.id);
+    } catch (error) {
+      warn('its tasks', error);
+      started = [];
+    }
+    const ids = new Set([
+      ...(typeof own === 'string' ? [own] : []),
+      ...started,
+    ]);
+    // One task that can't carry on doesn't keep the others from it
+    for (const taskId of ids) {
+      await board.carryOn(actor, taskId).catch((error: unknown) => {
+        warn(taskId, error);
       });
     }
   }
@@ -1445,9 +1505,11 @@ How you work:
         // the worker unable to hand it in again
         const waiting = await this.undecided([messageId]);
         if (waiting.size > 0) {
-          const taskId = [...waiting.values()][0]!;
+          const decision = [...waiting.values()][0]!;
           throw new AIOfficeError(
-            `Not sent: answer a submission by deciding on ${taskId}. Accept it with task_update status 'done', or send it back with status 'ready' and your feedback as the note, which reaches its owner.`
+            decision.waitsIn === 'review'
+              ? `Not sent: answer a submission by deciding on ${decision.taskId}. Accept it with task_update status 'done', or send it back with status 'ready' and your feedback as the note, which reaches its owner.`
+              : `Not sent: answer a blocked task by deciding on it. ${howToDecide(decision)}`
           );
         }
 
@@ -1584,7 +1646,7 @@ How you work:
     return createTool({
       id: 'ask_user',
       description:
-        'Ask the user a question when you need clarification or approval. Use this ONCE for each unique question. Your question will be shown to the user, and their answer will eventually appear in your inbox.',
+        'Ask the user a question when you need clarification or approval that you cannot decide yourself. You can have one question open at a time; the answer will appear in your inbox.',
       inputSchema: z.object({
         question: z.string().describe('The question for the user'),
       }),
@@ -1604,6 +1666,16 @@ How you work:
             success: true,
             message:
               'You already sent this question to the user. Please wait for a response or proceed with other tasks.',
+          };
+        }
+
+        // One question at a time: a small model rewords the one it asked
+        // and sends it again while the user hasn't answered yet
+        const open = (await this.db.openQuestions())[0];
+        if (open !== undefined) {
+          return {
+            success: false,
+            message: `Not sent: the user hasn't answered your question ${shortId(open.id)} yet ("${clip(open.markdown, 80)}"). The answer will reach your inbox. Until then, decide what you can yourself, or end your turn.`,
           };
         }
 
@@ -1807,6 +1879,12 @@ function isContextTooLong(error: unknown): boolean {
     error instanceof ModelCallError &&
     error.failure.reason === 'context_too_long'
   );
+}
+
+/** `text` on one line, cut to `max` characters. */
+function clip(text: string, max: number): string {
+  const line = text.replace(/\s+/g, ' ').trim();
+  return line.length <= max ? line : `${line.slice(0, max - 1)}…`;
 }
 
 /** The line that names a task message in its prompt, and the board's task. */
