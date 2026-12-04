@@ -5,20 +5,31 @@
  * No dependencies: Node's own http only.
  *
  *   ai-office-web [--port 5310] [--host 127.0.0.1] [--daemon http://127.0.0.1:5300]
- *                 [--allowed-host name]...
+ *                 [--allowed-host name]... [--tls-cert file --tls-key file]
+ *                 [--trusted-proxy address]...
  *
  * Each option can also be set as AI_OFFICE_WEB_PORT, AI_OFFICE_WEB_HOST,
- * AI_OFFICE_DAEMON and AI_OFFICE_WEB_ALLOWED_HOSTS (comma-separated). For a
- * daemon over TLS with its own certificate authority, set
- * NODE_EXTRA_CA_CERTS.
+ * AI_OFFICE_DAEMON, AI_OFFICE_WEB_ALLOWED_HOSTS (comma-separated),
+ * AI_OFFICE_WEB_TLS_CERT, AI_OFFICE_WEB_TLS_KEY and
+ * AI_OFFICE_WEB_TRUSTED_PROXY (comma-separated). For a daemon over TLS with
+ * its own certificate authority, set NODE_EXTRA_CA_CERTS.
+ *
+ * As the daemon does, it refuses an address other machines can reach unless
+ * the connection is encrypted: by its own certificate, or by a proxy in
+ * front of it that terminates TLS (--trusted-proxy). Signing in sends a
+ * token, which must not cross a network in the clear.
  */
 import { createHash } from 'node:crypto';
 import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import http from 'node:http';
 import https from 'node:https';
+import { isIP } from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+
+const USAGE =
+  'Usage: ai-office-web [--port 5310] [--host 127.0.0.1] [--daemon http://127.0.0.1:5300] [--allowed-host name]... [--tls-cert file --tls-key file] [--trusted-proxy address]...';
 
 const { values: args } = parseArgs({
   options: {
@@ -26,16 +37,25 @@ const { values: args } = parseArgs({
     host: { type: 'string' },
     daemon: { type: 'string' },
     'allowed-host': { type: 'string', multiple: true },
+    'tls-cert': { type: 'string' },
+    'tls-key': { type: 'string' },
+    'trusted-proxy': { type: 'string', multiple: true },
     help: { type: 'boolean', short: 'h' },
   },
 });
 
 if (args.help) {
-  console.log(
-    'Usage: ai-office-web [--port 5310] [--host 127.0.0.1] [--daemon http://127.0.0.1:5300] [--allowed-host name]...'
-  );
+  console.log(USAGE);
   process.exit(0);
 }
+
+/** Say what is wrong and stop, before anything listens. */
+function fail(message) {
+  console.error(message);
+  process.exit(1);
+}
+
+const list = value => value?.split(',').map(s => s.trim()).filter(Boolean) ?? [];
 
 const port = Number(args.port ?? process.env.AI_OFFICE_WEB_PORT ?? 5310);
 const host = args.host ?? process.env.AI_OFFICE_WEB_HOST ?? '127.0.0.1';
@@ -48,8 +68,56 @@ const allowedHosts = new Set([
   '[::1]',
   ...(host === '0.0.0.0' || host === '::' ? [] : [host]),
   ...(args['allowed-host'] ?? []),
-  ...(process.env.AI_OFFICE_WEB_ALLOWED_HOSTS?.split(',').filter(Boolean) ?? []),
+  ...list(process.env.AI_OFFICE_WEB_ALLOWED_HOSTS),
 ]);
+
+/** `::ffff:10.0.0.2` is `10.0.0.2`: one spelling for each address. */
+function normalAddress(address) {
+  const bare = address.replace(/^\[(.*)\]$/, '$1').toLowerCase();
+  return bare.startsWith('::ffff:') && isIP(bare.slice(7)) === 4
+    ? bare.slice(7)
+    : bare;
+}
+
+function isLoopback(address) {
+  const bare = normalAddress(address);
+  return bare === 'localhost' || bare === '::1' || /^127\./.test(bare);
+}
+
+const certFile = args['tls-cert'] ?? process.env.AI_OFFICE_WEB_TLS_CERT;
+const keyFile = args['tls-key'] ?? process.env.AI_OFFICE_WEB_TLS_KEY;
+if ((certFile === undefined) !== (keyFile === undefined)) {
+  fail('--tls-cert and --tls-key go together: give both, or neither.');
+}
+let tls;
+if (certFile !== undefined && keyFile !== undefined) {
+  try {
+    tls = { cert: readFileSync(certFile), key: readFileSync(keyFile) };
+  } catch (error) {
+    fail(`Could not read the certificate or key: ${error.message}`);
+  }
+}
+
+/** Proxies in front that terminate TLS; their X-Forwarded-For is believed. */
+const trustedProxies = new Set(
+  [
+    ...(args['trusted-proxy'] ?? []),
+    ...list(process.env.AI_OFFICE_WEB_TRUSTED_PROXY),
+  ].map(address => {
+    if (isIP(normalAddress(address)) === 0) {
+      fail(`--trusted-proxy takes an IP address, not "${address}".`);
+    }
+    return normalAddress(address);
+  })
+);
+
+// Mirrors the daemon's own rule (server.tls or server.trusted_proxy)
+if (!isLoopback(host) && tls === undefined && trustedProxies.size === 0) {
+  fail(
+    `--host ${host} can be reached from other machines, but nothing encrypts the connection, and signing in sends a token. ` +
+      'Give --tls-cert and --tls-key, or --trusted-proxy with the address of a proxy that terminates TLS (such as tailscale serve or Caddy), or use 127.0.0.1.'
+  );
+}
 
 const API = '/api/v1/';
 const root = path.resolve(fileURLToPath(new URL('../dist', import.meta.url)));
@@ -114,6 +182,33 @@ const HOP = new Set([
   'host',
 ]);
 
+/** Who sent a request, as only this server or a trusted proxy can say. */
+const FORWARDING = new Set([
+  'forwarded',
+  'x-forwarded-for',
+  'x-forwarded-proto',
+  'x-forwarded-host',
+  'x-real-ip',
+]);
+
+/**
+ * Tell the daemon who is asking, so that it counts failed sign-ins and
+ * requests per caller, not all of them against this server. What a client
+ * claims is dropped; a trusted proxy's word is kept, with its own address
+ * after it. The daemon believes these only with `server.trusted_proxy`.
+ */
+function forwarding(req) {
+  const from = normalAddress(req.socket.remoteAddress ?? '');
+  const proxied = trustedProxies.has(from);
+  const claimed = proxied ? req.headers['x-forwarded-for'] : undefined;
+  const proto = proxied ? req.headers['x-forwarded-proto'] : undefined;
+  return {
+    'x-forwarded-for': claimed === undefined ? from : `${claimed}, ${from}`,
+    'x-forwarded-proto':
+      typeof proto === 'string' ? proto : tls === undefined ? 'http' : 'https',
+  };
+}
+
 function hostAllowed(header) {
   if (header === undefined) return false;
   const name = header.replace(/:\d+$/, '').toLowerCase();
@@ -128,8 +223,9 @@ function refuse(res, status, message) {
 function proxy(req, res) {
   const headers = {};
   for (const [name, value] of Object.entries(req.headers)) {
-    if (!HOP.has(name)) headers[name] = value;
+    if (!HOP.has(name) && !FORWARDING.has(name)) headers[name] = value;
   }
+  Object.assign(headers, forwarding(req));
   // The daemon accepts its own name only
   headers.host = daemon.host;
   const send = daemon.protocol === 'https:' ? https.request : http.request;
@@ -209,7 +305,21 @@ function serveFile(req, res) {
   createReadStream(target).pipe(res);
 }
 
-const server = http.createServer((req, res) => {
+/**
+ * Behind a proxy that terminates TLS, plain HTTP is for that proxy and this
+ * machine only: anyone else would send their token in the clear.
+ */
+function mayConnect(req) {
+  if (tls !== undefined || trustedProxies.size === 0) return true;
+  const from = req.socket.remoteAddress ?? '';
+  return isLoopback(from) || trustedProxies.has(normalAddress(from));
+}
+
+function handle(req, res) {
+  if (!mayConnect(req)) {
+    refuse(res, 403, 'Connect through the TLS proxy, not to this server itself');
+    return;
+  }
   // Against DNS rebinding: only the names this server is known by
   if (!hostAllowed(req.headers.host)) {
     refuse(res, 421, 'Unknown host: start with --allowed-host to allow it');
@@ -217,12 +327,17 @@ const server = http.createServer((req, res) => {
   }
   if (req.url?.startsWith(API)) proxy(req, res);
   else serveFile(req, res);
-});
+}
+
+const server =
+  tls === undefined
+    ? http.createServer(handle)
+    : https.createServer({ ...tls, minVersion: 'TLSv1.2' }, handle);
 
 server.listen(port, host, () => {
   const shown = host.includes(':') ? `[${host}]` : host;
   console.log(
-    `AI.Office web on http://${shown}:${port}, passing the API to ${daemon.origin}`
+    `AI.Office web on ${tls === undefined ? 'http' : 'https'}://${shown}:${port}, passing the API to ${daemon.origin}`
   );
 });
 

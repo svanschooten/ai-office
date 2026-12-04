@@ -3,10 +3,12 @@
  * server/serve.mjs: serves the app, passes the API on to the daemon and
  * refuses what it should.
  */
-import { spawn, type ChildProcess } from 'node:child_process';
+import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as http from 'node:http';
+import * as https from 'node:https';
 import type { AddressInfo } from 'node:net';
+import * as os from 'node:os';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -14,10 +16,35 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const dist = path.join(here, '..', 'dist');
 const built = fs.existsSync(path.join(dist, 'index.html'));
+const serveScript = path.join(here, '..', 'server', 'serve.mjs');
+
+const freePort = () => 20000 + Math.floor(Math.random() * 20000);
+
+/** Start the server; resolves once it listens, rejects if it exits first. */
+function start(args: string[]): Promise<ChildProcess> {
+  const child = spawn(process.execPath, [serveScript, ...args]);
+  return new Promise((resolve, reject) => {
+    child.stdout?.once('data', () => resolve(child));
+    child.once('exit', code => reject(new Error(`exited with ${code}`)));
+  });
+}
+
+/** Run the server to its end: how it exited and what it said. */
+function refusal(args: string[]): Promise<{ code: number | null; stderr: string }> {
+  const child = spawn(process.execPath, [serveScript, ...args]);
+  let stderr = '';
+  child.stderr?.on('data', chunk => (stderr += chunk));
+  return new Promise(resolve => {
+    child.once('exit', code => resolve({ code, stderr }));
+    // Listening means it was not refused
+    child.stdout?.once('data', () => child.kill());
+  });
+}
 
 let daemon: http.Server;
 let server: ChildProcess;
 let base: string;
+let daemonUrl: string;
 const seen: http.IncomingHttpHeaders[] = [];
 
 function get(url: string, headers: Record<string, string> = {}) {
@@ -44,17 +71,10 @@ describe.skipIf(!built)('serve.mjs', () => {
     });
     await new Promise<void>(resolve => daemon.listen(0, '127.0.0.1', resolve));
     const daemonPort = (daemon.address() as AddressInfo).port;
-    const port = 20000 + Math.floor(Math.random() * 20000);
+    daemonUrl = `http://127.0.0.1:${daemonPort}`;
+    const port = freePort();
     base = `http://127.0.0.1:${port}`;
-    server = spawn(process.execPath, [
-      path.join(here, '..', 'server', 'serve.mjs'),
-      '--port', String(port),
-      '--daemon', `http://127.0.0.1:${daemonPort}`,
-    ]);
-    await new Promise<void>((resolve, reject) => {
-      server.stdout?.once('data', () => resolve());
-      server.once('exit', code => reject(new Error(`exited with ${code}`)));
-    });
+    server = await start(['--port', String(port), '--daemon', daemonUrl]);
   });
 
   afterAll(() => {
@@ -89,4 +109,115 @@ describe.skipIf(!built)('serve.mjs', () => {
   it('refuses a host name it does not know', async () => {
     expect((await get(`${base}/`, { host: 'evil.example' })).status).toBe(421);
   });
+
+  it('tells the daemon who is asking, not what the client claims', async () => {
+    await get(`${base}/api/v1/office/status`, {
+      'x-forwarded-for': '203.0.113.9',
+      'x-forwarded-proto': 'https',
+      forwarded: 'for=203.0.113.9',
+    });
+    const last = seen.at(-1)!;
+    expect(last['x-forwarded-for']).toBe('127.0.0.1');
+    expect(last['x-forwarded-proto']).toBe('http');
+    expect(last.forwarded).toBeUndefined();
+  });
+
+  it('keeps the address a trusted proxy passes on', async () => {
+    const port = freePort();
+    const proxied = await start([
+      '--port', String(port),
+      '--daemon', daemonUrl,
+      '--trusted-proxy', '127.0.0.1',
+    ]);
+    try {
+      await get(`http://127.0.0.1:${port}/api/v1/office/status`, {
+        'x-forwarded-for': '203.0.113.9',
+        'x-forwarded-proto': 'https',
+      });
+      const last = seen.at(-1)!;
+      expect(last['x-forwarded-for']).toBe('203.0.113.9, 127.0.0.1');
+      expect(last['x-forwarded-proto']).toBe('https');
+    } finally {
+      proxied.kill();
+    }
+  });
+
+  it('refuses an address other machines reach without encryption', async () => {
+    const answer = await refusal(['--port', String(freePort()), '--host', '0.0.0.0']);
+    expect(answer.code).toBe(1);
+    expect(answer.stderr).toContain('nothing encrypts the connection');
+  });
+
+  it('starts on such an address behind a trusted TLS proxy', async () => {
+    const port = freePort();
+    const proxied = await start([
+      '--port', String(port),
+      '--host', '0.0.0.0',
+      '--daemon', daemonUrl,
+      '--trusted-proxy', '127.0.0.1',
+    ]);
+    proxied.kill();
+  });
+
+  it('refuses a certificate without its key', async () => {
+    const answer = await refusal(['--port', String(freePort()), '--tls-cert', 'cert.pem']);
+    expect(answer.code).toBe(1);
+    expect(answer.stderr).toContain('go together');
+  });
+
+  it('refuses a trusted proxy that is not an address', async () => {
+    const answer = await refusal([
+      '--port', String(freePort()),
+      '--trusted-proxy', 'proxy.example',
+    ]);
+    expect(answer.code).toBe(1);
+    expect(answer.stderr).toContain('takes an IP address');
+  });
+
+  it.skipIf(!hasOpenssl())('serves HTTPS with its own certificate', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aio-web-tls-'));
+    const cert = path.join(dir, 'cert.pem');
+    const key = path.join(dir, 'key.pem');
+    execFileSync('openssl', [
+      'req', '-x509', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:prime256v1',
+      '-nodes', '-keyout', key, '-out', cert, '-days', '1',
+      '-subj', '/CN=localhost',
+    ], { stdio: 'ignore' });
+    const port = freePort();
+    const secure = await start([
+      '--port', String(port),
+      '--host', '0.0.0.0',
+      '--daemon', daemonUrl,
+      '--tls-cert', cert,
+      '--tls-key', key,
+    ]);
+    try {
+      const answer = await new Promise<{ status: number; body: string }>((resolve, reject) => {
+        https
+          .get(
+            { hostname: '127.0.0.1', port, path: '/api/v1/office/status', rejectUnauthorized: false },
+            res => {
+              let body = '';
+              res.on('data', chunk => (body += chunk));
+              res.on('end', () => resolve({ status: res.statusCode ?? 0, body }));
+            }
+          )
+          .on('error', reject);
+      });
+      expect(answer.status).toBe(200);
+      expect(seen.at(-1)!['x-forwarded-proto']).toBe('https');
+    } finally {
+      secure.kill();
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });
+
+function hasOpenssl(): boolean {
+  try {
+    execFileSync('openssl', ['version'], { stdio: 'ignore' });
+    return true;
+  } catch {
+    return false;
+  }
+}
