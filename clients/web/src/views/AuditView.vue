@@ -1,0 +1,102 @@
+<script setup lang="ts">
+import { ShieldCheck, ShieldX } from '@lucide/vue';
+import { useInfiniteQuery, useQuery } from '@tanstack/vue-query';
+import { computed } from 'vue';
+import { api } from '@/api/client';
+import { keys } from '@/api/keys';
+import ErrorNote from '@/components/ErrorNote.vue';
+import { dateTime, eventLabel, eventSummary, shortHash } from '@/lib/format';
+import { useNames } from '@/lib/names';
+
+const names = useNames();
+
+const verify = useQuery({
+  queryKey: [...keys.audit, 'verify'],
+  queryFn: () => api.getEventsVerify(),
+  staleTime: Infinity,
+});
+
+const log = useInfiniteQuery({
+  queryKey: [...keys.audit, 'log'],
+  queryFn: ({ pageParam }) =>
+    api.getEventsLog({ limit: 100, ...(pageParam ? { cursor: pageParam } : {}) }),
+  initialPageParam: '',
+  getNextPageParam: last => last.nextCursor,
+  staleTime: Infinity,
+});
+const entries = computed(() => log.data.value?.pages.flatMap(p => p.items) ?? []);
+</script>
+
+<template>
+  <div class="page">
+    <div class="page-head">
+      <div class="grow">
+        <h1>Audit</h1>
+        <p class="sub">Every event the office recorded, each chained to the one before by its hash.</p>
+      </div>
+      <button class="button" type="button" :disabled="verify.isFetching.value" @click="verify.refetch()">
+        <ShieldCheck aria-hidden="true" />Verify again
+      </button>
+    </div>
+    <ErrorNote :error="verify.error.value" />
+    <div v-if="verify.data.value" class="note" :class="verify.data.value.ok ? 'tone-ok' : 'tone-danger'">
+      <ShieldCheck v-if="verify.data.value.ok" aria-hidden="true" />
+      <ShieldX v-else aria-hidden="true" />
+      <span v-if="verify.data.value.ok">
+        The chain holds: <b class="mono">{{ verify.data.value.count }}</b> events, head
+        <span class="mono">{{ shortHash(verify.data.value.head ?? '') }}</span>.
+      </span>
+      <span v-else>
+        The chain is broken<template v-if="verify.data.value.seq"> at event <b class="mono">#{{ verify.data.value.seq }}</b></template>:
+        {{ verify.data.value.reason }}
+      </span>
+    </div>
+    <ErrorNote :error="log.error.value" />
+    <section class="panel">
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th class="num">#</th>
+              <th>When</th>
+              <th>Event</th>
+              <th>Actor</th>
+              <th>What</th>
+              <th>Hash</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="entry in entries" :key="entry.seq">
+              <td class="num">{{ entry.seq }}</td>
+              <td class="mono nowrap">{{ dateTime(entry.ts) }}</td>
+              <td class="mono nowrap">{{ eventLabel(entry.type) }}</td>
+              <td class="actor" :title="entry.actor">{{ names.actor(entry.actor) }}</td>
+              <td>
+                <RouterLink v-if="entry.projectId" :to="`/projects/${entry.projectId}`">{{ names.project(entry.projectId) }}</RouterLink>
+                <span v-if="entry.projectId && eventSummary(entry.data)" class="muted"> · </span>{{ eventSummary(entry.data) }}
+              </td>
+              <td class="mono muted" :title="entry.hash">{{ shortHash(entry.hash) }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="row more">
+        <button
+          v-if="log.hasNextPage.value"
+          class="button"
+          type="button"
+          :disabled="log.isFetchingNextPage.value"
+          @click="log.fetchNextPage()"
+        >
+          Load more
+        </button>
+      </div>
+    </section>
+  </div>
+</template>
+
+<style scoped>
+.nowrap { white-space: nowrap; }
+.actor { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.more { justify-content: center; margin-top: var(--space-2); }
+</style>

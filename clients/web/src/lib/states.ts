@@ -1,0 +1,152 @@
+/**
+ * How a state reads: its label, its tone (a semantic color of
+ * design/DESIGN.md) and its icon. A state never relies on color alone.
+ */
+import {
+  Activity,
+  Atom,
+  Award,
+  Blocks,
+  Briefcase,
+  Bug,
+  ChartLine,
+  Circle,
+  CircleCheck,
+  CircleOff,
+  CircleX,
+  Code,
+  Cog,
+  Construction,
+  Crosshair,
+  Crown,
+  Feather,
+  FileText,
+  Hourglass,
+  Landmark,
+  Loader,
+  Megaphone,
+  Pause,
+  PenTool,
+  Scale,
+  Search,
+  Sigma,
+  SpellCheck,
+  User,
+  UserPlus,
+  Users,
+  type LucideIcon,
+} from '@lucide/vue';
+import type { Project, Task } from '@ai-office/contract';
+
+export type Tone =
+  | 'accent'
+  | 'accent-2'
+  | 'ok'
+  | 'warn'
+  | 'danger'
+  | 'info'
+  | 'highlight'
+  | 'paused'
+  | 'muted';
+
+export interface StateLook {
+  label: string;
+  tone: Tone;
+  icon: LucideIcon;
+  /** Shown as working: a pulse (Cyber) or a blinking lamp (Retro). */
+  pulse?: boolean;
+}
+
+const WORKER: Record<string, StateLook> = {
+  working: { label: 'Active', tone: 'ok', icon: Activity, pulse: true },
+  idle: { label: 'Idle', tone: 'info', icon: Circle },
+  hired: { label: 'Hired', tone: 'info', icon: UserPlus },
+  waiting: { label: 'Waiting', tone: 'warn', icon: Hourglass },
+  paused: { label: 'Paused', tone: 'paused', icon: Pause },
+  terminated: { label: 'Terminated', tone: 'muted', icon: CircleOff },
+};
+
+export function workerLook(status: string | undefined): StateLook {
+  return (
+    WORKER[status ?? ''] ?? {
+      label: status ?? 'Unknown',
+      tone: 'muted',
+      icon: Circle,
+    }
+  );
+}
+
+type ProjectStatus = Project['status'];
+
+const PROJECT: Record<ProjectStatus, StateLook> = {
+  draft: { label: 'Draft', tone: 'muted', icon: FileText },
+  analyzing: { label: 'Analyzing', tone: 'info', icon: Loader, pulse: true },
+  proposed: { label: 'Team proposed', tone: 'highlight', icon: Users },
+  staffing: { label: 'Staffing', tone: 'info', icon: UserPlus, pulse: true },
+  planning: { label: 'Planning', tone: 'info', icon: Loader, pulse: true },
+  awaiting_plan_approval: {
+    label: 'Plan to approve',
+    tone: 'highlight',
+    icon: FileText,
+  },
+  executing: { label: 'Executing', tone: 'ok', icon: Activity, pulse: true },
+  completed: { label: 'Completed', tone: 'ok', icon: CircleCheck },
+  archived: { label: 'Archived', tone: 'muted', icon: CircleOff },
+  paused: { label: 'Paused', tone: 'paused', icon: Pause },
+  failed: { label: 'Failed', tone: 'danger', icon: CircleX },
+  cancelled: { label: 'Cancelled', tone: 'muted', icon: CircleX },
+};
+
+export function projectLook(status: ProjectStatus): StateLook {
+  return PROJECT[status];
+}
+
+/** Statuses in which a project waits for the user. */
+export const AWAITS_USER: readonly ProjectStatus[] = [
+  'proposed',
+  'awaiting_plan_approval',
+];
+
+export const TASK_COLUMNS: { status: Task['status']; label: string; tone: Tone }[] = [
+  { status: 'todo', label: 'To do', tone: 'muted' },
+  { status: 'ready', label: 'Ready', tone: 'info' },
+  { status: 'in_progress', label: 'In progress', tone: 'ok' },
+  { status: 'blocked', label: 'Blocked', tone: 'danger' },
+  { status: 'review', label: 'Review', tone: 'warn' },
+  { status: 'done', label: 'Done', tone: 'ok' },
+];
+
+export type Role = 'ceo' | 'project_manager' | 'worker';
+
+export const ROLE: Record<Role, { label: string; tone: Tone; icon: LucideIcon }> = {
+  ceo: { label: 'CEO', tone: 'warn', icon: Crown },
+  project_manager: { label: 'PM', tone: 'accent', icon: Crosshair },
+  worker: { label: 'Worker', tone: 'ok', icon: User },
+};
+
+/** The project manager's icon in Retro: a rosette. */
+export const RETRO_PM_ICON = Award;
+
+const POSITION_ICONS: Record<string, LucideIcon> = {
+  coder: Code,
+  tester: Bug,
+  architect: Blocks,
+  designer: PenTool,
+  researcher: Search,
+  analyst: ChartLine,
+  writer: Feather,
+  proofreader: SpellCheck,
+  marketer: Megaphone,
+  legal: Scale,
+  hr: Users,
+  economist: Landmark,
+  manager: Briefcase,
+  math: Sigma,
+  physicist: Atom,
+  'civil-engineer': Construction,
+  'mechanical-engineer': Cog,
+};
+
+export function positionIcon(position: string): LucideIcon {
+  return POSITION_ICONS[position] ?? User;
+}

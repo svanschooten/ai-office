@@ -1,0 +1,34 @@
+import { createRouter, createWebHistory } from 'vue-router';
+import { session } from './api/client';
+
+export const router = createRouter({
+  history: createWebHistory(),
+  routes: [
+    { path: '/', redirect: '/inbox' },
+    {
+      path: '/sign-in',
+      component: () => import('./views/SignInView.vue'),
+      meta: { public: true },
+    },
+    { path: '/inbox', component: () => import('./views/InboxView.vue') },
+    { path: '/projects', component: () => import('./views/ProjectsView.vue') },
+    {
+      path: '/projects/:id',
+      component: () => import('./views/ProjectView.vue'),
+      props: true,
+    },
+    { path: '/workers', component: () => import('./views/WorkersView.vue') },
+    { path: '/activity', component: () => import('./views/ActivityView.vue') },
+    { path: '/usage', component: () => import('./views/UsageView.vue') },
+    { path: '/audit', component: () => import('./views/AuditView.vue') },
+    { path: '/:rest(.*)*', redirect: '/inbox' },
+  ],
+});
+
+router.beforeEach(to => {
+  const signedIn = session.status === 'signed-in';
+  if (to.meta['public'] === true) {
+    return signedIn ? (to.query['next'] as string | undefined) ?? '/inbox' : true;
+  }
+  return signedIn ? true : { path: '/sign-in', query: { next: to.fullPath } };
+});
