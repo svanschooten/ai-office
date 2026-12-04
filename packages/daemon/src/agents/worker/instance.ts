@@ -1,18 +1,12 @@
-import { newId, resolveRef, shortId } from '@ai-office/core/ids';
+import { newId, shortId } from '@ai-office/core/ids';
 import { InvalidTransition, WorkerEvent } from '@ai-office/core/lifecycle';
-import { AIOfficeError, ValidationError } from '@ai-office/core/errors';
+import { ValidationError } from '@ai-office/core/errors';
 import { z } from 'zod';
 import { WorkerSchema, PositionSchema } from '@ai-office/core/config/schemas';
 import { templateVersion } from '@ai-office/core/config/positions';
 import { WorkerStore } from '../../store/worker-store';
 import type { DocSearch } from '../../tools/builtin/wikiTools';
-import { createTool } from '@mastra/core/tools';
-import {
-  assertWriteAllowed,
-  policyFromWorkspace,
-  resolveInside,
-  writeFileGuarded,
-} from '@ai-office/core/fs-guard';
+import { policyFromWorkspace } from '@ai-office/core/fs-guard';
 import { ToolId } from '@ai-office/core/tool-catalog';
 import {
   EXECUTION_TOOL_IDS,
@@ -32,7 +26,6 @@ import {
   usageOf,
 } from '../base-agent';
 import {
-  AskedQuestion,
   Turn,
   TurnOptions,
   TurnResult,
@@ -51,7 +44,6 @@ import {
 } from '../../runtime/conversation-context';
 import type { ConversationEntry } from '../../store/repositories/conversations';
 import { Agent } from '@mastra/core/agent';
-import * as fs from 'fs';
 import type { EventSink } from '@ai-office/core/events';
 import type { ModelResolver } from '../../runtime/backends/backend-service';
 import type { Embedder } from '../../runtime/embedding-service';
@@ -65,6 +57,17 @@ import type { MessageRenderer } from '@ai-office/core/message-templates';
 import { builtinMessageTemplates } from '@ai-office/core/config/message-templates';
 import type { TaskBoard } from '@ai-office/core/tasks';
 import { TurnLedger } from './turn-ledger';
+import {
+  createMessagingTools,
+  type MessagingToolsContext,
+} from './messaging-tools';
+import { wrapTools, type ToolWrapperContext } from './tool-wrapper';
+import {
+  remindToDecide,
+  submissionsIn,
+  type Decision,
+  type TurnState,
+} from './turn-state';
 
 /**
  * Type for worker configuration
@@ -119,68 +122,6 @@ export interface ContextSettings {
   maxSummaryChars?: number | undefined;
   /** A history entry is cut to this length in the prompt. */
   maxEntryChars?: number | undefined;
-}
-
-/** What the running turn has done with its mail. */
-interface TurnState {
-  id: string;
-  taskId?: string | undefined;
-  /** Questions asked in this turn; the turn ends to wait for the replies. */
-  asked: AskedQuestion[];
-  mail: Set<string>;
-  /** Board news in the mail that asks for a decision, by message id. */
-  submissions: Map<string, Decision>;
-  handled: Set<string>;
-  responded: Set<string>;
-  /** Whether the model reported what it handled with `mark_handled`. */
-  marked: boolean;
-}
-
-/**
- * A message from the board that the manager answers by deciding on its task:
- * a submission while the task is in review, a block while it is blocked.
- */
-interface Decision {
-  taskId: string;
-  waitsIn: 'review' | 'blocked';
-}
-
-/** The board news among a turn's mail that asks for a decision. */
-function submissionsIn(mail: readonly StoredMessage[]): Map<string, Decision> {
-  const decisions = new Map<string, Decision>();
-  for (const message of mail) {
-    const taskId = message.metadata?.['taskId'];
-    if (typeof taskId !== 'string') continue;
-    if (/ submitted: /.test(message.subject)) {
-      decisions.set(message.id, { taskId, waitsIn: 'review' });
-    } else if (/ blocked: /.test(message.subject)) {
-      decisions.set(message.id, { taskId, waitsIn: 'blocked' });
-    }
-  }
-  return decisions;
-}
-
-/** How to decide on a task, by where it waits. */
-function howToDecide({ taskId, waitsIn }: Decision): string {
-  return waitsIn === 'review'
-    ? `${taskId} still waits in review: accept it with task_update status 'done', or send it back with status 'ready' and a note.`
-    : `${taskId} is still blocked: hand it back to its owner with task_update status 'ready' and a note on how to go on, give it to someone else with task_assign, or call it off with status 'cancelled'.`;
-}
-
-/** How to decide on each task the news is about, once per task. */
-function howToDecideAll(waiting: ReadonlyMap<string, Decision>): string {
-  const byTask = new Map([...waiting.values()].map(d => [d.taskId, d]));
-  return [...byTask.values()].map(howToDecide).join(' ');
-}
-
-/** What a manager is told about board news it hasn't decided on. */
-function decideNote(waiting: ReadonlyMap<string, Decision>): string {
-  return `Its message stays in your inbox until you decide. ${howToDecideAll(waiting)}`;
-}
-
-/** The reminder when a turn would end with board news undecided. */
-function remindToDecide(waiting: ReadonlyMap<string, Decision>): string {
-  return `Decide now, before your turn ends. ${howToDecideAll(waiting)}`;
 }
 
 /**
@@ -353,6 +294,45 @@ export class WorkerInstance extends BaseAgent {
     });
   }
 
+  /** What the messaging tools ask of this worker. */
+  private messagingContext(): MessagingToolsContext {
+    return {
+      config: () => this.config,
+      turn: () => this.currentTurn,
+      teamMembers: () => this.teamMembers,
+      post: fields => this.post(fields),
+      pickRecipient: target => this.pickRecipient(target),
+      addressOf: target => this.addressOf(target),
+      waits: () => this.db.waits(),
+      openQuestions: () => this.db.openQuestions(),
+      received: id => this.db.received(id),
+      undecided: ids => this.undecided(ids),
+      markDealtWith: id => this.markDealtWith(id),
+      lastNotes: this.lastNotes,
+      askedQuestions: this.askedQuestions,
+    };
+  }
+
+  /** What the tool wrapper asks of this worker. */
+  private toolWrapperContext(): ToolWrapperContext {
+    return {
+      name: () => this.config.name,
+      terminated: () => this.terminated,
+      signal: () => this.turnSignal,
+      checkWrite: file => this.turnLedger().checkWrite(file),
+      noteFile: (toolId, file, rewrite) => this.noteFile(toolId, file, rewrite),
+      started: () => {
+        this.toolRuns++;
+      },
+      track: run => {
+        this.runningTools.add(run);
+        return run.finally(() => this.runningTools.delete(run));
+      },
+      recordCall: data =>
+        this.record({ type: 'tool.call', ...this.eventScope(), data }),
+    };
+  }
+
   /** This turn's ledger; a new turn starts a new one. */
   private turnLedger(): TurnLedger {
     if (this.ledger.turnId !== this.turnId) {
@@ -413,13 +393,7 @@ export class WorkerInstance extends BaseAgent {
       docs: this.docs,
       settings: this.position.tools ?? {},
       workerTools: {
-        ask_worker: () => this.createAskWorkerTool(),
-        notify_worker: () => this.createNotifyWorkerTool(),
-        respond: () => this.createRespondTool(),
-        mark_handled: () => this.createMarkHandledTool(),
-        write_note: () => this.createWriteNoteTool(),
-        submit_plan: () => this.createSubmitPlanTool(),
-        ask_user: () => this.createUserQuestionTool(),
+        ...createMessagingTools(this.messagingContext()),
         ...createManagerTools({
           config: this.config,
           post: fields => this.post(fields),
@@ -438,103 +412,7 @@ export class WorkerInstance extends BaseAgent {
     });
 
     // Wrap tools with logging
-    const wrappedTools: Record<string, any> = {};
-    for (const [toolId, tool] of Object.entries(rawTools)) {
-      const originalExecute = (tool as any).execute;
-      wrappedTools[toolId] = {
-        ...tool,
-        execute: async (args: any, context: any) => {
-          Logger.info(`Worker ${this.config.name} is using tool: ${toolId}`);
-          Logger.debug(`Worker ${this.config.name} tool ${toolId} arguments`, {
-            args,
-          });
-          const started = Date.now();
-          try {
-            if (this.terminated) {
-              throw new Error(`Worker ${this.config.name} is terminated`);
-            }
-            const signal: AbortSignal | undefined =
-              this.turnSignal ?? context?.abortSignal;
-            signal?.throwIfAborted();
-            if (!originalExecute) {
-              throw new Error(`Tool ${toolId} has no execute function`);
-            }
-            const file: unknown = args?.path;
-            // Appending adds to a file; replacing it again and again loops
-            const rewrite = toolId === 'write_file' && args?.mode !== 'append';
-            if (rewrite && typeof file === 'string') {
-              this.turnLedger().checkWrite(file);
-            }
-            this.toolRuns++;
-            const running = Promise.resolve(
-              originalExecute(args, { ...context, abortSignal: signal })
-            );
-            this.runningTools.add(running);
-            const result = await running.finally(() =>
-              this.runningTools.delete(running)
-            );
-            if (typeof file === 'string') {
-              await this.noteFile(toolId, file, rewrite);
-            }
-            Logger.debug(
-              `Worker ${this.config.name} tool ${toolId} completed successfully`
-            );
-            this.record({
-              type: 'tool.call',
-              ...this.eventScope(),
-              data: {
-                tool: toolId,
-                durationMs: Date.now() - started,
-                ok: true,
-              },
-            });
-            return result;
-          } catch (error: any) {
-            this.record({
-              type: 'tool.call',
-              ...this.eventScope(),
-              data: {
-                tool: toolId,
-                durationMs: Date.now() - started,
-                ok: false,
-                error: error instanceof Error ? error.message : String(error),
-              },
-            });
-            const errorDetails: any = {
-              message: error instanceof Error ? error.message : String(error),
-              name: error instanceof Error ? error.name : 'Error',
-            };
-
-            if (error instanceof Error && error.stack) {
-              errorDetails.stack = error.stack;
-            }
-
-            // Capture any other properties
-            if (error && typeof error === 'object') {
-              for (const key of Object.getOwnPropertyNames(error)) {
-                if (!['message', 'stack', 'name'].includes(key)) {
-                  const value = error[key];
-                  if (value instanceof Error) {
-                    errorDetails[key] = {
-                      message: value.message,
-                      name: value.name,
-                      stack: value.stack,
-                    };
-                  } else {
-                    errorDetails[key] = value;
-                  }
-                }
-              }
-            }
-
-            Logger.error(`Worker ${this.config.name} tool ${toolId} failed`, {
-              error: errorDetails,
-            });
-            throw error;
-          }
-        },
-      };
-    }
+    const wrappedTools = wrapTools(rawTools, this.toolWrapperContext());
 
     const baseInstructions = renderTemplate(this.position.system_prompt, {
       ...promptVariablesOf(this.position, this.variableDefaults),
@@ -1266,109 +1144,6 @@ How you work:
   }
 
   /**
-   * Create ask_worker tool: send the question and end the turn. The reply
-   * comes in a later turn, together with the task the question was for.
-   */
-  private createAskWorkerTool() {
-    return createTool({
-      id: 'ask_worker',
-      description:
-        'Ask another worker (by ID, name or position), your project manager ("pm") or the CEO a question. This does NOT wait: the question is sent and your turn should end. The reply arrives in a later turn, together with the task you asked it for. Use it only when you cannot go on without the answer.',
-      inputSchema: z.object({
-        workerId: z
-          .string()
-          .describe(
-            'ID, name or position of the worker to ask, or "pm" or "ceo"'
-          ),
-        message: z.string().describe('The question'),
-      }),
-      outputSchema: z.object({
-        response: z.string(),
-      }),
-      execute: async ({ workerId, message: text }) => {
-        if (
-          this.teamMembers.length > 0 &&
-          workerId !== 'ceo' &&
-          workerId !== 'pm' &&
-          !workerId.startsWith('pm:')
-        ) {
-          const bare = workerId.replace(/^worker:/, '');
-          const known = this.teamMembers.some(
-            m => m.id === bare || m.position === bare || m.name === bare
-          );
-          if (!known) {
-            return {
-              response: `Error: Worker or position '${workerId}' not found in your team. Your team members are: ${this.teamMembers.map(m => `${m.name} (${m.position})`).join(', ')}.`,
-            };
-          }
-        }
-
-        const to = await this.pickRecipient(workerId);
-        // A second question before the first is answered only adds noise
-        const open = [
-          ...(await this.db.waits()),
-          ...(this.currentTurn?.asked ?? []),
-        ].find(wait => wait.peer === to);
-        if (open !== undefined) {
-          return {
-            response: `You already asked ${to} (message ${open.requestId}) and its reply will wake you. Don't ask again: end your turn, or go on with other work.`,
-          };
-        }
-        const requestId = await this.post({
-          to,
-          intent: 'request',
-          // Not 'Question': that is a question for the user (ask_user)
-          subject: `Question from ${this.config.name}`,
-          markdown: text,
-        });
-        this.currentTurn?.asked.push({ requestId, peer: to });
-        Logger.info(`Worker ${this.config.name} asked ${to}`, { requestId });
-
-        return {
-          response: `Question sent to ${to} as message ${requestId}. End your turn now with a short note of where you are; the reply will come in a later turn.`,
-        };
-      },
-    });
-  }
-
-  /**
-   * Create notify_worker tool
-   */
-  private createNotifyWorkerTool() {
-    return createTool({
-      id: 'notify_worker',
-      description:
-        'Send a non-blocking status update to another worker. Use this ONLY when you complete a task or have essential info to share. Do NOT expect a response.',
-      inputSchema: z.object({
-        workerId: z.string().describe('ID of the worker to notify'),
-        message: z.string().describe('Message for the worker'),
-      }),
-      outputSchema: z.object({
-        success: z.boolean(),
-      }),
-      execute: async ({ workerId, message: text }) => {
-        const toAddress = workerId === 'ceo' ? 'ceo' : this.addressOf(workerId);
-        const said = text.replace(/\s+/g, ' ').trim();
-        if (this.lastNotes.get(toAddress) === said) {
-          throw new AIOfficeError(
-            `You already sent ${workerId} exactly this. Don't repeat it: they are told about task changes by the board.`
-          );
-        }
-        this.lastNotes.set(toAddress, said);
-
-        await this.post({
-          to: toAddress,
-          intent: 'inform',
-          subject: 'Note',
-          markdown: text,
-        });
-
-        return { success: true };
-      },
-    });
-  }
-
-  /**
    * The board news among `ids` whose task still waits for a decision. Marked
    * handled, a manager that answered without deciding would never see the
    * task again, and the project would stall.
@@ -1453,259 +1228,6 @@ How you work:
     } else {
       await this.db.updateInboxMessageStatus(messageId, 'completed');
     }
-  }
-
-  /**
-   * Create respond tool
-   */
-  private createRespondTool() {
-    return createTool({
-      id: 'respond',
-      description:
-        'Respond to a specific message from your inbox. A reply needs no answer.',
-      inputSchema: z.object({
-        messageId: z
-          .string()
-          .describe(
-            'The message ID from your inbox (e.g. 7bd2f35f), not a worker or task ID'
-          ),
-        response: z.string().min(1).describe('Your response message'),
-      }),
-      outputSchema: z.object({
-        success: z.boolean(),
-        message: z.string(),
-      }),
-      execute: async ({ messageId: ref, response }) => {
-        const turn = this.currentTurn;
-        // The turn's own mail first: a short id an older message shares
-        // still names the one in front of the model
-        const inTurn =
-          turn === null
-            ? undefined
-            : resolveRef(
-                [
-                  ...turn.mail,
-                  ...(turn.taskId === undefined ? [] : [turn.taskId]),
-                ],
-                ref
-              );
-        const originalMessage = await this.db.received(inTurn ?? ref);
-
-        if (!originalMessage) {
-          throw new Error(`Message ${ref} not found in inbox`);
-        }
-        const messageId = originalMessage.id;
-        // Thanks for thanks: replies to replies loop between two agents. Not
-        // an error, which costs a step to recover from: it is dealt with.
-        if (originalMessage.intent === 'response') {
-          await this.markDealtWith(messageId);
-          return {
-            success: true,
-            message: `Not sent: message ${ref} is itself a reply and needs no answer. It is marked handled.`,
-          };
-        }
-
-        // A submission is answered by deciding on its task; a reply leaves
-        // the worker unable to hand it in again
-        const waiting = await this.undecided([messageId]);
-        if (waiting.size > 0) {
-          const decision = [...waiting.values()][0]!;
-          throw new AIOfficeError(
-            decision.waitsIn === 'review'
-              ? `Not sent: answer a submission by deciding on ${decision.taskId}. Accept it with task_update status 'done', or send it back with status 'ready' and your feedback as the note, which reaches its owner.`
-              : `Not sent: answer a blocked task by deciding on it. ${howToDecide(decision)}`
-          );
-        }
-
-        Logger.info(`Worker ${this.config.name} is responding to ${messageId}`);
-
-        await this.post({
-          to: originalMessage.from,
-          intent: 'response',
-          subject: `Re: ${originalMessage.subject}`,
-          markdown: response,
-          replyTo: messageId,
-          projectId: originalMessage.projectId,
-        });
-
-        turn?.responded.add(messageId);
-        await this.markDealtWith(messageId);
-
-        return {
-          success: true,
-          message: 'Response sent successfully',
-        };
-      },
-    });
-  }
-
-  /**
-   * Create write_note tool: long-term memory outside the prompt, in
-   * `.ai-office/notes/<worker>.md` (indexed with the project's wiki).
-   */
-  private createWriteNoteTool() {
-    return createTool({
-      id: 'write_note',
-      description:
-        'Save a note to your long-term notes file (.ai-office/notes/<your worker id>.md in the project). Use it for facts and decisions you will need later; your conversation history is summarised and trimmed over time.',
-      inputSchema: z.object({
-        note: z.string().min(1).describe('The note, in markdown'),
-      }),
-      outputSchema: z.object({
-        path: z.string(),
-      }),
-      execute: async ({ note }) => {
-        const root = this.config.root_directory;
-        const rel = notesPath(this.config.id);
-        // Code in the sandbox can't write here, but the folder may predate
-        // that: never follow a link out of the project
-        const file = resolveInside(root, rel);
-        const entry = `\n## ${new Date().toISOString()}\n\n${note.trim()}\n`;
-        assertWriteAllowed(
-          root,
-          file,
-          Buffer.byteLength(entry) +
-            (fs.statSync(file, { throwIfNoEntry: false })?.size ?? 0),
-          undefined
-        );
-        writeFileGuarded(root, file, entry, { append: true });
-        return { path: rel };
-      },
-    });
-  }
-
-  /**
-   * Create mark_handled tool
-   */
-  private createMarkHandledTool() {
-    return createTool({
-      id: 'mark_handled',
-      description:
-        'Mark messages from your inbox digest as handled. Messages you leave unmarked come back in a later turn.',
-      inputSchema: z.object({
-        messageIds: z
-          .array(z.string())
-          .describe('IDs of the messages you have dealt with'),
-      }),
-      outputSchema: z.object({
-        handled: z.array(z.string()),
-        unknown: z.array(z.string()),
-        note: z.string().optional(),
-      }),
-      execute: async ({ messageIds: refs }) => {
-        const turn = this.currentTurn;
-        if (turn === null) return { handled: [], unknown: refs };
-        turn.marked = true;
-        const ids = new Map(refs.map(ref => [ref, resolveRef(turn.mail, ref)]));
-        const known = [...ids.values()].filter(
-          (id): id is string => id !== undefined
-        );
-        const waiting = await this.undecided(known);
-        const handled = known.filter(id => !waiting.has(id));
-        for (const id of handled) turn.handled.add(id);
-        return {
-          handled: handled.map(shortId),
-          unknown: refs.filter(ref => ids.get(ref) === undefined),
-          ...(waiting.size === 0 ? {} : { note: decideNote(waiting) }),
-        };
-      },
-    });
-  }
-
-  /**
-   * Create submit_plan tool
-   */
-  private createSubmitPlanTool() {
-    return createTool({
-      id: 'submit_plan',
-      description:
-        'Submit the completed project plan for user approval. Use this when the Plan section of the project document is ready.',
-      inputSchema: z.object({
-        planSummary: z
-          .string()
-          .describe('A brief summary of the plan you are submitting'),
-      }),
-      outputSchema: z.object({
-        success: z.boolean(),
-        message: z.string(),
-      }),
-      execute: async ({ planSummary }) => {
-        Logger.info(`Worker ${this.config.name} is submitting plan`, {
-          planSummary,
-        });
-
-        await this.post({
-          to: 'ceo',
-          intent: 'request',
-          subject: 'Submit Plan',
-          markdown: `I have completed the project plan. Summary: ${planSummary}. Please review it for approval.`,
-        });
-
-        return {
-          success: true,
-          message:
-            'Plan submitted to CEO for user approval. The project status will be updated to awaiting_plan_approval.',
-        };
-      },
-    });
-  }
-
-  /**
-   * Create ask_user tool
-   */
-  private createUserQuestionTool() {
-    return createTool({
-      id: 'ask_user',
-      description:
-        'Ask the user a question when you need clarification or approval that you cannot decide yourself. You can have one question open at a time; the answer will appear in your inbox.',
-      inputSchema: z.object({
-        question: z.string().describe('The question for the user'),
-      }),
-      outputSchema: z.object({
-        success: z.boolean(),
-        message: z.string(),
-      }),
-      execute: async ({ question }) => {
-        Logger.info(`Worker ${this.config.name} is asking user a question`, {
-          question,
-        });
-
-        // Check if this question was already asked recently to avoid loops
-        const normalizedQuestion = question.toLowerCase().trim();
-        if (this.askedQuestions.has(normalizedQuestion)) {
-          return {
-            success: true,
-            message:
-              'You already sent this question to the user. Please wait for a response or proceed with other tasks.',
-          };
-        }
-
-        // One question at a time: a small model rewords the one it asked
-        // and sends it again while the user hasn't answered yet
-        const open = (await this.db.openQuestions())[0];
-        if (open !== undefined) {
-          return {
-            success: false,
-            message: `Not sent: the user hasn't answered your question ${shortId(open.id)} yet ("${clip(open.markdown, 80)}"). The answer will reach your inbox. Until then, decide what you can yourself, or end your turn.`,
-          };
-        }
-
-        this.askedQuestions.add(normalizedQuestion);
-
-        await this.post({
-          to: 'ceo',
-          intent: 'request',
-          subject: 'Question',
-          markdown: question,
-        });
-
-        return {
-          success: true,
-          message:
-            'Question sent to user. You will receive an answer in your message queue.',
-        };
-      },
-    });
   }
 
   /**
@@ -1892,12 +1414,6 @@ function isContextTooLong(error: unknown): boolean {
   );
 }
 
-/** `text` on one line, cut to `max` characters. */
-function clip(text: string, max: number): string {
-  const line = text.replace(/\s+/g, ' ').trim();
-  return line.length <= max ? line : `${line.slice(0, max - 1)}…`;
-}
-
 /** The line that names a task message in its prompt, and the board's task. */
 function taskMarker(task: StoredMessage): string {
   const boardTask = task.metadata?.['taskId'];
@@ -1905,16 +1421,6 @@ function taskMarker(task: StoredMessage): string {
     `- Message ID: ${shortId(task.id)}`,
     ...(typeof boardTask === 'string' ? [`- Task: ${boardTask}`] : []),
   ].join('\n');
-}
-
-/** Where a worker's notes live: one file per worker, by its unique id. */
-function notesPath(workerId: string): string {
-  const slug =
-    workerId
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '') || 'worker';
-  return `.ai-office/notes/${slug}.md`;
 }
 
 /** How long terminating waits for a running turn to finish. */

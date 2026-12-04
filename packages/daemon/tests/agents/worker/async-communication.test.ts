@@ -6,6 +6,13 @@ import { OfficeDatabase } from '../../../src/store/office-database';
 import { WorkerStore } from '../../../src/store/worker-store';
 import type { TurnOptions } from '../../../src/runtime/turn-runner';
 import { workerDeps } from '../../../../../tests/helpers/office';
+import { createMessagingTools } from '../../../src/agents/worker/messaging-tools';
+/** One of a worker's messaging tools, built as the worker builds it. */
+const messagingTool = (
+  worker: unknown,
+  id: keyof ReturnType<typeof createMessagingTools>
+): any => createMessagingTools((worker as any).messagingContext())[id]();
+
 
 const position = {
   id: 'coder',
@@ -54,8 +61,7 @@ describe('asynchronous worker communication', () => {
       const prompt = String(typeof last === 'string' ? last : last.content);
       const ask = async (to: string, text: string) =>
         (
-          await (worker as any)
-            .createAskWorkerTool()
+          await messagingTool(worker, 'ask_worker')
             .execute({ workerId: to, message: text })
         ).response as string;
       return { text: await script(prompt, ask) };
