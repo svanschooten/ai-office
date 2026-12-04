@@ -208,7 +208,7 @@ describe('team proposals', { timeout: 20_000 }, () => {
     ],
   ])('answers 422 to %s', async (_name, operations, message) => {
     // Models of this office are configured backends only
-    (app.ceo as any).models = (backendId: string) => {
+    (app.ceo as any).context.models = (backendId: string) => {
       if (backendId === 'nope') throw new Error('Unknown backend nope');
     };
     // The first operation would work; nothing of the batch may apply
