@@ -6,6 +6,9 @@ COPY packages/core/package.json packages/core/tsconfig.json packages/core/
 COPY packages/contract/package.json packages/contract/tsconfig.json packages/contract/
 COPY packages/daemon/package.json packages/daemon/tsconfig.json packages/daemon/
 COPY packages/cli/package.json packages/cli/tsconfig.json packages/cli/
+# The lockfile names every workspace; the web UI's dependencies, all for its
+# build, are pruned below
+COPY clients/web/package.json clients/web/
 RUN npm ci
 COPY packages ./packages
 RUN npm run build && npm prune --omit=dev

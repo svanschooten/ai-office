@@ -4,7 +4,8 @@
 #
 #   node  the daemon, the CLI and what they share: packages/, scripts/, tests/,
 #         the root build and test configuration, the Dockerfile and docs/
-#   web   clients/web (the web UI), once it exists
+#   web   clients/web (the web UI), the contract it builds on and the design
+#         tokens it takes its styles from
 #
 # On a push to master, and when the CI setup itself changes, everything runs.
 set -euo pipefail

@@ -6,14 +6,18 @@
   "license": "MIT",
   "author": "AI.Office Team",
   "workspaces": [
-    "packages/*"
+    "packages/*",
+    "clients/*"
   ],
   "scripts": {
     "build": "tsc -b",
     "clean": "rm -rf packages/*/dist packages/*/*.tsbuildinfo",
     "prebuild": "npm run clean",
     "dev": "tsx watch packages/cli/src/index.ts",
+    "dev:web": "npm run dev -w clients/web",
     "start": "node packages/cli/dist/index.js",
+    "build:web": "npm run build -w clients/web",
+    "start:web": "npm run preview -w clients/web",
     "test": "vitest",
     "test:clean": "rm -rf test-data coverage",
     "test:watch": "vitest --watch",

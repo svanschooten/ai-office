@@ -1,0 +1,142 @@
+/**
+ * The office, live: the snapshot, then the event stream from where it left
+ * off. Each event refreshes the queries it made stale and is kept for the
+ * activity view. A lost stream is taken up again where it ended.
+ */
+import { ApiRequestError, type ApiEvent } from '@ai-office/contract';
+import type { QueryClient } from '@tanstack/vue-query';
+import { reactive, readonly, shallowRef } from 'vue';
+import { api, isUnauthorized, signedOut } from './client';
+import { keys, staleAfter } from './keys';
+
+/** The events the activity view can show without asking. */
+const KEEP = 300;
+
+/** Waits between attempts, in seconds: quick at first, then calmer. */
+const BACKOFF = [1, 2, 5, 10, 30];
+
+/** Collects stale keys briefly, so that a burst refreshes each once. */
+const FLUSH_MS = 250;
+
+interface LiveState {
+  status: 'idle' | 'connecting' | 'live' | 'offline';
+  /** The last event seen. */
+  seq: number | undefined;
+  /** When it was lost, if it is. */
+  lostAt: Date | undefined;
+}
+
+const state = reactive<LiveState>({
+  status: 'idle',
+  seq: undefined,
+  lostAt: undefined,
+});
+
+export const live = readonly(state);
+
+/** The newest events, newest first. */
+export const recentEvents = shallowRef<ApiEvent[]>([]);
+
+let stop: AbortController | undefined;
+
+/** Keep events, oldest first, that are newer than any kept. */
+function keep(events: ApiEvent[]) {
+  const newest = recentEvents.value[0]?.seq ?? 0;
+  const fresh = events.filter(e => e.seq > newest).reverse();
+  if (fresh.length === 0) return;
+  recentEvents.value = [...fresh, ...recentEvents.value].slice(0, KEEP);
+}
+
+function refresher(client: QueryClient) {
+  const pending = new Map<string, readonly string[]>();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  return (event: ApiEvent) => {
+    for (const key of staleAfter(event)) pending.set(key.join('\0'), key);
+    timer ??= setTimeout(() => {
+      timer = undefined;
+      const stale = [...pending.values()];
+      pending.clear();
+      for (const queryKey of stale) {
+        void client.invalidateQueries({ queryKey: [...queryKey] });
+      }
+    }, FLUSH_MS);
+  };
+}
+
+const sleep = (ms: number, signal: AbortSignal) =>
+  new Promise<void>(resolve => {
+    const timer = setTimeout(resolve, ms);
+    signal.addEventListener('abort', () => {
+      clearTimeout(timer);
+      resolve();
+    });
+  });
+
+async function follow(client: QueryClient, signal: AbortSignal) {
+  const refresh = refresher(client);
+  let since: number | undefined;
+  let attempt = 0;
+  while (!signal.aborted) {
+    state.status = state.status === 'offline' ? 'offline' : 'connecting';
+    try {
+      if (since === undefined) {
+        const snapshot = await api.getOfficeSnapshot();
+        client.setQueryData(keys.snapshot, snapshot);
+        const { items } = await api.getEvents({ last: 100 });
+        recentEvents.value = [];
+        keep(items);
+        since = snapshot.seq;
+        state.seq = since;
+        // Whatever was cached may be older than the snapshot
+        void client.invalidateQueries();
+      }
+      for await (const frame of api.stream({ since }, signal)) {
+        if (state.status !== 'live') {
+          state.status = 'live';
+          state.lostAt = undefined;
+          attempt = 0;
+        }
+        if (frame.id !== undefined) {
+          since = frame.id;
+          state.seq = since;
+        }
+        if (frame.data === undefined) continue;
+        const event = JSON.parse(frame.data) as ApiEvent;
+        keep([event]);
+        refresh(event);
+      }
+    } catch (error) {
+      if (signal.aborted) return;
+      if (isUnauthorized(error)) {
+        signedOut();
+        return;
+      }
+      // The log no longer goes back that far: start over from a snapshot
+      if (error instanceof ApiRequestError && error.status === 409) {
+        since = undefined;
+      }
+    }
+    if (signal.aborted) return;
+    if (state.status !== 'offline') {
+      state.status = 'offline';
+      state.lostAt = new Date();
+    }
+    const wait = BACKOFF[Math.min(attempt, BACKOFF.length - 1)] ?? 30;
+    attempt += 1;
+    await sleep(wait * 1000, signal);
+  }
+}
+
+/** Follow the office until `stopLive`. */
+export function startLive(client: QueryClient): void {
+  stopLive();
+  const controller = new AbortController();
+  stop = controller;
+  void follow(client, controller.signal);
+}
+
+export function stopLive(): void {
+  stop?.abort();
+  stop = undefined;
+  state.status = 'idle';
+}
