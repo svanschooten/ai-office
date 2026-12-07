@@ -1,0 +1,201 @@
+/**
+ * What the CEO's services share: the office and the services it runs on, the
+ * CEO's running state, and the queue that team changes take one at a time.
+ * The CEO creates one and hands it to each of its services.
+ */
+import { UnavailableError } from '@ai-office/core/errors';
+import type { MessageBus } from '@ai-office/core/message-bus';
+import type { MessageRenderer } from '@ai-office/core/message-templates';
+import type { NameAllocator } from '@ai-office/core/names';
+import type {
+  PositionCatalog,
+  Template,
+} from '@ai-office/core/config/positions';
+import type {
+  CEOPositionSchema,
+  GlobalConfigSchema,
+} from '@ai-office/core/config/schemas';
+import type { EventSink } from '@ai-office/core/events';
+import type { TeamSlot, ProposalState } from '@ai-office/core/team-proposal';
+import type {
+  AgentMessage,
+  Project,
+  ProjectBudget,
+  ProjectId,
+  ProjectStatus,
+  TeamId,
+} from '@ai-office/core/types';
+import type { z } from 'zod';
+import type { ModelResolver } from '../../runtime/backends/backend-service';
+import type { Scheduler } from '../../runtime/scheduler';
+import type { TaskBoardService } from '../../runtime/task-board';
+import type { Office, PendingTeam } from '../office';
+import type { WorkerSpawner } from '../worker/spawner';
+import type { Oversight } from './oversight';
+
+export type CEOConfig = z.infer<typeof CEOPositionSchema>;
+export type GlobalConfig = z.infer<typeof GlobalConfigSchema>;
+
+/** Project states in which a crash can leave work half done. */
+export const CRASH_PAUSED_STATES: readonly ProjectStatus[] = [
+  'staffing',
+  'planning',
+  'executing',
+];
+
+/** States a project is done in; a failed one can still be re-evaluated. */
+export const ENDED_PROJECT_STATES: readonly ProjectStatus[] = [
+  'completed',
+  'cancelled',
+  'archived',
+];
+
+export const FINAL_PROJECT_STATES: readonly ProjectStatus[] = [
+  ...ENDED_PROJECT_STATES,
+  'failed',
+];
+
+/*
+ * The services call each other both ways: approving staff resumes a project,
+ * rejecting a proposal re-evaluates one, a team's status changes by approving
+ * or rejecting it. Each asks of the others only what these name.
+ */
+
+/** What the hiring services ask of the project lifecycle. */
+export interface ProjectSteps {
+  resumeProject(projectId: ProjectId): Promise<void>;
+  reEvaluateProject(
+    projectId: ProjectId,
+    description?: string,
+    rejection?: string
+  ): Promise<void>;
+  /** Set a budget without announcing it as a user's update. */
+  applyBudget(project: Project, budget: ProjectBudget): Promise<void>;
+}
+
+/** What the project lifecycle and the proposals ask of team hiring. */
+export interface HiringSteps {
+  approveTeam(
+    teamId: TeamId,
+    options?: { budget?: ProjectBudget | undefined }
+  ): Promise<void>;
+  rejectTeam(teamId: TeamId): Promise<void>;
+  /** Finish hiring a team whose assembly was cut short. */
+  resumeStaffing(project: Project): Promise<void>;
+  /** The lead of a project in planning has its kick-off, or gets it now. */
+  ensurePlanning(project: Project): Promise<void>;
+}
+
+/** What team hiring asks of the proposals. */
+export interface ProposalSteps {
+  proposalOf(project: Project, team: PendingTeam): ProposalState;
+  slotTemplate(
+    slot: Pick<TeamSlot, 'template_id'> &
+      Partial<Pick<TeamSlot, 'template_version'>>,
+    projectRoot: string
+  ): Promise<Template | undefined>;
+}
+
+export interface CeoContextDeps {
+  office: Office;
+  config: CEOConfig;
+  globalConfig: GlobalConfig;
+  positions: PositionCatalog;
+  messageBus: MessageBus;
+  models: ModelResolver;
+  events: EventSink;
+  messageTemplates: MessageRenderer;
+  scheduler: Scheduler;
+  board: TaskBoardService;
+  oversight: Oversight;
+  spawner: WorkerSpawner;
+  nameAllocator: NameAllocator;
+  /** Queue an internal task for the CEO and wake it. */
+  enqueue(message: AgentMessage): Promise<void>;
+  /** Listen on the addresses of the projects that are at work, only. */
+  updateSubscriptions(): void;
+  /** Stop listening on a project's address. */
+  unsubscribeProject(projectId: ProjectId): void;
+  /** A project manager was lost: propose a replacement. */
+  managerLost(workerId: string, reason: string): Promise<void>;
+}
+
+export class CeoContext {
+  readonly office: Office;
+  readonly config: CEOConfig;
+  readonly globalConfig: GlobalConfig;
+  readonly positions: PositionCatalog;
+  readonly messageBus: MessageBus;
+  /** Checks that a backend serves a model; replaceable in tests. */
+  models: ModelResolver;
+  readonly events: EventSink;
+  readonly messageTemplates: MessageRenderer;
+  readonly scheduler: Scheduler;
+  readonly board: TaskBoardService;
+  readonly oversight: Oversight;
+  readonly spawner: WorkerSpawner;
+  readonly nameAllocator: NameAllocator;
+  readonly enqueue: CeoContextDeps['enqueue'];
+  readonly updateSubscriptions: CeoContextDeps['updateSubscriptions'];
+  readonly unsubscribeProject: CeoContextDeps['unsubscribeProject'];
+  readonly managerLost: CeoContextDeps['managerLost'];
+
+  /** Whether the CEO runs: services refuse to change the office otherwise. */
+  isActive = false;
+  /** Workers terminated while the office stops are not lost. */
+  isStopping = false;
+  /** The project the CEO analysed last. */
+  currentProjectId: ProjectId | null = null;
+  readonly managedTeams = new Set<TeamId>();
+
+  /** Set once by the CEO, when it has made its services. */
+  projects!: ProjectSteps;
+  hiring!: HiringSteps;
+  proposals!: ProposalSteps;
+
+  /** Team approvals and changes run one after the other, so limits hold. */
+  private queue: Promise<unknown> = Promise.resolve();
+
+  constructor(deps: CeoContextDeps) {
+    this.office = deps.office;
+    this.config = deps.config;
+    this.globalConfig = deps.globalConfig;
+    this.positions = deps.positions;
+    this.messageBus = deps.messageBus;
+    this.models = deps.models;
+    this.events = deps.events;
+    this.messageTemplates = deps.messageTemplates;
+    this.scheduler = deps.scheduler;
+    this.board = deps.board;
+    this.oversight = deps.oversight;
+    this.spawner = deps.spawner;
+    this.nameAllocator = deps.nameAllocator;
+    this.enqueue = deps.enqueue;
+    this.updateSubscriptions = deps.updateSubscriptions;
+    this.unsubscribeProject = deps.unsubscribeProject;
+    this.managerLost = deps.managerLost;
+  }
+
+  /** Refuse while the CEO is not running. */
+  requireRunning(): void {
+    if (!this.isActive) {
+      throw new UnavailableError('CEO agent is not running');
+    }
+  }
+
+  /** Run `task` after the team changes before it; it fails on its own. */
+  serialize<T>(task: () => Promise<T>): Promise<T> {
+    const run = this.queue.then(task);
+    this.queue = run.catch(() => undefined);
+    return run;
+  }
+
+  /** Save a project the office changed: not a user update, so no event. */
+  async persistProject(projectId: ProjectId): Promise<void> {
+    const project = this.office.getProject(projectId);
+    if (project) {
+      project.updatedAt = new Date().toISOString();
+      await this.office.saveProject(projectId);
+    }
+  }
+}

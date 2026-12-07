@@ -1,0 +1,588 @@
+/**
+ * A project's life in the office: submitted, analysed again, its plan
+ * approved, paused, resumed, archived or deleted, and its team brought back
+ * after a restart.
+ */
+import * as path from 'path';
+import { newId } from '@ai-office/core/ids';
+import {
+  LimitExceededError,
+  NotFoundError,
+  ValidationError,
+} from '@ai-office/core/errors';
+import {
+  InvalidTransition,
+  TEAM_PROJECT_STATES,
+  TEAM_STATES,
+  TeamState,
+  nextProjectState,
+} from '@ai-office/core/lifecycle';
+import { Logger } from '@ai-office/core/logger';
+import { ProjectDocument } from '@ai-office/core/project-document';
+import { isProjectManager } from '@ai-office/core/roles';
+import {
+  PATCHABLE_TEAM_FIELDS,
+  type ProjectService,
+  type SubmitProjectParams,
+} from '@ai-office/core/services';
+import {
+  AgentMessageType,
+  MessagePriority,
+  type Project,
+  type ProjectBudget,
+  type ProjectId,
+  type TeamId,
+} from '@ai-office/core/types';
+import { notifyUser } from '../../runtime/user-notices';
+import type { PendingTeam } from '../office';
+import {
+  CRASH_PAUSED_STATES,
+  ENDED_PROJECT_STATES,
+  FINAL_PROJECT_STATES,
+  type CeoContext,
+  type ProjectSteps,
+} from './context';
+import type { ProjectManager } from './project-manager';
+
+export class ProjectLifecycle implements ProjectService, ProjectSteps {
+  constructor(
+    private readonly ctx: CeoContext,
+    /** Analyses projects and carries plans through approval. */
+    private readonly manager: ProjectManager
+  ) {}
+
+  /**
+   * Submit a new project: register it, write its initial project.md and
+   * queue the analysis.
+   */
+  async submitProject(
+    params: SubmitProjectParams
+  ): Promise<{ projectId: ProjectId; projectUrl: string }> {
+    this.ctx.requireRunning();
+
+    const projectId = newId();
+    const now = new Date().toISOString();
+    const project: Project = {
+      id: projectId,
+      name: params.name,
+      description: params.description,
+      rootDirectory: params.rootDirectory,
+      status: 'analyzing',
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    await this.addProject(project);
+    const projectUrl = await writeInitialProjectDocument(project);
+
+    await this.ctx.enqueue({
+      id: newId(),
+      type: AgentMessageType.ANALYZE_PROJECT,
+      sender: 'SYSTEM',
+      payload: { projectId },
+      priority: MessagePriority.HIGH,
+      createdAt: now,
+    });
+
+    return { projectId, projectUrl };
+  }
+
+  /**
+   * Add a project to the office
+   */
+  async addProject(project: Project): Promise<void> {
+    await this.ctx.office.addProject(project);
+    this.ctx.updateSubscriptions();
+  }
+
+  /**
+   * Re-evaluate a project based on updated project.md or a new description
+   * @param projectId Project ID to re-evaluate
+   * @param description Optional description if project.md is missing
+   * @param rejection Why the user turned the team proposal down
+   */
+  async reEvaluateProject(
+    projectId: ProjectId,
+    description?: string,
+    rejection?: string
+  ): Promise<void> {
+    this.ctx.requireRunning();
+    const { office } = this.ctx;
+
+    const project = office.getProject(projectId);
+    if (!project) {
+      throw new NotFoundError('Project', projectId);
+    }
+
+    if (description) {
+      project.description = description;
+    }
+    // A project taken up again is searchable again
+    office.startProjectEngine(projectId);
+
+    if (project.status === 'analyzing') {
+      project.updatedAt = new Date().toISOString();
+      await this.ctx.persistProject(projectId);
+    } else {
+      await office.lifecycle.project(project, 'reevaluate', 'user');
+    }
+
+    await this.ctx.enqueue({
+      id: newId(),
+      type: AgentMessageType.REEVALUATE_PROJECT,
+      sender: 'user',
+      payload: { projectId, rejection },
+      priority: MessagePriority.HIGH,
+      createdAt: new Date().toISOString(),
+    });
+  }
+
+  /**
+   * Approve a plan for a project
+   * @param projectId Project ID to approve plan for
+   */
+  async approveProjectPlan(
+    projectId: ProjectId,
+    budget?: ProjectBudget
+  ): Promise<void> {
+    // The budget comes with the approval: set only if the plan is approved
+    await this.manager.approveProjectPlan(
+      projectId,
+      budget === undefined
+        ? undefined
+        : project => this.setProjectBudget(project.id, budget).then(() => {})
+    );
+    // Tasks planned beforehand go out now
+    await this.ctx.board.dispatch(projectId);
+  }
+
+  /** Have the lead manager revise the plan the user turned down. */
+  async rejectProjectPlan(projectId: ProjectId, reason: string): Promise<void> {
+    await this.manager.rejectProjectPlan(projectId, reason);
+  }
+
+  /**
+   * Change a project's budget. Limits left out stay as they are; the user is
+   * warned again when the new budget runs low.
+   */
+  async setProjectBudget(
+    projectId: ProjectId,
+    budget: ProjectBudget
+  ): Promise<Project> {
+    const project = this.ctx.office.getProject(projectId);
+    if (!project) throw new NotFoundError('Project', projectId);
+    this.requireNotArchived(projectId, 'budget');
+    await this.applyBudget(project, budget);
+    await this.ctx.events.emit({
+      type: 'project.updated',
+      actor: 'user',
+      projectId,
+      data: { fields: ['budget'] },
+    });
+    return project;
+  }
+
+  async applyBudget(project: Project, budget: ProjectBudget): Promise<void> {
+    project.budget = { ...project.budget, ...budget, warned: false };
+    await this.ctx.persistProject(project.id);
+  }
+
+  /**
+   * List all projects
+   */
+  listProjects(): Project[] {
+    return this.ctx.office.listProjects();
+  }
+
+  /**
+   * Get a project by ID
+   */
+  getProject(id: ProjectId): Project | undefined {
+    return this.ctx.office.getProject(id);
+  }
+
+  /**
+   * Update a project
+   */
+  async updateProject(
+    id: ProjectId,
+    update: Partial<Project>
+  ): Promise<Project> {
+    this.requireNotArchived(id, 'update');
+    const project = await this.ctx.office.updateProject(id, update);
+    this.ctx.updateSubscriptions();
+    return project;
+  }
+
+  /**
+   * Archive a project that has ended: its workers are terminated, its
+   * history is kept and it becomes read-only.
+   */
+  async archiveProject(id: ProjectId): Promise<Project> {
+    this.ctx.requireRunning();
+    const { office } = this.ctx;
+    const project = office.getProject(id);
+    if (!project) throw new NotFoundError('Project', id);
+    // Refused before anything is touched
+    nextProjectState(project.status, 'archive');
+
+    const database = office.getDatabase();
+    for (const record of await database.workers.listActive()) {
+      if (record.config.current_project !== id) continue;
+      const active = office.getActiveWorkers().get(record.id);
+      if (active !== undefined) await active.terminate();
+      else {
+        await office.lifecycle.worker(record.id, 'terminate', 'user');
+      }
+    }
+    for (const request of await this.ctx.oversight.openRequests(id)) {
+      await database.staffRequests.setStatus(
+        request.id,
+        'proposed',
+        'rejected'
+      );
+    }
+    const team =
+      project.teamId === undefined ? undefined : office.getTeam(project.teamId);
+    if (team !== undefined && team.status !== 'disbanded') {
+      await office.lifecycle.team(project.teamId!, team, 'disband', 'user');
+    }
+    await office.lifecycle.project(project, 'archive', 'user');
+    await this.ctx.events.emit({
+      type: 'project.archived',
+      actor: 'user',
+      projectId: id,
+      data: {},
+    });
+    await new ProjectDocument(project.rootDirectory).update(doc =>
+      doc.setStatus(project.status)
+    );
+    await office.stopProjectEngine(id);
+    this.ctx.positions.release?.(project.rootDirectory);
+    this.ctx.updateSubscriptions();
+    return project;
+  }
+
+  /**
+   * Pause a project
+   */
+  async pauseProject(id: ProjectId): Promise<Project> {
+    const project = await this.ctx.office.pauseProject(id);
+    this.ctx.updateSubscriptions();
+    return project;
+  }
+
+  /**
+   * Delete a project
+   */
+  async deleteProject(id: ProjectId): Promise<void> {
+    const root = this.ctx.office.getProject(id)?.rootDirectory;
+    if (root !== undefined) this.ctx.positions.release?.(root);
+    this.ctx.unsubscribeProject(id);
+    // Also removes the project's analysis and team proposals
+    await this.ctx.office.deleteProject(id);
+  }
+
+  /**
+   * Resume a paused or interrupted project
+   * @param projectId Project ID to resume
+   */
+  async resumeProject(projectId: ProjectId): Promise<void> {
+    this.ctx.requireRunning();
+    const { office, oversight } = this.ctx;
+
+    const project = office.getProject(projectId);
+    if (!project) {
+      throw new NotFoundError('Project', projectId);
+    }
+
+    office.startProjectEngine(projectId);
+    Logger.info(
+      `Resuming project ${projectId} (current status: ${project.status})`,
+      {
+        projectId,
+      }
+    );
+    if (
+      project.status === 'paused' &&
+      (await oversight.openRequests(projectId)).some(
+        r => r.replaces !== undefined
+      )
+    ) {
+      throw new LimitExceededError(
+        `Project ${projectId} waits for a new project manager. Approve the replacement first (see ai-office inbox list).`
+      );
+    }
+    if (project.status === 'paused') {
+      const over = await this.ctx.scheduler.budgets?.over(projectId);
+      if (over !== undefined) {
+        throw new LimitExceededError(
+          `Project ${projectId} is over its budget (${over}). Raise it first: ai-office project budget ${projectId}`
+        );
+      }
+    }
+    await this.ctx.events.emit({
+      type: 'project.resumed',
+      actor: 'user',
+      projectId,
+      data: {},
+    });
+
+    // A paused project goes back to the state it was paused from
+    if (project.status === 'paused') {
+      await office.lifecycle.project(project, 'resume', 'user');
+      this.ctx.updateSubscriptions();
+    } else if (ENDED_PROJECT_STATES.includes(project.status)) {
+      // Ended projects cannot resume (an invalid transition, so a 409)
+      nextProjectState(project.status, 'resume');
+    }
+
+    // Workers exist from staffing on: bring back the ones that were running
+    if (TEAM_PROJECT_STATES.includes(project.status)) {
+      await this.restoreWorkers(project);
+    }
+
+    await this.requireManager(project);
+    if (project.status === 'executing')
+      await this.ctx.board.dispatch(projectId);
+    if (project.status === 'staffing') {
+      await this.ctx.hiring.resumeStaffing(project);
+    }
+    if (project.status === 'planning') {
+      await this.ctx.hiring.ensurePlanning(project);
+    }
+
+    /**
+     * Only a project that is still being analysed, or failed, is analysed
+     * again; one that has moved on continues where it was.
+     */
+    if (
+      project.status === 'failed' ||
+      (project.status === 'analyzing' &&
+        !(await this.hasQueuedAnalysis(projectId)))
+    ) {
+      const hasDocument = await new ProjectDocument(
+        project.rootDirectory
+      ).exists();
+      await this.reEvaluateProject(
+        projectId,
+        hasDocument ? undefined : project.description
+      );
+    }
+
+    await this.ctx.persistProject(projectId);
+    Logger.info(`Project ${projectId} resumption process initiated`);
+  }
+
+  /**
+   * Get the team for a project
+   */
+  getProjectTeam(projectId: ProjectId): PendingTeam | undefined {
+    const project = this.ctx.office.getProject(projectId);
+    if (!project?.teamId) {
+      return undefined;
+    }
+    return this.ctx.office.getTeam(project.teamId);
+  }
+
+  /**
+   * Update the team for a project. Only the fields in
+   * `PATCHABLE_TEAM_FIELDS` can change; anything else is rejected.
+   */
+  async updateProjectTeam(
+    projectId: ProjectId,
+    update: Record<string, unknown>
+  ): Promise<PendingTeam> {
+    const project = this.ctx.office.getProject(projectId);
+    const team = this.getProjectTeam(projectId);
+    if (!team || !project?.teamId) {
+      throw new NotFoundError('Team', projectId);
+    }
+    for (const [field, value] of Object.entries(update)) {
+      if (!(PATCHABLE_TEAM_FIELDS as readonly string[]).includes(field)) {
+        throw new ValidationError(field, 'cannot be changed');
+      }
+      if (typeof value !== 'string' || value === '') {
+        throw new ValidationError(field, 'must be a non-empty string');
+      }
+    }
+    const status = update.status;
+    if (typeof status === 'string') {
+      if (!(TEAM_STATES as readonly string[]).includes(status)) {
+        throw new ValidationError(
+          'status',
+          `must be one of ${TEAM_STATES.join(', ')}`
+        );
+      }
+      await this.changeTeamState(
+        projectId,
+        project.teamId,
+        team,
+        status as TeamState
+      );
+    }
+    await this.ctx.events.emit({
+      type: 'team.updated',
+      actor: 'user',
+      projectId,
+      data: { teamId: project.teamId, fields: Object.keys(update).sort() },
+    });
+    return this.ctx.office.getTeam(project.teamId) ?? team;
+  }
+
+  /**
+   * The office did not stop cleanly: projects that were at work are paused,
+   * and wait for the user to look and resume them.
+   */
+  async pauseAfterCrash(): Promise<void> {
+    const { office } = this.ctx;
+    for (const project of office.listProjects()) {
+      if (!CRASH_PAUSED_STATES.includes(project.status)) continue;
+      const was = project.status;
+      await office.pauseBySystem(project.id, 'recovered_after_crash');
+      await notifyUser(office.getDatabase().messages, {
+        subject: 'Project paused after a crash',
+        markdown: `The office stopped unexpectedly while project '${project.name ?? project.id}' was ${was}. Check its files, then run \`ai-office project resume ${project.id}\` to carry on.`,
+        projectId: project.id,
+        metadata: { projectId: project.id },
+      });
+    }
+  }
+
+  /** Rebuild the workers of the projects that are at work. */
+  async restoreTeams(): Promise<void> {
+    for (const project of this.ctx.office.listProjects()) {
+      if (!TEAM_PROJECT_STATES.includes(project.status)) continue;
+      try {
+        await this.restoreWorkers(project);
+        await this.requireManager(project);
+      } catch (error) {
+        Logger.error(`Could not restore the team of project ${project.id}`, {
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+    }
+  }
+
+  /** Bring back a project's workers that aren't running. */
+  private async restoreWorkers(project: Project): Promise<void> {
+    const { office } = this.ctx;
+    const teamId = project.teamId ?? `team-${project.id}`;
+    const workers = await this.ctx.spawner.recoverWorkers(
+      this.ctx.positions,
+      ({ id, config }) =>
+        !office.getActiveWorkers().has(id) &&
+        (config.current_project === project.id || config.team === teamId)
+    );
+    if (workers.length === 0) return;
+    Logger.info(
+      `Recovered ${workers.length} workers for project ${project.id}`
+    );
+    for (const worker of workers) {
+      office.addWorker(worker.getConfig().id, worker);
+    }
+    this.ctx.managedTeams.add(teamId);
+  }
+
+  /**
+   * A staffed project can't go on without a project manager: one that lost
+   * all of them (a rejected replacement, say) gets a new proposal.
+   */
+  private async requireManager(project: Project): Promise<void> {
+    if (!TEAM_PROJECT_STATES.includes(project.status)) return;
+    const workers = this.ctx.office.getDatabase().workers;
+    const members = (await workers.listActive()).filter(
+      w => w.config.current_project === project.id
+    );
+    if (members.some(w => isProjectManager(w.config))) return;
+    const lost = (await workers.list()).filter(
+      w => w.config.current_project === project.id && isProjectManager(w.config)
+    );
+    // The latest one: earlier managers were replaced already
+    lost.reverse();
+    const last = lost.find(w => w.config.lead !== false) ?? lost[0];
+    if (last === undefined) return;
+    await this.ctx.managerLost(last.id, 'the team has no project manager');
+    throw new LimitExceededError(
+      `Project ${project.id} has no project manager. Approve the proposed replacement (see ai-office inbox list).`
+    );
+  }
+
+  private async hasQueuedAnalysis(projectId: ProjectId): Promise<boolean> {
+    return (await this.ctx.office.getDatabase().getMessages()).some(
+      m =>
+        (m.type === AgentMessageType.ANALYZE_PROJECT ||
+          m.type === AgentMessageType.REEVALUATE_PROJECT) &&
+        (m.payload as { projectId?: string }).projectId === projectId
+    );
+  }
+
+  /** An archived project is history: it can be read and deleted only. */
+  private requireNotArchived(id: ProjectId, operation: string): void {
+    if (this.ctx.office.getProject(id)?.status === 'archived') {
+      throw new InvalidTransition('project', 'archived', operation);
+    }
+  }
+
+  /**
+   * A status a user asks for goes through the operation that leads there:
+   * `approved` approves (and staffs) the team, `disbanded` rejects a proposal
+   * or disbands the team of a project that has ended. A team becomes
+   * `active` only when the CEO has staffed it.
+   */
+  private async changeTeamState(
+    projectId: ProjectId,
+    teamId: TeamId,
+    team: PendingTeam,
+    to: TeamState
+  ): Promise<void> {
+    if (to === 'approved' && team.status === 'proposed') {
+      await this.ctx.hiring.approveTeam(teamId);
+      return;
+    }
+    if (to === 'disbanded' && team.status === 'proposed') {
+      await this.ctx.hiring.rejectTeam(teamId);
+      return;
+    }
+    const project = this.ctx.office.getProject(projectId);
+    if (
+      to === 'disbanded' &&
+      project !== undefined &&
+      FINAL_PROJECT_STATES.includes(project.status)
+    ) {
+      await this.ctx.office.lifecycle.team(teamId, team, 'disband', 'user');
+      return;
+    }
+    throw new InvalidTransition(
+      'team',
+      team.status,
+      project !== undefined && to === 'disbanded'
+        ? `disband (project is ${project.status})`
+        : `move to ${to}:`
+    );
+  }
+}
+
+/**
+ * Write the initial project.md shown while analysis is pending
+ */
+async function writeInitialProjectDocument(project: Project): Promise<string> {
+  const document = new ProjectDocument(project.rootDirectory!);
+  await document.regenerate(
+    () =>
+      `# Project: ${project.name ?? 'Analyzing...'}\n` +
+      `ID: ${project.id}\n` +
+      `Status: ${project.status}\n\n` +
+      `## Description\n${project.description}\n\n` +
+      `*Analysis in progress...*\n`
+  );
+  // A file of the project, not a page's `document`
+  // nosemgrep: react-unsanitized-method
+  await document.writeManifest({
+    id: project.id,
+    name: project.name ?? '',
+    created: project.createdAt,
+  });
+
+  return path.relative(process.cwd(), document.path);
+}
