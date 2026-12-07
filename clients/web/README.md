@@ -37,8 +37,30 @@ The daemon turns it into an `HttpOnly` session cookie: the page never holds the 
 | `--host` | `AI_OFFICE_WEB_HOST` | `127.0.0.1` |
 | `--daemon` | `AI_OFFICE_DAEMON` | `http://127.0.0.1:5300` |
 | `--allowed-host` (repeatable) | `AI_OFFICE_WEB_ALLOWED_HOSTS` (comma-separated) | `localhost`, `127.0.0.1`, `[::1]` and `--host` |
+| `--tls-cert`, `--tls-key` | `AI_OFFICE_WEB_TLS_CERT`, `AI_OFFICE_WEB_TLS_KEY` | none: plain HTTP |
+| `--trusted-proxy` (repeatable) | `AI_OFFICE_WEB_TRUSTED_PROXY` (comma-separated) | none |
 
-The server answers only to the host names it knows (against DNS rebinding); add the name you reach it by with `--allowed-host`. The session cookie is `Secure`: browsers accept it from `localhost` and `127.0.0.1`, and from anywhere else only over HTTPS, e.g. behind `tailscale serve`. For a daemon over TLS with its own certificate authority, set `NODE_EXTRA_CA_CERTS`.
+The server answers only to the host names it knows (against DNS rebinding); add the name you reach it by with `--allowed-host`. For a daemon over TLS with its own certificate authority, set `NODE_EXTRA_CA_CERTS`.
+
+### Reaching it from another machine
+
+Signing in sends a token, so, like the daemon, the server refuses a `--host` other machines can reach unless the connection is encrypted:
+
+- by the server itself: `--tls-cert cert.pem --tls-key key.pem`, or
+- by a proxy in front of it that terminates TLS, such as `tailscale serve` or Caddy: `--trusted-proxy` with the proxy's address. Plain HTTP is then answered only from that proxy and this machine.
+
+The session cookie is `Secure` either way: browsers keep it from `localhost` and `127.0.0.1`, and from anywhere else only over HTTPS.
+
+### Who the daemon sees
+
+The server tells the daemon who is asking in `X-Forwarded-For`; what a browser claims there is dropped, and only a `--trusted-proxy` may pass an address on. The daemon believes the header from a trusted proxy only, so with the web server on the daemon's machine set, in the daemon's `config.yaml`:
+
+```yaml
+server:
+  trusted_proxy: true # the web server runs on this machine
+```
+
+Without it, every browser reaches the daemon from the web server's address: failed sign-ins from one count against all, and the daemon may hold off everyone's sign-in for a minute.
 
 ## Developing
 
