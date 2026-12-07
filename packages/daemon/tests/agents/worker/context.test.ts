@@ -7,6 +7,13 @@ import { DefaultMessageBus, MessageBus } from '@ai-office/core/message-bus';
 import { OfficeDatabase } from '../../../src/store/office-database';
 import { WorkerStore } from '../../../src/store/worker-store';
 import { stubModels, workerDeps } from '../../../../../tests/helpers/office';
+import { createMessagingTools } from '../../../src/agents/worker/messaging-tools';
+/** One of a worker's messaging tools, built as the worker builds it. */
+const messagingTool = (
+  worker: unknown,
+  id: keyof ReturnType<typeof createMessagingTools>
+): any => createMessagingTools((worker as any).messagingContext())[id]();
+
 
 describe('worker prompt context', () => {
   let office: OfficeDatabase;
@@ -186,7 +193,7 @@ describe('worker prompt context', () => {
 
   it('writes long-term notes to .ai-office/notes/<worker id>.md', async () => {
     await hire();
-    const tool = (worker as any).createWriteNoteTool();
+    const tool = messagingTool(worker, 'write_note');
     const result = await tool.execute({ note: 'The API uses port 8080.' });
     await tool.execute({ note: 'Tests run with vitest.' });
 
@@ -202,7 +209,7 @@ describe('worker prompt context', () => {
     try {
       fs.mkdirSync(path.join(root, '.ai-office'), { recursive: true });
       fs.symlinkSync(outside, path.join(root, '.ai-office', 'notes'));
-      const tool = (worker as any).createWriteNoteTool();
+      const tool = messagingTool(worker, 'write_note');
       await expect(tool.execute({ note: 'x' })).rejects.toThrow(
         'Access denied'
       );

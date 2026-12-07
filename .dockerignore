@@ -5,6 +5,7 @@
 !tsconfig.json
 !tsconfig.base.json
 !packages
+!clients/web/package.json
 packages/*/dist
 packages/*/*.tsbuildinfo
 packages/*/tests

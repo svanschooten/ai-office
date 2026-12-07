@@ -227,6 +227,17 @@ See [running the office on another machine](docs/deployment.md).
 - `ai-office events export [--format jsonl|yaml] [--type <types...>] [--after <seq>] [-o <file>]`: The log with its hash chain.
 - `ai-office events verify`: Checks that the chain is intact.
 
+## Web UI
+
+A browser UI for the office: your inbox and decisions (team proposals, plans, staff requests), projects with their board and messages, workers, live activity, usage and the audit log, in the four themes of [the design language](design/DESIGN.md). It lives in [`clients/web`](clients/web) and talks to the daemon through the API only.
+
+```bash
+npm run build:web
+npm run start:web   # http://127.0.0.1:5310, passing the API to the daemon on :5300
+```
+
+Sign in with a token: `ai-office token create --name web --scopes read,interact,approve,admin`. See [its README](clients/web/README.md) for development and options.
+
 ## API
 
 The daemon serves a REST API under `/api/v1`; the CLI uses nothing else. The [API reference](docs/api.md) lists the routes. [`openapi.json`](packages/contract/openapi.json) (OpenAPI 3.1, also served at `GET /api/v1/openapi.json`) describes every route, so clients can be generated from it.

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en" data-style="cyber" data-mode="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <title>AI.Office</title>
+    <script>
+      // The theme before the first paint, so that nothing flashes
+      (function () {
+        var html = document.documentElement;
+        var style, mode;
+        try {
+          style = localStorage.getItem('aio.style');
+          mode = localStorage.getItem('aio.mode');
+        } catch (e) {}
+        html.dataset.style = style === 'retro' ? 'retro' : 'cyber';
+        html.dataset.mode =
+          mode === 'light' || mode === 'dark'
+            ? mode
+            : matchMedia('(prefers-color-scheme: light)').matches
+              ? 'light'
+              : 'dark';
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

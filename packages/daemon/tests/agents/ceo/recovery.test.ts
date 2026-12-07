@@ -203,10 +203,11 @@ describe('office restarts', { timeout: 20_000 }, () => {
   it('finishes hiring a team cut short, without hiring twice', async () => {
     const first = await boot();
     const projectId = await propose(first);
-    const ceo = first.ceo as any;
-    const hire = ceo.hireWorker.bind(ceo);
+    // Hiring is the CEO's team hiring service
+    const hiring = (first.ceo as any).hiring;
+    const hire = hiring.hireWorker.bind(hiring);
     let hires = 0;
-    ceo.hireWorker = async (...args: unknown[]) => {
+    hiring.hireWorker = async (...args: unknown[]) => {
       if (++hires === 1) return hire(...args);
       // Paused half way through hiring
       await first.ceo.pauseProject(projectId);
@@ -233,10 +234,11 @@ describe('office restarts', { timeout: 20_000 }, () => {
   it('counts a worker hired before slots had ids when finishing a team', async () => {
     const first = await boot();
     const projectId = await propose(first);
-    const ceo = first.ceo as any;
-    const hire = ceo.hireWorker.bind(ceo);
+    // Hiring is the CEO's team hiring service
+    const hiring = (first.ceo as any).hiring;
+    const hire = hiring.hireWorker.bind(hiring);
     let hires = 0;
-    ceo.hireWorker = async (...args: unknown[]) => {
+    hiring.hireWorker = async (...args: unknown[]) => {
       if (++hires === 1) return hire(...args);
       await first.ceo.pauseProject(projectId);
       throw new Error('cut short');

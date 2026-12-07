@@ -1,0 +1,177 @@
+<script setup lang="ts">
+import {
+  Activity,
+  Bot,
+  ChartColumn,
+  FolderKanban,
+  Inbox,
+  LogOut,
+  Menu,
+  ShieldCheck,
+  WifiOff,
+} from '@lucide/vue';
+import { computed, ref, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+import { session, signOut } from '@/api/client';
+import { live } from '@/api/live';
+import { useInbox, usePendingStaff, useProjects, useStatus } from '@/api/queries';
+import { AWAITS_USER } from '@/lib/states';
+import ThemeSwitch from './ThemeSwitch.vue';
+
+const status = useStatus();
+const inbox = useInbox();
+const projects = useProjects();
+const staff = usePendingStaff();
+const router = useRouter();
+const route = useRoute();
+
+/** Everything that waits for the user. */
+const waiting = computed(
+  () =>
+    (inbox.data.value?.length ?? 0) +
+    (projects.data.value?.filter(p => AWAITS_USER.includes(p.status)).length ??
+      0) +
+    (staff.data.value?.length ?? 0)
+);
+
+const nav = computed(() => [
+  { to: '/inbox', label: 'Inbox', icon: Inbox, count: waiting.value },
+  { to: '/projects', label: 'Projects', icon: FolderKanban },
+  { to: '/workers', label: 'Workers', icon: Bot },
+  { to: '/activity', label: 'Activity', icon: Activity },
+  { to: '/usage', label: 'Usage', icon: ChartColumn },
+  { to: '/audit', label: 'Audit', icon: ShieldCheck },
+]);
+
+const office = computed(() => {
+  const s = status.data.value;
+  if (s === undefined) return undefined;
+  const faults = s.scheduler.faults.filter(f => f.resumedAt === undefined);
+  return {
+    workers: s.activeWorkersCount,
+    running: s.scheduler.running.length,
+    generating: s.isGenerating,
+    faults: faults.length,
+  };
+});
+
+const menuOpen = ref(false);
+watch(
+  () => route.fullPath,
+  () => (menuOpen.value = false)
+);
+
+async function leave() {
+  await signOut();
+  await router.push('/sign-in');
+}
+</script>
+
+<template>
+  <div class="shell" :class="{ 'menu-open': menuOpen }">
+    <div class="rail">
+    <nav class="nav" aria-label="Main">
+      <div class="brand display">AI.Office</div>
+      <RouterLink
+        v-for="item in nav"
+        :key="item.to"
+        :to="item.to"
+        class="nav-link"
+        active-class="on"
+      >
+        <component :is="item.icon" aria-hidden="true" />
+        {{ item.label }}
+        <span v-if="item.count" class="count" :aria-label="`${item.count} waiting`">
+          {{ item.count }}
+        </span>
+      </RouterLink>
+    </nav>
+    </div>
+    <div class="main">
+      <header class="topbar">
+        <button
+          class="button ghost small menu-button"
+          type="button"
+          aria-label="Menu"
+          @click="menuOpen = !menuOpen"
+        >
+          <Menu aria-hidden="true" />
+        </button>
+        <div class="office row">
+          <span
+            v-if="live.status === 'live'"
+            class="badge tone-ok pulse"
+            title="Following the office live"
+          >
+            <span class="lamp" aria-hidden="true" />Live
+          </span>
+          <span
+            v-else-if="live.status === 'offline'"
+            class="badge tone-danger"
+            title="The event stream is lost; trying again"
+          >
+            <WifiOff aria-hidden="true" />Offline
+          </span>
+          <span v-else class="badge tone-muted">Connecting</span>
+          <template v-if="office">
+            <span class="muted">
+              <b class="mono">{{ office.workers }}</b> workers ·
+              <b class="mono">{{ office.running }}</b> turns running
+            </span>
+            <span v-if="office.faults" class="badge tone-danger">
+              {{ office.faults }} backend{{ office.faults === 1 ? '' : 's' }} faulted
+            </span>
+          </template>
+        </div>
+        <span class="grow" />
+        <ThemeSwitch />
+        <span v-if="session.name" class="muted who">{{ session.name }}</span>
+        <button class="button ghost small" type="button" title="Sign out" @click="leave">
+          <LogOut aria-hidden="true" /><span class="sr-only">Sign out</span>
+        </button>
+      </header>
+      <main id="content">
+        <slot />
+      </main>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.shell { display: grid; grid-template-columns: 200px minmax(0, 1fr); min-height: 100vh; }
+.rail { background: var(--sunken); border-right: 1px solid var(--border); }
+.nav {
+  background: var(--sunken);
+  padding: var(--space-3) var(--space-2); display: flex; flex-direction: column; gap: 2px;
+  position: sticky; top: 0; height: 100vh;
+}
+.brand { font-weight: 700; font-size: 16px; padding: 4px 10px 16px; color: var(--accent-fg); letter-spacing: 0.02em; }
+.nav-link {
+  display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: var(--radius);
+  color: var(--text); text-decoration: none; font-weight: 500;
+}
+.nav-link svg { width: 16px; height: 16px; color: var(--text-muted); }
+.nav-link:hover { background: color-mix(in srgb, var(--accent-fill) 8%, transparent); }
+.nav-link.on { background: color-mix(in srgb, var(--accent-fill) 16%, transparent); color: var(--accent-fg); font-weight: 600; }
+.nav-link.on svg { color: var(--accent-fg); }
+.nav-link .count { margin-left: auto; }
+[data-style='retro'] .nav-link.on { background: var(--surface); box-shadow: inset 3px 0 0 var(--accent-fg); border-radius: 0 var(--radius) var(--radius) 0; }
+.main { display: flex; flex-direction: column; min-width: 0; }
+.topbar {
+  display: flex; align-items: center; gap: var(--space-2); padding: 8px var(--space-5);
+  border-bottom: 1px solid var(--border); background: var(--surface); position: sticky; top: 0; z-index: 10;
+  flex-wrap: wrap;
+}
+.office { gap: 10px; font-size: 12px; }
+.who { font-size: 12px; }
+.menu-button { display: none; }
+
+@media (max-width: 760px) {
+  .shell { grid-template-columns: minmax(0, 1fr); }
+  .rail { display: contents; }
+  .nav { display: none; position: fixed; z-index: 40; width: 220px; box-shadow: 0 0 24px rgb(0 0 0 / 0.3); }
+  .menu-open .nav { display: flex; }
+  .menu-button { display: inline-flex; }
+  .topbar { padding: 8px var(--space-3); }
+}
+</style>

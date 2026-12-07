@@ -12,6 +12,13 @@ import { WorkerStore } from '../../../src/store/worker-store';
 import { WaitRepository } from '../../../src/store/repositories/waits';
 import { eventually } from '../../../../../tests/helpers/eventually';
 import { workerDeps } from '../../../../../tests/helpers/office';
+import { createMessagingTools } from '../../../src/agents/worker/messaging-tools';
+/** One of a worker's messaging tools, built as the worker builds it. */
+const messagingTool = (
+  worker: unknown,
+  id: keyof ReturnType<typeof createMessagingTools>
+): any => createMessagingTools((worker as any).messagingContext())[id]();
+
 
 /** An execution service with a stubbed docker runner. */
 function withRunner(): ExecutionService {
@@ -337,7 +344,7 @@ describe('WorkerInstance', () => {
       expect(await worker.getMessageQueue()).toHaveLength(2)
     );
     stubModel(worker, async () => {
-      await (worker as any).createMarkHandledTool().execute({
+      await messagingTool(worker, 'mark_handled').execute({
         messageIds: ['keep'],
       });
       return { text: 'ok' };
@@ -429,8 +436,7 @@ describe('WorkerInstance', () => {
       createdAt: new Date().toISOString(),
     });
     await expect(
-      (worker as any)
-        .createRespondTool()
+      messagingTool(worker, 'respond')
         .execute({ messageId: 'not-mine', response: 'hi' })
     ).rejects.toThrow('not found');
   });
@@ -451,8 +457,7 @@ describe('WorkerInstance', () => {
       replyTo: 'earlier',
       createdAt: new Date().toISOString(),
     });
-    const answer = await (worker as any)
-      .createRespondTool()
+    const answer = await messagingTool(worker, 'respond')
       .execute({ messageId: 'thanks', response: 'You too!' });
     expect(answer.message).toContain('Not sent');
     expect(sent).toEqual([]);
@@ -485,12 +490,10 @@ describe('WorkerInstance', () => {
     };
     try {
       await expect(
-        (lead as any)
-          .createRespondTool()
+        messagingTool(lead, 'respond')
           .execute({ messageId: 'sub-1', response: 'Nice, but shorter?' })
       ).rejects.toThrow('answer a submission by deciding on T1');
-      const marked = await (lead as any)
-        .createMarkHandledTool()
+      const marked = await messagingTool(lead, 'mark_handled')
         .execute({ messageIds: ['sub-1'] });
       expect(marked.handled).toEqual([]);
       expect(marked.note).toContain('T1 still waits in review');
@@ -526,11 +529,10 @@ describe('WorkerInstance', () => {
     };
     try {
       await expect(
-        (lead as any)
-          .createRespondTool()
+        messagingTool(lead, 'respond')
           .execute({ messageId: 'blk-1', response: 'Why?' })
       ).rejects.toThrow('T3 is still blocked');
-      const mark = (lead as any).createMarkHandledTool();
+      const mark = messagingTool(lead, 'mark_handled');
       const marked = await mark.execute({ messageIds: ['blk-1'] });
       expect(marked.handled).toEqual([]);
       expect(marked.note).toContain("status 'ready'");
@@ -588,7 +590,7 @@ describe('WorkerInstance', () => {
       await office.messages.receive('ceo', m, 'awaiting_user');
     });
     await worker.initialize();
-    const ask = (worker as any).createUserQuestionTool();
+    const ask = messagingTool(worker, 'ask_user');
     expect(
       (await ask.execute({ question: 'Should Bailey write T3?' })).message
     ).toContain('Question sent');
@@ -616,8 +618,8 @@ describe('WorkerInstance', () => {
 
   it('asks a colleague one question at a time, and says a thing once', async () => {
     await worker.initialize();
-    const ask = (worker as any).createAskWorkerTool();
-    const notify = (worker as any).createNotifyWorkerTool();
+    const ask = messagingTool(worker, 'ask_worker');
+    const notify = messagingTool(worker, 'notify_worker');
     // A question of an earlier turn is still open
     await new WaitRepository(office.db).add({
       requestId: 'q1',

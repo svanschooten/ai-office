@@ -1,0 +1,66 @@
+# AI.Office web UI
+
+The office in a browser: what waits for you, your projects and their teams, and everything that happens, live. A Vue app that speaks to the daemon only through the API ([`@ai-office/contract`](../../packages/contract)), styled with the tokens of [the design language](../../design/DESIGN.md).
+
+| View | What it shows |
+|---|---|
+| Inbox | Decisions (team proposals, plans, staff requests) and questions from the office, to answer or dismiss |
+| Projects | Every project; create one with a description and a folder |
+| Project | Its brief, team proposal or plan to approve, task board, message threads (write to its project manager or the CEO) and team |
+| Workers | Everyone hired, their state, and pause, resume or terminate |
+| Activity | The office's events as they happen |
+| Usage | Tokens and cost by project and model, and budgets |
+| Audit | The hash-chained event log and its verification |
+
+The theme switch in the top bar picks **Cyber** or **Retro**, and light, dark or the system's mode; the browser remembers it.
+
+## Running it
+
+Build it, then serve it next to a running daemon:
+
+```bash
+npm run build -w clients/web
+npx ai-office-web            # or: npm run start:web, from the repository root
+```
+
+It listens on `http://127.0.0.1:5310` and passes `/api/v1` on to the daemon at `http://127.0.0.1:5300`, so the page and the API share one origin. Sign in with a token:
+
+```bash
+ai-office token create --name web --scopes read,interact,approve,admin
+```
+
+The daemon turns it into an `HttpOnly` session cookie: the page never holds the token. Signing out ends the session.
+
+| Option | Environment | Default |
+|---|---|---|
+| `--port` | `AI_OFFICE_WEB_PORT` | `5310` |
+| `--host` | `AI_OFFICE_WEB_HOST` | `127.0.0.1` |
+| `--daemon` | `AI_OFFICE_DAEMON` | `http://127.0.0.1:5300` |
+| `--allowed-host` (repeatable) | `AI_OFFICE_WEB_ALLOWED_HOSTS` (comma-separated) | `localhost`, `127.0.0.1`, `[::1]` and `--host` |
+
+The server answers only to the host names it knows (against DNS rebinding); add the name you reach it by with `--allowed-host`. The session cookie is `Secure`: browsers accept it from `localhost` and `127.0.0.1`, and from anywhere else only over HTTPS, e.g. behind `tailscale serve`. For a daemon over TLS with its own certificate authority, set `NODE_EXTRA_CA_CERTS`.
+
+## Developing
+
+```bash
+npm run dev:web              # from the repository root; Vite on :5310
+```
+
+Vite passes `/api/v1` to the daemon as the server does (`AI_OFFICE_DAEMON` to point elsewhere). The contract is used from its source, and the design tokens from [`design/sheets/tokens.css`](../../design/sheets/tokens.css), their one home.
+
+```bash
+npm run lint -w clients/web
+npm run build -w clients/web  # type checks first
+npm test -w clients/web       # after a build: the server's tests serve it
+```
+
+CI runs these when `clients/web`, the contract or the design tokens change.
+
+## How it works
+
+- `src/api/client.ts`: the API over `fetch`, with the session cookie and the `X-Requested-With` header the daemon asks of cookies.
+- `src/api/live.ts`: the office snapshot, then the event stream from where it left off; each event refreshes the queries it made stale (`src/api/keys.ts`), so nothing polls. A lost stream is taken up again where it ended.
+- `src/lib/states.ts`: how each worker, project and task state reads: label, tone and icon. A state never relies on color alone.
+- `server/serve.mjs`: the static files and the API pass-through, with no dependencies; it sets a strict Content Security Policy.
+
+Not yet: editing a team proposal's slots before approving it (`ai-office approve team` does), browsing for a project's folder, positions and backends.

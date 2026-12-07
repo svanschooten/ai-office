@@ -1,0 +1,143 @@
+<script setup lang="ts">
+import type { InboxItem } from '@ai-office/contract';
+import { ArrowRight, Paperclip, Send, X } from '@lucide/vue';
+import { computed, reactive } from 'vue';
+import { api, may } from '@/api/client';
+import { keys } from '@/api/keys';
+import { useInbox, usePendingStaff, useProjects } from '@/api/queries';
+import ErrorNote from '@/components/ErrorNote.vue';
+import MarkdownText from '@/components/MarkdownText.vue';
+import RelTime from '@/components/RelTime.vue';
+import StaffRequestCard from '@/components/StaffRequestCard.vue';
+import StateBadge from '@/components/StateBadge.vue';
+import { useAction } from '@/lib/action';
+import { AWAITS_USER, projectLook } from '@/lib/states';
+
+const inbox = useInbox();
+const projects = useProjects();
+const staff = usePendingStaff();
+
+const decisions = computed(
+  () => projects.data.value?.filter(p => AWAITS_USER.includes(p.status)) ?? []
+);
+const projectName = (id: string | undefined) =>
+  projects.data.value?.find(p => p.id === id)?.name ?? id;
+
+const answers = reactive<Record<string, string>>({});
+const { busy, error, run } = useAction();
+const failed = reactive<{ id?: string }>({});
+
+async function reply(item: InboxItem) {
+  failed.id = item.id;
+  const text = (answers[item.id] ?? '').trim();
+  if (text === '') return;
+  if (await run(() => api.postInboxByIdRespond(item.id, { response: text }), [keys.inbox])) {
+    delete answers[item.id];
+  }
+}
+
+function dismiss(item: InboxItem) {
+  failed.id = item.id;
+  void run(() => api.postInboxByIdDismiss(item.id), [keys.inbox]);
+}
+
+const empty = computed(
+  () =>
+    inbox.data.value?.length === 0 &&
+    decisions.value.length === 0 &&
+    (staff.data.value?.length ?? 0) === 0
+);
+</script>
+
+<template>
+  <div class="page">
+    <div class="page-head">
+      <div class="grow">
+        <h1>Inbox</h1>
+        <p class="sub">What waits for you: decisions, and questions from the office.</p>
+      </div>
+    </div>
+
+    <ErrorNote :error="inbox.error.value" />
+
+    <p v-if="empty" class="empty">Nothing waits for you. The office is on it.</p>
+
+    <section v-if="decisions.length || staff.data.value?.length" class="stack-3">
+      <h2>Decisions</h2>
+      <RouterLink
+        v-for="project in decisions"
+        :key="project.id"
+        :to="`/projects/${project.id}`"
+        class="panel decision"
+      >
+        <StateBadge :look="projectLook(project.status)" solid />
+        <div class="grow">
+          <h3>{{ project.name ?? project.id }}</h3>
+          <p class="muted">
+            {{
+              project.status === 'proposed'
+                ? 'The CEO proposes a team. Review it before work starts.'
+                : 'The team has a plan. Approve it to start the work.'
+            }}
+          </p>
+        </div>
+        <ArrowRight aria-hidden="true" class="go" />
+      </RouterLink>
+      <StaffRequestCard
+        v-for="request in staff.data.value ?? []"
+        :key="request.id"
+        :request="request"
+        show-project
+      />
+    </section>
+
+    <section v-if="inbox.data.value?.length" class="stack-3">
+      <h2>Messages</h2>
+      <article v-for="item in inbox.data.value" :key="item.id" class="panel stack item">
+        <span class="clip" aria-hidden="true"><Paperclip /></span>
+        <header class="muted">
+          <b class="sender display">{{ item.senderName }}</b>
+          <RouterLink v-if="item.projectId" :to="`/projects/${item.projectId}`">
+            {{ projectName(item.projectId) }}
+          </RouterLink>
+          <span class="grow" />
+          <RelTime :at="item.createdAt" />
+        </header>
+        <MarkdownText :source="item.text" />
+        <form v-if="may('interact')" class="stack" @submit.prevent="reply(item)">
+          <label class="sr-only" :for="`answer-${item.id}`">Your answer</label>
+          <textarea
+            :id="`answer-${item.id}`"
+            v-model="answers[item.id]"
+            class="textarea"
+            placeholder="Your answer"
+            rows="2"
+          />
+          <ErrorNote v-if="failed.id === item.id" :error="error" />
+          <div class="row">
+            <button
+              class="button primary"
+              type="submit"
+              :disabled="busy || !(answers[item.id] ?? '').trim()"
+            >
+              <Send aria-hidden="true" />Answer
+            </button>
+            <button class="button ghost" type="button" :disabled="busy" @click="dismiss(item)">
+              <X aria-hidden="true" />Dismiss
+            </button>
+          </div>
+        </form>
+      </article>
+    </section>
+  </div>
+</template>
+
+<style scoped>
+.decision { display: flex; gap: var(--space-3); align-items: center; }
+.decision .go { width: 18px; height: 18px; color: var(--text-muted); }
+.sender { color: var(--text); font-size: 14px; }
+.item header { flex-wrap: wrap; }
+.clip { display: none; }
+[data-style='retro'] .clip { display: block; position: absolute; top: -12px; right: 24px; color: var(--text-muted); transform: rotate(8deg); }
+[data-style='retro'] .clip svg { width: 28px; height: 28px; }
+</style>

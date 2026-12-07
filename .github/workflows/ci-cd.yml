@@ -95,10 +95,42 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           comment-tag: 'fallow-report'
 
+  # The web UI: lint, types, build and tests (clients/web)
+  web:
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: clients/web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22.22.2'
+          cache: 'npm'
+
+      - name: Install dependencies
+        working-directory: .
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Build (type check included)
+        run: npm run build
+
+      - name: Test
+        # After the build: the server's tests serve it
+        run: npm test
+
   # CodeQL needs GitHub Advanced Security on a private repository
   static-analysis:
     needs: changes
-    if: needs.changes.outputs.node == 'true'
+    if: needs.changes.outputs.node == 'true' || needs.changes.outputs.web == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -114,13 +146,13 @@ jobs:
           --config p/typescript --config p/nodejs
           --config p/secrets --config p/github-actions
           --exclude tests
-          packages scripts .github Dockerfile
+          packages clients scripts .github Dockerfile
 
   # The one check to require in branch protection: skipped jobs count as
   # passed, failed or cancelled ones do not
   ci-gate:
     if: always()
-    needs: [changes, build-and-test, static-analysis]
+    needs: [changes, build-and-test, web, static-analysis]
     runs-on: ubuntu-latest
     steps:
       - name: Every job that ran passed
