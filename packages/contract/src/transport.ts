@@ -129,6 +129,7 @@ export async function allPages<T>(
   } = {}
 ): Promise<T[]> {
   const max = options.max ?? Infinity;
+  if (max <= 0) return [];
   const items: T[] = [];
   let cursor: string | undefined;
   do {

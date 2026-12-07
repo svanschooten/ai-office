@@ -157,7 +157,6 @@ export class MessageRepository {
     );
   }
 
-  /** Messages after sequence number `after` that match, oldest first. */
   /**
    * Messages after `after` in the order sent, up to `limit`; with `latest`,
    * the last `limit` of them, still in the order sent.

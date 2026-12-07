@@ -4,7 +4,7 @@ import { ArrowRight, Paperclip, Send, X } from '@lucide/vue';
 import { computed, reactive } from 'vue';
 import { api, may } from '@/api/client';
 import { keys } from '@/api/keys';
-import { useInbox, usePendingStaff, useProjects } from '@/api/queries';
+import { LIST_CAP, useInbox, usePendingStaff, useProjects } from '@/api/queries';
 import ErrorNote from '@/components/ErrorNote.vue';
 import MarkdownText from '@/components/MarkdownText.vue';
 import RelTime from '@/components/RelTime.vue';
@@ -93,6 +93,9 @@ const empty = computed(
 
     <section v-if="inbox.data.value?.length" class="stack-3">
       <h2>Messages</h2>
+      <p v-if="inbox.data.value.length === LIST_CAP" class="muted">
+        Showing the oldest {{ LIST_CAP }}: answer or dismiss some to see the rest.
+      </p>
       <article v-for="item in inbox.data.value" :key="item.id" class="panel stack item">
         <span class="clip" aria-hidden="true"><Paperclip /></span>
         <header class="muted">

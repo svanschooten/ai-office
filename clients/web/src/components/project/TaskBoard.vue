@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Task } from '@ai-office/contract';
 import { computed } from 'vue';
-import { useSnapshot, useTasks } from '@/api/queries';
+import { LIST_CAP, useSnapshot, useTasks } from '@/api/queries';
 import { TASK_COLUMNS } from '@/lib/states';
 import ErrorNote from '../ErrorNote.vue';
 import RelTime from '../RelTime.vue';
@@ -32,6 +32,9 @@ const owner = (task: Task) =>
 <template>
   <div class="stack">
     <ErrorNote :error="tasks.error.value" />
+    <p v-if="tasks.data.value?.length === LIST_CAP" class="muted">
+      Showing the first {{ LIST_CAP }} tasks; <code>ai-office task list</code> lists them all.
+    </p>
     <p v-if="tasks.data.value?.length === 0" class="empty">
       No tasks yet. They appear once the team plans its work.
     </p>

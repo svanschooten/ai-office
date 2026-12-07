@@ -9,9 +9,10 @@ import { api } from './client';
 import { keys } from './keys';
 
 /**
- * The most a list loads. Past it the view shows the first ones: these lists
- * stay far smaller in use, and the cap keeps a runaway one from loading
- * page after page.
+ * The most a list loads. Past it the view shows the first ones, oldest
+ * first, and says so where a list may get that long (inbox, tasks): these
+ * lists stay far smaller in use, and the cap keeps a runaway one from
+ * loading page after page.
  */
 export const LIST_CAP = 1000;
 
