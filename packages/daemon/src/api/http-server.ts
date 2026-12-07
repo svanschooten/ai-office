@@ -33,6 +33,11 @@ export interface HttpServerOptions {
   socketPath?: string | undefined;
   /** Addresses of a proxy that terminates TLS in front of the server. */
   trustedProxy?: readonly string[] | undefined;
+  /**
+   * Addresses whose `X-Forwarded-*` headers are believed, so that a client
+   * is known by its own address; `trustedProxy` by default.
+   */
+  forwardedBy?: readonly string[] | undefined;
   /** Origins whose web pages may call the API. */
   corsOrigins?: readonly string[] | undefined;
   /** Most requests per token per minute; 0 for no limit. */
@@ -93,16 +98,11 @@ export class HttpServer {
     // Responses carry the version of their resource, where it has one
     this.app.set('etag', false);
     const proxies = this.options.trustedProxy ?? [];
-    if (proxies.length > 0) this.app.set('trust proxy', [...proxies]);
+    const forwarders = this.options.forwardedBy ?? proxies;
+    if (forwarders.length > 0) this.app.set('trust proxy', [...forwarders]);
     this.app.disable('x-powered-by');
     this.app.use(securityHeaders());
-    const trusts =
-      proxies.length > 0
-        ? (this.app.get('trust proxy fn') as (
-            address: string,
-            hop: number
-          ) => boolean)
-        : () => false;
+    const trusts = matcher(proxies);
     if (proxies.length > 0) {
       this.app.use((req, res, next) =>
         // Over TLS of our own there is nothing to protect
@@ -287,4 +287,14 @@ function closeServer(server: http.Server, graceMs: number): Promise<void> {
     });
     server.closeIdleConnections();
   });
+}
+
+/** Whether an address is one of `proxies`, the way `trust proxy` reads them. */
+function matcher(
+  proxies: readonly string[]
+): (address: string, hop: number) => boolean {
+  if (proxies.length === 0) return () => false;
+  return express()
+    .set('trust proxy', [...proxies])
+    .get('trust proxy fn') as (address: string, hop: number) => boolean;
 }

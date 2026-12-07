@@ -96,7 +96,9 @@ server:
   allowed_hosts: [office.example.com]
 ```
 
-On this machine, set `AI_OFFICE_HOST=10.0.0.5` and `AI_OFFICE_TOKEN` for the CLI. The daemon then answers plain HTTP only to that proxy and to itself, and believes `X-Forwarded-*` headers only from the proxy. The connection between the two is not encrypted: keep it on a network you trust.
+On this machine, set `AI_OFFICE_HOST=10.0.0.5` and `AI_OFFICE_TOKEN` for the CLI. The daemon then answers plain HTTP only to that proxy and to itself, and believes `X-Forwarded-*` headers only from the proxy.
+
+Without `trusted_proxy`, the daemon still believes `X-Forwarded-*` from its own machine, so a web server running next to it can say which browser is asking. That makes it no TLS proxy: a `host` other machines can reach still needs `tls`. Set `trusted_proxy: false` to believe no one; any process on the machine can otherwise claim an address. The connection between the two is not encrypted: keep it on a network you trust.
 
 ## What protects the API
 
