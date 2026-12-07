@@ -21,6 +21,8 @@ const MessageFilter = PageQuery.extend({
   status: z.string().optional(),
   thread: z.string().optional(),
   template: z.string().optional(),
+  /** Only the last this many, in the order sent; one page, no cursor. */
+  last: z.coerce.number().int().min(1).max(500).optional(),
 });
 
 /** What the user may write to: everyone but themselves. */
@@ -122,7 +124,7 @@ export function messageRoutes(deps: ApiDeps): Route[] {
       query: MessageFilter,
       response: pageOf(MessageResource),
       handler: async ({ query, principal }) => {
-        const { cursor, limit, project, thread, ...filter } = query;
+        const { cursor, limit, last, project, thread, ...filter } = query;
         const rows = await available(deps.messages).search(
           {
             ...filter,
@@ -131,8 +133,10 @@ export function messageRoutes(deps: ApiDeps): Route[] {
             threadId: thread,
           },
           seqCursor(cursor),
-          limit + 1
+          last ?? limit + 1,
+          { latest: last !== undefined }
         );
+        if (last !== undefined) return { items: rows };
         return toPage(rows, limit, m => String(m.seq));
       },
     }),

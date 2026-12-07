@@ -7,7 +7,7 @@ import { ApiRequestError, type ApiEvent } from '@ai-office/contract';
 import type { QueryClient } from '@tanstack/vue-query';
 import { reactive, readonly, shallowRef } from 'vue';
 import { api, isUnauthorized, signedOut } from './client';
-import { keys, staleAfter } from './keys';
+import { keys, staleAfter, type Stale } from './keys';
 
 /** The events the activity view can show without asking. */
 const KEEP = 300;
@@ -48,16 +48,22 @@ function keep(events: ApiEvent[]) {
 }
 
 function refresher(client: QueryClient) {
-  const pending = new Map<string, readonly string[]>();
+  const pending = new Map<string, Stale>();
   let timer: ReturnType<typeof setTimeout> | undefined;
   return (event: ApiEvent) => {
-    for (const key of staleAfter(event)) pending.set(key.join('\0'), key);
+    for (const stale of staleAfter(event)) {
+      const id = `${stale.exact ? '=' : '*'}${stale.queryKey.join('\0')}`;
+      pending.set(id, stale);
+    }
     timer ??= setTimeout(() => {
       timer = undefined;
       const stale = [...pending.values()];
       pending.clear();
-      for (const queryKey of stale) {
-        void client.invalidateQueries({ queryKey: [...queryKey] });
+      for (const { queryKey, exact } of stale) {
+        void client.invalidateQueries({
+          queryKey: [...queryKey],
+          exact: exact === true,
+        });
       }
     }, FLUSH_MS);
   };

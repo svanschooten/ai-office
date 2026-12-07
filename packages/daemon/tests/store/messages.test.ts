@@ -108,6 +108,21 @@ describe('MessageRepository', () => {
     expect((await repo.thread('a')).map(m => m.id)).toEqual(['a', 'b']);
   });
 
+  it('searches the last messages of a thread, in the order sent', async () => {
+    for (const id of ['a', 'b', 'c', 'd']) {
+      await repo.insert(msg(id, { threadId: 't', projectId: 'p1' }));
+    }
+    await repo.insert(msg('other', { threadId: 'u', projectId: 'p1' }));
+    const ids = (rows: { id: string }[]) => rows.map(m => m.id);
+    const filter = { projectId: 'p1', threadId: 't' };
+
+    expect(ids(await repo.search(filter, 0, 2))).toEqual(['a', 'b']);
+    expect(ids(await repo.search(filter, 0, 2, { latest: true }))).toEqual([
+      'c',
+      'd',
+    ]);
+  });
+
   it('changes a status only from the statuses given', async () => {
     await repo.insert(msg('a'));
     expect(await repo.setStatus('a', 'completed', ['processing'])).toBe(false);

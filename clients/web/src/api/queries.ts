@@ -2,16 +2,26 @@
  * What the views read. Each query is refreshed by the live stream when an
  * event makes it stale (keys.ts), so none of them polls.
  */
-import {
-  allPages,
-  type ApiEvent,
-  type Position,
-  type StaffRequest,
-} from '@ai-office/contract';
+import { allPages, type Position } from '@ai-office/contract';
 import { useQuery } from '@tanstack/vue-query';
 import { computed, toValue, type MaybeRefOrGetter } from 'vue';
 import { api } from './client';
 import { keys } from './keys';
+
+/**
+ * The most a list loads. Past it the view shows the first ones: these lists
+ * stay far smaller in use, and the cap keeps a runaway one from loading
+ * page after page.
+ */
+export const LIST_CAP = 1000;
+
+/** The messages a thread shows: its latest. */
+export const THREAD_CAP = 500;
+
+/** Every page of a list, up to `LIST_CAP` items. */
+function capped<T>(page: Parameters<typeof allPages<T>>[0]): Promise<T[]> {
+  return allPages(page, { max: LIST_CAP });
+}
 
 export function useStatus() {
   return useQuery({
@@ -30,14 +40,14 @@ export function useSnapshot() {
 export function useInbox() {
   return useQuery({
     queryKey: keys.inbox,
-    queryFn: () => allPages(query => api.getInbox(query)),
+    queryFn: () => capped(query => api.getInbox(query)),
   });
 }
 
 export function useProjects() {
   return useQuery({
     queryKey: keys.projects,
-    queryFn: () => allPages(query => api.getProjects(query)),
+    queryFn: () => capped(query => api.getProjects(query)),
   });
 }
 
@@ -88,7 +98,7 @@ export function useTasks(id: MaybeRefOrGetter<string>) {
   return useQuery({
     queryKey: computed(() => keys.tasks(toValue(id))),
     queryFn: () =>
-      allPages(query => api.getProjectsByIdTasks(toValue(id), query)),
+      capped(query => api.getProjectsByIdTasks(toValue(id), query)),
   });
 }
 
@@ -96,7 +106,7 @@ export function useThreads(id: MaybeRefOrGetter<string>) {
   return useQuery({
     queryKey: computed(() => keys.threads(toValue(id))),
     queryFn: () =>
-      allPages(query => api.getMessagesBoard({ ...query, project: toValue(id) })),
+      capped(query => api.getMessagesBoard({ ...query, project: toValue(id) })),
   });
 }
 
@@ -106,61 +116,38 @@ export function useThread(
 ) {
   return useQuery({
     queryKey: computed(() => keys.thread(toValue(id), toValue(thread) ?? '')),
-    queryFn: () =>
-      allPages(query =>
-        api.getMessages({
-          ...query,
-          project: toValue(id),
-          thread: toValue(thread),
-        })
-      ),
+    queryFn: async () => {
+      const { items } = await api.getMessages({
+        project: toValue(id),
+        thread: toValue(thread),
+        last: THREAD_CAP,
+      });
+      return items;
+    },
     enabled: () => toValue(thread) !== undefined,
   });
 }
 
-const STAFF_EVENTS = 'staff.requested,staff.approved,staff.rejected';
-
-/**
- * Staff requests that still wait for an answer. There is no list of them:
- * they are found from the events that announce and settle them.
- */
+/** Staff requests that still wait for an answer, of one project or all. */
 export function usePendingStaff(project?: MaybeRefOrGetter<string | undefined>) {
   return useQuery({
     queryKey: computed(() => [...keys.staff, toValue(project) ?? '']),
-    queryFn: async () => {
-      const { items } = await api.getEvents({
-        types: STAFF_EVENTS,
-        project: toValue(project),
-        last: 200,
-      });
-      const open = new Set<string>();
-      for (const event of items) {
-        const id = requestIdOf(event);
-        if (id === undefined) continue;
-        if (event.type === 'staff.requested') open.add(id);
-        else open.delete(id);
-      }
-      const requests = await Promise.all(
-        [...open].map(id => api.getStaffRequestsById(id).catch(() => undefined))
-      );
-      return requests.filter(
-        (r): r is StaffRequest => r !== undefined && r.status === 'proposed'
-      );
-    },
+    queryFn: () =>
+      capped(query =>
+        api.getStaffRequests({
+          ...query,
+          status: 'proposed',
+          project: toValue(project),
+        })
+      ),
   });
-}
-
-function requestIdOf(event: ApiEvent): string | undefined {
-  const data = event.data as { requestId?: unknown; id?: unknown } | null;
-  const id = data?.requestId ?? data?.id;
-  return typeof id === 'string' ? id : undefined;
 }
 
 /** Each position's role, by id. */
 export function usePositions() {
   return useQuery({
     queryKey: keys.positions,
-    queryFn: () => allPages(query => api.getPositions(query)),
+    queryFn: () => capped(query => api.getPositions(query)),
     select: (positions: Position[]) =>
       new Map(positions.map(p => [p.id, p])),
     staleTime: 5 * 60_000,
