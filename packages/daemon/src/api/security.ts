@@ -7,14 +7,26 @@ import { isLoopbackAddress } from './guards';
 
 type Middleware = (req: Request, res: Response, next: NextFunction) => void;
 
-/** Security headers; HSTS only on connections that came over TLS. */
-export function securityHeaders(): Middleware {
+/**
+ * Security headers; HSTS only on connections that came over TLS: our own, or
+ * a TLS proxy's (`trusts`) that says it used TLS. A local web server whose
+ * forwarded address is believed is no such proxy: its word alone would pin
+ * HTTPS on browsers, self-signed certificates and all, for a year.
+ */
+export function securityHeaders(
+  trusts: (address: string, hop: number) => boolean = () => false
+): Middleware {
   const plain = helmet({ strictTransportSecurity: false });
   const secure = helmet({
     strictTransportSecurity: { maxAge: 365 * 24 * 60 * 60 },
   });
-  // `secure` also holds behind a trusted proxy that says it used TLS
-  return (req, res, next) => (req.secure ? secure : plain)(req, res, next);
+  return (req, res, next) => {
+    const address = req.socket.remoteAddress;
+    const overTls =
+      'encrypted' in req.socket ||
+      (req.secure && address !== undefined && trusts(address, 0));
+    (overTls ? secure : plain)(req, res, next);
+  };
 }
 
 /**

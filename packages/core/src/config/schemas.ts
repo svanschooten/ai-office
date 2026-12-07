@@ -199,6 +199,8 @@ export const ServerConfigSchema = z.object({
   /**
    * Addresses of a proxy that terminates TLS (`true`: on this machine), e.g.
    * `10.0.0.2` or `10.0.0.0/24`. Its `X-Forwarded-*` headers are believed.
+   * Unset, those of this machine are believed too (a local web server), but
+   * it doesn't count as a proxy that terminates TLS; `false` believes none.
    */
   trusted_proxy: z
     .union([z.boolean(), z.string().min(1), z.array(z.string().min(1))])

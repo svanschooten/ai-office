@@ -385,6 +385,7 @@ export function createOffice(
       deniedRoots: [paths.home],
       socketPath: server.socketPath,
       trustedProxy: server.trustedProxy,
+      forwardedBy: server.forwardedBy,
       corsOrigins: server.corsOrigins,
       rateLimitPerMinute: server.rateLimitPerMinute,
       requestTimeoutMs: server.requestTimeoutMs,
