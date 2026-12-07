@@ -6,12 +6,14 @@ COPY packages/core/package.json packages/core/tsconfig.json packages/core/
 COPY packages/contract/package.json packages/contract/tsconfig.json packages/contract/
 COPY packages/daemon/package.json packages/daemon/tsconfig.json packages/daemon/
 COPY packages/cli/package.json packages/cli/tsconfig.json packages/cli/
-# The lockfile names every workspace; the web UI's dependencies, all for its
-# build, are pruned below
+# The lockfile names every workspace, so npm ci needs the web UI's
+# package.json. The web UI is hosted on its own, not in this image: its
+# dependencies, all for its build, are pruned, and its links removed
 COPY clients/web/package.json clients/web/
 RUN npm ci
 COPY packages ./packages
-RUN npm run build && npm prune --omit=dev
+RUN npm run build && npm prune --omit=dev \
+  && rm -f node_modules/ai-office-web node_modules/.bin/ai-office-web
 
 # Only the client: the execution sandbox runs on the host's Docker
 FROM docker:28-cli AS docker-cli
