@@ -7,7 +7,7 @@ import {
 import { MessageRepository } from '../store/repositories/messages';
 import { ConversationRepository } from '../store/repositories/conversations';
 import { WaitRepository } from '../store/repositories/waits';
-import { EventSink, NO_EVENTS } from '@ai-office/core/events';
+import { DeadMessageCause, EventSink, NO_EVENTS } from '@ai-office/core/events';
 import { newId } from '@ai-office/core/ids';
 import { Logger } from '@ai-office/core/logger';
 import { emitSafely } from './event-bus';
@@ -77,10 +77,35 @@ export function isPermanent(error: unknown): boolean {
   );
 }
 
+/**
+ * Whose failure `error` is: a model call's, or the agent's own. A model
+ * call's error may be wrapped, by a tool that made the call, say.
+ */
+export function failureCause(error: unknown): 'model' | 'agent' {
+  for (let e = error, depth = 0; e != null && depth < 8; depth++) {
+    if (e instanceof ModelCallError) return 'model';
+    e = e instanceof Error ? e.cause : undefined;
+  }
+  return 'agent';
+}
+
+/** A failed message, with why, for when it is dead. */
+type Failure = FailedMessage & { cause: DeadMessageCause };
+
+/** Each of `failed`, with the same cause. */
+function because(
+  failed: readonly FailedMessage[],
+  cause: DeadMessageCause
+): Failure[] {
+  return failed.map(f => ({ ...f, cause }));
+}
+
 /** A message of a turn that failed while the rest of the turn went on. */
 export interface FailedInput {
   id: string;
   error: string;
+  /** Whose failure it was; the agent's unless said. */
+  cause?: 'model' | 'agent' | undefined;
   /** Retrying won't help: `dead` at once. */
   permanent?: boolean | undefined;
   /** Not the message's fault: queued again without counting an attempt. */
@@ -345,6 +370,7 @@ export class TurnRunner {
           agent,
           turn,
           message(error),
+          failureCause(error),
           !isPermanent(error)
             ? undefined
             : error instanceof UnhandledMessageError
@@ -435,7 +461,7 @@ export class TurnRunner {
       this.options.maxAttempts,
       attempts => this.retryAt(attempts)
     );
-    await this.reportDead(agent, released);
+    await this.reportDead(agent, because(released, 'lease'));
     // A task parked for a wait that no longer exists would never run
     const unparked = await new WaitRepository(this.deps.database).unparkOrphans(
       agent.address
@@ -474,7 +500,7 @@ export class TurnRunner {
       this.options.maxAttempts,
       attempts => this.retryAt(attempts)
     );
-    await this.reportDead(agent, released);
+    await this.reportDead(agent, because(released, 'lease'));
   }
 
   /**
@@ -539,21 +565,20 @@ export class TurnRunner {
       await leases.defer(turn.id, unhandled, deferrals =>
         this.retryAt(deferrals)
       );
-      const failed: FailedMessage[] = [];
+      const failed: Failure[] = [];
       for (const input of failedInput.values()) {
         if (input.postponed === true) {
           await leases.release(turn.id, [input.id]);
           continue;
         }
-        failed.push(
-          ...(await leases.fail(
-            turn.id,
-            [input.id],
-            input.error,
-            input.permanent === true ? 0 : this.options.maxAttempts,
-            attempts => this.retryAt(attempts)
-          ))
+        const result = await leases.fail(
+          turn.id,
+          [input.id],
+          input.error,
+          input.permanent === true ? 0 : this.options.maxAttempts,
+          attempts => this.retryAt(attempts)
         );
+        failed.push(...because(result, input.cause ?? 'agent'));
       }
       if (result.conversation !== undefined) {
         const conversations = new ConversationRepository(tx);
@@ -627,6 +652,7 @@ export class TurnRunner {
     agent: TurnAgent,
     turn: Turn,
     error: string,
+    cause: 'model' | 'agent',
     /** The message that can never be handled, or `all` of them. */
     permanent?: string | undefined
   ): Promise<void> {
@@ -656,7 +682,7 @@ export class TurnRunner {
           )),
         ];
         await this.noticeDead(tx, agent, result);
-        return result;
+        return because(result, cause);
       });
       this.emitDead(failed);
     } catch (storeError) {
@@ -733,7 +759,7 @@ export class TurnRunner {
 
   private async reportDead(
     agent: TurnAgent,
-    released: FailedMessage[]
+    released: Failure[]
   ): Promise<void> {
     if (!released.some(r => r.dead)) return;
     await this.deps.database.transaction(tx =>
@@ -772,8 +798,8 @@ export class TurnRunner {
     }
   }
 
-  private emitDead(failed: FailedMessage[]): void {
-    for (const { message: m, dead } of failed) {
+  private emitDead(failed: readonly Failure[]): void {
+    for (const { message: m, dead, cause } of failed) {
       if (!dead) continue;
       this.emit({
         type: 'message.failed',
@@ -786,6 +812,8 @@ export class TurnRunner {
           intent: m.intent,
           subject: m.subject,
           reason: `dead after ${m.attempts} attempts: ${m.lastError ?? ''}`,
+          dead: true,
+          cause,
         },
       });
     }

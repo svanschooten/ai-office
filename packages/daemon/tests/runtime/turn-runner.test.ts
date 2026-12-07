@@ -17,6 +17,8 @@ import {
   selectTurnInput,
 } from '../../src/runtime/turn-input';
 import { Scheduler } from '../../src/runtime/scheduler';
+import { ModelCallError } from '../../src/runtime/model-errors';
+import type { EventInput, EventType } from '@ai-office/core/events';
 
 const AGENT: Address = 'worker:w1';
 
@@ -353,6 +355,97 @@ describe('TurnRunner', () => {
       attempts: 1,
     });
     expect(await office.getInbox()).toHaveLength(1);
+  });
+
+  describe('says why a message died', () => {
+    const modelError = () =>
+      new ModelCallError(
+        { kind: 'fatal', reason: 'bad_request', message: 'refused' },
+        'fake',
+        'm'
+      );
+
+    /** Run one turn of `agent` and return the `message.failed` events. */
+    const deaths = async (
+      agent: TurnAgent,
+      options: Partial<TurnOptions> = {}
+    ) => {
+      const events: EventInput<EventType>[] = [];
+      const r = new TurnRunner({
+        database: office.db,
+        events: { emit: async e => void events.push(e) },
+        options: { maxAttempts: 1, ...options },
+      });
+      await r.run(agent);
+      return events.filter(e => e.type === 'message.failed');
+    };
+
+    it("as the agent's own failure", async () => {
+      await send('m1');
+      const failed = await deaths(
+        new FakeAgent(async () => {
+          throw new Error('the tool crashed');
+        })
+      );
+      expect(failed).toHaveLength(1);
+      expect(failed[0]!.data).toMatchObject({
+        messageId: 'm1',
+        dead: true,
+        cause: 'agent',
+      });
+    });
+
+    it('as a model failure', async () => {
+      await send('m1');
+      const failed = await deaths(
+        new FakeAgent(async () => {
+          throw modelError();
+        })
+      );
+      expect(failed[0]!.data).toMatchObject({ dead: true, cause: 'model' });
+    });
+
+    it('as a model failure that a tool wrapped', async () => {
+      await send('m1');
+      const failed = await deaths(
+        new FakeAgent(async () => {
+          throw new Error('web_search failed', { cause: modelError() });
+        })
+      );
+      expect(failed[0]!.data).toMatchObject({ dead: true, cause: 'model' });
+    });
+
+    it('as the agent reports it for one message of a turn', async () => {
+      await send('model');
+      await send('agent');
+      const failed = await deaths(
+        new FakeAgent(async () => ({
+          failed: [
+            { id: 'model', error: 'refused', cause: 'model' },
+            { id: 'agent', error: 'no idea', permanent: true },
+          ],
+        }))
+      );
+      const causes = Object.fromEntries(
+        failed.map(e => [
+          (e.data as { messageId: string }).messageId,
+          (e.data as { cause: string }).cause,
+        ])
+      );
+      expect(causes).toEqual({ model: 'model', agent: 'agent' });
+    });
+
+    it('as a lease that ran out', async () => {
+      await send('m1');
+      const stuck = new FakeAgent(() => new Promise(() => undefined));
+      void runner({ leaseMs: 1 }).run(stuck);
+      await vi.waitFor(() => expect(stuck.turns).toHaveLength(1));
+      await new Promise(resolve => setTimeout(resolve, 5));
+
+      const failed = await deaths(new FakeAgent());
+      expect(await statusOf('m1')).toBe('dead');
+      expect(failed[0]!.data).toMatchObject({ dead: true, cause: 'lease' });
+    });
   });
 
   it('parks a task that asked a question until the reply arrives', async () => {

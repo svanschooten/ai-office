@@ -5,6 +5,15 @@
  */
 import { createHash } from 'crypto';
 
+/**
+ * Why a message died:
+ * - `model`: a model call failed (the backend, the model or its output)
+ * - `agent`: the agent failed on it some other way (a tool, a crash in its
+ *   own code, a message it can't handle)
+ * - `lease`: its turn never finished, as when the daemon stopped mid-turn
+ */
+export type DeadMessageCause = 'model' | 'agent' | 'lease';
+
 /** The data each event type carries. */
 export interface EventDataMap {
   'project.created': { name?: string | undefined; rootDirectory: string };
@@ -55,7 +64,13 @@ export interface EventDataMap {
 
   'message.sent': MessageEventData;
   'message.delivered': MessageEventData;
-  'message.failed': MessageEventData & { reason: string };
+  'message.failed': MessageEventData & {
+    reason: string;
+    /** It won't be tried again; the user was told. */
+    dead?: boolean | undefined;
+    /** Why it died; set when `dead`. */
+    cause?: DeadMessageCause | undefined;
+  };
 
   'turn.started': TurnEventData;
   'turn.finished': TurnEventData & {

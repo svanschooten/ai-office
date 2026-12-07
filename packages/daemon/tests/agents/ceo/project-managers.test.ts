@@ -7,6 +7,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { loadOfficeConfig } from '@ai-office/core/config';
+import type { DeadMessageCause } from '@ai-office/core/events';
 import { createOffice, OfficeApp } from '../../../src/composition';
 import { OfficeDatabase } from '../../../src/store/office-database';
 import { ExecutionService } from '../../../src/runtime/execution/service';
@@ -643,7 +644,7 @@ describe('a team led by a project manager', { timeout: 20_000 }, () => {
     const projectId = await submit();
     await app.ceo.approveTeam(`team-${projectId}`);
     const lead = byPosition('project-manager');
-    const failed = (reason: string) =>
+    const failed = (cause: DeadMessageCause) =>
       app.events.emit({
         type: 'message.failed',
         actor: `worker:${lead.getConfig().id}`,
@@ -654,17 +655,19 @@ describe('a team led by a project manager', { timeout: 20_000 }, () => {
           to: `worker:${lead.getConfig().id}`,
           intent: 'delegate',
           subject: 'project',
-          reason,
+          // The words don't decide it
+          reason: 'dead after 3 attempts: Model fake on fake: whatever',
+          dead: true,
+          cause,
         },
       });
 
-    await failed(
-      'dead after 3 attempts: Model fake on fake: the backend failed: 500'
-    );
+    await failed('model');
+    await failed('lease');
     await new Promise(resolve => setTimeout(resolve, 50));
     status(projectId, 'planning');
 
-    await failed('dead after 3 attempts: the tool crashed');
+    await failed('agent');
     await eventually(() => status(projectId, 'paused'));
   });
 
