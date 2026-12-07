@@ -97,6 +97,7 @@ describe('CEO requests from workers', () => {
         id: 'odd',
         error: 'CEO cannot handle message type SOMETHING_ELSE',
         permanent: true,
+        cause: 'agent',
       },
     ]);
   });
@@ -114,7 +115,7 @@ describe('CEO requests from workers', () => {
       questions: {},
     });
     expect(result.failed).toEqual([
-      { id: 'q1', error: 'model down', permanent: false },
+      { id: 'q1', error: 'model down', permanent: false, cause: 'agent' },
     ]);
   });
 });

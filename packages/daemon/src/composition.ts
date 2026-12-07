@@ -39,9 +39,6 @@ import { EventBus, emitSafely } from './runtime/event-bus';
 import type { DaemonInterface } from './api/types';
 import { useModelCallTimeout } from './runtime/model-http';
 
-/** The reason of a message that died because its model call failed. */
-const MODEL_FAILURE = /: Model \S+ on \S+: /;
-
 export interface CreateOfficeOptions {
   /** Called by `POST /office/stop`; defaults to the returned `stop`. */
   daemon?: DaemonInterface;
@@ -183,12 +180,13 @@ export function createOffice(
 
   // A manager that gave up on its work can't manage: propose a replacement.
   // Not when its model or backend failed: that is no fault of the manager's,
-  // and the backend's own notice and pause deal with it.
+  // and the backend's own notice and pause deal with it. Nor when its turn
+  // never finished because the daemon stopped.
   events.subscribe(async event => {
     if (
       event.type !== 'message.failed' ||
-      !event.data.reason.startsWith('dead after') ||
-      MODEL_FAILURE.test(event.data.reason) ||
+      event.data.dead !== true ||
+      event.data.cause !== 'agent' ||
       (event.data.intent !== 'delegate' && event.data.intent !== 'request') ||
       !event.data.to.startsWith('worker:')
     ) {

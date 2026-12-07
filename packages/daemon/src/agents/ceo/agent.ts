@@ -34,6 +34,7 @@ import {
   TurnResult,
   TurnRunner,
   UnhandledMessageError,
+  failureCause,
   isPermanent,
   turnOptions,
 } from '../../runtime/turn-runner';
@@ -430,6 +431,7 @@ export class CEOWorker
           id: input.id,
           error: reason,
           permanent: isPermanent(error),
+          cause: failureCause(error),
         });
       }
     }
