@@ -21,7 +21,7 @@
   "dependencies": {
     "@huggingface/transformers": "^4.3.2",
     "@libsql/client": "^0.18.0",
-    "@mastra/core": "^1.85.0",
+    "@mastra/core": "^1.87.0",
     "chokidar": "^6.0.0",
     "express": "^5.2.1",
     "express-rate-limit": "^8.7.5",
