@@ -195,7 +195,8 @@ const FORWARDING = new Set([
  * Tell the daemon who is asking, so that it counts failed sign-ins and
  * requests per caller, not all of them against this server. What a client
  * claims is dropped; a trusted proxy's word is kept, with its own address
- * after it. The daemon believes these only with `server.trusted_proxy`.
+ * after it. The daemon believes these from its own machine, unless its
+ * `server.trusted_proxy` is `false`, and from a `trusted_proxy` it names.
  */
 function forwarding(req) {
   const from = normalAddress(req.socket.remoteAddress ?? '');

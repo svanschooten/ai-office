@@ -284,6 +284,32 @@ describe('protections', () => {
     await plain.close(0);
   });
 
+  it('sends HSTS on the word of a TLS proxy only, not of a local web server', async () => {
+    const hsts = async (options: {
+      trustedProxy?: string[];
+      forwardedBy?: string[];
+    }) => {
+      const server = new HttpServer(
+        {
+          auth: (await testAuth()).auth,
+          daemon: { stop: async () => undefined },
+          office: {} as never,
+          ceo: {} as never,
+          backends: new BackendsStore({ backends: {} }),
+        },
+        { port: 0, ...options }
+      );
+      const at = await server.listen();
+      const response = await fetch(`http://127.0.0.1:${at}/health`, {
+        headers: { 'x-forwarded-proto': 'https' },
+      });
+      await server.close(0);
+      return response.headers.get('strict-transport-security');
+    };
+    expect(await hsts({ forwardedBy: ['loopback'] })).toBeNull();
+    expect(await hsts({ trustedProxy: ['loopback'] })).toContain('max-age=');
+  });
+
   it("takes the proxy's port in Host only from the proxy", async () => {
     const ask = async (
       trustedProxy: string[],

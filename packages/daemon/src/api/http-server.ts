@@ -101,8 +101,8 @@ export class HttpServer {
     const forwarders = this.options.forwardedBy ?? proxies;
     if (forwarders.length > 0) this.app.set('trust proxy', [...forwarders]);
     this.app.disable('x-powered-by');
-    this.app.use(securityHeaders());
     const trusts = matcher(proxies);
+    this.app.use(securityHeaders(trusts));
     if (proxies.length > 0) {
       this.app.use((req, res, next) =>
         // Over TLS of our own there is nothing to protect
