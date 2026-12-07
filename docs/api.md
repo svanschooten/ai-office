@@ -75,6 +75,7 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 | `POST /projects/{id}/team-proposal/reject` | Turn the proposal down, or send it back with a reason | `approve` | `reason?` |
 | `GET /projects/{id}/tasks` | The project's task board | `read` | `?cursor?` `?limit?` |
 | `GET /projects/{id}/messages` | Templated messages, with their fields | `read` | `?cursor?` `?limit?` `?template?` |
+| `GET /staff-requests` | Staff requests, oldest first; `status=proposed` for the open ones | `read` | `?cursor?` `?limit?` `?status?` `?project?` |
 | `GET /staff-requests/{id}` | Staff proposed for a running team | `read` |  |
 | `POST /staff-requests/{id}/approve` | Approve staff proposed for a running team | `approve` |  |
 | `POST /staff-requests/{id}/reject` | Reject staff proposed for a running team | `approve` |  |
@@ -96,7 +97,7 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 
 | Route | What | Scope | Takes |
 |---|---|---|---|
-| `GET /messages` | Messages, oldest first | `read` | `?cursor?` `?limit?` `?project?` `?from?` `?to?` `?intent?` `?status?` `?thread?` `?template?` |
+| `GET /messages` | Messages, oldest first | `read` | `?cursor?` `?limit?` `?project?` `?from?` `?to?` `?intent?` `?status?` `?thread?` `?template?` `?last?` |
 | `POST /messages` | Send a message as the user | `interact` | `to` `subject` `markdown` `intent?` `projectId?` `replyTo?` `priority?` |
 | `GET /messages/board` | A project's conversations | `read` | `?cursor?` `?limit?` `?project` |
 | `GET /messages/{id}` | A message | `read` |  |

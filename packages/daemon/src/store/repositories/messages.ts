@@ -157,11 +157,15 @@ export class MessageRepository {
     );
   }
 
-  /** Messages after sequence number `after` that match, oldest first. */
+  /**
+   * Messages after `after` in the order sent, up to `limit`; with `latest`,
+   * the last `limit` of them, still in the order sent.
+   */
   async search(
     filter: MessageSearch,
     after: number,
-    limit: number
+    limit: number,
+    options: { latest?: boolean | undefined } = {}
   ): Promise<StoredMessage[]> {
     const where = ['seq > ?'];
     const args: (string | number)[] = [after];
@@ -175,12 +179,14 @@ export class MessageRepository {
       where.push(`project_id IN (${placeholders(filter.projectIds)})`);
       args.push(...filter.projectIds);
     }
+    const latest = options.latest === true;
     const result = await this.db.execute({
       sql: `SELECT * FROM messages WHERE ${where.join(' AND ')}
-            ORDER BY seq LIMIT ?`,
+            ORDER BY seq${latest ? ' DESC' : ''} LIMIT ?`,
       args: [...args, limit],
     });
-    return result.rows.map(toStored);
+    const rows = result.rows.map(toStored);
+    return latest ? rows.reverse() : rows;
   }
 
   /**

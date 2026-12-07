@@ -117,21 +117,28 @@ interface Page<T> {
   nextCursor?: string | undefined;
 }
 
-/** Every item of a list, page by page. */
+/** Every item of a list, page by page; with `max`, no more than that. */
 export async function allPages<T>(
   page: (query: {
     limit: number;
     cursor?: string | undefined;
-  }) => Promise<Page<T>>
+  }) => Promise<Page<T>>,
+  options: {
+    /** Stop once this many are in; the first `max` are returned. */
+    max?: number | undefined;
+  } = {}
 ): Promise<T[]> {
+  const max = options.max ?? Infinity;
+  if (max <= 0) return [];
   const items: T[] = [];
   let cursor: string | undefined;
   do {
-    const found = await page({ limit: PAGE_SIZE, cursor });
+    const limit = Math.min(PAGE_SIZE, max - items.length);
+    const found = await page({ limit, cursor });
     items.push(...found.items);
     cursor = found.nextCursor;
-  } while (cursor !== undefined);
-  return items;
+  } while (cursor !== undefined && items.length < max);
+  return items.slice(0, max);
 }
 
 /** The base of the generated client: how a request is made is left open. */

@@ -67,7 +67,22 @@ describe('authorization', () => {
         getActiveWorkers: () => new Map(),
         getDatabase: () => ({
           workers: { listActive: async () => workers },
-          staffRequests: { get: async () => ({ projectId: 'p2' }) },
+          staffRequests: {
+            get: async () => ({ projectId: 'p2' }),
+            list: async () =>
+              ['p1', 'p2'].map(projectId => ({
+                id: `s-${projectId}`,
+                projectId,
+                positionId: 'tester',
+                count: 1,
+                reason: 'r',
+                requestedBy: 'ceo',
+                lead: false,
+                status: 'proposed',
+                createdAt: '2026-01-01T00:00:00.000Z',
+                updatedAt: '2026-01-01T00:00:00.000Z',
+              })),
+          },
         }),
       } as never,
       ceo: ceo as never,
@@ -178,6 +193,7 @@ describe('authorization', () => {
 
     expect(await ids('/projects')).toEqual(['p1']);
     expect(await ids('/inbox')).toEqual(['i0']);
+    expect(await ids('/staff-requests')).toEqual(['s-p1']);
     expect(await status('GET', '/projects/p1')).toBe(200);
     expect(await status('GET', '/projects/p2')).toBe(403);
     expect(await status('POST', '/projects/p2/approve-plan')).toBe(403);

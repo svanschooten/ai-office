@@ -475,6 +475,30 @@ export function projectRoutes(deps: ApiDeps): Route[] {
 
     route({
       method: 'get',
+      path: '/staff-requests',
+      summary: 'Staff requests, oldest first; `status=proposed` for the open ones',
+      tag,
+      access: 'read',
+      forProjects: 'filtered',
+      query: PageQuery.extend({
+        status: StaffRequestResource.shape.status.optional(),
+        project: z.string().optional(),
+      }),
+      response: pageOf(StaffRequestResource),
+      handler: async ({ query, principal }) => {
+        const { projects } = principal;
+        const found = await deps.office.getDatabase().staffRequests.list({
+          ...(query.status === undefined ? {} : { status: query.status }),
+          ...(query.project === undefined ? {} : { projectId: query.project }),
+        });
+        const visible = found.filter(
+          r => projects === undefined || projects.includes(r.projectId)
+        );
+        return paginate(visible, query, r => `${r.createdAt}|${r.id}`);
+      },
+    }),
+    route({
+      method: 'get',
       path: '/staff-requests/:id',
       summary: 'Staff proposed for a running team',
       tag,
