@@ -428,6 +428,7 @@ tools:
 - [Running the daemon](docs/operations.md) and [on another machine](docs/deployment.md)
 - [ARCHITECTURE.md](ARCHITECTURE.md) and [DESIGN.md](DESIGN.md): how it is built, and why
 - [Testing](docs/testing.md)
+- [Roadmap](docs/roadmap.md): what comes next
 
 ## Project Status
 
