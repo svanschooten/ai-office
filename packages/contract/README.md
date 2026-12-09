@@ -35,13 +35,14 @@ const api = new FetchApiClient({
 });
 ```
 
-Every method takes, last, the options of one request: `timeoutMs` (60 seconds by default), `ifMatch` and `onVersion` for versions, and `signal` to cancel it. A cancelled request throws the signal's reason, not `UnreachableError`, so giving up is not taken for a daemon that is down.
+Every method takes, last, the options of one request: `timeoutMs` (60 seconds by default), `ifMatch` and `onVersion` for versions, and `signal` to cancel it. A cancelled request throws the signal's reason, not `UnreachableError`, so giving up is not taken for a daemon that is down; so does `stream` when its signal aborts.
 
-The answers are not checked unless you ask: pass `validate`, which throws if an answer isn't what its request should give, and that answer becomes an `InvalidAnswerError`:
+The answers are not checked unless you ask: pass `validate`, which throws if an answer isn't what its request should give, and that answer becomes an `InvalidAnswerError`. It is told the `method`, the `path` as sent (`/projects/p_1/plan`) and the `route` as `openapi.json` names it (`/projects/{id}/plan`), the key to look a schema up by. What it returns, unless `undefined`, is what the caller gets, so a schema's defaults and transforms apply. An empty answer, such as a 204, reaches it as `undefined`:
 
 ```ts
 const api = new FetchApiClient({
-  validate: (answer, { method, path }) => schemaFor(method, path)?.parse(answer),
+  validate: (answer, { method, route }) =>
+    schemaFor(method, route)?.parse(answer),
 });
 ```
 

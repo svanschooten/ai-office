@@ -69,17 +69,31 @@ export interface FetchClientOptions {
   /**
    * Checks each successful answer before it is returned, and throws if it
    * isn't what the request should give, say with a schema. What it throws
-   * becomes the cause of an `InvalidAnswerError`. Nothing is checked
-   * without it.
+   * becomes the cause of an `InvalidAnswerError`. What it returns, if not
+   * `undefined`, is the answer the caller gets: a schema's parsed value,
+   * with its defaults and transforms. Nothing is checked without it.
    */
   validate?: AnswerCheck | undefined;
 }
 
-/** Throws if `answer` isn't what `method` on `path` should give. */
-export type AnswerCheck = (
-  answer: unknown,
-  request: { method: string; path: string }
-) => void;
+/** The request an answer is checked for. */
+export interface CheckedRequest {
+  method: string;
+  /** As sent, e.g. `/projects/p_1/plan`. */
+  path: string;
+  /**
+   * As `openapi.json` names it, e.g. `/projects/{id}/plan`: the key to
+   * look a schema up by. Every method of the generated client gives it.
+   */
+  route: string | undefined;
+}
+
+/**
+ * Throws if `answer` isn't what the request should give; returns the answer
+ * to use, or `undefined` to keep it as it came. An empty answer (a 204,
+ * say) is `undefined`.
+ */
+export type AnswerCheck = (answer: unknown, request: CheckedRequest) => unknown;
 
 /**
  * The API over `fetch`. Override `connection` to choose where each request
@@ -132,6 +146,8 @@ export class FetchApiClient extends ApiClient {
           signal: AbortSignal.any([signal, silent.signal]),
         });
       } catch (error) {
+        // The caller stopped listening: not the daemon's doing
+        if (signal.aborted) throw signal.reason;
         throw unreachable(connection, reasonFor(error), error);
       }
       if (!response.ok || response.body === null) {
@@ -148,6 +164,7 @@ export class FetchApiClient extends ApiClient {
           yield* parser.push(decoder.decode(value, { stream: true }));
         }
       } catch (error) {
+        if (signal.aborted) throw signal.reason;
         throw unreachable(connection, reasonFor(error), error);
       } finally {
         // Ends the connection when the caller stops listening early
@@ -168,6 +185,7 @@ export class FetchApiClient extends ApiClient {
       ifMatch,
       onVersion,
       signal,
+      route,
     }: ApiRequest = {}
   ): Promise<T> {
     const connection = this.connection();
@@ -206,30 +224,40 @@ export class FetchApiClient extends ApiClient {
     }
     if (status < 200 || status >= 300) throw answerError(status, text);
     let data: unknown;
-    try {
-      data = JSON.parse(text === '' ? '{}' : text);
-    } catch {
-      throw answerError(status, text);
+    if (text !== '') {
+      try {
+        data = JSON.parse(text);
+      } catch {
+        throw answerError(status, text);
+      }
     }
-    this.check(data, method, path);
+    const checked = this.check(data, { method, path, route });
     onVersion?.(etag);
-    return data as T;
+    // An empty answer is `{}` to a caller unless the check made it something
+    return (text === '' && checked === undefined ? {} : checked) as T;
   }
 
-  /** Runs the `validate` option, if there is one, on a successful answer. */
-  protected check(answer: unknown, method: string, path: string): void {
+  /**
+   * Runs the `validate` option, if there is one, on a successful answer, and
+   * gives the answer to return.
+   */
+  protected check(answer: unknown, request: CheckedRequest): unknown {
     const validate = this.fetchOptions.validate;
-    if (validate === undefined) return;
+    if (validate === undefined) return answer;
+    const { method, path, route } = request;
+    let checked: unknown;
     try {
-      validate(answer, { method, path });
+      checked = validate(answer, request);
     } catch (error) {
       throw new InvalidAnswerError(
         `The daemon's answer to ${method} ${path} isn't what the API promises: ${reasonFor(error)}`,
         method,
         path,
+        route,
         error
       );
     }
+    return checked === undefined ? answer : checked;
   }
 }
 

@@ -27,6 +27,8 @@ export interface RequestOptions {
 export interface ApiRequest extends RequestOptions {
   query?: object | undefined;
   body?: unknown;
+  /** The route as `openapi.json` names it, e.g. `/projects/{id}/plan`. */
+  route?: string | undefined;
 }
 
 /** An error the daemon answered with. */
@@ -48,6 +50,8 @@ export class InvalidAnswerError extends Error {
     message: string,
     readonly method: string,
     readonly path: string,
+    /** The route as `openapi.json` names it, if the request said. */
+    readonly route: string | undefined,
     override readonly cause?: unknown
   ) {
     super(message);
