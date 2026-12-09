@@ -32,6 +32,11 @@ export class ModelCallTimeout implements ModelCallLimits {
   private readonly previous: Dispatcher = getGlobalDispatcher();
   private agent: Agent;
   private timeoutMs: number;
+  /**
+   * Agents this one replaced while another office's was in place: that
+   * office may put one back when it stops, so they stay open until then.
+   */
+  private readonly replaced = new Set<Agent>();
 
   constructor(timeoutMs: number) {
     this.timeoutMs = timeoutMs;
@@ -42,19 +47,38 @@ export class ModelCallTimeout implements ModelCallLimits {
   set(timeoutMs: number): void {
     if (timeoutMs === this.timeoutMs) return;
     const old = this.agent;
+    const installed = this.installed();
     this.agent = agentFor(timeoutMs);
     this.timeoutMs = timeoutMs;
+    if (!installed) {
+      // Another office's is in place: leave it there
+      this.replaced.add(old);
+      return;
+    }
     setGlobalDispatcher(this.agent);
     // Connections in use finish on the old agent
-    void old.close().catch(() => undefined);
+    void this.retire(old);
   }
 
   async close(): Promise<void> {
-    // Another office put its own in since, and may put this one back when
-    // it stops: then this one stays open
-    if (getGlobalDispatcher() !== this.agent) return;
+    // Another office put its own in since, and may put one of these back
+    // when it stops: then they stay open
+    if (!this.installed()) return;
     setGlobalDispatcher(this.previous);
-    await this.agent.close().catch(() => undefined);
+    await Promise.all(
+      [this.agent, ...this.replaced].map(agent => this.retire(agent))
+    );
+  }
+
+  /** Whether the process's dispatcher is one of this office's. */
+  private installed(): boolean {
+    const dispatcher = getGlobalDispatcher();
+    return dispatcher === this.agent || this.replaced.has(dispatcher as Agent);
+  }
+
+  private retire(agent: Agent): Promise<void> {
+    this.replaced.delete(agent);
+    return agent.close().catch(() => undefined);
   }
 }
 

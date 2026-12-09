@@ -57,4 +57,18 @@ describe('the model call timeout of the HTTP client', () => {
     await first.close();
     expect(getGlobalDispatcher()).toBe(before);
   }, 15_000);
+
+  it("leaves another office's in place when the timeout changes", async () => {
+    const before = getGlobalDispatcher();
+    const first = new ModelCallTimeout(10_000);
+    const second = new ModelCallTimeout(10_000);
+    const seconds = getGlobalDispatcher();
+    first.set(20_000);
+    expect(getGlobalDispatcher()).toBe(seconds);
+    // The second puts back the first's agent, which still works
+    await second.close();
+    expect(await (await fetch(url)).text()).toBe('ok');
+    await first.close();
+    expect(getGlobalDispatcher()).toBe(before);
+  }, 15_000);
 });

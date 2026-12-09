@@ -61,9 +61,10 @@ them.
       then a read connection or a batched `peek`. Done in #146: one query
       per round finds which agents have work. A read connection is left as a
       follow-up.
-- [ ] **6 Global state.** `Logger.configure`, the model-call timeout setter,
+- [x] **6 Global state.** `Logger.configure`, the model-call timeout setter,
       and `api: undefined as unknown as HttpServer` (`composition.ts:341`).
-      Pass both through the composition root.
+      Pass both through the composition root. Done in #158; `Logger` stays a
+      static facade, configured only from the composition root.
 - [ ] **7 Tool wrapper.** `Record<string, any>` and `error: any`
       (`agents/worker/tool-wrapper.ts:38`). Type it, and log an allow-list of
       error fields.
