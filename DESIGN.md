@@ -1114,8 +1114,9 @@ when a worker reads the same file again in its next turn.
 
 ### Decision
 
-- The history holds what was said, not what was looked at. A turn stores its
-  input and its final answer, and nothing else.
+- The history holds what was said and done, not what was looked at. A turn
+  stores its input and its final answer, followed by one line naming the
+  calls that changed something (see *Amended* below), and nothing else.
 - What a worker needs to keep, it has to put somewhere: in the project's
   files, in its answer or hand-in, in the project document, or in its notes
   (`write_note`).
@@ -1150,3 +1151,21 @@ Why:
 - Revisit if evals (roadmap phase 1) show workers losing work between turns:
   keeping a short digest of each tool result would be the first step, not
   the results themselves.
+
+### Amended 2026-12-09: the answer says what the turn did
+
+The first eval runs showed the cost of an answer that says nothing. With
+`qwen3.5-4b`, 7 of a project manager's 13 answers were empty. Its history
+held each hand-in ("Task T1 is ready for review") but not the accept that
+followed, so later turns accepted finished tasks again, up to four times
+each.
+
+So the stored answer now ends with a line such as
+`(Done in this turn: task_update(task_id: T1, status: done); respond(messageId: 8c9b35f4, response: Yes: touching…).)`.
+It names each call that ran without error and changed something, with the
+arguments that tell it apart, clipped
+(`packages/daemon/src/agents/worker/turn-actions.ts`). Lookups (`read_file`,
+`task_list`, …), `mark_handled` and failed calls are left out, and results
+are still dropped: the line records decisions, not what was read, so the
+reasons above hold. It costs a few dozen tokens a turn and goes into the
+summaries with the answer.
