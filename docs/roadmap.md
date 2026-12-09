@@ -125,7 +125,7 @@ it works well. Before changing prompts or reviews, measure.
       `read_playbook` tool.
 - [ ] Four shipped playbooks. Move review guidance out of the project
       manager's prompt into `review-submission`.
-- [ ] `ai-office playbook list|show|validate`.
+- [ ] A `playbook` command to list, show and validate playbooks.
 - [ ] An eval run: prompt tokens per turn and results compared with phase 2.
 
 ## Phase 5: Lessons (ADR-025)
