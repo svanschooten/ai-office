@@ -12,6 +12,7 @@ import {
   SMALL_PROJECT_CONFIG,
 } from '../e2e/real-model';
 import { type Check, PROJECTS } from './projects';
+import { nodeRunner, type NodeRun } from './sandbox';
 
 /** Which projects run: `AI_OFFICE_EVAL_PROJECTS=library,mixed`, or all. */
 const only = list(process.env.AI_OFFICE_EVAL_PROJECTS);
@@ -32,6 +33,11 @@ const RUNNER = process.env.AI_OFFICE_EVAL_RUNNER ?? 'auto';
 const KEEP = process.env.AI_OFFICE_EVAL_KEEP === '1';
 
 describe('the evals', () => {
+  /** How the checks run the team's code: in the same sandbox as the team. */
+  let node: NodeRun;
+  beforeAll(async () => {
+    node = await nodeRunner(RUNNER);
+  });
   let office: TestOffice | undefined;
   afterEach(async () => {
     await office?.destroy(KEEP);
@@ -45,7 +51,6 @@ describe('the evals', () => {
       const started = Date.now();
       let completed = false;
       let id: string | undefined;
-      let root: string | undefined;
       let error: string | undefined;
       office = await TestOffice.create({
         model,
@@ -60,7 +65,7 @@ describe('the evals', () => {
         },
       });
       try {
-        ({ id, root } = await office.createProject(
+        ({ id } = await office.createProject(
           project.name,
           project.description,
           project.seed
@@ -77,9 +82,12 @@ describe('the evals', () => {
             ? thrown.message.split('\n')[0]
             : String(thrown);
       }
-      // Work left unfinished still counts for what it gets right
-      const checks: Check[] =
-        root === undefined ? [] : await project.check(root);
+      // Work left unfinished still counts for what it gets right, and every
+      // run has every check, also one that never got to the work
+      const checks: Check[] = await project.check(
+        office.projectRoot(project.name),
+        node
+      );
       const reached = await lastStatus(office, id);
       process.stdout.write(
         `EVAL-RESULT ${JSON.stringify({
