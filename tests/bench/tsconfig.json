@@ -1,0 +1,12 @@
+{
+  "extends": "../../tsconfig.base.json",
+  // Type-checked by `npm run check:bench`, never emitted: benchmarks run with
+  // tsx. Not part of `npm run build`: the Docker image has no tests/
+  "compilerOptions": {
+    "noEmit": true,
+    "composite": false,
+    "declaration": false,
+    "declarationMap": false
+  },
+  "include": ["*.ts"]
+}

@@ -55,6 +55,9 @@ jobs:
       - name: Check the OpenAPI description and references are up to date
         run: npm run check:openapi && npm run check:docs
 
+      - name: Type-check the benchmarks
+        run: npm run check:bench
+
       - name: Test
         env:
           # The isolation tests must not be skipped here

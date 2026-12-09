@@ -10,6 +10,7 @@ import {
 } from '../../src/runtime/scheduler';
 import { Turn, TurnRunner } from '../../src/runtime/turn-runner';
 import { EventBus } from '../../src/runtime/event-bus';
+import { WaitRepository } from '../../src/store/repositories/waits';
 
 /** An agent whose turns call a fake backend. */
 class FakeAgent implements ScheduledAgent {
@@ -292,5 +293,54 @@ describe('Scheduler', () => {
     s.wake();
     await s.idle(agent.address);
     expect(await openOf(agent)).toBe(1);
+  });
+
+  it('reads the queues of only the agents that have work', async () => {
+    const s = scheduler();
+    const busy = new FakeAgent('busy');
+    const waiting = new FakeAgent('waiting');
+    const quiet = new FakeAgent('quiet');
+    let turns = 0;
+    busy.onTurn = async () => {
+      turns++;
+    };
+    await send(busy);
+    await new WaitRepository(office.db).add({
+      requestId: 'r1',
+      agent: waiting.address,
+      peer: 'worker:x',
+      deadline: new Date(Date.now() + 60_000).toISOString(),
+      createdAt: new Date().toISOString(),
+    });
+    expect(
+      await runner.withWork([busy, waiting, quiet].map(a => a.address))
+    ).toEqual(new Set([busy.address, waiting.address]));
+
+    const peeked: string[] = [];
+    const peek = runner.peek.bind(runner);
+    vi.spyOn(runner, 'peek').mockImplementation((agent, now) => {
+      peeked.push(agent.address);
+      return peek(agent, now);
+    });
+    for (const agent of [busy, waiting, quiet]) await s.add(agent, runner);
+    await vi.waitFor(() => expect(turns).toBe(1));
+    s.wake();
+    await s.idle(quiet.address);
+    expect(peeked).toContain(busy.address);
+    expect(peeked).toContain(waiting.address);
+    expect(peeked).not.toContain(quiet.address);
+  });
+
+  it('reads every queue when the lookup of who has work fails', async () => {
+    const s = scheduler();
+    const agent = new FakeAgent('a');
+    let turns = 0;
+    agent.onTurn = async () => {
+      turns++;
+    };
+    vi.spyOn(runner, 'withWork').mockRejectedValue(new Error('busy'));
+    await send(agent);
+    await s.add(agent, runner);
+    await vi.waitFor(() => expect(turns).toBe(1));
   });
 });
