@@ -17,9 +17,7 @@ import { PositionRole, roleOf } from '@ai-office/core/roles';
 import { validatePositionTools } from '@ai-office/core/position-tools';
 
 const shipped = (id: string) =>
-  loadPositionConfig(
-    path.join(process.cwd(), 'packages/core/positions', `${id}.yaml`)
-  );
+  loadPositionConfig(path.join(process.cwd(), 'packages/core/positions', `${id}.yaml`));
 
 /** Validate slots against templates, the shipped ones by default. */
 const validate = (
