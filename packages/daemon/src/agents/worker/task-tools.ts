@@ -142,7 +142,7 @@ export function createTaskTools(ctx: TaskToolsContext) {
           const { board, actor } = use();
           // Deciding on a task again, as a small model does when it has lost
           // track: say so, rather than answer as if it had worked
-          const status = rest.status;
+          const { status } = rest;
           if (status === 'done' || status === 'cancelled') {
             const task = (await board.list(actor.projectId)).find(
               t => t.id === task_id
@@ -153,7 +153,7 @@ export function createTaskTools(ctx: TaskToolsContext) {
               };
             }
           }
-          if (rest.status === 'done') {
+          if (status === 'done') {
             const files = board.writtenFor(actor.projectId, task_id);
             const hasRead = ctx.hasRead;
             if (
