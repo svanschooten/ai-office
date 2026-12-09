@@ -10,7 +10,8 @@ function unused<T>(name: string): T {
     {},
     {
       get: (_target, member) => {
-        if (member === 'then') return undefined; // Not a promise
+        // Not a promise, and readable when a failing test prints it
+        if (member === 'then' || typeof member === 'symbol') return undefined;
         return () => {
           throw new Error(
             `${name}.${String(member)} is not set up in this test`

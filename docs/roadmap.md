@@ -78,8 +78,8 @@ them.
       warnings, budget 75.
 - [ ] **12 Legacy code.** Name the release that drops `legacy-import.ts`, in
       `CHANGELOG.md`.
-- [ ] **14 `ApiDeps`.** 12 optional fields that exist only for tests. Make
-      them required, with a test fixture.
+- [x] **14 `ApiDeps`.** 12 optional fields that exist only for tests. Make
+      them required, with a test fixture. Done in #157.
 - [x] **15 Worker memory.** Record in `DESIGN.md` that tool results are
       dropped between turns, and why. Done in #150 (ADR-026).
 - [x] **16 Step limits.** `task === undefined ? 8 : 20` (`instance.ts:661`).
