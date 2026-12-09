@@ -129,15 +129,15 @@ AI_OFFICE_EVAL_URL=http://<host>:1234/v1 npm run eval
 
 A project that isn't completed, or fails checks, is a result, not a failed test. The checks also run on a project that isn't completed, so unfinished work counts for what it gets right, and every run reports every check.
 
-Each run is written to `test-data/evals/<start>-<model>.json` after each project, with the commit, the models, the backend type and the settings. For each project it holds the status it reached last, each check, and these metrics, all from the office's event log (`tests/eval/metrics.ts`):
+Each run is written to `test-data/evals/<start>-<model>.json` after each project, with the commit (`-dirty` when tracked files were changed), the models, the backend type and the settings. For each project it holds the status it reached last, each check, and these metrics, from the office's event log and, for escalated stalls, the user's inbox (`tests/eval/metrics.ts`):
 
 | Metric | What it counts |
 |---|---|
-| `completed`, `seconds` | Whether the project was completed, and the time from its creation to its completion or to the last event |
+| `completed`, `seconds` | Whether the project was completed, and the time from its creation to its completion or to the last event. A project that was completed has no `error`, also when the lead's last turn doesn't end |
 | `tasks` | Tasks created, done, and sent back by a review (reopened, or given to someone else) |
 | `turns`, `modelCalls`, `toolCalls` | How many there were, and how many failed |
 | `deadMessages` | Messages given up on |
-| `stalls` | Times the office found nothing moving and asked the manager |
+| `stalls` | Times the office found nothing moving and asked the manager (`asked`), and times nothing moved after that either and it told the user (`escalated`, from the user's inbox) |
 | `tokens`, `tokensByPosition` | Input, output and cached tokens, in all and by position |
 
 Each project also prints its result as an `EVAL-RESULT` line, and the run ends with an `EVAL-RUN` line naming the file. Only an office that can't start fails the run. The team's code runs in the sandbox (`execution.runner: auto`), as in a real office, and so do the checks: each runs `node` on a copy of the project, so the team's code can't reach this machine or change the project. With `AI_OFFICE_EVAL_RUNNER=disabled` the team runs no code and the checks run it on this machine instead; only use that with a model you trust.

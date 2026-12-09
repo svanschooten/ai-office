@@ -70,7 +70,13 @@ const RUN = [
 
 describe('eval metrics', () => {
   it('counts what a run did, from its event log', () => {
-    expect(metrics(RUN)).toEqual({
+    const inbox = [
+      {
+        text: "[notification] Project stalled: Project 'P' has made no progress since 12:00, also after its project...",
+      },
+      { text: 'Something else' },
+    ];
+    expect(metrics(RUN, inbox)).toEqual({
       completed: true,
       seconds: 30,
       tasks: { created: 2, done: 1, sentBack: 1 },
@@ -78,7 +84,7 @@ describe('eval metrics', () => {
       modelCalls: { total: 4, failed: 1 },
       toolCalls: { total: 2, failed: 1 },
       deadMessages: 1,
-      stalls: 1,
+      stalls: { asked: 1, escalated: 1 },
       tokens: { input: 6000, output: 600, cached: 30 },
       tokensByPosition: {
         ceo: { input: 1000, output: 100, cached: 10 },
@@ -113,6 +119,7 @@ describe('eval metrics', () => {
       seconds: 0,
       tokens: { input: 0, output: 0, cached: 0 },
       tokensByPosition: {},
+      stalls: { asked: 0, escalated: 0 },
     });
   });
 });

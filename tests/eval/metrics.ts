@@ -1,6 +1,6 @@
 /**
- * What an eval run measures, from the office's event log alone: the same
- * numbers come out of any office, kept or replayed.
+ * What an eval run measures, from the office's event log and the user's
+ * inbox: the same numbers come out of any office, kept or replayed.
  */
 import type { OfficeEvent } from '@ai-office/core/events';
 
@@ -26,12 +26,28 @@ export interface RunMetrics {
   toolCalls: { total: number; failed: number };
   /** Messages given up on: no one acted on them. */
   deadMessages: number;
-  /** Times the office found the project not moving and asked its manager. */
-  stalls: number;
+  stalls: {
+    /** Times the office found the project not moving and asked its manager. */
+    asked: number;
+    /** Times it was still not moving after that, and the user was told. */
+    escalated: number;
+  };
   tokens: Tokens;
   /** Tokens by the position that used them; `ceo` for the CEO. */
   tokensByPosition: Record<string, Tokens>;
 }
+
+/** An item of the user's inbox, as `inbox list` gives it. */
+export interface Notice {
+  text: string;
+}
+
+/**
+ * The subject of the stall monitor's notice to the user, which goes to the
+ * inbox and not the event log (runtime/stall-monitor.ts). An unread notice's
+ * text starts with its subject; the manager's is "The project stalled".
+ */
+const ESCALATED = 'Project stalled';
 
 type Data = Record<string, unknown>;
 const data = (event: OfficeEvent) => event.data as Data;
@@ -41,7 +57,10 @@ const count = (events: OfficeEvent[], type: string, failed = false) =>
 const none = (): Tokens => ({ input: 0, output: 0, cached: 0 });
 
 /** The metrics of a run whose office held one project. */
-export function metrics(events: OfficeEvent[]): RunMetrics {
+export function metrics(
+  events: OfficeEvent[],
+  inbox: Notice[] = []
+): RunMetrics {
   // Workers by id, to their position
   const positions = new Map<string, string>();
   for (const event of events) {
@@ -111,10 +130,13 @@ export function metrics(events: OfficeEvent[]): RunMetrics {
       e => e.type === 'message.failed' && data(e).dead === true
     ).length,
     // The subject the stall monitor asks with (runtime/stall-monitor.ts)
-    stalls: events.filter(
-      e =>
-        e.type === 'message.sent' && data(e).subject === 'The project stalled'
-    ).length,
+    stalls: {
+      asked: events.filter(
+        e =>
+          e.type === 'message.sent' && data(e).subject === 'The project stalled'
+      ).length,
+      escalated: inbox.filter(notice => notice.text.includes(ESCALATED)).length,
+    },
     tokens,
     tokensByPosition,
   };

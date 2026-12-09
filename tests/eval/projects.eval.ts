@@ -15,7 +15,7 @@ import {
   realModel,
   SMALL_PROJECT_CONFIG,
 } from '../e2e/real-model';
-import { metrics, type RunMetrics } from './metrics';
+import { metrics, type Notice, type RunMetrics } from './metrics';
 import { type Check, PROJECTS } from './projects';
 import { nodeRunner, type NodeRun } from './sandbox';
 
@@ -94,6 +94,7 @@ describe('the evals', () => {
     const run = only === undefined || only.includes(project.key) ? it : it.skip;
     run(project.key, async () => {
       let error: string | undefined;
+      let projectId: string | undefined;
       office = await TestOffice.create({
         model,
         timeoutMs: MINUTES * 60_000,
@@ -112,6 +113,7 @@ describe('the evals', () => {
           project.description,
           project.seed
         );
+        projectId = id;
         await office.cli(
           'approve',
           'team',
@@ -121,13 +123,20 @@ describe('the evals', () => {
         );
         await office.status(id, 'awaiting_plan_approval');
         await office.cli('approve', 'plan', id);
-        await office.completed(id);
+        await office.status(id, 'completed');
       } catch (thrown) {
-        // Stuck or out of time: what it got to is the result
-        error =
-          thrown instanceof Error
-            ? thrown.message.split('\n')[0]
-            : String(thrown);
+        // Stuck or out of time: what it got to is the result. A command's
+        // own message comes after its first line; the end of a long log
+        // matters less
+        const message =
+          thrown instanceof Error ? thrown.message : String(thrown);
+        error = message.length > 2000 ? `${message.slice(0, 2000)}…` : message;
+      }
+      if (projectId !== undefined && error === undefined) {
+        // The lead's turn that completed the project ends after it, and is
+        // counted once it has; a turn that doesn't end isn't the project's
+        // failure, so it sets no error
+        await office.completed(projectId).catch(() => undefined);
       }
       // Work left unfinished still counts for what it gets right, and every
       // run has every check, also one that never got to the work
@@ -136,6 +145,9 @@ describe('the evals', () => {
         node
       );
       const events = await office.events().catch((): OfficeEvent[] => []);
+      const inbox = await office
+        .cli<Notice[]>('inbox', 'list')
+        .catch((): Notice[] => []);
       const result: ProjectResult = {
         project: project.key,
         reached: lastStatus(events),
@@ -144,7 +156,7 @@ describe('the evals', () => {
           total: checks.length,
           each: checks,
         },
-        metrics: metrics(events),
+        metrics: metrics(events, inbox),
         ...(error === undefined ? {} : { error }),
         ...(KEEP ? { office: office.home } : {}),
       };
@@ -155,13 +167,17 @@ describe('the evals', () => {
   }
 });
 
-/** The commit the run was made from, to compare runs by. */
+/**
+ * The commit the run was made from, to compare runs by, with `-dirty` when
+ * tracked files were changed since.
+ */
 function commit(): string | undefined {
+  const git = (...args: string[]) =>
+    execFileSync('git', args, { cwd: ROOT, encoding: 'utf8' }).trim();
   try {
-    return execFileSync('git', ['rev-parse', '--short', 'HEAD'], {
-      cwd: ROOT,
-      encoding: 'utf8',
-    }).trim();
+    const head = git('rev-parse', '--short', 'HEAD');
+    const changed = git('status', '--porcelain', '--untracked-files=no');
+    return changed === '' ? head : `${head}-dirty`;
   } catch {
     return undefined;
   }
