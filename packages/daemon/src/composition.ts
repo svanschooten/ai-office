@@ -37,7 +37,7 @@ import { assertSafeBinding } from './api/remote';
 import { loadTls } from './api/tls';
 import { EventBus, emitSafely } from './runtime/event-bus';
 import type { DaemonInterface } from './api/types';
-import { useModelCallTimeout } from './runtime/model-http';
+import { ModelCallLimits, ModelCallTimeout } from './runtime/model-http';
 
 export interface CreateOfficeOptions {
   /** Called by `POST /office/stop`; defaults to the returned `stop`. */
@@ -48,7 +48,21 @@ export interface CreateOfficeOptions {
   execution?: ExecutionService;
   messageBus?: MessageBus;
   models?: ModelResolver;
+  /**
+   * Applies `logging` from config.yaml, at the start and on each reload;
+   * the process's logger by default. Tests that build several offices pass
+   * their own, so that one office doesn't change another's logging.
+   */
+  configureLogging?: (settings: LoggingSettings) => void;
+  /**
+   * The HTTP limits of model calls, given the timeout in milliseconds; by
+   * default the process's fetch, put back when the office stops.
+   */
+  modelCalls?: (timeoutMs: number) => ModelCallLimits;
 }
+
+/** `logging` in config.yaml. */
+export type LoggingSettings = OfficeConfig['global']['logging'];
 
 export interface OfficeApp {
   office: Office;
@@ -72,7 +86,10 @@ export function createOffice(
   options: CreateOfficeOptions = {}
 ): OfficeApp {
   const { global, paths, server } = config;
-  Logger.configure(global.logging);
+  const configureLogging =
+    options.configureLogging ??
+    ((settings: LoggingSettings) => Logger.configure(settings));
+  configureLogging(global.logging);
 
   const database =
     options.database ??
@@ -93,7 +110,7 @@ export function createOffice(
             ...(isWildcard(server.host) ? [] : [server.host]),
             ...server.allowedHosts,
           ]);
-    const port = await app.api.listen(tls);
+    const port = await api.listen(tls);
     if (tls !== undefined) {
       Logger.info(
         `API Server: certificate fingerprint (SHA-256) ${tls.fingerprint}: clients pin it with --fingerprint`
@@ -152,7 +169,9 @@ export function createOffice(
     },
     settings: budgetSettings(global),
   });
-  useModelCallTimeout(global.model_calls.timeout_seconds * 1000);
+  const modelCalls = (options.modelCalls ?? (ms => new ModelCallTimeout(ms)))(
+    global.model_calls.timeout_seconds * 1000
+  );
   const scheduler = new Scheduler({
     budgets,
     ...schedulerSettings(global),
@@ -248,11 +267,11 @@ export function createOffice(
     events,
     notify: notifyOnce,
     apply: next => {
-      Logger.configure(next.logging);
+      configureLogging(next.logging);
       office.setMaxConcurrentTeams(next.max_concurrent_teams);
       budgets.configure(budgetSettings(next));
       scheduler.configure(schedulerSettings(next));
-      useModelCallTimeout(next.model_calls.timeout_seconds * 1000);
+      modelCalls.set(next.model_calls.timeout_seconds * 1000);
       stalls.configure(next.stall.minutes);
     },
     backendReloaded: id => {
@@ -330,33 +349,13 @@ export function createOffice(
     }
     scheduler.close();
     removeEndpoint(paths.home, process.pid);
-    await app.api.close();
+    await api.close();
     await office.close();
     await embeddings.close?.();
+    await modelCalls.close();
   };
-  const app: OfficeApp = {
-    office,
-    events,
-    ceo,
-    api: undefined as unknown as HttpServer,
-    async start() {
-      // Refused before anything runs
-      await database.initializeSchema();
-      await assertSafeBinding(server, () => auth.tokens.hasClientToken());
-      await ceo.start();
-      started = true;
-      // The CLI's token is there before anything can call
-      await auth.tokens.bootstrap(credentialsFile(paths.home));
-      watchFiles();
-      await serve();
-    },
-    stop() {
-      stopping ??= shutDown();
-      return stopping;
-    },
-  };
-
-  app.api = new HttpServer(
+  // Stopping through the API stops the app, which is made below
+  const api = new HttpServer(
     {
       auth,
       daemon: options.daemon ?? { stop: () => app.stop() },
@@ -391,6 +390,27 @@ export function createOffice(
       requestTimeoutMs: server.requestTimeoutMs,
     }
   );
+  const app: OfficeApp = {
+    office,
+    events,
+    ceo,
+    api,
+    async start() {
+      // Refused before anything runs
+      await database.initializeSchema();
+      await assertSafeBinding(server, () => auth.tokens.hasClientToken());
+      await ceo.start();
+      started = true;
+      // The CLI's token is there before anything can call
+      await auth.tokens.bootstrap(credentialsFile(paths.home));
+      watchFiles();
+      await serve();
+    },
+    stop() {
+      stopping ??= shutDown();
+      return stopping;
+    },
+  };
 
   return app;
 }
