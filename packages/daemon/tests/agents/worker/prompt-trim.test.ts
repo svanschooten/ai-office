@@ -92,6 +92,42 @@ describe("a worker's prompt", () => {
     expect(sent(3)).toContain('call-3');
   });
 
+  it("carries its project's objective, which a manager has from its kick-off", async () => {
+    const project = async (id: string) => ({
+      id,
+      description: 'Write intervals.js; touching intervals merge.',
+      details: 'Use CommonJS.',
+      rootDirectory: '.',
+      status: 'executing' as const,
+    });
+    for (const [config, carries] of [
+      [{ current_project: 'p1' }, true],
+      [{ current_project: 'p1', role: 'project_manager' }, false],
+    ] as const) {
+      const bus = await start([], [], '.', { config, deps: { project } });
+      await bus.publish({
+        id: 'm1',
+        from: 'ceo',
+        to: 'worker:w1',
+        intent: 'delegate',
+        subject: 'Go',
+        markdown: 'Go on.',
+        projectId: 'p1',
+        createdAt: new Date().toISOString(),
+      });
+      await eventually(() => expect(backend.requests).toHaveLength(1));
+      const prompt = sent(0);
+      expect(prompt.includes('touching intervals merge.')).toBe(carries);
+      expect(prompt.includes('Use CommonJS.')).toBe(carries);
+      await worker.terminate();
+      scheduler.close();
+      await office.close();
+      await backend.close();
+    }
+    // afterEach closes what the last round opened
+    await start([], []);
+  });
+
   it('names mail by a short id, and takes it back mistyped', async () => {
     const id = '7bd2f35f-3074-4834-905c-115a096a63ea';
     const bus = await start(
