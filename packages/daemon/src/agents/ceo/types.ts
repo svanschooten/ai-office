@@ -52,10 +52,12 @@ export const ProjectAnalysisSchema = z.object({
       })
     )
     .describe('Proposed team members based on required skills'),
+  // 0 is taken as 1 (see team.ts): refusing it cost a model call, and a
+  // model that kept answering 0 failed the whole analysis
   project_managers: z
     .number()
     .int()
-    .min(1)
+    .min(0)
     .max(5)
     .optional()
     .describe(
