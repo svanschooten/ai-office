@@ -16,7 +16,7 @@ import {
 import { eventView, visibleTypes } from '../stream/view';
 import { sseSink } from '../stream/sse';
 import { socketSink } from '../stream/websocket';
-import { ApiDeps, available } from './deps';
+import type { ApiDeps } from './deps';
 import { describeWorker } from './workers';
 
 /** `a,b` as a list of event types; `message.*` means every `message.` type. */
@@ -102,7 +102,7 @@ async function streamFor(
   deps: ApiDeps,
   context: RouteContext<unknown, Filter, unknown>
 ) {
-  const streams = available(deps.streams);
+  const streams = deps.streams;
   const { principal, query } = context;
   const filter = filterFor(query, principal);
   const requested = resumeAfter(context);
@@ -168,7 +168,7 @@ export function eventRoutes(deps: ApiDeps): Route[] {
         }
       },
       handler: async ({ query, principal }) => {
-        const log = available(deps.eventLog);
+        const log = deps.eventLog;
         const { types, ...filter } = filterFor(query, principal);
         checkResume(query.since, await log.head());
         const rows =
@@ -209,7 +209,7 @@ export function eventRoutes(deps: ApiDeps): Route[] {
         const rows =
           query.types?.length === 0
             ? []
-            : await available(deps.eventLog).list({
+            : await deps.eventLog.list({
                 types: query.types,
                 projectId: query.project,
                 after: newest
@@ -229,7 +229,7 @@ export function eventRoutes(deps: ApiDeps): Route[] {
       tag,
       access: 'admin',
       response: VerifyResource,
-      handler: () => available(deps.eventLog).verify(),
+      handler: () => deps.eventLog.verify(),
     }),
     route({
       method: 'get',
@@ -243,7 +243,7 @@ export function eventRoutes(deps: ApiDeps): Route[] {
       // What each message holds
       response: EventResource,
       socket: async (context, upgrade) => {
-        checkOrigin(context.request.headers, deps.corsOrigins ?? []);
+        checkOrigin(context.request.headers, deps.corsOrigins);
         const { streams, request, admission } = await streamFor(deps, context);
         const { req, socket, head } = upgrade.accept();
         // A handshake that fails never calls back
@@ -275,7 +275,7 @@ export function eventRoutes(deps: ApiDeps): Route[] {
       response: SnapshotResource,
       handler: async ({ principal }) => {
         // Read first: whatever changes from here on is in the stream too
-        const seq = await available(deps.eventLog).head();
+        const seq = await deps.eventLog.head();
         const { projects: allowed } = principal;
         const visible = (id: string | undefined) =>
           allowed === undefined || allowed.includes(id ?? '');
@@ -284,7 +284,7 @@ export function eventRoutes(deps: ApiDeps): Route[] {
             .filter(w => visible(w.getConfig().current_project ?? undefined))
             .map(w => describeWorker(deps.office, w))
         );
-        const depths = await available(deps.messages).depths();
+        const depths = await deps.messages.depths();
         const depth = (address: string) => depths.get(address) ?? 0;
         return {
           seq,

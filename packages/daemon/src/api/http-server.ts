@@ -49,7 +49,7 @@ export interface HttpServerOptions {
 /** The services the server is built on. */
 export interface HttpServerDeps extends Omit<
   ApiDeps,
-  'workspace' | 'events' | 'backendService'
+  'workspace' | 'events' | 'backendService' | 'streams' | 'corsOrigins'
 > {
   /** Defaults to a service over `backends`. */
   backendService?: BackendService | undefined;
@@ -69,7 +69,7 @@ export class HttpServer {
   private app: Express;
   private server: http.Server | null = null;
   private socketServer: http.Server | null = null;
-  private readonly streams: EventStreams | undefined;
+  private readonly streams: EventStreams;
   private port: number;
   private host: string;
   private options: HttpServerOptions;
@@ -82,10 +82,11 @@ export class HttpServer {
     this.port = options.port ?? 5300;
     this.host = options.host ?? '127.0.0.1';
     this.app = express();
-    this.streams =
-      deps.eventLog === undefined
-        ? undefined
-        : new EventStreams(deps.eventLog, deps.changes, deps.streaming);
+    this.streams = new EventStreams(
+      deps.eventLog,
+      deps.changes,
+      deps.streaming
+    );
     this.setupMiddleware();
     this.setupRoutes();
     this.setupErrorHandling();
@@ -159,7 +160,7 @@ export class HttpServer {
       {
         ...deps,
         streams: this.streams,
-        corsOrigins: this.options.corsOrigins,
+        corsOrigins: this.options.corsOrigins ?? [],
         backendService:
           deps.backendService ?? new BackendService(deps.backends),
         events: deps.events ?? NO_EVENTS,
@@ -267,7 +268,7 @@ export class HttpServer {
    * Stop the server.
    */
   public async close(graceMs = 5000): Promise<void> {
-    this.streams?.close();
+    this.streams.close();
     const servers = [this.server, this.socketServer].filter(s => s !== null);
     if (servers.length === 0) return;
     this.server = null;

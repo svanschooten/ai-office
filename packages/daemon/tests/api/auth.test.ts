@@ -16,6 +16,7 @@ import { SCOPES } from '@ai-office/core/auth';
 import { readCredentials } from '@ai-office/core/credentials';
 import { OfficeDatabase } from '../../src/store/office-database';
 import { bearer } from '../../../../tests/helpers/auth';
+import { testApiDeps } from '../../../../tests/helpers/api-deps';
 
 describe('authentication', () => {
   let home: string;
@@ -35,14 +36,14 @@ describe('authentication', () => {
     tokens = new TokenService(database.apiTokens, () => time);
     auth = new Authenticator(tokens, () => time);
     server = new HttpServer(
-      {
+      testApiDeps({
         auth,
         daemon: { stop: async () => undefined },
         office: {} as never,
         ceo: { listInbox: async () => [] } as never,
         backends: new BackendsStore({ backends: {} }),
         eventLog: database.events,
-      },
+      }),
       { port: 0, socketPath: path.join(home, 'office.sock') }
     );
     server.listen();

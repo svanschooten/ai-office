@@ -6,6 +6,7 @@ import { allRoutes } from '../../src/api/openapi';
 import { BackendsStore } from '@ai-office/core/config/backends';
 import type { Scope } from '@ai-office/core/auth';
 import { bearer, testAuth } from '../../../../tests/helpers/auth';
+import { testApiDeps } from '../../../../tests/helpers/api-deps';
 
 const project = (id: string) => ({
   id,
@@ -60,38 +61,40 @@ describe('authorization', () => {
       { id: 'w2', config: { name: 'Bo', current_project: 'p2' } },
       { id: 'w3', config: { name: 'Cy' } },
     ];
-    const app = new HttpServer({
-      auth: access.auth,
-      daemon: { stop: vi.fn() },
-      office: {
-        getActiveWorkers: () => new Map(),
-        getDatabase: () => ({
-          workers: { listActive: async () => workers },
-          staffRequests: {
-            get: async () => ({ projectId: 'p2' }),
-            list: async () =>
-              ['p1', 'p2'].map(projectId => ({
-                id: `s-${projectId}`,
-                projectId,
-                positionId: 'tester',
-                count: 1,
-                reason: 'r',
-                requestedBy: 'ceo',
-                lead: false,
-                status: 'proposed',
-                createdAt: '2026-01-01T00:00:00.000Z',
-                updatedAt: '2026-01-01T00:00:00.000Z',
-              })),
-          },
-        }),
-      } as never,
-      ceo: ceo as never,
-      backends: new BackendsStore({ backends: {} }),
-      messages: access.database.messages,
-      messageBus: { publish },
-      eventLog: access.database.events,
-      events: { emit },
-    }).getApp();
+    const app = new HttpServer(
+      testApiDeps({
+        auth: access.auth,
+        daemon: { stop: vi.fn() },
+        office: {
+          getActiveWorkers: () => new Map(),
+          getDatabase: () => ({
+            workers: { listActive: async () => workers },
+            staffRequests: {
+              get: async () => ({ projectId: 'p2' }),
+              list: async () =>
+                ['p1', 'p2'].map(projectId => ({
+                  id: `s-${projectId}`,
+                  projectId,
+                  positionId: 'tester',
+                  count: 1,
+                  reason: 'r',
+                  requestedBy: 'ceo',
+                  lead: false,
+                  status: 'proposed',
+                  createdAt: '2026-01-01T00:00:00.000Z',
+                  updatedAt: '2026-01-01T00:00:00.000Z',
+                })),
+            },
+          }),
+        } as never,
+        ceo: ceo as never,
+        backends: new BackendsStore({ backends: {} }),
+        messages: access.database.messages,
+        messageBus: { publish },
+        eventLog: access.database.events,
+        events: { emit },
+      })
+    ).getApp();
     server = await new Promise<Server>(resolve => {
       const s = app.listen(0, '127.0.0.1', () => resolve(s));
     });

@@ -11,7 +11,7 @@ import {
   QueuedMessageResource,
   UsageResource,
 } from '../schemas/resources';
-import { ApiDeps, available } from './deps';
+import type { ApiDeps } from './deps';
 
 export const HealthResource = z.object({ status: z.literal('ok') });
 
@@ -91,7 +91,7 @@ export function officeRoutes(deps: ApiDeps, describe: () => unknown): Route[] {
           .optional(),
       }),
       response: LogsResource,
-      handler: ({ query }) => readLog(available(deps.logsDir), query),
+      handler: ({ query }) => readLog(deps.logsDir, query),
     }),
     route({
       method: 'get',
@@ -100,7 +100,7 @@ export function officeRoutes(deps: ApiDeps, describe: () => unknown): Route[] {
       tag,
       access: 'admin',
       response: DiagnosisResource,
-      handler: async () => ({ checks: await available(deps.diagnose)() }),
+      handler: async () => ({ checks: await deps.diagnose() }),
     }),
     route({
       method: 'post',
@@ -121,7 +121,7 @@ export function officeRoutes(deps: ApiDeps, describe: () => unknown): Route[] {
         return {
           message: 'Stopping daemon...',
           pid: process.pid,
-          shutdownSeconds: deps.shutdownSeconds?.() ?? 30,
+          shutdownSeconds: deps.shutdownSeconds(),
         };
       },
     }),
@@ -141,7 +141,7 @@ export function officeRoutes(deps: ApiDeps, describe: () => unknown): Route[] {
       }),
       response: UsageResource,
       handler: ({ query }) =>
-        available(deps.usage).report({
+        deps.usage.report({
           projectId: query.project,
           since:
             query.since === undefined

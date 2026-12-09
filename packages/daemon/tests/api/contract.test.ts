@@ -10,8 +10,12 @@ import { DECLARED, pathParams, Route } from '../../src/api/route';
 import { BackendsStore } from '@ai-office/core/config/backends';
 import { SCOPES } from '@ai-office/core/auth';
 import { resolve as resolvePath } from 'path';
+import { testApiDeps } from '../../../../tests/helpers/api-deps';
 
-const CONTRACT_OPENAPI = resolvePath(__dirname, '../../../contract/openapi.json');
+const CONTRACT_OPENAPI = resolvePath(
+  __dirname,
+  '../../../contract/openapi.json'
+);
 
 /** What an express router is made of. */
 interface Layer {
@@ -30,13 +34,15 @@ function walk(stack: Layer[]): NonNullable<Layer['route']>[] {
 }
 
 function mountedRoutes() {
-  const app = new HttpServer({
-    auth: {} as never,
-    daemon: { stop: async () => undefined },
-    office: {} as never,
-    ceo: {} as never,
-    backends: new BackendsStore({ backends: {} }),
-  }).getApp();
+  const app = new HttpServer(
+    testApiDeps({
+      auth: {} as never,
+      daemon: { stop: async () => undefined },
+      office: {} as never,
+      ceo: {} as never,
+      backends: new BackendsStore({ backends: {} }),
+    })
+  ).getApp();
   return walk((app as unknown as { router: { stack: Layer[] } }).router.stack);
 }
 

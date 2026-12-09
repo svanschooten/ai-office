@@ -9,6 +9,7 @@ import { UnknownAddressError, ValidationError } from '@ai-office/core/errors';
 import { BackendsStore } from '@ai-office/core/config/backends';
 import { BackendService } from '../../src/runtime/backends/backend-service';
 import { bearer, testAuth } from '../../../../tests/helpers/auth';
+import { testApiDeps } from '../../../../tests/helpers/api-deps';
 
 describe('HttpServer', () => {
   let mockDaemon: any;
@@ -19,14 +20,15 @@ describe('HttpServer', () => {
   let recordEvent: ReturnType<typeof vi.fn>;
   const makeServer = (options: HttpServerOptions) =>
     new HttpServer(
-      {
+      testApiDeps({
         auth: authenticator,
         daemon: mockDaemon,
         office: mockOffice,
         ceo: mockCEOWorker,
         backends,
+        messageBus: mockBus,
         events: { emit: recordEvent },
-      },
+      }),
       options
     );
   const project = {
@@ -86,7 +88,6 @@ describe('HttpServer', () => {
     });
     mockOffice = {
       getActiveWorkers: vi.fn().mockReturnValue(new Map()),
-      getMessageBus: vi.fn().mockReturnValue(mockBus),
       getDatabase: vi.fn().mockReturnValue({
         workers: { listActive: vi.fn().mockResolvedValue([]) },
       }),

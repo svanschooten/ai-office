@@ -11,7 +11,7 @@ import {
   ThreadResource,
 } from '../schemas/resources';
 import { IdParams, done, requireProject } from './common';
-import { ApiDeps, available } from './deps';
+import type { ApiDeps } from './deps';
 
 const MessageFilter = PageQuery.extend({
   project: z.string().optional(),
@@ -107,7 +107,7 @@ export function messageRoutes(deps: ApiDeps): Route[] {
     else if (kind === 'position') involved.push(target.split('@')[1] ?? '');
     else if (kind !== 'ceo') involved.push(target);
     if (body.replyTo !== undefined) {
-      const replied = await available(deps.messages).get(body.replyTo);
+      const replied = await deps.messages.get(body.replyTo);
       involved.push(replied?.projectId ?? '');
     }
     return involved.every(p => p === projectId) ? projectId : undefined;
@@ -125,7 +125,7 @@ export function messageRoutes(deps: ApiDeps): Route[] {
       response: pageOf(MessageResource),
       handler: async ({ query, principal }) => {
         const { cursor, limit, last, project, thread, ...filter } = query;
-        const rows = await available(deps.messages).search(
+        const rows = await deps.messages.search(
           {
             ...filter,
             projectId: project,
@@ -151,7 +151,7 @@ export function messageRoutes(deps: ApiDeps): Route[] {
       response: pageOf(ThreadResource),
       handler: async ({ query }) => {
         requireProject(deps, query.project);
-        const messages = await available(deps.messages).forProject(
+        const messages = await deps.messages.forProject(
           query.project
         );
         return paginate(threadsOf(messages), query, t =>
@@ -166,11 +166,11 @@ export function messageRoutes(deps: ApiDeps): Route[] {
       tag,
       access: 'read',
       forProjects: async ({ params }) =>
-        (await available(deps.messages).get(params.id))?.projectId,
+        (await deps.messages.get(params.id))?.projectId,
       params: IdParams,
       response: MessageResource,
       handler: async ({ params }) => {
-        const found = await available(deps.messages).get(params.id);
+        const found = await deps.messages.get(params.id);
         if (found === undefined) throw new NotFoundError('Message', params.id);
         return found;
       },
@@ -193,7 +193,7 @@ export function messageRoutes(deps: ApiDeps): Route[] {
         if (body.projectId !== undefined) {
           requireProject(deps, body.projectId);
         }
-        const bus = deps.messageBus ?? deps.office.getMessageBus();
+        const bus = deps.messageBus;
         const id = newId();
         await bus.publish({
           ...body,

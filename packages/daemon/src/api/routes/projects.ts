@@ -18,7 +18,7 @@ import {
   TeamResource,
 } from '../schemas/resources';
 import { BudgetBody, IdParams, done, requireProject } from './common';
-import { ApiDeps, available } from './deps';
+import type { ApiDeps } from './deps';
 
 const SubmitBody = z.strictObject({
   description: z.string().min(1),
@@ -308,7 +308,7 @@ export function projectRoutes(deps: ApiDeps): Route[] {
       response: TaskResource,
       handler: ({ params }) => {
         requireProject(deps, params.id);
-        return available(deps.tasks).cancel(params.id, params.taskId);
+        return deps.tasks.cancel(params.id, params.taskId);
       },
     }),
 
@@ -438,7 +438,7 @@ export function projectRoutes(deps: ApiDeps): Route[] {
       response: pageOf(TaskResource),
       handler: async ({ params, query }) => {
         requireProject(deps, params.id);
-        const tasks = await available(deps.tasks).list(params.id);
+        const tasks = await deps.tasks.list(params.id);
         // T2 comes before T10
         return paginate(tasks, query, t => t.id.padStart(12, ' '));
       },
@@ -455,7 +455,7 @@ export function projectRoutes(deps: ApiDeps): Route[] {
       response: pageOf(ReportResource),
       handler: async ({ params, query }) => {
         requireProject(deps, params.id);
-        const found = await available(deps.messages).templated(
+        const found = await deps.messages.templated(
           params.id,
           query.template
         );

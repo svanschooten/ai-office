@@ -20,7 +20,6 @@ import type { Scheduler } from '../../runtime/scheduler';
 import type { EventRepository } from '../../store/repositories/events';
 import type { MessageRepository } from '../../store/repositories/messages';
 import type { Authenticator } from '../auth/authenticator';
-import { ApiError } from '../errors';
 import type { DaemonInterface } from '../types';
 import type { WorkspaceRoots } from '../guards';
 import type { EventStreams } from '../stream/hub';
@@ -46,48 +45,36 @@ export interface ApiDeps {
   /** Records api.mutation and config.updated. */
   events: EventSink;
   /** Resumes agents once a backend is fixed. */
-  scheduler?: Pick<Scheduler, 'resumeBackend'> | undefined;
+  scheduler: Pick<Scheduler, 'resumeBackend'>;
   /** Behind `/positions`. */
-  templates?: TemplateRegistry | undefined;
+  templates: TemplateRegistry;
   /** How long stopping may wind down running turns, in seconds. */
-  shutdownSeconds?: (() => number) | undefined;
+  shutdownSeconds: () => number;
   /** Behind `/projects/:id/tasks`. */
-  tasks?:
-    | (Pick<TaskBoard, 'list'> & {
-        cancel(projectId: string, taskId: string): Promise<Task>;
-      })
-    | undefined;
+  tasks: Pick<TaskBoard, 'list'> & {
+    cancel(projectId: string, taskId: string): Promise<Task>;
+  };
   /** Behind `/messages` and `/projects/:id/messages`. */
-  messages?:
-    | Pick<
-        MessageRepository,
-        'templated' | 'search' | 'get' | 'forProject' | 'depths'
-      >
-    | undefined;
-  /** Behind `/messages`; defaults to the office's bus. */
-  messageBus?: Pick<MessageBus, 'publish'> | undefined;
+  messages: Pick<
+    MessageRepository,
+    'templated' | 'search' | 'get' | 'forProject' | 'depths'
+  >;
+  /** Behind `/messages`. */
+  messageBus: Pick<MessageBus, 'publish'>;
   /** Behind `/events`. */
-  eventLog?: Pick<EventRepository, 'list' | 'head' | 'verify'> | undefined;
+  eventLog: Pick<EventRepository, 'list' | 'head' | 'verify'>;
   /** Behind the live streams; made from `eventLog`. */
-  streams?: EventStreams | undefined;
+  streams: EventStreams;
   /** Origins whose pages may open a stream. */
-  corsOrigins?: readonly string[] | undefined;
+  corsOrigins: readonly string[];
   /** Behind `/usage`. */
-  usage?: Pick<BudgetService, 'report'> | undefined;
+  usage: Pick<BudgetService, 'report'>;
   /** Where the daemon's log files are, behind `/office/logs`. */
-  logsDir?: string | undefined;
+  logsDir: string;
   /** Behind `/office/doctor`. */
-  diagnose?: (() => Promise<Check[]>) | undefined;
+  diagnose: () => Promise<Check[]>;
   /** Who may call. */
   auth: Authenticator;
   /** Where projects may be. */
   workspace: WorkspaceRoots;
-}
-
-/** A service this office runs without: its routes don't exist. */
-export function available<T>(service: T | undefined): T {
-  if (service === undefined) {
-    throw new ApiError('not_found', 'This office does not offer that');
-  }
-  return service;
 }

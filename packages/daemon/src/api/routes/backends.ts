@@ -65,7 +65,7 @@ export function backendRoutes(deps: ApiDeps): Route[] {
 
   /** Give the agents of a fixed backend turns again. */
   const resume = async (id: string): Promise<boolean> => {
-    const resumed = deps.scheduler?.resumeBackend(id) ?? false;
+    const resumed = deps.scheduler.resumeBackend(id);
     if (resumed) {
       await events.emit({
         type: 'backend.resumed',
