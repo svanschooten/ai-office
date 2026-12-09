@@ -30,17 +30,101 @@ export interface ToolWrapperContext {
   }): void;
 }
 
+/** What a tool is called with besides its arguments. */
+type ToolCallContext = { abortSignal?: AbortSignal | undefined } & Record<
+  string,
+  unknown
+>;
+
+/** The part of a tool the wrapper uses. */
+interface ExecutableTool {
+  execute?: (args: unknown, context: ToolCallContext) => unknown;
+}
+
+/**
+ * The fields of an error that are logged besides its name, message and
+ * stack. An error can carry anything, a request's headers or a token
+ * among it, so only these are logged, and only when they are plain values.
+ */
+const LOGGED_FIELDS = [
+  'code',
+  'status',
+  'statusCode',
+  'errno',
+  'syscall',
+  'url',
+  'path',
+  'exitCode',
+  'timedOut',
+] as const;
+
+type LoggedValue = string | number | boolean;
+
+interface ErrorDetails {
+  name: string;
+  message: string;
+  stack?: string;
+  cause?: { name: string; message: string };
+  fields?: Record<string, LoggedValue>;
+}
+
+/**
+ * A URL without what may carry a secret: its user, password, query and
+ * fragment. What isn't a URL is left out whole.
+ */
+function withoutCredentials(value: LoggedValue): LoggedValue {
+  if (typeof value !== 'string') return value;
+  try {
+    const url = new URL(value);
+    return `${url.protocol}//${url.host}${url.pathname}`;
+  } catch {
+    return '[not a URL]';
+  }
+}
+
+/** What is logged of a failed tool: never the whole error. */
+export function errorDetails(error: unknown): ErrorDetails {
+  if (!(error instanceof Error)) {
+    return { name: 'Error', message: String(error) };
+  }
+  const details: ErrorDetails = { name: error.name, message: error.message };
+  if (error.stack !== undefined) details.stack = error.stack;
+  if (error.cause instanceof Error) {
+    details.cause = { name: error.cause.name, message: error.cause.message };
+  }
+  const fields: Record<string, LoggedValue> = {};
+  for (const key of LOGGED_FIELDS) {
+    const value: unknown = (error as unknown as Record<string, unknown>)[key];
+    if (
+      typeof value === 'string' ||
+      typeof value === 'number' ||
+      typeof value === 'boolean'
+    ) {
+      fields[key] = key === 'url' ? withoutCredentials(value) : value;
+    }
+  }
+  if (Object.keys(fields).length > 0) details.fields = fields;
+  return details;
+}
+
+/** A field of the arguments, if they are an object that has it. */
+function argument(args: unknown, name: string): unknown {
+  return typeof args === 'object' && args !== null
+    ? (args as Record<string, unknown>)[name]
+    : undefined;
+}
+
 /** The tools, each wrapped; their names and everything else stay. */
-export function wrapTools(
-  rawTools: Record<string, unknown>,
+export function wrapTools<T extends Record<string, unknown>>(
+  rawTools: T,
   ctx: ToolWrapperContext
-) {
-  const wrappedTools: Record<string, any> = {};
+): T {
+  const wrappedTools: Record<string, unknown> = {};
   for (const [toolId, tool] of Object.entries(rawTools)) {
-    const originalExecute = (tool as any).execute;
+    const originalExecute = (tool as ExecutableTool).execute;
     wrappedTools[toolId] = {
       ...(tool as object),
-      execute: async (args: any, context: any) => {
+      execute: async (args: unknown, context?: ToolCallContext) => {
         const name = ctx.name();
         Logger.info(`Worker ${name} is using tool: ${toolId}`);
         Logger.debug(`Worker ${name} tool ${toolId} arguments`, {
@@ -51,15 +135,15 @@ export function wrapTools(
           if (ctx.terminated()) {
             throw new Error(`Worker ${name} is terminated`);
           }
-          const signal: AbortSignal | undefined =
-            ctx.signal() ?? context?.abortSignal;
+          const signal = ctx.signal() ?? context?.abortSignal;
           signal?.throwIfAborted();
-          if (!originalExecute) {
+          if (originalExecute === undefined) {
             throw new Error(`Tool ${toolId} has no execute function`);
           }
-          const file: unknown = args?.path;
+          const file = argument(args, 'path');
           // Appending adds to a file; replacing it again and again loops
-          const rewrite = toolId === 'write_file' && args?.mode !== 'append';
+          const rewrite =
+            toolId === 'write_file' && argument(args, 'mode') !== 'append';
           if (rewrite && typeof file === 'string') {
             ctx.checkWrite(file);
           }
@@ -79,47 +163,21 @@ export function wrapTools(
             ok: true,
           });
           return result;
-        } catch (error: any) {
+        } catch (error) {
           ctx.recordCall({
             tool: toolId,
             durationMs: Date.now() - started,
             ok: false,
             error: error instanceof Error ? error.message : String(error),
           });
-          const errorDetails: any = {
-            message: error instanceof Error ? error.message : String(error),
-            name: error instanceof Error ? error.name : 'Error',
-          };
-
-          if (error instanceof Error && error.stack) {
-            errorDetails.stack = error.stack;
-          }
-
-          // Capture any other properties
-          if (error && typeof error === 'object') {
-            for (const key of Object.getOwnPropertyNames(error)) {
-              if (!['message', 'stack', 'name'].includes(key)) {
-                const value = error[key];
-                if (value instanceof Error) {
-                  errorDetails[key] = {
-                    message: value.message,
-                    name: value.name,
-                    stack: value.stack,
-                  };
-                } else {
-                  errorDetails[key] = value;
-                }
-              }
-            }
-          }
-
           Logger.error(`Worker ${name} tool ${toolId} failed`, {
-            error: errorDetails,
+            error: errorDetails(error),
           });
           throw error;
         }
       },
     };
   }
-  return wrappedTools;
+  // Each tool keeps its own fields; only `execute` is wrapped
+  return wrappedTools as T;
 }
