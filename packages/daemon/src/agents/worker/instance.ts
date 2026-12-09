@@ -21,7 +21,7 @@ import {
 } from '../../tools/registry';
 import type { WebPolicy } from '../../tools/web-guard';
 import type { ExecutionService } from '../../runtime/execution/service';
-import { AgentMessage, WorkerStatus } from '@ai-office/core/types';
+import { AgentMessage, Project, WorkerStatus } from '@ai-office/core/types';
 import { MessageBus, Address, Message } from '@ai-office/core/message-bus';
 import type { StoredMessage } from '@ai-office/core/message';
 import {
@@ -108,6 +108,8 @@ export interface WorkerDeps {
   messageTemplates?: MessageRenderer | undefined;
   /** The project's task board. */
   board?: TaskBoard | undefined;
+  /** A project by id: a worker's prompt carries its objective. */
+  project?: ((id: string) => Promise<Project | undefined>) | undefined;
   /** Keeps the template versions workers are pinned to. */
   templates?:
     | { save(version: string, config: PositionConfig): Promise<void> }
@@ -167,6 +169,7 @@ export class WorkerInstance extends BaseAgent {
   private oversight: WorkerDeps['oversight'];
   private templates: WorkerDeps['templates'];
   private board: WorkerDeps['board'];
+  private readonly project: WorkerDeps['project'];
   private messageTemplates: MessageRenderer;
   /** What the model agent was last built with. */
   private built:
@@ -199,6 +202,7 @@ export class WorkerInstance extends BaseAgent {
     this.oversight = deps.oversight;
     this.templates = deps.templates;
     this.board = deps.board;
+    this.project = deps.project;
     this.messageTemplates = deps.messageTemplates ?? builtinMessageTemplates();
     this.variableDefaults = deps.variableDefaults;
     this.turnOptions = deps.turns;
@@ -449,7 +453,9 @@ How you work:
       id: this.config.id,
       name: this.config.name,
       instructions:
-        baseInstructions + extraInstructions + teamInstructions(this.config),
+        baseInstructions +
+        extraInstructions +
+        teamInstructions(this.config, await this.objective()),
       model: {
         backend: this.config.backend,
         id: this.config.model,
@@ -457,6 +463,39 @@ How you work:
       tools: wrappedTools,
     });
     this.toolNames = Object.keys(wrappedTools);
+  }
+
+  /**
+   * What the worker's project is for, as the user put it. A worker sees
+   * only the tasks its manager wrote, and a requirement left out of them is
+   * otherwise lost; a manager has it from its kick-off.
+   */
+  private async objective(): Promise<string | undefined> {
+    const id = this.config.current_project;
+    if (id === undefined || isProjectManager(this.config)) return undefined;
+    try {
+      const project = await this.project?.(id);
+      // The description is the user's; the details are the CEO's breakdown
+      // of it, and are labelled so the worker can tell them apart
+      const description = project?.description.trim() ?? '';
+      const details = project?.details?.trim() ?? '';
+      const text = [
+        description,
+        details === '' ? '' : `The CEO's breakdown of it:\n${details}`,
+      ]
+        .filter(part => part !== '')
+        .join('\n\n');
+      if (text === '') return undefined;
+      return text.length > MAX_OBJECTIVE_CHARS
+        ? `${text.slice(0, MAX_OBJECTIVE_CHARS - 1)}…`
+        : text;
+    } catch (error) {
+      Logger.warn('Could not read the project for a worker prompt', {
+        projectId: id,
+        error: error instanceof Error ? error.message : String(error),
+      });
+      return undefined;
+    }
   }
 
   private createContext(): ConversationContext {
@@ -1411,15 +1450,30 @@ function promptVariablesOf(
   return { ...defaults, ...configured?.[position.id] };
 }
 
-/** Who in the team a worker turns to. */
-function teamInstructions(config: WorkerConfig): string {
+/** Longest project objective a worker's prompt carries. */
+const MAX_OBJECTIVE_CHARS = 2000;
+
+/** Who in the team a worker turns to, and what the project is for. */
+function teamInstructions(
+  config: WorkerConfig,
+  objective: string | undefined
+): string {
   if (config.current_project === undefined || isProjectManager(config)) {
     return '';
   }
+  const project =
+    objective === undefined
+      ? ''
+      : `
+The project your tasks are part of, as the user described it:
+${objective}
+
+Where a task leaves something open, the user's description settles it; ask your project manager only what it doesn't answer.
+`;
   return `
 - Report on your tasks with task_start, task_block and task_submit; task_list_mine shows them.
 - Your project manager answers questions about scope and priorities: send them to 'pm'. Ask peers technical questions directly. Don't ask the CEO.
-`;
+${project}`;
 }
 
 /** The tokens a loop's finished steps used. */
