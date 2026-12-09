@@ -2,6 +2,9 @@
  * One-off import of the pre-office.db stores: `ceo.db` and one `worker.db`
  * per worker under `<data>/workers/<id>/`. Project file hashes and LanceDB
  * vectors are not imported: the sync engine re-indexes on start.
+ *
+ * Removed in 0.3.0 (CHANGELOG.md): an office still on 0.1.0 upgrades by
+ * starting 0.2.0 once first.
  */
 import { createClient, Client, Row } from '@libsql/client';
 import * as fs from 'fs';

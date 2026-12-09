@@ -10,7 +10,7 @@ The MVP: a complete office without a user interface.
 - **Breaking:** the API is versioned under `/api/v1`, needs a token and listens on loopback only by default.
 - **Breaking:** commands are `ai-office <noun> <verb>`. `approve` and `reject` name what they answer; `project init` stays as an alias of `project create` for this release.
 - **Breaking:** the shipped CEO and positions use the `lmstudio` backend. An office set up before keeps its own `backends.yaml`, without `lmstudio`, and its daemon doesn't start until you add it there (see [Backends](SCHEMAS.md#backends)), or name your own backend in `~/.ai-office/positions/ceo.yaml` and the positions you use.
-- All state is in one database, `office.db`; the databases of 0.1.0 are imported once.
+- All state is in one database, `office.db`; the databases of 0.1.0 are imported once. That import is removed in 0.3.0: to upgrade from 0.1.0, start 0.2.0 once first.
 - Every team has a project manager. Work is tracked on a task board, which decides when a project is complete.
 - Code and commands run only in a Docker, Podman or bubblewrap sandbox.
 - The shipped configuration is a lightweight, local-first start: every agent uses `qwen3.5-4b` in LM Studio (`lmstudio`, at `http://localhost:1234/v1`). Ollama works as before when you add it.
