@@ -363,9 +363,8 @@ describe('interrupting a worker', () => {
       tool('write_file', { path: `f${++call}.txt`, content: 'x' });
     await hire('alice', { max_task_steps: 3, max_message_steps: 1 });
     await send('t1');
-    await eventually(async () => expect(backend.requests).toHaveLength(3));
-    // A task turn stops at its 3 steps; nothing more is asked
-    await new Promise(resolve => setTimeout(resolve, 100));
+    // A task turn stops at its 3 steps, not the 1 of a message turn
+    await completed('t1');
     expect(backend.requests).toHaveLength(3);
   });
 
@@ -375,8 +374,7 @@ describe('interrupting a worker', () => {
       tool('write_file', { path: `f${++call}.txt`, content: 'x' });
     await hire('alice', { max_task_steps: 3, max_message_steps: 2 });
     await send('n1', { intent: 'inform' });
-    await eventually(async () => expect(backend.requests).toHaveLength(2));
-    await new Promise(resolve => setTimeout(resolve, 100));
+    await completed('n1');
     expect(backend.requests).toHaveLength(2);
   });
 });

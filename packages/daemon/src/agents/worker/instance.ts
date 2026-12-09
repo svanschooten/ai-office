@@ -718,20 +718,20 @@ How you work:
     }
   }
 
-  /**
-   * The turn's model calls. Urgent messages that arrive meanwhile are put in
-   * at the next step; ones that arrive during the last step get a call of
-   * their own, so they reach the model before the turn ends. Returns the
-   * last answer and the notes put in.
-   */
-  /** Most steps of a turn: a task gets more than answering messages. */
-  private stepsFor(task: unknown): number {
+  /** Most steps of a turn, from the position: one on a task, or one that only answers messages. */
+  private stepsFor(task: StoredMessage | undefined): number {
     const limits = this.position.limits;
     return task === undefined
       ? (limits?.max_message_steps ?? DEFAULT_MESSAGE_STEPS)
       : (limits?.max_task_steps ?? DEFAULT_TASK_STEPS);
   }
 
+  /**
+   * The turn's model calls. Urgent messages that arrive meanwhile are put in
+   * at the next step; ones that arrive during the last step get a call of
+   * their own, so they reach the model before the turn ends. Returns the
+   * last answer and the notes put in.
+   */
   private async work(
     turn: Turn,
     state: TurnState,
