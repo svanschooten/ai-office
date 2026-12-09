@@ -136,10 +136,22 @@ describe('an office others can reach', () => {
 
   it('does not start without TLS', async () => {
     configure({ host: '0.0.0.0' });
+    // Believing a local web server's forwarded address encrypts nothing
+    expect(config.server.forwardedBy).toEqual(['loopback']);
+    expect(config.server.trustedProxy).toEqual([]);
     app = office();
     await expect(app.start()).rejects.toThrow('nothing encrypts');
     expect(app.ceo.getStatus().isActive).toBe(false);
     expect(readEndpoint(home)).toBeUndefined();
+  });
+
+  it('believes the forwarded address of this machine, unless told not to', () => {
+    configure({});
+    expect(config.server.forwardedBy).toEqual(['loopback']);
+    configure({ trusted_proxy: false });
+    expect(config.server.forwardedBy).toEqual([]);
+    configure({ trusted_proxy: '10.0.0.2' });
+    expect(config.server.forwardedBy).toEqual(['10.0.0.2']);
   });
 
   it('is managed over HTTPS with its certificate pinned', async () => {
@@ -272,8 +284,11 @@ describe('protections', () => {
     await plain.close(0);
   });
 
-  it("takes the proxy's port in Host only from the proxy", async () => {
-    const ask = async (trustedProxy: string[]) => {
+  it('sends HSTS on the word of a TLS proxy only, not of a local web server', async () => {
+    const hsts = async (options: {
+      trustedProxy?: string[];
+      forwardedBy?: string[];
+    }) => {
       const server = new HttpServer(
         {
           auth: (await testAuth()).auth,
@@ -282,7 +297,38 @@ describe('protections', () => {
           ceo: {} as never,
           backends: new BackendsStore({ backends: {} }),
         },
-        { port: 0, allowedHosts: ['office.example.com'], trustedProxy }
+        { port: 0, ...options }
+      );
+      const at = await server.listen();
+      const response = await fetch(`http://127.0.0.1:${at}/health`, {
+        headers: { 'x-forwarded-proto': 'https' },
+      });
+      await server.close(0);
+      return response.headers.get('strict-transport-security');
+    };
+    expect(await hsts({ forwardedBy: ['loopback'] })).toBeNull();
+    expect(await hsts({ trustedProxy: ['loopback'] })).toContain('max-age=');
+  });
+
+  it("takes the proxy's port in Host only from the proxy", async () => {
+    const ask = async (
+      trustedProxy: string[],
+      forwardedBy?: string[] | undefined
+    ) => {
+      const server = new HttpServer(
+        {
+          auth: (await testAuth()).auth,
+          daemon: { stop: async () => undefined },
+          office: {} as never,
+          ceo: {} as never,
+          backends: new BackendsStore({ backends: {} }),
+        },
+        {
+          port: 0,
+          allowedHosts: ['office.example.com'],
+          trustedProxy,
+          forwardedBy,
+        }
       );
       const at = await server.listen();
       const status = await new Promise<number>((resolve, reject) => {
@@ -306,6 +352,37 @@ describe('protections', () => {
     };
     expect(await ask(['loopback'])).toBe(200);
     expect(await ask([])).toBe(421);
+    // A local web server is no TLS proxy
+    expect(await ask([], ['loopback'])).toBe(421);
+  });
+
+  it('counts failed sign-ins by the address a local web server forwards', async () => {
+    const statuses = async (forwardedBy: string[] | undefined) => {
+      const server = new HttpServer(
+        {
+          auth: (await testAuth()).auth,
+          daemon: { stop: async () => undefined },
+          office: {} as never,
+          ceo: { listInbox: async () => [] } as never,
+          backends: new BackendsStore({ backends: {} }),
+        },
+        { port: 0, forwardedBy }
+      );
+      const at = await server.listen();
+      const guess = async (from: string) =>
+        (
+          await fetch(`http://127.0.0.1:${at}/api/v1/inbox`, {
+            headers: { ...bearer('aio_wrong'), 'x-forwarded-for': from },
+          })
+        ).status;
+      for (let i = 0; i < 20; i++) await guess('10.0.0.1');
+      const result = [await guess('10.0.0.1'), await guess('10.0.0.2')];
+      await server.close(0);
+      return result;
+    };
+    expect(await statuses(['loopback'])).toEqual([429, 401]);
+    // Believing no one, both are this machine
+    expect(await statuses(undefined)).toEqual([429, 429]);
   });
 
   it('answers pages of listed origins only', async () => {

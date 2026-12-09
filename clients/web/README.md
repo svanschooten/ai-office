@@ -53,14 +53,9 @@ The session cookie is `Secure` either way: browsers keep it from `localhost` and
 
 ### Who the daemon sees
 
-The server tells the daemon who is asking in `X-Forwarded-For`; what a browser claims there is dropped, and only a `--trusted-proxy` may pass an address on. The daemon believes the header from a trusted proxy only, so with the web server on the daemon's machine set, in the daemon's `config.yaml`:
+The server tells the daemon who is asking in `X-Forwarded-For`; what a browser claims there is dropped, and only a `--trusted-proxy` may pass an address on. The daemon believes that header from its own machine unless its `server.trusted_proxy` is `false`, so a web server next to it needs no setting: failed sign-ins count against each browser, not against all of them at once.
 
-```yaml
-server:
-  trusted_proxy: true # the web server runs on this machine
-```
-
-Without it, every browser reaches the daemon from the web server's address: failed sign-ins from one count against all, and the daemon may hold off everyone's sign-in for a minute.
+With the web server on another machine, name it in the daemon's `config.yaml` (`server.trusted_proxy: <its address>`); otherwise every browser reaches the daemon from the web server's address, and one guesser can hold off everyone's sign-in for a minute.
 
 ## Developing
 

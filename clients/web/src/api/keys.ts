@@ -26,36 +26,80 @@ export const keys = {
 
 type Key = readonly string[];
 
-/** The queries an event may have made stale. */
-export function staleAfter(event: ApiEvent): Key[] {
-  const project = event.project_id;
-  const ofProject = (...rest: string[]): Key[] =>
-    project === undefined ? [keys.projects] : [['projects', project, ...rest]];
-  const [kind] = event.type.split('.');
+/**
+ * A query to refresh: with `exact`, that one only, else it and every query
+ * under it.
+ */
+export interface Stale {
+  queryKey: Key;
+  exact?: true;
+}
+
+const all = (queryKey: Key): Stale => ({ queryKey });
+const only = (queryKey: Key): Stale => ({ queryKey, exact: true });
+
+/**
+ * The queries an event may have made stale. Each is as narrow as the event
+ * allows: a project's own record and list entry, say, not everything shown
+ * of every project.
+ */
+export function staleAfter(event: ApiEvent): Stale[] {
+  const id = event.project_id;
+  /** Queries of the event's project; of every project when it says none. */
+  const ofProject = (pick: (id: string) => Stale[]): Stale[] =>
+    id === undefined ? [all(keys.projects)] : pick(id);
+  const [kind, what] = event.type.split('.');
   switch (kind) {
     case 'project':
-      return [keys.projects, keys.snapshot, keys.inbox, keys.status];
+      return [
+        only(keys.projects),
+        // Its plan, proposal and team may have changed with it
+        ...(id === undefined ? [] : [all(keys.project(id))]),
+        only(keys.snapshot),
+        only(keys.inbox),
+        only(keys.status),
+      ];
     case 'task':
-      return ofProject('tasks');
+      return ofProject(p => [only(keys.tasks(p))]);
     case 'staff':
-      return [keys.staff, keys.inbox, ...ofProject()];
+      return [
+        all(keys.staff),
+        only(keys.inbox),
+        ...ofProject(p => [only(keys.project(p)), only(keys.team(p))]),
+      ];
     case 'team':
-      return [keys.inbox, keys.snapshot, ...ofProject()];
+      return [
+        only(keys.inbox),
+        only(keys.snapshot),
+        ...ofProject(p => [
+          only(keys.project(p)),
+          only(keys.team(p)),
+          only(keys.proposal(p)),
+        ]),
+      ];
     case 'worker':
-      return [keys.snapshot, keys.status];
+      return [
+        only(keys.snapshot),
+        only(keys.status),
+        ...(id === undefined ? [] : [only(keys.team(id))]),
+      ];
     case 'message':
-      return [keys.inbox, ...ofProject('threads')];
+      return [only(keys.inbox), ...ofProject(p => [all(keys.threads(p))])];
     case 'turn':
-      return [keys.snapshot, keys.status];
+      // A finished turn changed the workers' queues; a started one only
+      // what is running
+      return what === 'finished'
+        ? [only(keys.snapshot), only(keys.status)]
+        : [only(keys.status)];
     case 'llm':
-      return [keys.usage];
+      return [all(keys.usage)];
     case 'budget':
-      return [keys.usage, ...ofProject()];
+      return [all(keys.usage), ...ofProject(p => [only(keys.project(p))])];
     case 'backend':
-      return [keys.status];
+      return [only(keys.status)];
     case 'position':
     case 'config':
-      return [keys.positions];
+      return [only(keys.positions)];
     default:
       return [];
   }

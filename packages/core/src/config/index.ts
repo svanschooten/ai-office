@@ -54,6 +54,11 @@ export interface ServerSettings {
   tls?: 'self-signed' | { cert: string; key: string } | undefined;
   /** Addresses of the proxy that terminates TLS; empty without one. */
   trustedProxy: string[];
+  /**
+   * Addresses whose `X-Forwarded-For` names the client: the trusted proxy,
+   * else this machine (a local web server), unless `trusted_proxy: false`.
+   */
+  forwardedBy: string[];
   corsOrigins: string[];
   rateLimitPerMinute: number;
   requestTimeoutMs: number;
@@ -172,6 +177,10 @@ export function loadOfficeConfig(options: LoadOptions = {}): OfficeConfig {
               key: resolvePath(server.tls.key, home),
             },
       trustedProxy: proxies(server.trusted_proxy),
+      forwardedBy:
+        server.trusted_proxy === undefined
+          ? ['loopback']
+          : proxies(server.trusted_proxy),
       corsOrigins: server.cors_origins.map(o => new URL(o).origin),
       rateLimitPerMinute: server.rate_limit_per_minute,
       requestTimeoutMs: server.request_timeout_seconds * 1000,

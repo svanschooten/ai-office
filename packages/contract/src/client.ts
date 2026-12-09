@@ -883,6 +883,18 @@ export type GetProjectsByIdMessagesResponse = {
   nextCursor?: string | undefined;
 };
 
+export type GetStaffRequestsQuery = {
+  cursor?: string | undefined;
+  limit?: number | undefined;
+  status?: 'proposed' | 'approved' | 'rejected' | undefined;
+  project?: string | undefined;
+};
+
+export type GetStaffRequestsResponse = {
+  items: Array<StaffRequest>;
+  nextCursor?: string | undefined;
+};
+
 export type GetStaffRequestsByIdResponse = StaffRequest;
 
 export type PostStaffRequestsByIdApproveResponse = Success;
@@ -958,6 +970,7 @@ export type GetMessagesQuery = {
   status?: string | undefined;
   thread?: string | undefined;
   template?: string | undefined;
+  last?: number | undefined;
 };
 
 export type GetMessagesResponse = {
@@ -1520,6 +1533,14 @@ export abstract class ApiClient extends ApiTransport {
       query,
       ...options,
     });
+  }
+
+  /** Staff requests, oldest first; `status=proposed` for the open ones */
+  getStaffRequests(
+    query: GetStaffRequestsQuery = {},
+    options: RequestOptions = {}
+  ): Promise<GetStaffRequestsResponse> {
+    return this.request('GET', `/staff-requests`, { query, ...options });
   }
 
   /** Staff proposed for a running team */

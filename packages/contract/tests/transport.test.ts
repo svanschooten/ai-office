@@ -81,4 +81,18 @@ describe('allPages', () => {
       { limit: 200, cursor: 'b' },
     ]);
   });
+
+  it('stops at max, asking only for what is left', async () => {
+    const seen: number[] = [];
+    const page = async (query: { limit: number; cursor?: string }) => {
+      seen.push(query.limit);
+      const from = Number(query.cursor ?? 0);
+      const items = Array.from({ length: query.limit }, (_, i) => from + i);
+      return { items, nextCursor: String(from + query.limit) };
+    };
+    expect(await allPages(page, { max: 250 })).toHaveLength(250);
+    expect(seen).toEqual([200, 50]);
+    expect(await allPages(page, { max: 0 })).toEqual([]);
+    expect(seen).toHaveLength(2);
+  });
 });

@@ -413,6 +413,30 @@ describe('HttpServer', () => {
     expect(response.status).toBe(422);
   });
 
+  it('lists staff requests by status and project', async () => {
+    const request = {
+      id: 's1',
+      projectId: 'p1',
+      positionId: 'tester',
+      count: 1,
+      reason: 'Someone must test',
+      requestedBy: 'ceo',
+      lead: false,
+      status: 'proposed',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    };
+    const list = vi.fn().mockResolvedValue([request]);
+    mockOffice.getDatabase.mockReturnValue({ staffRequests: { list } });
+
+    const response = await api('/staff-requests?status=proposed&project=p1');
+
+    expect(response.status).toBe(200);
+    expect((await response.json()).items).toEqual([request]);
+    expect(list).toHaveBeenCalledWith({ status: 'proposed', projectId: 'p1' });
+    expect((await api('/staff-requests?status=maybe')).status).toBe(400);
+  });
+
   it('lists backends without their secrets', async () => {
     const response = await api('/backends');
     const body = await response.json();

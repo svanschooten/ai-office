@@ -3,7 +3,7 @@ import { Send } from '@lucide/vue';
 import { computed, reactive, ref, watch } from 'vue';
 import { api, may } from '@/api/client';
 import { keys } from '@/api/keys';
-import { useSnapshot, useThread, useThreads } from '@/api/queries';
+import { THREAD_CAP, useSnapshot, useThread, useThreads } from '@/api/queries';
 import { useAction } from '@/lib/action';
 import { clock } from '@/lib/format';
 import ErrorNote from '../ErrorNote.vue';
@@ -87,6 +87,9 @@ async function send() {
     </nav>
     <section class="stack-3 conversation">
       <ErrorNote :error="messages.error.value" />
+      <p v-if="messages.data.value?.length === THREAD_CAP" class="muted">
+        Showing the latest {{ THREAD_CAP }} messages of this conversation.
+      </p>
       <div class="chat">
         <article
           v-for="message in shown"

@@ -1,0 +1,136 @@
+# Roadmap
+
+As of 2026-12-08. The MVP (0.2.0) is complete but not yet released. The
+next work, in order: finish the architecture review, measure a baseline,
+then make the office's reviews rest on evidence. Every item below ships as
+its own pull request.
+
+```mermaid
+flowchart LR
+  A["0 · Review leftovers"] --> B["1 · Baseline evals"]
+  B --> C["2 · Checks on hand-in<br/>ADR-022"]
+  B --> D["3 · Untrusted content<br/>ADR-024"]
+  C --> E["4 · Playbooks<br/>ADR-023"]
+  E --> F["5 · Lessons<br/>ADR-025"]
+  A -. gate .-> R(("0.2.0 release"))
+```
+
+Phases 2 and 3 are independent and can run side by side. Release 0.2.0
+once phase 0 is done.
+
+## Where things stand
+
+- **Done since the review of 2026-12-04:** the web server binding and
+  forwarded addresses (#139, #142), the `CEOWorker` and `WorkerInstance`
+  splits (#134, #135), structured failure causes (#140), web data loading
+  (#141), and the daemon image without the web UI (#143). Web page tests are
+  in review (#144).
+- **Decided:** the web UI and the daemon are hosted separately; the daemon
+  is for local development.
+- **Still large:** `agents/worker/instance.ts` (1,445 lines), `ceo/agent.ts`
+  (943) and `runtime/turn-runner.ts` (812).
+
+## Ideas taken from ECC
+
+[ECC](https://github.com/affaan-m/ECC) is an MIT-licensed kit of agents,
+skills and hooks for coding assistants such as Claude Code. It is not a
+runtime like this one, so its ideas are taken, not its code.
+
+| ECC idea | Here | Phase |
+|---|---|---|
+| Quality gates and verification loops | Checks run in the sandbox when a task is handed in | 2 |
+| Memory is "context, not an instruction" | External tool results are marked as data | 3 |
+| Skills loaded on demand | Playbooks: a prompt carries their index, a tool their text | 4 |
+| Continuous learning, instincts | Lessons from reviews, approved by you | 5 |
+| Eval harness | Baseline runs against a real model | 1 |
+
+Left out:
+
+- Host-side hooks: they run shell commands outside the sandbox.
+- A large catalogue of agents: positions already cover this, and more prompt
+  text hurts small models.
+- Cost percentages: they are not measured.
+
+## Phase 0: Review leftovers
+
+Checked against `master` on 2026-12-08; each is still open.
+
+- [ ] **5 Scheduler queries.** One database queue for everything, and a query
+      per idle agent per wake. First a benchmark at 10, 50 and 200 agents,
+      then a read connection or a batched `peek`.
+- [ ] **6 Global state.** `Logger.configure`, the model-call timeout setter,
+      and `api: undefined as unknown as HttpServer` (`composition.ts:341`).
+      Pass both through the composition root.
+- [ ] **7 Tool wrapper.** `Record<string, any>` and `error: any`
+      (`agents/worker/tool-wrapper.ts:38`). Type it, and log an allow-list of
+      error fields.
+- [ ] **9 CLI coverage.** `packages/cli/src/**` is excluded from coverage.
+      Include it with a threshold.
+- [ ] **10 Contract client.** `fetch-client.ts:190` casts `JSON.parse`;
+      requests take no caller signal. Add optional validation and an
+      `AbortSignal`. This matters more now that the web UI and the daemon are
+      deployed apart.
+- [ ] **11 Lint budget.** 105 warnings against `--max-warnings 200`. Fix the
+      ones in `webTools.ts`, then lower the budget.
+- [ ] **12 Legacy code.** Name the release that drops `legacy-import.ts`, in
+      `CHANGELOG.md`.
+- [ ] **14 `ApiDeps`.** 12 optional fields that exist only for tests. Make
+      them required, with a test fixture.
+- [ ] **15 Worker memory.** Record in `DESIGN.md` that tool results are
+      dropped between turns, and why.
+- [ ] **16 Step limits.** `task === undefined ? 8 : 20` (`instance.ts:661`).
+      Move them to position `limits`, with those defaults.
+
+## Phase 1: Baseline evals
+
+The e2e tests use a scripted backend. They prove the office works, not that
+it works well. Before changing prompts or reviews, measure.
+
+- [ ] An opt-in suite (`npm run eval`) that runs three fixed projects (a small
+      library with tests, a document, a mixed task) against a configured
+      real backend.
+- [ ] Per run, from the event log: completed or not, tasks sent back, turns,
+      tokens, time and dead messages. Written as JSON under `test-data/evals/`.
+- [ ] A baseline for `qwen3.5-4b` in LM Studio, committed, so later phases
+      can show their effect.
+
+## Phase 2: Checks on hand-in (ADR-022)
+
+- [ ] `checks.yaml` schema, loading and validation; added to the forbidden
+      paths and to `office doctor`.
+- [ ] A check runner on the execution service: sequential, with timeouts,
+      output tails, and "not run" without a sandbox.
+- [ ] The board runs checks on `task_submit`, stores the results, bounces
+      failed required checks (at most 3 times), and refuses to accept them.
+- [ ] `task.checks` event, the API and `task show`, and the board in the web
+      UI.
+- [ ] `task_create` takes `checks`; the project manager's prompt mentions
+      them.
+- [ ] An eval run compared with the baseline.
+
+## Phase 3: Marking untrusted content (ADR-024)
+
+- [ ] A `source` field in the tool catalogue for every tool, with a test that
+      none is missing.
+- [ ] The wrapper with escaping, in the tool wrapper. A test that content
+      cannot close it.
+- [ ] One line in the shared system prompt, and in the README's security
+      model.
+
+## Phase 4: Playbooks (ADR-023)
+
+- [ ] Playbook schema, three-layer loading, hot reload and pinned versions,
+      reusing the template registry.
+- [ ] `playbooks:` in position templates, the prompt index and the
+      `read_playbook` tool.
+- [ ] Four shipped playbooks. Move review guidance out of the project
+      manager's prompt into `review-submission`.
+- [ ] A `playbook` command to list, show and validate playbooks.
+- [ ] An eval run: prompt tokens per turn and results compared with phase 2.
+
+## Phase 5: Lessons (ADR-025)
+
+- [ ] Keep send-back notes and check failures per project.
+- [ ] On completion, the lead manager proposes lessons to your inbox.
+- [ ] Approved lessons are written to a `lessons` playbook, each with its
+      source project and task.

@@ -5,21 +5,46 @@ import { keys, staleAfter } from '@/api/keys';
 const event = (type: string, project_id?: string): ApiEvent =>
   ({ seq: 1, ts: '', type, actor: 'ceo', data: {}, ...(project_id ? { project_id } : {}) }) as ApiEvent;
 
+const keysOf = (type: string, project?: string) =>
+  staleAfter(event(type, project)).map(s => ({ key: s.queryKey, exact: s.exact === true }));
+
 describe('staleAfter', () => {
   it('refreshes the tasks of the project a task event is about', () => {
-    expect(staleAfter(event('task.updated', 'p1'))).toEqual([keys.tasks('p1')]);
+    expect(keysOf('task.updated', 'p1')).toEqual([{ key: keys.tasks('p1'), exact: true }]);
   });
 
   it('refreshes all projects when it does not say which', () => {
-    expect(staleAfter(event('task.updated'))).toEqual([keys.projects]);
+    expect(keysOf('task.updated')).toEqual([{ key: keys.projects, exact: false }]);
   });
 
   it('refreshes the inbox and the threads on a message', () => {
-    expect(staleAfter(event('message.sent', 'p1'))).toEqual([keys.inbox, keys.threads('p1')]);
+    expect(keysOf('message.sent', 'p1')).toEqual([
+      { key: keys.inbox, exact: true },
+      { key: keys.threads('p1'), exact: false },
+    ]);
   });
 
   it('refreshes the workers on a worker event', () => {
-    expect(staleAfter(event('worker.status_changed', 'p1'))).toContainEqual(keys.snapshot);
+    expect(keysOf('worker.status_changed', 'p1')).toContainEqual({ key: keys.snapshot, exact: true });
+  });
+
+  it('refreshes the project list alone on a project event, not every project', () => {
+    const stale = keysOf('project.status_changed', 'p1');
+    expect(stale).toContainEqual({ key: keys.projects, exact: true });
+    expect(stale).toContainEqual({ key: keys.project('p1'), exact: false });
+    expect(stale).not.toContainEqual({ key: keys.projects, exact: false });
+  });
+
+  it("refreshes a project's record, not its board or messages, on a budget event", () => {
+    expect(keysOf('budget.warning', 'p1')).toEqual([
+      { key: keys.usage, exact: false },
+      { key: keys.project('p1'), exact: true },
+    ]);
+  });
+
+  it('leaves the snapshot alone when a turn starts, and refreshes it when it ends', () => {
+    expect(keysOf('turn.started')).toEqual([{ key: keys.status, exact: true }]);
+    expect(keysOf('turn.finished')).toContainEqual({ key: keys.snapshot, exact: true });
   });
 
   it('refreshes nothing for its own audit records', () => {
