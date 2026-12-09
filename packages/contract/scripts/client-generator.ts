@@ -154,7 +154,8 @@ function method(verb: string, path: string, operation: Operation) {
   types.push(
     `export type ${response} = ${typeOf(success?.content?.['application/json']?.schema ?? {})};`
   );
-  const given = [...request, '...options'].join(', ');
+  // The route as the API names it, for a check that looks up its schema
+  const given = [...request, '...options', `route: '${path}'`].join(', ');
   const code = `/** ${operation.summary} */
 ${id}(${args.join(', ')}): Promise<${response}> {
 return this.request('${verb.toUpperCase()}', \`${url}\`, { ${given} });
