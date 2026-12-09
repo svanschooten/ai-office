@@ -225,6 +225,13 @@ describe('task board', () => {
       description: 'Not needed after all',
     });
     expect(cancelled).toMatchObject({ description: 'Do song' });
+    // Accepting it again, with the hand-in pasted once more, keeps it too
+    expect(
+      await board.update(lead, 'T1', {
+        status: 'done',
+        description: 'Created three haiku. All good.',
+      })
+    ).toMatchObject({ description: 'Do poem' });
     // Changing a task that stays open still works
     await create('notes');
     expect(
