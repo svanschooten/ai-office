@@ -23,6 +23,7 @@ import { OfficeDatabase } from '../../src/store/office-database';
 import { ExecutionService } from '../../src/runtime/execution/service';
 import { stubEmbedder } from '../../../../tests/helpers/office';
 import { bearer, testAuth } from '../../../../tests/helpers/auth';
+import { testApiDeps } from '../../../../tests/helpers/api-deps';
 
 let home: string;
 
@@ -219,13 +220,13 @@ describe('protections', () => {
   const serve = async (options: HttpServerOptions) => {
     const { auth, token } = await testAuth();
     const server = new HttpServer(
-      {
+      testApiDeps({
         auth,
         daemon: { stop: async () => undefined },
         office: {} as never,
         ceo: { listInbox: async () => [] } as never,
         backends: new BackendsStore({ backends: {} }),
-      },
+      }),
       { port: 0, ...options }
     );
     const tls = await loadTls('self-signed', home);
@@ -269,13 +270,13 @@ describe('protections', () => {
     await server.close(0);
 
     const plain = new HttpServer(
-      {
+      testApiDeps({
         auth: (await testAuth()).auth,
         daemon: { stop: async () => undefined },
         office: {} as never,
         ceo: {} as never,
         backends: new BackendsStore({ backends: {} }),
-      },
+      }),
       { port: 0 }
     );
     const at = await plain.listen();
@@ -290,13 +291,13 @@ describe('protections', () => {
       forwardedBy?: string[];
     }) => {
       const server = new HttpServer(
-        {
+        testApiDeps({
           auth: (await testAuth()).auth,
           daemon: { stop: async () => undefined },
           office: {} as never,
           ceo: {} as never,
           backends: new BackendsStore({ backends: {} }),
-        },
+        }),
         { port: 0, ...options }
       );
       const at = await server.listen();
@@ -316,13 +317,13 @@ describe('protections', () => {
       forwardedBy?: string[] | undefined
     ) => {
       const server = new HttpServer(
-        {
+        testApiDeps({
           auth: (await testAuth()).auth,
           daemon: { stop: async () => undefined },
           office: {} as never,
           ceo: {} as never,
           backends: new BackendsStore({ backends: {} }),
-        },
+        }),
         {
           port: 0,
           allowedHosts: ['office.example.com'],
@@ -359,13 +360,13 @@ describe('protections', () => {
   it('counts failed sign-ins by the address a local web server forwards', async () => {
     const statuses = async (forwardedBy: string[] | undefined) => {
       const server = new HttpServer(
-        {
+        testApiDeps({
           auth: (await testAuth()).auth,
           daemon: { stop: async () => undefined },
           office: {} as never,
           ceo: { listInbox: async () => [] } as never,
           backends: new BackendsStore({ backends: {} }),
-        },
+        }),
         { port: 0, forwardedBy }
       );
       const at = await server.listen();

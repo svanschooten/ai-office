@@ -9,6 +9,7 @@ import type { Scope } from '@ai-office/core/auth';
 import { EVENT_TYPES, EventInput } from '@ai-office/core/events';
 import { EventBus } from '../../src/runtime/event-bus';
 import { bearer, testAuth } from '../../../../tests/helpers/auth';
+import { testApiDeps } from '../../../../tests/helpers/api-deps';
 
 let access: Awaited<ReturnType<typeof testAuth>>;
 let bus: EventBus;
@@ -44,7 +45,7 @@ async function serve(streaming: Partial<StreamOptions> = {}) {
       },
     ])
   );
-  const deps: HttpServerDeps = {
+  const deps: HttpServerDeps = testApiDeps({
     auth: access.auth,
     daemon: { stop: async () => undefined },
     office: {
@@ -59,7 +60,7 @@ async function serve(streaming: Partial<StreamOptions> = {}) {
     messages: access.database.messages,
     changes: bus,
     streaming,
-  };
+  });
   server = new HttpServer(deps, {
     port: 0,
     corsOrigins: ['https://app.example'],

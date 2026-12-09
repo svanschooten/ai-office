@@ -12,7 +12,7 @@ import {
   PositionResource,
 } from '../schemas/resources';
 import { IdParams, requireProject } from './common';
-import { ApiDeps, available } from './deps';
+import type { ApiDeps } from './deps';
 
 const ProjectQuery = z.strictObject({
   /** Include the templates of this project. */
@@ -35,7 +35,7 @@ function summary(template: Template) {
 
 export function positionRoutes(deps: ApiDeps): Route[] {
   const tag = 'positions';
-  const templates = () => available(deps.templates);
+  const templates = () => deps.templates;
 
   const rootOf = (project: string | undefined) =>
     project === undefined

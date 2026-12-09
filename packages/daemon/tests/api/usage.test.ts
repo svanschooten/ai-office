@@ -4,6 +4,7 @@ import { HttpServer } from '../../src/api/http-server';
 import { BackendsStore } from '@ai-office/core/config/backends';
 import { budgetOf } from '@ai-office/cli/budget';
 import { bearer, testAuth } from '../../../../tests/helpers/auth';
+import { testApiDeps } from '../../../../tests/helpers/api-deps';
 
 describe('GET /api/v1/usage', () => {
   const totals = {
@@ -19,14 +20,16 @@ describe('GET /api/v1/usage', () => {
     const report = vi.fn().mockResolvedValue({ totals, groups: [] });
     const { auth, token } = await testAuth();
     const headers = bearer(await token());
-    const app = new HttpServer({
-      auth,
-      daemon: { stop: vi.fn() },
-      office: {} as never,
-      ceo: {} as never,
-      backends: new BackendsStore({ backends: {} }),
-      usage: { report },
-    }).getApp();
+    const app = new HttpServer(
+      testApiDeps({
+        auth,
+        daemon: { stop: vi.fn() },
+        office: {} as never,
+        ceo: {} as never,
+        backends: new BackendsStore({ backends: {} }),
+        usage: { report },
+      })
+    ).getApp();
     const server = await new Promise<ReturnType<typeof app.listen>>(resolve => {
       const s = app.listen(0, '127.0.0.1', () => resolve(s));
     });

@@ -1,0 +1,49 @@
+import { BackendsStore } from '@ai-office/core/config/backends';
+import type { HttpServerDeps } from '@ai-office/daemon/api/http-server';
+
+/**
+ * A service a test didn't set up: any use of it fails and says which, so
+ * a test can't pass by reaching one it never meant to.
+ */
+function unused<T>(name: string): T {
+  return new Proxy(
+    {},
+    {
+      get: (_target, member) => {
+        if (member === 'then') return undefined; // Not a promise
+        return () => {
+          throw new Error(
+            `${name}.${String(member)} is not set up in this test`
+          );
+        };
+      },
+    }
+  ) as T;
+}
+
+/**
+ * Everything the HTTP server needs, each a stub that fails when used,
+ * with the given services instead. A test passes what its routes use.
+ */
+export function testApiDeps(
+  given: Partial<HttpServerDeps> = {}
+): HttpServerDeps {
+  return {
+    auth: unused('auth'),
+    daemon: unused('daemon'),
+    office: unused('office'),
+    ceo: unused('ceo'),
+    backends: new BackendsStore({ backends: {} }),
+    scheduler: unused('scheduler'),
+    templates: unused('templates'),
+    shutdownSeconds: () => 0,
+    tasks: unused('tasks'),
+    messages: unused('messages'),
+    messageBus: unused('messageBus'),
+    eventLog: unused('eventLog'),
+    usage: unused('usage'),
+    logsDir: '/nonexistent/ai-office-logs',
+    diagnose: async () => [],
+    ...given,
+  };
+}
