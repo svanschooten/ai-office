@@ -2,13 +2,10 @@
  * The fixed projects of the evals. They don't change between runs, so runs
  * can be compared; a change here starts a new baseline.
  */
-import { execFile } from 'child_process';
 import * as fs from 'fs';
-import * as os from 'os';
 import * as path from 'path';
-import { isDeepStrictEqual, promisify } from 'util';
-
-const run = promisify(execFile);
+import { isDeepStrictEqual } from 'util';
+import { type NodeRun, withCopy } from './sandbox';
 
 /** One thing a finished project should have, and whether it has it. */
 export interface Check {
@@ -22,25 +19,11 @@ export interface EvalProject {
   description: string;
   /** Files in the project folder before the team starts. */
   seed?: Record<string, string>;
-  /** What the team made, checked once the project is completed. */
-  check(root: string): Promise<Check[]>;
-}
-
-/** Run a file with node, in `cwd`, with nothing of this process's own. */
-async function node(
-  args: string[],
-  cwd: string
-): Promise<{ ok: boolean; out: string }> {
-  try {
-    const { stdout } = await run(process.execPath, args, {
-      cwd,
-      env: { PATH: process.env.PATH },
-      timeout: 30_000,
-    });
-    return { ok: true, out: stdout };
-  } catch (error) {
-    return { ok: false, out: (error as { stdout?: string }).stdout ?? '' };
-  }
+  /**
+   * What the team made, checked once the project is completed; the team's
+   * code runs with `node`, on a copy of the project.
+   */
+  check(root: string, node: NodeRun): Promise<Check[]>;
 }
 
 /** A file's text, or '' when there is no such file. */
@@ -61,29 +44,27 @@ const INTERVAL_TESTS: Record<string, string> = {
   'overlaps when touching': `assert.strictEqual(overlaps([1, 2], [2, 3]), true)`,
 };
 
+/** The name the hidden tests are written to, next to the team's module. */
+const HIDDEN = '.eval-hidden.js';
+
 /** Each of the hidden tests, run on its own against the team's module. */
-async function intervalChecks(root: string): Promise<Check[]> {
-  const module = path.join(root, 'intervals.js');
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-eval-'));
-  try {
+function intervalChecks(root: string, node: NodeRun): Promise<Check[]> {
+  return withCopy(root, async copy => {
     const checks: Check[] = [];
     for (const [name, body] of Object.entries(INTERVAL_TESTS)) {
-      const file = path.join(dir, 'hidden.js');
       fs.writeFileSync(
-        file,
+        path.join(copy, HIDDEN),
         `const assert = require('node:assert');\n` +
-          `const { merge, overlaps } = require(${JSON.stringify(module)});\n` +
+          `const { merge, overlaps } = require('./intervals.js');\n` +
           `${body};\n`
       );
       checks.push({
         name: `hidden: ${name}`,
-        ok: (await node([file], dir)).ok,
+        ok: (await node([HIDDEN], copy)).ok,
       });
     }
     return checks;
-  } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
-  }
+  });
 }
 
 /** Hours per person per day, and the totals they add up to. */
@@ -97,6 +78,46 @@ Chen,Wed,4
 Ada,Thu,6
 `;
 const TOTALS = { Ada: 21.5, Bram: 14, Chen: 13 };
+
+/** The rows of a Markdown table, each as its cells. */
+function tableRows(markdown: string): string[][] {
+  return markdown
+    .split('\n')
+    .filter(line => /^\s*\|.*\|\s*$/.test(line))
+    .map(line =>
+      line
+        .trim()
+        .slice(1, -1)
+        .split('|')
+        .map(cell => cell.replace(/[*_`]/g, '').trim())
+    );
+}
+
+/** A cell's number, as in `21.5`, `21,5` or `21.5 h`. */
+function cellNumber(cell: string): number {
+  const match = /^(\d+(?:[.,]\d+)?)\s*(?:h|hrs?|hours?)?$/i.exec(cell);
+  return match === null ? NaN : Number(match[1]!.replace(',', '.'));
+}
+
+/** Whether a row of the table gives `name` the total `hours`. */
+function hasTotal(rows: string[][], name: string, hours: number): boolean {
+  return rows.some(
+    row =>
+      row.some(cell => cell.includes(name)) &&
+      row.some(cell => cellNumber(cell) === hours)
+  );
+}
+
+/** Whether a line of prose, not of the table, names Ada as the one who worked most. */
+function namesTheMost(markdown: string): boolean {
+  return markdown
+    .split('\n')
+    .filter(line => !/^\s*\|/.test(line))
+    .some(
+      line =>
+        /\bAda\b/.test(line) && /\b(most|highest|longest|top)\b/i.test(line)
+    );
+}
 
 /** The notes an announcement is written from, and what it must keep. */
 const FACTS = `# Office move: notes
@@ -129,14 +150,18 @@ export const PROJECTS: EvalProject[] = [
     name: 'Intervals',
     description:
       'Write intervals.js, a CommonJS module that exports two functions. merge(intervals) takes an array of [start, end] pairs and returns a new array in which overlapping and touching pairs are merged, sorted by start. overlaps(a, b) returns whether two [start, end] pairs share at least one point. Add tests for both in intervals.test.js, using node:test and node:assert. A coder writes the module and a tester checks it; ask no questions.',
-    check: async root => [
+    check: async (root, node) => [
       {
         name: 'own tests pass',
         ok:
           fs.existsSync(path.join(root, 'intervals.test.js')) &&
-          (await node(['--test', 'intervals.test.js'], root)).ok,
+          (
+            await withCopy(root, copy =>
+              node(['--test', 'intervals.test.js'], copy)
+            )
+          ).ok,
       },
-      ...(await intervalChecks(root)),
+      ...(await intervalChecks(root, node)),
     ],
   },
   {
@@ -151,7 +176,7 @@ export const PROJECTS: EvalProject[] = [
       const words = text.split(/\s+/).filter(word => word !== '').length;
       return [
         { name: 'starts with a heading', ok: /^\s*#/.test(text) },
-        { name: 'under 300 words', ok: words > 50 && words < 300 },
+        { name: 'over 50 and under 300 words', ok: words > 50 && words < 300 },
         ...Object.entries(KEPT).map(([name, pattern]) => ({
           name: `keeps: ${name}`,
           ok: pattern.test(text),
@@ -166,9 +191,9 @@ export const PROJECTS: EvalProject[] = [
     description:
       'hours.csv lists the hours each person worked per day. Write summary.js, a Node.js script that reads hours.csv from its own folder and prints a JSON object of each person\'s total hours, like {"Name": 12}. Then write report.md, a short report for the manager that says who worked the most hours, with everyone\'s totals in a table. A coder writes the script and a writer the report; ask no questions.',
     seed: { 'hours.csv': HOURS },
-    check: async root => {
+    check: async (root, node) => {
       const script = fs.existsSync(path.join(root, 'summary.js'))
-        ? await node(['summary.js'], root)
+        ? await withCopy(root, copy => node(['summary.js'], copy))
         : { ok: false, out: '' };
       let totals: unknown;
       try {
@@ -177,6 +202,7 @@ export const PROJECTS: EvalProject[] = [
         totals = undefined;
       }
       const report = read(path.join(root, 'report.md'));
+      const rows = tableRows(report);
       return [
         { name: 'script runs', ok: script.ok },
         {
@@ -185,12 +211,14 @@ export const PROJECTS: EvalProject[] = [
         },
         {
           name: 'report names the most',
-          ok: /Ada/.test(report) && /21[.,]5/.test(report),
+          ok: namesTheMost(report),
         },
-        { name: 'report has a table', ok: /^\s*\|.*\|/m.test(report) },
+        { name: 'report has a table', ok: rows.length > 0 },
         {
           name: 'report has every total',
-          ok: /\b14\b/.test(report) && /\b13\b/.test(report),
+          ok: Object.entries(TOTALS).every(([name, hours]) =>
+            hasTotal(rows, name, hours)
+          ),
         },
       ];
     },

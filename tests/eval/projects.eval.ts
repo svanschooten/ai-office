@@ -17,6 +17,7 @@ import {
 } from '../e2e/real-model';
 import { metrics, type RunMetrics } from './metrics';
 import { type Check, PROJECTS } from './projects';
+import { nodeRunner, type NodeRun } from './sandbox';
 
 /** Which projects run: `AI_OFFICE_EVAL_PROJECTS=library,mixed`, or all. */
 const only = list(process.env.AI_OFFICE_EVAL_PROJECTS);
@@ -75,6 +76,11 @@ describe('the evals', () => {
     fs.writeFileSync(file, `${JSON.stringify(run, null, 2)}\n`);
   }
 
+  /** How the checks run the team's code: in the same sandbox as the team. */
+  let node: NodeRun;
+  beforeAll(async () => {
+    node = await nodeRunner(RUNNER);
+  });
   let office: TestOffice | undefined;
   afterEach(async () => {
     await office?.destroy(KEEP);
@@ -126,7 +132,8 @@ describe('the evals', () => {
       // Work left unfinished still counts for what it gets right, and every
       // run has every check, also one that never got to the work
       const checks: Check[] = await project.check(
-        office.projectRoot(project.name)
+        office.projectRoot(project.name),
+        node
       );
       const events = await office.events().catch((): OfficeEvent[] => []);
       const result: ProjectResult = {
