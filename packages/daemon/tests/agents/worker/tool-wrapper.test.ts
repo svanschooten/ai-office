@@ -16,6 +16,7 @@ function context(overrides: Partial<ToolWrapperContext> = {}) {
     started: vi.fn(),
     track: <T>(run: Promise<T>) => run,
     recordCall: vi.fn(),
+    succeeded: vi.fn(),
     ...overrides,
   } satisfies ToolWrapperContext;
 }
@@ -88,6 +89,10 @@ describe('wrapTools', () => {
     expect(ctx.recordCall).toHaveBeenCalledWith(
       expect.objectContaining({ tool: 'write_file', ok: true })
     );
+    expect(ctx.succeeded).toHaveBeenCalledWith('write_file', {
+      path: 'a.txt',
+      content: 'x',
+    });
   });
 
   it('logs a failure with the allowed fields only, and rethrows it', async () => {
@@ -115,6 +120,8 @@ describe('wrapTools', () => {
     expect(ctx.recordCall).toHaveBeenCalledWith(
       expect.objectContaining({ ok: false, error: 'nope' })
     );
+    // A failed call did nothing for the history to keep
+    expect(ctx.succeeded).not.toHaveBeenCalled();
     expect(JSON.stringify(logged.mock.calls)).not.toContain('secret');
     expect(logged.mock.calls[0]![1]).toMatchObject({
       error: { message: 'nope', fields: { status: 401 } },

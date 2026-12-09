@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -353,8 +353,13 @@ describe('task board', () => {
     await expect(
       board.update(lead, 'T1', { status: 'ready', note: 'One more line' })
     ).rejects.toThrow('T1 is done and stays so');
-    // The status a task has changes nothing
+    // The status a task has changes nothing: not saved, not logged
+    const accepted = (await board.list('p1'))[0]!;
+    const record = vi.spyOn(board as any, 'record');
     await board.update(lead, 'T1', { status: 'done', note: 'Lovely' });
+    expect((await board.list('p1'))[0]).toEqual(accepted);
+    expect(record).not.toHaveBeenCalled();
+    record.mockRestore();
     // A blocked task can be handed back
     await board.block(ada, 'T2', 'Which song?');
     await board.update(lead, 'T2', { status: 'ready', note: 'Any song' });

@@ -168,15 +168,11 @@ export class TaskBoardService implements TaskBoard {
       await this.manager(actor);
       const task = find(tasks, taskId);
       const from = task.status;
-      // Asked before a repeated close is dropped below: accepting a done
-      // task again keeps its text all the same
-      const closing =
-        changes.status !== undefined &&
-        CLOSED_TASK_STATUSES.includes(changes.status);
-      // Accepting or cancelling a closed task again changes nothing; any
-      // other status is checked, so that a refusal says what to do instead
+      // Accepting or cancelling a closed task again changes nothing: not
+      // saved, not logged. Any other status is checked, so that a refusal
+      // says what to do instead
       if (changes.status === from && CLOSED_TASK_STATUSES.includes(from)) {
-        changes = { ...changes, status: undefined };
+        return task;
       }
       if (changes.status !== undefined) managerMove(task, changes.status);
       // A small model deciding on a task copies the review, or the hand-in,
@@ -185,6 +181,9 @@ export class TaskBoardService implements TaskBoard {
       const sendingBack =
         from === 'review' &&
         (changes.status === 'ready' || changes.status === 'todo');
+      const closing =
+        changes.status !== undefined &&
+        CLOSED_TASK_STATUSES.includes(changes.status);
       const keepsSpec = sendingBack || closing;
       if (changes.title !== undefined && !keepsSpec) {
         task.title = required('title', changes.title);

@@ -1,5 +1,5 @@
-# Dependencies
-node_modules/
+# Dependencies (a directory, or a link to one in a worktree)
+node_modules
 
 # Build outputs
 dist/

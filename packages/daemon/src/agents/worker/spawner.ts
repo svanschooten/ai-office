@@ -73,6 +73,7 @@ export class WorkerSpawner {
       onTerminated: deps.onTerminated,
       oversight: deps.oversight,
       board: deps.board,
+      project: id => deps.store.projects.get(id),
       messageTemplates: deps.messageTemplates,
       templates: deps.store.templateVersions,
       variableDefaults: globalConfig.default_position_variables,

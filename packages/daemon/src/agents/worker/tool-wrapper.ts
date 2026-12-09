@@ -21,6 +21,8 @@ export interface ToolWrapperContext {
   started(): void;
   /** The run of a tool, which the turn waits for before it ends. */
   track<T>(run: Promise<T>): Promise<T>;
+  /** A call ran without error: the turn notes what it did. */
+  succeeded?(toolId: string, args: unknown): void;
   /** Record the call as a `tool.call` event. */
   recordCall(data: {
     tool: string;
@@ -157,6 +159,7 @@ export function wrapTools<T extends Record<string, unknown>>(
             await ctx.noteFile(toolId, file, rewrite);
           }
           Logger.debug(`Worker ${name} tool ${toolId} completed successfully`);
+          ctx.succeeded?.(toolId, args);
           ctx.recordCall({
             tool: toolId,
             durationMs: Date.now() - started,
