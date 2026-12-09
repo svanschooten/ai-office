@@ -235,6 +235,25 @@ export class MessageLeases {
   }
 
   /**
+   * Which of `addresses` have anything a turn or a timer could act on: an
+   * open message (held ones included, of any lane) or a wait. For the
+   * others, choosing a turn's input and `nextDue` find nothing, so the
+   * scheduler can leave them out of a round with one query for all.
+   */
+  async withWork(addresses: readonly Address[]): Promise<Set<Address>> {
+    if (addresses.length === 0) return new Set();
+    const list = addresses.map(() => '?').join(', ');
+    const result = await this.db.execute({
+      sql: `SELECT DISTINCT to_addr AS addr FROM messages
+            WHERE to_addr IN (${list}) AND status IN (${OPEN})
+            UNION
+            SELECT DISTINCT agent FROM waits WHERE agent IN (${list})`,
+      args: [...addresses, ...addresses],
+    });
+    return new Set(result.rows.map(row => String(row['addr']) as Address));
+  }
+
+  /**
    * When, after `now`, the next message of `to` becomes available or a lease
    * runs out.
    */

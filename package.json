@@ -32,6 +32,7 @@
     "generate:openapi": "tsx packages/daemon/src/scripts/generate-openapi.ts && tsx packages/contract/scripts/generate-client.ts",
     "generate:docs": "tsx scripts/generate-docs.ts",
     "check:docs": "tsx scripts/generate-docs.ts --check",
+    "bench:scheduler": "tsx tests/bench/scheduler.ts",
     "check:openapi": "tsx packages/daemon/src/scripts/generate-openapi.ts --check && tsx packages/contract/scripts/generate-client.ts --check",
     "fallow": "npx fallow"
   },

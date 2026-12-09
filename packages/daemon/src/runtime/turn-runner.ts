@@ -481,6 +481,14 @@ export class TurnRunner {
     return new MessageLeases(this.deps.database).nextDue(agent.address, after);
   }
 
+  /**
+   * Which of `addresses` may have work or a timer: the others need no
+   * `peek` or `nextDue` this round.
+   */
+  withWork(addresses: readonly Address[]): Promise<Set<Address>> {
+    return new MessageLeases(this.deps.database).withWork(addresses);
+  }
+
   /** Whether `agent` has messages a turn could take now. */
   async hasWork(agent: TurnAgent): Promise<boolean> {
     const now = new Date();

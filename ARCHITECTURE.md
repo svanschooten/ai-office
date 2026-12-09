@@ -75,7 +75,7 @@ Pausing or terminating a worker, or pausing a project, aborts the running turn, 
 
 ### Scheduler
 
-One scheduler decides which agent runs next. An agent is runnable when it has input, no running turn, is not paused, its project may run and its backend has room. Projects take turns round-robin; within a project the most urgent input goes first. Nothing polls: it looks again when a message is sent, a turn ends, a slot frees, or a timer for a retry, lease or rate limit fires.
+One scheduler decides which agent runs next. An agent is runnable when it has input, no running turn, is not paused, its project may run and its backend has room. Projects take turns round-robin; within a project the most urgent input goes first. Nothing polls: it looks again when a message is sent, a turn ends, a slot frees, or a timer for a retry, lease or rate limit fires. Each round first asks, in one query, which agents have open messages or waits; only their queues are read.
 
 Around each model call:
 

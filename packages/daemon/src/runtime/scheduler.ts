@@ -10,6 +10,7 @@
  */
 import type { EventType, OfficeEvent } from '@ai-office/core/events';
 import { Logger } from '@ai-office/core/logger';
+import type { Address } from '@ai-office/core/message';
 import { BackendLimiters, Permit } from './backend-limiter';
 import { BackendFault, BackendFaults } from './backend-faults';
 import type { RetryPolicy } from './model-call';
@@ -396,12 +397,21 @@ export class Scheduler {
 
     // Once a round, not once per agent: it adds up the day's usage
     const blockedUntil = await this.budgets?.blockedUntil();
+    const idle = Array.from(this.entries.values()).filter(
+      entry => entry.running === undefined
+    );
+    const withWork = await this.withWork(idle);
     const candidates: Candidate[] = [];
-    for (const entry of Array.from(this.entries.values())) {
+    for (const entry of idle) {
       if (this.closed) return;
       if (entry.running !== undefined) continue;
       try {
-        const candidate = await this.consider(entry, later, blockedUntil);
+        const candidate = await this.consider(
+          entry,
+          later,
+          blockedUntil,
+          withWork?.has(entry.agent.address) ?? true
+        );
         if (candidate !== undefined) candidates.push(candidate);
       } catch (error) {
         Logger.error(`${entry.agent.label}: could not be scheduled`, {
@@ -440,11 +450,45 @@ export class Scheduler {
     this.setTimer(next);
   }
 
-  /** Whether `entry` wants a turn now, and when to look at it again. */
+  /**
+   * The addresses of `entries` that may have work, with one query per runner
+   * for the whole round. Undefined if that failed: then every agent is
+   * looked at in full.
+   */
+  private async withWork(
+    entries: readonly Entry[]
+  ): Promise<Set<string> | undefined> {
+    const byRunner = new Map<TurnRunner, Address[]>();
+    for (const { agent, runner } of entries) {
+      const addresses = byRunner.get(runner) ?? [];
+      addresses.push(agent.address);
+      byRunner.set(runner, addresses);
+    }
+    const found = new Set<string>();
+    try {
+      for (const [runner, addresses] of byRunner) {
+        for (const address of await runner.withWork(addresses)) {
+          found.add(address);
+        }
+      }
+    } catch (error) {
+      Logger.warn('Scheduler: could not look up who has work', {
+        error: message(error),
+      });
+      return undefined;
+    }
+    return found;
+  }
+
+  /**
+   * Whether `entry` wants a turn now, and when to look at it again. Without
+   * `mayHaveWork` (no open message and no wait), its queue isn't read.
+   */
   private async consider(
     entry: Entry,
     later: (at: number) => void,
-    blockedUntil: Date | undefined
+    blockedUntil: Date | undefined,
+    mayHaveWork = true
   ): Promise<Candidate | undefined> {
     const { agent, runner } = entry;
     if (!agent.isRunning()) return undefined;
@@ -463,7 +507,9 @@ export class Scheduler {
       return undefined;
     }
     const admission = this.admission(entry);
-    if (admission === 'inactive') {
+    if (admission === 'inactive' || !mayHaveWork) {
+      // Nothing to take and nothing coming due: as an empty queue would be
+      if (admission !== 'inactive') entry.checkedAt = new Date();
       await this.markWaiting(entry, false);
       this.considerRetiring(entry, later);
       return undefined;
