@@ -1,4 +1,9 @@
-import type { InboxItem, Project, SnapshotWorker } from '@ai-office/contract';
+import type {
+  InboxItem,
+  OfficeStatus,
+  Project,
+  SnapshotWorker,
+} from '@ai-office/contract';
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query';
 import { flushPromises, mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -10,6 +15,7 @@ const data = {
   projects: ref<Project[] | undefined>([]),
   staff: ref<unknown[] | undefined>([]),
   workers: ref<SnapshotWorker[] | undefined>([]),
+  status: ref<OfficeStatus | undefined>(undefined),
 };
 
 const query = <T>(value: { value: T }) => ({ data: value, error: ref(null) });
@@ -36,6 +42,7 @@ vi.mock('@/api/queries', async importOriginal => ({
     error: ref(null),
   }),
   usePositions: () => query(ref(new Map())),
+  useStatus: () => query(data.status),
 }));
 
 const api = {
@@ -92,6 +99,7 @@ beforeEach(() => {
   data.projects.value = [];
   data.staff.value = [];
   data.workers.value = [];
+  data.status.value = undefined;
   vi.clearAllMocks();
 });
 
@@ -116,6 +124,27 @@ describe('the workers page', () => {
 
     await page.find('input[type="checkbox"]').setValue(true);
     expect(names()).toEqual(['Al', 'Ex']);
+  });
+
+  it('shows the CEO first, with its state', () => {
+    data.workers.value = [worker('Al', 'working')];
+    data.status.value = {
+      managedTeamsCount: 2,
+      ceo: {
+        name: 'Chief Executive Officer',
+        backend: 'fake',
+        model: 'm',
+        status: 'waiting',
+        queueDepth: 3,
+      },
+    } as OfficeStatus;
+    const page = render(WorkersView);
+    const names = page.findAll('b.display').map(b => b.text());
+    expect(names).toEqual(['CEO', 'Al']);
+    const ceo = page.find('.ceo');
+    expect(ceo.text()).toContain('Waiting');
+    expect(ceo.text()).toContain('3 queued');
+    expect(ceo.text()).toContain('A free turn slot');
   });
 
   it('says so when nobody is hired yet', () => {

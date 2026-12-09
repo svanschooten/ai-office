@@ -486,6 +486,17 @@ export const OfficeStatusResource = z
       ),
       queuedProjects: z.array(z.string()),
     }),
+    ceo: z
+      .object({
+        name: z.string(),
+        backend: z.string(),
+        model: z.string(),
+        status: z
+          .enum(['working', 'waiting', 'idle', 'stopped'])
+          .describe('`waiting` is for a free turn slot'),
+        queueDepth: z.number().describe('Messages in its queue'),
+      })
+      .describe('The CEO, which is not a hired worker'),
   })
   .meta({ id: 'OfficeStatus' });
 

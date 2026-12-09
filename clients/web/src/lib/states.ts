@@ -64,6 +64,8 @@ const WORKER: Record<string, StateLook> = {
   waiting: { label: 'Waiting', tone: 'warn', icon: Hourglass },
   paused: { label: 'Paused', tone: 'paused', icon: Pause },
   terminated: { label: 'Terminated', tone: 'muted', icon: CircleOff },
+  // The CEO's, while the office is stopped
+  stopped: { label: 'Stopped', tone: 'muted', icon: CircleOff },
 };
 
 export function workerLook(status: string | undefined): StateLook {

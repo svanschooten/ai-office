@@ -46,7 +46,11 @@ export function officeRoutes(deps: ApiDeps, describe: () => unknown): Route[] {
       tag,
       access: 'read',
       response: OfficeStatusResource,
-      handler: () => ceo.getStatus(),
+      handler: async () => {
+        const status = ceo.getStatus();
+        const queue = await ceo.getMessageQueue();
+        return { ...status, ceo: { ...status.ceo, queueDepth: queue.length } };
+      },
     }),
     route({
       method: 'get',

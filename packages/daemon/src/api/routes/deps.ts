@@ -11,6 +11,7 @@ import type {
 import type { Task, TaskBoard } from '@ai-office/core/tasks';
 import type { ProposalService } from '@ai-office/core/team-proposal';
 import type { AgentMessage } from '@ai-office/core/types';
+import type { CEOState } from '../../agents/ceo/agent';
 import type { Office } from '../../agents/office';
 import type { BackendService } from '../../runtime/backends/backend-service';
 import type { BudgetService } from '../../runtime/budget-service';
@@ -27,7 +28,7 @@ import type { EventStreams } from '../stream/hub';
 /** What the API asks of the CEO. */
 export interface CeoApi
   extends ProjectService, InboxService, HiringService, ProposalService {
-  getStatus(): unknown;
+  getStatus(): { ceo: CEOState };
   getExecutionStatus(): Promise<ExecutionStatus>;
   getMessageQueue(): Promise<AgentMessage[]>;
   reloadWorker(

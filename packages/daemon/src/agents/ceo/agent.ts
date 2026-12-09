@@ -120,6 +120,13 @@ const STOP_GRACE_MS = 30_000;
 /** `1` in the office state while the office runs. */
 const RUNNING_KEY = 'running';
 
+/** What the CEO is doing: `waiting` is for a free turn slot. */
+export interface CEOState {
+  name: string;
+  backend: string;
+  model: string;
+  status: 'working' | 'waiting' | 'idle' | 'stopped';
+}
 /**
  * CEO Agent class. The composition root creates exactly one per office.
  */
@@ -672,11 +679,25 @@ export class CEOWorker
     activeWorkersCount: number;
     isGenerating: boolean;
     scheduler: SchedulerSnapshot & { queuedProjects: ProjectId[] };
+    ceo: CEOState;
   } {
+    const scheduler = this.scheduler.snapshot();
     return {
       scheduler: {
-        ...this.scheduler.snapshot(),
+        ...scheduler,
         queuedProjects: this.office.queuedProjects(),
+      },
+      ceo: {
+        name: this.config.name,
+        backend: this.config.backend,
+        model: this.config.model,
+        status: !this.context.isActive
+          ? 'stopped'
+          : this.isGenerating
+            ? 'working'
+            : scheduler.waiting.includes(this.address)
+              ? 'waiting'
+              : 'idle',
       },
       isActive: this.context.isActive,
       currentProjectId: this.context.currentProjectId,

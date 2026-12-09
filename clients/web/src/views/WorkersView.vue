@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { useProjects, useSnapshot } from '@/api/queries';
+import { useProjects, useSnapshot, useStatus } from '@/api/queries';
+import CeoCard from '@/components/CeoCard.vue';
 import ErrorNote from '@/components/ErrorNote.vue';
 import WorkerCard from '@/components/WorkerCard.vue';
 import { workerLook } from '@/lib/states';
 
 const snapshot = useSnapshot();
+const status = useStatus();
 const projects = useProjects();
 const showTerminated = ref(false);
 
@@ -42,7 +44,7 @@ const terminated = computed(
     <div class="page-head">
       <div class="grow">
         <h1>Workers</h1>
-        <p class="sub">Everyone the office has hired, and what they're doing.</p>
+        <p class="sub">The CEO and everyone the office has hired, and what they're doing.</p>
       </div>
       <label v-if="terminated" class="row muted">
         <input v-model="showTerminated" type="checkbox" /> Show terminated
@@ -65,6 +67,11 @@ const terminated = computed(
       No workers yet. The office hires them once you approve a project's team.
     </p>
     <div class="grid-cards">
+      <CeoCard
+        v-if="status.data.value"
+        :ceo="status.data.value.ceo"
+        :teams="status.data.value.managedTeamsCount"
+      />
       <WorkerCard
         v-for="worker in workers"
         :key="worker.id"
