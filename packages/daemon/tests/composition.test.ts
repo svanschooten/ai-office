@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -58,6 +58,25 @@ describe('createOffice', () => {
     expect(a.ceo).not.toBe(b.ceo);
     expect(a.office).not.toBe(b.office);
     expect(a.office.getMessageBus()).not.toBe(b.office.getMessageBus());
+  });
+
+  it('applies logging and the model call timeout through what it is given', async () => {
+    const configureLogging = vi.fn();
+    const limits = { set: vi.fn(), close: vi.fn(async () => undefined) };
+    const modelCalls = vi.fn(() => limits);
+    config.global.model_calls.timeout_seconds = 42;
+    const app = createOffice(config, {
+      database: new OfficeDatabase(':memory:'),
+      embeddings: stubEmbedder(),
+      execution: new ExecutionService({ runner: 'disabled' } as any),
+      configureLogging,
+      modelCalls,
+    });
+    expect(configureLogging).toHaveBeenCalledWith(config.global.logging);
+    expect(modelCalls).toHaveBeenCalledWith(42_000);
+    await app.start();
+    await app.stop();
+    expect(limits.close).toHaveBeenCalledTimes(1);
   });
 
   it('delivers messages to the user inbox', async () => {
