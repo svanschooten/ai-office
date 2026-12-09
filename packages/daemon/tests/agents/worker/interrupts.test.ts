@@ -76,7 +76,7 @@ describe('interrupting a worker', () => {
     }),
   };
 
-  const hire = async (id = 'alice') => {
+  const hire = async (id = 'alice', limits?: object) => {
     const worker = new WorkerInstance(
       {
         id,
@@ -94,6 +94,7 @@ describe('interrupting a worker', () => {
           allowed: ['write_file', 'execute_command'],
           execute_command: { allowed_commands: ['sleep'] },
         },
+        limits,
       } as any,
       new WorkerStore(office, id, events),
       workerDeps(bus, {
@@ -354,5 +355,28 @@ describe('interrupting a worker', () => {
     expect(backend.requests[1]!.messages).not.toContain('Use port 8080');
     expect(backend.requests[2]!.messages).not.toContain('Urgent: new input');
     expect(backend.requests[2]!.messages).toContain('Use port 8080');
+  });
+
+  it("takes a turn's steps from the position's limits", async () => {
+    let call = 0;
+    backend.reply = async () =>
+      tool('write_file', { path: `f${++call}.txt`, content: 'x' });
+    await hire('alice', { max_task_steps: 3, max_message_steps: 1 });
+    await send('t1');
+    await eventually(async () => expect(backend.requests).toHaveLength(3));
+    // A task turn stops at its 3 steps; nothing more is asked
+    await new Promise(resolve => setTimeout(resolve, 100));
+    expect(backend.requests).toHaveLength(3);
+  });
+
+  it('gives a turn that only answers messages its own, smaller limit', async () => {
+    let call = 0;
+    backend.reply = async () =>
+      tool('write_file', { path: `f${++call}.txt`, content: 'x' });
+    await hire('alice', { max_task_steps: 3, max_message_steps: 2 });
+    await send('n1', { intent: 'inform' });
+    await eventually(async () => expect(backend.requests).toHaveLength(2));
+    await new Promise(resolve => setTimeout(resolve, 100));
+    expect(backend.requests).toHaveLength(2);
   });
 });
