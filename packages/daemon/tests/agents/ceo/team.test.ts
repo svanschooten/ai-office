@@ -6,7 +6,10 @@ import {
   withProjectManagers,
   workstreamNames,
 } from '../../../src/agents/ceo/team';
-import type { ProjectAnalysis } from '../../../src/agents/ceo/types';
+import {
+  ProjectAnalysisSchema,
+  type ProjectAnalysis,
+} from '../../../src/agents/ceo/types';
 import { loadPositionConfig } from '@ai-office/core/config/loader';
 import { UnprocessableError } from '@ai-office/core/errors';
 import { validateSlots } from '../../../src/agents/ceo/proposals';
@@ -14,7 +17,9 @@ import { PositionRole, roleOf } from '@ai-office/core/roles';
 import { validatePositionTools } from '@ai-office/core/position-tools';
 
 const shipped = (id: string) =>
-  loadPositionConfig(path.join(process.cwd(), 'packages/core/positions', `${id}.yaml`));
+  loadPositionConfig(
+    path.join(process.cwd(), 'packages/core/positions', `${id}.yaml`)
+  );
 
 /** Validate slots against templates, the shipped ones by default. */
 const validate = (
@@ -62,6 +67,12 @@ describe('project teams', () => {
     }
   });
 
+  it('takes an analysis that asks for no project manager, rather than calling again', () => {
+    const count = ProjectAnalysisSchema.shape.project_managers;
+    expect(count.safeParse(0).success).toBe(true);
+    expect(count.safeParse(6).success).toBe(false);
+  });
+
   it('recognises an old copy of the manager template without a role', () => {
     expect(roleOf({ id: 'project-manager' })).toBe('project_manager');
     expect(roleOf({ id: 'project-manager', role: 'worker' })).toBe('worker');
@@ -69,6 +80,7 @@ describe('project teams', () => {
 
   it.each([
     ['no manager asked', analysis([['coder', 2]]), 1],
+    ['none asked', analysis([['coder', 2]], { project_managers: 0 }), 1],
     ['two asked', analysis([['coder', 2]], { project_managers: 2 }), 2],
     [
       'the model listed managers itself',
