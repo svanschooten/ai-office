@@ -66,6 +66,7 @@ import {
   createMessagingTools,
   type MessagingToolsContext,
 } from './messaging-tools';
+import { describeAction, isAction, withActions } from './turn-actions';
 import { wrapTools, type ToolWrapperContext } from './tool-wrapper';
 import {
   remindToDecide,
@@ -332,6 +333,11 @@ export class WorkerInstance extends BaseAgent {
       track: run => {
         this.runningTools.add(run);
         return run.finally(() => this.runningTools.delete(run));
+      },
+      succeeded: (toolId, args) => {
+        if (isAction(toolId, args)) {
+          this.currentTurn?.actions.push(describeAction(toolId, args));
+        }
       },
       recordCall: data =>
         this.record({ type: 'tool.call', ...this.eventScope(), data }),
@@ -641,6 +647,7 @@ How you work:
       handled: new Set(),
       responded: new Set(),
       marked: false,
+      actions: [],
     };
     // Paused after the scheduler chose this turn, before it claimed its
     // input: the input waits, untouched
@@ -707,7 +714,12 @@ How you work:
           threadId: thread,
           entries: [
             { role: 'user', content: [prompt, ...urgent].join('\n\n') },
-            { role: 'assistant', content: response.text },
+            // What the turn did goes with its answer: tool results are
+            // not kept, and without it a later turn does the same again
+            {
+              role: 'assistant',
+              content: withActions(response.text, state.actions),
+            },
           ],
         },
       };

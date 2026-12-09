@@ -18,6 +18,8 @@ export interface TurnState {
   responded: Set<string>;
   /** Whether the model reported what it handled with `mark_handled`. */
   marked: boolean;
+  /** The calls that changed something, described for the history. */
+  actions: string[];
 }
 
 /**

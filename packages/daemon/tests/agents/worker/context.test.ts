@@ -148,6 +148,55 @@ describe('worker prompt context', () => {
     expect(second).toContain('My part: tests first.');
   });
 
+  it('keeps what a turn did in its history, also when it gave no answer', async () => {
+    await hire();
+    const prompts: { content: string }[][] = [];
+    vi.spyOn(worker as any, 'generate').mockImplementation((async (
+      messages: { content: string }[]
+    ) => {
+      prompts.push(messages);
+      if (prompts.length === 1) {
+        // The model accepts the task and ends its turn without a word, as a
+        // small model does; a lookup is not an action
+        const tools = (worker as any).toolWrapperContext();
+        tools.succeeded('read_file', { path: 'intervals.js' });
+        tools.succeeded('task_update', {
+          task_id: 'T1',
+          status: 'done',
+          note: 'Fine',
+        });
+      }
+      return { text: '' };
+    }) as any);
+
+    for (const [id, markdown] of [
+      ['review', 'Task T1 is ready for review.'],
+      ['next', 'Task T2 is blocked.'],
+    ]) {
+      await bus.publish({
+        id: id!,
+        from: 'worker:w2',
+        to: 'worker:w1',
+        intent: 'delegate',
+        subject: id!,
+        markdown: markdown!,
+        projectId: 'p1',
+        createdAt: new Date().toISOString(),
+      });
+      await vi.waitFor(async () =>
+        expect((await office.messages.get(id!))?.status).toBe('completed')
+      );
+    }
+
+    // The next turn sees the hand-in and what was done about it
+    const second = prompts[1]!.map(m => m.content).join('\n');
+    expect(second).toContain('Task T1 is ready for review.');
+    expect(second).toContain(
+      '(Done in this turn: task_update(task_id: T1, status: done).)'
+    );
+    expect(second).not.toContain('read_file');
+  });
+
   it('records a summary under the summary model', async () => {
     await hire({
       context: { summaryBackend: 'ollama', summaryModel: 'small' },

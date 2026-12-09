@@ -487,6 +487,7 @@ describe('WorkerInstance', () => {
       responded: new Set(),
       asked: [],
       marked: false,
+      actions: [],
     };
     try {
       await expect(
@@ -526,6 +527,7 @@ describe('WorkerInstance', () => {
       responded: new Set(),
       asked: [],
       marked: false,
+      actions: [],
     };
     try {
       await expect(
