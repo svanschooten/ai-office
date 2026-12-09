@@ -37,11 +37,11 @@ export default defineConfig({
         'tests/',
         'vitest.config.ts',
         'packages/core/src/index.ts',
-        'packages/cli/src/**',
       ],
       thresholds: {
         'packages/daemon/src/runtime/**': { lines: 80 },
         'packages/daemon/src/agents/**': { lines: 80 },
+        'packages/cli/src/**': { lines: 80 },
       },
     },
   },

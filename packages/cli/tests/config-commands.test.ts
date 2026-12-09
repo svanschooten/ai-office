@@ -1,0 +1,225 @@
+/** The commands about the CLI's own setup, positions and models. */
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
+import { createOffice, OfficeApp } from '@ai-office/daemon/composition';
+import { loadOfficeConfig } from '@ai-office/core/config';
+import { OfficeDatabase } from '@ai-office/daemon/store/office-database';
+import { ExecutionService } from '@ai-office/daemon/runtime/execution/service';
+import { EXIT } from '../src/errors';
+import { stubEmbedder } from '../../../tests/helpers/office';
+import { FakeBackend, fakeBackend } from '../../../tests/helpers/fake-backend';
+import { CliRun, runCli } from '../../../tests/helpers/cli';
+
+let home: string;
+
+beforeEach(() => {
+  home = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-cli-config-'));
+});
+
+afterEach(() => {
+  fs.rmSync(home, { recursive: true, force: true });
+});
+
+const cli = (args: string[], env: NodeJS.ProcessEnv = {}): Promise<CliRun> =>
+  runCli(args, { home, env });
+
+const json = async (...args: string[]) => {
+  const run = await cli([...args, '--json']);
+  expect({ code: run.code, err: run.err }).toEqual({ code: 0, err: '' });
+  return JSON.parse(run.out);
+};
+
+describe('context', () => {
+  it('adds, lists, uses and removes daemons, never showing a token', async () => {
+    const added = await json(
+      'context',
+      'add',
+      'lab',
+      '--url',
+      'https://lab.example:5300',
+      '--token',
+      'secret-token',
+      '--fingerprint',
+      'ab'.repeat(32)
+    );
+    // The first context added is the one in use
+    expect(added).toMatchObject({ name: 'lab', current: true, warnings: [] });
+
+    await json('context', 'use', 'local');
+    expect((await json('context', 'list'))[0]).toEqual({
+      name: 'local',
+      current: true,
+    });
+    await json('context', 'use', 'lab');
+    const listed = await cli(['context', 'list', '--json']);
+    expect(listed.out).not.toContain('secret-token');
+    expect(JSON.parse(listed.out)).toEqual([
+      { name: 'local', current: false },
+      {
+        name: 'lab',
+        url: 'https://lab.example:5300',
+        pinned: true,
+        current: true,
+      },
+    ]);
+
+    await json('context', 'remove', 'lab');
+    expect(await json('context', 'list')).toEqual([
+      { name: 'local', current: true },
+    ]);
+  });
+
+  it('warns of plain HTTP to another machine, and of no token', async () => {
+    const added = await json(
+      'context',
+      'add',
+      'far',
+      '--url',
+      'http://far.example:5300',
+      '--use'
+    );
+    expect(added.current).toBe(true);
+    expect(added.warnings).toEqual([
+      'Warning: plain HTTP sends your token unencrypted. Use https.',
+      'No token: the daemon will refuse most commands.',
+    ]);
+    // This machine over HTTP is fine
+    expect(
+      (await json('context', 'add', 'here', '--url', 'http://127.0.0.1:5300'))
+        .warnings
+    ).toEqual(['No token: the daemon will refuse most commands.']);
+  });
+
+  it('takes the token from AI_OFFICE_TOKEN, and only one way to give it', async () => {
+    const run = await cli(
+      ['context', 'add', 'lab', '--url', 'https://lab.example', '--json'],
+      { AI_OFFICE_TOKEN: 'from-env' }
+    );
+    expect(run.code).toBe(EXIT.ok);
+    expect(JSON.parse(run.out).warnings).toEqual([]);
+
+    const both = await cli([
+      'context',
+      'add',
+      'lab',
+      '--url',
+      'https://lab.example',
+      '--token',
+      'a',
+      '--token-env',
+      'B',
+    ]);
+    expect(both.code).toBe(EXIT.usage);
+    expect(both.err).toContain(
+      'Give one of --token, --token-env and --token-file'
+    );
+  });
+
+  it('says when there is no certificate to pin', async () => {
+    const run = await cli(['tls', 'fingerprint']);
+    expect(run.code).toBe(EXIT.usage);
+    expect(run.err).toContain('No certificate in use');
+  });
+});
+
+describe('position validate, on local files', () => {
+  const valid = `id: coder
+name: Coder
+system_prompt: You write code, test it and hand it in when it works well.
+tools:
+  allowed: [read_file, write_file]
+`;
+
+  it('checks the files in a folder and reports each', async () => {
+    const folder = path.join(home, 'positions');
+    fs.mkdirSync(folder);
+    fs.writeFileSync(path.join(folder, 'coder.yaml'), valid);
+    fs.writeFileSync(path.join(folder, 'bad.yml'), 'id: Not An Id\n');
+    fs.writeFileSync(path.join(folder, 'notes.txt'), 'ignored');
+
+    const run = await cli(['position', 'validate', 'positions']);
+    expect(run.code).toBe(EXIT.usage);
+    expect(run.out).toContain('OK   ' + path.join(folder, 'coder.yaml'));
+    expect(run.out).toContain('FAIL ' + path.join(folder, 'bad.yml'));
+    expect(run.out).toContain('1 of 2 templates are invalid.');
+    expect(run.out).not.toContain('notes.txt');
+  });
+
+  it('passes valid files, and says when a folder holds none', async () => {
+    fs.writeFileSync(path.join(home, 'coder.yaml'), valid);
+    const run = await cli(['position', 'validate', 'coder.yaml']);
+    expect(run.code).toBe(EXIT.ok);
+    expect(run.out).toContain('All 1 templates are valid.');
+
+    fs.mkdirSync(path.join(home, 'empty'));
+    const none = await cli(['position', 'validate', 'empty']);
+    expect(none.code).toBe(EXIT.usage);
+    expect(none.err).toContain('No position templates found.');
+  });
+});
+
+describe('positions and models, from the daemon', () => {
+  let backend: FakeBackend;
+  let app: OfficeApp;
+
+  beforeEach(async () => {
+    const config = loadOfficeConfig({ home, env: {} });
+    config.server.port = 0;
+    backend = await fakeBackend();
+    app = createOffice(config, {
+      database: new OfficeDatabase(':memory:'),
+      embeddings: stubEmbedder(),
+      execution: new ExecutionService({ runner: 'disabled' } as never),
+      models: backend.models,
+    });
+    await app.start();
+  });
+
+  afterEach(async () => {
+    await app.stop();
+    await backend.close();
+  });
+
+  it('lists, shows, copies and validates templates', async () => {
+    const { positions, invalid } = await json('position', 'list');
+    expect(invalid).toEqual([]);
+    expect(positions.map((p: { id: string }) => p.id)).toContain('coder');
+
+    const coder = await json('position', 'show', 'coder');
+    expect(coder.yaml).toContain('id: coder');
+
+    const created = await cli([
+      'position',
+      'new',
+      'tester',
+      '--from',
+      'coder',
+      '--name',
+      'Tester',
+    ]);
+    expect(created.code).toBe(EXIT.ok);
+    expect(created.out).toContain('Created');
+    const tester = await json('position', 'show', 'tester');
+    expect(tester.yaml).toMatch(/^id: tester$/m);
+    expect(tester.yaml).toMatch(/^name: "Tester"$/m);
+
+    const validated = await cli(['position', 'validate']);
+    expect(validated.code).toBe(EXIT.ok);
+    expect(validated.out).toMatch(/All \d+ templates are valid\./);
+  });
+
+  it("reports a backend it can't list models of, and fails when it was named", async () => {
+    const all = await cli(['model', 'list', '--json']);
+    expect(all.code).toBe(EXIT.usage);
+    const found = JSON.parse(all.out) as { backend: string; error?: string }[];
+    expect(found.length).toBeGreaterThan(0);
+    expect(found.every(b => b.error !== undefined)).toBe(true);
+
+    const named = await cli(['model', 'list', '--backend', found[0]!.backend]);
+    expect(named.code).not.toBe(EXIT.ok);
+    // The backend's failure, not a usage error of the command
+    expect(named.err).not.toBe('');
+  });
+});
