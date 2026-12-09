@@ -122,6 +122,10 @@ describe("a worker's prompt", () => {
     expect(sent(0)).not.toContain(id);
     // The guidance is in the system prompt, not repeated with each digest
     expect(sent(0)).toContain('How you work');
+    // Later turns keep the answer, not the tool results (ADR-026)
+    expect(sent(0)).toContain(
+      'End each turn with one or two sentences on what you decided and why.'
+    );
     expect(sent(1)).toContain('\\"handled\\":[\\"7bd2f35f\\"]');
     await eventually(async () =>
       expect((await office.messages.get(id))?.status).toBe('completed')

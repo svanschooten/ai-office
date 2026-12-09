@@ -1142,11 +1142,12 @@ Why:
   calls. The cached history stays cheap; the repeated reads come after it,
   so they are paid in full.
 - A turn that ends in the middle of exploring, for example at its step
-  limit, loses what it found unless the worker wrote it down. The system
-  prompt doesn't yet tell workers to record findings; it, or later the
-  playbooks (ADR-023), should.
+  limit, loses what it found unless the worker wrote it down. A fuller habit
+  of recording findings belongs in the playbooks (ADR-023).
 - The answer is the summary of a turn: a worker whose answer says nothing
   of what it did leaves its future self, and the summarizer, nothing to go on.
+  The shared instructions therefore ask every worker to end each turn with
+  one or two sentences on what it decided and why.
 - Revisit if evals (roadmap phase 1) show workers losing work between turns:
   keeping a short digest of each tool result would be the first step, not
   the results themselves.

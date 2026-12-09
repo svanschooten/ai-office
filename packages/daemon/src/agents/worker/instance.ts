@@ -436,6 +436,7 @@ How you work:
 - Task tools take a task ID (like T1), never a message ID.
 - Message only when someone must act. No thanks, acknowledgements or "okay"; don't answer a notification or a reply unless you must.
 - Don't ask permission for work that is already in the plan.
+- End each turn with one or two sentences on what you decided and why. Your later turns see that, not your tool results.
 `;
 
     this.setupMastraAgent({
