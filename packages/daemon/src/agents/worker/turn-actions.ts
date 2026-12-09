@@ -20,9 +20,13 @@ const SHOWN = [
   'messageId',
   'position',
   'title',
+  'command',
+  'args',
   // What was said, clipped: enough to know which question was answered
   'message',
   'response',
+  'question',
+  'reason',
 ] as const;
 
 /** Longest a shown argument gets. */
@@ -64,13 +68,20 @@ export function withActions(text: string, actions: readonly string[]): string {
   return text.trim() === '' ? line : `${text}\n\n${line}`;
 }
 
-/** A plain argument of a call, if it has one. */
+/** A plain argument of a call, or a list of strings joined, if it has one. */
 function field(
   args: unknown,
   name: string
 ): string | number | boolean | undefined {
   if (typeof args !== 'object' || args === null) return undefined;
   const value = (args as Record<string, unknown>)[name];
+  if (
+    Array.isArray(value) &&
+    value.length > 0 &&
+    value.every(item => typeof item === 'string')
+  ) {
+    return value.join(' ');
+  }
   return typeof value === 'string' ||
     typeof value === 'number' ||
     typeof value === 'boolean'

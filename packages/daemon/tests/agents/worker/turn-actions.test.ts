@@ -34,6 +34,19 @@ describe('turn actions', () => {
     ).toBe(
       'respond(messageId: 8c9b35f4, response: Yes: touching intervals merge. touching intervals merge. to…)'
     );
+    // A block, a question or a command says what it was about
+    expect(
+      describeAction('task_block', {
+        task_id: 'T2',
+        reason: 'Do touching intervals merge?',
+      })
+    ).toBe('task_block(task_id: T2, reason: Do touching intervals merge?)');
+    expect(
+      describeAction('ask_user', { question: 'Which Node version?' })
+    ).toBe('ask_user(question: Which Node version?)');
+    expect(
+      describeAction('execute_command', { command: 'node', args: ['--test'] })
+    ).toBe('execute_command(command: node, args: --test)');
     expect(describeAction('project_complete', { summary: 'All done' })).toBe(
       'project_complete()'
     );

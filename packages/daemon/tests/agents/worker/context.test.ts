@@ -14,6 +14,7 @@ const messagingTool = (
   id: keyof ReturnType<typeof createMessagingTools>
 ): any => createMessagingTools((worker as any).messagingContext())[id]();
 
+
 describe('worker prompt context', () => {
   let office: OfficeDatabase;
   let bus: MessageBus;
