@@ -22,12 +22,37 @@ function cleanHtml(html: string): string {
     .trim();
 }
 
+/** HTML's text, without its tags. */
+function stripTags(html: string): string {
+  return html.replace(/<[^>]+>/g, '').trim();
+}
+
+/** Whether a regex group matched something. */
+function present(text: string | undefined): text is string {
+  return text !== undefined && text !== '';
+}
+
 /**
  * Extract title from HTML
  */
 function extractTitle(html: string): string {
   const match = html.match(/<title>(.*?)<\/title>/i);
-  return match?.[1] ? match[1].trim() : '';
+  return match?.[1]?.trim() ?? '';
+}
+
+/** What a web tool asks of `fetch`. */
+interface WebRequest {
+  /** The caller's signal: the turn was interrupted. */
+  signal?: AbortSignal | undefined;
+  headers: Record<string, string>;
+}
+
+/** A failed request, with where it went and, if it got one, the status. */
+type WebError = Error & { url?: string; status?: number };
+
+/** What was thrown, as an `Error` whatever it was. */
+function asError(error: unknown): WebError {
+  return error instanceof Error ? error : new Error(String(error));
 }
 
 /**
@@ -35,15 +60,14 @@ function extractTitle(html: string): string {
  */
 async function fetchWithTimeout(
   url: string,
-  options: any,
+  options: WebRequest,
   policy: WebPolicy,
   deps: GuardDeps
 ) {
   const timeout = policy.timeout_ms;
   const controller = new AbortController();
   const id = setTimeout(() => controller.abort(), timeout);
-  // The caller's signal: the turn was interrupted
-  const interrupt: AbortSignal | undefined = options.signal;
+  const interrupt = options.signal;
   const signal =
     interrupt === undefined
       ? controller.signal
@@ -58,15 +82,15 @@ async function fetchWithTimeout(
     );
     clearTimeout(id);
     return response;
-  } catch (error: any) {
+  } catch (error) {
     clearTimeout(id);
     interrupt?.throwIfAborted();
-    if (error.name === 'AbortError') {
-      const timeoutError = new Error(
+    if (asError(error).name === 'AbortError') {
+      const timeoutError: WebError = new Error(
         `Request to ${url} timed out after ${timeout}ms`
       );
       timeoutError.name = 'TimeoutError';
-      (timeoutError as any).url = url;
+      timeoutError.url = url;
       throw timeoutError;
     }
     throw error;
@@ -75,21 +99,18 @@ async function fetchWithTimeout(
 
 async function fetchWithRetry(
   url: string,
-  options: any,
+  options: WebRequest,
   policy: WebPolicy,
   deps: GuardDeps,
   retries = 3,
   backoff = 3000
 ) {
-  let lastError;
+  let lastError: unknown;
   for (let i = 0; i < retries; i++) {
     try {
       const currentOptions = { ...options };
       // Rotate User-Agent on retry if headers are present
-      if (
-        i > 0 &&
-        currentOptions.headers?.['User-Agent']
-      ) {
+      if (i > 0 && currentOptions.headers['User-Agent'] !== undefined) {
         currentOptions.headers['User-Agent'] = getRandomUserAgent();
       }
 
@@ -103,15 +124,16 @@ async function fetchWithRetry(
         throw new Error('Rate limited');
       }
       return response;
-    } catch (error: any) {
+    } catch (error) {
       lastError = error;
       options.signal?.throwIfAborted();
+      const failure = asError(error);
       // A policy violation won't go away by retrying
-      if (error?.name === 'WebGuardError') throw error;
+      if (failure.name === 'WebGuardError') throw error;
       if (i < retries - 1) {
         // Longer delay for rate limits or connection timeouts
         const isRateLimit =
-          error.message === 'Rate limited' || error.status === 429;
+          failure.message === 'Rate limited' || failure.status === 429;
         const baseDelay = isRateLimit ? backoff * 3 : backoff;
         const delay = baseDelay * Math.pow(2, i) + Math.random() * 2000;
         await sleep(delay, undefined, { signal: options.signal });
@@ -140,12 +162,12 @@ const semaphoreQueue: Array<() => void> = [];
 async function acquireLock(label?: string) {
   if (activeWebRequests < MAX_CONCURRENT_WEB_REQUESTS) {
     activeWebRequests++;
-    if (label) {
+    if (label !== undefined) {
       Logger.debug(`Web lock acquired immediately by ${label}`);
     }
     return;
   }
-  if (label) {
+  if (label !== undefined) {
     Logger.debug(`Web lock queued for ${label}`);
   }
   return new Promise<void>(resolve => {
@@ -162,8 +184,8 @@ function releaseLock() {
   }
 }
 
-function getRandomUserAgent() {
-  return USER_AGENTS[Math.floor(Math.random() * USER_AGENTS.length)];
+function getRandomUserAgent(): string {
+  return USER_AGENTS[Math.floor(Math.random() * USER_AGENTS.length)]!;
 }
 
 /**
@@ -198,7 +220,7 @@ export function createWebSearchTool(
           `https://www.google.com/search?q=${encodeURIComponent(query)}&gbv=1`,
         ];
 
-        let lastError;
+        let lastError: unknown;
         for (const url of endpoints) {
           try {
             const response = await fetchWithRetry(
@@ -234,7 +256,7 @@ export function createWebSearchTool(
             if (url.includes('duckduckgo.com/html/')) {
               // Regex for /html/ interface
               const resultBlocks =
-                html.match(/<div class="result__body">([\s\S]*?)<\/div>/g) ||
+                html.match(/<div class="result__body">([\s\S]*?)<\/div>/g) ??
                 [];
 
               for (const block of resultBlocks) {
@@ -245,14 +267,11 @@ export function createWebSearchTool(
                   /<p class="result__snippet">([\s\S]*?)<\/p>/
                 );
 
-                if (titleMatch?.[1] && titleMatch[2]) {
+                if (present(titleMatch?.[1]) && present(titleMatch[2])) {
                   results.push({
                     url: titleMatch[1],
-                    title: titleMatch[2].replace(/<[^>]+>/g, '').trim(),
-                    description:
-                      snippetMatch?.[1]
-                        ? snippetMatch[1].replace(/<[^>]+>/g, '').trim()
-                        : '',
+                    title: stripTags(titleMatch[2]),
+                    description: stripTags(snippetMatch?.[1] ?? ''),
                   });
                 }
               }
@@ -261,30 +280,23 @@ export function createWebSearchTool(
               const resultLinks =
                 html.match(
                   /<a class="result-link" href="(.*?)">([\s\S]*?)<\/a>/g
-                ) || [];
+                ) ?? [];
               const snippets =
-                html.match(/<td class="result-snippet">([\s\S]*?)<\/td>/g) ||
+                html.match(/<td class="result-snippet">([\s\S]*?)<\/td>/g) ??
                 [];
 
               for (let i = 0; i < resultLinks.length; i++) {
                 const link = resultLinks[i];
-                if (!link) continue;
+                if (link === undefined) continue;
                 const linkMatch = link.match(
                   /<a class="result-link" href="(.*?)">([\s\S]*?)<\/a>/
                 );
-                const snippetHtml = snippets[i];
-                const snippet = snippetHtml
-                  ? snippetHtml
-                      .replace(/<td class="result-snippet">/, '')
-                      .replace(/<\/td>/, '')
-                      .replace(/<[^>]+>/g, '')
-                      .trim()
-                  : '';
+                const snippet = stripTags(snippets[i] ?? '');
 
-                if (linkMatch?.[1] && linkMatch[2]) {
+                if (present(linkMatch?.[1]) && present(linkMatch[2])) {
                   results.push({
                     url: linkMatch[1],
-                    title: linkMatch[2].replace(/<[^>]+>/g, '').trim(),
+                    title: stripTags(linkMatch[2]),
                     description: snippet,
                   });
                 }
@@ -292,7 +304,7 @@ export function createWebSearchTool(
             } else if (url.includes('bing.com')) {
               // Regex for Bing
               const resultBlocks =
-                html.match(/<li class="b_algo">([\s\S]*?)<\/li>/g) || [];
+                html.match(/<li class="b_algo">([\s\S]*?)<\/li>/g) ?? [];
               for (const block of resultBlocks) {
                 const linkMatch = block.match(/<h2><a href="(.*?)"/);
                 const titleMatch = block.match(
@@ -300,15 +312,11 @@ export function createWebSearchTool(
                 );
                 const snippetMatch = block.match(/<p>([\s\S]*?)<\/p>/);
 
-                if (linkMatch?.[1] && titleMatch?.[1]) {
-                  const snippet =
-                    snippetMatch?.[1]
-                      ? snippetMatch[1].replace(/<[^>]+>/g, '').trim()
-                      : '';
+                if (present(linkMatch?.[1]) && present(titleMatch?.[1])) {
                   results.push({
                     url: linkMatch[1],
-                    title: titleMatch[1].replace(/<[^>]+>/g, '').trim(),
-                    description: snippet,
+                    title: stripTags(titleMatch[1]),
+                    description: stripTags(snippetMatch?.[1] ?? ''),
                   });
                 }
               }
@@ -317,15 +325,19 @@ export function createWebSearchTool(
               const links =
                 html.match(
                   /<a href="\/url\?q=(.*?)&amp;.*?">([\s\S]*?)<\/a>/g
-                ) || [];
+                ) ?? [];
               for (const link of links) {
                 const m = link.match(
                   /<a href="\/url\?q=(.*?)&amp;.*?">([\s\S]*?)<\/a>/
                 );
-                if (m?.[1] && m[2] && !m[1].includes('google.com/')) {
+                if (
+                  present(m?.[1]) &&
+                  present(m[2]) &&
+                  !m[1].includes('google.com/')
+                ) {
                   results.push({
                     url: decodeURIComponent(m[1]),
-                    title: m[2].replace(/<[^>]+>/g, '').trim(),
+                    title: stripTags(m[2]),
                     description: '',
                   });
                 }
@@ -335,16 +347,16 @@ export function createWebSearchTool(
             if (results.length > 0) {
               return results;
             }
-          } catch (error: any) {
+          } catch (error) {
             signal?.throwIfAborted();
-            lastError = error;
-            if (error && typeof error === 'object') {
-              error.url = url;
+            if (typeof error === 'object' && error !== null) {
+              (error as WebError).url = url;
             }
+            lastError = error;
           }
         }
 
-        throw lastError || new Error('Search returned no results or failed');
+        throw lastError ?? new Error('Search returned no results or failed');
       } finally {
         releaseLock();
       }
@@ -386,11 +398,11 @@ export function createWebBrowseTool(
         );
 
         if (!response.ok) {
-          const error = new Error(
+          const error: WebError = new Error(
             `Failed to browse ${url}: ${response.status} ${response.statusText}`
           );
-          (error as any).status = response.status;
-          (error as any).url = url;
+          error.status = response.status;
+          error.url = url;
           throw error;
         }
 
