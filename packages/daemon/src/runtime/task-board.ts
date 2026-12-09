@@ -168,10 +168,11 @@ export class TaskBoardService implements TaskBoard {
       await this.manager(actor);
       const task = find(tasks, taskId);
       const from = task.status;
-      // Accepting or cancelling a closed task again changes nothing; any
-      // other status is checked, so that a refusal says what to do instead
+      // Accepting or cancelling a closed task again changes nothing: not
+      // saved, not logged. Any other status is checked, so that a refusal
+      // says what to do instead
       if (changes.status === from && CLOSED_TASK_STATUSES.includes(from)) {
-        changes = { ...changes, status: undefined };
+        return task;
       }
       if (changes.status !== undefined) managerMove(task, changes.status);
       // A small model sending work back copies the review into the task;
