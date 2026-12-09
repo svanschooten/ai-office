@@ -118,7 +118,10 @@ describe("a worker's prompt", () => {
       await eventually(() => expect(backend.requests).toHaveLength(1));
       const prompt = sent(0);
       expect(prompt.includes('touching intervals merge.')).toBe(carries);
-      expect(prompt.includes('Use CommonJS.')).toBe(carries);
+      // The CEO's analysis is not passed off as the user's words
+      expect(
+        prompt.includes("The CEO's breakdown of it:\\nUse CommonJS.")
+      ).toBe(carries);
       await worker.terminate();
       scheduler.close();
       await office.close();

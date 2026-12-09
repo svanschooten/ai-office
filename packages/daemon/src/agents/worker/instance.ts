@@ -468,10 +468,16 @@ How you work:
     if (id === undefined || isProjectManager(this.config)) return undefined;
     try {
       const project = await this.project?.(id);
-      const text = [project?.description, project?.details]
-        .filter(part => part !== undefined && part.trim() !== '')
-        .join('\n\n')
-        .trim();
+      // The description is the user's; the details are the CEO's breakdown
+      // of it, and are labelled so the worker can tell them apart
+      const description = project?.description.trim() ?? '';
+      const details = project?.details?.trim() ?? '';
+      const text = [
+        description,
+        details === '' ? '' : `The CEO's breakdown of it:\n${details}`,
+      ]
+        .filter(part => part !== '')
+        .join('\n\n');
       if (text === '') return undefined;
       return text.length > MAX_OBJECTIVE_CHARS
         ? `${text.slice(0, MAX_OBJECTIVE_CHARS - 1)}…`
@@ -1449,7 +1455,7 @@ function teamInstructions(
 The project your tasks are part of, as the user described it:
 ${objective}
 
-Where a task leaves something open, this description settles it; ask your project manager only what it doesn't answer.
+Where a task leaves something open, the user's description settles it; ask your project manager only what it doesn't answer.
 `;
   return `
 - Report on your tasks with task_start, task_block and task_submit; task_list_mine shows them.
