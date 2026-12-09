@@ -285,12 +285,18 @@ export class TestOffice {
   private async until<T>(
     check: () => T | Promise<T>,
     what: string,
-    detail: () => string = () => ''
+    detail: () => string = () => '',
+    /** Why waiting longer is pointless, once it is. */
+    hopeless: () => string | undefined = () => undefined
   ): Promise<NonNullable<T>> {
     const deadline = Date.now() + this.timeoutMs;
     for (;;) {
       const value = await check();
       if (value) return value as NonNullable<T>;
+      const reason = hopeless();
+      if (reason !== undefined) {
+        throw new Error(`Gave up waiting for ${what}: ${reason}. ${detail()}`);
+      }
       if (Date.now() > deadline) {
         throw new Error(`Timed out waiting for ${what}. ${detail()}`);
       }
@@ -323,7 +329,9 @@ export class TestOffice {
     type: string,
     like: Record<string, unknown> = {},
     /** How many such events there must be. */
-    count = 1
+    count = 1,
+    /** A project whose end makes waiting pointless. */
+    forProject?: string
   ): Promise<OfficeEvent> {
     let seen: OfficeEvent[] = [];
     return this.until(
@@ -336,7 +344,8 @@ export class TestOffice {
         `The log ends with:\n${seen
           .slice(-40)
           .map(e => `${e.seq} ${e.type} ${JSON.stringify(e.data)}`)
-          .join('\n')}`
+          .join('\n')}`,
+      () => (forProject === undefined ? undefined : ended(seen, forProject))
     );
   }
 
@@ -409,7 +418,7 @@ export class TestOffice {
       '--dir',
       root
     );
-    await this.event('project.analyzed', { projectId });
+    await this.event('project.analyzed', { projectId }, 1, projectId);
     return { id: projectId, root };
   }
 
@@ -436,10 +445,30 @@ export class TestOffice {
     await this.event('turn.finished', { turnId });
   }
 
-  /** Wait until the project reaches a status. */
+  /**
+   * Wait until the project reaches a status; give up when it ends in
+   * another, as a project that failed won't go on.
+   */
   status(projectId: string, to: string, count = 1): Promise<OfficeEvent> {
-    return this.event('project.status_changed', { projectId, to }, count);
+    return this.event(
+      'project.status_changed',
+      { projectId, to },
+      count,
+      ENDED.includes(to) ? undefined : projectId
+    );
   }
+}
+
+/** Statuses a project doesn't leave in a test: nothing more happens to it. */
+const ENDED = ['failed', 'cancelled', 'archived'];
+
+/** Why a project is over, if it is: the end status it reached. */
+function ended(events: OfficeEvent[], projectId: string): string | undefined {
+  const last = matching(events, 'project.status_changed', { projectId }).at(-1);
+  const to = (last?.data as { to?: string } | undefined)?.to;
+  return to !== undefined && ENDED.includes(to)
+    ? `project ${projectId} is ${to}`
+    : undefined;
 }
 
 /** The events of a type whose data, or scope, includes `like`. */
