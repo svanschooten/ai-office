@@ -269,14 +269,17 @@ export class TestOffice {
     await this.until(() => !alive(pid), 'the daemon to die');
   }
 
-  /** Stop the daemon, however it is doing, and remove everything. */
-  async destroy(): Promise<void> {
+  /**
+   * Stop the daemon, however it is doing, and remove everything; with
+   * `keep`, leave its home and projects to look into.
+   */
+  async destroy(keep = false): Promise<void> {
     const pid = this.pid();
     if (pid !== undefined && alive(pid)) {
       await this.runCli(['office', 'stop']);
       if (alive(pid)) process.kill(pid, 'SIGKILL');
     }
-    fs.rmSync(this.dir, { recursive: true, force: true });
+    if (!keep) fs.rmSync(this.dir, { recursive: true, force: true });
   }
 
   private async until<T>(
@@ -413,6 +416,19 @@ export class TestOffice {
     await this.cli('approve', 'plan', project.id);
     await this.status(project.id, 'executing');
     return project;
+  }
+
+  /**
+   * Wait until the project is completed and the lead's turn that completed
+   * it has ended: a turn's usage is only saved when it ends.
+   */
+  async completed(projectId: string): Promise<void> {
+    const completed = await this.status(projectId, 'completed');
+    const lead = matching(await this.events(), 'turn.started', {
+      actor: completed.actor,
+    }).filter(e => e.seq < completed.seq);
+    const { turnId } = lead.at(-1)!.data as { turnId: string };
+    await this.event('turn.finished', { turnId });
   }
 
   /** Wait until the project reaches a status. */

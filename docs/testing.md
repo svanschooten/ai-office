@@ -6,9 +6,10 @@
 | `npm run test:coverage` | The same, with coverage; `packages/daemon/src/runtime`, `packages/daemon/src/agents` and `packages/cli/src` must stay at 80% of lines or more | Node |
 | `npm run test:e2e` | The built office as real processes, driven through the CLI and API, with a scripted model backend | Node, no network |
 | `npm run test:smoke` | One small project with a real model | A model backend |
+| `npm run eval` | Three fixed projects with a real model, scored by checks, to compare models and changes by | A model backend |
 | `npm run bench:scheduler` | What one scheduler round costs at 10, 50 and 200 idle agents, in database queries and time, alone and while a turn keeps writing; `npm run check:bench` type-checks the benchmarks | Node |
 
-Run these from the repository root. `npx vitest --project core|contract|daemon|cli|system` runs the tests of one package (`system` is `tests/`, which spans packages); tests import `@ai-office/*` from source, so they need no build, but e2e and smoke run the built output.
+Run these from the repository root. `npx vitest --project core|contract|daemon|cli|system` runs the tests of one package (`system` is `tests/`, which spans packages); tests import `@ai-office/*` from source, so they need no build, but e2e, smoke and eval run the built output.
 
 ## End-to-end scenarios
 
@@ -111,3 +112,23 @@ An unknown project or position, a pair that isn't `position=model`, or a budget 
 Each project prints a `SMOKE-RESULT` line with whether it passed, how long it took, the models and their token usage, to compare runs by.
 
 It uses a temporary home, so your own office is not touched. Its context is kept short (3 mail messages and 1500 tokens of mail a turn, history entries cut at 2000 characters) and a turn stops after 8 steps, so that a small local model answers quickly and a confused one doesn't loop. An answer is cut at 4096 tokens, as in the shipped `lmstudio` backend, and a model call that takes over 4 minutes is tried again. The model's context window is set where it runs, not by the office: in LM Studio when the model is loaded, in Ollama with `OLLAMA_CONTEXT_LENGTH`. Give it at least 16k tokens: an answer may take up to 4096 (`max_tokens_per_call`), a thinking model uses most of that, and the prompt has to fit beside it. With 8k, calls fail as too long.
+
+## Evals
+
+The smoke test asks whether the office works with a real model; the evals ask how well. Three fixed projects in `tests/eval/projects.ts`, each in its own temporary office, each for two positions working together:
+
+| Project | Positions it calls for | Checked by |
+|---|---|---|
+| `library` | coder, tester | the team's own `intervals.test.js`, and 9 tests of `intervals.js` the team doesn't see |
+| `document` | writer, proofreader | `announcement.md`: a heading, under 300 words, and the 10 facts of a given `facts.md` |
+| `mixed` | coder, writer | `summary.js` prints the right totals for a given `hours.csv`; `report.md` names who worked most, in a table with every total |
+
+```bash
+AI_OFFICE_EVAL_URL=http://<host>:1234/v1 npm run eval
+```
+
+A project that isn't completed, or fails checks, is a result, not a failed test: each project prints an `EVAL-RESULT` line with whether it was completed, the last status it reached, each check and whether it passed, how long it took and the models. The checks also run on a project that isn't completed, so unfinished work counts for what it gets right. Only an office that can't start fails the run. The team's code runs in the sandbox (`execution.runner: auto`), as in a real office; the checks run the team's code with `node` on this machine, in a temporary folder.
+
+The variables are the smoke test's, with `AI_OFFICE_EVAL_` in place of `AI_OFFICE_SMOKE_`: `_MODEL`, `_MODELS`, `_TYPE`, `_URL`, `_API_KEY_ENV`, `_TOKENS` (default 1000000) and `_MINUTES` (default 60: how long each stage may take, where the work from plan approval to completion is one stage). `AI_OFFICE_EVAL_PROJECTS` picks projects, e.g. `library,mixed`, `AI_OFFICE_EVAL_RUNNER` the sandbox (`auto`, `docker`, `podman`, `bwrap` or `disabled`), and `AI_OFFICE_EVAL_KEEP=1` keeps each temporary office, with its event log and project folder, and prints where it is. The office settings are the smoke test's, except that a project where nothing moves for 10 minutes gets its manager asked, as a real office does after 30: how a team recovers is part of the result.
+
+Changing a project changes what its results mean: compare only runs of the same projects.
