@@ -1,9 +1,13 @@
 /**
  * The evals: the fixed projects of `projects.ts`, each in its own office with
  * a real model. A project that isn't completed, or fails a check, is a
- * result, not a failed test; only a harness that can't run fails. Run by
- * hand; see `docs/testing.md`.
+ * result, not a failed test; only a harness that can't run fails. Each run
+ * is written to `test-data/evals/`. Run by hand; see `docs/testing.md`.
  */
+import { execFileSync } from 'child_process';
+import * as fs from 'fs';
+import * as path from 'path';
+import type { OfficeEvent } from '@ai-office/core/events';
 import { matching, TestOffice } from '../e2e/harness';
 import {
   list,
@@ -11,6 +15,7 @@ import {
   realModel,
   SMALL_PROJECT_CONFIG,
 } from '../e2e/real-model';
+import { metrics, type RunMetrics } from './metrics';
 import { type Check, PROJECTS } from './projects';
 
 /** Which projects run: `AI_OFFICE_EVAL_PROJECTS=library,mixed`, or all. */
@@ -23,29 +28,65 @@ if (unknown.length > 0) {
     `AI_OFFICE_EVAL_PROJECTS: no project ${unknown.join(', ')} (${PROJECTS.map(p => p.key).join(', ')})`
   );
 }
-const TOKENS = String(positive('AI_OFFICE_EVAL_TOKENS', 1_000_000));
+const TOKENS = positive('AI_OFFICE_EVAL_TOKENS', 1_000_000);
 /** How long each stage may take; the work itself is one stage. */
 const MINUTES = positive('AI_OFFICE_EVAL_MINUTES', 60);
 /** The sandbox the team runs code in, as in `execution.runner`. */
 const RUNNER = process.env.AI_OFFICE_EVAL_RUNNER ?? 'auto';
 /** Leave each office, its event log and its project, to look into. */
 const KEEP = process.env.AI_OFFICE_EVAL_KEEP === '1';
+const ROOT = path.resolve(__dirname, '../..');
+
+/** One project of a run. */
+interface ProjectResult {
+  project: string;
+  /** The status the project got to last; `null` before it was created. */
+  reached: string | null;
+  checks: { passed: number; total: number; each: Check[] };
+  metrics: RunMetrics;
+  /** Why the harness stopped waiting, when it did. */
+  error?: string;
+  /** Where the office was kept, with `AI_OFFICE_EVAL_KEEP=1`. */
+  office?: string;
+}
 
 describe('the evals', () => {
+  const model = realModel('AI_OFFICE_EVAL');
+  const startedAt = new Date().toISOString();
+  const file = path.join(
+    ROOT,
+    'test-data/evals',
+    `${startedAt.replace(/[:.]/g, '-')}-${model.model.replace(/[^\w.-]+/g, '_')}.json`
+  );
+  const results: ProjectResult[] = [];
+
+  /** The run so far: written after each project, so a crash loses little. */
+  function save(): void {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    const run = {
+      startedAt,
+      commit: commit(),
+      model: model.model,
+      models: model.models,
+      backend: model.backend.type,
+      settings: { minutes: MINUTES, tokens: TOKENS, runner: RUNNER },
+      projects: results,
+    };
+    fs.writeFileSync(file, `${JSON.stringify(run, null, 2)}\n`);
+  }
+
   let office: TestOffice | undefined;
   afterEach(async () => {
     await office?.destroy(KEEP);
     office = undefined;
   });
+  afterAll(() => {
+    if (results.length > 0) process.stdout.write(`EVAL-RUN ${file}\n`);
+  });
 
   for (const project of PROJECTS) {
     const run = only === undefined || only.includes(project.key) ? it : it.skip;
     run(project.key, async () => {
-      const model = realModel('AI_OFFICE_EVAL');
-      const started = Date.now();
-      let completed = false;
-      let id: string | undefined;
-      let root: string | undefined;
       let error: string | undefined;
       office = await TestOffice.create({
         model,
@@ -60,16 +101,21 @@ describe('the evals', () => {
         },
       });
       try {
-        ({ id, root } = await office.createProject(
+        const { id } = await office.createProject(
           project.name,
           project.description,
           project.seed
-        ));
-        await office.cli('approve', 'team', id, '--budget-tokens', TOKENS);
+        );
+        await office.cli(
+          'approve',
+          'team',
+          id,
+          '--budget-tokens',
+          String(TOKENS)
+        );
         await office.status(id, 'awaiting_plan_approval');
         await office.cli('approve', 'plan', id);
         await office.completed(id);
-        completed = true;
       } catch (thrown) {
         // Stuck or out of time: what it got to is the result
         error =
@@ -77,35 +123,47 @@ describe('the evals', () => {
             ? thrown.message.split('\n')[0]
             : String(thrown);
       }
-      // Work left unfinished still counts for what it gets right
-      const checks: Check[] =
-        root === undefined ? [] : await project.check(root);
-      const reached = await lastStatus(office, id);
-      process.stdout.write(
-        `EVAL-RESULT ${JSON.stringify({
-          project: project.key,
-          completed,
-          reached,
-          passed: checks.filter(check => check.ok).length,
-          checks,
-          seconds: Math.round((Date.now() - started) / 1000),
-          model: model.model,
-          models: model.models,
-          ...(error === undefined ? {} : { error }),
-          ...(KEEP ? { office: office.home } : {}),
-        })}\n`
+      // Work left unfinished still counts for what it gets right, and every
+      // run has every check, also one that never got to the work
+      const checks: Check[] = await project.check(
+        office.projectRoot(project.name)
       );
+      const events = await office.events().catch((): OfficeEvent[] => []);
+      const result: ProjectResult = {
+        project: project.key,
+        reached: lastStatus(events),
+        checks: {
+          passed: checks.filter(check => check.ok).length,
+          total: checks.length,
+          each: checks,
+        },
+        metrics: metrics(events),
+        ...(error === undefined ? {} : { error }),
+        ...(KEEP ? { office: office.home } : {}),
+      };
+      results.push(result);
+      save();
+      process.stdout.write(`EVAL-RESULT ${JSON.stringify(result)}\n`);
     });
   }
 });
 
-/** The last status the project got to, if the log can still be read. */
-async function lastStatus(
-  office: TestOffice,
-  projectId: string | undefined
-): Promise<string | undefined> {
-  if (projectId === undefined) return undefined;
-  const events = await office.events().catch(() => []);
-  const changes = matching(events, 'project.status_changed', { projectId });
-  return (changes.at(-1)?.data as { to: string } | undefined)?.to;
+/** The commit the run was made from, to compare runs by. */
+function commit(): string | undefined {
+  try {
+    return execFileSync('git', ['rev-parse', '--short', 'HEAD'], {
+      cwd: ROOT,
+      encoding: 'utf8',
+    }).trim();
+  } catch {
+    return undefined;
+  }
+}
+
+/** The status the office's one project got to last. */
+function lastStatus(events: OfficeEvent[]): string | null {
+  const changes = matching(events, 'project.status_changed');
+  const last = changes.at(-1)?.data as { to: string } | undefined;
+  if (last !== undefined) return last.to;
+  return matching(events, 'project.created').length > 0 ? 'created' : null;
 }

@@ -1,0 +1,116 @@
+import type { OfficeEvent } from '@ai-office/core/events';
+import { metrics } from './metrics';
+
+let seq = 0;
+/** An event at `second` seconds into the run. */
+function event(
+  second: number,
+  type: string,
+  actor: string,
+  data: Record<string, unknown> = {},
+  workerId?: string
+): OfficeEvent {
+  return {
+    seq: ++seq,
+    ts: new Date(Date.UTC(2026, 11, 9, 12, 0, second)).toISOString(),
+    type,
+    actor,
+    workerId,
+    data,
+    prevHash: '',
+    hash: '',
+  } as OfficeEvent;
+}
+
+const call = (actor: string, ok: boolean, input: number, output: number) =>
+  event(2, 'llm.call', actor, {
+    backend: 'lmstudio',
+    model: 'm',
+    durationMs: 1,
+    ok,
+    inputTokens: input,
+    outputTokens: output,
+    ...(ok ? { cachedTokens: 10 } : {}),
+  });
+
+const PM = 'worker:worker-pm';
+const CODER = 'worker:worker-coder';
+
+/** A run: a task sent back once, a dead message, a stall, then completed. */
+const RUN = [
+  event(0, 'project.created', 'user', { rootDirectory: '/p' }),
+  call('ceo', true, 1000, 100),
+  event(1, 'worker.hired', 'ceo', { position: 'project-manager' }, 'worker-pm'),
+  event(1, 'worker.hired', 'ceo', { position: 'coder' }, 'worker-coder'),
+  event(3, 'task.created', PM, { taskId: 'T1', to: 'todo' }),
+  event(3, 'task.created', PM, { taskId: 'T2', to: 'todo' }),
+  call(PM, true, 2000, 200),
+  call(CODER, false, 0, 0),
+  call(CODER, true, 3000, 300),
+  event(4, 'tool.call', CODER, { tool: 'write_file', ok: true }),
+  event(4, 'tool.call', CODER, { tool: 'run_code', ok: false }),
+  event(5, 'task.updated', CODER, {
+    taskId: 'T1',
+    from: 'in_progress',
+    to: 'review',
+  }),
+  event(6, 'task.updated', PM, { taskId: 'T1', from: 'review', to: 'ready' }),
+  event(7, 'task.updated', PM, { taskId: 'T1', from: 'review', to: 'done' }),
+  event(7, 'task.updated', PM, { taskId: 'T2', from: 'todo', to: 'cancelled' }),
+  event(8, 'message.failed', CODER, { reason: 'refused' }),
+  event(8, 'message.failed', CODER, { reason: 'dead', dead: true }),
+  event(9, 'message.sent', 'ceo', { subject: 'The project stalled' }),
+  event(9, 'turn.finished', PM, { ok: true, durationMs: 1 }),
+  event(9, 'turn.finished', CODER, { ok: false, durationMs: 1 }),
+  event(30, 'project.completed', PM),
+  event(31, 'turn.finished', PM, { ok: true, durationMs: 1 }),
+];
+
+describe('eval metrics', () => {
+  it('counts what a run did, from its event log', () => {
+    expect(metrics(RUN)).toEqual({
+      completed: true,
+      seconds: 30,
+      tasks: { created: 2, done: 1, sentBack: 1 },
+      turns: { total: 3, failed: 1 },
+      modelCalls: { total: 4, failed: 1 },
+      toolCalls: { total: 2, failed: 1 },
+      deadMessages: 1,
+      stalls: 1,
+      tokens: { input: 6000, output: 600, cached: 30 },
+      tokensByPosition: {
+        ceo: { input: 1000, output: 100, cached: 10 },
+        'project-manager': { input: 2000, output: 200, cached: 10 },
+        coder: { input: 3000, output: 300, cached: 10 },
+      },
+    });
+  });
+
+  it('times a run that never completed up to its last event', () => {
+    const unfinished = RUN.filter(e => e.type !== 'project.completed');
+    expect(metrics(unfinished)).toMatchObject({
+      completed: false,
+      seconds: 31,
+    });
+  });
+
+  it('counts a review that gives a task to someone else as sending it back', () => {
+    const reassigned = [
+      event(0, 'task.updated', PM, {
+        taskId: 'T1',
+        from: 'review',
+        to: 'todo',
+      }),
+    ];
+    expect(metrics(reassigned).tasks.sentBack).toBe(1);
+  });
+
+  it('measures nothing of an empty log', () => {
+    expect(metrics([])).toMatchObject({
+      completed: false,
+      seconds: 0,
+      tokens: { input: 0, output: 0, cached: 0 },
+      tokensByPosition: {},
+    });
+  });
+});

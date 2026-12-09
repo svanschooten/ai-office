@@ -127,7 +127,20 @@ The smoke test asks whether the office works with a real model; the evals ask ho
 AI_OFFICE_EVAL_URL=http://<host>:1234/v1 npm run eval
 ```
 
-A project that isn't completed, or fails checks, is a result, not a failed test: each project prints an `EVAL-RESULT` line with whether it was completed, the last status it reached, each check and whether it passed, how long it took and the models. The checks also run on a project that isn't completed, so unfinished work counts for what it gets right. Only an office that can't start fails the run. The team's code runs in the sandbox (`execution.runner: auto`), as in a real office; the checks run the team's code with `node` on this machine, in a temporary folder.
+A project that isn't completed, or fails checks, is a result, not a failed test. The checks also run on a project that isn't completed, so unfinished work counts for what it gets right, and every run reports every check.
+
+Each run is written to `test-data/evals/<start>-<model>.json` after each project, with the commit, the models, the backend type and the settings. For each project it holds the status it reached last, each check, and these metrics, all from the office's event log (`tests/eval/metrics.ts`):
+
+| Metric | What it counts |
+|---|---|
+| `completed`, `seconds` | Whether the project was completed, and the time from its creation to its completion or to the last event |
+| `tasks` | Tasks created, done, and sent back by a review (reopened, or given to someone else) |
+| `turns`, `modelCalls`, `toolCalls` | How many there were, and how many failed |
+| `deadMessages` | Messages given up on |
+| `stalls` | Times the office found nothing moving and asked the manager |
+| `tokens`, `tokensByPosition` | Input, output and cached tokens, in all and by position |
+
+Each project also prints its result as an `EVAL-RESULT` line, and the run ends with an `EVAL-RUN` line naming the file. Only an office that can't start fails the run. The team's code runs in the sandbox (`execution.runner: auto`), as in a real office; the checks run the team's code with `node` on this machine, in a temporary folder.
 
 The variables are the smoke test's, with `AI_OFFICE_EVAL_` in place of `AI_OFFICE_SMOKE_`: `_MODEL`, `_MODELS`, `_TYPE`, `_URL`, `_API_KEY_ENV`, `_TOKENS` (default 1000000) and `_MINUTES` (default 60: how long each stage may take, where the work from plan approval to completion is one stage). `AI_OFFICE_EVAL_PROJECTS` picks projects, e.g. `library,mixed`, `AI_OFFICE_EVAL_RUNNER` the sandbox (`auto`, `docker`, `podman`, `bwrap` or `disabled`), and `AI_OFFICE_EVAL_KEEP=1` keeps each temporary office, with its event log and project folder, and prints where it is. The office settings are the smoke test's, except that a project where nothing moves for 10 minutes gets its manager asked, as a real office does after 30: how a team recovers is part of the result.
 

@@ -383,6 +383,11 @@ export class TestOffice {
     );
   }
 
+  /** The folder `createProject` makes for a project of this name. */
+  projectRoot(name: string): string {
+    return path.join(this.work, name.toLowerCase());
+  }
+
   /** Submit a project; resolves once its team is proposed. */
   async createProject(
     name = 'Blog',
@@ -390,7 +395,7 @@ export class TestOffice {
     /** Files in the project folder before the office sees the project. */
     seed: Record<string, string> = {}
   ): Promise<{ id: string; root: string }> {
-    const root = path.join(this.work, name.toLowerCase());
+    const root = this.projectRoot(name);
     fs.mkdirSync(root);
     for (const [file, text] of Object.entries(seed)) {
       fs.writeFileSync(path.join(root, file), text);
