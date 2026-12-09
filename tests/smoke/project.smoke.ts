@@ -4,65 +4,13 @@
  */
 import * as fs from 'fs';
 import * as path from 'path';
-import { matching, RealModel, TestOffice } from '../e2e/harness';
-
-const env = process.env;
-
-/** The shipped positions, by id. */
-const POSITIONS = fs
-  .readdirSync(path.resolve(__dirname, '../../packages/core/positions'))
-  .map(file => path.parse(file).name);
-
-/** A comma-separated list, or undefined when it is unset or empty. */
-function list(value: string | undefined): string[] | undefined {
-  const items = (value ?? '')
-    .split(',')
-    .map(item => item.trim())
-    .filter(item => item !== '');
-  return items.length === 0 ? undefined : items;
-}
-
-/** `ceo=a,project-manager=b` as a map; a typo fails rather than goes unused. */
-function perPosition(spec: string | undefined): Record<string, string> {
-  const models: Record<string, string> = {};
-  for (const pair of list(spec) ?? []) {
-    const [position, model] = pair.split('=').map(part => part.trim());
-    if (!position || !model) {
-      throw new Error(
-        `AI_OFFICE_SMOKE_MODELS: "${pair}" is not position=model`
-      );
-    }
-    if (!POSITIONS.includes(position)) {
-      throw new Error(
-        `AI_OFFICE_SMOKE_MODELS: no position "${position}" (${POSITIONS.join(', ')})`
-      );
-    }
-    models[position] = model;
-  }
-  return models;
-}
-
-function realModel(): RealModel {
-  const type = env.AI_OFFICE_SMOKE_TYPE ?? 'openai-compatible';
-  // The shipped model
-  const model = env.AI_OFFICE_SMOKE_MODEL ?? 'qwen3.5-4b';
-  // LM Studio on this machine, as in the shipped backends.yaml
-  const url =
-    env.AI_OFFICE_SMOKE_URL ??
-    (type === 'openai-compatible' ? 'http://localhost:1234/v1' : undefined);
-  const key = env.AI_OFFICE_SMOKE_API_KEY_ENV;
-  return {
-    model,
-    models: perPosition(env.AI_OFFICE_SMOKE_MODELS),
-    backend: {
-      type,
-      ...(url === undefined ? {} : { url }),
-      ...(key === undefined ? {} : { api_key_env: key }),
-      // As the shipped lmstudio backend
-      limits: { max_tokens_per_call: 4096 },
-    },
-  };
-}
+import { TestOffice } from '../e2e/harness';
+import {
+  list,
+  positive,
+  realModel,
+  SMALL_PROJECT_CONFIG,
+} from '../e2e/real-model';
 
 /** One small project, and how to tell it was done. */
 interface SmokeProject {
@@ -151,7 +99,7 @@ const PROJECTS: SmokeProject[] = [
 ];
 
 /** Which projects run: `AI_OFFICE_SMOKE_PROJECTS=haiku,page`, or all. */
-const only = list(env.AI_OFFICE_SMOKE_PROJECTS);
+const only = list(process.env.AI_OFFICE_SMOKE_PROJECTS);
 const unknown = (only ?? []).filter(
   key => !PROJECTS.some(project => project.key === key)
 );
@@ -159,14 +107,6 @@ if (unknown.length > 0) {
   throw new Error(
     `AI_OFFICE_SMOKE_PROJECTS: no project ${unknown.join(', ')} (${PROJECTS.map(p => p.key).join(', ')})`
   );
-}
-/** A positive number from the environment, or `fallback` when unset. */
-function positive(name: string, fallback: number): number {
-  const value = env[name];
-  if (value === undefined || value.trim() === '') return fallback;
-  const n = Number(value);
-  if (!(n > 0)) throw new Error(`${name}: "${value}" is not a positive number`);
-  return n;
 }
 const TOKENS = String(positive('AI_OFFICE_SMOKE_TOKENS', 600_000));
 
@@ -180,23 +120,14 @@ describe('a small project with a real model', () => {
   for (const project of PROJECTS) {
     const run = only === undefined || only.includes(project.key) ? it : it.skip;
     run(`${project.key}: runs to completion within its budget`, async () => {
-      const model = realModel();
+      const model = realModel('AI_OFFICE_SMOKE');
       const minutes = positive('AI_OFFICE_SMOKE_MINUTES', project.minutes);
       const started = Date.now();
       let ok = false;
       office = await TestOffice.create({
         model,
         timeoutMs: minutes * 60_000,
-        // A small project: a short context keeps each call quick, also for
-        // a small model on a CPU, and a confused turn ends instead of looping
-        config: {
-          turns: { mail_batch: 3, mail_tokens: 1500 },
-          budgets: { turn: { max_steps: 8, max_tokens: 40_000 } },
-          context: { max_entry_chars: 2000, max_summary_chars: 1000 },
-          // A call to a small model takes up to about 2 minutes; one that
-          // hangs is tried again well before the step's time is up
-          model_calls: { timeout_seconds: 240 },
-        },
+        config: SMALL_PROJECT_CONFIG,
       });
       try {
         const { id, root } = await office.createProject(
@@ -207,14 +138,7 @@ describe('a small project with a real model', () => {
         await office.cli('approve', 'team', id, '--budget-tokens', TOKENS);
         await office.status(id, 'awaiting_plan_approval');
         await office.cli('approve', 'plan', id);
-        const completed = await office.status(id, 'completed');
-        // The lead completes the project inside a turn, whose usage is only
-        // saved when that turn ends
-        const lead = matching(await office.events(), 'turn.started', {
-          actor: completed.actor,
-        }).filter(e => e.seq < completed.seq);
-        const { turnId } = lead.at(-1)!.data as { turnId: string };
-        await office.event('turn.finished', { turnId });
+        await office.completed(id);
 
         project.check(root);
         expect(await office.cli('events', 'verify')).toMatchObject({
