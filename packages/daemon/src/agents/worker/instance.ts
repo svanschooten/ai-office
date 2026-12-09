@@ -2,7 +2,12 @@ import { newId, shortId } from '@ai-office/core/ids';
 import { InvalidTransition, WorkerEvent } from '@ai-office/core/lifecycle';
 import { ValidationError } from '@ai-office/core/errors';
 import { z } from 'zod';
-import { WorkerSchema, PositionSchema } from '@ai-office/core/config/schemas';
+import {
+  DEFAULT_MESSAGE_STEPS,
+  DEFAULT_TASK_STEPS,
+  WorkerSchema,
+  PositionSchema,
+} from '@ai-office/core/config/schemas';
 import { templateVersion } from '@ai-office/core/config/positions';
 import { WorkerStore } from '../../store/worker-store';
 import type { DocSearch } from '../../tools/builtin/wikiTools';
@@ -658,7 +663,7 @@ How you work:
         turn,
         state,
         messages,
-        task === undefined ? 8 : 20,
+        this.stepsFor(task),
         () =>
           this.context!.build(this.config.id, thread, prompt, {
             compact: true,
@@ -711,6 +716,14 @@ How you work:
       this.currentTurn = null;
       this.turnSignal = undefined;
     }
+  }
+
+  /** Most steps of a turn, from the position: one on a task, or one that only answers messages. */
+  private stepsFor(task: StoredMessage | undefined): number {
+    const limits = this.position.limits;
+    return task === undefined
+      ? (limits?.max_message_steps ?? DEFAULT_MESSAGE_STEPS)
+      : (limits?.max_task_steps ?? DEFAULT_TASK_STEPS);
   }
 
   /**

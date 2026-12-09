@@ -185,13 +185,32 @@
           "minimum": -9007199254740991,
           "maximum": 9007199254740991
         },
+        "max_task_steps": {
+          "default": 20,
+          "description": "Most model steps in a turn on a task; the office's `budgets.turn.max_steps` caps it",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "max_message_steps": {
+          "default": 8,
+          "description": "Most model steps in a turn that only answers messages; the office's `budgets.turn.max_steps` caps it",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
         "token_budget_per_project": {
           "type": "integer",
           "minimum": -9007199254740991,
           "maximum": 9007199254740991
         }
       },
-      "required": ["max_concurrent_projects", "max_context_messages"],
+      "required": [
+        "max_concurrent_projects",
+        "max_context_messages",
+        "max_task_steps",
+        "max_message_steps"
+      ],
       "additionalProperties": false
     },
     "execution": {

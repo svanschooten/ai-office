@@ -280,10 +280,35 @@ const PositionWorkspaceSchema = z
   })
   .optional();
 
+/** Most model steps in a turn on a task, unless the position says. */
+export const DEFAULT_TASK_STEPS = 20;
+/** Most model steps in a turn that only answers messages. */
+export const DEFAULT_MESSAGE_STEPS = 8;
+
 const PositionLimitsSchema = z
   .object({
     max_concurrent_projects: z.number().int().max(1).optional().default(1),
     max_context_messages: z.number().int().optional().default(50),
+    max_task_steps: z
+      .number()
+      .int()
+      .min(1)
+      .max(100)
+      .optional()
+      .default(DEFAULT_TASK_STEPS)
+      .describe(
+        "Most model steps in a turn on a task; the office's `budgets.turn.max_steps` caps it"
+      ),
+    max_message_steps: z
+      .number()
+      .int()
+      .min(1)
+      .max(100)
+      .optional()
+      .default(DEFAULT_MESSAGE_STEPS)
+      .describe(
+        "Most model steps in a turn that only answers messages; the office's `budgets.turn.max_steps` caps it"
+      ),
     token_budget_per_project: z.number().int().optional(),
   })
   .optional();

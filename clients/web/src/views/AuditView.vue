@@ -12,14 +12,17 @@ const names = useNames();
 
 const verify = useQuery({
   queryKey: [...keys.audit, 'verify'],
-  queryFn: () => api.getEventsVerify(),
+  queryFn: ({ signal }) => api.getEventsVerify({ signal }),
   staleTime: Infinity,
 });
 
 const log = useInfiniteQuery({
   queryKey: [...keys.audit, 'log'],
-  queryFn: ({ pageParam }) =>
-    api.getEventsLog({ limit: 100, order: 'newest', ...(pageParam ? { cursor: pageParam } : {}) }),
+  queryFn: ({ pageParam, signal }) =>
+    api.getEventsLog(
+      { limit: 100, order: 'newest', ...(pageParam ? { cursor: pageParam } : {}) },
+      { signal }
+    ),
   initialPageParam: '',
   getNextPageParam: last => last.nextCursor,
   staleTime: Infinity,
