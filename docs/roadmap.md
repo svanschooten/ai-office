@@ -65,9 +65,9 @@ them.
       and `api: undefined as unknown as HttpServer` (`composition.ts:341`).
       Pass both through the composition root. Done in #158; `Logger` stays a
       static facade, configured only from the composition root.
-- [ ] **7 Tool wrapper.** `Record<string, any>` and `error: any`
+- [x] **7 Tool wrapper.** `Record<string, any>` and `error: any`
       (`agents/worker/tool-wrapper.ts:38`). Type it, and log an allow-list of
-      error fields.
+      error fields. Done in #152.
 - [x] **9 CLI coverage.** `packages/cli/src/**` is excluded from coverage.
       Include it with a threshold. (The web page tests are done, in #144.)
       Done in #156, at 80% of lines.
@@ -78,8 +78,8 @@ them.
 - [x] **11 Lint budget.** 105 warnings against `--max-warnings 200`. Fix the
       ones in `webTools.ts`, then lower the budget. Done in #149: 73
       warnings, budget 75.
-- [ ] **12 Legacy code.** Name the release that drops `legacy-import.ts`, in
-      `CHANGELOG.md`.
+- [x] **12 Legacy code.** Name the release that drops `legacy-import.ts`, in
+      `CHANGELOG.md`. Done in #153: removed in 0.3.0.
 - [x] **14 `ApiDeps`.** 12 optional fields that exist only for tests. Make
       them required, with a test fixture. Done in #157.
 - [x] **15 Worker memory.** Record in `DESIGN.md` that tool results are
