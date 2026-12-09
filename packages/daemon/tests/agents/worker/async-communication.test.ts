@@ -13,6 +13,7 @@ const messagingTool = (
   id: keyof ReturnType<typeof createMessagingTools>
 ): any => createMessagingTools((worker as any).messagingContext())[id]();
 
+
 const position = {
   id: 'coder',
   title: 'Coder',
@@ -60,10 +61,8 @@ describe('asynchronous worker communication', () => {
       const prompt = String(typeof last === 'string' ? last : last.content);
       const ask = async (to: string, text: string) =>
         (
-          await messagingTool(worker, 'ask_worker').execute({
-            workerId: to,
-            message: text,
-          })
+          await messagingTool(worker, 'ask_worker')
+            .execute({ workerId: to, message: text })
         ).response as string;
       return { text: await script(prompt, ask) };
     }) as any);

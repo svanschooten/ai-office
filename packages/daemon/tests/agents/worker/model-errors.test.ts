@@ -10,10 +10,7 @@ import { BackendFaults } from '../../../src/runtime/backend-faults';
 import { reportBackendFault } from '../../../src/runtime/backend-notices';
 import { NO_EVENTS } from '@ai-office/core/events';
 import { workerDeps } from '../../../../../tests/helpers/office';
-import {
-  FakeBackend,
-  fakeBackend,
-} from '../../../../../tests/helpers/fake-backend';
+import { FakeBackend, fakeBackend } from '../../../../../tests/helpers/fake-backend';
 
 describe('workers and a failing backend', () => {
   let office: OfficeDatabase;

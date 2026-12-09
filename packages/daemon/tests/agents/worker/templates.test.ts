@@ -14,10 +14,7 @@ import { loadPositionConfig } from '@ai-office/core/config/loader';
 import { GlobalConfigSchema } from '@ai-office/core/config/schemas';
 import { stubEmbedder } from '../../../../../tests/helpers/office';
 import { eventually } from '../../../../../tests/helpers/eventually';
-import {
-  FakeBackend,
-  fakeBackend,
-} from '../../../../../tests/helpers/fake-backend';
+import { FakeBackend, fakeBackend } from '../../../../../tests/helpers/fake-backend';
 
 const position = (prompt: string) =>
   ({

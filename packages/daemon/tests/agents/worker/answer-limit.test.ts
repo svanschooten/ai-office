@@ -8,10 +8,7 @@ import { Scheduler } from '../../../src/runtime/scheduler';
 import type { BackendLimits } from '../../../src/runtime/backends/backend-service';
 import { workerDeps } from '../../../../../tests/helpers/office';
 import { eventually } from '../../../../../tests/helpers/eventually';
-import {
-  fakeBackend,
-  FakeBackend,
-} from '../../../../../tests/helpers/fake-backend';
+import { fakeBackend, FakeBackend } from '../../../../../tests/helpers/fake-backend';
 
 describe("a backend's max_tokens_per_call", () => {
   let office: OfficeDatabase;
