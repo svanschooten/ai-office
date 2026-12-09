@@ -97,6 +97,7 @@ describe('context', () => {
       ['context', 'add', 'lab', '--url', 'https://lab.example', '--json'],
       { AI_OFFICE_TOKEN: 'from-env' }
     );
+    expect(run.code).toBe(EXIT.ok);
     expect(JSON.parse(run.out).warnings).toEqual([]);
 
     const both = await cli([
@@ -218,5 +219,7 @@ describe('positions and models, from the daemon', () => {
 
     const named = await cli(['model', 'list', '--backend', found[0]!.backend]);
     expect(named.code).not.toBe(EXIT.ok);
+    // The backend's failure, not a usage error of the command
+    expect(named.err).not.toBe('');
   });
 });

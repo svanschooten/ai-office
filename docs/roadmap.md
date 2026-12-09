@@ -67,8 +67,9 @@ them.
 - [ ] **7 Tool wrapper.** `Record<string, any>` and `error: any`
       (`agents/worker/tool-wrapper.ts:38`). Type it, and log an allow-list of
       error fields.
-- [ ] **9 CLI coverage.** `packages/cli/src/**` is excluded from coverage.
+- [x] **9 CLI coverage.** `packages/cli/src/**` is excluded from coverage.
       Include it with a threshold. (The web page tests are done, in #144.)
+      Done in #156, at 80% of lines.
 - [x] **10 Contract client.** `fetch-client.ts:190` casts `JSON.parse`;
       requests take no caller signal. Add optional validation and an
       `AbortSignal`. This matters more now that the web UI and the daemon are
