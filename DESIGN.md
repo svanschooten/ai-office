@@ -1107,8 +1107,8 @@ project.
 Within a turn, a worker's model sees every tool call and its result: the
 files it read, the commands it ran, the pages it fetched. After the turn,
 only two entries go into the worker's conversation history: the input that
-woke it, and its final answer (`instance.ts`, the `conversation` of a turn's
-result). The tool calls and their results are dropped. Until now this was
+woke it, and its final answer (the `conversation` of a turn's result in
+`packages/daemon/src/agents/worker/instance.ts`). The tool calls and their results are dropped. Until now this was
 how the code behaved, not a recorded decision, and it can look like a bug
 when a worker reads the same file again in its next turn.
 
@@ -1132,17 +1132,19 @@ Why:
   summaries, so it stays a stable prefix that providers cache.
 - **Staleness.** A file read three turns ago may have changed since,
   teammates' work included. Reading it again gives what is true now.
-- **Untrusted text.** A web page or a file can carry instructions
-  (ADR-024). Dropped after the turn, it can't keep steering later turns.
+- **Untrusted text.** A web page or a file can carry instructions. Dropped
+  after the turn, it can't keep steering later turns. This holds today,
+  before the marking proposed in ADR-024.
 
 ### Consequences
 
 - A worker repeats some reads across turns, which costs tokens and tool
-  calls. Caching keeps the history cheap. The repeated reads aren't cached.
-- Work that ends in the middle of exploring, at the step limit say, loses
-  what it found unless the worker wrote it down. The system prompt, and
-  later the playbooks (ADR-023), should tell workers to record findings
-  instead of relying on remembering them.
+  calls. The cached history stays cheap; the repeated reads come after it,
+  so they are paid in full.
+- A turn that ends in the middle of exploring, for example at its step
+  limit, loses what it found unless the worker wrote it down. The system
+  prompt doesn't yet tell workers to record findings; it, or later the
+  playbooks (ADR-023), should.
 - The answer is the summary of a turn: a worker whose answer says nothing
   of what it did leaves its future self, and the summarizer, nothing to go on.
 - Revisit if evals (roadmap phase 1) show workers losing work between turns:
