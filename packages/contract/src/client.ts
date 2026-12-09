@@ -278,6 +278,16 @@ export type OfficeStatus = {
     }>;
     queuedProjects: Array<string>;
   };
+  /** The CEO, which is not a hired worker */
+  ceo: {
+    name: string;
+    backend: string;
+    model: string;
+    /** `waiting` is for a free turn slot */
+    status: 'working' | 'waiting' | 'idle' | 'stopped';
+    /** Messages in its queue */
+    queueDepth: number;
+  };
 };
 
 export type Plan = {

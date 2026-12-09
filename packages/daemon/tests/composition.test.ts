@@ -37,6 +37,7 @@ describe('createOffice', () => {
     await app.start();
     try {
       expect(app.ceo.getStatus().isActive).toBe(true);
+      expect(app.ceo.getStatus().ceo.status).toBe('idle');
       const server = (app.api as any).server;
       if (!server.listening) {
         await new Promise(r => server.once('listening', r));
@@ -48,6 +49,7 @@ describe('createOffice', () => {
       await app.stop();
     }
     expect(app.ceo.getStatus().isActive).toBe(false);
+    expect(app.ceo.getStatus().ceo.status).toBe('stopped');
   });
 
   it('builds independent offices: no shared singletons', () => {

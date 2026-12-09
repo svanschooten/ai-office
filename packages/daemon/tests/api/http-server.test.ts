@@ -52,6 +52,12 @@ describe('HttpServer', () => {
       faults: [],
       queuedProjects: [],
     },
+    ceo: {
+      name: 'Chief Executive Officer',
+      backend: 'lmstudio',
+      model: 'm',
+      status: 'idle',
+    },
   };
   const json = (method: string, body: unknown) => ({
     method,
@@ -138,8 +144,20 @@ describe('HttpServer', () => {
     const response = await api('/office/status');
 
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual(status);
+    expect(await response.json()).toEqual({
+      ...status,
+      ceo: { ...status.ceo, queueDepth: 0 },
+    });
     expect(mockCEOWorker.getStatus).toHaveBeenCalled();
+  });
+
+  it("counts the CEO's queue in the status", async () => {
+    mockCEOWorker.getMessageQueue.mockReturnValue([{ id: 'a' }, { id: 'b' }]);
+    const response = await api('/office/status');
+    expect((await response.json()).ceo).toEqual({
+      ...status.ceo,
+      queueDepth: 2,
+    });
   });
 
   it('should report the execution sandbox status', async () => {
