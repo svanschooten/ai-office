@@ -85,7 +85,9 @@ export function metrics(events: OfficeEvent[]): RunMetrics {
     seconds,
     tasks: {
       created: count(events, 'task.created'),
-      done: moves.filter(move => move.to === 'done').length,
+      // A manager accepting a task again logs a move from done to done
+      done: [...lastStatuses(moves).values()].filter(to => to === 'done')
+        .length,
       // A review sends a task back by opening it again, or by giving it to
       // someone else, who starts from the beginning
       sentBack: moves.filter(
@@ -116,4 +118,9 @@ export function metrics(events: OfficeEvent[]): RunMetrics {
     tokens,
     tokensByPosition,
   };
+}
+
+/** Each task's status after its last move. */
+function lastStatuses(moves: Data[]): Map<unknown, unknown> {
+  return new Map(moves.map(move => [move.taskId, move.to]));
 }

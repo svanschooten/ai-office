@@ -57,6 +57,8 @@ const RUN = [
   event(6, 'task.updated', PM, { taskId: 'T1', from: 'review', to: 'ready' }),
   event(7, 'task.updated', PM, { taskId: 'T1', from: 'review', to: 'done' }),
   event(7, 'task.updated', PM, { taskId: 'T2', from: 'todo', to: 'cancelled' }),
+  // Accepted again: still one task done
+  event(8, 'task.updated', PM, { taskId: 'T1', from: 'done', to: 'done' }),
   event(8, 'message.failed', CODER, { reason: 'refused' }),
   event(8, 'message.failed', CODER, { reason: 'dead', dead: true }),
   event(9, 'message.sent', 'ceo', { subject: 'The project stalled' }),
