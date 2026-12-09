@@ -1094,3 +1094,57 @@ project.
 
 - The office improves from its own reviews, under your control.
 - A wrong lesson spreads, so it shows where it came from and can be removed.
+
+---
+
+## ADR-026: What a Worker Remembers Between Turns
+
+**Status:** Accepted  
+**Date:** 2026-12-09
+
+### Context
+
+Within a turn, a worker's model sees every tool call and its result: the
+files it read, the commands it ran, the pages it fetched. After the turn,
+only two entries go into the worker's conversation history: the input that
+woke it, and its final answer (`instance.ts`, the `conversation` of a turn's
+result). The tool calls and their results are dropped. Until now this was
+how the code behaved, not a recorded decision, and it can look like a bug
+when a worker reads the same file again in its next turn.
+
+### Decision
+
+- The history holds what was said, not what was looked at. A turn stores its
+  input and its final answer, and nothing else.
+- What a worker needs to keep, it has to put somewhere: in the project's
+  files, in its answer or hand-in, in the project document, or in its notes
+  (`write_note`).
+- Tool results that must reach a later turn are read again, from where they
+  are now.
+
+Why:
+
+- **Prompt size.** Tool results are the bulk of a turn: whole files, command
+  output, web pages up to the policy's byte limit. Kept, they would fill
+  `limits.max_context_messages` within a few turns and make summaries run far
+  more often.
+- **Prompt caching.** The history grows only by two entries a turn between
+  summaries, so it stays a stable prefix that providers cache.
+- **Staleness.** A file read three turns ago may have changed since,
+  teammates' work included. Reading it again gives what is true now.
+- **Untrusted text.** A web page or a file can carry instructions
+  (ADR-024). Dropped after the turn, it can't keep steering later turns.
+
+### Consequences
+
+- A worker repeats some reads across turns, which costs tokens and tool
+  calls. Caching keeps the history cheap. The repeated reads aren't cached.
+- Work that ends in the middle of exploring, at the step limit say, loses
+  what it found unless the worker wrote it down. The system prompt, and
+  later the playbooks (ADR-023), should tell workers to record findings
+  instead of relying on remembering them.
+- The answer is the summary of a turn: a worker whose answer says nothing
+  of what it did leaves its future self, and the summarizer, nothing to go on.
+- Revisit if evals (roadmap phase 1) show workers losing work between turns:
+  keeping a short digest of each tool result would be the first step, not
+  the results themselves.
