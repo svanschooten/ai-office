@@ -17,7 +17,7 @@ The MVP: a complete office without a user interface.
 
 ### Added
 
-- A web UI (`clients/web`, Vue): inbox and decisions, projects with their board and messages, workers, live activity, usage and the audit log, in the Cyber and Retro styles, light and dark. A small server (`ai-office-web`) serves it and passes its API calls to the daemon, so the page signs in with the session cookie.
+- A web UI (`clients/web`, Vue): inbox and decisions, projects with their board and messages, workers, live activity, usage and the audit log (newest first, from `GET /events/log?order=newest`), in the Cyber and Retro styles, light and dark. A small server (`ai-office-web`) serves it and passes its API calls to the daemon, so the page signs in with the session cookie.
 - A turn-based runtime: one scheduler with per-backend limits, token and cost budgets, retries, pause and terminate within one step, and recovery after restarts and crashes.
 - Asynchronous worker communication, an inbox for escalations and message templates.
 - Position templates in three layers with hot reload, and adjustable team proposals.

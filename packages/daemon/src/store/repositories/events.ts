@@ -13,8 +13,12 @@ export interface EventQuery {
   /** Only events after this sequence number. */
   after?: number | undefined;
   limit?: number | undefined;
+  /** Only events before this sequence number. */
+  before?: number | undefined;
   /** The limit keeps the newest events instead of the oldest. */
   latest?: boolean | undefined;
+  /** Newest first, instead of in sequence order. */
+  newestFirst?: boolean | undefined;
   types?: readonly string[] | undefined;
   projectId?: string | undefined;
   /** Only events of these projects. */
@@ -97,10 +101,14 @@ export class EventRepository {
     return Number(result.rows[0]?.['seq'] ?? 0);
   }
 
-  /** Events in sequence order. */
+  /** Events in sequence order, or newest first. */
   async list(query: EventQuery = {}): Promise<OfficeEvent[]> {
     const where: string[] = ['seq > ?'];
     const args: (string | number)[] = [query.after ?? 0];
+    if (query.before !== undefined) {
+      where.push('seq < ?');
+      args.push(query.before);
+    }
     if (query.types !== undefined && query.types.length > 0) {
       where.push(`type IN (${query.types.map(() => '?').join(', ')})`);
       args.push(...query.types);
@@ -119,7 +127,8 @@ export class EventRepository {
       where.push('worker_id = ?');
       args.push(query.workerId);
     }
-    const order = query.latest === true ? ' DESC' : '';
+    const descending = query.latest === true || query.newestFirst === true;
+    const order = descending ? ' DESC' : '';
     let sql = `SELECT * FROM events WHERE ${where.join(' AND ')} ORDER BY seq${order}`;
     if (query.limit !== undefined) {
       sql += ' LIMIT ?';
@@ -127,7 +136,9 @@ export class EventRepository {
     }
     const result = await this.db.execute({ sql, args });
     const events = result.rows.map(toEvent);
-    return query.latest === true ? events.reverse() : events;
+    return query.latest === true && query.newestFirst !== true
+      ? events.reverse()
+      : events;
   }
 
   /**

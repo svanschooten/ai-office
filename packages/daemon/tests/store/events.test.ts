@@ -58,6 +58,17 @@ describe('EventRepository', () => {
     expect(await seqs({ limit: 1 })).toEqual([1]);
   });
 
+  it('lists newest first, from before a sequence number', async () => {
+    const seqs = async (q: Parameters<typeof store.events.list>[0]) =>
+      (await store.events.list(q)).map(e => e.seq);
+    expect(await seqs({ newestFirst: true })).toEqual([3, 2, 1]);
+    expect(await seqs({ newestFirst: true, limit: 2 })).toEqual([3, 2]);
+    expect(await seqs({ newestFirst: true, before: 3 })).toEqual([2, 1]);
+    expect(await seqs({ before: 3, after: 1 })).toEqual([2]);
+    // `latest` alone keeps the newest, in sequence order
+    expect(await seqs({ latest: true, limit: 2 })).toEqual([2, 3]);
+  });
+
   it('verifies an intact log', async () => {
     const result = await store.events.verify();
     const events = await store.events.list();

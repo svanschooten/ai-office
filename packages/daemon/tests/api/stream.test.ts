@@ -537,6 +537,37 @@ describe('WebSocket', () => {
   });
 });
 
+describe('audit log', () => {
+  it('pages back from the newest event when asked', async () => {
+    await serve();
+    for (let i = 0; i < 5; i++) await bus.emit(paused('p1'));
+    const { secret } = await token(['read', 'admin']);
+    const page = async (query: string) => {
+      const response = await fetch(`http://${base}/events/log${query}`, {
+        headers: bearer(secret),
+      });
+      expect(response.status).toBe(200);
+      return (await response.json()) as {
+        items: Event[];
+        nextCursor?: string;
+      };
+    };
+    const oldest = await page('?limit=2');
+    expect(seqs(oldest.items)).toEqual([1, 2]);
+    const first = await page('?limit=2&order=newest');
+    expect(seqs(first.items)).toEqual([5, 4]);
+    const second = await page(
+      `?limit=2&order=newest&cursor=${first.nextCursor}`
+    );
+    expect(seqs(second.items)).toEqual([3, 2]);
+    const last = await page(
+      `?limit=2&order=newest&cursor=${second.nextCursor}`
+    );
+    expect(seqs(last.items)).toEqual([1]);
+    expect(last.nextCursor).toBeUndefined();
+  });
+});
+
 describe('office snapshot', () => {
   it('shows the office and where to follow it from', async () => {
     await serve();
