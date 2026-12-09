@@ -68,6 +68,20 @@ interface ErrorDetails {
   fields?: Record<string, LoggedValue>;
 }
 
+/**
+ * A URL without what may carry a secret: its user, password, query and
+ * fragment. What isn't a URL is left out whole.
+ */
+function withoutCredentials(value: LoggedValue): LoggedValue {
+  if (typeof value !== 'string') return value;
+  try {
+    const url = new URL(value);
+    return `${url.protocol}//${url.host}${url.pathname}`;
+  } catch {
+    return '[not a URL]';
+  }
+}
+
 /** What is logged of a failed tool: never the whole error. */
 export function errorDetails(error: unknown): ErrorDetails {
   if (!(error instanceof Error)) {
@@ -86,7 +100,7 @@ export function errorDetails(error: unknown): ErrorDetails {
       typeof value === 'number' ||
       typeof value === 'boolean'
     ) {
-      fields[key] = value;
+      fields[key] = key === 'url' ? withoutCredentials(value) : value;
     }
   }
   if (Object.keys(fields).length > 0) details.fields = fields;

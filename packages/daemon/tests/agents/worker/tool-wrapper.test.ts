@@ -20,6 +20,13 @@ function context(overrides: Partial<ToolWrapperContext> = {}) {
   } satisfies ToolWrapperContext;
 }
 
+/** Run a wrapped tool as the model would. */
+function call(tool: unknown, args: unknown): Promise<unknown> {
+  return (
+    tool as { execute: (args: unknown, context: object) => Promise<unknown> }
+  ).execute(args, {});
+}
+
 afterEach(() => {
   vi.restoreAllMocks();
 });
@@ -42,10 +49,22 @@ describe('errorDetails', () => {
       name: 'Error',
       message: 'refused',
       cause: { name: 'Error', message: 'ECONNREFUSED' },
-      fields: { code: 'E_FETCH', status: 503, url: 'https://example.com' },
+      fields: { code: 'E_FETCH', status: 503, url: 'https://example.com/' },
     });
     expect(JSON.stringify(details)).not.toContain('secret');
     expect(details.fields).not.toHaveProperty('path');
+  });
+
+  it('leaves the credentials, query and fragment out of a URL', () => {
+    const error = Object.assign(new Error('fetch failed'), {
+      url: 'https://user:pass@example.com/a?api_key=secret#token=secret',
+    });
+    expect(errorDetails(error).fields).toEqual({
+      url: 'https://example.com/a',
+    });
+    expect(
+      errorDetails(Object.assign(new Error('x'), { url: 'not a url' })).fields
+    ).toEqual({ url: '[not a URL]' });
   });
 
   it('describes what was thrown when it is no error', () => {
@@ -58,11 +77,10 @@ describe('wrapTools', () => {
     const ctx = context();
     const execute = vi.fn(async () => 'written');
     const tools = wrapTools({ write_file: { id: 'write_file', execute } }, ctx);
-    const result = await (
-      tools.write_file as unknown as {
-        execute: (args: unknown, context: object) => Promise<unknown>;
-      }
-    ).execute({ path: 'a.txt', content: 'x' }, {});
+    const result = await call(tools.write_file, {
+      path: 'a.txt',
+      content: 'x',
+    });
     expect(result).toBe('written');
     expect(tools.write_file.id).toBe('write_file');
     expect(ctx.checkWrite).toHaveBeenCalledWith('a.txt');
@@ -92,11 +110,7 @@ describe('wrapTools', () => {
       ctx
     );
     await expect(
-      (
-        tools.web_browse as unknown as {
-          execute: (args: unknown, context: object) => Promise<unknown>;
-        }
-      ).execute({ url: 'https://example.com' }, {})
+      call(tools.web_browse, { url: 'https://example.com' })
     ).rejects.toBe(failure);
     expect(ctx.recordCall).toHaveBeenCalledWith(
       expect.objectContaining({ ok: false, error: 'nope' })
@@ -114,13 +128,9 @@ describe('wrapTools', () => {
       { read_file: { execute } },
       context({ terminated: () => true })
     );
-    await expect(
-      (
-        tools.read_file as unknown as {
-          execute: (args: unknown, context: object) => Promise<unknown>;
-        }
-      ).execute({ path: 'a.txt' }, {})
-    ).rejects.toThrow('Worker alice is terminated');
+    await expect(call(tools.read_file, { path: 'a.txt' })).rejects.toThrow(
+      'Worker alice is terminated'
+    );
     expect(execute).not.toHaveBeenCalled();
   });
 });
