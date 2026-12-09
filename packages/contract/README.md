@@ -6,7 +6,7 @@ The HTTP API of [AI.Office](https://github.com/svanschooten/ai-office) as data a
 
 - `openapi.json`: the OpenAPI 3.1 description of `/api/v1`, generated from the daemon's routes. The daemon also serves it at `GET /api/v1/openapi.json`.
 - `ApiClient`: a method for every route (`getHealth`, `getProjects`, `postProjects`, …) with the types of what each takes and returns, generated from `openapi.json`. It leaves open how a request travels.
-- `FetchApiClient`: `ApiClient` over `fetch`, ready to use. It builds the URLs, sends JSON, turns error answers into `ApiRequestError` and no answer into `UnreachableError`, applies timeouts, `If-Match` and `ETag`s, refuses redirects and follows the event stream.
+- `FetchApiClient`: `ApiClient` over `fetch`, ready to use. It builds the URLs, sends JSON, turns error answers into `ApiRequestError` and no answer into `UnreachableError`, applies timeouts and cancellation, `If-Match` and `ETag`s, refuses redirects and follows the event stream.
 - What every client shares: `FrameParser` for server-sent events and `allPages` for lists.
 
 ## Using it
@@ -32,6 +32,16 @@ Anywhere else, name the daemon and send a token:
 const api = new FetchApiClient({
   baseUrl: 'https://office.example:5300',
   headers: () => ({ authorization: `Bearer ${token}` }),
+});
+```
+
+Every method takes, last, the options of one request: `timeoutMs` (60 seconds by default), `ifMatch` and `onVersion` for versions, and `signal` to cancel it. A cancelled request throws the signal's reason, not `UnreachableError`, so giving up is not taken for a daemon that is down.
+
+The answers are not checked unless you ask: pass `validate`, which throws if an answer isn't what its request should give, and that answer becomes an `InvalidAnswerError`:
+
+```ts
+const api = new FetchApiClient({
+  validate: (answer, { method, path }) => schemaFor(method, path)?.parse(answer),
 });
 ```
 

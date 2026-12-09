@@ -8,6 +8,7 @@ import {
   ApiRequest,
   answerError,
   FrameParser,
+  InvalidAnswerError,
   reasonFor,
   StreamFrame,
   UnreachableError,
@@ -65,7 +66,20 @@ export interface FetchClientOptions {
    * `authorization: Bearer …`.
    */
   headers?: (() => Record<string, string>) | undefined;
+  /**
+   * Checks each successful answer before it is returned, and throws if it
+   * isn't what the request should give, say with a schema. What it throws
+   * becomes the cause of an `InvalidAnswerError`. Nothing is checked
+   * without it.
+   */
+  validate?: AnswerCheck | undefined;
 }
+
+/** Throws if `answer` isn't what `method` on `path` should give. */
+export type AnswerCheck = (
+  answer: unknown,
+  request: { method: string; path: string }
+) => void;
 
 /**
  * The API over `fetch`. Override `connection` to choose where each request
@@ -153,6 +167,7 @@ export class FetchApiClient extends ApiClient {
       timeoutMs = DEFAULT_TIMEOUT_MS,
       ifMatch,
       onVersion,
+      signal,
     }: ApiRequest = {}
   ): Promise<T> {
     const connection = this.connection();
@@ -172,12 +187,17 @@ export class FetchApiClient extends ApiClient {
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
         // A redirect would take the token somewhere else
         redirect: 'error',
-        signal: AbortSignal.timeout(timeoutMs),
+        signal:
+          signal === undefined
+            ? AbortSignal.timeout(timeoutMs)
+            : AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]),
       });
       status = response.status;
       etag = response.headers.get('etag') ?? undefined;
       text = await response.text();
     } catch (error) {
+      // The caller gave up: not the daemon's doing
+      if (signal?.aborted === true) throw signal.reason;
       const reason =
         (error as Error).name === 'TimeoutError'
           ? `no answer within ${timeoutMs / 1000}s`
@@ -185,14 +205,31 @@ export class FetchApiClient extends ApiClient {
       throw unreachable(connection, reason, error);
     }
     if (status < 200 || status >= 300) throw answerError(status, text);
-    let data: T;
+    let data: unknown;
     try {
-      data = JSON.parse(text === '' ? '{}' : text) as T;
+      data = JSON.parse(text === '' ? '{}' : text);
     } catch {
       throw answerError(status, text);
     }
+    this.check(data, method, path);
     onVersion?.(etag);
-    return data;
+    return data as T;
+  }
+
+  /** Runs the `validate` option, if there is one, on a successful answer. */
+  protected check(answer: unknown, method: string, path: string): void {
+    const validate = this.fetchOptions.validate;
+    if (validate === undefined) return;
+    try {
+      validate(answer, { method, path });
+    } catch (error) {
+      throw new InvalidAnswerError(
+        `The daemon's answer to ${method} ${path} isn't what the API promises: ${reasonFor(error)}`,
+        method,
+        path,
+        error
+      );
+    }
   }
 }
 

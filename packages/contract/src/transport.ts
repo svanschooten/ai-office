@@ -9,6 +9,11 @@ const PAGE_SIZE = 200;
 
 export interface RequestOptions {
   timeoutMs?: number | undefined;
+  /**
+   * Cancels the request. Its reason is thrown as it is, so a caller that
+   * gave up can tell that from a daemon that didn't answer.
+   */
+  signal?: AbortSignal | undefined;
   /** Refuse the change if the resource is no longer at this `ETag`. */
   ifMatch?: string | undefined;
   /**
@@ -34,6 +39,19 @@ export class ApiRequestError extends Error {
   ) {
     super(message);
     this.name = 'ApiRequestError';
+  }
+}
+
+/** An answer that came back, but isn't what the API promises. */
+export class InvalidAnswerError extends Error {
+  constructor(
+    message: string,
+    readonly method: string,
+    readonly path: string,
+    override readonly cause?: unknown
+  ) {
+    super(message);
+    this.name = 'InvalidAnswerError';
   }
 }
 
