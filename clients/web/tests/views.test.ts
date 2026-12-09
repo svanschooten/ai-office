@@ -14,12 +14,25 @@ const data = {
 
 const query = <T>(value: { value: T }) => ({ data: value, error: ref(null) });
 
-vi.mock('@/api/queries', () => ({
+// The real module's constants, with the queries replaced and a small cap
+vi.mock('@/api/queries', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/api/queries')>()),
+  LIST_CAP: 3,
   useInbox: () => query(data.inbox),
   useProjects: () => query(data.projects),
   usePendingStaff: () => query(data.staff),
   useSnapshot: () => ({
-    data: { get value() { return data.workers.value && { seq: 1, projects: [], workers: data.workers.value }; } },
+    data: {
+      get value() {
+        return (
+          data.workers.value && {
+            seq: 1,
+            projects: [],
+            workers: data.workers.value,
+          }
+        );
+      },
+    },
     error: ref(null),
   }),
   usePositions: () => query(ref(new Map())),
@@ -41,7 +54,10 @@ const { default: WorkersView } = await import('@/views/WorkersView.vue');
 
 /** A link that renders its content, without a router. */
 const RouterLink = defineComponent({
-  setup: (_, { slots }) => () => h('a', slots.default?.()),
+  setup:
+    (_, { slots }) =>
+    () =>
+      h('a', slots.default?.()),
 });
 
 const render = (view: Component) =>
@@ -103,13 +119,25 @@ describe('the workers page', () => {
   });
 
   it('says so when nobody is hired yet', () => {
-    expect(render(WorkersView).find('.empty').text()).toContain('No workers yet');
+    expect(render(WorkersView).find('.empty').text()).toContain(
+      'No workers yet'
+    );
   });
 });
 
 describe('the inbox', () => {
   it('says so when nothing waits', () => {
-    expect(render(InboxView).find('.empty').text()).toContain('Nothing waits for you');
+    expect(render(InboxView).find('.empty').text()).toContain(
+      'Nothing waits for you'
+    );
+  });
+
+  it('says so when the inbox is capped', () => {
+    data.inbox.value = [item('i1', 'One'), item('i2', 'Two')];
+    expect(render(InboxView).text()).not.toContain('Showing the oldest');
+
+    data.inbox.value = [...data.inbox.value, item('i3', 'Three')];
+    expect(render(InboxView).text()).toContain('Showing the oldest 3');
   });
 
   it('lists projects that wait for a decision', () => {
