@@ -6,7 +6,7 @@
 | `npm run test:coverage` | The same, with coverage; `packages/daemon/src/runtime` and `packages/daemon/src/agents` must stay at 80% of lines or more | Node |
 | `npm run test:e2e` | The built office as real processes, driven through the CLI and API, with a scripted model backend | Node, no network |
 | `npm run test:smoke` | One small project with a real model | A model backend |
-| `npm run bench:scheduler` | What one scheduler round costs at 10, 50 and 200 idle agents, in database queries and time, alone and while a turn keeps writing | Node |
+| `npm run bench:scheduler` | What one scheduler round costs at 10, 50 and 200 idle agents, in database queries and time, alone and while a turn keeps writing; `npm run check:bench` type-checks the benchmarks | Node |
 
 Run these from the repository root. `npx vitest --project core|contract|daemon|cli|system` runs the tests of one package (`system` is `tests/`, which spans packages); tests import `@ai-office/*` from source, so they need no build, but e2e and smoke run the built output.
 

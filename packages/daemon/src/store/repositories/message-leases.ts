@@ -5,6 +5,8 @@ import { toStored } from './messages';
 
 const OPEN = OPEN_STATUSES.map(s => `'${s}'`).join(', ');
 const HELD = `'reserved', 'processing'`;
+/** Addresses per `withWork` query. */
+const WITH_WORK_BATCH = 1000;
 
 /** What happened to a message that failed. */
 export interface FailedMessage {
@@ -241,16 +243,21 @@ export class MessageLeases {
    * scheduler can leave them out of a round with one query for all.
    */
   async withWork(addresses: readonly Address[]): Promise<Set<Address>> {
-    if (addresses.length === 0) return new Set();
-    const list = addresses.map(() => '?').join(', ');
-    const result = await this.db.execute({
-      sql: `SELECT DISTINCT to_addr AS addr FROM messages
-            WHERE to_addr IN (${list}) AND status IN (${OPEN})
-            UNION
-            SELECT DISTINCT agent FROM waits WHERE agent IN (${list})`,
-      args: [...addresses, ...addresses],
-    });
-    return new Set(result.rows.map(row => String(row['addr']) as Address));
+    const found = new Set<Address>();
+    // Each address is bound twice: stay well under SQLite's parameter limit
+    for (let i = 0; i < addresses.length; i += WITH_WORK_BATCH) {
+      const batch = addresses.slice(i, i + WITH_WORK_BATCH);
+      const list = batch.map(() => '?').join(', ');
+      const result = await this.db.execute({
+        sql: `SELECT to_addr AS addr FROM messages
+              WHERE to_addr IN (${list}) AND status IN (${OPEN})
+              UNION
+              SELECT agent FROM waits WHERE agent IN (${list})`,
+        args: [...batch, ...batch],
+      });
+      for (const row of result.rows) found.add(String(row['addr']) as Address);
+    }
+    return found;
   }
 
   /**

@@ -92,8 +92,6 @@ interface Entry {
   abort: AbortController | undefined;
   /** When it last had something to do. */
   activeAt: number;
-  /** When its messages were last looked at. */
-  checkedAt: Date;
   waitingForCapacity: boolean;
   /** Whether it was told its backend can't be used. */
   faulted: boolean;
@@ -220,7 +218,6 @@ export class Scheduler {
       running: undefined,
       abort: undefined,
       activeAt: now,
-      checkedAt: new Date(now),
       waitingForCapacity: false,
       faulted: false,
       removed: false,
@@ -404,7 +401,6 @@ export class Scheduler {
     const candidates: Candidate[] = [];
     for (const entry of idle) {
       if (this.closed) return;
-      if (entry.running !== undefined) continue;
       try {
         const candidate = await this.consider(
           entry,
@@ -509,7 +505,6 @@ export class Scheduler {
     const admission = this.admission(entry);
     if (admission === 'inactive' || !mayHaveWork) {
       // Nothing to take and nothing coming due: as an empty queue would be
-      if (admission !== 'inactive') entry.checkedAt = new Date();
       await this.markWaiting(entry, false);
       this.considerRetiring(entry, later);
       return undefined;
@@ -517,7 +512,6 @@ export class Scheduler {
 
     const now = new Date();
     const priority = await runner.peek(agent, now);
-    entry.checkedAt = now;
     if (priority === undefined) {
       await this.markWaiting(entry, false);
       // Anything due by now was seen; what comes due later gets the timer
