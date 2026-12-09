@@ -459,8 +459,8 @@ export class TestOffice {
   }
 }
 
-/** Statuses a project doesn't leave in a test. */
-const ENDED = ['failed', 'cancelled'];
+/** Statuses a project doesn't leave in a test: nothing more happens to it. */
+const ENDED = ['failed', 'cancelled', 'archived'];
 
 /** Why a project is over, if it is: the end status it reached. */
 function ended(events: OfficeEvent[], projectId: string): string | undefined {
