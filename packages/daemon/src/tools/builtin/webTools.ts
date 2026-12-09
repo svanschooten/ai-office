@@ -108,11 +108,17 @@ async function fetchWithRetry(
   let lastError: unknown;
   for (let i = 0; i < retries; i++) {
     try {
-      const currentOptions = { ...options };
-      // Rotate User-Agent on retry if headers are present
-      if (i > 0 && currentOptions.headers['User-Agent'] !== undefined) {
-        currentOptions.headers['User-Agent'] = getRandomUserAgent();
-      }
+      // A retry goes with another User-Agent, in a copy of the headers
+      const currentOptions: WebRequest =
+        i > 0 && options.headers['User-Agent'] !== undefined
+          ? {
+              ...options,
+              headers: {
+                ...options.headers,
+                'User-Agent': getRandomUserAgent(),
+              },
+            }
+          : options;
 
       const response = await fetchWithTimeout(
         url,

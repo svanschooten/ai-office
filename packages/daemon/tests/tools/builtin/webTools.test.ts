@@ -54,6 +54,49 @@ describe('webTools', () => {
       });
     });
 
+    it.each([
+      [
+        'DuckDuckGo Lite',
+        'duckduckgo.com/lite/',
+        `<table>
+          <tr><td><a class="result-link" href="https://example.com/1">Result <b>1</b></a></td></tr>
+          <tr><td class="result-snippet">Snippet <b>1</b></td></tr>
+        </table>`,
+        { description: 'Snippet 1' },
+      ],
+      [
+        'Bing',
+        'bing.com',
+        `<ol><li class="b_algo"><h2><a href="https://example.com/1" h="x">Result <strong>1</strong></a></h2>
+          <p>Snippet <strong>1</strong></p></li></ol>`,
+        { description: 'Snippet 1' },
+      ],
+      [
+        'Google',
+        'google.com',
+        `<a href="/url?q=https%3A%2F%2Fexample.com%2F1&amp;sa=U">Result <span>1</span></a>
+         <a href="/url?q=https://www.google.com/preferences&amp;sa=U">Settings</a>`,
+        { description: '' },
+      ],
+    ])(
+      'falls back to %s and reads its results',
+      async (_name, host, html, expected) => {
+        const tool = createWebSearchTool(DEFAULT_WEB_POLICY, deps);
+        // Only this endpoint answers; the ones before it fail
+        (global.fetch as any).mockImplementation(async (url: string) =>
+          String(url).includes(host)
+            ? { ok: true, text: () => Promise.resolve(html) }
+            : { ok: false, statusText: 'Service Unavailable' }
+        );
+
+        const result = await tool.execute({ query: 'test query' });
+
+        expect(result).toEqual([
+          { title: 'Result 1', url: 'https://example.com/1', ...expected },
+        ]);
+      }
+    );
+
     it('should handle search errors', async () => {
       const tool = createWebSearchTool(DEFAULT_WEB_POLICY, deps);
 
