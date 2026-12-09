@@ -1141,6 +1141,20 @@
               "minimum": 0,
               "maximum": 9007199254740991
             }
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": "oldest",
+              "description": "`newest` pages back from the latest event; its cursor then means before",
+              "type": "string",
+              "enum": [
+                "oldest",
+                "newest"
+              ]
+            }
           }
         ],
         "responses": {

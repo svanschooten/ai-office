@@ -1,0 +1,136 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Logger } from '@ai-office/core/logger';
+import {
+  errorDetails,
+  wrapTools,
+  type ToolWrapperContext,
+} from '../../../src/agents/worker/tool-wrapper';
+
+function context(overrides: Partial<ToolWrapperContext> = {}) {
+  return {
+    name: () => 'alice',
+    terminated: () => false,
+    signal: () => undefined,
+    checkWrite: vi.fn(),
+    noteFile: vi.fn(async () => undefined),
+    started: vi.fn(),
+    track: <T>(run: Promise<T>) => run,
+    recordCall: vi.fn(),
+    ...overrides,
+  } satisfies ToolWrapperContext;
+}
+
+/** Run a wrapped tool as the model would. */
+function call(tool: unknown, args: unknown): Promise<unknown> {
+  return (
+    tool as { execute: (args: unknown, context: object) => Promise<unknown> }
+  ).execute(args, {});
+}
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe('errorDetails', () => {
+  it('keeps the allowed fields and leaves out the rest', () => {
+    const error = Object.assign(
+      new Error('refused', { cause: new Error('ECONNREFUSED') }),
+      {
+        code: 'E_FETCH',
+        status: 503,
+        url: 'https://example.com',
+        headers: { authorization: 'Bearer secret' },
+        token: 'secret',
+        path: { not: 'a plain value' },
+      }
+    );
+    const details = errorDetails(error);
+    expect(details).toMatchObject({
+      name: 'Error',
+      message: 'refused',
+      cause: { name: 'Error', message: 'ECONNREFUSED' },
+      fields: { code: 'E_FETCH', status: 503, url: 'https://example.com/' },
+    });
+    expect(JSON.stringify(details)).not.toContain('secret');
+    expect(details.fields).not.toHaveProperty('path');
+  });
+
+  it('leaves the credentials, query and fragment out of a URL', () => {
+    const error = Object.assign(new Error('fetch failed'), {
+      url: 'https://user:pass@example.com/a?api_key=secret#token=secret',
+    });
+    expect(errorDetails(error).fields).toEqual({
+      url: 'https://example.com/a',
+    });
+    expect(
+      errorDetails(Object.assign(new Error('x'), { url: 'not a url' })).fields
+    ).toEqual({ url: '[not a URL]' });
+  });
+
+  it('describes what was thrown when it is no error', () => {
+    expect(errorDetails('boom')).toEqual({ name: 'Error', message: 'boom' });
+  });
+});
+
+describe('wrapTools', () => {
+  it('runs the tool, notes its file and records the call', async () => {
+    const ctx = context();
+    const execute = vi.fn(async () => 'written');
+    const tools = wrapTools({ write_file: { id: 'write_file', execute } }, ctx);
+    const result = await call(tools.write_file, {
+      path: 'a.txt',
+      content: 'x',
+    });
+    expect(result).toBe('written');
+    expect(tools.write_file.id).toBe('write_file');
+    expect(ctx.checkWrite).toHaveBeenCalledWith('a.txt');
+    expect(ctx.noteFile).toHaveBeenCalledWith('write_file', 'a.txt', true);
+    expect(ctx.recordCall).toHaveBeenCalledWith(
+      expect.objectContaining({ tool: 'write_file', ok: true })
+    );
+  });
+
+  it('logs a failure with the allowed fields only, and rethrows it', async () => {
+    const logged = vi
+      .spyOn(Logger, 'error')
+      .mockImplementation(() => undefined);
+    const ctx = context();
+    const failure = Object.assign(new Error('nope'), {
+      status: 401,
+      headers: { authorization: 'Bearer secret' },
+    });
+    const tools = wrapTools(
+      {
+        web_browse: {
+          execute: async () => {
+            throw failure;
+          },
+        },
+      },
+      ctx
+    );
+    await expect(
+      call(tools.web_browse, { url: 'https://example.com' })
+    ).rejects.toBe(failure);
+    expect(ctx.recordCall).toHaveBeenCalledWith(
+      expect.objectContaining({ ok: false, error: 'nope' })
+    );
+    expect(JSON.stringify(logged.mock.calls)).not.toContain('secret');
+    expect(logged.mock.calls[0]![1]).toMatchObject({
+      error: { message: 'nope', fields: { status: 401 } },
+    });
+  });
+
+  it('refuses to run once the worker is terminated', async () => {
+    vi.spyOn(Logger, 'error').mockImplementation(() => undefined);
+    const execute = vi.fn();
+    const tools = wrapTools(
+      { read_file: { execute } },
+      context({ terminated: () => true })
+    );
+    await expect(call(tools.read_file, { path: 'a.txt' })).rejects.toThrow(
+      'Worker alice is terminated'
+    );
+    expect(execute).not.toHaveBeenCalled();
+  });
+});

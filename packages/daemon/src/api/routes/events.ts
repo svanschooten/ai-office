@@ -195,16 +195,28 @@ export function eventRoutes(deps: ApiDeps): Route[] {
         project: z.string().optional(),
         types: EventTypes.optional(),
         since: Sequence.optional(),
+        order: z
+          .enum(['oldest', 'newest'])
+          .default('oldest')
+          .describe(
+            '`newest` pages back from the latest event; its cursor then means before'
+          ),
       }),
       response: pageOf(LogEntryResource),
       handler: async ({ query }) => {
+        const newest = query.order === 'newest';
+        const cursor = seqCursor(query.cursor);
         const rows =
           query.types?.length === 0
             ? []
             : await available(deps.eventLog).list({
                 types: query.types,
                 projectId: query.project,
-                after: Math.max(seqCursor(query.cursor), query.since ?? 0),
+                after: newest
+                  ? (query.since ?? 0)
+                  : Math.max(cursor, query.since ?? 0),
+                before: newest && cursor > 0 ? cursor : undefined,
+                newestFirst: newest,
                 limit: query.limit + 1,
               });
         return toPage(rows, query.limit, e => String(e.seq));

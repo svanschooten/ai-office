@@ -45,7 +45,7 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 | Route | What | Scope | Takes |
 |---|---|---|---|
 | `GET /events` | The event log: a live stream (server-sent events), or a page of it for `Accept: application/json` | `read` | `?cursor?` `?limit?` `?project?` `?worker?` `?types?` `?since?` `?last?` |
-| `GET /events/log` | The audit log: every event with its place in the hash chain | `admin` | `?cursor?` `?limit?` `?project?` `?types?` `?since?` |
+| `GET /events/log` | The audit log: every event with its place in the hash chain | `admin` | `?cursor?` `?limit?` `?project?` `?types?` `?since?` `?order?` |
 | `GET /events/verify` | Check the hash chain of the audit log | `admin` |  |
 | `GET /ws` | The live event stream over a WebSocket; server to client only | `read` | `?project?` `?worker?` `?types?` `?since?` |
 

@@ -20,7 +20,7 @@ const log = useInfiniteQuery({
   queryKey: [...keys.audit, 'log'],
   queryFn: ({ pageParam, signal }) =>
     api.getEventsLog(
-      { limit: 100, ...(pageParam ? { cursor: pageParam } : {}) },
+      { limit: 100, order: 'newest', ...(pageParam ? { cursor: pageParam } : {}) },
       { signal }
     ),
   initialPageParam: '',
@@ -35,7 +35,7 @@ const entries = computed(() => log.data.value?.pages.flatMap(p => p.items) ?? []
     <div class="page-head">
       <div class="grow">
         <h1>Audit</h1>
-        <p class="sub">Every event the office recorded, each chained to the one before by its hash.</p>
+        <p class="sub">Every event the office recorded, newest first, each chained to the one before by its hash.</p>
       </div>
       <button class="button" type="button" :disabled="verify.isFetching.value" @click="verify.refetch()">
         <ShieldCheck aria-hidden="true" />Verify again
