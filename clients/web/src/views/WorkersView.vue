@@ -63,6 +63,7 @@ const terminated = computed(
       </span>
     </div>
     <ErrorNote :error="snapshot.error.value" />
+    <ErrorNote :error="status.error.value" />
     <p v-if="snapshot.data.value && workers.length === 0" class="empty">
       No workers yet. The office hires them once you approve a project's team.
     </p>

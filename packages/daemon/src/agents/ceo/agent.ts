@@ -127,6 +127,7 @@ export interface CEOState {
   model: string;
   status: 'working' | 'waiting' | 'idle' | 'stopped';
 }
+
 /**
  * CEO Agent class. The composition root creates exactly one per office.
  */
