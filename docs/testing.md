@@ -3,7 +3,7 @@
 | Command | What it runs | Needs |
 |---|---|---|
 | `npm test` | Unit and integration tests | Node |
-| `npm run test:coverage` | The same, with coverage; `packages/daemon/src/runtime` and `packages/daemon/src/agents` must stay at 80% of lines or more | Node |
+| `npm run test:coverage` | The same, with coverage; `packages/daemon/src/runtime`, `packages/daemon/src/agents` and `packages/cli/src` must stay at 80% of lines or more | Node |
 | `npm run test:e2e` | The built office as real processes, driven through the CLI and API, with a scripted model backend | Node, no network |
 | `npm run test:smoke` | One small project with a real model | A model backend |
 | `npm run bench:scheduler` | What one scheduler round costs at 10, 50 and 200 idle agents, in database queries and time, alone and while a turn keeps writing; `npm run check:bench` type-checks the benchmarks | Node |
