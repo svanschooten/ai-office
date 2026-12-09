@@ -55,6 +55,28 @@ describe('Configuration Schemas', () => {
       expect(result.success).toBe(true);
     });
 
+    it('defaults the step limits of a turn, and keeps them in range', () => {
+      const position = {
+        id: 'coder',
+        name: 'Coder',
+        system_prompt: 'You write code, test it and hand it in when it works.',
+        tools: { allowed: ['read_file'] },
+        limits: {},
+      };
+      expect(PositionSchema.parse(position).limits).toMatchObject({
+        max_task_steps: 20,
+        max_message_steps: 8,
+      });
+      for (const steps of [0, 101, 2.5]) {
+        expect(
+          PositionSchema.safeParse({
+            ...position,
+            limits: { max_task_steps: steps },
+          }).success
+        ).toBe(false);
+      }
+    });
+
     it('should reject invalid position id', () => {
       const invalidPosition = {
         id: 'Invalid ID!', // Invalid characters

@@ -27,28 +27,28 @@ function capped<T>(page: Parameters<typeof allPages<T>>[0]): Promise<T[]> {
 export function useStatus() {
   return useQuery({
     queryKey: keys.status,
-    queryFn: () => api.getOfficeStatus(),
+    queryFn: ({ signal }) => api.getOfficeStatus({ signal }),
   });
 }
 
 export function useSnapshot() {
   return useQuery({
     queryKey: keys.snapshot,
-    queryFn: () => api.getOfficeSnapshot(),
+    queryFn: ({ signal }) => api.getOfficeSnapshot({ signal }),
   });
 }
 
 export function useInbox() {
   return useQuery({
     queryKey: keys.inbox,
-    queryFn: () => capped(query => api.getInbox(query)),
+    queryFn: ({ signal }) => capped(query => api.getInbox(query, { signal })),
   });
 }
 
 export function useProjects() {
   return useQuery({
     queryKey: keys.projects,
-    queryFn: () => capped(query => api.getProjects(query)),
+    queryFn: ({ signal }) => capped(query => api.getProjects(query, { signal })),
   });
 }
 
@@ -56,9 +56,10 @@ export function useProjects() {
 export function useProject(id: MaybeRefOrGetter<string>) {
   return useQuery({
     queryKey: computed(() => keys.project(toValue(id))),
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       let etag: string | undefined;
       const project = await api.getProjectsById(toValue(id), {
+        signal,
         onVersion: tag => (etag = tag),
       });
       return { project, etag };
@@ -72,7 +73,7 @@ export function usePlan(
 ) {
   return useQuery({
     queryKey: computed(() => keys.plan(toValue(id))),
-    queryFn: () => api.getProjectsByIdPlan(toValue(id)),
+    queryFn: ({ signal }) => api.getProjectsByIdPlan(toValue(id), { signal }),
     enabled: () => toValue(enabled),
   });
 }
@@ -84,9 +85,10 @@ export function useProposal(
 ) {
   return useQuery({
     queryKey: computed(() => keys.proposal(toValue(id))),
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       let etag: string | undefined;
       const proposal = await api.getProjectsByIdTeamProposal(toValue(id), {
+        signal,
         onVersion: tag => (etag = tag),
       });
       return { proposal, etag };
@@ -98,16 +100,20 @@ export function useProposal(
 export function useTasks(id: MaybeRefOrGetter<string>) {
   return useQuery({
     queryKey: computed(() => keys.tasks(toValue(id))),
-    queryFn: () =>
-      capped(query => api.getProjectsByIdTasks(toValue(id), query)),
+    queryFn: ({ signal }) =>
+      capped(query =>
+        api.getProjectsByIdTasks(toValue(id), query, { signal })
+      ),
   });
 }
 
 export function useThreads(id: MaybeRefOrGetter<string>) {
   return useQuery({
     queryKey: computed(() => keys.threads(toValue(id))),
-    queryFn: () =>
-      capped(query => api.getMessagesBoard({ ...query, project: toValue(id) })),
+    queryFn: ({ signal }) =>
+      capped(query =>
+        api.getMessagesBoard({ ...query, project: toValue(id) }, { signal })
+      ),
   });
 }
 
@@ -117,12 +123,11 @@ export function useThread(
 ) {
   return useQuery({
     queryKey: computed(() => keys.thread(toValue(id), toValue(thread) ?? '')),
-    queryFn: async () => {
-      const { items } = await api.getMessages({
-        project: toValue(id),
-        thread: toValue(thread),
-        last: THREAD_CAP,
-      });
+    queryFn: async ({ signal }) => {
+      const { items } = await api.getMessages(
+        { project: toValue(id), thread: toValue(thread), last: THREAD_CAP },
+        { signal }
+      );
       return items;
     },
     enabled: () => toValue(thread) !== undefined,
@@ -133,13 +138,12 @@ export function useThread(
 export function usePendingStaff(project?: MaybeRefOrGetter<string | undefined>) {
   return useQuery({
     queryKey: computed(() => [...keys.staff, toValue(project) ?? '']),
-    queryFn: () =>
+    queryFn: ({ signal }) =>
       capped(query =>
-        api.getStaffRequests({
-          ...query,
-          status: 'proposed',
-          project: toValue(project),
-        })
+        api.getStaffRequests(
+          { ...query, status: 'proposed', project: toValue(project) },
+          { signal }
+        )
       ),
   });
 }
@@ -148,7 +152,8 @@ export function usePendingStaff(project?: MaybeRefOrGetter<string | undefined>) 
 export function usePositions() {
   return useQuery({
     queryKey: keys.positions,
-    queryFn: () => capped(query => api.getPositions(query)),
+    queryFn: ({ signal }) =>
+      capped(query => api.getPositions(query, { signal })),
     select: (positions: Position[]) =>
       new Map(positions.map(p => [p.id, p])),
     staleTime: 5 * 60_000,
@@ -158,6 +163,7 @@ export function usePositions() {
 export function useUsage(project: MaybeRefOrGetter<string | undefined>) {
   return useQuery({
     queryKey: computed(() => [...keys.usage, toValue(project) ?? '']),
-    queryFn: () => api.getUsage({ project: toValue(project) }),
+    queryFn: ({ signal }) =>
+      api.getUsage({ project: toValue(project) }, { signal }),
   });
 }

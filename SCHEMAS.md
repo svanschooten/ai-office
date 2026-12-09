@@ -118,6 +118,8 @@ workspace:
 
 limits:
   max_context_messages: 50        # history kept before it is summarised
+  max_task_steps: 20              # model steps in a turn on a task
+  max_message_steps: 8            # model steps in a turn that only answers messages
   token_budget_per_project: 500000
 
 messages:                         # this position's own message templates
@@ -140,6 +142,8 @@ messages:                         # this position's own message templates
 | `tools` | no | See below |
 | `execution`, `workspace`, `limits`, `messages` | no | As above |
 | `default_brave_mode`, `workspace.sandbox_path`, `limits.max_concurrent_projects` | no | Accepted, no effect yet |
+
+`limits.max_task_steps` (default 20) and `limits.max_message_steps` (default 8) end a worker's turn after that many model steps: the first for a turn on a task, the second for a turn that only answers messages. Each takes 1 to 100, and the office's `budgets.turn.max_steps` caps both.
 
 The forbidden paths always include `.git/`, `.env`, `.env.*`, `.ai-office/project.md`, `.ai-office/positions/` and office databases. Workers' notes in `.ai-office/notes/` can be read, but only grow through `write_note`.
 

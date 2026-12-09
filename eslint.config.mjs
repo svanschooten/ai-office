@@ -138,7 +138,7 @@ export default tseslint.config(
   },
   {
     // The CLI prints to the terminal; console is its output channel.
-    files: ["packages/cli/src/**/*.ts", "scripts/**/*.ts"],
+    files: ["packages/cli/src/**/*.ts", "scripts/**/*.ts", "tests/bench/**/*.ts"],
     rules: { "no-console": "off" }
   },
   ...layerRules,

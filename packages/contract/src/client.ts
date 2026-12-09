@@ -1157,28 +1157,37 @@ export type PostBackendsByIdResumeResponse = {
 export abstract class ApiClient extends ApiTransport {
   /** Whether the daemon answers; shows no data */
   getHealth(options: RequestOptions = {}): Promise<GetHealthResponse> {
-    return this.request('GET', `/health`, { ...options });
+    return this.request('GET', `/health`, { ...options, route: '/health' });
   }
 
   /** This description of the API */
   getOpenapiJson(
     options: RequestOptions = {}
   ): Promise<GetOpenapiJsonResponse> {
-    return this.request('GET', `/openapi.json`, { ...options });
+    return this.request('GET', `/openapi.json`, {
+      ...options,
+      route: '/openapi.json',
+    });
   }
 
   /** What the office is doing */
   getOfficeStatus(
     options: RequestOptions = {}
   ): Promise<GetOfficeStatusResponse> {
-    return this.request('GET', `/office/status`, { ...options });
+    return this.request('GET', `/office/status`, {
+      ...options,
+      route: '/office/status',
+    });
   }
 
   /** Which sandbox runs code, or why execution is disabled */
   getOfficeExecution(
     options: RequestOptions = {}
   ): Promise<GetOfficeExecutionResponse> {
-    return this.request('GET', `/office/execution`, { ...options });
+    return this.request('GET', `/office/execution`, {
+      ...options,
+      route: '/office/execution',
+    });
   }
 
   /** The CEO's message queue */
@@ -1186,7 +1195,11 @@ export abstract class ApiClient extends ApiTransport {
     query: GetOfficeCeoQueueQuery = {},
     options: RequestOptions = {}
   ): Promise<GetOfficeCeoQueueResponse> {
-    return this.request('GET', `/office/ceo/queue`, { query, ...options });
+    return this.request('GET', `/office/ceo/queue`, {
+      query,
+      ...options,
+      route: '/office/ceo/queue',
+    });
   }
 
   /** The daemon's log: its last lines, or those after a cursor */
@@ -1194,21 +1207,31 @@ export abstract class ApiClient extends ApiTransport {
     query: GetOfficeLogsQuery = {},
     options: RequestOptions = {}
   ): Promise<GetOfficeLogsResponse> {
-    return this.request('GET', `/office/logs`, { query, ...options });
+    return this.request('GET', `/office/logs`, {
+      query,
+      ...options,
+      route: '/office/logs',
+    });
   }
 
   /** Check the configuration, backends, sandbox, files and database */
   getOfficeDoctor(
     options: RequestOptions = {}
   ): Promise<GetOfficeDoctorResponse> {
-    return this.request('GET', `/office/doctor`, { ...options });
+    return this.request('GET', `/office/doctor`, {
+      ...options,
+      route: '/office/doctor',
+    });
   }
 
   /** Stop the daemon */
   postOfficeStop(
     options: RequestOptions = {}
   ): Promise<PostOfficeStopResponse> {
-    return this.request('POST', `/office/stop`, { ...options });
+    return this.request('POST', `/office/stop`, {
+      ...options,
+      route: '/office/stop',
+    });
   }
 
   /** Token usage and estimated cost */
@@ -1216,7 +1239,11 @@ export abstract class ApiClient extends ApiTransport {
     query: GetUsageQuery = {},
     options: RequestOptions = {}
   ): Promise<GetUsageResponse> {
-    return this.request('GET', `/usage`, { query, ...options });
+    return this.request('GET', `/usage`, {
+      query,
+      ...options,
+      route: '/usage',
+    });
   }
 
   /** Start a browser session: a token for an HttpOnly cookie */
@@ -1224,21 +1251,31 @@ export abstract class ApiClient extends ApiTransport {
     body: PostAuthSessionBody | undefined = {},
     options: RequestOptions = {}
   ): Promise<PostAuthSessionResponse> {
-    return this.request('POST', `/auth/session`, { body, ...options });
+    return this.request('POST', `/auth/session`, {
+      body,
+      ...options,
+      route: '/auth/session',
+    });
   }
 
   /** End the browser session */
   deleteAuthSession(
     options: RequestOptions = {}
   ): Promise<DeleteAuthSessionResponse> {
-    return this.request('DELETE', `/auth/session`, { ...options });
+    return this.request('DELETE', `/auth/session`, {
+      ...options,
+      route: '/auth/session',
+    });
   }
 
   /** A single-use ticket to open a stream with, as `?ticket=` */
   postAuthStreamTicket(
     options: RequestOptions = {}
   ): Promise<PostAuthStreamTicketResponse> {
-    return this.request('POST', `/auth/stream-ticket`, { ...options });
+    return this.request('POST', `/auth/stream-ticket`, {
+      ...options,
+      route: '/auth/stream-ticket',
+    });
   }
 
   /** Access tokens, revoked ones included */
@@ -1246,7 +1283,11 @@ export abstract class ApiClient extends ApiTransport {
     query: GetTokensQuery = {},
     options: RequestOptions = {}
   ): Promise<GetTokensResponse> {
-    return this.request('GET', `/tokens`, { query, ...options });
+    return this.request('GET', `/tokens`, {
+      query,
+      ...options,
+      route: '/tokens',
+    });
   }
 
   /** Create a token; it is shown only in this answer */
@@ -1254,7 +1295,11 @@ export abstract class ApiClient extends ApiTransport {
     body: PostTokensBody,
     options: RequestOptions = {}
   ): Promise<PostTokensResponse> {
-    return this.request('POST', `/tokens`, { body, ...options });
+    return this.request('POST', `/tokens`, {
+      body,
+      ...options,
+      route: '/tokens',
+    });
   }
 
   /** Revoke a token; it stops working at once */
@@ -1264,6 +1309,7 @@ export abstract class ApiClient extends ApiTransport {
   ): Promise<DeleteTokensByIdResponse> {
     return this.request('DELETE', `/tokens/${encodeURIComponent(id)}`, {
       ...options,
+      route: '/tokens/{id}',
     });
   }
 
@@ -1272,7 +1318,11 @@ export abstract class ApiClient extends ApiTransport {
     query: GetEventsQuery = {},
     options: RequestOptions = {}
   ): Promise<GetEventsResponse> {
-    return this.request('GET', `/events`, { query, ...options });
+    return this.request('GET', `/events`, {
+      query,
+      ...options,
+      route: '/events',
+    });
   }
 
   /** The audit log: every event with its place in the hash chain */
@@ -1280,21 +1330,31 @@ export abstract class ApiClient extends ApiTransport {
     query: GetEventsLogQuery = {},
     options: RequestOptions = {}
   ): Promise<GetEventsLogResponse> {
-    return this.request('GET', `/events/log`, { query, ...options });
+    return this.request('GET', `/events/log`, {
+      query,
+      ...options,
+      route: '/events/log',
+    });
   }
 
   /** Check the hash chain of the audit log */
   getEventsVerify(
     options: RequestOptions = {}
   ): Promise<GetEventsVerifyResponse> {
-    return this.request('GET', `/events/verify`, { ...options });
+    return this.request('GET', `/events/verify`, {
+      ...options,
+      route: '/events/verify',
+    });
   }
 
   /** The office as it is now, to draw before following the stream from `seq` */
   getOfficeSnapshot(
     options: RequestOptions = {}
   ): Promise<GetOfficeSnapshotResponse> {
-    return this.request('GET', `/office/snapshot`, { ...options });
+    return this.request('GET', `/office/snapshot`, {
+      ...options,
+      route: '/office/snapshot',
+    });
   }
 
   /** List projects */
@@ -1302,7 +1362,11 @@ export abstract class ApiClient extends ApiTransport {
     query: GetProjectsQuery = {},
     options: RequestOptions = {}
   ): Promise<GetProjectsResponse> {
-    return this.request('GET', `/projects`, { query, ...options });
+    return this.request('GET', `/projects`, {
+      query,
+      ...options,
+      route: '/projects',
+    });
   }
 
   /** Submit a new project */
@@ -1310,7 +1374,11 @@ export abstract class ApiClient extends ApiTransport {
     body: PostProjectsBody,
     options: RequestOptions = {}
   ): Promise<PostProjectsResponse> {
-    return this.request('POST', `/projects`, { body, ...options });
+    return this.request('POST', `/projects`, {
+      body,
+      ...options,
+      route: '/projects',
+    });
   }
 
   /** A project */
@@ -1320,6 +1388,7 @@ export abstract class ApiClient extends ApiTransport {
   ): Promise<GetProjectsByIdResponse> {
     return this.request('GET', `/projects/${encodeURIComponent(id)}`, {
       ...options,
+      route: '/projects/{id}',
     });
   }
 
@@ -1332,6 +1401,7 @@ export abstract class ApiClient extends ApiTransport {
     return this.request('PATCH', `/projects/${encodeURIComponent(id)}`, {
       body,
       ...options,
+      route: '/projects/{id}',
     });
   }
 
@@ -1342,6 +1412,7 @@ export abstract class ApiClient extends ApiTransport {
   ): Promise<DeleteProjectsByIdResponse> {
     return this.request('DELETE', `/projects/${encodeURIComponent(id)}`, {
       ...options,
+      route: '/projects/{id}',
     });
   }
 
@@ -1354,6 +1425,7 @@ export abstract class ApiClient extends ApiTransport {
     return this.request('PUT', `/projects/${encodeURIComponent(id)}/budget`, {
       body,
       ...options,
+      route: '/projects/{id}/budget',
     });
   }
 
@@ -1364,6 +1436,7 @@ export abstract class ApiClient extends ApiTransport {
   ): Promise<PostProjectsByIdPauseResponse> {
     return this.request('POST', `/projects/${encodeURIComponent(id)}/pause`, {
       ...options,
+      route: '/projects/{id}/pause',
     });
   }
 
@@ -1374,6 +1447,7 @@ export abstract class ApiClient extends ApiTransport {
   ): Promise<PostProjectsByIdArchiveResponse> {
     return this.request('POST', `/projects/${encodeURIComponent(id)}/archive`, {
       ...options,
+      route: '/projects/{id}/archive',
     });
   }
 
@@ -1384,6 +1458,7 @@ export abstract class ApiClient extends ApiTransport {
   ): Promise<PostProjectsByIdResumeResponse> {
     return this.request('POST', `/projects/${encodeURIComponent(id)}/resume`, {
       ...options,
+      route: '/projects/{id}/resume',
     });
   }
 
@@ -1395,7 +1470,7 @@ export abstract class ApiClient extends ApiTransport {
     return this.request(
       'POST',
       `/projects/${encodeURIComponent(id)}/re-evaluate`,
-      { ...options }
+      { ...options, route: '/projects/{id}/re-evaluate' }
     );
   }
 
@@ -1408,7 +1483,7 @@ export abstract class ApiClient extends ApiTransport {
     return this.request(
       'POST',
       `/projects/${encodeURIComponent(id)}/approve-plan`,
-      { body, ...options }
+      { body, ...options, route: '/projects/{id}/approve-plan' }
     );
   }
 
@@ -1419,6 +1494,7 @@ export abstract class ApiClient extends ApiTransport {
   ): Promise<GetProjectsByIdPlanResponse> {
     return this.request('GET', `/projects/${encodeURIComponent(id)}/plan`, {
       ...options,
+      route: '/projects/{id}/plan',
     });
   }
 
@@ -1431,7 +1507,7 @@ export abstract class ApiClient extends ApiTransport {
     return this.request(
       'POST',
       `/projects/${encodeURIComponent(id)}/reject-plan`,
-      { body, ...options }
+      { body, ...options, route: '/projects/{id}/reject-plan' }
     );
   }
 
@@ -1444,7 +1520,7 @@ export abstract class ApiClient extends ApiTransport {
     return this.request(
       'POST',
       `/projects/${encodeURIComponent(id)}/tasks/${encodeURIComponent(taskId)}/cancel`,
-      { ...options }
+      { ...options, route: '/projects/{id}/tasks/{taskId}/cancel' }
     );
   }
 
@@ -1455,6 +1531,7 @@ export abstract class ApiClient extends ApiTransport {
   ): Promise<GetProjectsByIdTeamResponse> {
     return this.request('GET', `/projects/${encodeURIComponent(id)}/team`, {
       ...options,
+      route: '/projects/{id}/team',
     });
   }
 
@@ -1467,6 +1544,7 @@ export abstract class ApiClient extends ApiTransport {
     return this.request('PATCH', `/projects/${encodeURIComponent(id)}/team`, {
       body,
       ...options,
+      route: '/projects/{id}/team',
     });
   }
 
@@ -1478,7 +1556,7 @@ export abstract class ApiClient extends ApiTransport {
     return this.request(
       'GET',
       `/projects/${encodeURIComponent(id)}/team-proposal`,
-      { ...options }
+      { ...options, route: '/projects/{id}/team-proposal' }
     );
   }
 
@@ -1491,7 +1569,7 @@ export abstract class ApiClient extends ApiTransport {
     return this.request(
       'PATCH',
       `/projects/${encodeURIComponent(id)}/team-proposal`,
-      { body, ...options }
+      { body, ...options, route: '/projects/{id}/team-proposal' }
     );
   }
 
@@ -1504,7 +1582,7 @@ export abstract class ApiClient extends ApiTransport {
     return this.request(
       'POST',
       `/projects/${encodeURIComponent(id)}/team-proposal/approve`,
-      { body, ...options }
+      { body, ...options, route: '/projects/{id}/team-proposal/approve' }
     );
   }
 
@@ -1517,7 +1595,7 @@ export abstract class ApiClient extends ApiTransport {
     return this.request(
       'POST',
       `/projects/${encodeURIComponent(id)}/team-proposal/reject`,
-      { body, ...options }
+      { body, ...options, route: '/projects/{id}/team-proposal/reject' }
     );
   }
 
@@ -1530,6 +1608,7 @@ export abstract class ApiClient extends ApiTransport {
     return this.request('GET', `/projects/${encodeURIComponent(id)}/tasks`, {
       query,
       ...options,
+      route: '/projects/{id}/tasks',
     });
   }
 
@@ -1542,6 +1621,7 @@ export abstract class ApiClient extends ApiTransport {
     return this.request('GET', `/projects/${encodeURIComponent(id)}/messages`, {
       query,
       ...options,
+      route: '/projects/{id}/messages',
     });
   }
 
@@ -1550,7 +1630,11 @@ export abstract class ApiClient extends ApiTransport {
     query: GetStaffRequestsQuery = {},
     options: RequestOptions = {}
   ): Promise<GetStaffRequestsResponse> {
-    return this.request('GET', `/staff-requests`, { query, ...options });
+    return this.request('GET', `/staff-requests`, {
+      query,
+      ...options,
+      route: '/staff-requests',
+    });
   }
 
   /** Staff proposed for a running team */
@@ -1560,6 +1644,7 @@ export abstract class ApiClient extends ApiTransport {
   ): Promise<GetStaffRequestsByIdResponse> {
     return this.request('GET', `/staff-requests/${encodeURIComponent(id)}`, {
       ...options,
+      route: '/staff-requests/{id}',
     });
   }
 
@@ -1571,7 +1656,7 @@ export abstract class ApiClient extends ApiTransport {
     return this.request(
       'POST',
       `/staff-requests/${encodeURIComponent(id)}/approve`,
-      { ...options }
+      { ...options, route: '/staff-requests/{id}/approve' }
     );
   }
 
@@ -1583,7 +1668,7 @@ export abstract class ApiClient extends ApiTransport {
     return this.request(
       'POST',
       `/staff-requests/${encodeURIComponent(id)}/reject`,
-      { ...options }
+      { ...options, route: '/staff-requests/{id}/reject' }
     );
   }
 
@@ -1592,7 +1677,11 @@ export abstract class ApiClient extends ApiTransport {
     query: GetWorkersQuery = {},
     options: RequestOptions = {}
   ): Promise<GetWorkersResponse> {
-    return this.request('GET', `/workers`, { query, ...options });
+    return this.request('GET', `/workers`, {
+      query,
+      ...options,
+      route: '/workers',
+    });
   }
 
   /** A worker, by id or name */
@@ -1602,6 +1691,7 @@ export abstract class ApiClient extends ApiTransport {
   ): Promise<GetWorkersByIdResponse> {
     return this.request('GET', `/workers/${encodeURIComponent(id)}`, {
       ...options,
+      route: '/workers/{id}',
     });
   }
 
@@ -1614,6 +1704,7 @@ export abstract class ApiClient extends ApiTransport {
     return this.request('GET', `/workers/${encodeURIComponent(id)}/queue`, {
       query,
       ...options,
+      route: '/workers/{id}/queue',
     });
   }
 
@@ -1626,6 +1717,7 @@ export abstract class ApiClient extends ApiTransport {
     return this.request('GET', `/workers/${encodeURIComponent(id)}/history`, {
       query,
       ...options,
+      route: '/workers/{id}/history',
     });
   }
 
@@ -1636,6 +1728,7 @@ export abstract class ApiClient extends ApiTransport {
   ): Promise<PostWorkersByIdReloadResponse> {
     return this.request('POST', `/workers/${encodeURIComponent(id)}/reload`, {
       ...options,
+      route: '/workers/{id}/reload',
     });
   }
 
@@ -1646,6 +1739,7 @@ export abstract class ApiClient extends ApiTransport {
   ): Promise<PostWorkersByIdPauseResponse> {
     return this.request('POST', `/workers/${encodeURIComponent(id)}/pause`, {
       ...options,
+      route: '/workers/{id}/pause',
     });
   }
 
@@ -1656,6 +1750,7 @@ export abstract class ApiClient extends ApiTransport {
   ): Promise<PostWorkersByIdResumeResponse> {
     return this.request('POST', `/workers/${encodeURIComponent(id)}/resume`, {
       ...options,
+      route: '/workers/{id}/resume',
     });
   }
 
@@ -1667,7 +1762,7 @@ export abstract class ApiClient extends ApiTransport {
     return this.request(
       'POST',
       `/workers/${encodeURIComponent(id)}/terminate`,
-      { ...options }
+      { ...options, route: '/workers/{id}/terminate' }
     );
   }
 
@@ -1676,7 +1771,11 @@ export abstract class ApiClient extends ApiTransport {
     query: GetMessagesQuery = {},
     options: RequestOptions = {}
   ): Promise<GetMessagesResponse> {
-    return this.request('GET', `/messages`, { query, ...options });
+    return this.request('GET', `/messages`, {
+      query,
+      ...options,
+      route: '/messages',
+    });
   }
 
   /** Send a message as the user */
@@ -1684,7 +1783,11 @@ export abstract class ApiClient extends ApiTransport {
     body: PostMessagesBody,
     options: RequestOptions = {}
   ): Promise<PostMessagesResponse> {
-    return this.request('POST', `/messages`, { body, ...options });
+    return this.request('POST', `/messages`, {
+      body,
+      ...options,
+      route: '/messages',
+    });
   }
 
   /** A project's conversations */
@@ -1692,7 +1795,11 @@ export abstract class ApiClient extends ApiTransport {
     query: GetMessagesBoardQuery,
     options: RequestOptions = {}
   ): Promise<GetMessagesBoardResponse> {
-    return this.request('GET', `/messages/board`, { query, ...options });
+    return this.request('GET', `/messages/board`, {
+      query,
+      ...options,
+      route: '/messages/board',
+    });
   }
 
   /** A message */
@@ -1702,6 +1809,7 @@ export abstract class ApiClient extends ApiTransport {
   ): Promise<GetMessagesByIdResponse> {
     return this.request('GET', `/messages/${encodeURIComponent(id)}`, {
       ...options,
+      route: '/messages/{id}',
     });
   }
 
@@ -1710,7 +1818,11 @@ export abstract class ApiClient extends ApiTransport {
     query: GetInboxQuery = {},
     options: RequestOptions = {}
   ): Promise<GetInboxResponse> {
-    return this.request('GET', `/inbox`, { query, ...options });
+    return this.request('GET', `/inbox`, {
+      query,
+      ...options,
+      route: '/inbox',
+    });
   }
 
   /** An inbox item */
@@ -1720,6 +1832,7 @@ export abstract class ApiClient extends ApiTransport {
   ): Promise<GetInboxByIdResponse> {
     return this.request('GET', `/inbox/${encodeURIComponent(id)}`, {
       ...options,
+      route: '/inbox/{id}',
     });
   }
 
@@ -1732,6 +1845,7 @@ export abstract class ApiClient extends ApiTransport {
     return this.request('POST', `/inbox/${encodeURIComponent(id)}/respond`, {
       body,
       ...options,
+      route: '/inbox/{id}/respond',
     });
   }
 
@@ -1742,6 +1856,7 @@ export abstract class ApiClient extends ApiTransport {
   ): Promise<PostInboxByIdDismissResponse> {
     return this.request('POST', `/inbox/${encodeURIComponent(id)}/dismiss`, {
       ...options,
+      route: '/inbox/{id}/dismiss',
     });
   }
 
@@ -1750,7 +1865,11 @@ export abstract class ApiClient extends ApiTransport {
     query: GetPositionsQuery = {},
     options: RequestOptions = {}
   ): Promise<GetPositionsResponse> {
-    return this.request('GET', `/positions`, { query, ...options });
+    return this.request('GET', `/positions`, {
+      query,
+      ...options,
+      route: '/positions',
+    });
   }
 
   /** Validate a custom template and save it for the user */
@@ -1758,7 +1877,11 @@ export abstract class ApiClient extends ApiTransport {
     body: PostPositionsBody,
     options: RequestOptions = {}
   ): Promise<PostPositionsResponse> {
-    return this.request('POST', `/positions`, { body, ...options });
+    return this.request('POST', `/positions`, {
+      body,
+      ...options,
+      route: '/positions',
+    });
   }
 
   /** Replace your own copy of a template */
@@ -1770,6 +1893,7 @@ export abstract class ApiClient extends ApiTransport {
     return this.request('PUT', `/positions/${encodeURIComponent(id)}`, {
       body,
       ...options,
+      route: '/positions/{id}',
     });
   }
 
@@ -1782,6 +1906,7 @@ export abstract class ApiClient extends ApiTransport {
     return this.request('GET', `/positions/${encodeURIComponent(id)}`, {
       query,
       ...options,
+      route: '/positions/{id}',
     });
   }
 
@@ -1790,7 +1915,11 @@ export abstract class ApiClient extends ApiTransport {
     query: GetBackendsQuery = {},
     options: RequestOptions = {}
   ): Promise<GetBackendsResponse> {
-    return this.request('GET', `/backends`, { query, ...options });
+    return this.request('GET', `/backends`, {
+      query,
+      ...options,
+      route: '/backends',
+    });
   }
 
   /** Add a backend */
@@ -1798,7 +1927,11 @@ export abstract class ApiClient extends ApiTransport {
     body: PostBackendsBody,
     options: RequestOptions = {}
   ): Promise<PostBackendsResponse> {
-    return this.request('POST', `/backends`, { body, ...options });
+    return this.request('POST', `/backends`, {
+      body,
+      ...options,
+      route: '/backends',
+    });
   }
 
   /** A backend */
@@ -1808,6 +1941,7 @@ export abstract class ApiClient extends ApiTransport {
   ): Promise<GetBackendsByIdResponse> {
     return this.request('GET', `/backends/${encodeURIComponent(id)}`, {
       ...options,
+      route: '/backends/{id}',
     });
   }
 
@@ -1820,6 +1954,7 @@ export abstract class ApiClient extends ApiTransport {
     return this.request('PATCH', `/backends/${encodeURIComponent(id)}`, {
       body,
       ...options,
+      route: '/backends/{id}',
     });
   }
 
@@ -1832,6 +1967,7 @@ export abstract class ApiClient extends ApiTransport {
     return this.request('GET', `/backends/${encodeURIComponent(id)}/models`, {
       query,
       ...options,
+      route: '/backends/{id}/models',
     });
   }
 
@@ -1842,6 +1978,7 @@ export abstract class ApiClient extends ApiTransport {
   ): Promise<PostBackendsByIdTestResponse> {
     return this.request('POST', `/backends/${encodeURIComponent(id)}/test`, {
       ...options,
+      route: '/backends/{id}/test',
     });
   }
 
@@ -1852,6 +1989,7 @@ export abstract class ApiClient extends ApiTransport {
   ): Promise<PostBackendsByIdResumeResponse> {
     return this.request('POST', `/backends/${encodeURIComponent(id)}/resume`, {
       ...options,
+      route: '/backends/{id}/resume',
     });
   }
 }

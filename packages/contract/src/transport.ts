@@ -9,6 +9,11 @@ const PAGE_SIZE = 200;
 
 export interface RequestOptions {
   timeoutMs?: number | undefined;
+  /**
+   * Cancels the request. Its reason is thrown as it is, so a caller that
+   * gave up can tell that from a daemon that didn't answer.
+   */
+  signal?: AbortSignal | undefined;
   /** Refuse the change if the resource is no longer at this `ETag`. */
   ifMatch?: string | undefined;
   /**
@@ -22,6 +27,8 @@ export interface RequestOptions {
 export interface ApiRequest extends RequestOptions {
   query?: object | undefined;
   body?: unknown;
+  /** The route as `openapi.json` names it, e.g. `/projects/{id}/plan`. */
+  route?: string | undefined;
 }
 
 /** An error the daemon answered with. */
@@ -34,6 +41,21 @@ export class ApiRequestError extends Error {
   ) {
     super(message);
     this.name = 'ApiRequestError';
+  }
+}
+
+/** An answer that came back, but isn't what the API promises. */
+export class InvalidAnswerError extends Error {
+  constructor(
+    message: string,
+    readonly method: string,
+    readonly path: string,
+    /** The route as `openapi.json` names it, if the request said. */
+    readonly route: string | undefined,
+    override readonly cause?: unknown
+  ) {
+    super(message);
+    this.name = 'InvalidAnswerError';
   }
 }
 
