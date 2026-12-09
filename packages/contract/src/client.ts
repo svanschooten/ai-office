@@ -704,6 +704,8 @@ export type GetEventsLogQuery = {
   project?: string | undefined;
   types?: string | undefined;
   since?: number | undefined;
+  /** `newest` pages back from the latest event; its cursor then means before */
+  order?: 'oldest' | 'newest' | undefined;
 };
 
 export type GetEventsLogResponse = {
