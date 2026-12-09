@@ -23,8 +23,8 @@ once phase 0 is done.
 - **Done since the review of 2026-12-04:** the web server binding and
   forwarded addresses (#139, #142), the `CEOWorker` and `WorkerInstance`
   splits (#134, #135), structured failure causes (#140), web data loading
-  (#141), and the daemon image without the web UI (#143). Web page tests are
-  in review (#144).
+  (#141), the daemon image without the web UI (#143), and web page tests
+  (#144).
 - **Decided:** the web UI and the daemon are hosted separately; the daemon
   is for local development.
 - **Still large:** `agents/worker/instance.ts` (1,445 lines), `ceo/agent.ts`
@@ -53,11 +53,14 @@ Left out:
 
 ## Phase 0: Review leftovers
 
-Checked against `master` on 2026-12-08; each is still open.
+Checked against `master` on 2026-12-08. Ticked items name the PR that did
+them.
 
-- [ ] **5 Scheduler queries.** One database queue for everything, and a query
+- [x] **5 Scheduler queries.** One database queue for everything, and a query
       per idle agent per wake. First a benchmark at 10, 50 and 200 agents,
-      then a read connection or a batched `peek`.
+      then a read connection or a batched `peek`. Done in #146: one query
+      per round finds which agents have work. A read connection is left as a
+      follow-up.
 - [ ] **6 Global state.** `Logger.configure`, the model-call timeout setter,
       and `api: undefined as unknown as HttpServer` (`composition.ts:341`).
       Pass both through the composition root.
@@ -65,21 +68,23 @@ Checked against `master` on 2026-12-08; each is still open.
       (`agents/worker/tool-wrapper.ts:38`). Type it, and log an allow-list of
       error fields.
 - [ ] **9 CLI coverage.** `packages/cli/src/**` is excluded from coverage.
-      Include it with a threshold.
-- [ ] **10 Contract client.** `fetch-client.ts:190` casts `JSON.parse`;
+      Include it with a threshold. (The web page tests are done, in #144.)
+- [x] **10 Contract client.** `fetch-client.ts:190` casts `JSON.parse`;
       requests take no caller signal. Add optional validation and an
       `AbortSignal`. This matters more now that the web UI and the daemon are
-      deployed apart.
-- [ ] **11 Lint budget.** 105 warnings against `--max-warnings 200`. Fix the
-      ones in `webTools.ts`, then lower the budget.
+      deployed apart. Done in #147.
+- [x] **11 Lint budget.** 105 warnings against `--max-warnings 200`. Fix the
+      ones in `webTools.ts`, then lower the budget. Done in #149: 73
+      warnings, budget 75.
 - [ ] **12 Legacy code.** Name the release that drops `legacy-import.ts`, in
       `CHANGELOG.md`.
 - [ ] **14 `ApiDeps`.** 12 optional fields that exist only for tests. Make
       them required, with a test fixture.
-- [ ] **15 Worker memory.** Record in `DESIGN.md` that tool results are
-      dropped between turns, and why.
-- [ ] **16 Step limits.** `task === undefined ? 8 : 20` (`instance.ts:661`).
-      Move them to position `limits`, with those defaults.
+- [x] **15 Worker memory.** Record in `DESIGN.md` that tool results are
+      dropped between turns, and why. Done in #150 (ADR-026).
+- [x] **16 Step limits.** `task === undefined ? 8 : 20` (`instance.ts:661`).
+      Move them to position `limits`, with those defaults. Done in #148:
+      `limits.max_task_steps` and `limits.max_message_steps`.
 
 ## Phase 1: Baseline evals
 
