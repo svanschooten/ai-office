@@ -152,10 +152,11 @@ API, a safe restart and the pages. See [design/SETTINGS.md](../design/SETTINGS.m
 
 - [ ] `DELETE /backends/{id}` and `backend remove`, refused while a worker,
       the CEO, a template or a setting uses the backend.
-- [ ] `PATCH /workers/{id}` with `backend` and `model`, applied at the next
-      turn, and `worker update`.
+- [ ] `PATCH /workers/{id}` and `PATCH /ceo` with `backend` and `model`,
+      applied at the next turn, and `worker update`.
 - [ ] `GET` and `PATCH /settings` for `config.yaml`, writing with comments
-      kept; `saveBackendsConfig` moves to the same writer.
+      kept, and `turns`, `context` and `web` read when used;
+      `saveBackendsConfig` moves to the same writer.
 - [ ] `POST /office/restart` and `office restart`: stop giving out turns, wait
       until none runs, start again under systemd, `office start` or a
       container.

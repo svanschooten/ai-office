@@ -1193,11 +1193,14 @@ before the office does anything. The full proposal is in
 - The files stay the source of truth. The API writes the same files, through
   the same schema checks and the same apply step as the file watcher, and
   keeps comments and key order.
-- `GET` and `PATCH /settings` manage `config.yaml`. `server` and
-  `workspace_roots` stay file-only, because they decide what the daemon
-  exposes and can touch.
-- A change applies between turns. Settings read at startup are saved and
-  marked as needing a restart.
+- `GET` and `PATCH /settings` manage `config.yaml`. `server`,
+  `workspace_roots`, `execution` and `web.allow_private` stay file-only,
+  because they decide what the daemon exposes and what agents can reach.
+- A change applies between turns. A setting is reported as applied only if
+  the running office follows it; the others are saved and marked as needing a
+  restart.
+- `GET` and `PATCH /ceo` set the CEO's backend and model, which no route
+  changes today.
 - `POST /office/restart` stops giving out turns, waits until none is running
   (or for `shutdown.timeout_seconds` with `now`), and starts the daemon
   again: through systemd's restart policy, by starting a new copy of itself,

@@ -18,7 +18,8 @@ it runs, without stopping work:
 | Backends (`backends.yaml`) | Yes, watched | List, add, change, test, list models, resume (`/backends`) | The next model call |
 | Position templates | Yes, three watched layers | List, validate, add, replace (`/positions`) | New hires; hired workers after `worker reload` |
 | Message templates | Yes, watched | No | The next message |
-| `config.yaml` | Yes, watched | No | Most settings at once; seven at the next start |
+| `config.yaml` | Yes, watched | No | Differs per setting, see below |
+| The CEO (`ceo.yaml`) | No | No | At the next start |
 
 Details:
 
@@ -30,6 +31,12 @@ Details:
 - Every change, from the file or the API, is sent as a `config.updated` or
   `position.updated` event (admin tokens only). It names what changed, never
   the values.
+- A changed `config.yaml` does not reach everything that reads it. Logging,
+  team and worker limits, budgets, the scheduler, model calls, the stall
+  monitor and shutdown follow at once. `context`, `web` and
+  `default_position_variables` are copied into a worker when it is hired, so
+  only later hires get them. The office's turn runner reads `turns` once, at
+  startup. Seven more settings are listed as needing a restart.
 
 ## What is missing
 
@@ -41,11 +48,15 @@ Details:
 3. **Settings that need a restart.** `server`, `workspace_roots`,
    `data_directory`, `log_directory`, `names_file`, `embedding_model` and
    `execution` are read once at startup. Changing one only produces an inbox
-   notice, and nothing restarts the office safely.
-4. **Message templates through the API.**
-5. **Pages in the web UI.** The web client has no page for backends,
+   notice, and nothing restarts the office safely. `turns`, `context`, `web`
+   and `default_position_variables` don't reach what is already running
+   either, and nothing says so.
+4. **Changing the CEO's backend.** It is in `ceo.yaml`, which has no route
+   and is read only at startup.
+5. **Message templates through the API.**
+6. **Pages in the web UI.** The web client has no page for backends,
    templates or settings.
-6. **A first-run flow.** A new office needs a working backend before anything
+7. **A first-run flow.** A new office needs a working backend before anything
    else works; today that means editing `backends.yaml` or running
    `backend add` with the right flags.
 
@@ -78,6 +89,10 @@ PATCH /api/v1/settings          ← partial settings; null removes a key
   `GlobalConfigSchema`, writes it and applies it with the same `apply` step the
   file watcher uses. Settings read at startup are written but not applied, and
   the response and `restart` say so.
+- A setting is reported as applied only if the running office follows it.
+  `turns`, `context`, `web` and `default_position_variables` are changed to be
+  read when used, so hired workers and the turn runner follow them from the
+  next turn. Any that can't be is listed as needing a restart.
 - The route uses the existing `ETag` and `If-Match` versioning, so two
   clients, or a client and an editor, can't overwrite each other unseen.
 - **Comments stay.** `config.yaml` is written with the `yaml` package's
@@ -87,8 +102,10 @@ PATCH /api/v1/settings          ← partial settings; null removes a key
 - The file watcher sees the API's own write. It compares the result with
   what is running, finds nothing changed, and does nothing.
 - A small set of settings is not editable through the API at all, because
-  they decide what the API itself can reach: `server` and `workspace_roots`.
-  They stay file-only. A client shows them read-only.
+  they decide what the office exposes and what its agents can reach:
+  `server`, `workspace_roots`, `execution` (the sandbox of agents' commands,
+  its network included) and `web.allow_private` (agents' access to private
+  addresses). They stay file-only. A client shows them read-only.
 
 ## Backends
 
@@ -101,7 +118,10 @@ DELETE /api/v1/backends/{id}    → 204, or 409 with what still uses it
   `default_backend`, or `context.summary_backend`. The `409` lists them, so a
   client can offer to move them first.
 - `ai-office backend remove <id>` does the same.
-- **Moving workers.** A new `PATCH /workers/{id}` (`approve`) takes `backend`
+- **Moving the CEO.** `GET` and `PATCH /ceo` (`admin`) read and set the CEO's
+  `backend` and `model`. They write the user's `ceo.yaml`, copied from the
+  shipped one the first time, and apply at the CEO's next turn.
+- **Moving workers.** A new `PATCH /workers/{id}` (`admin`) takes `backend`
   and `model`, applied at the worker's next turn, as `worker reload` is. This is what a client uses
   to move workers off a backend before removing it.
 
@@ -192,7 +212,7 @@ The pages are ordinary admin pages first, and the engine room of the
   "Connect a provider".
 - **Templates:** positions and message templates, a YAML editor with errors
   inline, and the workers on an older version.
-- **Settings:** grouped forms for the settings that apply at once, read-only
+- **Settings:** grouped forms for the settings the API can change, read-only
   values for the file-only ones, and a banner with a Restart button when a
   startup setting is pending.
 - **First run:** when the office has no backend that answers, the inbox opens
@@ -208,10 +228,12 @@ Each step is its own pull request.
 
 1. **Remove a backend:** `DELETE /backends/{id}` with the in-use check, and
    `backend remove`.
-2. **Move a worker's backend:** `PATCH /workers/{id}` with `backend` and
-   `model`, and `worker update`.
-3. **Settings API:** `GET` and `PATCH /settings`, comment-keeping writes, and
-   `restart.needed`. `saveBackendsConfig` moves to the same writer.
+2. **Move a backend's users:** `PATCH /workers/{id}` and `PATCH /ceo` with
+   `backend` and `model`, and `worker update`.
+3. **Settings API:** `GET` and `PATCH /settings`, comment-keeping writes,
+   live reading of `turns`, `context`, `web` and
+   `default_position_variables`, and `restart.needed`. `saveBackendsConfig`
+   moves to the same writer.
 4. **Safe restart:** the drain in the scheduler, `POST /office/restart`, the
    three ways back up, `office restart`, and the two events.
 5. **Message templates API.**
@@ -224,8 +246,9 @@ Steps 1–5 are daemon and CLI only, and each updates `docs/api.md`,
 
 ## Still open
 
-1. Should `server` and `workspace_roots` ever be editable from a client? They
-   widen what the daemon exposes or can touch, so this proposal says no.
+1. Should the file-only settings ever be editable from a client? They widen
+   what the daemon exposes or its agents can reach, so this proposal says
+   no.
 2. Should a pasted key go into `~/.ai-office/environment` instead of
    `backends.yaml`? That keeps literal keys out of the YAML, but the
    environment file is only read at startup.
