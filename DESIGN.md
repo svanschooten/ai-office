@@ -1170,3 +1170,22 @@ arguments that tell it apart, clipped
 are still dropped: the line records decisions, not what was read, so the
 reasons above hold. It costs a few dozen tokens a turn and goes into the
 summaries with the answer.
+
+### Amended 2026-12-10: the office keeps the record, not the answer
+
+Kept in the model's own answers, the record was copied. In an eval run,
+the project manager wrote `(Done in this turn: task_update(task_id: T2,
+status: done); …)` as its answer in four turns without calling a tool: T2
+stayed in review, its hand-in came back three times, and those turns took
+23% of the project manager's tokens. A small model reads its earlier answers
+as the way to answer, and a line that looks like a tool call is easy to
+repeat instead of making one.
+
+So the record is kept beside the answer, in the history entry's metadata,
+and the answer is stored as the model wrote it. The context opens the
+message after that answer with the record, in the office's voice and in
+plain words: `[Office record] In your previous turn you called: task_update
+with task_id T1, status done. These ran; don't repeat them unless something
+changed.` (`packages/daemon/src/runtime/conversation-context.ts`). The
+summaries get it on a line after the answer. Entries stored before this
+change keep the old line in their text.

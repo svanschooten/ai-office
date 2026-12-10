@@ -2,6 +2,8 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { OfficeDatabase } from '../../src/store/office-database';
 import {
   ConversationContext,
+  actionRecord,
+  actionsOf,
   buildContext,
   summaryPrompt,
 } from '../../src/runtime/conversation-context';
@@ -199,6 +201,85 @@ describe('context helpers', () => {
       'Summary of earlier work in this thread:\n\nS',
       'in',
     ]);
+  });
+
+  describe('the record of what a turn did', () => {
+    const entry = (
+      seq: number,
+      role: string,
+      content: string,
+      metadata: unknown = null
+    ) => ({
+      seq,
+      workerId: 'w',
+      threadId: 't',
+      role,
+      content,
+      metadata,
+      createdAt: '',
+    });
+    const did = { actions: ['task_update with task_id T1, status done'] };
+
+    it("opens the message after the answer, in the office's voice", () => {
+      const messages = buildContext(
+        undefined,
+        [
+          entry(1, 'user', 'T1 is ready for review.'),
+          entry(2, 'assistant', 'Accepted.', did),
+          entry(3, 'user', 'T2 is ready for review.'),
+          entry(4, 'assistant', ''),
+        ],
+        'T3 is ready for review.'
+      );
+      expect(messages.map(m => [m.role, m.content])).toEqual([
+        ['user', 'T1 is ready for review.'],
+        ['assistant', 'Accepted.'],
+        [
+          'user',
+          "[Office record] In your previous turn you called: task_update with task_id T1, status done. These ran; don't repeat them unless something changed.\n\nT2 is ready for review.",
+        ],
+        ['assistant', ''],
+        ['user', 'T3 is ready for review.'],
+      ]);
+    });
+
+    it('opens the new input after the last answer', () => {
+      const messages = buildContext(
+        undefined,
+        [entry(1, 'user', 'Plan it.'), entry(2, 'assistant', '', did)],
+        'Go on.',
+        { elsewhere: ['- other'] }
+      );
+      expect(messages.at(-1)!.content).toMatch(
+        /^\[Office record\] In your previous turn you called: task_update with task_id T1, status done\. .*\n\nYour latest work elsewhere/s
+      );
+    });
+
+    it('lists at most twelve actions and counts the rest', () => {
+      const many = Array.from(
+        { length: 15 },
+        (_, i) => `write_file with path ${i}.md`
+      );
+      const record = actionRecord(many)!;
+      expect(record).toContain('write_file with path 11.md; and 3 more.');
+      expect(record).not.toContain('12.md');
+      expect(actionRecord([])).toBeUndefined();
+    });
+
+    it('reads actions only from metadata that has them', () => {
+      expect(actionsOf(did)).toEqual(did.actions);
+      expect(actionsOf(null)).toEqual([]);
+      expect(actionsOf({ actions: 'no' })).toEqual([]);
+    });
+
+    it('goes into the summary with its answer', () => {
+      const prompt = summaryPrompt(undefined, [
+        entry(1, 'assistant', 'Accepted.', did),
+      ]);
+      expect(prompt).toContain(
+        'ASSISTANT: Accepted.\n[Office record] In your previous turn you called: task_update with task_id T1, status done.'
+      );
+    });
   });
 
   it('asks for a short summary that builds on the previous one', () => {

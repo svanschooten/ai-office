@@ -14,7 +14,6 @@ const messagingTool = (
   id: keyof ReturnType<typeof createMessagingTools>
 ): any => createMessagingTools((worker as any).messagingContext())[id]();
 
-
 describe('worker prompt context', () => {
   let office: OfficeDatabase;
   let bus: MessageBus;
@@ -188,13 +187,18 @@ describe('worker prompt context', () => {
       );
     }
 
-    // The next turn sees the hand-in and what was done about it
-    const second = prompts[1]!.map(m => m.content).join('\n');
-    expect(second).toContain('Task T1 is ready for review.');
-    expect(second).toContain(
-      '(Done in this turn: task_update(task_id: T1, status: done).)'
+    // The next turn sees the hand-in and, from the office, what was done
+    // about it; the model's own answer stays as it was
+    const second = prompts[1]!;
+    const all = second.map(m => m.content).join('\n');
+    expect(all).toContain('Task T1 is ready for review.');
+    expect(second.at(-1)!.content).toMatch(
+      /^\[Office record\] In your previous turn you called: task_update with task_id T1, status done\./
     );
-    expect(second).not.toContain('read_file');
+    expect(all).not.toContain('read_file');
+    for (const message of second.filter(m => m.role === 'assistant')) {
+      expect(message.content).not.toContain('Office record');
+    }
   });
 
   it('records a summary under the summary model', async () => {
