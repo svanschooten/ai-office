@@ -39,6 +39,50 @@ function commandSections(command: Command, path: string): string[] {
   ];
 }
 
+/** What no single command's `--help` says. */
+const CLI_INTRODUCTION = [
+  'Every command, as `--help` describes it. The CLI talks to the daemon through its API, so it works the same against [a daemon on another machine](deployment.md).',
+  '',
+  '## Using the CLI',
+  '',
+  '- Commands read `ai-office <noun> <verb>`. `start`, `stop`, `status`, `inbox`, `approve` and `reject` also work without `office` in front.',
+  '- Nothing is guessed: a command does what it names, or fails.',
+  '- Deleting a project, terminating a worker, revoking a token, cancelling a task and every approval or rejection ask first. Without a terminal, pass `--yes`.',
+  '- Live commands (`watch`, `--follow`, `--watch`) run until Ctrl+C. With `--json` they print one JSON value per line, so `ai-office office watch --json | jq` works; messages about the connection go to stderr. `office watch` picks up where it left off after a reconnect.',
+  '- `project create` refuses a folder that already holds a project, until that one is archived or deleted. The old `project init` still works for one release.',
+  '- `office logs` reads the log files directly when the daemon of this machine is down.',
+  '- `worker chat` also takes piped lines: it sends them and ends once they are answered.',
+  '- `context add` uses the first context you add at once.',
+  '- In `backend usage`, a call is one agent loop; `requests` counts the requests its steps sent to the model.',
+  '',
+  '### Global flags',
+  '',
+  'They go before or after the command.',
+  '',
+  '| Flag | Meaning |',
+  '|---|---|',
+  '| `--json` | Print the result as JSON; errors go to stderr as `{ "error": { "code", "message", "status"? } }` |',
+  '| `-p, --project <id>` | The project to act on or filter by. Commands that need one otherwise use the project of the current folder (the nearest `.ai-office/project.json` upwards) |',
+  '| `-y, --yes` | Go ahead without asking |',
+  '| `-q, --quiet` | Print the result only |',
+  "| `--context <name>` | The daemon to talk to, instead of the current context; `local` for this machine's |",
+  '',
+  '### Exit codes',
+  '',
+  '| Code | Meaning |',
+  '|---|---|',
+  '| 0 | Done |',
+  '| 1 | Wrong usage, or a failure without a code of its own |',
+  "| 2 | The daemon can't be reached |",
+  '| 3 | Not found |',
+  '| 4 | Not allowed |',
+  '| 5 | Conflict, or not in a state for this |',
+  '',
+  '### Shell completion',
+  '',
+  '`source <(ai-office completion bash)` (or `zsh`). For fish: `ai-office completion fish | source`.',
+];
+
 export function cliReference(): string {
   const { program } = buildCli({
     env: {},
@@ -51,7 +95,7 @@ export function cliReference(): string {
     '',
     '# CLI reference',
     '',
-    'Every command, as `--help` describes it. See the [README](../README.md#cli-reference) for the global flags and exit codes.',
+    ...CLI_INTRODUCTION,
     '',
     ...commandSections(program, program.name()),
   ].join('\n');

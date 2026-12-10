@@ -4,6 +4,42 @@ This document records the architectural decisions, patterns, and rationale behin
 
 ---
 
+## Index
+
+| ADR | Decision | Status |
+|---|---|---|
+| [001](#adr-001-ceo-driven-governance-model) | CEO-Driven Governance Model | Accepted |
+| [002](#adr-002-positions-vs-workers-distinction) | Positions vs Workers Distinction | Accepted |
+| [003](#adr-003-human-in-the-loop-by-default) | Human-in-the-Loop by Default | Accepted |
+| [004](#adr-004-tursolibsql-for-per-worker-storage) | Turso/libSQL for Per-Worker Storage | Superseded by ADR-017 |
+| [005](#adr-005-event-log-with-git-like-properties) | Event Log with Git-like Properties | Accepted; implemented as ADR-018 describes (SQLite with a hash chain, no git storage) |
+| [006](#adr-006-sandboxed-workspaces) | Sandboxed Workspaces | Superseded by ADR-021 |
+| [007](#adr-007-typescript-over-python) | TypeScript over Python | Accepted |
+| [008](#adr-008-cli-first-gui-later) | CLI-First, GUI-Later | Accepted |
+| [009](#adr-009-backend-abstraction-for-multi-provider) | Backend Abstraction for Multi-Provider | Accepted |
+| [010](#adr-010-named-workers-from-pool) | Named Workers from Pool | Accepted |
+| [011](#adr-011-teams-as-temporary-project-groups) | Teams as Temporary Project Groups | Accepted |
+| [012](#adr-012-partial-system-prompt-customization) | Partial System Prompt Customization | Accepted |
+| [013](#adr-013-native-nodejs-events-for-communication) | Native Node.js Events for Communication | Superseded by ADR-018 |
+| [014](#adr-014-persistent-daemon-for-cli-state) | Persistent Daemon for CLI State | Accepted; the API and its security are ADR-020 |
+| [015](#adr-015-agent-communication-and-addressing) | Agent Communication and Addressing | Accepted |
+| [016](#adr-016-project-manager-in-every-team) | Project Manager in Every Team | Accepted |
+| [017](#adr-017-one-officedb-for-all-state) | One office.db for All State | Accepted |
+| [018](#adr-018-the-event-log-in-officedb) | The Event Log in office.db | Accepted |
+| [019](#adr-019-a-turn-based-runtime-with-lanes) | A Turn-Based Runtime with Lanes | Accepted |
+| [020](#adr-020-api-authentication-with-scoped-tokens) | API Authentication with Scoped Tokens | Accepted |
+| [021](#adr-021-isolated-execution) | Isolated Execution | Accepted |
+| [022](#adr-022-checks-on-hand-in) | Checks on Hand-In | Proposed |
+| [023](#adr-023-playbooks) | Playbooks | Proposed |
+| [024](#adr-024-marking-untrusted-content) | Marking Untrusted Content | Proposed |
+| [025](#adr-025-lessons-from-reviews) | Lessons from Reviews | Proposed |
+| [026](#adr-026-what-a-worker-remembers-between-turns) | What a Worker Remembers Between Turns | Accepted |
+| [027](#adr-027-settings-managed-from-clients) | Settings Managed From Clients | Proposed |
+
+After the decisions: [Patterns](#patterns), [Anti-Patterns Avoided](#anti-patterns-avoided), [Future Considerations](#future-considerations), [References](#references).
+
+---
+
 ## ADR-001: CEO-Driven Governance Model
 
 **Status:** Accepted  
@@ -535,147 +571,6 @@ You prefer to over-communicate rather than under-communicate."
 
 ---
 
-## Patterns
-
-### The Office Metaphor
-
-We consistently apply the office/workplace metaphor:
-
-| Software Concept | Office Metaphor |
-|-----------------|---------------|
-| Position template | Job description |
-| Worker instance | Employee |
-| Team | Project team |
-| CEO | Chief Executive Officer |
-| Project assignment | Delegating work |
-| Worker resting | Employee idle between projects |
-| Worker terminated | Employee let go |
-| Approval gate | Manager sign-off |
-| Worker question | Employee asking for clarification |
-
-This provides:
-- Intuitive mental model
-- Consistent vocabulary
-- Clear expectations
-
-### Event-Driven Architecture
-
-All significant actions emit events:
-- Loose coupling between components
-- Audit trail for free
-- Easy to add new observers (GUI, webhooks, etc.)
-
-### State Machine Pattern
-
-Projects, teams and workers use explicit state machines:
-- Clear lifecycle understanding
-- Prevent invalid transitions
-- Easy to debug ("Alice is `waiting` for a `reply`")
-
-### Repository Pattern
-
-Data access abstracted behind repositories:
-- Easy to swap implementations
-- Testable with mocks
-- Consistent interface
-
----
-
-## Anti-Patterns Avoided
-
-### ❌ Auto-Scaling Workers
-
-**Avoided:** Automatically spawning workers based on load  
-**Why:** Violates user control principle, could exhaust resources
-
-### ❌ Shared Memory Between Workers
-
-**Avoided:** Workers reading each other's history  
-**Why:** Breaks isolation, creates coupling, hard to debug
-
-### ❌ Implicit Tool Access
-
-**Avoided:** Workers having access to all tools by default  
-**Why:** Principle of least privilege, explicit configuration
-
-### ❌ Mutable Event Log
-
-**Avoided:** Allowing events to be edited or deleted  
-**Why:** Destroys audit trail, breaks replay capability
-
-### ❌ Magic Auto-Recovery
-
-**Avoided:** Automatically resuming projects after crash  
-**Why:** User should review state before continuing, safety first
-
----
-
-## Future Considerations
-
-These decisions may be revisited in the future:
-
-| Decision | Future Trigger |
-|----------|--------------|
-| Single CEO | Multi-user requires multiple CEOs or hierarchy |
-| TypeScript | If Python ecosystem becomes unavoidable |
-| Single office.db | If one file becomes a write bottleneck |
-| CLI-first | When GUI becomes primary interface |
-| Local-first | When cloud collaboration is needed |
-
----
-
-## ADR-015: Agent Communication and Addressing
-
-**Status:** Accepted  
-**Date:** 2026-06-02
-
-### Context
-
-Agents in a team need to collaborate. Initially, they didn't have a reliable way to:
-1. Know who their teammates are (names, IDs, and positions).
-2. Contact a teammate without knowing their exact unique ID.
-3. Respond to specific messages in their inbox.
-
-### Decision
-
-Implement an enhanced communication system:
-- **Teammate Directory:** CEO provides a list of all team members (Name, Position, ID) in the initial planning instructions.
-- **Dual Addressing:** Support both unique `worker:${id}` and position-based `position:${position}` addressing on the Message Bus.
-- **Smart Routing:** The `ask_worker` tool automatically resolves whether to use ID-based or position-based addressing.
-- **Explicit Responses:** Both workers (via the `respond` tool) and human users (via the `ai-office message reply` CLI command) can reply to any message in their inbox, linking the response via `replyTo`.
-- **Self-Filtering:** The CEO filters out each worker from their own teammate directory to prevent agents from asking themselves questions.
-- **Immediate Message Handling:** ~~Critical messages like peer-to-peer requests (Direct Messages) bypass the worker's internal task queue and are handled immediately to prevent deadlocks during collaborative phases.~~ Superseded by tickets 030 and 034: every message goes through the worker's turns, one at a time. `ask_worker` doesn't wait: it ends the turn, and the reply wakes the asker with its task.
-- **Ordered Shutdown:** The CEO agent ensures all workers are terminated before unregistering the `ceo` address from the Message Bus, allowing workers to send final notifications during shutdown.
-
-### Rationale
-
-- **Robustness:** Position-based addressing allows agents to collaborate even if they don't know the exact random ID of their peer.
-- **Clarity:** Directory info in instructions reduces "guessing" by the LLM.
-- **Traceability:** Linking responses to original messages maintains conversation context.
-
-### Consequences
-
-**Positive:**
-- Significantly reduced "No endpoint registered" errors.
-- **Natural Collaboration:** More intuitive interaction patterns between agents.
-- **Deadlock Prevention:** Immediate handling of peer messages allows agents to collaborate even when they are busy with long-running tasks.
-- **Clean Shutdown:** Reduced warnings and race conditions during system stop.
-- **Better support for multiple workers in the same position (broadcast to position).
-
-**Negative:**
-- Position-based broadcast might lead to duplicate work if not managed by the agents.
-
----
-
-## References
-
-- [Mastra Documentation](https://mastra.ai/docs)
-- [Turso Documentation](https://docs.turso.tech)
-- [Commander.js](https://github.com/tj/commander.js)
-- [Zod Documentation](https://zod.dev)
-
----
-
 ## ADR-013: Native Node.js Events for Communication
 
 **Status:** Superseded by ADR-018  
@@ -750,6 +645,49 @@ Implement a persistent background daemon process that hosts the `CEOAgent`. The 
 - **Start:** `ai-office start` spawns the daemon process detached.
 - **Stop:** `ai-office stop` sends a request to the daemon to shut down gracefully.
 - **Auto-start:** Any command could potentially auto-start the daemon if it's not running (optional).
+
+---
+
+## ADR-015: Agent Communication and Addressing
+
+**Status:** Accepted  
+**Date:** 2026-06-02
+
+### Context
+
+Agents in a team need to collaborate. Initially, they didn't have a reliable way to:
+1. Know who their teammates are (names, IDs, and positions).
+2. Contact a teammate without knowing their exact unique ID.
+3. Respond to specific messages in their inbox.
+
+### Decision
+
+Implement an enhanced communication system:
+- **Teammate Directory:** CEO provides a list of all team members (Name, Position, ID) in the initial planning instructions.
+- **Dual Addressing:** Support both unique `worker:${id}` and position-based `position:${position}` addressing on the Message Bus.
+- **Smart Routing:** The `ask_worker` tool automatically resolves whether to use ID-based or position-based addressing.
+- **Explicit Responses:** Both workers (via the `respond` tool) and human users (via the `ai-office message reply` CLI command) can reply to any message in their inbox, linking the response via `replyTo`.
+- **Self-Filtering:** The CEO filters out each worker from their own teammate directory to prevent agents from asking themselves questions.
+- **Immediate Message Handling:** ~~Critical messages like peer-to-peer requests (Direct Messages) bypass the worker's internal task queue and are handled immediately to prevent deadlocks during collaborative phases.~~ Superseded by tickets 030 and 034: every message goes through the worker's turns, one at a time. `ask_worker` doesn't wait: it ends the turn, and the reply wakes the asker with its task.
+- **Ordered Shutdown:** The CEO agent ensures all workers are terminated before unregistering the `ceo` address from the Message Bus, allowing workers to send final notifications during shutdown.
+
+### Rationale
+
+- **Robustness:** Position-based addressing allows agents to collaborate even if they don't know the exact random ID of their peer.
+- **Clarity:** Directory info in instructions reduces "guessing" by the LLM.
+- **Traceability:** Linking responses to original messages maintains conversation context.
+
+### Consequences
+
+**Positive:**
+- Significantly reduced "No endpoint registered" errors.
+- **Natural Collaboration:** More intuitive interaction patterns between agents.
+- **Deadlock Prevention:** Immediate handling of peer messages allows agents to collaborate even when they are busy with long-running tasks.
+- **Clean Shutdown:** Reduced warnings and race conditions during system stop.
+- **Better support for multiple workers in the same position (broadcast to position).
+
+**Negative:**
+- Position-based broadcast might lead to duplicate work if not managed by the agents.
 
 ---
 
@@ -1241,3 +1179,101 @@ before the office does anything. The full proposal is in
   from overwriting each other unseen.
 - A restart from a hosted web UI depends on how the local daemon was
   started; the client has to say when it won't come back by itself.
+
+---
+
+## Patterns
+
+### The Office Metaphor
+
+We consistently apply the office/workplace metaphor:
+
+| Software Concept | Office Metaphor |
+|-----------------|---------------|
+| Position template | Job description |
+| Worker instance | Employee |
+| Team | Project team |
+| CEO | Chief Executive Officer |
+| Project assignment | Delegating work |
+| Worker resting | Employee idle between projects |
+| Worker terminated | Employee let go |
+| Approval gate | Manager sign-off |
+| Worker question | Employee asking for clarification |
+
+This provides:
+- Intuitive mental model
+- Consistent vocabulary
+- Clear expectations
+
+### Event-Driven Architecture
+
+All significant actions emit events:
+- Loose coupling between components
+- Audit trail for free
+- Easy to add new observers (GUI, webhooks, etc.)
+
+### State Machine Pattern
+
+Projects, teams and workers use explicit state machines:
+- Clear lifecycle understanding
+- Prevent invalid transitions
+- Easy to debug ("Alice is `waiting` for a `reply`")
+
+### Repository Pattern
+
+Data access abstracted behind repositories:
+- Easy to swap implementations
+- Testable with mocks
+- Consistent interface
+
+---
+
+## Anti-Patterns Avoided
+
+### ❌ Auto-Scaling Workers
+
+**Avoided:** Automatically spawning workers based on load  
+**Why:** Violates user control principle, could exhaust resources
+
+### ❌ Shared Memory Between Workers
+
+**Avoided:** Workers reading each other's history  
+**Why:** Breaks isolation, creates coupling, hard to debug
+
+### ❌ Implicit Tool Access
+
+**Avoided:** Workers having access to all tools by default  
+**Why:** Principle of least privilege, explicit configuration
+
+### ❌ Mutable Event Log
+
+**Avoided:** Allowing events to be edited or deleted  
+**Why:** Destroys audit trail, breaks replay capability
+
+### ❌ Magic Auto-Recovery
+
+**Avoided:** Automatically resuming projects after crash  
+**Why:** User should review state before continuing, safety first
+
+---
+
+## Future Considerations
+
+These decisions may be revisited in the future:
+
+| Decision | Future Trigger |
+|----------|--------------|
+| Single CEO | Multi-user requires multiple CEOs or hierarchy |
+| TypeScript | If Python ecosystem becomes unavoidable |
+| Single office.db | If one file becomes a write bottleneck |
+| CLI-first | When GUI becomes primary interface |
+| Local-first | When cloud collaboration is needed |
+
+---
+
+## References
+
+- [Mastra Documentation](https://mastra.ai/docs)
+- [Turso Documentation](https://docs.turso.tech)
+- [Commander.js](https://github.com/tj/commander.js)
+- [Zod Documentation](https://zod.dev)
