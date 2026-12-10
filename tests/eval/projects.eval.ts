@@ -15,7 +15,7 @@ import {
   realModel,
   SMALL_PROJECT_CONFIG,
 } from '../e2e/real-model';
-import { metrics, type Notice, type RunMetrics } from './metrics';
+import { type Answer, metrics, type Notice, type RunMetrics } from './metrics';
 import { type Check, PROJECTS } from './projects';
 import { nodeRunner, type NodeRun } from './sandbox';
 
@@ -158,7 +158,15 @@ describe('the evals', () => {
           total: checks.length,
           each: checks,
         },
-        metrics: metrics(events, inbox),
+        metrics: metrics(
+          events,
+          inbox,
+          // Unread answers measure nothing, not zero
+          await answers(office, events).catch((error: unknown) => {
+            console.warn('Could not read the answers', error);
+            return null;
+          })
+        ),
         ...(error === undefined ? {} : { error }),
         ...(KEEP ? { office: office.home } : {}),
       };
@@ -168,6 +176,37 @@ describe('the evals', () => {
     });
   }
 });
+
+/** Every answer the project's workers stored, terminated workers' too. */
+async function answers(
+  office: TestOffice,
+  events: OfficeEvent[]
+): Promise<Answer[]> {
+  const api = office.api();
+  const all: Answer[] = [];
+  for (const hired of matching(events, 'worker.hired')) {
+    const workerId = hired.workerId;
+    if (workerId === undefined) continue;
+    let cursor: string | undefined;
+    do {
+      const page = await api.getWorkersByIdHistory(workerId, {
+        cursor,
+        limit: 200,
+      });
+      for (const entry of page.items) {
+        if (entry.role === 'assistant') {
+          all.push({
+            workerId,
+            content: entry.content,
+            createdAt: entry.createdAt,
+          });
+        }
+      }
+      cursor = page.nextCursor;
+    } while (cursor !== undefined);
+  }
+  return all;
+}
 
 /**
  * The commit the run was made from, to compare runs by, with `-dirty` when

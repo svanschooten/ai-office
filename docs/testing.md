@@ -129,7 +129,7 @@ AI_OFFICE_EVAL_URL=http://<host>:1234/v1 npm run eval
 
 A project that isn't completed, or fails checks, is a result, not a failed test. The checks also run on a project that isn't completed, so unfinished work counts for what it gets right, and every run reports every check.
 
-Each run is written to `test-data/evals/<start>-<model>.json` after each project, with the commit (`-dirty` when tracked files were changed), the models, the backend type and the settings. For each project it holds the status it reached last, each check, and these metrics, from the office's event log and, for escalated stalls, the user's inbox (`tests/eval/metrics.ts`):
+Each run is written to `test-data/evals/<start>-<model>.json` after each project, with the commit (`-dirty` when tracked files were changed), the models, the backend type and the settings. For each project it holds the status it reached last, each check, and these metrics, from the office's event log, the user's inbox for escalated stalls, and the workers' stored answers for unbacked claims (`tests/eval/metrics.ts`):
 
 | Metric | What it counts |
 |---|---|
@@ -137,6 +137,8 @@ Each run is written to `test-data/evals/<start>-<model>.json` after each project
 | `tasks` | Tasks created, done, and sent back by a review (reopened, or given to someone else) |
 | `turns`, `modelCalls`, `toolCalls` | How many there were, and how many failed |
 | `deadMessages` | Messages given up on |
+| `redeliveries` | Turns that took up a message an earlier turn already had: mostly a hand-in or block that came back because its task wasn't decided. A task that goes on after `ask_worker` doesn't count |
+| `unbackedClaims` | Answers that claim what their turn didn't do: a call to an office tool that didn't run in it (`task_update(…)`), raw `<tool_call>` markup, the record of the turn's actions written more than once, or a copy of the office's `[Office record]`. `null` when the answers couldn't be read |
 | `stalls` | Times the office found nothing moving and asked the manager (`asked`), and times nothing moved after that either and it told the user (`escalated`, from the user's inbox) |
 | `tokens`, `tokensByPosition` | Input, output and cached tokens, in all and by position |
 
