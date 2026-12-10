@@ -8,7 +8,7 @@ ai-office start
 
 `start` runs the daemon in the background with the same Node.js as the command, waits until it answers `/health` (`--timeout`, default 60 s) and prints its address and the context your CLI uses. If it doesn't start, for example because of an invalid configuration, `start` prints why and exits with a non-zero code.
 
-`ai-office start --foreground` runs it in the terminal instead, until it is stopped: use it in containers and under a service manager. `ai-office stop` winds down the running turns first.
+`ai-office start --foreground` runs it in the terminal instead, until it is stopped: use it in containers and under a service manager.
 
 `stop` starts no new turns and interrupts the running ones; their messages wait. It waits up to `shutdown.timeout_seconds` (default 30) and returns once the daemon process has exited (for a daemon on another machine, once it no longer answers).
 

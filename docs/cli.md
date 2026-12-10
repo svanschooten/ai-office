@@ -13,7 +13,7 @@ Every command, as `--help` describes it. The CLI talks to the daemon through its
 - `project create` refuses a folder that already holds a project, until that one is archived or deleted. The old `project init` still works for one release.
 - `office logs` reads the log files directly when the daemon of this machine is down.
 - `worker chat` also takes piped lines: it sends them and ends once they are answered.
-- `context add` uses the first context you add at once.
+- The first context you add with `context add` becomes the current one.
 - In `backend usage`, a call is one agent loop; `requests` counts the requests its steps sent to the model.
 
 ### Global flags
@@ -22,11 +22,11 @@ They go before or after the command.
 
 | Flag | Meaning |
 |---|---|
-| `--json` | Print the result as JSON; errors go to stderr as `{ "error": { "code", "message", "status"? } }` |
-| `-p, --project <id>` | The project to act on or filter by. Commands that need one otherwise use the project of the current folder (the nearest `.ai-office/project.json` upwards) |
+| `--json` | Print the result as JSON. Errors go to stderr as `{ "error": { "code", "message", "status"? } }`. |
+| `-p, --project <id>` | The project to act on or filter by. Commands that need one otherwise use the project of the current folder (the nearest `.ai-office/project.json` upwards). |
 | `-y, --yes` | Go ahead without asking |
 | `-q, --quiet` | Print the result only |
-| `--context <name>` | The daemon to talk to, instead of the current context; `local` for this machine's |
+| `--context <name>` | The daemon to talk to (see `context list`); "local" for this machine |
 
 ### Exit codes
 

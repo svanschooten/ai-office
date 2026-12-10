@@ -231,7 +231,7 @@ AI.Office keeps its configuration in `~/.ai-office/` (`AI_OFFICE_HOME` moves it)
 
 A **position** is a job description: what an agent can do, which tools it gets and how it behaves. A **worker** is an employee the CEO hires into a position for one project.
 
-A position is one YAML file. Save this as `~/.ai-office/positions/field-researcher.yaml` and the CEO can hire it within seconds:
+A position is one YAML file. The smallest one looks like this; save it as `~/.ai-office/positions/field-researcher.yaml` and the CEO can hire it within seconds:
 
 ```yaml
 id: field-researcher
@@ -245,7 +245,7 @@ tools:
 
 18 positions ship with AI.Office (`ai-office position list`). Every team has at least one project manager, who plans the work and hands it out, and you can change a proposed team before you approve it.
 
-[Positions, workers and teams](docs/positions.md) explains templates, project managers, the task board and team proposals.
+[Positions, workers and teams](docs/positions.md) explains templates, project managers, the task board and team proposals. [Writing a position](docs/positions.md#writing-a-position) extends this example with variables and the other fields.
 
 ## Key Features
 

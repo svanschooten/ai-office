@@ -370,7 +370,7 @@ Every model call is metered: tokens, duration and, with `pricing` on a backend, 
 | Budget | Set with | When used up |
 |---|---|---|
 | Project | `ai-office approve team --budget-tokens <n>` or `--budget-cost <dollars>`, `ai-office project budget`, or `budgets.project` | The project is paused. Raise the budget and run `ai-office project resume` |
-| Worker | `limits.token_budget_per_project` in its position | The project is paused, as above |
+| Worker | `limits.token_budget_per_project` in its position | The whole project is paused, as above |
 | Day (UTC) | `budgets.daily` | All turns stop until the next day |
 | Turn | `budgets.turn` (`max_steps`, `max_tokens`) | That turn ends |
 
@@ -416,7 +416,7 @@ For long-term notes, list `write_note` in a position's `tools.allowed`. Each wor
 - Files are indexed by heading within seconds of being written. Only changed sections are embedded again, in a worker thread, with the local `embedding_model`.
 - Left out: other dot files and folders, `node_modules`, `dist`, `build`, `coverage`, `vendor`, `target`, symbolic links, files over 1 MB, and anything past 2000 files or 8 folders deep.
 - A position's `workspace.forbidden_paths` are not shown to it.
-- Only active or paused projects are indexed and watched. A completed project starts again when it is resumed or re-evaluated.
+- Only active or paused projects are indexed and watched. A completed project is no longer indexed; indexing starts again when it is resumed or re-evaluated.
 
 ### Reloading
 
