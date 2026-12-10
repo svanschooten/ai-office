@@ -107,6 +107,18 @@ export function registerBackendCommands(program: Command, run: Runner) {
       })
     );
 
+  backend
+    .command('remove <id>')
+    .description(
+      'Remove a backend; refused while a worker, the CEO, a template or a setting uses it'
+    )
+    .action(
+      run.action(async (context: CommandContext, id: string) => {
+        const data = await context.client.deleteBackendsById(id);
+        return { data, text: chalk.green(`Removed backend ${id}.`) };
+      })
+    );
+
   const limits = backend
     .command('limits <id>')
     .description("Show or change a backend's limits")

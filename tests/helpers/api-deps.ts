@@ -35,6 +35,7 @@ export function testApiDeps(
     office: unused('office'),
     ceo: unused('ceo'),
     backends: new BackendsStore({ backends: {} }),
+    backendUsers: async () => [],
     scheduler: unused('scheduler'),
     templates: unused('templates'),
     shutdownSeconds: () => 0,

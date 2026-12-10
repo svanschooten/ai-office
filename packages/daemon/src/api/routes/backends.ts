@@ -1,12 +1,17 @@
 import { z } from 'zod';
-import { BackendSchema, PROVIDER_BACKEND_TYPES } from '@ai-office/core/config/schemas';
+import {
+  BackendSchema,
+  PROVIDER_BACKEND_TYPES,
+} from '@ai-office/core/config/schemas';
 import { NotFoundError, UpstreamError } from '@ai-office/core/errors';
 import { PageQuery, pageOf, paginate } from '../pagination';
+import { ApiError } from '../errors';
 import { Route, route, Versioned } from '../route';
 import {
   BackendResource,
   BackendTestResource,
   ModelResource,
+  Success,
 } from '../schemas/resources';
 import { IdParams } from './common';
 import type { ApiDeps } from './deps';
@@ -56,7 +61,7 @@ export function backendRoutes(deps: ApiDeps): Route[] {
   };
 
   /** Records which backend changed; never the values, which may be secrets. */
-  const changed = (id: string, action: 'add' | 'update') =>
+  const changed = (id: string, action: 'add' | 'update' | 'remove') =>
     events.emit({
       type: 'config.updated',
       actor: 'api',
@@ -130,6 +135,30 @@ export function backendRoutes(deps: ApiDeps): Route[] {
         await changed(params.id, 'update');
         await resume(params.id);
         return updated;
+      },
+    }),
+    route({
+      method: 'delete',
+      path: '/backends/:id',
+      summary: 'Remove a backend; refused while anything uses it',
+      tag,
+      access: 'admin',
+      params: IdParams,
+      response: Success,
+      version: backend,
+      handler: async ({ params }) => {
+        required(params.id);
+        const uses = await deps.backendUsers(params.id);
+        if (uses.length > 0) {
+          throw new ApiError(
+            'conflict',
+            `Backend ${params.id} is in use: ${uses.map(u => u.message).join('; ')}. Move them to another backend first.`,
+            uses
+          );
+        }
+        backends.remove(params.id);
+        await changed(params.id, 'remove');
+        return { success: true as const };
       },
     }),
     route({

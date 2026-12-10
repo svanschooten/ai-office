@@ -98,6 +98,18 @@ export class BackendsStore {
     return this.put(id, parseBackend(merged));
   }
 
+  /** Remove a backend; whether it is in use is the caller's to check. */
+  remove(id: string): void {
+    if (!this.config.backends[id]) {
+      throw new NotFoundError('Backend', id);
+    }
+    const next = { ...this.config, backends: { ...this.config.backends } };
+    delete next.backends[id];
+    if (this.filePath !== undefined) saveBackendsConfig(this.filePath, next);
+    this.config = next;
+    this.notify(id);
+  }
+
   private put(id: string, backend: BackendConfig) {
     const next = { ...this.config, backends: { ...this.config.backends } };
     next.backends[id] = backend;
