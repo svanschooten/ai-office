@@ -19,7 +19,6 @@ const messagingTool = (
   id: keyof ReturnType<typeof createMessagingTools>
 ): any => createMessagingTools((worker as any).messagingContext())[id]();
 
-
 /** An execution service with a stubbed docker runner. */
 function withRunner(): ExecutionService {
   const service = new ExecutionService({ runner: 'auto' } as any);
@@ -436,8 +435,10 @@ describe('WorkerInstance', () => {
       createdAt: new Date().toISOString(),
     });
     await expect(
-      messagingTool(worker, 'respond')
-        .execute({ messageId: 'not-mine', response: 'hi' })
+      messagingTool(worker, 'respond').execute({
+        messageId: 'not-mine',
+        response: 'hi',
+      })
     ).rejects.toThrow('not found');
   });
 
@@ -457,8 +458,10 @@ describe('WorkerInstance', () => {
       replyTo: 'earlier',
       createdAt: new Date().toISOString(),
     });
-    const answer = await messagingTool(worker, 'respond')
-      .execute({ messageId: 'thanks', response: 'You too!' });
+    const answer = await messagingTool(worker, 'respond').execute({
+      messageId: 'thanks',
+      response: 'You too!',
+    });
     expect(answer.message).toContain('Not sent');
     expect(sent).toEqual([]);
     expect(await statusOf('thanks')).toBe('completed');
@@ -488,14 +491,18 @@ describe('WorkerInstance', () => {
       asked: [],
       marked: false,
       actions: [],
+      ran: new Set(),
     };
     try {
       await expect(
-        messagingTool(lead, 'respond')
-          .execute({ messageId: 'sub-1', response: 'Nice, but shorter?' })
+        messagingTool(lead, 'respond').execute({
+          messageId: 'sub-1',
+          response: 'Nice, but shorter?',
+        })
       ).rejects.toThrow('answer a submission by deciding on T1');
-      const marked = await messagingTool(lead, 'mark_handled')
-        .execute({ messageIds: ['sub-1'] });
+      const marked = await messagingTool(lead, 'mark_handled').execute({
+        messageIds: ['sub-1'],
+      });
       expect(marked.handled).toEqual([]);
       expect(marked.note).toContain('T1 still waits in review');
     } finally {
@@ -528,11 +535,14 @@ describe('WorkerInstance', () => {
       asked: [],
       marked: false,
       actions: [],
+      ran: new Set(),
     };
     try {
       await expect(
-        messagingTool(lead, 'respond')
-          .execute({ messageId: 'blk-1', response: 'Why?' })
+        messagingTool(lead, 'respond').execute({
+          messageId: 'blk-1',
+          response: 'Why?',
+        })
       ).rejects.toThrow('T3 is still blocked');
       const mark = messagingTool(lead, 'mark_handled');
       const marked = await mark.execute({ messageIds: ['blk-1'] });

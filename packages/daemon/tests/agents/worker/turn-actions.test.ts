@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  answerMetadata,
   describeAction,
   isAction,
-  withActions,
 } from '../../../src/agents/worker/turn-actions';
 
 describe('turn actions', () => {
@@ -25,14 +25,14 @@ describe('turn actions', () => {
         status: 'done',
         note: 'Looks good',
       })
-    ).toBe('task_update(task_id: T1, status: done)');
+    ).toBe('task_update with task_id T1, status done');
     expect(
       describeAction('respond', {
         messageId: '8c9b35f4',
         response: `Yes:\n${'touching intervals merge. '.repeat(5)}`,
       })
     ).toBe(
-      'respond(messageId: 8c9b35f4, response: Yes: touching intervals merge. touching intervals merge. to…)'
+      'respond with messageId 8c9b35f4, response "Yes: touching intervals merge. touching intervals merge. to…"'
     );
     // A block, a question or a command says what it was about
     expect(
@@ -40,36 +40,29 @@ describe('turn actions', () => {
         task_id: 'T2',
         reason: 'Do touching intervals merge?',
       })
-    ).toBe('task_block(task_id: T2, reason: Do touching intervals merge?)');
+    ).toBe('task_block with task_id T2, reason "Do touching intervals merge?"');
     expect(
       describeAction('ask_user', { question: 'Which Node version?' })
-    ).toBe('ask_user(question: Which Node version?)');
+    ).toBe('ask_user with question "Which Node version?"');
     expect(
       describeAction('execute_command', { command: 'node', args: ['--test'] })
-    ).toBe('execute_command(command: node, args: --test)');
+    ).toBe('execute_command with command node, args --test');
     expect(describeAction('project_complete', { summary: 'All done' })).toBe(
-      'project_complete()'
+      'project_complete'
     );
   });
 
-  it('adds what the turn did to its answer, or stands for an empty one', () => {
-    const done = ['task_update(task_id: T1, status: done)'];
-    expect(withActions('Accepted T1.', done)).toBe(
-      'Accepted T1.\n\n(Done in this turn: task_update(task_id: T1, status: done).)'
-    );
-    expect(withActions('', done)).toBe(
-      '(Done in this turn: task_update(task_id: T1, status: done).)'
-    );
-    expect(withActions('Nothing to do.', [])).toBe('Nothing to do.');
+  it('keeps what the turn did as metadata, and nothing when it did nothing', () => {
+    expect(answerMetadata(['task_update with task_id T1'])).toEqual({
+      actions: ['task_update with task_id T1'],
+    });
+    expect(answerMetadata([])).toBeUndefined();
   });
 
-  it('lists at most twelve actions and counts the rest', () => {
-    const many = Array.from(
-      { length: 15 },
-      (_, i) => `write_file(path: ${i}.md)`
-    );
-    const line = withActions('', many);
-    expect(line).toContain('write_file(path: 11.md); and 3 more.)');
-    expect(line).not.toContain('12.md');
+  it('writes no call that looks like code', () => {
+    // Answers that held `tool(...)` lines were copied by the model
+    expect(
+      describeAction('task_update', { task_id: 'T1', status: 'done' })
+    ).not.toMatch(/\w\(/);
   });
 });

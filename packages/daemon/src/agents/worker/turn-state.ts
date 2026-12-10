@@ -20,6 +20,8 @@ export interface TurnState {
   marked: boolean;
   /** The calls that changed something, described for the history. */
   actions: string[];
+  /** The tools that ran without error, lookups too. */
+  ran: Set<string>;
 }
 
 /**

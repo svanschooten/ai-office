@@ -174,6 +174,8 @@ export const HistoryEntryResource = z
     /** `user` for what the worker was given, `assistant` for its answers. */
     role: z.string(),
     content: z.string(),
+    /** What an answer's turn did, one call each. */
+    actions: z.array(z.string()).optional(),
     createdAt: z.string(),
   })
   .meta({ id: 'HistoryEntry' });

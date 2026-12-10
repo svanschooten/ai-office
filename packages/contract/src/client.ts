@@ -117,6 +117,7 @@ export type ApiEvent = {
     | 'message.failed'
     | 'turn.started'
     | 'turn.finished'
+    | 'turn.unbacked_claim'
     | 'llm.call'
     | 'tool.call'
     | 'backend.unavailable'
@@ -145,6 +146,7 @@ export type HistoryEntry = {
   threadId: string;
   role: string;
   content: string;
+  actions?: Array<string> | undefined;
   createdAt: string;
 };
 
@@ -202,6 +204,7 @@ export type LogEntry = {
     | 'message.failed'
     | 'turn.started'
     | 'turn.finished'
+    | 'turn.unbacked_claim'
     | 'llm.call'
     | 'tool.call'
     | 'backend.unavailable'

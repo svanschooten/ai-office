@@ -139,6 +139,7 @@ A token limited to projects receives only their events; `project=` with another 
 |---|---|---|
 | `turn.started` | An agent's turn began | `messageId`, `messageType`, `turnId?`, `messageIds?` |
 | `turn.finished` | A turn ended | as `turn.started`, plus `ok`, `durationMs`, `error?` |
+| `turn.unbacked_claim` | An answer claimed a call that did not run | `turnId`, `unbacked` (the tools), `markup` (it held a call written as text) |
 
 ### Model calls
 

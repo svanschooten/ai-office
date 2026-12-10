@@ -78,6 +78,14 @@ export interface EventDataMap {
     durationMs: number;
     error?: string | undefined;
   };
+  /** An answer claimed a call that did not run. */
+  'turn.unbacked_claim': {
+    turnId: string;
+    /** The tools it said were called. */
+    unbacked: string[];
+    /** Whether it held a tool call written as text. */
+    markup: boolean;
+  };
 
   'llm.call': {
     backend: string;
@@ -212,6 +220,7 @@ export const EVENT_TYPES = [
   'message.failed',
   'turn.started',
   'turn.finished',
+  'turn.unbacked_claim',
   'llm.call',
   'tool.call',
   'backend.unavailable',
