@@ -7,7 +7,7 @@ import {
   buildContext,
   summaryPrompt,
 } from '../../src/runtime/conversation-context';
-import { cacheable, usageOf } from '../../src/agents/base-agent';
+import { cacheable, looseSchemas, usageOf } from '../../src/agents/base-agent';
 
 describe('ConversationContext', () => {
   let office: OfficeDatabase;
@@ -324,6 +324,19 @@ describe('context helpers', () => {
       content: 'sys',
       providerOptions: { anthropic: { cacheControl: { type: 'ephemeral' } } },
     });
+  });
+
+  it('skips the strict schema rewrite on local backends only', () => {
+    const tools = { read_file: { id: 'read_file' } };
+    for (const type of ['openai-compatible', 'ollama']) {
+      expect(looseSchemas(tools, type)).toEqual({
+        read_file: { id: 'read_file', strict: false },
+      });
+    }
+    for (const type of ['openai', 'anthropic', 'fake']) {
+      expect(looseSchemas(tools, type)).toBe(tools);
+    }
+    expect(looseSchemas(undefined, 'ollama')).toBeUndefined();
   });
 
   it('reads token usage, including cached tokens', () => {

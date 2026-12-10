@@ -21,6 +21,8 @@ export interface FakeRequest {
   maxTokens?: number | undefined;
   /** The names of the tools offered. */
   tools: string[];
+  /** Each offered tool's parameter schema, by name. */
+  schemas: Record<string, unknown>;
 }
 
 export interface FakeBackend {
@@ -42,7 +44,7 @@ export async function fakeBackend(): Promise<FakeBackend> {
         messages: unknown;
         max_tokens?: number;
         max_completion_tokens?: number;
-        tools?: { function: { name: string } }[];
+        tools?: { function: { name: string; parameters?: unknown } }[];
       };
       const request = {
         at: Date.now(),
@@ -50,6 +52,12 @@ export async function fakeBackend(): Promise<FakeBackend> {
         messages: JSON.stringify(parsed.messages),
         maxTokens: parsed.max_tokens ?? parsed.max_completion_tokens,
         tools: (parsed.tools ?? []).map(tool => tool.function.name),
+        schemas: Object.fromEntries(
+          (parsed.tools ?? []).map(tool => [
+            tool.function.name,
+            tool.function.parameters,
+          ])
+        ),
       };
       backend.requests.push(request);
       const reply = await backend.reply(request);
