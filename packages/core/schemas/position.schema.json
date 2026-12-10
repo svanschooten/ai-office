@@ -2,59 +2,29 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "type": "object",
   "properties": {
-    "id": {
-      "type": "string",
-      "pattern": "^[a-z][a-z0-9-]*$"
-    },
-    "name": {
-      "type": "string",
-      "minLength": 1,
-      "maxLength": 50
-    },
-    "description": {
-      "type": "string",
-      "maxLength": 200
-    },
-    "icon": {
-      "type": "string"
-    },
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+    "name": { "type": "string", "minLength": 1, "maxLength": 50 },
+    "description": { "type": "string", "maxLength": 200 },
+    "icon": { "type": "string" },
     "role": {
       "description": "Which kind of team slot the template fills (default `worker`). Only `project_manager` templates can manage a team.",
       "type": "string",
       "enum": ["worker", "project_manager"]
     },
-    "default_backend": {
-      "type": "string"
-    },
-    "default_model": {
-      "type": "string"
-    },
-    "default_brave_mode": {
-      "default": false,
-      "type": "boolean"
-    },
-    "system_prompt": {
-      "type": "string",
-      "minLength": 50
-    },
+    "default_backend": { "type": "string" },
+    "default_model": { "type": "string" },
+    "default_brave_mode": { "default": false, "type": "boolean" },
+    "system_prompt": { "type": "string", "minLength": 50 },
     "variables": {
       "type": "array",
       "items": {
         "type": "object",
         "properties": {
-          "name": {
-            "type": "string",
-            "pattern": "^[a-z][a-z0-9_]*$"
-          },
-          "default": {
-            "type": "string"
-          },
-          "description": {
-            "type": "string"
-          }
+          "name": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+          "default": { "type": "string" },
+          "description": { "type": "string" }
         },
-        "required": ["name"],
-        "additionalProperties": false
+        "required": ["name"]
       }
     },
     "tools": {
@@ -113,18 +83,14 @@
               "minimum": -9007199254740991,
               "maximum": 9007199254740991
             }
-          },
-          "required": ["timeout"],
-          "additionalProperties": false
+          }
         },
         "execute_command": {
           "type": "object",
           "properties": {
             "allowed_commands": {
               "type": "array",
-              "items": {
-                "type": "string"
-              }
+              "items": { "type": "string" }
             },
             "timeout": {
               "default": 60000,
@@ -132,20 +98,14 @@
               "minimum": -9007199254740991,
               "maximum": 9007199254740991
             }
-          },
-          "required": ["timeout"],
-          "additionalProperties": false
+          }
         }
-      },
-      "additionalProperties": false
+      }
     },
     "workspace": {
       "type": "object",
       "properties": {
-        "sandbox_path": {
-          "default": "./workspace",
-          "type": "string"
-        },
+        "sandbox_path": { "default": "./workspace", "type": "string" },
         "max_size_mb": {
           "default": 100,
           "description": "Maximum total workspace size, not counting .git, node_modules and .ai-office.",
@@ -156,19 +116,10 @@
         "allowed_extensions": {
           "description": "File extensions the file tools may read and write. Use \"\" for files without an extension.",
           "type": "array",
-          "items": {
-            "type": "string"
-          }
+          "items": { "type": "string" }
         },
-        "forbidden_paths": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        }
-      },
-      "required": ["sandbox_path", "max_size_mb"],
-      "additionalProperties": false
+        "forbidden_paths": { "type": "array", "items": { "type": "string" } }
+      }
     },
     "limits": {
       "type": "object",
@@ -204,55 +155,28 @@
           "minimum": -9007199254740991,
           "maximum": 9007199254740991
         }
-      },
-      "required": [
-        "max_concurrent_projects",
-        "max_context_messages",
-        "max_task_steps",
-        "max_message_steps"
-      ],
-      "additionalProperties": false
+      }
     },
     "execution": {
       "type": "object",
       "properties": {
-        "image": {
-          "type": "string",
-          "minLength": 1
-        },
-        "network": {
-          "type": "string",
-          "enum": ["none", "egress"]
-        }
-      },
-      "additionalProperties": false
+        "image": { "type": "string", "minLength": 1 },
+        "network": { "type": "string", "enum": ["none", "egress"] }
+      }
     },
     "messages": {
       "description": "The position's own message templates, e.g. `status_report`, over the office's",
       "type": "object",
-      "propertyNames": {
-        "type": "string",
-        "pattern": "^[a-z][a-z0-9_]*$"
-      },
+      "propertyNames": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
       "additionalProperties": {
         "type": "object",
         "properties": {
-          "fields": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "template": {
-            "type": "string",
-            "minLength": 1
-          }
+          "fields": { "type": "array", "items": { "type": "string" } },
+          "template": { "type": "string", "minLength": 1 }
         },
-        "required": ["template"],
-        "additionalProperties": false
+        "required": ["template"]
       }
     }
   },
-  "required": ["id", "name", "default_brave_mode", "system_prompt"],
-  "additionalProperties": false
+  "required": ["id", "name", "system_prompt"]
 }

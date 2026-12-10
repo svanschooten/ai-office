@@ -1,6 +1,11 @@
+/**
+ * Writes the JSON schemas editors check the configuration files with. With
+ * `--check` it only fails if a committed schema is out of date.
+ */
 import * as fs from 'fs';
 import * as path from 'path';
-import { Logger } from '../logger';
+import * as prettier from 'prettier';
+import { z } from 'zod';
 import {
   BackendsConfigSchema,
   PositionSchema,
@@ -10,31 +15,35 @@ import {
 
 const SCHEMAS_DIR = path.resolve(__dirname, '..', '..', 'schemas');
 
-if (!fs.existsSync(SCHEMAS_DIR)) {
-  fs.mkdirSync(SCHEMAS_DIR);
-}
+const schemas = {
+  backends: BackendsConfigSchema,
+  position: PositionSchema,
+  'ceo-position': CEOPositionSchema,
+  config: GlobalConfigSchema,
+};
 
-const schemas = [
-  { name: 'backends', schema: BackendsConfigSchema },
-  { name: 'position', schema: PositionSchema },
-  { name: 'ceo-position', schema: CEOPositionSchema },
-  { name: 'config', schema: GlobalConfigSchema },
-];
-
-for (const { name, schema } of schemas) {
-  // Use the built-in toJSONSchema if available (Zod v4+)
-  const jsonSchema = (schema as any).toJSONSchema
-    ? (schema as any).toJSONSchema()
-    : null;
-
-  if (!jsonSchema) {
-    Logger.error(
-      `Failed to generate JSON schema for ${name}: toJSONSchema method not found. Check Zod version.`
-    );
-    continue;
+async function main() {
+  const check = process.argv.includes('--check');
+  fs.mkdirSync(SCHEMAS_DIR, { recursive: true });
+  for (const [name, schema] of Object.entries(schemas)) {
+    const file = path.join(SCHEMAS_DIR, `${name}.schema.json`);
+    // What a file may say, not what it becomes once parsed: a field with a
+    // default is optional to write.
+    const json = z.toJSONSchema(schema, { io: 'input' });
+    // As `npm run format` leaves it, so that formatting keeps it up to date
+    const text = await prettier.format(JSON.stringify(json), {
+      ...(await prettier.resolveConfig(file)),
+      filepath: file,
+    });
+    if (!check) {
+      fs.writeFileSync(file, text);
+    } else if (!fs.existsSync(file) || fs.readFileSync(file, 'utf8') !== text) {
+      process.stderr.write(
+        `${path.relative(process.cwd(), file)} is out of date: run \`npm run generate:schemas\`\n`
+      );
+      process.exitCode = 1;
+    }
   }
-
-  const filePath = path.join(SCHEMAS_DIR, `${name}.schema.json`);
-  fs.writeFileSync(filePath, JSON.stringify(jsonSchema, null, 2));
-  Logger.info(`Generated ${filePath}`);
 }
+
+void main();
