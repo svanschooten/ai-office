@@ -18,6 +18,7 @@ import { Scheduler, ScheduledAgent } from '../runtime/scheduler';
 import type { CallReport, Permit } from '../runtime/backend-limiter';
 import { DEFAULT_CALL_TIMEOUT_MS, runModelCall } from '../runtime/model-call';
 import { Logger } from '@ai-office/core/logger';
+import { BackendError, UnprocessableError } from '@ai-office/core/errors';
 
 export type { EventScope } from '../runtime/turn-runner';
 
@@ -165,10 +166,29 @@ export abstract class BaseAgent implements ScheduledAgent {
   }
 
   /**
+   * Throws when the agent could not call `model`, e.g. an unknown backend or
+   * one without its API key. Check before saving a move.
+   */
+  checkModel(model: { backend: string; id: string }): void {
+    try {
+      this.models(model.backend, model.id);
+    } catch (error) {
+      // The request asks for what can't be set up: not a fault of ours
+      if (error instanceof BackendError) {
+        throw new UnprocessableError(
+          `Cannot call ${model.id} on ${model.backend}: ${error.message}`
+        );
+      }
+      throw error;
+    }
+  }
+
+  /**
    * Call another backend and model from the next turn on. A running turn
    * finishes on the one it started with, in the slot it holds.
    */
   protected moveModel(model: { backend: string; id: string }): void {
+    this.checkModel(model);
     this.nextModel = { ...model };
     this.applyNextModel();
   }
@@ -181,7 +201,18 @@ export abstract class BaseAgent implements ScheduledAgent {
     if (next === null || this.turnsRunning > 0) return;
     this.nextModel = null;
     if (this.setup !== null) {
-      this.setupMastraAgent({ ...this.setup, model: next });
+      const previous = this.setup;
+      try {
+        this.setupMastraAgent({ ...previous, model: next });
+      } catch (error) {
+        // The backend changed since the move was checked: keep the old model
+        this.setup = previous;
+        Logger.warn(`${this.label}: could not move to ${next.id}`, {
+          backend: next.backend,
+          error: error instanceof Error ? error.message : String(error),
+        });
+        return;
+      }
     }
     this.modelMoved();
     // A turn held back by the old backend may run on the new one

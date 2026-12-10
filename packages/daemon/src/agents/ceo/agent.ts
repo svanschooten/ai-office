@@ -674,8 +674,8 @@ export class CEOWorker
    * `ceo.yaml`, so that a restart keeps it, is the caller's.
    */
   moveTo(backend: string, model: string): void {
-    this.config = { ...this.config, backend, model };
     this.moveModel({ backend, id: model });
+    this.config = { ...this.config, backend, model };
   }
 
   /**

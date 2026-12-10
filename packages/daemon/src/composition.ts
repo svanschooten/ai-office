@@ -366,6 +366,7 @@ export function createOffice(
       // Saved first: a CEO moved to a model it can't keep across a restart
       // would be worse than one not moved
       moveCeo: change => {
+        ceo.checkModel({ backend: change.backend, id: change.model });
         saveCEOModel(paths, change);
         ceo.moveTo(change.backend, change.model);
       },

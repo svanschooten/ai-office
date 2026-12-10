@@ -11,6 +11,7 @@ import { Scheduler } from '../../../src/runtime/scheduler';
 import { EventBus } from '../../../src/runtime/event-bus';
 import { StaticPositionCatalog } from '@ai-office/core/config/positions';
 import { loadPositionConfig } from '@ai-office/core/config/loader';
+import { BackendError, UnprocessableError } from '@ai-office/core/errors';
 import { GlobalConfigSchema } from '@ai-office/core/config/schemas';
 import { stubEmbedder } from '../../../../../tests/helpers/office';
 import { eventually } from '../../../../../tests/helpers/eventually';
@@ -211,6 +212,42 @@ describe('worker templates', () => {
 
     const record = await database.workers.get(worker.getConfig().id);
     expect(record?.config).toMatchObject({ backend: 'fake', model: 'm2' });
+    await promptOf(worker, 'after');
+    expect(backend.requests.at(-1)?.model).toBe('m2');
+  });
+
+  it('refuses a move to a backend it could not call, and changes nothing', async () => {
+    const worker = await hire(position(PROMPT));
+    const models = (worker as any).models;
+    (worker as any).models = (backendId: string, id: string) => {
+      if (backendId === 'broken') {
+        throw new BackendError(backendId, 'API key is required');
+      }
+      return models(backendId, id);
+    };
+
+    await expect(worker.moveTo('broken', 'm2')).rejects.toBeInstanceOf(
+      UnprocessableError
+    );
+
+    expect(worker.getConfig()).toMatchObject({ backend: 'fake', model: 'm1' });
+    expect(worker.modelId).toBe('m1');
+    const record = await database.workers.get(worker.getConfig().id);
+    expect(record?.config).toMatchObject({ backend: 'fake', model: 'm1' });
+  });
+
+  it('resumes after a move when its old backend had paused it', async () => {
+    const worker = await hire(position(PROMPT));
+    await worker.setBackendFault(true);
+    const id = worker.getConfig().id;
+    expect(await database.workers.get(id)).toMatchObject({
+      status: 'paused',
+      waitReason: 'backend',
+    });
+
+    await worker.moveTo('fake', 'm2');
+
+    expect((await database.workers.get(id))?.status).not.toBe('paused');
     await promptOf(worker, 'after');
     expect(backend.requests.at(-1)?.model).toBe('m2');
   });

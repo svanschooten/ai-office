@@ -152,9 +152,13 @@ export function saveCEOModel(
   }
   const own = path.join(paths.positionsDir, 'ceo.yaml');
   fs.mkdirSync(paths.positionsDir, { recursive: true });
-  const tmp = `${own}.${process.pid}.tmp`;
+  // A name of its own, so two saves at once don't write the same file
+  const tmp = path.join(
+    paths.positionsDir,
+    `.ceo.yaml.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2)}.tmp`
+  );
   try {
-    fs.writeFileSync(tmp, doc.toString(), { encoding: 'utf8', flag: 'w' });
+    fs.writeFileSync(tmp, doc.toString(), { encoding: 'utf8', flag: 'wx' });
     fs.renameSync(tmp, own);
   } catch (error) {
     fs.rmSync(tmp, { force: true });
