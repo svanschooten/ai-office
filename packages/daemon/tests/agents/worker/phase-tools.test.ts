@@ -1,0 +1,43 @@
+import { describe, it, expect } from 'vitest';
+import { phaseTools } from '../../../src/agents/worker/phase-tools';
+
+const all = [
+  'read_file',
+  'submit_plan',
+  'task_create',
+  'task_update',
+  'task_assign',
+  'project_complete',
+];
+
+describe("a project manager's tools by phase", () => {
+  it('leaves out reviewing and closing until the plan is approved', () => {
+    for (const status of [
+      'staffing',
+      'planning',
+      'awaiting_plan_approval',
+    ] as const) {
+      expect(phaseTools(all, status)).toEqual([
+        'read_file',
+        'submit_plan',
+        'task_create',
+      ]);
+    }
+  });
+
+  it('leaves out submit_plan once the plan is approved', () => {
+    expect(phaseTools(all, 'executing')).toEqual([
+      'read_file',
+      'task_create',
+      'task_update',
+      'task_assign',
+      'project_complete',
+    ]);
+  });
+
+  it('keeps every tool when the phase is unknown or needs them all', () => {
+    expect(phaseTools(all, undefined)).toBeUndefined();
+    expect(phaseTools(all, 'completed')).toBeUndefined();
+    expect(phaseTools(['read_file'], 'planning')).toBeUndefined();
+  });
+});

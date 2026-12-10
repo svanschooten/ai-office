@@ -36,7 +36,7 @@ describe("a worker's prompt", () => {
     tools: string[],
     root = '.',
     /** More of the worker's config, and of its dependencies. */
-    more: { config?: object; deps?: object } = {}
+    more: { config?: object; deps?: object; position?: object } = {}
   ) => {
     office = new OfficeDatabase(':memory:');
     await office.initializeSchema();
@@ -58,6 +58,7 @@ describe("a worker's prompt", () => {
         id: 'coder',
         system_prompt: 'You code.',
         tools: { allowed: tools },
+        ...more.position,
       } as any,
       new WorkerStore(office, 'w1'),
       workerDeps(bus, { scheduler, models: backend.models, ...more.deps })
@@ -90,6 +91,35 @@ describe("a worker's prompt", () => {
     expect(sent(3).split(CLEARED)).toHaveLength(2);
     expect(sent(3)).toContain('call-2');
     expect(sent(3)).toContain('call-3');
+  });
+
+  it("offers a project manager only the tools of its project's phase", async () => {
+    const project = async (id: string) => ({
+      id,
+      description: 'Write a haiku.',
+      rootDirectory: '.',
+      status: 'planning' as const,
+    });
+    const bus = await start([], ['read_file'], '.', {
+      config: { current_project: 'p1', role: 'project_manager' },
+      deps: { project },
+      position: { role: 'project_manager' },
+    });
+    await bus.publish({
+      id: 'm1',
+      from: 'ceo',
+      to: 'worker:w1',
+      intent: 'delegate',
+      subject: 'Plan',
+      markdown: 'Plan the project.',
+      projectId: 'p1',
+      createdAt: new Date().toISOString(),
+    });
+    await eventually(() => expect(backend.requests).toHaveLength(1));
+    const offered = backend.requests[0]!.tools;
+    expect(offered).toContain('task_create');
+    expect(offered).not.toContain('task_update');
+    expect(offered).not.toContain('project_complete');
   });
 
   it("carries its project's objective, which a manager has from its kick-off", async () => {

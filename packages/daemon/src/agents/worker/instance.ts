@@ -59,6 +59,7 @@ import type { ProjectOversight } from '@ai-office/core/services';
 import { checkClaims, claimNote, claimsTooMuch } from './claims';
 import { createManagerTools } from './manager-tools';
 import { createTaskTools } from './task-tools';
+import { phaseTools } from './phase-tools';
 import type { MessageRenderer } from '@ai-office/core/message-templates';
 import { builtinMessageTemplates } from '@ai-office/core/config/message-templates';
 import type { TaskBoard } from '@ai-office/core/tasks';
@@ -465,6 +466,28 @@ How you work:
       tools: wrappedTools,
     });
     this.toolNames = Object.keys(wrappedTools);
+  }
+
+  /**
+   * The tools a project manager is offered in this step of its project's
+   * phase, or undefined for all of them (and for any other worker).
+   */
+  private async phaseTools(
+    projectId: string | undefined
+  ): Promise<string[] | undefined> {
+    if (projectId === undefined || !isProjectManager(this.config)) {
+      return undefined;
+    }
+    try {
+      const project = await this.project?.(projectId);
+      return phaseTools(this.toolNames, project?.status);
+    } catch (error) {
+      // Offering every tool is safe; a lookup failure shouldn't stop the turn
+      Logger.warn(`Worker ${this.config.name}: kept all tools`, {
+        error: error instanceof Error ? error.message : String(error),
+      });
+      return undefined;
+    }
   }
 
   /**
@@ -1105,10 +1128,13 @@ How you work:
             abortSignal: meter.signal,
             prepareStep: async args => {
               await this.beforeStep(args);
+              const phase = await this.phaseTools(projectId);
               // A refused rewrite isn't tried again right away
               const activeTools = this.turnLedger().takeWritePause()
-                ? this.toolNames.filter(name => name !== 'write_file')
-                : undefined;
+                ? (phase ?? this.toolNames).filter(
+                    name => name !== 'write_file'
+                  )
+                : phase;
               const note = await urgent();
               if (note !== undefined) {
                 args.messageList.add({ role: 'user', content: note }, 'input');

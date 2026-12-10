@@ -75,6 +75,8 @@ Only managers get these tools:
 
 A manager template must also allow `manage_project_doc` and `submit_plan`.
 
+A manager is offered only the tools its project's phase can use. Until the plan is approved it doesn't see `task_update`, `task_assign` or `project_complete`; after that it doesn't see `submit_plan`.
+
 If a manager is terminated, or gives up on its work (for a reason other than a failing model or backend), the project pauses and a replacement is proposed in your inbox. Approving it resumes the project.
 
 ## The task board
