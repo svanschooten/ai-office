@@ -59,6 +59,7 @@ import type { ProjectOversight } from '@ai-office/core/services';
 import { checkClaims, claimNote, claimsTooMuch } from './claims';
 import { createManagerTools } from './manager-tools';
 import { createTaskTools } from './task-tools';
+import { phaseTools } from './phase-tools';
 import type { MessageRenderer } from '@ai-office/core/message-templates';
 import { builtinMessageTemplates } from '@ai-office/core/config/message-templates';
 import type { TaskBoard } from '@ai-office/core/tasks';
@@ -465,6 +466,28 @@ How you work:
       tools: wrappedTools,
     });
     this.toolNames = Object.keys(wrappedTools);
+  }
+
+  /**
+   * The tools a project manager is offered in its project's phase, or
+   * undefined for all of them (and for any other worker).
+   */
+  private async toolsForPhase(
+    projectId: string | undefined
+  ): Promise<string[] | undefined> {
+    if (projectId === undefined || !isProjectManager(this.config)) {
+      return undefined;
+    }
+    try {
+      const project = await this.project?.(projectId);
+      return phaseTools(this.toolNames, project?.status);
+    } catch (error) {
+      // Offering every tool is safe; a lookup failure shouldn't stop the turn
+      Logger.warn(`Worker ${this.config.name}: kept all tools`, {
+        error: error instanceof Error ? error.message : String(error),
+      });
+      return undefined;
+    }
   }
 
   /**
@@ -1087,6 +1110,9 @@ How you work:
     const budgets = this.scheduler.budgets;
     const limits = budgets?.turnLimits;
     let outOfBudget = false;
+    // Looked up once a call: the tools stay the same from step to step, so
+    // the prompt's front does too, where a backend can cache it
+    const phase = await this.toolsForPhase(projectId);
     const response = await this.callModel(
       (feedback, meter) =>
         this.mastraAgent!.generate(
@@ -1107,8 +1133,10 @@ How you work:
               await this.beforeStep(args);
               // A refused rewrite isn't tried again right away
               const activeTools = this.turnLedger().takeWritePause()
-                ? this.toolNames.filter(name => name !== 'write_file')
-                : undefined;
+                ? (phase ?? this.toolNames).filter(
+                    name => name !== 'write_file'
+                  )
+                : phase;
               const note = await urgent();
               if (note !== undefined) {
                 args.messageList.add({ role: 'user', content: note }, 'input');
