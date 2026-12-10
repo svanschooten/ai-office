@@ -200,6 +200,45 @@ describe('task board', () => {
     expect(handOut.split('Definition of done')).toHaveLength(2);
   });
 
+  it('keeps the task as it was when it is accepted or cancelled', async () => {
+    await create('poem', { owner: 'Ada' });
+    await create('song', { owner: 'Bob' });
+    await board.start(ada, 'T1');
+    await board.submit(ada, 'T1', 'Three haiku, saved');
+    // As a small model accepts it: the hand-in pasted into the task
+    const accepted = await board.update(lead, 'T1', {
+      status: 'done',
+      title: 'Three haiku, saved',
+      description: 'Created three haiku. All good.',
+      definitionOfDone: 'Three haiku exist',
+      note: 'Lovely',
+    });
+    expect(accepted).toMatchObject({
+      title: 'poem',
+      description: 'Do poem',
+      definitionOfDone: 'It works',
+      status: 'done',
+      note: 'Lovely',
+    });
+    const cancelled = await board.update(lead, 'T2', {
+      status: 'cancelled',
+      description: 'Not needed after all',
+    });
+    expect(cancelled).toMatchObject({ description: 'Do song' });
+    // Accepting it again, with the hand-in pasted once more, keeps it too
+    expect(
+      await board.update(lead, 'T1', {
+        status: 'done',
+        description: 'Created three haiku. All good.',
+      })
+    ).toMatchObject({ description: 'Do poem' });
+    // Changing a task that stays open still works
+    await create('notes');
+    expect(
+      await board.update(lead, 'T3', { description: 'Short notes' })
+    ).toMatchObject({ description: 'Short notes' });
+  });
+
   it('counts a write for the task being worked on, and forgets it once done', async () => {
     await create('intro', { owner: 'Ada' });
     await create('outro', { owner: 'Ada' });

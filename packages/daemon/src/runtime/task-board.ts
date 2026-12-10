@@ -175,18 +175,23 @@ export class TaskBoardService implements TaskBoard {
         return task;
       }
       if (changes.status !== undefined) managerMove(task, changes.status);
-      // A small model sending work back copies the review into the task;
-      // what to fix belongs in the note, the task itself stays
+      // A small model deciding on a task copies the review, or the hand-in,
+      // into it; what to fix belongs in the note, and the task stays the
+      // record of what was asked
       const sendingBack =
         from === 'review' &&
         (changes.status === 'ready' || changes.status === 'todo');
-      if (changes.title !== undefined && !sendingBack) {
+      const closing =
+        changes.status !== undefined &&
+        CLOSED_TASK_STATUSES.includes(changes.status);
+      const keepsSpec = sendingBack || closing;
+      if (changes.title !== undefined && !keepsSpec) {
         task.title = required('title', changes.title);
       }
-      if (changes.description !== undefined && !sendingBack) {
+      if (changes.description !== undefined && !keepsSpec) {
         task.description = changes.description.trim();
       }
-      if (changes.definitionOfDone !== undefined && !sendingBack) {
+      if (changes.definitionOfDone !== undefined && !keepsSpec) {
         task.definitionOfDone = required(
           'definition_of_done',
           changes.definitionOfDone
