@@ -12,11 +12,13 @@ flowchart LR
   B --> D["3 · Untrusted content<br/>ADR-024"]
   C --> E["4 · Playbooks<br/>ADR-023"]
   E --> F["5 · Lessons<br/>ADR-025"]
+  A --> G["6 · Settings from clients<br/>ADR-027"]
   A -. gate .-> R(("0.2.0 release"))
 ```
 
-Phases 2 and 3 are independent and can run side by side. Release 0.2.0
-once phase 0 is done.
+Phases 2 and 3 are independent and can run side by side. Phase 6 does not
+depend on the evals and can run alongside any of them. Release 0.2.0 once
+phase 0 is done.
 
 ## Where things stand
 
@@ -141,3 +143,25 @@ it works well. Before changing prompts or reviews, measure.
 - [ ] On completion, the lead manager proposes lessons to your inbox.
 - [ ] Approved lessons are written to a `lessons` playbook, each with its
       source project and task.
+
+## Phase 6: Settings from clients (ADR-027)
+
+Manage backends, templates and settings from the web UI, so a new office can
+be set up without editing YAML. Hot reload is already there; this adds the
+API, a safe restart and the pages. See [design/SETTINGS.md](../design/SETTINGS.md).
+
+- [ ] `DELETE /backends/{id}` and `backend remove`, refused while a worker,
+      the CEO, a template or a setting uses the backend.
+- [ ] `PATCH /workers/{id}` and `PATCH /ceo` with `backend` and `model`,
+      applied at the next turn, and `worker update`.
+- [ ] `GET` and `PATCH /settings` for `config.yaml`, writing with comments
+      kept, and `turns`, `context` and `web` read when used;
+      `saveBackendsConfig` moves to the same writer.
+- [ ] `POST /office/restart` and `office restart`: stop giving out turns, wait
+      until none runs, start again under systemd, `office start` or a
+      container.
+- [ ] Routes for message templates, like those for positions.
+- [ ] Web pages for backends, templates and settings.
+- [ ] "Connect a provider": presets for Anthropic, OpenAI, OpenAI-compatible
+      servers, Ollama and LM Studio, `backend connect`, and a first-run prompt
+      in the inbox.

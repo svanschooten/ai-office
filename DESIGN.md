@@ -789,7 +789,7 @@ The user's inbox, not the CEO, is the single point of contact: PM escalations go
 - Adding a template means adding one YAML file. `ai-office position validate <file>` checks it beforehand.
 - The positions directories are watched (directory watch with an extension filter and debounce). Changed files are parsed and validated with Zod. Valid templates replace the previous version in the in-memory registry (versioned by content hash) and emit a `position.updated` event. Invalid ones keep the previous version and report the error to the log and the user inbox.
 - Running workers keep the template version they were hired with. New hires use the latest version, and `ai-office worker reload <name>` moves a worker to it at its next turn.
-- The same mechanism applies to `backends.yaml` and the limit settings.
+- The same mechanism applies to `backends.yaml` and the limit settings. Managing them from a client is [ADR-027](#adr-027-settings-managed-from-clients).
 
 ### Rationale
 
@@ -1191,3 +1191,53 @@ summaries get it on a line after the answer, the note of work in other
 threads shows it with the answer, and the history API returns it as
 `actions`. Entries stored before this change keep the old line in their
 text.
+
+---
+
+## ADR-027: Settings Managed From Clients
+
+**Status:** Proposed  
+**Date:** 2026-12-10
+
+### Context
+
+Backends, position templates, message templates and `config.yaml` are
+already reloaded while the daemon runs, and backends and position templates
+have API routes. But `config.yaml` can only be changed in the file, a backend
+can't be removed, seven settings need a restart that nothing performs
+safely, and the web UI has no page for any of it. A new user has to edit YAML
+before the office does anything. The full proposal is in
+[design/SETTINGS.md](design/SETTINGS.md).
+
+### Decision
+
+- The files stay the source of truth. The API writes the same files, through
+  the same schema checks and the same apply step as the file watcher, and
+  keeps comments and key order.
+- `GET` and `PATCH /settings` manage `config.yaml`. `server`,
+  `workspace_roots`, `execution` and `web.allow_private` stay file-only,
+  because they decide what the daemon exposes and what agents can reach.
+- A change applies between turns. A setting is reported as applied only if
+  the running office follows it; the others are saved and marked as needing a
+  restart.
+- `GET` and `PATCH /ceo` set the CEO's backend and model, which no route
+  changes today.
+- `POST /office/restart` stops giving out turns, waits until none is running
+  (or for `shutdown.timeout_seconds` with `now`), and starts the daemon
+  again: through systemd's restart policy, by starting a new copy of itself,
+  or by the container's restart policy. Work between turns is already
+  recovered from `office.db`.
+- A backend can be removed only when nothing uses it; the refusal names what
+  does.
+- Keys can be set through the API, never read back.
+- A guided "connect a provider" flow uses API keys for Anthropic and OpenAI,
+  not account sign-in.
+
+### Consequences
+
+- An office can be set up and run from the web UI alone.
+- Two writers, the API and a person with an editor, change the same files.
+  `ETag`s on the routes and the watcher's "nothing changed" check keep them
+  from overwriting each other unseen.
+- A restart from a hosted web UI depends on how the local daemon was
+  started; the client has to say when it won't come back by itself.

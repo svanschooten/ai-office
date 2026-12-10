@@ -75,12 +75,12 @@ A floor your token may not use shows a locked elevator button. A floor that is d
 | | A plaque per completed project | Plaque | That project, read-only | `read` |
 | **Archive** | Filing cabinets and boxes | Cabinet | Audit log and its verification | `admin` |
 | | | Box | Archived projects | `read` |
-| **Engine room** | A server rack per backend, red when unavailable | Rack | Backend state, models, test, resume | `admin` |
-| | Control panel | Panel | Doctor and daemon log | `admin` |
+| **Engine room** | A server rack per backend, red when unavailable | Rack | Backend state, models, test, resume, change, remove | `admin` |
+| | Control panel | Panel | Doctor, daemon log, settings, restart | `admin` |
 
 The lobby's lights go out when the daemon can't be reached, and come back on with the stream.
 
-The engine room is the least settled: the web UI has no settings screen, so it starts with viewing, testing and resuming.
+The engine room opens the backend, template and settings pages proposed in [SETTINGS.md](SETTINGS.md). Those pages come first as ordinary admin pages; the room is a way into them.
 
 ### Waves
 
@@ -267,4 +267,3 @@ It writes `design/concepts/<view>-<style>-<mode>.png`, with the same Chromium as
 ## Still open
 
 1. **Art:** which pack, or drawn ourselves; chosen later.
-2. **Engine room:** viewing and testing only, or editable settings some day?
