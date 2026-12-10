@@ -67,7 +67,15 @@ backends:
 | `pricing` | Per model: `input_per_mtok`, `output_per_mtok`, for cost estimates and cost budgets |
 | `priority` | Accepted, no effect yet |
 
-The daemon reads `api_key_env` when it calls the backend. The API never returns a key, and writes the file with `0600` permissions.
+A backend's `limits` hold calls back before they are made; `Retry-After` and rate-limit response headers hold further calls back too.
+
+Keys:
+
+- The daemon reads `api_key_env` when it calls the backend.
+- The API never returns a key: backends show `has_api_key` and `api_key_source` instead.
+- The API writes `backends.yaml` with `0600` permissions.
+- `ai-office office doctor` warns about literal keys, including unused ones left behind after switching to `api_key_env`.
+- Logs redact secret-named fields and shorten long values.
 
 ## Position templates
 
@@ -187,7 +195,39 @@ system_prompt: |                  # shows the extension as {{user_prompt_extensi
 
 ## Message templates
 
-Mustache markdown for the office's structured messages. A file in `~/.ai-office/templates/messages/` replaces the shipped one of the same name, and a position's `messages:` block replaces both for its workers. The names, their required fields and how to add fields are in the [README](README.md#message-templates).
+The office's structured messages are [Mustache](#templating) markdown:
+
+`planning_kickoff`, `execution_kickoff`, `status_report`, `escalation`, `task_submission`, `project_completed`, `budget_warning`, `budget_reached`, `daily_budget`
+
+The shipped versions are in [`templates/messages/`](packages/core/templates/messages). To change one:
+
+- a file of the same name in `~/.ai-office/templates/messages/` replaces the shipped one,
+- a position's `messages:` block replaces both, for its workers.
+
+Changes apply without a restart, including the fields the tools ask for (from a worker's next turn). An invalid template is reported in your inbox and not used.
+
+### Fields
+
+`report_status`, `escalate` and `task_submit` take the template's fields as arguments. Each template must show some:
+
+| Message | Required fields |
+|---|---|
+| Status report | `status`, `done`, `next`, `blockers`, `risks` |
+| Escalation | `title`, `details` |
+| Submission | `summary` |
+
+You can declare more, with `fields: [spend]` in a file's `---` frontmatter or in the position:
+
+```yaml
+messages:
+  status_report:
+    fields: [spend]
+    template: |
+      {{status}} | done: {{done}} | next: {{next}}
+      blockers: {{blockers}} | risks: {{risks}} | spend: {{spend}}
+```
+
+The fields are stored with each message: `GET /api/v1/projects/:id/messages?template=status_report`. Added fields reach a hired worker's tools after `ai-office worker reload <name>` (a position's) or a restart (a file's).
 
 ## Global configuration
 
@@ -288,12 +328,101 @@ context:
   max_entry_chars: 8000
 ```
 
+The settings that need more than their comment are explained below.
+
+### Hiring limits
+
+- `max_concurrent_teams`: how many projects can have a team at work at once. Further approved projects queue until one finishes or is paused.
+- `max_workers_per_team`, `max_total_workers`: approving a team that would pass one is refused (HTTP 409). Workers of ended projects don't count.
+- `features.auto_terminate_idle_workers`: a worker idle for `idle_timeout_minutes` is terminated, but not while its project waits for you or for a team slot.
+
+### Names
+
+When the CEO hires a worker, it picks a name from `names_file`, one name per line. When the pool is used up, `name_collision_strategy` makes new names with a suffix.
+
+### Server
+
+By default the daemon listens on loopback only. Any other `host` needs `tls` (a `cert` and `key`, or `self-signed`) or `trusted_proxy`, plus a token for your clients, or the daemon doesn't start. See [running the office on another machine](docs/deployment.md).
+
+- `X-Forwarded-For` from this machine (a local web server) is believed unless `trusted_proxy` is `false`.
+- `allowed_hosts` adds Host header names. The bound address is always accepted; others get HTTP 421.
+- The CLI on the daemon's machine finds it by itself. Elsewhere use `ai-office context add`, or `AI_OFFICE_URL`, `AI_OFFICE_TOKEN` and `AI_OFFICE_FINGERPRINT`.
+
+### Project folders
+
+A project's `rootDirectory` must be inside one of `workspace_roots`. The default is your home folder, and never `~/.ai-office`. If you set it, list at least one folder. `PATCH /api/v1/projects/:id` only accepts `name`, `description` and `rootDirectory`, and checks `rootDirectory` the same way.
+
+### Turns
+
+An agent runs one turn at a time: its current task plus a batch of mail (`mail_batch`, `mail_tokens`).
+
+- **Order**: highest priority first, waiting messages gaining `aging_per_minute`, each conversation thread kept in order.
+- **Crashes**: a turn holds its messages with a lease (`lease_seconds`), so they are delivered again.
+- **Failures**: a message whose turn fails is retried with backoff (`backoff_base_ms`, `backoff_max_ms`). After `max_attempts` it is marked dead, with a notice in your inbox.
+- **Questions**: a worker that asks another (`ask_worker`) ends its turn and waits. The reply, or after `reply_timeout_seconds` a timeout notice, wakes it with the task it asked for.
+
+`scheduler.max_parallel_turns` caps the turns running at once, fairly across projects and by priority within one. Limits per backend are set in [`backends.yaml`](#backends). An agent with work but no free slot is `waiting` for `capacity` (see `ai-office worker list` or `ai-office status`).
+
+### Budgets
+
+Every model call is metered: tokens, duration and, with `pricing` on a backend, estimated cost.
+
+| Budget | Set with | When used up |
+|---|---|---|
+| Project | `ai-office approve team --budget-tokens <n>` or `--budget-cost <dollars>`, `ai-office project budget`, or `budgets.project` | The project is paused. Raise the budget and run `ai-office project resume` |
+| Worker | `limits.token_budget_per_project` in its position | The whole project is paused, as above |
+| Day (UTC) | `budgets.daily` | All turns stop until the next day |
+| Turn | `budgets.turn` (`max_steps`, `max_tokens`) | That turn ends |
+
+At `warn_at` you get a notice.
+
+### Failed model calls
+
+| Failure | What happens |
+|---|---|
+| Rate limit (following `Retry-After`), server or network error | Retried up to `max_retries` times with exponential backoff |
+| Invalid structured answer | Asked for again, at most twice |
+| Refused request | The message fails at once |
+| Prompt too long | One more try with a shorter history, then the message fails |
+| Authentication, quota or unknown model | The agents on that backend pause and keep their messages. Fix it, then `ai-office backend resume <id>` (updating the backend or restarting also resumes) |
+
+`timeout_seconds` (default 600) is how long one call may take. A longer one fails as a timeout and is retried; raise it for a slow local model.
+
+### What a worker remembers
+
+These settings (`context`) keep prompts small ([ADR-026](DESIGN.md#adr-026-what-a-worker-remembers-between-turns)).
+
+- A worker keeps one history per conversation: per project (its tasks, questions, answers and teammates' notes), or per task thread outside a project.
+- A turn adds only its input and its answer. Tool calls and their results are not kept, so a worker reads a file again rather than remembering it.
+- A prompt holds a rolling summary plus the messages since. Once there are more than the position's `limits.max_context_messages`, the older ones are summarized in the background, down to half that, so this happens only every few turns.
+- Summaries use `summary_backend` and `summary_model` if set, else the worker's own model, and are cut to `max_summary_chars`. Each history entry is cut to `max_entry_chars` in the prompt.
+- Each prompt carries a short note of the worker's latest work in other conversations.
+
+The system prompt, tools and history stay the same between summaries, so provider prompt caching applies. (Anthropic needs it marked, which the office does, and only caches prompts above a minimum size.) `llm.call` events record input, output and cached tokens, under the model that made the call.
+
+For long-term notes, list `write_note` in a position's `tools.allowed`. Each worker appends to its own `.ai-office/notes/<worker id>.md`. Everyone can read the notes and wiki search finds them, but `write_file` and sandboxed code can't change them.
+
+### Web access
+
+`web_search` and `web_browse` reach only the public internet. Loopback, private, link-local and metadata addresses are blocked, also after redirects.
+
+- In `allowlist` and `denylist`, `example.com` matches only that host and `*.example.com` only its subdomains: list both to cover both. A trailing dot is ignored.
+- `timeout_ms` applies to the response headers and, separately, to reading the body.
+
+### Project wiki
+
+`search_wiki` finds the relevant section of the project's markdown: `.ai-office/` (wiki pages, notes, `project.md`) and the project's own documents.
+
+- Files are indexed by heading within seconds of being written. Only changed sections are embedded again, in a worker thread, with the local `embedding_model`.
+- Left out: other dot files and folders, `node_modules`, `dist`, `build`, `coverage`, `vendor`, `target`, symbolic links, files over 1 MB, and anything past 2000 files or 8 folders deep.
+- A position's `workspace.forbidden_paths` are not shown to it.
+- Only active or paused projects are indexed and watched. A completed project is no longer indexed; indexing starts again when it is resumed or re-evaluated.
+
 ### Reloading
 
 `config.yaml` and `backends.yaml` apply as you save them, except the server address and its other `server` settings, `workspace_roots`, folders, `embedding_model` and `execution`, which need a restart (your inbox says so).
 
 ### Execution sandbox
-
 
 `execute_code` and `execute_command` never run on the host. Each call runs in a fresh, disposable sandbox:
 

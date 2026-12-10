@@ -8,11 +8,24 @@ ai-office start
 
 `start` runs the daemon in the background with the same Node.js as the command, waits until it answers `/health` (`--timeout`, default 60 s) and prints its address and the context your CLI uses. If it doesn't start, for example because of an invalid configuration, `start` prints why and exits with a non-zero code.
 
-`ai-office start --foreground` runs it in the terminal instead, until it is stopped: use it in containers and under a service manager. `ai-office stop` winds down the running turns first.
+`ai-office start --foreground` runs it in the terminal instead, until it is stopped: use it in containers and under a service manager.
+
+`stop` starts no new turns and interrupts the running ones; their messages wait. It waits up to `shutdown.timeout_seconds` (default 30) and returns once the daemon process has exited (for a daemon on another machine, once it no longer answers).
+
+The next start brings back the workers of active projects, each with the template version it was hired with, and work carries on.
+
+After a crash, projects that were staffing, planning or executing are paused, with a notice in your inbox. Check their files, then run `ai-office project resume`. Nothing is analysed again.
 
 ## Logs
 
-The daemon writes one file per day, `office-<date>.log`, in `log_directory` (default `~/.ai-office/log`), and removes files older than `logging.retention_days` (default 30; `0` keeps them all). Each line is a JSON object with `timestamp`, `level`, `message` and the entry's fields; lines written during a worker's turn also carry `actor`, `workerId`, `projectId` and `turnId`. Secret-named fields are redacted. `logging.level` sets what is written; `logging.format` only affects the terminal output of a foreground daemon.
+The daemon writes one file per day, `office-<date>.log`, in `log_directory` (default `~/.ai-office/log`).
+
+- Files older than `logging.retention_days` are removed (default 30; `0` keeps them all).
+- Each line is a JSON object with `timestamp`, `level`, `message` and the entry's fields. Lines from a worker's turn also carry `actor`, `workerId`, `projectId` and `turnId`.
+- Secret-named fields are redacted.
+- `logging.level` sets what is written. `logging.format` only affects the terminal output of a foreground daemon.
+
+`ai-office office logs` reads them through the daemon (`admin` scope). With this machine's daemon down, it reads the files directly.
 
 ```bash
 ai-office office logs -f
@@ -126,7 +139,11 @@ docker run -d --name office \
 
 Create `~/office-data` first, so that it is yours. In `/data/config/config.yaml` set `workspace_roots` to the project folder. A backend on the host, such as LM Studio, is at `http://host.docker.internal:<port>`; point the shipped one there with `ai-office backend update lmstudio --url http://host.docker.internal:1234/v1`.
 
-**Whoever can use the Docker socket controls the host.** Prefer a rootless Docker: mount its socket instead (`-v "$XDG_RUNTIME_DIR/docker.sock:/var/run/docker.sock"`), which limits that to your own account. With rootless Docker, run the container as `--user 0:0`: that is your account on the host. With Podman, mounting its API socket (`podman.socket`) at the same place should work through the same Docker client; this setup is untested. Without a socket the daemon works, with `execute_code` and `execute_command` unavailable; `doctor` says so.
+**Whoever can use the Docker socket controls the host.**
+
+- Prefer a rootless Docker and mount its socket instead (`-v "$XDG_RUNTIME_DIR/docker.sock:/var/run/docker.sock"`), which limits that to your own account. Then run the container as `--user 0:0`: that is your account on the host.
+- With Podman, mounting its API socket (`podman.socket`) at the same place should work through the same Docker client; this setup is untested.
+- Without a socket the daemon works, but `execute_code` and `execute_command` are unavailable; `doctor` says so.
 
 ### Reaching it from outside the container
 

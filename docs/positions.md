@@ -1,0 +1,135 @@
+# Positions, workers and teams
+
+A **position** is a job description: what an agent can do, which tools it gets and how it behaves. A **worker** is an employee the CEO hires into a position for one project. Together, a project's workers are its **team**.
+
+## Where templates live
+
+A position is one YAML file, its template. Templates are read from three places, each overriding the one before by `id`:
+
+1. the templates that ship with AI.Office,
+2. your own, in `~/.ai-office/positions/`,
+3. a project's, in `<project>/.ai-office/positions/`.
+
+Workers can't write to a project's templates. Still, read them before you approve a team in a project you didn't create.
+
+## Adding and changing templates
+
+- Add a file to add a template. The folders are watched, so a valid change applies within seconds.
+- An invalid file keeps the previous version and puts the error in your inbox.
+- A worker keeps the version it was hired with until you run `ai-office worker reload <name>`.
+- Over the API, `POST /api/v1/positions` with `{ "yaml": "…" }` saves a template into your folder.
+- Offices created before templates were layered have copies of the shipped ones in `~/.ai-office/positions/`. Delete those you didn't change, to follow updates.
+
+## Writing a position
+
+Create `~/.ai-office/positions/field-researcher.yaml`:
+
+```yaml
+id: field-researcher
+name: "Field Researcher"
+system_prompt: |
+  You are an expert researcher. Your goal is to find accurate information
+  about {{topic}} and summarize it.
+variables:
+  - name: topic
+    default: "general subjects"
+tools:
+  allowed: [web_search, execute_command, read_file, ask_user]
+```
+
+The main fields:
+
+| Field | Meaning |
+|---|---|
+| `id` | Unique identifier, such as `coder` |
+| `name` | Readable title, such as `Senior Developer` |
+| `role` | `worker` (default) or `project_manager` |
+| `system_prompt` | The core instructions for the model |
+| `tools` | What the worker may use, such as `read_file` or `web_search` |
+
+You can also set:
+
+- **Variables**: placeholders in the prompt, such as `{{topic}}`, with defaults. `default_position_variables` in `config.yaml` overrides them per position. `{{name}}`, `{{id}}`, `{{team}}` and `{{project}}` are always there.
+- **Model**: the backend and model this position prefers.
+- **Workspace limits**: which file types the worker may touch, and how large the project may be.
+- **Resource limits**: token budget and context size.
+
+Every field and tool is described under [position templates](../SCHEMAS.md#position-templates). Check a file with `ai-office position validate <file>`.
+
+## Project managers
+
+Every team has at least one project manager ([ADR-016](../DESIGN.md#adr-016-project-manager-in-every-team)): a position with `role: project_manager`, by default `project-manager`. The CEO proposes one, or more for a large project with independent workstreams.
+
+- The first manager is the **lead**. It gets the planning and execution kick-offs, hands out the work and decides when the project is complete.
+- Each further manager owns a workstream. The workers are spread over the lead and the workstreams.
+- Workers ask scope questions to their manager, at the `pm` address.
+
+Only managers get these tools:
+
+| Tool | What it does |
+|---|---|
+| `report_status` | Reports to the CEO (a workstream manager reports to the lead) |
+| `escalate` | Puts a decision in your inbox |
+| `request_staff` | Asks for more staff; the CEO proposes them to you. Answer with `ai-office approve staff <id>` or `reject staff <id>` |
+| `project_complete` | Declares the project done (lead only) |
+
+A manager template must also allow `manage_project_doc` and `submit_plan`.
+
+If a manager is terminated, or gives up on its work (for a reason other than a failing model or backend), the project pauses and a replacement is proposed in your inbox. Approving it resumes the project.
+
+## The task board
+
+The lead manager puts the work on the board, and workers report on their own tasks.
+
+| Who | Tools |
+|---|---|
+| Manager | `task_create`, `task_assign`, `task_update`, `task_list` |
+| Worker | `task_list_mine`, `task_start`, `task_block`, `task_submit` |
+
+- A task is `ready` once its dependencies are done or cancelled. A ready task is sent to its owner while the project is executing.
+- The manager hears about blocked and submitted tasks.
+- A project is complete only when the lead calls `project_complete`. That needs every task done or cancelled, and at least one done.
+- `project.md` shows the board. Ticking its checkboxes means nothing to the office.
+- If nothing moves for `stall.minutes` (default 30, `0` turns it off), the manager is asked once. After as long again, you get one notice.
+
+Follow the board with `ai-office board show --watch`.
+
+## Adjusting a team proposal
+
+Before you approve a team you can change it. A proposal has one slot per hire, such as `pm-1` or `coder-1`.
+
+For the common changes, use the options of `approve team`:
+
+```bash
+ai-office approve team --pm-count 2 --set coder-1=architect --budget 10
+```
+
+Over the API, send a list of operations to `PATCH /api/v1/projects/:id/team-proposal`:
+
+```json
+{
+  "operations": [
+    { "op": "set_template", "slot_id": "coder-1", "template_id": "architect" },
+    { "op": "set_pm_count", "count": 2 }
+  ],
+  "dry_run": false
+}
+```
+
+| Operation | Fields |
+|---|---|
+| `set_template` | `slot_id`, and `template_id` or `template` |
+| `set_variables` | `slot_id`, `variables` |
+| `set_model` | `slot_id`, `backend`, `model` |
+| `add_slot` | `template_id` or `template`; optionally `variables`, `reason` |
+| `remove_slot` | `slot_id` |
+| `set_pm_count` | `count` (1 to 5) |
+| `set_budget` | `budget`: `tokens`, `cost`, `workerTokens` |
+
+- Either all operations apply or none do. A refusal answers 422 and says why.
+- `dry_run: true` shows the result without saving it.
+- `template` is the YAML text of a new template. It is checked and saved in the project's `.ai-office/positions/`. Its `id` must not be taken by a shipped template or one of yours.
+- The team is hired from the template versions the proposal shows, even if a template changes before you approve.
+- Decide with `POST …/team-proposal/approve` or `/reject` (`{ "reason": "…" }`).
+
+Every change is recorded in the event log.
