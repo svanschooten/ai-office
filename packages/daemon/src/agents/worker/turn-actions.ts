@@ -1,9 +1,15 @@
 /**
- * What a turn did, for its history: the calls that changed something, in a
- * line. A turn's tool results are not kept (ADR-026), and a small model often
- * ends a turn with no answer, so without this line a later turn sees the
- * request but not what was done about it, and does it again.
+ * What a turn did, for its history: the calls that changed something. A
+ * turn's tool results are not kept (ADR-026), and a small model often ends a
+ * turn with no answer, so without this record a later turn sees the request
+ * but not what was done about it, and does it again.
+ *
+ * The record is kept beside the answer, not in it, and shown in the office's
+ * voice at the start of the next prompt (runtime/conversation-context.ts). In
+ * the model's own answers, as code-like `tool(...)` calls, a small model
+ * copied it into later answers instead of calling the tools.
  */
+import type { AnswerMetadata } from '../../runtime/conversation-context';
 import { LOOKUP_TOOLS } from '../lookup-filter';
 
 /** Tools that only keep the turn's books; they change nothing in the office. */
@@ -31,8 +37,6 @@ const SHOWN = [
 
 /** Longest a shown argument gets. */
 const MAX_VALUE = 60;
-/** Most actions a line lists; the rest are counted. */
-const MAX_ACTIONS = 12;
 
 /** Whether a call of the tool with these arguments changed something. */
 export function isAction(toolId: string, args: unknown): boolean {
@@ -43,29 +47,29 @@ export function isAction(toolId: string, args: unknown): boolean {
   return !(toolId === 'manage_project_doc' && field(args, 'action') === 'read');
 }
 
-/** A call, as `tool(name: value, ...)` with the arguments that tell it apart. */
+/** Arguments that hold what was said, shown in quotes. */
+const SAID: readonly string[] = ['message', 'response', 'question', 'reason'];
+
+/**
+ * A call, in plain words with the arguments that tell it apart:
+ * `task_update with task_id T1, status done`.
+ */
 export function describeAction(toolId: string, args: unknown): string {
   const shown = SHOWN.flatMap(name => {
     const value = field(args, name);
     if (value === undefined) return [];
-    const text = String(value).replace(/\s+/g, ' ').trim();
-    return [
-      `${name}: ${text.length > MAX_VALUE ? `${text.slice(0, MAX_VALUE - 1)}…` : text}`,
-    ];
+    let text = String(value).replace(/\s+/g, ' ').trim();
+    if (text.length > MAX_VALUE) text = `${text.slice(0, MAX_VALUE - 1)}…`;
+    return [`${name} ${SAID.includes(name) ? `"${text}"` : text}`];
   });
-  return `${toolId}(${shown.join(', ')})`;
+  return shown.length === 0 ? toolId : `${toolId} with ${shown.join(', ')}`;
 }
 
-/**
- * The answer as the history keeps it: with a line on what the turn did, if
- * it did anything.
- */
-export function withActions(text: string, actions: readonly string[]): string {
-  if (actions.length === 0) return text;
-  const listed = actions.slice(0, MAX_ACTIONS);
-  const more = actions.length - listed.length;
-  const line = `(Done in this turn: ${listed.join('; ')}${more > 0 ? `; and ${more} more` : ''}.)`;
-  return text.trim() === '' ? line : `${text}\n\n${line}`;
+/** The metadata to keep with an answer: none when the turn did nothing. */
+export function answerMetadata(
+  actions: readonly string[]
+): AnswerMetadata | undefined {
+  return actions.length === 0 ? undefined : { actions: [...actions] };
 }
 
 /** A plain argument of a call, or a list of strings joined, if it has one. */

@@ -360,12 +360,16 @@ describe('working with a project', () => {
     await history.append(coder.id, 'user', 'Build the page', undefined, 'T1');
     await history.append(coder.id, 'assistant', 'Built it', undefined, 'T1');
     await history.append(coder.id, 'user', 'Status?');
+    // A turn that acted and said nothing still shows what it did
+    await history.append(coder.id, 'assistant', '', {
+      actions: ['task_update with task_id T1, status done'],
+    });
     await json('worker', 'terminate', coder.name);
 
     const shown = await cli('worker', 'export', coder.name);
     expect(shown.code).toBe(EXIT.ok);
     expect(shown.out).toContain(`# ${coder.name} (coder)`);
-    expect(shown.out).toContain('terminated: 3 entries in 2 threads.');
+    expect(shown.out).toContain('terminated: 4 entries in 2 threads.');
     const t1 = shown.out.indexOf('## Thread `T1`');
     const main = shown.out.indexOf('## Thread `main`');
     expect(t1).toBeGreaterThan(-1);
@@ -374,12 +378,16 @@ describe('working with a project', () => {
       /### Given · .*\n\nBuild the page\n\n### Answered · .*\n\nBuilt it/
     );
 
+    expect(shown.out.slice(main)).toMatch(
+      /### Answered · .*\n\n- Called task_update with task_id T1, status done\n$/
+    );
+
     const written = await json('worker', 'export', coder.id, '-o', 'out.md');
-    expect(written).toEqual({ file: path.join(root, 'out.md'), count: 3 });
+    expect(written).toEqual({ file: path.join(root, 'out.md'), count: 4 });
     expect(fs.readFileSync(written.file, 'utf8')).toBe(shown.out);
     expect(
       (await json('worker', 'export', coder.id)).map((e: any) => e.content)
-    ).toEqual(['Build the page', 'Built it', 'Status?']);
+    ).toEqual(['Build the page', 'Built it', 'Status?', '']);
     expect((await cli('worker', 'export', 'nobody')).code).toBe(EXIT.notFound);
   });
 

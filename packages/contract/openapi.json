@@ -6318,6 +6318,12 @@
           "content": {
             "type": "string"
           },
+          "actions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "createdAt": {
             "type": "string"
           }

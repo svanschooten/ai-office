@@ -74,12 +74,12 @@ export function formatHistory(
     lines.push('', `## Thread \`${threadId}\``);
     for (const entry of thread) {
       const role = ROLES[entry.role] ?? entry.role;
-      lines.push(
-        '',
-        `### ${role} · ${entry.createdAt}`,
-        '',
-        entry.content.trim()
-      );
+      lines.push('', `### ${role} · ${entry.createdAt}`);
+      const content = entry.content.trim();
+      if (content !== '') lines.push('', content);
+      if (entry.actions !== undefined) {
+        lines.push('', ...entry.actions.map(action => `- Called ${action}`));
+      }
     }
   }
   return `${lines.join('\n')}\n`;

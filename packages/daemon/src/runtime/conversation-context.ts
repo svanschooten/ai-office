@@ -99,9 +99,7 @@ export class ConversationContext {
         ? Math.max(500, Math.floor(maxEntryChars / 4))
         : maxEntryChars,
       cacheHistory: this.options.cacheHistory ?? false,
-      elsewhere: others.map(
-        o => `- ${clip(o.content.trim(), OTHER_THREAD_CHARS)}`
-      ),
+      elsewhere: others.flatMap(o => latestWork(o)),
     });
   }
 
@@ -201,6 +199,57 @@ export interface BuildOptions {
 }
 
 /**
+ * One other thread's latest work, as a line: what its turn did, then what it
+ * answered. No line for a turn that did and said nothing.
+ */
+function latestWork(entry: ConversationEntry): string[] {
+  const actions = actionsOf(entry.metadata);
+  const parts = [
+    actions.length === 0 ? '' : `Called: ${listActions(actions)}.`,
+    entry.content.trim(),
+  ].filter(part => part !== '');
+  return parts.length === 0
+    ? []
+    : [`- ${clip(parts.join(' '), OTHER_THREAD_CHARS)}`];
+}
+
+/** The metadata of an answer, as the history keeps it. */
+export interface AnswerMetadata {
+  /** What the turn did, one call each (agents/worker/turn-actions.ts). */
+  actions: string[];
+}
+
+/** Most actions a record lists; the rest are counted. */
+const MAX_ACTIONS = 12;
+
+/** The actions kept with an answer, if any. */
+export function actionsOf(metadata: unknown): string[] {
+  if (typeof metadata !== 'object' || metadata === null) return [];
+  const actions = (metadata as Partial<AnswerMetadata>).actions;
+  return Array.isArray(actions)
+    ? actions.filter((a): a is string => typeof a === 'string')
+    : [];
+}
+
+/**
+ * The office's record of a turn's actions; undefined when it did nothing.
+ * It opens the prompt after the turn's answer, in the office's voice: kept
+ * in the model's own answers, a small model copied it instead of calling
+ * the tools.
+ */
+export function actionRecord(actions: readonly string[]): string | undefined {
+  if (actions.length === 0) return undefined;
+  return `[Office record] In your previous turn you called: ${listActions(actions)}. These ran; don't repeat them unless something changed.`;
+}
+
+/** The first actions, and how many more there were. */
+function listActions(actions: readonly string[]): string {
+  const listed = actions.slice(0, MAX_ACTIONS);
+  const more = actions.length - listed.length;
+  return `${listed.join('; ')}${more > 0 ? `; and ${more} more` : ''}`;
+}
+
+/**
  * Summary first, then the recent messages, then a note of other work, then
  * the new input. The history never starts with the model's turn.
  */
@@ -223,11 +272,19 @@ export function buildContext(
     const firstUser = entries.findIndex(e => e.role !== 'assistant');
     entries = firstUser === -1 ? [] : entries.slice(firstUser);
   }
+  // What an answer's turn did opens the message after it
+  let record: string | undefined;
+  const opened = (content: string) =>
+    record === undefined ? content : `${record}\n\n${content}`;
   for (const entry of entries) {
+    const assistant = entry.role === 'assistant';
     messages.push({
-      role: entry.role === 'assistant' ? 'assistant' : 'user',
-      content: clip(entry.content, max),
+      role: assistant ? 'assistant' : 'user',
+      content: assistant
+        ? clip(entry.content, max)
+        : opened(clip(entry.content, max)),
     });
+    record = assistant ? actionRecord(actionsOf(entry.metadata)) : undefined;
   }
   const last = messages[messages.length - 1];
   if (options.cacheHistory === true && last !== undefined) {
@@ -238,10 +295,11 @@ export function buildContext(
   const elsewhere = options.elsewhere ?? [];
   messages.push({
     role: 'user',
-    content:
+    content: opened(
       elsewhere.length === 0
         ? input
-        : `Your latest work elsewhere (other threads):\n${elsewhere.join('\n')}\n\n${input}`,
+        : `Your latest work elsewhere (other threads):\n${elsewhere.join('\n')}\n\n${input}`
+    ),
   });
   return messages;
 }
@@ -252,7 +310,11 @@ export function summaryPrompt(
   entries: readonly ConversationEntry[]
 ): string {
   const transcript = entries
-    .map(e => `${e.role.toUpperCase()}: ${e.content}`)
+    .map(e => {
+      const record = actionRecord(actionsOf(e.metadata));
+      const said = `${e.role.toUpperCase()}: ${e.content}`;
+      return record === undefined ? said : `${said}\n${record}`;
+    })
     .join('\n\n');
   return [
     "Update the running summary of a worker's conversation. Keep decisions, facts, " +

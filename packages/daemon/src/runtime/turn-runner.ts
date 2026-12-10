@@ -135,7 +135,12 @@ export interface TurnResult {
         workerId: string;
         /** The thread the entries belong to; defaults to `main`. */
         threadId?: string | undefined;
-        entries: readonly { role: string; content: string }[];
+        entries: readonly {
+          role: string;
+          content: string;
+          /** Kept beside the content, such as what the turn did. */
+          metadata?: unknown;
+        }[];
       }
     | undefined;
 }
@@ -595,7 +600,7 @@ export class TurnRunner {
             result.conversation.workerId,
             entry.role,
             entry.content,
-            undefined,
+            entry.metadata,
             result.conversation.threadId
           );
         }

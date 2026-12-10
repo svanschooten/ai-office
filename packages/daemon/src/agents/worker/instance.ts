@@ -67,7 +67,7 @@ import {
   createMessagingTools,
   type MessagingToolsContext,
 } from './messaging-tools';
-import { describeAction, isAction, withActions } from './turn-actions';
+import { answerMetadata, describeAction, isAction } from './turn-actions';
 import { wrapTools, type ToolWrapperContext } from './tool-wrapper';
 import {
   remindToDecide,
@@ -756,11 +756,12 @@ How you work:
           threadId: thread,
           entries: [
             { role: 'user', content: [prompt, ...urgent].join('\n\n') },
-            // What the turn did goes with its answer: tool results are
-            // not kept, and without it a later turn does the same again
+            // What the turn did is kept beside its answer: tool results
+            // are not kept, and without it a later turn does the same again
             {
               role: 'assistant',
-              content: withActions(response.text, state.actions),
+              content: response.text,
+              metadata: answerMetadata(state.actions),
             },
           ],
         },
