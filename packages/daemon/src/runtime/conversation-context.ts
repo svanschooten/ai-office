@@ -99,9 +99,7 @@ export class ConversationContext {
         ? Math.max(500, Math.floor(maxEntryChars / 4))
         : maxEntryChars,
       cacheHistory: this.options.cacheHistory ?? false,
-      elsewhere: others.map(
-        o => `- ${clip(o.content.trim(), OTHER_THREAD_CHARS)}`
-      ),
+      elsewhere: others.flatMap(o => latestWork(o)),
     });
   }
 
@@ -200,6 +198,21 @@ export interface BuildOptions {
   elsewhere?: readonly string[] | undefined;
 }
 
+/**
+ * One other thread's latest work, as a line: what its turn did, then what it
+ * answered. No line for a turn that did and said nothing.
+ */
+function latestWork(entry: ConversationEntry): string[] {
+  const actions = actionsOf(entry.metadata);
+  const parts = [
+    actions.length === 0 ? '' : `Called: ${listActions(actions)}.`,
+    entry.content.trim(),
+  ].filter(part => part !== '');
+  return parts.length === 0
+    ? []
+    : [`- ${clip(parts.join(' '), OTHER_THREAD_CHARS)}`];
+}
+
 /** The metadata of an answer, as the history keeps it. */
 export interface AnswerMetadata {
   /** What the turn did, one call each (agents/worker/turn-actions.ts). */
@@ -226,9 +239,14 @@ export function actionsOf(metadata: unknown): string[] {
  */
 export function actionRecord(actions: readonly string[]): string | undefined {
   if (actions.length === 0) return undefined;
+  return `[Office record] In your previous turn you called: ${listActions(actions)}. These ran; don't repeat them unless something changed.`;
+}
+
+/** The first actions, and how many more there were. */
+function listActions(actions: readonly string[]): string {
   const listed = actions.slice(0, MAX_ACTIONS);
   const more = actions.length - listed.length;
-  return `[Office record] In your previous turn you called: ${listed.join('; ')}${more > 0 ? `; and ${more} more` : ''}. These ran; don't repeat them unless something changed.`;
+  return `${listed.join('; ')}${more > 0 ? `; and ${more} more` : ''}`;
 }
 
 /**

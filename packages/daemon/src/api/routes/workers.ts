@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { Office } from '../../agents/office';
 import type { WorkerInstance } from '../../agents/worker/instance';
+import { actionsOf } from '../../runtime/conversation-context';
 import { NotFoundError } from '@ai-office/core/errors';
 import { PageQuery, pageOf, paginate, seqCursor, toPage } from '../pagination';
 import { Route, route } from '../route';
@@ -160,13 +161,17 @@ export function workerRoutes(deps: ApiDeps): Route[] {
             rows,
             query.limit,
             e => String(e.seq),
-            ({ seq, threadId, role, content, createdAt }) => ({
-              seq,
-              threadId,
-              role,
-              content,
-              createdAt,
-            })
+            ({ seq, threadId, role, content, metadata, createdAt }) => {
+              const actions = actionsOf(metadata);
+              return {
+                seq,
+                threadId,
+                role,
+                content,
+                ...(actions.length === 0 ? {} : { actions }),
+                createdAt,
+              };
+            }
           ),
         };
       },

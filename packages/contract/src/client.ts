@@ -145,6 +145,7 @@ export type HistoryEntry = {
   threadId: string;
   role: string;
   content: string;
+  actions?: Array<string> | undefined;
   createdAt: string;
 };
 

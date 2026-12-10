@@ -1187,5 +1187,7 @@ message after that answer with the record, in the office's voice and in
 plain words: `[Office record] In your previous turn you called: task_update
 with task_id T1, status done. These ran; don't repeat them unless something
 changed.` (`packages/daemon/src/runtime/conversation-context.ts`). The
-summaries get it on a line after the answer. Entries stored before this
-change keep the old line in their text.
+summaries get it on a line after the answer, the note of work in other
+threads shows it with the answer, and the history API returns it as
+`actions`. Entries stored before this change keep the old line in their
+text.

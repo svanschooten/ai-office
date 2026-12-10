@@ -272,6 +272,24 @@ describe('context helpers', () => {
       expect(actionsOf({ actions: 'no' })).toEqual([]);
     });
 
+    it("is part of another thread's latest work, even without an answer", async () => {
+      const office = new OfficeDatabase(':memory:');
+      await office.initializeSchema();
+      try {
+        await office.conversations.append('w', 'assistant', '', did, 'a');
+        await office.conversations.append('w', 'assistant', '', undefined, 'b');
+        const built = await new ConversationContext(office.conversations, {
+          maxMessages: 10,
+          maxSummaryChars: 100,
+        }).build('w', 'main', 'Next.');
+        expect(built.at(-1)!.content).toBe(
+          'Your latest work elsewhere (other threads):\n- Called: task_update with task_id T1, status done.\n\nNext.'
+        );
+      } finally {
+        await office.close();
+      }
+    });
+
     it('goes into the summary with its answer', () => {
       const prompt = summaryPrompt(undefined, [
         entry(1, 'assistant', 'Accepted.', did),
