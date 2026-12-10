@@ -386,7 +386,7 @@ export abstract class BaseAgent implements ScheduledAgent {
       name: options.name,
       instructions: cacheable(options.instructions, type),
       model: modelConfig,
-      tools: options.tools,
+      tools: looseSchemas(options.tools, type, modelConfig?.url),
       // Old lookups leave the prompt of later steps: each step sends it all
       inputProcessors: [new LookupFilter()],
       // The backend's max_tokens_per_call, as it is now: a model that
@@ -399,6 +399,51 @@ export abstract class BaseAgent implements ScheduledAgent {
       },
     });
   }
+}
+
+/** Backends served by a local server, which takes plain JSON schemas. */
+const LOOSE_SCHEMA_BACKENDS = new Set(['openai-compatible', 'ollama']);
+
+/**
+ * Whether a backend is served by something other than OpenAI itself: a
+ * local backend type, or an `openai` backend pointed at another server.
+ */
+function takesPlainSchemas(backendType: string, url?: string): boolean {
+  if (LOOSE_SCHEMA_BACKENDS.has(backendType)) return true;
+  if (backendType !== 'openai' || url === undefined || url === '') {
+    return false;
+  }
+  try {
+    return new URL(url).hostname !== 'api.openai.com';
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The tools, with the schemas they were written with on a backend that
+ * isn't OpenAI. Mastra rewrites tool schemas for OpenAI's strict mode on
+ * every provider that says "openai", local OpenAI-compatible servers
+ * included: each optional field becomes nullable and required, and its
+ * limits move into the description. A local server doesn't need that, and
+ * it is about a sixth of the tokens the tools add to every step.
+ * `strict: false` skips the rewrite. A model may still send `null` for a
+ * field it leaves out: Mastra drops it when the call is checked.
+ */
+export function looseSchemas<T>(
+  tools: T,
+  backendType: string,
+  url?: string
+): T {
+  if (tools === undefined || !takesPlainSchemas(backendType, url)) {
+    return tools;
+  }
+  return Object.fromEntries(
+    Object.entries(tools as Record<string, object>).map(([id, tool]) => [
+      id,
+      { ...tool, strict: false },
+    ])
+  ) as T;
 }
 
 /**

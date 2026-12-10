@@ -377,6 +377,51 @@ describe("a worker's prompt", () => {
       createdAt: new Date().toISOString(),
     });
 
+  it('sends a local backend the tool schemas as they were written', async () => {
+    const bus = await start([], ['write_file']);
+    await delegate(bus, 'm1');
+    await eventually(() => expect(backend.requests).toHaveLength(1));
+    const schema = backend.requests[0]!.schemas['write_file'] as any;
+    // An optional field stays optional, not nullable and required
+    expect(schema.required).toEqual(['path', 'content']);
+    expect(schema.properties.mode).toMatchObject({
+      type: 'string',
+      enum: ['replace', 'append'],
+    });
+    expect(JSON.stringify(schema)).not.toContain('x-optional');
+  });
+
+  // Without the strict rewrite the schema doesn't allow null; Mastra drops it
+  it('takes a null for an optional field on a local backend', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-trim-'));
+    try {
+      const bus = await start(
+        [
+          {
+            text: '',
+            tool: {
+              name: 'write_file',
+              arguments: {
+                path: 'a.md',
+                content: 'An office hums.',
+                mode: null,
+              },
+            },
+          },
+        ],
+        ['write_file'],
+        root
+      );
+      await delegate(bus, 'm1');
+      await eventually(() => expect(backend.requests).toHaveLength(2));
+      expect(fs.readFileSync(path.join(root, 'a.md'), 'utf8')).toBe(
+        'An office hums.'
+      );
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   it('goes on when the model calls write_file while it sits out', async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-trim-'));
     const a = writeOf('a.md');
