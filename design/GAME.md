@@ -1,0 +1,270 @@
+# The office building (gamified client)
+
+**Status:** proposal, 2026-12-10. Nothing is built.
+
+An isometric pixel-art office building. You watch the workers walk, chat and work, and you run your projects by clicking the things in the rooms. It is a calm thing to leave open, and a lightly gamified project management tool.
+
+## Decided
+
+- A view in the existing web UI (`clients/web`), not a new client.
+- Pixel-art sprites, colored by the app's themes: Cyber is a neon office, Retro an 80s one.
+- Only the management actions the office has today.
+- Desktop only. A phone keeps the existing pages.
+- Every floor below is in the design. They are built in waves, after the building, the elevator and one floor work.
+
+## Principles
+
+1. **State is real, leisure is decoration.** Where a worker is and what it is doing come from the API. Coffee, games and strolling are ambient, and only happen to workers who are idle. No invented chat text, no fake progress.
+2. **Everything opens something.** Objects are the menu: click a worker, a whiteboard or the post box.
+3. **Calm.** Slow walks, little flashing, nothing that demands attention except what truly waits for you.
+4. **The admin pages stay.** The building opens panels with the same components; it replaces nothing.
+
+Not goals: scores, levels, achievements, a map editor in the app.
+
+## The building
+
+One floor is on screen at a time. An elevator panel at the side lists the floors, each with a head count and a mark when something there waits for you. The mouse wheel, `PgUp`/`PgDn` or a click moves between floors. Zoomed all the way out, the building is a stack of thin floors with tiny figures, and a click zooms into one.
+
+```text
+┌──────────────────────────────┐
+│ Roof terrace   a break       │  wave 3
+│ Penthouse      CEO, you      │  wave 1
+│ Accounting     money         │  wave 2
+│ HR             positions     │  wave 2
+│ Library        knowledge     │  wave 4
+├──────────────────────────────┤
+│ Project C                    │
+│ Project B                    │  one floor per project, newest on top; wave 1
+│ Project A                    │
+├──────────────────────────────┤
+│ Test lab       checks        │  wave 4
+│ Lounge         idle workers  │  wave 1
+│ Lobby          arrivals      │  ground floor; wave 1
+├──────────────────────────────┤
+│ Archive        audit         │  wave 2
+│ Engine room    backends      │  wave 3
+└──────────────────────────────┘
+```
+
+A floor your token may not use shows a locked elevator button. A floor that is designed but not built yet is under scaffolding, and its button is dimmed.
+
+### Floors
+
+| Floor | In the room | Click | Opens | Needs |
+|---|---|---|---|---|
+| **Roof terrace** | Plants, a bench, the city | | Nothing: idle workers sometimes take a break here | |
+| **Penthouse** | CEO at the desk, its lamp on while it thinks | CEO | Chat; its queue | `interact` |
+| | Your tray, filling with paper | Tray | Inbox: team, plan and staff decisions | `approve` |
+| | Blank blueprint on a drafting table | Blueprint | New project | `approve` |
+| **Accounting** | A meter per project on the wall, a calculator, the ledger | Meter | That project's usage and budget | `read`, `approve` to change |
+| | | Ledger | All usage and cost | `read` |
+| **HR** | Filing drawers, one per position; a pinboard of open requests | Drawer | The position template and who holds it | `admin` |
+| | | Pinboard | Staff requests | `approve` |
+| **Library** | Shelves of project notes, playbooks and lessons | Shelf | Read them | `read`; needs API routes |
+| **Project** | Whiteboard with notes and lines | Whiteboard | Description, status, plan, task board | `read` |
+| | Post box | Post box | The project's message board | `read` |
+| | Workers at desks, in a cluster per workstream; the manager by the board | Worker | Chat, state, history, pause, resume, terminate, reload | `approve` |
+| | Meeting room: the team gathers there while the plan is made or waits for you | Table | The plan | `read` |
+| | Stack of boxes, one per finished task | Boxes | Done tasks | `read` |
+| | Floor sign | Sign | Pause, resume, budget | `approve` |
+| **Test lab** | Benches where handed-in work is checked | Bench | Check results | `read`; roadmap phase 2 |
+| **Lounge** | Coffee machine, arcade cabinet, sofas | Worker | The same worker panel | |
+| **Lobby** | Reception with a directory board of all floors | Directory | Office status, counts per floor | `read` |
+| | Front door where hires arrive | Door | New project | `approve` |
+| | Mail room in a corner; a red bin for undeliverable mail | Mail room | All messages; dead letters | `read` |
+| | A plaque per completed project | Plaque | That project, read-only | `read` |
+| **Archive** | Filing cabinets and boxes | Cabinet | Audit log and its verification | `admin` |
+| | | Box | Archived projects | `read` |
+| **Engine room** | A server rack per backend, red when unavailable | Rack | Backend state, models, test, resume | `admin` |
+| | Control panel | Panel | Doctor and daemon log | `admin` |
+
+The lobby's lights go out when the daemon can't be reached, and come back on with the stream.
+
+The engine room is the least settled: the web UI has no settings screen, so it starts with viewing, testing and resuming.
+
+### Waves
+
+| Wave | Floors | Why then |
+|---|---|---|
+| 0 | The building, elevator, one floor drawn from data, placeholder art | Everything else stands on it |
+| 1 | Project floors, lounge, lobby, penthouse | The daily loop: watch work, answer the tray, start projects |
+| 2 | Accounting, HR, archive | Admin pages that already exist, given a place |
+| 3 | Engine room, roof terrace; day and night cycle | Nice to have |
+| 4 | Test lab, library | Wait for roadmap phases 2, 4 and 5 |
+
+### Workers
+
+| State | Where and what | Marker |
+|---|---|---|
+| `hired` | Comes in at the lobby, rides up, walks to its desk | Dashed outline |
+| `working` | Types at its desk, screen lit | Pulsing ring or blinking lamp |
+| `waiting` | At the desk, hand raised | `?` for `reply`, hourglass for `capacity` |
+| `paused` | Chair turned away | Pause bar |
+| `idle` | After a minute, takes the elevator to the lounge or the roof | Steady ring |
+| `terminated` | Walks out through the lobby; the desk stays empty | none |
+
+The delay on `idle` matters: workers flip between idle and working between turns, and without it they would bounce between floors. A worker with new work leaves the lounge at once. Labels and colors are those of [DESIGN.md](DESIGN.md#worker-states).
+
+Project managers stay on their floor, by the whiteboard.
+
+### What events look like
+
+| Event | On screen |
+|---|---|
+| `message.sent` | On the same floor the sender walks over and a speech bubble shows the subject; otherwise an envelope goes to the post box |
+| `tool.call` | The tool's icon over the worker; red when it failed |
+| `task.updated` | A note moves on the whiteboard; a finished task adds a box |
+| `staff.requested`, `team.proposed` | Paper lands in your tray |
+| `turn.started` with `actor: ceo` | The CEO's lamp is on until `turn.finished` |
+| `message.failed` with `dead` | A crumpled letter in the mail room's red bin |
+| `backend.unavailable` | The rack turns red; its workers show the pause bar |
+| `budget.warning`, `budget.exceeded` | The project's meter in accounting turns amber or red; so does its floor sign |
+| `project.created` | A floor is added, and the team gathers in its meeting room |
+| `project.completed` | A plaque appears in the lobby |
+| `project.archived` | The floor goes; its boxes go to the archive |
+
+Nothing animates while old events are replayed after a reconnect, or under `prefers-reduced-motion`. At most one bubble per worker.
+
+### Chat
+
+Clicking a worker opens a chat: your messages to `worker:<id>` and its replies, from `GET /messages` and sent with `POST /messages`. The API supports this today; the web UI so far only writes to the manager and the CEO.
+
+It is mail, not instant messaging. The worker answers in a later turn, which costs tokens, it may not answer at all, and a paused worker won't. The panel says whether the message is queued, taken or answered.
+
+### While you were away
+
+On opening, a note on the lobby's reception desk: what finished, what failed and what waits for you since your last visit, from the event log. One click opens the tray.
+
+## Look
+
+Concept art: [`concepts/`](concepts/), rendered from [`sheets/office.html`](sheets/office.html) (see [Rendering the concepts](#rendering-the-concepts)). It is drawn in code to show palette, layout and mood, not final sprites.
+
+| | Cyber | Retro |
+|---|---|---|
+| Room | Dark glass and steel; a neon trim along floors and walls | Carpet, wood paneling, cream walls |
+| Desks | Slim slabs with a glowing edge, flat screens | Walnut desks, beige CRT monitors |
+| Whiteboard | A glass board with glowing notes and lines | A cork board with memo notes and red string |
+| Post box | A cyan drop slot | A brass mail chute |
+| Screens of working workers | Cyan or green | Green phosphor (light), amber (dark) |
+| Night | Neon and screens light the room | Desk lamps and CRT glow |
+
+Labels, badges, bubbles and panels are HTML in the app's own fonts and components, so text stays sharp and themed.
+
+### Day and night
+
+Light mode is day and dark mode is night: windows, sky and lighting follow `data-mode`. The theme switch gains a fourth choice, for the whole app:
+
+| Choice | Mode |
+|---|---|
+| Light | Day |
+| Dark | Night |
+| System | Follows `prefers-color-scheme`, as today |
+| Cycle | Day from 07:00 to 19:00 by your clock, night otherwise |
+
+Cycle is wave 3; the first three exist already. Dusk and dawn transitions could come later.
+
+### One sprite set, four themes
+
+Rooms and furniture are drawn with a small set of material ramps (floor, wall, trim, wood, metal, screen, paper, glow), a few shades each. At load the game recolors them per theme, from a palette next to the tokens. So the art is drawn once and Cyber and Retro still look different; dark mode also lights lamps and screens. Characters keep their own colors.
+
+This narrows the art: a bought pack must be recolorable, with few colors per material, or be repainted to the ramps.
+
+## Technology
+
+### Renderer: Phaser 4, not PixiJS
+
+PixiJS would still work. It was the better pick for a single floor drawn in code. With pixel art, designed rooms, walking characters and several floors, Phaser ships what PixiJS would leave to write.
+
+| Need | Phaser 4 (MIT) | PixiJS 8 (MIT) |
+|---|---|---|
+| Rooms designed in [Tiled](https://www.mapeditor.org), isometric | Built-in loader (CPU tilemap layer; the GPU layer is orthographic only) | Own loader |
+| Characters from Aseprite | Loads the JSON; animations from its tags | Own converter |
+| Camera, tweens, a scene per floor | Built in | `pixi-viewport` and own code |
+| Path finding, depth sorting | Own code | Own code |
+| Size, gzipped, whole library | about 350 kB | about 255 kB, less when tree-shaken |
+
+The extra size only affects the lazy-loaded building. Phaser 4 is young (April 2026), so the spike proves the setup before anything depends on it.
+
+Under the web server's `script-src 'self'` policy, set `loader.imageLoadType: 'HTMLImageElement'`: the default loads images as `blob:` URLs, which `img-src 'self' data:` refuses. Keep the policy as it is.
+
+### Structure
+
+```text
+clients/web/src/office/
+  model.ts        snapshot, projects, tasks, roles → Building     (pure)
+  seats.ts        who sits where, remembered per browser          (pure)
+  behaviour.ts    state and events → what a figure does next      (pure)
+  path.ts         A* on a floor's walkable tiles                  (pure)
+  palette.ts      theme tokens → material ramps                   (pure)
+  game/           Phaser: one scene class, fed one floor at a time
+  OfficeView.vue  queries → model → game; elevator and panel
+  panels/         what a click opens, from the existing components
+clients/web/public/office/   maps (.tmj), tiles, sprite sheets
+```
+
+The game holds no office state: it is told what each floor looks like and reports clicks. Reconnecting is just telling it again. `api/live.ts` needs a way to subscribe to events as they arrive.
+
+### Maps
+
+One hand-designed map per kind of floor, and one for project floors. Each has an object layer naming what is clickable, the seats and the doors, so layout changes need no code. A project floor has desks for a small team and an extension to repeat for a bigger one.
+
+## Art
+
+**Spec:** 2:1 isometric, 64×32 tiles, characters about 64 px tall, integer zoom with nearest-neighbour scaling.
+
+- **Characters:** walk, sit and type, sit idle, stand with a mug, talk. People walk along the grid, so four directions are enough, and two of those can be mirrored. Varied clothes and hair tell people apart.
+- **Furniture:** desk, chair, screen, whiteboard, post box, tray, drafting table, coffee machine, arcade cabinet, sofa, meeting table, filing drawers and cabinets, boxes, shelves, server rack, elevator, reception desk, plants.
+
+### Where it comes from
+
+To be chosen later; placeholders do until then. It must be isometric (top-down packs don't fit), have sitting and typing poses, and be recolorable. Checked 2026-12-10, from the store pages; read the license file before buying.
+
+| Pack | Has | Lacks | License on the page |
+|---|---|---|---|
+| [Khaleeji office character](https://othman737.itch.io/khaleeji-office-character), $7.99–9.99 | 8 directions, walk, sit, type, talk; props and tiles | Variety: one character style plus a winter one; no manual pixel clean-up | No reselling; animations come from Mixamo |
+| [Meru Stack office characters](https://merustack.itch.io/office-characters), name your price | 12 characters, 8 directions, walk, drink, Aseprite JSON | Sit and type | No redistributing the assets |
+| [ThirdAngle office pack](https://thirdangle.itch.io/office-pack), $4.99 | Furniture on a 64×32 grid | Characters | No redistributing the sprites |
+
+The repository is private today, so bought sprites can be committed to it. Before making it public, they would have to move out of it unless the author permits. The code therefore finds art by name from one manifest, with plain placeholder blocks when a file is missing.
+
+## What the daemon should add
+
+1. `role` on `SnapshotWorker`. Today it comes from `GET /positions`, which needs `admin`.
+2. The CEO's state in the snapshot. Its events carry `actor: ceo` and no `worker_id`, and it is not in `workers`.
+
+## Build plan
+
+One pull request per step.
+
+| # | Step | Done when | Size |
+|---|---|---|---|
+| 1 | `role` and CEO state in the snapshot | In the contract and docs, with tests | S |
+| 2 | Spike: Phaser in the web UI | One Tiled floor recolored per theme and one walking Aseprite character, in the built app under its security policy | S |
+| 3 | Building model and elevator | `/office` on desktop lists floors and who is on them; zoomed-out building; pure code tested | M |
+| 4 | Project floor | Seated workers by state; whiteboard, post box and worker panels open | L |
+| 5 | Worker chat and actions | Message, pause, resume, terminate, reload from a desk | M |
+| 6 | Life | Walking, lounge, event reactions; reduced motion respected | M |
+| 7 | Lobby and penthouse | Directory, arrivals, while-you-were-away; CEO, tray, blueprint | M |
+| — | Wave 2, 3, 4 | A pull request per floor, in the order of [Waves](#waves) | M each |
+
+After step 5, use it for a week before adding more.
+
+## Phones and accessibility
+
+- The building opens at 1024 px and wider with a mouse; below that the link is hidden and `/office` goes to the inbox.
+- The elevator and panels are HTML and work from the keyboard. The side panel lists who is on the floor, and the admin pages remain the full non-visual way in.
+- States differ by pose and marker, not color alone.
+- `model`, `seats`, `behaviour`, `path` and `palette` are unit-tested with Vitest. `OfficeView` is tested with a fake game, since happy-dom can't render.
+
+## Rendering the concepts
+
+```bash
+node design/sheets/render.mjs office
+```
+
+It writes `design/concepts/<view>-<style>-<mode>.png`, with the same Chromium as the design sheets.
+
+## Still open
+
+1. **Art:** which pack, or drawn ourselves; chosen later.
+2. **Engine room:** viewing and testing only, or editable settings some day?

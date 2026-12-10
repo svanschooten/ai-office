@@ -174,7 +174,7 @@ The sheets show each of these in both styles:
 - **Message**: sender badge, subject, markdown body; the user's own on the right.
 - **Event row**: time (mono), type, subject, a link to what it concerns.
 
-The office visualization ("gamified client") is a later client and has no tokens here yet.
+The office visualization ("gamified client") is a later client; see [the proposal](GAME.md). It uses these tokens and has none of its own.
 
 ## Accessibility
 

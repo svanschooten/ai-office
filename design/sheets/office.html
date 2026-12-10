@@ -1,0 +1,1010 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AI.Office building concept</title>
+<!--
+  Concept art for design/GAME.md, drawn in code: palette, layout and mood,
+  not final sprites. ?view=floor|building&style=cyber|retro&mode=light|dark
+  Rendered by `node design/sheets/render.mjs office`.
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;700&family=IBM+Plex+Serif:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=Courier+Prime:wght@400;700&display=block">
+<link rel="stylesheet" href="tokens.css">
+<script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js"></script>
+<style>
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  width: 1600px; height: 1000px; overflow: hidden;
+  background-color: var(--bg); background-image: var(--texture); background-size: var(--texture-size);
+  color: var(--text); font-family: var(--font-ui); font-size: var(--size-body); line-height: 20px;
+}
+svg.lucide { width: 14px; height: 14px; stroke-width: 2; flex: none; }
+.mono { font-family: var(--font-mono); font-size: var(--size-code); }
+.muted { color: var(--text-muted); }
+.display { font-family: var(--font-display); }
+.label { font-size: var(--size-label); line-height: 16px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--text-muted); }
+
+.tone-ok { --c-fill: var(--ok-fill); --c-fg: var(--ok-fg); --c-on: var(--ok-on); }
+.tone-warn { --c-fill: var(--warn-fill); --c-fg: var(--warn-fg); --c-on: var(--warn-on); }
+.tone-danger { --c-fill: var(--danger-fill); --c-fg: var(--danger-fg); --c-on: var(--danger-on); }
+.tone-info { --c-fill: var(--info-fill); --c-fg: var(--info-fg); --c-on: var(--info-on); }
+.tone-paused { --c-fill: var(--paused-fill); --c-fg: var(--paused-fg); --c-on: var(--paused-on); }
+.tone-accent { --c-fill: var(--accent-fill); --c-fg: var(--accent-fg); --c-on: var(--accent-on); }
+.tone-highlight { --c-fill: var(--highlight-fill); --c-fg: var(--highlight-fg); --c-on: var(--highlight-on); }
+.tone-muted { --c-fill: var(--sunken); --c-fg: var(--text-muted); --c-on: var(--text-muted); }
+
+.badge {
+  display: inline-flex; align-items: center; gap: 4px; padding: 1px 6px;
+  font-family: var(--font-badge); font-size: var(--size-badge); line-height: 14px; font-weight: 700;
+  letter-spacing: .08em; text-transform: uppercase; white-space: nowrap;
+  background: var(--c-fill); color: var(--c-on); border: 1px solid var(--c-fg); border-radius: var(--radius-badge);
+}
+.badge svg.lucide { width: 11px; height: 11px; }
+[data-mode='dark'][data-style='cyber'] .badge { box-shadow: 0 0 8px color-mix(in srgb, var(--c-fill) 45%, transparent); }
+
+.panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--panel-shadow); }
+.button {
+  display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px;
+  border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface);
+  color: var(--text); font: 600 12px/1 var(--font-ui);
+}
+.button.primary { background: var(--accent-fill); color: var(--accent-on); border-color: var(--accent-fg); }
+.button.danger { color: var(--danger-fg); border-color: var(--danger-fg); }
+
+.app { display: grid; grid-template-columns: 220px 1fr 340px; grid-template-rows: 56px 1fr; height: 1000px; }
+
+/* Top bar */
+.top {
+  grid-column: 1 / -1; display: flex; align-items: center; gap: 16px; padding: 0 16px;
+  background: var(--surface); border-bottom: 1px solid var(--border);
+}
+.brand { display: flex; align-items: center; gap: 8px; font: 700 16px/1 var(--font-display); }
+.brand svg.lucide { width: 20px; height: 20px; color: var(--accent-fg); }
+.crumbs { display: flex; align-items: center; gap: 8px; color: var(--text-muted); }
+.crumbs b { color: var(--text); font-family: var(--font-display); font-size: 15px; }
+.grow { flex: 1; }
+.seg { display: inline-flex; border: 1px solid var(--border-strong); border-radius: var(--radius); overflow: hidden; }
+.seg span { display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; font-size: 12px; font-weight: 600; color: var(--text-muted); }
+.seg span + span { border-left: 1px solid var(--border); }
+.seg span.on { background: var(--accent-fill); color: var(--accent-on); }
+.live { display: inline-flex; align-items: center; gap: 6px; font: 700 10px/1 var(--font-badge); letter-spacing: .08em; color: var(--ok-fg); }
+.live i { width: 8px; height: 8px; border-radius: 50%; background: var(--ok-fill); box-shadow: 0 0 6px var(--ok-fill); }
+
+/* Elevator */
+.elevator { padding: 16px 12px; border-right: 1px solid var(--border); background: var(--surface); display: flex; flex-direction: column; gap: 10px; }
+.floors { display: flex; flex-direction: column; gap: 3px; }
+.floor {
+  display: grid; grid-template-columns: 30px 1fr auto; align-items: center; gap: 8px;
+  padding: 5px 8px; border-radius: var(--radius); border: 1px solid transparent;
+}
+.floor .no {
+  font: 700 11px/20px var(--font-mono); text-align: center; height: 22px; border-radius: var(--radius-badge);
+  border: 1px solid var(--border-strong); color: var(--text-muted); background: var(--sunken);
+}
+[data-style='retro'] .floor .no { border-radius: 50%; }
+.floor .nm { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.floor .side { display: inline-flex; align-items: center; gap: 5px; color: var(--text-muted); font: 11px/1 var(--font-mono); }
+.floor .side svg.lucide { width: 12px; height: 12px; }
+.floor .mark { width: 8px; height: 8px; border-radius: 50%; background: var(--highlight-fill); border: 1px solid var(--highlight-fg); }
+.floor.here { background: var(--accent-fill); color: var(--accent-on); border-color: var(--accent-fg); }
+.floor.here .no { background: var(--accent-on); color: var(--accent-fill); border-color: var(--accent-on); }
+.floor.here .side { color: var(--accent-on); }
+.floor.soon { opacity: .55; }
+.floor.soon .nm::after { content: ' · soon'; font-weight: 400; color: var(--text-muted); }
+.floor.project .nm { font-family: var(--font-display); }
+.shaft-gap { height: 1px; background: var(--border); margin: 4px 0; }
+.elevator .foot { margin-top: auto; display: grid; gap: 8px; }
+.kbd { display: inline-block; padding: 0 5px; border: 1px solid var(--border-strong); border-radius: 3px; font: 11px/16px var(--font-mono); color: var(--text-muted); background: var(--sunken); }
+
+/* Stage */
+.stage { position: relative; overflow: hidden; }
+[data-style='cyber'][data-mode='dark'] .stage { background: radial-gradient(ellipse at 50% 55%, rgb(0 240 255 / .07), transparent 60%); }
+.scene { position: absolute; image-rendering: pixelated; }
+.overlay { position: absolute; pointer-events: none; }
+.tag {
+  position: absolute; transform: translate(-50%, -100%); display: inline-flex; align-items: center; gap: 6px;
+  padding: 3px 8px; white-space: nowrap; font-size: 12px; font-weight: 600;
+  background: var(--surface); color: var(--text); border: 1px solid var(--border-strong); border-radius: var(--radius);
+  box-shadow: var(--panel-shadow);
+}
+.tag.sel { border: 2px solid var(--accent-fg); }
+.tag .pos { color: var(--text-muted); font-weight: 400; }
+.bubble {
+  position: absolute; transform: translate(-50%, -100%); max-width: 210px; padding: 6px 10px; font-size: 12px; line-height: 16px;
+  background: var(--surface); color: var(--text); border: 1px solid var(--border-strong); border-radius: 10px;
+}
+[data-style='retro'] .bubble { border-radius: 3px; background: var(--highlight-fill); color: var(--highlight-on); border-color: var(--highlight-fg); }
+.bubble::after {
+  content: ''; position: absolute; left: 50%; bottom: -7px; width: 10px; height: 10px; transform: translateX(-50%) rotate(45deg);
+  background: inherit; border-right: 1px solid var(--border-strong); border-bottom: 1px solid var(--border-strong);
+}
+[data-style='retro'] .bubble::after { border-color: var(--highlight-fg); }
+.bubble small { display: block; color: var(--text-muted); font-size: 10px; line-height: 14px; }
+[data-style='retro'] .bubble small { color: var(--highlight-fg); }
+.chip { position: absolute; transform: translate(-50%, -100%); }
+.hover {
+  position: absolute; transform: translate(-50%, -100%); display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px;
+  background: var(--accent-fill); color: var(--accent-on); border-radius: var(--radius); font-size: 12px; font-weight: 600; white-space: nowrap;
+}
+.floor-label { position: absolute; transform: translate(-50%, -50%); font: 600 11px/1 var(--font-ui); letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); white-space: nowrap; }
+.toast {
+  position: absolute; top: 16px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 12px;
+  padding: 8px 8px 8px 14px; white-space: nowrap;
+}
+.toast svg.lucide { color: var(--highlight-fg); }
+.toast .sep { color: var(--border-strong); }
+.hint { position: absolute; left: 16px; bottom: 14px; display: flex; gap: 14px; align-items: center; color: var(--text-muted); font-size: 12px; }
+.hint span { display: inline-flex; align-items: center; gap: 6px; }
+
+/* Building labels */
+.blabel {
+  position: absolute; transform: translateY(-50%); display: flex; align-items: center; gap: 8px; white-space: nowrap; font-size: 12px;
+}
+.blabel::before { content: ''; width: 18px; border-top: 1px dashed var(--border-strong); }
+.blabel .pill { display: inline-flex; align-items: center; gap: 8px; padding: 3px 10px 3px 4px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+.blabel.here .pill { border-color: var(--accent-fg); }
+.blabel .no { font: 700 11px/18px var(--font-mono); min-width: 26px; text-align: center; border: 1px solid var(--border-strong); border-radius: var(--radius-badge); background: var(--surface); color: var(--text-muted); }
+.blabel b { font-family: var(--font-display); font-size: 13px; }
+.blabel.here b { color: var(--accent-fg); }
+.blabel.here .no { background: var(--accent-fill); color: var(--accent-on); border-color: var(--accent-fg); }
+.blabel.soon { opacity: .6; }
+
+/* Side panel */
+.side-panel { border-left: 1px solid var(--border); background: var(--surface); display: flex; flex-direction: column; min-height: 0; }
+.sp-head { padding: 16px; display: grid; gap: 10px; border-bottom: 1px solid var(--border); }
+.who { display: grid; grid-template-columns: 48px 1fr auto; gap: 10px; align-items: center; }
+.avatar { width: 48px; height: 48px; border-radius: var(--radius); background: var(--sunken); border: 1px solid var(--border-strong); image-rendering: pixelated; }
+.who b { font: 700 17px/22px var(--font-display); display: block; }
+.facts { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; font-size: 12px; margin: 0; }
+.facts dt { color: var(--text-muted); }
+.facts dd { margin: 0; }
+.row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.tabs { display: flex; gap: 2px; padding: 0 16px; border-bottom: 1px solid var(--border); }
+.tabs span { padding: 9px 10px; font-weight: 600; color: var(--text-muted); border-bottom: 2px solid transparent; }
+.tabs span.on { color: var(--text); border-color: var(--accent-fill); }
+.chat { flex: 1; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
+.msg { max-width: 88%; padding: 8px 10px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--sunken); }
+.msg.mine { align-self: flex-end; background: color-mix(in srgb, var(--accent-fill) 14%, var(--surface)); border-color: color-mix(in srgb, var(--accent-fill) 40%, var(--border)); }
+[data-style='retro'][data-mode='light'] .msg { background: var(--surface); box-shadow: var(--panel-shadow); }
+[data-style='retro'][data-mode='light'] .msg.mine { background: var(--highlight-fill); color: var(--highlight-on); border-color: var(--border); }
+.msg .meta { display: flex; gap: 8px; align-items: center; font-size: 11px; color: var(--text-muted); margin-bottom: 2px; }
+[data-style='retro'][data-mode='light'] .msg.mine .meta { color: var(--highlight-fg); }
+.composer { padding: 12px 16px 16px; border-top: 1px solid var(--border); display: grid; gap: 8px; }
+.input { height: 64px; border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--sunken); padding: 8px 10px; color: var(--text-muted); }
+.actions { padding: 12px 16px; border-top: 1px solid var(--border); display: flex; gap: 8px; }
+.list { padding: 12px 16px; display: grid; gap: 8px; }
+.item { display: grid; grid-template-columns: 18px 1fr auto; gap: 8px; align-items: start; padding: 8px 10px; }
+.item svg.lucide { margin-top: 3px; }
+.counts { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="brand"><i data-lucide="building-2"></i>AI.Office</div>
+    <div class="crumbs" id="crumbs"></div>
+    <div class="grow"></div>
+    <span class="live"><i></i>LIVE</span>
+    <div class="seg" id="style-seg"><span data-v="cyber">Cyber</span><span data-v="retro">Retro</span></div>
+    <div class="seg" id="mode-seg">
+      <span data-v="light"><i data-lucide="sun"></i>Day</span>
+      <span data-v="dark"><i data-lucide="moon"></i>Night</span>
+      <span data-v="system"><i data-lucide="monitor"></i>System</span>
+      <span data-v="cycle"><i data-lucide="clock"></i>Cycle</span>
+    </div>
+    <span class="button"><i data-lucide="layout-list"></i>Admin pages</span>
+  </header>
+
+  <aside class="elevator">
+    <div class="label">Elevator</div>
+    <div class="floors" id="floors"></div>
+    <div class="foot">
+      <span class="button" id="overview-btn"><i data-lucide="zoom-out"></i>Whole building</span>
+      <div class="muted" style="font-size:12px"><span class="kbd">PgUp</span> <span class="kbd">PgDn</span> change floor</div>
+    </div>
+  </aside>
+
+  <main class="stage" id="stage">
+    <canvas class="scene" id="scene"></canvas>
+    <div class="overlay" id="overlay"></div>
+  </main>
+
+  <aside class="side-panel" id="side"></aside>
+</div>
+
+<script>
+const q = new URLSearchParams(location.search);
+const STYLE = q.get('style') === 'retro' ? 'retro' : 'cyber';
+const MODE = q.get('mode') === 'light' ? 'light' : 'dark';
+const VIEW = q.get('view') === 'building' ? 'building' : 'floor';
+const root = document.documentElement;
+root.dataset.style = STYLE;
+root.dataset.mode = MODE;
+const tok = name => getComputedStyle(root).getPropertyValue(name).trim();
+
+/*
+ * Scene palettes: the material ramps of GAME.md ("One sprite set, four
+ * themes"), one per theme. UI colors come from tokens.css.
+ */
+const PAL = {
+  'cyber-dark': {
+    sky: '#05070d', city: '#0e1526', cityLit: ['#00f0ff', '#a855f7', '#ffb800', '#00f0ff', '#ff2e63'], frame: '#1e2938',
+    floorA: '#121a29', floorB: '#0f1624', floorLine: '#1a2436', speckle: null, slab: '#0b0f19',
+    wall: '#131b2a', wallTop: '#243247', wainscot: null, rail: null, trim: '#00f0ff', trim2: '#a855f7',
+    desk: '#1f2b3e', deskTop: '#2b3a52', deskEdge: '#00f0ff', chair: '#2a3650', metal: '#3b4a62',
+    monitor: '#0b0f19', screenOn: '#00c8e0', screenText: '#bffcff', screenOff: '#111a28', crt: false, lamp: null,
+    board: '#0a1822', boardFrame: '#00f0ff', notes: ['#00f0ff', '#a855f7', '#00ff99', '#ffb800'], string: '#a855f7', pin: null,
+    paper: '#e2e8f0', box: '#1e2938', boxEdge: '#1f6f7a', leaf: '#14b8a6', leafDark: '#0b6f66', pot: '#1e2938',
+    post: '#00b8d4', postSlot: '#05070d', ink: '#03050a', glow: '#00f0ff', sun: null, rug: null, rugEdge: null,
+    table: '#1c2738', tableTop: '#243247', glass: '#00f0ff', glassA: .16, partition: null,
+    ground: '#0b0f19', groundTop: '#0f1522', road: '#0d1220', roadLine: '#00f0ff', tree: '#0b6f66', treeTop: '#14b8a6',
+    facade: '#121826', facadeLine: '#00f0ff', windowOff: '#0a0f1a', moon: '#e2e8f0', star: '#94a3b8', cloud: null,
+    windowLit: { working: '#00ff99', waiting: '#ffb800', paused: '#a855f7', idle: '#1f6f7a', ceo: '#ffb800' },
+    scaffold: '#ffb800',
+  },
+  'cyber-light': {
+    sky: '#d6ecf8', city: '#a9b9ca', cityLit: null, frame: '#94a3b8',
+    floorA: '#eef2f7', floorB: '#e5ebf2', floorLine: '#d3dce7', speckle: null, slab: '#94a3b8',
+    wall: '#f8fafc', wallTop: '#cbd5e1', wainscot: null, rail: null, trim: '#0284c7', trim2: '#7c3aed',
+    desk: '#e2e8f0', deskTop: '#ffffff', deskEdge: '#0284c7', chair: '#475569', metal: '#94a3b8',
+    monitor: '#1e293b', screenOn: '#0ea5e9', screenText: '#e0f2fe', screenOff: '#475569', crt: false, lamp: null,
+    board: '#f1f5f9', boardFrame: '#0284c7', notes: ['#38bdf8', '#a78bfa', '#34d399', '#fbbf24'], string: '#7c3aed', pin: null,
+    paper: '#ffffff', box: '#cbd5e1', boxEdge: '#0284c7', leaf: '#0d9488', leafDark: '#0b6b62', pot: '#ffffff',
+    post: '#0284c7', postSlot: '#0f172a', ink: '#0f172a', glow: null, sun: '#ffffff', rug: null, rugEdge: null,
+    table: '#e2e8f0', tableTop: '#ffffff', glass: '#0284c7', glassA: .12, partition: null,
+    ground: '#94a3b8', groundTop: '#dbe3ec', road: '#b6c2d0', roadLine: '#ffffff', tree: '#0b6b62', treeTop: '#0d9488',
+    facade: '#f1f5f9', facadeLine: '#0284c7', windowOff: '#bcd6e6', moon: '#fde68a', star: null, cloud: '#ffffff',
+    windowLit: { working: '#34d399', waiting: '#fbbf24', paused: '#a78bfa', idle: '#9ccbe0', ceo: '#fbbf24' },
+    scaffold: '#d97706',
+  },
+  'retro-light': {
+    sky: '#cfe0e8', city: '#9fadb5', cityLit: null, frame: '#6b4423',
+    floorA: '#b9a27d', floorB: '#b39b75', floorLine: null, speckle: '#a68e69', slab: '#8a7b63',
+    wall: '#f3ecdf', wallTop: '#d6cbb8', wainscot: '#8b5e34', rail: '#6b4423', trim: null, trim2: null,
+    desk: '#7a5230', deskTop: '#9a6a3c', deskEdge: '#b98552', chair: '#1e3a60', metal: '#5b5346',
+    monitor: '#e6dccb', screenOn: '#2f9e5b', screenText: '#c4f5d4', screenOff: '#2b302b', crt: true, lamp: null,
+    board: '#c9a27a', boardFrame: '#6b4423', notes: ['#fbe696', '#faf7f2', '#f2c9a0', '#fbe696'], string: '#b91c1c', pin: '#b91c1c',
+    paper: '#faf7f2', box: '#c39d6c', boxEdge: '#8b5e34', leaf: '#3f7d4e', leafDark: '#255138', pot: '#b5653a',
+    post: '#c9861a', postSlot: '#1c2229', ink: '#1c2229', glow: null, sun: '#fff6d6', rug: '#1e3a60', rugEdge: '#d6cbb8',
+    table: '#7a5230', tableTop: '#9a6a3c', glass: '#e9eef0', glassA: .5, partition: '#8b5e34',
+    ground: '#6f8f4e', groundTop: '#86a862', road: '#a8a29e', roadLine: '#faf7f2', tree: '#255138', treeTop: '#3f7d4e',
+    facade: '#e8dcc6', facadeLine: '#8b5e34', windowOff: '#a9bfca', moon: '#fbe696', star: null, cloud: '#ffffff',
+    windowLit: { working: '#7fd69c', waiting: '#f5c451', paused: '#c9a27a', idle: '#c9d8de', ceo: '#f5c451' },
+    scaffold: '#b45309',
+  },
+  'retro-dark': {
+    sky: '#0e0b08', city: '#1c1712', cityLit: ['#f59e0b', '#c9b458', '#f59e0b', '#e9d58a'], frame: '#382e22',
+    floorA: '#2b2119', floorB: '#271e16', floorLine: null, speckle: '#33281e', slab: '#14100c',
+    wall: '#1f1913', wallTop: '#382e22', wainscot: '#3a2a1c', rail: '#7a5a3a', trim: null, trim2: null,
+    desk: '#3f2d1d', deskTop: '#573f28', deskEdge: '#7a5a3a', chair: '#1a2140', metal: '#4a3f33',
+    monitor: '#5a5246', screenOn: '#f59e0b', screenText: '#fde68a', screenOff: '#120e0a', crt: true, lamp: '#255138',
+    board: '#5c4630', boardFrame: '#2a2016', notes: ['#c9b458', '#c6b499', '#c9a27a', '#c9b458'], string: '#dc2626', pin: '#dc2626',
+    paper: '#c6b499', box: '#6b5034', boxEdge: '#3a2a1c', leaf: '#2f5d3e', leafDark: '#1d3b28', pot: '#7a4a2a',
+    post: '#c9861a', postSlot: '#0e0b08', ink: '#0a0806', glow: '#f59e0b', sun: null, rug: '#1a2140', rugEdge: '#7a6750',
+    table: '#3f2d1d', tableTop: '#573f28', glass: '#3a3028', glassA: .5, partition: '#3a2a1c',
+    ground: '#14100c', groundTop: '#1f1912', road: '#261f18', roadLine: '#7a6750', tree: '#1d3b28', treeTop: '#2f5d3e',
+    facade: '#2a2119', facadeLine: '#7a5a3a', windowOff: '#120e0a', moon: '#e9d58a', star: '#7a6750', cloud: null,
+    windowLit: { working: '#f59e0b', waiting: '#e9d58a', paused: '#7a5a3a', idle: '#4a3a22', ceo: '#fbbf24' },
+    scaffold: '#f59e0b',
+  },
+};
+const pal = PAL[`${STYLE}-${MODE}`];
+const NIGHT = MODE === 'dark';
+
+/* ---------- Pixel primitives: crisp edges, no anti-aliasing ---------- */
+const canvas = document.getElementById('scene');
+let ctx = canvas.getContext('2d');
+let OX = 0, OY = 0, TW = 16, TH = 8;
+const P = (x, y, z = 0) => [OX + (x - y) * TW, OY + (x + y) * TH - z];
+
+function rng(seed) {
+  let a = seed >>> 0;
+  return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+const toRgb = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
+const toHex = a => '#' + a.map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
+const shade = (c, f) => toHex(toRgb(c).map(v => (f <= 1 ? v * f : v + (255 - v) * (f - 1))));
+const mix = (a, b, t) => { const x = toRgb(a), y = toRgb(b); return toHex(x.map((v, i) => v + (y[i] - v) * t)); };
+
+function px(x, y, c, a = 1) { ctx.globalAlpha = a; ctx.fillStyle = c; ctx.fillRect(Math.floor(x), Math.floor(y), 1, 1); ctx.globalAlpha = 1; }
+function inside(pts, x, y) {
+  let r = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const [xi, yi] = pts[i], [xj, yj] = pts[j];
+    if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) r = !r;
+  }
+  return r;
+}
+function poly(pts, c, a = 1) {
+  if (!c) return;
+  const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+  const x0 = Math.floor(Math.min(...xs)), x1 = Math.ceil(Math.max(...xs));
+  const y0 = Math.floor(Math.min(...ys)), y1 = Math.ceil(Math.max(...ys));
+  ctx.globalAlpha = a; ctx.fillStyle = c;
+  for (let y = y0; y < y1; y++) {
+    let run = -1;
+    for (let x = x0; x <= x1; x++) {
+      const on = x < x1 && inside(pts, x + 0.5, y + 0.5);
+      if (on && run < 0) run = x;
+      if (!on && run >= 0) { ctx.fillRect(run, y, x - run, 1); run = -1; }
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+function line(a, b, c, alpha = 1) {
+  if (!c) return;
+  let [x0, y0] = a.map(Math.floor), [x1, y1] = b.map(Math.floor);
+  const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
+  let err = dx + dy;
+  for (;;) {
+    px(x0, y0, c, alpha);
+    if (x0 === x1 && y0 === y1) break;
+    const e2 = 2 * err;
+    if (e2 >= dy) { err += dy; x0 += sx; }
+    if (e2 <= dx) { err += dx; y0 += sy; }
+  }
+}
+/* A box: top, the face toward +y (left on screen) and toward +x (right). */
+function box(x, y, z, w, d, h, c, o = {}) {
+  const a = o.a ?? 1;
+  poly([P(x, y + d, z), P(x + w, y + d, z), P(x + w, y + d, z + h), P(x, y + d, z + h)], o.left ?? shade(c, 0.8), a);
+  poly([P(x + w, y, z), P(x + w, y + d, z), P(x + w, y + d, z + h), P(x + w, y, z + h)], o.right ?? shade(c, 0.64), a);
+  poly([P(x, y, z + h), P(x + w, y, z + h), P(x + w, y + d, z + h), P(x, y + d, z + h)], o.top ?? c, a);
+  if (o.edge) {
+    line(P(x, y + d, z + h), P(x + w, y + d, z + h), o.edge, o.edgeA ?? 1);
+    line(P(x + w, y, z + h), P(x + w, y + d, z + h), o.edge, o.edgeA ?? 1);
+  }
+}
+/* Quads on a plane: x = const (faces +x) or y = const (faces +y). */
+const qx = (x, y1, y2, z1, z2) => [P(x, y1, z1), P(x, y2, z1), P(x, y2, z2), P(x, y1, z2)];
+const qy = (y, x1, x2, z1, z2) => [P(x1, y, z1), P(x2, y, z1), P(x2, y, z2), P(x1, y, z2)];
+const qz = (z, x1, y1, x2, y2) => [P(x1, y1, z), P(x2, y1, z), P(x2, y2, z), P(x1, y2, z)];
+function pool(cx, cy, r, c, a) {
+  const pts = [];
+  for (let k = 0; k < 28; k++) { const t = (k / 28) * Math.PI * 2; pts.push(P(cx + Math.cos(t) * r, cy + Math.sin(t) * r, 0)); }
+  poly(pts, c, a);
+}
+function blob(sx, sy, r, c) {
+  for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) if (x * x + y * y <= r * r + r * 0.6) px(sx + x, sy + y, c);
+}
+
+/* ---------- Sprites ---------- */
+const T = {
+  frontSit: ['..hhhh..', '.hhhhhh.', '.hssssh.', '.sesses.', '.ssssss.', '..ssss..', '.cccccc.', 'cccccccc', 'cCccccCc', 'cCccccCc', 'sCccccCs', '.pppppp.'],
+  backSit: ['..hhhh..', '.hhhhhh.', '.hhhhhh.', '.hhhhhh.', '.shhhhs.', '..ssss..', '.cccccc.', 'cccccccc', 'cCccccCc', 'cCccccCc', 'cCccccCc', '.pppppp.'],
+  frontStand: ['..hhhh..', '.hhhhhh.', '.hssssh.', '.sesses.', '.ssssss.', '..ssss..', '.cccccc.', 'cccccccc', 'cCccccCc', 'cCccccCc', 'sCccccCs', '.pppppp.', '.pp..pp.', '.pp..pp.', '.kk..kk.'],
+  backStand: ['..hhhh..', '.hhhhhh.', '.hhhhhh.', '.hhhhhh.', '.shhhhs.', '..ssss..', '.cccccc.', 'cccccccc', 'cCccccCc', 'cCccccCc', 'sCccccCs', '.pppppp.', '.pp..pp.', '.pp..pp.', '.kk..kk.'],
+  envelope: ['xxxxxxx', 'xxpppxx', 'xpxpxpx', 'xppxppx', 'xxxxxxx'],
+};
+const SKIN = ['#f3c89b', '#d9a066', '#a8693f', '#7a4a2a', '#ffdcb5'];
+const HAIR = ['#2b1b0e', '#6b3e1e', '#d6b04a', '#141414', '#b5502e', '#cfcfcf'];
+
+function styled(rows, hair) {
+  let r = rows.map(s => s.split(''));
+  if (hair === 'long') for (let i = 2; i <= 6 && i < r.length; i++) { if (r[i][0] === '.') r[i][0] = 'h'; if (r[i][7] === '.') r[i][7] = 'h'; }
+  if (hair === 'bun') r.unshift('...hh...'.split(''));
+  return r.map(a => a.join(''));
+}
+/* Draws a sprite with its bottom centre at (cx, by); returns its top. */
+function sprite(rows, cx, by, colors, { outline, flip = false } = {}) {
+  const h = rows.length, w = rows[0].length;
+  const x0 = Math.round(cx - w / 2), y0 = Math.round(by - h);
+  const on = (r, c) => r >= 0 && r < h && c >= 0 && c < w && rows[r][c] !== '.';
+  const X = c => x0 + (flip ? w - 1 - c : c);
+  if (outline) for (let r = -1; r <= h; r++) for (let c = -1; c <= w; c++) {
+    if (!on(r, c) && (on(r - 1, c) || on(r + 1, c) || on(r, c - 1) || on(r, c + 1))) px(X(c), y0 + r, outline);
+  }
+  for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) if (on(r, c)) px(X(c), y0 + r, colors[rows[r][c]]);
+  return y0;
+}
+function person(p, x, y, z, pose, outline) {
+  const rows = styled(T[pose], p.hair);
+  const colors = { h: HAIR[p.hairColor], s: SKIN[p.skin], e: pal.ink, c: p.shirt, C: shade(p.shirt, 0.72), p: p.pants, k: '#141414' };
+  const [sx, sy] = P(x, y, z);
+  return sprite(rows, sx, sy, colors, { outline: outline ?? pal.ink });
+}
+
+/* State marker over a head: a small badge, label-free (the panel and tag say it). */
+const GLYPH = {
+  working: [0, ['ooo', 'ooo', 'ooo']],
+  idle: [0, ['ooo', 'o.o', 'ooo']],
+  paused: [0, ['o.o', 'o.o', 'o.o']],
+  waiting: [-1, ['oo.', '..o', '.o.', '...', '.o.']],
+};
+const TONE = { working: 'ok', idle: 'info', paused: 'paused', waiting: 'warn', hired: 'info', ceo: 'warn' };
+const markers = [];
+function marker(sx, sy, state) { markers.push({ sx, sy, state }); }
+function drawMarkers() {
+  for (const { sx, sy, state } of markers) {
+    const t = TONE[state];
+    const fill = tok(`--${t}-fill`), fg = tok(`--${t}-fg`), on = tok(`--${t}-on`);
+    const x0 = Math.round(sx) - 3, y0 = Math.round(sy) - 9;
+    if (STYLE === 'cyber' && NIGHT && state === 'working') {
+      for (let r = -1; r <= 7; r++) for (let c = -1; c <= 7; c++) if (r === -1 || r === 7 || c === -1 || c === 7) px(x0 + c, y0 + r, fill, 0.35);
+    }
+    for (let r = 0; r < 7; r++) for (let c = 0; c < 7; c++) {
+      const edge = r === 0 || r === 6 || c === 0 || c === 6;
+      const corner = (r === 0 || r === 6) && (c === 0 || c === 6);
+      if (corner && STYLE === 'cyber') continue;
+      px(x0 + c, y0 + r, edge ? (NIGHT ? fg : pal.ink) : fill);
+    }
+    const [dy, g] = GLYPH[state];
+    const top = y0 + 3 - Math.floor(g.length / 2) + (g.length === 5 ? 0 : 0) + dy + (g.length === 5 ? 1 : 0);
+    g.forEach((row, r) => row.split('').forEach((ch, c) => ch === 'o' && px(x0 + 2 + c, top + r, on)));
+    // pointer
+    px(x0 + 3, y0 + 7, NIGHT ? fg : pal.ink);
+  }
+}
+
+/* ---------- HTML overlays ---------- */
+const overlay = document.getElementById('overlay');
+let SCALE = 3;
+function place(html, x, y, z, cls, dy = 0) {
+  const el = document.createElement('div');
+  el.className = cls;
+  el.innerHTML = html;
+  const [sx, sy] = P(x, y, z);
+  el.style.left = `${sx * SCALE}px`;
+  el.style.top = `${sy * SCALE + dy}px`;
+  overlay.appendChild(el);
+  return el;
+}
+function placeAt(html, sx, sy, cls) {
+  const el = document.createElement('div');
+  el.className = cls; el.innerHTML = html;
+  el.style.left = `${sx * SCALE}px`; el.style.top = `${sy * SCALE}px`;
+  overlay.appendChild(el);
+  return el;
+}
+
+/* ---------- The data the concept shows ---------- */
+const FLOORS = [
+  { no: 'R', name: 'Roof terrace', count: 1 },
+  { no: '9', name: 'Penthouse', count: 1, mark: true },
+  { no: '8', name: 'Accounting' },
+  { no: '7', name: 'HR', mark: true },
+  { no: '6', name: 'Library', soon: true },
+  { gap: true },
+  { no: '5', name: 'Beacon', project: true, count: 4 },
+  { no: '4', name: 'Atlas', project: true, count: 8, here: true, mark: true },
+  { no: '3', name: 'Comet', project: true, count: 3, mark: true },
+  { gap: true },
+  { no: '2', name: 'Test lab', soon: true },
+  { no: '1', name: 'Lounge', count: 3 },
+  { no: 'G', name: 'Lobby', count: 1 },
+  { gap: true },
+  { no: 'B1', name: 'Archive', locked: true },
+  { no: 'B2', name: 'Engine room', locked: true },
+];
+const SHIRT = { blue: '#3b6fd4', violet: '#8b5cf6', teal: '#14a39a', amber: '#e0a030', red: '#d0483c', white: '#e8e8e8', slate: '#4b5a70', green: '#3f8f5a' };
+const PEOPLE = {
+  juno: { name: 'Juno', pos: 'Lead PM', skin: 1, hair: 'bun', hairColor: 3, shirt: SHIRT.slate, pants: '#22303f' },
+  ravi: { name: 'Ravi', pos: 'Coder', skin: 2, hair: 'short', hairColor: 3, shirt: SHIRT.blue, pants: '#1f2937', state: 'working' },
+  mira: { name: 'Mira', pos: 'Coder', skin: 0, hair: 'long', hairColor: 4, shirt: SHIRT.violet, pants: '#2a2340', state: 'working' },
+  tomas: { name: 'Tomas', pos: 'Tester', skin: 4, hair: 'short', hairColor: 2, shirt: SHIRT.teal, pants: '#1f2937', state: 'working' },
+  aiko: { name: 'Aiko', pos: 'Architect', skin: 0, hair: 'long', hairColor: 0, shirt: SHIRT.amber, pants: '#3a2f25', state: 'waiting' },
+  lena: { name: 'Lena', pos: 'Writer', skin: 4, hair: 'long', hairColor: 2, shirt: SHIRT.green, pants: '#2b2b2b', state: 'idle' },
+  omar: { name: 'Omar', pos: 'Researcher', skin: 3, hair: 'short', hairColor: 3, shirt: SHIRT.red, pants: '#26262e', state: 'paused' },
+  noor: { name: 'Noor', pos: 'Proofreader', skin: 2, hair: 'bun', hairColor: 1, shirt: SHIRT.white, pants: '#33415a', state: 'working' },
+};
+
+/* ---------- The project floor ---------- */
+function floorScene() {
+  const W = 12, D = 9, WH = 58;
+  const LW = 352, LH = 262;
+  canvas.width = LW; canvas.height = LH;
+  OX = D * 16 + 8; OY = WH + 16;
+  ctx.imageSmoothingEnabled = false;
+  const objs = [];
+  const add = (depth, fn) => objs.push({ depth, fn });
+
+  // Slab and floor
+  box(0, 0, -7, W, D, 7, pal.slab, { top: pal.floorA, left: shade(pal.slab, 0.95), right: shade(pal.slab, 0.75) });
+  const r = rng(7);
+  for (let i = 0; i < W; i++) for (let j = 0; j < D; j++) {
+    poly(qz(0, i, j, i + 1, j + 1), (i + j) % 2 ? pal.floorA : pal.floorB);
+    if (pal.speckle) for (let k = 0; k < 5; k++) { const [sx, sy] = P(i + r(), j + r(), 0); px(sx, sy, pal.speckle); }
+  }
+  if (pal.floorLine) {
+    for (let i = 1; i < W; i++) line(P(i, 0, 0), P(i, D, 0), pal.floorLine);
+    for (let j = 1; j < D; j++) line(P(0, j, 0), P(W, j, 0), pal.floorLine);
+  }
+  // Meeting room rug (Retro)
+  if (pal.rug) { poly(qz(0, 9.0, 0.5, 11.8, 2.9), pal.rugEdge); poly(qz(0, 9.15, 0.6, 11.65, 2.8), pal.rug); }
+
+  // Walls, seen from inside
+  const wallX = shade(pal.wall, 0.86), wallY = pal.wall;
+  poly(qx(0, 0, D, 0, WH), wallX);
+  poly(qy(0, 0, W, 0, WH), wallY);
+  if (pal.wainscot) {
+    poly(qx(0.01, 0, D, 0, 15), shade(pal.wainscot, 0.86));
+    poly(qy(0.01, 0, W, 0, 15), pal.wainscot);
+    line(P(0.02, 0, 15), P(0.02, D, 15), pal.rail); line(P(0, 0.02, 15), P(W, 0.02, 15), pal.rail);
+    for (let i = 1; i < W; i++) line(P(i, 0.02, 1), P(i, 0.02, 14), shade(pal.wainscot, 0.8));
+    for (let j = 1; j < D; j++) line(P(0.02, j, 1), P(0.02, j, 14), shade(pal.wainscot, 0.7));
+  } else {
+    for (let i = 3; i < W; i += 3) line(P(i, 0.02, 0), P(i, 0.02, WH), shade(pal.wall, 0.92));
+  }
+  // Wall tops and end caps
+  poly([P(-0.35, -0.35, WH), P(0, -0.35, WH), P(0, D, WH), P(-0.35, D, WH)], pal.wallTop);
+  poly([P(0, -0.35, WH), P(W, -0.35, WH), P(W, 0, WH), P(0, 0, WH)], pal.wallTop);
+  poly(qy(D, -0.35, 0, -7, WH), shade(pal.wall, 0.62));
+  poly(qx(W, -0.35, 0, -7, WH), shade(pal.wall, 0.5));
+  if (pal.trim) {
+    line(P(0, 0, 0), P(W, 0, 0), pal.trim); line(P(0, 0, 0), P(0, D, 0), pal.trim);
+    line(P(0, D, 0), P(W, D, 0), pal.trim, NIGHT ? 1 : 0.6); line(P(W, 0, 0), P(W, D, 0), pal.trim, NIGHT ? 1 : 0.6);
+    line(P(0, 0, WH), P(W, 0, WH), pal.trim2); line(P(0, 0, WH), P(0, D, WH), pal.trim2);
+  } else {
+    line(P(0, D, 0), P(W, D, 0), shade(pal.floorA, 1.12)); line(P(W, 0, 0), P(W, D, 0), shade(pal.floorA, 1.08));
+  }
+
+  // Windows on the left wall
+  function windowX(y1, y2, z1, z2, seed) {
+    const w = rng(seed);
+    poly(qx(0.02, y1 - 0.12, y2 + 0.12, z1 - 3, z2 + 3), pal.frame);
+    poly(qx(0.03, y1, y2, z1, z2), pal.sky);
+    if (pal.star) for (let k = 0; k < 6; k++) { const [sx, sy] = P(0.03, y1 + w() * (y2 - y1), z2 - 2 - w() * 10); px(sx, sy, pal.star); }
+    if (pal.cloud) { const [sx, sy] = P(0.03, y1 + 0.6, z2 - 6); for (let k = 0; k < 7; k++) px(sx - k, sy + Math.floor(k / 2), pal.cloud); }
+    for (let u = y1; u < y2 - 0.01; u += 0.25) {
+      const h = 5 + Math.floor(w() * 14);
+      poly(qx(0.03, u, Math.min(u + 0.25, y2), z1, z1 + h), pal.city);
+      if (pal.cityLit) for (let k = 0; k < 3; k++) if (w() < 0.55) {
+        const [sx, sy] = P(0.03, u + 0.12, z1 + 2 + Math.floor(w() * (h - 3)));
+        px(sx, sy, pal.cityLit[Math.floor(w() * pal.cityLit.length)]);
+      }
+    }
+    poly(qx(0.035, (y1 + y2) / 2 - 0.05, (y1 + y2) / 2 + 0.05, z1, z2), pal.frame);
+    poly(qx(0.035, y1, y2, (z1 + z2) / 2 - 1, (z1 + z2) / 2), pal.frame);
+  }
+  windowX(2.3, 4.3, 20, 48, 11);
+  windowX(5.3, 7.3, 20, 48, 12);
+
+  // Floor sign on the left wall, with a status lamp
+  poly(qx(0.03, 0.55, 1.7, 30, 40), STYLE === 'retro' ? pal.post : pal.frame);
+  poly(qx(0.04, 0.7, 1.55, 32, 38), STYLE === 'retro' ? shade(pal.post, 0.55) : pal.monitor);
+  { const [sx, sy] = P(0.05, 0.9, 35); px(sx, sy, tok('--ok-fill')); px(sx + 1, sy, tok('--ok-fill')); }
+  for (let k = 0; k < 3; k++) { const [sx, sy] = P(0.05, 1.1 + k * 0.12, 35); px(sx, sy, STYLE === 'retro' ? '#f6f1ea' : pal.trim); }
+
+  // Whiteboard on the back wall
+  {
+    const x1 = 1.0, x2 = 6.6, z1 = 17, z2 = 48;
+    poly(qy(0.02, x1 - 0.12, x2 + 0.12, z1 - 3, z2 + 3), pal.boardFrame);
+    poly(qy(0.03, x1, x2, z1, z2), pal.board);
+    if (STYLE === 'cyber') line(P(x1, 0.04, z2 - 6), P(x2, 0.04, z2 - 6), shade(pal.boardFrame, NIGHT ? 0.5 : 0.8));
+    const cols = [[1.2, 3], [3.05, 2], [4.9, 3]];
+    const notePos = [];
+    cols.forEach(([cx, n], ci) => {
+      if (STYLE === 'cyber') { const [a, b] = [P(cx, 0.04, z2 - 3), P(cx + 0.9, 0.04, z2 - 3)]; line(a, b, pal.notes[ci]); }
+      for (let k = 0; k < n; k++) {
+        const nz = z2 - 10 - k * 8;
+        const c = pal.notes[(ci + k) % pal.notes.length];
+        poly(qy(0.045, cx + (k % 2) * 0.12, cx + 0.95 + (k % 2) * 0.12, nz - 5, nz), c);
+        for (let l = 0; l < 2; l++) line(P(cx + 0.15 + (k % 2) * 0.12, 0.05, nz - 2 - l * 2), P(cx + 0.7 + (k % 2) * 0.12, 0.05, nz - 2 - l * 2), shade(c, 0.6));
+        if (pal.pin) { const [sx, sy] = P(cx + 0.5 + (k % 2) * 0.12, 0.05, nz); px(sx, sy, pal.pin); }
+        notePos.push([cx + 0.5 + (k % 2) * 0.12, nz - 2.5]);
+      }
+    });
+    // dependency lines (string)
+    const link = (a, b) => line(P(notePos[a][0], 0.05, notePos[a][1]), P(notePos[b][0], 0.05, notePos[b][1]), pal.string);
+    link(0, 3); link(1, 4); link(3, 6);
+  }
+
+  // Light: sun through the windows by day, screens and lamps by night
+  if (pal.sun) {
+    for (const [y1, y2] of [[2.3, 4.3], [5.3, 7.3]]) poly([P(0.05, y1 + 0.2, 0), P(0.05, y2 + 0.2, 0), P(2.8, y2 + 1.6, 0), P(2.8, y1 + 1.6, 0)], pal.sun, 0.32);
+  }
+  const glows = [];
+
+  // Desks
+  function desk(x, y, panelFar) {
+    box(x, y, 8, 1.6, 0.8, 2, pal.desk, { top: pal.deskTop, edge: pal.deskEdge, edgeA: STYLE === 'cyber' && !NIGHT ? 0.7 : 1 });
+    for (const [lx, ly] of [[x + 0.05, y + 0.05], [x + 1.45, y + 0.05], [x + 0.05, y + 0.65], [x + 1.45, y + 0.65]]) box(lx, ly, 0, 0.1, 0.1, 8, pal.metal);
+    const py = panelFar ? y + 0.05 : y + 0.69;
+    box(x + 0.1, py, 2, 1.4, 0.06, 6, shade(pal.desk, 0.9));
+  }
+  function chairSeat(cx, cy) {
+    box(cx - 0.05, cy - 0.05, 0, 0.1, 0.1, 5, pal.metal);
+    box(cx - 0.3, cy - 0.3, 5, 0.6, 0.6, 1.5, pal.chair);
+  }
+  function screen(x, y, z, on, w = 0.9) {
+    // a monitor facing +y, front face at y
+    if (pal.crt) {
+      box(x - 0.05, y - 0.55, z, w + 0.1, 0.45, 9, pal.monitor);
+      box(x, y - 0.12, z, w, 0.12, 11, pal.monitor);
+      poly(qy(y + 0.001, x + 0.12, x + w - 0.12, z + 3, z + 9), on ? pal.screenOn : pal.screenOff);
+      box(x + 0.1, y + 0.05, z - 0.01, w - 0.2, 0.25, 1, shade(pal.monitor, 0.9)); // keyboard
+    } else {
+      box(x + w / 2 - 0.05, y - 0.1, z, 0.1, 0.08, 3, pal.metal);
+      box(x, y - 0.1, z + 3, w, 0.08, 9, pal.monitor);
+      poly(qy(y - 0.019, x + 0.07, x + w - 0.07, z + 4, z + 11), on ? pal.screenOn : pal.screenOff);
+    }
+    if (on) {
+      const zt = pal.crt ? z + 8 : z + 10;
+      for (let l = 0; l < 3; l++) line(P(x + 0.2, y + 0.002, zt - l * 2), P(x + 0.2 + 0.2 + ((l * 37) % 5) * 0.08, y + 0.002, zt - l * 2), pal.screenText);
+    }
+  }
+  function laptop(x, y, z, on) {
+    box(x, y, z, 0.8, 0.45, 1, pal.metal);
+    box(x, y + 0.45, z + 1, 0.8, 0.05, 6, shade(pal.metal, 0.9));
+    if (on) { const [sx, sy] = P(x + 0.4, y + 0.5, z + 4); px(sx, sy, pal.screenOn); px(sx - 1, sy, pal.screenOn); }
+  }
+  function mug(x, y, z) { box(x, y, z, 0.14, 0.14, 3, pal.paper); }
+  function deskLamp(x, y, z) {
+    box(x, y, z, 0.2, 0.2, 1, '#8a6a2a');
+    box(x + 0.08, y + 0.08, z + 1, 0.04, 0.04, 4, '#8a6a2a');
+    box(x - 0.05, y, z + 5, 0.3, 0.2, 2, pal.lamp);
+  }
+
+  const people = [];
+  // Row facing you: person behind the desk
+  function front(x, y, p, extra = {}) {
+    const cx = x + 0.8, cy = y - 0.4;
+    add(x + y + 0.4, () => {
+      box(cx - 0.3, cy - 0.42, 6, 0.6, 0.1, 10, pal.chair);
+      chairSeat(cx, cy);
+      if (p) {
+        const top = person(p, cx, cy, 6, p.state === 'paused' ? 'backSit' : 'frontSit', extra.outline);
+        const [sx] = P(cx, cy, 6);
+        marker(sx, top, p.state);
+        people.push({ p, x: cx, y: cy, top });
+      }
+      desk(x, y, false);
+      laptop(x + 0.4, y + 0.08, 10, p && p.state === 'working');
+      if (extra.mug) mug(x + 1.3, y + 0.2, 10);
+    });
+    if (p && p.state === 'working') glows.push([cx, cy + 0.6]);
+  }
+  // Row facing away: screen toward you
+  function back(x, y, p, extra = {}) {
+    const cx = x + 0.8, cy = y + 1.25;
+    add(x + y + 1.3, () => {
+      desk(x, y, true);
+      screen(x + 0.35, y + 0.42, 10, p && p.state === 'working');
+      if (extra.lamp && pal.lamp) deskLamp(x + 1.25, y + 0.15, 10);
+      if (extra.mug) mug(x + 0.15, y + 0.5, 10);
+      chairSeat(cx, cy);
+      if (p) {
+        const top = person(p, cx, cy, 6, 'backSit');
+        const [sx] = P(cx, cy, 6);
+        marker(sx, top, p.state);
+        people.push({ p, x: cx, y: cy, top });
+      }
+      box(cx - 0.3, cy + 0.3, 6, 0.6, 0.1, 7, pal.chair);
+    });
+    if (p && p.state === 'working') glows.push([x + 0.8, y + 1.1]);
+    if (extra.lamp && pal.lamp) glows.push([x + 1.35, y + 0.6]);
+  }
+
+  // Workstream "api"
+  front(2.2, 4.6, PEOPLE.ravi);
+  front(3.9, 4.6, PEOPLE.mira, { outline: tok('--accent-fill') });
+  back(2.2, 5.4, PEOPLE.tomas, { lamp: true });
+  back(3.9, 5.4, PEOPLE.aiko, { mug: true });
+  // Workstream "docs"
+  front(7.0, 4.6, PEOPLE.lena, { mug: true });
+  front(8.7, 4.6, null, { mug: true });
+  back(7.0, 5.4, PEOPLE.omar);
+  back(8.7, 5.4, PEOPLE.noor, { lamp: true });
+
+  // The lead project manager at the whiteboard
+  add(6.1 + 1.2, () => {
+    const top = person(PEOPLE.juno, 6.1, 1.2, 0, 'frontStand');
+    const [sx] = P(6.1, 1.2, 0);
+    marker(sx, top, 'working');
+    people.push({ p: PEOPLE.juno, x: 6.1, y: 1.2, top });
+  });
+
+  // Meeting room: glass partitions, a table, chairs
+  function pane(x, y, w, d) {
+    if (pal.partition) {
+      box(x, y, 0, w, d, 14, pal.partition);
+      box(x, y, 14, w, d, 24, pal.glass, { a: pal.glassA });
+      box(x, y, 38, w, d, 2, pal.partition);
+    } else {
+      box(x, y, 0, w, d, 38, pal.glass, { a: pal.glassA });
+      box(x, y, 38, w, d, 1, pal.glass, { a: 0.9 });
+      box(x, y, 0, w, d, 1, pal.glass, { a: 0.9 });
+    }
+  }
+  for (let y = 0; y < 3.2; y += 0.8) add(8.6 + y + 0.4, () => pane(8.6, y, 0.06, 0.8));
+  for (const [x1, x2] of [[8.6, 9.4], [10.2, 11.0], [11.0, 12.0]]) add(x1 + 3.2 + 0.4, () => pane(x1, 3.2, x2 - x1, 0.06));
+  add(9.6 + 1.0 + 1.3, () => {
+    for (const [cx, cy] of [[10.0, 0.75], [10.9, 0.75]]) { chairSeat(cx, cy); box(cx - 0.3, cy - 0.38, 6, 0.6, 0.08, 8, pal.chair); }
+    box(9.5, 1.15, 0, 1.9, 1.1, 9, pal.table, { top: pal.tableTop, edge: STYLE === 'cyber' ? pal.trim : pal.deskEdge, edgeA: NIGHT ? 1 : 0.6 });
+    for (const [cx, cy] of [[10.0, 2.6], [10.9, 2.6]]) { chairSeat(cx, cy); box(cx - 0.3, cy + 0.3, 6, 0.6, 0.08, 8, pal.chair); }
+  });
+
+  // Plants
+  function plant(x, y, h) {
+    add(x + y + 0.5, () => {
+      box(x, y, 0, 0.5, 0.5, 6, pal.pot, { edge: STYLE === 'cyber' ? pal.trim : null, edgeA: 0.6 });
+      const [sx, sy] = P(x + 0.25, y + 0.25, 6);
+      const leaves = [[0, -h, 3], [-3, -h + 4, 3], [3, -h + 5, 3], [-1, -h + 8, 3], [2, -h + 10, 2], [0, -4, 3]];
+      for (const [dx, dy, rr] of leaves) blob(sx + dx, sy + dy, rr, pal.leafDark);
+      for (const [dx, dy, rr] of leaves) blob(sx + dx - 1, sy + dy - 1, rr - 1, pal.leaf);
+    });
+  }
+  plant(0.4, 0.4, 20);
+  plant(11.2, 4.4, 14);
+  plant(0.4, 3.0, 12);
+
+  // Finished tasks pile up as boxes
+  add(11.0 + 8.0 + 0.6, () => {
+    const b = (x, y, z) => { box(x, y, z, 0.6, 0.6, 6, pal.box, { edge: pal.boxEdge, edgeA: STYLE === 'cyber' ? (NIGHT ? 0.9 : 0.6) : 1 }); line(P(x + 0.3, y, z + 6), P(x + 0.3, y + 0.6, z + 6), shade(pal.box, 0.7)); };
+    b(10.6, 7.6, 0); b(11.3, 7.6, 0); b(10.6, 8.3, 0); b(10.6, 7.6, 6); b(11.3, 7.6, 6); b(10.6, 7.6, 12);
+  });
+
+  // Post box, near the door
+  add(0.35 + 8.1 + 0.6, () => {
+    box(0.35, 8.1, 0, 0.6, 0.55, 20, pal.post, { edge: STYLE === 'cyber' ? shade(pal.post, 1.5) : shade(pal.post, 1.25) });
+    poly(qy(8.66, 0.45, 0.85, 14, 15), pal.postSlot);
+    box(0.3, 8.05, 20, 0.7, 0.65, 2, shade(pal.post, 0.8));
+  });
+
+  // Floor glows under the lights
+  if (pal.glow) for (const [gx, gy] of glows) { pool(gx, gy, 1.25, pal.glow, 0.06); pool(gx, gy, 0.8, pal.glow, 0.07); }
+
+  // Selected worker: a ring on the floor
+  {
+    const cx = 3.9 + 0.8, cy = 4.6 - 0.4, rr = 0.62;
+    const pts = [P(cx - rr, cy, 0), P(cx, cy - rr, 0), P(cx + rr, cy, 0), P(cx, cy + rr, 0)];
+    poly(pts, tok('--accent-fill'), 0.25);
+    for (let k = 0; k < 4; k++) line(pts[k], pts[(k + 1) % 4], tok('--accent-fill'));
+  }
+
+  objs.sort((a, b) => a.depth - b.depth).forEach(o => o.fn());
+
+  // A letter on its way to the post box, with a trail
+  {
+    const path = [[8.5, 6.9, 28], [7.4, 7.2, 31], [6.3, 7.5, 32], [5.2, 7.7, 31]];
+    path.slice(0, 3).forEach(([x, y, z], i) => { const [sx, sy] = P(x, y, z); px(sx, sy, pal.paper, 0.35 + i * 0.2); px(sx + 1, sy, pal.paper, 0.35 + i * 0.2); });
+    const [sx, sy] = P(...path[3]);
+    sprite(T.envelope, sx, sy, { x: pal.ink, p: pal.paper }, {});
+  }
+
+  drawMarkers();
+
+  // Canvas size and overlays
+  SCALE = 3;
+  const stage = document.getElementById('stage').getBoundingClientRect();
+  const cw = LW * SCALE, ch = LH * SCALE;
+  const left = Math.round((stage.width - cw) / 2), top = Math.round((stage.height - ch) / 2) + 26;
+  Object.assign(canvas.style, { width: `${cw}px`, height: `${ch}px`, left: `${left}px`, top: `${top}px` });
+  Object.assign(overlay.style, { width: `${cw}px`, height: `${ch}px`, left: `${left}px`, top: `${top}px` });
+
+  const at = name => people.find(e => e.p === PEOPLE[name]);
+  const tagAbove = (name, cls, html) => {
+    const e = at(name); const [sx] = P(e.x, e.y, 0);
+    return placeAt(html, sx, e.top - 11, cls);
+  };
+  tagAbove('mira', 'tag sel', `<i data-lucide="code"></i>Mira <span class="pos">Coder</span>`);
+  tagAbove('juno', 'tag', `<i data-lucide="crosshair"></i>Juno <span class="pos">Lead PM</span>`);
+  tagAbove('ravi', 'bubble', `<small>Ravi → Mira</small>Are the token fields final?`).style.marginTop = '-34px';
+  tagAbove('tomas', 'chip', `<span class="badge tone-ok"><i data-lucide="terminal"></i>run_tests</span>`);
+  place(`<i data-lucide="mail"></i>Post box · 4 new`, 0.65, 8.35, 24, 'hover', -6);
+  place('Meeting room', 10.6, 2.0, 46, 'floor-label');
+  place(`<span class="badge tone-highlight"><i data-lucide="clipboard-check"></i>Plan · 7 of 12 done</span>`, 3.8, 0.0, 54, 'chip', -4);
+  place(`<span class="badge tone-muted"><i data-lucide="package-check"></i>14 done</span>`, 11.0, 8.0, 26, 'chip', -2);
+
+  const stageEl = document.getElementById('stage');
+  const toast = document.createElement('div');
+  toast.className = 'toast panel';
+  toast.innerHTML = `<i data-lucide="sparkles"></i><b>While you were away</b>
+    <span>3 tasks done</span><span class="sep">·</span><span>1 plan waits for you</span><span class="sep">·</span><span>1 letter undeliverable</span>
+    <span class="button primary small"><i data-lucide="inbox"></i>Open tray</span>`;
+  stageEl.appendChild(toast);
+  const hint = document.createElement('div');
+  hint.className = 'hint';
+  hint.innerHTML = `<span><i data-lucide="mouse-pointer-click"></i>Click someone to chat</span><span><i data-lucide="move"></i>Drag to look around</span><span><i data-lucide="arrow-up-down"></i>Scroll for floors</span>`;
+  stageEl.appendChild(hint);
+}
+
+/* ---------- The whole building ---------- */
+function buildingScene() {
+  const W = 7, D = 4, FH = 22, M = 3;
+  const stageBox = document.getElementById('stage').getBoundingClientRect();
+  const LW = Math.floor(stageBox.width / 2), LH = Math.floor(stageBox.height / 2);
+  canvas.width = LW; canvas.height = LH;
+  OX = (D + M) * 16 + 40; OY = 272;
+  ctx.imageSmoothingEnabled = false;
+  // Sky
+  ctx.fillStyle = pal.sky; ctx.fillRect(0, 0, LW, LH);
+  const r = rng(3);
+  if (pal.star) for (let k = 0; k < 70; k++) px(r() * LW, r() * 240, pal.star, 0.4 + r() * 0.6);
+  blob(LW - 40, 34, 9, pal.moon);
+  if (NIGHT) blob(LW - 36, 31, 8, pal.sky);
+  if (pal.cloud) for (const [cx, cy] of [[40, 50], [200, 90], [70, 150]]) { for (const [dx, dy, rr] of [[0, 0, 5], [7, -2, 6], [14, 1, 4], [-6, 2, 3]]) blob(cx + dx, cy + dy, rr, pal.cloud); }
+  // Distant skyline
+  for (let x = 0; x < LW; x += 9) {
+    const h = 30 + Math.floor(r() * 70);
+    ctx.fillStyle = mix(pal.sky, pal.city, 0.6); ctx.fillRect(x, 300 - h, 8, h + 60);
+    if (pal.cityLit) for (let k = 0; k < 6; k++) if (r() < 0.5) px(x + 1 + Math.floor(r() * 6), 300 - h + 3 + Math.floor(r() * (h - 3)), pal.cityLit[Math.floor(r() * pal.cityLit.length)], 0.6);
+  }
+
+  // Ground block, cut open to show the basement
+  const base = -2 * FH;
+  box(-M, -M, base - 4, W + 2 * M, D + 2 * M, -base + 4, pal.ground, { top: pal.groundTop, left: shade(pal.ground, 0.75), right: shade(pal.ground, 0.6) });
+  // pavement and road
+  poly(qz(0, -M, D + 0.6, W + M, D + 1.4), shade(pal.groundTop, 0.9));
+  poly(qz(0, -M, D + 1.6, W + M, D + M), pal.road);
+  for (let x = -M + 0.3; x < W + M; x += 1.2) line(P(x, D + 2.3, 0), P(x + 0.5, D + 2.3, 0), pal.roadLine);
+  // trees
+  const tree = (x, y) => { box(x, y, 0, 0.2, 0.2, 6, '#5b4636'); const [sx, sy] = P(x + 0.1, y + 0.1, 6); blob(sx, sy - 4, 5, pal.tree); blob(sx - 1, sy - 5, 3, pal.treeTop); };
+  tree(-2.2, 0.5); tree(-2.2, 2.6); tree(W + 1.2, -2.3); tree(W + 1.2, 1.4);
+
+  // Floors, bottom to top
+  const B = [
+    { no: 'B2', name: 'Engine room', locked: true, kind: 'engine' },
+    { no: 'B1', name: 'Archive', locked: true, kind: 'archive' },
+    { no: 'G', name: 'Lobby', people: ['idle'], kind: 'lobby' },
+    { no: '1', name: 'Lounge', people: ['idle', 'idle', 'idle'] },
+    { no: '2', name: 'Test lab', soon: true },
+    { no: '3', name: 'Comet', project: true, people: ['idle', 'waiting', 'idle'], note: 'plan waits for you' },
+    { no: '4', name: 'Atlas', project: true, here: true, people: ['working', 'working', 'working', 'waiting', 'idle', 'paused', 'working', 'working'], note: '1 waiting' },
+    { no: '5', name: 'Beacon', project: true, people: ['working', 'working', 'idle', 'working'] },
+    { no: '6', name: 'Library', soon: true },
+    { no: '7', name: 'HR', people: [], note: 'staff request' },
+    { no: '8', name: 'Accounting', people: [], note: 'Atlas at 80% of budget' },
+    { no: '9', name: 'Penthouse', people: ['ceo'], kind: 'penthouse', note: '3 in your tray' },
+  ];
+  const labels = [];
+  B.forEach((f, i) => {
+    const z = (i - 2) * FH;
+    const underground = i < 2;
+    const fac = underground ? shade(pal.facade, 0.7) : f.kind === 'penthouse' ? mix(pal.facade, STYLE === 'cyber' ? '#ffb800' : '#c9861a', 0.12) : pal.facade;
+    box(0, 0, z, W, D, FH, fac, { top: shade(fac, 1.05) });
+    // windows: front-left face along x, right face along y (slot 0 is the elevator)
+    const slots = [];
+    for (let k = 0; k < W; k++) slots.push(qy(D + 0.01, k + 0.18, k + 0.82, z + 6, z + 17));
+    for (let k = 1; k < D; k++) slots.push(qx(W + 0.01, k + 0.18, k + 0.82, z + 6, z + 17));
+    slots.forEach((s, k) => {
+      let c = pal.windowOff;
+      const who = f.people?.[k];
+      if (who) c = pal.windowLit[who];
+      if (f.locked) c = shade(pal.windowOff, 0.9);
+      if (f.soon) c = STYLE === 'retro' ? '#8b5e34' : shade(pal.windowOff, 1.2);
+      poly(s, c);
+      if (!NIGHT && !who && !f.soon) { const [a, b] = [s[0], s[2]]; line([a[0] + 1, a[1] - 3], [a[0] + 3, a[1] - 7], shade(c, 1.25)); }
+      if (NIGHT && who && who !== 'idle') { const [sx, sy] = [(s[0][0] + s[2][0]) / 2, (s[0][1] + s[2][1]) / 2]; px(sx, sy + 3, pal.ink); px(sx, sy + 2, pal.ink); px(sx + 1, sy + 3, pal.ink); }
+    });
+    if (f.kind === 'lobby') {
+      poly(qy(D + 0.012, 2.6, 4.4, z, z + 17), NIGHT ? tok('--accent-fill') : shade(pal.windowOff, 0.85));
+      poly(qy(D + 0.013, 3.48, 3.52, z, z + 17), pal.frame);
+      box(2.3, D, z + 17, 2.4, 0.5, 2, STYLE === 'cyber' ? pal.trim : pal.post);
+    }
+    if (f.soon) {
+      const sc = pal.scaffold;
+      for (let k = 0; k <= W; k += 1) line(P(k, D + 0.2, z), P(k, D + 0.2, z + FH), sc);
+      line(P(0, D + 0.2, z + 11), P(W, D + 0.2, z + 11), sc);
+      for (let k = 0; k < W; k++) line(P(k, D + 0.2, z + (k % 2 ? 0 : 11)), P(k + 1, D + 0.2, z + (k % 2 ? 11 : 0)), sc);
+    }
+    // floor band
+    line(P(0, D, z + FH), P(W, D, z + FH), pal.facadeLine, STYLE === 'cyber' ? (NIGHT ? 1 : 0.7) : 0.8);
+    line(P(W, 0, z + FH), P(W, D, z + FH), pal.facadeLine, STYLE === 'cyber' ? (NIGHT ? 0.8 : 0.5) : 0.6);
+    // elevator shaft
+    poly(qx(W + 0.012, 0.15, 0.85, z, z + FH), shade(pal.windowOff, NIGHT ? 1.6 : 0.85));
+    if (f.here) {
+      poly(qx(W + 0.014, 0.22, 0.78, z + 3, z + 19), tok('--accent-fill'));
+      const ac = tok('--accent-fg');
+      for (const [a, b] of [[P(0, D, z), P(W, D, z)], [P(W, D, z), P(W, 0, z)], [P(0, D, z + FH), P(W, D, z + FH)], [P(W, D, z + FH), P(W, 0, z + FH)], [P(0, D, z), P(0, D, z + FH)], [P(W, D, z), P(W, D, z + FH)], [P(W, 0, z), P(W, 0, z + FH)]]) line(a, b, ac);
+    }
+    labels.push({ f, z });
+  });
+  // Roof terrace
+  const zr = 10 * FH;
+  box(0, 0, zr, W, D, 2, shade(pal.facade, 0.9), { top: STYLE === 'retro' ? '#8a7b63' : shade(pal.facade, NIGHT ? 1.4 : 0.92) });
+  for (let k = 0; k < W; k += 0.5) box(k, D - 0.06, zr + 2, 0.06, 0.06, 5, pal.metal);
+  for (let k = 0; k < D; k += 0.5) box(W - 0.06, k, zr + 2, 0.06, 0.06, 5, pal.metal);
+  line(P(0, D, zr + 7), P(W, D, zr + 7), pal.metal); line(P(W, 0, zr + 7), P(W, D, zr + 7), pal.metal);
+  box(0.4, 0.3, zr + 2, 1.2, 1.0, 12, shade(pal.facade, 0.8)); // elevator housing
+  box(5.4, 0.4, zr + 2, 0.12, 0.12, 30, pal.metal); // antenna
+  px(...P(5.46, 0.46, zr + 33), tok('--danger-fill')); px(P(5.46, 0.46, zr + 33)[0] + 1, P(5.46, 0.46, zr + 33)[1], tok('--danger-fill'));
+  box(3.0, 2.6, zr + 2, 1.4, 0.4, 3, pal.deskEdge); // bench
+  for (const [x, y] of [[1.8, 2.8], [5.8, 2.6]]) { box(x, y, zr + 2, 0.5, 0.5, 4, pal.pot); const [sx, sy] = P(x + 0.25, y + 0.25, zr + 6); blob(sx, sy - 3, 4, pal.leafDark); blob(sx - 1, sy - 4, 2, pal.leaf); }
+  person(PEOPLE.lena, 3.7, 3.4, zr + 2, 'frontStand');
+
+  // Canvas size and overlays
+  SCALE = 2;
+  const cw = LW * SCALE, ch = LH * SCALE;
+  const left = 0, top = 0;
+  Object.assign(canvas.style, { width: `${cw}px`, height: `${ch}px`, left: `${left}px`, top: `${top}px` });
+  Object.assign(overlay.style, { width: `${cw}px`, height: `${ch}px`, left: `${left}px`, top: `${top}px` });
+  const [rx] = P(W, 0, 0);
+  for (const { f, z } of [...labels, { f: { no: 'R', name: 'Roof terrace', people: ['idle'] }, z: zr - 6 }]) {
+    const [, sy] = P(W, 0, z + FH / 2);
+    const count = (f.people ?? []).length;
+    const cls = ['blabel', f.here ? 'here' : '', f.soon ? 'soon' : ''].join(' ');
+    const right = f.locked ? `<i data-lucide="lock"></i><span class="muted">admin</span>`
+      : f.soon ? `<span class="muted">under construction</span>`
+      : `${count ? `<span class="muted mono"><i data-lucide="users" style="width:11px;height:11px;vertical-align:-1px"></i> ${count}</span>` : ''}${f.note ? `<span class="badge tone-highlight">${f.note}</span>` : ''}`;
+    placeAt(`<span class="pill"><span class="no">${f.no}</span><b>${f.name}</b>${right}</span>`, rx + 6, sy, cls);
+  }
+}
+
+/* ---------- Panels ---------- */
+function topbar() {
+  document.querySelector(`#style-seg [data-v="${STYLE}"]`).classList.add('on');
+  document.querySelector(`#mode-seg [data-v="${MODE}"]`).classList.add('on');
+  document.getElementById('crumbs').innerHTML = VIEW === 'floor'
+    ? `<span>Floor 4</span><i data-lucide="chevron-right"></i><b>Atlas</b><span class="badge tone-ok"><i data-lucide="activity"></i>Executing</span><span class="muted">8 people · 2 workstreams</span>`
+    : `<b>The building</b><span class="muted">13 floors · 16 people</span>`;
+  const el = document.getElementById('floors');
+  el.innerHTML = FLOORS.map(f => f.gap ? '<div class="shaft-gap"></div>' : `
+    <div class="floor ${VIEW === 'floor' && f.here ? 'here' : ''} ${f.soon ? 'soon' : ''} ${f.project ? 'project' : ''}">
+      <span class="no">${f.no}</span><span class="nm">${f.name}</span>
+      <span class="side">${f.locked ? '<i data-lucide="lock"></i>' : ''}${f.count ? `<i data-lucide="users"></i>${f.count}` : ''}${f.mark ? '<span class="mark" title="Waits for you"></span>' : ''}</span>
+    </div>`).join('');
+  if (VIEW === 'building') document.getElementById('overview-btn').classList.add('primary');
+}
+function avatar() {
+  const c = document.createElement('canvas');
+  c.width = 12; c.height = 12; c.className = 'avatar';
+  const keep = ctx; ctx = c.getContext('2d');
+  ctx.fillStyle = tok('--sunken'); ctx.fillRect(0, 0, 12, 12);
+  const p = PEOPLE.mira;
+  sprite(styled(T.frontSit, p.hair).slice(0, 12), 6, 13, { h: HAIR[p.hairColor], s: SKIN[p.skin], e: pal.ink, c: p.shirt, C: shade(p.shirt, 0.72), p: p.pants }, { outline: pal.ink });
+  ctx = keep;
+  return c;
+}
+function sidePanel() {
+  const side = document.getElementById('side');
+  if (VIEW === 'floor') {
+    side.innerHTML = `
+      <div class="sp-head">
+        <div class="who"><span id="av"></span><div><b>Mira</b><span class="mono muted" style="font-size:10px">wk_7f3a2c</span></div>
+          <span class="badge tone-ok"><i data-lucide="activity"></i>Active</span></div>
+        <div class="row"><span class="badge tone-ok"><i data-lucide="code"></i>Coder</span><span class="badge tone-muted">Workstream api</span></div>
+        <dl class="facts">
+          <dt>Task</dt><dd>Draft the auth schema <span class="badge tone-ok">In progress</span></dd>
+          <dt>Model</dt><dd class="mono">lmstudio / qwen3.5-4b</dd>
+          <dt>Queue</dt><dd>1 message</dd>
+        </dl>
+      </div>
+      <div class="tabs"><span class="on">Chat</span><span>Activity</span><span>History</span></div>
+      <div class="chat">
+        <div class="msg mine"><div class="meta"><b>You</b><span>10:02</span><span class="badge tone-ok">Answered</span></div>How far is the schema? Anything blocking?</div>
+        <div class="msg"><div class="meta"><b>Mira</b><span>10:05</span></div>The draft is in <span class="mono">docs/auth-schema.md</span>. I'm waiting for Ravi on the token fields, then I'll hand it in.</div>
+        <div class="msg mine"><div class="meta"><b>You</b><span>10:21</span><span class="badge tone-warn"><i data-lucide="hourglass"></i>Queued</span></div>Keep the refresh token optional.</div>
+      </div>
+      <div class="composer">
+        <div class="input">Write to Mira…</div>
+        <div class="row"><span class="muted" style="font-size:11px;flex:1">Mail, not a live chat: she answers on her next turn.</span><span class="button primary"><i data-lucide="send"></i>Send</span></div>
+      </div>
+      <div class="actions"><span class="button"><i data-lucide="pause"></i>Pause</span><span class="button"><i data-lucide="refresh-cw"></i>Reload</span><span class="button danger"><i data-lucide="circle-off"></i>Terminate</span></div>`;
+    document.getElementById('av').replaceWith(avatar());
+  } else {
+    side.innerHTML = `
+      <div class="sp-head">
+        <div class="row"><b class="display" style="font-size:17px">The office</b><span class="grow"></span><span class="live"><i></i>LIVE</span></div>
+        <div class="counts">
+          <span class="badge tone-ok"><i data-lucide="activity"></i>7 active</span>
+          <span class="badge tone-warn"><i data-lucide="hourglass"></i>2 waiting</span>
+          <span class="badge tone-paused"><i data-lucide="pause"></i>1 paused</span>
+          <span class="badge tone-info"><i data-lucide="circle"></i>6 idle</span>
+        </div>
+        <dl class="facts"><dt>CEO</dt><dd>Thinking about Comet's plan</dd><dt>Today</dt><dd class="mono">1.2M tokens · $0.84</dd></dl>
+      </div>
+      <div class="list">
+        <div class="label">Waits for you</div>
+        <div class="item panel"><i data-lucide="file-text"></i><div><b>Comet: plan to approve</b><div class="muted" style="font-size:12px">12 tasks, 3 people</div></div><span class="badge tone-highlight">Plan</span></div>
+        <div class="item panel"><i data-lucide="user-plus"></i><div><b>Atlas asks for a tester</b><div class="muted" style="font-size:12px">From Juno, lead PM</div></div><span class="badge tone-highlight">Staff</span></div>
+        <div class="item panel"><i data-lucide="message-circle-question"></i><div><b>Aiko asks about the API version</b><div class="muted" style="font-size:12px">Atlas · api</div></div><span class="badge tone-warn">Question</span></div>
+        <div class="label" style="margin-top:8px">Just now</div>
+        <div class="item"><i data-lucide="package-check"></i><div>Tomas finished <b>Login tests</b></div><span class="muted mono" style="font-size:11px">10:24</span></div>
+        <div class="item"><i data-lucide="mail-x"></i><div>A letter to Omar could not be delivered</div><span class="muted mono" style="font-size:11px">10:19</span></div>
+        <div class="item"><i data-lucide="user-plus"></i><div>Noor was hired for Atlas</div><span class="muted mono" style="font-size:11px">09:58</span></div>
+      </div>`;
+  }
+}
+
+topbar();
+sidePanel();
+if (VIEW === 'floor') floorScene(); else buildingScene();
+lucide.createIcons();
+document.fonts.ready.then(() => { document.body.dataset.ready = 'true'; });
+</script>
+</body>
+</html>
