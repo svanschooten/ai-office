@@ -121,7 +121,8 @@ describe('eval metrics', () => {
       second: number,
       messages: string[],
       tools: string[] = [],
-      ok = true
+      ok = true,
+      messageType = 'mail'
     ) => [
       event(second, 'turn.started', PM, {
         messageId: messages[0],
@@ -130,6 +131,7 @@ describe('eval metrics', () => {
       ...tools.map(tool => event(second, 'tool.call', PM, { tool, ok: true })),
       event(second, 'turn.finished', PM, {
         messageId: messages[0],
+        messageType,
         messageIds: messages,
         ok,
         durationMs: 1,
@@ -154,6 +156,25 @@ describe('eval metrics', () => {
     it('does not count a turn that failed and ran again', () => {
       const log = [...turn(10, ['m1'], [], false), ...turn(20, ['m1'])];
       expect(metrics(log).redeliveries).toBe(0);
+    });
+
+    it('does not count a task that goes on after its question', () => {
+      const task = (second: number, tools: string[] = []) =>
+        turn(second, ['t1'], tools, true, 'task');
+      const asked = [...task(10, ['ask_worker']), ...task(20)];
+      expect(metrics(asked).redeliveries).toBe(0);
+      // Back again without a new question, it counts
+      expect(metrics([...asked, ...task(30)]).redeliveries).toBe(1);
+    });
+
+    it('does not take a function named like a tool for a call', () => {
+      const log = turn(10, ['m1']);
+      const answers = [answer(10, 'respond(req, res) calls escalate(error).')];
+      expect(metrics(log, [], answers).unbackedClaims).toBe(0);
+    });
+
+    it('measures no claims when the answers could not be read', () => {
+      expect(metrics([], [], null).unbackedClaims).toBeNull();
     });
 
     it('counts answers that claim calls their turn did not make', () => {

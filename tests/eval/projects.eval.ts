@@ -161,7 +161,11 @@ describe('the evals', () => {
         metrics: metrics(
           events,
           inbox,
-          await answers(office, events).catch((): Answer[] => [])
+          // Unread answers measure nothing, not zero
+          await answers(office, events).catch((error: unknown) => {
+            console.warn('Could not read the answers', error);
+            return null;
+          })
         ),
         ...(error === undefined ? {} : { error }),
         ...(KEEP ? { office: office.home } : {}),

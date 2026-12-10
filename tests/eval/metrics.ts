@@ -29,15 +29,17 @@ export interface RunMetrics {
   deadMessages: number;
   /**
    * Turns that took up a message an earlier turn already had: mostly a
-   * hand-in or a block that came back because its task wasn't decided.
+   * hand-in or a block that came back because its task wasn't decided. A
+   * task that goes on after its question was answered doesn't count.
    */
   redeliveries: number;
   /**
    * Answers that claim what the turn didn't do: a call to an office tool
    * that didn't run in it, raw tool-call markup, the record of a turn's
-   * actions written more than once, or a copy of the office's record.
+   * actions written more than once, or a copy of the office's record. Null
+   * when the answers couldn't be read.
    */
-  unbackedClaims: number;
+  unbackedClaims: number | null;
   stalls: {
     /** Times the office found the project not moving and asked its manager. */
     asked: number;
@@ -84,7 +86,37 @@ const ACTION_TOOLS = [
   'write_file',
   'write_note',
 ];
-const CLAIMED_CALL = new RegExp(`\\b(${ACTION_TOOLS.join('|')})\\(`, 'g');
+/**
+ * Arguments of those tools. A call counts as written when it names one, or a
+ * task: `respond(req, res)` in prose is a function of the project, not a call.
+ */
+const ARGUMENTS = [
+  'action',
+  'args',
+  'code',
+  'command',
+  'content',
+  'description',
+  'language',
+  'message',
+  'messageId',
+  'messageIds',
+  'path',
+  'position',
+  'question',
+  'reason',
+  'response',
+  'status',
+  'summary',
+  'taskId',
+  'task_id',
+  'title',
+  'workerId',
+];
+const CLAIMED_CALL = new RegExp(
+  `\\b(${ACTION_TOOLS.join('|')})\\(\\s*\\{?\\s*(?:["']?(?:${ARGUMENTS.join('|')})["']?\\s*[:=]|["']?T\\d+\\b)`,
+  'g'
+);
 /** The record of a turn's actions, as the office writes it (worker/turn-actions.ts). */
 const ACTION_RECORD = /\(Done in this turn: /g;
 /**
@@ -115,7 +147,7 @@ const none = (): Tokens => ({ input: 0, output: 0, cached: 0 });
 export function metrics(
   events: OfficeEvent[],
   inbox: Notice[] = [],
-  answers: Answer[] = []
+  answers: Answer[] | null = []
 ): RunMetrics {
   // Workers by id, to their position
   const positions = new Map<string, string>();
@@ -187,7 +219,10 @@ export function metrics(
       e => e.type === 'message.failed' && data(e).dead === true
     ).length,
     redeliveries: redeliveries(turns),
-    unbackedClaims: answers.filter(answer => unbacked(answer, turns)).length,
+    unbackedClaims:
+      answers === null
+        ? null
+        : answers.filter(answer => unbacked(answer, turns)).length,
     // The subject the stall monitor asks with (runtime/stall-monitor.ts)
     stalls: {
       asked: events.filter(
@@ -211,6 +246,8 @@ interface Turn {
   workerId: string;
   end: number;
   messageIds: string[];
+  /** The task message the turn was on, if it was on one. */
+  task: string | undefined;
   tools: Set<string>;
 }
 
@@ -229,11 +266,12 @@ function finishedTurns(events: OfficeEvent[]): Turn[] {
       const tools = running.get(workerId) ?? new Set<string>();
       running.delete(workerId);
       if (data(event).ok !== true) continue;
-      const ids = data(event).messageIds;
+      const { messageId, messageIds: ids, messageType } = data(event);
       turns.push({
         workerId,
         end: Date.parse(event.ts),
         messageIds: Array.isArray(ids) ? ids.map(String) : [],
+        task: messageType === 'task' ? String(messageId) : undefined,
         tools,
       });
     }
@@ -244,10 +282,18 @@ function finishedTurns(events: OfficeEvent[]): Turn[] {
 /** Turns that took up a message an earlier turn already had. */
 function redeliveries(turns: Turn[]): number {
   const seen = new Set<string>();
+  // Tasks put aside for a question: they come back with its answer
+  const waiting = new Set<string>();
   let again = 0;
   for (const turn of turns) {
-    if (turn.messageIds.some(id => seen.has(id))) again++;
-    for (const id of turn.messageIds) seen.add(id);
+    if (turn.messageIds.some(id => seen.has(id) && !waiting.has(id))) again++;
+    for (const id of turn.messageIds) {
+      seen.add(id);
+      waiting.delete(id);
+    }
+    if (turn.task !== undefined && turn.tools.has('ask_worker')) {
+      waiting.add(turn.task);
+    }
   }
   return again;
 }
