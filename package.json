@@ -35,6 +35,7 @@
     "check:docs": "tsx scripts/generate-docs.ts --check",
     "check:bench": "tsc -p tests/bench",
     "bench:scheduler": "tsx tests/bench/scheduler.ts",
+    "check:schemas": "tsx packages/core/src/scripts/generate-schemas.ts --check",
     "check:openapi": "tsx packages/daemon/src/scripts/generate-openapi.ts --check && tsx packages/contract/scripts/generate-client.ts --check",
     "fallow": "npx fallow"
   },

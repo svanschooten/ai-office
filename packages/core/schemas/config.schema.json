@@ -11,34 +11,20 @@
       "type": "string",
       "enum": ["numerical_suffix", "random_suffix"]
     },
-    "data_directory": {
-      "default": "~/.ai-office",
-      "type": "string"
-    },
-    "log_directory": {
-      "default": "~/.ai-office/log",
-      "type": "string"
-    },
-    "default_backend": {
-      "type": "string"
-    },
+    "data_directory": { "default": "~/.ai-office", "type": "string" },
+    "log_directory": { "default": "~/.ai-office/log", "type": "string" },
+    "default_backend": { "type": "string" },
     "embedding_model": {
       "default": "Xenova/all-MiniLM-L6-v2",
       "type": "string"
     },
     "default_position_variables": {
       "type": "object",
-      "propertyNames": {
-        "type": "string"
-      },
+      "propertyNames": { "type": "string" },
       "additionalProperties": {
         "type": "object",
-        "propertyNames": {
-          "type": "string"
-        },
-        "additionalProperties": {
-          "type": "string"
-        }
+        "propertyNames": { "type": "string" },
+        "additionalProperties": { "type": "string" }
       }
     },
     "max_concurrent_teams": {
@@ -60,6 +46,7 @@
       "maximum": 9007199254740991
     },
     "execution": {
+      "default": {},
       "type": "object",
       "properties": {
         "runner": {
@@ -83,11 +70,7 @@
           "exclusiveMinimum": 0,
           "maximum": 9007199254740991
         },
-        "cpus": {
-          "default": 1,
-          "type": "number",
-          "exclusiveMinimum": 0
-        },
+        "cpus": { "default": 1, "type": "number", "exclusiveMinimum": 0 },
         "pids": {
           "default": 256,
           "type": "integer",
@@ -107,43 +90,24 @@
             "type": "string",
             "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
           },
-          "additionalProperties": {
-            "type": "string"
-          }
+          "additionalProperties": { "type": "string" }
         }
-      },
-      "required": [
-        "runner",
-        "network",
-        "image",
-        "memory_mb",
-        "cpus",
-        "pids",
-        "max_output_bytes",
-        "env"
-      ],
-      "additionalProperties": false
+      }
     },
     "web": {
+      "default": {},
       "type": "object",
       "properties": {
-        "allow_private": {
-          "default": false,
-          "type": "boolean"
-        },
+        "allow_private": { "default": false, "type": "boolean" },
         "denylist": {
           "default": [],
           "type": "array",
-          "items": {
-            "type": "string"
-          }
+          "items": { "type": "string" }
         },
         "allowlist": {
           "default": [],
           "type": "array",
-          "items": {
-            "type": "string"
-          }
+          "items": { "type": "string" }
         },
         "max_redirects": {
           "default": 5,
@@ -163,47 +127,22 @@
           "exclusiveMinimum": 0,
           "maximum": 9007199254740991
         }
-      },
-      "required": [
-        "allow_private",
-        "denylist",
-        "allowlist",
-        "max_redirects",
-        "max_bytes",
-        "timeout_ms"
-      ],
-      "additionalProperties": false
+      }
     },
     "server": {
+      "default": {},
       "type": "object",
       "properties": {
-        "host": {
-          "default": "127.0.0.1",
-          "type": "string",
-          "minLength": 1
-        },
-        "port": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 65535
-        },
+        "host": { "default": "127.0.0.1", "type": "string", "minLength": 1 },
+        "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
         "tls": {
           "anyOf": [
-            {
-              "type": "string",
-              "const": "self-signed"
-            },
+            { "type": "string", "const": "self-signed" },
             {
               "type": "object",
               "properties": {
-                "cert": {
-                  "type": "string",
-                  "minLength": 1
-                },
-                "key": {
-                  "type": "string",
-                  "minLength": 1
-                }
+                "cert": { "type": "string", "minLength": 1 },
+                "key": { "type": "string", "minLength": 1 }
               },
               "required": ["cert", "key"],
               "additionalProperties": false
@@ -212,29 +151,15 @@
         },
         "trusted_proxy": {
           "anyOf": [
-            {
-              "type": "boolean"
-            },
-            {
-              "type": "string",
-              "minLength": 1
-            },
-            {
-              "type": "array",
-              "items": {
-                "type": "string",
-                "minLength": 1
-              }
-            }
+            { "type": "boolean" },
+            { "type": "string", "minLength": 1 },
+            { "type": "array", "items": { "type": "string", "minLength": 1 } }
           ]
         },
         "cors_origins": {
           "default": [],
           "type": "array",
-          "items": {
-            "type": "string",
-            "format": "uri"
-          }
+          "items": { "type": "string", "format": "uri" }
         },
         "rate_limit_per_minute": {
           "default": 600,
@@ -251,32 +176,15 @@
         "allowed_hosts": {
           "default": [],
           "type": "array",
-          "items": {
-            "type": "string"
-          }
+          "items": { "type": "string" }
         },
         "socket": {
-          "anyOf": [
-            {
-              "type": "boolean"
-            },
-            {
-              "type": "string",
-              "minLength": 1
-            }
-          ]
+          "anyOf": [{ "type": "boolean" }, { "type": "string", "minLength": 1 }]
         }
-      },
-      "required": [
-        "host",
-        "cors_origins",
-        "rate_limit_per_minute",
-        "request_timeout_seconds",
-        "allowed_hosts"
-      ],
-      "additionalProperties": false
+      }
     },
     "turns": {
+      "default": {},
       "type": "object",
       "properties": {
         "lease_seconds": {
@@ -303,11 +211,7 @@
           "exclusiveMinimum": 0,
           "maximum": 9007199254740991
         },
-        "aging_per_minute": {
-          "default": 1,
-          "type": "number",
-          "minimum": 0
-        },
+        "aging_per_minute": { "default": 1, "type": "number", "minimum": 0 },
         "backoff_base_ms": {
           "default": 5000,
           "type": "integer",
@@ -332,21 +236,10 @@
           "minimum": 0,
           "maximum": 9007199254740991
         }
-      },
-      "required": [
-        "lease_seconds",
-        "max_attempts",
-        "mail_batch",
-        "mail_tokens",
-        "aging_per_minute",
-        "backoff_base_ms",
-        "backoff_max_ms",
-        "reply_timeout_seconds",
-        "max_urgent_per_turn"
-      ],
-      "additionalProperties": false
+      }
     },
     "scheduler": {
+      "default": {},
       "type": "object",
       "properties": {
         "max_parallel_turns": {
@@ -355,35 +248,24 @@
           "exclusiveMinimum": 0,
           "maximum": 9007199254740991
         }
-      },
-      "required": ["max_parallel_turns"],
-      "additionalProperties": false
+      }
     },
     "shutdown": {
+      "default": {},
       "type": "object",
       "properties": {
-        "timeout_seconds": {
-          "default": 30,
-          "type": "number",
-          "minimum": 0
-        }
-      },
-      "required": ["timeout_seconds"],
-      "additionalProperties": false
+        "timeout_seconds": { "default": 30, "type": "number", "minimum": 0 }
+      }
     },
     "stall": {
+      "default": {},
       "type": "object",
       "properties": {
-        "minutes": {
-          "default": 30,
-          "type": "number",
-          "minimum": 0
-        }
-      },
-      "required": ["minutes"],
-      "additionalProperties": false
+        "minutes": { "default": 30, "type": "number", "minimum": 0 }
+      }
     },
     "model_calls": {
+      "default": {},
       "type": "object",
       "properties": {
         "max_retries": {
@@ -409,16 +291,10 @@
           "type": "number",
           "exclusiveMinimum": 0
         }
-      },
-      "required": [
-        "max_retries",
-        "backoff_base_ms",
-        "backoff_max_ms",
-        "timeout_seconds"
-      ],
-      "additionalProperties": false
+      }
     },
     "budgets": {
+      "default": {},
       "type": "object",
       "properties": {
         "project": {
@@ -429,12 +305,8 @@
               "exclusiveMinimum": 0,
               "maximum": 9007199254740991
             },
-            "cost": {
-              "type": "number",
-              "exclusiveMinimum": 0
-            }
-          },
-          "additionalProperties": false
+            "cost": { "type": "number", "exclusiveMinimum": 0 }
+          }
         },
         "daily": {
           "type": "object",
@@ -444,12 +316,8 @@
               "exclusiveMinimum": 0,
               "maximum": 9007199254740991
             },
-            "cost": {
-              "type": "number",
-              "exclusiveMinimum": 0
-            }
-          },
-          "additionalProperties": false
+            "cost": { "type": "number", "exclusiveMinimum": 0 }
+          }
         },
         "warn_at": {
           "default": 0.8,
@@ -458,6 +326,7 @@
           "maximum": 1
         },
         "turn": {
+          "default": {},
           "type": "object",
           "properties": {
             "max_steps": {
@@ -471,23 +340,16 @@
               "exclusiveMinimum": 0,
               "maximum": 9007199254740991
             }
-          },
-          "required": ["max_tokens"],
-          "additionalProperties": false
+          }
         }
-      },
-      "required": ["warn_at", "turn"],
-      "additionalProperties": false
+      }
     },
     "context": {
+      "default": {},
       "type": "object",
       "properties": {
-        "summary_backend": {
-          "type": "string"
-        },
-        "summary_model": {
-          "type": "string"
-        },
+        "summary_backend": { "type": "string" },
+        "summary_model": { "type": "string" },
         "max_summary_chars": {
           "default": 4000,
           "type": "integer",
@@ -500,47 +362,26 @@
           "exclusiveMinimum": 0,
           "maximum": 9007199254740991
         }
-      },
-      "required": ["max_summary_chars", "max_entry_chars"],
-      "additionalProperties": false
+      }
     },
     "workspace_roots": {
       "minItems": 1,
       "type": "array",
-      "items": {
-        "type": "string",
-        "minLength": 1
-      }
+      "items": { "type": "string", "minLength": 1 }
     },
     "features": {
       "type": "object",
       "properties": {
-        "auto_terminate_idle_workers": {
-          "default": false,
-          "type": "boolean"
-        },
+        "auto_terminate_idle_workers": { "default": false, "type": "boolean" },
         "idle_timeout_minutes": {
           "default": 60,
           "type": "integer",
           "minimum": -9007199254740991,
           "maximum": 9007199254740991
         },
-        "require_plan_approval": {
-          "default": true,
-          "type": "boolean"
-        },
-        "require_team_approval": {
-          "default": true,
-          "type": "boolean"
-        }
-      },
-      "required": [
-        "auto_terminate_idle_workers",
-        "idle_timeout_minutes",
-        "require_plan_approval",
-        "require_team_approval"
-      ],
-      "additionalProperties": false
+        "require_plan_approval": { "default": true, "type": "boolean" },
+        "require_team_approval": { "default": true, "type": "boolean" }
+      }
     },
     "logging": {
       "type": "object",
@@ -561,30 +402,7 @@
           "minimum": -9007199254740991,
           "maximum": 9007199254740991
         }
-      },
-      "required": ["level", "format", "retention_days"],
-      "additionalProperties": false
+      }
     }
-  },
-  "required": [
-    "names_file",
-    "name_collision_strategy",
-    "data_directory",
-    "log_directory",
-    "embedding_model",
-    "max_concurrent_teams",
-    "max_workers_per_team",
-    "max_total_workers",
-    "execution",
-    "web",
-    "server",
-    "turns",
-    "scheduler",
-    "shutdown",
-    "stall",
-    "model_calls",
-    "budgets",
-    "context"
-  ],
-  "additionalProperties": false
+  }
 }

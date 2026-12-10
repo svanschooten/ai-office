@@ -52,8 +52,8 @@ jobs:
       - name: Build
         run: npm run build
 
-      - name: Check the OpenAPI description and references are up to date
-        run: npm run check:openapi && npm run check:docs
+      - name: Check the OpenAPI description, references and JSON schemas are up to date
+        run: npm run check:openapi && npm run check:docs && npm run check:schemas
 
       - name: Type-check the benchmarks
         run: npm run check:bench
