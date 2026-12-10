@@ -2,7 +2,7 @@
  * What a client may see and change of `config.yaml` (ADR-027).
  */
 
-import { strictObject, ZodObject, type z } from 'zod';
+import { record, strictObject, ZodObject, ZodRecord, type z } from 'zod';
 import { canonicalJson } from '../events';
 import { GlobalConfigSchema } from './schemas';
 
@@ -82,6 +82,13 @@ export function settingsPatchSchema(
     const inner = unwrap(
       node as unknown as ZodInternals
     ) as unknown as z.ZodType;
+    // One entry of a record can be removed with `null` too
+    if (inner instanceof ZodRecord) {
+      return record(
+        inner.keyType as z.ZodString,
+        patchOf(inner.valueType as z.ZodType).nullable()
+      );
+    }
     if (!(inner instanceof ZodObject)) return inner;
     const shape = inner.shape as Record<string, z.ZodType>;
     return strictObject(

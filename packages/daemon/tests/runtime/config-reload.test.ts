@@ -285,6 +285,33 @@ describe('hot reload', () => {
 
       expect(response.status).toBe(200);
       expect(config.global.max_total_workers).toBe(7);
+      // The defaults it was shown are not written into the file
+      const text = fs.readFileSync(config.paths.configFile, 'utf8');
+      expect(text).not.toMatch(/^server:/m);
+      expect(text).not.toContain('memory_mb');
+    });
+
+    it('removes one entry of a record with null', async () => {
+      edit(config.paths.configFile, d => {
+        d.default_position_variables = {
+          coder: { language: 'Go' },
+          writer: { tone: 'dry' },
+        };
+      });
+      await soon(async () =>
+        expect(config.global.default_position_variables).toHaveProperty(
+          'writer'
+        )
+      );
+
+      const response = await patch({
+        default_position_variables: { writer: null },
+      });
+
+      expect(response.status).toBe(200);
+      expect(config.global.default_position_variables).toEqual({
+        coder: { language: 'Go' },
+      });
     });
 
     it("hides the sandbox's environment values", async () => {

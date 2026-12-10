@@ -191,6 +191,8 @@ export class WorkerInstance extends BaseAgent {
     null;
   /** Office settings to follow from the next turn. */
   private nextSettings: LiveSettings | null = null;
+  /** The web policy or prompt variables changed and the agent is not built with them yet. */
+  private settingsRebuild = false;
 
   /**
    * Create a new worker instance
@@ -621,28 +623,33 @@ How you work:
 
   private async applyNextSettings(): Promise<void> {
     const next = this.nextSettings;
-    if (next === null) return;
-    this.nextSettings = null;
-    const changed = (a: unknown, b: unknown) =>
-      canonicalJson(a ?? null) !== canonicalJson(b ?? null);
-    const rebuild =
-      changed(next.web, this.web) ||
-      changed(next.variableDefaults, this.variableDefaults);
-    const context = changed(next.context ?? {}, this.contextSettings);
-    this.web = next.web;
-    this.variableDefaults = next.variableDefaults;
-    this.contextSettings = next.context ?? {};
-    if (context) {
-      this.summarizer = null;
-      await this.context?.idle();
-      this.context = this.createContext();
+    if (next !== null) {
+      this.nextSettings = null;
+      const changed = (a: unknown, b: unknown) =>
+        canonicalJson(a ?? null) !== canonicalJson(b ?? null);
+      if (
+        changed(next.web, this.web) ||
+        changed(next.variableDefaults, this.variableDefaults)
+      ) {
+        this.settingsRebuild = true;
+      }
+      const context = changed(next.context ?? {}, this.contextSettings);
+      this.web = next.web;
+      this.variableDefaults = next.variableDefaults;
+      this.contextSettings = next.context ?? {};
+      if (context) {
+        this.summarizer = null;
+        await this.context?.idle();
+        this.context = this.createContext();
+      }
     }
     const built = this.built;
-    if (!rebuild || built === undefined) return;
+    if (!this.settingsRebuild || built === undefined) return;
     try {
       await this.buildAgent(built.toolIds);
+      this.settingsRebuild = false;
     } catch (error) {
-      // The tools stay as they were; the next settings change tries again
+      // The tools stay as they were; the next turn tries again
       this.built = { ...built };
       Logger.warn(`Worker ${this.config.name} kept its tools and prompt`, {
         workerId: this.config.id,

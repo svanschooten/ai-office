@@ -6080,13 +6080,23 @@
                           "type": "string"
                         },
                         "additionalProperties": {
-                          "type": "object",
-                          "propertyNames": {
-                            "type": "string"
-                          },
-                          "additionalProperties": {
-                            "type": "string"
-                          }
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
                         }
                       },
                       {
@@ -6233,7 +6243,10 @@
                                   "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
                                 },
                                 "additionalProperties": {
-                                  "type": "string"
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
                                 }
                               },
                               {

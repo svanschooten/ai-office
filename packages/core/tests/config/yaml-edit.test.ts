@@ -16,7 +16,10 @@ import {
   unknownSettings,
 } from '../../src/config/settings';
 import { saveBackendsConfig } from '../../src/config/loader';
-import { GlobalConfigSchema } from '../../src/config/schemas';
+import {
+  BackendsConfigSchema,
+  GlobalConfigSchema,
+} from '../../src/config/schemas';
 
 const source = `# The office
 max_total_workers: 15 # all projects together
@@ -117,18 +120,49 @@ describe('saveBackendsConfig', () => {
       const file = path.join(dir, 'backends.yaml');
       fs.writeFileSync(
         file,
-        '# My backends\nbackends:\n  # on this machine\n  local:\n    type: ollama\n'
+        '# My backends\nbackends:\n  # on this machine\n  local:\n    type: ollama\n    url: http://localhost:11434 # my box\n'
       );
-      saveBackendsConfig(file, {
-        backends: {
-          local: { type: 'ollama' },
-          cloud: { type: 'openai', api_key_env: 'OPENAI_API_KEY' },
-        },
-      } as never);
+      // As the store holds it: parsed, with the defaults filled in
+      saveBackendsConfig(
+        file,
+        BackendsConfigSchema.parse({
+          backends: {
+            local: { type: 'ollama', url: 'http://localhost:11434' },
+            cloud: { type: 'openai', api_key_env: 'OPENAI_API_KEY' },
+          },
+        })
+      );
       const text = fs.readFileSync(file, 'utf8');
       expect(text).toContain('# My backends');
       expect(text).toContain('# on this machine');
+      expect(text).toContain('url: http://localhost:11434 # my box');
       expect(text).toContain('api_key_env: OPENAI_API_KEY');
+      // A default is not written out
+      expect(text).not.toContain('timeout');
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('changes only the fields of a backend that changed', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-yaml-'));
+    try {
+      const file = path.join(dir, 'backends.yaml');
+      fs.writeFileSync(
+        file,
+        'backends:\n  local:\n    type: ollama # the box\n    priority: 2\n  old:\n    type: ollama\n'
+      );
+      saveBackendsConfig(
+        file,
+        BackendsConfigSchema.parse({
+          backends: { local: { type: 'ollama', priority: 1, timeout: 5000 } },
+        })
+      );
+      const text = fs.readFileSync(file, 'utf8');
+      expect(text).toContain('type: ollama # the box');
+      expect(text).toContain('priority: 1');
+      expect(text).toContain('timeout: 5000');
+      expect(text).not.toContain('old:');
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }

@@ -1294,7 +1294,7 @@ export type PatchSettingsBody = {
   default_backend?: string | null | undefined;
   embedding_model?: string | null | undefined;
   default_position_variables?:
-    Record<string, Record<string, string>> | null | undefined;
+    Record<string, Record<string, string | null> | null> | null | undefined;
   max_concurrent_teams?: number | null | undefined;
   max_workers_per_team?: number | null | undefined;
   max_total_workers?: number | null | undefined;
@@ -1314,7 +1314,7 @@ export type PatchSettingsBody = {
         cpus?: number | null | undefined;
         pids?: number | null | undefined;
         max_output_bytes?: number | null | undefined;
-        env?: Record<string, string> | null | undefined;
+        env?: Record<string, string | null> | null | undefined;
       }
     | null
     | undefined;

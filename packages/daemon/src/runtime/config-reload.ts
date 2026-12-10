@@ -158,8 +158,14 @@ export class ConfigReloader {
         error instanceof Error ? error.message : String(error)
       );
     }
-    const before = GlobalConfigSchema.safeParse(documentData(doc));
-    mergeIntoDocument(doc, withoutHidden(patch));
+    const written = documentData(doc);
+    const before = GlobalConfigSchema.safeParse(written);
+    const change = withoutDefaults(
+      withoutHidden(patch),
+      before.success ? before.data : this.saved,
+      written
+    );
+    mergeIntoDocument(doc, change);
     const result = GlobalConfigSchema.safeParse(documentData(doc));
     if (!result.success) {
       const [issue] = result.error.issues;
@@ -186,7 +192,7 @@ export class ConfigReloader {
         file: name,
         actor: 'api',
         action: 'update',
-        keys: Object.keys(patch),
+        keys: Object.keys(change),
       });
     }
     return this.settings();
@@ -275,6 +281,45 @@ export class ConfigReloader {
 
 function restartSettingsOf(global: GlobalConfig): string {
   return canonicalJson(RESTART_SETTINGS.map(key => global[key] ?? null));
+}
+
+/**
+ * The change without the values the file leaves out and that are already in
+ * effect as defaults, so sending back what `GET` showed doesn't write every
+ * default into the file.
+ */
+function withoutDefaults(
+  patch: Record<string, unknown>,
+  effective: unknown,
+  written: unknown
+): Record<string, unknown> {
+  const field = (data: unknown, key: string): unknown =>
+    isPlainObject(data) ? data[key] : undefined;
+  const result: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(patch)) {
+    const inFile = isPlainObject(written) && key in written;
+    if (isPlainObject(value)) {
+      const inner = withoutDefaults(
+        value,
+        field(effective, key),
+        field(written, key)
+      );
+      if (Object.keys(inner).length > 0 || Object.keys(value).length === 0) {
+        result[key] = inner;
+      }
+    } else if (
+      value === null ||
+      inFile ||
+      canonicalJson(value) !== canonicalJson(field(effective, key) ?? null)
+    ) {
+      result[key] = value;
+    }
+  }
+  return result;
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 /** The file's permissions, kept when it is written again. */

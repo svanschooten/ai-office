@@ -213,6 +213,28 @@ describe('worker templates', () => {
     expect(await promptOf(worker, 'm2')).toContain('in a quiet mood');
   });
 
+  it('builds again at a later turn when following new settings fails', async () => {
+    const worker = await hire(position(PROMPT), { poet: { mood: 'wild' } });
+    expect(await promptOf(worker, 'm1')).toContain('in a wild mood');
+    const build = (worker as any).buildAgent.bind(worker);
+    let calls = 0;
+    (worker as any).buildAgent = (...args: unknown[]) =>
+      ++calls === 1 ? Promise.reject(new Error('no model')) : build(...args);
+
+    worker.applySettings(
+      liveSettingsOf(
+        GlobalConfigSchema.parse({
+          default_position_variables: { poet: { mood: 'quiet' } },
+        })
+      )
+    );
+
+    // The failed build keeps the old prompt for one turn, then tries again
+    expect(await promptOf(worker, 'm2')).toContain('in a wild mood');
+    expect(await promptOf(worker, 'm3')).toContain('in a quiet mood');
+    expect(calls).toBe(2);
+  });
+
   it('refuses a reload that changes the role', async () => {
     const worker = await hire(position(PROMPT));
 

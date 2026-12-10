@@ -9,6 +9,7 @@ import * as path from 'path';
 import * as yaml from 'yaml';
 import { z } from 'zod';
 import {
+  BackendSchema,
   BackendsConfigSchema,
   PositionSchema,
   CEOPositionSchema,
@@ -17,6 +18,7 @@ import {
   GlobalConfigSchema,
 } from './schemas';
 import { ConfigurationError } from '../errors';
+import { canonicalJson } from '../events';
 import {
   documentData,
   mergeIntoDocument,
@@ -25,6 +27,31 @@ import {
   replaceInDocument,
   writeFileAtomic,
 } from './yaml-edit';
+
+/**
+ * A backend as it goes in the file: a default the schema filled in is left
+ * out unless the file names that field already.
+ */
+function asFile(
+  backend: Record<string, unknown>,
+  inFile: unknown
+): Record<string, unknown> {
+  const written =
+    typeof inFile === 'object' && inFile !== null
+      ? (inFile as Record<string, unknown>)
+      : {};
+  const defaults = BackendSchema.safeParse({ type: backend['type'] });
+  if (!defaults.success) return backend;
+  const filled = defaults.data as Record<string, unknown>;
+  return Object.fromEntries(
+    Object.entries(backend).filter(
+      ([key, value]) =>
+        key in written ||
+        !(key in filled) ||
+        canonicalJson(value) !== canonicalJson(filled[key])
+    )
+  );
+}
 
 /**
  * Load and validate a YAML configuration file
@@ -120,7 +147,24 @@ export function saveBackendsConfig(
   if (!yaml.isMap(doc.get('backends', true))) {
     doc.set('backends', doc.createNode({}));
   }
-  replaceInDocument(doc, backends, ['backends']);
+  const saved = documentData(doc)['backends'] as
+    Record<string, unknown> | undefined;
+  for (const id of Object.keys(saved ?? {})) {
+    if (!(id in backends)) doc.deleteIn(['backends', id]);
+  }
+  for (const [id, backend] of Object.entries(backends)) {
+    const inFile = saved?.[id];
+    const entry = asFile(backend, inFile);
+    // Unchanged once defaults are filled in: the entry stays as written
+    const parsed = BackendSchema.safeParse(inFile);
+    if (parsed.success && canonicalJson(parsed.data) === canonicalJson(backend))
+      continue;
+    if (yaml.isMap(doc.getIn(['backends', id], true))) {
+      replaceInDocument(doc, entry, ['backends', id]);
+    } else {
+      doc.setIn(['backends', id], entry);
+    }
+  }
   // The file can hold literal API keys: keep it private to the owner. A new
   // 0600 file is renamed over the old one, so the content is never readable
   // under the old file's permissions, and a crash can't truncate it.
