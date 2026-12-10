@@ -84,6 +84,8 @@ describe('eval metrics', () => {
       modelCalls: { total: 4, failed: 1 },
       toolCalls: { total: 2, failed: 1 },
       deadMessages: 1,
+      redeliveries: 0,
+      unbackedClaims: 0,
       stalls: { asked: 1, escalated: 1 },
       tokens: { input: 6000, output: 600, cached: 30 },
       tokensByPosition: {
@@ -111,6 +113,88 @@ describe('eval metrics', () => {
       }),
     ];
     expect(metrics(reassigned).tasks.sentBack).toBe(1);
+  });
+
+  describe('turns that repeat or claim too much', () => {
+    /** A turn of the PM at `second`, on `messages`, running `tools`. */
+    const turn = (
+      second: number,
+      messages: string[],
+      tools: string[] = [],
+      ok = true
+    ) => [
+      event(second, 'turn.started', PM, {
+        messageId: messages[0],
+        messageIds: messages,
+      }),
+      ...tools.map(tool => event(second, 'tool.call', PM, { tool, ok: true })),
+      event(second, 'turn.finished', PM, {
+        messageId: messages[0],
+        messageIds: messages,
+        ok,
+        durationMs: 1,
+      }),
+    ];
+    const answer = (second: number, content: string) => ({
+      workerId: 'worker-pm',
+      content,
+      createdAt: new Date(Date.UTC(2026, 11, 9, 12, 0, second)).toISOString(),
+    });
+
+    it('counts a turn that takes up a message again', () => {
+      const log = [
+        ...turn(10, ['m1']),
+        ...turn(20, ['m1', 'm2']),
+        ...turn(30, ['m1']),
+        ...turn(40, ['m3']),
+      ];
+      expect(metrics(log).redeliveries).toBe(2);
+    });
+
+    it('does not count a turn that failed and ran again', () => {
+      const log = [...turn(10, ['m1'], [], false), ...turn(20, ['m1'])];
+      expect(metrics(log).redeliveries).toBe(0);
+    });
+
+    it('counts answers that claim calls their turn did not make', () => {
+      const log = [
+        ...turn(10, ['m1'], ['task_update', 'notify_worker']),
+        ...turn(20, ['m2']),
+        ...turn(30, ['m3'], ['task_update']),
+        ...turn(40, ['m4']),
+        ...turn(50, ['m5'], ['read_file']),
+        ...turn(60, ['m6'], ['task_update']),
+      ];
+      const answers = [
+        // Backed: the office's record of what ran
+        answer(
+          10,
+          'Accepted.\n\n(Done in this turn: task_update(task_id: T1, status: done); notify_worker(workerId: w).)'
+        ),
+        // Nothing ran
+        answer(
+          20,
+          '(Done in this turn: task_update(task_id: T2, status: done).)'
+        ),
+        // The record written twice
+        answer(
+          30,
+          '(Done in this turn: task_update(task_id: T2).)\n\n(Done in this turn: task_update(task_id: T2).)'
+        ),
+        // A call the backend couldn't parse
+        answer(40, '<tool_call>{"name": "task_update"}</tool_call>'),
+        // Only a lookup ran, and the answer names a function of the project
+        answer(50, 'merge(a, b) keeps its input; read_file(path) showed it.'),
+        // A copy of the record the office opens a prompt with
+        answer(
+          60,
+          '[Office record] In your previous turn you called: task_update with task_id T2.'
+        ),
+        // No turn of this worker ended then
+        answer(90, 'task_update(task_id: T9)'),
+      ];
+      expect(metrics(log, [], answers).unbackedClaims).toBe(4);
+    });
   });
 
   it('measures nothing of an empty log', () => {
