@@ -151,8 +151,7 @@ be set up without editing YAML. Hot reload is already there; this adds the
 API, a safe restart and the pages. See [design/SETTINGS.md](../design/SETTINGS.md).
 
 - [x] `DELETE /backends/{id}` and `backend remove`, refused while a worker,
-      the CEO, a template or a setting uses the backend. Done on
-      `feature/backend-remove`.
+      the CEO, a team proposal, a template or a setting uses the backend.
 - [ ] `PATCH /workers/{id}` and `PATCH /ceo` with `backend` and `model`,
       applied at the next turn, and `worker update`.
 - [ ] `GET` and `PATCH /settings` for `config.yaml`, writing with comments

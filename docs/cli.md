@@ -1117,8 +1117,8 @@ Commands:
   list                   List configured backends
   test <id>              Check that a backend answers
   resume <id>            Resume the agents paused because a backend could not be used
-  remove <id>            Remove a backend; refused while a worker, the CEO, a template or
-                         a setting uses it
+  remove <id>            Remove a backend; refused while a worker, the CEO, a team
+                         proposal, a template or a setting uses it
   limits [options] <id>  Show or change a backend's limits
   usage [options]        Show token usage and estimated cost (--project for one)
   add [options] <id>     Add a new backend
@@ -1175,7 +1175,8 @@ Examples:
 ```text
 Usage: ai-office backend remove [options] <id>
 
-Remove a backend; refused while a worker, the CEO, a template or a setting uses it
+Remove a backend; refused while a worker, the CEO, a team proposal, a template or a
+setting uses it
 
 Options:
   -h, --help  display help for command

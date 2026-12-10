@@ -15,6 +15,7 @@ const sources = (
   overrides: Partial<BackendUserSources> = {}
 ): BackendUserSources => ({
   workers: async () => [],
+  teams: async () => [],
   ceoBackend: () => 'local',
   templates: () => [],
   projectRoots: () => [],
@@ -37,6 +38,16 @@ describe('backendUsers', () => {
           { config: { id: 'w1', name: 'Ada', backend: 'cloud' } },
           { config: { id: 'w2', name: 'Bob', backend: 'local' } },
         ],
+        teams: async () => [
+          {
+            id: 't1',
+            projectId: 'p1',
+            slots: [
+              { slot_id: 'coder-1', backend: 'cloud' },
+              { slot_id: 'pm-1', backend: 'local' },
+            ],
+          },
+        ],
         templates: root =>
           root === undefined
             ? [shared, template('writer', 'builtin', '/pkg/writer.yaml')]
@@ -56,6 +67,7 @@ describe('backendUsers', () => {
     expect(uses.map(u => u.path)).toEqual([
       'ceo',
       'workers.w1',
+      'teams.t1.slots.coder-1',
       'positions.coder',
       'positions.poet',
       'settings.default_backend',

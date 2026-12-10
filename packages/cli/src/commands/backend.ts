@@ -110,7 +110,7 @@ export function registerBackendCommands(program: Command, run: Runner) {
   backend
     .command('remove <id>')
     .description(
-      'Remove a backend; refused while a worker, the CEO, a template or a setting uses it'
+      'Remove a backend; refused while a worker, the CEO, a team proposal, a template or a setting uses it'
     )
     .action(
       run.action(async (context: CommandContext, id: string) => {

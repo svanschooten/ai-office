@@ -367,6 +367,17 @@ export function createOffice(
       backendUsers: id =>
         backendUsers(id, {
           workers: () => database.workers.listActive(),
+          teams: async () =>
+            [...(await database.teams.list())]
+              .filter(
+                ([, team]) =>
+                  team.status === 'proposed' || team.status === 'approved'
+              )
+              .map(([teamId, team]) => ({
+                id: teamId,
+                projectId: team.projectId,
+                slots: team.proposal?.slots ?? [],
+              })),
           ceoBackend: () => ceo.getStatus().ceo.backend,
           templates: root => templates.templates(root),
           projectRoots: () => office.listProjects().map(p => p.rootDirectory),

@@ -8,7 +8,10 @@ import type { Template } from '@ai-office/core/config/positions';
 
 /** One thing that uses a backend, as an API error detail shows it. */
 export interface BackendUse {
-  /** `ceo`, `workers.<id>`, `positions.<id>` or `settings.<key>`. */
+  /**
+   * `ceo`, `workers.<id>`, `teams.<id>.slots.<slot>`, `positions.<id>` or
+   * `settings.<key>`.
+   */
   path: string;
   message: string;
 }
@@ -17,6 +20,14 @@ export interface BackendUserSources {
   /** Hired workers that are not terminated. */
   workers: () => Promise<
     { config: { id: string; name: string; backend: string } }[]
+  >;
+  /** Teams not hired yet: proposed, or approved and being hired. */
+  teams: () => Promise<
+    {
+      id: string;
+      projectId: string;
+      slots: { slot_id: string; backend: string }[];
+    }[]
   >;
   /** The CEO's backend, as it runs. */
   ceoBackend: () => string;
@@ -40,6 +51,16 @@ export async function backendUsers(
       uses.push({
         path: `workers.${config.id}`,
         message: `${config.name} uses it`,
+      });
+    }
+  }
+  // A slot hires on its backend once the team is approved
+  for (const team of await sources.teams()) {
+    for (const slot of team.slots) {
+      if (slot.backend !== id) continue;
+      uses.push({
+        path: `teams.${team.id}.slots.${slot.slot_id}`,
+        message: `Slot ${slot.slot_id} of the team for project ${team.projectId} hires on it`,
       });
     }
   }
