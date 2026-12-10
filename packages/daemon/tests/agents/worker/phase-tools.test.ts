@@ -11,7 +11,7 @@ const all = [
 ];
 
 describe("a project manager's tools by phase", () => {
-  it('leaves out reviewing and closing until the plan is approved', () => {
+  it('leaves out only project_complete until the plan is approved', () => {
     for (const status of [
       'staffing',
       'planning',
@@ -21,6 +21,8 @@ describe("a project manager's tools by phase", () => {
         'read_file',
         'submit_plan',
         'task_create',
+        'task_update',
+        'task_assign',
       ]);
     }
   });

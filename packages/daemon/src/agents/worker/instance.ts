@@ -469,10 +469,10 @@ How you work:
   }
 
   /**
-   * The tools a project manager is offered in this step of its project's
-   * phase, or undefined for all of them (and for any other worker).
+   * The tools a project manager is offered in its project's phase, or
+   * undefined for all of them (and for any other worker).
    */
-  private async phaseTools(
+  private async toolsForPhase(
     projectId: string | undefined
   ): Promise<string[] | undefined> {
     if (projectId === undefined || !isProjectManager(this.config)) {
@@ -1110,6 +1110,9 @@ How you work:
     const budgets = this.scheduler.budgets;
     const limits = budgets?.turnLimits;
     let outOfBudget = false;
+    // Looked up once a call: the tools stay the same from step to step, so
+    // the prompt's front does too, where a backend can cache it
+    const phase = await this.toolsForPhase(projectId);
     const response = await this.callModel(
       (feedback, meter) =>
         this.mastraAgent!.generate(
@@ -1128,7 +1131,6 @@ How you work:
             abortSignal: meter.signal,
             prepareStep: async args => {
               await this.beforeStep(args);
-              const phase = await this.phaseTools(projectId);
               // A refused rewrite isn't tried again right away
               const activeTools = this.turnLedger().takeWritePause()
                 ? (phase ?? this.toolNames).filter(

@@ -93,19 +93,23 @@ describe("a worker's prompt", () => {
     expect(sent(3)).toContain('call-3');
   });
 
-  it("offers a project manager only the tools of its project's phase", async () => {
-    const project = async (id: string) => ({
-      id,
-      description: 'Write a haiku.',
-      rootDirectory: '.',
-      status: 'planning' as const,
-    });
-    const bus = await start([], ['read_file'], '.', {
+  /** A project manager of project p1, which `project` looks up. */
+  const manager = (
+    project: (id: string) => Promise<object>,
+    replies: FakeReply[] = [],
+    tools = ['read_file'],
+    root = '.'
+  ) =>
+    // A manager's template allows submit_plan; project_complete comes with
+    // the role
+    start(replies, [...tools, 'submit_plan'], root, {
       config: { current_project: 'p1', role: 'project_manager' },
       deps: { project },
       position: { role: 'project_manager' },
     });
-    await bus.publish({
+
+  const kickOff = (bus: DefaultMessageBus) =>
+    bus.publish({
       id: 'm1',
       from: 'ceo',
       to: 'worker:w1',
@@ -115,11 +119,63 @@ describe("a worker's prompt", () => {
       projectId: 'p1',
       createdAt: new Date().toISOString(),
     });
+
+  const inPhase = (status: string) => async (id: string) => ({
+    id,
+    description: 'Write a haiku.',
+    rootDirectory: '.',
+    status,
+  });
+
+  it('offers a planning project manager the board, but not project_complete', async () => {
+    await kickOff(await manager(inPhase('planning')));
     await eventually(() => expect(backend.requests).toHaveLength(1));
     const offered = backend.requests[0]!.tools;
-    expect(offered).toContain('task_create');
-    expect(offered).not.toContain('task_update');
+    // It assigns, fixes and drops tasks while it plans
+    expect(offered).toEqual(
+      expect.arrayContaining([
+        'task_create',
+        'task_update',
+        'task_assign',
+        'submit_plan',
+      ])
+    );
     expect(offered).not.toContain('project_complete');
+  });
+
+  it('leaves submit_plan out of an executing project, also while write_file sits out', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-trim-'));
+    const a = writeOf('a.md');
+    try {
+      const bus = await manager(
+        inPhase('executing'),
+        [a, a, a, a], // the 4th is refused
+        ['read_file', 'write_file'],
+        root
+      );
+      await kickOff(bus);
+      await eventually(() => expect(backend.requests).toHaveLength(5));
+      for (const request of backend.requests) {
+        expect(request.tools).toContain('project_complete');
+        expect(request.tools).not.toContain('submit_plan');
+      }
+      expect(backend.requests[3]!.tools).toContain('write_file');
+      expect(backend.requests[4]!.tools).not.toContain('write_file');
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("offers every tool when the manager's project can't be looked up", async () => {
+    await kickOff(
+      await manager(async () => {
+        throw new Error('database is locked');
+      })
+    );
+    await eventually(() => expect(backend.requests).toHaveLength(1));
+    const offered = backend.requests[0]!.tools;
+    expect(offered).toContain('submit_plan');
+    expect(offered).toContain('project_complete');
   });
 
   it("carries its project's objective, which a manager has from its kick-off", async () => {

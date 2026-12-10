@@ -1,13 +1,17 @@
 import type { ProjectStatus } from '@ai-office/core/types';
 
-/** Reviewing the board and closing the project wait for an approved plan. */
-const BEFORE_APPROVAL = ['task_update', 'task_assign', 'project_complete'];
+/**
+ * Closing the project waits for an approved plan. The board's other tools
+ * stay: a manager assigns tasks and fixes or drops them while it plans, and
+ * again when the user sends the plan back.
+ */
+const BEFORE_APPROVAL = ['project_complete'];
 
 /**
  * Tools a project manager has no use for in a phase. Every tool definition
  * goes into every step's prompt, and a small model also picks among them:
  * one it can't use yet only costs tokens and invites a wrong call. A phase
- * changes rarely, so the prompt's front stays the same from step to step,
+ * changes rarely, so the prompt's front stays the same from turn to turn,
  * where a backend can cache it.
  */
 const UNUSED_IN: Partial<Record<ProjectStatus, readonly string[]>> = {
