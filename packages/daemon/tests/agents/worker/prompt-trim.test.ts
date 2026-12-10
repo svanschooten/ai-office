@@ -305,6 +305,37 @@ describe("a worker's prompt", () => {
     expect(JSON.stringify(schema)).not.toContain('x-optional');
   });
 
+  // Without the strict rewrite the schema doesn't allow null; Mastra drops it
+  it('takes a null for an optional field on a local backend', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-trim-'));
+    try {
+      const bus = await start(
+        [
+          {
+            text: '',
+            tool: {
+              name: 'write_file',
+              arguments: {
+                path: 'a.md',
+                content: 'An office hums.',
+                mode: null,
+              },
+            },
+          },
+        ],
+        ['write_file'],
+        root
+      );
+      await delegate(bus, 'm1');
+      await eventually(() => expect(backend.requests).toHaveLength(2));
+      expect(fs.readFileSync(path.join(root, 'a.md'), 'utf8')).toBe(
+        'An office hums.'
+      );
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   it('goes on when the model calls write_file while it sits out', async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-trim-'));
     const a = writeOf('a.md');
