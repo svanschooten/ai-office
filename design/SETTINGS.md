@@ -1,0 +1,234 @@
+# Settings From Clients
+
+Proposal, 2026-12-10. Decision record: [ADR-027](../DESIGN.md#adr-027-settings-managed-from-clients).
+
+Today an office is set up by editing YAML files and running CLI commands.
+This proposal lets a client (the web UI first) manage backends, templates and
+settings, so that a new user can get started without opening a file. Later it
+adds a guided "connect to a provider" flow for Anthropic, OpenAI and local
+servers.
+
+## What already works
+
+Most of the runtime half is built. The daemon reloads its configuration while
+it runs, without stopping work:
+
+| What | Reloaded from the file | Managed through the API | Takes effect |
+|---|---|---|---|
+| Backends (`backends.yaml`) | Yes, watched | List, add, change, test, list models, resume (`/backends`) | The next model call |
+| Position templates | Yes, three watched layers | List, validate, add, replace (`/positions`) | New hires; hired workers after `worker reload` |
+| Message templates | Yes, watched | No | The next message |
+| `config.yaml` | Yes, watched | No | Most settings at once; seven at the next start |
+
+Details:
+
+- `ConfigReloader` (`packages/daemon/src/runtime/config-reload.ts`) checks a
+  changed file with its schema and swaps it in. An invalid file leaves the
+  running settings in place and puts the error in the inbox.
+- Backends are looked up on every call, so a changed URL, key or limit applies
+  to the next call. A fixed backend gives its paused agents turns again.
+- Every change, from the file or the API, is sent as a `config.updated` or
+  `position.updated` event (admin tokens only). It names what changed, never
+  the values.
+
+## What is missing
+
+1. **Settings through the API.** Nothing reads or changes `config.yaml`
+   except the file itself.
+2. **Removing a backend.** There is no `DELETE /backends/{id}` and no
+   `backend remove`. Removing one by hand leaves workers, the CEO or templates
+   pointing at an id that no longer exists.
+3. **Settings that need a restart.** `server`, `workspace_roots`,
+   `data_directory`, `log_directory`, `names_file`, `embedding_model` and
+   `execution` are read once at startup. Changing one only produces an inbox
+   notice, and nothing restarts the office safely.
+4. **Message templates through the API.**
+5. **Pages in the web UI.** The web client has no page for backends,
+   templates or settings.
+6. **A first-run flow.** A new office needs a working backend before anything
+   else works; today that means editing `backends.yaml` or running
+   `backend add` with the right flags.
+
+## Principles
+
+- **The files stay the source of truth.** The API writes the same files a
+  person would edit, through the same checks. Editing by hand keeps working,
+  and a change made either way reaches the other.
+- **Never interrupt a turn.** A change applies between turns. Only the
+  settings read at startup need a restart, and a restart waits until no turn
+  is running.
+- **Nothing is applied half-way.** A change is checked as a whole before it
+  is written. An invalid change is refused with the field and the reason, and
+  the running settings stay.
+- **Secrets go in, never out.** Keys can be set and removed through the API,
+  never read back. Responses show `has_api_key` and `api_key_source`, as now.
+- **Admin only.** Every route here needs the `admin` scope, without a project
+  limit, as `/backends` and `/positions` do now.
+
+## Settings API
+
+```http
+GET   /api/v1/settings          → { settings, restart: { needed, keys[] }, file }
+PATCH /api/v1/settings          ← partial settings; null removes a key
+```
+
+- `GET` returns the settings as they are running, the defaults filled in, and
+  which keys differ from what is running because they need a restart.
+- `PATCH` merges the change into the file, checks the result with
+  `GlobalConfigSchema`, writes it and applies it with the same `apply` step the
+  file watcher uses. Settings read at startup are written but not applied, and
+  the response and `restart` say so.
+- The route uses the existing `ETag` and `If-Match` versioning, so two
+  clients, or a client and an editor, can't overwrite each other unseen.
+- **Comments stay.** `config.yaml` is written with the `yaml` package's
+  document API (`parseDocument`, `setIn`, `deleteIn`), which keeps comments and
+  key order. Today `saveBackendsConfig` writes the whole file from data; it
+  should move to the same approach.
+- The file watcher sees the API's own write. It compares the result with
+  what is running, finds nothing changed, and does nothing.
+- A small set of settings is not editable through the API at all, because
+  they decide what the API itself can reach: `server` and `workspace_roots`.
+  They stay file-only. A client shows them read-only.
+
+## Backends
+
+```http
+DELETE /api/v1/backends/{id}    → 204, or 409 with what still uses it
+```
+
+- A backend is in use while any of these name it: a hired worker (not
+  terminated), the CEO, a position template's `default_backend`, the office's
+  `default_backend`, or `context.summary_backend`. The `409` lists them, so a
+  client can offer to move them first.
+- `ai-office backend remove <id>` does the same.
+- **Moving workers.** A new `PATCH /workers/{id}` (`approve`) takes `backend`
+  and `model`, applied at the worker's next turn, as `worker reload` is. This is what a client uses
+  to move workers off a backend before removing it.
+
+## Templates
+
+- Position templates already have their API. The web page needs a YAML editor
+  that shows the errors `POST /positions` returns, a "differs from the shipped
+  version" note, and a button to reload the workers hired from an older
+  version.
+- Message templates get the same three routes as positions:
+  `GET /message-templates`, `GET /message-templates/{id}` and
+  `PUT /message-templates/{id}`, saving into
+  `~/.ai-office/templates/messages/`.
+
+## Restarting safely
+
+A restart is only needed for the seven startup settings. It never stops a
+turn half-way: turns are the unit of work, and everything between turns is in
+`office.db`, from which the runtime already recovers after a restart or a
+crash.
+
+```http
+POST /api/v1/office/restart     ← { when: "quiet" | "now" }   → 202
+```
+
+1. The scheduler stops giving out new turns. Workers with work show `waiting`,
+   with a new wait reason, `restart`. An `office.restarting` event goes out.
+2. `quiet` waits until no turn, model call or sandbox command is running.
+   `now` waits at most `shutdown.timeout_seconds`, as stopping does, then
+   ends what is left the way a stop does.
+3. The daemon closes its streams with `shutdown`, then starts again.
+4. After the restart, an `office.restarted` event goes out, the inbox notice
+   about the pending restart is resolved, and clients reconnect from the
+   snapshot as they do after any restart.
+
+How the daemon comes back up depends on how it was started:
+
+- **As a service.** The unit has `Restart=on-failure`. The daemon exits with a
+  dedicated code (75, `EX_TEMPFAIL`) and systemd starts it again.
+- **With `office start`.** The daemon starts a new copy of itself with the
+  same command line, detached, once it has released its port and lock, then
+  exits.
+- **In the container image.** The container's restart policy starts it again;
+  without one, the route answers `409` and says to restart the container.
+
+`ai-office office restart [--now]` calls the same route.
+
+The daemon is for local development. A hosted web UI talks to a daemon on
+someone's machine, so the restart button must say when the daemon will not
+come back by itself.
+
+## Connecting a provider
+
+A guided flow on top of the backend routes, in the web UI and as
+`ai-office backend connect`:
+
+1. **Pick a provider:** Anthropic, OpenAI, an OpenAI-compatible server, Ollama
+   or LM Studio.
+2. **Give a key**, for the hosted providers: paste it, or name an environment
+   variable (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`). The pasted key is sent
+   once, written to `backends.yaml` with `0600` permissions, and never shown
+   again. For local servers, the flow tries the usual addresses
+   (`localhost:11434`, `localhost:1234`) and fills in the URL.
+3. **Test it** with `POST /backends/{id}/test`.
+4. **Pick a model** from `GET /backends/{id}/models`.
+5. **Use it:** optionally make it `default_backend`, and offer to move the CEO
+   to it.
+
+Provider presets (URL, type, the usual environment variable, suggested
+pricing) live in one table in `core`, shared by the CLI and the web UI.
+
+Accounts:
+
+- **Anthropic:** a third-party application such as this one connects with an
+  API key from the Anthropic Console. Signing in with a Claude.ai subscription
+  is not offered.
+- **OpenAI:** an API key from the OpenAI platform. Whether OpenAI allows
+  account sign-in for other applications is not checked; until it is, keys
+  only.
+
+## Web UI
+
+The pages are ordinary admin pages first, and the engine room of the
+[office building](GAME.md) later opens the same panels:
+
+- **Backends:** a list with state (available, paused, failing), a form to add
+  or change one, Test, Models, Resume, Remove (with the `409` explained), and
+  "Connect a provider".
+- **Templates:** positions and message templates, a YAML editor with errors
+  inline, and the workers on an older version.
+- **Settings:** grouped forms for the settings that apply at once, read-only
+  values for the file-only ones, and a banner with a Restart button when a
+  startup setting is pending.
+- **First run:** when the office has no backend that answers, the inbox opens
+  on "Connect a provider".
+
+All pages follow the `config.updated`, `position.updated` and
+`office.restarting` events, so a change made in an editor or another tab
+shows up without a refresh.
+
+## Build plan
+
+Each step is its own pull request.
+
+1. **Remove a backend:** `DELETE /backends/{id}` with the in-use check, and
+   `backend remove`.
+2. **Move a worker's backend:** `PATCH /workers/{id}` with `backend` and
+   `model`, and `worker update`.
+3. **Settings API:** `GET` and `PATCH /settings`, comment-keeping writes, and
+   `restart.needed`. `saveBackendsConfig` moves to the same writer.
+4. **Safe restart:** the drain in the scheduler, `POST /office/restart`, the
+   three ways back up, `office restart`, and the two events.
+5. **Message templates API.**
+6. **Web pages:** backends, templates, settings.
+7. **Connect a provider:** presets in `core`, `backend connect`, the web flow
+   and the first-run inbox.
+
+Steps 1–5 are daemon and CLI only, and each updates `docs/api.md`,
+`docs/cli.md` and `docs/events.md`.
+
+## Still open
+
+1. Should `server` and `workspace_roots` ever be editable from a client? They
+   widen what the daemon exposes or can touch, so this proposal says no.
+2. Should a pasted key go into `~/.ai-office/environment` instead of
+   `backends.yaml`? That keeps literal keys out of the YAML, but the
+   environment file is only read at startup.
+3. Does a restart started from `office start` need a supervisor process of
+   its own, or is re-running the same command line enough? To check in step
+   4.
