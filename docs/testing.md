@@ -138,7 +138,7 @@ Each run is written to `test-data/evals/<start>-<model>.json` after each project
 | `turns`, `modelCalls`, `toolCalls` | How many there were, and how many failed |
 | `deadMessages` | Messages given up on |
 | `redeliveries` | Turns that took up a message an earlier turn already had: mostly a hand-in or block that came back because its task wasn't decided. A task that goes on after `ask_worker` doesn't count |
-| `unbackedClaims` | Answers that claim what their turn didn't do: a call to an office tool that didn't run in it (`task_update(…)`), raw `<tool_call>` markup, the record of the turn's actions written more than once, or a copy of the office's `[Office record]`. `null` when the answers couldn't be read |
+| `unbackedClaims` | Answers that claim what their turn didn't do: a call to an office tool that didn't run in it (`task_update(…)`), raw `<tool_call>` markup, the record of the turn's actions written more than once, or a copy of the office's `[Office record]`. The office's `turn.unbacked_claim` events count too, since it stores those answers cleaned. `null` when the answers couldn't be read |
 | `stalls` | Times the office found nothing moving and asked the manager (`asked`), and times nothing moved after that either and it told the user (`escalated`, from the user's inbox) |
 | `tokens`, `tokensByPosition` | Input, output and cached tokens, in all and by position |
 

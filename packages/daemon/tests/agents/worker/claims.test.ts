@@ -69,6 +69,28 @@ describe('claims in an answer', () => {
     });
   });
 
+  it('does not take a function named like a tool for a call', () => {
+    const text = 'respond(req, res) calls notify_worker(user) when it fails.';
+    expect(checkClaims(text, TOOLS, ran())).toEqual({
+      unbacked: [],
+      markup: false,
+      text,
+    });
+  });
+
+  it('takes a quote of a note it was shown for no claim, but not a new one', () => {
+    const note =
+      '[Office record] In your previous turn you called: task_update with task_id T1.';
+    expect(checkClaims(note, TOOLS, ran(), `${note}\n\nNext.`)).toEqual({
+      unbacked: [],
+      markup: false,
+      text: '',
+    });
+    expect(
+      checkClaims(note.replace('T1', 'T2'), TOOLS, ran(), note).unbacked
+    ).toEqual(['task_update']);
+  });
+
   it('asks for the call itself', () => {
     expect(
       claimNote({ unbacked: ['task_update'], markup: false, text: '' })

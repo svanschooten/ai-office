@@ -16,6 +16,35 @@ const BOOKKEEPING: readonly string[] = ['mark_handled'];
  */
 const RECORDS = [/\(Done in this turn: [^\n]*\)/g, /\[Office record\][^\n]*/g];
 
+/**
+ * Arguments of the office's tools. A call counts as written when it names
+ * one, or a task: `respond(req, res)` in prose is a function of the project.
+ */
+const ARGUMENTS = [
+  'action',
+  'args',
+  'code',
+  'command',
+  'content',
+  'description',
+  'language',
+  'message',
+  'messageId',
+  'messageIds',
+  'path',
+  'position',
+  'question',
+  'reason',
+  'response',
+  'status',
+  'summary',
+  'taskId',
+  'task_id',
+  'title',
+  'workerId',
+];
+const CALL_ARGUMENT = `\\(\\s*\\{?\\s*(?:["']?(?:${ARGUMENTS.join('|')})["']?\\s*[:=]|["']?T\\d+\\b)`;
+
 /** A tool call the backend couldn't parse comes back as text. */
 const MARKUP = /<tool_call>[\s\S]*?<\/tool_call>|<\/?tool_call>/g;
 
@@ -30,24 +59,30 @@ export interface Claims {
 
 /**
  * The claims in `text`, an answer of a turn in which the tools in `ran` ran
- * without error. `tools` are the tools the worker has.
+ * without error. `tools` are the tools the worker has, `shown` the prompt it
+ * answered: an office note quoted from it as it was tells of an earlier turn,
+ * so it is taken out but claims nothing.
  */
 export function checkClaims(
   text: string,
   tools: readonly string[],
-  ran: ReadonlySet<string>
+  ran: ReadonlySet<string>,
+  shown = ''
 ): Claims {
   const copies = [...RECORDS, MARKUP].flatMap(pattern => [
     ...text.matchAll(pattern),
   ]);
   const markup = copies.some(([copy]) => copy.includes('tool_call>'));
+  const claiming = copies.filter(
+    ([copy]) => !(copy.startsWith('[Office record]') && shown.includes(copy))
+  );
   const actions = tools.filter(
     tool => !LOOKUP_TOOLS.includes(tool) && !BOOKKEEPING.includes(tool)
   );
   const claimed = actions.filter(
     tool =>
-      new RegExp(`\\b${tool}\\(`).test(text) ||
-      copies.some(([copy]) => new RegExp(`\\b${tool}\\b`).test(copy))
+      new RegExp(`\\b${tool}${CALL_ARGUMENT}`).test(text) ||
+      claiming.some(([copy]) => new RegExp(`\\b${tool}\\b`).test(copy))
   );
   let cleaned = text;
   for (const pattern of [...RECORDS, MARKUP]) {

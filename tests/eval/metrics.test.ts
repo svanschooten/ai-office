@@ -177,6 +177,24 @@ describe('eval metrics', () => {
       expect(metrics([], [], null).unbackedClaims).toBeNull();
     });
 
+    it('counts the claims the office caught, once each', () => {
+      const [started, finished] = turn(10, ['m1']);
+      const log = [
+        started!,
+        event(10, 'turn.unbacked_claim', PM, {
+          turnId: 't',
+          unbacked: ['task_update'],
+          markup: false,
+        }),
+        finished!,
+      ];
+      // What was stored of it is not counted again
+      const answers = [answer(10, 'task_update(task_id: T1)')];
+      expect(metrics(log, [], answers).unbackedClaims).toBe(1);
+      // Cleaned away, it still counts
+      expect(metrics(log, [], [answer(10, '')]).unbackedClaims).toBe(1);
+    });
+
     it('counts answers that claim calls their turn did not make', () => {
       const log = [
         ...turn(10, ['m1'], ['task_update', 'notify_worker']),

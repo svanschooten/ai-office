@@ -819,6 +819,8 @@ How you work:
     let reminded = false;
     // An answer that claims a call that didn't run is asked once for the call
     let nudged = false;
+    // The answer that was asked about, kept if the retry says nothing
+    let challenged: string | undefined;
     for (let call = 0; ; call++) {
       const response = await this.generate(
         input,
@@ -853,16 +855,28 @@ How you work:
       spent += tokensOf(done);
       // Copies of the office's record and calls written as text are taken
       // out: kept, the next turn would copy them again
-      const claims = checkClaims(response.text, this.toolNames, state.ran);
-      const answer =
-        claims.text === response.text
-          ? response
-          : { ...response, text: claims.text };
+      const claims = checkClaims(
+        response.text,
+        this.toolNames,
+        state.ran,
+        textOf(input)
+      );
+      const text = claims.text === '' ? (challenged ?? '') : claims.text;
+      const answer = text === response.text ? response : { ...response, text };
       if (claimsTooMuch(claims)) {
         Logger.warn(
           `Worker ${this.config.name}: answer claims calls that did not run`,
           { turnId: turn.id, unbacked: claims.unbacked, markup: claims.markup }
         );
+        this.record({
+          type: 'turn.unbacked_claim',
+          ...this.eventScope(),
+          data: {
+            turnId: turn.id,
+            unbacked: claims.unbacked,
+            markup: claims.markup,
+          },
+        });
       }
       // At a ceiling: urgent input waits for the next turn
       if (stepsLeft <= 0 || spent >= (limits?.maxTokens ?? Infinity)) {
@@ -871,6 +885,7 @@ How you work:
       let note = await take();
       if (note === undefined && !nudged && claimsTooMuch(claims)) {
         nudged = true;
+        challenged = answer.text;
         note = claimNote(claims);
         urgent.push(note);
       }
@@ -1545,4 +1560,11 @@ function taskPrompt(task: StoredMessage): string {
     '',
     body,
   ].join('\n');
+}
+
+/** The text of a prompt's messages. */
+function textOf(messages: readonly { content?: unknown }[]): string {
+  return messages
+    .map(m => (typeof m.content === 'string' ? m.content : ''))
+    .join('\n');
 }
