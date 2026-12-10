@@ -37,6 +37,7 @@ export function testApiDeps(
     backends: new BackendsStore({ backends: {} }),
     scheduler: unused('scheduler'),
     templates: unused('templates'),
+    settings: unused('settings'),
     shutdownSeconds: () => 0,
     tasks: unused('tasks'),
     messages: unused('messages'),

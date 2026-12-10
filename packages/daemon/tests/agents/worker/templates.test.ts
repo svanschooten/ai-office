@@ -3,7 +3,10 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { WorkerSpawner } from '../../../src/agents/worker/spawner';
+import {
+  liveSettingsOf,
+  WorkerSpawner,
+} from '../../../src/agents/worker/spawner';
 import type { WorkerInstance } from '../../../src/agents/worker/instance';
 import { DefaultMessageBus } from '@ai-office/core/message-bus';
 import { OfficeDatabase } from '../../../src/store/office-database';
@@ -14,7 +17,10 @@ import { loadPositionConfig } from '@ai-office/core/config/loader';
 import { GlobalConfigSchema } from '@ai-office/core/config/schemas';
 import { stubEmbedder } from '../../../../../tests/helpers/office';
 import { eventually } from '../../../../../tests/helpers/eventually';
-import { FakeBackend, fakeBackend } from '../../../../../tests/helpers/fake-backend';
+import {
+  FakeBackend,
+  fakeBackend,
+} from '../../../../../tests/helpers/fake-backend';
 
 const position = (prompt: string) =>
   ({
@@ -188,6 +194,23 @@ describe('worker templates', () => {
     templates.revision = 2;
     await promptOf(worker, 'm3');
     expect(builds).toBe(2);
+  });
+
+  it('follows changed office settings from its next turn', async () => {
+    const worker = await hire(position(PROMPT), { poet: { mood: 'wild' } });
+    expect(await promptOf(worker, 'm1')).toContain('in a wild mood');
+
+    worker.applySettings(
+      liveSettingsOf(
+        GlobalConfigSchema.parse({
+          default_position_variables: { poet: { mood: 'quiet' } },
+          turns: { max_attempts: 2 },
+        })
+      )
+    );
+
+    expect((worker as any).runner.options.maxAttempts).toBe(2);
+    expect(await promptOf(worker, 'm2')).toContain('in a quiet mood');
   });
 
   it('refuses a reload that changes the role', async () => {

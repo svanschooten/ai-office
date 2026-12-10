@@ -17,6 +17,14 @@ import {
   GlobalConfigSchema,
 } from './schemas';
 import { ConfigurationError } from '../errors';
+import {
+  documentData,
+  mergeIntoDocument,
+  parseYamlDocument,
+  readYamlSource,
+  replaceInDocument,
+  writeFileAtomic,
+} from './yaml-edit';
 
 /**
  * Load and validate a YAML configuration file
@@ -94,7 +102,8 @@ export function loadBackendsConfig(filePath: string) {
 }
 
 /**
- * Save backends configuration
+ * Save backends configuration, changing only the backends that changed: the
+ * file's comments and the backends left alone stay as they were.
  * @param filePath Path to backends.yaml
  * @param config Backends configuration to save
  */
@@ -102,26 +111,20 @@ export function saveBackendsConfig(
   filePath: string,
   config: z.infer<typeof BackendsConfigSchema>
 ) {
-  const content = yaml.stringify(config);
-  // The file can hold literal API keys: keep it private to the owner. Write a
-  // new 0600 file and rename it over the old one, so the content is never
-  // readable under the old file's permissions, and a crash can't truncate it.
-  const tmp = path.join(
-    path.dirname(filePath),
-    `.${path.basename(filePath)}.${process.pid}.${Date.now()}.tmp`
-  );
-  try {
-    fs.writeFileSync(tmp, content, {
-      encoding: 'utf8',
-      mode: 0o600,
-      flag: 'wx',
-    });
-    fs.chmodSync(tmp, 0o600); // in case the umask stripped bits we asked for
-    fs.renameSync(tmp, filePath);
-  } catch (error) {
-    fs.rmSync(tmp, { force: true });
-    throw error;
+  const doc = parseYamlDocument(readYamlSource(filePath), filePath);
+  const { backends, ...rest } = config;
+  for (const key of Object.keys(documentData(doc))) {
+    if (key !== 'backends' && !(key in rest)) doc.delete(key);
   }
+  mergeIntoDocument(doc, rest);
+  if (!yaml.isMap(doc.get('backends', true))) {
+    doc.set('backends', doc.createNode({}));
+  }
+  replaceInDocument(doc, backends, ['backends']);
+  // The file can hold literal API keys: keep it private to the owner. A new
+  // 0600 file is renamed over the old one, so the content is never readable
+  // under the old file's permissions, and a crash can't truncate it.
+  writeFileAtomic(filePath, doc.toString(), 0o600);
 }
 
 /**

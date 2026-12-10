@@ -174,4 +174,150 @@ describe('hot reload', () => {
     expect((await put(renamed, etag)).status).toBe(200);
     expect((await put(yaml, etag)).status).toBe(412);
   });
+
+  describe('settings', () => {
+    const patch = (body: unknown, headers: Record<string, string> = {}) =>
+      api('/api/v1/settings', {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json', ...headers },
+        body: JSON.stringify(body),
+      });
+    const events = () =>
+      app.office.getDatabase().events.list({ types: ['config.updated'] });
+
+    it('applies a change at once and keeps the comments of the file', async () => {
+      const file = config.paths.configFile;
+      fs.writeFileSync(
+        file,
+        `# Mine\n${fs.readFileSync(file, 'utf8')}`.replace(
+          'max_total_workers: 15',
+          'max_total_workers: 15 # all'
+        )
+      );
+
+      const response = await patch({
+        max_total_workers: 4,
+        scheduler: { max_parallel_turns: 2 },
+      });
+
+      expect(response.status).toBe(200);
+      const body = await response.json();
+      expect(body.settings.max_total_workers).toBe(4);
+      expect(body.restart).toEqual({ needed: false, keys: [] });
+      expect(config.global.max_total_workers).toBe(4);
+      expect(config.global.scheduler.max_parallel_turns).toBe(2);
+      const text = fs.readFileSync(file, 'utf8');
+      expect(text).toContain('# Mine');
+      expect(text).toContain('max_total_workers: 4 # all');
+      await soon(async () =>
+        expect(await events()).toContainEqual(
+          expect.objectContaining({
+            actor: 'api',
+            data: expect.objectContaining({
+              file: 'config.yaml',
+              action: 'update',
+              keys: ['max_total_workers', 'scheduler'],
+            }),
+          })
+        )
+      );
+    });
+
+    it('changes how the running CEO takes turns', async () => {
+      const response = await patch({ turns: { max_attempts: 2 } });
+
+      expect(response.status).toBe(200);
+      expect((app.ceo as any).runner.options.maxAttempts).toBe(2);
+    });
+
+    it('saves a setting read at startup and says it waits for a restart', async () => {
+      const response = await patch({ embedding_model: 'other/model' });
+
+      expect(response.status).toBe(200);
+      const body = await response.json();
+      expect(body.settings.embedding_model).toBe('other/model');
+      expect(body.restart).toEqual({ needed: true, keys: ['embedding_model'] });
+      expect(config.global.embedding_model).not.toBe('other/model');
+      await soon(async () => expect(await inbox()).toContain('Restart needed'));
+      const shown = await (await api('/api/v1/settings')).json();
+      expect(shown.restart.keys).toEqual(['embedding_model']);
+    });
+
+    it('refuses unknown, invalid and file-only settings, and writes nothing', async () => {
+      const before = fs.readFileSync(config.paths.configFile, 'utf8');
+
+      const unknown = await patch({ scheduler: { max_paralel_turns: 2 } });
+      const invalid = await patch({ max_total_workers: 'many' });
+      const server = await patch({ server: { host: '0.0.0.0' } });
+      const execution = await patch({ execution: { network: 'egress' } });
+      const web = await patch({ web: { allow_private: true } });
+
+      for (const response of [unknown, invalid, server, execution, web]) {
+        expect(response.status).toBe(400);
+      }
+      expect(JSON.stringify(await unknown.json())).toContain(
+        'max_paralel_turns'
+      );
+      expect(JSON.stringify(await server.json())).toContain('server');
+      expect(fs.readFileSync(config.paths.configFile, 'utf8')).toBe(before);
+    });
+
+    it('refuses to change a file that is not valid YAML', async () => {
+      fs.writeFileSync(config.paths.configFile, 'scheduler: [broken');
+
+      const response = await patch({ max_total_workers: 3 });
+
+      expect(response.status).toBe(409);
+      expect(JSON.stringify(await response.json())).toContain('config.yaml');
+      expect(fs.readFileSync(config.paths.configFile, 'utf8')).toBe(
+        'scheduler: [broken'
+      );
+    });
+
+    it('takes back an unchanged file-only value, as GET shows it', async () => {
+      const shown = await (await api('/api/v1/settings')).json();
+
+      const response = await patch({
+        server: shown.settings.server,
+        execution: shown.settings.execution,
+        max_total_workers: 7,
+      });
+
+      expect(response.status).toBe(200);
+      expect(config.global.max_total_workers).toBe(7);
+    });
+
+    it("hides the sandbox's environment values", async () => {
+      edit(config.paths.configFile, d => {
+        d.execution = { env: { TOKEN: 'secret' } };
+      });
+      let shown: any;
+      await soon(async () => {
+        shown = await (await api('/api/v1/settings')).json();
+        expect(shown.settings.execution.env).toEqual({ TOKEN: '[hidden]' });
+      });
+
+      // Sent back as shown, the hidden value stays as it is
+      const response = await patch({
+        execution: shown.settings.execution,
+        max_total_workers: 6,
+      });
+      expect(response.status).toBe(200);
+      expect(fs.readFileSync(config.paths.configFile, 'utf8')).toContain(
+        'TOKEN: secret'
+      );
+    });
+
+    it('refuses a change made against an older version', async () => {
+      const etag = (await api('/api/v1/settings')).headers.get('etag')!;
+
+      expect(
+        (await patch({ max_total_workers: 5 }, { 'if-match': etag })).status
+      ).toBe(200);
+      expect(
+        (await patch({ max_total_workers: 6 }, { 'if-match': etag })).status
+      ).toBe(412);
+      expect(config.global.max_total_workers).toBe(5);
+    });
+  });
 });

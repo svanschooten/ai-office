@@ -154,9 +154,10 @@ API, a safe restart and the pages. See [design/SETTINGS.md](../design/SETTINGS.m
       the CEO, a template or a setting uses the backend.
 - [ ] `PATCH /workers/{id}` and `PATCH /ceo` with `backend` and `model`,
       applied at the next turn, and `worker update`.
-- [ ] `GET` and `PATCH /settings` for `config.yaml`, writing with comments
+- [x] `GET` and `PATCH /settings` for `config.yaml`, writing with comments
       kept, and `turns`, `context` and `web` read when used;
-      `saveBackendsConfig` moves to the same writer.
+      `saveBackendsConfig` moves to the same writer. Done on
+      `feature/settings`.
 - [ ] `POST /office/restart` and `office restart`: stop giving out turns, wait
       until none runs, start again under systemd, `office start` or a
       container.

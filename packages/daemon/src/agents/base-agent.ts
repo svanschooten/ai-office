@@ -11,6 +11,7 @@ import { EventSink, NO_EVENTS } from '@ai-office/core/events';
 import {
   EventScope,
   Turn,
+  TurnOptions,
   TurnResult,
   TurnRunner,
 } from '../runtime/turn-runner';
@@ -193,6 +194,11 @@ export abstract class BaseAgent implements ScheduledAgent {
     this.runner = runner ?? this.runner;
     if (this.runner === null) throw new Error(`${this.label} has no runner`);
     await this.scheduler.add(this, this.runner);
+  }
+
+  /** Follow changed `turns` settings from now on. */
+  configureTurns(options: Partial<TurnOptions> | undefined): void {
+    this.runner?.configure(options);
   }
 
   /** Stop the running turn, if any, and wait until it has. */

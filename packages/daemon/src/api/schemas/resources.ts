@@ -4,6 +4,7 @@
  */
 import { z } from 'zod';
 import { SCOPES } from '@ai-office/core/auth';
+import { GlobalConfigSchema } from '@ai-office/core/config/schemas';
 import { CHECK_STATUSES } from '@ai-office/core/diagnosis';
 import { EVENT_TYPES } from '@ai-office/core/events';
 import { TEAM_STATES } from '@ai-office/core/lifecycle';
@@ -530,3 +531,19 @@ export const TokenResource = z
 export const Success = z
   .object({ success: z.literal(true) })
   .meta({ id: 'Success' });
+
+/** `config.yaml` as saved; the sandbox's environment values are hidden. */
+export const SettingsResource = z
+  .object({
+    settings: GlobalConfigSchema,
+    restart: z.object({
+      /** Saved settings that wait for a restart. */
+      needed: z.boolean(),
+      keys: z.array(z.string()),
+    }),
+    /** Settings that apply only after a restart. */
+    restartOnly: z.array(z.string()),
+    /** Settings only `config.yaml` can change, e.g. `execution.env`. */
+    fileOnly: z.array(z.string()),
+  })
+  .meta({ id: 'Settings' });

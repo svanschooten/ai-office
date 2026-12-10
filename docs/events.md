@@ -177,7 +177,7 @@ A token limited to projects receives only their events; `project=` with another 
 
 | Type | When | `data` |
 |---|---|---|
-| `config.updated` | Configuration changed (admin) | `file`, `key?`, `action` |
+| `config.updated` | Configuration changed (admin): `reload` from the file, `update` through the API | `file`, `key?` (a backend), `keys?` (the settings changed), `action` |
 
 ### API
 
