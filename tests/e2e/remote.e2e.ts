@@ -192,6 +192,10 @@ describe('the CLI against a remote office', () => {
     await cli('worker', 'pause', writer.name);
     await cli('worker', 'resume', writer.name);
     await cli('worker', 'reload', writer.name);
+    // Onto the backend it is on, so the scripted answers stay the same
+    await cli('worker', 'update', writer.name, '--backend', 'lmstudio');
+    await cli('ceo', 'show');
+    await cli('ceo', 'update', '--backend', 'lmstudio');
     await cli('project', 'pause', done);
     await cli('project', 'resume', done);
 
