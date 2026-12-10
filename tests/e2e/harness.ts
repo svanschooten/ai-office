@@ -447,14 +447,15 @@ export class TestOffice {
 
   /**
    * Wait until the project reaches a status; give up when it ends in
-   * another, as a project that failed won't go on.
+   * another, or is paused for its budget, as such a project won't go on by
+   * itself.
    */
   status(projectId: string, to: string, count = 1): Promise<OfficeEvent> {
     return this.event(
       'project.status_changed',
       { projectId, to },
       count,
-      ENDED.includes(to) ? undefined : projectId
+      ENDED.includes(to) || to === 'paused' ? undefined : projectId
     );
   }
 }
@@ -462,12 +463,22 @@ export class TestOffice {
 /** Statuses a project doesn't leave in a test: nothing more happens to it. */
 const ENDED = ['failed', 'cancelled', 'archived'];
 
-/** Why a project is over, if it is: the end status it reached. */
+/**
+ * Why a project is over, if it is: the end status it reached, or a pause for
+ * its budget that nobody lifts. A pause by the user is not an end: a test
+ * may resume it.
+ */
 function ended(events: OfficeEvent[], projectId: string): string | undefined {
   const last = matching(events, 'project.status_changed', { projectId }).at(-1);
   const to = (last?.data as { to?: string } | undefined)?.to;
-  return to !== undefined && ENDED.includes(to)
-    ? `project ${projectId} is ${to}`
+  if (to !== undefined && ENDED.includes(to)) {
+    return `project ${projectId} is ${to}`;
+  }
+  if (to !== 'paused') return undefined;
+  const resumed = matching(events, 'project.resumed', { projectId }).at(-1);
+  const overBudget = matching(events, 'budget.exceeded', { projectId }).at(-1);
+  return overBudget !== undefined && overBudget.seq > (resumed?.seq ?? 0)
+    ? `project ${projectId} is paused: out of budget`
     : undefined;
 }
 

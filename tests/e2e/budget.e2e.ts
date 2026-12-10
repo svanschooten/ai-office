@@ -20,6 +20,10 @@ describe('a project that runs out of budget', () => {
     await office.inboxItem('budget');
     const paused = await office.events();
     expect(matching(paused, 'project.completed')).toEqual([]);
+    // Nothing goes on by itself: waiting for the end gives up at once
+    await expect(office.status(id, 'completed')).rejects.toThrow(
+      'is paused: out of budget'
+    );
 
     await office.cli('project', 'budget', id, '--tokens', '500000');
     await office.cli('project', 'resume', id);
