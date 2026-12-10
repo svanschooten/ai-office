@@ -151,6 +151,7 @@ describe('the CLI against a remote office', () => {
     await cli('backend', 'update', 'spare', '--url', 'http://127.0.0.1:9');
     await cli('backend', 'limits', 'spare', '--max-concurrent', '2');
     await cli('backend', 'resume', 'spare');
+    await cli('backend', 'remove', 'spare');
     await cli('model', 'list', '--backend', 'lmstudio');
     await cli('position', 'list');
     await cli('position', 'show', 'writer');
