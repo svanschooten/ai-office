@@ -29,7 +29,9 @@ if (unknown.length > 0) {
     `AI_OFFICE_EVAL_PROJECTS: no project ${unknown.join(', ')} (${PROJECTS.map(p => p.key).join(', ')})`
   );
 }
-const TOKENS = positive('AI_OFFICE_EVAL_TOKENS', 1_000_000);
+// Well above what a project takes, so that the budget doesn't cut a run
+// short; what it took is measured
+const TOKENS = positive('AI_OFFICE_EVAL_TOKENS', 3_000_000);
 /** How long each stage may take; the work itself is one stage. */
 const MINUTES = positive('AI_OFFICE_EVAL_MINUTES', 60);
 /** The sandbox the team runs code in, as in `execution.runner`. */
