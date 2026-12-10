@@ -63,6 +63,15 @@ export const EXAMPLES: Record<string, readonly string[]> = {
     'ai-office worker export Ada > ada.md',
     'ai-office worker export Ada --output ada.md',
   ],
+  ceo: ['ai-office ceo show'],
+  'ceo show': ['ai-office ceo show --json'],
+  'ceo update': [
+    'ai-office ceo update --backend anthropic --model claude-sonnet-5-5',
+  ],
+  'worker update': [
+    'ai-office worker update Ada --backend ollama-local --model qwen3:8b',
+    'ai-office worker update Ada --model qwen3.5-4b',
+  ],
   'worker reload': ['ai-office worker reload Ada'],
   'worker pause': ['ai-office worker pause Ada'],
   'worker resume': ['ai-office worker resume Ada'],

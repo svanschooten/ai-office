@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { Project } from '@ai-office/core/types';
-import { NotFoundError } from '@ai-office/core/errors';
+import { NotFoundError, ValidationError } from '@ai-office/core/errors';
 import type { ApiDeps } from './deps';
 
 export const IdParams = z.strictObject({ id: z.string().min(1) });
@@ -22,3 +22,26 @@ export function requireProject(deps: ApiDeps, id: string): Project {
 }
 
 export const done = { success: true } as const;
+
+/** Another backend or model for an agent, from its next turn on. */
+export const ModelChangeBody = z
+  .strictObject({
+    backend: z.string().min(1).max(100).optional(),
+    model: z.string().min(1).max(200).optional(),
+  })
+  .refine(b => b.backend !== undefined || b.model !== undefined, {
+    message: 'names neither a backend nor a model',
+  });
+
+/** The change applied to what an agent calls now; the backend must exist. */
+export function modelChange(
+  deps: ApiDeps,
+  current: { backend: string; model: string },
+  change: z.output<typeof ModelChangeBody>
+): { backend: string; model: string } {
+  const backend = change.backend ?? current.backend;
+  if (deps.backends.get(backend) === undefined) {
+    throw new ValidationError('backend', `there is no backend "${backend}"`);
+  }
+  return { backend, model: change.model ?? current.model };
+}

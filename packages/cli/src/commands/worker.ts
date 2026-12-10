@@ -11,6 +11,7 @@ import {
 } from '../api/client';
 import { Runner } from '../action';
 import { CommandContext } from '../context';
+import { UsageError } from '../errors';
 import { registerChatCommand } from './chat';
 
 export const listWorkers = (client: ApiClient) =>
@@ -174,6 +175,39 @@ export function registerWorkerCommands(program: Command, run: Runner) {
             return undefined;
           }
           return { data: entries };
+        }
+      )
+    );
+
+  worker
+    .command('update <name>')
+    .description(
+      'Move a worker to another backend or model, from its next turn on'
+    )
+    .option('--backend <id>', 'The backend it calls')
+    .option('--model <model>', 'The model on that backend')
+    .action(
+      run.action(
+        async (
+          context: CommandContext,
+          name: string,
+          options: { backend?: string; model?: string }
+        ) => {
+          if (options.backend === undefined && options.model === undefined) {
+            throw new UsageError('Give --backend, --model or both.');
+          }
+          const data = await context.client.patchWorkersById(name, {
+            ...(options.backend === undefined
+              ? {}
+              : { backend: options.backend }),
+            ...(options.model === undefined ? {} : { model: options.model }),
+          });
+          return {
+            data,
+            text: chalk.green(
+              `Worker ${data.name} calls ${data.model} on ${data.backend} from its next turn.`
+            ),
+          };
         }
       )
     );

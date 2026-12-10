@@ -670,6 +670,15 @@ export class CEOWorker
   }
 
   /**
+   * Call another backend and model from the next turn on. Saving it in
+   * `ceo.yaml`, so that a restart keeps it, is the caller's.
+   */
+  moveTo(backend: string, model: string): void {
+    this.config = { ...this.config, backend, model };
+    this.moveModel({ backend, id: model });
+  }
+
+  /**
    * Get the current status of the CEO
    * @returns CEO status information
    */

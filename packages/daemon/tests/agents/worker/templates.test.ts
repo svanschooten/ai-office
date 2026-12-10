@@ -14,7 +14,10 @@ import { loadPositionConfig } from '@ai-office/core/config/loader';
 import { GlobalConfigSchema } from '@ai-office/core/config/schemas';
 import { stubEmbedder } from '../../../../../tests/helpers/office';
 import { eventually } from '../../../../../tests/helpers/eventually';
-import { FakeBackend, fakeBackend } from '../../../../../tests/helpers/fake-backend';
+import {
+  FakeBackend,
+  fakeBackend,
+} from '../../../../../tests/helpers/fake-backend';
 
 const position = (prompt: string) =>
   ({
@@ -188,6 +191,28 @@ describe('worker templates', () => {
     templates.revision = 2;
     await promptOf(worker, 'm3');
     expect(builds).toBe(2);
+  });
+
+  it('moves to another model after the turn it is in, and keeps it', async () => {
+    const worker = await hire(position(PROMPT));
+    expect(worker.modelId).toBe('m1');
+
+    let finish!: () => void;
+    const turn = worker.withPermit(
+      undefined,
+      () => new Promise<void>(resolve => (finish = resolve))
+    );
+    await worker.moveTo('fake', 'm2');
+    // The running turn keeps the model it started with
+    expect(worker.modelId).toBe('m1');
+    finish();
+    await turn;
+    expect(worker.modelId).toBe('m2');
+
+    const record = await database.workers.get(worker.getConfig().id);
+    expect(record?.config).toMatchObject({ backend: 'fake', model: 'm2' });
+    await promptOf(worker, 'after');
+    expect(backend.requests.at(-1)?.model).toBe('m2');
   });
 
   it('refuses a reload that changes the role', async () => {

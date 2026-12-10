@@ -107,6 +107,10 @@ export abstract class BaseAgent implements ScheduledAgent {
   protected backendType: string | null = null;
   private model: { backend: string; id: string } | null = null;
   private runner: TurnRunner | null = null;
+  /** Turns running now, at most one. */
+  private turnsRunning = 0;
+  /** A model to call from the next turn on. */
+  private nextModel: { backend: string; id: string } | null = null;
   /** The slot the running turn holds, seen only by that turn's calls. */
   private readonly turnPermit = new AsyncLocalStorage<Permit | undefined>();
   /** The slot of the model call in progress, for its later steps. */
@@ -153,7 +157,35 @@ export abstract class BaseAgent implements ScheduledAgent {
   }
 
   withPermit<T>(permit: Permit | undefined, run: () => Promise<T>): Promise<T> {
-    return this.turnPermit.run(permit, run);
+    this.turnsRunning++;
+    return this.turnPermit.run(permit, run).finally(() => {
+      this.turnsRunning--;
+      this.applyNextModel();
+    });
+  }
+
+  /**
+   * Call another backend and model from the next turn on. A running turn
+   * finishes on the one it started with, in the slot it holds.
+   */
+  protected moveModel(model: { backend: string; id: string }): void {
+    this.nextModel = { ...model };
+    this.applyNextModel();
+  }
+
+  /** The model was moved; set up what depends on it. */
+  protected modelMoved(): void {}
+
+  private applyNextModel(): void {
+    const next = this.nextModel;
+    if (next === null || this.turnsRunning > 0) return;
+    this.nextModel = null;
+    if (this.setup !== null) {
+      this.setupMastraAgent({ ...this.setup, model: next });
+    }
+    this.modelMoved();
+    // A turn held back by the old backend may run on the new one
+    this.scheduler.wake();
   }
 
   /**

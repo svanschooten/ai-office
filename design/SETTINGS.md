@@ -120,7 +120,8 @@ DELETE /api/v1/backends/{id}    → 204, or 409 with what still uses it
 - `ai-office backend remove <id>` does the same.
 - **Moving the CEO.** `GET` and `PATCH /ceo` (`admin`) read and set the CEO's
   `backend` and `model`. They write the user's `ceo.yaml`, copied from the
-  shipped one the first time, and apply at the CEO's next turn.
+  shipped one the first time, and apply at the CEO's next turn. Either field
+  may be left out to keep the current one; the backend must exist.
 - **Moving workers.** A new `PATCH /workers/{id}` (`admin`) takes `backend`
   and `model`, applied at the worker's next turn, as `worker reload` is. This is what a client uses
   to move workers off a backend before removing it.

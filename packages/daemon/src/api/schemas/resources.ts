@@ -530,3 +530,8 @@ export const TokenResource = z
 export const Success = z
   .object({ success: z.literal(true) })
   .meta({ id: 'Success' });
+
+/** What the CEO calls; saved in `ceo.yaml`. */
+export const CeoModelResource = z
+  .object({ name: z.string(), backend: z.string(), model: z.string() })
+  .meta({ id: 'CeoModel' });

@@ -80,12 +80,20 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 | `POST /staff-requests/{id}/approve` | Approve staff proposed for a running team | `approve` |  |
 | `POST /staff-requests/{id}/reject` | Reject staff proposed for a running team | `approve` |  |
 
+## ceo
+
+| Route | What | Scope | Takes |
+|---|---|---|---|
+| `GET /ceo` | The backend and model the CEO calls | `admin` |  |
+| `PATCH /ceo` | Move the CEO to another backend or model, from its next turn on; saved in ceo.yaml | `admin` | `backend?` `model?` |
+
 ## workers
 
 | Route | What | Scope | Takes |
 |---|---|---|---|
 | `GET /workers` | Active workers and what they are doing | `read` | `?cursor?` `?limit?` |
 | `GET /workers/{id}` | A worker, by id or name | `read` |  |
+| `PATCH /workers/{id}` | Move a worker to another backend or model, from its next turn on | `admin` | `backend?` `model?` |
 | `GET /workers/{id}/queue` | A worker's message queue | `read` | `?cursor?` `?limit?` |
 | `GET /workers/{id}/history` | A worker's conversation history in every thread, oldest first; terminated workers too | `read` | `?cursor?` `?limit?` |
 | `POST /workers/{id}/reload` | Move a worker to the latest version of its template | `approve` |  |

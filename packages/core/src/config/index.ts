@@ -3,6 +3,7 @@
  */
 import * as fs from 'fs';
 import * as path from 'path';
+import * as yaml from 'yaml';
 import { z } from 'zod';
 import {
   CEOPositionSchema,
@@ -129,6 +130,37 @@ function ceoFile(paths: OfficePaths): string {
   return fs.existsSync(own)
     ? own
     : path.join(packageRoot(), 'positions', 'ceo.yaml');
+}
+
+/**
+ * Point the CEO at another backend and model in the user's `ceo.yaml`,
+ * copied from the bundled one the first time. The file keeps its comments.
+ * Returns the CEO's config as written.
+ */
+export function saveCEOModel(
+  paths: OfficePaths,
+  change: { backend: string; model: string }
+): CEOConfig {
+  const doc = yaml.parseDocument(fs.readFileSync(ceoFile(paths), 'utf8'));
+  doc.set('backend', change.backend);
+  doc.set('model', change.model);
+  const result = CEOPositionSchema.safeParse(doc.toJS());
+  if (!result.success) {
+    throw new ConfigurationError(
+      `ceo.yaml would not be valid: ${result.error.issues.map(i => i.message).join('; ')}`
+    );
+  }
+  const own = path.join(paths.positionsDir, 'ceo.yaml');
+  fs.mkdirSync(paths.positionsDir, { recursive: true });
+  const tmp = `${own}.${process.pid}.tmp`;
+  try {
+    fs.writeFileSync(tmp, doc.toString(), { encoding: 'utf8', flag: 'w' });
+    fs.renameSync(tmp, own);
+  } catch (error) {
+    fs.rmSync(tmp, { force: true });
+    throw error;
+  }
+  return result.data;
 }
 
 /**

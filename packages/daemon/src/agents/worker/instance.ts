@@ -535,6 +535,23 @@ How you work:
   }
 
   /**
+   * Call another backend and model from the next turn on, also after a
+   * restart. A turn running now finishes on the old one.
+   */
+  async moveTo(backend: string, model: string): Promise<void> {
+    this.config = { ...this.config, backend, model };
+    await this.db.updateState(this.config.id, {}, this.config);
+    this.moveModel({ backend, id: model });
+  }
+
+  protected override modelMoved(): void {
+    // Summaries use the worker's own model unless one is configured, and
+    // the prompt history is cached per backend type
+    this.summarizer = null;
+    if (this.context !== null) this.context = this.createContext();
+  }
+
+  /**
    * Work from another version of the template from the next turn on. Its
    * role and the worker's backend and model stay as they are.
    */
