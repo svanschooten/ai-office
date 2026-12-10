@@ -56,6 +56,7 @@ import { Logger } from '@ai-office/core/logger';
 import { renderTemplate } from '@ai-office/core/template-renderer';
 import { isProjectManager, roleOf } from '@ai-office/core/roles';
 import type { ProjectOversight } from '@ai-office/core/services';
+import { checkClaims, claimNote, claimsTooMuch } from './claims';
 import { createManagerTools } from './manager-tools';
 import { createTaskTools } from './task-tools';
 import type { MessageRenderer } from '@ai-office/core/message-templates';
@@ -339,6 +340,7 @@ export class WorkerInstance extends BaseAgent {
         return run.finally(() => this.runningTools.delete(run));
       },
       succeeded: (toolId, args) => {
+        this.currentTurn?.ran.add(toolId);
         if (isAction(toolId, args)) {
           this.currentTurn?.actions.push(describeAction(toolId, args));
         }
@@ -687,6 +689,7 @@ How you work:
       responded: new Set(),
       marked: false,
       actions: [],
+      ran: new Set(),
     };
     // Paused after the scheduler chose this turn, before it claimed its
     // input: the input waits, untouched
@@ -814,6 +817,8 @@ How you work:
     // the submission then wakes it again and again. It is reminded once a
     // turn, so each turn that would end undecided costs one more call.
     let reminded = false;
+    // An answer that claims a call that didn't run is asked once for the call
+    let nudged = false;
     for (let call = 0; ; call++) {
       const response = await this.generate(
         input,
@@ -846,11 +851,29 @@ How you work:
         : [];
       stepsLeft -= Math.max(1, done.length);
       spent += tokensOf(done);
+      // Copies of the office's record and calls written as text are taken
+      // out: kept, the next turn would copy them again
+      const claims = checkClaims(response.text, this.toolNames, state.ran);
+      const answer =
+        claims.text === response.text
+          ? response
+          : { ...response, text: claims.text };
+      if (claimsTooMuch(claims)) {
+        Logger.warn(
+          `Worker ${this.config.name}: answer claims calls that did not run`,
+          { turnId: turn.id, unbacked: claims.unbacked, markup: claims.markup }
+        );
+      }
       // At a ceiling: urgent input waits for the next turn
       if (stepsLeft <= 0 || spent >= (limits?.maxTokens ?? Infinity)) {
-        return { response, urgent };
+        return { response: answer, urgent };
       }
       let note = await take();
+      if (note === undefined && !nudged && claimsTooMuch(claims)) {
+        nudged = true;
+        note = claimNote(claims);
+        urgent.push(note);
+      }
       if (note === undefined && !reminded && state.asked.length === 0) {
         const waiting = await this.undecided([...state.mail]);
         if (waiting.size > 0) {
@@ -859,12 +882,12 @@ How you work:
           urgent.push(note);
         }
       }
-      if (note === undefined) return { response, urgent };
+      if (note === undefined) return { response: answer, urgent };
       input = [
         ...input,
-        ...(response.text === ''
+        ...(answer.text === ''
           ? []
-          : [{ role: 'assistant', content: response.text }]),
+          : [{ role: 'assistant', content: answer.text }]),
         { role: 'user', content: note },
       ];
     }

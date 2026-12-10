@@ -335,6 +335,27 @@ describe("a worker's prompt", () => {
     }
   });
 
+  it('asks once for a call the answer claims but did not make', async () => {
+    const bus = await start(
+      [
+        { text: 'Saved.\n\n(Done in this turn: write_file(path: a.md).)' },
+        { text: '(Done in this turn: write_file(path: a.md).)' },
+      ],
+      ['read_file', 'write_file']
+    );
+    await delegate(bus, 'm1');
+    await eventually(() => expect(backend.requests).toHaveLength(2));
+    expect(sent(1)).toContain(
+      'Your answer says you called write_file, but it did not run in this turn'
+    );
+    // The copied record is taken out of the answer the model sees again
+    expect(sent(1)).toContain('Saved.');
+    expect(sent(1)).not.toContain('Done in this turn');
+    // Once: claimed again, the turn ends
+    await new Promise(resolve => setTimeout(resolve, 300));
+    expect(backend.requests).toHaveLength(2);
+  });
+
   it('reminds a manager once to decide on a submission it read', async () => {
     const bus = await start(
       [{ text: 'The haiku looks fine.' }, { text: 'Still thinking.' }],
