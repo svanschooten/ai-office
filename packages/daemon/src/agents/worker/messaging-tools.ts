@@ -311,7 +311,7 @@ function markHandledTool(ctx: MessagingToolsContext) {
   return createTool({
     id: 'mark_handled',
     description:
-      'Mark messages from your inbox digest as handled. Messages you leave unmarked come back in a later turn.',
+      'Leave messages for a later turn: list only the ones you dealt with, and the rest come back. Without this call every message in your inbox counts as handled when your turn ends.',
     inputSchema: z.object({
       messageIds: z
         .array(z.string())

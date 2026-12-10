@@ -445,7 +445,7 @@ export class WorkerInstance extends BaseAgent {
     // the role, where a backend can cache it
     const extraInstructions = `
 How you work:
-- Your inbox lists each message with a short message ID (like 7bd2f35f). Answer one with respond; call mark_handled with the IDs you dealt with. Unmarked messages come back in a later turn.
+- Your inbox lists each message with a short message ID (like 7bd2f35f). Answer one with respond. Every message counts as handled when your turn ends; only to leave some for a later turn, call mark_handled with the IDs you dealt with.
 - Task tools take a task ID (like T1), never a message ID.
 - Message only when someone must act. No thanks, acknowledgements or "okay"; don't answer a notification or a reply unless you must.
 - Don't ask permission for work that is already in the plan.
