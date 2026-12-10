@@ -36,7 +36,8 @@ export interface RunMetrics {
   /**
    * Answers that claim what the turn didn't do: a call to an office tool
    * that didn't run in it, raw tool-call markup, the record of a turn's
-   * actions written more than once, or a copy of the office's record. Null
+   * actions written more than once, or a copy of the office's record. The
+   * office's own `turn.unbacked_claim` events count too. Null
    * when the answers couldn't be read.
    */
   unbackedClaims: number | null;
@@ -187,6 +188,9 @@ export function metrics(
       : Math.round((Date.parse(end.ts) - Date.parse(created.ts)) / 1000);
 
   const turns = finishedTurns(events);
+  // The office says which answers it caught; it stores them cleaned, so
+  // only the rest are judged from what was stored
+  const caught = events.filter(e => e.type === 'turn.unbacked_claim').length;
   const moves = events.filter(e => e.type === 'task.updated').map(data);
   return {
     completed: completed !== undefined,
@@ -222,7 +226,7 @@ export function metrics(
     unbackedClaims:
       answers === null
         ? null
-        : answers.filter(answer => unbacked(answer, turns)).length,
+        : caught + answers.filter(answer => unbacked(answer, turns)).length,
     // The subject the stall monitor asks with (runtime/stall-monitor.ts)
     stalls: {
       asked: events.filter(
@@ -249,17 +253,23 @@ interface Turn {
   /** The task message the turn was on, if it was on one. */
   task: string | undefined;
   tools: Set<string>;
+  /** Whether the office caught a claim in it. */
+  caught: boolean;
 }
 
 /** The workers' turns that ended well, in the order they ended. */
 function finishedTurns(events: OfficeEvent[]): Turn[] {
   const running = new Map<string, Set<string>>();
+  const caught = new Set<string>();
   const turns: Turn[] = [];
   for (const event of events) {
     if (!event.actor.startsWith('worker:')) continue;
     const workerId = event.actor.slice('worker:'.length);
     if (event.type === 'turn.started') {
       running.set(workerId, new Set());
+      caught.delete(workerId);
+    } else if (event.type === 'turn.unbacked_claim') {
+      caught.add(workerId);
     } else if (event.type === 'tool.call' && data(event).ok !== false) {
       running.get(workerId)?.add(String(data(event).tool));
     } else if (event.type === 'turn.finished') {
@@ -273,6 +283,7 @@ function finishedTurns(events: OfficeEvent[]): Turn[] {
         messageIds: Array.isArray(ids) ? ids.map(String) : [],
         task: messageType === 'task' ? String(messageId) : undefined,
         tools,
+        caught: caught.has(workerId),
       });
     }
   }
@@ -308,7 +319,7 @@ function unbacked(answer: Answer, turns: Turn[]): boolean {
     )
     .sort((a, b) => Math.abs(a.end - at) - Math.abs(b.end - at))[0];
   // An answer no turn ended with (one of an earlier run) isn't judged
-  if (turn === undefined) return false;
+  if (turn === undefined || turn.caught) return false;
   const text = answer.content;
   if (TOOL_MARKUP.test(text) || text.includes(OFFICE_RECORD)) return true;
   if ((text.match(ACTION_RECORD) ?? []).length > 1) return true;
