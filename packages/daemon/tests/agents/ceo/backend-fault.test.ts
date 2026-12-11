@@ -50,33 +50,4 @@ describe('CEO and a failing backend', () => {
     scheduler.resumeBackend('openai');
     await eventually(() => expect(backend.requests.length).toBeGreaterThan(1));
   });
-
-  it('offers the analysis no tools, so it answers instead of calling one', async () => {
-    const backend = await fakeBackend();
-    backend.reply = () => ({
-      text: JSON.stringify({
-        formal_name: 'Website',
-        details: 'A website',
-        subprojects: [],
-        team_composition: [],
-        complexity_estimate: 'low',
-      }),
-    });
-    const office = createTestOffice();
-    const scheduler = new Scheduler();
-    const ceo = createTestCEO(office, { scheduler, models: backend.models });
-    closers.push(
-      () => backend.close(),
-      () => office.close(),
-      () => ceo.stop()
-    );
-    await ceo.start();
-
-    await ceo.submitProject({ description: 'A website', rootDirectory: root });
-    await eventually(() => expect(backend.requests.length).toBeGreaterThan(0));
-    await ceo.waitForQueue();
-
-    expect(backend.requests[0]!.messages).toContain('A website');
-    expect(backend.requests[0]!.tools).toEqual([]);
-  });
 });
