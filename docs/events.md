@@ -177,6 +177,8 @@ A token limited to projects receives only their events; `project=` with another 
 
 | Type | When | `data` |
 |---|---|---|
+| `office.restarting` | A restart was asked for: no new turns start | `when` (`quiet` waits for running turns, `now` winds them down) |
+| `office.restarted` | The office started again with the settings as saved | none |
 | `config.updated` | Configuration changed (admin): `reload` from the file, `update` through the API | `file`, `key?` (a backend), `keys?` (the settings changed), `action` |
 
 ### API

@@ -306,6 +306,7 @@ const BODIES: Record<string, Record<string, unknown>> = {
   'patch /backends/:id': { priority: 1 },
   'patch /ceo': { model: 'm' },
   'put /message-templates/:id': { source: 'x' },
+  'post /office/restart': { when: 'quiet' },
   'patch /workers/:id': { model: 'm' },
   'patch /settings': { max_total_workers: 3 },
 };

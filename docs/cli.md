@@ -97,16 +97,17 @@ Usage: ai-office office [options] [command]
 Run and check the office
 
 Options:
-  -h, --help       display help for command
+  -h, --help         display help for command
 
 Commands:
-  start [options]  Start the daemon on this machine
-  stop             Stop the daemon
-  status           Whether the daemon answers and what it runs
-  watch [options]  Follow what happens, until Ctrl+C (--project for one)
-  logs [options]   Show the daemon's log
-  service          Run the daemon as a service of this machine
-  doctor           Check the system configuration and backends
+  start [options]    Start the daemon on this machine
+  stop               Stop the daemon
+  status             Whether the daemon answers and what it runs
+  restart [options]  Restart the office with the settings as saved, once no turn runs
+  watch [options]    Follow what happens, until Ctrl+C (--project for one)
+  logs [options]     Show the daemon's log
+  service            Run the daemon as a service of this machine
+  doctor             Check the system configuration and backends
 
 Examples:
   $ ai-office office status
@@ -157,6 +158,24 @@ Options:
 
 Examples:
   $ ai-office office status --json
+```
+
+## ai-office office restart
+
+```text
+Usage: ai-office office restart [options]
+
+Restart the office with the settings as saved, once no turn runs
+
+Options:
+  --now                Wind down running turns as stopping does, then restart
+  --no-wait            Return without waiting for it to be back
+  --timeout <seconds>  How long to wait for it to be back (default: 600)
+  -h, --help           display help for command
+
+Examples:
+  $ ai-office office restart
+  $ ai-office office restart --now
 ```
 
 ## ai-office office watch

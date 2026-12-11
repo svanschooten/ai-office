@@ -238,6 +238,64 @@ async function stop(context: CommandContext): Promise<Outcome> {
   };
 }
 
+/**
+ * Ask the daemon to restart and wait for its `office.restarted` event. The
+ * daemon doesn't answer for a moment in between; that is expected.
+ */
+export async function restartDaemon(
+  client: Pick<ApiClient, 'postOfficeRestart' | 'getEvents'>,
+  options: { now: boolean; waitMs: number; pollMs?: number }
+): Promise<boolean> {
+  const before = (await client.getEvents({ last: 1 })).items.at(-1)?.seq ?? 0;
+  await client.postOfficeRestart({ when: options.now ? 'now' : 'quiet' });
+  const deadline = Date.now() + options.waitMs;
+  while (Date.now() < deadline) {
+    await new Promise(resolve => setTimeout(resolve, options.pollMs ?? 250));
+    try {
+      const { items } = await client.getEvents({
+        types: 'office.restarted',
+        since: before,
+      });
+      if (items.length > 0) return true;
+    } catch {
+      // Closed while it restarts
+    }
+  }
+  return false;
+}
+
+async function restart(
+  context: CommandContext,
+  options: { now?: boolean; wait: boolean; timeout: number }
+): Promise<Outcome> {
+  const now = options.now === true;
+  context.info(
+    now
+      ? 'Restarting the office now...'
+      : 'Restarting the office once no turn runs...'
+  );
+  if (!options.wait) {
+    await context.client.postOfficeRestart({ when: now ? 'now' : 'quiet' });
+    return {
+      data: { state: 'restarting' },
+      text: chalk.green('The office restarts.'),
+    };
+  }
+  const done = await restartDaemon(context.client, {
+    now,
+    waitMs: options.timeout * 1000,
+  });
+  if (!done) {
+    throw new Error(
+      `The office has not restarted within ${options.timeout}s; it still will. Run it with --now to stop waiting for turns.`
+    );
+  }
+  return {
+    data: { state: 'restarted' },
+    text: chalk.green('Office restarted.'),
+  };
+}
+
 /** What the scheduler runs and what waits for capacity. */
 function schedulerLines({ scheduler }: OfficeStatus): string[] {
   return [
@@ -325,6 +383,20 @@ export function registerOfficeCommands(program: Command, run: Runner) {
   for (const [name, description, handler] of SHORTCUTS) {
     office.command(name).description(description).action(run.action(handler));
   }
+  office
+    .command('restart')
+    .description(
+      'Restart the office with the settings as saved, once no turn runs'
+    )
+    .option('--now', 'Wind down running turns as stopping does, then restart')
+    .option('--no-wait', 'Return without waiting for it to be back')
+    .option(
+      '--timeout <seconds>',
+      'How long to wait for it to be back',
+      seconds,
+      600
+    )
+    .action(run.action(restart));
   registerWatchCommand(office, run);
   registerLogsCommand(office, run);
   registerServiceCommand(office, run);

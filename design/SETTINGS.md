@@ -154,27 +154,30 @@ crash.
 POST /api/v1/office/restart     ← { when: "quiet" | "now" }   → 202
 ```
 
-1. The scheduler stops giving out new turns. Workers with work show `waiting`,
-   with a new wait reason, `restart`. An `office.restarting` event goes out.
-2. `quiet` waits until no turn, model call or sandbox command is running.
-   `now` waits at most `shutdown.timeout_seconds`, as stopping does, then
-   ends what is left the way a stop does.
-3. The daemon closes its streams with `shutdown`, then starts again.
-4. After the restart, an `office.restarted` event goes out, the inbox notice
-   about the pending restart is resolved, and clients reconnect from the
-   snapshot as they do after any restart.
+0. The saved settings are loaded first. If they don't load, the route
+   answers `409` with the reason and the office keeps running as it is.
+1. The scheduler stops giving out new turns. An `office.restarting` event
+   goes out.
+2. `quiet` (the default) waits until no turn is running. `now` waits at most
+   `shutdown.timeout_seconds`, as stopping does, then ends what is left the
+   way a stop does. A `now` sent during a quiet restart makes it go now.
+3. The office stops as it does for `office stop`: streams closed, stores
+   flushed and closed.
+4. A new office is built from the saved settings and started **in the same
+   process**. An `office.restarted` event goes out, the inbox notices about
+   a pending restart are resolved, and clients reconnect from the snapshot
+   as they do after any restart.
 
-How the daemon comes back up depends on how it was started:
+Restarting in the same process (built: an earlier version of this design
+exited and relied on systemd, a re-run of `office start` or the container's
+restart policy) works the same however the daemon was started, keeps its
+PID, and needs no supervisor. The office already starts and stops cleanly
+many times in one process in the tests. If the new office fails to start,
+the daemon exits with code 1, as a failed start does; a service with
+`Restart=on-failure` then starts it again.
 
-- **As a service.** The unit has `Restart=on-failure`. The daemon exits with a
-  dedicated code (75, `EX_TEMPFAIL`) and systemd starts it again.
-- **With `office start`.** The daemon starts a new copy of itself with the
-  same command line, detached, once it has released its port and lock, then
-  exits.
-- **In the container image.** The container's restart policy starts it again;
-  without one, the route answers `409` and says to restart the container.
-
-`ai-office office restart [--now]` calls the same route.
+`ai-office office restart [--now] [--no-wait]` calls the same route and waits
+for `office.restarted`.
 
 The daemon is for local development. A hosted web UI talks to a daemon on
 someone's machine, so the restart button must say when the daemon will not
@@ -259,6 +262,5 @@ Steps 1–5 are daemon and CLI only, and each updates `docs/api.md`,
 2. Should a pasted key go into `~/.ai-office/environment` instead of
    `backends.yaml`? That keeps literal keys out of the YAML, but the
    environment file is only read at startup.
-3. Does a restart started from `office start` need a supervisor process of
-   its own, or is re-running the same command line enough? To check in step
-   4.
+3. ~~Does a restart started from `office start` need a supervisor process
+   of its own?~~ No: the daemon restarts the office in its own process.

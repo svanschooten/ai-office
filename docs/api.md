@@ -16,6 +16,7 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 | `GET /office/logs` | The daemon's log: its last lines, or those after a cursor | `admin` | `?lines?` `?after?` |
 | `GET /office/doctor` | Check the configuration, backends, sandbox, files and database | `admin` |  |
 | `POST /office/stop` | Stop the daemon | `admin` |  |
+| `POST /office/restart` | Restart the office with the settings as saved, once no turn runs (quiet) or now | `admin` | `when?` |
 | `GET /office/snapshot` | The office as it is now, to draw before following the stream from `seq` | `read` |  |
 
 ## usage

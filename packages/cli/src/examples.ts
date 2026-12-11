@@ -15,6 +15,10 @@ export const EXAMPLES: Record<string, readonly string[]> = {
     'ai-office --context home office stop',
   ],
   'office status': ['ai-office office status --json'],
+  'office restart': [
+    'ai-office office restart',
+    'ai-office office restart --now',
+  ],
   'office doctor': ['ai-office office doctor'],
   'office watch': [
     'ai-office office watch --types "task.*,project.*"',

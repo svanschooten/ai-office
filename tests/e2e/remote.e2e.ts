@@ -335,6 +335,9 @@ describe('the CLI against a remote office', () => {
       'OFFICE_TOKEN',
       '--use'
     );
+    // Back on the same port, with the same token and fingerprint
+    await cli('office', 'restart', '--now');
+    await cli('office', 'status');
     await cli('stop');
     await local('start');
     await cli('office', 'stop');
