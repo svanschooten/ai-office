@@ -241,7 +241,12 @@ export class BackendService {
     id: BackendId,
     config: BackendConfig
   ): Promise<ModelInfo[]> {
-    const url = 'https://api.anthropic.com/v1/models';
+    // The same base the model calls use; a proxy can stand in for the API
+    const base = nonEmpty(config.url)
+      ? config.url.replace(/\/$/, '')
+      : 'https://api.anthropic.com/v1';
+    // One page holds them all: there are far fewer than the limit
+    const url = `${base}/models?limit=1000`;
     const apiKey = resolveApiKey(config);
 
     if (!nonEmpty(apiKey)) {

@@ -79,6 +79,42 @@ describe('createOffice', () => {
     expect(limits.close).toHaveBeenCalledTimes(1);
   });
 
+  it('asks to connect a provider while no backend answers', async () => {
+    config.backends.update('lmstudio', { url: 'http://127.0.0.1:9/v1' });
+    const app = build();
+    await app.office.initialize();
+    const notices = async () =>
+      (await app.office.getDatabase().messages.mailbox('user')).filter(
+        m => m.metadata?.['connectProvider'] !== undefined
+      );
+    await app.checkBackends();
+    await vi.waitFor(async () => expect(await notices()).toHaveLength(1));
+    const [notice] = await notices();
+    expect(notice!.subject).toBe('Connect a provider');
+    expect(notice!.markdown).toContain('ai-office backend connect anthropic');
+    await app.checkBackends();
+    await new Promise(resolve => setTimeout(resolve, 20));
+    expect(await notices()).toHaveLength(1);
+
+    const http = await import('http');
+    const server = http.createServer((_req, res) => {
+      res.setHeader('content-type', 'application/json');
+      res.end(JSON.stringify({ data: [{ id: 'm' }] }));
+    });
+    await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+    try {
+      const { port } = server.address() as AddressInfo;
+      config.backends.update('lmstudio', {
+        url: `http://127.0.0.1:${port}/v1`,
+      });
+      await app.checkBackends();
+      expect((await notices())[0]!.status).toBe('completed');
+    } finally {
+      server.close();
+      await app.office.close();
+    }
+  });
+
   it('delivers messages to the user inbox', async () => {
     const app = build();
     await app.office.initialize();

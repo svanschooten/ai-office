@@ -77,6 +77,7 @@ describe('the command set', () => {
       task: ['list', 'show', 'cancel'],
       position: ['list', 'show', 'new', 'validate'],
       backend: [
+        'connect',
         'list',
         'test',
         'resume',

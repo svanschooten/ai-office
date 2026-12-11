@@ -21,6 +21,7 @@ import {
 } from '../paths';
 import { ConfigurationError } from '../errors';
 import { BackendsStore } from './backends';
+import { SecretStore } from './secret-store';
 import { ensureHome, packageRoot } from './defaults';
 import { TemplateRegistry } from './template-registry';
 import { MessageTemplates } from './message-templates';
@@ -36,6 +37,8 @@ export interface OfficePaths {
   dataDir: string;
   configFile: string;
   backendsFile: string;
+  /** Keys kept for the user, 0600; never shown through the API. */
+  secretsFile: string;
   namesFile: string;
   pidFile: string;
   officeDb: string;
@@ -99,6 +102,7 @@ export function officePaths(home: string, global?: GlobalConfig): OfficePaths {
     dataDir,
     configFile: path.join(configDir, 'config.yaml'),
     backendsFile: path.join(configDir, 'backends.yaml'),
+    secretsFile: path.join(configDir, 'secrets.yaml'),
     namesFile: resolvePath(
       global?.names_file ?? path.join(configDir, 'names.txt'),
       home
@@ -176,7 +180,8 @@ export function loadOfficeConfig(options: LoadOptions = {}): OfficeConfig {
     global,
     backends: new BackendsStore(
       loadBackendsConfig(paths.backendsFile),
-      paths.backendsFile
+      paths.backendsFile,
+      new SecretStore(paths.secretsFile)
     ),
     ceo: loadCEOConfig(ceoFile(paths)),
     positions: new TemplateRegistry({

@@ -41,11 +41,13 @@ ai-office backend update lmstudio --url http://<host>:1234/v1
 ai-office backend test lmstudio
 ```
 
-Larger models do better work: give the CEO, the project managers and the positions you use the [models you choose](docs/tutorial.md#2-choose-the-models), for example a coding model for `coder`. `ai-office office doctor` shows what is missing. A hosted provider is a backend too, with its key in a variable of the daemon's environment (set it before `ai-office start`):
+Larger models do better work: give the CEO, the project managers and the positions you use the [models you choose](docs/tutorial.md#2-choose-the-models), for example a coding model for `coder`. `ai-office office doctor` shows what is missing. A hosted provider is a backend too. Connect Anthropic or OpenAI with an API key: it is tested, kept in `config/secrets.yaml` for your user alone, and `--ceo` moves the CEO (and new hires) to it:
 
 ```bash
-ai-office backend add openai --type openai --api-key-env OPENAI_API_KEY
+ai-office backend connect anthropic --api-key - --ceo
 ```
+
+`--api-key -` reads the key from stdin (paste it, then Ctrl+D), which keeps it out of your shell history. To use a variable of the daemon's environment instead, give `--api-key-env OPENAI_API_KEY`.
 
 Give the office a project, in its folder:
 
@@ -153,7 +155,7 @@ The daemon serves a REST API under `/api/v1`; the CLI uses nothing else. The [AP
 | Workers | `/workers`, `…/:id` (`PATCH` moves it to another backend or model), `…/:id/{queue,reload,pause,resume,terminate}` |
 | Messages | `/messages` (list with filters; `POST` sends as you), `/messages/board`, `/messages/:id` |
 | Inbox | `/inbox`, `…/:id`, `…/:id/{respond,dismiss}` |
-| Positions, backends, settings | `/positions`, `/positions/:id`, `/message-templates`, `/message-templates/:id` (`PUT` saves your version, `DELETE` goes back to the shipped one), `/backends`, `/backends/:id` (`DELETE` only while unused), `…/:id/{models,test,resume}`, `/settings` (`admin`) |
+| Positions, backends, settings | `/positions`, `/positions/:id`, `/message-templates`, `/message-templates/:id` (`PUT` saves your version, `DELETE` goes back to the shipped one), `/backends`, `/backends/:id` (`DELETE` only while unused), `…/:id/{models,test,resume}`, `/providers`, `/providers/:id/connect` (Anthropic, OpenAI), `/settings` (`admin`) |
 | Usage, events | `/usage`, `/events` (live), `/ws`, `/office/snapshot`, `/events/{log,verify}` (audit, `admin`) |
 | Access | `/auth/session`, `/auth/stream-ticket`, `/tokens`, `/tokens/:id` |
 
@@ -210,6 +212,7 @@ AI.Office keeps its configuration in `~/.ai-office/` (`AI_OFFICE_HOME` moves it)
 |---|---|
 | `config/config.yaml` | Office settings: limits, budgets, server, sandbox |
 | `config/backends.yaml` | The model providers |
+| `config/secrets.yaml` | API keys given through the CLI or the web UI; readable by you only, never shown |
 | `config/names.txt` | Worker names, one per line |
 | `positions/*.yaml` | Your own [position templates](#positions--workers) |
 | `templates/messages/*.md` | Your own versions of the office's messages |

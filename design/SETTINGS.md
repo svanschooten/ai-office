@@ -185,32 +185,68 @@ come back by itself.
 
 ## Connecting a provider
 
-A guided flow on top of the backend routes, in the web UI and as
-`ai-office backend connect`:
+Built for **Anthropic and OpenAI**; OpenAI-compatible servers, Ollama and LM
+Studio keep using `backend add` for now and can join the table later.
 
-1. **Pick a provider:** Anthropic, OpenAI, an OpenAI-compatible server, Ollama
-   or LM Studio.
-2. **Give a key**, for the hosted providers: paste it, or name an environment
-   variable (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`). The pasted key is sent
-   once, written to `backends.yaml` with `0600` permissions, and never shown
-   again. For local servers, the flow tries the usual addresses
-   (`localhost:11434`, `localhost:1234`) and fills in the URL.
-3. **Test it** with `POST /backends/{id}/test`.
-4. **Pick a model** from `GET /backends/{id}/models`.
-5. **Use it:** optionally make it `default_backend`, and offer to move the CEO
-   to it.
+```http
+GET  /api/v1/providers                 → presets, and whether their variable is set
+POST /api/v1/providers/{id}/connect    ← { backend_id?, api_key? | api_key_env? }
+                                       → { backend, created, test, models[] }
+```
 
-Provider presets (URL, type, the usual environment variable, suggested
-pricing) live in one table in `core`, shared by the CLI and the web UI.
+1. **Pick a provider.** `GET /providers` gives the presets from one table in
+   `core` (`config/providers.ts`): type, the usual environment variable
+   (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`), where to create a key, and, for
+   Anthropic, the recommended models with their prices. It also says whether
+   that variable is set where the daemon runs, and which backends of that
+   type exist.
+2. **Give a key**: paste it, or name an environment variable. With neither,
+   the provider's own variable is used if the daemon has it.
+3. **Connect.** The route adds the backend (or changes it, keeping its
+   prices), stores the key, tests it, and lists the models, the recommended
+   ones first. A backend that doesn't answer is kept, so the key can be
+   fixed by connecting again.
+4. **Use it:** move the CEO to it with `PATCH /ceo`. New hires whose
+   position names no backend follow the CEO.
+
+`ai-office backend connect <anthropic|openai> [--api-key - | --api-key-env
+NAME] [--id ID] [--model M] [--ceo]` does all of it; `-` reads the key from
+stdin, which keeps it out of the shell history.
+
+### Where keys are kept
+
+A pasted key goes to **`~/.ai-office/config/secrets.yaml`**, by backend id,
+never to `backends.yaml`:
+
+- The file is written atomically with mode `0600` (the user alone); a copy
+  that others can read is closed to `0600` when it is read, and `office
+  doctor` fails while it is open.
+- The office reads it when a key is needed, so a change by hand applies at
+  the next call, with no restart.
+- The API never returns a key. A backend shows `api_key_source: "secret"`
+  and `has_api_key`.
+- A key is looked for in the named environment variable first, then
+  `secrets.yaml`, then a literal `api_key` in `backends.yaml` (still read,
+  with a doctor warning). Giving a key through the API or the CLI removes
+  the literal one; removing a backend removes its key.
+- `backends.yaml` can then be shared or kept in version control without
+  keys.
+
+### First run
+
+At every start the daemon tests its backends in the background. When none
+answers, the inbox gets a "Connect a provider" notice (metadata
+`connectProvider`), once. It is resolved when a provider connects and
+answers, or when a later start finds a backend that does.
 
 Accounts:
 
-- **Anthropic:** a third-party application such as this one connects with an
-  API key from the Anthropic Console. Signing in with a Claude.ai subscription
-  is not offered.
+- **Anthropic:** an API key from the Claude Console
+  (`platform.claude.com/settings/keys`). Signing in with a Claude.ai
+  subscription is not offered.
 - **OpenAI:** an API key from the OpenAI platform. Whether OpenAI allows
   account sign-in for other applications is not checked; until it is, keys
-  only.
+  only. Its models are listed from the account, without prices.
 
 ## Web UI
 
@@ -259,8 +295,8 @@ Steps 1–5 are daemon and CLI only, and each updates `docs/api.md`,
 1. Should the file-only settings ever be editable from a client? They widen
    what the daemon exposes or its agents can reach, so this proposal says
    no.
-2. Should a pasted key go into `~/.ai-office/environment` instead of
-   `backends.yaml`? That keeps literal keys out of the YAML, but the
-   environment file is only read at startup.
+2. ~~Should a pasted key go into `~/.ai-office/environment` instead of
+   `backends.yaml`?~~ Neither: it goes into `secrets.yaml`, `0600`, read when
+   used (see "Where keys are kept").
 3. ~~Does a restart started from `office start` need a supervisor process
    of its own?~~ No: the daemon restarts the office in its own process.

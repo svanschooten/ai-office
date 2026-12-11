@@ -28,7 +28,7 @@ export type Backend = {
       >
     | undefined;
   has_api_key: boolean;
-  api_key_source: 'env' | 'literal' | 'none';
+  api_key_source: 'env' | 'secret' | 'literal' | 'none';
   literal_api_key_stored: boolean;
 };
 
@@ -418,6 +418,26 @@ export type ProjectBudget = {
   cost?: number | undefined;
   workerTokens?: number | undefined;
   warned?: boolean | undefined;
+};
+
+export type Provider = {
+  id: string;
+  name: string;
+  type: 'anthropic' | 'openai';
+  env: string;
+  env_set: boolean;
+  keys_url: string;
+  models: Array<{
+    id: string;
+    name: string;
+    pricing?:
+      | {
+          input_per_mtok: number;
+          output_per_mtok: number;
+        }
+      | undefined;
+  }>;
+  backends: Array<string>;
 };
 
 export type QueuedMessage = {
@@ -1358,6 +1378,23 @@ export type PostBackendsByIdTestResponse = BackendTest;
 
 export type PostBackendsByIdResumeResponse = {
   resumed: boolean;
+};
+
+export type GetProvidersResponse = {
+  items: Array<Provider>;
+};
+
+export type PostProvidersByIdConnectBody = {
+  backend_id?: string | undefined;
+  api_key?: string | undefined;
+  api_key_env?: string | undefined;
+};
+
+export type PostProvidersByIdConnectResponse = {
+  backend: Backend;
+  created: boolean;
+  test: BackendTest;
+  models: Array<Model>;
 };
 
 export type GetSettingsResponse = Settings;
@@ -2458,6 +2495,27 @@ export abstract class ApiClient extends ApiTransport {
       ...options,
       route: '/backends/{id}/resume',
     });
+  }
+
+  /** Hosted providers that can be connected with an API key */
+  getProviders(options: RequestOptions = {}): Promise<GetProvidersResponse> {
+    return this.request('GET', `/providers`, {
+      ...options,
+      route: '/providers',
+    });
+  }
+
+  /** Set up a backend for a provider with a key, test it and list its models */
+  postProvidersByIdConnect(
+    id: string,
+    body: PostProvidersByIdConnectBody | undefined = {},
+    options: RequestOptions = {}
+  ): Promise<PostProvidersByIdConnectResponse> {
+    return this.request(
+      'POST',
+      `/providers/${encodeURIComponent(id)}/connect`,
+      { body, ...options, route: '/providers/{id}/connect' }
+    );
   }
 
   /** The office settings in config.yaml, and which wait for a restart */

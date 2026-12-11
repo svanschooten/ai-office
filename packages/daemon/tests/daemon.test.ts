@@ -14,13 +14,20 @@ const officeApp = () => ({
   start: vi.fn().mockResolvedValue(undefined),
   stop: vi.fn().mockResolvedValue(undefined),
   quiesce: vi.fn().mockResolvedValue(undefined),
+  checkBackends: vi.fn().mockResolvedValue(undefined),
   events: { emit: vi.fn().mockResolvedValue(undefined) },
 });
 
 describe('Daemon', () => {
   let home: string;
   let pidFile: string;
-  let app: { start: any; stop: any; quiesce: any; events: any };
+  let app: {
+    start: any;
+    stop: any;
+    quiesce: any;
+    checkBackends: any;
+    events: any;
+  };
   let exitSpy: any;
 
   const config = () =>
