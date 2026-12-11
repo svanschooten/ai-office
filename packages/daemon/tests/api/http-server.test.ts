@@ -18,6 +18,8 @@ describe('HttpServer', () => {
   let mockBus: any;
   let backends: BackendsStore;
   let recordEvent: ReturnType<typeof vi.fn>;
+  /** What the in-use check finds. */
+  let backendUses: { path: string; message: string }[] = [];
   const makeServer = (options: HttpServerOptions) =>
     new HttpServer(
       testApiDeps({
@@ -26,6 +28,7 @@ describe('HttpServer', () => {
         office: mockOffice,
         ceo: mockCEOWorker,
         backends,
+        backendUsers: async () => backendUses,
         messageBus: mockBus,
         events: { emit: recordEvent },
       }),
@@ -519,6 +522,33 @@ describe('HttpServer', () => {
     expect((await add({ id: 'x', type: 'ollama' })).status).toBe(201);
     expect((await add({ id: 'x', type: 'ollama' })).status).toBe(409);
     expect(backends.get('x')).toEqual({ type: 'ollama', timeout: 30000 });
+  });
+
+  it('removes a backend only while nothing uses it', async () => {
+    const remove = (id: string) => api(`/backends/${id}`, { method: 'DELETE' });
+    backendUses = [{ path: 'workers.w1', message: 'Ada uses it' }];
+
+    const refused = await remove('local');
+    expect(refused.status).toBe(409);
+    expect(await refused.json()).toMatchObject({
+      error: {
+        code: 'conflict',
+        details: [{ path: 'workers.w1', message: 'Ada uses it' }],
+      },
+    });
+    expect(backends.get('local')).toBeDefined();
+
+    backendUses = [];
+    expect((await remove('local')).status).toBe(200);
+    expect(backends.get('local')).toBeUndefined();
+    expect((await remove('local')).status).toBe(404);
+    await vi.waitFor(() =>
+      expect(recordEvent).toHaveBeenCalledWith({
+        type: 'config.updated',
+        actor: 'api',
+        data: { file: 'backends.yaml', key: 'local', action: 'remove' },
+      })
+    );
   });
 
   it('should handle 404', async () => {

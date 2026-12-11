@@ -128,6 +128,7 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 | `POST /backends` | Add a backend | `admin` | `type` `url?` `api_key?` `api_key_env?` `priority?` `timeout?` `limits?` `pricing?` `id` |
 | `GET /backends/{id}` | A backend | `admin` |  |
 | `PATCH /backends/{id}` | Change a backend | `admin` | `type?` `url?` `api_key?` `api_key_env?` `priority?` `timeout?` `limits?` `pricing?` |
+| `DELETE /backends/{id}` | Remove a backend; refused while anything uses it | `admin` |  |
 | `GET /backends/{id}/models` | The models a backend offers | `admin` | `?cursor?` `?limit?` |
 | `POST /backends/{id}/test` | Check that a backend answers | `admin` |  |
 | `POST /backends/{id}/resume` | Resume the agents paused because a backend could not be used | `admin` |  |
