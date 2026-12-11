@@ -301,12 +301,7 @@ export class Scheduler {
     }
   }
 
-  /** Whether no turn may start, for a stop or a restart. */
-  get isDraining(): boolean {
-    return this.draining;
-  }
-
-  /** Give turns again after a `drain`. */
+  /** Give turns again after a `drain` or a `quiesce`. */
   accept(): void {
     this.draining = false;
     this.wake();

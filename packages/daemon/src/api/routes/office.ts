@@ -174,6 +174,22 @@ export function officeRoutes(deps: ApiDeps, describe: () => unknown): Route[] {
       },
     }),
     route({
+      method: 'delete',
+      path: '/office/restart',
+      summary:
+        'Call off a restart that still waits for turns; the office gives out turns again',
+      tag,
+      access: 'admin',
+      response: z.object({ message: z.string() }),
+      handler: () => {
+        if (daemon.cancelRestart === undefined) {
+          throw new ConflictError('This office cannot restart itself');
+        }
+        daemon.cancelRestart();
+        return { message: 'Restart called off' };
+      },
+    }),
+    route({
       method: 'get',
       path: '/usage',
       summary: 'Token usage and estimated cost',

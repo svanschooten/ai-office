@@ -133,6 +133,7 @@ export type ApiEvent = {
     | 'position.updated'
     | 'office.restarting'
     | 'office.restarted'
+    | 'office.restart_cancelled'
     | 'config.updated'
     | 'api.mutation';
   actor: string;
@@ -228,6 +229,7 @@ export type LogEntry = {
     | 'position.updated'
     | 'office.restarting'
     | 'office.restarted'
+    | 'office.restart_cancelled'
     | 'config.updated'
     | 'api.mutation';
   actor: string;
@@ -827,6 +829,10 @@ export type PostOfficeRestartBody = {
 export type PostOfficeRestartResponse = {
   message: string;
   when: 'quiet' | 'now';
+};
+
+export type DeleteOfficeRestartResponse = {
+  message: string;
 };
 
 export type GetUsageQuery = {
@@ -1651,6 +1657,16 @@ export abstract class ApiClient extends ApiTransport {
   ): Promise<PostOfficeRestartResponse> {
     return this.request('POST', `/office/restart`, {
       body,
+      ...options,
+      route: '/office/restart',
+    });
+  }
+
+  /** Call off a restart that still waits for turns; the office gives out turns again */
+  deleteOfficeRestart(
+    options: RequestOptions = {}
+  ): Promise<DeleteOfficeRestartResponse> {
+    return this.request('DELETE', `/office/restart`, {
       ...options,
       route: '/office/restart',
     });

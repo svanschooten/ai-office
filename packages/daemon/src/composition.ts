@@ -88,6 +88,8 @@ export interface OfficeApp {
    * connect a provider; once one does, that notice is resolved.
    */
   checkBackends(): Promise<void>;
+  /** Give out turns again after `quiesce`, when a restart is called off. */
+  accept(): void;
 }
 
 /**
@@ -481,6 +483,7 @@ export function createOffice(
         metadata: { connectProvider: true },
       });
     },
+    accept: () => scheduler.accept(),
   };
 
   return app;

@@ -18,6 +18,7 @@ export const EXAMPLES: Record<string, readonly string[]> = {
   'office restart': [
     'ai-office office restart',
     'ai-office office restart --now',
+    'ai-office office restart --cancel',
   ],
   'office doctor': ['ai-office office doctor'],
   'office watch': [
