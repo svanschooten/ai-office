@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
+import * as yaml from 'yaml';
 import {
   documentData,
   mergeIntoDocument,
@@ -137,6 +138,14 @@ describe('saveBackendsConfig', () => {
       expect(text).toContain('# on this machine');
       expect(text).toContain('url: http://localhost:11434 # my box');
       expect(text).toContain('api_key_env: OPENAI_API_KEY');
+      // A new backend is written whole, its type included
+      expect(
+        BackendsConfigSchema.parse(yaml.parse(text)).backends['cloud']
+      ).toEqual({
+        type: 'openai',
+        api_key_env: 'OPENAI_API_KEY',
+        timeout: 30000,
+      });
       // A default is not written out
       expect(text).not.toContain('timeout');
     } finally {

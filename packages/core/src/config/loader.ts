@@ -40,13 +40,16 @@ function asFile(
     typeof inFile === 'object' && inFile !== null
       ? (inFile as Record<string, unknown>)
       : {};
-  const defaults = BackendSchema.safeParse({ type: backend['type'] });
+  const given = { type: backend['type'] };
+  const defaults = BackendSchema.safeParse(given);
   if (!defaults.success) return backend;
   const filled = defaults.data as Record<string, unknown>;
   return Object.fromEntries(
     Object.entries(backend).filter(
       ([key, value]) =>
         key in written ||
+        // `type` is what the defaults were looked up with, not a default
+        key in given ||
         !(key in filled) ||
         canonicalJson(value) !== canonicalJson(filled[key])
     )
