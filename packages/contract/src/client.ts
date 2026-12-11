@@ -1267,6 +1267,8 @@ export type PatchBackendsByIdBody = {
 
 export type PatchBackendsByIdResponse = Backend;
 
+export type DeleteBackendsByIdResponse = Success;
+
 export type GetBackendsByIdModelsQuery = {
   cursor?: string | undefined;
   limit?: number | undefined;
@@ -2248,6 +2250,17 @@ export abstract class ApiClient extends ApiTransport {
   ): Promise<PatchBackendsByIdResponse> {
     return this.request('PATCH', `/backends/${encodeURIComponent(id)}`, {
       body,
+      ...options,
+      route: '/backends/{id}',
+    });
+  }
+
+  /** Remove a backend; refused while anything uses it */
+  deleteBackendsById(
+    id: string,
+    options: RequestOptions = {}
+  ): Promise<DeleteBackendsByIdResponse> {
+    return this.request('DELETE', `/backends/${encodeURIComponent(id)}`, {
       ...options,
       route: '/backends/{id}',
     });

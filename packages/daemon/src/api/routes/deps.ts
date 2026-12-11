@@ -14,6 +14,7 @@ import type { AgentMessage } from '@ai-office/core/types';
 import type { CEOState } from '../../agents/ceo/agent';
 import type { Office } from '../../agents/office';
 import type { BackendService } from '../../runtime/backends/backend-service';
+import type { BackendUse } from '../../runtime/backend-users';
 import type { BudgetService } from '../../runtime/budget-service';
 import type { ConfigReloader } from '../../runtime/config-reload';
 import type { ExecutionStatus } from '../../runtime/execution/service';
@@ -45,6 +46,8 @@ export interface ApiDeps {
   backendService: BackendService;
   /** Records api.mutation and config.updated. */
   events: EventSink;
+  /** What still names a backend; it can be removed when nothing does. */
+  backendUsers: (id: string) => Promise<BackendUse[]>;
   /** Resumes agents once a backend is fixed. */
   scheduler: Pick<Scheduler, 'resumeBackend'>;
   /** Behind `/positions`. */

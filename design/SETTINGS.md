@@ -113,13 +113,15 @@ PATCH /api/v1/settings          ← partial settings; null removes a key
 ## Backends
 
 ```http
-DELETE /api/v1/backends/{id}    → 204, or 409 with what still uses it
+DELETE /api/v1/backends/{id}    → { success: true }, or 409 with what still uses it
 ```
 
 - A backend is in use while any of these name it: a hired worker (not
-  terminated), the CEO, a position template's `default_backend`, the office's
-  `default_backend`, or `context.summary_backend`. The `409` lists them, so a
-  client can offer to move them first.
+  terminated), the CEO, a slot of a team proposal not hired yet, a position
+  template's `default_backend`, the office's `default_backend`, or
+  `context.summary_backend`. The `409` lists them in `details`, each with a
+  `path` (`ceo`, `workers.<id>`, `teams.<id>.slots.<slot>`, `positions.<id>`,
+  `settings.<key>`) and a message, so a client can offer to move them first.
 - `ai-office backend remove <id>` does the same.
 - **Moving the CEO.** `GET` and `PATCH /ceo` (`admin`) read and set the CEO's
   `backend` and `model`. They write the user's `ceo.yaml`, copied from the

@@ -19,6 +19,7 @@ import { Office } from './agents/office';
 import { Scheduler } from './runtime/scheduler';
 import { BackendLimiters } from './runtime/backend-limiter';
 import { BackendFaults } from './runtime/backend-faults';
+import { backendUsers } from './runtime/backend-users';
 import { reportBackendFault } from './runtime/backend-notices';
 import { BudgetService, BudgetSettings } from './runtime/budget-service';
 import { ConfigReloader } from './runtime/config-reload';
@@ -370,6 +371,25 @@ export function createOffice(
       ceo,
       backends: config.backends,
       backendService: backends,
+      backendUsers: id =>
+        backendUsers(id, {
+          workers: () => database.workers.listActive(),
+          teams: async () =>
+            [...(await database.teams.list())]
+              .filter(
+                ([, team]) =>
+                  team.status === 'proposed' || team.status === 'approved'
+              )
+              .map(([teamId, team]) => ({
+                id: teamId,
+                projectId: team.projectId,
+                slots: team.proposal?.slots ?? [],
+              })),
+          ceoBackend: () => ceo.getStatus().ceo.backend,
+          templates: root => templates.templates(root),
+          projectRoots: () => office.listProjects().map(p => p.rootDirectory),
+          settings: () => global,
+        }),
       scheduler,
       templates,
       settings: reloader,
