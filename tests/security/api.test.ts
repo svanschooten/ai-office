@@ -39,6 +39,7 @@ const resourceOf: Record<string, string> = {
   inbox: 'inbox',
   messages: 'message',
   positions: 'position',
+  'message-templates': 'messageTemplate',
   'staff-requests': 'staff',
 };
 
@@ -190,6 +191,7 @@ beforeAll(async () => {
     message: await first('/messages'),
     inbox: await first('/inbox'),
     position: 'writer',
+    messageTemplate: 'status_report',
     taskId: 'T1',
   };
 }, 30_000);
@@ -303,6 +305,7 @@ const BODIES: Record<string, Record<string, unknown>> = {
   'post /backends': { id: 'y', type: 'ollama' },
   'patch /backends/:id': { priority: 1 },
   'patch /ceo': { model: 'm' },
+  'put /message-templates/:id': { source: 'x' },
   'patch /workers/:id': { model: 'm' },
   'patch /settings': { max_total_workers: 3 },
 };

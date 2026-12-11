@@ -17,7 +17,7 @@ it runs, without stopping work:
 |---|---|---|---|
 | Backends (`backends.yaml`) | Yes, watched | List, add, change, test, list models, resume (`/backends`) | The next model call |
 | Position templates | Yes, three watched layers | List, validate, add, replace (`/positions`) | New hires; hired workers after `worker reload` |
-| Message templates | Yes, watched | No | The next message |
+| Message templates | Yes, watched | List, read, save, reset (`/message-templates`) | The next message |
 | `config.yaml` | Yes, watched | No | Differs per setting, see below |
 | The CEO (`ceo.yaml`) | No | No | At the next start |
 
@@ -140,7 +140,8 @@ DELETE /api/v1/backends/{id}    → { success: true }, or 409 with what still us
 - Message templates get the same three routes as positions:
   `GET /message-templates`, `GET /message-templates/{id}` and
   `PUT /message-templates/{id}`, saving into
-  `~/.ai-office/templates/messages/`.
+  `~/.ai-office/templates/messages/`, and `DELETE /message-templates/{id}`
+  to go back to the shipped version.
 
 ## Restarting safely
 

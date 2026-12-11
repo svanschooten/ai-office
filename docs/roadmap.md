@@ -161,7 +161,8 @@ API, a safe restart and the pages. See [design/SETTINGS.md](../design/SETTINGS.m
 - [ ] `POST /office/restart` and `office restart`: stop giving out turns, wait
       until none runs, start again under systemd, `office start` or a
       container.
-- [ ] Routes for message templates, like those for positions.
+- [x] Routes for message templates, like those for positions, and
+      `DELETE` to go back to the shipped version.
 - [ ] Web pages for backends, templates and settings.
 - [ ] "Connect a provider": presets for Anthropic, OpenAI, OpenAI-compatible
       servers, Ollama and LM Studio, `backend connect`, and a first-run prompt

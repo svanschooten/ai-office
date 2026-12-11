@@ -399,6 +399,7 @@ export function createOffice(
         }),
       scheduler,
       templates,
+      messageTemplates,
       settings: reloader,
       tasks: ceo.board,
       messages: database.messages,

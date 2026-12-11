@@ -20,6 +20,7 @@ import {
 } from '../message-templates';
 import { packageRoot } from './defaults';
 import { watchFolder } from './watch';
+import { writeFileAtomic } from './yaml-edit';
 
 export interface InvalidMessageTemplate {
   file: string;
@@ -90,9 +91,36 @@ export function parseMessageFile(
   return checkMessageTemplate(name, { fields, template });
 }
 
+/** A template the office sends, as a client sees it. */
+export interface MessageTemplateInfo {
+  id: MessageName;
+  /** `user` when the user's copy is used in place of the shipped one. */
+  level: 'builtin' | 'user';
+  file: string;
+  /** What a sender gives: the required fields, then any the template adds. */
+  fields: string[];
+  /** Fields every version of this template must show. */
+  required: string[];
+  /** What the office fills in besides. */
+  context: string[];
+}
+
+export interface MessageTemplateDetail extends MessageTemplateInfo {
+  /** The file in use, frontmatter included. */
+  source: string;
+  /** The shipped version, to compare with or go back to. */
+  builtin: string;
+}
+
+function isMessageName(name: string): name is MessageName {
+  return Object.hasOwn(MESSAGE_KINDS, name);
+}
+
 export class MessageTemplates implements MessageRenderer {
   private readonly builtin = new Map<string, MessageTemplate>();
   private readonly user = new Map<string, MessageTemplate>();
+  /** The text of each file in use, by path: the last valid one. */
+  private readonly sources = new Map<string, string>();
   private readonly invalid = new Map<string, InvalidMessageTemplate>();
   private readonly listeners = new Set<(i: InvalidMessageTemplate) => void>();
   private watcher: { close(): Promise<void> } | undefined;
@@ -100,7 +128,11 @@ export class MessageTemplates implements MessageRenderer {
 
   constructor(
     private readonly userDir?: string,
-    builtinDir = path.join(packageRoot(), 'templates', 'messages')
+    private readonly builtinDir = path.join(
+      packageRoot(),
+      'templates',
+      'messages'
+    )
   ) {
     this.load(builtinDir, this.builtin);
     this.refresh();
@@ -120,6 +152,96 @@ export class MessageTemplates implements MessageRenderer {
     own?: MessageTemplateSet
   ): string {
     return renderTemplate(this.find(name, own).template, view).trim();
+  }
+
+  /** Every template the office sends, and where each comes from. */
+  list(): MessageTemplateInfo[] {
+    return (Object.keys(MESSAGE_KINDS) as MessageName[]).map(name =>
+      this.info(name)
+    );
+  }
+
+  /** One template with its source and the shipped one, or undefined. */
+  detail(name: string): MessageTemplateDetail | undefined {
+    if (!isMessageName(name)) return undefined;
+    const info = this.info(name);
+    const builtin = this.sources.get(this.builtinFile(name)) ?? '';
+    return {
+      ...info,
+      // What the office uses: a file being edited into something invalid
+      // keeps its last valid version, and that is what is shown
+      source: this.sources.get(info.file) ?? builtin,
+      builtin,
+    };
+  }
+
+  /** Whether the user has a file for this template, valid or not. */
+  hasOwnFile(name: string): boolean {
+    return (
+      this.userDir !== undefined &&
+      isMessageName(name) &&
+      fs.existsSync(path.join(this.userDir, `${name}.md`))
+    );
+  }
+
+  /** Files that could not be read, with the reason. */
+  invalidTemplates(): InvalidMessageTemplate[] {
+    return Array.from(this.invalid.values());
+  }
+
+  /**
+   * Check a template and save it as the user's, in place of the shipped one
+   * from the next message on.
+   */
+  save(name: string, source: string): MessageTemplateInfo {
+    const dir = this.userFolder();
+    if (!isMessageName(name)) {
+      throw new ConfigurationError(`There is no message template "${name}"`);
+    }
+    parseMessageFile(name, source);
+    fs.mkdirSync(dir, { recursive: true });
+    writeFileAtomic(path.join(dir, `${name}.md`), source, 0o644);
+    this.refresh();
+    return this.info(name);
+  }
+
+  /** Remove the user's copy, so the shipped template is used again. */
+  reset(name: string): MessageTemplateInfo {
+    const dir = this.userFolder();
+    if (!isMessageName(name)) {
+      throw new ConfigurationError(`There is no message template "${name}"`);
+    }
+    fs.rmSync(path.join(dir, `${name}.md`), { force: true });
+    this.refresh();
+    return this.info(name);
+  }
+
+  private info(name: MessageName): MessageTemplateInfo {
+    const own = this.user.get(name);
+    const template = own ?? this.builtin.get(name);
+    const kind = MESSAGE_KINDS[name];
+    return {
+      id: name,
+      level: own === undefined ? 'builtin' : 'user',
+      file:
+        own === undefined || this.userDir === undefined
+          ? this.builtinFile(name)
+          : path.join(this.userDir, `${name}.md`),
+      fields: template?.fields ?? [...kind.required],
+      required: [...kind.required],
+      context: [...kind.context],
+    };
+  }
+
+  private builtinFile(name: string): string {
+    return path.join(this.builtinDir, `${name}.md`);
+  }
+
+  private userFolder(): string {
+    if (this.userDir === undefined) {
+      throw new ConfigurationError('These templates have no user folder');
+    }
+    return this.userDir;
   }
 
   /** Read the user's templates again. */
@@ -177,7 +299,17 @@ export class MessageTemplates implements MessageRenderer {
     for (const name of Array.from(into.keys())) {
       if (!names.has(name)) {
         into.delete(name);
+        this.sources.delete(path.join(dir, `${name}.md`));
         this.changes++;
+      }
+    }
+    // A broken file that is gone is no longer a problem
+    for (const file of Array.from(this.invalid.keys())) {
+      if (
+        path.dirname(file) === dir &&
+        !names.has(path.basename(file, '.md'))
+      ) {
+        this.invalid.delete(file);
       }
     }
     for (const name of names) {
@@ -194,6 +326,7 @@ export class MessageTemplates implements MessageRenderer {
           this.changes++;
         }
         into.set(name, template);
+        this.sources.set(file, source);
         this.invalid.delete(file);
       } catch (error) {
         this.report(file, source, error);

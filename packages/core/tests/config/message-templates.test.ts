@@ -149,4 +149,27 @@ messages:
     // Removed: back to the shipped one
     await soon(() => expect(render()).toContain('has been completed'));
   });
+  it('shows the version in use while a file of yours is invalid', () => {
+    const good = '# Escalated\n{{title}}\n\n{{details}}\n';
+    write('escalation', good);
+    templates.refresh();
+    write('escalation', 'Only {{title}}');
+    templates.refresh();
+    const detail = templates.detail('escalation')!;
+    expect(detail.level).toBe('user');
+    expect(detail.source).toBe(good);
+    expect(templates.invalidTemplates()).toHaveLength(1);
+  });
+
+  it('forgets a broken file once it is removed', () => {
+    write('escalation', 'Only {{title}}');
+    templates.refresh();
+    expect(templates.invalidTemplates()).toHaveLength(1);
+    expect(templates.detail('escalation')!.level).toBe('builtin');
+    expect(templates.hasOwnFile('escalation')).toBe(true);
+    fs.rmSync(path.join(dir, 'escalation.md'));
+    templates.refresh();
+    expect(templates.invalidTemplates()).toEqual([]);
+    expect(templates.hasOwnFile('escalation')).toBe(false);
+  });
 });

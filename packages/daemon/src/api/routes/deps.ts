@@ -20,6 +20,7 @@ import type { ConfigReloader } from '../../runtime/config-reload';
 import type { ExecutionStatus } from '../../runtime/execution/service';
 import type { Scheduler } from '../../runtime/scheduler';
 import type { EventRepository } from '../../store/repositories/events';
+import type { MessageTemplates } from '@ai-office/core/config/message-templates';
 import type { MessageRepository } from '../../store/repositories/messages';
 import type { Authenticator } from '../auth/authenticator';
 import type { DaemonInterface } from '../types';
@@ -54,6 +55,8 @@ export interface ApiDeps {
   scheduler: Pick<Scheduler, 'resumeBackend'>;
   /** Behind `/positions`. */
   templates: TemplateRegistry;
+  /** Behind `/message-templates`. */
+  messageTemplates: MessageTemplates;
   /** Behind `/settings`. */
   settings: Pick<ConfigReloader, 'settings' | 'update'>;
   /** How long stopping may wind down running turns, in seconds. */
