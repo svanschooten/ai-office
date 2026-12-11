@@ -14,13 +14,20 @@ const officeApp = () => ({
   start: vi.fn().mockResolvedValue(undefined),
   stop: vi.fn().mockResolvedValue(undefined),
   quiesce: vi.fn().mockResolvedValue(undefined),
+  accept: vi.fn(),
   events: { emit: vi.fn().mockResolvedValue(undefined) },
 });
 
 describe('Daemon', () => {
   let home: string;
   let pidFile: string;
-  let app: { start: any; stop: any; quiesce: any; events: any };
+  let app: {
+    start: any;
+    stop: any;
+    quiesce: any;
+    accept: any;
+    events: any;
+  };
   let exitSpy: any;
 
   const config = () =>
@@ -157,6 +164,85 @@ describe('Daemon', () => {
       expect(() => daemon.restart('now')).toThrow();
       expect(app.quiesce).not.toHaveBeenCalled();
       expect(app.stop).not.toHaveBeenCalled();
+    });
+    const saveConfig = (text: string) => {
+      fs.mkdirSync(getConfigDir(home), { recursive: true });
+      fs.writeFileSync(path.join(getConfigDir(home), 'config.yaml'), text);
+    };
+
+    it('starts with the settings saved while it waited for turns', async () => {
+      const daemon = new Daemon(config());
+      let quiet!: () => void;
+      app.quiesce.mockReturnValue(new Promise<void>(r => (quiet = r)));
+      const next = officeApp();
+      vi.mocked(createOffice).mockReturnValue(next as any);
+
+      daemon.restart('quiet');
+      await until(() => app.quiesce.mock.calls.length > 0);
+      saveConfig('max_total_workers: 7\n');
+      quiet();
+      await until(() => next.start.mock.calls.length > 0);
+      expect(createOffice).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          global: expect.objectContaining({ max_total_workers: 7 }),
+        }),
+        expect.anything()
+      );
+    });
+
+    it('calls the restart off when the settings saved meanwhile do not load', async () => {
+      const daemon = new Daemon(config());
+      let quiet!: () => void;
+      app.quiesce.mockReturnValue(new Promise<void>(r => (quiet = r)));
+
+      daemon.restart('quiet');
+      await until(() => app.quiesce.mock.calls.length > 0);
+      saveConfig('scheduler: { max_parallel_turns: -1 }');
+      quiet();
+      await until(() => app.accept.mock.calls.length > 0);
+      expect(app.stop).not.toHaveBeenCalled();
+      expect(app.events.emit).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: 'office.restart_cancelled',
+          data: expect.objectContaining({ reason: 'invalid_settings' }),
+        })
+      );
+      // And a new one can be asked for
+      saveConfig('{}\n');
+      app.quiesce.mockResolvedValue(undefined);
+      vi.mocked(createOffice).mockReturnValue(officeApp() as any);
+      daemon.restart('now');
+      await until(() => app.stop.mock.calls.length > 0);
+    });
+
+    it('calls off a restart that waits for turns, when asked', async () => {
+      const daemon = new Daemon(config());
+      expect(() => daemon.cancelRestart()).toThrow('No restart is waiting');
+      app.quiesce.mockImplementation((hurry: Promise<unknown>) => hurry);
+
+      daemon.restart('quiet');
+      await until(() => app.quiesce.mock.calls.length > 0);
+      daemon.cancelRestart();
+      await until(() => app.accept.mock.calls.length > 0);
+      expect(app.stop).not.toHaveBeenCalled();
+      expect(app.events.emit).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: 'office.restart_cancelled',
+          data: { reason: 'asked' },
+        })
+      );
+      expect(() => daemon.cancelRestart()).toThrow('No restart is waiting');
+    });
+
+    it('cannot call off a restart that goes now', async () => {
+      const daemon = new Daemon(config());
+      let stopped!: () => void;
+      app.stop.mockReturnValue(new Promise<void>(r => (stopped = r)));
+      vi.mocked(createOffice).mockReturnValue(officeApp() as any);
+      daemon.restart('now');
+      expect(() => daemon.cancelRestart()).toThrow('already restarting');
+      await until(() => app.stop.mock.calls.length > 0);
+      stopped();
     });
   });
 });

@@ -150,7 +150,8 @@ turn half-way: turns are the unit of work, and everything between turns is in
 crash.
 
 ```http
-POST /api/v1/office/restart     ← { when: "quiet" | "now" }   → 202
+POST   /api/v1/office/restart   ← { when: "quiet" | "now" }   → 202
+DELETE /api/v1/office/restart   → 200, calls off a restart still waiting for turns
 ```
 
 0. The saved settings are loaded first. If they don't load, the route
@@ -160,6 +161,11 @@ POST /api/v1/office/restart     ← { when: "quiet" | "now" }   → 202
 2. `quiet` (the default) waits until no turn is running. `now` waits at most
    `shutdown.timeout_seconds`, as stopping does, then ends what is left the
    way a stop does. A `now` sent during a quiet restart makes it go now.
+   While a quiet restart waits, `DELETE` calls it off: turns are given out
+   again and an `office.restart_cancelled` event (`reason: asked`) goes out.
+   Once no turn runs, the settings are read again, so what was saved while
+   it waited is what starts. If they no longer load, the restart is called
+   off the same way (`reason: invalid_settings`) and the office goes on.
 3. The office stops as it does for `office stop`: streams closed, stores
    flushed and closed.
 4. A new office is built from the saved settings and started **in the same
@@ -176,7 +182,8 @@ the daemon exits with code 1, as a failed start does; a service with
 `Restart=on-failure` then starts it again.
 
 `ai-office office restart [--now] [--no-wait]` calls the same route and waits
-for `office.restarted`.
+for `office.restarted` (or `office.restart_cancelled`); `--cancel` calls off
+a waiting restart.
 
 The daemon is for local development. A hosted web UI talks to a daemon on
 someone's machine, so the restart button must say when the daemon will not

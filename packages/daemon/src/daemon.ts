@@ -14,8 +14,18 @@ export class Daemon implements DaemonInterface {
   private pidFile: string;
   private dataDir: string;
   private readonly home: string;
-  /** Set while a restart runs; resolving `hurry` makes it go now. */
-  private restarting: { hurry: () => void; when: 'quiet' | 'now' } | undefined;
+  /**
+   * Set while a restart runs. `hurry` stops waiting for turns: to go now,
+   * or, with `cancelled`, to call it off. Past `waiting`, it can't be.
+   */
+  private restarting:
+    | {
+        hurry: () => void;
+        when: 'quiet' | 'now';
+        phase: 'waiting' | 'stopping';
+        cancelled: boolean;
+      }
+    | undefined;
 
   constructor(
     config: OfficeConfig,
@@ -76,30 +86,70 @@ export class Daemon implements DaemonInterface {
       return;
     }
     if (this.stopping) throw new ConflictError('The office is stopping');
-    const config = loadOfficeConfig({ home: this.home });
+    // Refused up front while the office runs; read again once it is quiet,
+    // so what is saved meanwhile is what starts
+    loadOfficeConfig({ home: this.home });
     let hurry!: () => void;
     const hurried = new Promise<void>(resolve => (hurry = resolve));
     if (when === 'now') hurry();
-    this.restarting = { hurry, when };
-    void this.runRestart(config, when, hurried);
+    const state = { hurry, when, phase: 'waiting' as const, cancelled: false };
+    this.restarting = state;
+    void this.runRestart(state, hurried);
+  }
+
+  /** Call off a restart that still waits for turns. */
+  cancelRestart(): void {
+    const state = this.restarting;
+    if (state === undefined) {
+      throw new ConflictError('No restart is waiting');
+    }
+    if (state.phase !== 'waiting' || state.when === 'now') {
+      throw new ConflictError('The office is already restarting');
+    }
+    state.cancelled = true;
+    state.hurry();
   }
 
   private async runRestart(
-    config: OfficeConfig,
-    when: 'quiet' | 'now',
+    state: NonNullable<Daemon['restarting']>,
     hurried: Promise<void>
   ): Promise<void> {
     const old = this.app;
+    let config: OfficeConfig;
     try {
       // The answer to the request that asked goes out first
       await new Promise(resolve => setTimeout(resolve, 100));
-      Logger.info('Daemon: Restarting', { when });
+      Logger.info('Daemon: Restarting', { when: state.when });
       await old.events.emit({
         type: 'office.restarting',
         actor: 'system',
-        data: { when },
+        data: { when: state.when },
       });
       await old.quiesce(hurried);
+      if (state.cancelled) {
+        await this.callOff(old, { reason: 'asked' });
+        return;
+      }
+      try {
+        config = loadOfficeConfig({ home: this.home });
+      } catch (error) {
+        await this.callOff(old, {
+          reason: 'invalid_settings',
+          error: error instanceof Error ? error.message : String(error),
+        });
+        return;
+      }
+      state.phase = 'stopping';
+    } catch (error) {
+      // Nothing stopped yet: the office goes on as it was
+      Logger.error('Daemon: Could not restart; going on as before', {
+        error: error instanceof Error ? error.message : String(error),
+      });
+      old.accept();
+      this.restarting = undefined;
+      return;
+    }
+    try {
       await old.stop();
       this.app = createOffice(config, { ...this.options, daemon: this });
       await this.app.start();
@@ -120,6 +170,30 @@ export class Daemon implements DaemonInterface {
     } finally {
       this.restarting = undefined;
     }
+  }
+
+  /** Give out turns again, and say why the restart is off. */
+  private async callOff(
+    old: OfficeApp,
+    data: { reason: 'asked' | 'invalid_settings'; error?: string }
+  ): Promise<void> {
+    old.accept();
+    this.restarting = undefined;
+    if (data.reason === 'asked') {
+      Logger.info('Daemon: Restart called off');
+    } else {
+      Logger.warn(
+        'Daemon: Restart called off; the saved settings do not load',
+        {
+          error: data.error,
+        }
+      );
+    }
+    await old.events.emit({
+      type: 'office.restart_cancelled',
+      actor: 'system',
+      data,
+    });
   }
 
   private stopping = false;

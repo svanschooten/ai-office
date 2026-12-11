@@ -169,6 +169,7 @@ Restart the office with the settings as saved, once no turn runs
 
 Options:
   --now                Wind down running turns as stopping does, then restart
+  --cancel             Call off a restart that still waits for turns
   --no-wait            Return without waiting for it to be back
   --timeout <seconds>  How long to wait for it to be back (default: 600)
   -h, --help           display help for command
@@ -176,6 +177,7 @@ Options:
 Examples:
   $ ai-office office restart
   $ ai-office office restart --now
+  $ ai-office office restart --cancel
 ```
 
 ## ai-office office watch

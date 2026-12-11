@@ -510,6 +510,56 @@
             }
           }
         }
+      },
+      "delete": {
+        "operationId": "deleteOfficeRestart",
+        "summary": "Call off a restart that still waits for turns; the office gives out turns again",
+        "tags": [
+          "office"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "admin"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "admin"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/usage": {
@@ -7789,6 +7839,7 @@
               "position.updated",
               "office.restarting",
               "office.restarted",
+              "office.restart_cancelled",
               "config.updated",
               "api.mutation"
             ]
@@ -7998,6 +8049,7 @@
               "position.updated",
               "office.restarting",
               "office.restarted",
+              "office.restart_cancelled",
               "config.updated",
               "api.mutation"
             ]

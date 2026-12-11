@@ -238,14 +238,21 @@ async function stop(context: CommandContext): Promise<Outcome> {
   };
 }
 
+/** How a restart the CLI waited for ended, if it did. */
+export type RestartOutcome =
+  | { state: 'restarted' }
+  | { state: 'cancelled'; reason: string; error?: string | undefined }
+  | { state: 'waiting' };
+
 /**
- * Ask the daemon to restart and wait for its `office.restarted` event. The
- * daemon doesn't answer for a moment in between; that is expected.
+ * Ask the daemon to restart and wait for its `office.restarted` event, or
+ * `office.restart_cancelled`. The daemon doesn't answer for a moment in
+ * between; that is expected.
  */
 export async function restartDaemon(
   client: Pick<ApiClient, 'postOfficeRestart' | 'getEvents'>,
   options: { now: boolean; waitMs: number; pollMs?: number }
-): Promise<boolean> {
+): Promise<RestartOutcome> {
   const before = (await client.getEvents({ last: 1 })).items.at(-1)?.seq ?? 0;
   await client.postOfficeRestart({ when: options.now ? 'now' : 'quiet' });
   const deadline = Date.now() + options.waitMs;
@@ -253,21 +260,42 @@ export async function restartDaemon(
     await new Promise(resolve => setTimeout(resolve, options.pollMs ?? 250));
     try {
       const { items } = await client.getEvents({
-        types: 'office.restarted',
+        types: 'office.restarted,office.restart_cancelled',
         since: before,
       });
-      if (items.length > 0) return true;
+      const ended = items.at(0);
+      if (ended?.type === 'office.restarted') return { state: 'restarted' };
+      if (ended !== undefined) {
+        const data = (ended.data ?? {}) as { reason?: string; error?: string };
+        return {
+          state: 'cancelled',
+          reason: data.reason ?? 'asked',
+          error: data.error,
+        };
+      }
     } catch {
       // Closed while it restarts
     }
   }
-  return false;
+  return { state: 'waiting' };
 }
 
 async function restart(
   context: CommandContext,
-  options: { now?: boolean; wait: boolean; timeout: number }
+  options: { now?: boolean; cancel?: boolean; wait: boolean; timeout: number }
 ): Promise<Outcome> {
+  if (options.cancel === true) {
+    if (options.now === true) {
+      throw new UsageError('Give --now or --cancel, not both');
+    }
+    await context.client.deleteOfficeRestart();
+    return {
+      data: { state: 'cancelled' },
+      text: chalk.green(
+        'Restart called off; the office gives out turns again.'
+      ),
+    };
+  }
   const now = options.now === true;
   context.info(
     now
@@ -281,13 +309,20 @@ async function restart(
       text: chalk.green('The office restarts.'),
     };
   }
-  const done = await restartDaemon(context.client, {
+  const outcome = await restartDaemon(context.client, {
     now,
     waitMs: options.timeout * 1000,
   });
-  if (!done) {
+  if (outcome.state === 'waiting') {
     throw new Error(
-      `The office has not restarted within ${options.timeout}s; it still will. Run it with --now to stop waiting for turns.`
+      `The office has not restarted within ${options.timeout}s; it still will. Run it with --now to stop waiting for turns, or with --cancel to call it off.`
+    );
+  }
+  if (outcome.state === 'cancelled') {
+    throw new Error(
+      outcome.reason === 'invalid_settings'
+        ? `The restart was called off: the settings saved meanwhile don't load (${outcome.error ?? 'unknown error'}). The office goes on as it was.`
+        : 'The restart was called off; the office goes on as it was.'
     );
   }
   return {
@@ -389,6 +424,7 @@ export function registerOfficeCommands(program: Command, run: Runner) {
       'Restart the office with the settings as saved, once no turn runs'
     )
     .option('--now', 'Wind down running turns as stopping does, then restart')
+    .option('--cancel', 'Call off a restart that still waits for turns')
     .option('--no-wait', 'Return without waiting for it to be back')
     .option(
       '--timeout <seconds>',

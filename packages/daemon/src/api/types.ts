@@ -9,4 +9,9 @@ export interface DaemonInterface {
    * the settings are invalid. Absent when the office can't restart itself.
    */
   restart?(when: 'quiet' | 'now'): void;
+  /**
+   * Call off a restart still waiting for turns; the office gives out turns
+   * again. Throws a ConflictError when none waits.
+   */
+  cancelRestart?(): void;
 }

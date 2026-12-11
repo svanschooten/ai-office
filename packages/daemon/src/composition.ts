@@ -83,6 +83,8 @@ export interface OfficeApp {
    * For a restart; `stop` then winds down the rest.
    */
   quiesce(hurry?: Promise<unknown>): Promise<void>;
+  /** Give out turns again after `quiesce`, when a restart is called off. */
+  accept(): void;
 }
 
 /**
@@ -453,6 +455,7 @@ export function createOffice(
       return stopping;
     },
     quiesce: hurry => scheduler.quiesce(hurry),
+    accept: () => scheduler.accept(),
   };
 
   return app;
