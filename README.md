@@ -37,7 +37,7 @@ ai-office start
 Point it at your models. **The shipped setup is a lightweight starting point, not a recommendation: change it before real use.** It runs everything on one small local model, `qwen3.5-4b`, in [LM Studio](https://lmstudio.ai) at `http://localhost:1234/v1`. Load the model with a context length of at least 16k tokens. LM Studio on another machine needs "Serve on Local Network" and its address:
 
 ```bash
-ai-office backend update lmstudio --url http://<host>:1234/v1
+ai-office backend connect lmstudio --url http://<host>:1234/v1
 ai-office backend test lmstudio
 ```
 

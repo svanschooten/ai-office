@@ -1204,8 +1204,9 @@ Options:
   -h, --help                    display help for command
 
 Commands:
-  connect [options] <provider>  Connect Anthropic or OpenAI with an API key: set up the
-                                backend, test it and list its models
+  connect [options] <provider>  Connect Anthropic or OpenAI with an API key, or a local LM
+                                Studio, Ollama or OpenAI-compatible server by its address:
+                                set up the backend, test it and list its models
   list                          List configured backends
   test <id>                     Check that a backend answers
   resume <id>                   Resume the agents paused because a backend could not be
@@ -1226,14 +1227,18 @@ Examples:
 ```text
 Usage: ai-office backend connect [options] <provider>
 
-Connect Anthropic or OpenAI with an API key: set up the backend, test it and list its
-models
+Connect Anthropic or OpenAI with an API key, or a local LM Studio, Ollama or
+OpenAI-compatible server by its address: set up the backend, test it and list its models
 
 Arguments:
-  provider              anthropic or openai
+  provider              anthropic, openai, lmstudio, ollama or openai-compatible
 
 Options:
   --id <backend>        The backend to set up (default: the provider)
+  --url <url>           Where it listens. LM Studio defaults to http://localhost:1234/v1
+                        and Ollama to http://localhost:11434; openai-compatible needs one.
+                        From WSL or a container, use the address of the machine the server
+                        runs on
   --api-key <key>       The key, kept in secrets.yaml for your user alone; - reads it from
                         stdin, which keeps it out of your shell history
   --api-key-env <name>  Or the environment variable the daemon reads the key from. With
@@ -1246,6 +1251,8 @@ Options:
 Examples:
   $ ai-office backend connect anthropic --api-key - --model claude-opus-5-5 --ceo
   $ ai-office backend connect openai --api-key-env OPENAI_API_KEY
+  $ ai-office backend connect lmstudio --url http://192.168.1.20:1234/v1 --ceo
+  $ ai-office backend connect openai-compatible --id vllm --url http://localhost:8000/v1
 ```
 
 ## ai-office backend list

@@ -478,7 +478,7 @@ export function createOffice(
             ? 'No backend is set up, so no agent can work yet.'
             : `None of the backends answers (${config.backends.ids().join(', ')}), so no agent can work yet.`,
           '',
-          'Connect Anthropic or OpenAI with an API key: in the web UI under **Settings → Backends → Connect a provider**, or with `ai-office backend connect anthropic` (or `openai`). Or start the local server a backend points at, such as LM Studio or Ollama.',
+          'Connect Anthropic or OpenAI with an API key: in the web UI under **Settings → Backends → Connect a provider**, or with `ai-office backend connect anthropic` (or `openai`). Or start the local server a backend points at, or connect one: `ai-office backend connect lmstudio` (or `ollama`, or `openai-compatible --url …`).',
         ].join('\n'),
         metadata: { connectProvider: true },
       });

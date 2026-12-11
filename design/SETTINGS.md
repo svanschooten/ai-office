@@ -221,6 +221,12 @@ POST /api/v1/providers/{id}/connect    ← { backend_id?, api_key? | api_key_env
 NAME] [--id ID] [--model M] [--ceo]` does all of it; `-` reads the key from
 stdin, which keeps it out of the shell history.
 
+Local servers are presets too: `lmstudio` (`http://localhost:1234/v1`),
+`ollama` (`http://localhost:11434`) and `openai-compatible` (vLLM,
+llama.cpp, LocalAI; no default address). They need `--url` instead of a key
+when the server is elsewhere, for example on the Windows side of WSL, and
+take a key only if the server wants one.
+
 ### Where keys are kept
 
 A pasted key goes to **`~/.ai-office/config/secrets.yaml`**, by backend id,

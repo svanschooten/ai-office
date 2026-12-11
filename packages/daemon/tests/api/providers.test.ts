@@ -75,7 +75,7 @@ describe('/api/v1/providers', () => {
     return { files, backends, backendService, providerConnected, call };
   };
 
-  it('lists Anthropic and OpenAI, and whether their variable is set', async () => {
+  it('lists the providers, and whether their variable is set', async () => {
     vi.stubEnv('OPENAI_API_KEY', 'sk-from-env');
     vi.stubEnv('ANTHROPIC_API_KEY', '');
     const api = await serve();
@@ -83,7 +83,16 @@ describe('/api/v1/providers', () => {
     expect(items.map((p: { id: string }) => p.id)).toEqual([
       'anthropic',
       'openai',
+      'lmstudio',
+      'ollama',
+      'openai-compatible',
     ]);
+    expect(items[2]).toMatchObject({
+      kind: 'local',
+      type: 'openai-compatible',
+      url: 'http://localhost:1234/v1',
+      env_set: false,
+    });
     expect(items[0]).toMatchObject({ env_set: false, backends: [] });
     expect(items[1]).toMatchObject({ env_set: true });
     expect(JSON.stringify(items)).not.toContain('sk-from-env');
@@ -181,5 +190,67 @@ describe('/api/v1/providers', () => {
       api_key: 'sk-pasted',
     });
     expect(api.backends.get('anthropic')?.api_key_env).toBeUndefined();
+  });
+
+  it('connects a local server by its address, without a key', async () => {
+    const api = await serve();
+    const lmstudio = await (
+      await api.call('POST', '/lmstudio/connect', {})
+    ).json();
+    expect(lmstudio).toMatchObject({
+      created: true,
+      backend: {
+        id: 'lmstudio',
+        type: 'openai-compatible',
+        url: 'http://localhost:1234/v1',
+        api_key_source: 'none',
+      },
+    });
+    // From WSL the desktop has another address; connecting again moves it
+    const moved = await (
+      await api.call('POST', '/lmstudio/connect', {
+        url: 'http://192.168.1.20:1234/v1',
+      })
+    ).json();
+    expect(moved).toMatchObject({
+      created: false,
+      backend: { url: 'http://192.168.1.20:1234/v1' },
+    });
+    const ollama = await (await api.call('POST', '/ollama/connect', {})).json();
+    expect(ollama.backend).toMatchObject({
+      type: 'ollama',
+      url: 'http://localhost:11434',
+    });
+  });
+
+  it('needs the address of an OpenAI-compatible server, and takes a key', async () => {
+    const api = await serve();
+    const missing = await api.call('POST', '/openai-compatible/connect', {});
+    expect(missing.status).toBe(400);
+    expect(JSON.stringify(await missing.json())).toContain('url');
+    const body = await (
+      await api.call('POST', '/openai-compatible/connect', {
+        backend_id: 'vllm',
+        url: 'http://localhost:8000/v1',
+        api_key: 'local-secret',
+      })
+    ).json();
+    expect(body.backend).toMatchObject({
+      id: 'vllm',
+      type: 'openai-compatible',
+      url: 'http://localhost:8000/v1',
+      api_key_source: 'secret',
+    });
+    expect(fs.readFileSync(api.files.backends, 'utf8')).not.toContain(
+      'local-secret'
+    );
+    expect(
+      (
+        await api.call('POST', '/lmstudio/connect', {
+          backend_id: 'vllm',
+          url: 'not a url',
+        })
+      ).status
+    ).toBe(400);
   });
 });

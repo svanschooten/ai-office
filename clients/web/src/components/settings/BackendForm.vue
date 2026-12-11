@@ -117,7 +117,7 @@ async function save() {
   <SettingsDialog
     v-model:open="open"
     :title="editing ? `Change ${backend?.id}` : 'Add a backend'"
-    description="For Anthropic or OpenAI, Connect a provider does this in fewer steps."
+    description="For Anthropic, OpenAI, LM Studio, Ollama or an OpenAI-compatible server, Connect a provider does this in fewer steps."
   >
     <form class="stack-3" @submit.prevent="save">
       <div v-if="!editing" class="two">

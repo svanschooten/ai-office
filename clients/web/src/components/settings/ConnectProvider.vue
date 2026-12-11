@@ -1,11 +1,12 @@
 <script setup lang="ts">
 /**
- * Connect Anthropic or OpenAI: pick it, give a key, and the daemon sets up
- * the backend, tests it and lists its models. Then, optionally, the CEO
+ * Connect a provider: Anthropic or OpenAI with a key, or a local server
+ * (LM Studio, Ollama, any OpenAI-compatible one) by its address. The daemon
+ * sets up the backend, tests it and lists its models. Then, optionally, the CEO
  * moves to it; new hires whose position names no backend follow the CEO.
  */
 import type { PostProvidersByIdConnectResponse, Provider } from '@ai-office/contract';
-import { CircleCheck, CircleX, ExternalLink, PlugZap } from '@lucide/vue';
+import { CircleCheck, CircleX, ExternalLink, PlugZap, Server } from '@lucide/vue';
 import { computed, reactive, ref, watch } from 'vue';
 import { api } from '@/api/client';
 import { keys } from '@/api/keys';
@@ -19,7 +20,8 @@ const providers = useProviders();
 
 const form = reactive({
   provider: undefined as string | undefined,
-  from: 'paste' as 'paste' | 'env',
+  from: 'paste' as 'paste' | 'env' | 'none',
+  url: '',
   key: '',
   env: '',
   id: '',
@@ -32,6 +34,13 @@ const { busy, error, run } = useAction();
 const chosen = computed<Provider | undefined>(() =>
   providers.data.value?.find(p => p.id === form.provider)
 );
+const local = computed(() => chosen.value?.kind === 'local');
+const groups = computed(() =>
+  [
+    { kind: 'hosted', title: 'Hosted, with an API key' },
+    { kind: 'local', title: 'On your machine or network' },
+  ].map(g => ({ ...g, items: (providers.data.value ?? []).filter(p => p.kind === g.kind) }))
+);
 
 watch(open, isOpen => {
   if (!isOpen) return;
@@ -41,11 +50,15 @@ watch(open, isOpen => {
   form.provider ??= providers.data.value?.[0]?.id;
 });
 
-watch(chosen, provider => {
+// By id: a refetch after connecting gives a new object, which must not
+// reset the form and hide the result
+watch(() => chosen.value?.id, () => {
+  const provider = chosen.value;
   if (provider === undefined) return;
   form.id = provider.id;
-  form.env = provider.env;
-  form.from = provider.env_set ? 'env' : 'paste';
+  form.env = provider.env ?? '';
+  form.url = provider.url ?? '';
+  form.from = provider.kind === 'local' ? 'none' : provider.env_set ? 'env' : 'paste';
   result.value = undefined;
 });
 
@@ -57,9 +70,12 @@ async function connect() {
   await run(async () => {
     result.value = await api.postProvidersByIdConnect(provider.id, {
       backend_id: form.id.trim() || undefined,
+      ...(form.url.trim() === '' ? {} : { url: form.url.trim() }),
       ...(form.from === 'paste'
         ? { api_key: form.key.trim() }
-        : { api_key_env: form.env.trim() }),
+        : form.from === 'env'
+          ? { api_key_env: form.env.trim() }
+          : {}),
     });
     form.key = '';
     form.model = result.value.models[0]?.id ?? '';
@@ -85,32 +101,71 @@ async function finish() {
   <SettingsDialog
     v-model:open="open"
     title="Connect a provider"
-    description="With an API key, the office calls the provider's models. You pay the provider for what it uses."
+    description="Hosted providers bill you for what the office uses; a local server runs the models on your own hardware."
     wide
   >
     <ErrorNote :error="providers.error.value" />
     <form v-if="!result?.test.ok" class="stack-3" @submit.prevent="connect">
-      <div class="providers" role="radiogroup" aria-label="Provider">
-        <label
-          v-for="p in providers.data.value ?? []"
-          :key="p.id"
-          class="panel provider"
-          :class="{ on: form.provider === p.id }"
-        >
-          <input v-model="form.provider" class="sr-only" type="radio" name="provider" :value="p.id" />
-          <PlugZap aria-hidden="true" />
-          <div class="grow">
-            <h3>{{ p.name }}</h3>
-            <p class="muted small">
-              <template v-if="p.backends.length">Set up as {{ p.backends.join(', ') }}. </template>
-              <template v-if="p.env_set">{{ p.env }} is set on the daemon.</template>
-            </p>
+      <div role="radiogroup" aria-label="Provider" class="stack-2">
+        <template v-for="g in groups" :key="g.kind">
+          <h3 v-if="g.items.length" class="label">{{ g.title }}</h3>
+          <div class="providers">
+            <label
+              v-for="p in g.items"
+              :key="p.id"
+              class="panel provider"
+              :class="{ on: form.provider === p.id }"
+            >
+              <input v-model="form.provider" class="sr-only" type="radio" name="provider" :value="p.id" />
+              <component :is="p.kind === 'local' ? Server : PlugZap" aria-hidden="true" />
+              <div class="grow">
+                <h4>{{ p.name }}</h4>
+                <p class="muted small">{{ p.description }}</p>
+                <p v-if="p.backends.length || p.env_set" class="muted small">
+                  <template v-if="p.backends.length">Set up as {{ p.backends.join(', ') }}. </template>
+                  <template v-if="p.env_set">{{ p.env }} is set on the daemon.</template>
+                </p>
+              </div>
+            </label>
           </div>
-        </label>
+        </template>
       </div>
 
-      <template v-if="chosen">
-        <a :href="chosen.keys_url" target="_blank" rel="noopener noreferrer" class="row small">
+      <template v-if="chosen && local">
+        <label class="field">
+          <span class="label">Address</span>
+          <input
+            v-model="form.url"
+            class="input mono"
+            type="url"
+            :placeholder="chosen.url ?? 'http://localhost:8080/v1'"
+            :required="chosen.url === undefined"
+          />
+          <span class="hint">
+            Where the daemon reaches the server. If the daemon runs in WSL, a container or on
+            another machine, <code>localhost</code> is not your desktop: use that machine's address.
+          </span>
+        </label>
+        <div class="segmented" role="group" aria-label="Key">
+          <button type="button" :aria-pressed="form.from === 'none'" @click="form.from = 'none'">
+            No key
+          </button>
+          <button type="button" :aria-pressed="form.from === 'paste'" @click="form.from = 'paste'">
+            Paste a key
+          </button>
+          <button type="button" :aria-pressed="form.from === 'env'" @click="form.from = 'env'">
+            Use a variable of the daemon
+          </button>
+        </div>
+      </template>
+      <template v-else-if="chosen">
+        <a
+          v-if="chosen.keys_url"
+          :href="chosen.keys_url"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="row small"
+        >
           <ExternalLink aria-hidden="true" class="icon" /> Create a {{ chosen.name }} API key
         </a>
         <div class="segmented" role="group" aria-label="Where the key comes from">
@@ -121,6 +176,8 @@ async function finish() {
             Use a variable of the daemon
           </button>
         </div>
+      </template>
+      <template v-if="chosen">
         <label v-if="form.from === 'paste'" class="field">
           <span class="label">API key</span>
           <input
@@ -135,7 +192,7 @@ async function finish() {
             you alone), and never shown again.
           </span>
         </label>
-        <label v-else class="field">
+        <label v-else-if="form.from === 'env'" class="field">
           <span class="label">Variable</span>
           <input v-model="form.env" class="input mono" required pattern="[A-Za-z_][A-Za-z0-9_]*" />
           <span class="hint">Set where the daemon runs, before it starts.</span>
@@ -144,7 +201,7 @@ async function finish() {
           <summary class="muted small">Backend id</summary>
           <label class="field">
             <input v-model="form.id" class="input mono" pattern="[a-z0-9][a-z0-9._\-]*" />
-            <span class="hint">An existing {{ chosen.name }} backend with this id gets the new key.</span>
+            <span class="hint">An existing {{ chosen.name }} backend with this id is changed.</span>
           </label>
         </details>
       </template>
@@ -153,7 +210,8 @@ async function finish() {
         <CircleX aria-hidden="true" />
         <span>
           {{ result.backend.id }} is saved, but it does not answer:
-          {{ result.test.error }}. Check the key and connect again.
+          {{ result.test.error?.replace(/\.+$/, '') }}. Check {{ local ? 'that the server runs and the address' : 'the key' }}
+          and connect again.
         </span>
       </p>
       <ErrorNote :error="error" />
@@ -196,6 +254,7 @@ async function finish() {
 
 <style scoped>
 .providers { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--space-2); }
+.provider h4 { margin: 0; font-size: 14px; }
 .provider { display: flex; gap: var(--space-2); align-items: flex-start; cursor: pointer; }
 .provider svg { width: 18px; height: 18px; color: var(--accent-fg); flex: none; margin-top: 2px; }
 .provider.on { border-color: var(--accent-fg); box-shadow: inset 0 0 0 1px var(--accent-fg); }

@@ -6660,7 +6660,7 @@
     "/providers": {
       "get": {
         "operationId": "getProviders",
-        "summary": "Hosted providers that can be connected with an API key",
+        "summary": "Providers that can be connected in one step: hosted ones with an API key, local servers by their address",
         "tags": [
           "backends"
         ],
@@ -6715,7 +6715,7 @@
     "/providers/{id}/connect": {
       "post": {
         "operationId": "postProvidersByIdConnect",
-        "summary": "Set up a backend for a provider with a key, test it and list its models",
+        "summary": "Set up a backend for a provider with a key or its address, test it and list its models",
         "tags": [
           "backends"
         ],
@@ -6753,6 +6753,11 @@
                     "type": "string",
                     "maxLength": 100,
                     "pattern": "^[a-z0-9][a-z0-9._-]*$"
+                  },
+                  "url": {
+                    "type": "string",
+                    "maxLength": 2000,
+                    "format": "uri"
                   },
                   "api_key": {
                     "type": "string",
@@ -9226,11 +9231,23 @@
           "name": {
             "type": "string"
           },
+          "description": {
+            "type": "string"
+          },
           "type": {
             "type": "string",
             "enum": [
               "anthropic",
-              "openai"
+              "openai",
+              "ollama",
+              "openai-compatible"
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "hosted",
+              "local"
             ]
           },
           "env": {
@@ -9240,6 +9257,9 @@
             "type": "boolean"
           },
           "keys_url": {
+            "type": "string"
+          },
+          "url": {
             "type": "string"
           },
           "models": {
@@ -9287,10 +9307,10 @@
         "required": [
           "id",
           "name",
+          "description",
           "type",
-          "env",
+          "kind",
           "env_set",
-          "keys_url",
           "models",
           "backends"
         ],
