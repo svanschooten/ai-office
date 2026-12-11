@@ -292,6 +292,37 @@ export const InvalidTemplateResource = z
   .object({ file: z.string(), level: z.string(), error: z.string() })
   .meta({ id: 'InvalidTemplate' });
 
+const messageTemplateFields = {
+  id: z.string(),
+  /** `user` when your copy is used in place of the shipped one. */
+  level: z.enum(['builtin', 'user']),
+  file: z.string(),
+  /** What a sender gives: the required fields, then any the template adds. */
+  fields: z.array(z.string()),
+  /** Fields every version of this template must show. */
+  required: z.array(z.string()),
+  /** What the office fills in besides. */
+  context: z.array(z.string()),
+};
+
+export const MessageTemplateResource = z
+  .object(messageTemplateFields)
+  .meta({ id: 'MessageTemplate' });
+
+export const MessageTemplateDetailResource = z
+  .object({
+    ...messageTemplateFields,
+    /** The file in use, frontmatter included. */
+    source: z.string(),
+    /** The shipped version. */
+    builtin: z.string(),
+  })
+  .meta({ id: 'MessageTemplateDetail' });
+
+export const InvalidMessageTemplateResource = z
+  .object({ file: z.string(), error: z.string() })
+  .meta({ id: 'InvalidMessageTemplate' });
+
 /** Never holds the key itself. */
 export const BackendResource = z
   .object({

@@ -128,6 +128,15 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 | `PUT /positions/{id}` | Replace your own copy of a template | `admin` | `yaml` |
 | `GET /positions/{id}` | A position template, with its source | `admin` | `?project?` |
 
+## message-templates
+
+| Route | What | Scope | Takes |
+|---|---|---|---|
+| `GET /message-templates` | The templates of the messages the office sends | `admin` |  |
+| `GET /message-templates/{id}` | A message template, with its source and the shipped one | `admin` |  |
+| `PUT /message-templates/{id}` | Save your own version of a message template, used from the next message on | `admin` | `source` |
+| `DELETE /message-templates/{id}` | Remove your own version, so the shipped one is used again | `admin` |  |
+
 ## backends
 
 | Route | What | Scope | Takes |

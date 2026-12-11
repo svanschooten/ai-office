@@ -19,6 +19,7 @@ The MVP: a complete office without a user interface.
 
 - A web UI (`clients/web`, Vue): inbox and decisions, projects with their board and messages, the CEO and the workers, live activity, usage and the audit log (newest first, from `GET /events/log?order=newest`), in the Cyber and Retro styles, light and dark. A small server (`ai-office-web`) serves it and passes its API calls to the daemon, so the page signs in with the session cookie.
 - A turn-based runtime: one scheduler with per-backend limits, token and cost budgets, retries, pause and terminate within one step, and recovery after restarts and crashes.
+- Message templates can be managed through the API: `GET /message-templates`, `GET`, `PUT` and `DELETE /message-templates/{id}`. A saved version is checked first and is used from the next message on.
 - A hired worker or the CEO can move to another backend or model from its next turn on: `PATCH /workers/{id}` and `ai-office worker update`, `GET`/`PATCH /ceo` and `ai-office ceo show`/`update`. The CEO's choice is saved in your `ceo.yaml`, copied from the shipped one the first time.
 - Asynchronous worker communication, an inbox for escalations and message templates.
 - `DELETE /backends/{id}` and `ai-office backend remove` remove a backend, refused while a worker, the CEO, a team proposal, a template or a setting still names it; the refusal lists them.

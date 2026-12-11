@@ -20,6 +20,7 @@ import {
 } from '../message-templates';
 import { packageRoot } from './defaults';
 import { watchFolder } from './watch';
+import { writeFileAtomic } from './yaml-edit';
 
 export interface InvalidMessageTemplate {
   file: string;
@@ -90,6 +91,31 @@ export function parseMessageFile(
   return checkMessageTemplate(name, { fields, template });
 }
 
+/** A template the office sends, as a client sees it. */
+export interface MessageTemplateInfo {
+  id: MessageName;
+  /** `user` when the user's copy is used in place of the shipped one. */
+  level: 'builtin' | 'user';
+  file: string;
+  /** What a sender gives: the required fields, then any the template adds. */
+  fields: string[];
+  /** Fields every version of this template must show. */
+  required: string[];
+  /** What the office fills in besides. */
+  context: string[];
+}
+
+export interface MessageTemplateDetail extends MessageTemplateInfo {
+  /** The file in use, frontmatter included. */
+  source: string;
+  /** The shipped version, to compare with or go back to. */
+  builtin: string;
+}
+
+function isMessageName(name: string): name is MessageName {
+  return Object.hasOwn(MESSAGE_KINDS, name);
+}
+
 export class MessageTemplates implements MessageRenderer {
   private readonly builtin = new Map<string, MessageTemplate>();
   private readonly user = new Map<string, MessageTemplate>();
@@ -100,7 +126,11 @@ export class MessageTemplates implements MessageRenderer {
 
   constructor(
     private readonly userDir?: string,
-    builtinDir = path.join(packageRoot(), 'templates', 'messages')
+    private readonly builtinDir = path.join(
+      packageRoot(),
+      'templates',
+      'messages'
+    )
   ) {
     this.load(builtinDir, this.builtin);
     this.refresh();
@@ -120,6 +150,84 @@ export class MessageTemplates implements MessageRenderer {
     own?: MessageTemplateSet
   ): string {
     return renderTemplate(this.find(name, own).template, view).trim();
+  }
+
+  /** Every template the office sends, and where each comes from. */
+  list(): MessageTemplateInfo[] {
+    return (Object.keys(MESSAGE_KINDS) as MessageName[]).map(name =>
+      this.info(name)
+    );
+  }
+
+  /** One template with its source and the shipped one, or undefined. */
+  detail(name: string): MessageTemplateDetail | undefined {
+    if (!isMessageName(name)) return undefined;
+    const info = this.info(name);
+    return {
+      ...info,
+      source: fs.readFileSync(info.file, 'utf8'),
+      builtin: fs.readFileSync(this.builtinFile(name), 'utf8'),
+    };
+  }
+
+  /** Files that could not be read, with the reason. */
+  invalidTemplates(): InvalidMessageTemplate[] {
+    return Array.from(this.invalid.values());
+  }
+
+  /**
+   * Check a template and save it as the user's, in place of the shipped one
+   * from the next message on.
+   */
+  save(name: string, source: string): MessageTemplateInfo {
+    const dir = this.userFolder();
+    if (!isMessageName(name)) {
+      throw new ConfigurationError(`There is no message template "${name}"`);
+    }
+    parseMessageFile(name, source);
+    fs.mkdirSync(dir, { recursive: true });
+    writeFileAtomic(path.join(dir, `${name}.md`), source, 0o644);
+    this.refresh();
+    return this.info(name);
+  }
+
+  /** Remove the user's copy, so the shipped template is used again. */
+  reset(name: string): MessageTemplateInfo {
+    const dir = this.userFolder();
+    if (!isMessageName(name)) {
+      throw new ConfigurationError(`There is no message template "${name}"`);
+    }
+    fs.rmSync(path.join(dir, `${name}.md`), { force: true });
+    this.refresh();
+    return this.info(name);
+  }
+
+  private info(name: MessageName): MessageTemplateInfo {
+    const own = this.user.get(name);
+    const template = own ?? this.builtin.get(name);
+    const kind = MESSAGE_KINDS[name];
+    return {
+      id: name,
+      level: own === undefined ? 'builtin' : 'user',
+      file:
+        own === undefined || this.userDir === undefined
+          ? this.builtinFile(name)
+          : path.join(this.userDir, `${name}.md`),
+      fields: template?.fields ?? [...kind.required],
+      required: [...kind.required],
+      context: [...kind.context],
+    };
+  }
+
+  private builtinFile(name: string): string {
+    return path.join(this.builtinDir, `${name}.md`);
+  }
+
+  private userFolder(): string {
+    if (this.userDir === undefined) {
+      throw new ConfigurationError('These templates have no user folder');
+    }
+    return this.userDir;
   }
 
   /** Read the user's templates again. */

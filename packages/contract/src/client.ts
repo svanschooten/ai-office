@@ -166,6 +166,11 @@ export type InboxItem = {
   createdAt: string;
 };
 
+export type InvalidMessageTemplate = {
+  file: string;
+  error: string;
+};
+
 export type InvalidTemplate = {
   file: string;
   level: string;
@@ -250,6 +255,26 @@ export type Message = {
   status: string;
   createdAt: string;
   updatedAt: string;
+};
+
+export type MessageTemplate = {
+  id: string;
+  level: 'builtin' | 'user';
+  file: string;
+  fields: Array<string>;
+  required: Array<string>;
+  context: Array<string>;
+};
+
+export type MessageTemplateDetail = {
+  id: string;
+  level: 'builtin' | 'user';
+  file: string;
+  fields: Array<string>;
+  required: Array<string>;
+  context: Array<string>;
+  source: string;
+  builtin: string;
 };
 
 export type Model = {
@@ -1217,6 +1242,21 @@ export type GetPositionsByIdQuery = {
 };
 
 export type GetPositionsByIdResponse = PositionDetail;
+
+export type GetMessageTemplatesResponse = {
+  items: Array<MessageTemplate>;
+  invalid: Array<InvalidMessageTemplate>;
+};
+
+export type GetMessageTemplatesByIdResponse = MessageTemplateDetail;
+
+export type PutMessageTemplatesByIdBody = {
+  source: string;
+};
+
+export type PutMessageTemplatesByIdResponse = MessageTemplateDetail;
+
+export type DeleteMessageTemplatesByIdResponse = MessageTemplateDetail;
 
 export type GetBackendsQuery = {
   cursor?: string | undefined;
@@ -2253,6 +2293,52 @@ export abstract class ApiClient extends ApiTransport {
       ...options,
       route: '/positions/{id}',
     });
+  }
+
+  /** The templates of the messages the office sends */
+  getMessageTemplates(
+    options: RequestOptions = {}
+  ): Promise<GetMessageTemplatesResponse> {
+    return this.request('GET', `/message-templates`, {
+      ...options,
+      route: '/message-templates',
+    });
+  }
+
+  /** A message template, with its source and the shipped one */
+  getMessageTemplatesById(
+    id: string,
+    options: RequestOptions = {}
+  ): Promise<GetMessageTemplatesByIdResponse> {
+    return this.request('GET', `/message-templates/${encodeURIComponent(id)}`, {
+      ...options,
+      route: '/message-templates/{id}',
+    });
+  }
+
+  /** Save your own version of a message template, used from the next message on */
+  putMessageTemplatesById(
+    id: string,
+    body: PutMessageTemplatesByIdBody,
+    options: RequestOptions = {}
+  ): Promise<PutMessageTemplatesByIdResponse> {
+    return this.request('PUT', `/message-templates/${encodeURIComponent(id)}`, {
+      body,
+      ...options,
+      route: '/message-templates/{id}',
+    });
+  }
+
+  /** Remove your own version, so the shipped one is used again */
+  deleteMessageTemplatesById(
+    id: string,
+    options: RequestOptions = {}
+  ): Promise<DeleteMessageTemplatesByIdResponse> {
+    return this.request(
+      'DELETE',
+      `/message-templates/${encodeURIComponent(id)}`,
+      { ...options, route: '/message-templates/{id}' }
+    );
   }
 
   /** Configured backends */
