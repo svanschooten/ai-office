@@ -82,7 +82,10 @@ describe('doctor', () => {
       },
     });
     const shipped = yaml.parse(
-      fs.readFileSync(path.resolve('packages/core/positions/writer.yaml'), 'utf8')
+      fs.readFileSync(
+        path.resolve('packages/core/positions/writer.yaml'),
+        'utf8'
+      )
     );
     fs.writeFileSync(
       path.join(home, 'positions', 'writer.yaml'),
@@ -128,6 +131,20 @@ describe('doctor', () => {
       status: 'fail',
       message: expect.stringContaining('chmod 600'),
     });
+  });
+
+  it('flags a secrets.yaml others could read, which reading closes', async () => {
+    loadOfficeConfig({ home, env: {} });
+    const secrets = path.join(home, 'config', 'secrets.yaml');
+    fs.mkdirSync(path.dirname(secrets), { recursive: true });
+    fs.writeFileSync(secrets, 'backends: {}\n', { mode: 0o644 });
+    fs.chmodSync(secrets, 0o644);
+    const checks = await diagnose({ home, env: {} });
+    expect(named(checks, 'permissions')).toMatchObject({
+      status: 'fail',
+      message: expect.stringContaining('replace them'),
+    });
+    expect(fs.statSync(secrets).mode & 0o077).toBe(0);
   });
 
   it('judges the free space', () => {

@@ -27,7 +27,7 @@ export function registerConnectCommand(backend: Command, run: Runner) {
     )
     .option(
       '--api-key-env <name>',
-      'Or the environment variable the daemon reads the key from'
+      'Or the environment variable the daemon reads the key from. With neither, a backend that has a key keeps it'
     )
     .option(
       '--model <model>',
@@ -84,7 +84,7 @@ export function registerConnectCommand(backend: Command, run: Runner) {
                 .slice(0, 8)
                 .map(m => m.id)
                 .join(', ')}${models.length > 8 ? ', …' : ''}`,
-              `Use it: ai-office backend connect ${provider} --model <model> --ceo`
+              `Use it: ai-office ceo update --backend ${backend.id} --model <model>`
             );
           }
           return { data: connected, text: lines };

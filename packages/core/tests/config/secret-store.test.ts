@@ -138,4 +138,22 @@ describe('BackendsStore with a secret store', () => {
     ).toThrow();
     expect(secrets.backendKey('bad')).toBeUndefined();
   });
+  it('gives the key back when the backend cannot be saved', () => {
+    const { files, secrets } = setup();
+    secrets.setBackendKey('old', 'kept-key');
+    // A folder that is a file: backends.yaml can't be written
+    const blocked = path.join(path.dirname(files.backends), 'blocked');
+    fs.writeFileSync(blocked, '');
+    const store = new BackendsStore(
+      loadBackendsConfig(files.backends),
+      path.join(blocked, 'backends.yaml'),
+      secrets
+    );
+    expect(() => store.update('old', { api_key: 'new-key' })).toThrow();
+    expect(secrets.backendKey('old')).toBe('kept-key');
+    expect(() =>
+      store.add('anthropic', { type: 'anthropic', api_key: 'sk' })
+    ).toThrow();
+    expect(secrets.backendKey('anthropic')).toBeUndefined();
+  });
 });

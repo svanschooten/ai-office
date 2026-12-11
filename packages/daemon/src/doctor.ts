@@ -11,6 +11,7 @@ import { selfSignedFiles } from './api/tls';
 import { TokenService } from './api/auth/tokens';
 import { loadOfficeConfig, OfficeConfig } from '@ai-office/core/config';
 import { credentialsFile } from '@ai-office/core/credentials';
+import { getConfigDir } from '@ai-office/core/paths';
 import type { Check } from '@ai-office/core/diagnosis';
 import { BackendService } from './runtime/backends/backend-service';
 import { ExecutionService } from './runtime/execution/service';
@@ -210,7 +211,9 @@ async function checkNetwork(
 /** Files with secrets in them, which only their owner may read. */
 function checkPermissions(
   home: string,
-  config: OfficeConfig | undefined
+  config: OfficeConfig | undefined,
+  /** secrets.yaml, if others could read it before reading it closed it. */
+  wasOpen: string | undefined
 ): Check[] {
   const files = [
     credentialsFile(home),
@@ -237,6 +240,14 @@ function checkPermissions(
           ),
         ];
   });
+  if (wasOpen !== undefined) {
+    open.push(
+      fail(
+        'permissions',
+        `${wasOpen} could be read by others; it is 0600 now, but anyone who read it has the keys in it: replace them`
+      )
+    );
+  }
   return open.length > 0
     ? open
     : [ok('permissions', 'Secrets are readable by you only')];
@@ -323,6 +334,15 @@ export async function diagnose(options: DiagnoseOptions): Promise<Check[]> {
   const { home, env = process.env } = options;
   let config: OfficeConfig | undefined;
   const checks: Check[] = [];
+  // Reading the configuration closes an open secrets.yaml: look first
+  const secrets = path.join(getConfigDir(home), 'secrets.yaml');
+  const secretsMode = fs.statSync(secrets, { throwIfNoEntry: false })?.mode;
+  const secretsWasOpen =
+    process.platform !== 'win32' &&
+    secretsMode !== undefined &&
+    (secretsMode & 0o077) !== 0
+      ? secrets
+      : undefined;
   try {
     config = loadOfficeConfig({ home, env, initialize: false });
     checks.push(ok('configuration', 'Valid'));
@@ -346,7 +366,7 @@ export async function diagnose(options: DiagnoseOptions): Promise<Check[]> {
       );
     }
     checks.push(
-      ...checkPermissions(home, config),
+      ...checkPermissions(home, config, secretsWasOpen),
       freeSpace(home),
       await checkMigrations(database)
     );

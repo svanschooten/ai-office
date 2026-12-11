@@ -94,8 +94,7 @@ export class BackendsStore {
     }
     const { key, rest } = this.takeKey(backend);
     const parsed = parseBackend(rest);
-    this.storeKey(id, key);
-    return this.put(id, parsed);
+    return this.withKey(id, key, () => this.put(id, parsed));
   }
 
   /** Merge an update; `null` removes a field, e.g. `{ api_key: null }`. */
@@ -113,8 +112,7 @@ export class BackendsStore {
     if (key !== undefined) delete merged['api_key'];
     // Store what the schema accepts, not the raw request body
     const parsed = parseBackend(merged);
-    this.storeKey(id, key);
-    return this.put(id, parsed);
+    return this.withKey(id, key, () => this.put(id, parsed));
   }
 
   /** Remove a backend; whether it is in use is the caller's to check. */
@@ -151,10 +149,30 @@ export class BackendsStore {
     return { key, rest };
   }
 
-  private storeKey(id: string, key: string | null | undefined): void {
-    if (key === undefined || this.secrets === undefined) return;
-    if (key === null) this.secrets.removeBackendKey(id);
-    else this.secrets.setBackendKey(id, key);
+  /**
+   * Store the key, then save the backend; if saving fails, the key it had
+   * comes back. The key goes first, so a literal one is never removed from
+   * backends.yaml before its replacement is kept.
+   */
+  private withKey<T>(
+    id: string,
+    key: string | null | undefined,
+    save: () => T
+  ): T {
+    const secrets = this.secrets;
+    if (key === undefined || secrets === undefined) return save();
+    const before = secrets.backendKey(id);
+    const set = (value: string | null | undefined) => {
+      if (value === null || value === undefined) secrets.removeBackendKey(id);
+      else secrets.setBackendKey(id, value);
+    };
+    set(key);
+    try {
+      return save();
+    } catch (error) {
+      set(before);
+      throw error;
+    }
   }
 
   private redact(id: string, backend: BackendConfig) {
