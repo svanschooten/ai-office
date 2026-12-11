@@ -281,7 +281,27 @@ export class Scheduler {
     return this.snapshot().running;
   }
 
-  /** Give turns again after a `drain`. */
+  /**
+   * Start no new turns, and resolve once none runs. Unlike `drain`, the
+   * running ones are not interrupted. `hurry` stops waiting early.
+   */
+  async quiesce(hurry?: Promise<unknown>): Promise<void> {
+    this.draining = true;
+    let hurried = false;
+    void hurry?.then(() => (hurried = true));
+    for (;;) {
+      const running = Array.from(this.entries.values()).flatMap(e =>
+        e.running === undefined ? [] : [e.running]
+      );
+      if (running.length === 0 || hurried) return;
+      await Promise.race([
+        Promise.allSettled(running),
+        ...(hurry === undefined ? [] : [hurry]),
+      ]);
+    }
+  }
+
+  /** Give turns again after a `drain` or a `quiesce`. */
   accept(): void {
     this.draining = false;
     this.wake();

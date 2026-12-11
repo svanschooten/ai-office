@@ -151,30 +151,40 @@ turn half-way: turns are the unit of work, and everything between turns is in
 crash.
 
 ```http
-POST /api/v1/office/restart     ← { when: "quiet" | "now" }   → 202
+POST   /api/v1/office/restart   ← { when: "quiet" | "now" }   → 202
+DELETE /api/v1/office/restart   → 200, calls off a restart still waiting for turns
 ```
 
-1. The scheduler stops giving out new turns. Workers with work show `waiting`,
-   with a new wait reason, `restart`. An `office.restarting` event goes out.
-2. `quiet` waits until no turn, model call or sandbox command is running.
-   `now` waits at most `shutdown.timeout_seconds`, as stopping does, then
-   ends what is left the way a stop does.
-3. The daemon closes its streams with `shutdown`, then starts again.
-4. After the restart, an `office.restarted` event goes out, the inbox notice
-   about the pending restart is resolved, and clients reconnect from the
-   snapshot as they do after any restart.
+0. The saved settings are loaded first. If they don't load, the route
+   answers `409` with the reason and the office keeps running as it is.
+1. The scheduler stops giving out new turns. An `office.restarting` event
+   goes out.
+2. `quiet` (the default) waits until no turn is running. `now` waits at most
+   `shutdown.timeout_seconds`, as stopping does, then ends what is left the
+   way a stop does. A `now` sent during a quiet restart makes it go now.
+   While a quiet restart waits, `DELETE` calls it off: turns are given out
+   again and an `office.restart_cancelled` event (`reason: asked`) goes out.
+   Once no turn runs, the settings are read again, so what was saved while
+   it waited is what starts. If they no longer load, the restart is called
+   off the same way (`reason: invalid_settings`) and the office goes on.
+3. The office stops as it does for `office stop`: streams closed, stores
+   flushed and closed.
+4. A new office is built from the saved settings and started **in the same
+   process**. An `office.restarted` event goes out, the inbox notices about
+   a pending restart are resolved, and clients reconnect from the snapshot
+   as they do after any restart.
 
-How the daemon comes back up depends on how it was started:
+Restarting in the same process (built: an earlier version of this design
+exited and relied on systemd, a re-run of `office start` or the container's
+restart policy) works the same however the daemon was started, keeps its
+PID, and needs no supervisor. The office already starts and stops cleanly
+many times in one process in the tests. If the new office fails to start,
+the daemon exits with code 1, as a failed start does; a service with
+`Restart=on-failure` then starts it again.
 
-- **As a service.** The unit has `Restart=on-failure`. The daemon exits with a
-  dedicated code (75, `EX_TEMPFAIL`) and systemd starts it again.
-- **With `office start`.** The daemon starts a new copy of itself with the
-  same command line, detached, once it has released its port and lock, then
-  exits.
-- **In the container image.** The container's restart policy starts it again;
-  without one, the route answers `409` and says to restart the container.
-
-`ai-office office restart [--now]` calls the same route.
+`ai-office office restart [--now] [--no-wait]` calls the same route and waits
+for `office.restarted` (or `office.restart_cancelled`); `--cancel` calls off
+a waiting restart.
 
 The daemon is for local development. A hosted web UI talks to a daemon on
 someone's machine, so the restart button must say when the daemon will not
@@ -182,34 +192,76 @@ come back by itself.
 
 ## Connecting a provider
 
-A guided flow on top of the backend routes, in the web UI and as
-`ai-office backend connect`:
+Built for **Anthropic and OpenAI**; OpenAI-compatible servers, Ollama and LM
+Studio keep using `backend add` for now and can join the table later.
 
-1. **Pick a provider:** Anthropic, OpenAI, an OpenAI-compatible server, Ollama
-   or LM Studio.
-2. **Give a key**, for the hosted providers: paste it, or name an environment
-   variable (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`). The pasted key is sent
-   once, written to `backends.yaml` with `0600` permissions, and never shown
-   again. For local servers, the flow tries the usual addresses
-   (`localhost:11434`, `localhost:1234`) and fills in the URL.
-3. **Test it** with `POST /backends/{id}/test`.
-4. **Pick a model** from `GET /backends/{id}/models`.
-5. **Use it:** optionally make it `default_backend`, and offer to move the CEO
-   to it.
+```http
+GET  /api/v1/providers                 → presets, and whether their variable is set
+POST /api/v1/providers/{id}/connect    ← { backend_id?, api_key? | api_key_env? }
+                                       → { backend, created, test, models[] }
+```
 
-Provider presets (URL, type, the usual environment variable, suggested
-pricing) live in one table in `core`, shared by the CLI and the web UI.
+1. **Pick a provider.** `GET /providers` gives the presets from one table in
+   `core` (`config/providers.ts`): type, the usual environment variable
+   (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`), where to create a key, and, for
+   Anthropic, the recommended models with their prices. It also says whether
+   that variable is set where the daemon runs, and which backends of that
+   type exist.
+2. **Give a key**: paste it, or name an environment variable. With neither,
+   a backend that already has a key keeps it; a new one uses the
+   provider's own variable if the daemon has it.
+3. **Connect.** The route adds the backend (or changes it, keeping its
+   prices), stores the key, tests it, and lists the models, the recommended
+   ones first. A backend that doesn't answer is kept, so the key can be
+   fixed by connecting again.
+4. **Use it:** move the CEO to it with `PATCH /ceo`. New hires whose
+   position names no backend follow the CEO.
+
+`ai-office backend connect <anthropic|openai> [--api-key - | --api-key-env
+NAME] [--id ID] [--model M] [--ceo]` does all of it; `-` reads the key from
+stdin, which keeps it out of the shell history.
+
+### Where keys are kept
+
+A pasted key goes to **`~/.ai-office/config/secrets.yaml`**, by backend id,
+never to `backends.yaml`:
+
+- The file is written atomically with mode `0600` (the user alone); a copy
+  that others can read is closed to `0600` when it is read. `office doctor`
+  fails when it finds it open, before reading closes it, and says to replace
+  the keys in it.
+- The office reads it when a key is needed, so a change by hand applies at
+  the next call, with no restart.
+- The API never returns a key. A backend shows `api_key_source: "secret"`
+  and `has_api_key`.
+- A key is looked for in the named environment variable first, then
+  `secrets.yaml`, then a literal `api_key` in `backends.yaml` (still read,
+  with a doctor warning). Giving a key through the API or the CLI removes
+  the literal one; removing a backend removes its key.
+- `backends.yaml` can then be shared or kept in version control without
+  keys.
+
+### First run
+
+At every start the daemon tests its backends in the background. When none
+answers, the inbox gets a "Connect a provider" notice (metadata
+`connectProvider`), once. It is resolved when a provider connects and
+answers, or when a later start finds a backend that does.
 
 Accounts:
 
-- **Anthropic:** a third-party application such as this one connects with an
-  API key from the Anthropic Console. Signing in with a Claude.ai subscription
-  is not offered.
+- **Anthropic:** an API key from the Claude Console
+  (`platform.claude.com/settings/keys`). Signing in with a Claude.ai
+  subscription is not offered.
 - **OpenAI:** an API key from the OpenAI platform. Whether OpenAI allows
   account sign-in for other applications is not checked; until it is, keys
-  only.
+  only. Its models are listed from the account, without prices.
 
 ## Web UI
+
+Built: **Settings** in the web client (admin only), with three tabs. The
+settings form is generated from the `Settings` schema in the daemon's own
+`/openapi.json`, so it follows the daemon it talks to.
 
 The pages are ordinary admin pages first, and the engine room of the
 [office building](GAME.md) later opens the same panels:
@@ -256,9 +308,8 @@ Steps 1–5 are daemon and CLI only, and each updates `docs/api.md`,
 1. Should the file-only settings ever be editable from a client? They widen
    what the daemon exposes or its agents can reach, so this proposal says
    no.
-2. Should a pasted key go into `~/.ai-office/environment` instead of
-   `backends.yaml`? That keeps literal keys out of the YAML, but the
-   environment file is only read at startup.
-3. Does a restart started from `office start` need a supervisor process of
-   its own, or is re-running the same command line enough? To check in step
-   4.
+2. ~~Should a pasted key go into `~/.ai-office/environment` instead of
+   `backends.yaml`?~~ Neither: it goes into `secrets.yaml`, `0600`, read when
+   used (see "Where keys are kept").
+3. ~~Does a restart started from `office start` need a supervisor process
+   of its own?~~ No: the daemon restarts the office in its own process.

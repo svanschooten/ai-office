@@ -265,6 +265,11 @@ export const InboxItemResource = z
     text: z.string(),
     projectId: z.string().optional(),
     fields: Fields.optional(),
+    /**
+     * What a notice asks the user to do: `connect_provider` (no backend
+     * answers) or `restart` (saved settings wait for one).
+     */
+    action: z.enum(['connect_provider', 'restart']).optional(),
     createdAt: z.string(),
   })
   .meta({ id: 'InboxItem' });
@@ -358,7 +363,8 @@ export const BackendResource = z
       )
       .optional(),
     has_api_key: z.boolean(),
-    api_key_source: z.enum(['env', 'literal', 'none']),
+    /** `secret`: kept in secrets.yaml, readable by the office's user alone. */
+    api_key_source: z.enum(['env', 'secret', 'literal', 'none']),
     literal_api_key_stored: z.boolean(),
   })
   .meta({ id: 'Backend' });
@@ -373,6 +379,32 @@ export const ModelResource = z
     capabilities: z.array(z.string()).optional(),
   })
   .meta({ id: 'Model' });
+
+export const ProviderResource = z
+  .object({
+    id: z.string(),
+    name: z.string(),
+    type: z.enum(['anthropic', 'openai']),
+    /** The environment variable its own tools read the key from. */
+    env: z.string(),
+    /** Whether that variable is set where the daemon runs. */
+    env_set: z.boolean(),
+    /** Where to create a key. */
+    keys_url: z.string(),
+    /** Models known to work well, best first, with their prices. */
+    models: z.array(
+      z.object({
+        id: z.string(),
+        name: z.string(),
+        pricing: z
+          .object({ input_per_mtok: z.number(), output_per_mtok: z.number() })
+          .optional(),
+      })
+    ),
+    /** The backends of this provider's type already set up. */
+    backends: z.array(z.string()),
+  })
+  .meta({ id: 'Provider' });
 
 export const BackendTestResource = z
   .object({

@@ -42,6 +42,29 @@ describe('answerError', () => {
     });
   });
 
+  it('keeps what the error is about, and only well-formed entries', () => {
+    const error = answerError(
+      409,
+      JSON.stringify({
+        error: {
+          code: 'conflict',
+          message: 'In use',
+          details: [
+            { path: 'ceo', message: 'The CEO uses it' },
+            { path: 3 },
+            'nonsense',
+          ],
+        },
+      })
+    );
+    expect(error.details).toEqual([
+      { path: 'ceo', message: 'The CEO uses it' },
+    ]);
+    expect(
+      answerError(400, JSON.stringify({ error: { message: 'x' } })).details
+    ).toEqual([]);
+  });
+
   it('says when the answer is not from the API', () => {
     const error = answerError(502, '<html>Bad gateway</html>');
     expect(error.code).toBeUndefined();

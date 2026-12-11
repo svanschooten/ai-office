@@ -161,7 +161,7 @@ a.panel:hover { border-color: var(--border-strong); }
   background: var(--sunken); border: 1px solid var(--border-strong); border-radius: var(--radius);
 }
 .textarea { min-height: 80px; resize: vertical; }
-.input.mono { font-family: var(--font-mono); font-size: var(--size-code); }
+.input.mono, .textarea.mono { font-family: var(--font-mono); font-size: var(--size-code); }
 .input:focus-visible, .textarea:focus-visible, .select:focus-visible { outline-offset: 0; }
 
 .segmented { display: inline-flex; border: 1px solid var(--border-strong); border-radius: var(--radius); overflow: hidden; }

@@ -109,7 +109,7 @@ describe('BackendService', () => {
       expect(models[0].id).toBe('claude-3-5-sonnet');
       expect(models[0].provider).toBe('anthropic');
       expect(fetch).toHaveBeenCalledWith(
-        'https://api.anthropic.com/v1/models',
+        'https://api.anthropic.com/v1/models?limit=1000',
         expect.objectContaining({
           headers: expect.objectContaining({ 'x-api-key': 'test-key' }),
         })

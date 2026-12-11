@@ -50,4 +50,23 @@ describe('staleAfter', () => {
   it('refreshes nothing for its own audit records', () => {
     expect(staleAfter(event('api.mutation'))).toEqual([]);
   });
+
+  it('refreshes the settings pages when a file changes', () => {
+    const stale = staleAfter(event('config.updated'));
+    expect(stale).toContainEqual({ queryKey: ['config'] });
+  });
+
+  it("leaves the daemon's settings schema alone when a file changes", () => {
+    // Prefix matching: ['config'] would refresh any key under it
+    expect(keys.settingsSchema[0]).not.toBe('config');
+  });
+
+  it('refreshes the settings and the office once it restarted', () => {
+    expect(staleAfter(event('office.restarted'))).toEqual(
+      expect.arrayContaining([{ queryKey: ['config'] }, { queryKey: keys.status, exact: true }])
+    );
+    expect(staleAfter(event('office.restarting'))).toEqual([
+      { queryKey: keys.status, exact: true },
+    ]);
+  });
 });

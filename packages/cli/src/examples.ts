@@ -15,6 +15,11 @@ export const EXAMPLES: Record<string, readonly string[]> = {
     'ai-office --context home office stop',
   ],
   'office status': ['ai-office office status --json'],
+  'office restart': [
+    'ai-office office restart',
+    'ai-office office restart --now',
+    'ai-office office restart --cancel',
+  ],
   'office doctor': ['ai-office office doctor'],
   'office watch': [
     'ai-office office watch --types "task.*,project.*"',
@@ -105,6 +110,10 @@ export const EXAMPLES: Record<string, readonly string[]> = {
   'position validate': ['ai-office position validate ./reviewer.yaml'],
   backend: ['ai-office backend list'],
   'backend list': ['ai-office backend list'],
+  'backend connect': [
+    'ai-office backend connect anthropic --api-key - --model claude-opus-5-5 --ceo',
+    'ai-office backend connect openai --api-key-env OPENAI_API_KEY',
+  ],
   'backend add': [
     'ai-office backend add openai --type openai --api-key-env OPENAI_API_KEY',
   ],

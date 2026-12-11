@@ -11,6 +11,7 @@ import { selfSignedFiles } from './api/tls';
 import { TokenService } from './api/auth/tokens';
 import { loadOfficeConfig, OfficeConfig } from '@ai-office/core/config';
 import { credentialsFile } from '@ai-office/core/credentials';
+import { getConfigDir } from '@ai-office/core/paths';
 import type { Check } from '@ai-office/core/diagnosis';
 import { BackendService } from './runtime/backends/backend-service';
 import { ExecutionService } from './runtime/execution/service';
@@ -106,8 +107,8 @@ async function checkBackends(config: OfficeConfig): Promise<Check[]> {
       warn(
         `api key ${b.id}`,
         b.api_key_source === 'literal'
-          ? 'Stored in plain text in backends.yaml; use api_key_env instead'
-          : `An unused plain-text key is still in backends.yaml; remove it with: ai-office backend update ${b.id} --clear-api-key`
+          ? `Stored in plain text in backends.yaml; move it to secrets.yaml, which only you can read: ai-office backend update ${b.id} --api-key -`
+          : `An unused plain-text key is still in backends.yaml; delete the api_key line of ${b.id} there`
       )
     );
   return [
@@ -210,7 +211,9 @@ async function checkNetwork(
 /** Files with secrets in them, which only their owner may read. */
 function checkPermissions(
   home: string,
-  config: OfficeConfig | undefined
+  config: OfficeConfig | undefined,
+  /** secrets.yaml, if others could read it before reading it closed it. */
+  wasOpen: string | undefined
 ): Check[] {
   const files = [
     credentialsFile(home),
@@ -222,6 +225,7 @@ function checkPermissions(
       .listRedacted()
       .some(b => b.literal_api_key_stored);
     if (literal) files.push(config.paths.backendsFile);
+    files.push(config.paths.secretsFile);
     const { tls } = config.server;
     if (tls !== undefined && tls !== 'self-signed') files.push(tls.key);
   }
@@ -236,6 +240,14 @@ function checkPermissions(
           ),
         ];
   });
+  if (wasOpen !== undefined) {
+    open.push(
+      fail(
+        'permissions',
+        `${wasOpen} could be read by others; it is 0600 now, but anyone who read it has the keys in it: replace them`
+      )
+    );
+  }
   return open.length > 0
     ? open
     : [ok('permissions', 'Secrets are readable by you only')];
@@ -322,6 +334,15 @@ export async function diagnose(options: DiagnoseOptions): Promise<Check[]> {
   const { home, env = process.env } = options;
   let config: OfficeConfig | undefined;
   const checks: Check[] = [];
+  // Reading the configuration closes an open secrets.yaml: look first
+  const secrets = path.join(getConfigDir(home), 'secrets.yaml');
+  const secretsMode = fs.statSync(secrets, { throwIfNoEntry: false })?.mode;
+  const secretsWasOpen =
+    process.platform !== 'win32' &&
+    secretsMode !== undefined &&
+    (secretsMode & 0o077) !== 0
+      ? secrets
+      : undefined;
   try {
     config = loadOfficeConfig({ home, env, initialize: false });
     checks.push(ok('configuration', 'Valid'));
@@ -345,7 +366,7 @@ export async function diagnose(options: DiagnoseOptions): Promise<Check[]> {
       );
     }
     checks.push(
-      ...checkPermissions(home, config),
+      ...checkPermissions(home, config, secretsWasOpen),
       freeSpace(home),
       await checkMigrations(database)
     );

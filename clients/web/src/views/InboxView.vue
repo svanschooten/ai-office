@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { InboxItem } from '@ai-office/contract';
-import { ArrowRight, Paperclip, Send, X } from '@lucide/vue';
+import { ArrowRight, Paperclip, PlugZap, RotateCw, Send, X } from '@lucide/vue';
 import { computed, reactive } from 'vue';
 import { api, may } from '@/api/client';
 import { keys } from '@/api/keys';
@@ -107,6 +107,18 @@ const empty = computed(
           <RelTime :at="item.createdAt" />
         </header>
         <MarkdownText :source="item.text" />
+        <div v-if="item.action && may('admin')" class="row">
+          <RouterLink
+            v-if="item.action === 'connect_provider'"
+            class="button primary"
+            to="/settings/backends?connect=1"
+          >
+            <PlugZap aria-hidden="true" />Connect a provider
+          </RouterLink>
+          <RouterLink v-else class="button primary" to="/settings/office">
+            <RotateCw aria-hidden="true" />Restart from Settings
+          </RouterLink>
+        </div>
         <form v-if="may('interact')" class="stack" @submit.prevent="reply(item)">
           <label class="sr-only" :for="`answer-${item.id}`">Your answer</label>
           <textarea

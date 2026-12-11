@@ -24,13 +24,34 @@ interface LiveState {
   seq: number | undefined;
   /** When it was lost, if it is. */
   lostAt: Date | undefined;
+  /** A restart was asked for and has not finished. */
+  restarting: 'quiet' | 'now' | undefined;
 }
 
 const state = reactive<LiveState>({
   status: 'idle',
   seq: undefined,
   lostAt: undefined,
+  restarting: undefined,
 });
+
+/** Note what a restart event says about the office. */
+function restartState(event: ApiEvent) {
+  if (event.type === 'office.restarting') {
+    const when = (event.data as { when?: string } | undefined)?.when;
+    state.restarting = when === 'now' ? 'now' : 'quiet';
+  } else if (
+    event.type === 'office.restarted' ||
+    event.type === 'office.restart_cancelled'
+  ) {
+    state.restarting = undefined;
+  }
+}
+
+/** A restart was just asked for, or called off, before its event arrives. */
+export function restartAsked(when: 'quiet' | 'now' | undefined): void {
+  state.restarting = when;
+}
 
 export const live = readonly(state);
 
@@ -109,6 +130,7 @@ async function follow(client: QueryClient, signal: AbortSignal) {
         if (frame.data === undefined) continue;
         const event = JSON.parse(frame.data) as ApiEvent;
         keep([event]);
+        restartState(event);
         refresh(event);
       }
     } catch (error) {

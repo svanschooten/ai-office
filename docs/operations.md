@@ -45,10 +45,10 @@ What a background daemon prints before it can log, such as a crash while startin
 |---|---|
 | configuration | A file is invalid, also one changed since the daemon started |
 | backend | A backend doesn't answer (fail) or doesn't offer a configured model |
-| api key | A literal key is in `backends.yaml` |
+| api key | A literal key is in `backends.yaml`; move it to `secrets.yaml` with `backend update <id> --api-key -` |
 | execution runner | No sandbox is available, so execution tools are off |
 | network, certificate | Others could reach the daemon unsafely, or a certificate expires |
-| permissions | A file with secrets can be read by others |
+| permissions | A file with secrets (`secrets.yaml`, the credentials, TLS keys) can be read by others |
 | disk space | Less than 1 GB (warn) or 200 MB (fail) is free |
 | database | Migrations are pending, or the schema is newer than this build |
 
@@ -80,7 +80,7 @@ A system service runs as an ordinary account, never as root:
 sudo "$(command -v node)" "$(command -v ai-office)" office service install --run-as office
 ```
 
-`--print` shows the unit without writing it. The unit records the Node.js, program and home folder of the command that wrote it: run `install` again after moving any of them. API keys named by `api_key_env` go in `~/.ai-office/environment` as `NAME=value` lines (`chmod 600`). The output of a service also goes to the journal (`journalctl --user -u ai-office`).
+`--print` shows the unit without writing it. The unit records the Node.js, program and home folder of the command that wrote it: run `install` again after moving any of them. API keys named by `api_key_env` go in `~/.ai-office/environment` as `NAME=value` lines (`chmod 600`); keys given with `backend connect` or `--api-key` are kept in `~/.ai-office/config/secrets.yaml` instead and need nothing more. The output of a service also goes to the journal (`journalctl --user -u ai-office`).
 
 ### macOS (launchd)
 

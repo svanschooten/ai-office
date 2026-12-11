@@ -51,6 +51,12 @@ export class OfficeInbox implements InboxService {
           senderName: msg.from,
           text: `[${msg.intent}] ${msg.subject}: ${msg.markdown.substring(0, 100)}${msg.markdown.length > 100 ? '...' : ''}`,
           projectId: msg.projectId,
+          action:
+            msg.metadata?.['connectProvider'] !== undefined
+              ? 'connect_provider'
+              : msg.metadata?.['restartSettings'] !== undefined
+                ? 'restart'
+                : undefined,
           createdAt: msg.receivedAt,
         });
       }

@@ -158,12 +158,15 @@ API, a safe restart and the pages. See [design/SETTINGS.md](../design/SETTINGS.m
 - [x] `GET` and `PATCH /settings` for `config.yaml`, writing with comments
       kept, and `turns`, `context` and `web` read when used;
       `saveBackendsConfig` moves to the same writer.
-- [ ] `POST /office/restart` and `office restart`: stop giving out turns, wait
-      until none runs, start again under systemd, `office start` or a
-      container.
 - [x] Routes for message templates, like those for positions, and
       `DELETE` to go back to the shipped version.
-- [ ] Web pages for backends, templates and settings.
-- [ ] "Connect a provider": presets for Anthropic, OpenAI, OpenAI-compatible
-      servers, Ollama and LM Studio, `backend connect`, and a first-run prompt
-      in the inbox.
+- [x] `POST /office/restart` and `office restart`: stop giving out turns, wait
+      until none runs, start again in the same process, so it works the same
+      under systemd, `office start` or a container.
+- [x] Web pages for backends, templates and settings, with "Connect a
+      provider", the CEO's model, and a restart button for settings read at
+      startup.
+- [x] "Connect a provider" for Anthropic and OpenAI: presets,
+      `/providers`, `backend connect`, keys kept in `secrets.yaml` (`0600`),
+      and a first-run prompt in the inbox.
+- [ ] Presets for OpenAI-compatible servers, Ollama and LM Studio.

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { BackendSchema, BackendsConfigSchema } from './schemas';
 import { saveBackendsConfig } from './loader';
 import { redactBackend } from './secrets';
+import type { SecretStore } from './secret-store';
 import { ConflictError, NotFoundError, ValidationError } from '../errors';
 import { canonicalJson } from '../events';
 
@@ -23,6 +24,8 @@ function parseBackend(value: unknown): BackendConfig {
 /**
  * The configured backends. Changes are validated, kept
  * in memory and written through to `backends.yaml` (when a file is given).
+ * With a secret store, a key given through `add` or `update` is kept there
+ * instead of in `backends.yaml`.
  */
 export class BackendsStore {
   private config: BackendsConfig;
@@ -30,14 +33,22 @@ export class BackendsStore {
 
   constructor(
     config: BackendsConfig,
-    private readonly filePath?: string
+    private readonly filePath?: string,
+    private readonly secrets?: SecretStore
   ) {
     this.config = { ...config, backends: { ...config.backends } };
   }
 
-  /** The raw backend config, secrets included. For runtime use only. */
+  /**
+   * The backend config with its key: from `secrets.yaml` if stored there,
+   * else as in `backends.yaml`. For runtime use only.
+   */
   get(id: string): BackendConfig | undefined {
-    return this.config.backends[id];
+    const backend = this.config.backends[id];
+    const stored = this.secrets?.backendKey(id);
+    return backend === undefined || stored === undefined
+      ? backend
+      : { ...backend, api_key: stored };
   }
 
   ids(): string[] {
@@ -47,13 +58,13 @@ export class BackendsStore {
   /** All backends, secrets redacted. */
   listRedacted() {
     return Object.entries(this.config.backends).map(([id, backend]) =>
-      redactBackend(id, backend)
+      this.redact(id, backend)
     );
   }
 
   getRedacted(id: string) {
     const backend = this.config.backends[id];
-    return backend === undefined ? undefined : redactBackend(id, backend);
+    return backend === undefined ? undefined : this.redact(id, backend);
   }
 
   /** Told of each backend whose config changes. */
@@ -81,7 +92,9 @@ export class BackendsStore {
     if (this.config.backends[id]) {
       throw new ConflictError(`Backend already exists: ${id}`);
     }
-    return this.put(id, parseBackend(backend));
+    const { key, rest } = this.takeKey(backend);
+    const parsed = parseBackend(rest);
+    return this.withKey(id, key, () => this.put(id, parsed));
   }
 
   /** Merge an update; `null` removes a field, e.g. `{ api_key: null }`. */
@@ -90,12 +103,16 @@ export class BackendsStore {
     if (!current) {
       throw new NotFoundError('Backend', id);
     }
-    const merged: Record<string, unknown> = { ...current, ...update };
-    for (const [key, value] of Object.entries(update)) {
-      if (value === null) delete merged[key];
+    const { key, rest } = this.takeKey(update);
+    const merged: Record<string, unknown> = { ...current, ...rest };
+    for (const [field, value] of Object.entries(rest)) {
+      if (value === null) delete merged[field];
     }
+    // A key given or cleared replaces a literal one in backends.yaml
+    if (key !== undefined) delete merged['api_key'];
     // Store what the schema accepts, not the raw request body
-    return this.put(id, parseBackend(merged));
+    const parsed = parseBackend(merged);
+    return this.withKey(id, key, () => this.put(id, parsed));
   }
 
   /** Remove a backend; whether it is in use is the caller's to check. */
@@ -107,7 +124,64 @@ export class BackendsStore {
     delete next.backends[id];
     if (this.filePath !== undefined) saveBackendsConfig(this.filePath, next);
     this.config = next;
+    this.secrets?.removeBackendKey(id);
     this.notify(id);
+  }
+
+  /**
+   * With a secret store, the key leaves the change: a string to store, null
+   * to remove, undefined to keep. Without one, it stays in the change.
+   */
+  private takeKey(change: Record<string, unknown>): {
+    key: string | null | undefined;
+    rest: Record<string, unknown>;
+  } {
+    if (this.secrets === undefined || !('api_key' in change)) {
+      return { key: undefined, rest: change };
+    }
+    const { api_key: key, ...rest } = change;
+    if (key !== null && (typeof key !== 'string' || key === '')) {
+      throw new ValidationError(
+        'api_key',
+        'must be the key, or null to remove it'
+      );
+    }
+    return { key, rest };
+  }
+
+  /**
+   * Store the key, then save the backend; if saving fails, the key it had
+   * comes back. The key goes first, so a literal one is never removed from
+   * backends.yaml before its replacement is kept.
+   */
+  private withKey<T>(
+    id: string,
+    key: string | null | undefined,
+    save: () => T
+  ): T {
+    const secrets = this.secrets;
+    if (key === undefined || secrets === undefined) return save();
+    const before = secrets.backendKey(id);
+    const set = (value: string | null | undefined) => {
+      if (value === null || value === undefined) secrets.removeBackendKey(id);
+      else secrets.setBackendKey(id, value);
+    };
+    set(key);
+    try {
+      return save();
+    } catch (error) {
+      set(before);
+      throw error;
+    }
+  }
+
+  private redact(id: string, backend: BackendConfig) {
+    return redactBackend(
+      id,
+      backend,
+      process.env,
+      this.secrets?.backendKey(id)
+    );
   }
 
   private put(id: string, backend: BackendConfig) {
@@ -116,7 +190,7 @@ export class BackendsStore {
     if (this.filePath !== undefined) saveBackendsConfig(this.filePath, next);
     this.config = next;
     this.notify(id);
-    return redactBackend(id, backend);
+    return this.redact(id, backend);
   }
 
   private notify(id: string): void {

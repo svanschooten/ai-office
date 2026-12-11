@@ -122,6 +122,22 @@ export interface EventDataMap {
     /** Unset when the template was removed. */
     version?: string | undefined;
   };
+  /**
+   * No new turns start; the office restarts once they are done (`quiet`) or
+   * after the shutdown grace (`now`).
+   */
+  'office.restarting': { when: 'quiet' | 'now' };
+  /** Started again in the same process, with the settings as saved. */
+  'office.restarted': Record<string, never>;
+  /**
+   * Called off before the office stopped, so it gives out turns again:
+   * `asked` by a client, or `invalid_settings` when the settings saved
+   * meanwhile don't load (`error` says why).
+   */
+  'office.restart_cancelled': {
+    reason: 'asked' | 'invalid_settings';
+    error?: string | undefined;
+  };
   'config.updated': {
     file: string;
     key?: string | undefined;
@@ -234,6 +250,9 @@ export const EVENT_TYPES = [
   'budget.exceeded',
   'budget.warning',
   'position.updated',
+  'office.restarting',
+  'office.restarted',
+  'office.restart_cancelled',
   'config.updated',
   'api.mutation',
 ] as const satisfies readonly EventType[];

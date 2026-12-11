@@ -16,6 +16,8 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 | `GET /office/logs` | The daemon's log: its last lines, or those after a cursor | `admin` | `?lines?` `?after?` |
 | `GET /office/doctor` | Check the configuration, backends, sandbox, files and database | `admin` |  |
 | `POST /office/stop` | Stop the daemon | `admin` |  |
+| `POST /office/restart` | Restart the office with the settings as saved, once no turn runs (quiet) or now | `admin` | `when?` |
+| `DELETE /office/restart` | Call off a restart that still waits for turns; the office gives out turns again | `admin` |  |
 | `GET /office/snapshot` | The office as it is now, to draw before following the stream from `seq` | `read` |  |
 
 ## usage
@@ -149,6 +151,8 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 | `GET /backends/{id}/models` | The models a backend offers | `admin` | `?cursor?` `?limit?` |
 | `POST /backends/{id}/test` | Check that a backend answers | `admin` |  |
 | `POST /backends/{id}/resume` | Resume the agents paused because a backend could not be used | `admin` |  |
+| `GET /providers` | Hosted providers that can be connected with an API key | `admin` |  |
+| `POST /providers/{id}/connect` | Set up a backend for a provider with a key, test it and list its models | `admin` | `backend_id?` `api_key?` `api_key_env?` |
 
 ## settings
 

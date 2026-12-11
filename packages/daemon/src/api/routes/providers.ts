@@ -1,0 +1,172 @@
+import { z } from 'zod';
+import {
+  findProvider,
+  PROVIDERS,
+  providerPricing,
+} from '@ai-office/core/config/providers';
+import { NotFoundError, ValidationError } from '@ai-office/core/errors';
+import { Route, route } from '../route';
+import {
+  BackendResource,
+  BackendTestResource,
+  ModelResource,
+  ProviderResource,
+} from '../schemas/resources';
+import { IdParams } from './common';
+import type { ApiDeps } from './deps';
+
+const ConnectBody = z.strictObject({
+  /** The backend to create or change; the provider's id by default. */
+  backend_id: z
+    .string()
+    .regex(/^[a-z0-9][a-z0-9._-]*$/, 'lowercase letters, digits, ., _ and -')
+    .max(100)
+    .optional(),
+  /**
+   * A key to keep in secrets.yaml, readable by the office's user alone.
+   * Without it or `api_key_env`, a backend that has a key keeps it; a new
+   * one uses the provider's variable, if the daemon has it.
+   */
+  api_key: z.string().min(1).max(1000).optional(),
+  /** Or the environment variable the daemon reads the key from. */
+  api_key_env: z
+    .string()
+    .regex(/^[A-Za-z_][A-Za-z0-9_]*$/)
+    .optional(),
+});
+
+export function providerRoutes(deps: ApiDeps): Route[] {
+  const tag = 'backends';
+  const env = process.env;
+
+  const provider = (id: string) => {
+    const found = findProvider(id);
+    if (found === undefined) throw new NotFoundError('Provider', id);
+    return found;
+  };
+
+  return [
+    route({
+      method: 'get',
+      path: '/providers',
+      summary: 'Hosted providers that can be connected with an API key',
+      tag,
+      access: 'admin',
+      response: z.object({ items: z.array(ProviderResource) }),
+      handler: () => ({
+        items: PROVIDERS.map(p => ({
+          ...p,
+          env_set: (env[p.env] ?? '') !== '',
+          backends: deps.backends
+            .listRedacted()
+            .filter(b => b.type === p.type)
+            .map(b => b.id),
+        })),
+      }),
+    }),
+    route({
+      method: 'post',
+      path: '/providers/:id/connect',
+      summary:
+        'Set up a backend for a provider with a key, test it and list its models',
+      tag,
+      access: 'admin',
+      params: IdParams,
+      body: ConnectBody,
+      response: z.object({
+        backend: BackendResource,
+        /** Whether it was added, not changed. */
+        created: z.boolean(),
+        test: BackendTestResource,
+        /** What the key gives access to; the recommended ones first. */
+        models: z.array(ModelResource),
+      }),
+      handler: async ({ params, body }) => {
+        const preset = provider(params.id);
+        if (body.api_key !== undefined && body.api_key_env !== undefined) {
+          throw new ValidationError(
+            'api_key',
+            'give a key or an environment variable, not both'
+          );
+        }
+        const id = body.backend_id ?? preset.id;
+        const existing = deps.backends.getRedacted(id);
+        if (existing !== undefined && existing.type !== preset.type) {
+          throw new ValidationError(
+            'backend_id',
+            `${id} is a ${existing.type} backend, not ${preset.name}`
+          );
+        }
+        // Neither, for a backend that has a key: keep it. Else the provider's
+        // own variable, if the daemon has it
+        const keep =
+          body.api_key === undefined &&
+          body.api_key_env === undefined &&
+          existing?.has_api_key === true;
+        const keyEnv =
+          body.api_key === undefined && !keep
+            ? (body.api_key_env ??
+              ((env[preset.env] ?? '') !== '' ? preset.env : undefined))
+            : undefined;
+        if (body.api_key === undefined && keyEnv === undefined && !keep) {
+          throw new ValidationError(
+            'api_key',
+            `give a key, or set ${preset.env} where the daemon runs`
+          );
+        }
+        const key = keep
+          ? {}
+          : body.api_key === undefined
+            ? { api_key_env: keyEnv, api_key: null }
+            : { api_key: body.api_key, api_key_env: null };
+        const pricing = { ...providerPricing(preset), ...existing?.pricing };
+        if (existing === undefined) {
+          deps.backends.add(id, {
+            type: preset.type,
+            ...(body.api_key === undefined
+              ? { api_key_env: keyEnv }
+              : { api_key: body.api_key }),
+            ...(Object.keys(pricing).length > 0 ? { pricing } : {}),
+          });
+        } else {
+          deps.backends.update(id, {
+            ...key,
+            ...(Object.keys(pricing).length > 0 ? { pricing } : {}),
+          });
+        }
+        await deps.events.emit({
+          type: 'config.updated',
+          actor: 'api',
+          data: {
+            file: 'backends.yaml',
+            key: id,
+            action: existing === undefined ? 'add' : 'update',
+          },
+        });
+        deps.scheduler.resumeBackend(id);
+
+        const test = await deps.backendService.test(id);
+        let models: z.output<typeof ModelResource>[] = [];
+        if (test.ok) {
+          await deps.providerConnected();
+          const listed = await deps.backendService
+            .listModels(id)
+            .catch(() => []);
+          const rank = (m: { id: string }) => {
+            const i = preset.models.findIndex(p => p.id === m.id);
+            return i === -1 ? preset.models.length : i;
+          };
+          models = listed
+            .map(m => ({ ...m }))
+            .sort((a, b) => rank(a) - rank(b));
+        }
+        return {
+          backend: deps.backends.getRedacted(id)!,
+          created: existing === undefined,
+          test,
+          models,
+        };
+      },
+    }),
+  ];
+}

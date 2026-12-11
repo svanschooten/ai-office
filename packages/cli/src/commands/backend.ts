@@ -5,6 +5,7 @@ import { Runner } from '../action';
 import { CommandContext } from '../context';
 import { EXIT, UsageError } from '../errors';
 import { table } from '../format';
+import { registerConnectCommand } from './connect';
 
 interface KeyOptions {
   url?: string;
@@ -18,7 +19,7 @@ const API_KEY_ENV = [
 ] as const;
 const API_KEY = [
   '--api-key <apiKey>',
-  'API Key (stored in plain text; prefer --api-key-env)',
+  'API key, kept in secrets.yaml for your user alone; - reads it from stdin',
 ] as const;
 
 const LIMITS = [
@@ -49,6 +50,7 @@ const describe = (b: Backend) => ({
 
 export function registerBackendCommands(program: Command, run: Runner) {
   const backend = program.command('backend').description('Manage backends');
+  registerConnectCommand(backend, run);
 
   backend
     .command('list')
@@ -209,7 +211,10 @@ export function registerBackendCommands(program: Command, run: Runner) {
             id,
             type: options.type,
             url: options.url,
-            api_key: options.apiKey,
+            api_key:
+              options.apiKey === undefined
+                ? undefined
+                : (await context.text(options.apiKey)).trim(),
             api_key_env: options.apiKeyEnv,
           });
           return { data, text: chalk.green(`Backend ${id} added.`) };
@@ -224,10 +229,7 @@ export function registerBackendCommands(program: Command, run: Runner) {
     .option('--url <url>', 'API URL')
     .option(...API_KEY_ENV)
     .option(...API_KEY)
-    .option(
-      '--clear-api-key',
-      'Remove the plain-text API key from backends.yaml'
-    )
+    .option('--clear-api-key', 'Remove the stored API key')
     .action(
       run.action(
         async (
@@ -243,7 +245,12 @@ export function registerBackendCommands(program: Command, run: Runner) {
           const update = {
             url: options.url,
             api_key_env: options.apiKeyEnv,
-            api_key: options.clearApiKey === true ? null : options.apiKey,
+            api_key:
+              options.clearApiKey === true
+                ? null
+                : options.apiKey === undefined
+                  ? undefined
+                  : (await context.text(options.apiKey)).trim(),
           };
           if (Object.values(update).every(value => value === undefined)) {
             throw new UsageError('Nothing to update');

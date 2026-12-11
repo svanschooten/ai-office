@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { LOG_CURSOR, readLog } from '@ai-office/core/log-files';
+import { ConfigurationError, ConflictError } from '@ai-office/core/errors';
 import { Logger } from '@ai-office/core/logger';
 import { PageQuery, pageOf, paginate } from '../pagination';
 import { Route, route } from '../route';
@@ -123,6 +124,69 @@ export function officeRoutes(deps: ApiDeps, describe: () => unknown): Route[] {
           pid: process.pid,
           shutdownSeconds: deps.shutdownSeconds(),
         };
+      },
+    }),
+    route({
+      method: 'post',
+      path: '/office/restart',
+      summary:
+        'Restart the office with the settings as saved, once no turn runs (quiet) or now',
+      tag,
+      access: 'admin',
+      body: z
+        .strictObject({
+          /**
+           * `quiet` (the default) waits until no turn runs; `now` waits at
+           * most the shutdown grace, as stopping does.
+           */
+          when: z.enum(['quiet', 'now']).optional(),
+        })
+        .optional(),
+      status: 202,
+      response: z.object({
+        message: z.string(),
+        when: z.enum(['quiet', 'now']),
+      }),
+      handler: ({ body }) => {
+        const when = body?.when ?? 'quiet';
+        if (daemon.restart === undefined) {
+          throw new ConflictError(
+            'This office was not started by the daemon and cannot restart itself; stop and start it instead.'
+          );
+        }
+        try {
+          daemon.restart(when);
+        } catch (error) {
+          if (error instanceof ConfigurationError) {
+            throw new ConflictError(
+              `The saved settings don't load, so the office keeps running as it is: ${error.message}`
+            );
+          }
+          throw error;
+        }
+        return {
+          message:
+            when === 'quiet'
+              ? 'Restarting once no turn runs'
+              : 'Restarting now',
+          when,
+        };
+      },
+    }),
+    route({
+      method: 'delete',
+      path: '/office/restart',
+      summary:
+        'Call off a restart that still waits for turns; the office gives out turns again',
+      tag,
+      access: 'admin',
+      response: z.object({ message: z.string() }),
+      handler: () => {
+        if (daemon.cancelRestart === undefined) {
+          throw new ConflictError('This office cannot restart itself');
+        }
+        daemon.cancelRestart();
+        return { message: 'Restart called off' };
       },
     }),
     route({

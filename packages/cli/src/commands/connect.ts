@@ -1,0 +1,94 @@
+import { Command } from 'commander';
+import chalk from 'chalk';
+import { Runner } from '../action';
+import { CommandContext } from '../context';
+import { UsageError } from '../errors';
+
+interface ConnectOptions {
+  id?: string;
+  apiKey?: string;
+  apiKeyEnv?: string;
+  model?: string;
+  ceo?: boolean;
+}
+
+/** `backend connect`: a hosted provider in one step, from key to use. */
+export function registerConnectCommand(backend: Command, run: Runner) {
+  backend
+    .command('connect')
+    .description(
+      'Connect Anthropic or OpenAI with an API key: set up the backend, test it and list its models'
+    )
+    .argument('<provider>', 'anthropic or openai')
+    .option('--id <backend>', 'The backend to set up (default: the provider)')
+    .option(
+      '--api-key <key>',
+      'The key, kept in secrets.yaml for your user alone; - reads it from stdin, which keeps it out of your shell history'
+    )
+    .option(
+      '--api-key-env <name>',
+      'Or the environment variable the daemon reads the key from. With neither, a backend that has a key keeps it'
+    )
+    .option(
+      '--model <model>',
+      'The model for --ceo (default: the first listed)'
+    )
+    .option(
+      '--ceo',
+      'Move the CEO to it from its next turn on; new hires whose position names no backend follow the CEO'
+    )
+    .action(
+      run.action(
+        async (
+          context: CommandContext,
+          provider: string,
+          options: ConnectOptions
+        ) => {
+          const { client } = context;
+          if (options.apiKey !== undefined && options.apiKeyEnv !== undefined) {
+            throw new UsageError('Give --api-key or --api-key-env, not both');
+          }
+          const apiKey =
+            options.apiKey === undefined
+              ? undefined
+              : (await context.text(options.apiKey)).trim();
+          const connected = await client.postProvidersByIdConnect(provider, {
+            backend_id: options.id,
+            api_key: apiKey,
+            api_key_env: options.apiKeyEnv,
+          });
+          const { backend, test, models } = connected;
+          if (!test.ok) {
+            throw new Error(
+              `Backend ${backend.id} is saved, but it does not answer: ${test.error ?? 'unknown error'}. Fix the key and run this again.`
+            );
+          }
+          const lines = [
+            chalk.green(
+              `Backend ${backend.id} ${connected.created ? 'added' : 'updated'}; it answers in ${test.latencyMs} ms with ${models.length} models.`
+            ),
+          ];
+          const wanted = options.ceo === true;
+          const model = options.model ?? models[0]?.id;
+          if (wanted && model === undefined) {
+            throw new UsageError('It lists no models; give one with --model');
+          }
+          if (wanted) {
+            await client.patchCeo({ backend: backend.id, model });
+            lines.push(
+              `The CEO calls ${model} on ${backend.id} from its next turn, and so do new hires whose position names no backend.`
+            );
+          } else {
+            lines.push(
+              `Models: ${models
+                .slice(0, 8)
+                .map(m => m.id)
+                .join(', ')}${models.length > 8 ? ', …' : ''}`,
+              `Use it: ai-office ceo update --backend ${backend.id} --model <model>`
+            );
+          }
+          return { data: connected, text: lines };
+        }
+      )
+    );
+}

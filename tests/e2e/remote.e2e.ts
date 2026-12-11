@@ -152,6 +152,40 @@ describe('the CLI against a remote office', () => {
     await cli('backend', 'limits', 'spare', '--max-concurrent', '2');
     await cli('backend', 'resume', 'spare');
     await cli('backend', 'remove', 'spare');
+    // A pasted key goes to secrets.yaml alone, even when the test fails;
+    // the backend points nowhere, so nothing leaves this machine
+    await cli(
+      'backend',
+      'add',
+      'claude',
+      '--type',
+      'anthropic',
+      '--url',
+      'http://127.0.0.1:9/v1'
+    );
+    note(['backend', 'connect']);
+    const connect = await office.runCli(
+      ['backend', 'connect', 'anthropic', '--id', 'claude', '--api-key', '-'],
+      laptop,
+      remote,
+      'sk-ant-e2e-secret\n'
+    );
+    expect(connect.code).not.toBe(0);
+    expect(connect.err).toContain('is saved, but it does not answer');
+    const configDir = path.join(office.home, 'config');
+    const secrets = path.join(configDir, 'secrets.yaml');
+    expect(fs.readFileSync(secrets, 'utf8')).toContain('sk-ant-e2e-secret');
+    expect(fs.statSync(secrets).mode & 0o777).toBe(0o600);
+    expect(
+      fs.readFileSync(path.join(configDir, 'backends.yaml'), 'utf8')
+    ).not.toContain('sk-ant-e2e-secret');
+    const listed = await cli('backend', 'list');
+    expect(JSON.stringify(listed)).not.toContain('sk-ant-e2e-secret');
+    expect(listed).toContainEqual(
+      expect.objectContaining({ id: 'claude', api_key_source: 'secret' })
+    );
+    await cli('backend', 'remove', 'claude');
+    expect(fs.readFileSync(secrets, 'utf8')).not.toContain('sk-ant-e2e-secret');
     await cli('model', 'list', '--backend', 'lmstudio');
     await cli('position', 'list');
     await cli('position', 'show', 'writer');
@@ -335,6 +369,9 @@ describe('the CLI against a remote office', () => {
       'OFFICE_TOKEN',
       '--use'
     );
+    // Back on the same port, with the same token and fingerprint
+    await cli('office', 'restart', '--now');
+    await cli('office', 'status');
     await cli('stop');
     await local('start');
     await cli('office', 'stop');
