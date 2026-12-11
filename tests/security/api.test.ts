@@ -303,6 +303,7 @@ const BODIES: Record<string, Record<string, unknown>> = {
   'post /backends': { id: 'y', type: 'ollama' },
   'patch /backends/:id': { priority: 1 },
   'patch /ceo': { model: 'm' },
+  'post /office/restart': { when: 'quiet' },
   'patch /workers/:id': { model: 'm' },
   'patch /settings': { max_total_workers: 3 },
 };

@@ -148,7 +148,7 @@ The daemon serves a REST API under `/api/v1`; the CLI uses nothing else. The [AP
 
 | Resource | Routes |
 |---|---|
-| Office | `/health`, `/office/status`, `/office/execution`, `/office/ceo/queue`, `/office/logs`, `/office/doctor`, `/office/stop`, `/ceo` (its backend and model, `admin`) |
+| Office | `/health`, `/office/status`, `/office/execution`, `/office/ceo/queue`, `/office/logs`, `/office/doctor`, `/office/stop`, `/office/restart`, `/ceo` (its backend and model, `admin`) |
 | Projects | `/projects`, `…/:id`, `…/:id/{pause,resume,archive,re-evaluate,plan,approve-plan,reject-plan,budget,team,tasks,messages}`, `…/:id/tasks/:taskId/cancel`, `…/:id/team-proposal`, `/staff-requests/:id`, `…/:id/{approve,reject}` |
 | Workers | `/workers`, `…/:id` (`PATCH` moves it to another backend or model), `…/:id/{queue,reload,pause,resume,terminate}` |
 | Messages | `/messages` (list with filters; `POST` sends as you), `/messages/board`, `/messages/:id` |

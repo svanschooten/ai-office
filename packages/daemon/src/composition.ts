@@ -78,6 +78,11 @@ export interface OfficeApp {
    * the stores. Workers are rebuilt at the next start.
    */
   stop(): Promise<void>;
+  /**
+   * Start no new turns and resolve once none runs, or when `hurry` does.
+   * For a restart; `stop` then winds down the rest.
+   */
+  quiesce(hurry?: Promise<unknown>): Promise<void>;
 }
 
 /**
@@ -436,6 +441,8 @@ export function createOffice(
       await assertSafeBinding(server, () => auth.tokens.hasClientToken());
       await ceo.start();
       started = true;
+      // What runs now is what is saved: a pending restart is done
+      await resolveRestartNotices(database.messages);
       // The CLI's token is there before anything can call
       await auth.tokens.bootstrap(credentialsFile(paths.home));
       watchFiles();
@@ -445,9 +452,26 @@ export function createOffice(
       stopping ??= shutDown();
       return stopping;
     },
+    quiesce: hurry => scheduler.quiesce(hurry),
   };
 
   return app;
+}
+
+/** Mark the inbox's "Restart needed" notices done. Never throws. */
+async function resolveRestartNotices(
+  messages: OfficeDatabase['messages']
+): Promise<void> {
+  try {
+    for (const notice of await messages.mailbox('user')) {
+      if (notice.metadata?.['restartSettings'] === undefined) continue;
+      await messages.setStatus(notice.id, 'completed', ['pending', 'waiting']);
+    }
+  } catch (error) {
+    Logger.warn('Could not resolve the restart notices', {
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
 }
 
 const isWildcard = (host: string) => hostHeaderName(host) === undefined;

@@ -432,6 +432,86 @@
         }
       }
     },
+    "/office/restart": {
+      "post": {
+        "operationId": "postOfficeRestart",
+        "summary": "Restart the office with the settings as saved, once no turn runs (quiet) or now",
+        "tags": [
+          "office"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "admin"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "admin"
+            ]
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "when": {
+                    "type": "string",
+                    "enum": [
+                      "quiet",
+                      "now"
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    },
+                    "when": {
+                      "type": "string",
+                      "enum": [
+                        "quiet",
+                        "now"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message",
+                    "when"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/usage": {
       "get": {
         "operationId": "getUsage",
@@ -7707,6 +7787,8 @@
               "budget.exceeded",
               "budget.warning",
               "position.updated",
+              "office.restarting",
+              "office.restarted",
               "config.updated",
               "api.mutation"
             ]
@@ -7914,6 +7996,8 @@
               "budget.exceeded",
               "budget.warning",
               "position.updated",
+              "office.restarting",
+              "office.restarted",
               "config.updated",
               "api.mutation"
             ]

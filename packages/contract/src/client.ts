@@ -131,6 +131,8 @@ export type ApiEvent = {
     | 'budget.exceeded'
     | 'budget.warning'
     | 'position.updated'
+    | 'office.restarting'
+    | 'office.restarted'
     | 'config.updated'
     | 'api.mutation';
   actor: string;
@@ -218,6 +220,8 @@ export type LogEntry = {
     | 'budget.exceeded'
     | 'budget.warning'
     | 'position.updated'
+    | 'office.restarting'
+    | 'office.restarted'
     | 'config.updated'
     | 'api.mutation';
   actor: string;
@@ -768,6 +772,15 @@ export type PostOfficeStopResponse = {
   message: string;
   pid: number;
   shutdownSeconds: number;
+};
+
+export type PostOfficeRestartBody = {
+  when?: 'quiet' | 'now' | undefined;
+};
+
+export type PostOfficeRestartResponse = {
+  message: string;
+  when: 'quiet' | 'now';
 };
 
 export type GetUsageQuery = {
@@ -1550,6 +1563,18 @@ export abstract class ApiClient extends ApiTransport {
     return this.request('POST', `/office/stop`, {
       ...options,
       route: '/office/stop',
+    });
+  }
+
+  /** Restart the office with the settings as saved, once no turn runs (quiet) or now */
+  postOfficeRestart(
+    body: PostOfficeRestartBody | undefined = {},
+    options: RequestOptions = {}
+  ): Promise<PostOfficeRestartResponse> {
+    return this.request('POST', `/office/restart`, {
+      body,
+      ...options,
+      route: '/office/restart',
     });
   }
 
