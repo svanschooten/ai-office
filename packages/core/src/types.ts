@@ -153,8 +153,13 @@ export interface InboxItem {
   projectId?: ProjectId | undefined;
   /** The fields of a templated message, such as an escalation. */
   fields?: Record<string, unknown> | undefined;
+  /** What a notice asks the user to do, where a client can offer it. */
+  action?: InboxAction | undefined;
   createdAt: string;
 }
+
+/** `connect_provider`: no backend answers. `restart`: settings wait for one. */
+export type InboxAction = 'connect_provider' | 'restart';
 
 /**
  * Generic result type for operations that can succeed or fail

@@ -265,6 +265,11 @@ export const InboxItemResource = z
     text: z.string(),
     projectId: z.string().optional(),
     fields: Fields.optional(),
+    /**
+     * What a notice asks the user to do: `connect_provider` (no backend
+     * answers) or `restart` (saved settings wait for one).
+     */
+    action: z.enum(['connect_provider', 'restart']).optional(),
     createdAt: z.string(),
   })
   .meta({ id: 'InboxItem' });

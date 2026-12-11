@@ -250,6 +250,10 @@ Accounts:
 
 ## Web UI
 
+Built: **Settings** in the web client (admin only), with three tabs. The
+settings form is generated from the `Settings` schema in the daemon's own
+`/openapi.json`, so it follows the daemon it talks to.
+
 The pages are ordinary admin pages first, and the engine room of the
 [office building](GAME.md) later opens the same panels:
 

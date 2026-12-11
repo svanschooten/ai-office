@@ -22,6 +22,18 @@ export const keys = {
   positions: ['positions'] as const,
   usage: ['usage'] as const,
   audit: ['audit'] as const,
+  // What the settings pages show; `config` is the root of all of them
+  backends: ['config', 'backends'] as const,
+  // Not under config: listing models calls the provider, so no settings
+  // change refetches them; they keep for a few minutes
+  models: (backend: string) => ['models', backend] as const,
+  providers: ['config', 'providers'] as const,
+  ceo: ['config', 'ceo'] as const,
+  settings: ['config', 'settings'] as const,
+  settingsSchema: ['config', 'schema'] as const,
+  positionDetail: (id: string) => ['config', 'positions', id] as const,
+  messageTemplates: ['config', 'messages'] as const,
+  messageTemplate: (id: string) => ['config', 'messages', id] as const,
 };
 
 type Key = readonly string[];
@@ -96,10 +108,17 @@ export function staleAfter(event: ApiEvent): Stale[] {
     case 'budget':
       return [all(keys.usage), ...ofProject(p => [only(keys.project(p))])];
     case 'backend':
-      return [only(keys.status)];
+      return [only(keys.status), only(keys.backends)];
     case 'position':
+      return [only(keys.positions), all(['config', 'positions'])];
     case 'config':
-      return [only(keys.positions)];
+      // A file changed by hand or through the API: any settings page
+      return [only(keys.positions), all(['config'])];
+    case 'office':
+      // Restarted with the settings as saved
+      return what === 'restarted'
+        ? [only(keys.status), only(keys.snapshot), all(['config'])]
+        : [only(keys.status)];
     default:
       return [];
   }

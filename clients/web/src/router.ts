@@ -21,6 +21,25 @@ export const router = createRouter({
     { path: '/activity', component: () => import('./views/ActivityView.vue') },
     { path: '/usage', component: () => import('./views/UsageView.vue') },
     { path: '/audit', component: () => import('./views/AuditView.vue') },
+    {
+      path: '/settings',
+      component: () => import('./views/SettingsView.vue'),
+      children: [
+        { path: '', redirect: '/settings/backends' },
+        {
+          path: 'backends',
+          component: () => import('./components/settings/BackendsPanel.vue'),
+        },
+        {
+          path: 'templates',
+          component: () => import('./components/settings/TemplatesPanel.vue'),
+        },
+        {
+          path: 'office',
+          component: () => import('./components/settings/OfficePanel.vue'),
+        },
+      ],
+    },
     { path: '/:rest(.*)*', redirect: '/inbox' },
   ],
 });

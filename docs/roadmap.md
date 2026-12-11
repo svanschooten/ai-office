@@ -163,7 +163,9 @@ API, a safe restart and the pages. See [design/SETTINGS.md](../design/SETTINGS.m
 - [x] `POST /office/restart` and `office restart`: stop giving out turns, wait
       until none runs, start again in the same process, so it works the same
       under systemd, `office start` or a container.
-- [ ] Web pages for backends, templates and settings.
+- [x] Web pages for backends, templates and settings, with "Connect a
+      provider", the CEO's model, and a restart button for settings read at
+      startup.
 - [x] "Connect a provider" for Anthropic and OpenAI: presets,
       `/providers`, `backend connect`, keys kept in `secrets.yaml` (`0600`),
       and a first-run prompt in the inbox.

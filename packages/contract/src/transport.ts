@@ -23,7 +23,6 @@ export interface RequestOptions {
   onVersion?: ((etag: string | undefined) => void) | undefined;
 }
 
-
 export interface ApiRequest extends RequestOptions {
   query?: object | undefined;
   body?: unknown;
@@ -32,12 +31,20 @@ export interface ApiRequest extends RequestOptions {
 }
 
 /** An error the daemon answered with. */
+/** What an error is about: a field, or what still uses something. */
+export interface ApiErrorDetail {
+  path: string;
+  message: string;
+}
+
 export class ApiRequestError extends Error {
   constructor(
     message: string,
     readonly status: number,
     /** The API's error code, e.g. `invalid_transition`. */
-    readonly code?: string | undefined
+    readonly code?: string | undefined,
+    /** What it is about, when the API says: e.g. the invalid fields. */
+    readonly details: readonly ApiErrorDetail[] = []
   ) {
     super(message);
     this.name = 'ApiRequestError';
@@ -86,10 +93,25 @@ export function reasonFor(error: unknown): string {
 export function answerError(status: number, text: string): ApiRequestError {
   try {
     const { error } = JSON.parse(text) as {
-      error?: { code?: string; message?: string };
+      error?: { code?: string; message?: string; details?: unknown };
     };
     if (error?.message !== undefined) {
-      return new ApiRequestError(error.message, status, error.code);
+      const details = Array.isArray(error.details)
+        ? error.details.flatMap((d: unknown) =>
+            typeof d === 'object' &&
+            d !== null &&
+            typeof (d as ApiErrorDetail).path === 'string' &&
+            typeof (d as ApiErrorDetail).message === 'string'
+              ? [
+                  {
+                    path: (d as ApiErrorDetail).path,
+                    message: (d as ApiErrorDetail).message,
+                  },
+                ]
+              : []
+          )
+        : [];
+      return new ApiRequestError(error.message, status, error.code, details);
     }
   } catch {
     // Not the API's answer: a proxy's, say
@@ -132,7 +154,6 @@ export class FrameParser {
     return frames;
   }
 }
-
 
 interface Page<T> {
   items: T[];

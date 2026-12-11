@@ -8367,6 +8367,13 @@
             },
             "additionalProperties": {}
           },
+          "action": {
+            "type": "string",
+            "enum": [
+              "connect_provider",
+              "restart"
+            ]
+          },
           "createdAt": {
             "type": "string"
           }

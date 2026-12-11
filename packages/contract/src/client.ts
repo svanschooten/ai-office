@@ -165,6 +165,7 @@ export type InboxItem = {
   text: string;
   projectId?: string | undefined;
   fields?: Record<string, unknown> | undefined;
+  action?: 'connect_provider' | 'restart' | undefined;
   createdAt: string;
 };
 

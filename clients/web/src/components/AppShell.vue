@@ -7,15 +7,17 @@ import {
   Inbox,
   LogOut,
   Menu,
+  Settings,
   ShieldCheck,
   WifiOff,
 } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { session, signOut } from '@/api/client';
+import { may, session, signOut } from '@/api/client';
 import { live } from '@/api/live';
 import { useInbox, usePendingStaff, useProjects, useStatus } from '@/api/queries';
 import { AWAITS_USER } from '@/lib/states';
+import RestartBanner from './settings/RestartBanner.vue';
 import ThemeSwitch from './ThemeSwitch.vue';
 
 const status = useStatus();
@@ -41,6 +43,7 @@ const nav = computed(() => [
   { to: '/activity', label: 'Activity', icon: Activity },
   { to: '/usage', label: 'Usage', icon: ChartColumn },
   { to: '/audit', label: 'Audit', icon: ShieldCheck },
+  ...(may('admin') ? [{ to: '/settings', label: 'Settings', icon: Settings }] : []),
 ]);
 
 const office = computed(() => {
@@ -130,6 +133,7 @@ async function leave() {
           <LogOut aria-hidden="true" /><span class="sr-only">Sign out</span>
         </button>
       </header>
+      <RestartBanner />
       <main id="content">
         <slot />
       </main>
