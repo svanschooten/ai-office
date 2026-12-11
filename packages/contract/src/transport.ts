@@ -30,13 +30,13 @@ export interface ApiRequest extends RequestOptions {
   route?: string | undefined;
 }
 
-/** An error the daemon answered with. */
 /** What an error is about: a field, or what still uses something. */
 export interface ApiErrorDetail {
   path: string;
   message: string;
 }
 
+/** An error the daemon answered with. */
 export class ApiRequestError extends Error {
   constructor(
     message: string,

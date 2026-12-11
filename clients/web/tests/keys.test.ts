@@ -56,6 +56,11 @@ describe('staleAfter', () => {
     expect(stale).toContainEqual({ queryKey: ['config'] });
   });
 
+  it("leaves the daemon's settings schema alone when a file changes", () => {
+    // Prefix matching: ['config'] would refresh any key under it
+    expect(keys.settingsSchema[0]).not.toBe('config');
+  });
+
   it('refreshes the settings and the office once it restarted', () => {
     expect(staleAfter(event('office.restarted'))).toEqual(
       expect.arrayContaining([{ queryKey: ['config'] }, { queryKey: keys.status, exact: true }])

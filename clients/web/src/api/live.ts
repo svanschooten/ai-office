@@ -40,13 +40,16 @@ function restartState(event: ApiEvent) {
   if (event.type === 'office.restarting') {
     const when = (event.data as { when?: string } | undefined)?.when;
     state.restarting = when === 'now' ? 'now' : 'quiet';
-  } else if (event.type === 'office.restarted') {
+  } else if (
+    event.type === 'office.restarted' ||
+    event.type === 'office.restart_cancelled'
+  ) {
     state.restarting = undefined;
   }
 }
 
-/** A restart was just asked for, before its event arrives. */
-export function restartAsked(when: 'quiet' | 'now'): void {
+/** A restart was just asked for, or called off, before its event arrives. */
+export function restartAsked(when: 'quiet' | 'now' | undefined): void {
   state.restarting = when;
 }
 

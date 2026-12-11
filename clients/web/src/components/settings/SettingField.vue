@@ -3,10 +3,11 @@
  * One setting of config.yaml, edited as its schema says; a group of them
  * nests. Edits go into `holder[name]`, the draft the page sends as a patch.
  */
-import { computed, ref, watch } from 'vue';
+import { computed, inject, onUnmounted, ref, watch } from 'vue';
 import {
   fieldKind,
   humanize,
+  TEXT_ERRORS,
   under,
   type JsonSchema,
 } from '@/lib/settings-form';
@@ -75,13 +76,46 @@ watch(
 // Lists and JSON are text while edited
 const text = ref('');
 const textError = ref<string | undefined>(undefined);
+
+// The page won't save while a field's text doesn't parse
+const textErrors = inject(TEXT_ERRORS, undefined);
+watch(textError, error => {
+  if (error === undefined) textErrors?.delete(props.path);
+  else textErrors?.add(props.path);
+});
+onUnmounted(() => textErrors?.delete(props.path));
+
+/** What the text says, as a value; undefined when it doesn't parse. */
+function parsed(input: string): { value: unknown } | undefined {
+  if (kind.value.kind === 'list') {
+    const lines = input
+      .split('\n')
+      .map(line => line.trim())
+      .filter(line => line !== '');
+    return { value: lines };
+  }
+  if (input.trim() === '') return { value: undefined };
+  try {
+    return { value: JSON.parse(input) as unknown };
+  } catch {
+    return undefined;
+  }
+}
+
+// Also when the draft is replaced, as by "Discard", which may leave the
+// value as it was while the text doesn't parse
 watch(
-  () => JSON.stringify(props.holder[props.name]),
-  () => {
+  () => [props.holder, JSON.stringify(props.holder[props.name])] as const,
+  ([, current]) => {
     const v = props.holder[props.name];
+    if (kind.value.kind !== 'list' && kind.value.kind !== 'json') return;
+    // Typed here: the text already says this, so it stays as typed
+    const typed = parsed(text.value);
+    if (typed !== undefined && JSON.stringify(typed.value) === current) return;
+    textError.value = undefined;
     if (kind.value.kind === 'list') {
       text.value = Array.isArray(v) ? v.join('\n') : '';
-    } else if (kind.value.kind === 'json') {
+    } else {
       text.value = v === undefined ? '' : JSON.stringify(v, null, 2);
     }
   },
@@ -89,24 +123,13 @@ watch(
 );
 function fromText(input: string) {
   text.value = input;
-  if (kind.value.kind === 'list') {
-    value.value = input
-      .split('\n')
-      .map(line => line.trim())
-      .filter(line => line !== '');
-    return;
-  }
-  if (input.trim() === '') {
-    textError.value = undefined;
-    value.value = undefined;
-    return;
-  }
-  try {
-    value.value = JSON.parse(input) as unknown;
-    textError.value = undefined;
-  } catch {
+  const result = parsed(input);
+  if (result === undefined) {
     textError.value = 'Not valid JSON yet';
+    return;
   }
+  textError.value = undefined;
+  value.value = result.value;
 }
 
 const number = computed({

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  applyMergePatch,
   changedPaths,
   fieldKind,
   humanize,
@@ -61,5 +62,25 @@ describe('the settings form', () => {
     expect(under('execution.network', ['server', 'execution'])).toBe('execution');
     expect(under('execution_extra', ['execution'])).toBeUndefined();
     expect(humanize('max_total_workers')).toBe('Max total workers');
+  });
+  it('applies a merge patch to a copy', () => {
+    const target = { a: 1, turns: { max: 3, min: 1 }, gone: true };
+    expect(applyMergePatch(target, { a: 2, turns: { max: null }, gone: null, n: [1] })).toEqual({
+      a: 2,
+      turns: { min: 1 },
+      n: [1],
+    });
+    expect(target).toEqual({ a: 1, turns: { max: 3, min: 1 }, gone: true });
+  });
+
+  it('keeps changes made elsewhere when your edits go on top of them', () => {
+    const before = { a: 1, b: 1, turns: { max: 3 } };
+    const draft = { a: 2, b: 1, turns: { max: 3 } };
+    const elsewhere = { a: 1, b: 5, turns: { max: 4 } };
+    const mine = mergePatch(before, draft);
+    const rebased = applyMergePatch(elsewhere, mine);
+    expect(rebased).toEqual({ a: 2, b: 5, turns: { max: 4 } });
+    // What saving it sends: your change alone, not b or turns back
+    expect(mergePatch(elsewhere, rebased)).toEqual({ a: 2 });
   });
 });

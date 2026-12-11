@@ -79,15 +79,25 @@ const listed = useModels(listing, listOpen);
 const ceoForm = reactive({ backend: '', model: '' });
 watch(
   () => ceo.data.value?.ceo,
-  current => {
+  (current, previous) => {
+    // A change from elsewhere is taken over unless you are editing
+    const editing =
+      previous !== undefined &&
+      (ceoForm.backend !== previous.backend ||
+        ceoForm.model.trim() !== previous.model);
+    if (editing) return;
     ceoForm.backend = current?.backend ?? '';
     ceoForm.model = current?.model ?? '';
   },
   { immediate: true }
 );
+// Listing models calls the provider: only once the model field is used
+const ceoModelsWanted = ref(false);
 const ceoModels = useModels(
   () => (ceoForm.backend === '' ? undefined : ceoForm.backend),
-  () => backends.data.value?.some(b => b.id === ceoForm.backend) ?? false
+  () =>
+    ceoModelsWanted.value &&
+    (backends.data.value?.some(b => b.id === ceoForm.backend) ?? false)
 );
 const ceoChanged = computed(
   () =>
@@ -207,6 +217,7 @@ function moveCeo() {
           list="ceo-models"
           aria-label="Model"
           required
+          @focus="ceoModelsWanted = true"
         />
         <datalist id="ceo-models">
           <option v-for="m in ceoModels.data.value ?? []" :key="m.id" :value="m.id" />

@@ -1,3 +1,5 @@
+import type { InjectionKey } from 'vue';
+
 /**
  * The settings form, read from the daemon's JSON Schema of `config.yaml`:
  * what kind of field each setting is, and the change to send as a JSON
@@ -130,6 +132,26 @@ export function mergePatch(before: unknown, after: unknown): unknown {
   }
   return JSON.stringify(before) === JSON.stringify(after) ? undefined : after;
 }
+
+/**
+ * Apply a JSON merge patch (RFC 7386) to a copy of `target`: `null` removes
+ * a key, objects merge, anything else replaces.
+ */
+export function applyMergePatch(target: unknown, patch: unknown): unknown {
+  if (!isObject(patch)) return patch;
+  const result: Record<string, unknown> = isObject(target) ? { ...target } : {};
+  for (const [key, value] of Object.entries(patch)) {
+    if (value === null) delete result[key];
+    else result[key] = applyMergePatch(result[key], value);
+  }
+  return result;
+}
+
+/**
+ * The fields whose text (a list or JSON) doesn't parse yet, by path: the
+ * draft still holds their last valid value, so the page won't save.
+ */
+export const TEXT_ERRORS: InjectionKey<Set<string>> = Symbol('settings text errors');
 
 /** The dotted paths a patch changes, e.g. `turns.max_attempts`. */
 export function changedPaths(patch: unknown, prefix = ''): string[] {

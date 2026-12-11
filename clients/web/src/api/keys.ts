@@ -30,7 +30,9 @@ export const keys = {
   providers: ['config', 'providers'] as const,
   ceo: ['config', 'ceo'] as const,
   settings: ['config', 'settings'] as const,
-  settingsSchema: ['config', 'schema'] as const,
+  // Not under config: it is the daemon's code, which no settings change
+  // alters, and it is large
+  settingsSchema: ['settings-schema'] as const,
   positionDetail: (id: string) => ['config', 'positions', id] as const,
   messageTemplates: ['config', 'messages'] as const,
   messageTemplate: (id: string) => ['config', 'messages', id] as const,

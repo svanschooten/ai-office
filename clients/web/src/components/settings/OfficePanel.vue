@@ -6,7 +6,7 @@
  */
 import { ApiRequestError } from '@ai-office/contract';
 import { RotateCw, Save, Undo2 } from '@lucide/vue';
-import { computed, ref, watch } from 'vue';
+import { computed, provide, reactive, ref, watch } from 'vue';
 import { api } from '@/api/client';
 import { keys } from '@/api/keys';
 import { live, restartAsked } from '@/api/live';
@@ -14,11 +14,13 @@ import { useSettings, useSettingsSchema } from '@/api/settings';
 import ErrorNote from '@/components/ErrorNote.vue';
 import { useAction } from '@/lib/action';
 import {
+  applyMergePatch,
   changedPaths,
   fieldKind,
   humanize,
   mergePatch,
   prune,
+  TEXT_ERRORS,
   type JsonSchema,
 } from '@/lib/settings-form';
 import SettingField from './SettingField.vue';
@@ -31,18 +33,32 @@ const saved = ref<Record<string, unknown>>({});
 
 const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 
+const patch = computed(() => mergePatch(prune(saved.value), prune(draft.value)));
+
+/** Set when settings changed elsewhere while you were editing. */
+const rebased = ref(false);
+
 watch(
   () => settings.data.value?.view.settings,
   next => {
     if (next === undefined) return;
-    // A change from elsewhere is taken over unless you are editing
-    if (patch.value === undefined) draft.value = clone(next) as Record<string, unknown>;
+    // A change from elsewhere is taken over; your edits stay on top of it.
+    // The draft is never kept as it was: saving it would put back the
+    // values that changed elsewhere, past If-Match
+    const mine = patch.value;
+    if (mine !== undefined && JSON.stringify(prune(next)) !== JSON.stringify(prune(saved.value))) {
+      rebased.value = true;
+    }
+    draft.value = (
+      mine === undefined ? clone(next) : applyMergePatch(clone(next), clone(mine))
+    ) as Record<string, unknown>;
     saved.value = clone(next) as Record<string, unknown>;
   },
   { immediate: true }
 );
 
-const patch = computed(() => mergePatch(prune(saved.value), prune(draft.value)));
+const textErrors = reactive(new Set<string>());
+provide(TEXT_ERRORS, textErrors);
 const changes = computed(() => changedPaths(patch.value));
 
 const view = computed(() => settings.data.value?.view);
@@ -66,7 +82,7 @@ const { busy, error, run } = useAction();
 async function save() {
   problems.value = {};
   const body = patch.value;
-  if (body === undefined) return;
+  if (body === undefined || textErrors.size > 0) return;
   const ok = await run(async () => {
     try {
       await api.patchSettings(body as never, { ifMatch: settings.data.value?.etag });
@@ -77,11 +93,15 @@ async function save() {
       throw e;
     }
   }, [keys.settings]);
-  if (ok) saved.value = clone(draft.value);
+  if (ok) {
+    saved.value = clone(draft.value);
+    rebased.value = false;
+  }
 }
 
 function discard() {
   problems.value = {};
+  rebased.value = false;
   draft.value = clone(saved.value);
 }
 
@@ -162,12 +182,18 @@ function restart(when: 'quiet' | 'now') {
               ? 'No changes.'
               : `${changes.length} change${changes.length === 1 ? '' : 's'}: ${changes.join(', ')}`
           }}
+          <template v-if="rebased && changes.length">
+            <br />The settings changed elsewhere meanwhile; your changes are kept on top.
+          </template>
+          <template v-if="textErrors.size">
+            <br /><span class="tone-danger">Not valid yet: {{ [...textErrors].join(', ') }}.</span>
+          </template>
         </span>
         <ErrorNote :error="error" />
         <button class="button ghost" type="button" :disabled="!changes.length" @click="discard">
           <Undo2 aria-hidden="true" />Discard
         </button>
-        <button class="button primary" type="submit" :disabled="!changes.length || busy">
+        <button class="button primary" type="submit" :disabled="!changes.length || busy || textErrors.size > 0">
           <Save aria-hidden="true" />Save
         </button>
       </div>
