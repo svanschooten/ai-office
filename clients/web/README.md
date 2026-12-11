@@ -8,6 +8,7 @@ The office in a browser: what waits for you, your projects and their teams, and 
 | Projects | Every project; create one with a description and a folder |
 | Project | Its brief, team proposal or plan to approve, task board, message threads (write to its project manager or the CEO) and team |
 | Workers | Everyone hired, their state, and pause, resume or terminate |
+| Building (preview, desktop) | The office building of [design/GAME.md](../../design/GAME.md): for now one project floor with placeholder art and walking figures, not yet fed by the API |
 | Activity | The office's events as they happen |
 | Usage | Tokens and cost by project and model, and budgets |
 | Audit | The hash-chained event log and its verification |

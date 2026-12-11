@@ -1,0 +1,209 @@
+{
+ "frames": {
+  "desk": {
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 94,
+    "h": 81
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 94,
+    "h": 81
+   },
+   "sourceSize": {
+    "w": 94,
+    "h": 81
+   },
+   "anchor": {
+    "x": 0.30851063829787234,
+    "y": 0.4567901234567901
+   },
+   "footprint": {
+    "w": 2,
+    "d": 0.9
+   }
+  },
+  "chair": {
+   "frame": {
+    "x": 96,
+    "y": 0,
+    "w": 33,
+    "h": 26
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 33,
+    "h": 26
+   },
+   "sourceSize": {
+    "w": 33,
+    "h": 26
+   },
+   "anchor": {
+    "x": 0.48484848484848486,
+    "y": 0.6538461538461539
+   },
+   "footprint": {
+    "w": 0.5,
+    "d": 0.5
+   }
+  },
+  "plant": {
+   "frame": {
+    "x": 131,
+    "y": 0,
+    "w": 33,
+    "h": 54
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 33,
+    "h": 54
+   },
+   "sourceSize": {
+    "w": 33,
+    "h": 54
+   },
+   "anchor": {
+    "x": 0.48484848484848486,
+    "y": 0.6481481481481481
+   },
+   "footprint": {
+    "w": 0.7,
+    "d": 0.7
+   }
+  },
+  "postbox": {
+   "frame": {
+    "x": 166,
+    "y": 0,
+    "w": 40,
+    "h": 49
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 40,
+    "h": 49
+   },
+   "sourceSize": {
+    "w": 40,
+    "h": 49
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.5510204081632653
+   },
+   "footprint": {
+    "w": 0.7,
+    "d": 0.7
+   }
+  },
+  "whiteboard": {
+   "frame": {
+    "x": 208,
+    "y": 0,
+    "w": 96,
+    "h": 102
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "h": 102
+   },
+   "sourceSize": {
+    "w": 96,
+    "h": 102
+   },
+   "anchor": {
+    "x": 0.010416666666666666,
+    "y": 0.803921568627451
+   },
+   "footprint": {
+    "w": 3,
+    "d": 0.1
+   }
+  },
+  "boxes": {
+   "frame": {
+    "x": 306,
+    "y": 0,
+    "w": 42,
+    "h": 41
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 42,
+    "h": 41
+   },
+   "sourceSize": {
+    "w": 42,
+    "h": 41
+   },
+   "anchor": {
+    "x": 0.38095238095238093,
+    "y": 0.4146341463414634
+   },
+   "footprint": {
+    "w": 1,
+    "d": 0.6
+   }
+  },
+  "table": {
+   "frame": {
+    "x": 350,
+    "y": 0,
+    "w": 116,
+    "h": 61
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 116,
+    "h": 61
+   },
+   "sourceSize": {
+    "w": 116,
+    "h": 61
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.22950819672131148
+   },
+   "footprint": {
+    "w": 2,
+    "d": 2
+   }
+  }
+ },
+ "meta": {
+  "image": "furniture.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 468,
+   "h": 102
+  },
+  "scale": "1"
+ }
+}

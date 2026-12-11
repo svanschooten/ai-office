@@ -1,0 +1,805 @@
+{
+ "compressionlevel": -1,
+ "width": 12,
+ "height": 9,
+ "infinite": false,
+ "orientation": "isometric",
+ "renderorder": "right-down",
+ "tiledversion": "1.11.2",
+ "tilewidth": 64,
+ "tileheight": 32,
+ "type": "map",
+ "version": "1.10",
+ "nextlayerid": 4,
+ "nextobjectid": 22,
+ "layers": [
+  {
+   "id": 1,
+   "name": "floor",
+   "type": "tilelayer",
+   "width": 12,
+   "height": 9,
+   "x": 0,
+   "y": 0,
+   "opacity": 1,
+   "visible": true,
+   "data": [
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    2,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    2,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    2,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    2,
+    1,
+    1,
+    1,
+    1,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    2,
+    3,
+    3,
+    4,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    2,
+    3,
+    3,
+    4,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    2,
+    4,
+    4,
+    4,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    2,
+    1,
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "id": 2,
+   "name": "walls",
+   "type": "tilelayer",
+   "width": 12,
+   "height": 9,
+   "x": 0,
+   "y": 0,
+   "opacity": 1,
+   "visible": true,
+   "data": [
+    9,
+    5,
+    6,
+    5,
+    5,
+    5,
+    6,
+    5,
+    5,
+    5,
+    6,
+    5,
+    7,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    7,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    8,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    7,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    7,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    8,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    7,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    7,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "id": 3,
+   "name": "objects",
+   "type": "objectgroup",
+   "draworder": "topdown",
+   "x": 0,
+   "y": 0,
+   "opacity": 1,
+   "visible": true,
+   "objects": [
+    {
+     "id": 1,
+     "name": "whiteboard",
+     "type": "furniture",
+     "x": 96,
+     "y": 0,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true,
+     "point": true,
+     "properties": [
+      {
+       "name": "sprite",
+       "type": "string",
+       "value": "whiteboard"
+      },
+      {
+       "name": "opens",
+       "type": "string",
+       "value": "whiteboard"
+      }
+     ]
+    },
+    {
+     "id": 2,
+     "name": "post box",
+     "type": "furniture",
+     "x": 6.4,
+     "y": 198.4,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true,
+     "point": true,
+     "properties": [
+      {
+       "name": "sprite",
+       "type": "string",
+       "value": "postbox"
+      },
+      {
+       "name": "opens",
+       "type": "string",
+       "value": "postbox"
+      }
+     ]
+    },
+    {
+     "id": 3,
+     "name": "plant",
+     "type": "furniture",
+     "x": 6.4,
+     "y": 9.6,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true,
+     "point": true,
+     "properties": [
+      {
+       "name": "sprite",
+       "type": "string",
+       "value": "plant"
+      }
+     ]
+    },
+    {
+     "id": 4,
+     "name": "plant",
+     "type": "furniture",
+     "x": 355.2,
+     "y": 6.4,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true,
+     "point": true,
+     "properties": [
+      {
+       "name": "sprite",
+       "type": "string",
+       "value": "plant"
+      }
+     ]
+    },
+    {
+     "id": 5,
+     "name": "boxes",
+     "type": "furniture",
+     "x": 9.6,
+     "y": 259.2,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true,
+     "point": true,
+     "properties": [
+      {
+       "name": "sprite",
+       "type": "string",
+       "value": "boxes"
+      },
+      {
+       "name": "opens",
+       "type": "string",
+       "value": "boxes"
+      }
+     ]
+    },
+    {
+     "id": 6,
+     "name": "meeting table",
+     "type": "furniture",
+     "x": 272,
+     "y": 176,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true,
+     "point": true,
+     "properties": [
+      {
+       "name": "sprite",
+       "type": "string",
+       "value": "table"
+      },
+      {
+       "name": "opens",
+       "type": "string",
+       "value": "plan"
+      }
+     ]
+    },
+    {
+     "id": 7,
+     "name": "desk 1",
+     "type": "furniture",
+     "x": 64,
+     "y": 64,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true,
+     "point": true,
+     "properties": [
+      {
+       "name": "sprite",
+       "type": "string",
+       "value": "desk"
+      },
+      {
+       "name": "opens",
+       "type": "string",
+       "value": "desk"
+      }
+     ]
+    },
+    {
+     "id": 8,
+     "name": "seat 1",
+     "type": "seat",
+     "x": 80,
+     "y": 104,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true,
+     "point": true,
+     "properties": [
+      {
+       "name": "sprite",
+       "type": "string",
+       "value": "chair"
+      }
+     ]
+    },
+    {
+     "id": 9,
+     "name": "seat 2",
+     "type": "seat",
+     "x": 108.8,
+     "y": 104,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true,
+     "point": true,
+     "properties": [
+      {
+       "name": "sprite",
+       "type": "string",
+       "value": "chair"
+      }
+     ]
+    },
+    {
+     "id": 10,
+     "name": "desk 2",
+     "type": "furniture",
+     "x": 144,
+     "y": 64,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true,
+     "point": true,
+     "properties": [
+      {
+       "name": "sprite",
+       "type": "string",
+       "value": "desk"
+      },
+      {
+       "name": "opens",
+       "type": "string",
+       "value": "desk"
+      }
+     ]
+    },
+    {
+     "id": 11,
+     "name": "seat 3",
+     "type": "seat",
+     "x": 160,
+     "y": 104,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true,
+     "point": true,
+     "properties": [
+      {
+       "name": "sprite",
+       "type": "string",
+       "value": "chair"
+      }
+     ]
+    },
+    {
+     "id": 12,
+     "name": "seat 4",
+     "type": "seat",
+     "x": 188.8,
+     "y": 104,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true,
+     "point": true,
+     "properties": [
+      {
+       "name": "sprite",
+       "type": "string",
+       "value": "chair"
+      }
+     ]
+    },
+    {
+     "id": 13,
+     "name": "desk 3",
+     "type": "furniture",
+     "x": 64,
+     "y": 192,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true,
+     "point": true,
+     "properties": [
+      {
+       "name": "sprite",
+       "type": "string",
+       "value": "desk"
+      },
+      {
+       "name": "opens",
+       "type": "string",
+       "value": "desk"
+      }
+     ]
+    },
+    {
+     "id": 14,
+     "name": "seat 5",
+     "type": "seat",
+     "x": 80,
+     "y": 232,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true,
+     "point": true,
+     "properties": [
+      {
+       "name": "sprite",
+       "type": "string",
+       "value": "chair"
+      }
+     ]
+    },
+    {
+     "id": 15,
+     "name": "seat 6",
+     "type": "seat",
+     "x": 108.8,
+     "y": 232,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true,
+     "point": true,
+     "properties": [
+      {
+       "name": "sprite",
+       "type": "string",
+       "value": "chair"
+      }
+     ]
+    },
+    {
+     "id": 16,
+     "name": "desk 4",
+     "type": "furniture",
+     "x": 144,
+     "y": 192,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true,
+     "point": true,
+     "properties": [
+      {
+       "name": "sprite",
+       "type": "string",
+       "value": "desk"
+      },
+      {
+       "name": "opens",
+       "type": "string",
+       "value": "desk"
+      }
+     ]
+    },
+    {
+     "id": 17,
+     "name": "seat 7",
+     "type": "seat",
+     "x": 160,
+     "y": 232,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true,
+     "point": true,
+     "properties": [
+      {
+       "name": "sprite",
+       "type": "string",
+       "value": "chair"
+      }
+     ]
+    },
+    {
+     "id": 18,
+     "name": "seat 8",
+     "type": "seat",
+     "x": 188.8,
+     "y": 232,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true,
+     "point": true,
+     "properties": [
+      {
+       "name": "sprite",
+       "type": "string",
+       "value": "chair"
+      }
+     ]
+    },
+    {
+     "id": 19,
+     "name": "walk to the whiteboard",
+     "type": "route",
+     "x": 48,
+     "y": 144,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true,
+     "polyline": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 192,
+       "y": 0
+      },
+      {
+       "x": 192,
+       "y": -96
+      },
+      {
+       "x": 64,
+       "y": -96
+      },
+      {
+       "x": 64,
+       "y": 0
+      },
+      {
+       "x": 0,
+       "y": 0
+      }
+     ],
+     "properties": [
+      {
+       "name": "outfit",
+       "type": "int",
+       "value": 0
+      }
+     ]
+    },
+    {
+     "id": 20,
+     "name": "round the meeting table",
+     "type": "route",
+     "x": 240,
+     "y": 144,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true,
+     "polyline": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 118.39999999999998,
+       "y": 0
+      },
+      {
+       "x": 118.39999999999998,
+       "y": 124.80000000000001
+      },
+      {
+       "x": 0,
+       "y": 124.80000000000001
+      },
+      {
+       "x": 0,
+       "y": 0
+      }
+     ],
+     "properties": [
+      {
+       "name": "outfit",
+       "type": "int",
+       "value": 1
+      }
+     ]
+    },
+    {
+     "id": 21,
+     "name": "to the post box",
+     "type": "route",
+     "x": 48,
+     "y": 147.2,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true,
+     "polyline": [
+      {
+       "x": 0,
+       "y": 0
+      },
+      {
+       "x": 0,
+       "y": 121.60000000000002
+      },
+      {
+       "x": 169.6,
+       "y": 121.60000000000002
+      },
+      {
+       "x": 169.6,
+       "y": 0
+      },
+      {
+       "x": 0,
+       "y": 0
+      }
+     ],
+     "properties": [
+      {
+       "name": "outfit",
+       "type": "int",
+       "value": 2
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "tilesets": [
+  {
+   "firstgid": 1,
+   "name": "floor",
+   "image": "../tiles/floor.png",
+   "imagewidth": 256,
+   "imageheight": 32,
+   "tilewidth": 64,
+   "tileheight": 32,
+   "tilecount": 4,
+   "columns": 4,
+   "margin": 0,
+   "spacing": 0
+  },
+  {
+   "firstgid": 5,
+   "name": "walls",
+   "image": "../tiles/walls.png",
+   "imagewidth": 320,
+   "imageheight": 128,
+   "tilewidth": 64,
+   "tileheight": 128,
+   "tilecount": 5,
+   "columns": 5,
+   "margin": 0,
+   "spacing": 0
+  }
+ ]
+}

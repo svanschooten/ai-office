@@ -2,6 +2,7 @@
 import {
   Activity,
   Bot,
+  Building2,
   ChartColumn,
   FolderKanban,
   Inbox,
@@ -40,6 +41,7 @@ const nav = computed(() => [
   { to: '/inbox', label: 'Inbox', icon: Inbox, count: waiting.value },
   { to: '/projects', label: 'Projects', icon: FolderKanban },
   { to: '/workers', label: 'Workers', icon: Bot },
+  { to: '/office', label: 'Building', icon: Building2, preview: true },
   { to: '/activity', label: 'Activity', icon: Activity },
   { to: '/usage', label: 'Usage', icon: ChartColumn },
   { to: '/audit', label: 'Audit', icon: ShieldCheck },
@@ -80,10 +82,12 @@ async function leave() {
         :key="item.to"
         :to="item.to"
         class="nav-link"
+        :class="{ preview: 'preview' in item }"
         active-class="on"
       >
         <component :is="item.icon" aria-hidden="true" />
         {{ item.label }}
+        <span v-if="'preview' in item" class="badge tone-muted tag">Preview</span>
         <span v-if="item.count" class="count" :aria-label="`${item.count} waiting`">
           {{ item.count }}
         </span>
@@ -159,6 +163,9 @@ async function leave() {
 .nav-link.on { background: color-mix(in srgb, var(--accent-fill) 16%, transparent); color: var(--accent-fg); font-weight: 600; }
 .nav-link.on svg { color: var(--accent-fg); }
 .nav-link .count { margin-left: auto; }
+.nav-link .tag { margin-left: auto; font-size: 9px; padding: 0 5px; }
+/* The building needs a wide screen and a mouse (design/GAME.md) */
+@media (max-width: 1023px) { .nav-link.preview { display: none; } }
 [data-style='retro'] .nav-link.on { background: var(--surface); box-shadow: inset 3px 0 0 var(--accent-fg); border-radius: 0 var(--radius) var(--radius) 0; }
 .main { display: flex; flex-direction: column; min-width: 0; }
 .topbar {
