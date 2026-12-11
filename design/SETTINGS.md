@@ -197,7 +197,8 @@ POST /api/v1/providers/{id}/connect    ← { backend_id?, api_key? | api_key_env
    that variable is set where the daemon runs, and which backends of that
    type exist.
 2. **Give a key**: paste it, or name an environment variable. With neither,
-   the provider's own variable is used if the daemon has it.
+   a backend that already has a key keeps it; a new one uses the
+   provider's own variable if the daemon has it.
 3. **Connect.** The route adds the backend (or changes it, keeping its
    prices), stores the key, tests it, and lists the models, the recommended
    ones first. A backend that doesn't answer is kept, so the key can be
@@ -215,8 +216,9 @@ A pasted key goes to **`~/.ai-office/config/secrets.yaml`**, by backend id,
 never to `backends.yaml`:
 
 - The file is written atomically with mode `0600` (the user alone); a copy
-  that others can read is closed to `0600` when it is read, and `office
-  doctor` fails while it is open.
+  that others can read is closed to `0600` when it is read. `office doctor`
+  fails when it finds it open, before reading closes it, and says to replace
+  the keys in it.
 - The office reads it when a key is needed, so a change by hand applies at
   the next call, with no restart.
 - The API never returns a key. A backend shows `api_key_source: "secret"`

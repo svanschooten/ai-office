@@ -1215,7 +1215,8 @@ Options:
   --id <backend>        The backend to set up (default: the provider)
   --api-key <key>       The key, kept in secrets.yaml for your user alone; - reads it from
                         stdin, which keeps it out of your shell history
-  --api-key-env <name>  Or the environment variable the daemon reads the key from
+  --api-key-env <name>  Or the environment variable the daemon reads the key from. With
+                        neither, a backend that has a key keeps it
   --model <model>       The model for --ceo (default: the first listed)
   --ceo                 Move the CEO to it from its next turn on; new hires whose position
                         names no backend follow the CEO

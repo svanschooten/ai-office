@@ -22,7 +22,11 @@ const ConnectBody = z.strictObject({
     .regex(/^[a-z0-9][a-z0-9._-]*$/, 'lowercase letters, digits, ., _ and -')
     .max(100)
     .optional(),
-  /** A key to keep in secrets.yaml, readable by the office's user alone. */
+  /**
+   * A key to keep in secrets.yaml, readable by the office's user alone.
+   * Without it or `api_key_env`, a backend that has a key keeps it; a new
+   * one uses the provider's variable, if the daemon has it.
+   */
   api_key: z.string().min(1).max(1000).optional(),
   /** Or the environment variable the daemon reads the key from. */
   api_key_env: z
@@ -85,18 +89,6 @@ export function providerRoutes(deps: ApiDeps): Route[] {
             'give a key or an environment variable, not both'
           );
         }
-        // Neither: the provider's own variable, if the daemon has it
-        const keyEnv =
-          body.api_key === undefined
-            ? (body.api_key_env ??
-              ((env[preset.env] ?? '') !== '' ? preset.env : undefined))
-            : undefined;
-        if (body.api_key === undefined && keyEnv === undefined) {
-          throw new ValidationError(
-            'api_key',
-            `give a key, or set ${preset.env} where the daemon runs`
-          );
-        }
         const id = body.backend_id ?? preset.id;
         const existing = deps.backends.getRedacted(id);
         if (existing !== undefined && existing.type !== preset.type) {
@@ -105,16 +97,35 @@ export function providerRoutes(deps: ApiDeps): Route[] {
             `${id} is a ${existing.type} backend, not ${preset.name}`
           );
         }
-        const key =
-          body.api_key === undefined
+        // Neither, for a backend that has a key: keep it. Else the provider's
+        // own variable, if the daemon has it
+        const keep =
+          body.api_key === undefined &&
+          body.api_key_env === undefined &&
+          existing?.has_api_key === true;
+        const keyEnv =
+          body.api_key === undefined && !keep
+            ? (body.api_key_env ??
+              ((env[preset.env] ?? '') !== '' ? preset.env : undefined))
+            : undefined;
+        if (body.api_key === undefined && keyEnv === undefined && !keep) {
+          throw new ValidationError(
+            'api_key',
+            `give a key, or set ${preset.env} where the daemon runs`
+          );
+        }
+        const key = keep
+          ? {}
+          : body.api_key === undefined
             ? { api_key_env: keyEnv, api_key: null }
             : { api_key: body.api_key, api_key_env: null };
         const pricing = { ...providerPricing(preset), ...existing?.pricing };
         if (existing === undefined) {
-          const { api_key_env, api_key } = key;
           deps.backends.add(id, {
             type: preset.type,
-            ...(api_key === null ? { api_key_env } : { api_key }),
+            ...(body.api_key === undefined
+              ? { api_key_env: keyEnv }
+              : { api_key: body.api_key }),
             ...(Object.keys(pricing).length > 0 ? { pricing } : {}),
           });
         } else {

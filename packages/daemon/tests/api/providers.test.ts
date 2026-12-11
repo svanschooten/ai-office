@@ -168,4 +168,18 @@ describe('/api/v1/providers', () => {
       ).status
     ).toBe(400);
   });
+  it('keeps the key a backend has when connected again without one', async () => {
+    vi.stubEnv('ANTHROPIC_API_KEY', 'sk-env');
+    const api = await serve();
+    await api.call('POST', '/anthropic/connect', { api_key: 'sk-pasted' });
+    const again = await api.call('POST', '/anthropic/connect', {});
+    expect(again.status).toBe(200);
+    expect((await again.json()).backend).toMatchObject({
+      api_key_source: 'secret',
+    });
+    expect(api.backends.get('anthropic')).toMatchObject({
+      api_key: 'sk-pasted',
+    });
+    expect(api.backends.get('anthropic')?.api_key_env).toBeUndefined();
+  });
 });
