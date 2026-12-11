@@ -294,6 +294,9 @@ ${
             {
               abortSignal: meter.signal,
               onStepFinish: meter.onStepFinish,
+              // Nothing to look up: offered a tool, a small model calls it
+              // step after step and never answers
+              activeTools: [],
               structuredOutput: {
                 schema: ProjectAnalysisSchema,
                 jsonPromptInjection:
