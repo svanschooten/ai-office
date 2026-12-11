@@ -109,4 +109,17 @@ describe('/api/v1/message-templates', () => {
       404
     );
   });
+  it('removes a file of yours that never loaded, being invalid', async () => {
+    const api = await serve();
+    fs.writeFileSync(path.join(api.dir, 'escalation.md'), 'Only {{title}}');
+    api.templates.refresh();
+    const before = await (await api.call('GET', '')).json();
+    expect(before.invalid).toHaveLength(1);
+
+    const reset = await api.call('DELETE', '/escalation');
+    expect(reset.status).toBe(200);
+    expect(fs.existsSync(path.join(api.dir, 'escalation.md'))).toBe(false);
+    const after = await (await api.call('GET', '')).json();
+    expect(after.invalid).toEqual([]);
+  });
 });
