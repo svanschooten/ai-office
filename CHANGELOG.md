@@ -21,6 +21,7 @@ The MVP: a complete office without a user interface.
 - A turn-based runtime: one scheduler with per-backend limits, token and cost budgets, retries, pause and terminate within one step, and recovery after restarts and crashes.
 - A hired worker or the CEO can move to another backend or model from its next turn on: `PATCH /workers/{id}` and `ai-office worker update`, `GET`/`PATCH /ceo` and `ai-office ceo show`/`update`. The CEO's choice is saved in your `ceo.yaml`, copied from the shipped one the first time.
 - Asynchronous worker communication, an inbox for escalations and message templates.
+- `DELETE /backends/{id}` and `ai-office backend remove` remove a backend, refused while a worker, the CEO, a team proposal, a template or a setting still names it; the refusal lists them.
 - Position templates in three layers with hot reload, and adjustable team proposals.
 - Access tokens with scopes, HTTPS with a pinned self-signed or your own certificate, live events over SSE and WebSocket, and an OpenAPI description.
 - A CLI for every task, against a local or a remote daemon, with `--json`.

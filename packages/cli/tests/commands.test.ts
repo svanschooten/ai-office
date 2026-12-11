@@ -67,7 +67,16 @@ describe('the command set', () => {
       board: ['show'],
       task: ['list', 'show', 'cancel'],
       position: ['list', 'show', 'new', 'validate'],
-      backend: ['list', 'test', 'resume', 'limits', 'usage', 'add', 'update'],
+      backend: [
+        'list',
+        'test',
+        'resume',
+        'remove',
+        'limits',
+        'usage',
+        'add',
+        'update',
+      ],
       model: ['list'],
       token: ['create', 'list', 'revoke'],
       context: ['add', 'list', 'use', 'remove'],
@@ -483,5 +492,27 @@ describe('working with a project', () => {
       rpm: 30,
     });
     expect(await json('backend', 'limits', id, '--clear')).toEqual({});
+  });
+
+  it('removes a backend nothing uses, and refuses one in use', async () => {
+    const [{ id: shipped }] = await json('backend', 'list');
+    await json('backend', 'add', 'spare', '--type', 'ollama');
+
+    expect(await json('backend', 'remove', 'spare')).toEqual({ success: true });
+    const ids = (await json('backend', 'list')).map(
+      (b: { id: string }) => b.id
+    );
+    expect(ids).not.toContain('spare');
+
+    const refused = await cli('backend', 'remove', shipped, '--json');
+    expect(refused.code).not.toBe(0);
+    expect(refused.err).toContain('The CEO uses it');
+    const still = (await json('backend', 'list')).map(
+      (b: { id: string }) => b.id
+    );
+    expect(still).toContain(shipped);
+
+    const missing = await cli('backend', 'remove', 'nothing', '--json');
+    expect(missing.code).not.toBe(0);
   });
 });

@@ -116,6 +116,7 @@ export const EXAMPLES: Record<string, readonly string[]> = {
   ],
   'backend usage': ['ai-office backend usage --since 2026-01-01'],
   'backend resume': ['ai-office backend resume openai'],
+  'backend remove': ['ai-office backend remove old-openai'],
   model: ['ai-office model list'],
   'model list': ['ai-office model list --backend lmstudio'],
   token: ['ai-office token list'],

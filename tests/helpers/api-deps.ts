@@ -38,6 +38,7 @@ export function testApiDeps(
     moveCeo: () => {
       throw new Error('moveCeo is not set up in this test');
     },
+    backendUsers: async () => [],
     scheduler: unused('scheduler'),
     templates: unused('templates'),
     shutdownSeconds: () => 0,
