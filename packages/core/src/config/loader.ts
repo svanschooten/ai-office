@@ -9,6 +9,7 @@ import * as path from 'path';
 import * as yaml from 'yaml';
 import { z } from 'zod';
 import {
+  BackendSchema,
   BackendsConfigSchema,
   PositionSchema,
   CEOPositionSchema,
@@ -17,6 +18,43 @@ import {
   GlobalConfigSchema,
 } from './schemas';
 import { ConfigurationError } from '../errors';
+import { canonicalJson } from '../events';
+import {
+  documentData,
+  mergeIntoDocument,
+  parseYamlDocument,
+  readYamlSource,
+  replaceInDocument,
+  writeFileAtomic,
+} from './yaml-edit';
+
+/**
+ * A backend as it goes in the file: a default the schema filled in is left
+ * out unless the file names that field already.
+ */
+function asFile(
+  backend: Record<string, unknown>,
+  inFile: unknown
+): Record<string, unknown> {
+  const written =
+    typeof inFile === 'object' && inFile !== null
+      ? (inFile as Record<string, unknown>)
+      : {};
+  const given = { type: backend['type'] };
+  const defaults = BackendSchema.safeParse(given);
+  if (!defaults.success) return backend;
+  const filled = defaults.data as Record<string, unknown>;
+  return Object.fromEntries(
+    Object.entries(backend).filter(
+      ([key, value]) =>
+        key in written ||
+        // `type` is what the defaults were looked up with, not a default
+        key in given ||
+        !(key in filled) ||
+        canonicalJson(value) !== canonicalJson(filled[key])
+    )
+  );
+}
 
 /**
  * Load and validate a YAML configuration file
@@ -94,7 +132,8 @@ export function loadBackendsConfig(filePath: string) {
 }
 
 /**
- * Save backends configuration
+ * Save backends configuration, changing only the backends that changed: the
+ * file's comments and the backends left alone stay as they were.
  * @param filePath Path to backends.yaml
  * @param config Backends configuration to save
  */
@@ -102,26 +141,37 @@ export function saveBackendsConfig(
   filePath: string,
   config: z.infer<typeof BackendsConfigSchema>
 ) {
-  const content = yaml.stringify(config);
-  // The file can hold literal API keys: keep it private to the owner. Write a
-  // new 0600 file and rename it over the old one, so the content is never
-  // readable under the old file's permissions, and a crash can't truncate it.
-  const tmp = path.join(
-    path.dirname(filePath),
-    `.${path.basename(filePath)}.${process.pid}.${Date.now()}.tmp`
-  );
-  try {
-    fs.writeFileSync(tmp, content, {
-      encoding: 'utf8',
-      mode: 0o600,
-      flag: 'wx',
-    });
-    fs.chmodSync(tmp, 0o600); // in case the umask stripped bits we asked for
-    fs.renameSync(tmp, filePath);
-  } catch (error) {
-    fs.rmSync(tmp, { force: true });
-    throw error;
+  const doc = parseYamlDocument(readYamlSource(filePath), filePath);
+  const { backends, ...rest } = config;
+  for (const key of Object.keys(documentData(doc))) {
+    if (key !== 'backends' && !(key in rest)) doc.delete(key);
   }
+  mergeIntoDocument(doc, rest);
+  if (!yaml.isMap(doc.get('backends', true))) {
+    doc.set('backends', doc.createNode({}));
+  }
+  const saved = documentData(doc)['backends'] as
+    Record<string, unknown> | undefined;
+  for (const id of Object.keys(saved ?? {})) {
+    if (!(id in backends)) doc.deleteIn(['backends', id]);
+  }
+  for (const [id, backend] of Object.entries(backends)) {
+    const inFile = saved?.[id];
+    const entry = asFile(backend, inFile);
+    // Unchanged once defaults are filled in: the entry stays as written
+    const parsed = BackendSchema.safeParse(inFile);
+    if (parsed.success && canonicalJson(parsed.data) === canonicalJson(backend))
+      continue;
+    if (yaml.isMap(doc.getIn(['backends', id], true))) {
+      replaceInDocument(doc, entry, ['backends', id]);
+    } else {
+      doc.setIn(['backends', id], entry);
+    }
+  }
+  // The file can hold literal API keys: keep it private to the owner. A new
+  // 0600 file is renamed over the old one, so the content is never readable
+  // under the old file's permissions, and a crash can't truncate it.
+  writeFileAtomic(filePath, doc.toString(), 0o600);
 }
 
 /**

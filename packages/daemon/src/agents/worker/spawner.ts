@@ -1,6 +1,6 @@
 import { turnOptions } from '../../runtime/turn-runner';
 import { newId } from '@ai-office/core/ids';
-import { WorkerDeps, WorkerInstance } from './instance';
+import { LiveSettings, WorkerDeps, WorkerInstance } from './instance';
 import type { OfficeDatabase } from '../../store/office-database';
 import { WorkerStore } from '../../store/worker-store';
 import type { WorkerRecord } from '../../store/repositories/workers';
@@ -21,6 +21,21 @@ import { ExecutionService } from '../../runtime/execution/service';
 type GlobalConfig = z.infer<typeof GlobalConfigSchema>;
 type PositionConfig = z.infer<typeof PositionSchema>;
 type WorkerConfig = z.infer<typeof WorkerSchema>;
+
+/** What hired workers follow of the office settings, new hires included. */
+export function liveSettingsOf(globalConfig: GlobalConfig): LiveSettings {
+  return {
+    web: globalConfig.web,
+    variableDefaults: globalConfig.default_position_variables,
+    turns: turnOptions(globalConfig.turns),
+    context: {
+      summaryBackend: globalConfig.context?.summary_backend,
+      summaryModel: globalConfig.context?.summary_model,
+      maxSummaryChars: globalConfig.context?.max_summary_chars,
+      maxEntryChars: globalConfig.context?.max_entry_chars,
+    },
+  };
+}
 
 export interface SpawnerDeps extends Omit<
   WorkerDeps,
@@ -68,7 +83,6 @@ export class WorkerSpawner {
       docs: deps.store.docs,
       events: deps.events,
       execution: this.execution,
-      web: globalConfig.web,
       scheduler: deps.scheduler,
       onTerminated: deps.onTerminated,
       oversight: deps.oversight,
@@ -76,15 +90,8 @@ export class WorkerSpawner {
       project: id => deps.store.projects.get(id),
       messageTemplates: deps.messageTemplates,
       templates: deps.store.templateVersions,
-      variableDefaults: globalConfig.default_position_variables,
       mayRetire: deps.mayRetire,
-      turns: turnOptions(globalConfig.turns),
-      context: {
-        summaryBackend: globalConfig.context?.summary_backend,
-        summaryModel: globalConfig.context?.summary_model,
-        maxSummaryChars: globalConfig.context?.max_summary_chars,
-        maxEntryChars: globalConfig.context?.max_entry_chars,
-      },
+      ...liveSettingsOf(globalConfig),
     };
   }
 

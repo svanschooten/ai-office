@@ -140,3 +140,10 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 | `GET /backends/{id}/models` | The models a backend offers | `admin` | `?cursor?` `?limit?` |
 | `POST /backends/{id}/test` | Check that a backend answers | `admin` |  |
 | `POST /backends/{id}/resume` | Resume the agents paused because a backend could not be used | `admin` |  |
+
+## settings
+
+| Route | What | Scope | Takes |
+|---|---|---|---|
+| `GET /settings` | The office settings in config.yaml, and which wait for a restart | `admin` |  |
+| `PATCH /settings` | Change settings in config.yaml; most apply at once | `admin` | `names_file?` `name_collision_strategy?` `data_directory?` `log_directory?` `default_backend?` `embedding_model?` `default_position_variables?` `max_concurrent_teams?` `max_workers_per_team?` `max_total_workers?` `execution?` `web?` `server?` `turns?` `scheduler?` `shutdown?` `stall?` `model_calls?` `budgets?` `context?` `workspace_roots?` `features?` `logging?` |

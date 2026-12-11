@@ -422,6 +422,10 @@ For long-term notes, list `write_note` in a position's `tools.allowed`. Each wor
 
 `config.yaml` and `backends.yaml` apply as you save them, except the server address and its other `server` settings, `workspace_roots`, folders, `embedding_model` and `execution`, which need a restart (your inbox says so).
 
+Hired workers follow changes to `turns`, `context`, `web` and `default_position_variables` from their next turn; the CEO follows `turns` at once.
+
+A client with an `admin` token can change `config.yaml` through the API as well: `GET /api/v1/settings` shows the saved settings and which of them wait for a restart, and `PATCH /api/v1/settings` takes the settings to change, as in the file (an object merges, `null` removes a key). The change is checked first, unknown keys included, and written with the file's comments kept. `server`, `workspace_roots`, `execution` and `web.allow_private` can only be changed in the file, because they decide what the office exposes and what its agents can reach; the values of `execution.env` are never shown. Changes to `backends.yaml` through the API keep its comments too.
+
 ### Execution sandbox
 
 `execute_code` and `execute_command` never run on the host. Each call runs in a fresh, disposable sandbox:

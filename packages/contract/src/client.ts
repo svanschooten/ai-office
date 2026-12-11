@@ -411,6 +411,130 @@ export type Report = {
   createdAt: string;
 };
 
+export type Settings = {
+  settings: {
+    names_file: string;
+    name_collision_strategy: 'numerical_suffix' | 'random_suffix';
+    data_directory: string;
+    log_directory: string;
+    default_backend?: string | undefined;
+    embedding_model: string;
+    default_position_variables?:
+      Record<string, Record<string, string>> | undefined;
+    max_concurrent_teams: number;
+    max_workers_per_team: number;
+    max_total_workers: number;
+    execution: {
+      runner: 'auto' | 'docker' | 'podman' | 'bwrap' | 'disabled';
+      network: 'none' | 'egress';
+      image: string;
+      memory_mb: number;
+      cpus: number;
+      pids: number;
+      max_output_bytes: number;
+      env: Record<string, string>;
+    };
+    web: {
+      allow_private: boolean;
+      denylist: Array<string>;
+      allowlist: Array<string>;
+      max_redirects: number;
+      max_bytes: number;
+      timeout_ms: number;
+    };
+    server: {
+      host: string;
+      port?: number | undefined;
+      tls?:
+        | 'self-signed'
+        | {
+            cert: string;
+            key: string;
+          }
+        | undefined;
+      trusted_proxy?: boolean | string | Array<string> | undefined;
+      cors_origins: Array<string>;
+      rate_limit_per_minute: number;
+      request_timeout_seconds: number;
+      allowed_hosts: Array<string>;
+      socket?: boolean | string | undefined;
+    };
+    turns: {
+      lease_seconds: number;
+      max_attempts: number;
+      mail_batch: number;
+      mail_tokens: number;
+      aging_per_minute: number;
+      backoff_base_ms: number;
+      backoff_max_ms: number;
+      reply_timeout_seconds: number;
+      max_urgent_per_turn: number;
+    };
+    scheduler: {
+      max_parallel_turns: number;
+    };
+    shutdown: {
+      timeout_seconds: number;
+    };
+    stall: {
+      minutes: number;
+    };
+    model_calls: {
+      max_retries: number;
+      backoff_base_ms: number;
+      backoff_max_ms: number;
+      timeout_seconds: number;
+    };
+    budgets: {
+      project?:
+        | {
+            tokens?: number | undefined;
+            cost?: number | undefined;
+          }
+        | undefined;
+      daily?:
+        | {
+            tokens?: number | undefined;
+            cost?: number | undefined;
+          }
+        | undefined;
+      warn_at: number;
+      turn: {
+        max_steps?: number | undefined;
+        max_tokens: number;
+      };
+    };
+    context: {
+      summary_backend?: string | undefined;
+      summary_model?: string | undefined;
+      max_summary_chars: number;
+      max_entry_chars: number;
+    };
+    workspace_roots?: Array<string> | undefined;
+    features?:
+      | {
+          auto_terminate_idle_workers: boolean;
+          idle_timeout_minutes: number;
+          require_plan_approval: boolean;
+          require_team_approval: boolean;
+        }
+      | undefined;
+    logging?:
+      | {
+          level: 'error' | 'warn' | 'info' | 'debug';
+          format: 'json' | 'text';
+          retention_days: number;
+        }
+      | undefined;
+  };
+  restart: {
+    needed: boolean;
+    keys: Array<string>;
+  };
+  restartOnly: Array<string>;
+  fileOnly: Array<string>;
+};
+
 export type Snapshot = {
   seq: number;
   projects: Array<Project>;
@@ -1182,6 +1306,172 @@ export type PostBackendsByIdTestResponse = BackendTest;
 export type PostBackendsByIdResumeResponse = {
   resumed: boolean;
 };
+
+export type GetSettingsResponse = Settings;
+
+export type PatchSettingsBody = {
+  names_file?: string | null | undefined;
+  name_collision_strategy?:
+    'numerical_suffix' | 'random_suffix' | null | undefined;
+  data_directory?: string | null | undefined;
+  log_directory?: string | null | undefined;
+  default_backend?: string | null | undefined;
+  embedding_model?: string | null | undefined;
+  default_position_variables?:
+    Record<string, Record<string, string | null> | null> | null | undefined;
+  max_concurrent_teams?: number | null | undefined;
+  max_workers_per_team?: number | null | undefined;
+  max_total_workers?: number | null | undefined;
+  execution?:
+    | {
+        runner?:
+          | 'auto'
+          | 'docker'
+          | 'podman'
+          | 'bwrap'
+          | 'disabled'
+          | null
+          | undefined;
+        network?: 'none' | 'egress' | null | undefined;
+        image?: string | null | undefined;
+        memory_mb?: number | null | undefined;
+        cpus?: number | null | undefined;
+        pids?: number | null | undefined;
+        max_output_bytes?: number | null | undefined;
+        env?: Record<string, string | null> | null | undefined;
+      }
+    | null
+    | undefined;
+  web?:
+    | {
+        allow_private?: boolean | null | undefined;
+        denylist?: Array<string> | null | undefined;
+        allowlist?: Array<string> | null | undefined;
+        max_redirects?: number | null | undefined;
+        max_bytes?: number | null | undefined;
+        timeout_ms?: number | null | undefined;
+      }
+    | null
+    | undefined;
+  server?:
+    | {
+        host?: string | null | undefined;
+        port?: number | null | undefined;
+        tls?:
+          | 'self-signed'
+          | {
+              cert: string;
+              key: string;
+            }
+          | null
+          | undefined;
+        trusted_proxy?: boolean | string | Array<string> | null | undefined;
+        cors_origins?: Array<string> | null | undefined;
+        rate_limit_per_minute?: number | null | undefined;
+        request_timeout_seconds?: number | null | undefined;
+        allowed_hosts?: Array<string> | null | undefined;
+        socket?: boolean | string | null | undefined;
+      }
+    | null
+    | undefined;
+  turns?:
+    | {
+        lease_seconds?: number | null | undefined;
+        max_attempts?: number | null | undefined;
+        mail_batch?: number | null | undefined;
+        mail_tokens?: number | null | undefined;
+        aging_per_minute?: number | null | undefined;
+        backoff_base_ms?: number | null | undefined;
+        backoff_max_ms?: number | null | undefined;
+        reply_timeout_seconds?: number | null | undefined;
+        max_urgent_per_turn?: number | null | undefined;
+      }
+    | null
+    | undefined;
+  scheduler?:
+    | {
+        max_parallel_turns?: number | null | undefined;
+      }
+    | null
+    | undefined;
+  shutdown?:
+    | {
+        timeout_seconds?: number | null | undefined;
+      }
+    | null
+    | undefined;
+  stall?:
+    | {
+        minutes?: number | null | undefined;
+      }
+    | null
+    | undefined;
+  model_calls?:
+    | {
+        max_retries?: number | null | undefined;
+        backoff_base_ms?: number | null | undefined;
+        backoff_max_ms?: number | null | undefined;
+        timeout_seconds?: number | null | undefined;
+      }
+    | null
+    | undefined;
+  budgets?:
+    | {
+        project?:
+          | {
+              tokens?: number | null | undefined;
+              cost?: number | null | undefined;
+            }
+          | null
+          | undefined;
+        daily?:
+          | {
+              tokens?: number | null | undefined;
+              cost?: number | null | undefined;
+            }
+          | null
+          | undefined;
+        warn_at?: number | null | undefined;
+        turn?:
+          | {
+              max_steps?: number | null | undefined;
+              max_tokens?: number | null | undefined;
+            }
+          | null
+          | undefined;
+      }
+    | null
+    | undefined;
+  context?:
+    | {
+        summary_backend?: string | null | undefined;
+        summary_model?: string | null | undefined;
+        max_summary_chars?: number | null | undefined;
+        max_entry_chars?: number | null | undefined;
+      }
+    | null
+    | undefined;
+  workspace_roots?: Array<string> | null | undefined;
+  features?:
+    | {
+        auto_terminate_idle_workers?: boolean | null | undefined;
+        idle_timeout_minutes?: number | null | undefined;
+        require_plan_approval?: boolean | null | undefined;
+        require_team_approval?: boolean | null | undefined;
+      }
+    | null
+    | undefined;
+  logging?:
+    | {
+        level?: 'error' | 'warn' | 'info' | 'debug' | null | undefined;
+        format?: 'json' | 'text' | null | undefined;
+        retention_days?: number | null | undefined;
+      }
+    | null
+    | undefined;
+};
+
+export type PatchSettingsResponse = Settings;
 
 export abstract class ApiClient extends ApiTransport {
   /** Whether the daemon answers; shows no data */
@@ -2056,6 +2346,23 @@ export abstract class ApiClient extends ApiTransport {
     return this.request('POST', `/backends/${encodeURIComponent(id)}/resume`, {
       ...options,
       route: '/backends/{id}/resume',
+    });
+  }
+
+  /** The office settings in config.yaml, and which wait for a restart */
+  getSettings(options: RequestOptions = {}): Promise<GetSettingsResponse> {
+    return this.request('GET', `/settings`, { ...options, route: '/settings' });
+  }
+
+  /** Change settings in config.yaml; most apply at once */
+  patchSettings(
+    body: PatchSettingsBody,
+    options: RequestOptions = {}
+  ): Promise<PatchSettingsResponse> {
+    return this.request('PATCH', `/settings`, {
+      body,
+      ...options,
+      route: '/settings',
     });
   }
 }

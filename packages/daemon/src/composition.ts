@@ -27,6 +27,7 @@ import { projectTemplatesDir } from '@ai-office/core/config/template-registry';
 import { StallMonitor } from './runtime/stall-monitor';
 import { notifyUserOnce } from './runtime/user-notices';
 import { CEOWorker } from './agents/ceo/agent';
+import { liveSettingsOf } from './agents/worker/spawner';
 import type { ExecutionService } from './runtime/execution/service';
 import { HttpServer } from './api/http-server';
 import { Authenticator } from './api/auth/authenticator';
@@ -274,6 +275,12 @@ export function createOffice(
       scheduler.configure(schedulerSettings(next));
       modelCalls.set(next.model_calls.timeout_seconds * 1000);
       stalls.configure(next.stall.minutes);
+      // Hired workers and the CEO follow too, not only new hires
+      const live = liveSettingsOf(next);
+      ceo.configureTurns(live.turns);
+      for (const worker of office.getActiveWorkers().values()) {
+        worker.applySettings(live);
+      }
     },
     backendReloaded: id => {
       if (!scheduler.resumeBackend(id)) return;
@@ -392,6 +399,7 @@ export function createOffice(
         }),
       scheduler,
       templates,
+      settings: reloader,
       tasks: ceo.board,
       messages: database.messages,
       messageBus,

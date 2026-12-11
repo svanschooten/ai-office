@@ -122,7 +122,13 @@ export interface EventDataMap {
     /** Unset when the template was removed. */
     version?: string | undefined;
   };
-  'config.updated': { file: string; key?: string | undefined; action: string };
+  'config.updated': {
+    file: string;
+    key?: string | undefined;
+    /** The settings a client changed, by top-level key. */
+    keys?: string[] | undefined;
+    action: string;
+  };
   'api.mutation': ApiMutation;
 }
 

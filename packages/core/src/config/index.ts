@@ -4,6 +4,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import * as yaml from 'yaml';
+import { writeFileAtomic } from './yaml-edit';
 import { z } from 'zod';
 import {
   CEOPositionSchema,
@@ -152,18 +153,7 @@ export function saveCEOModel(
   }
   const own = path.join(paths.positionsDir, 'ceo.yaml');
   fs.mkdirSync(paths.positionsDir, { recursive: true });
-  // A name of its own, so two saves at once don't write the same file
-  const tmp = path.join(
-    paths.positionsDir,
-    `.ceo.yaml.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2)}.tmp`
-  );
-  try {
-    fs.writeFileSync(tmp, doc.toString(), { encoding: 'utf8', flag: 'wx' });
-    fs.renameSync(tmp, own);
-  } catch (error) {
-    fs.rmSync(tmp, { force: true });
-    throw error;
-  }
+  writeFileAtomic(own, doc.toString(), 0o644);
   return result.data;
 }
 

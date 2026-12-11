@@ -155,7 +155,7 @@ API, a safe restart and the pages. See [design/SETTINGS.md](../design/SETTINGS.m
 - [x] `PATCH /workers/{id}` and `PATCH /ceo` with `backend` and `model`,
       applied at the next turn, and `worker update`, with `ceo show` and
       `ceo update`.
-- [ ] `GET` and `PATCH /settings` for `config.yaml`, writing with comments
+- [x] `GET` and `PATCH /settings` for `config.yaml`, writing with comments
       kept, and `turns`, `context` and `web` read when used;
       `saveBackendsConfig` moves to the same writer.
 - [ ] `POST /office/restart` and `office restart`: stop giving out turns, wait

@@ -79,12 +79,15 @@ Details:
 ## Settings API
 
 ```http
-GET   /api/v1/settings          → { settings, restart: { needed, keys[] }, file }
+GET   /api/v1/settings          → { settings, restart: { needed, keys[] }, restartOnly[], fileOnly[] }
 PATCH /api/v1/settings          ← partial settings; null removes a key
 ```
 
-- `GET` returns the settings as they are running, the defaults filled in, and
-  which keys differ from what is running because they need a restart.
+- `GET` returns the settings as saved in the file, the defaults filled in,
+  and which of them are not running yet because they need a restart.
+  `restartOnly` and `fileOnly` name the settings a client should label. The
+  values of `execution.env` are shown as `[hidden]`; sent back unchanged,
+  they stay as they are.
 - `PATCH` merges the change into the file, checks the result with
   `GlobalConfigSchema`, writes it and applies it with the same `apply` step the
   file watcher uses. Settings read at startup are written but not applied, and
