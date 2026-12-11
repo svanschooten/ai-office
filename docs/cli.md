@@ -1180,21 +1180,50 @@ Usage: ai-office backend [options] [command]
 Manage backends
 
 Options:
-  -h, --help             display help for command
+  -h, --help                    display help for command
 
 Commands:
-  list                   List configured backends
-  test <id>              Check that a backend answers
-  resume <id>            Resume the agents paused because a backend could not be used
-  remove <id>            Remove a backend; refused while a worker, the CEO, a team
-                         proposal, a template or a setting uses it
-  limits [options] <id>  Show or change a backend's limits
-  usage [options]        Show token usage and estimated cost (--project for one)
-  add [options] <id>     Add a new backend
-  update [options] <id>  Update a backend
+  connect [options] <provider>  Connect Anthropic or OpenAI with an API key: set up the
+                                backend, test it and list its models
+  list                          List configured backends
+  test <id>                     Check that a backend answers
+  resume <id>                   Resume the agents paused because a backend could not be
+                                used
+  remove <id>                   Remove a backend; refused while a worker, the CEO, a team
+                                proposal, a template or a setting uses it
+  limits [options] <id>         Show or change a backend's limits
+  usage [options]               Show token usage and estimated cost (--project for one)
+  add [options] <id>            Add a new backend
+  update [options] <id>         Update a backend
 
 Examples:
   $ ai-office backend list
+```
+
+## ai-office backend connect
+
+```text
+Usage: ai-office backend connect [options] <provider>
+
+Connect Anthropic or OpenAI with an API key: set up the backend, test it and list its
+models
+
+Arguments:
+  provider              anthropic or openai
+
+Options:
+  --id <backend>        The backend to set up (default: the provider)
+  --api-key <key>       The key, kept in secrets.yaml for your user alone; - reads it from
+                        stdin, which keeps it out of your shell history
+  --api-key-env <name>  Or the environment variable the daemon reads the key from
+  --model <model>       The model for --ceo (default: the first listed)
+  --ceo                 Move the CEO to it from its next turn on; new hires whose position
+                        names no backend follow the CEO
+  -h, --help            display help for command
+
+Examples:
+  $ ai-office backend connect anthropic --api-key - --model claude-opus-5-5 --ceo
+  $ ai-office backend connect openai --api-key-env OPENAI_API_KEY
 ```
 
 ## ai-office backend list
@@ -1303,7 +1332,8 @@ Options:
   --type <type>         Backend type
   --url <url>           API URL
   --api-key-env <name>  Environment variable holding the API key (recommended)
-  --api-key <apiKey>    API Key (stored in plain text; prefer --api-key-env)
+  --api-key <apiKey>    API key, kept in secrets.yaml for your user alone; - reads it from
+                        stdin
   -h, --help            display help for command
 
 Examples:
@@ -1323,8 +1353,9 @@ Arguments:
 Options:
   --url <url>           API URL
   --api-key-env <name>  Environment variable holding the API key (recommended)
-  --api-key <apiKey>    API Key (stored in plain text; prefer --api-key-env)
-  --clear-api-key       Remove the plain-text API key from backends.yaml
+  --api-key <apiKey>    API key, kept in secrets.yaml for your user alone; - reads it from
+                        stdin
+  --clear-api-key       Remove the stored API key
   -h, --help            display help for command
 
 Examples:

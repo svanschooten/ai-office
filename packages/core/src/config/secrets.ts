@@ -7,7 +7,11 @@ export interface BackendSecretFields {
   api_key_env?: string | undefined;
 }
 
-export type ApiKeySource = 'env' | 'literal' | 'none';
+/**
+ * Where the key comes from: an environment variable, `secrets.yaml`, or a
+ * literal in `backends.yaml`, in that order.
+ */
+export type ApiKeySource = 'env' | 'secret' | 'literal' | 'none';
 
 function envKey(
   config: BackendSecretFields,
@@ -34,26 +38,40 @@ export function resolveApiKey(
 
 export function apiKeySource(
   config: BackendSecretFields,
-  env: NodeJS.ProcessEnv = process.env
+  env: NodeJS.ProcessEnv = process.env,
+  stored?: string
 ): ApiKeySource {
   if (envKey(config, env) !== undefined) return 'env';
+  if (stored !== undefined && stored !== '') return 'secret';
   return config.api_key === undefined || config.api_key === ''
     ? 'none'
     : 'literal';
 }
 
-/** A backend as the API shows it: never contains the key itself. */
+/**
+ * A backend as the API shows it: never contains the key itself. `stored` is
+ * its key in `secrets.yaml`, if it has one.
+ */
 export function redactBackend<T extends BackendSecretFields>(
   id: string,
   backend: T,
-  env: NodeJS.ProcessEnv = process.env
+  env: NodeJS.ProcessEnv = process.env,
+  stored?: string
 ) {
   const { api_key: _key, ...rest } = backend;
   return {
     id,
     ...rest,
-    has_api_key: resolveApiKey(backend, env) !== undefined,
-    api_key_source: apiKeySource(backend, env),
+    has_api_key:
+      resolveApiKey(
+        {
+          ...backend,
+          api_key:
+            stored === undefined || stored === '' ? backend.api_key : stored,
+        },
+        env
+      ) !== undefined,
+    api_key_source: apiKeySource(backend, env, stored),
     /** A literal key is in backends.yaml, even if api_key_env takes precedence. */
     literal_api_key_stored:
       backend.api_key !== undefined && backend.api_key !== '',

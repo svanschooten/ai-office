@@ -106,8 +106,8 @@ async function checkBackends(config: OfficeConfig): Promise<Check[]> {
       warn(
         `api key ${b.id}`,
         b.api_key_source === 'literal'
-          ? 'Stored in plain text in backends.yaml; use api_key_env instead'
-          : `An unused plain-text key is still in backends.yaml; remove it with: ai-office backend update ${b.id} --clear-api-key`
+          ? `Stored in plain text in backends.yaml; move it to secrets.yaml, which only you can read: ai-office backend update ${b.id} --api-key -`
+          : `An unused plain-text key is still in backends.yaml; delete the api_key line of ${b.id} there`
       )
     );
   return [
@@ -222,6 +222,7 @@ function checkPermissions(
       .listRedacted()
       .some(b => b.literal_api_key_stored);
     if (literal) files.push(config.paths.backendsFile);
+    files.push(config.paths.secretsFile);
     const { tls } = config.server;
     if (tls !== undefined && tls !== 'self-signed') files.push(tls.key);
   }

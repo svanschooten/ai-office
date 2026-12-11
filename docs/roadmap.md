@@ -163,6 +163,7 @@ API, a safe restart and the pages. See [design/SETTINGS.md](../design/SETTINGS.m
       container.
 - [ ] Routes for message templates, like those for positions.
 - [ ] Web pages for backends, templates and settings.
-- [ ] "Connect a provider": presets for Anthropic, OpenAI, OpenAI-compatible
-      servers, Ollama and LM Studio, `backend connect`, and a first-run prompt
-      in the inbox.
+- [x] "Connect a provider" for Anthropic and OpenAI: presets,
+      `/providers`, `backend connect`, keys kept in `secrets.yaml` (`0600`),
+      and a first-run prompt in the inbox.
+- [ ] Presets for OpenAI-compatible servers, Ollama and LM Studio.

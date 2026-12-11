@@ -78,6 +78,11 @@ export interface OfficeApp {
    * the stores. Workers are rebuilt at the next start.
    */
   stop(): Promise<void>;
+  /**
+   * Test every backend. When none answers, ask the user in the inbox to
+   * connect a provider; once one does, that notice is resolved.
+   */
+  checkBackends(): Promise<void>;
 }
 
 /**
@@ -371,6 +376,8 @@ export function createOffice(
       ceo,
       backends: config.backends,
       backendService: backends,
+      providerConnected: () =>
+        resolveNotices(database.messages, 'connectProvider'),
       // Saved first: a CEO moved to a model it can't keep across a restart
       // would be worse than one not moved
       moveCeo: change => {
@@ -445,9 +452,47 @@ export function createOffice(
       stopping ??= shutDown();
       return stopping;
     },
+    async checkBackends() {
+      const results = await Promise.all(
+        config.backends.ids().map(id => backends.test(id))
+      );
+      if (results.some(r => r.ok)) {
+        await resolveNotices(database.messages, 'connectProvider');
+        return;
+      }
+      notifyOnce({
+        subject: 'Connect a provider',
+        markdown: [
+          config.backends.ids().length === 0
+            ? 'No backend is set up, so no agent can work yet.'
+            : `None of the backends answers (${config.backends.ids().join(', ')}), so no agent can work yet.`,
+          '',
+          'Connect Anthropic or OpenAI with an API key: in the web UI under **Settings → Backends → Connect a provider**, or with `ai-office backend connect anthropic` (or `openai`). Or start the local server a backend points at, such as LM Studio or Ollama.',
+        ].join('\n'),
+        metadata: { connectProvider: true },
+      });
+    },
   };
 
   return app;
+}
+
+/** Mark the inbox's notices with `key` in their metadata done. Never throws. */
+async function resolveNotices(
+  messages: OfficeDatabase['messages'],
+  key: string
+): Promise<void> {
+  try {
+    for (const notice of await messages.mailbox('user')) {
+      if (notice.metadata?.[key] === undefined) continue;
+      await messages.setStatus(notice.id, 'completed', ['pending', 'waiting']);
+    }
+  } catch (error) {
+    Logger.warn('Could not resolve inbox notices', {
+      key,
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
 }
 
 const isWildcard = (host: string) => hostHeaderName(host) === undefined;

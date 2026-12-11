@@ -30,6 +30,12 @@ export class Daemon implements DaemonInterface {
     try {
       await this.app.start();
       Logger.info('Daemon: office started');
+      // In the background: a slow backend doesn't hold up the start
+      void this.app.checkBackends().catch((error: unknown) => {
+        Logger.warn('Daemon: Could not check the backends', {
+          error: error instanceof Error ? error.message : String(error),
+        });
+      });
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       Logger.error('Daemon: Failed to start the office', { error: message });

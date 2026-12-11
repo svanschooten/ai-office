@@ -1,0 +1,141 @@
+import { describe, it, expect, afterEach } from 'vitest';
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
+import { SecretStore } from '../../src/config/secret-store';
+import { BackendsStore } from '../../src/config/backends';
+import { loadBackendsConfig } from '../../src/config/loader';
+
+const dirs: string[] = [];
+afterEach(() => {
+  for (const dir of dirs.splice(0)) {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+function folder() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'secret-store-'));
+  dirs.push(dir);
+  return {
+    secrets: path.join(dir, 'secrets.yaml'),
+    backends: path.join(dir, 'backends.yaml'),
+  };
+}
+
+const mode = (file: string) => fs.statSync(file).mode & 0o777;
+const posix = process.platform !== 'win32';
+
+describe('SecretStore', () => {
+  it('keeps keys in a file only its user can read', () => {
+    const files = folder();
+    const store = new SecretStore(files.secrets);
+    expect(store.backendKey('anthropic')).toBeUndefined();
+
+    store.setBackendKey('anthropic', 'sk-ant-1');
+    expect(store.backendKey('anthropic')).toBe('sk-ant-1');
+    if (posix) expect(mode(files.secrets)).toBe(0o600);
+    expect(new SecretStore(files.secrets).backendKey('anthropic')).toBe(
+      'sk-ant-1'
+    );
+    expect(fs.readFileSync(files.secrets, 'utf8')).toContain(
+      'Only your user can read this'
+    );
+
+    expect(store.removeBackendKey('anthropic')).toBe(true);
+    expect(store.removeBackendKey('anthropic')).toBe(false);
+    expect(new SecretStore(files.secrets).backendKey('anthropic')).toBe(
+      undefined
+    );
+  });
+
+  it('follows the file when it is edited by hand', () => {
+    const files = folder();
+    const store = new SecretStore(files.secrets);
+    store.setBackendKey('openai', 'sk-1');
+    const later = new Date(Date.now() + 5_000);
+    fs.writeFileSync(
+      files.secrets,
+      'backends:\n  openai:\n    api_key: sk-2\n'
+    );
+    fs.utimesSync(files.secrets, later, later);
+    expect(store.backendKey('openai')).toBe('sk-2');
+  });
+
+  it.runIf(posix)('closes a file that others could read', () => {
+    const files = folder();
+    fs.writeFileSync(files.secrets, 'backends:\n  a:\n    api_key: k\n', {
+      mode: 0o644,
+    });
+    fs.chmodSync(files.secrets, 0o644);
+    expect(new SecretStore(files.secrets).backendKey('a')).toBe('k');
+    expect(mode(files.secrets)).toBe(0o600);
+  });
+});
+
+describe('BackendsStore with a secret store', () => {
+  const setup = () => {
+    const files = folder();
+    fs.writeFileSync(
+      files.backends,
+      '# My backends\nbackends:\n  old:\n    type: openai\n    api_key: literal-key\n'
+    );
+    const secrets = new SecretStore(files.secrets);
+    const store = new BackendsStore(
+      loadBackendsConfig(files.backends),
+      files.backends,
+      secrets
+    );
+    return { files, secrets, store };
+  };
+
+  it('keeps a given key out of backends.yaml', () => {
+    const { files, store } = setup();
+    const added = store.add('anthropic', {
+      type: 'anthropic',
+      api_key: 'sk-ant-x',
+    });
+    expect(JSON.stringify(added)).not.toContain('sk-ant-x');
+    expect(added).toMatchObject({
+      has_api_key: true,
+      api_key_source: 'secret',
+    });
+    expect(fs.readFileSync(files.backends, 'utf8')).not.toContain('sk-ant-x');
+    expect(fs.readFileSync(files.secrets, 'utf8')).toContain('sk-ant-x');
+    expect(store.get('anthropic')?.api_key).toBe('sk-ant-x');
+  });
+
+  it('moves a literal key into the store when a new one is given', () => {
+    const { files, store } = setup();
+    expect(store.getRedacted('old')).toMatchObject({
+      api_key_source: 'literal',
+    });
+    store.update('old', { api_key: 'new-key' });
+    const yaml = fs.readFileSync(files.backends, 'utf8');
+    expect(yaml).not.toContain('literal-key');
+    expect(yaml).toContain('# My backends');
+    expect(store.get('old')?.api_key).toBe('new-key');
+    expect(store.getRedacted('old')).toMatchObject({
+      api_key_source: 'secret',
+      literal_api_key_stored: false,
+    });
+
+    store.update('old', { api_key: null });
+    expect(store.get('old')?.api_key).toBeUndefined();
+    expect(store.getRedacted('old')).toMatchObject({ has_api_key: false });
+  });
+
+  it('forgets the key of a removed backend', () => {
+    const { secrets, store } = setup();
+    store.add('anthropic', { type: 'anthropic', api_key: 'sk' });
+    store.remove('anthropic');
+    expect(secrets.backendKey('anthropic')).toBeUndefined();
+  });
+
+  it('stores nothing when the backend is invalid', () => {
+    const { secrets, store } = setup();
+    expect(() =>
+      store.add('bad', { type: 'nothing', api_key: 'sk' })
+    ).toThrow();
+    expect(secrets.backendKey('bad')).toBeUndefined();
+  });
+});

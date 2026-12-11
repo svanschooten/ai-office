@@ -50,6 +50,8 @@ export interface ApiDeps {
   moveCeo: (change: { backend: string; model: string }) => void;
   /** What still names a backend; it can be removed when nothing does. */
   backendUsers: (id: string) => Promise<BackendUse[]>;
+  /** A provider was connected and answers: the first-run notice is done. */
+  providerConnected: () => Promise<void>;
   /** Resumes agents once a backend is fixed. */
   scheduler: Pick<Scheduler, 'resumeBackend'>;
   /** Behind `/positions`. */

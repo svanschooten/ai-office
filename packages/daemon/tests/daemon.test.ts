@@ -12,7 +12,7 @@ vi.mock('../src/composition', () => ({
 describe('Daemon', () => {
   let home: string;
   let pidFile: string;
-  let app: { start: any; stop: any };
+  let app: { start: any; stop: any; checkBackends: any };
   let exitSpy: any;
 
   const config = () =>
@@ -26,6 +26,7 @@ describe('Daemon', () => {
     app = {
       start: vi.fn().mockResolvedValue(undefined),
       stop: vi.fn().mockResolvedValue(undefined),
+      checkBackends: vi.fn().mockResolvedValue(undefined),
     };
     vi.mocked(createOffice).mockReturnValue(app as any);
     exitSpy = vi.spyOn(process, 'exit').mockImplementation(((code?: number) => {

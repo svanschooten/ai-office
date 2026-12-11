@@ -105,6 +105,10 @@ export const EXAMPLES: Record<string, readonly string[]> = {
   'position validate': ['ai-office position validate ./reviewer.yaml'],
   backend: ['ai-office backend list'],
   'backend list': ['ai-office backend list'],
+  'backend connect': [
+    'ai-office backend connect anthropic --api-key - --model claude-opus-5-5 --ceo',
+    'ai-office backend connect openai --api-key-env OPENAI_API_KEY',
+  ],
   'backend add': [
     'ai-office backend add openai --type openai --api-key-env OPENAI_API_KEY',
   ],
