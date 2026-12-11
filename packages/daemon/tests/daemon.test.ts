@@ -135,6 +135,7 @@ describe('Daemon', () => {
         expect.objectContaining({ type: 'office.restarted' })
       );
       expect(daemon.office).toBe(next);
+      expect(next.checkBackends).toHaveBeenCalled();
       expect(createOffice).toHaveBeenLastCalledWith(
         expect.objectContaining({ paths: expect.objectContaining({ home }) }),
         expect.objectContaining({ daemon })

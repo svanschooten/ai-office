@@ -53,12 +53,7 @@ export class Daemon implements DaemonInterface {
     try {
       await this.app.start();
       Logger.info('Daemon: office started');
-      // In the background: a slow backend doesn't hold up the start
-      void this.app.checkBackends().catch((error: unknown) => {
-        Logger.warn('Daemon: Could not check the backends', {
-          error: error instanceof Error ? error.message : String(error),
-        });
-      });
+      this.checkBackends();
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       Logger.error('Daemon: Failed to start the office', { error: message });
@@ -165,6 +160,7 @@ export class Daemon implements DaemonInterface {
         data: {},
       });
       Logger.info('Daemon: Restarted');
+      this.checkBackends();
     } catch (error) {
       // Half stopped or half started, nothing serves: exit so a service
       // manager, or the user, starts it again
@@ -199,6 +195,18 @@ export class Daemon implements DaemonInterface {
       type: 'office.restart_cancelled',
       actor: 'system',
       data,
+    });
+  }
+
+  /**
+   * Test the backends in the background, so a slow one doesn't hold up the
+   * start: the "Connect a provider" notice follows what answers now.
+   */
+  private checkBackends(): void {
+    void this.app.checkBackends().catch((error: unknown) => {
+      Logger.warn('Daemon: Could not check the backends', {
+        error: error instanceof Error ? error.message : String(error),
+      });
     });
   }
 
