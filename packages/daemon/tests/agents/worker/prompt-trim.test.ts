@@ -69,6 +69,25 @@ describe("a worker's prompt", () => {
 
   const sent = (n: number) => backend.requests[n]!.messages;
 
+  it('counts mail as handled without asking for a call every turn', async () => {
+    const bus = await start([], []);
+    await bus.publish({
+      id: 'm1',
+      from: 'ceo',
+      to: 'worker:w1',
+      intent: 'inform',
+      subject: 'News',
+      markdown: 'The office moves.',
+      createdAt: new Date().toISOString(),
+    });
+    await eventually(() => expect(backend.requests).toHaveLength(1));
+    // A call of its own would be a step of about the whole prompt
+    expect(sent(0)).toContain(
+      'Every message counts as handled when your turn ends'
+    );
+    expect(sent(0)).not.toContain('Unmarked messages come back');
+  });
+
   it('clears the results of older lookups, keeping the last two', async () => {
     const look = {
       text: '',
