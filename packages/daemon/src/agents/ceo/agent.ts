@@ -28,6 +28,7 @@ import { BaseAgent } from '../base-agent';
 import type { StoredMessage } from '@ai-office/core/message';
 import { Scheduler, SchedulerSnapshot } from '../../runtime/scheduler';
 import { BackendUnavailableError } from '../../runtime/model-errors';
+import { InvalidOutputError } from '../../runtime/model-call';
 import {
   FailedInput,
   Turn,
@@ -42,7 +43,6 @@ import { toAgentMessage } from '../../store/repositories/agent-queue';
 import { Office, PendingTeam } from '../office';
 import { Logger } from '@ai-office/core/logger';
 import { z } from 'zod';
-import { createTool } from '@mastra/core/tools';
 import { ProjectDocument } from '@ai-office/core/project-document';
 import { ProjectManager } from './project-manager';
 import type { PositionCatalog } from '@ai-office/core/config/positions';
@@ -286,9 +286,8 @@ export class CEOWorker
         backend: this.config.backend,
         id: this.config.model,
       },
-      tools: {
-        get_message_queue: this.createGetQueueTool(),
-      },
+      // No tools: what the CEO's calls need is in their prompt, and a small
+      // model offered a tool calls it step after step instead of answering
     });
 
     const database = this.office.getDatabase();
@@ -526,17 +525,43 @@ export class CEOWorker
       `${request.from} asks you (${request.intent}):\n\n${request.markdown}\n\n` +
       `${context}\n\nAnswer briefly and concretely. If only the user can ` +
       'decide, say so and tell them to use the ask_user tool.';
-    const response = await this.callModel(
-      (_feedback, meter) =>
-        this.mastraAgent!.generate([prompt], {
-          maxSteps: 3,
-          onStepFinish: meter.onStepFinish,
-          abortSignal: meter.signal,
-          prepareStep: this.beforeStep,
-        }),
-      { projectId }
-    );
-    await this.reply(request, response.text);
+    let answer: string;
+    try {
+      const response = await this.callModel(
+        (feedback, meter) =>
+          this.mastraAgent!.generate(
+            [
+              feedback === undefined
+                ? prompt
+                : `${prompt}\n\nYour previous answer was not usable: ${feedback}`,
+            ],
+            {
+              maxSteps: 1,
+              onStepFinish: meter.onStepFinish,
+              abortSignal: meter.signal,
+              prepareStep: this.beforeStep,
+            }
+          ),
+        {
+          projectId,
+          validate: response =>
+            response.text.trim() === ''
+              ? 'it was empty. Answer in plain text.'
+              : undefined,
+        }
+      );
+      answer = response.text;
+    } catch (error) {
+      if (!(error instanceof InvalidOutputError)) throw error;
+      // Never an empty reply: the asker would wait on nothing
+      Logger.warn('CEO gave no answer to a request', {
+        requestId: request.id,
+        from: request.from,
+      });
+      answer =
+        'The CEO could not answer this. If only the user can decide, use the ask_user tool.';
+    }
+    await this.reply(request, answer);
   }
 
   private async reply(request: Message, markdown: string): Promise<void> {
@@ -589,23 +614,6 @@ export class CEOWorker
       actor: busMsg.from,
       projectId,
       data: report.data,
-    });
-  }
-
-  /**
-   * Create a tool for the agent to inspect its own queue
-   */
-  private createGetQueueTool() {
-    return createTool({
-      id: 'get_message_queue',
-      description: 'Get the current list of pending messages in the CEO queue',
-      inputSchema: z.object({}),
-      outputSchema: z.object({
-        messages: z.array(z.any()),
-      }),
-      execute: async () => {
-        return { messages: await this.getMessageQueue() };
-      },
     });
   }
 
