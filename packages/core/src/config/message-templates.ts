@@ -119,6 +119,8 @@ function isMessageName(name: string): name is MessageName {
 export class MessageTemplates implements MessageRenderer {
   private readonly builtin = new Map<string, MessageTemplate>();
   private readonly user = new Map<string, MessageTemplate>();
+  /** The text of each file in use, by path: the last valid one. */
+  private readonly sources = new Map<string, string>();
   private readonly invalid = new Map<string, InvalidMessageTemplate>();
   private readonly listeners = new Set<(i: InvalidMessageTemplate) => void>();
   private watcher: { close(): Promise<void> } | undefined;
@@ -163,11 +165,23 @@ export class MessageTemplates implements MessageRenderer {
   detail(name: string): MessageTemplateDetail | undefined {
     if (!isMessageName(name)) return undefined;
     const info = this.info(name);
+    const builtin = this.sources.get(this.builtinFile(name)) ?? '';
     return {
       ...info,
-      source: fs.readFileSync(info.file, 'utf8'),
-      builtin: fs.readFileSync(this.builtinFile(name), 'utf8'),
+      // What the office uses: a file being edited into something invalid
+      // keeps its last valid version, and that is what is shown
+      source: this.sources.get(info.file) ?? builtin,
+      builtin,
     };
+  }
+
+  /** Whether the user has a file for this template, valid or not. */
+  hasOwnFile(name: string): boolean {
+    return (
+      this.userDir !== undefined &&
+      isMessageName(name) &&
+      fs.existsSync(path.join(this.userDir, `${name}.md`))
+    );
   }
 
   /** Files that could not be read, with the reason. */
@@ -285,7 +299,17 @@ export class MessageTemplates implements MessageRenderer {
     for (const name of Array.from(into.keys())) {
       if (!names.has(name)) {
         into.delete(name);
+        this.sources.delete(path.join(dir, `${name}.md`));
         this.changes++;
+      }
+    }
+    // A broken file that is gone is no longer a problem
+    for (const file of Array.from(this.invalid.keys())) {
+      if (
+        path.dirname(file) === dir &&
+        !names.has(path.basename(file, '.md'))
+      ) {
+        this.invalid.delete(file);
       }
     }
     for (const name of names) {
@@ -302,6 +326,7 @@ export class MessageTemplates implements MessageRenderer {
           this.changes++;
         }
         into.set(name, template);
+        this.sources.set(file, source);
         this.invalid.delete(file);
       } catch (error) {
         this.report(file, source, error);

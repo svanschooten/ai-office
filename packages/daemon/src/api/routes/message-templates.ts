@@ -103,7 +103,8 @@ export function messageTemplateRoutes(deps: ApiDeps): Route[] {
       response: MessageTemplateDetailResource,
       version: template,
       handler: async ({ params }) => {
-        if (find(params.id).level === 'user') {
+        // Also a file of yours that never loaded, being invalid
+        if (templates().hasOwnFile(params.id)) {
           templates().reset(params.id);
           await changed(params.id, 'remove');
         }
