@@ -49,7 +49,7 @@ import {
 } from '../../runtime/conversation-context';
 import type { ConversationEntry } from '../../store/repositories/conversations';
 import { Agent } from '@mastra/core/agent';
-import type { EventSink } from '@ai-office/core/events';
+import { canonicalJson, type EventSink } from '@ai-office/core/events';
 import type { ModelResolver } from '../../runtime/backends/backend-service';
 import type { Embedder } from '../../runtime/embedding-service';
 import { Logger } from '@ai-office/core/logger';
@@ -124,6 +124,12 @@ export interface WorkerDeps {
   context?: ContextSettings | undefined;
 }
 
+/** The office settings a hired worker follows when they change (ADR-027). */
+export type LiveSettings = Pick<
+  WorkerDeps,
+  'web' | 'variableDefaults' | 'turns' | 'context'
+>;
+
 /** From the `context` config section. */
 export interface ContextSettings {
   /** A cheaper model for summaries; the worker's own model otherwise. */
@@ -183,6 +189,10 @@ export class WorkerInstance extends BaseAgent {
   /** A template version to work from at the next turn. */
   private nextTemplate: { config: PositionConfig; version: string } | null =
     null;
+  /** Office settings to follow from the next turn. */
+  private nextSettings: LiveSettings | null = null;
+  /** The web policy or prompt variables changed and the agent is not built with them yet. */
+  private settingsRebuild = false;
 
   /**
    * Create a new worker instance
@@ -602,6 +612,53 @@ How you work:
   }
 
   /**
+   * The office settings changed. How turns lease and retry follows at once;
+   * the web policy, prompt variables and context follow from the next turn.
+   */
+  applySettings(settings: LiveSettings): void {
+    this.turnOptions = settings.turns;
+    this.configureTurns(settings.turns);
+    this.nextSettings = settings;
+  }
+
+  private async applyNextSettings(): Promise<void> {
+    const next = this.nextSettings;
+    if (next !== null) {
+      this.nextSettings = null;
+      const changed = (a: unknown, b: unknown) =>
+        canonicalJson(a ?? null) !== canonicalJson(b ?? null);
+      if (
+        changed(next.web, this.web) ||
+        changed(next.variableDefaults, this.variableDefaults)
+      ) {
+        this.settingsRebuild = true;
+      }
+      const context = changed(next.context ?? {}, this.contextSettings);
+      this.web = next.web;
+      this.variableDefaults = next.variableDefaults;
+      this.contextSettings = next.context ?? {};
+      if (context) {
+        this.summarizer = null;
+        await this.context?.idle();
+        this.context = this.createContext();
+      }
+    }
+    const built = this.built;
+    if (!this.settingsRebuild || built === undefined) return;
+    try {
+      await this.buildAgent(built.toolIds);
+      this.settingsRebuild = false;
+    } catch (error) {
+      // The tools stay as they were; the next turn tries again
+      this.built = { ...built };
+      Logger.warn(`Worker ${this.config.name} kept its tools and prompt`, {
+        workerId: this.config.id,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+
+  /**
    * The message templates changed: build the agent again, so the tools that
    * send them ask for the fields the templates have now.
    */
@@ -651,6 +708,7 @@ How you work:
    */
   async runTurn(turn: Turn): Promise<TurnResult> {
     await this.applyNextTemplate();
+    await this.applyNextSettings();
     await this.applyMessageTemplates();
     if (!this.mastraAgent) {
       throw new Error(`Worker ${this.config.name} is not initialized`);

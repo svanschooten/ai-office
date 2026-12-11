@@ -251,12 +251,17 @@ export interface TurnRunnerDeps {
  * `lastError`), so the agent can check what was done before redoing it.
  */
 export class TurnRunner {
-  readonly options: TurnOptions;
+  options: TurnOptions;
   private readonly events: EventSink;
 
   constructor(private readonly deps: TurnRunnerDeps) {
     this.options = { ...DEFAULT_TURN_OPTIONS, ...deps.options };
     this.events = deps.events ?? NO_EVENTS;
+  }
+
+  /** Follow changed `turns` settings; a lease already given keeps its time. */
+  configure(options: Partial<TurnOptions> | undefined): void {
+    this.options = { ...DEFAULT_TURN_OPTIONS, ...options };
   }
 
   /**

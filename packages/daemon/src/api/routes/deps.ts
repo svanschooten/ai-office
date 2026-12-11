@@ -16,6 +16,7 @@ import type { Office } from '../../agents/office';
 import type { BackendService } from '../../runtime/backends/backend-service';
 import type { BackendUse } from '../../runtime/backend-users';
 import type { BudgetService } from '../../runtime/budget-service';
+import type { ConfigReloader } from '../../runtime/config-reload';
 import type { ExecutionStatus } from '../../runtime/execution/service';
 import type { Scheduler } from '../../runtime/scheduler';
 import type { EventRepository } from '../../store/repositories/events';
@@ -51,6 +52,8 @@ export interface ApiDeps {
   scheduler: Pick<Scheduler, 'resumeBackend'>;
   /** Behind `/positions`. */
   templates: TemplateRegistry;
+  /** Behind `/settings`. */
+  settings: Pick<ConfigReloader, 'settings' | 'update'>;
   /** How long stopping may wind down running turns, in seconds. */
   shutdownSeconds: () => number;
   /** Behind `/projects/:id/tasks`. */

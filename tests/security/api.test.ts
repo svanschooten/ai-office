@@ -302,6 +302,7 @@ const BODIES: Record<string, Record<string, unknown>> = {
   'put /positions/:id': { yaml: 'x' },
   'post /backends': { id: 'y', type: 'ollama' },
   'patch /backends/:id': { priority: 1 },
+  'patch /settings': { max_total_workers: 3 },
 };
 
 describe('mass assignment', () => {

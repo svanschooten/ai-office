@@ -153,7 +153,7 @@ The daemon serves a REST API under `/api/v1`; the CLI uses nothing else. The [AP
 | Workers | `/workers`, `…/:id`, `…/:id/{queue,reload,pause,resume,terminate}` |
 | Messages | `/messages` (list with filters; `POST` sends as you), `/messages/board`, `/messages/:id` |
 | Inbox | `/inbox`, `…/:id`, `…/:id/{respond,dismiss}` |
-| Positions, backends | `/positions`, `/positions/:id`, `/backends`, `/backends/:id` (`DELETE` only while unused), `…/:id/{models,test,resume}` |
+| Positions, backends, settings | `/positions`, `/positions/:id`, `/backends`, `/backends/:id` (`DELETE` only while unused), `…/:id/{models,test,resume}`, `/settings` (`admin`) |
 | Usage, events | `/usage`, `/events` (live), `/ws`, `/office/snapshot`, `/events/{log,verify}` (audit, `admin`) |
 | Access | `/auth/session`, `/auth/stream-ticket`, `/tokens`, `/tokens/:id` |
 

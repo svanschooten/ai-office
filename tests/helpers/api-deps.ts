@@ -38,6 +38,7 @@ export function testApiDeps(
     backendUsers: async () => [],
     scheduler: unused('scheduler'),
     templates: unused('templates'),
+    settings: unused('settings'),
     shutdownSeconds: () => 0,
     tasks: unused('tasks'),
     messages: unused('messages'),
