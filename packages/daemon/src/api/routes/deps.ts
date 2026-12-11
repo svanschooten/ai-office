@@ -46,6 +46,8 @@ export interface ApiDeps {
   backendService: BackendService;
   /** Records api.mutation and config.updated. */
   events: EventSink;
+  /** Save the CEO's backend and model in `ceo.yaml` and call them next. */
+  moveCeo: (change: { backend: string; model: string }) => void;
   /** What still names a backend; it can be removed when nothing does. */
   backendUsers: (id: string) => Promise<BackendUse[]>;
   /** Resumes agents once a backend is fixed. */

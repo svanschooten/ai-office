@@ -302,6 +302,8 @@ const BODIES: Record<string, Record<string, unknown>> = {
   'put /positions/:id': { yaml: 'x' },
   'post /backends': { id: 'y', type: 'ollama' },
   'patch /backends/:id': { priority: 1 },
+  'patch /ceo': { model: 'm' },
+  'patch /workers/:id': { model: 'm' },
   'patch /settings': { max_total_workers: 3 },
 };
 

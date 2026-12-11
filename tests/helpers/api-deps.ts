@@ -35,6 +35,9 @@ export function testApiDeps(
     office: unused('office'),
     ceo: unused('ceo'),
     backends: new BackendsStore({ backends: {} }),
+    moveCeo: () => {
+      throw new Error('moveCeo is not set up in this test');
+    },
     backendUsers: async () => [],
     scheduler: unused('scheduler'),
     templates: unused('templates'),

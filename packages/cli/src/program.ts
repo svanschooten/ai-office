@@ -15,6 +15,7 @@ import { registerProjectCommands } from './commands/project';
 import { registerTaskCommands } from './commands/task';
 import { registerTokenCommands } from './commands/token';
 import { registerWorkerCommands } from './commands/worker';
+import { registerCeoCommands } from './commands/ceo';
 import { CliEnvironment, processEnvironment } from './context';
 import { EXAMPLES } from './examples';
 
@@ -78,6 +79,7 @@ export function buildCli(
     registerOfficeCommands,
     registerProjectCommands,
     registerApprovalCommands,
+    registerCeoCommands,
     registerWorkerCommands,
     registerMessageCommands,
     registerInboxCommands,

@@ -19,6 +19,7 @@ import { Scheduler, ScheduledAgent } from '../runtime/scheduler';
 import type { CallReport, Permit } from '../runtime/backend-limiter';
 import { DEFAULT_CALL_TIMEOUT_MS, runModelCall } from '../runtime/model-call';
 import { Logger } from '@ai-office/core/logger';
+import { BackendError, UnprocessableError } from '@ai-office/core/errors';
 
 export type { EventScope } from '../runtime/turn-runner';
 
@@ -108,6 +109,10 @@ export abstract class BaseAgent implements ScheduledAgent {
   protected backendType: string | null = null;
   private model: { backend: string; id: string } | null = null;
   private runner: TurnRunner | null = null;
+  /** Turns running now, at most one. */
+  private turnsRunning = 0;
+  /** A model to call from the next turn on. */
+  private nextModel: { backend: string; id: string } | null = null;
   /** The slot the running turn holds, seen only by that turn's calls. */
   private readonly turnPermit = new AsyncLocalStorage<Permit | undefined>();
   /** The slot of the model call in progress, for its later steps. */
@@ -154,7 +159,65 @@ export abstract class BaseAgent implements ScheduledAgent {
   }
 
   withPermit<T>(permit: Permit | undefined, run: () => Promise<T>): Promise<T> {
-    return this.turnPermit.run(permit, run);
+    this.turnsRunning++;
+    return this.turnPermit.run(permit, run).finally(() => {
+      this.turnsRunning--;
+      this.applyNextModel();
+    });
+  }
+
+  /**
+   * Throws when the agent could not call `model`, e.g. an unknown backend or
+   * one without its API key. Check before saving a move.
+   */
+  checkModel(model: { backend: string; id: string }): void {
+    try {
+      this.models(model.backend, model.id);
+    } catch (error) {
+      // The request asks for what can't be set up: not a fault of ours
+      if (error instanceof BackendError) {
+        throw new UnprocessableError(
+          `Cannot call ${model.id} on ${model.backend}: ${error.message}`
+        );
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * Call another backend and model from the next turn on. A running turn
+   * finishes on the one it started with, in the slot it holds.
+   */
+  protected moveModel(model: { backend: string; id: string }): void {
+    this.checkModel(model);
+    this.nextModel = { ...model };
+    this.applyNextModel();
+  }
+
+  /** The model was moved; set up what depends on it. */
+  protected modelMoved(): void {}
+
+  private applyNextModel(): void {
+    const next = this.nextModel;
+    if (next === null || this.turnsRunning > 0) return;
+    this.nextModel = null;
+    if (this.setup !== null) {
+      const previous = this.setup;
+      try {
+        this.setupMastraAgent({ ...previous, model: next });
+      } catch (error) {
+        // The backend changed since the move was checked: keep the old model
+        this.setup = previous;
+        Logger.warn(`${this.label}: could not move to ${next.id}`, {
+          backend: next.backend,
+          error: error instanceof Error ? error.message : String(error),
+        });
+        return;
+      }
+    }
+    this.modelMoved();
+    // A turn held back by the old backend may run on the new one
+    this.scheduler.wake();
   }
 
   /**

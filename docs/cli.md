@@ -65,6 +65,7 @@ Commands:
   project             Manage projects
   approve             Approve a team, a plan or proposed staff
   reject              Reject a team, a plan or proposed staff
+  ceo                 Show or change the backend and model the CEO calls
   worker              Manage workers
   message             Write to agents and read what was said
   inbox [options]     Manage your inbox
@@ -596,6 +597,55 @@ Examples:
   $ ai-office reject staff staff-1234
 ```
 
+## ai-office ceo
+
+```text
+Usage: ai-office ceo [options] [command]
+
+Show or change the backend and model the CEO calls
+
+Options:
+  -h, --help        display help for command
+
+Commands:
+  show              Show the backend and model the CEO calls
+  update [options]  Move the CEO to another backend or model, from its next turn on; saved
+                    in ceo.yaml
+
+Examples:
+  $ ai-office ceo show
+```
+
+## ai-office ceo show
+
+```text
+Usage: ai-office ceo show [options]
+
+Show the backend and model the CEO calls
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office ceo show --json
+```
+
+## ai-office ceo update
+
+```text
+Usage: ai-office ceo update [options]
+
+Move the CEO to another backend or model, from its next turn on; saved in ceo.yaml
+
+Options:
+  --backend <id>   The backend it calls
+  --model <model>  The model on that backend
+  -h, --help       display help for command
+
+Examples:
+  $ ai-office ceo update --backend anthropic --model claude-sonnet-5-5
+```
+
 ## ai-office worker
 
 ```text
@@ -613,6 +663,8 @@ Commands:
                            /quit)
   export [options] <name>  Write a worker's conversation history as markdown (name or id;
                            terminated workers too)
+  update [options] <name>  Move a worker to another backend or model, from its next turn
+                           on
   reload <name>            Move a worker to the latest version of its template at its next
                            turn
   pause <name>             Stop a worker, now, until it is resumed (name or id)
@@ -680,6 +732,23 @@ Options:
 Examples:
   $ ai-office worker export Ada > ada.md
   $ ai-office worker export Ada --output ada.md
+```
+
+## ai-office worker update
+
+```text
+Usage: ai-office worker update [options] <name>
+
+Move a worker to another backend or model, from its next turn on
+
+Options:
+  --backend <id>   The backend it calls
+  --model <model>  The model on that backend
+  -h, --help       display help for command
+
+Examples:
+  $ ai-office worker update Ada --backend ollama-local --model qwen3:8b
+  $ ai-office worker update Ada --model qwen3.5-4b
 ```
 
 ## ai-office worker reload

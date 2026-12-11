@@ -163,6 +163,8 @@ export class WorkerInstance extends BaseAgent {
   private turnOptions: Partial<TurnOptions> | undefined;
   private contextSettings: ContextSettings;
   private context: ConversationContext | null = null;
+  /** Moved to another model: the context is set up again at the next turn. */
+  private contextStale = false;
   private currentTurn: TurnState | null = null;
   private summarizer: Agent | null = null;
   /** How many tools have run, to tell whether a model call had effects. */
@@ -545,6 +547,41 @@ How you work:
   }
 
   /**
+   * Call another backend and model from the next turn on, also after a
+   * restart. A turn running now finishes on the old one. Throws, changing
+   * nothing, when the worker could not call the model.
+   */
+  async moveTo(backend: string, model: string): Promise<void> {
+    this.checkModel({ backend, id: model });
+    const config = { ...this.config, backend, model };
+    await this.db.updateState(this.config.id, {}, config);
+    this.config = config;
+    this.moveModel({ backend, id: model });
+    // Paused because the old backend failed: the new one may work
+    if (this.backendId === backend && this.modelId === model) {
+      await this.resumeFromBackendPause();
+    }
+  }
+
+  protected override modelMoved(): void {
+    // Summaries use the worker's own model unless one is configured, and
+    // the prompt history is cached per backend type: both are set up again
+    // before the next turn, once the old context is done
+    this.summarizer = null;
+    this.contextStale = true;
+  }
+
+  /** Set the context up again after a move, before the turn uses it. */
+  private async applyModelMove(): Promise<void> {
+    if (!this.contextStale) return;
+    this.contextStale = false;
+    this.summarizer = null;
+    if (this.context === null) return;
+    await this.context.idle();
+    this.context = this.createContext();
+  }
+
+  /**
    * Work from another version of the template from the next turn on. Its
    * role and the worker's backend and model stay as they are.
    */
@@ -707,6 +744,7 @@ How you work:
    * A failure is thrown, so the turn runner retries the messages.
    */
   async runTurn(turn: Turn): Promise<TurnResult> {
+    await this.applyModelMove();
     await this.applyNextTemplate();
     await this.applyNextSettings();
     await this.applyMessageTemplates();

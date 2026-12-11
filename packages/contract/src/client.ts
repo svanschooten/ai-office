@@ -39,6 +39,12 @@ export type BackendTest = {
   error?: string | undefined;
 };
 
+export type CeoModel = {
+  name: string;
+  backend: string;
+  model: string;
+};
+
 export type Check = {
   name: string;
   status: 'ok' | 'warn' | 'fail';
@@ -1040,6 +1046,15 @@ export type PostStaffRequestsByIdApproveResponse = Success;
 
 export type PostStaffRequestsByIdRejectResponse = Success;
 
+export type GetCeoResponse = CeoModel;
+
+export type PatchCeoBody = {
+  backend?: string | undefined;
+  model?: string | undefined;
+};
+
+export type PatchCeoResponse = CeoModel;
+
 export type GetWorkersQuery = {
   cursor?: string | undefined;
   limit?: number | undefined;
@@ -1051,6 +1066,13 @@ export type GetWorkersResponse = {
 };
 
 export type GetWorkersByIdResponse = Worker;
+
+export type PatchWorkersByIdBody = {
+  backend?: string | undefined;
+  model?: string | undefined;
+};
+
+export type PatchWorkersByIdResponse = Worker;
 
 export type GetWorkersByIdQueueQuery = {
   cursor?: string | undefined;
@@ -1969,6 +1991,19 @@ export abstract class ApiClient extends ApiTransport {
     );
   }
 
+  /** The backend and model the CEO calls */
+  getCeo(options: RequestOptions = {}): Promise<GetCeoResponse> {
+    return this.request('GET', `/ceo`, { ...options, route: '/ceo' });
+  }
+
+  /** Move the CEO to another backend or model, from its next turn on; saved in ceo.yaml */
+  patchCeo(
+    body: PatchCeoBody,
+    options: RequestOptions = {}
+  ): Promise<PatchCeoResponse> {
+    return this.request('PATCH', `/ceo`, { body, ...options, route: '/ceo' });
+  }
+
   /** Active workers and what they are doing */
   getWorkers(
     query: GetWorkersQuery = {},
@@ -1987,6 +2022,19 @@ export abstract class ApiClient extends ApiTransport {
     options: RequestOptions = {}
   ): Promise<GetWorkersByIdResponse> {
     return this.request('GET', `/workers/${encodeURIComponent(id)}`, {
+      ...options,
+      route: '/workers/{id}',
+    });
+  }
+
+  /** Move a worker to another backend or model, from its next turn on */
+  patchWorkersById(
+    id: string,
+    body: PatchWorkersByIdBody,
+    options: RequestOptions = {}
+  ): Promise<PatchWorkersByIdResponse> {
+    return this.request('PATCH', `/workers/${encodeURIComponent(id)}`, {
+      body,
       ...options,
       route: '/workers/{id}',
     });

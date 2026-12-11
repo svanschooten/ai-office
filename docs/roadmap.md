@@ -152,8 +152,9 @@ API, a safe restart and the pages. See [design/SETTINGS.md](../design/SETTINGS.m
 
 - [x] `DELETE /backends/{id}` and `backend remove`, refused while a worker,
       the CEO, a team proposal, a template or a setting uses the backend.
-- [ ] `PATCH /workers/{id}` and `PATCH /ceo` with `backend` and `model`,
-      applied at the next turn, and `worker update`.
+- [x] `PATCH /workers/{id}` and `PATCH /ceo` with `backend` and `model`,
+      applied at the next turn, and `worker update`, with `ceo show` and
+      `ceo update`.
 - [x] `GET` and `PATCH /settings` for `config.yaml`, writing with comments
       kept, and `turns`, `context` and `web` read when used;
       `saveBackendsConfig` moves to the same writer.

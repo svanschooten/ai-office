@@ -50,11 +50,13 @@ describe('the command set', () => {
       ],
       approve: ['team', 'plan', 'staff'],
       reject: ['team', 'plan', 'staff'],
+      ceo: ['show', 'update'],
       worker: [
         'list',
         'show',
         'chat',
         'export',
+        'update',
         'reload',
         'pause',
         'resume',
@@ -359,6 +361,45 @@ describe('working with a project', () => {
     expect(unasked.code).toBe(EXIT.usage);
     expect((await cli('message', 'send', 'nobody', 'hi')).code).toBe(
       EXIT.usage
+    );
+  });
+
+  it('moves a worker and the CEO to another backend or model', async () => {
+    await json('approve', 'team');
+    const coder = workers()[1]!.getConfig();
+    const [{ id: shipped }] = await json('backend', 'list');
+    await json('backend', 'add', 'spare', '--type', 'ollama');
+
+    const moved = await json(
+      'worker',
+      'update',
+      coder.name,
+      '--backend',
+      'spare',
+      '--model',
+      'm2'
+    );
+    expect(moved).toMatchObject({ backend: 'spare', model: 'm2' });
+    const record = await app.office.getDatabase().workers.get(coder.id);
+    expect(record?.config).toMatchObject({ backend: 'spare', model: 'm2' });
+    expect(
+      (await cli('worker', 'update', coder.name, '--backend', 'nothing')).code
+    ).not.toBe(0);
+    expect((await cli('worker', 'update', coder.name)).code).toBe(EXIT.usage);
+
+    expect(await json('ceo', 'show')).toMatchObject({ backend: shipped });
+    expect(await json('ceo', 'update', '--model', 'bigger')).toMatchObject({
+      backend: shipped,
+      model: 'bigger',
+    });
+    const saved = fs.readFileSync(
+      path.join(home, 'positions', 'ceo.yaml'),
+      'utf8'
+    );
+    expect(saved).toContain('model: bigger');
+    expect(app.ceo.getStatus().ceo.model).toBe('bigger');
+    expect((await cli('ceo', 'update', '--backend', 'nothing')).code).not.toBe(
+      0
     );
   });
 

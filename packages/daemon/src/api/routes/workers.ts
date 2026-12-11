@@ -11,7 +11,7 @@ import {
   Success,
   WorkerResource,
 } from '../schemas/resources';
-import { IdParams } from './common';
+import { IdParams, modelChange, ModelChangeBody } from './common';
 import type { ApiDeps } from './deps';
 
 /** A worker as the API shows it. */
@@ -174,6 +174,24 @@ export function workerRoutes(deps: ApiDeps): Route[] {
             }
           ),
         };
+      },
+    }),
+    route({
+      method: 'patch',
+      path: '/workers/:id',
+      summary:
+        'Move a worker to another backend or model, from its next turn on',
+      tag,
+      access: 'admin',
+      forProjects: ({ params }) => projectOfWorker(params.id),
+      params: IdParams,
+      body: ModelChangeBody,
+      response: WorkerResource,
+      handler: async ({ params, body }) => {
+        const worker = find(params.id);
+        const { backend, model } = modelChange(deps, worker.getConfig(), body);
+        await worker.moveTo(backend, model);
+        return describeWorker(office, worker);
       },
     }),
     route({

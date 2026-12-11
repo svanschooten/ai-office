@@ -547,3 +547,8 @@ export const SettingsResource = z
     fileOnly: z.array(z.string()),
   })
   .meta({ id: 'Settings' });
+
+/** What the CEO calls; saved in `ceo.yaml`. */
+export const CeoModelResource = z
+  .object({ name: z.string(), backend: z.string(), model: z.string() })
+  .meta({ id: 'CeoModel' });

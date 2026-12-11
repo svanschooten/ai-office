@@ -4,7 +4,7 @@
  * globally.
  */
 import { diagnose } from './doctor';
-import type { OfficeConfig } from '@ai-office/core/config';
+import { saveCEOModel, type OfficeConfig } from '@ai-office/core/config';
 import { OfficeDatabase } from './store/office-database';
 import type { MessageBus } from '@ai-office/core/message-bus';
 import { MessageService } from './runtime/message-service';
@@ -371,6 +371,13 @@ export function createOffice(
       ceo,
       backends: config.backends,
       backendService: backends,
+      // Saved first: a CEO moved to a model it can't keep across a restart
+      // would be worse than one not moved
+      moveCeo: change => {
+        ceo.checkModel({ backend: change.backend, id: change.model });
+        saveCEOModel(paths, change);
+        ceo.moveTo(change.backend, change.model);
+      },
       backendUsers: id =>
         backendUsers(id, {
           workers: () => database.workers.listActive(),
