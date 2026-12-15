@@ -48,7 +48,7 @@ export class OfficeInbox implements InboxService {
         questionsMap.set(msg.id, {
           id: msg.id,
           senderId: msg.from,
-          senderName: msg.from,
+          senderName: (msg.metadata?.workerName as string) || msg.from,
           text: `[${msg.intent}] ${msg.subject}: ${msg.markdown.substring(0, 100)}${msg.markdown.length > 100 ? '...' : ''}`,
           projectId: msg.projectId,
           action:

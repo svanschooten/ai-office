@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { SnapshotWorker } from '@ai-office/contract';
-import { CircleOff, Pause, Play } from '@lucide/vue';
-import { computed } from 'vue';
+import { CircleOff, Pause, Play, RefreshCw } from '@lucide/vue';
+import { computed, ref } from 'vue';
 import { api, may } from '@/api/client';
 import { keys } from '@/api/keys';
 import { useAction } from '@/lib/action';
@@ -11,7 +11,12 @@ import ErrorNote from './ErrorNote.vue';
 import RoleBadge from './RoleBadge.vue';
 import StateBadge from './StateBadge.vue';
 
-const props = defineProps<{ worker: SnapshotWorker; projectName?: string | undefined }>();
+const props = defineProps<{
+  worker: SnapshotWorker;
+  projectName?: string | undefined;
+  /** Its name and state are shown beside the card already. */
+  unnamed?: boolean;
+}>();
 
 // A daemon older than this page sends no role
 const role = computed<Role>(() => props.worker.role ?? 'worker');
@@ -30,11 +35,22 @@ const stale = [keys.snapshot, keys.status];
 const pause = () => run(() => api.postWorkersByIdPause(props.worker.id), stale);
 const resume = () => run(() => api.postWorkersByIdResume(props.worker.id), stale);
 const terminate = () => api.postWorkersByIdTerminate(props.worker.id);
+
+/** What came of a reload. */
+const reloaded = ref<string | undefined>();
+async function reload() {
+  reloaded.value = undefined;
+  const { from, to } = await api.postWorkersByIdReload(props.worker.id);
+  reloaded.value =
+    from === to
+      ? 'It already has the latest version of its template.'
+      : 'It works from the latest version of its template from its next turn on.';
+}
 </script>
 
 <template>
   <article class="panel worker" :class="`tone-${look.tone}`">
-    <div class="top">
+    <div v-if="!unnamed" class="top">
       <div class="avatar" :class="role === 'project_manager' ? 'tone-accent' : 'tone-ok'" aria-hidden="true">
         {{ initials }}
       </div>
@@ -59,6 +75,7 @@ const terminate = () => api.postWorkersByIdTerminate(props.worker.id);
           <span v-if="worker.workstream" class="muted"> · {{ worker.workstream }}</span>
         </dd>
       </template>
+      <template v-if="unnamed"><dt>ID</dt><dd class="mono">{{ worker.id }}</dd></template>
       <dt>Model</dt>
       <dd class="mono">{{ worker.backend }} / {{ worker.model }}</dd>
       <template v-if="worker.waitReason">
@@ -67,7 +84,8 @@ const terminate = () => api.postWorkersByIdTerminate(props.worker.id);
       </template>
     </dl>
     <ErrorNote :error="error" />
-    <div v-if="may('admin') && worker.status !== 'terminated'" class="row">
+    <p v-if="reloaded" class="muted" role="status">{{ reloaded }}</p>
+    <div v-if="may('approve') && worker.status !== 'terminated'" class="row">
       <button
         v-if="worker.status === 'paused'"
         class="button small"
@@ -80,6 +98,15 @@ const terminate = () => api.postWorkersByIdTerminate(props.worker.id);
       <button v-else class="button small" type="button" :disabled="busy" @click="pause">
         <Pause aria-hidden="true" />Pause
       </button>
+      <ActionDialog
+        label="Reload"
+        :title="`Reload ${worker.name}?`"
+        description="It moves to the latest version of its position's template from its next turn on. It keeps its work and its history."
+        small
+        :action="reload"
+      >
+        <template #icon><RefreshCw aria-hidden="true" /></template>
+      </ActionDialog>
       <ActionDialog
         label="Terminate"
         :title="`Terminate ${worker.name}?`"

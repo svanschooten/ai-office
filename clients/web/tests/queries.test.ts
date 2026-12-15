@@ -50,6 +50,8 @@ const cases: [string, () => unknown][] = [
   ['getProjectsByIdTasks', () => queries.useTasks('p')],
   ['getMessagesBoard', () => queries.useThreads('p')],
   ['getMessages', () => queries.useThread('p', 't')],
+  ['getMessages', () => queries.useChat('w')],
+  ['getWorkersByIdHistory', () => queries.useHistory('w', 20)],
   ['getStaffRequests', () => queries.usePendingStaff()],
   ['getPositions', () => queries.usePositions()],
   ['getUsage', () => queries.useUsage(undefined)],

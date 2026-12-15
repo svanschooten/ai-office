@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { Office } from '../../agents/office';
 import type { WorkerInstance } from '../../agents/worker/instance';
+import type { ConversationEntry } from '../../store/repositories/conversations';
 import { actionsOf } from '../../runtime/conversation-context';
 import { NotFoundError } from '@ai-office/core/errors';
 import { roleOf } from '@ai-office/core/roles';
@@ -25,6 +26,20 @@ export async function describeWorker(office: Office, worker: WorkerInstance) {
     projectId: config.current_project ?? undefined,
     status: record?.status,
     waitReason: record?.waitReason ?? null,
+  };
+}
+
+/** A history entry as the API shows it. */
+function describeEntry(entry: ConversationEntry) {
+  const { seq, threadId, role, content, metadata, createdAt } = entry;
+  const actions = actionsOf(metadata);
+  return {
+    seq,
+    threadId,
+    role,
+    content,
+    ...(actions.length === 0 ? {} : { actions }),
+    createdAt,
   };
 }
 
@@ -138,7 +153,10 @@ export function workerRoutes(deps: ApiDeps): Route[] {
       access: 'read',
       forProjects: ({ params }) => projectOfHired(params.id),
       params: IdParams,
-      query: PageQuery,
+      query: PageQuery.extend({
+        /** Only the last this many, oldest first; one page, no cursor. */
+        last: z.coerce.number().int().min(1).max(500).optional(),
+      }),
       response: pageOf(HistoryEntryResource).extend({
         worker: z.object({
           id: z.string(),
@@ -155,26 +173,16 @@ export function workerRoutes(deps: ApiDeps): Route[] {
           .conversations.history(
             found.id,
             seqCursor(query.cursor),
-            query.limit + 1
+            query.last ?? query.limit + 1,
+            { latest: query.last !== undefined }
           );
+        const worker = { id, name, position, status: found.status };
+        if (query.last !== undefined) {
+          return { worker, items: rows.map(describeEntry) };
+        }
         return {
-          worker: { id, name, position, status: found.status },
-          ...toPage(
-            rows,
-            query.limit,
-            e => String(e.seq),
-            ({ seq, threadId, role, content, metadata, createdAt }) => {
-              const actions = actionsOf(metadata);
-              return {
-                seq,
-                threadId,
-                role,
-                content,
-                ...(actions.length === 0 ? {} : { actions }),
-                createdAt,
-              };
-            }
-          ),
+          worker,
+          ...toPage(rows, query.limit, e => String(e.seq), describeEntry),
         };
       },
     }),
