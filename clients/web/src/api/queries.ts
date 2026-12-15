@@ -174,7 +174,8 @@ export function useHistory(worker: MaybeRefOrGetter<string>, last: MaybeRefOrGet
       } catch (error) {
         // A daemon older than this page only reads it from the start
         if (!(error instanceof ApiRequestError) || error.status !== 400) throw error;
-        const all = await capped(query => api.getWorkersByIdHistory(id, query, { signal }));
+        // All of it: the latest come last
+        const all = await allPages(query => api.getWorkersByIdHistory(id, query, { signal }));
         return all.slice(-toValue(last));
       }
     },

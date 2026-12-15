@@ -35,8 +35,14 @@ export const isEmpty = (draft: Draft): boolean =>
 /** A message being written to a worker, kept the same way. */
 export interface Letter {
   markdown: string;
-  /** Whether it answers its question, asks for an answer or only tells; unset until chosen. */
+  /**
+   * Whether it answers its question, asks for an answer or only tells. Set
+   * by the user, or by beginning to write: what happens meanwhile doesn't
+   * make it something else.
+   */
   kind: 'answer' | 'ask' | 'note' | undefined;
+  /** The question an answer is for. */
+  question: string | undefined;
 }
 
 const letters = new Map<string, Letter>();
@@ -44,7 +50,11 @@ const letters = new Map<string, Letter>();
 export function letterTo(workerId: string): Letter {
   let letter = letters.get(workerId);
   if (letter === undefined) {
-    letter = reactive<Letter>({ markdown: '', kind: undefined });
+    letter = reactive<Letter>({
+      markdown: '',
+      kind: undefined,
+      question: undefined,
+    });
     letters.set(workerId, letter);
   }
   return letter;

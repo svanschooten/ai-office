@@ -11,7 +11,7 @@ const { useHistory } = await import('@/api/queries');
 it('reads the last entries from a daemon that only pages from the start', async () => {
   history.mockImplementation((_id: string, query: { last?: number; cursor?: string }) => {
     if (query.last !== undefined) return Promise.reject(new ApiRequestError('Unrecognized key: last', 400, 'validation_error'));
-    return Promise.resolve(query.cursor === undefined ? { items: ['a', 'b'], nextCursor: 'n' } : { items: ['c'] });
+    return Promise.resolve(query.cursor === undefined ? { items: [...Array.from({ length: 1200 }, String), 'b'], nextCursor: 'n' } : { items: ['c'] });
   });
   let data: ReturnType<typeof useHistory>['data'] | undefined;
   const view = mount(

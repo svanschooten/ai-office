@@ -55,7 +55,7 @@ export interface Stale {
 
 const all = (queryKey: Key): Stale => ({ queryKey });
 /** The workers a message went between. */
-function writersOf(data: unknown): string[] {
+export function writersOf(data: unknown): string[] {
   const { from, to } = (data ?? {}) as { from?: unknown; to?: unknown };
   return [from, to].flatMap(address =>
     typeof address === 'string' && address.startsWith('worker:') ? [address.slice('worker:'.length)] : []

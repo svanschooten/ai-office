@@ -54,7 +54,7 @@ onBeforeUnmount(() => {
       </button>
     </header>
     <div ref="content" class="content" tabindex="-1">
-      <PersonPanel v-if="opened.kind === 'person'" :id="opened.id" :key="opened.id" :project="floor.project" />
+      <PersonPanel v-if="opened.kind === 'person'" :key="opened.id" :opened="opened" :project="floor.project" />
       <template v-else-if="floor.project">
         <ProjectMessages v-if="opened.id === 'postbox'" :project-id="floor.project.id" />
         <DonePanel v-else-if="opened.id === 'boxes'" :project-id="floor.project.id" />

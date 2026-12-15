@@ -10,22 +10,24 @@ const lastTab = ref<Tab>('about');
 /** Someone on a floor: their card and what they have to do, writing with them, and what they did. */
 import { History, IdCard, MessageSquare } from '@lucide/vue';
 import { TabsContent, TabsList, TabsRoot, TabsTrigger } from 'reka-ui';
-import { computed } from 'vue';
+import { computed, watch } from 'vue';
 import { useInbox, useSnapshot, useStatus, useTasks } from '@/api/queries';
 import CeoCard from '@/components/CeoCard.vue';
 import ErrorNote from '@/components/ErrorNote.vue';
 import WorkerCard from '@/components/WorkerCard.vue';
 import { TASK_COLUMNS } from '@/lib/states';
 import type { Project, Task } from '@ai-office/contract';
+import type { Opened } from '../things';
 import ChatPanel from './ChatPanel.vue';
 import HistoryPanel from './HistoryPanel.vue';
 
-const props = defineProps<{ id: string; project: Project | undefined }>();
+const props = defineProps<{ opened: Extract<Opened, { kind: 'person' }>; project: Project | undefined }>();
+const id = computed(() => props.opened.id);
 
 const snapshot = useSnapshot();
 const status = useStatus();
 const inbox = useInbox();
-const worker = computed(() => snapshot.data.value?.workers.find(w => w.id === props.id));
+const worker = computed(() => snapshot.data.value?.workers.find(w => w.id === id.value));
 
 const tasks = useTasks(
   () => props.project?.id ?? '',
@@ -34,15 +36,19 @@ const tasks = useTasks(
 /** What it is at first, then what comes next; finished work is in the boxes. */
 const ORDER: readonly Task['status'][] = ['in_progress', 'blocked', 'review', 'ready', 'todo'];
 const open = computed(() =>
-  ORDER.flatMap(s => (tasks.data.value ?? []).filter(t => t.owner === props.id && t.status === s))
+  ORDER.flatMap(s => (tasks.data.value ?? []).filter(t => t.owner === id.value && t.status === s))
 );
 const column = (task: Task) => TASK_COLUMNS.find(c => c.status === task.status);
 
 /** What it wrote and still waits in the inbox. */
-const unread = computed(() => inbox.data.value?.filter(i => i.senderId === `worker:${props.id}`).length ?? 0);
+const unread = computed(() => inbox.data.value?.filter(i => i.senderId === `worker:${id.value}`).length ?? 0);
 // Someone who waits for the user is there to be answered
-const tab = ref<Tab>(unread.value > 0 ? 'chat' : lastTab.value);
+const tab = ref<Tab>(props.opened.chat || unread.value > 0 ? 'chat' : lastTab.value);
 const choose = (value: string | number) => (tab.value = lastTab.value = value as Tab);
+// Asked for again while this is open
+watch(() => props.opened, ({ chat }) => {
+  if (chat) tab.value = 'chat';
+});
 </script>
 
 <template>

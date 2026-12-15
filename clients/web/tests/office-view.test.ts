@@ -1,4 +1,5 @@
 import type { InboxItem, Message, OfficeStatus, Snapshot, Task, Thread } from '@ai-office/contract';
+import { ApiRequestError } from '@ai-office/contract';
 import { VueQueryPlugin } from '@tanstack/vue-query';
 import { flushPromises, mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -391,6 +392,95 @@ describe('OfficeView', () => {
       await flushPromises();
       expect(api.postInboxByIdDismiss.mock.calls).toEqual([['a']]);
       await choose(view, 'About');
+      view.unmount();
+    });
+
+    const asks = (id: string, status: Message['status'] = 'awaiting_user') => {
+      chat.value = { ...chat.value, toCeo: [message(id, { subject: 'Question', status })] };
+      return flushPromises();
+    };
+    const pressed = (view: Awaited<ReturnType<typeof desk>>) =>
+      view.findAll('.write .segmented [aria-pressed="true"]').map(b => b.text());
+
+    it('sends what was begun as that, when a question arrives meanwhile', async () => {
+      const view = await desk('Chat');
+      await view.get('.write textarea').setValue('Also rename the module');
+      await asks('q');
+      expect(kinds(view)).toContain('Answer');
+      expect(pressed(view)).toEqual(['Ask']);
+      await view.get('.write').trigger('submit');
+      await flushPromises();
+      expect(api.postInboxByIdRespond).not.toHaveBeenCalled();
+      expect(api.postMessages).toHaveBeenCalledWith(expect.objectContaining({ intent: 'request' }));
+      // Nothing is being written now, so the question comes first
+      expect(pressed(view)).toEqual(['Answer']);
+      await choose(view, 'About');
+      view.unmount();
+    });
+
+    it('asks what an answer is when its question is gone, also when there is another', async () => {
+      await asks('q');
+      const view = await desk('Chat');
+      await view.get('.write textarea').setValue('5310');
+      for (const [id, status] of [['q', 'completed'], ['q2', 'awaiting_user']] as const) {
+        await asks(id, status);
+        expect(pressed(view)).toEqual([]);
+        expect(view.get('.hint').text()).toContain('no longer waits');
+        await view.get('.write').trigger('submit');
+        await flushPromises();
+      }
+      expect(api.postMessages).not.toHaveBeenCalled();
+      expect(api.postInboxByIdRespond).not.toHaveBeenCalled();
+      await view.findAll('.write .segmented button').find(b => b.text() === 'Answer')!.trigger('click');
+      await view.get('.write').trigger('submit');
+      await flushPromises();
+      expect(api.postInboxByIdRespond).toHaveBeenCalledWith('q2', { response: '5310' });
+      await choose(view, 'About');
+      view.unmount();
+    });
+
+    it('keeps what is typed while a message is on its way', async () => {
+      let sent = (_: unknown) => {};
+      api.postMessages.mockReturnValue(new Promise(resolve => (sent = resolve)));
+      const view = await desk('Chat');
+      await view.get('.write textarea').setValue('First.');
+      await view.get('.write').trigger('submit');
+      await view.get('.write textarea').setValue('First.\nSecond.');
+      sent({});
+      await flushPromises();
+      expect(view.get<HTMLTextAreaElement>('.write textarea').element.value).toBe('Second.');
+      await choose(view, 'About');
+      view.unmount();
+    });
+
+    it('clears the rest when one was dismissed elsewhere, and says so when one could not be', async () => {
+      chat.value.received = ['a', 'b'].map(id => message(id, { intent: 'response', status: 'pending' }));
+      api.postInboxByIdDismiss.mockImplementation((id: string) =>
+        id === 'a' ? Promise.reject(new ApiRequestError('gone', 404)) : Promise.resolve({})
+      );
+      const view = await desk('Chat');
+      await view.get('.inbox button').trigger('click');
+      await flushPromises();
+      expect(api.postInboxByIdDismiss.mock.calls).toEqual([['a'], ['b']]);
+      expect(view.get('.chat').text()).not.toContain('gone');
+      api.postInboxByIdDismiss.mockRejectedValue(new Error('offline'));
+      await view.get('.inbox button').trigger('click');
+      await flushPromises();
+      expect(view.get('.chat').text()).toContain('offline');
+      await choose(view, 'About');
+      view.unmount();
+    });
+
+    it('goes to the chat from what waits for the user when its panel is open already', async () => {
+      const view = await desk('About');
+      inbox.value = [{ id: 'q', senderId: 'worker:w1', senderName: 'Ada', text: 'Port?', projectId: 'p1', createdAt: '' }];
+      await flushPromises();
+      for (let i = 0; i < 2; i++) {
+        await choose(view, 'About');
+        await view.get('.side .writer').trigger('click');
+        await flushPromises();
+        expect(view.get('.opened [role="tab"][aria-selected="true"]').text()).toContain('Chat');
+      }
       view.unmount();
     });
 

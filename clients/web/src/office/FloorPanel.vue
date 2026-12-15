@@ -71,7 +71,7 @@ const nameOf = (p: Person) => (p.role === 'ceo' ? 'CEO' : p.name);
     <section v-if="waiting.length">
       <h3 class="label">{{ floor?.kind === 'penthouse' ? 'In your tray' : 'Waits for you' }}</h3>
       <template v-for="w in waiting" :key="`${w.kind} ${w.id}`">
-        <button v-if="writerOf(w)" type="button" class="item writer" @click="emit('open', { kind: 'person', id: writerOf(w)! })">
+        <button v-if="writerOf(w)" type="button" class="item writer" @click="emit('open', { kind: 'person', id: writerOf(w)!, chat: true })">
           <span>{{ w.text }}</span><MessageSquare aria-hidden="true" />
         </button>
         <RouterLink v-else :to="pageOf(w)" class="item">

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /** Writing with a worker: what was said, how far each message has come, and the next one. */
 import { MessageCircleQuestionMark, Send } from '@lucide/vue';
-import type { SnapshotWorker } from '@ai-office/contract';
+import { ApiRequestError, type SnapshotWorker } from '@ai-office/contract';
+import { useQueryClient } from '@tanstack/vue-query';
 import { computed, nextTick, ref, watch } from 'vue';
 import { api, may } from '@/api/client';
 import { keys } from '@/api/keys';
@@ -11,7 +12,7 @@ import MarkdownText from '@/components/MarkdownText.vue';
 import RelTime from '@/components/RelTime.vue';
 import { useAction } from '@/lib/action';
 import { chatOf, openQuestion, progressOf, subjectOf, unread } from '@/lib/chat';
-import { letterTo } from '@/lib/drafts';
+import { letterTo, type Letter } from '@/lib/drafts';
 
 const props = defineProps<{ worker: SnapshotWorker }>();
 
@@ -21,16 +22,36 @@ const capped = computed(() => {
   const data = chat.data.value;
   return data !== undefined && (data.sent.length === CHAT_CAP || data.received.length === CHAT_CAP);
 });
-const question = computed(() => openQuestion(lines.value));
+/** Answered here, while the chat doesn't say so yet. */
+const answered = ref<string | undefined>();
+const question = computed(() => {
+  const open = openQuestion(lines.value);
+  return open?.id === answered.value ? undefined : open;
+});
 const waiting = computed(() => unread(lines.value));
 
 const letter = computed(() => letterTo(props.worker.id));
-/** An open question is answered first, unless the user wants something else. */
+const written = computed(() => letter.value.markdown.trim() !== '');
+/** Whether a question is open is known, or won't be. */
+const known = computed(() => chat.data.value !== undefined || chat.error.value !== null);
+/** An open question is answered first, unless the user wants something else. None: the user has to say. */
 const kind = computed(() => {
-  const chosen = letter.value.kind;
-  if (question.value === undefined) return chosen === 'note' ? 'note' : 'ask';
-  return chosen ?? 'answer';
+  const { kind: chosen, question: asked } = letter.value;
+  if (chosen === 'answer') {
+    if (question.value !== undefined && question.value.id === asked) return chosen;
+    if (written.value) return undefined;
+  } else if (chosen !== undefined) return chosen;
+  if (!known.value) return undefined;
+  return question.value === undefined ? 'ask' : 'answer';
 });
+function choose(chosen: Letter['kind']) {
+  letter.value.kind = chosen;
+  letter.value.question = chosen === 'answer' ? question.value?.id : undefined;
+}
+// What is being written stays what it was begun as, whatever arrives or goes meanwhile
+watch([written, known, letter], () => {
+  if (written.value && letter.value.kind === undefined) choose(kind.value);
+}, { immediate: true, flush: 'sync' });
 const KINDS = {
   answer: { label: 'Answer', hint: 'Goes to the question it waits with.' },
   ask: { label: 'Ask', hint: 'It answers in a turn of its own, which costs tokens.' },
@@ -40,34 +61,57 @@ const kinds = computed(() =>
   question.value === undefined ? (['ask', 'note'] as const) : (['answer', 'ask', 'note'] as const)
 );
 
+const client = useQueryClient();
 const { busy, error, run } = useAction();
 const stale = computed(() => [keys.chat(props.worker.id), keys.inbox]);
 
-async function send() {
-  const written = letter.value;
-  const markdown = written.markdown.trim();
-  if (markdown === '' || busy.value) return;
-  const { id, projectId } = props.worker;
-  const asked = kind.value === 'answer' ? question.value : undefined;
-  const intent = kind.value === 'note' ? 'inform' : 'request';
-  const ok = await run(
-    () =>
-      asked === undefined
-        ? api.postMessages({
-            to: `worker:${id}`,
-            subject: subjectOf(markdown),
-            markdown,
-            intent,
-            // Its conversation about the project, not one beside it
-            ...(projectId === undefined ? {} : { projectId }),
-          })
-        : api.postInboxByIdRespond(asked.id, { response: markdown }),
-    stale.value
-  );
-  if (ok) Object.assign(written, { markdown: '', kind: undefined });
+/** Refreshes what is shown also when it failed: it may be about something that is gone. */
+async function act(action: () => Promise<unknown>) {
+  if (await run(action, stale.value)) return;
+  await Promise.all(stale.value.map(queryKey => client.invalidateQueries({ queryKey: [...queryKey] })));
 }
-const clear = () =>
-  run(() => Promise.all(waiting.value.map(m => api.postInboxByIdDismiss(m.id))), stale.value);
+
+async function send() {
+  const sent = letter.value;
+  const text = sent.markdown;
+  const markdown = text.trim();
+  const as = kind.value;
+  if (markdown === '' || as === undefined || busy.value) return;
+  const { id, projectId } = props.worker;
+  const asked = as === 'answer' ? question.value : undefined;
+  await act(async () => {
+    if (asked === undefined) {
+      await api.postMessages({
+        to: `worker:${id}`,
+        subject: subjectOf(markdown),
+        markdown,
+        intent: as === 'note' ? 'inform' : 'request',
+        // Its conversation about the project, not one beside it
+        ...(projectId === undefined ? {} : { projectId }),
+      });
+    } else {
+      await api.postInboxByIdRespond(asked.id, { response: markdown });
+      answered.value = asked.id;
+    }
+    // What was typed since is the next message
+    const now = sent.markdown;
+    Object.assign(sent, { markdown: '', kind: undefined, question: undefined });
+    if (now !== text) sent.markdown = now.startsWith(text) ? now.slice(text.length).trimStart() : now;
+  });
+}
+
+/** One that is gone from the inbox already, dismissed elsewhere, is as good as cleared. */
+const dismiss = (id: string) =>
+  api.postInboxByIdDismiss(id).catch((e: unknown) => {
+    if (!(e instanceof ApiRequestError) || e.status !== 404) throw e;
+  });
+const clear = () => {
+  const ids = waiting.value.map(m => m.id);
+  return act(async () => {
+    const failed = (await Promise.allSettled(ids.map(dismiss))).find(r => r.status === 'rejected');
+    if (failed !== undefined) throw failed.reason;
+  });
+};
 
 function onKey(event: KeyboardEvent) {
   if (event.key !== 'Enter' || !(event.ctrlKey || event.metaKey)) return;
@@ -119,7 +163,7 @@ watch(
     </div>
     <form v-if="may('interact')" class="write" @submit.prevent="send">
       <div class="segmented" role="group" aria-label="Kind of message">
-        <button v-for="k in kinds" :key="k" type="button" :aria-pressed="kind === k" @click="letter.kind = k">
+        <button v-for="k in kinds" :key="k" type="button" :aria-pressed="kind === k" @click="choose(k)">
           {{ KINDS[k].label }}
         </button>
       </div>
@@ -133,8 +177,8 @@ watch(
       />
       <ErrorNote :error="error" />
       <div class="row">
-        <span class="muted grow hint">{{ KINDS[kind].hint }}</span>
-        <button class="button primary small" type="submit" title="Ctrl + Enter" :disabled="busy || !letter.markdown.trim()">
+        <span class="muted grow hint">{{ kind ? KINDS[kind].hint : known ? 'That question no longer waits for an answer. Choose what this is.' : '' }}</span>
+        <button class="button primary small" type="submit" title="Ctrl + Enter" :disabled="busy || !kind || !written">
           <Send aria-hidden="true" />Send
         </button>
       </div>

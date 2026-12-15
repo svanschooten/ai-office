@@ -3,7 +3,7 @@ import type { InboxItem } from '@ai-office/contract';
 import { ArrowRight, Paperclip, PlugZap, RotateCw, Send, X } from '@lucide/vue';
 import { computed, reactive } from 'vue';
 import { api, may } from '@/api/client';
-import { keys } from '@/api/keys';
+import { keys, writersOf } from '@/api/keys';
 import { LIST_CAP, useInbox, usePendingStaff, useProjects } from '@/api/queries';
 import ErrorNote from '@/components/ErrorNote.vue';
 import MarkdownText from '@/components/MarkdownText.vue';
@@ -26,19 +26,21 @@ const projectName = (id: string | undefined) =>
 const answers = reactive<Record<string, string>>({});
 const { busy, error, run } = useAction();
 const failed = reactive<{ id?: string }>({});
+/** The inbox, and the chat with the worker who wrote it. */
+const staleBy = (item: InboxItem) => [keys.inbox, ...writersOf({ from: item.senderId }).map(keys.chat)];
 
 async function reply(item: InboxItem) {
   failed.id = item.id;
   const text = (answers[item.id] ?? '').trim();
   if (text === '') return;
-  if (await run(() => api.postInboxByIdRespond(item.id, { response: text }), [keys.inbox])) {
+  if (await run(() => api.postInboxByIdRespond(item.id, { response: text }), staleBy(item))) {
     delete answers[item.id];
   }
 }
 
 function dismiss(item: InboxItem) {
   failed.id = item.id;
-  void run(() => api.postInboxByIdDismiss(item.id), [keys.inbox]);
+  void run(() => api.postInboxByIdDismiss(item.id), staleBy(item));
 }
 
 const empty = computed(
