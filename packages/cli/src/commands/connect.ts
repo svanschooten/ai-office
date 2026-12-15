@@ -6,7 +6,8 @@ import { UsageError } from '../errors';
 
 interface ConnectOptions {
   id?: string;
-  apiKey?: string;
+  /** `false` for --no-api-key. */
+  apiKey?: string | false;
   apiKeyEnv?: string;
   url?: string;
   model?: string;
@@ -37,6 +38,7 @@ export function registerConnectCommand(backend: Command, run: Runner) {
       '--api-key-env <name>',
       'Or the environment variable the daemon reads the key from. With neither, a backend that has a key keeps it'
     )
+    .option('--no-api-key', 'Remove the key a local server has')
     .option(
       '--model <model>',
       'The model for --ceo (default: the first listed)'
@@ -54,12 +56,16 @@ export function registerConnectCommand(backend: Command, run: Runner) {
         ) => {
           const { client } = context;
           if (options.apiKey !== undefined && options.apiKeyEnv !== undefined) {
-            throw new UsageError('Give --api-key or --api-key-env, not both');
+            throw new UsageError(
+              'Give one of --api-key, --no-api-key and --api-key-env'
+            );
           }
           const apiKey =
             options.apiKey === undefined
               ? undefined
-              : (await context.text(options.apiKey)).trim();
+              : options.apiKey === false
+                ? null
+                : (await context.text(options.apiKey)).trim();
           const connected = await client.postProvidersByIdConnect(provider, {
             backend_id: options.id,
             api_key: apiKey,

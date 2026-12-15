@@ -1,7 +1,9 @@
 import { z } from 'zod';
 import {
   findProvider,
+  isEmbeddingModel,
   PROVIDERS,
+  providerOf,
   providerPricing,
 } from '@ai-office/core/config/providers';
 import { NotFoundError, ValidationError } from '@ai-office/core/errors';
@@ -26,13 +28,20 @@ const ConnectBody = z.strictObject({
    * Where it listens. For a local server, its default address when not
    * given and the backend has none.
    */
-  url: z.string().url().max(2000).optional(),
+  url: z
+    .url({
+      protocol: /^https?$/,
+      error: 'a full address, starting with http:// or https://',
+    })
+    .max(2000)
+    .optional(),
   /**
    * A key to keep in secrets.yaml, readable by the office's user alone.
    * Without it or `api_key_env`, a backend that has a key keeps it; a new
-   * one uses the provider's variable, if the daemon has it.
+   * one uses the provider's variable, if the daemon has it. `null` removes
+   * the key of a local server.
    */
-  api_key: z.string().min(1).max(1000).optional(),
+  api_key: z.string().min(1).max(1000).nullable().optional(),
   /** Or the environment variable the daemon reads the key from. */
   api_key_env: z
     .string()
@@ -65,7 +74,7 @@ export function providerRoutes(deps: ApiDeps): Route[] {
           env_set: p.env !== undefined && (env[p.env] ?? '') !== '',
           backends: deps.backends
             .listRedacted()
-            .filter(b => b.type === p.type)
+            .filter(b => providerOf(b.id, b)?.id === p.id)
             .map(b => b.id),
         })),
       }),
@@ -84,7 +93,7 @@ export function providerRoutes(deps: ApiDeps): Route[] {
         /** Whether it was added, not changed. */
         created: z.boolean(),
         test: BackendTestResource,
-        /** What the key gives access to; the recommended ones first. */
+        /** What agents can run on, without embedding models; the recommended ones first. */
         models: z.array(ModelResource),
       }),
       handler: async ({ params, body }) => {
@@ -104,6 +113,9 @@ export function providerRoutes(deps: ApiDeps): Route[] {
           );
         }
         const local = preset.kind === 'local';
+        if (body.api_key === null && !local) {
+          throw new ValidationError('api_key', `${preset.name} needs a key`);
+        }
         // Neither, for a backend that has a key, or a local server: keep
         // what it has. Else the provider's own variable, if the daemon has it
         const keep =
@@ -135,13 +147,14 @@ export function providerRoutes(deps: ApiDeps): Route[] {
           ? {}
           : body.api_key === undefined
             ? { api_key_env: keyEnv, api_key: null }
-            : { api_key: body.api_key, api_key_env: null };
+            : // A key, or null for none
+              { api_key: body.api_key, api_key_env: null };
         const pricing = { ...providerPricing(preset), ...existing?.pricing };
         if (existing === undefined) {
           deps.backends.add(id, {
             type: preset.type,
             ...(url === undefined ? {} : { url }),
-            ...(body.api_key !== undefined
+            ...(typeof body.api_key === 'string'
               ? { api_key: body.api_key }
               : keyEnv !== undefined
                 ? { api_key_env: keyEnv }
@@ -178,6 +191,7 @@ export function providerRoutes(deps: ApiDeps): Route[] {
             return i === -1 ? preset.models.length : i;
           };
           models = listed
+            .filter(m => !isEmbeddingModel(m.id))
             .map(m => ({ ...m }))
             .sort((a, b) => rank(a) - rank(b));
         }

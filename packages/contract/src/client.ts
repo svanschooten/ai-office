@@ -1397,7 +1397,7 @@ export type GetProvidersResponse = {
 export type PostProvidersByIdConnectBody = {
   backend_id?: string | undefined;
   url?: string | undefined;
-  api_key?: string | undefined;
+  api_key?: string | null | undefined;
   api_key_env?: string | undefined;
 };
 

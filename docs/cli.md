@@ -1243,6 +1243,7 @@ Options:
                         stdin, which keeps it out of your shell history
   --api-key-env <name>  Or the environment variable the daemon reads the key from. With
                         neither, a backend that has a key keeps it
+  --no-api-key          Remove the key a local server has
   --model <model>       The model for --ceo (default: the first listed)
   --ceo                 Move the CEO to it from its next turn on; new hires whose position
                         names no backend follow the CEO

@@ -10,17 +10,18 @@ import { CircleCheck, CircleX, ExternalLink, PlugZap, Server } from '@lucide/vue
 import { computed, reactive, ref, watch } from 'vue';
 import { api } from '@/api/client';
 import { keys } from '@/api/keys';
-import { useProviders } from '@/api/settings';
+import { useBackends, useProviders } from '@/api/settings';
 import ErrorNote from '@/components/ErrorNote.vue';
 import { useAction } from '@/lib/action';
 import SettingsDialog from './SettingsDialog.vue';
 
 const open = defineModel<boolean>('open', { required: true });
 const providers = useProviders();
+const backends = useBackends();
 
 const form = reactive({
   provider: undefined as string | undefined,
-  from: 'paste' as 'paste' | 'env' | 'none',
+  from: 'paste' as 'paste' | 'env' | 'keep' | 'none',
   url: '',
   key: '',
   env: '',
@@ -42,12 +43,37 @@ const groups = computed(() =>
   ].map(g => ({ ...g, items: (providers.data.value ?? []).filter(p => p.kind === g.kind) }))
 );
 
+/** The backend this changes, if it is already set up. */
+const existing = computed(() =>
+  backends.data.value?.find(
+    b => b.id === form.id.trim() && b.type === chosen.value?.type
+  )
+);
+/** Its own address, so that connecting again doesn't move it back to the default. */
+const savedUrl = computed(() => existing.value?.url ?? chosen.value?.url ?? '');
+const hasKey = computed(() => (existing.value?.api_key_source ?? 'none') !== 'none');
+const usualKey = computed(() => {
+  if (local.value) return hasKey.value ? 'keep' : 'none';
+  return chosen.value?.env_set ? 'env' : 'paste';
+});
+
+// The backends can load after the dialog opens, and the id can be changed:
+// follow them, unless the user filled in something else
+watch(savedUrl, (now, before) => {
+  if (form.url === before) form.url = now;
+});
+watch(usualKey, (now, before) => {
+  if (form.from === before) form.from = now;
+});
+
 watch(open, isOpen => {
   if (!isOpen) return;
   result.value = undefined;
   error.value = null;
   form.key = '';
   form.provider ??= providers.data.value?.[0]?.id;
+  form.url = savedUrl.value;
+  form.from = usualKey.value;
 });
 
 // By id: a refetch after connecting gives a new object, which must not
@@ -57,8 +83,8 @@ watch(() => chosen.value?.id, () => {
   if (provider === undefined) return;
   form.id = provider.id;
   form.env = provider.env ?? '';
-  form.url = provider.url ?? '';
-  form.from = provider.kind === 'local' ? 'none' : provider.env_set ? 'env' : 'paste';
+  form.url = savedUrl.value;
+  form.from = usualKey.value;
   result.value = undefined;
 });
 
@@ -75,9 +101,13 @@ async function connect() {
         ? { api_key: form.key.trim() }
         : form.from === 'env'
           ? { api_key_env: form.env.trim() }
-          : {}),
+          : form.from === 'none'
+            ? { api_key: null }
+            : {}),
     });
     form.key = '';
+    // It is saved, even if the server didn't answer
+    if (local.value && form.from === 'paste') form.from = 'keep';
     form.model = result.value.models[0]?.id ?? '';
   }, [keys.backends, keys.providers, keys.inbox, keys.status]);
 }
@@ -147,6 +177,14 @@ async function finish() {
           </span>
         </label>
         <div class="segmented" role="group" aria-label="Key">
+          <button
+            v-if="hasKey"
+            type="button"
+            :aria-pressed="form.from === 'keep'"
+            @click="form.from = 'keep'"
+          >
+            Keep its key
+          </button>
           <button type="button" :aria-pressed="form.from === 'none'" @click="form.from = 'none'">
             No key
           </button>

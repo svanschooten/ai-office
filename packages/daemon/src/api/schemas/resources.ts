@@ -408,7 +408,7 @@ export const ProviderResource = z
           .optional(),
       })
     ),
-    /** The backends of this provider's type already set up. */
+    /** Its backends already set up. */
     backends: z.array(z.string()),
   })
   .meta({ id: 'Provider' });

@@ -107,6 +107,38 @@ export function findProvider(id: string): Provider | undefined {
   return PROVIDERS.find(p => p.id === id);
 }
 
+/**
+ * The preset a backend belongs to. LM Studio and other OpenAI-compatible
+ * servers share a type, so a backend named after a preset, or on its
+ * default port, is that one's; the rest are the preset without an address.
+ */
+export function providerOf(
+  id: string,
+  backend: { type: string; url?: string | undefined }
+): Provider | undefined {
+  const candidates = PROVIDERS.filter(p => p.type === backend.type);
+  return (
+    candidates.find(p => p.id === id) ??
+    candidates.find(
+      p => p.url !== undefined && port(p.url) === port(backend.url)
+    ) ??
+    candidates.find(p => p.url === undefined) ??
+    candidates[0]
+  );
+}
+
+function port(url: string | undefined): string | undefined {
+  return url !== undefined && URL.canParse(url) ? new URL(url).port : undefined;
+}
+
+/**
+ * Whether a model only makes embeddings, going by its name: servers list
+ * them among the others, but an agent can't run on one.
+ */
+export function isEmbeddingModel(id: string): boolean {
+  return /embed|(^|\/)(bge|gte|e5|all-minilm)-/i.test(id);
+}
+
 /** Known prices of a provider's models, as a backend's `pricing`. */
 export function providerPricing(
   provider: Provider
