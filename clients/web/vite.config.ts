@@ -31,7 +31,8 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     sourcemap: true,
-    chunkSizeWarningLimit: 800,
+    // Phaser is one chunk of about 1.5 MB, loaded only by the building's view
+    chunkSizeWarningLimit: 1600,
     // Fonts stay files: the page's CSP allows fonts from itself only
     assetsInlineLimit: (file: string) =>
       /\.(woff2?|ttf)$/.test(file) ? false : undefined,

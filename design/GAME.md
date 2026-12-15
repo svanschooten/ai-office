@@ -1,6 +1,6 @@
 # The office building (gamified client)
 
-**Status:** proposal, 2026-12-10. Nothing is built.
+**Status:** proposal, 2026-12-10. Step 2, the spike, is built (2026-12-11): see [What the spike showed](#what-the-spike-showed).
 
 An isometric pixel-art office building. You watch the workers walk, chat and work, and you run your projects by clicking the things in the rooms. It is a calm thing to leave open, and a lightly gamified project management tool.
 
@@ -239,7 +239,7 @@ One pull request per step.
 | # | Step | Done when | Size |
 |---|---|---|---|
 | 1 | `role` and CEO state in the snapshot | In the contract and docs, with tests | S |
-| 2 | Spike: Phaser in the web UI | One Tiled floor recolored per theme and one walking Aseprite character, in the built app under its security policy | S |
+| 2 | Spike: Phaser in the web UI | One Tiled floor recolored per theme and one walking Aseprite character, in the built app under its security policy | S, done |
 | 3 | Building model and elevator | `/office` on desktop lists floors and who is on them; zoomed-out building; pure code tested | M |
 | 4 | Project floor | Seated workers by state; whiteboard, post box and worker panels open | L |
 | 5 | Worker chat and actions | Message, pause, resume, terminate, reload from a desk | M |
@@ -249,9 +249,27 @@ One pull request per step.
 
 After step 5, use it for a week before adding more.
 
+## What the spike showed
+
+`/office` in the web UI (desktop only, marked Preview in the menu) draws one project floor: a Tiled map, placeholder art recolored for each theme, and three workers walking routes drawn in the map. Clicks report what they would open. Nothing comes from the API yet.
+
+![The floor in the four themes](spike/office-floor-themes.png)
+
+![Zoomed in, after clicking the post box](spike/office-floor-zoom.png)
+
+- **Phaser 4.3 works under the page's security policy as it is.** With `loader.imageLoadType: 'HTMLImageElement'` the built app, served by `server/serve.mjs`, draws with WebGL and logs no policy violations. Canvas stays the fallback.
+- **Size:** Phaser is its own chunk, loaded only by `/office`: 1.55 MB, 411 kB gzipped (more than the 350 kB estimated). The rest of the app didn't grow.
+- **One set of art, four themes.** The art is drawn in key colors, one per material and shade (`src/office/palette.ts`); the game copies it into canvas textures recolored from the theme's ramps, and redraws them in place when the theme changes, without restarting the scene. Characters are recolored per outfit the same way.
+- **Aseprite:** the walk cycle loads from Aseprite's JSON, with `createFromAseprite` making the animations local to each worker, so outfits can share tag names. Two directions are drawn and two mirrored.
+- **Tiled:** the floor and walls are tile layers (the CPU layer, as isometric maps need). Phaser draws a tile taller than the grid from its top where Tiled draws it from the bottom, and `addTilesetImage` ignores its offset argument for a tileset the map already names, so the game sets `tileset.tileOffset` itself. Furniture and people are sprites, not tiles, so they sort with the people walking among them. One depth per sprite isn't enough for that, as someone beside a wide table can stand higher on screen than its front corner: `drawOrder` in `iso.ts` draws each thing after all that is behind its footprint, which each furniture frame carries with its anchor.
+- **Zoom:** whole steps keep pixels square. The floor shows at the largest zoom that fits, or one step more when that crops no more than 30%: 2x in a 1400x1000 window. The wheel zooms, dragging looks around.
+- **Placeholder art** comes from `clients/web/scripts/office-art.ts` (`npm run office-art` in `clients/web`), which writes the tilesets, the furniture atlas, the worker's sheet and the map to `public/office/`. Bought art replaces those files; the map stays editable in Tiled.
+
+Left for later steps: the data (`model.ts`, seats, states), path finding (the routes are fixed polylines), and the asset manifest with placeholder blocks for missing files.
+
 ## Phones and accessibility
 
-- The building opens at 1024 px and wider with a mouse; below that the link is hidden and `/office` goes to the inbox.
+- The building opens at 1024 px and wider with a mouse; below that the link is hidden and `/office` says it needs a wider screen.
 - The elevator and panels are HTML and work from the keyboard. The side panel lists who is on the floor, and the admin pages remain the full non-visual way in.
 - States differ by pose and marker, not color alone.
 - `model`, `seats`, `behaviour`, `path` and `palette` are unit-tested with Vitest. `OfficeView` is tested with a fake game, since happy-dom can't render.
