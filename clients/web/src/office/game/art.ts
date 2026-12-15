@@ -1,8 +1,9 @@
 /** The building's art: loading it, and recoloring it for a theme or an outfit. */
 import Phaser from 'phaser';
 import { OUTFITS, outfitColors, recolor, sceneColors, type ColorMap, type ThemeName } from '../palette';
+import { PROJECT_MAPS } from '../seats';
 
-export const MAPS = ['project', 'room'] as const;
+export const MAPS = [...PROJECT_MAPS.map(m => m.map), 'room'] as const;
 
 /** Key-colored art, and the themed textures made of it. */
 const THEMED = ['floor', 'walls', 'furniture', 'building'] as const;

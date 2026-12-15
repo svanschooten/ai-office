@@ -4,19 +4,24 @@
  * building drawn by the game, and who is there. The address says which floor:
  * `/office?floor=penthouse`.
  */
-import { ArrowRight, MousePointerClick, Move, Mouse, Users } from '@lucide/vue';
+import { MousePointerClick, Move, Mouse, Users } from '@lucide/vue';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { may } from '@/api/client';
-import { useInbox, usePendingStaff, useSnapshot, useStatus } from '@/api/queries';
+import { useInbox, usePendingStaff, useSnapshot, useStatus, useTasks } from '@/api/queries';
 import ErrorNote from '@/components/ErrorNote.vue';
+import { workerLook } from '@/lib/states';
+import { remember, remembered } from '@/lib/storage';
 import { theme } from '@/lib/theme';
 import ElevatorPanel from '@/office/ElevatorPanel.vue';
 import FloorPanel from '@/office/FloorPanel.vue';
 import type { LabelPlace, OfficeGame, View } from '@/office/game';
-import { buildingOf, floorById, nextFloor } from '@/office/model';
+import { buildingOf, floorById, nextFloor, workOf } from '@/office/model';
 import { themeName } from '@/office/palette';
+import OpenPanel from '@/office/panels/OpenPanel.vue';
+import { readSeats, writeSeats } from '@/office/seats';
 import { storeyOf } from '@/office/stack';
+import { isThing, type Opened } from '@/office/things';
 
 const route = useRoute();
 const router = useRouter();
@@ -57,10 +62,33 @@ const floor = computed(() => {
 });
 
 const hovered = ref<string | undefined>();
-const marked = ref<string | undefined>();
-/** An object on the floor that was clicked. */
-const opened = ref<{ opens: string; name: string } | undefined>();
 const labels = ref<LabelPlace[]>([]);
+/** Someone on the floor the pointer is over, there or in the list. */
+const pointed = ref<string | undefined>();
+/** What was clicked on the floor; gone when whoever it is has left. */
+const chosen = ref<Opened | undefined>();
+const opened = computed(() => {
+  const what = chosen.value;
+  if (what === undefined || floor.value === undefined) return undefined;
+  const there = what.kind === 'thing' ? floor.value.project !== undefined : floor.value.people.some(p => p.id === what.id);
+  return there ? what : undefined;
+});
+
+/** Someone on the right half has their panel on the left, so that it doesn't cover them. */
+const onRight = ref(false);
+watch(opened, what => {
+  const at = labels.value.find(l => l.id === what?.id);
+  onRight.value = at !== undefined && at.x > (stage.value?.clientWidth ?? 0) / 2;
+});
+
+const tasks = useTasks(
+  () => floor.value?.project?.id ?? '',
+  () => floor.value?.project !== undefined
+);
+/** For the whiteboard and the boxes. */
+const work = computed(() =>
+  floor.value?.project === undefined || tasks.data.value === undefined ? undefined : workOf(tasks.data.value)
+);
 
 const storeys = computed(() => building.value?.floors.map(storeyOf) ?? []);
 const view = computed<View>(() =>
@@ -71,7 +99,8 @@ const view = computed<View>(() =>
         id: floor.value.id,
         map: floor.value.kind === 'project' ? 'project' : 'room',
         people: floor.value.people,
-        marked: marked.value,
+        work: work.value,
+        marked: opened.value?.kind === 'person' ? opened.value.id : undefined,
       }
 );
 
@@ -86,15 +115,23 @@ function step(up: boolean) {
   if (next !== undefined) go(next.id, { step: floor.value !== undefined });
 }
 function onKey(event: KeyboardEvent) {
-  if (!isWide.value || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (!isWide.value || event.ctrlKey || event.metaKey || event.altKey) return;
+  // A dialog that asks something has the keys
+  if (document.querySelector('.overlay') !== null) return;
+  const target = event.target instanceof Element ? event.target : null;
   if (event.key === 'PageUp' || event.key === 'PageDown') {
-    // In a long list of people these keys scroll it
-    const list = event.target instanceof Element ? event.target.closest('.side') : null;
+    // In what is open, or in a long list of people, these keys scroll it
+    if (target !== null && target.closest('.opened') !== null) return;
+    const list = target?.closest('.side') ?? null;
     if (list !== null && list.scrollHeight > list.clientHeight) return;
     step(event.key === 'PageUp');
-  }
-  else if (event.key === 'Escape' && floor.value !== undefined) go(undefined);
-  else return;
+  } else if (event.key === 'Escape' && floor.value !== undefined) {
+    // One step at a time: out of a text being written, out of the panel, out of the floor
+    if (target instanceof HTMLElement && target.matches('.opened :is(input, textarea)')) {
+      target.closest<HTMLElement>('.opened')?.focus();
+    } else if (opened.value !== undefined) chosen.value = undefined;
+    else go(undefined);
+  } else return;
   event.preventDefault();
 }
 
@@ -103,13 +140,8 @@ function passWheel(event: WheelEvent) {
   stage.value?.querySelector('canvas')?.dispatchEvent(new WheelEvent(event.type, event));
 }
 
-/** What an object on a project's floor will open; its page has it until then. */
-const OPENS: Record<string, string> = {
-  whiteboard: 'The brief, the plan and the task board',
-  postbox: 'The project’s messages',
-  plan: 'The plan',
-  boxes: 'Finished tasks',
-};
+/** Each browser keeps its own seating. */
+const SEATS = 'aio.office.seats';
 
 async function start(element: HTMLElement) {
   try {
@@ -120,12 +152,20 @@ async function start(element: HTMLElement) {
       theme: themeName(theme.style, theme.mode),
       still: motion.matches,
       view: view.value,
+      seats: readSeats(remembered(SEATS)),
       base: `${import.meta.env.BASE_URL}office/`,
       onFloor: go,
       onHover: id => (hovered.value = id),
       onLabels: places => (labels.value = places),
-      onPerson: id => (marked.value = id),
-      onOpen: (opens, name) => (opened.value = { opens, name }),
+      onPerson: id => (chosen.value = { kind: 'person', id }),
+      onPoint: id => (pointed.value = id),
+      onOpen: id => {
+        if (isThing(id)) chosen.value = { kind: 'thing', id };
+      },
+      onSeats: seats => {
+        const floors = building.value?.floors.map(f => f.id) ?? [];
+        remember(SEATS, writeSeats(seats, floors));
+      },
       onStep: step,
       onOut: () => go(undefined),
       onFail: message => (failed.value = message),
@@ -138,7 +178,7 @@ async function start(element: HTMLElement) {
 function stop() {
   game?.destroy();
   game = undefined;
-  opened.value = undefined;
+  chosen.value = undefined;
   failed.value = null;
   labels.value = [];
 }
@@ -149,12 +189,13 @@ const onMotion = () => game?.setStill(motion.matches);
 onMounted(() => {
   wide.addEventListener('change', onWide);
   motion.addEventListener('change', onMotion);
-  window.addEventListener('keydown', onKey);
+  // Before the page's dialogs, which are gone once they have had it
+  window.addEventListener('keydown', onKey, { capture: true });
 });
 onBeforeUnmount(() => {
   wide.removeEventListener('change', onWide);
   motion.removeEventListener('change', onMotion);
-  window.removeEventListener('keydown', onKey);
+  window.removeEventListener('keydown', onKey, { capture: true });
   stop();
 });
 // The stage comes and goes with the window's width, and the game with it
@@ -167,8 +208,8 @@ watch(
   () => floor.value?.id,
   () => {
     hovered.value = undefined;
-    marked.value = undefined;
-    opened.value = undefined;
+    pointed.value = undefined;
+    chosen.value = undefined;
   }
 );
 watch(
@@ -183,6 +224,14 @@ const labelled = computed(() =>
         const found = floorById(building.value!, id);
         return found === undefined ? [] : [{ floor: found, style: { left: `${x}px`, top: `${y}px` } }];
       })
+);
+/** Names over the one pointed at and the one who is open. */
+const named = computed(() =>
+  labels.value.flatMap(({ id, x, y }) => {
+    const person = floor.value?.people.find(p => p.id === id);
+    const shown = id === pointed.value || (opened.value?.kind === 'person' && opened.value.id === id);
+    return person === undefined || !shown ? [] : [{ person, style: { left: `${x}px`, top: `${y}px` } }];
+  })
 );
 </script>
 
@@ -215,21 +264,20 @@ const labelled = computed(() =>
             <span v-if="f.waiting.length" class="badge tone-highlight">{{ f.waiting.length }} for you</span>
           </template>
         </div>
+        <div v-for="{ person, style } in named" :key="person.id" class="tag name" :style="style">
+          <b>{{ person.role === 'ceo' ? 'CEO' : person.name }}</b>
+          <span class="muted">{{ workerLook(person.status).label }}</span>
+        </div>
       </div>
       <p v-if="failed" class="hud note tone-danger failed" role="alert">{{ failed }}</p>
-      <div v-if="opened && floor?.project" class="hud panel opened" aria-live="polite">
-        <span>{{ OPENS[opened.opens] ?? opened.name }}</span>
-        <RouterLink :to="`/projects/${floor.project.id}`" class="button small">
-          On the project page<ArrowRight aria-hidden="true" />
-        </RouterLink>
-      </div>
       <footer class="hud hints muted">
         <span><MousePointerClick aria-hidden="true" />{{ floor ? 'Click a person or an object' : 'Click a floor' }}</span>
         <span><Move aria-hidden="true" />Drag to look around</span>
         <span><Mouse aria-hidden="true" />{{ floor ? 'Wheel: next floor, with Ctrl: zoom' : 'Ctrl + wheel: zoom' }}</span>
       </footer>
+      <OpenPanel v-if="opened && floor" :opened="opened" :floor="floor" :left="onRight" @close="chosen = undefined" />
     </div>
-    <FloorPanel :building="building" :floor="floor" :marked="marked" @mark="marked = $event" />
+    <FloorPanel :building="building" :floor="floor" :opened="opened" @open="chosen = $event" @point="pointed = $event" />
   </div>
   <div v-else class="page">
     <ErrorNote :error="snapshot.error.value" />
@@ -264,7 +312,7 @@ const labelled = computed(() =>
 .tag .badge { padding: 0 5px; font-size: 9px; }
 .count-of { display: inline-flex; align-items: center; gap: 3px; }
 .count-of svg { width: 11px; height: 11px; }
-.opened { top: var(--space-3); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: var(--space-3); padding: 8px 8px 8px 14px; white-space: nowrap; }
+.tag.name { transform: translate(-50%, -100%); padding: 1px 8px; pointer-events: none; }
 .failed { top: var(--space-3); left: var(--space-3); right: var(--space-3); }
 .hints { bottom: var(--space-2); left: var(--space-3); display: flex; flex-wrap: wrap; gap: 2px var(--space-4); font-size: 12px; pointer-events: none; }
 .hints span { display: inline-flex; gap: 6px; align-items: center; }

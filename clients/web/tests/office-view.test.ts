@@ -1,4 +1,5 @@
-import type { OfficeStatus, Snapshot } from '@ai-office/contract';
+import type { OfficeStatus, Snapshot, Task } from '@ai-office/contract';
+import { VueQueryPlugin } from '@tanstack/vue-query';
 import { flushPromises, mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ref } from 'vue';
@@ -32,14 +33,22 @@ vi.mock('@/office/game', () => ({
 
 const office = ref<Snapshot | undefined>();
 const status = ref<OfficeStatus | undefined>();
+const tasks = ref<Task[] | undefined>([]);
 const none = () => ({ data: ref([]), error: ref(null) });
 vi.mock('@/api/queries', () => ({
+  LIST_CAP: 1000,
+  THREAD_CAP: 500,
   useSnapshot: () => ({ data: office, error: ref(null) }),
   useInbox: none,
   usePendingStaff: none,
   useStatus: () => ({ data: status, error: ref(null) }),
+  useTasks: () => ({ data: tasks, error: ref(null) }),
+  useProject: () => ({ data: ref({ project: office.value?.projects[0], etag: '1' }), error: ref(null) }),
+  usePlan: () => ({ data: ref({ plan: 'First the port.' }), error: ref(null) }),
+  useThreads: none,
+  useThread: none,
 }));
-vi.mock('@/api/client', () => ({ may: () => true, describeError: String }));
+vi.mock('@/api/client', () => ({ may: () => true, describeError: String, api: {} }));
 
 const { default: OfficeView } = await import('@/views/OfficeView.vue');
 
@@ -59,7 +68,7 @@ async function open(address = '/office') {
     routes: [{ path: '/office', component: page }, { path: '/:rest(.*)', component: page }],
   });
   await router.push(address);
-  const view = mount(OfficeView, { global: { plugins: [router] }, attachTo: document.body });
+  const view = mount(OfficeView, { global: { plugins: [router, VueQueryPlugin] }, attachTo: document.body });
   await flushPromises();
   return { view, router };
 }
@@ -81,6 +90,8 @@ beforeEach(() => {
   width.changed.clear();
   office.value = snapshot();
   status.value = undefined;
+  tasks.value = [];
+  localStorage.clear();
 });
 
 describe('OfficeView', () => {
@@ -158,6 +169,122 @@ describe('OfficeView', () => {
     await view.get('.person').trigger('click');
     expect(game!.shown).toMatchObject({ marked: undefined });
     view.unmount();
+  });
+
+  it('opens someone beside the floor, until they are let go', async () => {
+    const task = { id: 't', title: 'Move the port', owner: 'w1', status: 'in_progress', updatedAt: '2026-01-01' } as Task;
+    tasks.value = [task, { ...task, id: 'u', title: 'Not its own', owner: 'w2' }];
+    const { view } = await open('/office?floor=project-p1');
+    const [game] = running();
+    game!.options.onPerson('w1');
+    await flushPromises();
+    const panel = view.get('.opened');
+    expect(panel.attributes('aria-label')).toBe('Ada');
+    expect(panel.text()).toContain('Pause');
+    expect(panel.text()).toContain('Move the port');
+    expect(panel.text()).not.toContain('Not its own');
+    expect(document.activeElement).toBe(panel.element);
+    office.value = { ...snapshot(), workers: [] };
+    await flushPromises();
+    expect(view.find('.opened').exists()).toBe(false);
+    view.unmount();
+  });
+
+  it.each([
+    ['whiteboard', 'Whiteboard', 'Move the port'],
+    ['plan', 'Meeting table', 'First the port.'],
+    ['postbox', 'Post box', 'No messages yet'],
+    ['boxes', 'Finished work', 'Nothing is finished yet'],
+  ])('opens the %s from the floor and from the list', async (opens, name, text) => {
+    tasks.value = [{ id: 't', title: 'Move the port', status: 'todo', updatedAt: '2026-01-01' } as Task];
+    const { view } = await open('/office?floor=project-p1');
+    running()[0]!.options.onOpen(opens);
+    await flushPromises();
+    expect(view.get('.opened').attributes('aria-label')).toBe(name);
+    expect(view.get('.opened').text()).toContain(text);
+    const button = view.findAll('.things button').find(b => b.text() === name)!;
+    expect(button.attributes('aria-pressed')).toBe('true');
+    await button.trigger('click');
+    expect(view.find('.opened').exists()).toBe(false);
+    view.unmount();
+  });
+
+  it('opens nothing for an object it does not know', async () => {
+    const { view } = await open('/office?floor=project-p1');
+    for (const id of ['jukebox', 'toString']) running()[0]!.options.onOpen(id);
+    await flushPromises();
+    expect(view.find('.opened').exists()).toBe(false);
+    view.unmount();
+  });
+
+  it('leaves with Esc one step at a time: the text, the panel, the floor', async () => {
+    const { view, router } = await open('/office?floor=project-p1');
+    const at = () => router.currentRoute.value.query['floor'];
+    running()[0]!.options.onOpen('postbox');
+    await flushPromises();
+    const escape = async () => {
+      document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      await flushPromises();
+    };
+    view.get<HTMLTextAreaElement>('.opened textarea').element.focus();
+    await escape();
+    expect(document.activeElement).toBe(view.get('.opened').element);
+    await escape();
+    expect(view.find('.opened').exists()).toBe(false);
+    expect(at()).toBe('project-p1');
+    await escape();
+    expect(at()).toBeUndefined();
+    view.unmount();
+  });
+
+  it('leaves the keys to a dialog that asks something', async () => {
+    const { view, router } = await open('/office?floor=project-p1');
+    running()[0]!.options.onPerson('w1');
+    await flushPromises();
+    await view.findAll('.opened button').find(b => b.text() === 'Terminate')!.trigger('click');
+    await flushPromises();
+    expect(document.querySelector('.overlay')).not.toBeNull();
+    await press('PageDown');
+    expect(router.currentRoute.value.query['floor']).toBe('project-p1');
+    // Closes the dialog alone
+    await press('Escape');
+    expect(document.querySelector('.overlay')).toBeNull();
+    expect(view.find('.opened').exists()).toBe(true);
+    view.unmount();
+  });
+
+  it('puts the tasks on the whiteboard once they are known', async () => {
+    tasks.value = undefined;
+    const { view } = await open('/office?floor=project-p1');
+    expect(running()[0]!.shown).toMatchObject({ work: undefined });
+    tasks.value = [{ id: 't', status: 'done' } as Task];
+    await flushPromises();
+    expect(running()[0]!.shown).toMatchObject({ work: { todo: 0, doing: 0, done: 1 } });
+    view.unmount();
+  });
+
+  it('names the one pointed at, on the floor and in the list', async () => {
+    const { view } = await open('/office?floor=project-p1');
+    const { options } = running()[0]!;
+    options.onLabels([{ id: 'w1', x: 5, y: 6 }]);
+    await flushPromises();
+    expect(view.find('.tag.name').exists()).toBe(false);
+    options.onPoint('w1');
+    await flushPromises();
+    expect(view.get('.tag.name').text()).toContain('Ada');
+    options.onPoint(undefined);
+    await view.get('.person').trigger('pointerenter');
+    expect(view.get('.tag.name').text()).toContain('Ada');
+    view.unmount();
+  });
+
+  it('remembers who sits where, on the floors there are', async () => {
+    const { view } = await open('/office?floor=project-p1');
+    running()[0]!.options.onSeats(new Map([['project-p1', new Map([['w1', 4]])], ['project-old', new Map([['x', 1]])]]));
+    view.unmount();
+    const again = await open('/office?floor=project-p1');
+    expect(running()[0]!.options.seats).toEqual(new Map([['project-p1', new Map([['w1', 4]])]]));
+    again.view.unmount();
   });
 
   it('shows the building for a floor that is gone or not built', async () => {

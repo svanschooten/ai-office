@@ -7,7 +7,8 @@ import type { ThemeName } from '../palette';
 import { PALETTES } from '../palette';
 import { BootScene, paint } from './art';
 import { BuildingScene } from './building-scene';
-import { FloorScene } from './floor-scene';
+import type { Seating } from '../seats';
+import { FloorScene, mapOf } from './floor-scene';
 import { Wheel } from '../wheel';
 import type { GameState, Reports, View } from './state';
 
@@ -17,6 +18,8 @@ export interface GameOptions extends Reports {
   theme: ThemeName;
   still: boolean;
   view: View;
+  /** Who had which place before. */
+  seats: ReadonlyMap<string, Seating>;
   /** Where public/office is served. */
   base: string;
 }
@@ -30,7 +33,8 @@ export interface OfficeGame {
 }
 
 /** What makes a view another scene, rather than news about the one shown. */
-const sceneOf = (view: View) => (view.kind === 'building' ? 'building' : `floor ${view.map} ${view.id}`);
+const sceneOf = (state: GameState) =>
+  state.view.kind === 'building' ? 'building' : `floor ${mapOf(state)} ${state.view.id}`;
 
 export function startGame(parent: HTMLElement, options: GameOptions): OfficeGame {
   const state: GameState = {
@@ -39,7 +43,7 @@ export function startGame(parent: HTMLElement, options: GameOptions): OfficeGame
     view: options.view,
     report: options,
     wheel: new Wheel(),
-    seats: new Map(),
+    seats: new Map(options.seats),
   };
   const building = new BuildingScene(state);
   const floor = new FloorScene(state);
@@ -48,7 +52,7 @@ export function startGame(parent: HTMLElement, options: GameOptions): OfficeGame
 
   const show = () => {
     const scene = state.view.kind === 'building' ? building : floor;
-    const next = sceneOf(state.view);
+    const next = sceneOf(state);
     if (next === shown) {
       // One that still has to start reads the state when it does
       if (scene.sys.isActive()) scene.refresh();
@@ -101,7 +105,10 @@ export function startGame(parent: HTMLElement, options: GameOptions): OfficeGame
         scene.refresh();
       }
     },
-    setStill: still => (state.still = still),
+    setStill: still => {
+      state.still = still;
+      if (ready && floor.sys.isActive()) floor.refresh();
+    },
     destroy: () => game.destroy(true),
   };
 }

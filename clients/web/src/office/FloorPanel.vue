@@ -4,17 +4,18 @@ import { ArrowRight } from '@lucide/vue';
 import { computed } from 'vue';
 import RoleBadge from '@/components/RoleBadge.vue';
 import StateBadge from '@/components/StateBadge.vue';
-import { projectLook, workerLook } from '@/lib/states';
+import { projectLook, waitLabel, workerLook } from '@/lib/states';
 import type { Building, Floor, Person, RoomKind, Waiting } from './model';
+import { THINGS, type Opened, type ThingId } from './things';
 
 const props = defineProps<{
   building: Building;
   /** None for the whole building. */
   floor: Floor | undefined;
-  /** The person marked on the floor. */
-  marked: string | undefined;
+  /** The person or thing that is open. */
+  opened: Opened | undefined;
 }>();
-const emit = defineEmits<{ mark: [id: string | undefined] }>();
+const emit = defineEmits<{ open: [what: Opened | undefined]; point: [id: string | undefined] }>();
 
 const ABOUT: Partial<Record<RoomKind, string>> = {
   penthouse: 'The CEO works here. What waits for you lands in your tray.',
@@ -25,6 +26,11 @@ const NOBODY: Partial<Record<RoomKind, string>> = {
   project: 'Nobody works on this project now.',
   penthouse: "Your token doesn't show the CEO.",
 };
+
+const isOpen = (kind: Opened['kind'], id: string) => props.opened?.kind === kind && props.opened.id === id;
+/** Again closes it. */
+const toggle = (what: Opened) => emit('open', isOpen(what.kind, what.id) ? undefined : what);
+const things = Object.entries(THINGS).map(([id, thing]) => ({ id: id as ThingId, ...thing }));
 
 const people = computed(() => props.floor?.people ?? props.building.people);
 const waiting = computed(() => props.floor?.waiting ?? props.building.waiting);
@@ -37,14 +43,6 @@ const counts = computed(() => {
   const rank = (s: string) => (ORDER.includes(s) ? ORDER.indexOf(s) : ORDER.length);
   return [...by].sort(([a], [b]) => rank(a) - rank(b)).map(([status, count]) => ({ status, count }));
 });
-
-/** Why someone waits or is paused, after their state. */
-const WHY: Record<string, string> = {
-  reply: 'for a reply',
-  capacity: 'for a free turn slot',
-  backend: 'until its backend answers',
-  user: 'by you',
-};
 
 const pageOf = (w: Waiting) => ((w.kind === 'team' || w.kind === 'plan') && w.projectId ? `/projects/${w.projectId}` : '/inbox');
 const nameOf = (p: Person) => (p.role === 'ceo' ? 'CEO' : p.name);
@@ -74,6 +72,23 @@ const nameOf = (p: Person) => (p.role === 'ceo' ? 'CEO' : p.name);
       </RouterLink>
     </section>
 
+    <section v-if="floor?.project">
+      <h3 class="label">In the room</h3>
+      <div class="things">
+        <button
+          v-for="{ id, name, about, icon } in things"
+          :key="id"
+          type="button"
+          class="button small"
+          :title="about"
+          :aria-pressed="isOpen('thing', id)"
+          @click="toggle({ kind: 'thing', id })"
+        >
+          <component :is="icon" aria-hidden="true" />{{ name }}
+        </button>
+      </div>
+    </section>
+
     <section v-if="floor">
       <h3 class="label">On this floor</h3>
       <p v-if="people.length === 0" class="muted">{{ NOBODY[floor.kind] ?? 'Nobody is here.' }}</p>
@@ -82,14 +97,16 @@ const nameOf = (p: Person) => (p.role === 'ceo' ? 'CEO' : p.name);
         :key="person.id"
         type="button"
         class="item person"
-        :aria-pressed="person.id === marked"
-        @click="emit('mark', person.id === marked ? undefined : person.id)"
+        :aria-pressed="isOpen('person', person.id)"
+        @click="toggle({ kind: 'person', id: person.id })"
+        @pointerenter="emit('point', person.id)"
+        @pointerleave="emit('point', undefined)"
       >
         <b>{{ nameOf(person) }}</b>
         <StateBadge :look="workerLook(person.status)" :state="person.status" />
         <span class="what">
           <RoleBadge :role="person.role" :position="person.position" />
-          <span v-if="person.waitReason" class="muted">{{ WHY[person.waitReason] ?? person.waitReason }}</span>
+          <span v-if="person.waitReason" class="muted">{{ waitLabel(person.waitReason) }}</span>
         </span>
       </button>
     </section>
@@ -105,13 +122,17 @@ header { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wra
 h2 { flex: 1; overflow-wrap: anywhere; }
 .open { justify-self: start; align-self: flex-start; }
 section { display: grid; gap: 6px; }
+.things { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 /* Below the drawing (OfficeView.vue): wide and low */
 @media (max-width: 1279px) {
   .side { border-left: 0; border-top: 1px solid var(--border); }
   h2 { flex: none; }
   section { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); align-items: start; }
-  section > h3, section > p { grid-column: 1 / -1; }
+  section > h3, section > p, .things { grid-column: 1 / -1; }
+  .things { grid-template-columns: repeat(4, 1fr); }
 }
+.things .button { justify-content: flex-start; }
+.things .button[aria-pressed='true'] { border-color: var(--accent-fg); color: var(--accent-fg); }
 .item {
   display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 8px; padding: 7px 10px;
   border: 1px solid var(--border); border-radius: var(--radius); background: none; color: var(--text);

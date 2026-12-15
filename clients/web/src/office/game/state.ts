@@ -4,7 +4,8 @@
  */
 import type { ThemeName } from '../palette';
 import type { Storey } from '../stack';
-import type { Person } from '../model';
+import type { Person, Work } from '../model';
+import type { Seating } from '../seats';
 import type { Wheel } from '../wheel';
 
 /** The whole building, from outside. */
@@ -22,13 +23,15 @@ export interface FloorView {
   id: string;
   map: 'project' | 'room';
   people: readonly Person[];
+  /** What its whiteboard and boxes show: nothing on floors without them, or while it isn't known. */
+  work: Work | undefined;
   /** The person to mark. */
   marked: string | undefined;
 }
 
 export type View = BuildingView | FloorView;
 
-/** Where a floor's label goes, in pixels on the stage. */
+/** Where the label of a floor or a person goes, in pixels on the stage. */
 export interface LabelPlace {
   id: string;
   x: number;
@@ -40,11 +43,15 @@ export interface Reports {
   onFloor: (id: string) => void;
   /** The pointer is over a floor of the building, or over none. */
   onHover: (id: string | undefined) => void;
-  /** The building was drawn or moved: where its labels go. */
+  /** The building or the floor was drawn or moved: where the labels of its floors or people go. */
   onLabels: (places: LabelPlace[]) => void;
   onPerson: (id: string) => void;
-  /** An object was clicked: what it opens, and its name in the map. */
-  onOpen: (opens: string, name: string) => void;
+  /** The pointer is over a person, or over none. */
+  onPoint: (id: string | undefined) => void;
+  /** An object was clicked: what it opens, as its map says. */
+  onOpen: (opens: string) => void;
+  /** Someone got another place: who has which on the floors visited. */
+  onSeats: (seats: ReadonlyMap<string, Seating>) => void;
   /** The wheel asks for the next floor, up or down. */
   onStep: (up: boolean) => void;
   /** Zoomed all the way out of a floor. */
@@ -59,6 +66,6 @@ export interface GameState {
   view: View;
   readonly report: Reports;
   readonly wheel: Wheel;
-  /** Who stands where on each floor visited, as indexes of its places: they keep them. */
-  readonly seats: Map<string, ReadonlyMap<string, number>>;
+  /** Who has which place on each floor: they keep them. */
+  readonly seats: Map<string, Seating>;
 }

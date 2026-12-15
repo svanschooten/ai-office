@@ -78,6 +78,16 @@ export function workerLook(status: string | undefined): StateLook {
   );
 }
 
+const WAITS: Record<string, string> = {
+  reply: 'for a reply',
+  capacity: 'for a free turn slot',
+  backend: 'until its backend answers',
+  user: 'by you',
+};
+
+/** Why someone waits or is paused, to follow their state. */
+export const waitLabel = (reason: string): string => WAITS[reason] ?? reason;
+
 type ProjectStatus = Project['status'];
 
 const PROJECT: Record<ProjectStatus, StateLook> = {
@@ -107,6 +117,15 @@ export function projectLook(status: ProjectStatus): StateLook {
 export const AWAITS_USER: readonly ProjectStatus[] = [
   'proposed',
   'awaiting_plan_approval',
+];
+
+/** Statuses in which a project may have a plan to show. */
+export const PLANNED: readonly ProjectStatus[] = [
+  'awaiting_plan_approval',
+  'executing',
+  'completed',
+  'paused',
+  'failed',
 ];
 
 export const TASK_COLUMNS: { status: Task['status']; label: string; tone: Tone }[] = [

@@ -5,7 +5,7 @@ import { computed } from 'vue';
 import { api, may } from '@/api/client';
 import { keys } from '@/api/keys';
 import { useAction } from '@/lib/action';
-import { workerLook, type Role } from '@/lib/states';
+import { waitLabel, workerLook, type Role } from '@/lib/states';
 import ActionDialog from './ActionDialog.vue';
 import ErrorNote from './ErrorNote.vue';
 import RoleBadge from './RoleBadge.vue';
@@ -62,8 +62,8 @@ const terminate = () => api.postWorkersByIdTerminate(props.worker.id);
       <dt>Model</dt>
       <dd class="mono">{{ worker.backend }} / {{ worker.model }}</dd>
       <template v-if="worker.waitReason">
-        <dt>Waiting for</dt>
-        <dd>{{ worker.waitReason }}</dd>
+        <dt>{{ look.label }}</dt>
+        <dd>{{ waitLabel(worker.waitReason) }}</dd>
       </template>
     </dl>
     <ErrorNote :error="error" />
