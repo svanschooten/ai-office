@@ -56,18 +56,24 @@ export class ConversationRepository {
     return result.rows.map(toEntry);
   }
 
-  /** A worker's entries in every thread after `afterSeq`, oldest first. */
+  /**
+   * A worker's entries in every thread after `afterSeq`, oldest first, up to
+   * `limit`; with `latest`, the last `limit` of them, still oldest first.
+   */
   async history(
     workerId: string,
     afterSeq: number,
-    limit: number
+    limit: number,
+    options: { latest?: boolean | undefined } = {}
   ): Promise<ConversationEntry[]> {
+    const latest = options.latest === true;
     const result = await this.db.execute({
       sql: `SELECT * FROM conversations WHERE worker_id = ? AND seq > ?
-            ORDER BY seq LIMIT ?`,
+            ORDER BY seq${latest ? ' DESC' : ''} LIMIT ?`,
       args: [workerId, afterSeq, limit],
     });
-    return result.rows.map(toEntry);
+    const entries = result.rows.map(toEntry);
+    return latest ? entries.reverse() : entries;
   }
 
   /**

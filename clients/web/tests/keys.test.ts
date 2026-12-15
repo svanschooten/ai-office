@@ -24,6 +24,22 @@ describe('staleAfter', () => {
     ]);
   });
 
+  it('refreshes the chats of the workers a message went between', () => {
+    const sent = (from: string, to: string) =>
+      staleAfter({ ...event('message.sent'), data: { from, to } } as ApiEvent).filter(s => s.queryKey[0] === 'workers');
+    expect(sent('user', 'worker:w1')).toEqual([{ queryKey: keys.chat('w1'), exact: true }]);
+    expect(sent('worker:w1', 'worker:w2')).toHaveLength(2);
+    expect(sent('ceo', 'user')).toEqual([]);
+  });
+
+  it("refreshes a worker's chat when its turn starts, and its history too when it ends", () => {
+    const turn = (type: string) => staleAfter({ ...event(type), worker_id: 'w1' } as ApiEvent);
+    const chat = { queryKey: keys.chat('w1'), exact: true };
+    expect(turn('turn.started')).toContainEqual(chat);
+    expect(turn('turn.started')).not.toContainEqual({ queryKey: keys.history('w1') });
+    expect(turn('turn.finished')).toEqual(expect.arrayContaining([chat, { queryKey: keys.history('w1') }]));
+  });
+
   it('refreshes the workers on a worker event', () => {
     expect(keysOf('worker.status_changed', 'p1')).toContainEqual({ key: keys.snapshot, exact: true });
   });

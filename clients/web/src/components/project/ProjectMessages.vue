@@ -5,7 +5,7 @@ import { api, may } from '@/api/client';
 import { keys } from '@/api/keys';
 import { THREAD_CAP, useSnapshot, useThread, useThreads } from '@/api/queries';
 import { useAction } from '@/lib/action';
-import { draftOf, isEmpty } from '@/lib/drafts';
+import { draftOf, isEmpty, typedSince } from '@/lib/drafts';
 import { clock } from '@/lib/format';
 import ErrorNote from '../ErrorNote.vue';
 import MarkdownText from '../MarkdownText.vue';
@@ -57,21 +57,24 @@ const { busy, error, run } = useAction();
 async function send() {
   const { projectId } = props;
   const written = draft.value;
+  const { subject, markdown, thread } = written;
   const reply = shown.value.at(-1);
-  const replying = selected.value !== undefined && written.subject.trim() === '' && reply;
-  const ok = await run(async () => {
+  const replying = selected.value !== undefined && subject.trim() === '' && reply;
+  await run(async () => {
     const sent = await api.postMessages({
       to: written.to === 'pm' ? `pm:${projectId}` : 'ceo',
       projectId,
       subject:
-        written.subject.trim() ||
-        (replying ? reply.subject : written.markdown.trim().slice(0, 60)),
-      markdown: written.markdown.trim(),
+        subject.trim() ||
+        (replying ? reply.subject : markdown.trim().slice(0, 60)),
+      markdown: markdown.trim(),
       ...(replying ? { replyTo: reply.id } : {}),
     });
-    written.thread = sent.threadId;
+    // Unless the user went to another conversation since
+    if (written.thread === thread) written.thread = sent.threadId;
+    written.subject = typedSince(subject, written.subject);
+    written.markdown = typedSince(markdown, written.markdown);
   }, [keys.threads(projectId)]);
-  if (ok) Object.assign(written, { subject: '', markdown: '' });
 }
 </script>
 

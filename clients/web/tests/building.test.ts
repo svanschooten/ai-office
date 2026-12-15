@@ -82,13 +82,14 @@ describe('the building', () => {
       projects: [project('a', 1, 'proposed'), project('b', 2, 'awaiting_plan_approval')],
       staff: [{ id: 's', projectId: 'b', positionId: 'tester', count: 2 } as StaffRequest],
       inbox: [
-        { id: 'm1', senderName: 'Ada', text: `Which port?\nMore`, projectId: 'a' } as InboxItem,
-        { id: 'm2', senderName: 'CEO', text: 'x'.repeat(200) } as InboxItem,
+        { id: 'm1', senderId: 'worker:w1', senderName: 'Ada', text: `Which port?\nMore`, projectId: 'a' } as InboxItem,
+        { id: 'm2', senderId: 'ceo', senderName: 'CEO', text: 'x'.repeat(200) } as InboxItem,
       ],
     });
     const texts = (id: string) => floorById(building, id)?.waiting.map(w => w.text);
     expect(texts('project-a')).toEqual(['A: team to approve', 'Ada: Which port?']);
     expect(texts('project-b')).toEqual(['B: plan to approve', '2 × tester requested']);
+    expect(floorById(building, 'project-a')?.waiting.map(w => w.from)).toEqual([undefined, 'w1']);
     expect(texts('penthouse')).toHaveLength(5);
     expect(texts('penthouse')!.every(t => t.length < 100)).toBe(true);
   });

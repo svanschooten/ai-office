@@ -97,7 +97,7 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 | `GET /workers/{id}` | A worker, by id or name | `read` |  |
 | `PATCH /workers/{id}` | Move a worker to another backend or model, from its next turn on | `admin` | `backend?` `model?` |
 | `GET /workers/{id}/queue` | A worker's message queue | `read` | `?cursor?` `?limit?` |
-| `GET /workers/{id}/history` | A worker's conversation history in every thread, oldest first; terminated workers too | `read` | `?cursor?` `?limit?` |
+| `GET /workers/{id}/history` | A worker's conversation history in every thread, oldest first; terminated workers too | `read` | `?cursor?` `?limit?` `?last?` |
 | `POST /workers/{id}/reload` | Move a worker to the latest version of its template | `approve` |  |
 | `POST /workers/{id}/pause` | Pause a worker, by id or name | `approve` |  |
 | `POST /workers/{id}/resume` | Resume a worker, by id or name | `approve` |  |

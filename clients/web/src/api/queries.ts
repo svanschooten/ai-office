@@ -2,8 +2,8 @@
  * What the views read. Each query is refreshed by the live stream when an
  * event makes it stale (keys.ts), so none of them polls.
  */
-import { allPages, type Position } from '@ai-office/contract';
-import { useQuery } from '@tanstack/vue-query';
+import { allPages, ApiRequestError, type Position } from '@ai-office/contract';
+import { keepPreviousData, useQuery } from '@tanstack/vue-query';
 import { computed, toValue, type MaybeRefOrGetter } from 'vue';
 import { api } from './client';
 import { keys } from './keys';
@@ -18,6 +18,12 @@ export const LIST_CAP = 1000;
 
 /** The messages a thread shows: its latest. */
 export const THREAD_CAP = 500;
+
+/** The latest messages a worker's chat shows, each way. */
+export const CHAT_CAP = 100;
+
+/** The most of a worker's history that is shown. */
+export const HISTORY_CAP = 500;
 
 /** Every page of a list, up to `LIST_CAP` items. */
 function capped<T>(page: Parameters<typeof allPages<T>>[0]): Promise<T[]> {
@@ -135,6 +141,46 @@ export function useThread(
       return items;
     },
     enabled: () => toValue(thread) !== undefined,
+  });
+}
+
+/** The user's messages with a worker, and what went through the CEO (lib/chat.ts). */
+export function useChat(worker: MaybeRefOrGetter<string>) {
+  return useQuery({
+    queryKey: computed(() => keys.chat(toValue(worker))),
+    queryFn: async ({ signal }) => {
+      const address = `worker:${toValue(worker)}`;
+      const latest = async (filter: { from: string; to: string; intent?: string }) =>
+        (await api.getMessages({ ...filter, last: CHAT_CAP }, { signal })).items;
+      const [sent, received, toCeo, fromCeo] = await Promise.all([
+        latest({ from: 'user', to: address }),
+        latest({ from: address, to: 'user' }),
+        latest({ from: address, to: 'ceo', intent: 'request' }),
+        latest({ from: 'ceo', to: address, intent: 'response' }),
+      ]);
+      return { sent, received, toCeo, fromCeo };
+    },
+  });
+}
+
+/** The last entries of a worker's history, oldest first. */
+export function useHistory(worker: MaybeRefOrGetter<string>, last: MaybeRefOrGetter<number>) {
+  return useQuery({
+    queryKey: computed(() => [...keys.history(toValue(worker)), String(toValue(last))]),
+    queryFn: async ({ signal }) => {
+      const id = toValue(worker);
+      try {
+        return (await api.getWorkersByIdHistory(id, { last: toValue(last) }, { signal })).items;
+      } catch (error) {
+        // A daemon older than this page only reads it from the start
+        if (!(error instanceof ApiRequestError) || error.status !== 400) throw error;
+        // All of it: the latest come last
+        const all = await allPages(query => api.getWorkersByIdHistory(id, query, { signal }));
+        return all.slice(-toValue(last));
+      }
+    },
+    // Those shown stay while earlier ones load
+    placeholderData: keepPreviousData,
   });
 }
 

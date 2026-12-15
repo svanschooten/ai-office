@@ -1,7 +1,7 @@
 /**
- * Messages being written, one per project. They outlast the form they are
- * written in, which goes when a panel closes or the floor changes, until the
- * page is left or the user signs out.
+ * Messages being written, one per project and one per worker. They outlast
+ * the form they are written in, which goes when a panel closes or the floor
+ * changes, until the page is left or the user signs out.
  */
 import { reactive } from 'vue';
 
@@ -32,6 +32,40 @@ export function draftOf(projectId: string): Draft {
 export const isEmpty = (draft: Draft): boolean =>
   draft.subject.trim() === '' && draft.markdown.trim() === '';
 
+/** What was typed in a field since `sent` was sent from it: the next message. */
+export function typedSince(sent: string, now: string): string {
+  return now.startsWith(sent) ? now.slice(sent.length).trimStart() : now;
+}
+
+/** A message being written to a worker, kept the same way. */
+export interface Letter {
+  markdown: string;
+  /**
+   * Whether it answers its question, asks for an answer or only tells. Set
+   * by the user, or by beginning to write: what happens meanwhile doesn't
+   * make it something else.
+   */
+  kind: 'answer' | 'ask' | 'note' | undefined;
+  /** The question an answer is for. */
+  question: string | undefined;
+}
+
+const letters = new Map<string, Letter>();
+
+export function letterTo(workerId: string): Letter {
+  let letter = letters.get(workerId);
+  if (letter === undefined) {
+    letter = reactive<Letter>({
+      markdown: '',
+      kind: undefined,
+      question: undefined,
+    });
+    letters.set(workerId, letter);
+  }
+  return letter;
+}
+
 export function forgetDrafts(): void {
   drafts.clear();
+  letters.clear();
 }

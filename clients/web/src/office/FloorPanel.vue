@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** Beside the building: who is on the floor shown, or in the whole office, and what waits for the user. */
-import { ArrowRight } from '@lucide/vue';
+import { ArrowRight, MessageSquare } from '@lucide/vue';
 import { computed } from 'vue';
 import RoleBadge from '@/components/RoleBadge.vue';
 import StateBadge from '@/components/StateBadge.vue';
@@ -45,6 +45,9 @@ const counts = computed(() => {
 });
 
 const pageOf = (w: Waiting) => ((w.kind === 'team' || w.kind === 'plan') && w.projectId ? `/projects/${w.projectId}` : '/inbox');
+/** A worker on this floor who wrote it: they are answered at their desk. */
+const writerOf = (w: Waiting) =>
+  props.floor?.people.find(p => p.id === w.from && p.role !== 'ceo')?.id;
 const nameOf = (p: Person) => (p.role === 'ceo' ? 'CEO' : p.name);
 </script>
 
@@ -67,9 +70,14 @@ const nameOf = (p: Person) => (p.role === 'ceo' ? 'CEO' : p.name);
 
     <section v-if="waiting.length">
       <h3 class="label">{{ floor?.kind === 'penthouse' ? 'In your tray' : 'Waits for you' }}</h3>
-      <RouterLink v-for="w in waiting" :key="`${w.kind} ${w.id}`" :to="pageOf(w)" class="item">
-        <span>{{ w.text }}</span><ArrowRight aria-hidden="true" />
-      </RouterLink>
+      <template v-for="w in waiting" :key="`${w.kind} ${w.id}`">
+        <button v-if="writerOf(w)" type="button" class="item writer" @click="emit('open', { kind: 'person', id: writerOf(w)!, chat: true })">
+          <span>{{ w.text }}</span><MessageSquare aria-hidden="true" />
+        </button>
+        <RouterLink v-else :to="pageOf(w)" class="item">
+          <span>{{ w.text }}</span><ArrowRight aria-hidden="true" />
+        </RouterLink>
+      </template>
     </section>
 
     <section v-if="floor?.project">
@@ -140,7 +148,7 @@ section { display: grid; gap: 6px; }
 }
 .item:hover { border-color: var(--border-strong); }
 .item > svg { width: 14px; height: 14px; color: var(--text-muted); }
-.person { cursor: pointer; }
+.person, .writer { cursor: pointer; }
 .person[aria-pressed='true'] { border-color: var(--accent-fg); background: color-mix(in srgb, var(--accent-fill) 12%, transparent); }
 .what { grid-column: 1 / -1; display: flex; gap: 8px; align-items: center; font-size: 12px; }
 </style>

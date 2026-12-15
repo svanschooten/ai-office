@@ -18,4 +18,4 @@ export type ThingId = keyof typeof THINGS;
 export const isThing = (id: string): id is ThingId => Object.hasOwn(THINGS, id);
 
 /** What is open beside or over the floor. */
-export type Opened = { kind: 'person'; id: string } | { kind: 'thing'; id: ThingId };
+export type Opened = { kind: 'person'; id: string; /** To write with them. */ chat?: true } | { kind: 'thing'; id: ThingId };

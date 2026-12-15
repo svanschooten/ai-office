@@ -6,6 +6,8 @@
 import { X } from '@lucide/vue';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import ProjectMessages from '@/components/project/ProjectMessages.vue';
+import StateBadge from '@/components/StateBadge.vue';
+import { workerLook } from '@/lib/states';
 import type { Floor } from '../model';
 import { THINGS, type Opened } from '../things';
 import BoardPanel from './BoardPanel.vue';
@@ -23,11 +25,10 @@ const emit = defineEmits<{ close: [] }>();
 const person = computed(() =>
   props.opened.kind === 'person' ? props.floor.people.find(p => p.id === props.opened.id) : undefined
 );
-const ROLES = { ceo: 'CEO', project_manager: 'Project manager', worker: 'Worker' };
-/** A person's card has their name. */
-const title = computed(() =>
-  props.opened.kind === 'thing' ? THINGS[props.opened.id].name : ROLES[person.value?.role ?? 'worker']
-);
+const title = computed(() => {
+  if (props.opened.kind === 'thing') return THINGS[props.opened.id].name;
+  return person.value?.role === 'ceo' ? 'CEO' : (person.value?.name ?? 'Someone');
+});
 
 // The keyboard follows into the panel, to the part that PgUp and PgDn scroll,
 // and back to where it was
@@ -43,16 +44,17 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section ref="root" class="opened" :class="{ aside: opened.kind === 'person', left }" role="dialog" :aria-label="person?.name ?? title">
+  <section ref="root" class="opened" :class="{ aside: opened.kind === 'person', left }" role="dialog" :aria-label="title">
     <header>
       <h2>{{ title }}</h2>
       <span v-if="opened.kind === 'thing'" class="muted about">{{ THINGS[opened.id].about }}</span>
+      <StateBadge v-if="person && person.role !== 'ceo'" :look="workerLook(person.status)" :state="person.status" />
       <button type="button" class="button small ghost close" aria-label="Close" @click="emit('close')">
         <X aria-hidden="true" />
       </button>
     </header>
     <div ref="content" class="content" tabindex="-1">
-      <PersonPanel v-if="opened.kind === 'person'" :id="opened.id" :key="opened.id" :project="floor.project" />
+      <PersonPanel v-if="opened.kind === 'person'" :key="opened.id" :opened="opened" :project="floor.project" />
       <template v-else-if="floor.project">
         <ProjectMessages v-if="opened.id === 'postbox'" :project-id="floor.project.id" />
         <DonePanel v-else-if="opened.id === 'boxes'" :project-id="floor.project.id" />
@@ -74,7 +76,7 @@ onBeforeUnmount(() => {
   box-shadow: 0 8px 30px rgb(0 0 0 / 0.35);
 }
 /* Beside the people it is about, as far as it can be */
-.opened.aside { left: auto; width: 310px; }
+.opened.aside { left: auto; width: 350px; }
 .opened.aside.left { left: var(--space-3); right: auto; }
 header { display: flex; align-items: center; gap: var(--space-2); padding: 8px 8px 8px 14px; border-bottom: 1px solid var(--border); }
 h2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

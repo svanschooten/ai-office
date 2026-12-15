@@ -100,6 +100,24 @@ describe('CEOWorker Dismiss', () => {
     expect(stored?.status).toBe('completed');
   });
 
+  it("shows a worker's answer to the user under its name", async () => {
+    await office.getDatabase().messages.insert({
+      id: 'answer',
+      from: 'worker:worker-1',
+      to: 'user',
+      intent: 'response',
+      subject: 'Re: Which port?',
+      markdown: '5310',
+      createdAt: new Date().toISOString(),
+      metadata: { workerName: 'Worker 1' },
+    });
+    const item = (await agent.listInbox()).find(i => i.id === 'answer');
+    expect(item).toMatchObject({
+      senderId: 'worker:worker-1',
+      senderName: 'Worker 1',
+    });
+  });
+
   it('should throw error for non-existent message', async () => {
     await expect(
       (agent as any).dismissInboxItem('non-existent')

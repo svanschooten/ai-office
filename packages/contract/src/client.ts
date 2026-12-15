@@ -1162,6 +1162,7 @@ export type GetWorkersByIdQueueResponse = {
 export type GetWorkersByIdHistoryQuery = {
   cursor?: string | undefined;
   limit?: number | undefined;
+  last?: number | undefined;
 };
 
 export type GetWorkersByIdHistoryResponse = {

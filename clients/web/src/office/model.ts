@@ -48,6 +48,8 @@ export interface Waiting {
   text: string;
   /** Whose project it is about, if one's. */
   projectId: string | undefined;
+  /** The person who wrote it, as their `id`. */
+  from?: string | undefined;
 }
 
 export interface Floor {
@@ -154,6 +156,7 @@ function waitingIn({ projects, inbox = [], staff = [] }: OfficeData): Waiting[] 
         kind: 'message',
         text: `${m.senderName}: ${firstLine(m.text)}`,
         projectId: m.projectId,
+        from: m.senderId.replace(/^worker:/, ''),
       })
     ),
   ];
