@@ -101,8 +101,9 @@ export function staleAfter(event: ApiEvent): Stale[] {
       return [only(keys.inbox), ...ofProject(p => [all(keys.threads(p))])];
     case 'turn':
       // A finished turn changed the workers' queues; a started one only
-      // what is running
-      return what === 'finished'
+      // what is running. The CEO's state is in the snapshot, and no
+      // worker.status_changed tells of it
+      return what === 'finished' || event.actor === 'ceo'
         ? [only(keys.snapshot), only(keys.status)]
         : [only(keys.status)];
     case 'llm':
@@ -114,8 +115,15 @@ export function staleAfter(event: ApiEvent): Stale[] {
     case 'position':
       return [only(keys.positions), all(['config', 'positions'])];
     case 'config':
-      // A file changed by hand or through the API: any settings page
-      return [only(keys.positions), all(['config'])];
+      // A file changed by hand or through the API: any settings page. The
+      // CEO's also shows with the office
+      return [
+        only(keys.positions),
+        all(['config']),
+        ...((event.data as { file?: string } | undefined)?.file === 'ceo.yaml'
+          ? [only(keys.snapshot), only(keys.status)]
+          : []),
+      ];
     case 'office':
       // Restarted with the settings as saved
       return what === 'restarted'

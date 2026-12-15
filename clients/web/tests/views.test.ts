@@ -41,7 +41,6 @@ vi.mock('@/api/queries', async importOriginal => ({
     },
     error: ref(null),
   }),
-  usePositions: () => query(ref(new Map())),
   useStatus: () => query(data.status),
 }));
 
@@ -79,6 +78,7 @@ const worker = (name: string, status: string): SnapshotWorker => ({
   id: name.toLowerCase(),
   name,
   position: 'coder',
+  role: 'worker',
   backend: 'fake',
   model: 'm',
   status,
@@ -124,6 +124,24 @@ describe('the workers page', () => {
 
     await page.find('input[type="checkbox"]').setValue(true);
     expect(names()).toEqual(['Al', 'Ex']);
+  });
+
+  it("shows a manager by its role, whatever its position is called", () => {
+    data.workers.value = [
+      { ...worker('Al', 'idle'), position: 'team-captain', role: 'project_manager' },
+      worker('Bo', 'idle'),
+    ];
+    const [al, bo] = render(WorkersView).findAll('article.worker');
+    expect(al!.text()).toContain('PM');
+    expect(bo!.text()).not.toContain('PM');
+  });
+
+  it('shows workers of a daemon that sends no role yet', () => {
+    const old: Partial<SnapshotWorker> = worker('Al', 'idle');
+    delete old.role;
+    data.workers.value = [old as SnapshotWorker];
+    const [al] = render(WorkersView).findAll('article.worker');
+    expect(al!.text()).toContain('coder');
   });
 
   it('shows the CEO first, with its state', () => {

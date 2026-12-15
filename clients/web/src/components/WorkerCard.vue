@@ -4,7 +4,6 @@ import { CircleOff, Pause, Play } from '@lucide/vue';
 import { computed } from 'vue';
 import { api, may } from '@/api/client';
 import { keys } from '@/api/keys';
-import { usePositions } from '@/api/queries';
 import { useAction } from '@/lib/action';
 import { workerLook, type Role } from '@/lib/states';
 import ActionDialog from './ActionDialog.vue';
@@ -14,10 +13,8 @@ import StateBadge from './StateBadge.vue';
 
 const props = defineProps<{ worker: SnapshotWorker; projectName?: string | undefined }>();
 
-const positions = usePositions();
-const role = computed<Role>(
-  () => positions.data.value?.get(props.worker.position)?.role ?? 'worker'
-);
+// A daemon older than this page sends no role
+const role = computed<Role>(() => props.worker.role ?? 'worker');
 const look = computed(() => workerLook(props.worker.status));
 const initials = computed(() =>
   props.worker.name

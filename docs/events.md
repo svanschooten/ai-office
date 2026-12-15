@@ -61,7 +61,7 @@ async function connect() {
 
 A `since` or `Last-Event-ID` after the last event in the log is answered with `409 conflict`: the client followed another log (another office, or this one before a restore). Start again from the snapshot.
 
-To start from scratch, `GET /api/v1/office/snapshot` returns the projects, the workers and a `seq`. A worker's location in the office is its `projectId`, `team` and `workstream` (and `lead` for a team's lead); its state is `status` and `waitReason`, and `queueDepth` counts the messages waiting for it. Draw that, then follow the stream with `since=<seq>`. The snapshot may already include a change that the stream repeats, so apply events as updates.
+To start from scratch, `GET /api/v1/office/snapshot` returns the projects, the workers, the CEO and a `seq`. A worker's location in the office is its `projectId`, `team` and `workstream` (and `lead` for a team's lead); its state is `status` and `waitReason`, and `queueDepth` counts the messages waiting for it. Its `role` tells a project manager from the other workers. The CEO is not a worker, so it is in `ceo`, with its own `status`; no `worker.status_changed` tells of it. It works from a `turn.started` with `actor: ceo` until the `turn.finished`. A token limited to projects gets no `ceo`. Draw that, then follow the stream with `since=<seq>`. The snapshot may already include a change that the stream repeats, so apply events as updates.
 
 The server ends a stream when its token is revoked or expires (reconnecting then fails with 401), when the office stops, and when the client falls too far behind. A token can hold 20 streams.
 

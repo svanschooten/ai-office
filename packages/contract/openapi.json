@@ -8150,6 +8150,42 @@
         ],
         "additionalProperties": false
       },
+      "CeoState": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "backend": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "working",
+              "waiting",
+              "idle",
+              "stopped"
+            ],
+            "description": "`waiting` is for a free turn slot"
+          },
+          "queueDepth": {
+            "type": "number",
+            "description": "Messages in its queue"
+          }
+        },
+        "required": [
+          "name",
+          "backend",
+          "model",
+          "status",
+          "queueDepth"
+        ],
+        "additionalProperties": false
+      },
       "Check": {
         "type": "object",
         "properties": {
@@ -8917,41 +8953,7 @@
             "additionalProperties": false
           },
           "ceo": {
-            "type": "object",
-            "properties": {
-              "name": {
-                "type": "string"
-              },
-              "backend": {
-                "type": "string"
-              },
-              "model": {
-                "type": "string"
-              },
-              "status": {
-                "type": "string",
-                "enum": [
-                  "working",
-                  "waiting",
-                  "idle",
-                  "stopped"
-                ],
-                "description": "`waiting` is for a free turn slot"
-              },
-              "queueDepth": {
-                "type": "number",
-                "description": "Messages in its queue"
-              }
-            },
-            "required": [
-              "name",
-              "backend",
-              "model",
-              "status",
-              "queueDepth"
-            ],
-            "additionalProperties": false,
-            "description": "The CEO, which is not a hired worker"
+            "$ref": "#/components/schemas/CeoState"
           }
         },
         "required": [
@@ -10086,6 +10088,10 @@
               "$ref": "#/components/schemas/SnapshotWorker"
             }
           },
+          "ceo": {
+            "description": "The CEO, which is not one of the workers; left out for a token limited to projects",
+            "$ref": "#/components/schemas/CeoState"
+          },
           "queues": {
             "type": "object",
             "properties": {
@@ -10121,6 +10127,14 @@
           },
           "position": {
             "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "worker",
+              "project_manager"
+            ],
+            "description": "Whether it manages its project or works in it"
           },
           "projectId": {
             "description": "The project it works on",
@@ -10161,6 +10175,7 @@
           "id",
           "name",
           "position",
+          "role",
           "backend",
           "model",
           "waitReason",
@@ -10730,6 +10745,14 @@
           "position": {
             "type": "string"
           },
+          "role": {
+            "type": "string",
+            "enum": [
+              "worker",
+              "project_manager"
+            ],
+            "description": "Whether it manages its project or works in it"
+          },
           "projectId": {
             "description": "The project it works on",
             "type": "string"
@@ -10766,6 +10789,7 @@
           "id",
           "name",
           "position",
+          "role",
           "backend",
           "model",
           "waitReason"

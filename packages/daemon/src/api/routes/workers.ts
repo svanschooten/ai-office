@@ -3,6 +3,7 @@ import type { Office } from '../../agents/office';
 import type { WorkerInstance } from '../../agents/worker/instance';
 import { actionsOf } from '../../runtime/conversation-context';
 import { NotFoundError } from '@ai-office/core/errors';
+import { roleOf } from '@ai-office/core/roles';
 import { PageQuery, pageOf, paginate, seqCursor, toPage } from '../pagination';
 import { Route, route } from '../route';
 import {
@@ -20,6 +21,7 @@ export async function describeWorker(office: Office, worker: WorkerInstance) {
   const record = await office.getDatabase().workers.get(config.id);
   return {
     ...config,
+    role: roleOf({ id: config.position, role: config.role }),
     projectId: config.current_project ?? undefined,
     status: record?.status,
     waitReason: record?.waitReason ?? null,
