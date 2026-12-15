@@ -12,7 +12,7 @@ import MarkdownText from '@/components/MarkdownText.vue';
 import RelTime from '@/components/RelTime.vue';
 import { useAction } from '@/lib/action';
 import { chatOf, openQuestion, progressOf, subjectOf, unread } from '@/lib/chat';
-import { letterTo, type Letter } from '@/lib/drafts';
+import { letterTo, typedSince, type Letter } from '@/lib/drafts';
 
 const props = defineProps<{ worker: SnapshotWorker }>();
 
@@ -93,10 +93,10 @@ async function send() {
       await api.postInboxByIdRespond(asked.id, { response: markdown });
       answered.value = asked.id;
     }
-    // What was typed since is the next message
-    const now = sent.markdown;
+    const next = typedSince(text, sent.markdown);
+    // Emptied first, so that the next one begins anew
     Object.assign(sent, { markdown: '', kind: undefined, question: undefined });
-    if (now !== text) sent.markdown = now.startsWith(text) ? now.slice(text.length).trimStart() : now;
+    sent.markdown = next;
   });
 }
 

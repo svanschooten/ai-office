@@ -316,6 +316,38 @@ describe('OfficeView', () => {
     view.unmount();
   });
 
+  it('keeps what is typed in the post box while a message is on its way', async () => {
+    const thread = (threadId: string, lastAt: string) => ({ threadId, subject: threadId, messages: 1, open: 0, lastAt }) as Thread;
+    threads.value = [thread('new', '2026-01-02'), thread('old', '2026-01-01')];
+    const { view } = await open('/office?floor=project-p1');
+    running()[0]!.options.onOpen('postbox');
+    await flushPromises();
+    const field = (name: string) => view.get<HTMLInputElement>(`.opened [aria-label="${name}"]`);
+    /** Sends a message, and does something before it has arrived. */
+    const during = async (meanwhile: () => Promise<unknown>) => {
+      let sent: (value: unknown) => void = () => {};
+      api.postMessages.mockReturnValue(new Promise(resolve => (sent = resolve)));
+      await field('Subject').setValue('Port');
+      await field('Message').setValue('First.');
+      await view.get('.opened form').trigger('submit');
+      await meanwhile();
+      sent({ id: 'm', threadId: 'new' });
+      await flushPromises();
+      return [field('Subject').element.value, field('Message').element.value, view.get('.thread[aria-current="true"] b').text()];
+    };
+    expect(await during(() => Promise.resolve())).toEqual(['', '', 'new']);
+    expect(await during(() => field('Message').setValue('First. Second.'))).toEqual(['', 'Second.', 'new']);
+    // The next one, in another conversation
+    expect(
+      await during(async () => {
+        await view.findAll('.thread')[1]!.trigger('click');
+        await field('Subject').setValue('Host');
+        await field('Message').setValue('Other');
+      })
+    ).toEqual(['Host', 'Other', 'old']);
+    view.unmount();
+  });
+
   describe('at a worker\'s desk', () => {
     const message = (id: string, more: Partial<Message>) =>
       ({ id, seq: 1, subject: 'S', markdown: id, intent: 'request', status: 'completed', createdAt: '2026-01-01', ...more }) as Message;
@@ -440,7 +472,7 @@ describe('OfficeView', () => {
     });
 
     it('keeps what is typed while a message is on its way', async () => {
-      let sent = (_: unknown) => {};
+      let sent: (value: unknown) => void = () => {};
       api.postMessages.mockReturnValue(new Promise(resolve => (sent = resolve)));
       const view = await desk('Chat');
       await view.get('.write textarea').setValue('First.');

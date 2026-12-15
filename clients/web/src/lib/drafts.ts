@@ -1,7 +1,7 @@
 /**
- * Messages being written, one per project and one per worker. They outlast the form they are
- * written in, which goes when a panel closes or the floor changes, until the
- * page is left or the user signs out.
+ * Messages being written, one per project and one per worker. They outlast
+ * the form they are written in, which goes when a panel closes or the floor
+ * changes, until the page is left or the user signs out.
  */
 import { reactive } from 'vue';
 
@@ -31,6 +31,11 @@ export function draftOf(projectId: string): Draft {
 
 export const isEmpty = (draft: Draft): boolean =>
   draft.subject.trim() === '' && draft.markdown.trim() === '';
+
+/** What was typed in a field since `sent` was sent from it: the next message. */
+export function typedSince(sent: string, now: string): string {
+  return now.startsWith(sent) ? now.slice(sent.length).trimStart() : now;
+}
 
 /** A message being written to a worker, kept the same way. */
 export interface Letter {
