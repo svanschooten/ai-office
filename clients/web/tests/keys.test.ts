@@ -2,8 +2,8 @@ import type { ApiEvent } from '@ai-office/contract';
 import { describe, expect, it } from 'vitest';
 import { keys, staleAfter } from '@/api/keys';
 
-const event = (type: string, project_id?: string): ApiEvent =>
-  ({ seq: 1, ts: '', type, actor: 'ceo', data: {}, ...(project_id ? { project_id } : {}) }) as ApiEvent;
+const event = (type: string, project_id?: string, actor = 'worker:w1'): ApiEvent =>
+  ({ seq: 1, ts: '', type, actor, data: {}, ...(project_id ? { project_id } : {}) }) as ApiEvent;
 
 const keysOf = (type: string, project?: string) =>
   staleAfter(event(type, project)).map(s => ({ key: s.queryKey, exact: s.exact === true }));
@@ -45,6 +45,22 @@ describe('staleAfter', () => {
   it('leaves the snapshot alone when a turn starts, and refreshes it when it ends', () => {
     expect(keysOf('turn.started')).toEqual([{ key: keys.status, exact: true }]);
     expect(keysOf('turn.finished')).toContainEqual({ key: keys.snapshot, exact: true });
+  });
+
+  it("refreshes the snapshot when the CEO's turn starts: its state is in it", () => {
+    expect(staleAfter(event('turn.started', 'p1', 'ceo'))).toContainEqual({
+      queryKey: keys.snapshot,
+      exact: true,
+    });
+  });
+
+  it('refreshes the office when the CEO moved to another model', () => {
+    const changed = (file: string) =>
+      staleAfter({ ...event('config.updated'), data: { file } } as ApiEvent);
+    const snapshot = { queryKey: keys.snapshot, exact: true };
+    expect(changed('ceo.yaml')).toContainEqual(snapshot);
+    expect(changed('ceo.yaml')).toContainEqual({ queryKey: keys.status, exact: true });
+    expect(changed('config.yaml')).not.toContainEqual(snapshot);
   });
 
   it('refreshes nothing for its own audit records', () => {

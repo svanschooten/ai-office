@@ -293,11 +293,13 @@ export function eventRoutes(deps: ApiDeps): Route[] {
             ...w,
             queueDepth: depth(`worker:${w.id}`) + depth(`worker:${w.name}`),
           })),
-          // The CEO's and your queues belong to no one project
-          queues:
-            allowed === undefined
-              ? { ceo: depth('ceo'), user: depth('user') }
-              : undefined,
+          // The CEO, its queue and yours belong to no one project
+          ...(allowed === undefined
+            ? {
+                ceo: { ...deps.ceo.getStatus().ceo, queueDepth: depth('ceo') },
+                queues: { ceo: depth('ceo'), user: depth('user') },
+              }
+            : {}),
         };
       },
     }),

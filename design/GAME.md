@@ -229,8 +229,10 @@ The repository is private today, so bought sprites can be committed to it. Befor
 
 ## What the daemon should add
 
-1. `role` on `SnapshotWorker`. Today it comes from `GET /positions`, which needs `admin`.
-2. The CEO's state in the snapshot. Its events carry `actor: ceo` and no `worker_id`, and it is not in `workers`.
+Both are done:
+
+1. `role` on every worker, in the snapshot and in `GET /workers`. Before, it came from `GET /positions`, which needs `admin`.
+2. `ceo` in the snapshot: its name, model, `status` and `queueDepth`. Its events carry `actor: ceo` and no `worker_id`, and it is not in `workers`. A token limited to projects doesn't get it, so its penthouse stays dark.
 
 ## Build plan
 

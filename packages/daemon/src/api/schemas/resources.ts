@@ -152,6 +152,9 @@ export const WorkerResource = z
     id: z.string(),
     name: z.string(),
     position: z.string(),
+    role: z
+      .enum(POSITION_ROLES)
+      .describe('Whether it manages its project or works in it'),
     // Where it is in the office: its project, team and workstream
     projectId: z.string().optional().describe('The project it works on'),
     team: z.string().optional().describe('Its team in that project'),
@@ -181,6 +184,19 @@ export const HistoryEntryResource = z
   })
   .meta({ id: 'HistoryEntry' });
 
+/** What the CEO is doing; it is not a hired worker. */
+export const CeoStateResource = z
+  .object({
+    name: z.string(),
+    backend: z.string(),
+    model: z.string(),
+    status: z
+      .enum(['working', 'waiting', 'idle', 'stopped'])
+      .describe('`waiting` is for a free turn slot'),
+    queueDepth: z.number().describe('Messages in its queue'),
+  })
+  .meta({ id: 'CeoState' });
+
 export const SnapshotResource = z
   .object({
     /** The last event the snapshot may be missing nothing before. */
@@ -191,6 +207,9 @@ export const SnapshotResource = z
         /** Messages still waiting for it. */
         queueDepth: z.number(),
       }).meta({ id: 'SnapshotWorker' })
+    ),
+    ceo: CeoStateResource.optional().describe(
+      'The CEO, which is not one of the workers; left out for a token limited to projects'
     ),
     /** Messages waiting for the CEO and for you. */
     queues: z.object({ ceo: z.number(), user: z.number() }).optional(),
@@ -552,17 +571,7 @@ export const OfficeStatusResource = z
       ),
       queuedProjects: z.array(z.string()),
     }),
-    ceo: z
-      .object({
-        name: z.string(),
-        backend: z.string(),
-        model: z.string(),
-        status: z
-          .enum(['working', 'waiting', 'idle', 'stopped'])
-          .describe('`waiting` is for a free turn slot'),
-        queueDepth: z.number().describe('Messages in its queue'),
-      })
-      .describe('The CEO, which is not a hired worker'),
+    ceo: CeoStateResource,
   })
   .meta({ id: 'OfficeStatus' });
 

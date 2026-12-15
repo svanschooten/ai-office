@@ -45,6 +45,16 @@ export type CeoModel = {
   model: string;
 };
 
+export type CeoState = {
+  name: string;
+  backend: string;
+  model: string;
+  /** `waiting` is for a free turn slot */
+  status: 'working' | 'waiting' | 'idle' | 'stopped';
+  /** Messages in its queue */
+  queueDepth: number;
+};
+
 export type Check = {
   name: string;
   status: 'ok' | 'warn' | 'fail';
@@ -319,16 +329,7 @@ export type OfficeStatus = {
     }>;
     queuedProjects: Array<string>;
   };
-  /** The CEO, which is not a hired worker */
-  ceo: {
-    name: string;
-    backend: string;
-    model: string;
-    /** `waiting` is for a free turn slot */
-    status: 'working' | 'waiting' | 'idle' | 'stopped';
-    /** Messages in its queue */
-    queueDepth: number;
-  };
+  ceo: CeoState;
 };
 
 export type Plan = {
@@ -591,6 +592,8 @@ export type Snapshot = {
   seq: number;
   projects: Array<Project>;
   workers: Array<SnapshotWorker>;
+  /** The CEO, which is not one of the workers; left out for a token limited to projects */
+  ceo?: CeoState | undefined;
   queues?:
     | {
         ceo: number;
@@ -603,6 +606,8 @@ export type SnapshotWorker = {
   id: string;
   name: string;
   position: string;
+  /** Whether it manages its project or works in it */
+  role: 'worker' | 'project_manager';
   /** The project it works on */
   projectId?: string | undefined;
   /** Its team in that project */
@@ -773,6 +778,8 @@ export type Worker = {
   id: string;
   name: string;
   position: string;
+  /** Whether it manages its project or works in it */
+  role: 'worker' | 'project_manager';
   /** The project it works on */
   projectId?: string | undefined;
   /** Its team in that project */

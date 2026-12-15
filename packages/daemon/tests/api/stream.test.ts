@@ -37,7 +37,8 @@ async function serve(streaming: Partial<StreamOptions> = {}) {
         getConfig: () => ({
           id,
           name: `name-${id}`,
-          position: 'coder',
+          // As an office from before roles has it: no role of its own
+          position: id === 'w1' ? 'project-manager' : 'coder',
           backend: 'b',
           model: 'm',
           current_project,
@@ -54,6 +55,9 @@ async function serve(streaming: Partial<StreamOptions> = {}) {
     } as never,
     ceo: {
       listProjects: () => [project, { ...project, id: 'p2' }],
+      getStatus: () => ({
+        ceo: { name: 'CEO', backend: 'b', model: 'm', status: 'working' },
+      }),
     } as never,
     backends: new BackendsStore({ backends: {} }),
     eventLog: access.database.events,
@@ -600,14 +604,22 @@ describe('office snapshot', () => {
       seq: 1,
       projects: [{ id: 'p1' }, { id: 'p2' }],
       workers: [
-        { id: 'w1', projectId: 'p1', queueDepth: 2 },
-        { id: 'w2', projectId: 'p2', queueDepth: 0 },
+        { id: 'w1', role: 'project_manager', projectId: 'p1', queueDepth: 2 },
+        { id: 'w2', role: 'worker', projectId: 'p2', queueDepth: 0 },
       ],
+      ceo: {
+        name: 'CEO',
+        backend: 'b',
+        model: 'm',
+        status: 'working',
+        queueDepth: 1,
+      },
       queues: { ceo: 1, user: 0 },
     });
     const limited = await snapshot(['p2']);
     expect(limited.projects).toMatchObject([{ id: 'p2' }]);
     expect(limited.workers).toMatchObject([{ id: 'w2' }]);
+    expect(limited.ceo).toBeUndefined();
     expect(limited.queues).toBeUndefined();
   });
 });
