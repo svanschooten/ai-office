@@ -5,7 +5,7 @@ import { computed } from 'vue';
 import { api, may } from '@/api/client';
 import { keys } from '@/api/keys';
 import { useAction } from '@/lib/action';
-import { workerLook } from '@/lib/states';
+import { workerLook, type Role } from '@/lib/states';
 import ActionDialog from './ActionDialog.vue';
 import ErrorNote from './ErrorNote.vue';
 import RoleBadge from './RoleBadge.vue';
@@ -13,6 +13,8 @@ import StateBadge from './StateBadge.vue';
 
 const props = defineProps<{ worker: SnapshotWorker; projectName?: string | undefined }>();
 
+// A daemon older than this page sends no role
+const role = computed<Role>(() => props.worker.role ?? 'worker');
 const look = computed(() => workerLook(props.worker.status));
 const initials = computed(() =>
   props.worker.name
@@ -33,7 +35,7 @@ const terminate = () => api.postWorkersByIdTerminate(props.worker.id);
 <template>
   <article class="panel worker" :class="`tone-${look.tone}`">
     <div class="top">
-      <div class="avatar" :class="worker.role === 'project_manager' ? 'tone-accent' : 'tone-ok'" aria-hidden="true">
+      <div class="avatar" :class="role === 'project_manager' ? 'tone-accent' : 'tone-ok'" aria-hidden="true">
         {{ initials }}
       </div>
       <div class="who">
@@ -43,7 +45,7 @@ const terminate = () => api.postWorkersByIdTerminate(props.worker.id);
       <StateBadge :look="look" :state="worker.status" />
     </div>
     <div class="row">
-      <RoleBadge :role="worker.role" :position="worker.position" />
+      <RoleBadge :role="role" :position="worker.position" />
       <span v-if="worker.lead" class="badge tone-accent">Lead</span>
       <span v-if="worker.queueDepth" class="badge tone-muted" title="Messages in its queue">
         {{ worker.queueDepth }} queued

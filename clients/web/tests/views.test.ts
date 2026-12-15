@@ -136,6 +136,14 @@ describe('the workers page', () => {
     expect(bo!.text()).not.toContain('PM');
   });
 
+  it('shows workers of a daemon that sends no role yet', () => {
+    const old: Partial<SnapshotWorker> = worker('Al', 'idle');
+    delete old.role;
+    data.workers.value = [old as SnapshotWorker];
+    const [al] = render(WorkersView).findAll('article.worker');
+    expect(al!.text()).toContain('coder');
+  });
+
   it('shows the CEO first, with its state', () => {
     data.workers.value = [worker('Al', 'working')];
     data.status.value = {
