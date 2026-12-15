@@ -1,6 +1,7 @@
 /**
- * Hosted providers a user can connect with an API key, and what a backend
- * for each needs. One table, for the API, the CLI and the web UI.
+ * Providers a user can connect in one step, and what a backend for each
+ * needs: hosted ones with an API key, local servers with their address.
+ * One table, for the API, the CLI and the web UI.
  */
 
 export interface ProviderModel {
@@ -12,14 +13,23 @@ export interface ProviderModel {
 
 export interface Provider {
   /** Also the id the backend gets unless another is given. */
-  id: 'anthropic' | 'openai';
+  id: 'anthropic' | 'openai' | 'lmstudio' | 'ollama' | 'openai-compatible';
   name: string;
+  /** One line on what it is. */
+  description: string;
   /** The backend type. */
-  type: 'anthropic' | 'openai';
+  type: 'anthropic' | 'openai' | 'ollama' | 'openai-compatible';
+  /**
+   * `hosted` needs an API key; `local` is a server on your machine or
+   * network, which needs its address and seldom a key.
+   */
+  kind: 'hosted' | 'local';
   /** The environment variable its own tools read the key from. */
-  env: string;
+  env?: string | undefined;
   /** Where to create a key. */
-  keys_url: string;
+  keys_url?: string | undefined;
+  /** The address it listens on by default; without one it must be given. */
+  url?: string | undefined;
   /** Models known to work well, best first; the backend lists all it has. */
   models: ProviderModel[];
 }
@@ -28,7 +38,9 @@ export const PROVIDERS: readonly Provider[] = [
   {
     id: 'anthropic',
     name: 'Anthropic',
+    description: 'Claude models, with an API key',
     type: 'anthropic',
+    kind: 'hosted',
     env: 'ANTHROPIC_API_KEY',
     // An API key from the Claude Console; a Claude.ai subscription does not
     // sign in other applications
@@ -54,16 +66,77 @@ export const PROVIDERS: readonly Provider[] = [
   {
     id: 'openai',
     name: 'OpenAI',
+    description: 'GPT models, with an API key',
     type: 'openai',
+    kind: 'hosted',
     env: 'OPENAI_API_KEY',
     keys_url: 'https://platform.openai.com/api-keys',
     // Picked from what the account lists; prices are not filled in
+    models: [],
+  },
+  {
+    id: 'lmstudio',
+    name: 'LM Studio',
+    description: 'Models you load in LM Studio, with its server started',
+    type: 'openai-compatible',
+    kind: 'local',
+    url: 'http://localhost:1234/v1',
+    models: [],
+  },
+  {
+    id: 'ollama',
+    name: 'Ollama',
+    description: 'Models you pulled with Ollama',
+    type: 'ollama',
+    kind: 'local',
+    url: 'http://localhost:11434',
+    models: [],
+  },
+  {
+    id: 'openai-compatible',
+    name: 'OpenAI-compatible server',
+    description:
+      'vLLM, llama.cpp, LocalAI or another server with /v1/chat/completions',
+    type: 'openai-compatible',
+    kind: 'local',
     models: [],
   },
 ];
 
 export function findProvider(id: string): Provider | undefined {
   return PROVIDERS.find(p => p.id === id);
+}
+
+/**
+ * The preset a backend belongs to. LM Studio and other OpenAI-compatible
+ * servers share a type, so a backend named after a preset, or on its
+ * default port, is that one's; the rest are the preset without an address.
+ */
+export function providerOf(
+  id: string,
+  backend: { type: string; url?: string | undefined }
+): Provider | undefined {
+  const candidates = PROVIDERS.filter(p => p.type === backend.type);
+  return (
+    candidates.find(p => p.id === id) ??
+    candidates.find(
+      p => p.url !== undefined && port(p.url) === port(backend.url)
+    ) ??
+    candidates.find(p => p.url === undefined) ??
+    candidates[0]
+  );
+}
+
+function port(url: string | undefined): string | undefined {
+  return url !== undefined && URL.canParse(url) ? new URL(url).port : undefined;
+}
+
+/**
+ * Whether a model only makes embeddings, going by its name: servers list
+ * them among the others, but an agent can't run on one.
+ */
+export function isEmbeddingModel(id: string): boolean {
+  return /embed|(^|\/)(bge|gte|e5|all-minilm)-/i.test(id);
 }
 
 /** Known prices of a provider's models, as a backend's `pricing`. */

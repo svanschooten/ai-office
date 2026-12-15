@@ -113,6 +113,8 @@ export const EXAMPLES: Record<string, readonly string[]> = {
   'backend connect': [
     'ai-office backend connect anthropic --api-key - --model claude-opus-5-5 --ceo',
     'ai-office backend connect openai --api-key-env OPENAI_API_KEY',
+    'ai-office backend connect lmstudio --url http://192.168.1.20:1234/v1 --ceo',
+    'ai-office backend connect openai-compatible --id vllm --url http://localhost:8000/v1',
   ],
   'backend add': [
     'ai-office backend add openai --type openai --api-key-env OPENAI_API_KEY',

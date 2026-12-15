@@ -205,14 +205,15 @@ POST /api/v1/providers/{id}/connect    ← { backend_id?, api_key? | api_key_env
    `core` (`config/providers.ts`): type, the usual environment variable
    (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`), where to create a key, and, for
    Anthropic, the recommended models with their prices. It also says whether
-   that variable is set where the daemon runs, and which backends of that
-   type exist.
+   that variable is set where the daemon runs, and which of its
+   backends exist.
 2. **Give a key**: paste it, or name an environment variable. With neither,
    a backend that already has a key keeps it; a new one uses the
    provider's own variable if the daemon has it.
 3. **Connect.** The route adds the backend (or changes it, keeping its
    prices), stores the key, tests it, and lists the models, the recommended
-   ones first. A backend that doesn't answer is kept, so the key can be
+   ones first and without embedding models, which no agent can run on. A
+   backend that doesn't answer is kept, so the key can be
    fixed by connecting again.
 4. **Use it:** move the CEO to it with `PATCH /ceo`. New hires whose
    position names no backend follow the CEO.
@@ -220,6 +221,12 @@ POST /api/v1/providers/{id}/connect    ← { backend_id?, api_key? | api_key_env
 `ai-office backend connect <anthropic|openai> [--api-key - | --api-key-env
 NAME] [--id ID] [--model M] [--ceo]` does all of it; `-` reads the key from
 stdin, which keeps it out of the shell history.
+
+Local servers are presets too: `lmstudio` (`http://localhost:1234/v1`),
+`ollama` (`http://localhost:11434`) and `openai-compatible` (vLLM,
+llama.cpp, LocalAI; no default address). They need `--url` instead of a key
+when the server is elsewhere, for example on the Windows side of WSL, and
+take a key only if the server wants one.
 
 ### Where keys are kept
 

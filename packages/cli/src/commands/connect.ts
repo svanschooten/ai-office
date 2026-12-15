@@ -6,21 +6,30 @@ import { UsageError } from '../errors';
 
 interface ConnectOptions {
   id?: string;
-  apiKey?: string;
+  /** `false` for --no-api-key. */
+  apiKey?: string | false;
   apiKeyEnv?: string;
+  url?: string;
   model?: string;
   ceo?: boolean;
 }
 
-/** `backend connect`: a hosted provider in one step, from key to use. */
+/** `backend connect`: a provider in one step, from key or address to use. */
 export function registerConnectCommand(backend: Command, run: Runner) {
   backend
     .command('connect')
     .description(
-      'Connect Anthropic or OpenAI with an API key: set up the backend, test it and list its models'
+      'Connect Anthropic or OpenAI with an API key, or a local LM Studio, Ollama or OpenAI-compatible server by its address: set up the backend, test it and list its models'
     )
-    .argument('<provider>', 'anthropic or openai')
+    .argument(
+      '<provider>',
+      'anthropic, openai, lmstudio, ollama or openai-compatible'
+    )
     .option('--id <backend>', 'The backend to set up (default: the provider)')
+    .option(
+      '--url <url>',
+      'Where it listens. LM Studio defaults to http://localhost:1234/v1 and Ollama to http://localhost:11434; openai-compatible needs one. From WSL or a container, use the address of the machine the server runs on'
+    )
     .option(
       '--api-key <key>',
       'The key, kept in secrets.yaml for your user alone; - reads it from stdin, which keeps it out of your shell history'
@@ -29,6 +38,7 @@ export function registerConnectCommand(backend: Command, run: Runner) {
       '--api-key-env <name>',
       'Or the environment variable the daemon reads the key from. With neither, a backend that has a key keeps it'
     )
+    .option('--no-api-key', 'Remove the key a local server has')
     .option(
       '--model <model>',
       'The model for --ceo (default: the first listed)'
@@ -46,21 +56,26 @@ export function registerConnectCommand(backend: Command, run: Runner) {
         ) => {
           const { client } = context;
           if (options.apiKey !== undefined && options.apiKeyEnv !== undefined) {
-            throw new UsageError('Give --api-key or --api-key-env, not both');
+            throw new UsageError(
+              'Give one of --api-key, --no-api-key and --api-key-env'
+            );
           }
           const apiKey =
             options.apiKey === undefined
               ? undefined
-              : (await context.text(options.apiKey)).trim();
+              : options.apiKey === false
+                ? null
+                : (await context.text(options.apiKey)).trim();
           const connected = await client.postProvidersByIdConnect(provider, {
             backend_id: options.id,
             api_key: apiKey,
             api_key_env: options.apiKeyEnv,
+            url: options.url,
           });
           const { backend, test, models } = connected;
           if (!test.ok) {
             throw new Error(
-              `Backend ${backend.id} is saved, but it does not answer: ${test.error ?? 'unknown error'}. Fix the key and run this again.`
+              `Backend ${backend.id} is saved, but it does not answer: ${(test.error ?? 'unknown error').replace(/\.+$/, '')}. Fix the key or the address (--url) and run this again.`
             );
           }
           const lines = [

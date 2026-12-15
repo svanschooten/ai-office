@@ -384,13 +384,20 @@ export const ProviderResource = z
   .object({
     id: z.string(),
     name: z.string(),
-    type: z.enum(['anthropic', 'openai']),
+    /** One line on what it is. */
+    description: z.string(),
+    /** The backend type it sets up. */
+    type: z.enum(['anthropic', 'openai', 'ollama', 'openai-compatible']),
+    /** `hosted` needs an API key; `local` is a server you run, found by its address. */
+    kind: z.enum(['hosted', 'local']),
     /** The environment variable its own tools read the key from. */
-    env: z.string(),
+    env: z.string().optional(),
     /** Whether that variable is set where the daemon runs. */
     env_set: z.boolean(),
     /** Where to create a key. */
-    keys_url: z.string(),
+    keys_url: z.string().optional(),
+    /** The address it listens on by default; without one, give it. */
+    url: z.string().optional(),
     /** Models known to work well, best first, with their prices. */
     models: z.array(
       z.object({
@@ -401,7 +408,7 @@ export const ProviderResource = z
           .optional(),
       })
     ),
-    /** The backends of this provider's type already set up. */
+    /** Its backends already set up. */
     backends: z.array(z.string()),
   })
   .meta({ id: 'Provider' });

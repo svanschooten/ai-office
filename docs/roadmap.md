@@ -169,4 +169,5 @@ API, a safe restart and the pages. See [design/SETTINGS.md](../design/SETTINGS.m
 - [x] "Connect a provider" for Anthropic and OpenAI: presets,
       `/providers`, `backend connect`, keys kept in `secrets.yaml` (`0600`),
       and a first-run prompt in the inbox.
-- [ ] Presets for OpenAI-compatible servers, Ollama and LM Studio.
+- [x] Presets for OpenAI-compatible servers, Ollama and LM Studio:
+      `backend connect lmstudio|ollama|openai-compatible [--url]`.

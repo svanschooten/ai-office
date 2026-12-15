@@ -426,10 +426,13 @@ export type ProjectBudget = {
 export type Provider = {
   id: string;
   name: string;
-  type: 'anthropic' | 'openai';
-  env: string;
+  description: string;
+  type: 'anthropic' | 'openai' | 'ollama' | 'openai-compatible';
+  kind: 'hosted' | 'local';
+  env?: string | undefined;
   env_set: boolean;
-  keys_url: string;
+  keys_url?: string | undefined;
+  url?: string | undefined;
   models: Array<{
     id: string;
     name: string;
@@ -1393,7 +1396,8 @@ export type GetProvidersResponse = {
 
 export type PostProvidersByIdConnectBody = {
   backend_id?: string | undefined;
-  api_key?: string | undefined;
+  url?: string | undefined;
+  api_key?: string | null | undefined;
   api_key_env?: string | undefined;
 };
 
@@ -2514,7 +2518,7 @@ export abstract class ApiClient extends ApiTransport {
     });
   }
 
-  /** Hosted providers that can be connected with an API key */
+  /** Providers that can be connected in one step: hosted ones with an API key, local servers by their address */
   getProviders(options: RequestOptions = {}): Promise<GetProvidersResponse> {
     return this.request('GET', `/providers`, {
       ...options,
@@ -2522,7 +2526,7 @@ export abstract class ApiClient extends ApiTransport {
     });
   }
 
-  /** Set up a backend for a provider with a key, test it and list its models */
+  /** Set up a backend for a provider with a key or its address, test it and list its models */
   postProvidersByIdConnect(
     id: string,
     body: PostProvidersByIdConnectBody | undefined = {},
