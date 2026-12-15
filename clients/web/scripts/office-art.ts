@@ -585,7 +585,7 @@ function map(floorCount: number, wallCount: number) {
       point(`seat ${i * 2 + 1}`, 'seat', x! + 0.5, y! + 1.25, [prop('sprite', 'chair')]),
       point(`seat ${i * 2 + 2}`, 'seat', x! + 1.4, y! + 1.25, [prop('sprite', 'chair')]),
     ]),
-    route('walk to the whiteboard', [[1.5, 4.5], [7.5, 4.5], [7.5, 1.5], [3.5, 1.5], [3.5, 4.5], [1.5, 4.5]], 0),
+    route('walk to the whiteboard', [[1.5, 4.5], [7.5, 4.5], [7.5, 1.5], [1.5, 1.5], [1.5, 4.5]], 0),
     route('round the meeting table', [[7.5, 4.5], [11.2, 4.5], [11.2, 8.4], [7.5, 8.4], [7.5, 4.5]], 1),
     route('to the post box', [[1.5, 4.6], [1.5, 8.4], [6.8, 8.4], [6.8, 4.6], [1.5, 4.6]], 2),
   ];

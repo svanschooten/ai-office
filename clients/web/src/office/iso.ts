@@ -48,6 +48,45 @@ export function sprite(face: Facing): { drawn: 'se' | 'ne'; flip: boolean } {
   };
 }
 
+/** Floor something stands on, in tile space; `x`, `y` is its top corner. A figure has no size. */
+export interface Footprint extends Point {
+  w: number;
+  d: number;
+}
+
+/** Whether `a` is behind `b`: up-screen of it along one axis, and not down-screen along the other. */
+function behind(a: Footprint, b: Footprint): boolean {
+  const before = a.x + a.w <= b.x || a.y + a.d <= b.y;
+  const after = b.x + b.w <= a.x || b.y + b.d <= a.y;
+  return before && !after;
+}
+
+/**
+ * The order to draw things in, back to front: each one's place in it. One
+ * depth per thing, such as its front corner, isn't enough: someone beside a
+ * wide table can stand higher on screen than that corner and still be in
+ * front of the table. So each is drawn after all that is behind it.
+ */
+export function drawOrder(things: readonly Footprint[]): number[] {
+  const front = (f: Footprint) => f.x + f.w + f.y + f.d;
+  const places = new Array<number>(things.length).fill(-1);
+  const visited = new Set<number>();
+  let next = 0;
+  const visit = (i: number) => {
+    if (visited.has(i)) return;
+    visited.add(i);
+    things.forEach((other, j) => {
+      if (j !== i && behind(other, things[i]!)) visit(j);
+    });
+    places[i] = next++;
+  };
+  things
+    .map((_, i) => i)
+    .sort((a, b) => front(things[a]!) - front(things[b]!))
+    .forEach(visit);
+  return places;
+}
+
 export interface Route {
   points: readonly Point[];
   /** In tiles. */

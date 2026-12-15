@@ -1,5 +1,7 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { along, facing, fitZoom, fromTiled, route, sprite, toScreen } from '@/office/iso';
+import { along, drawOrder, facing, fitZoom, fromTiled, route, sprite, toScreen } from '@/office/iso';
 import {
   BODY,
   MATERIALS,
@@ -96,5 +98,59 @@ describe('iso', () => {
     expect(fitZoom(800, 600, 704, 452)).toBe(1); // 1.14
     expect(fitZoom(3000, 2000, 704, 452)).toBe(4);
     expect(fitZoom(100, 100, 704, 452)).toBe(1);
+  });
+});
+
+describe('drawOrder', () => {
+  const at = (x: number, y: number) => ({ x, y, w: 0, d: 0 });
+  const inFront = (figure: [number, number], piece: { x: number; y: number; w: number; d: number }) => {
+    const [a, b] = drawOrder([at(...figure), piece]);
+    return a! > b!;
+  };
+  const table = { x: 8, y: 5, w: 2, d: 2 };
+
+  it('draws a figure over what it stands in front of, also beside its far end', () => {
+    expect(inFront([10.5, 5.1], table)).toBe(true);
+    expect(inFront([8.1, 7.5], table)).toBe(true);
+    expect(inFront([11, 8], table)).toBe(true);
+    expect(inFront([9.9, 4.5], table)).toBe(false);
+    expect(inFront([7.5, 6.9], table)).toBe(false);
+  });
+
+  it('keeps a figure between two pieces between them', () => {
+    // Its front corner is further down the screen than the near piece's
+    const long = { x: 0, y: 0, w: 1, d: 9 };
+    const near = { x: 2, y: 0, w: 1, d: 1 };
+    const [figure, back, front] = drawOrder([at(1.5, 0.5), long, near]);
+    expect(back!).toBeLessThan(figure!);
+    expect(figure!).toBeLessThan(front!);
+  });
+});
+
+describe('the placeholder map', () => {
+  it('has routes that go around the furniture', () => {
+    const read = (file: string) => JSON.parse(fs.readFileSync(path.join(import.meta.dirname, '../public/office', file), 'utf8'));
+    const { frames } = read('sprites/furniture.json');
+    const map = read('maps/project.tmj');
+    const objects = map.layers.find((l: { name: string }) => l.name === 'objects').objects as Array<{
+      name: string; type: string; x: number; y: number;
+      polyline?: Array<{ x: number; y: number }>;
+      properties: Array<{ name: string; value: unknown }>;
+    }>;
+    const tile = map.tileheight as number;
+    const pieces = objects
+      .filter(o => o.type !== 'route')
+      .map(o => ({ name: o.name, x: o.x / tile, y: o.y / tile, ...frames[String(o.properties.find(p => p.name === 'sprite')?.value)].footprint }));
+    const hits = new Set<string>();
+    for (const o of objects.filter(o => o.type === 'route')) {
+      const r = route(o.polyline!.map(p => ({ x: (o.x + p.x) / tile, y: (o.y + p.y) / tile })));
+      for (let d = 0; d < r.length; d += 0.05) {
+        const { x, y } = along(r, d);
+        for (const p of pieces) {
+          if (x > p.x && x < p.x + p.w && y > p.y && y < p.y + p.d) hits.add(`${o.name}: ${p.name}`);
+        }
+      }
+    }
+    expect([...hits]).toEqual([]);
   });
 });

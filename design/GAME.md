@@ -261,7 +261,7 @@ After step 5, use it for a week before adding more.
 - **Size:** Phaser is its own chunk, loaded only by `/office`: 1.55 MB, 411 kB gzipped (more than the 350 kB estimated). The rest of the app didn't grow.
 - **One set of art, four themes.** The art is drawn in key colors, one per material and shade (`src/office/palette.ts`); the game copies it into canvas textures recolored from the theme's ramps, and redraws them in place when the theme changes, without restarting the scene. Characters are recolored per outfit the same way.
 - **Aseprite:** the walk cycle loads from Aseprite's JSON, with `createFromAseprite` making the animations local to each worker, so outfits can share tag names. Two directions are drawn and two mirrored.
-- **Tiled:** the floor and walls are tile layers (the CPU layer, as isometric maps need). Phaser draws a tile taller than the grid from its top where Tiled draws it from the bottom, and `addTilesetImage` ignores its offset argument for a tileset the map already names, so the game sets `tileset.tileOffset` itself. Furniture and people are sprites, not tiles, so they sort by depth with the people walking among them; each furniture frame carries its anchor and footprint.
+- **Tiled:** the floor and walls are tile layers (the CPU layer, as isometric maps need). Phaser draws a tile taller than the grid from its top where Tiled draws it from the bottom, and `addTilesetImage` ignores its offset argument for a tileset the map already names, so the game sets `tileset.tileOffset` itself. Furniture and people are sprites, not tiles, so they sort with the people walking among them. One depth per sprite isn't enough for that, as someone beside a wide table can stand higher on screen than its front corner: `drawOrder` in `iso.ts` draws each thing after all that is behind its footprint, which each furniture frame carries with its anchor.
 - **Zoom:** whole steps keep pixels square. The floor shows at the largest zoom that fits, or one step more when that crops no more than 30%: 2x in a 1400x1000 window. The wheel zooms, dragging looks around.
 - **Placeholder art** comes from `clients/web/scripts/office-art.ts` (`npm run office-art` in `clients/web`), which writes the tilesets, the furniture atlas, the worker's sheet and the map to `public/office/`. Bought art replaces those files; the map stays editable in Tiled.
 
@@ -269,7 +269,7 @@ Left for later steps: the data (`model.ts`, seats, states), path finding (the ro
 
 ## Phones and accessibility
 
-- The building opens at 1024 px and wider with a mouse; below that the link is hidden and `/office` goes to the inbox.
+- The building opens at 1024 px and wider with a mouse; below that the link is hidden and `/office` says it needs a wider screen.
 - The elevator and panels are HTML and work from the keyboard. The side panel lists who is on the floor, and the admin pages remain the full non-visual way in.
 - States differ by pose and marker, not color alone.
 - `model`, `seats`, `behaviour`, `path` and `palette` are unit-tested with Vitest. `OfficeView` is tested with a fake game, since happy-dom can't render.

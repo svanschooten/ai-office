@@ -27,11 +27,12 @@ const OPENS: Record<string, string> = {
   boxes: 'the finished tasks',
 };
 
-async function start() {
-  if (stage.value === null || game !== undefined || !isWide.value) return;
+async function start(element: HTMLElement) {
   try {
     const { startGame } = await import('@/office/game');
-    game = startGame(stage.value, {
+    // Left, or too narrow, while it loaded
+    if (stage.value !== element) return;
+    game = startGame(element, {
       theme: themeName(theme.style, theme.mode),
       still: motion.matches,
       base: `${import.meta.env.BASE_URL}office/`,
@@ -42,22 +43,29 @@ async function start() {
   }
 }
 
-const onWide = () => {
-  isWide.value = wide.matches;
-  void start();
-};
+function stop() {
+  game?.destroy();
+  game = undefined;
+  opened.value = null;
+  failed.value = null;
+}
+
+const onWide = () => (isWide.value = wide.matches);
 const onMotion = () => game?.setStill(motion.matches);
 
 onMounted(() => {
   wide.addEventListener('change', onWide);
   motion.addEventListener('change', onMotion);
-  void start();
 });
 onBeforeUnmount(() => {
   wide.removeEventListener('change', onWide);
   motion.removeEventListener('change', onMotion);
-  game?.destroy();
-  game = undefined;
+  stop();
+});
+// The stage comes and goes with the window's width, and the game with it
+watch(stage, element => {
+  stop();
+  if (element !== null) void start(element);
 });
 watch(
   () => themeName(theme.style, theme.mode),

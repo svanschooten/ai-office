@@ -5,7 +5,7 @@
  * map.
  */
 import Phaser from 'phaser';
-import { along, fitZoom, fromTiled, route, sprite, toScreen, type Grid, type Route } from '../iso';
+import { along, drawOrder, fitZoom, fromTiled, route, sprite, toScreen, type Footprint, type Grid, type Route } from '../iso';
 import { OUTFITS, PALETTES, outfitColors, recolor, sceneColors, type ColorMap, type ThemeName } from '../palette';
 
 export interface FloorOptions {
@@ -22,6 +22,8 @@ export interface FloorOptions {
 const SPEED = 1.1;
 /** Room above the map for the walls, in pixels. */
 const HEADROOM = 100;
+/** A press that moves further than this, in pixels, is a drag and not a click. */
+const DRAG = 6;
 
 interface Walker {
   body: Phaser.GameObjects.Sprite;
@@ -37,6 +39,12 @@ export class FloorScene extends Phaser.Scene {
   private options: FloorOptions;
   private grid!: Grid;
   private walkers: Walker[] = [];
+  /** What stands on the floor, to sort the walkers among. */
+  private pieces: Array<{ image: Phaser.GameObjects.Image; footprint: Footprint }> = [];
+  /** The press that is going on has become a drag. */
+  private dragged = false;
+  /** The user zoomed or looked around: a resize keeps their view. */
+  private looked = false;
   private size = { width: 0, height: 0 };
 
   constructor(options: FloorOptions) {
@@ -105,7 +113,7 @@ export class FloorScene extends Phaser.Scene {
         const body = this.add.sprite(0, 0, key, '0').setOrigin(0.5, 62 / 64);
         this.anims.createFromAseprite(key, undefined, body);
         body.setInteractive({ pixelPerfect: true, useHandCursor: true });
-        body.on('pointerup', () => this.options.onOpen('worker', o.name || `worker ${i + 1}`));
+        body.on('pointerup', () => this.open('worker', o.name || `worker ${i + 1}`));
         // Spread out, so they don't start in a crowd
         this.walkers.push({ body, route: route(points), distance: i * 3.3 });
       });
@@ -113,7 +121,11 @@ export class FloorScene extends Phaser.Scene {
 
     this.cameras.main.setBackgroundColor(PALETTES[this.options.theme].background);
     this.fit();
-    this.scale.on(Phaser.Scale.Events.RESIZE, () => this.fit());
+    this.scale.on(Phaser.Scale.Events.RESIZE, () => {
+      const { x, y } = this.cameras.main.midPoint;
+      if (this.looked) this.cameras.main.centerOn(x, y);
+      else this.fit();
+    });
     this.controls();
   }
 
@@ -138,7 +150,12 @@ export class FloorScene extends Phaser.Scene {
     if (still) this.walk(0);
   }
 
+  private open(opens: string, name: string) {
+    if (!this.dragged) this.options.onOpen(opens, name);
+  }
+
   private walk(seconds: number) {
+    const standing: Footprint[] = this.pieces.map(p => p.footprint);
     for (const w of this.walkers) {
       w.distance += seconds * SPEED;
       const at = along(w.route, w.distance);
@@ -146,8 +163,13 @@ export class FloorScene extends Phaser.Scene {
       const { drawn, flip } = sprite(at.facing);
       const anim = `${this.options.still ? 'idle' : 'walk'}-${drawn}`;
       if (w.body.anims.currentAnim?.key !== anim) w.body.play({ key: anim, repeat: -1 });
-      w.body.setPosition(Math.round(screen.x), Math.round(screen.y)).setFlipX(flip).setDepth(10 + screen.y);
+      w.body.setPosition(Math.round(screen.x), Math.round(screen.y)).setFlipX(flip);
+      standing.push({ x: at.x, y: at.y, w: 0, d: 0 });
     }
+    const places = drawOrder(standing);
+    [...this.pieces.map(p => p.image), ...this.walkers.map(w => w.body)].forEach((thing, i) =>
+      thing.setDepth(10 + places[i]!)
+    );
   }
 
   /** A piece of furniture: its frame's anchor is its footprint's top corner. */
@@ -156,13 +178,13 @@ export class FloorScene extends Phaser.Scene {
     const meta = (this.cache.json.get('furniture-meta') as FurnitureJson | undefined)?.frames[frame]?.footprint;
     const screen = toScreen(this.grid, tx, ty);
     const piece = this.add.image(screen.x, screen.y, 'furniture', frame);
-    // Sorted by the footprint's front corner; on the wall, behind everything
-    const front = toScreen(this.grid, tx + (meta?.w ?? 1), ty + (meta?.d ?? 1));
-    piece.setDepth(frame === 'whiteboard' ? 2 : 10 + front.y);
+    // On the wall, behind everything; the rest is sorted with the walkers
+    if (frame === 'whiteboard') piece.setDepth(2);
+    else this.pieces.push({ image: piece, footprint: { x: tx, y: ty, w: meta?.w ?? 1, d: meta?.d ?? 1 } });
     const opens = prop(o, 'opens');
     if (typeof opens === 'string') {
       piece.setInteractive({ pixelPerfect: true, useHandCursor: true });
-      piece.on('pointerup', () => this.options.onOpen(opens, o.name));
+      piece.on('pointerup', () => this.open(opens, o.name));
     }
   }
 
@@ -224,10 +246,16 @@ export class FloorScene extends Phaser.Scene {
   private controls() {
     const camera = this.cameras.main;
     this.input.on('wheel', (_p: unknown, _o: unknown, _dx: number, dy: number) => {
+      if (dy === 0) return;
+      this.looked = true;
       camera.setZoom(Phaser.Math.Clamp(camera.zoom + (dy < 0 ? 1 : -1), 1, 4));
     });
+    this.input.on('pointerdown', () => (this.dragged = false));
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
       if (!p.isDown) return;
+      this.dragged ||= p.getDistance() > DRAG;
+      if (!this.dragged) return;
+      this.looked = true;
       camera.scrollX -= (p.x - p.prevPosition.x) / camera.zoom;
       camera.scrollY -= (p.y - p.prevPosition.y) / camera.zoom;
     });
