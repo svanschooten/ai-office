@@ -193,6 +193,7 @@ Under the web server's `script-src 'self'` policy, set `loader.imageLoadType: 'H
 clients/web/src/office/
   model.ts        snapshot, inbox, staff requests → Building      (pure)
   stack.ts        the building from outside: floors, lit windows  (pure)
+  wheel.ts        turns of the wheel → steps                      (pure)
   seats.ts        who stands where; step 4: remembered per browser (pure)
   behaviour.ts    state and events → what a figure does next      (pure)
   path.ts         A* on a floor's walkable tiles                  (pure)
@@ -263,9 +264,11 @@ After step 5, use it for a week before adding more.
 
 - **Floors:** one per project, newest on top, until it is archived (every ended project can be). The penthouse, lounge and lobby can be visited but are a plain room until their own steps. The others are under scaffolding, or locked without the `admin` scope; the elevator passes them.
 - **People:** a project's workers are on its floor whatever their state, the CEO is in the penthouse, and the lounge has workers without a project. Idle workers going to the lounge needs walking, so it comes with step 6.
-- **On a floor** people stand at places named in the map, managers by the whiteboard. The project map has 11; the list beside the floor always has everyone. Sitting, state markers and more desks are step 4.
+- **On a floor** people stand at places named in the map, managers by the whiteboard. The project map has 11; the list beside the floor always has everyone. Nobody moves when someone else comes or goes, as long as the page is open. Sitting, state markers and more desks are step 4.
 - **From outside** each person lights a window: standing at work, a raised hand when waiting, the blind half down when paused, sitting when idle. Those at work come first, up to ten per floor.
 - **What waits for you** is marked on its project's floor, and all of it on the penthouse.
+- **Below 1280 px** the list of people goes under the drawing, so that a floor still fits beside the elevator.
+- **The wheel** takes one step at a time and then rests for a moment, as a trackpad goes on turning (`wheel.ts`).
 - **Objects** on a project floor say what they are and link to the project page until step 4 gives them panels.
 - The walking routes of the spike are gone, as nobody walked them for a reason; `route` and `along` in `iso.ts` stay for step 6.
 

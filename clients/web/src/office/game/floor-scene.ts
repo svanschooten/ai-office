@@ -92,7 +92,7 @@ export class FloorScene extends Phaser.Scene {
       if (this.looked) camera.centerOn(x, y);
       else this.fit();
     });
-    this.controls = controls(this, {
+    this.controls = controls(this, this.state.wheel, {
       wheel: (up, zoom) => {
         if (!zoom) this.state.report.onStep(up);
         else if (!up && camera.zoom <= 1) this.state.report.onOut();
@@ -126,15 +126,16 @@ export class FloorScene extends Phaser.Scene {
     }
   }
 
-  private seat({ people }: FloorView) {
-    const placed = placePeople(people, this.places);
+  private seat({ id: floor, people }: FloorView) {
+    const placed = placePeople(people, this.places, this.state.seats.get(floor));
+    this.state.seats.set(floor, placed);
     for (const [id, figure] of this.figures) {
       if (placed.has(id)) continue;
       figure.body.destroy();
       this.figures.delete(id);
     }
     for (const person of people) {
-      const place = placed.get(person.id);
+      const place = this.places[placed.get(person.id) ?? -1];
       if (place === undefined) continue;
       let figure = this.figures.get(person.id);
       if (figure === undefined) {

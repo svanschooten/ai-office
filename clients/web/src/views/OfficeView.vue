@@ -8,7 +8,7 @@ import { ArrowRight, MousePointerClick, Move, Mouse, Users } from '@lucide/vue';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { may } from '@/api/client';
-import { useInbox, usePendingStaff, useSnapshot } from '@/api/queries';
+import { useInbox, usePendingStaff, useSnapshot, useStatus } from '@/api/queries';
 import ErrorNote from '@/components/ErrorNote.vue';
 import { theme } from '@/lib/theme';
 import ElevatorPanel from '@/office/ElevatorPanel.vue';
@@ -23,6 +23,7 @@ const router = useRouter();
 const snapshot = useSnapshot();
 const inbox = useInbox();
 const staff = usePendingStaff();
+const status = useStatus();
 
 const stage = ref<HTMLElement | null>(null);
 const failed = ref<string | null>(null);
@@ -35,7 +36,14 @@ const building = computed(() => {
   const office = snapshot.data.value;
   if (office === undefined) return undefined;
   return buildingOf(
-    { projects: office.projects, workers: office.workers, ceo: office.ceo, inbox: inbox.data.value, staff: staff.data.value },
+    {
+      projects: office.projects,
+      workers: office.workers,
+      // A daemon older than this page has the CEO in its status alone
+      ceo: office.ceo ?? status.data.value?.ceo,
+      inbox: inbox.data.value,
+      staff: staff.data.value,
+    },
     { admin: may('admin') }
   );
 });
@@ -79,10 +87,20 @@ function step(up: boolean) {
 }
 function onKey(event: KeyboardEvent) {
   if (!isWide.value || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
-  if (event.key === 'PageUp' || event.key === 'PageDown') step(event.key === 'PageUp');
+  if (event.key === 'PageUp' || event.key === 'PageDown') {
+    // In a long list of people these keys scroll it
+    const list = event.target instanceof Element ? event.target.closest('.side') : null;
+    if (list !== null && list.scrollHeight > list.clientHeight) return;
+    step(event.key === 'PageUp');
+  }
   else if (event.key === 'Escape' && floor.value !== undefined) go(undefined);
   else return;
   event.preventDefault();
+}
+
+/** The labels lie over the drawing: what the wheel does on them is for it. */
+function passWheel(event: WheelEvent) {
+  stage.value?.querySelector('canvas')?.dispatchEvent(new WheelEvent(event.type, event));
 }
 
 /** What an object on a project's floor will open; its page has it until then. */
@@ -177,7 +195,7 @@ const labelled = computed(() =>
     <div class="middle">
       <div ref="stage" class="stage" :aria-label="floor ? floor.name : 'The whole building'" role="img" />
       <!-- For the mouse: the elevator has the same floors as buttons -->
-      <div class="labels" aria-hidden="true">
+      <div class="labels" aria-hidden="true" @wheel.prevent="passWheel">
         <div
           v-for="{ floor: f, style } in labelled"
           :key="f.id"
@@ -220,7 +238,11 @@ const labelled = computed(() =>
 
 <style scoped>
 .office { display: grid; grid-template-columns: 210px minmax(0, 1fr) 270px; height: calc(100vh - 45px); overflow: hidden; }
-@media (max-width: 1279px) { .office { grid-template-columns: 190px minmax(0, 1fr) 220px; } }
+/* Too narrow for three columns: the people go below the drawing, which needs some 640 pixels */
+@media (max-width: 1279px) {
+  .office { grid-template: minmax(0, 1fr) min(210px, 30%) / 190px minmax(0, 1fr); }
+  .office > :first-child { grid-row: 1 / -1; }
+}
 .middle { position: relative; min-width: 0; overflow: hidden; }
 .stage { position: absolute; inset: 0; }
 .stage :deep(canvas) { display: block; image-rendering: pixelated; }

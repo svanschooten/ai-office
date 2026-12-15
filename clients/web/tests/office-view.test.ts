@@ -1,4 +1,4 @@
-import type { Snapshot } from '@ai-office/contract';
+import type { OfficeStatus, Snapshot } from '@ai-office/contract';
 import { flushPromises, mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ref } from 'vue';
@@ -31,11 +31,13 @@ vi.mock('@/office/game', () => ({
 }));
 
 const office = ref<Snapshot | undefined>();
+const status = ref<OfficeStatus | undefined>();
 const none = () => ({ data: ref([]), error: ref(null) });
 vi.mock('@/api/queries', () => ({
   useSnapshot: () => ({ data: office, error: ref(null) }),
   useInbox: none,
   usePendingStaff: none,
+  useStatus: () => ({ data: status, error: ref(null) }),
 }));
 vi.mock('@/api/client', () => ({ may: () => true, describeError: String }));
 
@@ -78,6 +80,7 @@ beforeEach(() => {
   width.wide = true;
   width.changed.clear();
   office.value = snapshot();
+  status.value = undefined;
 });
 
 describe('OfficeView', () => {
@@ -168,6 +171,49 @@ describe('OfficeView', () => {
     office.value = { ...snapshot(), projects: [] };
     await flushPromises();
     expect(running()[0]!.shown.kind).toBe('building');
+    view.unmount();
+  });
+
+  it('leaves PgUp and PgDn to a list of people that scrolls', async () => {
+    const { view, router } = await open('/office?floor=project-p1');
+    const at = () => router.currentRoute.value.query['floor'];
+    const side = view.get('.side').element;
+    const page = async () => {
+      const event = new KeyboardEvent('keydown', { key: 'PageDown', bubbles: true, cancelable: true });
+      view.get('.person').element.dispatchEvent(event);
+      await flushPromises();
+      return event.defaultPrevented;
+    };
+    Object.defineProperty(side, 'clientHeight', { value: 100 });
+    Object.defineProperty(side, 'scrollHeight', { value: 300, configurable: true });
+    expect(await page()).toBe(false);
+    expect(at()).toBe('project-p1');
+    Object.defineProperty(side, 'scrollHeight', { value: 100 });
+    expect(await page()).toBe(true);
+    expect(at()).toBe('lounge');
+    view.unmount();
+  });
+
+  it('passes the wheel over a label on to the drawing', async () => {
+    const { view } = await open();
+    const [game] = running();
+    const canvas = game!.parent.appendChild(document.createElement('canvas'));
+    const got: WheelEvent[] = [];
+    canvas.addEventListener('wheel', e => got.push(e));
+    game!.options.onLabels([{ id: 'lobby', x: 10, y: 10 }]);
+    await flushPromises();
+    const event = new WheelEvent('wheel', { deltaY: -120, bubbles: true, cancelable: true });
+    view.get('.tag').element.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    expect(got).toMatchObject([{ deltaY: -120 }]);
+    view.unmount();
+  });
+
+  it('takes the CEO from the status of a daemon that has it nowhere else', async () => {
+    status.value = { ceo: { name: 'Chief', backend: 'b', model: 'm', status: 'idle', queueDepth: 0 } } as OfficeStatus;
+    const { view } = await open('/office?floor=penthouse');
+    expect(running()[0]!.shown).toMatchObject({ people: [{ id: 'ceo' }] });
+    expect(view.get('.side').text()).not.toContain('token');
     view.unmount();
   });
 

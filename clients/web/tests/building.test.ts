@@ -4,6 +4,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { buildingOf, floorById, nextFloor, type OfficeData, type Person } from '@/office/model';
 import { outfitOf, placePeople, type Place } from '@/office/seats';
+import { Wheel } from '@/office/wheel';
 import { STOREY, WINDOWS, stack, storeyOf } from '@/office/stack';
 
 const project = (id: string, day: number, status: Project['status'] = 'executing') =>
@@ -109,7 +110,8 @@ describe('places on a floor', () => {
   const place = (kind: Place['kind'], x: number): Place => ({ kind, x, y: 0, facing: 'se' });
   const person = (id: string, role: Person['role'] = 'worker') => ({ id, role }) as Person;
   const places = [place('worker', 1), place('worker', 2), place('manager', 3)];
-  const at = (people: Person[]) => [...placePeople(people, places)].map(([id, p]) => `${id}@${p.x}`);
+  const at = (people: Person[], before?: Map<string, number>) =>
+    [...placePeople(people, places, before)].map(([id, i]) => `${id}@${places[i]!.x}`);
 
   it('puts managers by the board, and at a desk when that is full', () => {
     expect(at([person('m1', 'project_manager'), person('w1'), person('m2', 'project_manager')])).toEqual([
@@ -124,9 +126,39 @@ describe('places on a floor', () => {
     expect(at([person('a'), person('b'), person('c')])).toEqual(['a@1', 'b@2']);
   });
 
+  it('moves nobody when someone leaves, and gives the free place to who comes next', () => {
+    const before = placePeople([person('a'), person('b'), person('c')], places);
+    expect(at([person('b')], before)).toEqual(['b@2']);
+    expect(at([person('b'), person('c')], before)).toEqual(['b@2', 'c@1']);
+    // A place the map no longer has
+    expect(at([person('a')], new Map([['a', 9]]))).toEqual(['a@1']);
+  });
+
   it('gives a worker the same outfit every time', () => {
     expect(outfitOf('worker-1', 3)).toBe(outfitOf('worker-1', 3));
     expect(new Set(Array.from({ length: 30 }, (_, i) => outfitOf(`worker-${i}`, 3))).size).toBe(3);
+  });
+});
+
+describe('the wheel', () => {
+  const turn = (deltaY: number, more = {}) => ({ deltaY, deltaMode: 0, zoom: false, ...more });
+
+  it('steps once for a notch, then rests however much more it turns', () => {
+    const wheel = new Wheel();
+    const steps = Array.from({ length: 60 }, (_, i) => wheel.turn(turn(30), i * 16)).filter(Boolean);
+    // About a second of a trackpad
+    expect(steps).toEqual(['down', 'down', 'down']);
+  });
+
+  it('counts lines and pinches, and starts again when turned back', () => {
+    expect(new Wheel().turn(turn(-3, { deltaMode: 1 }), 0)).toBe('up');
+    expect(new Wheel().turn(turn(8, { zoom: true }), 0)).toBe('down');
+    const wheel = new Wheel();
+    expect([wheel.turn(turn(50), 0), wheel.turn(turn(-50), 1), wheel.turn(turn(-20), 2)]).toEqual([
+      undefined,
+      undefined,
+      'up',
+    ]);
   });
 });
 

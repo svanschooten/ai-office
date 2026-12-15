@@ -32,7 +32,7 @@ export class BuildingScene extends Phaser.Scene {
     this.looked = false;
     const camera = this.cameras.main;
     camera.setBackgroundColor(PALETTES[this.state.theme].background);
-    this.controls = controls(this, {
+    this.controls = controls(this, this.state.wheel, {
       wheel: (up, zoom) => {
         this.looked = true;
         if (zoom) camera.setZoom(Phaser.Math.Clamp(camera.zoom + (up ? 1 : -1), 1, 4));
@@ -61,14 +61,14 @@ export class BuildingScene extends Phaser.Scene {
     const { view } = this.state;
     if (view.kind !== 'building') return;
     const grown = view.storeys.length !== this.storeys.length || this.parts.length === 0;
+    // Another project in the place of one: as many floors, other labels
+    const changed = grown || view.storeys.some((s, i) => s.id !== this.storeys[i]?.id);
     if (view.storeys !== this.storeys || this.parts.length === 0) {
       this.storeys = view.storeys;
       this.draw();
     }
-    if (grown) {
-      if (!this.looked) this.fit();
-      this.labels();
-    }
+    if (grown && !this.looked) this.fit();
+    if (changed) this.labels();
     this.mark(view.marked);
   }
 

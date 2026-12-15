@@ -5,6 +5,7 @@
 import type { ThemeName } from '../palette';
 import type { Storey } from '../stack';
 import type { Person } from '../model';
+import type { Wheel } from '../wheel';
 
 /** The whole building, from outside. */
 export interface BuildingView {
@@ -57,4 +58,7 @@ export interface GameState {
   still: boolean;
   view: View;
   readonly report: Reports;
+  readonly wheel: Wheel;
+  /** Who stands where on each floor visited, as indexes of its places: they keep them. */
+  readonly seats: Map<string, ReadonlyMap<string, number>>;
 }

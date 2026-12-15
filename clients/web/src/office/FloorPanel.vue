@@ -105,6 +105,13 @@ header { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wra
 h2 { flex: 1; overflow-wrap: anywhere; }
 .open { justify-self: start; align-self: flex-start; }
 section { display: grid; gap: 6px; }
+/* Below the drawing (OfficeView.vue): wide and low */
+@media (max-width: 1279px) {
+  .side { border-left: 0; border-top: 1px solid var(--border); }
+  h2 { flex: none; }
+  section { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); align-items: start; }
+  section > h3, section > p { grid-column: 1 / -1; }
+}
 .item {
   display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 8px; padding: 7px 10px;
   border: 1px solid var(--border); border-radius: var(--radius); background: none; color: var(--text);

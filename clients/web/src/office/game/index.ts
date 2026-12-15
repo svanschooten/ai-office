@@ -8,6 +8,7 @@ import { PALETTES } from '../palette';
 import { BootScene, paint } from './art';
 import { BuildingScene } from './building-scene';
 import { FloorScene } from './floor-scene';
+import { Wheel } from '../wheel';
 import type { GameState, Reports, View } from './state';
 
 export type { LabelPlace, View } from './state';
@@ -32,7 +33,14 @@ export interface OfficeGame {
 const sceneOf = (view: View) => (view.kind === 'building' ? 'building' : `floor ${view.map} ${view.id}`);
 
 export function startGame(parent: HTMLElement, options: GameOptions): OfficeGame {
-  const state: GameState = { theme: options.theme, still: options.still, view: options.view, report: options };
+  const state: GameState = {
+    theme: options.theme,
+    still: options.still,
+    view: options.view,
+    report: options,
+    wheel: new Wheel(),
+    seats: new Map(),
+  };
   const building = new BuildingScene(state);
   const floor = new FloorScene(state);
   let shown: string | undefined;
