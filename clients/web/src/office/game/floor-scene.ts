@@ -4,9 +4,25 @@
  * it is given and reports clicks (design/GAME.md, "Structure").
  */
 import Phaser from 'phaser';
-import { drawOrder, fitZoom, fromTiled, sprite, toScreen, type Facing, type Footprint, type Grid, type Point } from '../iso';
-import type { Person } from '../model';
+import type { Reaction } from '../behaviour';
+import {
+  along,
+  drawOrder,
+  facing,
+  fitZoom,
+  fromTiled,
+  route,
+  sprite,
+  toScreen,
+  type Facing,
+  type Footprint,
+  type Grid,
+  type Point,
+  type Route,
+} from '../iso';
+import { moves, type Person } from '../model';
 import { OUTFITS, PALETTES, hexToRgb } from '../palette';
+import { Walkable } from '../path';
 import { poseOf, type Pose } from '../poses';
 import { outfitOf, placePeople, projectMap, type Place } from '../seats';
 import { outfitTexture, type FurnitureJson } from './art';
@@ -33,6 +49,22 @@ const STACK = [
   [0.54, 0.26, 12],
 ] as const;
 
+/** How fast people walk, in tiles per millisecond: a stroll. */
+const PACE = 1.7 / 1000;
+/** How long someone stays to say something, in milliseconds. */
+const TALK = 3500;
+/** How many are on their way to say something at a time; the others send letters. */
+const VISITS = 3;
+const LETTERS = 6;
+/** How long a letter, a note or a box is on its way, in milliseconds. */
+const FLIGHT = 900;
+/** How often those who walk are sorted among what stands on the floor, in milliseconds. */
+const SORT = 80;
+/** Between those who come out of the elevator together, in milliseconds. */
+const APART = 800;
+/** How near to the elevator its doors open, in tiles. */
+const DOORS = 1.3;
+
 /** Images that stand in one footprint, from back to front. */
 interface Group {
   images: ReadonlyArray<Phaser.GameObjects.Image | Phaser.GameObjects.Sprite>;
@@ -43,8 +75,25 @@ interface Figure {
   body: Phaser.GameObjects.Sprite;
   marker: Phaser.GameObjects.Image;
   person: Person;
+  /** Where they belong now: their own place, or one at the meeting table. */
   place: Place;
   pose: Pose;
+  /** Where they are. */
+  at: Point;
+  trip: Trip | undefined;
+}
+
+/** A walk over the floor, and what is at its end. */
+interface Trip {
+  way: Route;
+  gone: number;
+  /** To their place, out by the elevator, or over to someone. */
+  to: 'place' | 'out' | 'visit';
+  visit?: { id: string; text: string };
+  /** Before it: how long they are still in the elevator. */
+  wait?: number;
+  /** At the end: how long they still stay. */
+  stay?: number;
 }
 
 /** A desk's chair, with its back on either side, and the screen before it when that is on. */
@@ -63,12 +112,24 @@ const prop = (o: Phaser.Types.Tilemaps.TiledObject, name: string) =>
 /** The map of the floor shown: a project's grows with its team. */
 export function mapOf({ view, seats }: GameState): string {
   if (view.kind !== 'floor') return 'room';
-  return view.map === 'project' ? projectMap(view.people, seats.get(view.id)) : view.map;
+  return view.map === 'project' ? projectMap([...view.people, ...view.away], seats.get(view.id)) : view.map;
 }
 
 export class FloorScene extends Phaser.Scene {
   private grid!: Grid;
   private places: Place[] = [];
+  /** Around the meeting table. */
+  private meeting: Place[] = [];
+  private walkable!: Walkable;
+  /** Before the elevator. */
+  private door: Point | undefined;
+  private elevator: Phaser.GameObjects.Image | undefined;
+  private postbox: Point | undefined;
+  /** Letters on their way. */
+  private letters = 0;
+  private sorted = 0;
+  /** Whoever comes now comes by the elevator: the first were here already. */
+  private begun = false;
   private figures = new Map<string, Figure>();
   /** By the number of its place. */
   private chairs = new Map<number, Chair>();
@@ -96,6 +157,12 @@ export class FloorScene extends Phaser.Scene {
     if (view.kind !== 'floor') return;
     // The scene is used again for each floor
     this.places = [];
+    this.meeting = [];
+    this.door = undefined;
+    this.elevator = undefined;
+    this.postbox = undefined;
+    this.letters = 0;
+    this.begun = false;
     this.figures = new Map();
     this.chairs = new Map();
     this.pieces = [];
@@ -132,14 +199,21 @@ export class FloorScene extends Phaser.Scene {
       const at = fromTiled(this.grid, o.x ?? 0, o.y ?? 0);
       const facing = (prop(o, 'facing') ?? 'se') as Facing;
       if (o.type === 'furniture') this.put(o, at.x, at.y);
+      else if (o.type === 'door') this.door = at;
+      else if (o.type === 'meeting') this.meeting.push({ ...at, kind: 'worker', facing, seated: false });
       else if (o.type === 'place') {
-        this.places.push({ ...at, kind: o.name === 'manager' ? 'manager' : 'worker', facing, seated: false });
+        const rest = prop(o, 'rest') as Place['rest'];
+        this.places.push({ ...at, kind: o.name === 'manager' ? 'manager' : 'worker', facing, seated: false, rest });
       } else if (o.type === 'seat') {
         const { w, d } = this.footprint('chair');
         this.chairs.set(this.places.length, this.chair(at));
         this.places.push({ x: at.x + w / 2, y: at.y + d / 2, kind: 'worker', facing, seated: true });
       }
     }
+    this.walkable = new Walkable(map.width, map.height, [
+      ...this.pieces.map(p => p.footprint),
+      ...[...this.chairs.values()].map(c => ({ ...c.corner, ...this.footprint('chair') })),
+    ]);
     this.mark = this.add.graphics().setDepth(5);
 
     const camera = this.cameras.main;
@@ -180,76 +254,265 @@ export class FloorScene extends Phaser.Scene {
     this.labels();
   }
 
+  /** What an event looks like here, if anything (behaviour.ts). */
+  react(reaction: Reaction) {
+    if (reaction.kind === 'visit') this.visit(reaction);
+    else if (reaction.kind === 'letter') this.letter(reaction);
+  }
+
   override update(_time: number, delta: number) {
     this.time0 += delta;
     const { still } = this.state;
     const lit = still || Math.floor(this.time0 / BLINK) % 2 === 0;
     const beat = Math.floor(this.time0 / LEAN);
     let i = 0;
-    for (const { body, marker, person, place, pose } of this.figures.values()) {
+    let walked = false;
+    for (const [id, figure] of this.figures) {
+      const { body, marker, person, place, pose, trip } = figure;
       const working = person.status === 'working';
       if (working) marker.setFrame(lit ? 'mark-working' : 'mark-working-off');
+      if (trip !== undefined) {
+        this.walk(id, figure, trip, delta);
+        walked = true;
+        continue;
+      }
       if (pose.action !== 'idle') continue;
       const { y } = toScreen(this.grid, place.x, place.y);
       // Not all in step
       const lean = working && !still && (beat + i++) % 2 === 1 ? 1 : 0;
       body.setY(Math.round(y) + lean);
     }
+    if (!walked) return;
+    this.sorted += delta;
+    if (this.sorted >= SORT) this.sort();
+    this.doors();
+    this.point(this.state.view.kind === 'floor' ? this.state.view.marked : undefined);
+    this.labels();
   }
 
-  private seat({ id: floor, people }: FloorView) {
+  private seat({ id: floor, people, away, meeting }: FloorView) {
     const before = this.state.seats.get(floor);
-    const placed = placePeople(people, this.places, before);
+    // Who is in the lounge keeps their desk
+    const team = [...people, ...away];
+    const placed = placePeople(team, this.places, before);
     this.state.seats.set(floor, placed);
     if (placed.size !== before?.size || [...placed].some(([id, i]) => before.get(id) !== i)) {
       this.state.report.onSeats(this.state.seats);
     }
+    const here = new Set(people.map(p => p.id));
     for (const [id, figure] of this.figures) {
-      if (placed.has(id)) continue;
-      figure.body.destroy();
-      figure.marker.destroy();
-      this.figures.delete(id);
+      if (!here.has(id) || !placed.has(id)) this.leave(id, figure);
     }
-    const poses = new Map<number, Pose>();
-    people.forEach((person, nth) => {
-      const index = placed.get(person.id) ?? -1;
-      const place = this.places[index];
-      if (place === undefined) return;
+    // The same place at the table for the same one, whoever else is there
+    const order = team.map(p => p.id).sort((a, b) => (placed.get(a) ?? Infinity) - (placed.get(b) ?? Infinity));
+    let arriving = 0;
+    for (const person of people) {
+      const own = this.places[placed.get(person.id) ?? -1];
+      if (own === undefined) continue;
+      const free = person.status === 'idle' || person.status === 'hired';
+      const place = (meeting && free ? this.meeting[order.indexOf(person.id)] : undefined) ?? own;
       const pose = poseOf(person, place);
-      poses.set(index, pose);
-      const { body, marker } = this.figures.get(person.id) ?? this.figure(person.id);
-      this.figures.set(person.id, { body, marker, person, place, pose });
-      const at = toScreen(this.grid, place.x, place.y);
-      const { drawn, flip } = sprite(pose.facing);
-      body.setPosition(Math.round(at.x), Math.round(at.y)).setFlipX(flip);
-      const action = `${pose.action}-${drawn}`;
-      if (this.state.still) body.play(action).stop();
-      // Not all in step
-      else body.play({ key: action, repeat: -1, delay: (nth % 4) * 130, showBeforeDelay: true }, true);
-      marker.setPosition(Math.round(at.x), Math.round(at.y) - OVERHEAD[place.seated ? 'seated' : 'standing']);
-      marker.setVisible(pose.marker !== undefined);
-      if (pose.marker !== undefined) marker.setFrame(`mark-${pose.marker}`);
-    });
+      const known = this.figures.get(person.id);
+      const figure = known ?? {
+        ...this.figure(person.id),
+        person,
+        place,
+        pose,
+        at: this.begun && !this.state.still && this.door !== undefined ? this.door : place,
+        trip: undefined,
+      };
+      const moved = known !== undefined && (known.place !== place || known.trip?.to === 'out');
+      Object.assign(figure, { person, place, pose });
+      this.figures.set(person.id, figure);
+      figure.marker.setVisible(pose.marker !== undefined && figure.trip?.wait === undefined);
+      if (pose.marker !== undefined) figure.marker.setFrame(`mark-${pose.marker}`);
+      if (this.state.still) {
+        this.settle(figure);
+        figure.marker.setVisible(pose.marker !== undefined);
+      }
+      // Someone on a visit comes back to where they belong by then
+      else if (figure.trip?.to === 'visit') continue;
+      else if (moved || figure.at !== place) {
+        if (!moved && figure.trip !== undefined) continue;
+        const waits = figure.trip?.wait ?? (known === undefined ? APART * arriving++ : 0);
+        if (this.go(figure, place, 'place') && waits > 0) this.hide(figure, waits);
+      } else this.settle(figure);
+    }
+    this.begun = true;
+    this.desks();
+  }
+
+  /** The chairs and screens, for who is at them now. */
+  private desks() {
+    const poses = new Map<Place, Pose>();
+    for (const { place, pose, trip } of this.figures.values()) if (trip === undefined) poses.set(place, pose);
     for (const [index, { back, turned, screen }] of this.chairs) {
-      const pose = poses.get(index);
-      const away = pose !== undefined && pose.facing !== this.places[index]!.facing;
-      back.setVisible(!away);
-      turned.setVisible(away);
+      const place = this.places[index]!;
+      const pose = poses.get(place);
+      const turn = pose !== undefined && pose.facing !== place.facing;
+      back.setVisible(!turn);
+      turned.setVisible(turn);
       screen.setVisible(pose?.screen === true);
     }
   }
 
+  /** At their place, as their state has it. */
+  private settle(figure: Figure) {
+    const { body, pose, place } = figure;
+    figure.trip = undefined;
+    figure.at = place;
+    body.setVisible(true);
+    this.draw(figure);
+    const { drawn, flip } = sprite(pose.facing);
+    body.setFlipX(flip);
+    const action = `${pose.action}-${drawn}`;
+    if (this.state.still) body.play(action).stop();
+    // Not all in step
+    else body.play({ key: action, repeat: -1, delay: outfitOf(figure.person.id, 4) * 130, showBeforeDelay: true }, true);
+  }
+
+  /** Draw someone where they are. */
+  private draw({ body, marker, at, place, trip }: Figure) {
+    const { x, y } = toScreen(this.grid, at.x, at.y);
+    const low = trip === undefined && (place.seated || place.rest === 'sit');
+    body.setPosition(Math.round(x), Math.round(y));
+    marker.setPosition(Math.round(x), Math.round(y) - OVERHEAD[low ? 'seated' : 'standing']);
+  }
+
+  /** Set out for a point, or be there at once when there is no way. */
+  private go(figure: Figure, to: Point, end: Trip['to'], visit?: Trip['visit']): boolean {
+    const path = this.walkable.path(figure.at, to);
+    if (path === undefined) {
+      if (end === 'place') this.settle(figure);
+      return false;
+    }
+    figure.trip = { way: route(path), gone: 0, to: end, ...(visit === undefined ? {} : { visit }) };
+    return true;
+  }
+
+  /** In the elevator for a while still. */
+  private hide({ body, marker, trip }: Figure, wait: number) {
+    trip!.wait = wait;
+    body.setVisible(false);
+    marker.setVisible(false);
+  }
+
+  private walk(id: string, figure: Figure, trip: Trip, delta: number) {
+    const { body, marker, pose } = figure;
+    if (trip.wait !== undefined) {
+      trip.wait -= delta;
+      if (trip.wait > 0) return;
+      delete trip.wait;
+      body.setVisible(true);
+      marker.setVisible(pose.marker !== undefined);
+    }
+    if (trip.stay !== undefined) {
+      trip.stay -= delta;
+      if (trip.stay <= 0) this.go(figure, figure.place, 'place');
+      return;
+    }
+    trip.gone += delta * PACE;
+    const { x, y, facing: way } = along(trip.way, trip.gone);
+    figure.at = { x, y };
+    this.draw(figure);
+    const face = sprite(way);
+    body.setFlipX(face.flip).play({ key: `walk-${face.drawn}`, repeat: -1 }, true);
+    if (trip.gone < trip.way.length) return;
+    if (trip.to === 'out') this.remove(id, figure);
+    else if (trip.to === 'place') {
+      this.settle(figure);
+      this.desks();
+      this.sort();
+    } else {
+      const other = this.figures.get(trip.visit!.id);
+      if (other !== undefined) {
+        const look = sprite(facing(other.at.x - x, other.at.y - y));
+        body.setFlipX(look.flip).play(`idle-${look.drawn}`);
+      }
+      trip.stay = TALK;
+      this.state.report.onSay(id, trip.visit!.text);
+    }
+  }
+
+  /** Out by the elevator. */
+  private leave(id: string, figure: Figure) {
+    if (figure.trip?.to === 'out' && !this.state.still) return;
+    if (this.state.still || this.door === undefined || !this.go(figure, this.door, 'out')) this.remove(id, figure);
+  }
+
+  private remove(id: string, { body, marker }: Figure) {
+    body.destroy();
+    marker.destroy();
+    this.figures.delete(id);
+  }
+
+  /** Open while someone who comes or goes is near, not for those who pass. */
+  private doors() {
+    const { door, elevator } = this;
+    if (door === undefined || elevator === undefined) return;
+    const near = [...this.figures.values()].some(
+      ({ trip, at }) =>
+        (trip?.to === 'out' || trip?.way.points[0] === door) && Math.hypot(at.x - door.x, at.y - door.y) < DOORS
+    );
+    elevator.setFrame(near ? 'elevator-open' : 'elevator');
+  }
+
+  private visit({ from, to, text }: Extract<Reaction, { kind: 'visit' }>) {
+    const figure = this.figures.get(from);
+    const other = this.figures.get(to);
+    if (figure === undefined || other === undefined) return;
+    // Without walking over, it is still said
+    if (this.state.still) return this.state.report.onSay(from, text);
+    const visits = [...this.figures.values()].filter(f => f.trip?.to === 'visit').length;
+    const spot = this.walkable.beside(other.at);
+    const busy = figure.trip !== undefined || other.trip !== undefined || visits >= VISITS;
+    if (busy || spot === undefined || !this.go(figure, spot, 'visit', { id: to, text })) {
+      return this.letter({ kind: 'letter', from });
+    }
+    this.desks();
+  }
+
+  private letter(reaction: Extract<Reaction, { kind: 'letter' }>) {
+    const sends = 'from' in reaction;
+    const figure = this.figures.get(sends ? reaction.from : reaction.to);
+    const { postbox } = this;
+    if (this.state.still || figure === undefined || postbox === undefined || this.letters >= LETTERS) return;
+    const box = toScreen(this.grid, postbox.x + 0.35, postbox.y + 0.35);
+    const person = { x: figure.marker.x, y: figure.marker.y + 25 };
+    const slot = { x: Math.round(box.x), y: Math.round(box.y) - 25 };
+    const [start, end] = sends ? [person, slot] : [slot, person];
+    this.letters++;
+    const image = this.add.image(start.x, start.y, 'furniture', 'letter').setDepth(9_000);
+    this.tweens.add({
+      targets: image,
+      ...end,
+      duration: FLIGHT,
+      ease: 'Sine.easeInOut',
+      onComplete: () => {
+        image.destroy();
+        this.letters--;
+      },
+    });
+  }
+
   /** Draw what is behind first: whoever sits goes between the parts of their chair. */
   private sort() {
-    const seated = new Map<number, Phaser.GameObjects.Sprite>();
+    this.sorted = 0;
+    const seated = new Map<Place, Phaser.GameObjects.Sprite>();
     const groups = [...this.pieces];
     if (this.stacked !== undefined) groups.push(this.stacked);
-    for (const { body, place } of this.figures.values()) {
-      if (place.seated) seated.set(this.places.indexOf(place), body);
-      else groups.push({ images: [body], footprint: { x: place.x, y: place.y, w: 0, d: 0 } });
+    for (const { body, place, at, trip } of this.figures.values()) {
+      if (trip === undefined && place.seated) {
+        seated.set(place, body);
+        continue;
+      }
+      // On a sofa: just before its front
+      const off = trip === undefined && place.rest === 'sit' ? 0.6 : 0;
+      const ahead = place.facing === 'se' ? { x: at.x + off, y: at.y } : { x: at.x, y: at.y + off };
+      groups.push({ images: [body], footprint: { ...ahead, w: 0, d: 0 } });
     }
     for (const [index, { seat, back, turned, screen, corner }] of this.chairs) {
-      const body = seated.get(index);
+      const body = seated.get(this.places[index]!);
       const images = body === undefined ? [turned, seat, back] : [turned, seat, body, back];
       groups.push({ images, footprint: { ...corner, ...this.footprint('chair') } });
       // Just before its desk
@@ -262,20 +525,36 @@ export class FloorScene extends Phaser.Scene {
 
   /** A note on the whiteboard per task, as far as they fit, and a box per finished one. */
   private show(work: FloorView['work']) {
-    if (work === this.shown) return;
+    const before = this.shown;
+    if (work === before) return;
     this.shown = work;
-    for (const image of this.work) image.destroy();
+    for (const image of this.work) {
+      this.tweens.killTweensOf(image);
+      image.destroy();
+    }
     this.work = [];
     this.stacked = undefined;
     const { board, pallet } = this;
     if (work === undefined) return;
+    const moved = before === undefined || this.state.still ? [] : moves(before, work);
     if (board !== undefined) {
+      const fit = NOTES.across * NOTES.down;
+      const spot = (column: number, k: number) => {
+        const at = toScreen(this.grid, board.x + 0.11 + column + (k % NOTES.across) * 0.28, board.y + 0.02);
+        return { x: Math.round(at.x), y: Math.round(at.y) - 77 + Math.floor(k / NOTES.across) * 11 };
+      };
       [work.todo, work.doing, work.done].forEach((count, column) => {
-        for (let k = 0; k < Math.min(count, NOTES.across * NOTES.down); k++) {
-          const x = board.x + 0.11 + column + (k % NOTES.across) * 0.28;
-          const at = toScreen(this.grid, x, board.y + 0.02);
-          const z = 77 - Math.floor(k / NOTES.across) * 11;
-          this.work.push(this.add.image(Math.round(at.x), Math.round(at.y) - z, 'furniture', `note-${column}`).setDepth(3));
+        // The last ones came from another column
+        const came = moved.filter(m => m.to === column);
+        for (let k = 0; k < Math.min(count, fit); k++) {
+          const { x, y } = spot(column, k);
+          const note = this.add.image(x, y, 'furniture', `note-${column}`).setDepth(3);
+          this.work.push(note);
+          const from = came[k - (count - came.length)]?.from;
+          if (from === undefined) continue;
+          const last = [work.todo, work.doing, work.done][from]!;
+          note.setPosition(spot(from, Math.min(last, fit - 1)).x, spot(from, Math.min(last, fit - 1)).y).setDepth(4);
+          this.tweens.add({ targets: note, x, y, duration: FLIGHT, ease: 'Sine.easeInOut' });
         }
       });
     }
@@ -285,12 +564,19 @@ export class FloorScene extends Phaser.Scene {
         return this.opens(this.add.image(Math.round(at.x), Math.round(at.y) - z, 'furniture', 'box'), 'boxes');
       });
       this.work.push(...boxes);
+      // New ones are set down
+      const fresh = moved.filter(m => m.to === 2).length;
+      for (const box of boxes.slice(Math.max(0, work.done - fresh))) {
+        const { y } = box;
+        box.setY(y - 24);
+        this.tweens.add({ targets: box, y, duration: FLIGHT, ease: 'Quad.easeIn' });
+      }
       // On the pallet, so just after it
       this.stacked = { images: boxes, footprint: { x: pallet.x + 1, y: pallet.y + 1, w: 0, d: 0 } };
     }
   }
 
-  private figure(id: string) {
+  private figure(id: string): Pick<Figure, 'body' | 'marker'> {
     const key = outfitTexture(outfitOf(id, OUTFITS.length));
     const body = this.add.sprite(0, 0, key, '0').setOrigin(0.5, 62 / 64);
     this.anims.createFromAseprite(key, undefined, body);
@@ -333,7 +619,7 @@ export class FloorScene extends Phaser.Scene {
     this.mark.clear();
     const figure = id === undefined ? undefined : this.figures.get(id);
     if (figure === undefined) return;
-    const { x, y } = toScreen(this.grid, figure.place.x, figure.place.y);
+    const { x, y } = toScreen(this.grid, figure.at.x, figure.at.y);
     const [r, g, b] = hexToRgb(PALETTES[this.state.theme].ramps.post[2]);
     this.mark.lineStyle(2, Phaser.Display.Color.GetColor(r, g, b)).strokeEllipse(x, y, 40, 20);
   }
@@ -346,9 +632,11 @@ export class FloorScene extends Phaser.Scene {
     const opens = prop(o, 'opens');
     if (typeof opens === 'string') this.opens(piece, opens);
     if (frame === 'pallet') this.pallet = { x: tx, y: ty };
+    if (frame === 'postbox') this.postbox = { x: tx, y: ty };
     // On the wall, behind everything; the rest is sorted with the people
-    if (frame === 'whiteboard') {
-      this.board = { x: tx, y: ty };
+    if (frame === 'whiteboard' || frame === 'elevator') {
+      if (frame === 'elevator') this.elevator = piece;
+      else this.board = { x: tx, y: ty };
       piece.setDepth(2);
     } else this.pieces.push({ images: [piece], footprint: { x: tx, y: ty, ...this.footprint(frame) } });
   }

@@ -12,7 +12,7 @@ export type Marker = (typeof MARKERS)[number];
 
 export interface Pose {
   /** The animation, less the direction it is drawn in (`sprite` in iso.ts). */
-  action: 'idle' | 'raise' | 'write' | 'sit' | 'type' | 'hand';
+  action: 'idle' | 'raise' | 'write' | 'sit' | 'type' | 'hand' | 'mug';
   facing: Facing;
   /** The screen at their desk is on. */
   screen: boolean;
@@ -26,7 +26,7 @@ function markerOf({ status, waitReason }: Person): Marker | undefined {
   return MARKERS.find(m => m === status);
 }
 
-export function poseOf(person: Person, place: Pick<Place, 'kind' | 'facing' | 'seated'>): Pose {
+export function poseOf(person: Person, place: Pick<Place, 'kind' | 'facing' | 'seated' | 'rest'>): Pose {
   const { status } = person;
   const working = status === 'working';
   const marker = markerOf(person);
@@ -36,6 +36,12 @@ export function poseOf(person: Person, place: Pick<Place, 'kind' | 'facing' | 's
     if (status === 'waiting') return { action: 'hand', facing, screen: false, marker };
     // The chair turned away from the desk
     return { action: 'sit', facing: status === 'paused' ? AWAY[facing] : facing, screen: false, marker };
+  }
+  // On a sofa, whatever their state; the rest is for who has nothing to do
+  if (place.rest === 'sit') return { action: 'sit', facing, screen: false, marker };
+  if (place.rest !== undefined && status === 'idle') {
+    // Both hands on the buttons look like writing on a board
+    return { action: place.rest === 'play' ? 'write' : 'mug', facing, screen: false, marker };
   }
   // A manager at work writes on the board behind them
   if (working && place.kind === 'manager') return { action: 'write', facing: AWAY[facing], screen: false, marker };

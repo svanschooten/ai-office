@@ -3,6 +3,7 @@
  * the rest of the app's bundle.
  */
 import Phaser from 'phaser';
+import type { Reaction } from '../behaviour';
 import type { ThemeName } from '../palette';
 import { PALETTES } from '../palette';
 import { BootScene, paint } from './art';
@@ -27,6 +28,8 @@ export interface GameOptions extends Reports {
 export interface OfficeGame {
   /** Show the building, or a floor; the same one again is brought up to date. */
   show(view: View): void;
+  /** Show what just happened on the floor shown. */
+  react(reaction: Reaction): void;
   setTheme(theme: ThemeName): void;
   setStill(still: boolean): void;
   destroy(): void;
@@ -94,6 +97,9 @@ export function startGame(parent: HTMLElement, options: GameOptions): OfficeGame
     show: view => {
       state.view = view;
       if (ready) show();
+    },
+    react: reaction => {
+      if (ready && floor.sys.isActive()) floor.react(reaction);
     },
     setTheme: theme => {
       state.theme = theme;

@@ -19,11 +19,11 @@ const emit = defineEmits<{ open: [what: Opened | undefined]; point: [id: string 
 
 const ABOUT: Partial<Record<RoomKind, string>> = {
   penthouse: 'The CEO works here. What waits for you lands in your tray.',
-  lounge: 'Workers without a project.',
+  lounge: 'Workers come here when they have had nothing to do for a minute, and leave when there is work.',
   lobby: 'Arrivals and the directory come here later.',
 };
 const NOBODY: Partial<Record<RoomKind, string>> = {
-  project: 'Nobody works on this project now.',
+  project: 'Nobody is here now.',
   penthouse: "Your token doesn't show the CEO.",
 };
 
@@ -45,9 +45,17 @@ const counts = computed(() => {
 });
 
 const pageOf = (w: Waiting) => ((w.kind === 'team' || w.kind === 'plan') && w.projectId ? `/projects/${w.projectId}` : '/inbox');
-/** A worker on this floor who wrote it: they are answered at their desk. */
+/** A worker of this floor who wrote it: they are answered here. */
 const writerOf = (w: Waiting) =>
-  props.floor?.people.find(p => p.id === w.from && p.role !== 'ceo')?.id;
+  [...(props.floor?.people ?? []), ...(props.floor?.away ?? [])].find(p => p.id === w.from && p.role !== 'ceo')?.id;
+/** Who is on the floor, and who of it is in the lounge. */
+const groups = computed(() => [
+  { title: 'On this floor', who: people.value, none: NOBODY[props.floor?.kind ?? 'lobby'] ?? 'Nobody is here.' },
+  ...(props.floor?.away.length ? [{ title: 'In the lounge', who: props.floor.away, none: '' }] : []),
+]);
+/** In the lounge, where they come from. */
+const projectOf = (p: Person) =>
+  props.floor?.kind === 'lounge' ? props.building.floors.find(f => f.project?.id === p.projectId && f.project)?.name : undefined;
 const nameOf = (p: Person) => (p.role === 'ceo' ? 'CEO' : p.name);
 </script>
 
@@ -97,11 +105,11 @@ const nameOf = (p: Person) => (p.role === 'ceo' ? 'CEO' : p.name);
       </div>
     </section>
 
-    <section v-if="floor">
-      <h3 class="label">On this floor</h3>
-      <p v-if="people.length === 0" class="muted">{{ NOBODY[floor.kind] ?? 'Nobody is here.' }}</p>
+    <section v-for="{ title, who, none } in floor ? groups : []" :key="title">
+      <h3 class="label">{{ title }}</h3>
+      <p v-if="who.length === 0" class="muted">{{ none }}</p>
       <button
-        v-for="person in people"
+        v-for="person in who"
         :key="person.id"
         type="button"
         class="item person"
@@ -114,6 +122,7 @@ const nameOf = (p: Person) => (p.role === 'ceo' ? 'CEO' : p.name);
         <StateBadge :look="workerLook(person.status)" :state="person.status" />
         <span class="what">
           <RoleBadge :role="person.role" :position="person.position" />
+          <span v-if="projectOf(person)" class="muted">{{ projectOf(person) }}</span>
           <span v-if="person.waitReason" class="muted">{{ waitLabel(person.waitReason) }}</span>
         </span>
       </button>

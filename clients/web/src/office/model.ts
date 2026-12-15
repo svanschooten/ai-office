@@ -4,6 +4,7 @@
  * view feeds it what the API says, and draws what it returns.
  */
 import type { CeoState, InboxItem, Project, SnapshotWorker, StaffRequest, Task } from '@ai-office/contract';
+import { meets } from './behaviour';
 
 export type RoomKind =
   | 'roof'
@@ -37,6 +38,8 @@ export interface Person {
   status: string;
   /** What a waiting one waits for. */
   waitReason: string | undefined;
+  /** The project they work on, also when they are elsewhere. */
+  projectId?: string | undefined;
   /** The part of its project's work it takes on: those with the same one sit together. */
   workstream?: string | undefined;
 }
@@ -62,7 +65,10 @@ export interface Floor {
   name: string;
   access: Access;
   project: Project | undefined;
+  /** Who is here. */
   people: readonly Person[];
+  /** Who works here and is in the lounge now. */
+  away: readonly Person[];
   waiting: readonly Waiting[];
 }
 
@@ -81,6 +87,8 @@ export interface OfficeData {
   inbox?: readonly InboxItem[] | undefined;
   /** Open staff requests. */
   staff?: readonly StaffRequest[] | undefined;
+  /** Who has been idle long enough for a break (behaviour.ts). */
+  resting?: ReadonlySet<string> | undefined;
 }
 
 interface Room {
@@ -120,6 +128,7 @@ function personOf(worker: SnapshotWorker): Person {
     position: worker.position,
     status: worker.status ?? 'unknown',
     waitReason: worker.waitReason ?? undefined,
+    projectId: worker.projectId,
     workstream: worker.workstream,
   };
 }
@@ -172,7 +181,6 @@ export function buildingOf(data: OfficeData, { admin }: { admin: boolean }): Bui
   const projects = data.projects
     .filter(p => p.status !== 'archived')
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id));
-  const floorIds = new Set(projects.map(p => p.id));
 
   const ceo: Person[] =
     data.ceo === undefined
@@ -187,18 +195,23 @@ export function buildingOf(data: OfficeData, { admin }: { admin: boolean }): Bui
             waitReason: data.ceo.status === 'waiting' ? 'capacity' : undefined,
           },
         ];
-  const staffed = new Map<string, Person[]>();
-  const loose: Person[] = [];
+  const meeting = new Set(projects.filter(p => meets(p.status)).map(p => p.id));
+  const staffed = new Map<string, { here: Person[]; away: Person[] }>(
+    projects.map(p => [p.id, { here: [], away: [] }])
+  );
+  const lounge: Person[] = [];
   for (const worker of data.workers) {
     if (worker.status === 'terminated') continue;
-    const { projectId } = worker;
-    if (projectId === undefined || !floorIds.has(projectId)) {
-      loose.push(personOf(worker));
-      continue;
-    }
-    const team = staffed.get(projectId);
-    if (team === undefined) staffed.set(projectId, [personOf(worker)]);
-    else team.push(personOf(worker));
+    const person = personOf(worker);
+    const team = staffed.get(worker.projectId ?? '');
+    // Managers stay by their whiteboard, and a team at its meeting table
+    const rests =
+      person.role === 'worker' &&
+      person.status === 'idle' &&
+      data.resting?.has(person.id) === true &&
+      !meeting.has(worker.projectId ?? '');
+    if (team === undefined || rests) lounge.push(person);
+    if (team !== undefined) (rests ? team.away : team.here).push(person);
   }
 
   const roomFloor = (room: Room): Omit<Floor, 'no'> => ({
@@ -208,7 +221,8 @@ export function buildingOf(data: OfficeData, { admin }: { admin: boolean }): Bui
     name: room.name,
     access: room.admin === true && !admin ? 'locked' : room.soon === true ? 'soon' : 'open',
     project: undefined,
-    people: room.kind === 'penthouse' ? ceo : room.kind === 'lounge' ? loose : [],
+    people: room.kind === 'penthouse' ? ceo : room.kind === 'lounge' ? lounge : [],
+    away: [],
     // Your tray stands in the penthouse
     waiting: room.kind === 'penthouse' ? waiting : [],
   });
@@ -222,7 +236,8 @@ export function buildingOf(data: OfficeData, { admin }: { admin: boolean }): Bui
         name: projectName(project),
         access: 'open',
         project,
-        people: staffed.get(project.id) ?? [],
+        people: staffed.get(project.id)!.here,
+        away: staffed.get(project.id)!.away,
         waiting: waiting.filter(w => w.projectId === project.id),
       })
     ),
@@ -236,6 +251,13 @@ export function buildingOf(data: OfficeData, { admin }: { admin: boolean }): Bui
     waiting,
     people: floors.flatMap(f => f.people),
   };
+}
+
+/** Someone in the building, and the project they work on. */
+export function personById(building: Building, id: string): { person: Person; project: Project | undefined } | undefined {
+  const person = building.people.find(p => p.id === id);
+  if (person === undefined) return undefined;
+  return { person, project: building.floors.find(f => f.project?.id === person.projectId)?.project };
 }
 
 export function floorById(building: Building, id: string | undefined): Floor | undefined {
@@ -259,6 +281,16 @@ export interface Work {
   todo: number;
   doing: number;
   done: number;
+}
+
+/** Which notes moved on the whiteboard, as columns from left to right; a new one didn't. */
+export function moves(before: Work, after: Work): Array<{ from: number; to: number }> {
+  const columns = (w: Work) => [w.todo, w.doing, w.done];
+  const now = columns(after);
+  const changes = columns(before).map((n, i) => now[i]! - n);
+  const spread = (sign: 1 | -1) => changes.flatMap((n, i) => new Array<number>(Math.max(0, n * sign)).fill(i));
+  const gained = spread(1);
+  return spread(-1).slice(0, gained.length).map((from, i) => ({ from, to: gained[i]! }));
 }
 
 export function workOf(tasks: readonly Pick<Task, 'status'>[]): Work {

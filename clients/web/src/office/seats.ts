@@ -12,6 +12,8 @@ export interface Place extends Point {
   facing: Facing;
   /** On a chair at a desk; its middle is the place. */
   seated: boolean;
+  /** What someone idle does here, in the lounge. */
+  rest?: 'sit' | 'mug' | 'play' | undefined;
 }
 
 /** Who has which place on a floor, as indexes of its places. */

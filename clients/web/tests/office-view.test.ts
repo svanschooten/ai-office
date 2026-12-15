@@ -1,4 +1,4 @@
-import type { InboxItem, Message, OfficeStatus, Snapshot, Task, Thread } from '@ai-office/contract';
+import type { ApiEvent, InboxItem, Message, OfficeStatus, Snapshot, Task, Thread } from '@ai-office/contract';
 import { ApiRequestError } from '@ai-office/contract';
 import { VueQueryPlugin } from '@tanstack/vue-query';
 import { flushPromises, mount } from '@vue/test-utils';
@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ref } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
 import type { Sources } from '@/lib/chat';
+import type { Reaction } from '@/office/behaviour';
 import type { GameOptions, View } from '@/office/game';
 
 /** The window's width, as the view's media query sees it. */
@@ -22,14 +23,15 @@ interface FakeGame {
   parent: HTMLElement;
   options: GameOptions;
   shown: View;
+  reactions: Reaction[];
   destroy: ReturnType<typeof vi.fn>;
 }
 const games: FakeGame[] = [];
 vi.mock('@/office/game', () => ({
   startGame: (parent: HTMLElement, options: GameOptions) => {
-    const game: FakeGame = { parent, options, shown: options.view, destroy: vi.fn() };
+    const game: FakeGame = { parent, options, shown: options.view, reactions: [], destroy: vi.fn() };
     games.push(game);
-    return { ...game, show: (view: View) => (game.shown = view), setTheme: vi.fn(), setStill: vi.fn() };
+    return { ...game, show: (view: View) => (game.shown = view), react: (r: Reaction) => game.reactions.push(r), setTheme: vi.fn(), setStill: vi.fn() };
   },
 }));
 
@@ -44,7 +46,20 @@ const api = vi.hoisted(() => ({
   postInboxByIdRespond: vi.fn(),
   postInboxByIdDismiss: vi.fn(),
   postWorkersByIdReload: vi.fn(),
+  getMessagesById: vi.fn(),
 }));
+const stream = vi.hoisted(() => ({ heard: new Set<(event: unknown) => void>(), recentEvents: { value: [] as unknown[] } }));
+vi.mock('@/api/live', () => ({
+  recentEvents: stream.recentEvents,
+  onEvent: (f: (event: unknown) => void) => {
+    stream.heard.add(f);
+    return () => stream.heard.delete(f);
+  },
+}));
+const happens = async (event: Partial<ApiEvent>) => {
+  stream.heard.forEach(f => f(event));
+  await flushPromises();
+};
 const none = () => ({ data: ref([]), error: ref(null) });
 vi.mock('@/api/queries', () => ({
   LIST_CAP: 1000,
@@ -536,6 +551,75 @@ describe('OfficeView', () => {
       expect(api.postWorkersByIdReload).toHaveBeenCalledWith('w1');
       expect(view.get('.opened [role="status"]').text()).toContain('already has the latest');
       view.unmount();
+    });
+  });
+
+  describe('what happens on a floor', () => {
+    const sent = (from: string, to: string, subject: string) =>
+      ({ type: 'message.sent', data: { messageId: 'm', from, to, subject } }) as Partial<ApiEvent>;
+    const both = () => {
+      const office = snapshot();
+      return { ...office, workers: [office.workers[0]!, { ...office.workers[0]!, id: 'w2', name: 'Bo' }] };
+    };
+
+    it('has someone walk over, and shows what they say once they are there', async () => {
+      office.value = both();
+      const { view } = await open('/office?floor=project-p1');
+      const [game] = running();
+      await happens(sent('worker:w1', 'worker:w2', 'Task 3: Move the port'));
+      expect(game!.reactions).toMatchObject([{ kind: 'visit', from: 'w1', to: 'w2', text: 'Task 3: Move the port' }]);
+      expect(api.getMessagesById).not.toHaveBeenCalled();
+      expect(view.find('.say').exists()).toBe(false);
+      game!.options.onLabels([{ id: 'w1', x: 10, y: 10 }]);
+      game!.options.onSay('w1', 'Task 3: Move the port');
+      await flushPromises();
+      expect(view.get('.say').text()).toBe('Task 3: Move the port');
+      view.unmount();
+      expect(stream.heard.size).toBe(0);
+    });
+
+    it('says the first words of a message whose subject tells nothing', async () => {
+      office.value = both();
+      const { view } = await open('/office?floor=project-p1');
+      api.getMessagesById.mockResolvedValueOnce({ markdown: '**The port** is 5310.\nBye' }).mockRejectedValueOnce(new Error('gone'));
+      await happens(sent('worker:w1', 'worker:w2', 'Note'));
+      await happens(sent('worker:w1', 'worker:w2', 'Note'));
+      expect(running()[0]!.reactions.map(r => r.kind === 'visit' && r.text)).toEqual(['The port is 5310.', 'Note']);
+      view.unmount();
+    });
+
+    it('shows the tool someone uses, and that it failed', async () => {
+      const { view } = await open('/office?floor=project-p1');
+      running()[0]!.options.onLabels([{ id: 'w1', x: 10, y: 10 }]);
+      await happens({ type: 'tool.call', worker_id: 'w1', data: { tool: 'execute_code', ok: false } });
+      expect(view.get('.tool').classes()).toContain('tone-danger');
+      expect(view.find('.tag.name').exists()).toBe(false);
+      view.unmount();
+    });
+
+    it('lets who is idle for a minute go to the lounge, with their panel still open', async () => {
+      const idle = (ts: string) => [{ type: 'turn.finished', worker_id: 'w1', ts }];
+      const ada = { ...snapshot().workers[0]!, status: 'idle' };
+      office.value = { ...snapshot(), workers: [ada] };
+      stream.recentEvents.value = idle(new Date(Date.now() - 58_000).toISOString());
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+      const { view } = await open('/office?floor=project-p1');
+      const [game] = running();
+      game!.options.onPerson('w1');
+      await flushPromises();
+      expect(game!.shown).toMatchObject({ people: [{ id: 'w1' }], away: [] });
+      vi.advanceTimersByTime(5000);
+      await flushPromises();
+      expect(game!.shown).toMatchObject({ people: [], away: [{ id: 'w1' }] });
+      expect(view.get('.side').text()).toContain('In the lounge');
+      expect(view.get('.opened').attributes('aria-label')).toBe('Ada');
+      // Work brings them back at once
+      office.value = snapshot();
+      await flushPromises();
+      expect(game!.shown).toMatchObject({ people: [{ id: 'w1' }], away: [] });
+      view.unmount();
+      vi.useRealTimers();
+      stream.recentEvents.value = [];
     });
   });
 

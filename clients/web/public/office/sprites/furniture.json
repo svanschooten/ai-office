@@ -392,9 +392,233 @@
     "d": 2
    }
   },
-  "mark-working": {
+  "elevator": {
    "frame": {
     "x": 609,
+    "y": 0,
+    "w": 45,
+    "h": 98
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 45,
+    "h": 98
+   },
+   "sourceSize": {
+    "w": 45,
+    "h": 98
+   },
+   "anchor": {
+    "x": 0.022222222222222223,
+    "y": 0.7755102040816326
+   },
+   "footprint": {
+    "w": 1.4,
+    "d": 0.1
+   }
+  },
+  "elevator-open": {
+   "frame": {
+    "x": 656,
+    "y": 0,
+    "w": 45,
+    "h": 98
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 45,
+    "h": 98
+   },
+   "sourceSize": {
+    "w": 45,
+    "h": 98
+   },
+   "anchor": {
+    "x": 0.022222222222222223,
+    "y": 0.7755102040816326
+   },
+   "footprint": {
+    "w": 1.4,
+    "d": 0.1
+   }
+  },
+  "sofa-sw": {
+   "frame": {
+    "x": 703,
+    "y": 0,
+    "w": 94,
+    "h": 70
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 94,
+    "h": 70
+   },
+   "sourceSize": {
+    "w": 94,
+    "h": 70
+   },
+   "anchor": {
+    "x": 0.30851063829787234,
+    "y": 0.34285714285714286
+   },
+   "footprint": {
+    "w": 2,
+    "d": 0.9
+   }
+  },
+  "sofa-se": {
+   "frame": {
+    "x": 799,
+    "y": 0,
+    "w": 93,
+    "h": 70
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 93,
+    "h": 70
+   },
+   "sourceSize": {
+    "w": 93,
+    "h": 70
+   },
+   "anchor": {
+    "x": 0.6881720430107527,
+    "y": 0.34285714285714286
+   },
+   "footprint": {
+    "w": 0.9,
+    "d": 2
+   }
+  },
+  "low-table": {
+   "frame": {
+    "x": 894,
+    "y": 0,
+    "w": 65,
+    "h": 37
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 65,
+    "h": 37
+   },
+   "sourceSize": {
+    "w": 65,
+    "h": 37
+   },
+   "anchor": {
+    "x": 0.4,
+    "y": 0.21621621621621623
+   },
+   "footprint": {
+    "w": 1.2,
+    "d": 0.8
+   }
+  },
+  "coffee": {
+   "frame": {
+    "x": 961,
+    "y": 0,
+    "w": 85,
+    "h": 71
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 85,
+    "h": 71
+   },
+   "sourceSize": {
+    "w": 85,
+    "h": 71
+   },
+   "anchor": {
+    "x": 0.23529411764705882,
+    "y": 0.4225352112676056
+   },
+   "footprint": {
+    "w": 2,
+    "d": 0.6
+   }
+  },
+  "arcade": {
+   "frame": {
+    "x": 1048,
+    "y": 0,
+    "w": 49,
+    "h": 78
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 49,
+    "h": 78
+   },
+   "sourceSize": {
+    "w": 49,
+    "h": 78
+   },
+   "anchor": {
+    "x": 0.46938775510204084,
+    "y": 0.6923076923076923
+   },
+   "footprint": {
+    "w": 0.8,
+    "d": 0.7
+   }
+  },
+  "letter": {
+   "frame": {
+    "x": 1099,
+    "y": 0,
+    "w": 16,
+    "h": 11
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 16,
+    "h": 11
+   },
+   "sourceSize": {
+    "w": 16,
+    "h": 11
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 1
+   },
+   "footprint": {
+    "w": 0,
+    "d": 0
+   }
+  },
+  "mark-working": {
+   "frame": {
+    "x": 1117,
     "y": 0,
     "w": 13,
     "h": 14
@@ -422,7 +646,7 @@
   },
   "mark-reply": {
    "frame": {
-    "x": 624,
+    "x": 1132,
     "y": 0,
     "w": 13,
     "h": 14
@@ -450,7 +674,7 @@
   },
   "mark-capacity": {
    "frame": {
-    "x": 639,
+    "x": 1147,
     "y": 0,
     "w": 13,
     "h": 14
@@ -478,7 +702,7 @@
   },
   "mark-paused": {
    "frame": {
-    "x": 654,
+    "x": 1162,
     "y": 0,
     "w": 13,
     "h": 14
@@ -506,7 +730,7 @@
   },
   "mark-idle": {
    "frame": {
-    "x": 669,
+    "x": 1177,
     "y": 0,
     "w": 13,
     "h": 14
@@ -534,7 +758,7 @@
   },
   "mark-hired": {
    "frame": {
-    "x": 684,
+    "x": 1192,
     "y": 0,
     "w": 13,
     "h": 14
@@ -562,7 +786,7 @@
   },
   "mark-working-off": {
    "frame": {
-    "x": 699,
+    "x": 1207,
     "y": 0,
     "w": 13,
     "h": 14
@@ -593,7 +817,7 @@
   "image": "furniture.png",
   "format": "RGBA8888",
   "size": {
-   "w": 714,
+   "w": 1222,
    "h": 102
   },
   "scale": "1"

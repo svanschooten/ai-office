@@ -8,8 +8,8 @@
  *   sprites/building.png + .json       the whole building's parts, 32x16 tiles;
  *                                      `anchor` is the back corner of its base
  *   chars/worker.png + .json           Aseprite export (hash, frame tags)
- *   maps/project*.tmj, maps/room.tmj   a project floor with 10, 16 or 22 desks,
- *                                      and a plain room for the floors without
+ *   maps/*.tmj                         a project floor with 10, 16 or 22 desks,
+ *                                      the lounge, and a plain room for the floors without
  *                                      their own yet, as Tiled saves them
  *
  * Run from clients/web:  node --experimental-strip-types scripts/office-art.ts
@@ -389,6 +389,97 @@ const FURNITURE: Piece[] = [
       box(img, P, 0.1, 0.1, 14, 1.8, 1.8, 3, { top: 'deskTop', left: 'wood', right: 'wood', edge: true });
     },
   },
+  // In the back-right wall, a tile and a bit wide
+  ...[false, true].map(
+    (open): Piece => ({
+      name: open ? 'elevator-open' : 'elevator',
+      footprint: { w: 1.4, d: 0.1 },
+      draw: (img, P) => {
+        const w = (t: number, z: number) => P(t, 0.02, z);
+        const panel = (a: number, b: number, z0: number, z1: number, c: Rgb) => poly(img, [w(a, z0), w(b, z0), w(b, z1), w(a, z1)], c);
+        panel(0, 1.4, 0, 76, M('metal', 1));
+        panel(0.12, 1.28, 0, 70, open ? M('metal', 0) : M('metal', 2));
+        if (open) {
+          // Light from inside, and the doors at either side
+          panel(0.3, 1.1, 4, 66, M('lamp', 1));
+          panel(0.12, 0.26, 0, 70, M('metal', 3));
+          panel(1.14, 1.28, 0, 70, M('metal', 3));
+        } else line(img, w(0.7, 0), w(0.7, 70), M('metal', 0));
+        panel(0.55, 0.85, 71, 75, M('lamp', open ? 0 : 3));
+      },
+    })
+  ),
+  {
+    // Seen from its front: whoever sits on it looks down-left
+    name: 'sofa-sw',
+    footprint: { w: 2, d: 0.9 },
+    draw: (img, P) => {
+      box(img, P, 0, 0, 0, 2, 0.28, 24, { top: 'pot', edge: true });
+      box(img, P, 0, 0.28, 0, 0.18, 0.62, 16, { top: 'pot', edge: true });
+      box(img, P, 0.18, 0.28, 0, 1.64, 0.62, 10, { top: 'pot', edge: true });
+      box(img, P, 1.82, 0.28, 0, 0.18, 0.62, 16, { top: 'pot', edge: true });
+    },
+  },
+  {
+    // And here down-right
+    name: 'sofa-se',
+    footprint: { w: 0.9, d: 2 },
+    draw: (img, P) => {
+      box(img, P, 0, 0, 0, 0.28, 2, 24, { top: 'pot', edge: true });
+      box(img, P, 0.28, 0, 0, 0.62, 0.18, 16, { top: 'pot', edge: true });
+      box(img, P, 0.28, 0.18, 0, 0.62, 1.64, 10, { top: 'pot', edge: true });
+      box(img, P, 0.28, 1.82, 0, 0.62, 0.18, 16, { top: 'pot', edge: true });
+    },
+  },
+  {
+    name: 'low-table',
+    footprint: { w: 1.2, d: 0.8 },
+    draw: (img, P) => {
+      box(img, P, 0.1, 0.1, 0, 1, 0.6, 6, { top: 'metal' });
+      box(img, P, 0, 0, 6, 1.2, 0.8, 2, { top: 'deskTop', left: 'wood', right: 'wood', edge: true });
+      box(img, P, 0.3, 0.3, 8, 0.12, 0.12, 4, { top: 'paper' });
+      box(img, P, 0.75, 0.4, 8, 0.12, 0.12, 4, { top: 'paper' });
+    },
+  },
+  {
+    name: 'coffee',
+    footprint: { w: 2, d: 0.6 },
+    // A counter with the machine and some mugs on it
+    draw: (img, P) => {
+      box(img, P, 0, 0, 0, 2, 0.6, 18, { top: 'deskTop', left: 'wood', right: 'wood', edge: true });
+      box(img, P, 0.3, 0.1, 18, 0.6, 0.4, 18, { top: 'metal', edge: true });
+      const s = (u: number, z: number) => P(0.3 + u * 0.6, 0.5, z);
+      poly(img, [s(0.2, 20), s(0.8, 20), s(0.8, 28), s(0.2, 28)], M('metal', 0));
+      poly(img, [s(0.15, 30), s(0.35, 30), s(0.35, 33), s(0.15, 33)], M('lamp', 0));
+      for (const x of [1.15, 1.4, 1.65]) box(img, P, x, 0.25, 18, 0.12, 0.12, 4, { top: 'paper' });
+    },
+  },
+  {
+    name: 'arcade',
+    footprint: { w: 0.8, d: 0.7 },
+    draw: (img, P) => {
+      box(img, P, 0, 0, 0, 0.8, 0.7, 24, { top: 'post', edge: true });
+      box(img, P, 0, 0, 24, 0.8, 0.4, 30, { top: 'post', edge: true });
+      const s = (u: number, z: number) => P(u * 0.8, 0.4, z);
+      poly(img, [s(0.1, 29), s(0.9, 29), s(0.9, 45), s(0.1, 45)], M('screen', 0));
+      for (const [u, z] of [[0.2, 41], [0.45, 41], [0.7, 41], [0.32, 37], [0.58, 37], [0.45, 31]] as const) {
+        poly(img, [s(u, z), s(u + 0.12, z), s(u + 0.12, z + 2), s(u, z + 2)], M('screen', 3));
+      }
+      poly(img, [s(0.1, 48), s(0.9, 48), s(0.9, 52), s(0.1, 52)], M('lamp', 1));
+    },
+  },
+  {
+    // On its way to the post box or from it; placed by its bottom corner's middle
+    name: 'letter',
+    footprint: { w: 0, d: 0 },
+    draw: (img, P) => {
+      const [x, y] = P(0, 0);
+      rect(img, x - 8, y - 11, 16, 11, INK);
+      rect(img, x - 7, y - 10, 14, 9, M('paper', 1));
+      line(img, [x - 7, y - 10], [x - 1, y - 5], M('paper', 3));
+      line(img, [x + 6, y - 10], [x, y - 5], M('paper', 3));
+    },
+  },
 ];
 
 /** On a dark plate, to read on any wall or floor; placed by its bottom corner's middle. */
@@ -690,7 +781,7 @@ function outlined(img: Img): Img {
 }
 
 /** Standing or walking: `back` is seen from behind; `step` 0-3 is the walk cycle. */
-function figure(back: boolean, step: number | null, arms: 'down' | 'raised' | 'writing' = 'down', beat = 0): Img {
+function figure(back: boolean, step: number | null, arms: 'down' | 'raised' | 'writing' | 'mug' = 'down', beat = 0): Img {
   const img = image(FW, FH);
   const swing = step === null ? 0 : [0, 2, 0, -2][step]!;
   const bob = step === 1 || step === 3 ? -1 : 0;
@@ -708,7 +799,14 @@ function figure(back: boolean, step: number | null, arms: 'down' | 'raised' | 'w
   arm(img, 6, y0 + 20 - swing, 13, 1);
   if (arms === 'down') arm(img, 23, y0 + 20 + swing, 13, 0);
   else if (arms === 'raised') raised(img, y0);
-  else {
+  else if (arms === 'mug') {
+    // Held before the chest
+    rect(img, 22, y0 + 20, 4, 8, B('shirt', 0));
+    rect(img, 18, y0 + 26, 7, 3, B('shirt', 0));
+    rect(img, 16, y0 + 25, 3, 4, B('skin', 2));
+    rect(img, 14, y0 + 21, 5, 5, B('eye', 0));
+    rect(img, 15, y0 + 22, 3, 4, B('skin', 3));
+  } else {
     // Reaching for the board
     rect(img, 23, y0 + 17, 4, 5, B('shirt', 0));
     rect(img, 26, y0 + 11 + beat * 2, 3, 8, B('shirt', 0));
@@ -760,6 +858,7 @@ function worker() {
   frames.push({ tag: 'sit-ne', img: sitting(true, 'down') });
   for (const beat of [0, 1]) frames.push({ tag: 'type-ne', img: sitting(true, 'typing', beat) });
   frames.push({ tag: 'hand-ne', img: sitting(true, 'raised') });
+  frames.push({ tag: 'mug-se', img: figure(false, null, 'mug') });
   const sheet = image(FW * frames.length, FH);
   frames.forEach((f, i) => blit(sheet, f.img, i * FW, 0));
   save('chars/worker.png', png(sheet));
@@ -836,8 +935,26 @@ const carpet = (x0: number, y0: number, x1: number, y1: number) => (x: number, y
   return { on, edge: on && (x === x1 || y === y1) };
 };
 /** Where someone stands, and which way they look. */
-const place = (kind: 'manager' | 'worker', x: number, y: number, facing: string) =>
-  point(kind, 'place', x, y, [prop('facing', facing)]);
+const place = (kind: 'manager' | 'worker', x: number, y: number, facing: string, rest?: 'sit' | 'mug' | 'play') =>
+  point(kind, 'place', x, y, [prop('facing', facing), ...(rest === undefined ? [] : [prop('rest', rest)])]);
+/** Where people come and go, the same on every floor: the doors, and the spot before them. */
+const ELEVATOR = [
+  point('elevator', 'furniture', 8.3, 0, [prop('sprite', 'elevator')]),
+  point('elevator door', 'door', 9, 0.45),
+];
+/** Around the meeting table, looking at it. */
+const MEETING = (
+  [
+    [8.6, 5.1, 'sw'],
+    [8.1, 6.7, 'se'],
+    [10.9, 6.7, 'nw'],
+    [9.4, 7.9, 'ne'],
+    [9.5, 5.1, 'sw'],
+    [8.1, 5.9, 'se'],
+    [10.9, 7.5, 'nw'],
+    [10.2, 7.9, 'ne'],
+  ] as const
+).map(([x, y, facing], i) => point(`at the table ${i + 1}`, 'meeting', x, y, [prop('facing', facing)]));
 
 /** Desks of a project floor, two seats each, row by row: a bigger floor only adds rows. */
 const DESKS: ReadonlyArray<readonly [number, number]> = [
@@ -875,6 +992,8 @@ const PLANS: Plan[] = [
             point(`seat ${i * 2 + k + 1}`, 'seat', x + SEAT.x + dx, y + SEAT.y, [prop('sprite', 'chair'), prop('facing', 'ne')])
           ),
         ]),
+        ...ELEVATOR,
+        ...MEETING,
       ],
     })
   ),
@@ -899,6 +1018,49 @@ const PLANS: Plan[] = [
         [2, 4.8],
         [5.6, 7.6],
       ].map(([x, y], i) => place('worker', x!, y!, i % 2 === 0 ? 'se' : 'sw')),
+      ...ELEVATOR,
+    ],
+  },
+  {
+    file: 'maps/lounge.tmj',
+    rows: 9,
+    rug: carpet(1, 3, 8, 6),
+    aisle: () => false,
+    objects: () => [
+      point('plant', 'furniture', 0.2, 0.3, [prop('sprite', 'plant')]),
+      point('plant', 'furniture', 11.1, 0.2, [prop('sprite', 'plant')]),
+      point('plant', 'furniture', 0.2, 8.1, [prop('sprite', 'plant')]),
+      point('arcade cabinet', 'furniture', 1.3, 0.15, [prop('sprite', 'arcade')]),
+      point('arcade cabinet', 'furniture', 2.5, 0.15, [prop('sprite', 'arcade')]),
+      point('coffee machine', 'furniture', 4.6, 0.15, [prop('sprite', 'coffee')]),
+      ...[0.8, 5.2].flatMap(x => [
+        point('sofa', 'furniture', x + 1.2, 2.8, [prop('sprite', 'sofa-sw')]),
+        point('sofa', 'furniture', x, 4, [prop('sprite', 'sofa-se')]),
+        point('low table', 'furniture', x + 1.6, 4.6, [prop('sprite', 'low-table')]),
+      ]),
+      // The best places first
+      ...[0.8, 5.2].flatMap(x => [
+        place('worker', x + 1.7, 3.4, 'sw', 'sit'),
+        place('worker', x + 0.6, 4.6, 'se', 'sit'),
+      ]),
+      place('worker', 1.7, 1.3, 'ne', 'play'),
+      place('worker', 5.3, 1.4, 'sw', 'mug'),
+      ...[0.8, 5.2].flatMap(x => [
+        place('worker', x + 2.6, 3.4, 'sw', 'sit'),
+        place('worker', x + 0.6, 5.5, 'se', 'sit'),
+      ]),
+      place('worker', 2.9, 1.3, 'ne', 'play'),
+      ...[
+        [6.6, 1.7],
+        [9.8, 3.8],
+        [10.4, 5.6],
+        [3.6, 7.4],
+        [5, 7.8],
+        [8.4, 7.4],
+        [9.6, 7.6],
+        [10.2, 2.4],
+      ].map(([x, y], i) => place('worker', x!, y!, i % 2 === 0 ? 'sw' : 'se', 'mug')),
+      ...ELEVATOR,
     ],
   },
 ];

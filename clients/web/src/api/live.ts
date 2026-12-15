@@ -60,6 +60,38 @@ export const recentEvents = shallowRef<ApiEvent[]>([]);
 
 let stop: AbortController | undefined;
 
+/** How long the stream is silent once it has sent what was missed, in milliseconds. */
+const QUIET = 1000;
+/** In a busy office it never is: what comes after this counts as new. */
+const BUSY = 5000;
+
+/**
+ * Whether an event happens now, or is sent again after a reconnect. It goes
+ * by the pace they come in, as the daemon's clock may differ from this one.
+ */
+export class CatchUp {
+  private last: number;
+  private done = false;
+
+  constructor(private readonly began: number) {
+    this.last = began;
+  }
+
+  isNew(now: number): boolean {
+    this.done ||= now - this.last >= QUIET || now - this.began >= BUSY;
+    this.last = now;
+    return this.done;
+  }
+}
+
+const listeners = new Set<(event: ApiEvent) => void>();
+
+/** Hear of events as they happen, not of those missed; call the result to stop. */
+export function onEvent(listener: (event: ApiEvent) => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
 /** Keep events, oldest first, that are newer than any kept. */
 function keep(events: ApiEvent[]) {
   const newest = recentEvents.value[0]?.seq ?? 0;
@@ -117,7 +149,9 @@ async function follow(client: QueryClient, signal: AbortSignal) {
         // Whatever was cached may be older than the snapshot
         void client.invalidateQueries();
       }
+      let caught: CatchUp | undefined;
       for await (const frame of api.stream({ since }, signal)) {
+        caught ??= new CatchUp(Date.now());
         if (state.status !== 'live') {
           state.status = 'live';
           state.lostAt = undefined;
@@ -132,6 +166,7 @@ async function follow(client: QueryClient, signal: AbortSignal) {
         keep([event]);
         restartState(event);
         refresh(event);
+        if (caught.isNew(Date.now())) listeners.forEach(listener => listener(event));
       }
     } catch (error) {
       if (signal.aborted) return;
