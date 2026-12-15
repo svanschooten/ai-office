@@ -1,6 +1,6 @@
 # The office building (gamified client)
 
-**Status:** proposal, 2026-12-10. Step 2, the spike, is built (2026-12-11): see [What the spike showed](#what-the-spike-showed).
+**Status:** proposal, 2026-12-10. Steps 1 to 3 of the [build plan](#build-plan) are built: the building, its elevator and who is on each floor (2026-12-15). See [The building so far](#the-building-so-far).
 
 An isometric pixel-art office building. You watch the workers walk, chat and work, and you run your projects by clicking the things in the rooms. It is a calm thing to leave open, and a lightly gamified project management tool.
 
@@ -23,7 +23,7 @@ Not goals: scores, levels, achievements, a map editor in the app.
 
 ## The building
 
-One floor is on screen at a time. An elevator panel at the side lists the floors, each with a head count and a mark when something there waits for you. The mouse wheel, `PgUp`/`PgDn` or a click moves between floors. Zoomed all the way out, the building is a stack of thin floors with tiny figures, and a click zooms into one.
+One floor is on screen at a time. An elevator panel at the side lists the floors, each with a head count and a mark when something there waits for you. The mouse wheel, `PgUp`/`PgDn` or a click moves between floors; with Ctrl (or a pinch) the wheel zooms. Zoomed all the way out, or after `Esc`, the building is a stack of thin floors with tiny figures, and a click zooms into one.
 
 ```text
 ┌──────────────────────────────┐
@@ -191,14 +191,17 @@ Under the web server's `script-src 'self'` policy, set `loader.imageLoadType: 'H
 
 ```text
 clients/web/src/office/
-  model.ts        snapshot, projects, tasks, roles → Building     (pure)
-  seats.ts        who sits where, remembered per browser          (pure)
+  model.ts        snapshot, inbox, staff requests → Building      (pure)
+  stack.ts        the building from outside: floors, lit windows  (pure)
+  wheel.ts        turns of the wheel → steps                      (pure)
+  seats.ts        who stands where; step 4: remembered per browser (pure)
   behaviour.ts    state and events → what a figure does next      (pure)
   path.ts         A* on a floor's walkable tiles                  (pure)
   palette.ts      theme tokens → material ramps                   (pure)
-  game/           Phaser: one scene class, fed one floor at a time
-  OfficeView.vue  queries → model → game; elevator and panel
+  game/           Phaser: a scene for the building, one for a floor
+  ElevatorPanel.vue, FloorPanel.vue   the floors; who is there
   panels/         what a click opens, from the existing components
+clients/web/src/views/OfficeView.vue   queries → model → game
 clients/web/public/office/   maps (.tmj), tiles, sprite sheets
 ```
 
@@ -240,9 +243,9 @@ One pull request per step.
 
 | # | Step | Done when | Size |
 |---|---|---|---|
-| 1 | `role` and CEO state in the snapshot | In the contract and docs, with tests | S |
+| 1 | `role` and CEO state in the snapshot | In the contract and docs, with tests | S, done |
 | 2 | Spike: Phaser in the web UI | One Tiled floor recolored per theme and one walking Aseprite character, in the built app under its security policy | S, done |
-| 3 | Building model and elevator | `/office` on desktop lists floors and who is on them; zoomed-out building; pure code tested | M |
+| 3 | Building model and elevator | `/office` on desktop lists floors and who is on them; zoomed-out building; pure code tested | M, done |
 | 4 | Project floor | Seated workers by state; whiteboard, post box and worker panels open | L |
 | 5 | Worker chat and actions | Message, pause, resume, terminate, reload from a desk | M |
 | 6 | Life | Walking, lounge, event reactions; reduced motion respected | M |
@@ -251,9 +254,27 @@ One pull request per step.
 
 After step 5, use it for a week before adding more.
 
+## The building so far
+
+`/office` shows the whole building, `/office?floor=project-<id>` or `?floor=penthouse` one floor. Everyone in it is real: they come from the snapshot and follow the event stream.
+
+![The building in the four themes](building/building-themes.png)
+
+![A project's floor](building/project-floor.png)
+
+- **Floors:** one per project, newest on top, until it is archived (every ended project can be). The penthouse, lounge and lobby can be visited but are a plain room until their own steps. The others are under scaffolding, or locked without the `admin` scope; the elevator passes them.
+- **People:** a project's workers are on its floor whatever their state, the CEO is in the penthouse, and the lounge has workers without a project. Idle workers going to the lounge needs walking, so it comes with step 6.
+- **On a floor** people stand at places named in the map, managers by the whiteboard. The project map has 11; the list beside the floor always has everyone. Nobody moves when someone else comes or goes, as long as the page is open. Sitting, state markers and more desks are step 4.
+- **From outside** each person lights a window: standing at work, a raised hand when waiting, the blind half down when paused, sitting when idle. Those at work come first, up to ten per floor.
+- **What waits for you** is marked on its project's floor, and all of it on the penthouse.
+- **Below 1280 px** the list of people goes under the drawing, so that a floor still fits beside the elevator.
+- **The wheel** takes one step at a time and then rests for a moment, as a trackpad goes on turning (`wheel.ts`).
+- **Objects** on a project floor say what they are and link to the project page until step 4 gives them panels.
+- The walking routes of the spike are gone, as nobody walked them for a reason; `route` and `along` in `iso.ts` stay for step 6.
+
 ## What the spike showed
 
-`/office` in the web UI (desktop only, marked Preview in the menu) draws one project floor: a Tiled map, placeholder art recolored for each theme, and three workers walking routes drawn in the map. Clicks report what they would open. Nothing comes from the API yet.
+The spike drew one project floor with three made-up workers on fixed routes.
 
 ![The floor in the four themes](spike/office-floor-themes.png)
 
@@ -264,10 +285,10 @@ After step 5, use it for a week before adding more.
 - **One set of art, four themes.** The art is drawn in key colors, one per material and shade (`src/office/palette.ts`); the game copies it into canvas textures recolored from the theme's ramps, and redraws them in place when the theme changes, without restarting the scene. Characters are recolored per outfit the same way.
 - **Aseprite:** the walk cycle loads from Aseprite's JSON, with `createFromAseprite` making the animations local to each worker, so outfits can share tag names. Two directions are drawn and two mirrored.
 - **Tiled:** the floor and walls are tile layers (the CPU layer, as isometric maps need). Phaser draws a tile taller than the grid from its top where Tiled draws it from the bottom, and `addTilesetImage` ignores its offset argument for a tileset the map already names, so the game sets `tileset.tileOffset` itself. Furniture and people are sprites, not tiles, so they sort with the people walking among them. One depth per sprite isn't enough for that, as someone beside a wide table can stand higher on screen than its front corner: `drawOrder` in `iso.ts` draws each thing after all that is behind its footprint, which each furniture frame carries with its anchor.
-- **Zoom:** whole steps keep pixels square. The floor shows at the largest zoom that fits, or one step more when that crops no more than 30%: 2x in a 1400x1000 window. The wheel zooms, dragging looks around.
-- **Placeholder art** comes from `clients/web/scripts/office-art.ts` (`npm run office-art` in `clients/web`), which writes the tilesets, the furniture atlas, the worker's sheet and the map to `public/office/`. Bought art replaces those files; the map stays editable in Tiled.
+- **Zoom:** whole steps keep pixels square. The floor shows at the largest zoom that fits, or one step more when that crops no more than 30%: 2x in a window from about 1760 pixels wide, now that panels stand beside it. Dragging looks around.
+- **Placeholder art** comes from `clients/web/scripts/office-art.ts` (`npm run office-art` in `clients/web`), which writes the tilesets, the furniture and building atlases, the worker's sheet and the maps to `public/office/`. Bought art replaces those files; the map stays editable in Tiled.
 
-Left for later steps: the data (`model.ts`, seats, states), path finding (the routes are fixed polylines), and the asset manifest with placeholder blocks for missing files.
+Left for later steps: path finding, and the asset manifest with placeholder blocks for missing files.
 
 ## Phones and accessibility
 

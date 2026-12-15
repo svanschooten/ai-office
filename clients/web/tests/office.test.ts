@@ -127,30 +127,28 @@ describe('drawOrder', () => {
   });
 });
 
-describe('the placeholder map', () => {
-  it('has routes that go around the furniture', () => {
-    const read = (file: string) => JSON.parse(fs.readFileSync(path.join(import.meta.dirname, '../public/office', file), 'utf8'));
+describe('the placeholder maps', () => {
+  const read = (file: string) => JSON.parse(fs.readFileSync(path.join(import.meta.dirname, '../public/office', file), 'utf8'));
+
+  it.each(['project', 'room'])('have nobody standing in the furniture or off the floor: %s', name => {
     const { frames } = read('sprites/furniture.json');
-    const map = read('maps/project.tmj');
+    const map = read(`maps/${name}.tmj`);
     const objects = map.layers.find((l: { name: string }) => l.name === 'objects').objects as Array<{
       name: string; type: string; x: number; y: number;
-      polyline?: Array<{ x: number; y: number }>;
       properties: Array<{ name: string; value: unknown }>;
     }>;
     const tile = map.tileheight as number;
+    const at = (o: { x: number; y: number }) => ({ x: o.x / tile, y: o.y / tile });
     const pieces = objects
-      .filter(o => o.type !== 'route')
-      .map(o => ({ name: o.name, x: o.x / tile, y: o.y / tile, ...frames[String(o.properties.find(p => p.name === 'sprite')?.value)].footprint }));
-    const hits = new Set<string>();
-    for (const o of objects.filter(o => o.type === 'route')) {
-      const r = route(o.polyline!.map(p => ({ x: (o.x + p.x) / tile, y: (o.y + p.y) / tile })));
-      for (let d = 0; d < r.length; d += 0.05) {
-        const { x, y } = along(r, d);
-        for (const p of pieces) {
-          if (x > p.x && x < p.x + p.w && y > p.y && y < p.y + p.d) hits.add(`${o.name}: ${p.name}`);
-        }
-      }
-    }
-    expect([...hits]).toEqual([]);
+      .filter(o => o.type !== 'place')
+      .map(o => ({ name: o.name, ...at(o), ...frames[String(o.properties.find(p => p.name === 'sprite')?.value)].footprint }));
+    const hits = objects
+      .filter(o => o.type === 'place')
+      .map(at)
+      .flatMap(({ x, y }) => [
+        ...pieces.filter(p => x > p.x && x < p.x + p.w && y > p.y && y < p.y + p.d).map(p => `${x},${y}: ${p.name}`),
+        ...(x > 0 && y > 0 && x < map.width && y < map.height ? [] : [`${x},${y}: outside`]),
+      ]);
+    expect(hits).toEqual([]);
   });
 });

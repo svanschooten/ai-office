@@ -28,6 +28,11 @@ export const MATERIALS = [
   'pot',
   'post',
   'rug',
+  // The building from outside
+  'facade',
+  'street',
+  /** One shade per state of who is behind the window: working, waiting, paused, idle. */
+  'lamp',
 ] as const;
 export type Material = (typeof MATERIALS)[number];
 
@@ -92,6 +97,9 @@ export const PALETTES: Record<ThemeName, ScenePalette> = {
       pot: ['#141d2b', '#1e2938', '#2a3650', '#00f0ff'],
       post: ['#05070d', '#007a8f', '#00b8d4', '#7ff6ff'],
       rug: ['#0d1220', '#111a2c', '#162238', '#a855f7'],
+      facade: ['#0c111c', '#121826', '#1a2233', '#00f0ff'],
+      street: ['#080b13', '#0b0f19', '#0f1522', '#007a8f'],
+      lamp: ['#00ff99', '#ffb800', '#a855f7', '#1f6f7a'],
     },
   },
   'cyber-light': {
@@ -113,6 +121,9 @@ export const PALETTES: Record<ThemeName, ScenePalette> = {
       pot: ['#cbd5e1', '#e2e8f0', '#ffffff', '#0284c7'],
       post: ['#0f172a', '#0369a1', '#0284c7', '#7dd3fc'],
       rug: ['#b6c2d0', '#cbd5e1', '#dbe3ec', '#7c3aed'],
+      facade: ['#cdd9e6', '#f1f5f9', '#e2e8f0', '#0284c7'],
+      street: ['#7c8da3', '#94a3b8', '#dbe3ec', '#ffffff'],
+      lamp: ['#34d399', '#fbbf24', '#a78bfa', '#9ccbe0'],
     },
   },
   'retro-light': {
@@ -134,6 +145,9 @@ export const PALETTES: Record<ThemeName, ScenePalette> = {
       pot: ['#7a3f22', '#9a512d', '#b5653a', '#cf8358'],
       post: ['#1c2229', '#9a6612', '#c9861a', '#e6b04a'],
       rug: ['#142946', '#1e3a60', '#284a78', '#d6cbb8'],
+      facade: ['#cbbd9f', '#e8dcc6', '#a08f72', '#8b5e34'],
+      street: ['#587340', '#6f8f4e', '#86a862', '#faf7f2'],
+      lamp: ['#7fd69c', '#f5c451', '#c9a27a', '#dce8ec'],
     },
   },
   'retro-dark': {
@@ -155,6 +169,9 @@ export const PALETTES: Record<ThemeName, ScenePalette> = {
       pot: ['#4a2c18', '#5f3820', '#7a4a2a', '#94603a'],
       post: ['#0e0b08', '#8a5d12', '#c9861a', '#e6b04a'],
       rug: ['#10142a', '#1a2140', '#222b52', '#7a6750'],
+      facade: ['#1d1711', '#2a2119', '#33281e', '#7a5a3a'],
+      street: ['#0f0c09', '#14100c', '#1f1912', '#7a6750'],
+      lamp: ['#f59e0b', '#e9d58a', '#7a5a3a', '#4a3a22'],
     },
   },
 };

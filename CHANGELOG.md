@@ -17,7 +17,7 @@ The MVP: a complete office without a user interface.
 
 ### Added
 
-- A first look at the office building in the web UI: **Building** (preview, desktop) draws a project floor from a Tiled map with Phaser 4, in each theme's colors, with workers walking about. It isn't fed by the office yet. See [design/GAME.md](design/GAME.md#what-the-spike-showed).
+- The office building in the web UI: **Building** (preview, desktop) shows the office as a building, with a floor per project, drawn with Phaser 4 in each theme's colors. The elevator lists the floors, who is on them and where something waits for you; click a floor, or use the wheel or `PgUp`/`PgDn`, to go inside and see who is there. The art is a placeholder, and some floors are still under construction. See [design/GAME.md](design/GAME.md#the-building-so-far).
 - A web UI (`clients/web`, Vue): inbox and decisions, projects with their board and messages, the CEO and the workers, live activity, usage and the audit log (newest first, from `GET /events/log?order=newest`), in the Cyber and Retro styles, light and dark. A small server (`ai-office-web`) serves it and passes its API calls to the daemon, so the page signs in with the session cookie.
 - A turn-based runtime: one scheduler with per-backend limits, token and cost budgets, retries, pause and terminate within one step, and recovery after restarts and crashes.
 - Message templates can be managed through the API: `GET /message-templates`, `GET`, `PUT` and `DELETE /message-templates/{id}`. A saved version is checked first and is used from the next message on.

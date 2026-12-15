@@ -5,8 +5,12 @@
  *   tiles/floor.png, tiles/walls.png   Tiled tilesets, 2:1 isometric, 64x32
  *   sprites/furniture.png + .json      an atlas; `anchor` is the footprint's
  *                                      top corner
+ *   sprites/building.png + .json       the whole building's parts, 32x16 tiles;
+ *                                      `anchor` is the back corner of its base
  *   chars/worker.png + .json           Aseprite export (hash, frame tags)
- *   maps/project.tmj                   a project floor, as Tiled saves it
+ *   maps/project.tmj, maps/room.tmj    a project floor, and a plain room for
+ *                                      the floors without their own yet, as
+ *                                      Tiled saves them
  *
  * Run from clients/web:  node --experimental-strip-types scripts/office-art.ts
  */
@@ -21,6 +25,7 @@ import {
   type Material,
   type Rgb,
 } from '../src/office/palette.ts';
+import { FRONT, SIDE, STOREY } from '../src/office/stack.ts';
 
 const OUT = join(dirname(fileURLToPath(import.meta.url)), '..', 'public', 'office');
 const TW = 64;
@@ -143,8 +148,8 @@ const B = (p: BodyPart, shade: number) => bodyKey(p, shade);
 
 /** Tile space (x, y) and height z in pixels, to image pixels. */
 const iso =
-  (ox: number, oy: number) =>
-  (x: number, y: number, z = 0): Pt => [ox + (x - y) * (TW / 2), oy + (x + y) * (TH / 2) - z];
+  (ox: number, oy: number, tw = TW) =>
+  (x: number, y: number, z = 0): Pt => [ox + (x - y) * (tw / 2), oy + (x + y) * (tw / 4) - z];
 
 interface Faces {
   top: Material;
@@ -362,11 +367,12 @@ const FURNITURE: Piece[] = [
   },
 ];
 
-function furniture() {
-  const pad = 200;
-  const crops = FURNITURE.map(piece => {
+/** Draws the pieces into one atlas, each cropped to what it covers. */
+function atlas(name: string, pieces: readonly Piece[], tw = TW) {
+  const pad = 260;
+  const crops = pieces.map(piece => {
     const img = image(pad * 2, pad * 2);
-    piece.draw(img, iso(pad, pad));
+    piece.draw(img, iso(pad, pad, tw));
     let [x0, y0, x1, y1] = [img.w, img.h, 0, 0];
     for (let y = 0; y < img.h; y++) {
       for (let x = 0; x < img.w; x++) {
@@ -401,12 +407,161 @@ function furniture() {
     };
     x += c.crop.w + 2;
   }
-  save('sprites/furniture.png', png(sheet));
+  save(`sprites/${name}.png`, png(sheet));
   save(
-    'sprites/furniture.json',
-    JSON.stringify({ frames, meta: { image: 'furniture.png', format: 'RGBA8888', size: { w: sheet.w, h: sheet.h }, scale: '1' } }, null, 1)
+    `sprites/${name}.json`,
+    JSON.stringify({ frames, meta: { image: `${name}.png`, format: 'RGBA8888', size: { w: sheet.w, h: sheet.h }, scale: '1' } }, null, 1)
   );
 }
+
+// -------------------------------------------------------- The building
+
+/** A tile of the building from outside, half as wide as a room's. */
+const BW = 32;
+type Projection = ReturnType<typeof iso>;
+type Quad = readonly [number, number, number, number];
+/** A patch of the left face (along x) or the right one (along y): from, to, low, high. */
+const front = (P: Projection, [a, b, z0, z1]: Quad): Pt[] => [P(a, SIDE, z0), P(b, SIDE, z0), P(b, SIDE, z1), P(a, SIDE, z1)];
+const side = (P: Projection, [a, b, z0, z1]: Quad): Pt[] => [P(FRONT, a, z0), P(FRONT, b, z0), P(FRONT, b, z1), P(FRONT, a, z1)];
+const pane = (k: number): Quad => [k + 0.18, k + 0.82, 6, 17];
+
+function storey(img: Img, P: Projection, windows: boolean) {
+  box(img, P, 0, 0, 0, FRONT, SIDE, STOREY, { top: 'facade' });
+  if (windows) {
+    for (let k = 0; k < FRONT; k++) poly(img, front(P, pane(k)), M('glass', 1));
+    for (let k = 1; k < SIDE; k++) poly(img, side(P, pane(k)), M('glass', 0));
+  }
+  // The elevator shaft, on the right face's far end
+  poly(img, side(P, [0.15, 0.85, 0, STOREY]), M('metal', 2));
+  line(img, P(0, SIDE, STOREY), P(FRONT, SIDE, STOREY), M('facade', 3));
+  line(img, P(FRONT, 0, STOREY), P(FRONT, SIDE, STOREY), M('facade', 3));
+}
+
+/** Someone behind a window, lit for their state: told apart by more than color. */
+const LAMPS = ['working', 'waiting', 'paused', 'idle'] as const;
+function litWindow(face: 'front' | 'side', state: number): Piece {
+  const k = face === 'front' ? 0 : 1;
+  const at = (P: Projection, quad: Quad) => (face === 'front' ? front(P, quad) : side(P, quad));
+  return {
+    name: `window-${face}-${LAMPS[state]!}`,
+    footprint: { w: 1, d: 1 },
+    draw: (img, P) => {
+      poly(img, at(P, pane(k)), M('lamp', state));
+      const ink: Rgb = [11, 13, 18];
+      const [x, y] = at(P, [k + 0.5, k + 0.5, 6, 6])[0]!;
+      // Standing; idle: sitting, so lower
+      const up = state === 3 ? 2 : 4;
+      rect(img, x - 1, y - up, 3, up, ink);
+      rect(img, x - 1, y - up - 3, 2, 2, ink);
+      // Waiting: a raised hand; paused: the blind half down
+      if (state === 1) rect(img, x + 2, y - 8, 1, 5, ink);
+      if (state === 2) poly(img, at(P, [k + 0.18, k + 0.82, 11, 17]), M('metal', 1));
+    },
+  };
+}
+
+/** Two pixels thick, to stand out from the line between floors. */
+function outline(img: Img, P: Projection, c: Rgb) {
+  for (const z of [0, 1, STOREY, STOREY + 1]) {
+    line(img, P(0, SIDE, z), P(FRONT, SIDE, z), c);
+    line(img, P(FRONT, SIDE, z), P(FRONT, 0, z), c);
+  }
+  for (const [x, y] of [[0, SIDE], [FRONT, SIDE], [FRONT, 0]] as const) {
+    line(img, P(x, y, 0), P(x, y, STOREY), c);
+  }
+}
+
+function bush(img: Img, [cx, cy]: Pt, size: number) {
+  const r = random(9);
+  for (let k = 0; k < size * size * 12; k++) {
+    const a = r() * Math.PI * 2;
+    const d = Math.sqrt(r()) * size;
+    const y = Math.sin(a) * d;
+    set(img, cx + Math.cos(a) * d, cy + y, M('leaf', y < -size / 3 ? 3 : y < size / 3 ? 2 : 1));
+  }
+}
+
+const YARD = 3;
+const BUILDING: Piece[] = [
+  { name: 'storey', footprint: { w: FRONT, d: SIDE }, draw: (img, P) => storey(img, P, true) },
+  { name: 'basement', footprint: { w: FRONT, d: SIDE }, draw: (img, P) => storey(img, P, false) },
+  {
+    name: 'lobby',
+    footprint: { w: FRONT, d: SIDE },
+    draw: (img, P) => {
+      storey(img, P, false);
+      for (const [a, b] of [[0.3, 2.2], [4.8, 6.7]] as const) poly(img, front(P, [a, b, 4, 17]), M('glass', 1));
+      poly(img, front(P, [2.6, 4.4, 0, 17]), M('trim', 2));
+      line(img, P(3.5, SIDE, 0), P(3.5, SIDE, 17), M('facade', 0));
+      box(img, P, 2.3, SIDE, 17, 2.4, 0.5, 2, { top: 'trim' });
+    },
+  },
+  {
+    name: 'roof',
+    footprint: { w: FRONT, d: SIDE },
+    draw: (img, P) => {
+      box(img, P, 0, 0, 0, FRONT, SIDE, 2, { top: 'facade' });
+      box(img, P, 0.4, 0.3, 2, 1.2, 1, 12, { top: 'facade' });
+      box(img, P, 5.4, 0.4, 2, 0.12, 0.12, 26, { top: 'metal' });
+      box(img, P, 3, 2.4, 2, 1.4, 0.4, 3, { top: 'wood', edge: true });
+      for (const [x, y] of [[1.8, 2.6], [5.8, 2.4]] as const) {
+        box(img, P, x, y, 2, 0.5, 0.5, 4, { top: 'pot' });
+        bush(img, P(x + 0.25, y + 0.25, 10), 4);
+      }
+      // The railing
+      for (let k = 0; k <= FRONT; k += 0.5) line(img, P(k, SIDE, 2), P(k, SIDE, 7), M('metal', 3));
+      for (let k = 0; k <= SIDE; k += 0.5) line(img, P(FRONT, k, 2), P(FRONT, k, 7), M('metal', 3));
+      line(img, P(0, SIDE, 7), P(FRONT, SIDE, 7), M('metal', 3));
+      line(img, P(FRONT, 0, 7), P(FRONT, SIDE, 7), M('metal', 3));
+    },
+  },
+  {
+    name: 'scaffold',
+    footprint: { w: FRONT, d: SIDE },
+    draw: (img, P) => {
+      const c = M('lamp', 1);
+      const at = (k: number, z: number) => P(k, SIDE + 0.2, z);
+      for (let k = 0; k <= FRONT; k++) line(img, at(k, 0), at(k, STOREY), c);
+      line(img, at(0, STOREY / 2), at(FRONT, STOREY / 2), c);
+      for (let k = 0; k < FRONT; k++) line(img, at(k, k % 2 ? 0 : 11), at(k + 1, k % 2 ? 11 : 0), c);
+    },
+  },
+  { name: 'outline', footprint: { w: FRONT, d: SIDE }, draw: (img, P) => outline(img, P, M('post', 2)) },
+  {
+    name: 'ground',
+    footprint: { w: FRONT, d: SIDE },
+    // Cut open in front, so the basement shows
+    draw: (img, P) => {
+      const depth = STOREY * 2 + 4;
+      box(img, P, -YARD, -YARD, -depth, FRONT + 2 * YARD, SIDE + 2 * YARD, depth, { top: 'street' });
+      const strip = (y0: number, y1: number) => [P(-YARD, y0), P(FRONT + YARD, y0), P(FRONT + YARD, y1), P(-YARD, y1)];
+      poly(img, strip(SIDE + 0.6, SIDE + 1.4), M('metal', 3));
+      poly(img, strip(SIDE + 1.6, SIDE + YARD), M('metal', 1));
+      for (let x = 0.3 - YARD; x < FRONT + YARD - 0.5; x += 1.2) line(img, P(x, SIDE + 2.3), P(x + 0.5, SIDE + 2.3), M('street', 3));
+      for (const [x, y] of [[-2.2, 0.5], [-2.2, 2.6], [8.2, -2.3], [8.2, 1.4]] as const) {
+        box(img, P, x, y, 0, 0.2, 0.2, 7, { top: 'wood' });
+        bush(img, P(x + 0.1, y + 0.1, 12), 6);
+      }
+    },
+  },
+  {
+    name: 'skyline',
+    footprint: { w: FRONT, d: SIDE },
+    // Far away, so flat; repeats to the side
+    draw: (img, P) => {
+      const [x0, y0] = P(0, 0);
+      const r = random(3);
+      for (let x = 0; x < 252; x += 9) {
+        const h = 40 + Math.floor(r() * 70);
+        rect(img, x0 + x, y0 - h, 8, h, M('glass', 3));
+        for (let k = 0; k < 6; k++) {
+          if (r() < 0.5) set(img, x0 + x + 1 + r() * 6, y0 - h + 3 + r() * (h - 6), M('city', Math.floor(r() * 4)));
+        }
+      }
+    },
+  },
+  ...LAMPS.flatMap((_, i) => [litWindow('front', i), litWindow('side', i)]),
+];
 
 // ---------------------------------------------------------- Characters
 
@@ -520,7 +675,93 @@ function worker() {
 
 // ------------------------------------------------------------------ Map
 
-function map(floorCount: number, wallCount: number) {
+interface Plan {
+  file: string;
+  /** Whether a tile has carpet, and is its front edge. */
+  rug: (x: number, y: number) => { on: boolean; edge: boolean };
+  aisle: (x: number, y: number) => boolean;
+  objects: () => MapObject[];
+}
+type MapProp = { name: string; type: string; value: string };
+const prop = (name: string, value: string): MapProp => ({ name, type: 'string', value });
+// Tiled stores isometric object positions in tile-height units on both axes
+const point = (name: string, type: string, tx: number, ty: number, properties: MapProp[] = []) => ({
+  name,
+  type,
+  x: tx * TH,
+  y: ty * TH,
+  width: 0,
+  height: 0,
+  rotation: 0,
+  visible: true,
+  point: true,
+  properties,
+});
+type MapObject = ReturnType<typeof point>;
+const carpet = (x0: number, y0: number, x1: number, y1: number) => (x: number, y: number) => {
+  const on = x >= x0 && x <= x1 && y >= y0 && y <= y1;
+  return { on, edge: on && (x === x1 || y === y1) };
+};
+/** Where someone stands, and which way they look. */
+const place = (kind: 'manager' | 'worker', x: number, y: number, facing: string) =>
+  point(kind, 'place', x, y, [prop('facing', facing)]);
+
+const PLANS: Plan[] = [
+  {
+    file: 'maps/project.tmj',
+    // Under the meeting table; an aisle between the desks
+    rug: carpet(8, 5, 10, 7),
+    aisle: (x, y) => y === 4 || x === 7,
+    objects: () => [
+      point('whiteboard', 'furniture', 3, 0, [prop('sprite', 'whiteboard'), prop('opens', 'whiteboard')]),
+      point('post box', 'furniture', 0.2, 6.2, [prop('sprite', 'postbox'), prop('opens', 'postbox')]),
+      point('plant', 'furniture', 0.2, 0.3, [prop('sprite', 'plant')]),
+      point('plant', 'furniture', 11.1, 0.2, [prop('sprite', 'plant')]),
+      point('boxes', 'furniture', 0.3, 8.1, [prop('sprite', 'boxes'), prop('opens', 'boxes')]),
+      point('meeting table', 'furniture', 8.5, 5.5, [prop('sprite', 'table'), prop('opens', 'plan')]),
+      ...[
+        [2, 2],
+        [4.5, 2],
+        [2, 6],
+        [4.5, 6],
+      ].flatMap(([x, y], i) => [
+        point(`desk ${i + 1}`, 'furniture', x!, y!, [prop('sprite', 'desk')]),
+        point(`seat ${i * 2 + 1}`, 'seat', x! + 0.25, y! + 1.1, [prop('sprite', 'chair')]),
+        point(`seat ${i * 2 + 2}`, 'seat', x! + 1.15, y! + 1.1, [prop('sprite', 'chair')]),
+        // Behind the chair, looking at the screen
+        place('worker', x! + 0.5, y! + 1.85, 'ne'),
+        place('worker', x! + 1.4, y! + 1.85, 'ne'),
+      ]),
+      place('manager', 3.6, 0.8, 'sw'),
+      place('manager', 5.2, 0.8, 'sw'),
+      place('manager', 7.4, 1.4, 'sw'),
+    ],
+  },
+  {
+    file: 'maps/room.tmj',
+    rug: carpet(3, 3, 8, 6),
+    aisle: () => false,
+    objects: () => [
+      ...[
+        [0.2, 0.3],
+        [11.1, 0.2],
+        [0.2, 8.1],
+      ].map(([x, y]) => point('plant', 'furniture', x!, y!, [prop('sprite', 'plant')])),
+      ...[
+        [5.5, 4.5],
+        [4.2, 3.8],
+        [7, 5.6],
+        [7.2, 3.6],
+        [4, 5.8],
+        [9.6, 4.4],
+        [2, 4.8],
+        [5.6, 7.6],
+      ].map(([x, y], i) => place('worker', x!, y!, i % 2 === 0 ? 'se' : 'sw')),
+    ],
+  },
+];
+
+function map(plan: Plan, floorCount: number, wallCount: number) {
   const W = 12;
   const H = 9;
   const FLOOR = 1;
@@ -528,10 +769,8 @@ function map(floorCount: number, wallCount: number) {
   const floor: number[] = [];
   for (let y = 0; y < H; y++) {
     for (let x = 0; x < W; x++) {
-      // A rug under the meeting table, an aisle between the desks
-      const rug = x >= 8 && x <= 10 && y >= 5 && y <= 7;
-      const rugEdge = rug && (x === 10 || y === 7);
-      floor.push(FLOOR + (rugEdge ? 3 : rug ? 2 : y === 4 || x === 7 ? 1 : 0));
+      const rug = plan.rug(x, y);
+      floor.push(FLOOR + (rug.edge ? 3 : rug.on ? 2 : plan.aisle(x, y) ? 1 : 0));
     }
   }
   const walls = new Array<number>(W * H).fill(0);
@@ -539,56 +778,7 @@ function map(floorCount: number, wallCount: number) {
   for (let y = 1; y < H; y++) walls[y * W] = WALLS + 2 + ([3, 6].includes(y) ? 1 : 0);
   walls[0] = WALLS + 4;
 
-  let id = 1;
-  const prop = (name: string, value: string | number) => ({ name, type: typeof value === 'number' ? 'int' : 'string', value });
-  // Tiled stores isometric object positions in tile-height units on both axes
-  const point = (name: string, type: string, tx: number, ty: number, props: Array<ReturnType<typeof prop>> = []) => ({
-    id: id++,
-    name,
-    type,
-    x: tx * TH,
-    y: ty * TH,
-    width: 0,
-    height: 0,
-    rotation: 0,
-    visible: true,
-    point: true,
-    properties: props,
-  });
-  const route = (name: string, pts: Array<[number, number]>, outfit: number) => ({
-    id: id++,
-    name,
-    type: 'route',
-    x: pts[0]![0] * TH,
-    y: pts[0]![1] * TH,
-    width: 0,
-    height: 0,
-    rotation: 0,
-    visible: true,
-    polyline: pts.map(([x, y]) => ({ x: (x - pts[0]![0]) * TH, y: (y - pts[0]![1]) * TH })),
-    properties: [prop('outfit', outfit)],
-  });
-  const objects = [
-    point('whiteboard', 'furniture', 3, 0, [prop('sprite', 'whiteboard'), prop('opens', 'whiteboard')]),
-    point('post box', 'furniture', 0.2, 6.2, [prop('sprite', 'postbox'), prop('opens', 'postbox')]),
-    point('plant', 'furniture', 0.2, 0.3, [prop('sprite', 'plant')]),
-    point('plant', 'furniture', 11.1, 0.2, [prop('sprite', 'plant')]),
-    point('boxes', 'furniture', 0.3, 8.1, [prop('sprite', 'boxes'), prop('opens', 'boxes')]),
-    point('meeting table', 'furniture', 8.5, 5.5, [prop('sprite', 'table'), prop('opens', 'plan')]),
-    ...[
-      [2, 2],
-      [4.5, 2],
-      [2, 6],
-      [4.5, 6],
-    ].flatMap(([x, y], i) => [
-      point(`desk ${i + 1}`, 'furniture', x!, y!, [prop('sprite', 'desk'), prop('opens', 'desk')]),
-      point(`seat ${i * 2 + 1}`, 'seat', x! + 0.5, y! + 1.25, [prop('sprite', 'chair')]),
-      point(`seat ${i * 2 + 2}`, 'seat', x! + 1.4, y! + 1.25, [prop('sprite', 'chair')]),
-    ]),
-    route('walk to the whiteboard', [[1.5, 4.5], [7.5, 4.5], [7.5, 1.5], [1.5, 1.5], [1.5, 4.5]], 0),
-    route('round the meeting table', [[7.5, 4.5], [11.2, 4.5], [11.2, 8.4], [7.5, 8.4], [7.5, 4.5]], 1),
-    route('to the post box', [[1.5, 4.6], [1.5, 8.4], [6.8, 8.4], [6.8, 4.6], [1.5, 4.6]], 2),
-  ];
+  const objects = plan.objects().map((o, i) => ({ id: i + 1, ...o }));
 
   const tilemap = {
     compressionlevel: -1,
@@ -603,7 +793,7 @@ function map(floorCount: number, wallCount: number) {
     type: 'map',
     version: '1.10',
     nextlayerid: 4,
-    nextobjectid: id,
+    nextobjectid: objects.length + 1,
     layers: [
       { id: 1, name: 'floor', type: 'tilelayer', width: W, height: H, x: 0, y: 0, opacity: 1, visible: true, data: floor },
       { id: 2, name: 'walls', type: 'tilelayer', width: W, height: H, x: 0, y: 0, opacity: 1, visible: true, data: walls },
@@ -614,11 +804,12 @@ function map(floorCount: number, wallCount: number) {
       { firstgid: WALLS, name: 'walls', image: '../tiles/walls.png', imagewidth: TW * wallCount, imageheight: WALL_TILE_H, tilewidth: TW, tileheight: WALL_TILE_H, tilecount: wallCount, columns: wallCount, margin: 0, spacing: 0 },
     ],
   };
-  save('maps/project.tmj', JSON.stringify(tilemap, null, 1));
+  save(plan.file, JSON.stringify(tilemap, null, 1));
 }
 
 const floors = floorTiles();
 const walls = wallTiles();
-furniture();
+atlas('furniture', FURNITURE);
+atlas('building', BUILDING, BW);
 worker();
-map(floors, walls);
+for (const plan of PLANS) map(plan, floors, walls);
