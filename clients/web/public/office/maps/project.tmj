@@ -11,7 +11,7 @@
  "type": "map",
  "version": "1.10",
  "nextlayerid": 4,
- "nextobjectid": 30,
+ "nextobjectid": 25,
  "layers": [
   {
    "id": 1,
@@ -120,18 +120,18 @@
     4,
     4,
     1,
-    1,
-    1,
-    1,
-    1,
-    1,
-    1,
-    1,
     2,
-    1,
-    1,
-    1,
-    1
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2
    ]
   },
   {
@@ -294,7 +294,7 @@
      "name": "post box",
      "type": "furniture",
      "x": 6.4,
-     "y": 198.4,
+     "y": 134.4,
      "width": 0,
      "height": 0,
      "rotation": 0,
@@ -353,10 +353,10 @@
     },
     {
      "id": 5,
-     "name": "boxes",
+     "name": "finished work",
      "type": "furniture",
-     "x": 9.6,
-     "y": 259.2,
+     "x": 6.4,
+     "y": 179.2,
      "width": 0,
      "height": 0,
      "rotation": 0,
@@ -366,7 +366,7 @@
       {
        "name": "sprite",
        "type": "string",
-       "value": "boxes"
+       "value": "pallet"
       },
       {
        "name": "opens",
@@ -401,6 +401,63 @@
     },
     {
      "id": 7,
+     "name": "manager",
+     "type": "place",
+     "x": 124.8,
+     "y": 16,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true,
+     "point": true,
+     "properties": [
+      {
+       "name": "facing",
+       "type": "string",
+       "value": "sw"
+      }
+     ]
+    },
+    {
+     "id": 8,
+     "name": "manager",
+     "type": "place",
+     "x": 172.8,
+     "y": 16,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true,
+     "point": true,
+     "properties": [
+      {
+       "name": "facing",
+       "type": "string",
+       "value": "sw"
+      }
+     ]
+    },
+    {
+     "id": 9,
+     "name": "manager",
+     "type": "place",
+     "x": 230.4,
+     "y": 28.8,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true,
+     "point": true,
+     "properties": [
+      {
+       "name": "facing",
+       "type": "string",
+       "value": "sw"
+      }
+     ]
+    },
+    {
+     "id": 10,
      "name": "desk 1",
      "type": "furniture",
      "x": 64,
@@ -419,7 +476,7 @@
      ]
     },
     {
-     "id": 8,
+     "id": 11,
      "name": "seat 1",
      "type": "seat",
      "x": 72,
@@ -434,11 +491,16 @@
        "name": "sprite",
        "type": "string",
        "value": "chair"
+      },
+      {
+       "name": "facing",
+       "type": "string",
+       "value": "ne"
       }
      ]
     },
     {
-     "id": 9,
+     "id": 12,
      "name": "seat 2",
      "type": "seat",
      "x": 100.8,
@@ -453,21 +515,7 @@
        "name": "sprite",
        "type": "string",
        "value": "chair"
-      }
-     ]
-    },
-    {
-     "id": 10,
-     "name": "worker",
-     "type": "place",
-     "x": 80,
-     "y": 123.2,
-     "width": 0,
-     "height": 0,
-     "rotation": 0,
-     "visible": true,
-     "point": true,
-     "properties": [
+      },
       {
        "name": "facing",
        "type": "string",
@@ -476,26 +524,7 @@
      ]
     },
     {
-     "id": 11,
-     "name": "worker",
-     "type": "place",
-     "x": 108.8,
-     "y": 123.2,
-     "width": 0,
-     "height": 0,
-     "rotation": 0,
-     "visible": true,
-     "point": true,
-     "properties": [
-      {
-       "name": "facing",
-       "type": "string",
-       "value": "ne"
-      }
-     ]
-    },
-    {
-     "id": 12,
+     "id": 13,
      "name": "desk 2",
      "type": "furniture",
      "x": 144,
@@ -514,7 +543,7 @@
      ]
     },
     {
-     "id": 13,
+     "id": 14,
      "name": "seat 3",
      "type": "seat",
      "x": 152,
@@ -529,11 +558,16 @@
        "name": "sprite",
        "type": "string",
        "value": "chair"
+      },
+      {
+       "name": "facing",
+       "type": "string",
+       "value": "ne"
       }
      ]
     },
     {
-     "id": 14,
+     "id": 15,
      "name": "seat 4",
      "type": "seat",
      "x": 180.8,
@@ -548,21 +582,7 @@
        "name": "sprite",
        "type": "string",
        "value": "chair"
-      }
-     ]
-    },
-    {
-     "id": 15,
-     "name": "worker",
-     "type": "place",
-     "x": 160,
-     "y": 123.2,
-     "width": 0,
-     "height": 0,
-     "rotation": 0,
-     "visible": true,
-     "point": true,
-     "properties": [
+      },
       {
        "name": "facing",
        "type": "string",
@@ -572,16 +592,40 @@
     },
     {
      "id": 16,
-     "name": "worker",
-     "type": "place",
-     "x": 188.8,
-     "y": 123.2,
+     "name": "desk 3",
+     "type": "furniture",
+     "x": 272,
+     "y": 64,
      "width": 0,
      "height": 0,
      "rotation": 0,
      "visible": true,
      "point": true,
      "properties": [
+      {
+       "name": "sprite",
+       "type": "string",
+       "value": "desk"
+      }
+     ]
+    },
+    {
+     "id": 17,
+     "name": "seat 5",
+     "type": "seat",
+     "x": 280,
+     "y": 99.2,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true,
+     "point": true,
+     "properties": [
+      {
+       "name": "sprite",
+       "type": "string",
+       "value": "chair"
+      },
       {
        "name": "facing",
        "type": "string",
@@ -590,8 +634,32 @@
      ]
     },
     {
-     "id": 17,
-     "name": "desk 3",
+     "id": 18,
+     "name": "seat 6",
+     "type": "seat",
+     "x": 308.8,
+     "y": 99.2,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true,
+     "point": true,
+     "properties": [
+      {
+       "name": "sprite",
+       "type": "string",
+       "value": "chair"
+      },
+      {
+       "name": "facing",
+       "type": "string",
+       "value": "ne"
+      }
+     ]
+    },
+    {
+     "id": 19,
+     "name": "desk 4",
      "type": "furniture",
      "x": 64,
      "y": 192,
@@ -609,8 +677,8 @@
      ]
     },
     {
-     "id": 18,
-     "name": "seat 5",
+     "id": 20,
+     "name": "seat 7",
      "type": "seat",
      "x": 72,
      "y": 227.2,
@@ -624,12 +692,17 @@
        "name": "sprite",
        "type": "string",
        "value": "chair"
+      },
+      {
+       "name": "facing",
+       "type": "string",
+       "value": "ne"
       }
      ]
     },
     {
-     "id": 19,
-     "name": "seat 6",
+     "id": 21,
+     "name": "seat 8",
      "type": "seat",
      "x": 100.8,
      "y": 227.2,
@@ -643,40 +716,7 @@
        "name": "sprite",
        "type": "string",
        "value": "chair"
-      }
-     ]
-    },
-    {
-     "id": 20,
-     "name": "worker",
-     "type": "place",
-     "x": 80,
-     "y": 251.2,
-     "width": 0,
-     "height": 0,
-     "rotation": 0,
-     "visible": true,
-     "point": true,
-     "properties": [
-      {
-       "name": "facing",
-       "type": "string",
-       "value": "ne"
-      }
-     ]
-    },
-    {
-     "id": 21,
-     "name": "worker",
-     "type": "place",
-     "x": 108.8,
-     "y": 251.2,
-     "width": 0,
-     "height": 0,
-     "rotation": 0,
-     "visible": true,
-     "point": true,
-     "properties": [
+      },
       {
        "name": "facing",
        "type": "string",
@@ -686,7 +726,7 @@
     },
     {
      "id": 22,
-     "name": "desk 4",
+     "name": "desk 5",
      "type": "furniture",
      "x": 144,
      "y": 192,
@@ -705,7 +745,7 @@
     },
     {
      "id": 23,
-     "name": "seat 7",
+     "name": "seat 9",
      "type": "seat",
      "x": 152,
      "y": 227.2,
@@ -719,12 +759,17 @@
        "name": "sprite",
        "type": "string",
        "value": "chair"
+      },
+      {
+       "name": "facing",
+       "type": "string",
+       "value": "ne"
       }
      ]
     },
     {
      "id": 24,
-     "name": "seat 8",
+     "name": "seat 10",
      "type": "seat",
      "x": 180.8,
      "y": 227.2,
@@ -738,101 +783,11 @@
        "name": "sprite",
        "type": "string",
        "value": "chair"
-      }
-     ]
-    },
-    {
-     "id": 25,
-     "name": "worker",
-     "type": "place",
-     "x": 160,
-     "y": 251.2,
-     "width": 0,
-     "height": 0,
-     "rotation": 0,
-     "visible": true,
-     "point": true,
-     "properties": [
+      },
       {
        "name": "facing",
        "type": "string",
        "value": "ne"
-      }
-     ]
-    },
-    {
-     "id": 26,
-     "name": "worker",
-     "type": "place",
-     "x": 188.8,
-     "y": 251.2,
-     "width": 0,
-     "height": 0,
-     "rotation": 0,
-     "visible": true,
-     "point": true,
-     "properties": [
-      {
-       "name": "facing",
-       "type": "string",
-       "value": "ne"
-      }
-     ]
-    },
-    {
-     "id": 27,
-     "name": "manager",
-     "type": "place",
-     "x": 115.2,
-     "y": 25.6,
-     "width": 0,
-     "height": 0,
-     "rotation": 0,
-     "visible": true,
-     "point": true,
-     "properties": [
-      {
-       "name": "facing",
-       "type": "string",
-       "value": "sw"
-      }
-     ]
-    },
-    {
-     "id": 28,
-     "name": "manager",
-     "type": "place",
-     "x": 166.4,
-     "y": 25.6,
-     "width": 0,
-     "height": 0,
-     "rotation": 0,
-     "visible": true,
-     "point": true,
-     "properties": [
-      {
-       "name": "facing",
-       "type": "string",
-       "value": "sw"
-      }
-     ]
-    },
-    {
-     "id": 29,
-     "name": "manager",
-     "type": "place",
-     "x": 236.8,
-     "y": 44.8,
-     "width": 0,
-     "height": 0,
-     "rotation": 0,
-     "visible": true,
-     "point": true,
-     "properties": [
-      {
-       "name": "facing",
-       "type": "string",
-       "value": "sw"
       }
      ]
     }

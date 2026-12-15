@@ -8,9 +8,9 @@
  *   sprites/building.png + .json       the whole building's parts, 32x16 tiles;
  *                                      `anchor` is the back corner of its base
  *   chars/worker.png + .json           Aseprite export (hash, frame tags)
- *   maps/project.tmj, maps/room.tmj    a project floor, and a plain room for
- *                                      the floors without their own yet, as
- *                                      Tiled saves them
+ *   maps/project*.tmj, maps/room.tmj   a project floor with 10, 16 or 22 desks,
+ *                                      and a plain room for the floors without
+ *                                      their own yet, as Tiled saves them
  *
  * Run from clients/web:  node --experimental-strip-types scripts/office-art.ts
  */
@@ -25,6 +25,8 @@ import {
   type Material,
   type Rgb,
 } from '../src/office/palette.ts';
+import { MARKERS, type Marker } from '../src/office/poses.ts';
+import { PROJECT_MAPS } from '../src/office/seats.ts';
 import { FRONT, SIDE, STOREY } from '../src/office/stack.ts';
 
 const OUT = join(dirname(fileURLToPath(import.meta.url)), '..', 'public', 'office');
@@ -140,6 +142,9 @@ function random(seed: number) {
     return seed / 2 ** 32;
   };
 }
+
+/** Outlines and what is seen against the light: the same in every theme. */
+const INK: Rgb = [11, 13, 18];
 
 const M = (m: Material, shade: number) => materialKey(m, shade);
 const B = (p: BodyPart, shade: number) => bodyKey(p, shade);
@@ -267,11 +272,22 @@ interface Piece {
   draw: (img: Img, P: ReturnType<typeof iso>) => void;
 }
 
+/** A chair's top corner, from the place of its screen on the desk. */
+const SEAT = { x: 0.25, y: 1.1 };
+/** A screen on a desk, from its lower left corner. */
+const screen = (P: ReturnType<typeof iso>, x: number, y: number): Pt[] => [
+  P(x, y, 26),
+  P(x + 0.52, y, 26),
+  P(x + 0.52, y, 40),
+  P(x, y, 40),
+];
+
 const FURNITURE: Piece[] = [
   {
     name: 'desk',
     footprint: { w: 2, d: 0.9 },
-    // Two tiles along x; the screen faces +y, where its worker sits
+    // Two tiles along x; the screens face +y, where their workers sit. They
+    // are dark: `screen` goes over one that is on
     draw: (img, P) => {
       for (const [lx, ly] of [[0.08, 0.1], [1.84, 0.1], [0.08, 0.78], [1.84, 0.78]] as const) {
         box(img, P, lx, ly, 0, 0.08, 0.08, 15, { top: 'metal' });
@@ -281,25 +297,35 @@ const FURNITURE: Piece[] = [
       for (const sx of [0.25, 1.15]) {
         box(img, P, sx + 0.25, 0.12, 18, 0.1, 0.08, 6, { top: 'metal' });
         box(img, P, sx, 0.08, 24, 0.6, 0.08, 18, { top: 'metal' });
-        // The screen, on the face toward the worker
-        const s = (u: number, z: number) => P(sx + 0.04 + u * 0.52, 0.16, 26 + z);
-        poly(img, [s(0, 0), s(1, 0), s(1, 14), s(0, 14)], M('screen', 1));
-        for (let row = 0; row < 4; row++) {
-          line(img, s(0.12, 11 - row * 3), s(0.12 + 0.2 + ((row * 37) % 50) / 100, 11 - row * 3), M('screen', 3));
-        }
+        poly(img, screen(P, sx + 0.04, 0.16), M('screen', 0));
       }
       box(img, P, 0.7, 0.45, 18, 0.5, 0.18, 1, { top: 'metal' });
     },
   },
   {
+    name: 'screen',
+    footprint: { w: 0.5, d: 0 },
+    // Placed at the chair before it: its desk stands SEAT away
+    draw: (img, P) => {
+      const [x, y] = [0.04, 0.16 - SEAT.y];
+      poly(img, screen(P, x, y), M('screen', 1));
+      const s = (u: number, z: number) => P(x + u * 0.52, y, 26 + z);
+      for (let row = 0; row < 4; row++) {
+        line(img, s(0.12, 11 - row * 3), s(0.12 + 0.2 + ((row * 37) % 50) / 100, 11 - row * 3), M('screen', 3));
+      }
+    },
+  },
+  {
     name: 'chair',
     footprint: { w: 0.5, d: 0.5 },
+    // Its back is apart, to go before or behind whoever sits on it
     draw: (img, P) => {
       box(img, P, 0.22, 0.22, 0, 0.06, 0.06, 7, { top: 'metal' });
       box(img, P, 0, 0, 7, 0.5, 0.5, 3, { top: 'metal', edge: true });
-      box(img, P, 0, 0.42, 10, 0.5, 0.08, 14, { top: 'metal' });
     },
   },
+  { name: 'chair-back', footprint: { w: 0.5, d: 0.5 }, draw: (img, P) => box(img, P, 0, 0.42, 10, 0.5, 0.08, 14, { top: 'metal' }) },
+  { name: 'chair-turned', footprint: { w: 0.5, d: 0.5 }, draw: (img, P) => box(img, P, 0, 0, 10, 0.5, 0.08, 14, { top: 'metal' }) },
   {
     name: 'plant',
     footprint: { w: 0.7, d: 0.7 },
@@ -335,27 +361,25 @@ const FURNITURE: Piece[] = [
       const w = (t: number, z: number) => P(t, 0.02, z);
       poly(img, [w(0, 28), w(3, 28), w(3, 82), w(0, 82)], M('paper', 3));
       poly(img, [w(0.06, 30), w(2.94, 30), w(2.94, 80), w(0.06, 80)], M('paper', 1));
-      const r = random(11);
-      for (let col = 0; col < 3; col++) {
-        for (let k = 0; k < 4; k++) {
-          const t = 0.2 + col * 0.95 + (k % 2) * 0.32;
-          const z = 70 - Math.floor(k / 2) * 18 - (col === 2 ? 8 : 0);
-          poly(img, [w(t, z - 10), w(t + 0.26, z - 10), w(t + 0.26, z), w(t, z)], M('note', Math.floor(r() * 3)));
-        }
-      }
-      line(img, w(0.45, 64), w(1.3, 46), M('note', 3));
-      line(img, w(1.4, 64), w(2.3, 56), M('note', 3));
+      // To do, under way, done: the notes are the project's tasks
+      for (const t of [1, 2]) line(img, w(t, 34), w(t, 76), M('paper', 3));
     },
   },
+  ...[0, 1, 2].map(
+    (column): Piece => ({
+      name: `note-${column}`,
+      footprint: { w: 0.22, d: 0 },
+      draw: (img, P) => {
+        poly(img, [P(0, 0, -8), P(0.22, 0, -8), P(0.22, 0, 0), P(0, 0, 0)], M('note', column));
+      },
+    })
+  ),
   {
-    name: 'boxes',
-    footprint: { w: 1, d: 0.6 },
-    draw: (img, P) => {
-      box(img, P, 0.05, 0.05, 0, 0.5, 0.5, 12, { top: 'wood', edge: true });
-      box(img, P, 0.55, 0.15, 0, 0.4, 0.4, 10, { top: 'wood', edge: true });
-      box(img, P, 0.15, 0.12, 12, 0.42, 0.42, 10, { top: 'wood', edge: true });
-    },
+    name: 'pallet',
+    footprint: { w: 1, d: 1 },
+    draw: (img, P) => box(img, P, 0, 0, 0, 1, 1, 2, { top: 'wood', edge: true }),
   },
+  { name: 'box', footprint: { w: 0.42, d: 0.42 }, draw: (img, P) => box(img, P, 0, 0, 0, 0.42, 0.42, 10, { top: 'deskTop', edge: true }) },
   {
     name: 'table',
     footprint: { w: 2, d: 2 },
@@ -366,6 +390,57 @@ const FURNITURE: Piece[] = [
     },
   },
 ];
+
+/** On a dark plate, to read on any wall or floor; placed by its bottom corner's middle. */
+const lamp = (c: Rgb) => (img: Img, x: number, y: number) => {
+  rect(img, x + 3, y + 2, 3, 5, c);
+  rect(img, x + 2, y + 3, 5, 3, c);
+};
+const MARKS: Record<Marker | 'working-off', (img: Img, x: number, y: number) => void> = {
+  // A lamp that blinks
+  working: lamp(M('lamp', 0)),
+  'working-off': lamp(M('metal', 1)),
+  // A question mark
+  reply: (img, x, y) => {
+    for (const [i, j, w] of [[2, 0, 5], [1, 1, 2], [6, 1, 2], [5, 2, 3], [4, 3, 3], [4, 4, 2], [4, 5, 2], [4, 7, 2], [4, 8, 2]] as const) {
+      rect(img, x + i, y + j, w, 1, M('lamp', 1));
+    }
+  },
+  // An hourglass
+  capacity: (img, x, y) => {
+    for (const [i, j, w] of [[1, 0, 7], [2, 1, 5], [2, 2, 5], [3, 3, 3], [4, 4, 1], [3, 5, 3], [2, 6, 5], [2, 7, 5], [1, 8, 7]] as const) {
+      rect(img, x + i, y + j, w, 1, M('lamp', 1));
+    }
+  },
+  paused: (img, x, y) => {
+    rect(img, x + 1, y + 1, 2, 7, M('lamp', 2));
+    rect(img, x + 6, y + 1, 2, 7, M('lamp', 2));
+  },
+  // A ring, steady or dashed
+  idle: (img, x, y) => {
+    for (const [i, j, w, h] of [[3, 1, 3, 1], [3, 7, 3, 1], [1, 3, 1, 3], [7, 3, 1, 3], [2, 2, 1, 1], [6, 2, 1, 1], [2, 6, 1, 1], [6, 6, 1, 1]] as const) {
+      rect(img, x + i, y + j, w, h, M('metal', 3));
+    }
+  },
+  hired: (img, x, y) => {
+    for (const [i, j, w, h] of [[0, 0, 3, 1], [0, 0, 1, 3], [6, 0, 3, 1], [8, 0, 1, 3], [0, 8, 3, 1], [0, 6, 1, 3], [6, 8, 3, 1], [8, 6, 1, 3]] as const) {
+      rect(img, x + i, y + j, w, h, M('lamp', 1));
+    }
+  },
+};
+const MARKER_PIECES = ([...MARKERS, 'working-off'] as const).map(
+  (name): Piece => ({
+    name: `mark-${name}`,
+    footprint: { w: 0, d: 0 },
+    draw: (img, P) => {
+      const [x, y] = P(0, 0);
+      rect(img, x - 6, y - 13, 13, 11, INK);
+      rect(img, x - 5, y - 14, 11, 13, INK);
+      rect(img, x - 1, y - 1, 3, 1, INK);
+      MARKS[name](img, x - 4, y - 12);
+    },
+  })
+);
 
 /** Draws the pieces into one atlas, each cropped to what it covers. */
 function atlas(name: string, pieces: readonly Piece[], tw = TW) {
@@ -447,14 +522,13 @@ function litWindow(face: 'front' | 'side', state: number): Piece {
     footprint: { w: 1, d: 1 },
     draw: (img, P) => {
       poly(img, at(P, pane(k)), M('lamp', state));
-      const ink: Rgb = [11, 13, 18];
       const [x, y] = at(P, [k + 0.5, k + 0.5, 6, 6])[0]!;
       // Standing; idle: sitting, so lower
       const up = state === 3 ? 2 : 4;
-      rect(img, x - 1, y - up, 3, up, ink);
-      rect(img, x - 1, y - up - 3, 2, 2, ink);
+      rect(img, x - 1, y - up, 3, up, INK);
+      rect(img, x - 1, y - up - 3, 2, 2, INK);
       // Waiting: a raised hand; paused: the blind half down
-      if (state === 1) rect(img, x + 2, y - 8, 1, 5, ink);
+      if (state === 1) rect(img, x + 2, y - 8, 1, 5, INK);
       if (state === 2) poly(img, at(P, [k + 0.18, k + 0.82, 11, 17]), M('metal', 1));
     },
   };
@@ -568,31 +642,12 @@ const BUILDING: Piece[] = [
 const FW = 32;
 const FH = 64;
 
-/** One frame: `back` is seen from behind; `step` 0-3 is the walk cycle. */
-function figure(back: boolean, step: number | null): Img {
-  const img = image(FW, FH);
-  const swing = step === null ? 0 : [0, 2, 0, -2][step]!;
-  const bob = step === 1 || step === 3 ? -1 : 0;
-  const y0 = 8 + bob;
-  // Legs, then shoes; the leg in front reaches further down the frame
-  const leg = (x: number, reach: number) => {
-    rect(img, x, y0 + 36, 4, 14 + reach, B('trousers', 1));
-    rect(img, x, y0 + 36, 1, 14 + reach, B('trousers', 2));
-    rect(img, x - (back ? 0 : 0), y0 + 50 + reach, 5, 3, B('shoes', 1));
-  };
-  leg(11, swing > 0 ? 1 : swing < 0 ? -1 : 0);
-  leg(17, swing < 0 ? 1 : swing > 0 ? -1 : 0);
-  // Torso
+/** The same for everyone: torso, neck and head, hung from `y0`. */
+function bust(img: Img, y0: number, back: boolean) {
   rect(img, 9, y0 + 19, 14, 18, B('shirt', 2));
   rect(img, 9, y0 + 19, 2, 18, B('shirt', 3));
   rect(img, 20, y0 + 19, 3, 18, B('shirt', 1));
   rect(img, 9, y0 + 35, 14, 2, B('shirt', 0));
-  // Arms swing against the legs
-  rect(img, 6, y0 + 20 - swing, 3, 13, B('shirt', 1));
-  rect(img, 6, y0 + 33 - swing, 3, 3, B('skin', 2));
-  rect(img, 23, y0 + 20 + swing, 3, 13, B('shirt', 0));
-  rect(img, 23, y0 + 33 + swing, 3, 3, B('skin', 1));
-  // Neck and head
   rect(img, 14, y0 + 16, 4, 3, B('skin', 1));
   rect(img, 10, y0 + 3, 12, 13, B('skin', 2));
   rect(img, 19, y0 + 3, 3, 13, B('skin', 1));
@@ -608,18 +663,87 @@ function figure(back: boolean, step: number | null): Img {
     rect(img, 19, y0 + 9, 2, 2, B('eye', 0));
     rect(img, 15, y0 + 13, 3, 1, B('skin', 0));
   }
-  // A dark outline keeps figures readable on any floor
+}
+/** An arm hanging from the shoulder, `length` long, and its hand. */
+function arm(img: Img, x: number, y: number, length: number, shade: number) {
+  rect(img, x, y, 3, length, B('shirt', shade));
+  rect(img, x, y + length, 3, 3, B('skin', shade + 1));
+}
+/** An arm raised beside the head. */
+function raised(img: Img, y0: number) {
+  rect(img, 23, y0 + 4, 3, 19, B('shirt', 1));
+  rect(img, 23, y0, 3, 4, B('skin', 2));
+}
+/** A dark outline keeps figures readable on any floor. */
+function outlined(img: Img): Img {
   const out = image(FW, FH);
   for (let y = 0; y < FH; y++) {
     for (let x = 0; x < FW; x++) {
       if (opaque(img, x, y)) continue;
       if (opaque(img, x - 1, y) || opaque(img, x + 1, y) || opaque(img, x, y - 1) || opaque(img, x, y + 1)) {
-        set(out, x, y, [11, 13, 18]);
+        set(out, x, y, INK);
       }
     }
   }
   blit(out, img, 0, 0);
   return out;
+}
+
+/** Standing or walking: `back` is seen from behind; `step` 0-3 is the walk cycle. */
+function figure(back: boolean, step: number | null, arms: 'down' | 'raised' | 'writing' = 'down', beat = 0): Img {
+  const img = image(FW, FH);
+  const swing = step === null ? 0 : [0, 2, 0, -2][step]!;
+  const bob = step === 1 || step === 3 ? -1 : 0;
+  const y0 = 8 + bob;
+  // Legs, then shoes; the leg in front reaches further down the frame
+  const leg = (x: number, reach: number) => {
+    rect(img, x, y0 + 36, 4, 14 + reach, B('trousers', 1));
+    rect(img, x, y0 + 36, 1, 14 + reach, B('trousers', 2));
+    rect(img, x, y0 + 50 + reach, 5, 3, B('shoes', 1));
+  };
+  leg(11, swing > 0 ? 1 : swing < 0 ? -1 : 0);
+  leg(17, swing < 0 ? 1 : swing > 0 ? -1 : 0);
+  bust(img, y0, back);
+  // Arms swing against the legs
+  arm(img, 6, y0 + 20 - swing, 13, 1);
+  if (arms === 'down') arm(img, 23, y0 + 20 + swing, 13, 0);
+  else if (arms === 'raised') raised(img, y0);
+  else {
+    // Reaching for the board
+    rect(img, 23, y0 + 17, 4, 5, B('shirt', 0));
+    rect(img, 26, y0 + 11 + beat * 2, 3, 8, B('shirt', 0));
+    rect(img, 26, y0 + 8 + beat * 2, 3, 3, B('skin', 2));
+  }
+  return outlined(img);
+}
+
+/** On a chair; its seat is ten pixels up. `back`: at the desk, seen from behind. */
+function sitting(back: boolean, arms: 'down' | 'raised' | 'typing', beat = 0): Img {
+  const img = image(FW, FH);
+  const y0 = 15;
+  // Thighs go the way they look: up to the right, or down to it
+  const leg = (x: number) => {
+    const knee = back ? -3 : 3;
+    rect(img, x, y0 + 34, 6, 5, B('trousers', 1));
+    rect(img, x + 5, y0 + 34 + knee, 5, 5, B('trousers', 2));
+    rect(img, x + 6, y0 + 38 + knee, 4, back ? 5 : 6, B('trousers', 1));
+    rect(img, x + 6, y0 + (back ? 40 : 46), 5, 2, B('shoes', 1));
+  };
+  if (back) leg(17);
+  bust(img, y0, back);
+  if (!back) {
+    leg(11);
+    leg(17);
+  }
+  arm(img, 6, y0 + 20, 11, 1);
+  if (arms === 'down') arm(img, 23, y0 + 20, 11, 0);
+  else if (arms === 'raised') raised(img, y0);
+  else {
+    rect(img, 23, y0 + 21, 4, 6, B('shirt', 0));
+    rect(img, 26, y0 + 22 - beat, 3, 4, B('shirt', 0));
+    rect(img, 28, y0 + 20 - beat, 3, 3, B('skin', 2));
+  }
+  return outlined(img);
 }
 
 function worker() {
@@ -629,6 +753,13 @@ function worker() {
   }
   frames.push({ tag: 'idle-se', img: figure(false, null) });
   frames.push({ tag: 'idle-ne', img: figure(true, null) });
+  // What poses.ts asks for
+  frames.push({ tag: 'raise-se', img: figure(false, null, 'raised') });
+  for (const beat of [0, 1]) frames.push({ tag: 'write-ne', img: figure(true, null, 'writing', beat) });
+  frames.push({ tag: 'sit-se', img: sitting(false, 'down') });
+  frames.push({ tag: 'sit-ne', img: sitting(true, 'down') });
+  for (const beat of [0, 1]) frames.push({ tag: 'type-ne', img: sitting(true, 'typing', beat) });
+  frames.push({ tag: 'hand-ne', img: sitting(true, 'raised') });
   const sheet = image(FW * frames.length, FH);
   frames.forEach((f, i) => blit(sheet, f.img, i * FW, 0));
   save('chars/worker.png', png(sheet));
@@ -651,7 +782,7 @@ function worker() {
               trimmed: false,
               spriteSourceSize: { x: 0, y: 0, w: FW, h: FH },
               sourceSize: { w: FW, h: FH },
-              duration: f.tag.startsWith('walk') ? 160 : 1000,
+              duration: f.tag.startsWith('walk') ? 160 : f.tag.startsWith('type') ? 300 : 1000,
             },
           ])
         ),
@@ -677,6 +808,8 @@ function worker() {
 
 interface Plan {
   file: string;
+  /** Tiles along y. */
+  rows: number;
   /** Whether a tile has carpet, and is its front edge. */
   rug: (x: number, y: number) => { on: boolean; edge: boolean };
   aisle: (x: number, y: number) => boolean;
@@ -706,39 +839,48 @@ const carpet = (x0: number, y0: number, x1: number, y1: number) => (x: number, y
 const place = (kind: 'manager' | 'worker', x: number, y: number, facing: string) =>
   point(kind, 'place', x, y, [prop('facing', facing)]);
 
+/** Desks of a project floor, two seats each, row by row: a bigger floor only adds rows. */
+const DESKS: ReadonlyArray<readonly [number, number]> = [
+  [2, 2],
+  [4.5, 2],
+  [8.5, 2],
+  // The meeting table takes the rest of this row
+  [2, 6],
+  [4.5, 6],
+  ...[10, 14].flatMap(y => [2, 4.5, 8.5].map(x => [x, y] as const)),
+];
+
 const PLANS: Plan[] = [
-  {
-    file: 'maps/project.tmj',
-    // Under the meeting table; an aisle between the desks
-    rug: carpet(8, 5, 10, 7),
-    aisle: (x, y) => y === 4 || x === 7,
-    objects: () => [
-      point('whiteboard', 'furniture', 3, 0, [prop('sprite', 'whiteboard'), prop('opens', 'whiteboard')]),
-      point('post box', 'furniture', 0.2, 6.2, [prop('sprite', 'postbox'), prop('opens', 'postbox')]),
-      point('plant', 'furniture', 0.2, 0.3, [prop('sprite', 'plant')]),
-      point('plant', 'furniture', 11.1, 0.2, [prop('sprite', 'plant')]),
-      point('boxes', 'furniture', 0.3, 8.1, [prop('sprite', 'boxes'), prop('opens', 'boxes')]),
-      point('meeting table', 'furniture', 8.5, 5.5, [prop('sprite', 'table'), prop('opens', 'plan')]),
-      ...[
-        [2, 2],
-        [4.5, 2],
-        [2, 6],
-        [4.5, 6],
-      ].flatMap(([x, y], i) => [
-        point(`desk ${i + 1}`, 'furniture', x!, y!, [prop('sprite', 'desk')]),
-        point(`seat ${i * 2 + 1}`, 'seat', x! + 0.25, y! + 1.1, [prop('sprite', 'chair')]),
-        point(`seat ${i * 2 + 2}`, 'seat', x! + 1.15, y! + 1.1, [prop('sprite', 'chair')]),
-        // Behind the chair, looking at the screen
-        place('worker', x! + 0.5, y! + 1.85, 'ne'),
-        place('worker', x! + 1.4, y! + 1.85, 'ne'),
-      ]),
-      place('manager', 3.6, 0.8, 'sw'),
-      place('manager', 5.2, 0.8, 'sw'),
-      place('manager', 7.4, 1.4, 'sw'),
-    ],
-  },
+  ...PROJECT_MAPS.map(
+    ({ map, desks }, extra): Plan => ({
+      file: `maps/${map}.tmj`,
+      rows: 9 + extra * 4,
+      // Under the meeting table; an aisle between the desks
+      rug: carpet(8, 5, 10, 7),
+      aisle: (x, y) => (y > 0 && y % 4 === 0) || x === 7,
+      objects: () => [
+        point('whiteboard', 'furniture', 3, 0, [prop('sprite', 'whiteboard'), prop('opens', 'whiteboard')]),
+        point('post box', 'furniture', 0.2, 4.2, [prop('sprite', 'postbox'), prop('opens', 'postbox')]),
+        point('plant', 'furniture', 0.2, 0.3, [prop('sprite', 'plant')]),
+        point('plant', 'furniture', 11.1, 0.2, [prop('sprite', 'plant')]),
+        point('finished work', 'furniture', 0.2, 5.6, [prop('sprite', 'pallet'), prop('opens', 'boxes')]),
+        point('meeting table', 'furniture', 8.5, 5.5, [prop('sprite', 'table'), prop('opens', 'plan')]),
+        // Places keep their number on a bigger floor: those by the board, then the seats
+        place('manager', 3.9, 0.5, 'sw'),
+        place('manager', 5.4, 0.5, 'sw'),
+        place('manager', 7.2, 0.9, 'sw'),
+        ...DESKS.slice(0, desks / 2).flatMap(([x, y], i) => [
+          point(`desk ${i + 1}`, 'furniture', x, y, [prop('sprite', 'desk')]),
+          ...[0, 0.9].map((dx, k) =>
+            point(`seat ${i * 2 + k + 1}`, 'seat', x + SEAT.x + dx, y + SEAT.y, [prop('sprite', 'chair'), prop('facing', 'ne')])
+          ),
+        ]),
+      ],
+    })
+  ),
   {
     file: 'maps/room.tmj',
+    rows: 9,
     rug: carpet(3, 3, 8, 6),
     aisle: () => false,
     objects: () => [
@@ -763,7 +905,7 @@ const PLANS: Plan[] = [
 
 function map(plan: Plan, floorCount: number, wallCount: number) {
   const W = 12;
-  const H = 9;
+  const H = plan.rows;
   const FLOOR = 1;
   const WALLS = FLOOR + floorCount;
   const floor: number[] = [];
@@ -775,7 +917,7 @@ function map(plan: Plan, floorCount: number, wallCount: number) {
   }
   const walls = new Array<number>(W * H).fill(0);
   for (let x = 1; x < W; x++) walls[x] = WALLS + ([2, 6, 10].includes(x) ? 1 : 0);
-  for (let y = 1; y < H; y++) walls[y * W] = WALLS + 2 + ([3, 6].includes(y) ? 1 : 0);
+  for (let y = 1; y < H; y++) walls[y * W] = WALLS + 2 + (y % 3 === 0 ? 1 : 0);
   walls[0] = WALLS + 4;
 
   const objects = plan.objects().map((o, i) => ({ id: i + 1, ...o }));
@@ -809,7 +951,7 @@ function map(plan: Plan, floorCount: number, wallCount: number) {
 
 const floors = floorTiles();
 const walls = wallTiles();
-atlas('furniture', FURNITURE);
+atlas('furniture', [...FURNITURE, ...MARKER_PIECES]);
 atlas('building', BUILDING, BW);
 worker();
 for (const plan of PLANS) map(plan, floors, walls);

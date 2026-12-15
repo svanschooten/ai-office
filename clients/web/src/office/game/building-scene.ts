@@ -87,8 +87,8 @@ export class BuildingScene extends Phaser.Scene {
   private storey(storey: Storey, y: number) {
     const body = this.part(0, y, storey.look);
     body.setInteractive({ pixelPerfect: true, useHandCursor: storey.access === 'open' });
-    body.on('pointerup', () => {
-      if (!this.controls.dragged && storey.access === 'open') this.state.report.onFloor(storey.id);
+    body.on('pointerup', (p: Phaser.Input.Pointer) => {
+      if (this.controls.clicked(p) && storey.access === 'open') this.state.report.onFloor(storey.id);
     });
     body.on('pointerover', () => this.state.report.onHover(storey.id));
     body.on('pointerout', () => this.state.report.onHover(undefined));

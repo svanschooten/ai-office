@@ -3,7 +3,7 @@
  * there are, who is on each, and what on it waits for the user. Pure: the
  * view feeds it what the API says, and draws what it returns.
  */
-import type { CeoState, InboxItem, Project, SnapshotWorker, StaffRequest } from '@ai-office/contract';
+import type { CeoState, InboxItem, Project, SnapshotWorker, StaffRequest, Task } from '@ai-office/contract';
 
 export type RoomKind =
   | 'roof'
@@ -37,6 +37,8 @@ export interface Person {
   status: string;
   /** What a waiting one waits for. */
   waitReason: string | undefined;
+  /** The part of its project's work it takes on: those with the same one sit together. */
+  workstream?: string | undefined;
 }
 
 /** Something that needs the user's answer. */
@@ -116,6 +118,7 @@ function personOf(worker: SnapshotWorker): Person {
     position: worker.position,
     status: worker.status ?? 'unknown',
     waitReason: worker.waitReason ?? undefined,
+    workstream: worker.workstream,
   };
 }
 
@@ -246,4 +249,20 @@ export function nextFloor(building: Building, from: string | undefined, up: bool
   if (at === -1) return building.floors.find(f => f.kind === 'lobby');
   const ahead = up ? building.floors.slice(0, at).reverse() : building.floors.slice(at + 1);
   return ahead.find(f => f.access === 'open');
+}
+
+/** How much of a project's work is where: the notes on its whiteboard, and the boxes beside it. */
+export interface Work {
+  todo: number;
+  doing: number;
+  done: number;
+}
+
+export function workOf(tasks: readonly Pick<Task, 'status'>[]): Work {
+  const count = (...statuses: Task['status'][]) => tasks.filter(t => statuses.includes(t.status)).length;
+  return {
+    todo: count('todo', 'ready'),
+    doing: count('in_progress', 'blocked', 'review'),
+    done: count('done'),
+  };
 }

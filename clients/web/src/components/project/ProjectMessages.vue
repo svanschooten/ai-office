@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { Send } from '@lucide/vue';
-import { computed, reactive, ref, watch } from 'vue';
+import { computed, watch } from 'vue';
 import { api, may } from '@/api/client';
 import { keys } from '@/api/keys';
 import { THREAD_CAP, useSnapshot, useThread, useThreads } from '@/api/queries';
 import { useAction } from '@/lib/action';
+import { draftOf, isEmpty } from '@/lib/drafts';
 import { clock } from '@/lib/format';
 import ErrorNote from '../ErrorNote.vue';
 import MarkdownText from '../MarkdownText.vue';
@@ -13,7 +14,15 @@ import RelTime from '../RelTime.vue';
 const props = defineProps<{ projectId: string }>();
 
 const threads = useThreads(() => props.projectId);
-const selected = ref<string | undefined>();
+const draft = computed(() => draftOf(props.projectId));
+// What is being written stays with its conversation
+watch(draft, d => {
+  if (isEmpty(d)) d.thread = undefined;
+}, { immediate: true });
+const selected = computed({
+  get: () => draft.value.thread,
+  set: thread => (draft.value.thread = thread),
+});
 const messages = useThread(() => props.projectId, selected);
 const snapshot = useSnapshot();
 
@@ -21,6 +30,8 @@ const sorted = computed(() =>
   [...(threads.data.value ?? [])].sort((a, b) => b.lastAt.localeCompare(a.lastAt))
 );
 watch(sorted, list => {
+  // Not known yet
+  if (threads.data.value === undefined) return;
   if (selected.value === undefined || !list.some(t => t.threadId === selected.value)) {
     selected.value = list[0]?.threadId;
   }
@@ -41,25 +52,26 @@ const shown = computed(() =>
   [...(messages.data.value ?? [])].sort((a, b) => a.seq - b.seq)
 );
 
-const draft = reactive({ subject: '', markdown: '', to: 'pm' as 'pm' | 'ceo' });
 const { busy, error, run } = useAction();
 
 async function send() {
+  const { projectId } = props;
+  const written = draft.value;
   const reply = shown.value.at(-1);
-  const replying = selected.value !== undefined && draft.subject.trim() === '' && reply;
+  const replying = selected.value !== undefined && written.subject.trim() === '' && reply;
   const ok = await run(async () => {
     const sent = await api.postMessages({
-      to: draft.to === 'pm' ? `pm:${props.projectId}` : 'ceo',
-      projectId: props.projectId,
+      to: written.to === 'pm' ? `pm:${projectId}` : 'ceo',
+      projectId,
       subject:
-        draft.subject.trim() ||
-        (replying ? reply.subject : draft.markdown.trim().slice(0, 60)),
-      markdown: draft.markdown.trim(),
+        written.subject.trim() ||
+        (replying ? reply.subject : written.markdown.trim().slice(0, 60)),
+      markdown: written.markdown.trim(),
       ...(replying ? { replyTo: reply.id } : {}),
     });
-    selected.value = sent.threadId;
-  }, [keys.threads(props.projectId)]);
-  if (ok) Object.assign(draft, { subject: '', markdown: '' });
+    written.thread = sent.threadId;
+  }, [keys.threads(projectId)]);
+  if (ok) Object.assign(written, { subject: '', markdown: '' });
 }
 </script>
 

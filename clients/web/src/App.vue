@@ -5,6 +5,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { session } from './api/client';
 import { startLive, stopLive } from './api/live';
 import AppShell from './components/AppShell.vue';
+import { forgetDrafts } from './lib/drafts';
 
 const client = useQueryClient();
 const router = useRouter();
@@ -19,6 +20,7 @@ watch(
     }
     stopLive();
     client.clear();
+    forgetDrafts();
     if (status === 'signed-out' && route.meta['public'] !== true) {
       void router.push({ path: '/sign-in', query: { next: route.fullPath } });
     }

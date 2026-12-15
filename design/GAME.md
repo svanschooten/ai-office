@@ -1,6 +1,6 @@
 # The office building (gamified client)
 
-**Status:** proposal, 2026-12-10. Steps 1 to 3 of the [build plan](#build-plan) are built: the building, its elevator and who is on each floor (2026-12-15). See [The building so far](#the-building-so-far).
+**Status:** proposal, 2026-12-10. Steps 1 to 4 of the [build plan](#build-plan) are built: the building, its elevator, and the project floors with everyone at their desk and panels behind the things in the room (2026-12-15). See [The building so far](#the-building-so-far).
 
 An isometric pixel-art office building. You watch the workers walk, chat and work, and you run your projects by clicking the things in the rooms. It is a calm thing to leave open, and a lightly gamified project management tool.
 
@@ -194,9 +194,11 @@ clients/web/src/office/
   model.ts        snapshot, inbox, staff requests → Building      (pure)
   stack.ts        the building from outside: floors, lit windows  (pure)
   wheel.ts        turns of the wheel → steps                      (pure)
-  seats.ts        who stands where; step 4: remembered per browser (pure)
-  behaviour.ts    state and events → what a figure does next      (pure)
-  path.ts         A* on a floor's walkable tiles                  (pure)
+  seats.ts        who sits where, remembered per browser          (pure)
+  poses.ts        someone's state → pose and marker               (pure)
+  things.ts       the objects that open a panel
+  behaviour.ts    step 6: state and events → what a figure does next      (pure)
+  path.ts         step 6: A* on a floor's walkable tiles                  (pure)
   palette.ts      theme tokens → material ramps                   (pure)
   game/           Phaser: a scene for the building, one for a floor
   ElevatorPanel.vue, FloorPanel.vue   the floors; who is there
@@ -209,7 +211,7 @@ The game holds no office state: it is told what each floor looks like and report
 
 ### Maps
 
-One hand-designed map per kind of floor, and one for project floors. Each has an object layer naming what is clickable, the seats and the doors, so layout changes need no code. A project floor has desks for a small team and an extension to repeat for a bigger one.
+One hand-designed map per kind of floor, and one for project floors. Each has an object layer naming what is clickable, the seats and the doors, so layout changes need no code. A project floor has 10 desks; for a bigger team there are maps with 16 and 22, each the one before with another row of desks.
 
 ## Art
 
@@ -246,7 +248,7 @@ One pull request per step.
 | 1 | `role` and CEO state in the snapshot | In the contract and docs, with tests | S, done |
 | 2 | Spike: Phaser in the web UI | One Tiled floor recolored per theme and one walking Aseprite character, in the built app under its security policy | S, done |
 | 3 | Building model and elevator | `/office` on desktop lists floors and who is on them; zoomed-out building; pure code tested | M, done |
-| 4 | Project floor | Seated workers by state; whiteboard, post box and worker panels open | L |
+| 4 | Project floor | Seated workers by state; whiteboard, post box and worker panels open | L, done |
 | 5 | Worker chat and actions | Message, pause, resume, terminate, reload from a desk | M |
 | 6 | Life | Walking, lounge, event reactions; reduced motion respected | M |
 | 7 | Lobby and penthouse | Directory, arrivals, while-you-were-away; CEO, tray, blueprint | M |
@@ -260,16 +262,21 @@ After step 5, use it for a week before adding more.
 
 ![The building in the four themes](building/building-themes.png)
 
-![A project's floor](building/project-floor.png)
+![A project's floor, with someone's panel open](building/project-floor.png)
+
+![The whiteboard, opened](building/whiteboard.png)
 
 - **Floors:** one per project, newest on top, until it is archived (every ended project can be). The penthouse, lounge and lobby can be visited but are a plain room until their own steps. The others are under scaffolding, or locked without the `admin` scope; the elevator passes them.
 - **People:** a project's workers are on its floor whatever their state, the CEO is in the penthouse, and the lounge has workers without a project. Idle workers going to the lounge needs walking, so it comes with step 6.
-- **On a floor** people stand at places named in the map, managers by the whiteboard. The project map has 11; the list beside the floor always has everyone. Nobody moves when someone else comes or goes, as long as the page is open. Sitting, state markers and more desks are step 4.
+- **Desks:** a project's workers sit at desks, managers stand by the whiteboard. A workstream sits together, the next one in another row. Nobody moves when someone else comes or goes, also not when the team outgrows its floor and the next map takes over; each browser remembers who sits where (`aio.office.seats`). Past 22 desks, the list beside the floor still has everyone.
+- **States** show in pose and marker, as under [Workers](#workers): typing with the screen on, a hand raised with `?` or an hourglass, the chair turned away, or sitting before a dark screen. A manager at work writes on the board. Under `prefers-reduced-motion` nothing types or blinks.
+- **The whiteboard and the boxes** show real work: a note per task in to do, under way and done (12 per column), and a box per finished task (up to 6).
+- **Panels** open over the drawing and leave the rest of the page usable: the whiteboard (tasks, plan, brief), the meeting table (the same, at the plan), the post box (messages) and the boxes (finished tasks), made of the project page's own components. Someone's panel is their card, with pause, resume and terminate, and their open tasks. All of them also open from buttons beside the floor. `PgUp` and `PgDn` scroll what is open, and `Esc` goes back one step at a time: out of a text, the panel, the floor. A message being written waits, per project, until it is sent, the page is reloaded or you sign out.
+- **Not yet on a project floor:** the team gathering at the table (it needs walking, step 6) and the floor sign with pause, resume and budget; the project page has those.
 - **From outside** each person lights a window: standing at work, a raised hand when waiting, the blind half down when paused, sitting when idle. Those at work come first, up to ten per floor.
 - **What waits for you** is marked on its project's floor, and all of it on the penthouse.
 - **Below 1280 px** the list of people goes under the drawing, so that a floor still fits beside the elevator.
 - **The wheel** takes one step at a time and then rests for a moment, as a trackpad goes on turning (`wheel.ts`).
-- **Objects** on a project floor say what they are and link to the project page until step 4 gives them panels.
 - The walking routes of the spike are gone, as nobody walked them for a reason; `route` and `along` in `iso.ts` stay for step 6.
 
 ## What the spike showed
@@ -295,7 +302,7 @@ Left for later steps: path finding, and the asset manifest with placeholder bloc
 - The building opens at 1024 px and wider with a mouse; below that the link is hidden and `/office` says it needs a wider screen.
 - The elevator and panels are HTML and work from the keyboard. The side panel lists who is on the floor, and the admin pages remain the full non-visual way in.
 - States differ by pose and marker, not color alone.
-- `model`, `seats`, `behaviour`, `path` and `palette` are unit-tested with Vitest. `OfficeView` is tested with a fake game, since happy-dom can't render.
+- `model`, `seats`, `poses`, `behaviour`, `path` and `palette` are unit-tested with Vitest. `OfficeView` is tested with a fake game, since happy-dom can't render.
 
 ## Rendering the concepts
 

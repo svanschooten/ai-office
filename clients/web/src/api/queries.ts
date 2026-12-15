@@ -97,8 +97,12 @@ export function useProposal(
   });
 }
 
-export function useTasks(id: MaybeRefOrGetter<string>) {
+export function useTasks(
+  id: MaybeRefOrGetter<string>,
+  enabled: MaybeRefOrGetter<boolean> = true
+) {
   return useQuery({
+    enabled: () => toValue(enabled),
     queryKey: computed(() => keys.tasks(toValue(id))),
     queryFn: ({ signal }) =>
       capped(query =>

@@ -2,9 +2,21 @@ import type { CeoState, InboxItem, Project, SnapshotWorker, StaffRequest } from 
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { buildingOf, floorById, nextFloor, type OfficeData, type Person } from '@/office/model';
-import { outfitOf, placePeople, type Place } from '@/office/seats';
+import { buildingOf, floorById, nextFloor, workOf, type OfficeData, type Person } from '@/office/model';
+import { sprite } from '@/office/iso';
+import { MARKERS, poseOf } from '@/office/poses';
+import {
+  BOARD_PLACES,
+  PROJECT_MAPS,
+  outfitOf,
+  placePeople,
+  projectMap,
+  readSeats,
+  writeSeats,
+  type Place,
+} from '@/office/seats';
 import { Wheel } from '@/office/wheel';
+import { THINGS } from '@/office/things';
 import { STOREY, WINDOWS, stack, storeyOf } from '@/office/stack';
 
 const project = (id: string, day: number, status: Project['status'] = 'executing') =>
@@ -107,7 +119,7 @@ describe('the elevator', () => {
 });
 
 describe('places on a floor', () => {
-  const place = (kind: Place['kind'], x: number): Place => ({ kind, x, y: 0, facing: 'se' });
+  const place = (kind: Place['kind'], x: number): Place => ({ kind, x, y: 0, facing: 'se', seated: false });
   const person = (id: string, role: Person['role'] = 'worker') => ({ id, role }) as Person;
   const places = [place('worker', 1), place('worker', 2), place('manager', 3)];
   const at = (people: Person[], before?: Map<string, number>) =>
@@ -134,9 +146,76 @@ describe('places on a floor', () => {
     expect(at([person('a')], new Map([['a', 9]]))).toEqual(['a@1']);
   });
 
+  it('seats a workstream together, and the next one in the emptiest row', () => {
+    const desk = (x: number, y: number): Place => ({ kind: 'worker', x, y, facing: 'ne', seated: true });
+    const desks = [desk(1, 1), desk(2, 1), desk(5, 1), desk(1, 5), desk(2, 5), desk(5, 5)];
+    const of = (id: string, workstream?: string) => ({ ...person(id), workstream });
+    const team = [of('a1', 'a'), of('b1', 'b'), of('a2', 'a'), of('b2', 'b'), of('a3', 'a')];
+    expect([...placePeople(team, desks)]).toEqual([['a1', 0], ['b1', 3], ['a2', 1], ['b2', 4], ['a3', 2]]);
+  });
+
+  it('gives the place by the board back when its manager is one no more', () => {
+    const before = new Map([['m', 2]]);
+    expect(at([person('m', 'project_manager')], before)).toEqual(['m@3']);
+    expect(at([person('m')], before)).toEqual(['m@1']);
+  });
+
+  it('takes a bigger floor for a bigger team, and keeps it for those at its far desks', () => {
+    const team = (workers: number, managers = 1) => [
+      ...Array.from({ length: managers }, (_, i) => person(`m${i}`, 'project_manager')),
+      ...Array.from({ length: workers }, (_, i) => person(`w${i}`)),
+    ];
+    expect(projectMap(team(10))).toBe('project');
+    expect(projectMap(team(11))).toBe('project-16');
+    // The fourth manager needs a desk
+    expect(projectMap(team(10, 4))).toBe('project-16');
+    expect(projectMap(team(90))).toBe('project-22');
+    expect(projectMap(team(1), new Map([['w0', BOARD_PLACES + 12]]))).toBe('project-16');
+    // A manager still at a desk takes one, though there is room by the whiteboard
+    expect(projectMap(team(10), new Map([['m0', BOARD_PLACES]]))).toBe('project-16');
+    // Someone who left holds no desk
+    expect(projectMap(team(1), new Map([['w9', BOARD_PLACES + 12]]))).toBe('project');
+  });
+
+  it('remembers the places of the floors that are left', () => {
+    const seats = new Map([['project-a', new Map([['w', 4]])], ['project-gone', new Map([['v', 1]])]]);
+    expect(readSeats(writeSeats(seats, ['project-a']))).toEqual(new Map([['project-a', new Map([['w', 4]])]]));
+    for (const bad of [null, 'x', '3', '[]', 'null']) expect(readSeats(bad).size).toBe(0);
+    expect(readSeats('{"f":{"a":-1,"b":"2","c":3}}').get('f')).toEqual(new Map([['c', 3]]));
+  });
+
   it('gives a worker the same outfit every time', () => {
     expect(outfitOf('worker-1', 3)).toBe(outfitOf('worker-1', 3));
     expect(new Set(Array.from({ length: 30 }, (_, i) => outfitOf(`worker-${i}`, 3))).size).toBe(3);
+  });
+});
+
+describe('poses', () => {
+  const seat = { kind: 'worker', facing: 'ne', seated: true } as const;
+  const board = { kind: 'manager', facing: 'sw', seated: false } as const;
+  const is = (status: string, waitReason?: string) => ({ status, waitReason }) as Person;
+
+  it('tells every state apart at a desk, by more than the marker', () => {
+    expect(poseOf(is('working'), seat)).toEqual({ action: 'type', facing: 'ne', screen: true, marker: 'working' });
+    expect(poseOf(is('waiting', 'reply'), seat)).toMatchObject({ action: 'hand', screen: false, marker: 'reply' });
+    expect(poseOf(is('waiting', 'capacity'), seat)).toMatchObject({ action: 'hand', marker: 'capacity' });
+    expect(poseOf(is('paused', 'user'), seat)).toMatchObject({ action: 'sit', facing: 'sw', marker: 'paused' });
+    expect(poseOf(is('idle'), seat)).toMatchObject({ action: 'sit', facing: 'ne', marker: 'idle' });
+    expect(poseOf(is('hired'), seat)).toMatchObject({ marker: 'hired' });
+    expect(poseOf(is('unknown'), seat)).toMatchObject({ action: 'sit', marker: undefined });
+  });
+
+  it('has a manager at work write on the board, and look into the room otherwise', () => {
+    expect(poseOf(is('working'), board)).toMatchObject({ action: 'write', facing: 'ne' });
+    expect(poseOf(is('idle'), board)).toMatchObject({ action: 'idle', facing: 'sw' });
+    expect(poseOf(is('waiting'), board)).toMatchObject({ action: 'raise', facing: 'sw' });
+  });
+});
+
+describe('the whiteboard', () => {
+  it('counts the tasks by how far they are', () => {
+    const tasks = ['todo', 'ready', 'in_progress', 'blocked', 'review', 'done', 'cancelled'] as const;
+    expect(workOf(tasks.map(status => ({ status })))).toEqual({ todo: 2, doing: 3, done: 1 });
   });
 });
 
@@ -191,10 +270,55 @@ describe('the art', () => {
     expect(Object.keys(frames)).toEqual(expect.arrayContaining(parts));
   });
 
+  interface MapObject {
+    name: string;
+    type: string;
+    x: number;
+    y: number;
+    properties: Array<{ name: string; value: string }>;
+  }
+  const objects = (map: string) =>
+    (read(`maps/${map}.tmj`) as { layers: Array<{ objects?: MapObject[] }> }).layers.flatMap(l => l.objects ?? []);
+  const places = (map: string) => objects(map).filter(o => o.type === 'place' || o.type === 'seat');
+
   it('has places for people on every map', () => {
-    for (const map of ['project', 'room']) {
-      const { layers } = read(`maps/${map}.tmj`) as { layers: Array<{ objects?: Array<{ type: string }> }> };
-      expect(layers.flatMap(l => l.objects ?? []).filter(o => o.type === 'place').length).toBeGreaterThanOrEqual(8);
+    expect(places('room').length).toBeGreaterThanOrEqual(8);
+    for (const { map, desks } of PROJECT_MAPS) {
+      expect(places(map).slice(0, BOARD_PLACES).every(p => p.name === 'manager')).toBe(true);
+      expect(places(map).filter(p => p.type === 'seat')).toHaveLength(desks);
     }
+  });
+
+  it('keeps every place where it was on a bigger floor', () => {
+    const where = (map: string) => places(map).map(p => `${p.name} ${p.x},${p.y}`);
+    PROJECT_MAPS.slice(1).forEach(({ map }, i) => {
+      const smaller = where(PROJECT_MAPS[i]!.map);
+      expect(where(map).slice(0, smaller.length)).toEqual(smaller);
+    });
+  });
+
+  it('opens only what there is a panel for', () => {
+    const opens = objects('project').flatMap(o => o.properties.filter(p => p.name === 'opens').map(p => p.value));
+    expect(opens.sort()).toEqual(Object.keys(THINGS).sort());
+  });
+
+  it('has every pose, marker and part that a state asks for', () => {
+    const { meta } = read('chars/worker.json') as { meta: { frameTags: Array<{ name: string }> } };
+    const tags = new Set(meta.frameTags.map(t => t.name));
+    const { frames } = read('sprites/furniture.json') as { frames: Record<string, unknown> };
+    const missing = ['project', 'room'].flatMap(map =>
+      places(map).flatMap(p => {
+        const facing = p.properties.find(x => x.name === 'facing')!.value as Place['facing'];
+        const place = { kind: p.name === 'manager' ? 'manager' : 'worker', facing, seated: p.type === 'seat' } as const;
+        return ['working', 'waiting', 'paused', 'idle', 'hired'].flatMap(status => {
+          const pose = poseOf({ status } as Person, place);
+          const tag = `${pose.action}-${sprite(pose.facing).drawn}`;
+          return tags.has(tag) ? [] : [`${map} ${status}: ${tag}`];
+        });
+      })
+    );
+    expect(missing).toEqual([]);
+    const parts = ['chair', 'chair-back', 'chair-turned', 'screen', 'note-0', 'note-1', 'note-2', 'pallet', 'box', 'mark-working-off'];
+    expect(Object.keys(frames)).toEqual(expect.arrayContaining([...parts, ...MARKERS.map(m => `mark-${m}`)]));
   });
 });

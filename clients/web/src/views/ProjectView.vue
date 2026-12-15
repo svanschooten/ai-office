@@ -28,7 +28,7 @@ import TaskBoard from '@/components/project/TaskBoard.vue';
 import TeamProposalPanel from '@/components/project/TeamProposalPanel.vue';
 import { useAction } from '@/lib/action';
 import { cost, tokens } from '@/lib/format';
-import { projectLook } from '@/lib/states';
+import { PLANNED, projectLook } from '@/lib/states';
 
 const props = defineProps<{ id: string }>();
 
@@ -42,8 +42,6 @@ const team = computed(
   () => snapshot.data.value?.workers.filter(w => w.projectId === props.id) ?? []
 );
 
-/** The plan is worth showing once there is one. */
-const PLANNED = ['awaiting_plan_approval', 'executing', 'completed', 'paused', 'failed'];
 const showPlan = computed(
   () => project.value !== undefined && PLANNED.includes(project.value.status)
 );

@@ -67,7 +67,7 @@ const owner = (task: Task) =>
 
 <style scoped>
 .board {
-  display: grid; grid-template-columns: repeat(6, minmax(180px, 1fr)); gap: 8px; padding: 10px;
+  display: grid; grid-template-columns: repeat(6, minmax(150px, 1fr)); gap: 8px; padding: 10px;
   border-radius: var(--radius); background: var(--sunken); border: 1px solid var(--border); overflow-x: auto;
 }
 [data-style='retro'] .board { background: var(--brown-fill); border: 6px solid color-mix(in srgb, var(--brown-fill) 70%, #000); }
