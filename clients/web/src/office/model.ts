@@ -1,0 +1,249 @@
+/**
+ * The office as a building (design/GAME.md, "The building"): which floors
+ * there are, who is on each, and what on it waits for the user. Pure: the
+ * view feeds it what the API says, and draws what it returns.
+ */
+import type { CeoState, InboxItem, Project, SnapshotWorker, StaffRequest } from '@ai-office/contract';
+
+export type RoomKind =
+  | 'roof'
+  | 'penthouse'
+  | 'accounting'
+  | 'hr'
+  | 'library'
+  | 'project'
+  | 'lab'
+  | 'lounge'
+  | 'lobby'
+  | 'archive'
+  | 'engine';
+
+/** The parts the elevator panel separates: above, the projects, below them, and the basement. */
+export type Part = 'top' | 'projects' | 'bottom' | 'basement';
+
+/**
+ * `open`: it can be visited. `soon`: designed but not built yet, so under
+ * scaffolding. `locked`: the token lacks the scope it needs.
+ */
+export type Access = 'open' | 'soon' | 'locked';
+
+/** Someone in the building: a worker, or the CEO. */
+export interface Person {
+  /** The worker's id, or `ceo`. */
+  id: string;
+  name: string;
+  role: 'ceo' | 'project_manager' | 'worker';
+  position: string | undefined;
+  status: string;
+  /** What a waiting one waits for. */
+  waitReason: string | undefined;
+}
+
+/** Something that needs the user's answer. */
+export interface Waiting {
+  id: string;
+  kind: 'team' | 'plan' | 'staff' | 'message';
+  text: string;
+  /** Whose project it is about, if one's. */
+  projectId: string | undefined;
+}
+
+export interface Floor {
+  /** As in the page's address: the room's kind, or `project-<id>`. */
+  id: string;
+  kind: RoomKind;
+  part: Part;
+  /** On its elevator button: `R`, `4`, `G`, `B1`. */
+  no: string;
+  name: string;
+  access: Access;
+  project: Project | undefined;
+  people: readonly Person[];
+  waiting: readonly Waiting[];
+}
+
+export interface Building {
+  /** From the roof down. */
+  floors: readonly Floor[];
+  waiting: readonly Waiting[];
+  people: readonly Person[];
+}
+
+export interface OfficeData {
+  projects: readonly Project[];
+  workers: readonly SnapshotWorker[];
+  /** Absent for a token limited to projects. */
+  ceo?: CeoState | undefined;
+  inbox?: readonly InboxItem[] | undefined;
+  /** Open staff requests. */
+  staff?: readonly StaffRequest[] | undefined;
+}
+
+interface Room {
+  kind: RoomKind;
+  part: Part;
+  name: string;
+  /** Not built yet. */
+  soon?: boolean;
+  /** Its use needs the `admin` scope. */
+  admin?: boolean;
+}
+
+/** The floors that are always there, from the roof down; the projects go between. */
+const ROOMS: readonly Room[] = [
+  { kind: 'roof', part: 'top', name: 'Roof terrace', soon: true },
+  { kind: 'penthouse', part: 'top', name: 'Penthouse' },
+  { kind: 'accounting', part: 'top', name: 'Accounting', soon: true },
+  { kind: 'hr', part: 'top', name: 'HR', soon: true, admin: true },
+  { kind: 'library', part: 'top', name: 'Library', soon: true },
+  { kind: 'lab', part: 'bottom', name: 'Test lab', soon: true },
+  { kind: 'lounge', part: 'bottom', name: 'Lounge' },
+  { kind: 'lobby', part: 'bottom', name: 'Lobby' },
+  { kind: 'archive', part: 'basement', name: 'Archive', soon: true, admin: true },
+  { kind: 'engine', part: 'basement', name: 'Engine room', soon: true, admin: true },
+];
+
+export const projectName = (project: Project): string => project.name ?? project.id;
+
+export const projectFloorId = (id: string): string => `project-${id}`;
+
+function personOf(worker: SnapshotWorker): Person {
+  return {
+    id: worker.id,
+    name: worker.name,
+    // A daemon older than this page sends no role
+    role: worker.role ?? 'worker',
+    position: worker.position,
+    status: worker.status ?? 'unknown',
+    waitReason: worker.waitReason ?? undefined,
+  };
+}
+
+/** The start of a message, for a list. */
+function firstLine(text: string): string {
+  const line = text.trim().split('\n', 1)[0] ?? '';
+  return line.length > 80 ? `${line.slice(0, 79).trimEnd()}…` : line;
+}
+
+/** Everything that waits for the user: decisions first, then messages. */
+function waitingIn({ projects, inbox = [], staff = [] }: OfficeData): Waiting[] {
+  const decisions = projects.flatMap((p): Waiting[] => {
+    const about = { id: p.id, projectId: p.id };
+    if (p.status === 'proposed') return [{ ...about, kind: 'team', text: `${projectName(p)}: team to approve` }];
+    if (p.status === 'awaiting_plan_approval') {
+      return [{ ...about, kind: 'plan', text: `${projectName(p)}: plan to approve` }];
+    }
+    return [];
+  });
+  return [
+    ...decisions,
+    ...staff.map(
+      (s): Waiting => ({
+        id: s.id,
+        kind: 'staff',
+        text: `${s.count} × ${s.positionId} requested`,
+        projectId: s.projectId,
+      })
+    ),
+    ...inbox.map(
+      (m): Waiting => ({
+        id: m.id,
+        kind: 'message',
+        text: `${m.senderName}: ${firstLine(m.text)}`,
+        projectId: m.projectId,
+      })
+    ),
+  ];
+}
+
+/**
+ * The building for what the office holds now. `admin`: whether the user may
+ * use the floors that need that scope.
+ */
+export function buildingOf(data: OfficeData, { admin }: { admin: boolean }): Building {
+  const waiting = waitingIn(data);
+  // Every ended project can be archived, and only that clears its floor
+  const projects = data.projects
+    .filter(p => p.status !== 'archived')
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id));
+  const floorIds = new Set(projects.map(p => p.id));
+
+  const ceo: Person[] =
+    data.ceo === undefined
+      ? []
+      : [
+          {
+            id: 'ceo',
+            name: data.ceo.name,
+            role: 'ceo',
+            position: undefined,
+            status: data.ceo.status,
+            waitReason: data.ceo.status === 'waiting' ? 'capacity' : undefined,
+          },
+        ];
+  const staffed = new Map<string, Person[]>();
+  const loose: Person[] = [];
+  for (const worker of data.workers) {
+    if (worker.status === 'terminated') continue;
+    const { projectId } = worker;
+    if (projectId === undefined || !floorIds.has(projectId)) {
+      loose.push(personOf(worker));
+      continue;
+    }
+    const team = staffed.get(projectId);
+    if (team === undefined) staffed.set(projectId, [personOf(worker)]);
+    else team.push(personOf(worker));
+  }
+
+  const roomFloor = (room: Room): Omit<Floor, 'no'> => ({
+    id: room.kind,
+    kind: room.kind,
+    part: room.part,
+    name: room.name,
+    access: room.admin === true && !admin ? 'locked' : room.soon === true ? 'soon' : 'open',
+    project: undefined,
+    people: room.kind === 'penthouse' ? ceo : room.kind === 'lounge' ? loose : [],
+    // Your tray stands in the penthouse
+    waiting: room.kind === 'penthouse' ? waiting : [],
+  });
+  const floors = [
+    ...ROOMS.filter(r => r.part === 'top').map(roomFloor),
+    ...projects.map(
+      (project): Omit<Floor, 'no'> => ({
+        id: projectFloorId(project.id),
+        kind: 'project',
+        part: 'projects',
+        name: projectName(project),
+        access: 'open',
+        project,
+        people: staffed.get(project.id) ?? [],
+        waiting: waiting.filter(w => w.projectId === project.id),
+      })
+    ),
+    ...ROOMS.filter(r => r.part === 'bottom' || r.part === 'basement').map(roomFloor),
+  ];
+  const ground = floors.findIndex(f => f.kind === 'lobby');
+  const number = (f: Omit<Floor, 'no'>, i: number) =>
+    f.kind === 'roof' ? 'R' : i === ground ? 'G' : i < ground ? String(ground - i) : `B${i - ground}`;
+  return {
+    floors: floors.map((f, i) => ({ ...f, no: number(f, i) })),
+    waiting,
+    people: floors.flatMap(f => f.people),
+  };
+}
+
+export function floorById(building: Building, id: string | undefined): Floor | undefined {
+  return building.floors.find(f => f.id === id);
+}
+
+/**
+ * The floor the elevator goes to next, `up` or down: the nearest one that
+ * can be visited, or undefined at the end. From outside the building it
+ * goes to the lobby.
+ */
+export function nextFloor(building: Building, from: string | undefined, up: boolean): Floor | undefined {
+  const at = building.floors.findIndex(f => f.id === from);
+  if (at === -1) return building.floors.find(f => f.kind === 'lobby');
+  const ahead = up ? building.floors.slice(0, at).reverse() : building.floors.slice(at + 1);
+  return ahead.find(f => f.access === 'open');
+}

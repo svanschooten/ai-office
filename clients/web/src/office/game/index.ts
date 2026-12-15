@@ -5,16 +5,61 @@
 import Phaser from 'phaser';
 import type { ThemeName } from '../palette';
 import { PALETTES } from '../palette';
-import { FloorScene, type FloorOptions } from './floor-scene';
+import { BootScene, paint } from './art';
+import { BuildingScene } from './building-scene';
+import { FloorScene } from './floor-scene';
+import type { GameState, Reports, View } from './state';
+
+export type { LabelPlace, View } from './state';
+
+export interface GameOptions extends Reports {
+  theme: ThemeName;
+  still: boolean;
+  view: View;
+  /** Where public/office is served. */
+  base: string;
+}
 
 export interface OfficeGame {
+  /** Show the building, or a floor; the same one again is brought up to date. */
+  show(view: View): void;
   setTheme(theme: ThemeName): void;
   setStill(still: boolean): void;
   destroy(): void;
 }
 
-export function startGame(parent: HTMLElement, options: FloorOptions): OfficeGame {
-  const scene = new FloorScene(options);
+/** What makes a view another scene, rather than news about the one shown. */
+const sceneOf = (view: View) => (view.kind === 'building' ? 'building' : `floor ${view.map} ${view.id}`);
+
+export function startGame(parent: HTMLElement, options: GameOptions): OfficeGame {
+  const state: GameState = { theme: options.theme, still: options.still, view: options.view, report: options };
+  const building = new BuildingScene(state);
+  const floor = new FloorScene(state);
+  let shown: string | undefined;
+  let ready = false;
+
+  const show = () => {
+    const scene = state.view.kind === 'building' ? building : floor;
+    const next = sceneOf(state.view);
+    if (next === shown) {
+      // One that still has to start reads the state when it does
+      if (scene.sys.isActive()) scene.refresh();
+      return;
+    }
+    shown = next;
+    game.scene.stop(scene === building ? 'floor' : 'building');
+    game.scene.start(scene.sys.settings.key);
+  };
+
+  const boot = new BootScene(
+    options.base,
+    () => state.theme,
+    () => {
+      ready = true;
+      show();
+    },
+    options.onFail
+  );
   const game = new Phaser.Game({
     type: Phaser.AUTO,
     parent,
@@ -30,11 +75,25 @@ export function startGame(parent: HTMLElement, options: FloorOptions): OfficeGam
       width: parent.clientWidth,
       height: parent.clientHeight,
     },
-    scene,
+    // The first starts by itself
+    scene: [boot, building, floor],
   });
   return {
-    setTheme: theme => scene.setTheme(theme),
-    setStill: still => scene.setStill(still),
+    show: view => {
+      state.view = view;
+      if (ready) show();
+    },
+    setTheme: theme => {
+      state.theme = theme;
+      if (!ready) return;
+      paint(game.textures, theme);
+      for (const scene of [building, floor]) {
+        if (!scene.sys.isActive()) continue;
+        scene.cameras.main.setBackgroundColor(PALETTES[theme].background);
+        scene.refresh();
+      }
+    },
+    setStill: still => (state.still = still),
     destroy: () => game.destroy(true),
   };
 }
