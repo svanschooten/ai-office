@@ -295,8 +295,8 @@ export class FloorScene extends Phaser.Scene {
     const body = this.add.sprite(0, 0, key, '0').setOrigin(0.5, 62 / 64);
     this.anims.createFromAseprite(key, undefined, body);
     body.setInteractive({ pixelPerfect: true, useHandCursor: true });
-    body.on('pointerup', () => {
-      if (!this.controls.dragged) this.state.report.onPerson(id);
+    body.on('pointerup', (p: Phaser.Input.Pointer) => {
+      if (this.controls.clicked(p)) this.state.report.onPerson(id);
     });
     body.on('pointerover', () => this.state.report.onPoint(id));
     body.on('pointerout', () => this.state.report.onPoint(undefined));
@@ -355,8 +355,8 @@ export class FloorScene extends Phaser.Scene {
 
   private opens(image: Phaser.GameObjects.Image, opens: string) {
     image.setInteractive({ pixelPerfect: true, useHandCursor: true });
-    return image.on('pointerup', () => {
-      if (!this.controls.dragged) this.state.report.onOpen(opens);
+    return image.on('pointerup', (p: Phaser.Input.Pointer) => {
+      if (this.controls.clicked(p)) this.state.report.onOpen(opens);
     });
   }
 

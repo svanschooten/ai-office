@@ -128,7 +128,7 @@ function onKey(event: KeyboardEvent) {
   } else if (event.key === 'Escape' && floor.value !== undefined) {
     // One step at a time: out of a text being written, out of the panel, out of the floor
     if (target instanceof HTMLElement && target.matches('.opened :is(input, textarea)')) {
-      target.closest<HTMLElement>('.opened')?.focus();
+      target.closest<HTMLElement>('.opened > .content')?.focus();
     } else if (opened.value !== undefined) chosen.value = undefined;
     else go(undefined);
   } else return;
@@ -275,7 +275,7 @@ const named = computed(() =>
         <span><Move aria-hidden="true" />Drag to look around</span>
         <span><Mouse aria-hidden="true" />{{ floor ? 'Wheel: next floor, with Ctrl: zoom' : 'Ctrl + wheel: zoom' }}</span>
       </footer>
-      <OpenPanel v-if="opened && floor" :opened="opened" :floor="floor" :left="onRight" @close="chosen = undefined" />
+      <OpenPanel v-if="opened && floor" :key="`${opened.kind} ${opened.id}`" :opened="opened" :floor="floor" :left="onRight" @close="chosen = undefined" />
     </div>
     <FloorPanel :building="building" :floor="floor" :opened="opened" @open="chosen = $event" @point="pointed = $event" />
   </div>

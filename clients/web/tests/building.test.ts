@@ -171,6 +171,8 @@ describe('places on a floor', () => {
     expect(projectMap(team(10, 4))).toBe('project-16');
     expect(projectMap(team(90))).toBe('project-22');
     expect(projectMap(team(1), new Map([['w0', BOARD_PLACES + 12]]))).toBe('project-16');
+    // A manager still at a desk takes one, though there is room by the whiteboard
+    expect(projectMap(team(10), new Map([['m0', BOARD_PLACES]]))).toBe('project-16');
     // Someone who left holds no desk
     expect(projectMap(team(1), new Map([['w9', BOARD_PLACES + 12]]))).toBe('project');
   });

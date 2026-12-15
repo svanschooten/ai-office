@@ -33,8 +33,9 @@ export type ProjectMap = (typeof PROJECT_MAPS)[number]['map'];
 
 /** The smallest map with a desk for everyone, and with the desks they had `before`. */
 export function projectMap(people: readonly Person[], before: Seating = new Map()): ProjectMap {
-  const managers = people.filter(p => p.role === 'project_manager').length;
-  const desks = people.length - Math.min(managers, BOARD_PLACES);
+  // A manager who got a desk keeps it, also when there is room by the whiteboard
+  const standing = people.filter(p => p.role === 'project_manager' && (before.get(p.id) ?? 0) < BOARD_PLACES).length;
+  const desks = people.length - Math.min(standing, BOARD_PLACES);
   const last = Math.max(-1, ...people.map(p => before.get(p.id) ?? -1));
   const need = Math.max(desks, last + 1 - BOARD_PLACES);
   return (PROJECT_MAPS.find(m => m.desks >= need) ?? PROJECT_MAPS.at(-1)!).map;

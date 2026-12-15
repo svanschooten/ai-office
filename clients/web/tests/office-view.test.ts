@@ -1,4 +1,4 @@
-import type { OfficeStatus, Snapshot, Task } from '@ai-office/contract';
+import type { OfficeStatus, Snapshot, Task, Thread } from '@ai-office/contract';
 import { VueQueryPlugin } from '@tanstack/vue-query';
 import { flushPromises, mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -34,6 +34,7 @@ vi.mock('@/office/game', () => ({
 const office = ref<Snapshot | undefined>();
 const status = ref<OfficeStatus | undefined>();
 const tasks = ref<Task[] | undefined>([]);
+const threads = ref<Thread[] | undefined>([]);
 const none = () => ({ data: ref([]), error: ref(null) });
 vi.mock('@/api/queries', () => ({
   LIST_CAP: 1000,
@@ -45,12 +46,13 @@ vi.mock('@/api/queries', () => ({
   useTasks: () => ({ data: tasks, error: ref(null) }),
   useProject: () => ({ data: ref({ project: office.value?.projects[0], etag: '1' }), error: ref(null) }),
   usePlan: () => ({ data: ref({ plan: 'First the port.' }), error: ref(null) }),
-  useThreads: none,
+  useThreads: () => ({ data: threads, error: ref(null) }),
   useThread: none,
 }));
 vi.mock('@/api/client', () => ({ may: () => true, describeError: String, api: {} }));
 
 const { default: OfficeView } = await import('@/views/OfficeView.vue');
+const { forgetDrafts } = await import('@/lib/drafts');
 
 const snapshot = () =>
   ({
@@ -91,6 +93,8 @@ beforeEach(() => {
   office.value = snapshot();
   status.value = undefined;
   tasks.value = [];
+  threads.value = [];
+  forgetDrafts();
   localStorage.clear();
 });
 
@@ -183,7 +187,7 @@ describe('OfficeView', () => {
     expect(panel.text()).toContain('Pause');
     expect(panel.text()).toContain('Move the port');
     expect(panel.text()).not.toContain('Not its own');
-    expect(document.activeElement).toBe(panel.element);
+    expect(document.activeElement).toBe(panel.get('.content').element);
     office.value = { ...snapshot(), workers: [] };
     await flushPromises();
     expect(view.find('.opened').exists()).toBe(false);
@@ -228,12 +232,63 @@ describe('OfficeView', () => {
     };
     view.get<HTMLTextAreaElement>('.opened textarea').element.focus();
     await escape();
-    expect(document.activeElement).toBe(view.get('.opened').element);
+    expect(document.activeElement).toBe(view.get('.opened > .content').element);
     await escape();
     expect(view.find('.opened').exists()).toBe(false);
     expect(at()).toBe('project-p1');
     await escape();
     expect(at()).toBeUndefined();
+    view.unmount();
+  });
+
+  it('keeps the keys in the panel when another one is opened from the list', async () => {
+    const { view, router } = await open('/office?floor=project-p1');
+    for (const name of ['Post box', 'Meeting table']) {
+      const button = view.findAll<HTMLButtonElement>('.things button').find(b => b.text() === name)!;
+      button.element.focus();
+      await button.trigger('click');
+      await flushPromises();
+      expect(view.get('.opened').attributes('aria-label')).toBe(name);
+      expect(document.activeElement).toBe(view.get('.opened > .content').element);
+    }
+    document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'PageDown', bubbles: true, cancelable: true }));
+    await flushPromises();
+    expect(router.currentRoute.value.query['floor']).toBe('project-p1');
+    expect(view.find('.opened').exists()).toBe(true);
+    view.unmount();
+  });
+
+  it('keeps a message being written, and its conversation, when the panel goes', async () => {
+    const thread = (threadId: string, lastAt: string) => ({ threadId, subject: threadId, messages: 1, open: 0, lastAt }) as Thread;
+    threads.value = [thread('new', '2026-01-02'), thread('old', '2026-01-01')];
+    const { view } = await open('/office?floor=project-p1');
+    const { options } = running()[0]!;
+    const postbox = async () => {
+      options.onOpen('postbox');
+      await flushPromises();
+    };
+    const current = () => view.get('.thread[aria-current="true"]').text();
+    await postbox();
+    expect(current()).toContain('new');
+    await view.findAll('.thread')[1]!.trigger('click');
+    await view.get('.opened textarea').setValue('Half a message');
+    options.onPerson('w1');
+    await flushPromises();
+    expect(view.find('.opened textarea').exists()).toBe(false);
+    // Opened again before the conversations are known
+    const known = threads.value;
+    threads.value = undefined;
+    await postbox();
+    threads.value = known;
+    await flushPromises();
+    expect(view.get<HTMLTextAreaElement>('.opened textarea').element.value).toBe('Half a message');
+    expect(current()).toContain('old');
+    // With nothing written it starts at the latest again
+    await view.get('.opened textarea').setValue('');
+    options.onPerson('w1');
+    await flushPromises();
+    await postbox();
+    expect(current()).toContain('new');
     view.unmount();
   });
 

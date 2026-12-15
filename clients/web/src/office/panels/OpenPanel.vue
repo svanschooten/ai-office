@@ -29,10 +29,12 @@ const title = computed(() =>
   props.opened.kind === 'thing' ? THINGS[props.opened.id].name : ROLES[person.value?.role ?? 'worker']
 );
 
-// The keyboard follows into the panel, and back to where it was
+// The keyboard follows into the panel, to the part that PgUp and PgDn scroll,
+// and back to where it was
 const root = ref<HTMLElement | null>(null);
+const content = ref<HTMLElement | null>(null);
 const from = document.activeElement;
-onMounted(() => root.value?.focus({ preventScroll: true }));
+onMounted(() => content.value?.focus({ preventScroll: true }));
 onBeforeUnmount(() => {
   if (root.value?.contains(document.activeElement) && from instanceof HTMLElement && from.isConnected) {
     from.focus({ preventScroll: true });
@@ -41,7 +43,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section ref="root" class="opened" :class="{ aside: opened.kind === 'person', left }" role="dialog" :aria-label="person?.name ?? title" tabindex="-1">
+  <section ref="root" class="opened" :class="{ aside: opened.kind === 'person', left }" role="dialog" :aria-label="person?.name ?? title">
     <header>
       <h2>{{ title }}</h2>
       <span v-if="opened.kind === 'thing'" class="muted about">{{ THINGS[opened.id].about }}</span>
@@ -49,7 +51,7 @@ onBeforeUnmount(() => {
         <X aria-hidden="true" />
       </button>
     </header>
-    <div class="content">
+    <div ref="content" class="content" tabindex="-1">
       <PersonPanel v-if="opened.kind === 'person'" :id="opened.id" :key="opened.id" :project="floor.project" />
       <template v-else-if="floor.project">
         <ProjectMessages v-if="opened.id === 'postbox'" :project-id="floor.project.id" />
@@ -69,7 +71,7 @@ onBeforeUnmount(() => {
 .opened {
   position: absolute; z-index: 3; inset: var(--space-3) var(--space-3) auto; max-height: calc(100% - 2 * var(--space-3)); display: flex; flex-direction: column; min-height: 0;
   background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius);
-  box-shadow: 0 8px 30px rgb(0 0 0 / 0.35); outline: none;
+  box-shadow: 0 8px 30px rgb(0 0 0 / 0.35);
 }
 /* Beside the people it is about, as far as it can be */
 .opened.aside { left: auto; width: 310px; }
@@ -78,6 +80,6 @@ header { display: flex; align-items: center; gap: var(--space-2); padding: 8px 8
 h2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .about { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .close { margin-left: auto; padding-inline: 6px; }
-.content { min-height: 0; overflow: auto; display: grid; gap: var(--space-3); align-content: start; padding: var(--space-3); }
+.content { min-height: 0; overflow: auto; display: grid; gap: var(--space-3); align-content: start; padding: var(--space-3); outline: none; }
 .content > * { min-width: 0; }
 </style>
