@@ -1,9 +1,9 @@
 # Roadmap
 
-As of 2026-12-08. The MVP (0.2.0) is complete but not yet released. The
-next work, in order: finish the architecture review, measure a baseline,
-then make the office's reviews rest on evidence. Every item below ships as
-its own pull request.
+As of 2026-12-16, with release 0.2.0. The architecture review is finished,
+the first baseline is measured and settings can be managed from clients. Next:
+make the office's reviews rest on evidence. Every item below ships as its own
+pull request.
 
 ```mermaid
 flowchart LR
@@ -13,12 +13,13 @@ flowchart LR
   C --> E["4 · Playbooks<br/>ADR-023"]
   E --> F["5 · Lessons<br/>ADR-025"]
   A --> G["6 · Settings from clients<br/>ADR-027"]
-  A -. gate .-> R(("0.2.0 release"))
+  A -. done .-> R(("0.2.0 release"))
 ```
 
-Phases 2 and 3 are independent and can run side by side. Phase 6 does not
-depend on the evals and can run alongside any of them. Release 0.2.0 once
-phase 0 is done.
+Phases 0, 1 and 6 are done. Phases 2 and 3 are independent and can run side
+by side. The office building in the web UI has a plan of its own, in
+[design/GAME.md](../design/GAME.md): its first wave is built, and the next one
+waits for a week of use.
 
 ## Where things stand
 
@@ -29,8 +30,8 @@ phase 0 is done.
   (#144).
 - **Decided:** the web UI and the daemon are hosted separately; the daemon
   is for local development.
-- **Still large:** `agents/worker/instance.ts` (1,445 lines), `ceo/agent.ts`
-  (943) and `runtime/turn-runner.ts` (812).
+- **Still large:** `agents/worker/instance.ts` (1,695 lines), `ceo/agent.ts`
+  (1,004) and `runtime/turn-runner.ts` (858).
 
 ## Ideas taken from ECC
 
@@ -53,7 +54,7 @@ Left out:
   text hurts small models.
 - Cost percentages: they are not measured.
 
-## Phase 0: Review leftovers
+## Phase 0: Review leftovers (done)
 
 Checked against `master` on 2026-12-08. Ticked items name the PR that did
 them.
@@ -90,18 +91,19 @@ them.
       Move them to position `limits`, with those defaults. Done in #148:
       `limits.max_task_steps` and `limits.max_message_steps`.
 
-## Phase 1: Baseline evals
+## Phase 1: Baseline evals (done)
 
 The e2e tests use a scripted backend. They prove the office works, not that
 it works well. Before changing prompts or reviews, measure.
 
-- [ ] An opt-in suite (`npm run eval`) that runs three fixed projects (a small
+- [x] An opt-in suite (`npm run eval`) that runs three fixed projects (a small
       library with tests, a document, a mixed task) against a configured
       real backend.
-- [ ] Per run, from the event log: completed or not, tasks sent back, turns,
+- [x] Per run, from the event log: completed or not, tasks sent back, turns,
       tokens, time and dead messages. Written as JSON under `test-data/evals/`.
-- [ ] A baseline for `qwen3.5-4b` in LM Studio, committed, so later phases
-      can show their effect.
+- [x] A baseline for `qwen3.5-4b` in LM Studio, committed, so later phases
+      can show their effect. One run so far, of 2026-12-10: see
+      [tests/eval/baselines](../tests/eval/baselines/README.md).
 
 ## Phase 2: Checks on hand-in (ADR-022)
 
@@ -144,7 +146,7 @@ it works well. Before changing prompts or reviews, measure.
 - [ ] Approved lessons are written to a `lessons` playbook, each with its
       source project and task.
 
-## Phase 6: Settings from clients (ADR-027)
+## Phase 6: Settings from clients (ADR-027, done)
 
 Manage backends, templates and settings from the web UI, so a new office can
 be set up without editing YAML. Hot reload is already there; this adds the

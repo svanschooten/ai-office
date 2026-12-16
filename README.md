@@ -25,7 +25,7 @@ git clone https://github.com/svanschooten/ai-office.git
 cd ai-office
 npm ci
 npm run build
-npm install -g .
+npm install -g ./packages/cli
 ```
 
 Start the office. It creates `~/.ai-office/` with its configuration:
@@ -276,7 +276,7 @@ tools:
 
 ## Project Status
 
-The MVP, a full office without a user interface, is complete (version 0.2.0, not published to npm). The work plan it followed, `tickets/`, is in the git history.
+Version 0.2.0 is the first complete release: the daemon, the CLI, the API and the [web UI](clients/web/README.md), which runs from the source. See the [changelog](CHANGELOG.md), and the [roadmap](docs/roadmap.md) for what comes next. The work plan it followed, `tickets/`, is in the git history.
 
 ## License
 
