@@ -89,12 +89,25 @@ jobs:
           name: fallow-report
           path: fallow-report.md
 
+      - name: Collapse the Fallow report for the PR comment
+        continue-on-error: true
+        if: github.event_name == 'pull_request'
+        # The report's first line is its heading; only that stays visible
+        run: |
+          test -s fallow-report.md
+          {
+            head -n 1 fallow-report.md
+            printf '\n<details>\n<summary>Full report</summary>\n\n'
+            tail -n +2 fallow-report.md
+            printf '\n</details>\n'
+          } > fallow-comment.md
+
       - name: Comment on PR
         continue-on-error: true
         if: github.event_name == 'pull_request'
         uses: thollander/actions-comment-pull-request@24bffb9b452ba05a4f3f77933840a6a841d1b32b # v3.0.1
         with:
-          file-path: fallow-report.md
+          file-path: fallow-comment.md
           github-token: ${{ secrets.GITHUB_TOKEN }}
           comment-tag: 'fallow-report'
 
