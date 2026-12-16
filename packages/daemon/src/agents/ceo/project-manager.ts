@@ -16,6 +16,7 @@ import type { TeamSlot } from '@ai-office/core/team-proposal';
 import type { MessageRenderer } from '@ai-office/core/message-templates';
 import { builtinMessageTemplates } from '@ai-office/core/config/message-templates';
 import { ProjectAnalysis, ProjectAnalysisSchema } from './types';
+import { SUBMIT_ANALYSIS_PROMPT, submitAnalysis } from './submit-analysis';
 import { AIOfficeError, NotFoundError } from '@ai-office/core/errors';
 import { renderTemplate } from '@ai-office/core/template-renderer';
 import type { PositionCatalog } from '@ai-office/core/config/positions';
@@ -282,42 +283,53 @@ ${
     const positionsInfo = this.getAvailablePositionsInfo(root);
     const systemInstruction = `Available positions you can use for the team:\n${positionsInfo}\n\nPlease ensure the "position_id" in "team_composition" matches one of the available position IDs.`;
 
+    const type = this.getBackendType();
+    const local = type === 'ollama' || type === 'openai-compatible';
+    const taken: { analysis?: ProjectAnalysis | undefined } = {};
+
     try {
-      const result = await this.callModel(
-        (feedback, meter) => {
+      await this.callModel(
+        async (feedback, meter) => {
           const retry =
             feedback === undefined
               ? ''
               : `\n\nYour previous proposal was invalid. Feedback: ${feedback}. Please try again.`;
-          return mastraAgent.generate(
-            `${systemInstruction}\n\n${prompt}${retry}`,
-            {
-              abortSignal: meter.signal,
-              onStepFinish: meter.onStepFinish,
-              // Nothing to look up: offered a tool, a small model calls it
-              // step after step and never answers
-              activeTools: [],
-              structuredOutput: {
-                schema: ProjectAnalysisSchema,
-                jsonPromptInjection:
-                  this.getBackendType() === 'ollama' ||
-                  this.getBackendType() === 'openai-compatible',
-              },
-            }
-          );
+          const request = `${systemInstruction}\n\n${prompt}${retry}`;
+          const options = {
+            abortSignal: meter.signal,
+            onStepFinish: meter.onStepFinish,
+          };
+          taken.analysis = undefined;
+          if (local) {
+            const submit = submitAnalysis(type);
+            const result = await mastraAgent.generate(
+              `${request}\n\n${SUBMIT_ANALYSIS_PROMPT}`,
+              { ...options, ...submit.options }
+            );
+            taken.analysis = submit.analysis(result.text);
+            return result;
+          }
+          const result = await mastraAgent.generate(request, {
+            ...options,
+            // Nothing to look up
+            activeTools: [],
+            structuredOutput: { schema: ProjectAnalysisSchema },
+          });
+          taken.analysis = result.object as ProjectAnalysis | undefined;
+          return result;
         },
         {
           projectId,
           // The analysis is saved before the project can be paused
           enforceBudget: false,
-          validate: answer =>
-            this.validateTeamComposition(
-              answer.object as ProjectAnalysis | undefined,
-              root
-            ).feedback,
+          validate: () =>
+            this.validateTeamComposition(taken.analysis, root, local).feedback,
         }
       );
-      const analysis = result.object as ProjectAnalysis;
+      const { analysis } = taken;
+      if (analysis === undefined) {
+        throw new AIOfficeError('The model gave no project analysis');
+      }
       return {
         ...analysis,
         team_composition: withProjectManagers(analysis, id =>
@@ -334,7 +346,8 @@ ${
 
   private validateTeamComposition(
     analysis: ProjectAnalysis | undefined,
-    root: string | undefined
+    root: string | undefined,
+    byTool: boolean
   ): {
     valid: boolean;
     feedback?: string;
@@ -343,8 +356,9 @@ ${
     if (!Array.isArray(analysis?.team_composition)) {
       return {
         valid: false,
-        feedback:
-          'Your answer had no team_composition. Answer with the JSON object of the schema only, with no other text.',
+        feedback: byTool
+          ? 'You handed in no analysis with a team_composition. Call submit_analysis with all its required fields'
+          : 'Your answer had no team_composition. Answer with the JSON object of the schema only, with no other text.',
       };
     }
     const availablePositions = this.positions.list(root);

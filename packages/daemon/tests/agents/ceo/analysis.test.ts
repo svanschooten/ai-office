@@ -12,7 +12,10 @@ import {
   createTestOffice,
   positionsOf,
 } from '../../../../../tests/helpers/office';
-import { fakeBackend } from '../../../../../tests/helpers/fake-backend';
+import {
+  fakeBackend,
+  type FakeReply,
+} from '../../../../../tests/helpers/fake-backend';
 
 const ANALYSIS = {
   formal_name: 'Website',
@@ -30,10 +33,14 @@ describe("the CEO's project analysis", () => {
     for (const close of closers.splice(0).reverse()) await close();
   });
 
-  /** Analyse one project; `type` is the backend type the CEO sees. */
-  const analyse = async (type: string) => {
+  /**
+   * Analyse one project; `type` is the backend type the CEO sees. The model
+   * gives the replies in turn, and the last one from then on.
+   */
+  const analyse = async (type: string, ...replies: FakeReply[]) => {
     const backend = await fakeBackend();
-    backend.reply = () => ({ text: JSON.stringify(ANALYSIS) });
+    backend.reply = () =>
+      replies[Math.min(backend.requests.length, replies.length) - 1]!;
     const office = createTestOffice();
     const ceo = createTestCEO(office, {
       scheduler: new Scheduler(),
@@ -59,19 +66,84 @@ describe("the CEO's project analysis", () => {
     return { backend, project: ceo.getProject(projectId) };
   };
 
-  // Offered a tool, a small model called it step after step and never
-  // answered, until the project failed
-  it.each(['openai-compatible', 'openai'])(
-    'offers no tools, and takes the answer in one call (%s)',
+  const submit = (analysis: unknown): FakeReply => ({
+    text: '',
+    tool: { name: 'submit_analysis', arguments: analysis },
+  });
+  const text = (analysis: unknown): FakeReply => ({
+    text: JSON.stringify(analysis),
+  });
+
+  // Asked for JSON without a tool, a small local model reasoned until its
+  // answer was cut off, and the project failed
+  it.each(['openai-compatible', 'ollama'])(
+    'has a local model hand it in with a tool, in one call (%s)',
     async type => {
-      const { backend, project } = await analyse(type);
+      const { backend, project } = await analyse(type, submit(ANALYSIS));
 
       expect(backend.requests).toHaveLength(1);
       expect(backend.requests[0]!.messages).toContain('A website');
-      expect(backend.requests[0]!.tools).toEqual([]);
+      // Only the tool that ends the work: one that looks something up was
+      // called step after step
+      expect(backend.requests[0]!.tools).toEqual(['submit_analysis']);
+      expect(
+        (backend.requests[0]!.schemas.submit_analysis as { required: string[] })
+          .required
+      ).toEqual(Object.keys(ANALYSIS));
       // Taken: named from the answer, with a team proposed
       expect(project?.name).toBe('Website');
       expect(project?.status).toBe('proposed');
     }
   );
+
+  it('offers no tools on OpenAI, and takes the JSON answer', async () => {
+    const { backend, project } = await analyse('openai', text(ANALYSIS));
+
+    expect(backend.requests).toHaveLength(1);
+    expect(backend.requests[0]!.tools).toEqual([]);
+    expect(project?.name).toBe('Website');
+    expect(project?.status).toBe('proposed');
+  });
+
+  it('takes an analysis a local model writes as text instead', async () => {
+    const { backend, project } = await analyse('openai-compatible', {
+      text: `Here it is:\n\`\`\`json\n${JSON.stringify(ANALYSIS)}\n\`\`\``,
+    });
+
+    expect(backend.requests).toHaveLength(1);
+    expect(project?.status).toBe('proposed');
+  });
+
+  it('lets the model correct a call that misses fields', async () => {
+    const { backend, project } = await analyse(
+      'openai-compatible',
+      submit({ formal_name: 'Website' }),
+      submit(ANALYSIS)
+    );
+
+    expect(backend.requests).toHaveLength(2);
+    expect(backend.requests[1]!.messages).toContain('team_composition');
+    expect(project?.status).toBe('proposed');
+  });
+
+  it('asks again about a position that does not exist', async () => {
+    const { backend, project } = await analyse(
+      'openai-compatible',
+      submit({
+        ...ANALYSIS,
+        team_composition: [{ position_id: 'pilot', count: 1, reason: 'fly' }],
+      }),
+      submit(ANALYSIS)
+    );
+
+    expect(backend.requests).toHaveLength(2);
+    expect(backend.requests[1]!.messages).toContain('pilot');
+    expect(project?.status).toBe('proposed');
+  });
+
+  it('fails the project when nothing usable is handed in', async () => {
+    const { project } = await analyse('openai-compatible', { text: 'Sure!' });
+
+    expect(project?.status).toBe('failed');
+  });
 });
