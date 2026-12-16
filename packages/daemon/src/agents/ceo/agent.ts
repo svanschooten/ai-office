@@ -45,7 +45,8 @@ import { Logger } from '@ai-office/core/logger';
 import { z } from 'zod';
 import { ProjectDocument } from '@ai-office/core/project-document';
 import { ProjectManager } from './project-manager';
-import { repliesByTool, SEND_REPLY_PROMPT, sendReply } from './send-reply';
+import { answerByTool, answersByTool } from '../answer-tool';
+import { SEND_REPLY } from './send-reply';
 import type { PositionCatalog } from '@ai-office/core/config/positions';
 import { WorkerInstance } from '../worker/instance';
 import { WorkerSpawner } from '../worker/spawner';
@@ -539,6 +540,7 @@ export class CEOWorker
         : ' If only the user can decide, say so and tell them to use the ask_user tool.');
     const type = this.backendType;
     let answer = '';
+    let byTool = false;
     try {
       await this.callModel(
         async (feedback, meter) => {
@@ -546,24 +548,26 @@ export class CEOWorker
             feedback === undefined
               ? prompt
               : `${prompt}\n\nYour previous answer was not usable: ${feedback}`;
-          const options = {
+          answer = '';
+          byTool = false;
+          if (answersByTool(type)) {
+            const reply = await answerByTool(
+              this.mastraAgent!,
+              ask,
+              SEND_REPLY,
+              { backendType: type, meter, beforeStep: this.beforeStep }
+            );
+            if (reply !== undefined) {
+              byTool = true;
+              answer = reply.given?.message.trim() ?? reply.text;
+              return reply.result;
+            }
+          }
+          const response = await this.mastraAgent!.generate([ask], {
+            maxSteps: 1,
             onStepFinish: meter.onStepFinish,
             abortSignal: meter.signal,
             prepareStep: this.beforeStep,
-          };
-          answer = '';
-          if (type !== null && repliesByTool(type)) {
-            const send = sendReply(type);
-            const response = await this.mastraAgent!.generate(
-              [`${ask}\n\n${SEND_REPLY_PROMPT}`],
-              { ...options, ...send.options }
-            );
-            answer = send.reply(response.text);
-            return response;
-          }
-          const response = await this.mastraAgent!.generate([ask], {
-            ...options,
-            maxSteps: 1,
           });
           answer = response.text;
           return response;
@@ -572,7 +576,7 @@ export class CEOWorker
           projectId,
           validate: () =>
             answer.trim() === ''
-              ? `it was empty. ${repliesByTool(type) ? 'Call send_reply with your answer.' : 'Answer in plain text.'}`
+              ? `it was empty. ${byTool ? 'Call send_reply with your answer.' : 'Answer in plain text.'}`
               : undefined,
         }
       );
