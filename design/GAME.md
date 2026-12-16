@@ -1,6 +1,6 @@
 # The office building (gamified client)
 
-**Status:** proposal, 2026-12-10. Steps 1 to 6 of the [build plan](#build-plan) are built: the building, its elevator, the project floors with everyone at their desk, panels behind the things in the room, chat with a worker, and people who walk, meet and take breaks (2026-12-16). See [The building so far](#the-building-so-far).
+**Status:** proposal, 2026-12-10. The [build plan](#build-plan) up to wave 1 is built: the building, its elevator, the project floors with everyone at their desk, panels behind the things in the room, chat with a worker, people who walk, meet and take breaks, the lobby and the penthouse (2026-12-16). See [The building so far](#the-building-so-far).
 
 An isometric pixel-art office building. You watch the workers walk, chat and work, and you run your projects by clicking the things in the rooms. It is a calm thing to leave open, and a lightly gamified project management tool.
 
@@ -55,7 +55,7 @@ A floor your token may not use shows a locked elevator button. A floor that is d
 | **Roof terrace** | Plants, a bench, the city | | Nothing: idle workers sometimes take a break here | |
 | **Penthouse** | CEO at the desk, its lamp on while it thinks | CEO | Chat; its queue | `interact` |
 | | Your tray, filling with paper | Tray | Inbox: team, plan and staff decisions | `approve` |
-| | Blank blueprint on a drafting table | Blueprint | New project | `approve` |
+| | Blank blueprint on a drafting table | Blueprint | New project | `interact` |
 | **Accounting** | A meter per project on the wall, a calculator, the ledger | Meter | That project's usage and budget | `read`, `approve` to change |
 | | | Ledger | All usage and cost | `read` |
 | **HR** | Filing drawers, one per position; a pinboard of open requests | Drawer | The position template and who holds it | `admin` |
@@ -70,7 +70,7 @@ A floor your token may not use shows a locked elevator button. A floor that is d
 | **Test lab** | Benches where handed-in work is checked | Bench | Check results | `read`; roadmap phase 2 |
 | **Lounge** | Coffee machine, arcade cabinet, sofas | Worker | The same worker panel | |
 | **Lobby** | Reception with a directory board of all floors | Directory | Office status, counts per floor | `read` |
-| | Front door where hires arrive | Door | New project | `approve` |
+| | Front door where hires arrive | Door | New project | `interact` |
 | | Mail room in a corner; a red bin for undeliverable mail | Mail room | All messages; dead letters | `read` |
 | | A plaque per completed project | Plaque | That project, read-only | `read` |
 | **Archive** | Filing cabinets and boxes | Cabinet | Audit log and its verification | `admin` |
@@ -197,6 +197,8 @@ clients/web/src/office/
   seats.ts        who sits where, remembered per browser          (pure)
   poses.ts        someone's state → pose and marker               (pure)
   things.ts       the objects that open a panel
+  signs.ts        what the tray, the lamp, the bin… show          (pure)
+  away.ts         what happened while the user was away
   behaviour.ts    who has a break, what an event looks like       (pure)
   path.ts         ways across a floor, around its furniture       (pure)
   bubbles.ts      what shows over people for a moment
@@ -252,7 +254,7 @@ One pull request per step.
 | 4 | Project floor | Seated workers by state; whiteboard, post box and worker panels open | L, done |
 | 5 | Worker chat and actions | Message, pause, resume, terminate, reload from a desk | M, done |
 | 6 | Life | Walking, lounge, event reactions; reduced motion respected | M, done |
-| 7 | Lobby and penthouse | Directory, arrivals, while-you-were-away; CEO, tray, blueprint | M |
+| 7 | Lobby and penthouse | Directory, arrivals, while-you-were-away; CEO, tray, blueprint | M, done |
 | — | Wave 2, 3, 4 | A pull request per floor, in the order of [Waves](#waves) | M each |
 
 After step 5, use it for a week before adding more.
@@ -273,13 +275,21 @@ After step 5, use it for a week before adding more.
 
 ![The lounge, and someone leaving it for work](building/lounge.png)
 
-- **Floors:** one per project, newest on top, until it is archived (every ended project can be). The penthouse and lobby can be visited but are a plain room until their own steps. The others are under scaffolding, or locked without the `admin` scope; the elevator passes them.
+![A team that was just hired comes in through the lobby](building/lobby.png)
+
+![The penthouse, with the CEO thinking about a question](building/penthouse.png)
+
+- **Floors:** one per project, newest on top, until it is archived (every ended project can be). The others are under scaffolding, or locked without the `admin` scope; the elevator passes them.
 - **People:** a project's workers are on its floor, except on a break; the CEO is in the penthouse, and the lounge also has workers without a project.
 - **Desks:** a project's workers sit at desks, managers stand by the whiteboard. A workstream sits together, the next one in another row. Nobody moves when someone else comes or goes, also not when the team outgrows its floor and the next map takes over, which keeps the view too; each browser remembers who sits where (`aio.office.seats`). Past 22 desks, the list beside the floor still has everyone.
 - **States** show in pose and marker, as under [Workers](#workers): typing with the screen on, a hand raised with `?` or an hourglass, the chair turned away, or sitting before a dark screen. A manager at work writes on the board. Under `prefers-reduced-motion` nothing types or blinks.
 - **The whiteboard and the boxes** show real work: a note per task in to do, under way and done (12 per column), and a box per finished task (up to 6).
 - **Panels** open over the drawing and leave the rest of the page usable: the whiteboard (tasks, plan, brief), the meeting table (the same, at the plan), the post box (messages) and the boxes (finished tasks), made of the project page's own components. Someone's panel has their card, with pause, resume, reload and terminate, and their open tasks; a chat; and their history. All of them also open from buttons beside the floor. `PgUp` and `PgDn` scroll what is open, and `Esc` goes back one step at a time: out of a text, the panel, the floor. A message being written waits, per project, until it is sent, the page is reloaded or you sign out.
 - **Chat:** you *ask* (a `request`, which the worker always answers), leave a *note* (an `inform`, which it reads and may not answer) or *answer* the question it waits with, which went through the CEO. Each message of yours says how far it has come: queued, being read, read or answered. It opens by itself for someone who has something in your inbox, also from "Waits for you" beside the floor; *Clear* takes what you read out of the inbox. What you are writing is kept per worker, like the post box's drafts, and stays an ask, a note or an answer to that one question, whatever comes in meanwhile; if its question is gone, you choose again.
+- **The lobby:** whoever is hired walks in from the front door to the elevator, one after another, and whoever is terminated walks out. The directory says how the office is doing, who is on which floor and who came and went; the mail room has the latest 100 messages of the whole office, and those that could not be delivered, which also fill the red bin. A plaque hangs there per completed project, until it is archived (10 on the wall, all in the panel). The lights go out while the daemon can't be reached.
+- **The penthouse:** the CEO at its desk, with a lamp that is on while it thinks. You can only *ask* it something: it answers a `request` in a turn of its own, and does nothing with a note. Your tray holds paper for what waits for you, and opens the inbox; a team or plan to approve opens at its project's meeting table. It is dark for a token that doesn't show the CEO.
+- **A new project** is described at the front door or on the blueprint, as on the projects page, and you go to its floor. What you typed stays until it is sent.
+- **While you were away:** a card on the reception desk, also told of beside the building, when something happened since you were last there: what finished, what went wrong, who came and went. Each line leads to where it is. "There" is the building open in a tab you look at, with the daemon reachable; less than a minute doesn't count as away. It is kept per browser (`aio.office.seen`, the last event seen) until you read it, and reads at most 2,000 events back.
 - **History** shows what the worker was given and did, turn by turn, the latest first (`GET /workers/{id}/history?last=`).
 - **Coming and going:** people walk, around the furniture, from and to the elevator in the wall. Whoever is hired comes out of it, and whoever is terminated leaves by it. A person's panel stays open when they go to another floor.
 - **Breaks:** a worker who is idle for a minute goes to the lounge, to a sofa, an arcade cabinet or with a mug, and comes back at once when there is work. Their desk stays theirs, and the list beside their floor has them under "In the lounge". Managers stay. The daemon doesn't say how long someone is idle: the page counts from when it saw them stop or leave the meeting table, and on opening looks in the latest events before it draws anyone.

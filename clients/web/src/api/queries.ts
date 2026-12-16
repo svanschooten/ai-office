@@ -22,8 +22,14 @@ export const THREAD_CAP = 500;
 /** The latest messages a worker's chat shows, each way. */
 export const CHAT_CAP = 100;
 
+/** The messages the mail room shows: the latest. */
+export const MAIL_CAP = 100;
+
 /** The most of a worker's history that is shown. */
 export const HISTORY_CAP = 500;
+
+/** As messages name someone the user may write with. */
+export const addressOf = (id: string): string => (id === 'ceo' ? id : `worker:${id}`);
 
 /** Every page of a list, up to `LIST_CAP` items. */
 function capped<T>(page: Parameters<typeof allPages<T>>[0]): Promise<T[]> {
@@ -144,14 +150,22 @@ export function useThread(
   });
 }
 
-/** The user's messages with a worker, and what went through the CEO (lib/chat.ts). */
+/** The user's messages with a worker, and what went through the CEO (lib/chat.ts); or with the CEO itself, as `ceo`. */
 export function useChat(worker: MaybeRefOrGetter<string>) {
   return useQuery({
     queryKey: computed(() => keys.chat(toValue(worker))),
     queryFn: async ({ signal }) => {
-      const address = `worker:${toValue(worker)}`;
+      const address = addressOf(toValue(worker));
       const latest = async (filter: { from: string; to: string; intent?: string }) =>
         (await api.getMessages({ ...filter, last: CHAT_CAP }, { signal })).items;
+      if (address === 'ceo') {
+        const [sent, received] = await Promise.all([
+          latest({ from: 'user', to: address }),
+          // Its notices to the user are in the inbox
+          latest({ from: address, to: 'user', intent: 'response' }),
+        ]);
+        return { sent, received, toCeo: [], fromCeo: [] };
+      }
       const [sent, received, toCeo, fromCeo] = await Promise.all([
         latest({ from: 'user', to: address }),
         latest({ from: address, to: 'user' }),
@@ -160,6 +174,25 @@ export function useChat(worker: MaybeRefOrGetter<string>) {
       ]);
       return { sent, received, toCeo, fromCeo };
     },
+  });
+}
+
+/** The latest messages of the whole office, or of those only the ones that are `dead` or wait for the CEO. */
+export function useMail(which: 'all' | 'dead' | 'ceo', enabled: MaybeRefOrGetter<boolean> = true) {
+  const filter = { all: {}, dead: { status: 'dead' }, ceo: { to: 'ceo', status: 'pending' } }[which];
+  return useQuery({
+    queryKey: [...keys.mail, which],
+    queryFn: async ({ signal }) => (await api.getMessages({ ...filter, last: MAIL_CAP }, { signal })).items,
+    enabled: () => toValue(enabled),
+  });
+}
+
+/** Who was hired and who left last, the oldest first. */
+export function useArrivals() {
+  return useQuery({
+    queryKey: keys.arrivals,
+    queryFn: async ({ signal }) =>
+      (await api.getEvents({ types: 'worker.hired,worker.terminated', last: 8 }, { signal })).items,
   });
 }
 

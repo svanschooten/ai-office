@@ -16,6 +16,7 @@ import {
   type Place,
 } from '@/office/seats';
 import { Wheel } from '@/office/wheel';
+import { framesOf } from '@/office/signs';
 import { THINGS } from '@/office/things';
 import { STOREY, WINDOWS, stack, storeyOf } from '@/office/stack';
 
@@ -283,7 +284,8 @@ describe('the art', () => {
   const places = (map: string) => objects(map).filter(o => o.type === 'place' || o.type === 'seat');
 
   it('has places for people on every map', () => {
-    expect(places('room').length).toBeGreaterThanOrEqual(8);
+    expect(places('lounge').length).toBeGreaterThanOrEqual(8);
+    expect(places('penthouse')).toHaveLength(1);
     for (const { map, desks } of PROJECT_MAPS) {
       expect(places(map).slice(0, BOARD_PLACES).every(p => p.name === 'manager')).toBe(true);
       expect(places(map).filter(p => p.type === 'seat')).toHaveLength(desks);
@@ -299,15 +301,30 @@ describe('the art', () => {
   });
 
   it('opens only what there is a panel for', () => {
-    const opens = objects('project').flatMap(o => o.properties.filter(p => p.name === 'opens').map(p => p.value));
-    expect(opens.sort()).toEqual(Object.keys(THINGS).sort());
+    for (const floor of ['project', 'lobby', 'penthouse']) {
+      const opens = objects(floor).flatMap(o => o.properties.filter(p => p.name === 'opens').map(p => p.value));
+      const things = Object.entries(THINGS).filter(([, t]) => t.on === floor);
+      expect([...new Set(opens)].sort()).toEqual(things.map(([id]) => id).sort());
+    }
+  });
+
+  it('has every look of the things that change', () => {
+    const { frames } = read('sprites/furniture.json') as { frames: Record<string, { footprint: unknown }> };
+    const looks = [0, 1, 4, 5].flatMap(n => [
+      ...framesOf({ tray: n, thinking: n > 0, note: n > 0, undeliverable: n, plaques: 0 }),
+    ]);
+    // One is drawn in the place of the other
+    for (const [name, look] of looks) expect(frames[look]?.footprint).toEqual(frames[name]!.footprint);
+    expect(new Set(looks.map(([, look]) => look)).size).toBe(10);
+    expect(framesOf(undefined)).toEqual(framesOf({ tray: 0, thinking: false, note: false, undeliverable: 0, plaques: 0 }));
+    expect(Object.keys(frames)).toContain('plaque');
   });
 
   it('has every pose, marker and part that a state asks for', () => {
     const { meta } = read('chars/worker.json') as { meta: { frameTags: Array<{ name: string }> } };
     const tags = new Set(meta.frameTags.map(t => t.name));
     const { frames } = read('sprites/furniture.json') as { frames: Record<string, unknown> };
-    const missing = ['project', 'room'].flatMap(map =>
+    const missing = ['project', 'penthouse'].flatMap(map =>
       places(map).flatMap(p => {
         const facing = p.properties.find(x => x.name === 'facing')!.value as Place['facing'];
         const place = { kind: p.name === 'manager' ? 'manager' : 'worker', facing, seated: p.type === 'seat' } as const;

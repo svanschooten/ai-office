@@ -64,7 +64,9 @@ export type Reaction =
   /** A letter goes to the post box, or comes from it. */
   | { kind: 'letter'; from: string }
   | { kind: 'letter'; to: string }
-  | { kind: 'tool'; who: string; tool: string; ok: boolean };
+  | { kind: 'tool'; who: string; tool: string; ok: boolean }
+  /** Someone walks through the lobby: in from the street to the elevator, or out. */
+  | { kind: 'pass'; who: string; name: string; position: string | undefined; way: 'in' | 'out' };
 
 /** What an event looks like to those who are on the floor; nothing, for most. */
 export function reactionTo(event: ApiEvent, here: ReadonlySet<string>): Reaction | undefined {
@@ -84,6 +86,20 @@ export function reactionTo(event: ApiEvent, here: ReadonlySet<string>): Reaction
   }
   if (from !== undefined) return { kind: 'letter', from };
   return to === undefined ? undefined : { kind: 'letter', to };
+}
+
+/** Who comes or goes, as the lobby sees it. */
+export function passerOf(event: ApiEvent): Extract<Reaction, { kind: 'pass' }> | undefined {
+  const way = event.type === 'worker.hired' ? 'in' : event.type === 'worker.terminated' ? 'out' : undefined;
+  if (way === undefined || event.worker_id === undefined) return undefined;
+  const { name, position } = (event.data ?? {}) as { name?: unknown; position?: unknown };
+  return {
+    kind: 'pass',
+    who: event.worker_id,
+    name: typeof name === 'string' ? name : event.worker_id,
+    position: typeof position === 'string' ? position : undefined,
+    way,
+  };
 }
 
 /** Whether a subject says only what kind of message it is, as that of one worker's note to another does. */

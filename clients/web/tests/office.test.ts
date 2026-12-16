@@ -130,7 +130,7 @@ describe('drawOrder', () => {
 describe('the placeholder maps', () => {
   const read = (file: string) => JSON.parse(fs.readFileSync(path.join(import.meta.dirname, '../public/office', file), 'utf8'));
 
-  it.each(['project', 'project-16', 'project-22', 'room', 'lounge'])('have nobody standing in the furniture or off the floor: %s', name => {
+  it.each(['project', 'project-16', 'project-22', 'lobby', 'penthouse', 'lounge'])('have nobody standing in the furniture or off the floor: %s', name => {
     const { frames } = read('sprites/furniture.json');
     const map = read(`maps/${name}.tmj`);
     const objects = map.layers.find((l: { name: string }) => l.name === 'objects').objects as Array<{

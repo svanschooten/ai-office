@@ -17,6 +17,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { may, session, signOut } from '@/api/client';
 import { live } from '@/api/live';
 import { useInbox, usePendingStaff, useProjects, useStatus } from '@/api/queries';
+import { withoutDecisions } from '@/lib/inbox';
 import { AWAITS_USER } from '@/lib/states';
 import RestartBanner from './settings/RestartBanner.vue';
 import ThemeSwitch from './ThemeSwitch.vue';
@@ -29,13 +30,12 @@ const router = useRouter();
 const route = useRoute();
 
 /** Everything that waits for the user. */
-const waiting = computed(
-  () =>
-    (inbox.data.value?.length ?? 0) +
-    (projects.data.value?.filter(p => AWAITS_USER.includes(p.status)).length ??
-      0) +
-    (staff.data.value?.length ?? 0)
-);
+const waiting = computed(() => {
+  const decisions = projects.data.value?.filter(p => AWAITS_USER.includes(p.status)) ?? [];
+  const requests = staff.data.value ?? [];
+  const messages = withoutDecisions(inbox.data.value ?? [], decisions, requests);
+  return messages.length + decisions.length + requests.length;
+});
 
 const nav = computed(() => [
   { to: '/inbox', label: 'Inbox', icon: Inbox, count: waiting.value },

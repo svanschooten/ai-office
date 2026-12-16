@@ -24,6 +24,7 @@ import { moves, type Person } from '../model';
 import { OUTFITS, PALETTES, hexToRgb } from '../palette';
 import { Walkable } from '../path';
 import { poseOf, type Pose } from '../poses';
+import { framesOf, PLAQUES, type Signs } from '../signs';
 import { outfitOf, placePeople, projectMap, type Place } from '../seats';
 import { outfitTexture, type FurnitureJson } from './art';
 import { controls, onResize, type Controls } from './controls';
@@ -31,6 +32,8 @@ import type { FloorView, GameState } from './state';
 
 /** Room above the map for the walls, in pixels. */
 const HEADROOM = 100;
+/** How high the walls are, as drawn. */
+const WALL = 92;
 /** How long someone standing at work leans in, and back, in milliseconds. */
 const LEAN = 600;
 /** How long a working one's lamp is lit, and dimmed: no faster than once a second. */
@@ -62,6 +65,8 @@ const FLIGHT = 900;
 const SORT = 80;
 /** Between those who come out of the elevator together, in milliseconds. */
 const APART = 800;
+/** Furniture that hangs on a wall or is in it. */
+const ON_WALL: ReadonlySet<string> = new Set(['whiteboard', 'elevator', 'entrance', 'directory']);
 /** How near to the elevator its doors open, in tiles. */
 const DOORS = 1.3;
 
@@ -87,8 +92,8 @@ interface Figure {
 interface Trip {
   way: Route;
   gone: number;
-  /** To their place, out by the elevator, or over to someone. */
-  to: 'place' | 'out' | 'visit';
+  /** To their place, out by the elevator, over to someone, or through the lobby. */
+  to: 'place' | 'out' | 'visit' | 'pass';
   visit?: { id: string; text: string };
   /** Before it: how long they are still in the elevator. */
   wait?: number;
@@ -111,7 +116,7 @@ const prop = (o: Phaser.Types.Tilemaps.TiledObject, name: string) =>
 
 /** The map of the floor shown: a project's grows with its team. */
 export function mapOf({ view, seats }: GameState): string {
-  if (view.kind !== 'floor') return 'room';
+  if (view.kind !== 'floor') return 'lobby';
   return view.map === 'project' ? projectMap([...view.people, ...view.away], seats.get(view.id)) : view.map;
 }
 
@@ -134,6 +139,13 @@ export class FloorScene extends Phaser.Scene {
   private door: Point | undefined;
   private elevator: Phaser.GameObjects.Image | undefined;
   private postbox: Point | undefined;
+  /** Inside the front door. */
+  private entrance: Point | undefined;
+  /** Things that show something of the office, by the frame their map names. */
+  private changing = new Map<string, Phaser.GameObjects.Image>();
+  private wall: { at: Point; opens: string } | undefined;
+  private plaques: Phaser.GameObjects.Image[] = [];
+  private night!: Phaser.GameObjects.Graphics;
   /** Letters on their way. */
   private letters = 0;
   private sorted = 0;
@@ -188,6 +200,10 @@ export class FloorScene extends Phaser.Scene {
     this.door = undefined;
     this.elevator = undefined;
     this.postbox = undefined;
+    this.entrance = undefined;
+    this.changing = new Map();
+    this.wall = undefined;
+    this.plaques = [];
     this.letters = 0;
     this.begun = carried !== undefined;
     this.figures = new Map();
@@ -227,6 +243,8 @@ export class FloorScene extends Phaser.Scene {
       const facing = (prop(o, 'facing') ?? 'se') as Facing;
       if (o.type === 'furniture') this.put(o, at.x, at.y);
       else if (o.type === 'door') this.door = at;
+      else if (o.type === 'entrance') this.entrance = at;
+      else if (o.type === 'plaques') this.wall = { at, opens: String(prop(o, 'opens')) };
       else if (o.type === 'meeting') this.meeting.push({ ...at, kind: 'worker', facing, seated: false });
       else if (o.type === 'place') {
         const rest = prop(o, 'rest') as Place['rest'];
@@ -242,6 +260,15 @@ export class FloorScene extends Phaser.Scene {
       ...[...this.chairs.values()].map(c => ({ ...c.corner, ...this.footprint('chair') })),
     ]);
     this.mark = this.add.graphics().setDepth(5);
+
+    // Over the room and who is in it, under the states of those
+    const corner = (x: number, y: number, up = 0) => {
+      const at = toScreen(this.grid, x, y);
+      return new Phaser.Math.Vector2(at.x, at.y - up);
+    };
+    const { width: w, height: h } = map;
+    const outline = [corner(0, h), corner(w, h), corner(w, 0), corner(w, 0, WALL), corner(0, 0, WALL), corner(0, h, WALL)];
+    this.night = this.add.graphics().setDepth(9_500).fillStyle(0x000000, 0.62).fillPoints(outline, true);
 
     const camera = this.cameras.main;
     camera.setBackgroundColor(PALETTES[this.state.theme].background);
@@ -280,6 +307,8 @@ export class FloorScene extends Phaser.Scene {
     const { view } = this.state;
     if (view.kind !== 'floor') return;
     this.show(view.work);
+    this.signs(view.signs);
+    this.night.setVisible(view.dark);
     this.seat(view, were);
     this.doors();
     this.sort();
@@ -291,6 +320,7 @@ export class FloorScene extends Phaser.Scene {
   react(reaction: Reaction) {
     if (reaction.kind === 'visit') this.visit(reaction);
     else if (reaction.kind === 'letter') this.letter(reaction);
+    else if (reaction.kind === 'pass') this.pass(reaction);
   }
 
   override update(_time: number, delta: number) {
@@ -334,6 +364,7 @@ export class FloorScene extends Phaser.Scene {
     }
     const here = new Set(people.map(p => p.id));
     for (const [id, figure] of this.figures) {
+      if (figure.trip?.to === 'pass' && !this.state.still) continue;
       if (!here.has(id) || !placed.has(id)) this.leave(id, figure);
     }
     // The same place at the table for the same one, whoever else is there
@@ -454,7 +485,7 @@ export class FloorScene extends Phaser.Scene {
     const face = sprite(way);
     body.setFlipX(face.flip).play({ key: `walk-${face.drawn}`, repeat: -1 }, true);
     if (trip.gone < trip.way.length) return;
-    if (trip.to === 'out') this.remove(id, figure);
+    if (trip.to === 'out' || trip.to === 'pass') this.remove(id, figure);
     else if (trip.to === 'place') {
       this.settle(figure);
       this.desks();
@@ -488,9 +519,25 @@ export class FloorScene extends Phaser.Scene {
     if (door === undefined || elevator === undefined) return;
     const near = [...this.figures.values()].some(
       ({ trip, at }) =>
-        (trip?.to === 'out' || trip?.way.points[0] === door) && Math.hypot(at.x - door.x, at.y - door.y) < DOORS
+        (trip?.to === 'out' || trip?.way.points[0] === door || trip?.way.points.at(-1) === door) &&
+        (trip.to !== 'pass' || trip.wait === undefined) &&
+        Math.hypot(at.x - door.x, at.y - door.y) < DOORS
     );
     elevator.setFrame(near ? 'elevator-open' : 'elevator');
+  }
+
+  /** Through the lobby, one after another: whoever is hired comes in, whoever leaves goes out. */
+  private pass({ who, position, way }: Extract<Reaction, { kind: 'pass' }>) {
+    const { door, entrance } = this;
+    if (this.state.still || door === undefined || entrance === undefined || this.figures.has(who)) return;
+    const [from, to] = way === 'in' ? [entrance, door] : [door, entrance];
+    const place: Place = { ...to, kind: 'worker', facing: 'se', seated: false };
+    const person: Person = { id: who, name: who, role: 'worker', position, status: '', waitReason: undefined };
+    const figure: Figure = { ...this.figure(who), person, place, pose: poseOf(person, place), at: from, trip: undefined };
+    const ahead = [...this.figures.values()].filter(f => f.trip?.to === 'pass').map(f => f.trip!.wait ?? 0);
+    this.figures.set(who, figure);
+    if (!this.go(figure, to, 'pass')) return this.remove(who, figure);
+    this.hide(figure, ahead.length === 0 ? 0 : Math.max(...ahead) + APART);
   }
 
   private visit({ from, to, text }: Extract<Reaction, { kind: 'visit' }>) {
@@ -612,6 +659,21 @@ export class FloorScene extends Phaser.Scene {
     }
   }
 
+  /** What the things in the lobby and the penthouse show. */
+  private signs(signs: Signs | undefined) {
+    for (const [name, frame] of framesOf(signs)) this.changing.get(name)?.setFrame(frame);
+    const { wall } = this;
+    const count = Math.min(signs?.plaques ?? 0, PLAQUES);
+    if (wall === undefined || count === this.plaques.length) return;
+    for (const plaque of this.plaques) plaque.destroy();
+    this.plaques = Array.from({ length: count }, (_, i) => {
+      const row = PLAQUES / 2;
+      const at = toScreen(this.grid, wall.at.x + (i % row) * 0.72, wall.at.y);
+      const plaque = this.add.image(Math.round(at.x), Math.round(at.y) - 74 + Math.floor(i / row) * 24, 'furniture', 'plaque');
+      return this.opens(plaque.setDepth(2), wall.opens);
+    });
+  }
+
   private figure(id: string): Pick<Figure, 'body' | 'marker'> {
     const key = outfitTexture(outfitOf(id, OUTFITS.length));
     const body = this.add.sprite(0, 0, key, '0').setOrigin(0.5, 62 / 64);
@@ -642,7 +704,7 @@ export class FloorScene extends Phaser.Scene {
   private labels() {
     const { width, height, zoom, scrollX, scrollY } = this.cameras.main;
     this.state.report.onLabels(
-      [...this.figures].map(([id, { marker }]) => ({
+      [...this.figures].filter(([, { body }]) => body.visible).map(([id, { marker }]) => ({
         id,
         x: Math.round((marker.x - scrollX - width / 2) * zoom + width / 2),
         y: Math.round((marker.y - 15 - scrollY - height / 2) * zoom + height / 2),
@@ -665,14 +727,15 @@ export class FloorScene extends Phaser.Scene {
     const frame = String(prop(o, 'sprite') ?? o.name);
     const screen = toScreen(this.grid, tx, ty);
     const piece = this.add.image(screen.x, screen.y, 'furniture', frame);
+    if (framesOf(undefined).has(frame)) this.changing.set(frame, piece);
     const opens = prop(o, 'opens');
     if (typeof opens === 'string') this.opens(piece, opens);
     if (frame === 'pallet') this.pallet = { x: tx, y: ty };
     if (frame === 'postbox') this.postbox = { x: tx, y: ty };
     // On the wall, behind everything; the rest is sorted with the people
-    if (frame === 'whiteboard' || frame === 'elevator') {
+    if (ON_WALL.has(frame)) {
       if (frame === 'elevator') this.elevator = piece;
-      else this.board = { x: tx, y: ty };
+      if (frame === 'whiteboard') this.board = { x: tx, y: ty };
       piece.setDepth(2);
     } else this.pieces.push({ images: [piece], footprint: { x: tx, y: ty, ...this.footprint(frame) } });
   }

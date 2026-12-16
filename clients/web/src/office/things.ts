@@ -1,21 +1,56 @@
-/** The things on a project's floor that open a panel, by the `opens` of its map. */
-import { Mail, Package, Presentation, ScrollText, type LucideIcon } from '@lucide/vue';
+/** The things on a floor that open a panel, by the `opens` of its map. */
+import {
+  DoorOpen,
+  DraftingCompass,
+  Inbox,
+  Mail,
+  Mails,
+  Medal,
+  NotebookPen,
+  Package,
+  Presentation,
+  ScrollText,
+  SquareMenu,
+  type LucideIcon,
+} from '@lucide/vue';
+import type { Scope } from '@/api/client';
+import type { RoomKind } from './model';
 
 export interface Thing {
   name: string;
   about: string;
   icon: LucideIcon;
+  /** The kind of floor it is on. */
+  on: RoomKind;
+  /** A form or a short list: beside the drawing, not over all of it. */
+  narrow?: boolean;
+  /** What using it takes, if more than reading. */
+  needs?: Scope;
 }
 
 export const THINGS = {
-  whiteboard: { name: 'Whiteboard', about: 'The tasks, the plan and the brief', icon: Presentation },
-  postbox: { name: 'Post box', about: 'The project’s messages', icon: Mail },
-  plan: { name: 'Meeting table', about: 'The plan', icon: ScrollText },
-  boxes: { name: 'Finished work', about: 'The tasks that are done', icon: Package },
-} satisfies Record<string, Thing>;
+  whiteboard: { name: 'Whiteboard', about: 'The tasks, the plan and the brief', icon: Presentation, on: 'project' },
+  postbox: { name: 'Post box', about: 'The project’s messages', icon: Mail, on: 'project' },
+  plan: { name: 'Meeting table', about: 'The plan', icon: ScrollText, on: 'project' },
+  boxes: { name: 'Finished work', about: 'The tasks that are done', icon: Package, on: 'project' },
+  note: { name: 'Reception', about: 'While you were away', icon: NotebookPen, on: 'lobby', narrow: true },
+  directory: { name: 'Directory', about: 'The office, floor by floor', icon: SquareMenu, on: 'lobby' },
+  mail: { name: 'Mail room', about: 'What the whole office writes', icon: Mails, on: 'lobby' },
+  plaques: { name: 'Plaques', about: 'The completed projects', icon: Medal, on: 'lobby' },
+  door: { name: 'Front door', about: 'Start a new project', icon: DoorOpen, on: 'lobby', narrow: true, needs: 'interact' },
+  tray: { name: 'Your tray', about: 'What waits for you', icon: Inbox, on: 'penthouse', narrow: true },
+  blueprint: { name: 'Blueprint', about: 'Start a new project', icon: DraftingCompass, on: 'penthouse', narrow: true, needs: 'interact' },
+} as const satisfies Record<string, Thing>;
 export type ThingId = keyof typeof THINGS;
 
+export const thing = (id: ThingId): Thing => THINGS[id];
 export const isThing = (id: string): id is ThingId => Object.hasOwn(THINGS, id);
 
 /** What is open beside or over the floor. */
 export type Opened = { kind: 'person'; id: string; /** To write with them. */ chat?: true } | { kind: 'thing'; id: ThingId };
+
+/** A thing on a floor, to go to. */
+export interface Target {
+  floor: string;
+  thing?: ThingId;
+}

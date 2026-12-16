@@ -11,13 +11,13 @@ const lastTab = ref<Tab>('about');
 import { History, IdCard, MessageSquare } from '@lucide/vue';
 import { TabsContent, TabsList, TabsRoot, TabsTrigger } from 'reka-ui';
 import { computed, watch } from 'vue';
-import { useInbox, useSnapshot, useStatus, useTasks } from '@/api/queries';
-import CeoCard from '@/components/CeoCard.vue';
+import { useInbox, useSnapshot, useTasks } from '@/api/queries';
 import ErrorNote from '@/components/ErrorNote.vue';
 import WorkerCard from '@/components/WorkerCard.vue';
 import { TASK_COLUMNS } from '@/lib/states';
 import type { Project, Task } from '@ai-office/contract';
 import type { Opened } from '../things';
+import CeoPanel from './CeoPanel.vue';
 import ChatPanel from './ChatPanel.vue';
 import HistoryPanel from './HistoryPanel.vue';
 
@@ -25,7 +25,6 @@ const props = defineProps<{ opened: Extract<Opened, { kind: 'person' }>; project
 const id = computed(() => props.opened.id);
 
 const snapshot = useSnapshot();
-const status = useStatus();
 const inbox = useInbox();
 const worker = computed(() => snapshot.data.value?.workers.find(w => w.id === id.value));
 
@@ -52,7 +51,7 @@ watch(() => props.opened, ({ chat }) => {
 </script>
 
 <template>
-  <CeoCard v-if="id === 'ceo' && status.data.value" :ceo="status.data.value.ceo" :teams="status.data.value.managedTeamsCount" />
+  <CeoPanel v-if="id === 'ceo'" />
   <TabsRoot v-else-if="worker" :model-value="tab" @update:model-value="choose">
     <TabsList class="tabs-list" :aria-label="worker.name">
       <TabsTrigger value="about" class="tab"><IdCard aria-hidden="true" />About</TabsTrigger>
@@ -74,7 +73,7 @@ watch(() => props.opened, ({ chat }) => {
         </div>
       </section>
     </TabsContent>
-    <TabsContent value="chat" class="tab-panel"><ChatPanel :worker="worker" /></TabsContent>
+    <TabsContent value="chat" class="tab-panel"><ChatPanel :who="worker" /></TabsContent>
     <TabsContent value="history" class="tab-panel"><HistoryPanel :worker-id="id" /></TabsContent>
   </TabsRoot>
 </template>

@@ -18,10 +18,14 @@ export const keys = {
   threads: (id: string) => ['projects', id, 'threads'] as const,
   thread: (id: string, thread: string) =>
     ['projects', id, 'threads', thread] as const,
-  /** The user's messages with a worker. */
+  /** The user's messages with a worker, or with `ceo`. */
   chat: (worker: string) => ['workers', worker, 'chat'] as const,
   /** A worker's turns. */
   history: (worker: string) => ['workers', worker, 'history'] as const,
+  /** Messages of the whole office: the latest, or those of one kind. */
+  mail: ['mail'] as const,
+  /** Who came and went. */
+  arrivals: ['arrivals'] as const,
   staff: ['staff'] as const,
   positions: ['positions'] as const,
   usage: ['usage'] as const,
@@ -60,6 +64,12 @@ export function writersOf(data: unknown): string[] {
   return [from, to].flatMap(address =>
     typeof address === 'string' && address.startsWith('worker:') ? [address.slice('worker:'.length)] : []
   );
+}
+
+/** Those the user may have a chat with that a message went between: workers, and the CEO. */
+export function chatsOf(data: unknown): string[] {
+  const { from, to } = (data ?? {}) as { from?: unknown; to?: unknown };
+  return [...writersOf(data), ...(from === 'ceo' || to === 'ceo' ? ['ceo'] : [])];
 }
 
 const only = (queryKey: Key): Stale => ({ queryKey, exact: true });
@@ -107,12 +117,14 @@ export function staleAfter(event: ApiEvent): Stale[] {
       return [
         only(keys.snapshot),
         only(keys.status),
+        ...(what === 'hired' || what === 'terminated' ? [only(keys.arrivals)] : []),
         ...(id === undefined ? [] : [only(keys.team(id))]),
       ];
     case 'message':
       return [
         only(keys.inbox),
-        ...writersOf(event.data).map(w => only(keys.chat(w))),
+        all(keys.mail),
+        ...chatsOf(event.data).map(w => only(keys.chat(w))),
         ...ofProject(p => [all(keys.threads(p))]),
       ];
     case 'turn':
@@ -121,6 +133,7 @@ export function staleAfter(event: ApiEvent): Stale[] {
       // worker.status_changed tells of it
       return [
         ...(what === 'finished' || event.actor === 'ceo' ? [only(keys.snapshot)] : []),
+        ...(event.actor === 'ceo' ? [only(keys.chat('ceo')), all(keys.mail)] : []),
         only(keys.status),
         // It took the messages it was sent, or is done with them
         ...(event.worker_id === undefined

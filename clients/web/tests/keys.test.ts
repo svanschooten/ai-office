@@ -20,6 +20,7 @@ describe('staleAfter', () => {
   it('refreshes the inbox and the threads on a message', () => {
     expect(keysOf('message.sent', 'p1')).toEqual([
       { key: keys.inbox, exact: true },
+      { key: keys.mail, exact: false },
       { key: keys.threads('p1'), exact: false },
     ]);
   });
@@ -29,7 +30,7 @@ describe('staleAfter', () => {
       staleAfter({ ...event('message.sent'), data: { from, to } } as ApiEvent).filter(s => s.queryKey[0] === 'workers');
     expect(sent('user', 'worker:w1')).toEqual([{ queryKey: keys.chat('w1'), exact: true }]);
     expect(sent('worker:w1', 'worker:w2')).toHaveLength(2);
-    expect(sent('ceo', 'user')).toEqual([]);
+    expect(sent('ceo', 'user')).toEqual([{ queryKey: keys.chat('ceo'), exact: true }]);
   });
 
   it("refreshes a worker's chat when its turn starts, and its history too when it ends", () => {

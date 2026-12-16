@@ -33,6 +33,9 @@ export const MATERIALS = [
   'street',
   /** One shade per state of who is behind the window: working, waiting, paused, idle. */
   'lamp',
+  /** What went wrong: the bin for undeliverable mail. */
+  'alert',
+  'blueprint',
 ] as const;
 export type Material = (typeof MATERIALS)[number];
 
@@ -100,6 +103,8 @@ export const PALETTES: Record<ThemeName, ScenePalette> = {
       facade: ['#0c111c', '#121826', '#1a2233', '#00f0ff'],
       street: ['#080b13', '#0b0f19', '#0f1522', '#007a8f'],
       lamp: ['#00ff99', '#ffb800', '#a855f7', '#1f6f7a'],
+      alert: ['#3a0d1c', '#8f1a3a', '#ff2e63', '#ff9db5'],
+      blueprint: ['#012a3a', '#00556b', '#00a5c4', '#bffcff'],
     },
   },
   'cyber-light': {
@@ -124,6 +129,8 @@ export const PALETTES: Record<ThemeName, ScenePalette> = {
       facade: ['#cdd9e6', '#f1f5f9', '#e2e8f0', '#0284c7'],
       street: ['#7c8da3', '#94a3b8', '#dbe3ec', '#ffffff'],
       lamp: ['#34d399', '#fbbf24', '#a78bfa', '#9ccbe0'],
+      alert: ['#7f1d1d', '#b91c1c', '#dc2626', '#fca5a5'],
+      blueprint: ['#0c4a6e', '#0369a1', '#7dd3fc', '#f0f9ff'],
     },
   },
   'retro-light': {
@@ -148,6 +155,8 @@ export const PALETTES: Record<ThemeName, ScenePalette> = {
       facade: ['#cbbd9f', '#e8dcc6', '#a08f72', '#8b5e34'],
       street: ['#587340', '#6f8f4e', '#86a862', '#faf7f2'],
       lamp: ['#7fd69c', '#f5c451', '#c9a27a', '#dce8ec'],
+      alert: ['#5f1414', '#8f1d1d', '#b91c1c', '#e08a7a'],
+      blueprint: ['#142946', '#2b5486', '#9db8d8', '#f3ecdf'],
     },
   },
   'retro-dark': {
@@ -172,6 +181,8 @@ export const PALETTES: Record<ThemeName, ScenePalette> = {
       facade: ['#1d1711', '#2a2119', '#33281e', '#7a5a3a'],
       street: ['#0f0c09', '#14100c', '#1f1912', '#7a6750'],
       lamp: ['#f59e0b', '#e9d58a', '#7a5a3a', '#4a3a22'],
+      alert: ['#3a1010', '#6b1a1a', '#a32424', '#dc6a5a'],
+      blueprint: ['#0d1730', '#1d3157', '#56729f', '#c6d3e8'],
     },
   },
 };

@@ -65,7 +65,12 @@ export function letterTo(workerId: string): Letter {
   return letter;
 }
 
+/** The project being described, in the office as on the projects page. */
+export const newProject = reactive({ name: '', description: '', rootDirectory: '' });
+export const forgetNewProject = () => Object.assign(newProject, { name: '', description: '', rootDirectory: '' });
+
 export function forgetDrafts(): void {
+  forgetNewProject();
   drafts.clear();
   letters.clear();
 }
