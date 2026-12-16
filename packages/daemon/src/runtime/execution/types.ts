@@ -31,6 +31,8 @@ export interface RunRequest {
   timeoutMs: number;
   /** Aborting it kills the program. */
   signal?: AbortSignal;
+  /** Which part of output over the limit is kept; its start by default. */
+  keep?: 'start' | 'end';
   network?: ExecutionNetwork;
   /** Container image (container runners only). */
   image?: string;

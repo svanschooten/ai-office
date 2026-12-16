@@ -5,6 +5,7 @@ import { LIST_CAP, useSnapshot, useTasks } from '@/api/queries';
 import { TASK_COLUMNS } from '@/lib/states';
 import ErrorNote from '../ErrorNote.vue';
 import RelTime from '../RelTime.vue';
+import TaskChecks from './TaskChecks.vue';
 
 const props = defineProps<{ projectId: string }>();
 const tasks = useTasks(() => props.projectId);
@@ -52,6 +53,7 @@ const owner = (task: Task) =>
           <span class="pin" aria-hidden="true" />
           <b>{{ task.title }}</b>
           <p v-if="task.note" class="muted task-note">{{ task.note }}</p>
+          <TaskChecks v-if="task.checkRun" :run="task.checkRun" />
           <div class="row meta">
             <span v-if="owner(task)" class="badge tone-ok">{{ owner(task) }}</span>
             <span v-if="task.workstream" class="muted">{{ task.workstream }}</span>

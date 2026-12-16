@@ -4,6 +4,7 @@
  * the API stream.
  */
 import { createHash } from 'crypto';
+import type { CheckOutcome } from './checks';
 
 /**
  * Why a message died:
@@ -32,6 +33,8 @@ export interface EventDataMap {
 
   'task.created': TaskEventData;
   'task.updated': TaskEventData;
+  /** The checks of a task ran, when it was handed in. */
+  'task.checks': TaskChecksEventData;
 
   'staff.requested': StaffEventData;
   'staff.approved': StaffEventData;
@@ -179,6 +182,20 @@ export interface TaskEventData {
   owner?: string | undefined;
 }
 
+export interface TaskChecksEventData {
+  taskId: string;
+  owner?: string | undefined;
+  /** Whether failed required checks sent the task straight back. */
+  sentBack: boolean;
+  results: {
+    id: string;
+    outcome: CheckOutcome;
+    required: boolean;
+    exitCode?: number | undefined;
+    durationMs?: number | undefined;
+  }[];
+}
+
 export interface StaffEventData {
   requestId: string;
   positionId: string;
@@ -223,6 +240,7 @@ export const EVENT_TYPES = [
   'project.manager_lost',
   'task.created',
   'task.updated',
+  'task.checks',
   'staff.requested',
   'staff.approved',
   'staff.rejected',

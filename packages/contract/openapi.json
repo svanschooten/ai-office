@@ -8221,6 +8221,56 @@
         ],
         "additionalProperties": false
       },
+      "CheckResult": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "command": {
+            "type": "string"
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "timeoutSeconds": {
+            "type": "number"
+          },
+          "image": {
+            "type": "string"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "passed",
+              "failed",
+              "not_run"
+            ]
+          },
+          "exitCode": {
+            "type": "number"
+          },
+          "timedOut": {
+            "type": "boolean"
+          },
+          "durationMs": {
+            "type": "number"
+          },
+          "output": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "command",
+          "required",
+          "outcome"
+        ],
+        "additionalProperties": false
+      },
       "Diagnosis": {
         "type": "object",
         "properties": {
@@ -8326,6 +8376,7 @@
               "project.manager_lost",
               "task.created",
               "task.updated",
+              "task.checks",
               "staff.requested",
               "staff.approved",
               "staff.rejected",
@@ -8559,6 +8610,7 @@
               "project.manager_lost",
               "task.created",
               "task.updated",
+              "task.checks",
               "staff.requested",
               "staff.approved",
               "staff.rejected",
@@ -10309,6 +10361,37 @@
           },
           "note": {
             "type": "string"
+          },
+          "checks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "checkRun": {
+            "type": "object",
+            "properties": {
+              "at": {
+                "type": "string"
+              },
+              "results": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/CheckResult"
+                }
+              },
+              "bounces": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "at",
+              "results",
+              "bounces"
+            ],
+            "additionalProperties": false
           },
           "createdBy": {
             "type": "string"

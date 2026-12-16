@@ -14,6 +14,7 @@ import { migration013 } from './013-team-proposals';
 import { migration014 } from './014-doc-chunks';
 import { migration015 } from './015-api-tokens';
 import { migration016 } from './016-token-projects';
+import { migration017 } from './017-task-checks';
 
 /** A numbered schema change. Never edit one that has shipped; add a new one. */
 export interface Migration {
@@ -40,4 +41,5 @@ export const MIGRATIONS: readonly Migration[] = [
   migration014,
   migration015,
   migration016,
+  migration017,
 ];

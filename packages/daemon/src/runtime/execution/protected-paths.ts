@@ -5,6 +5,7 @@ import {
   matchesForbidden,
   OFFICE_WRITTEN_PATHS,
 } from '@ai-office/core/fs-guard';
+import { CHECKS_FILE } from '@ai-office/core/config/checks';
 import { assertMountablePath } from './types';
 
 /**
@@ -14,13 +15,19 @@ import { assertMountablePath } from './types';
  *   project doc, which only `manage_project_doc` may change, and the workers'
  *   notes, which only grow through `write_note`)
  * - `hidden`: replaced by an empty, unwritable file or folder
+ * - `pinned`: changed as usual, but not renamed or removed: code could
+ *   otherwise move the office folder aside, with all that is protected in
+ *   it, and make up its own
  */
 export interface ProtectedPath {
   /** Path relative to the workspace, with forward slashes. */
   rel: string;
   isDirectory: boolean;
-  mode: 'readonly' | 'hidden';
+  mode: 'readonly' | 'hidden' | 'pinned';
 }
+
+/** Holds what the office trusts: templates, checks, notes. */
+const OFFICE_FOLDER = '.ai-office';
 
 /** Folders that are not scanned for protected paths, for speed. */
 const SKIPPED_DIRS = new Set(['node_modules']);
@@ -31,6 +38,7 @@ const READ_ONLY_PATTERNS = new Set([
   '.ai-office/project.md',
   '.ai-office/positions',
   '.ai-office/notes',
+  '.ai-office/checks.yaml',
 ]);
 
 function isReadOnlyPattern(pattern: string): boolean {
@@ -46,8 +54,18 @@ function isReadOnlyPattern(pattern: string): boolean {
  */
 const GUARDED_FOLDERS = ['.ai-office/positions', '.ai-office/notes'];
 
-/** Create the guarded folders of a project workspace that are missing. */
-function ensureGuardedFolders(workspace: string): void {
+/** What a project without checks gets, so that code can't make up its own. */
+const NO_CHECKS_YET = `# Commands to run when a task is handed in, e.g.
+#
+# checks:
+#   - id: tests
+#     command: npm test
+#
+# See SCHEMAS.md, "Checks". Workers can't change this file.
+`;
+
+/** Create the guarded paths of a project workspace that are missing. */
+function ensureGuardedPaths(workspace: string): void {
   // Only a project root has the office folder
   if (!fs.existsSync(path.join(workspace, '.ai-office'))) return;
   for (const folder of GUARDED_FOLDERS) {
@@ -55,6 +73,16 @@ function ensureGuardedFolders(workspace: string): void {
     const parent = fs.lstatSync(path.dirname(full), { throwIfNoEntry: false });
     if (parent?.isDirectory() !== true) continue;
     fs.mkdirSync(full, { recursive: true });
+  }
+  const office = fs.lstatSync(path.join(workspace, '.ai-office'));
+  if (!office.isDirectory()) return;
+  try {
+    // Only when nothing is there, not even a dangling link
+    fs.writeFileSync(path.join(workspace, CHECKS_FILE), NO_CHECKS_YET, {
+      flag: 'wx',
+    });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
   }
 }
 
@@ -72,7 +100,7 @@ export function findProtectedPaths(
   workspace: string,
   extraPatterns: readonly string[] = []
 ): ProtectedPath[] {
-  ensureGuardedFolders(workspace);
+  ensureGuardedPaths(workspace);
   const patterns = [
     ...DEFAULT_FORBIDDEN_PATHS,
     ...OFFICE_WRITTEN_PATHS,
@@ -100,6 +128,10 @@ export function findProtectedPaths(
         const mode = hit.every(isReadOnlyPattern) ? 'readonly' : 'hidden';
         found.push({ rel, isDirectory, mode });
         continue; // Everything below is covered by this mount.
+      }
+      if (rel === OFFICE_FOLDER && isDirectory) {
+        // Before what is in it, so that those mounts go over this one
+        found.push({ rel, isDirectory, mode: 'pinned' });
       }
       if (isDirectory && !SKIPPED_DIRS.has(entry.name)) {
         walk(path.join(dir, entry.name), rel);

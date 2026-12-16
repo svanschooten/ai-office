@@ -73,6 +73,7 @@ import type {
   TeamProposal,
 } from '@ai-office/core/team-proposal';
 import { TaskBoardService } from '../../runtime/task-board';
+import { TaskChecks } from '../../runtime/task-checks';
 import { isProjectManager } from '@ai-office/core/roles';
 import { NotFoundError } from '@ai-office/core/errors';
 import {
@@ -168,6 +169,11 @@ export class CEOWorker
       messageBus: deps.messageBus,
       events: deps.events,
       project: id => deps.office.getProject(id),
+      checks: new TaskChecks({
+        database: deps.office.getDatabase(),
+        // The spawner is made below, with this board
+        execution: () => this.spawner.getExecutionService(),
+      }),
     });
     this.oversight = new Oversight({
       board: this.board,
@@ -226,7 +232,8 @@ export class CEOWorker
       deps.events,
       (project, analysis) => this.proposals.proposedSlots(project, analysis),
       messageTemplates,
-      async projectId => scheduler.budgets?.enforce(projectId)
+      async projectId => scheduler.budgets?.enforce(projectId),
+      projectId => this.board.checksBrief(projectId)
     );
     this.projects = new ProjectLifecycle(this.context, this.projectManager);
     this.inbox = new OfficeInbox(this.context);

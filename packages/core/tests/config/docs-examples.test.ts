@@ -4,6 +4,7 @@ import * as yaml from 'yaml';
 import {
   BackendsConfigSchema,
   CEOPositionSchema,
+  ChecksFileSchema,
   GlobalConfigSchema,
   PositionSchema,
 } from '../../src/config/schemas';
@@ -30,6 +31,10 @@ describe('SCHEMAS.md', () => {
   it('shows a valid position', () => {
     const position = PositionSchema.strict().parse(find('id', 'coder'));
     validatePositionTools(position.tools, position.role);
+  });
+
+  it('shows valid checks', () => {
+    ChecksFileSchema.parse(find('checks'));
   });
 
   it('shows a valid CEO', () => {

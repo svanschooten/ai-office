@@ -259,6 +259,7 @@ tools:
 - **Managed Runtime**: turns, a scheduler with per-backend limits, budgets, and recovery after restarts and crashes
 - **Sandboxed Execution**: code and commands run in a disposable container that only sees the project folder
 - **One Database**: projects, workers, messages and history in `office.db`
+- **Checks on Hand-In**: your own commands, such as the tests, run before a task is reviewed, and a failure goes straight back to the worker
 - **Audit Log**: every change as an event in a hash-chained log
 - **API and Live Events**: REST, server-sent events and WebSocket, for scripts and frontends
 - **Multi-Backend**: Ollama, OpenAI, Anthropic and OpenAI-compatible APIs

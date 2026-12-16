@@ -1,0 +1,56 @@
+import * as fs from 'fs';
+import * as path from 'path';
+import {
+  dockerWithImage,
+  TEST_IMAGE,
+} from '../../packages/daemon/tests/runtime/execution/helpers';
+import { matching, TestOffice } from './harness';
+
+const CHECKS = `checks:
+  - id: desks
+    command: grep desks post.md || { echo 'post.md has no desks'; exit 1; }
+`;
+
+describe.skipIf(!dockerWithImage())('checks on hand-in', () => {
+  let office: TestOffice;
+  beforeAll(async () => {
+    office = await TestOffice.create({
+      scenario: ['checked-writer.yaml', 'happy.yaml'],
+      config: { execution: { runner: 'docker', image: TEST_IMAGE } },
+      timeoutMs: 60_000,
+    });
+  });
+  afterAll(() => office?.destroy());
+
+  it('sends work that fails back to its worker, not to the manager', async () => {
+    const { id, root } = await office.createProject('Blog', 'Write a post', {});
+    fs.writeFileSync(path.join(root, '.ai-office/checks.yaml'), CHECKS);
+    await office.cli('approve', 'team', id);
+    await office.status(id, 'awaiting_plan_approval');
+    await office.cli('approve', 'plan', id);
+    await office.completed(id);
+
+    const events = await office.events();
+    expect(matching(events, 'task.checks').map(e => e.data)).toMatchObject([
+      { sentBack: true, results: [{ id: 'desks', outcome: 'failed' }] },
+      { sentBack: false, results: [{ id: 'desks', outcome: 'passed' }] },
+    ]);
+    // The manager saw it once, when it passed
+    expect(
+      matching(events, 'task.updated', { taskId: 'T1', to: 'review' })
+    ).toHaveLength(1);
+    const [task] = await office.cli<{ checkRun: unknown }[]>(
+      'task',
+      'list',
+      '--project',
+      id
+    );
+    expect(task!.checkRun).toMatchObject({
+      bounces: 1,
+      results: [{ outcome: 'passed', output: 'They have desks.' }],
+    });
+    const prompts = JSON.stringify(office.calls());
+    expect(prompts).toContain('Checks run when a task is handed in');
+    expect(prompts).toContain('post.md has no desks');
+  }, 180_000);
+});

@@ -11,6 +11,7 @@ import { selfSignedFiles } from './api/tls';
 import { TokenService } from './api/auth/tokens';
 import { loadOfficeConfig, OfficeConfig } from '@ai-office/core/config';
 import { credentialsFile } from '@ai-office/core/credentials';
+import { loadProjectChecks } from '@ai-office/core/config/checks';
 import { getConfigDir } from '@ai-office/core/paths';
 import type { Check } from '@ai-office/core/diagnosis';
 import { BackendService } from './runtime/backends/backend-service';
@@ -330,6 +331,30 @@ function checkUnusedSettings(config: OfficeConfig): Check {
     : warn('settings', `These have no effect: ${unused.join('; ')}`);
 }
 
+/** The checks of every project that isn't over can be read. */
+async function checkProjectChecks(
+  database: OfficeDatabase | undefined
+): Promise<Check[]> {
+  if (database === undefined) return [];
+  const checks: Check[] = [];
+  let defined = 0;
+  for (const project of await database.projects.list()) {
+    if (['completed', 'archived', 'cancelled'].includes(project.status)) {
+      continue;
+    }
+    try {
+      defined += loadProjectChecks(project.rootDirectory).length;
+    } catch (error) {
+      checks.push(
+        fail(`checks of ${project.name ?? project.id}`, message(error))
+      );
+    }
+  }
+  return checks.length > 0 || defined === 0
+    ? checks
+    : [ok('checks on hand-in', `${defined} defined by projects`)];
+}
+
 export async function diagnose(options: DiagnoseOptions): Promise<Check[]> {
   const { home, env = process.env } = options;
   let config: OfficeConfig | undefined;
@@ -368,7 +393,8 @@ export async function diagnose(options: DiagnoseOptions): Promise<Check[]> {
     checks.push(
       ...checkPermissions(home, config, secretsWasOpen),
       freeSpace(home),
-      await checkMigrations(database)
+      await checkMigrations(database),
+      ...(await checkProjectChecks(database).catch(() => []))
     );
   } finally {
     await own?.close();

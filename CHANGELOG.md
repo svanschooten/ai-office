@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.0 (unreleased)
+
+### Added
+
+- Checks on hand-in: commands in a project's `.ai-office/checks.yaml`, such as `npm test`, or in a position's `checks:`, run in the sandbox when a worker hands in a task. A failed required check sends the task straight back with the output, three times at most, and a project manager can't accept a task whose required checks failed. `ai-office task show`, the API (`checkRun` of a task), the `task.checks` event and the web UI's task board show what was found, and `office doctor` checks the files. Without the file nothing changes. See [Checks](SCHEMAS.md#checks).
+
+### Fixed
+
+- Security: code in the sandbox could rename a project's `.ai-office` folder and make a new one, with position templates or a project document of its own. The folder now stays where it is.
+
 ## 0.2.0 (2026-12-16)
 
 The first complete office: a daemon that runs your teams, a CLI and an API for everything, and a web UI. The web UI runs from the source for now; it is not on npm.
