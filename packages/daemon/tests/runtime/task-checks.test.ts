@@ -274,21 +274,72 @@ describe('checks on hand-in', () => {
     expect((await again.submit(ada, 'T1', 'done')).checkRun?.bounces).toBe(2);
   });
 
-  it('runs failed checks again for the manager once the user changed them', async () => {
+  /** A task that went to the manager with failed checks. */
+  const stuckInReview = async () => {
     tests();
     await create();
     fails();
     for (let i = 0; i < 4; i++) await board.submit(ada, 'T1', 'done');
     run.mockClear();
-    await expect(board.update(lead, 'T1', { status: 'done' })).rejects.toThrow(
-      /can't be accepted/
-    );
-    expect(run).not.toHaveBeenCalled();
+  };
+  const accept = () => board.update(lead, 'T1', { status: 'done' });
 
-    tests('    required: false\n');
-    await board.update(lead, 'T1', { status: 'done' });
+  it('runs failed checks again when the manager accepts the task', async () => {
+    await stuckInReview();
+    await expect(accept()).rejects.toThrow(/can't be accepted/);
     expect(run).toHaveBeenCalledOnce();
-    expect((await task()).status).toBe('done');
+    // The sandbox being gone makes a task no better
+    runner = null;
+    await expect(accept()).rejects.toThrow(/can't be accepted/);
+    runner = { kind: 'docker', run };
+    // What made them fail is mended, outside the file
+    run.mockResolvedValue(ran());
+    expect((await accept()).status).toBe('done');
+    expect((await task()).checkRun?.results[0]?.outcome).toBe('passed');
+  });
+
+  it('accepts a task once the user made its failed check optional', async () => {
+    await stuckInReview();
+    tests('    required: false\n');
+    expect((await accept()).status).toBe('done');
+  });
+
+  it('blocks a task the manager keeps trying to pass, and tells the user', async () => {
+    await stuckInReview();
+    await board.update(lead, 'T1', { status: 'ready' });
+    for (let i = 0; i < 4; i++) await board.submit(ada, 'T1', 'done');
+    await expect(accept()).rejects.toThrow(/cancel it and tell the user/);
+    // Not "accept it if it is good enough", which it can't
+    await expect(board.update(lead, 'T1', { status: 'ready' })).rejects.toThrow(
+      /can't be sent back again: tests/
+    );
+    expect((await task()).status).toBe('review');
+    await expect(accept()).rejects.toThrow(/T1 is blocked now/);
+
+    expect(await task()).toMatchObject({
+      status: 'blocked',
+      note: expect.stringContaining('tests (`npm test`): failed'),
+    });
+    const notices = (await database.messages.userInbox()).filter(m =>
+      m.subject.includes('stuck on its checks')
+    );
+    expect(notices).toHaveLength(1);
+    expect(notices[0]!.markdown).toContain('3 tests failed');
+    // The user mended it: the owner gets it back, with its tries
+    run.mockResolvedValue(ran());
+    await board.update(lead, 'T1', { status: 'ready' });
+    expect((await task()).checkRun?.bounces).toBe(0);
+    await board.submit(ada, 'T1', 'done');
+    expect((await accept()).status).toBe('done');
+  });
+
+  it('does not let a failed task through when its owner leaves', async () => {
+    await stuckInReview();
+    await board.releaseOwner('worker-ada');
+    for (let i = 0; i < 4; i++) {
+      await expect(accept()).rejects.toThrow(/Give it to a worker/);
+    }
+    expect((await task()).status).toBe('ready');
   });
 
   it('reports checks as not run without a sandbox, and lets the manager decide', async () => {
@@ -329,6 +380,27 @@ describe('checks on hand-in', () => {
     expect(
       (await outcomeOf({ exitCode: 127, stdout: 'npm: not found' })).outcome
     ).toBe('failed');
+    // The engine warned, and ran the command
+    expect(
+      (
+        await outcomeOf({
+          exitCode: 127,
+          stdout: 'npm: not found',
+          stderr: "WARNING: The requested image's platform does not match",
+        })
+      ).outcome
+    ).toBe('failed');
+    // Code can make a file that stops the sandbox
+    expect(
+      await outcomeOf({
+        exitCode: null,
+        stderr: 'Path contains unsupported characters: .env.a,b',
+        unprotectable: true,
+      })
+    ).toMatchObject({
+      outcome: 'failed',
+      output: expect.stringContaining('.env.a,b'),
+    });
     expect(
       await outcomeOf({ exitCode: null, timedOut: true, stdout: 'hangs' })
     ).toMatchObject({
@@ -401,6 +473,18 @@ describe('checks on hand-in', () => {
     );
     expect(notices).toHaveLength(1);
     expect(notices[0]!.markdown).toContain('command');
+    // Good in between: the same mistake is news
+    tests();
+    await create();
+    await board.submit(ada, 'T3', 'done');
+    define('checks: [{ id: tests }]');
+    await create();
+    await board.submit(ada, 'T4', 'done');
+    expect(
+      (await database.messages.userInbox()).filter(m =>
+        m.subject.includes("can't run")
+      )
+    ).toHaveLength(2);
   });
 
   it('leaves the board free while checks run, and runs them once', async () => {
@@ -437,7 +521,9 @@ describe('checks on hand-in', () => {
     tests();
     await create();
     fails();
+    const sentBack = vi.fn();
     const submit = createTaskTools({
+      sentBack,
       config: { id: 'worker-ada', name: 'Ada', current_project: 'p1' },
       board: () => board,
       templates: {
@@ -454,6 +540,7 @@ describe('checks on hand-in', () => {
     await handIn().catch(() => undefined);
     await expect(handIn()).rejects.toThrow(/last time it comes back/);
     expect((await handIn()).result).toContain('T1 [review]');
+    expect(sentBack).toHaveBeenCalledTimes(3);
   });
 
   it('reads the file only as itself', () => {
@@ -495,6 +582,7 @@ describe.skipIf(!dockerWithImage())('checks in a container', () => {
   beforeAll(warmUpDocker, WARM_UP_TIMEOUT_MS);
   const root = tempDir('checks-docker');
   const database = new OfficeDatabase(':memory:');
+  beforeAll(() => database.initializeSchema());
   afterAll(async () => {
     await database.close();
     fs.rmSync(root, { recursive: true, force: true });
@@ -539,18 +627,15 @@ describe.skipIf(!dockerWithImage())('checks in a container', () => {
       }),
     });
     const now = new Date().toISOString();
-    const results = await checks.run(
-      {
-        id: 'p',
-        description: '',
-        rootDirectory: root,
-        status: 'executing',
-        createdAt: now,
-        updatedAt: now,
-      },
-      undefined,
-      {}
-    );
+    const project: Project = {
+      id: 'p',
+      description: '',
+      rootDirectory: root,
+      status: 'executing',
+      createdAt: now,
+      updatedAt: now,
+    };
+    const results = await checks.run(project, undefined, {});
     expect(results).toMatchObject([
       { id: 'good', outcome: 'passed', exitCode: 0, output: 'out\nerr' },
       { id: 'bad', outcome: 'failed', exitCode: 3, output: 'broken' },
@@ -558,5 +643,15 @@ describe.skipIf(!dockerWithImage())('checks in a container', () => {
       { id: 'gone', outcome: 'not_run' },
     ]);
     expect(results[2]!.output).toContain('waiting');
+    // Nor switch them off, with a file the sandbox can't hide
+    await sandbox.run({
+      cmd: 'sh',
+      args: ['-c', 'touch .env.a,b'],
+      workspace: root,
+      timeoutMs: 30_000,
+    });
+    const [good] = await checks.run(project, undefined, {});
+    expect(good).toMatchObject({ id: 'good', outcome: 'failed' });
+    expect(good!.output).toContain('.env.a,b');
   }, 120_000);
 });

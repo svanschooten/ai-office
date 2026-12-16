@@ -1,0 +1,35 @@
+# A writer who gets the post right at its fourth try, all in one turn. Goes
+# before happy.yaml.
+rules:
+  - name: first try
+    agent: content writer
+    after_tool: task_start
+    times: 1
+    reply:
+      tools:
+        - name: write_file
+          args: { path: post.md, content: "One\n" }
+  - name: second try
+    agent: content writer
+    after_tool: task_submit
+    times: 1
+    reply:
+      tools:
+        - name: write_file
+          args: { path: post.md, content: "Two\n" }
+  - name: third try
+    agent: content writer
+    after_tool: task_submit
+    times: 1
+    reply:
+      tools:
+        - name: write_file
+          args: { path: post.md, content: "Three\n" }
+  - name: fourth try
+    agent: content writer
+    after_tool: task_submit
+    times: 1
+    reply:
+      tools:
+        - name: write_file
+          args: { path: post.md, content: "They have desks.\n" }

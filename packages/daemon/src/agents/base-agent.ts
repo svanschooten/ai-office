@@ -130,6 +130,9 @@ export abstract class BaseAgent implements ScheduledAgent {
     protected readonly scheduler: Scheduler = new Scheduler()
   ) {}
 
+  /** The deadline of the turn's model call, while one runs. */
+  private callDeadline: CallDeadline | undefined;
+
   /** The backend the agent's turns call. */
   get backendId(): string | undefined {
     return this.model?.backend;
@@ -327,24 +330,30 @@ export abstract class BaseAgent implements ScheduledAgent {
         // The call's own deadline, besides the turn's interruption
         const ms =
           this.scheduler.retryPolicy.callTimeoutMs ?? DEFAULT_CALL_TIMEOUT_MS;
-        const deadline = { signal: AbortSignal.timeout(ms), ms };
+        const deadline = new CallDeadline(ms);
         const meter = new CallMeter(
           signal === undefined
             ? deadline.signal
             : AbortSignal.any([signal, deadline.signal])
         );
-        return await this.callPermit.run(permit, () =>
-          permit.run(
-            () =>
-              this.recordedCall(
-                () => withDeadline(() => call(feedback, meter), deadline),
-                meter,
-                context
-              ),
-            callReport,
-            signal
+        if (options.background !== true) this.callDeadline = deadline;
+        return await this.callPermit
+          .run(permit, () =>
+            permit.run(
+              () =>
+                this.recordedCall(
+                  () => withDeadline(() => call(feedback, meter), deadline),
+                  meter,
+                  context
+                ),
+              callReport,
+              signal
+            )
           )
-        );
+          .finally(() => {
+            deadline.clear();
+            if (this.callDeadline === deadline) this.callDeadline = undefined;
+          });
       } finally {
         if (held === undefined) permit.release();
       }
@@ -360,6 +369,14 @@ export abstract class BaseAgent implements ScheduledAgent {
       onBackendFault: failure =>
         this.scheduler.faults.report(model.backend, model.id, failure),
     });
+  }
+
+  /**
+   * A tool of the running call: the time it takes is not the model's, so the
+   * call's deadline waits for it. Tools have time limits of their own.
+   */
+  protected offTheClock<T>(run: Promise<T>): Promise<T> {
+    return this.callDeadline?.hold(run) ?? run;
   }
 
   private async recordedCall<T>(
@@ -597,6 +614,46 @@ async function within(done: Promise<void>, graceMs?: number): Promise<void> {
   clearTimeout(timer);
 }
 
+/** How long a model call may still take; it stands still while held. */
+class CallDeadline {
+  private readonly controller = new AbortController();
+  readonly signal = this.controller.signal;
+  private left: number;
+  private since = 0;
+  private holds = 0;
+  private timer: NodeJS.Timeout | undefined;
+
+  constructor(readonly ms: number) {
+    this.left = ms;
+    this.run();
+  }
+
+  /** Stand still until `work` settles. */
+  hold<T>(work: Promise<T>): Promise<T> {
+    if (this.holds++ === 0) {
+      this.clear();
+      this.left -= Date.now() - this.since;
+    }
+    return work.finally(() => {
+      if (--this.holds === 0) this.run();
+    });
+  }
+
+  clear(): void {
+    clearTimeout(this.timer);
+    this.timer = undefined;
+  }
+
+  private run(): void {
+    this.since = Date.now();
+    this.timer = setTimeout(
+      () => this.controller.abort(),
+      Math.max(0, this.left)
+    );
+    this.timer.unref();
+  }
+}
+
 /** A model call that outlasted `model_calls.timeout_seconds`. */
 export class ModelCallTimeoutError extends Error {
   constructor(ms: number, cause?: unknown) {
@@ -615,7 +672,7 @@ export class ModelCallTimeoutError extends Error {
  */
 async function withDeadline<T>(
   call: () => Promise<T>,
-  deadline: { signal: AbortSignal; ms: number }
+  deadline: CallDeadline
 ): Promise<T> {
   let result: T;
   try {

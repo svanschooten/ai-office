@@ -52,6 +52,8 @@ export interface RunResult {
   truncated: boolean;
   /** True when the process was killed at its timeout. */
   timedOut: boolean;
+  /** Nothing ran: a file in the project can't be kept from the program. */
+  unprotectable?: boolean;
 }
 
 /**
@@ -106,6 +108,9 @@ export function assertMountablePath(p: string): void {
     throw new Error(`Path contains unsupported characters: ${p}`);
   }
 }
+
+/** A file in the project whose name can't be mounted over to protect it. */
+export class UnprotectablePathError extends Error {}
 
 const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
 

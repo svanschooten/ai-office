@@ -6,7 +6,7 @@ import {
   OFFICE_WRITTEN_PATHS,
 } from '@ai-office/core/fs-guard';
 import { CHECKS_FILE } from '@ai-office/core/config/checks';
-import { assertMountablePath } from './types';
+import { assertMountablePath, UnprotectablePathError } from './types';
 
 /**
  * A path inside the workspace that the sandbox must not change.
@@ -123,7 +123,11 @@ export function findProtectedPaths(
       const isDirectory = entry.isDirectory();
       const hit = patterns.filter(p => matchesForbidden(rel, p));
       if (hit.length > 0) {
-        assertMountablePath(rel);
+        try {
+          assertMountablePath(rel);
+        } catch (error) {
+          throw new UnprotectablePathError((error as Error).message);
+        }
         // Hidden wins when a path matches both kinds of pattern.
         const mode = hit.every(isReadOnlyPattern) ? 'readonly' : 'hidden';
         found.push({ rel, isDirectory, mode });

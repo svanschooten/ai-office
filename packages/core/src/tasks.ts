@@ -91,7 +91,13 @@ export interface TaskBoard {
   /** Project managers. */
   create(actor: TaskActor, task: NewTask): Promise<Task>;
   assign(actor: TaskActor, taskId: string, owner: string): Promise<Task>;
-  update(actor: TaskActor, taskId: string, changes: TaskChanges): Promise<Task>;
+  /** Accepting a task whose checks failed runs them again first. */
+  update(
+    actor: TaskActor,
+    taskId: string,
+    changes: TaskChanges,
+    signal?: AbortSignal
+  ): Promise<Task>;
   list(projectId: ProjectId): Promise<Task[]>;
   /** Workers, on their own tasks. */
   mine(actor: TaskActor): Promise<Task[]>;

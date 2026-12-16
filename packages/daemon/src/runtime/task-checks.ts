@@ -5,12 +5,7 @@
  * board's to decide.
  */
 
-import type {
-  CheckDefinition,
-  CheckResult,
-  CheckRun,
-} from '@ai-office/core/checks';
-import { failedChecks } from '@ai-office/core/checks';
+import type { CheckDefinition, CheckResult } from '@ai-office/core/checks';
 import { CHECKS_FILE, loadProjectChecks } from '@ai-office/core/config/checks';
 import type { PositionConfig } from '@ai-office/core/config/positions';
 import { Logger } from '@ai-office/core/logger';
@@ -19,7 +14,7 @@ import type { OfficeDatabase } from '../store/office-database';
 import type { WorkerRecord } from '../store/repositories/workers';
 import type { ExecutionRunner, RunResult } from './execution/types';
 import type { ExecutionService } from './execution/service';
-import { notifyUserOnce } from './user-notices';
+import { notifyUser } from './user-notices';
 
 /** How much of a check's output is kept, from its end. */
 const FAILED_OUTPUT_CHARS = 4096;
@@ -28,6 +23,8 @@ const PASSED_OUTPUT_CHARS = 400;
 
 /** Exit codes a container engine uses when the program never started. */
 const ENGINE_EXIT_CODES: readonly (number | null)[] = [125, 126, 127];
+/** How the engines, and starting one, report an error; a warning is none. */
+const ENGINE_ERROR = /^(?:docker: |podman: |Error: |Failed to start )/m;
 
 /** A check, and where it runs. */
 interface Applied {
@@ -114,8 +111,9 @@ export class TaskChecks {
         outcome: 'not_run',
         reason: `${CHECKS_FILE} is not valid`,
       });
-      await this.tellUser(project, invalid);
     }
+    // A task that takes no checks says nothing about the file
+    if (task.checks?.length !== 0) await this.report(project, invalid);
     if (applied.length === 0) return results;
 
     const runner = await this.deps.execution().runner();
@@ -130,29 +128,6 @@ export class TaskChecks {
       );
     }
     return results;
-  }
-
-  /**
-   * Whether the required checks that failed in a run are defined otherwise
-   * now: the user changed or dropped one, so what it found may not hold.
-   */
-  async outdated(
-    project: Project,
-    owner: WorkerRecord | undefined,
-    task: Judged,
-    run: CheckRun
-  ): Promise<boolean> {
-    const now = await this.applying(project, owner, task);
-    return failedChecks(run).some(result => {
-      const check = now.find(c => c.id === result.id);
-      return (
-        check === undefined ||
-        !check.required ||
-        check.command !== result.command ||
-        check.timeout_seconds !== result.timeoutSeconds ||
-        check.image !== result.image
-      );
-    });
   }
 
   private async select(
@@ -214,17 +189,29 @@ export class TaskChecks {
       : this.deps.database.templateVersions.get(version);
   }
 
-  private async tellUser(project: Project, invalid: string): Promise<void> {
-    await notifyUserOnce(
-      this.deps.database.messages,
-      {
-        subject: `The checks of ${project.name ?? 'a project'} can't run`,
-        markdown: `Tasks are handed in without the project's checks until this is fixed.\n\n${invalid}`,
-        projectId: project.id,
-        metadata: { projectId: project.id, invalidChecks: invalid },
-      },
-      ''
-    );
+  /**
+   * Tell the user of a file that can't be used, once for each thing wrong
+   * with it; the same mistake again, after the file was good, is news.
+   */
+  private async report(
+    project: Project,
+    invalid: string | undefined
+  ): Promise<void> {
+    const { state, messages } = this.deps.database;
+    const key = `invalid-checks:${project.id}`;
+    const told = (await state.get(key)) ?? '';
+    if (told === (invalid ?? '')) return;
+    if (invalid === undefined) {
+      await state.set(key, '');
+      return;
+    }
+    await notifyUser(messages, {
+      subject: `The checks of ${project.name ?? 'a project'} can't run`,
+      markdown: `Tasks are handed in without the project's checks until this is fixed.\n\n${invalid}`,
+      projectId: project.id,
+      metadata: { projectId: project.id },
+    });
+    await state.set(key, invalid);
   }
 }
 
@@ -266,6 +253,14 @@ async function runOne(
     ...(signal === undefined ? {} : { signal }),
   });
   signal?.throwIfAborted();
+  if (result.unprotectable === true) {
+    // Code in the sandbox can make such a file: no way around the checks
+    return {
+      ...base(check),
+      outcome: 'failed',
+      output: `The sandbox can't run in this project. ${result.stderr}. Rename or remove it.`,
+    };
+  }
   if (neverStarted(result)) {
     return {
       ...base(check),
@@ -295,7 +290,7 @@ function neverStarted(result: RunResult): boolean {
   if (result.exitCode === 0) return false;
   return (
     (ENGINE_EXIT_CODES.includes(result.exitCode) &&
-      result.stderr.trim() !== '') ||
+      ENGINE_ERROR.test(result.stderr)) ||
     result.stderr.startsWith('bwrap: ')
   );
 }

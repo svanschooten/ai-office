@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** What a task's checks found when it was last handed in. */
 import type { Task } from '@ai-office/contract';
-import { CircleCheck, CircleDashed, CircleX } from '@lucide/vue';
+import { CircleAlert, CircleCheck, CircleDashed, CircleX } from '@lucide/vue';
 import { computed } from 'vue';
 
 type Run = NonNullable<Task['checkRun']>;
@@ -10,32 +10,32 @@ type Result = Run['results'][number];
 const props = defineProps<{ run: Run }>();
 
 const LOOK = {
-  passed: { label: 'passed', tone: 'ok', icon: CircleCheck },
-  failed: { label: 'failed', tone: 'danger', icon: CircleX },
-  not_run: { label: 'not run', tone: 'muted', icon: CircleDashed },
+  passed: { label: 'passed', sum: 'passed', tone: 'ok', icon: CircleCheck },
+  failed: { label: 'failed', sum: 'failed', tone: 'danger', icon: CircleX },
+  optional: { label: 'failed', sum: 'optional failed', tone: 'warn', icon: CircleAlert },
+  not_run: { label: 'not run', sum: 'not run', tone: 'muted', icon: CircleDashed },
 } as const;
 
-const summary = computed(() => {
-  const count = (outcome: Result['outcome']) =>
-    props.run.results.filter(r => r.outcome === outcome).length;
-  return (['failed', 'not_run', 'passed'] as const)
-    .filter(outcome => count(outcome) > 0)
-    .map(outcome => `${count(outcome)} ${LOOK[outcome].label}`)
-    .join(', ');
-});
-/** The worst of them: one that failed, else one that did not run. */
-const worst = computed(() => {
-  const has = (outcome: Result['outcome']) => props.run.results.some(r => r.outcome === outcome);
-  return LOOK[has('failed') ? 'failed' : has('not_run') ? 'not_run' : 'passed'];
-});
+/** An optional check that failed stops nothing, and looks like it. */
+const look = (result: Result) =>
+  LOOK[result.outcome === 'failed' && !result.required ? 'optional' : result.outcome];
+
+/** How many of each, the worst first. */
+const found = computed(() =>
+  (['failed', 'optional', 'not_run', 'passed'] as const)
+    .map(kind => ({ ...LOOK[kind], count: props.run.results.filter(r => look(r) === LOOK[kind]).length }))
+    .filter(({ count }) => count > 0)
+);
+const summary = computed(() => found.value.map(({ count, sum }) => `${count} ${sum}`).join(', '));
+const worst = computed(() => found.value[0] ?? LOOK.passed);
 
 const detail = (result: Result) =>
   [
-    LOOK[result.outcome].label,
+    look(result).label,
     result.timedOut ? 'stopped at its timeout' : undefined,
     result.outcome === 'failed' && result.exitCode !== undefined ? `exit code ${result.exitCode}` : undefined,
     result.reason,
-    result.required ? undefined : 'not required',
+    result.required ? undefined : 'optional',
   ]
     .filter(Boolean)
     .join(', ');
@@ -47,9 +47,9 @@ const detail = (result: Result) =>
       <component :is="worst.icon" aria-hidden="true" />Checks: {{ summary }}
     </summary>
     <ul>
-      <li v-for="result in run.results" :key="result.id" :class="`tone-${LOOK[result.outcome].tone}`">
+      <li v-for="result in run.results" :key="result.id" :class="`tone-${look(result).tone}`">
         <span class="line">
-          <component :is="LOOK[result.outcome].icon" aria-hidden="true" />
+          <component :is="look(result).icon" aria-hidden="true" />
           <span><b>{{ result.id }}</b> {{ detail(result) }}</span>
         </span>
         <code v-if="result.command">{{ result.command }}</code>

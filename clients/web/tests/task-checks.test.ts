@@ -20,12 +20,19 @@ describe('the checks of a task', () => {
       ],
       2
     );
-    expect(view.get('summary').text()).toBe('Checks: 2 failed, 1 passed');
+    expect(view.get('summary').text()).toBe('Checks: 1 failed, 1 optional failed, 1 passed');
     expect(view.get('summary').classes()).toContain('tone-danger');
-    expect(view.text()).toContain('lint failed, exit code 2, not required');
+    expect(view.text()).toContain('lint failed, exit code 2, optional');
     expect(view.text()).toContain('slow failed, stopped at its timeout');
     expect(view.get('pre').text()).toBe('<b>bad</b>');
     expect(view.text()).toContain('Sent back by its checks 2 times.');
+  });
+
+  it('is milder about an optional check that failed', () => {
+    const view = show([result({}), result({ id: 'lint', outcome: 'failed', required: false })]);
+    expect(view.get('summary').text()).toBe('Checks: 1 optional failed, 1 passed');
+    expect(view.get('summary').classes()).toContain('tone-warn');
+    expect(view.html()).not.toContain('tone-danger');
   });
 
   it('never shows a check that did not run as passed', () => {

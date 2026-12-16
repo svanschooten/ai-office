@@ -187,7 +187,7 @@ checks:
     command: npm test
   - id: lint
     command: npm run lint
-    required: false               # reported, but stops nothing
+    required: false               # optional: reported, but stops nothing
   - id: python
     command: pytest -q
     timeout_seconds: 300          # default 120, at most 900
@@ -197,8 +197,8 @@ checks:
 Each runs with `sh -c` in the project folder, in the [execution sandbox](#execution-sandbox), one after another and without network: what a check needs, such as `node_modules`, must be there already. It passes with exit code 0.
 
 - **A failed required check** sends the task straight back to its worker with the end of the output, without the project manager. After three times the task goes to the manager with the failures.
-- **The manager can't accept** a task whose required checks failed. It can send it back, cancel it, or ask you. If you change or drop the failed check, it runs again when the manager accepts the task.
-- **Without a sandbox**, or with a `checks.yaml` that can't be read, checks are reported as not run, never as passed, and the manager decides as it does without checks.
+- **The manager can't accept** a task whose required checks failed. It can send it back, cancel it, or ask you. The checks run again each time the manager accepts the task, so it passes once you have mended what made them fail, or changed the check. After three refusals the task is blocked and you get a notice.
+- **Without a sandbox**, or with a `checks.yaml` that can't be read, checks are reported as not run, never as passed, and the manager decides as it does without checks. A check that failed before stays failed.
 
 All checks apply to every task, unless the manager names others when it plans the task (`none` for a task they can't judge). A position can bring checks of its own under `checks:`, for the tasks of its workers; the project's go first where an id is the same.
 
@@ -419,7 +419,7 @@ At `warn_at` you get a notice.
 | Prompt too long | One more try with a shorter history, then the message fails |
 | Authentication, quota or unknown model | The agents on that backend pause and keep their messages. Fix it, then `ai-office backend resume <id>` (updating the backend or restarting also resumes) |
 
-`timeout_seconds` (default 600) is how long one call may take. A longer one fails as a timeout and is retried; raise it for a slow local model.
+`timeout_seconds` (default 600) is how long one call may take, without the time its tools take. A longer one fails as a timeout and is retried; raise it for a slow local model.
 
 ### What a worker remembers
 

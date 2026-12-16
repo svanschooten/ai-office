@@ -63,7 +63,9 @@ export function checkLine(result: CheckResult): string {
         ? `not run${result.reason === undefined ? '' : `: ${result.reason}`}`
         : result.timedOut === true
           ? 'failed, stopped at its timeout'
-          : `failed, exit code ${result.exitCode ?? 'unknown'}`;
+          : result.exitCode === undefined
+            ? 'failed'
+            : `failed, exit code ${result.exitCode}`;
   const weight = result.required ? '' : ' (not required)';
   const command = result.command === '' ? '' : ` (\`${result.command}\`)`;
   return `${result.id}${command}: ${how}${weight}`;

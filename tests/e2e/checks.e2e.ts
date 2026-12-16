@@ -11,6 +11,40 @@ const CHECKS = `checks:
     command: grep desks post.md || { echo 'post.md has no desks'; exit 1; }
 `;
 
+describe.skipIf(!dockerWithImage())('checks that take long', () => {
+  let office: TestOffice;
+  afterAll(() => office?.destroy());
+
+  it('leave the model its time, and a turn its last try at the file', async () => {
+    office = await TestOffice.create({
+      scenario: ['checked-rewriter.yaml', 'happy.yaml'],
+      config: {
+        execution: { runner: 'docker', image: TEST_IMAGE },
+        // Less than the checks of the turn take
+        model_calls: { timeout_seconds: 4 },
+      },
+      timeoutMs: 60_000,
+    });
+    const { id, root } = await office.createProject('Blog', 'Write a post', {});
+    fs.writeFileSync(
+      path.join(root, '.ai-office/checks.yaml'),
+      "checks:\n  - { id: desks, command: 'sleep 2; grep desks post.md' }\n"
+    );
+    await office.cli('approve', 'team', id);
+    await office.status(id, 'awaiting_plan_approval');
+    await office.cli('approve', 'plan', id);
+    await office.completed(id);
+
+    const events = await office.events();
+    expect(
+      matching(events, 'task.checks').map(
+        e => (e.data as { sentBack: boolean }).sentBack
+      )
+    ).toEqual([true, true, true, false]);
+    expect(matching(events, 'turn.finished', { ok: false })).toEqual([]);
+  }, 180_000);
+});
+
 describe.skipIf(!dockerWithImage())('checks on hand-in', () => {
   let office: TestOffice;
   beforeAll(async () => {

@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { StringDecoder } from 'node:string_decoder';
-import type { RunResult } from './types';
+import { UnprotectablePathError, type RunResult } from './types';
 
 /** Grace period for a killed process to report its exit before we give up. */
 const KILL_GRACE_MS = 5000;
@@ -198,5 +198,6 @@ export function failure(error: unknown): RunResult {
     exitCode: null,
     truncated: false,
     timedOut: false,
+    ...(error instanceof UnprotectablePathError ? { unprotectable: true } : {}),
   };
 }

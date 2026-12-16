@@ -12,6 +12,7 @@ import { Logger } from '@ai-office/core/logger';
 import { isProjectManager } from '@ai-office/core/roles';
 import {
   CheckResult,
+  CheckRun,
   MAX_CHECK_BOUNCES,
   NO_CHECKS,
   checkLine,
@@ -19,6 +20,7 @@ import {
   renderChecks,
   renderDefinitions,
 } from '@ai-office/core/checks';
+import { CHECKS_FILE } from '@ai-office/core/config/checks';
 import type { Address, Message } from '@ai-office/core/message';
 import type { MessageBus } from '@ai-office/core/message-bus';
 import type { EventSink } from '@ai-office/core/events';
@@ -40,6 +42,7 @@ import type { OfficeDatabase } from '../store/office-database';
 import type { WorkerRecord } from '../store/repositories/workers';
 import { emitSafely } from './event-bus';
 import type { TaskChecks } from './task-checks';
+import { notifyUser } from './user-notices';
 
 export interface TaskBoardDeps {
   database: OfficeDatabase;
@@ -64,6 +67,8 @@ const WORKER_MOVES = {
 const STILL_HANDED_OUT: readonly TaskStatus[] = ['in_progress', 'blocked'];
 /** How often a review may send one task back. */
 export const MAX_SEND_BACKS = 1;
+/** How often a manager may try to pass a task whose checks fail. */
+const MAX_REFUSALS = 3;
 /** How often a task goes back to an owner whose turn ended without it. */
 export const MAX_CARRY_ONS = 2;
 /** A file its owner writes counts for a task in these. */
@@ -106,6 +111,8 @@ export class TaskBoardService implements TaskBoard {
   private readonly written = new Map<string, Set<string>>();
   /** How often a review sent a task back, per `project/task`. */
   private readonly sentBack = new Map<string, number>();
+  /** How often a manager was refused a task with failed checks, per `project/task`. */
+  private readonly refused = new Map<string, number>();
   /** How often a task went back to an owner who stopped, per `project/task`. */
   private readonly carriedOn = new Map<string, number>();
   /** The carry-on message last sent for a task, by project and task. */
@@ -179,10 +186,14 @@ export class TaskBoardService implements TaskBoard {
   async update(
     actor: TaskActor,
     taskId: string,
-    changes: TaskChanges
+    changes: TaskChanges,
+    signal?: AbortSignal
   ): Promise<Task> {
-    if (changes.status === 'done') await this.checkAgain(actor, taskId);
-    return this.change(actor.projectId, async tasks => {
+    if (changes.status === 'done') {
+      await this.checkAgain(actor, taskId, signal);
+    }
+    let refused: string | undefined;
+    const changed = await this.change(actor.projectId, async tasks => {
       await this.manager(actor);
       const task = find(tasks, taskId);
       const from = task.status;
@@ -193,7 +204,11 @@ export class TaskBoardService implements TaskBoard {
         return task;
       }
       if (changes.status !== undefined) managerMove(task, changes.status);
-      if (changes.status === 'done') this.assertChecked(task);
+      const why = this.refusal(task, changes.status);
+      if (why !== undefined) {
+        refused = await this.refuse(actor, task, why);
+        return task;
+      }
       // A small model deciding on a task copies the review, or the hand-in,
       // into it; what to fix belongs in the note, and the task stays the
       // record of what was asked
@@ -222,6 +237,8 @@ export class TaskBoardService implements TaskBoard {
       if (changes.note !== undefined) task.note = changes.note;
       if (sendingBack) {
         this.sendBack(actor.projectId, task.id);
+      }
+      if (sendingBack || (from === 'blocked' && changes.status === 'ready')) {
         forgetBounces(task);
       }
       if (changes.status !== undefined) {
@@ -236,6 +253,9 @@ export class TaskBoardService implements TaskBoard {
       await this.touch(actor.workerId, task, from);
       return task;
     });
+    // Thrown once the board is saved: a refusal may have blocked the task
+    if (refused !== undefined) throw new AIOfficeError(refused);
+    return changed;
   }
 
   /** The user calls off a task; its project manager hears of it. */
@@ -377,47 +397,93 @@ export class TaskBoardService implements TaskBoard {
   }
 
   /**
-   * A manager accepts a task whose checks failed: if the user changed those
-   * checks since, what they found may not hold, so they run again.
+   * A manager accepts a task whose checks failed: they run again first, as
+   * the user may have changed them, or mended what made them fail.
    */
-  private async checkAgain(actor: TaskActor, taskId: string): Promise<void> {
-    const { checks } = this.deps;
-    const project = this.deps.project(actor.projectId);
-    if (checks === undefined || project === undefined) return;
+  private async checkAgain(
+    actor: TaskActor,
+    taskId: string,
+    signal: AbortSignal | undefined
+  ): Promise<void> {
     const task = find(await this.repo.list(actor.projectId), taskId);
     const run = task.checkRun;
     if (task.status !== 'review' || run === undefined) return;
     if (failedChecks(run).length === 0) return;
     await this.manager(actor);
-    const owner = await this.ownerOf(task);
-    if (!(await checks.outdated(project, owner, task, run))) return;
     const results = await this.runChecks(
       actor.projectId,
       taskId,
-      () => undefined
+      () => undefined,
+      signal
     );
     await this.change(actor.projectId, async tasks => {
       const current = find(tasks, taskId);
       if (current.status !== 'review') return;
-      this.saveRun(current, results, run.bounces, false);
+      const kept = results.map(result => stillFailed(run, result));
+      this.saveRun(current, kept, run.bounces, false);
       await this.repo.save(current);
     });
   }
 
-  private assertChecked(task: TaskRecord): void {
+  /**
+   * Why a manager can't have its way with a task whose required checks
+   * failed, if it can't: not accept it, nor send it back once more.
+   */
+  private refusal(
+    task: TaskRecord,
+    to: TaskChanges['status']
+  ): string | undefined {
     const failed = failedChecks(task.checkRun);
-    if (task.status !== 'review' || failed.length === 0) return;
-    throw new AIOfficeError(
-      `${task.id} can't be accepted: ${failed.map(checkLine).join('; ')}. ${this.afterFailure(task)}`
-    );
+    if (failed.length === 0) return undefined;
+    const back = to === 'ready' || to === 'todo';
+    const refused =
+      to === 'done' ||
+      (back &&
+        task.status === 'review' &&
+        !this.maySendBack(task.projectId, task.id));
+    return refused
+      ? `${task.id} can't be ${back ? 'sent back again' : 'accepted'}: ${failed.map(checkLine).join('; ')}. ${this.afterFailure(task)}`
+      : undefined;
+  }
+
+  /**
+   * Refuse a manager's decision. A submission it can't decide on wakes it
+   * again and again, so after a few refusals the task is blocked, and the
+   * user, who can mend the checks, hears of it.
+   */
+  private async refuse(
+    actor: TaskActor,
+    task: TaskRecord,
+    why: string
+  ): Promise<string> {
+    if (task.status !== 'review') return why;
+    const key = `${task.projectId}/${task.id}`;
+    const times = (this.refused.get(key) ?? 0) + 1;
+    this.refused.set(key, times);
+    if (times < MAX_REFUSALS) return why;
+    this.refused.delete(key);
+    const failed = failedChecks(task.checkRun);
+    task.status = 'blocked';
+    task.note = `Its checks keep failing: ${failed.map(checkLine).join('; ')}`;
+    await this.touch(actor.workerId, task, 'review');
+    await notifyUser(this.deps.database.messages, {
+      subject: `Task ${task.id} is stuck on its checks: ${task.title}`,
+      markdown: `Its owner could not get these checks to pass, and the project manager can't accept it like this:\n\n${renderChecks(failed)}\n\nMend what makes them fail, or change them in ${CHECKS_FILE}. Then have the project manager hand it back to its owner, with \`ai-office message send pm:${task.projectId} "Hand ${task.id} back to its owner"\`, or call it off with \`ai-office task cancel ${task.id}\`.`,
+      projectId: task.projectId,
+      metadata: { projectId: task.projectId, taskId: task.id },
+    });
+    return `${task.id} is blocked now, as its checks keep failing, and the user has been told. Leave it until you hear from them; then hand it back to its owner with status 'ready'.`;
   }
 
   /** What a manager can do with a task whose required checks failed. */
   private afterFailure(task: Task): string {
+    if (task.status !== 'review') {
+      return 'Give it to a worker with task_assign, or cancel it.';
+    }
     const back = this.maySendBack(task.projectId, task.id)
       ? "Send it back with status 'ready' and a note on what to fix, or cancel it"
       : "It was sent back before and can't be again: cancel it";
-    return `${back} and tell the user with escalate. Only the user can change the checks, in .ai-office/checks.yaml.`;
+    return `${back} and tell the user with escalate. Only the user can change the checks, in ${CHECKS_FILE}.`;
   }
 
   /** Keep a run with its task, and record it. */
@@ -607,6 +673,8 @@ export class TaskBoardService implements TaskBoard {
       await this.withdraw(task);
       const previous = task.status;
       if (move === 'submit') {
+        // A new hand-in is a new review
+        this.refused.delete(`${task.projectId}/${task.id}`);
         const bounces = task.checkRun?.bounces ?? 0;
         const sentBack =
           bounces < MAX_CHECK_BOUNCES &&
@@ -896,6 +964,7 @@ export class TaskBoardService implements TaskBoard {
       const key = `${task.projectId}/${task.id}`;
       this.written.delete(key);
       this.sentBack.delete(key);
+      this.refused.delete(key);
       this.carriedOn.delete(key);
     }
     this.record(actor, task, from);
@@ -976,6 +1045,19 @@ function assertMove(
       `You can't ${move} task ${task.id} while it is ${task.status}`
     );
   }
+}
+
+/**
+ * A check that failed, and can't run just now, still failed: without its
+ * sandbox a task isn't better. One the user changed is judged as it is now.
+ */
+function stillFailed(run: CheckRun, now: CheckResult): CheckResult {
+  const before = failedChecks(run).find(
+    r => r.id === now.id && r.command === now.command && r.image === now.image
+  );
+  return before !== undefined && now.required && now.outcome === 'not_run'
+    ? before
+    : now;
 }
 
 /** A task starts over with its owner, or a new one. */

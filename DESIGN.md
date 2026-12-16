@@ -937,8 +937,14 @@ Settled while building it:
   turn. A crash loses nothing: the task was never handed in.
 - What ran is stored with the task, the number of bounces included. They start
   over when the manager sends the task back or gives it to someone else.
-- A failed check that the user has changed or dropped since runs again when the
-  manager accepts the task, so a wrong check can't block a task for good.
+- Failed checks run again when the manager accepts the task, so neither a wrong
+  check nor one that failed for its surroundings can block a task for good.
+- A review that can't be decided wakes the manager again and again. After three
+  refusals the task is blocked and the user, who can mend the checks, is told.
+- The time a tool takes doesn't count for the deadline of the model call it
+  runs in: checks may take longer than a model may.
+- A file that keeps the sandbox from running, which code in it can make, fails
+  the checks; otherwise it would switch them off.
 - A check that couldn't start (no image, a broken `checks.yaml`, an id that is
   gone) is not run rather than failed, so it doesn't block a task either.
 

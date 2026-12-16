@@ -30,6 +30,8 @@ export interface TaskToolsContext {
   own?: MessageTemplateSet | undefined;
   /** Whether this turn read the file. */
   hasRead?(file: string): boolean;
+  /** Failed checks gave the turn its task back. */
+  sentBack?(): void;
 }
 
 const taskId = z.string().min(1).describe('Task id, e.g. T3');
@@ -162,12 +164,10 @@ export function createTaskTools(ctx: TaskToolsContext) {
           note: z.string().optional(),
         }),
         outputSchema: answer,
-        execute: async ({
-          task_id,
-          definition_of_done,
-          depends_on,
-          ...rest
-        }) => {
+        execute: async (
+          { task_id, definition_of_done, depends_on, ...rest },
+          context?: { abortSignal?: AbortSignal | undefined }
+        ) => {
           const { board, actor } = use();
           // Deciding on a task again, as a small model does when it has lost
           // track: say so, rather than answer as if it had worked
@@ -196,11 +196,16 @@ export function createTaskTools(ctx: TaskToolsContext) {
             }
           }
           return done(
-            board.update(actor, task_id, {
-              ...rest,
-              definitionOfDone: definition_of_done,
-              dependsOn: depends_on,
-            })
+            board.update(
+              actor,
+              task_id,
+              {
+                ...rest,
+                definitionOfDone: definition_of_done,
+                dependsOn: depends_on,
+              },
+              context?.abortSignal
+            )
           );
         },
       }),
@@ -304,8 +309,10 @@ export function createTaskTools(ctx: TaskToolsContext) {
             context?.abortSignal
           );
           // An error, so that the turn doesn't count it as handed in
-          if (task.status !== 'review')
+          if (task.status !== 'review') {
+            ctx.sentBack?.();
             throw new AIOfficeError(notHandedIn(task));
+          }
           return { result: describe(task) };
         },
       }),
