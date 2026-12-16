@@ -58,6 +58,9 @@ jobs:
       - name: Type-check the benchmarks
         run: npm run check:bench
 
+      - name: Get the image of the sandbox tests
+        run: .github/scripts/pull-image.sh node:22-alpine
+
       - name: Test
         env:
           # The isolation tests must not be skipped here
