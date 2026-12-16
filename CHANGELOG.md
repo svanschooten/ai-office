@@ -12,6 +12,7 @@
 
 ### Fixed
 
+- A new project could fail at the CEO's analysis with a small local model: asked for JSON, `qwen3.5-4b` reasoned until its answer was cut off. On the `openai-compatible` and `ollama` backends the CEO now hands in its analysis with a tool call.
 - Security: code in the sandbox could rename a project's `.ai-office` folder and make a new one, with position templates or a project document of its own. The folder now stays where it is.
 
 ## 0.2.0 (2026-12-16)
