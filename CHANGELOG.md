@@ -1,15 +1,21 @@
 # Changelog
 
-## 0.2.0 (unreleased)
+## 0.2.0 (2026-12-16)
 
-The MVP: a complete office without a user interface.
+The first complete office: a daemon that runs your teams, a CLI and an API for everything, and a web UI. The web UI runs from the source for now; it is not on npm.
+
+### Upgrading from 0.1.0
+
+- Start 0.2.0 once before you move to a later version: it imports the databases of 0.1.0, which 0.3.0 will no longer do.
+- Add the `lmstudio` backend to your own `backends.yaml`, or name another backend for the CEO and the positions you use. The daemon doesn't start until then; see the breaking changes below.
+- Scripts need the new command names, and API clients a token and the `/api/v1` paths.
 
 ### Changed
 
-- The repository is a monorepo of four packages (`core`, `contract`, `daemon`, `cli`) so that other clients can build on the API; the `ai-office` command and the daemon are unchanged. The contract package holds the API description and a client with no Node dependency.
 - **Breaking:** the API is versioned under `/api/v1`, needs a token and listens on loopback only by default.
 - **Breaking:** commands are `ai-office <noun> <verb>`. `approve` and `reject` name what they answer; `project init` stays as an alias of `project create` for this release.
 - **Breaking:** the shipped CEO and positions use the `lmstudio` backend. An office set up before keeps its own `backends.yaml`, without `lmstudio`, and its daemon doesn't start until you add it there (see [Backends](SCHEMAS.md#backends)), or name your own backend in `~/.ai-office/positions/ceo.yaml` and the positions you use.
+- The repository is a monorepo of four packages (`core`, `contract`, `daemon`, `cli`) so that other clients can build on the API; the `ai-office` command and the daemon are unchanged. The contract package holds the API description and a client with no Node dependency.
 - All state is in one database, `office.db`; the databases of 0.1.0 are imported once. That import is removed in 0.3.0: to upgrade from 0.1.0, start 0.2.0 once first.
 - Every team has a project manager. Work is tracked on a task board, which decides when a project is complete.
 - Code and commands run only in a Docker, Podman or bubblewrap sandbox.
@@ -17,8 +23,8 @@ The MVP: a complete office without a user interface.
 
 ### Added
 
-- The office building in the web UI: **Building** (preview, desktop) shows the office as a building, with a floor per project, drawn with Phaser 4 in each theme's colors. The elevator lists the floors, who is on them and where something waits for you; click a floor, or use the wheel or `PgUp`/`PgDn`, to go inside. On a project's floor the workers sit at their desks, showing what they are doing; click the whiteboard, the post box, the meeting table or the finished work to open it, or a worker to chat with it, see its history, or pause, resume, reload or terminate it. Workers walk over to each other with their messages, meet at the table about the plan, and take a break in the lounge when they have been idle for a minute. In the lobby, new hires come in, a note says what happened while you were away, and the directory and mail room cover the whole office; in the penthouse you ask the CEO something, answer what waits in your tray, and start a project on the blueprint. The art is a placeholder, and some floors are still under construction. See [design/GAME.md](design/GAME.md#the-building-so-far).
 - A web UI (`clients/web`, Vue): inbox and decisions, projects with their board and messages, the CEO and the workers, live activity, usage and the audit log (newest first, from `GET /events/log?order=newest`), in the Cyber and Retro styles, light and dark. A small server (`ai-office-web`) serves it and passes its API calls to the daemon, so the page signs in with the session cookie.
+- The office building in the web UI: **Building** (preview, desktop) shows the office as a building, with a floor per project, drawn with Phaser 4 in each theme's colors. The elevator lists the floors, who is on them and where something waits for you; click a floor, or use the wheel or `PgUp`/`PgDn`, to go inside. On a project's floor the workers sit at their desks, showing what they are doing; click the whiteboard, the post box, the meeting table or the finished work to open it, or a worker to chat with it, see its history, or pause, resume, reload or terminate it. Workers walk over to each other with their messages, meet at the table about the plan, and take a break in the lounge when they have been idle for a minute. In the lobby, new hires come in, a note says what happened while you were away, and the directory and mail room cover the whole office; in the penthouse you ask the CEO something, answer what waits in your tray, and start a project on the blueprint. The art is a placeholder, and some floors are still under construction. See [design/GAME.md](design/GAME.md#the-building-so-far).
 - A turn-based runtime: one scheduler with per-backend limits, token and cost budgets, retries, pause and terminate within one step, and recovery after restarts and crashes.
 - `GET /workers/{id}/history?last=N` gives the last entries of a worker's history, where it only read from the start.
 - Message templates can be managed through the API: `GET /message-templates`, `GET`, `PUT` and `DELETE /message-templates/{id}`. A saved version is checked first and is used from the next message on.
@@ -43,8 +49,6 @@ The MVP: a complete office without a user interface.
 
 ### Fixed
 
-- The web UI's server did not pass it on when the connection to the daemon was cut off, as in a crash: pages noticed only after 45 seconds without a sign of life.
-- The web UI's inbox listed a team or plan to approve and a staff request twice, once as a message with a CLI command, and counted both. It also offered to answer what can't be answered: such prompts, and messages from the CEO, which does not read a reply to them. Ask it in its chat instead.
 - A worker's notes in `.ai-office/notes/` could be overwritten with `write_file` or by code in the sandbox, and a link planted there let `write_note` write outside the project. Notes now only grow through `write_note`.
 - Security findings of the November 2026 audit: sandbox escapes through `execute_code` and file tools, ignored tool allowlists, requests to private addresses and an unauthenticated API.
 - Input piped to `worker chat` could be lost.
