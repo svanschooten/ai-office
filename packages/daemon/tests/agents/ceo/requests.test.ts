@@ -182,6 +182,56 @@ describe('CEO requests from workers', () => {
     expect(received[0]!.markdown).toBe('Use SQLite');
   });
 
+  // Each was sent to the asker as the answer
+  it.each<[string, FakeReply]>([
+    [
+      'a call written as text',
+      {
+        text: '<tool_call>\n<function=send_reply>\n<parameter=message>\nUse SQLite\n</parameter>\n</function>\n</tool_call>',
+      },
+    ],
+    [
+      'a call written as text and cut off',
+      { text: '<tool_call>\n<function=send_reply>\n<parameter=message>\nUse' },
+    ],
+    [
+      'what it says beside a call that is refused',
+      {
+        text: 'Let me send the reply.',
+        tool: { name: 'send_reply', arguments: { text: 'Use SQLite' } },
+      },
+    ],
+  ])('does not take %s for the reply', async (_what, wrong) => {
+    const requests = await askLive(
+      'openai-compatible',
+      wrong,
+      send('Use SQLite')
+    );
+
+    expect(requests).toHaveLength(2);
+    expect(received[0]!.markdown).toBe('Use SQLite');
+  });
+
+  it('says so when it never gets the call right', async () => {
+    await askLive('openai-compatible', {
+      text: 'Let me send the reply.',
+      tool: { name: 'send_reply', arguments: { text: 'Use SQLite' } },
+    });
+
+    expect(received[0]!.markdown).toContain('The CEO could not answer this.');
+  });
+
+  it('asks a model that takes no tools for text instead', async () => {
+    const requests = await askLive(
+      'ollama',
+      { status: 400, error: 'library/gemma3:4b does not support tools' },
+      { text: 'Use SQLite' }
+    );
+
+    expect(requests.map(r => r.tools)).toEqual([['send_reply'], []]);
+    expect(received[0]!.markdown).toBe('Use SQLite');
+  });
+
   it('acknowledges a plan submission without asking its model', async () => {
     const generate = vi.fn();
     (ceo as any).mastraAgent = { generate };

@@ -107,6 +107,8 @@ const CONTEXT_TEXT =
   /context[ _](length|window)|maximum context|prompt is too long|too many (input )?tokens|input is too long|exceeds the available context size|exceed_context_size/i;
 const QUOTA_TEXT = /insufficient[ _]quota|credit balance|billing/i;
 const MODEL_TEXT = /model[ _]not[ _]found|unknown model|no such model/i;
+const TOOLS_TEXT =
+  /does not support tools|tools? (?:is |are )?not supported|tool choice requires|tools param requires/i;
 const AUTH_TEXT = /api[ _-]?key|unauthorized|authentication/i;
 
 /** What is known about an error and the errors that caused it. */
@@ -150,6 +152,11 @@ function gather(error: unknown): Facts {
     current = e.lastError ?? e.cause;
   }
   return facts;
+}
+
+/** Whether a request was refused because the model can't be given tools. */
+export function refusesTools(error: unknown): boolean {
+  return TOOLS_TEXT.test(gather(error).text);
 }
 
 /**
