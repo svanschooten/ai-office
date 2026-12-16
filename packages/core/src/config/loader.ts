@@ -16,6 +16,7 @@ import {
   WorkerSchema,
   TeamSchema,
   GlobalConfigSchema,
+  formatZodErrors,
 } from './schemas';
 import { ConfigurationError } from '../errors';
 import { canonicalJson } from '../events';
@@ -106,20 +107,6 @@ export function loadConfig<T extends z.ZodTypeAny>(
       `Failed to load configuration from ${filePath}: ${error instanceof Error ? error.message : String(error)}`
     );
   }
-}
-
-/**
- * Format Zod validation errors into a human-readable string
- * @param error ZodError object
- * @returns Formatted error message
- */
-function formatZodErrors(error: z.ZodError): string {
-  return error.issues
-    .map(e => {
-      const path = e.path.join('.');
-      return `Field: ${path}\nExpected: ${e.message}`;
-    })
-    .join('\n\n');
 }
 
 /**

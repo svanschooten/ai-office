@@ -5,6 +5,7 @@
  */
 
 import { z } from 'zod';
+import { NO_CHECKS } from '../checks';
 import { TOOL_IDS } from '../tool-catalog';
 import { POSITION_ROLES } from '../roles';
 
@@ -227,6 +228,52 @@ const PositionExecutionSchema = z
   })
   .optional();
 
+// Checks on hand-in, of a project (`.ai-office/checks.yaml`) or a position
+const CheckSchema = z.strictObject({
+  id: z
+    .string()
+    .regex(/^[a-z][a-z0-9-]*$/)
+    .max(40)
+    .refine(id => id !== NO_CHECKS, `"${NO_CHECKS}" is not an id`),
+  command: z
+    .string()
+    .trim()
+    .min(1)
+    .max(2000)
+    .describe('Run with `sh -c` in the project folder, in the sandbox'),
+  timeout_seconds: z
+    .number()
+    .int()
+    .min(1)
+    .max(900)
+    .optional()
+    .default(120)
+    .describe('Stopped, and failed, after this long'),
+  required: z
+    .boolean()
+    .optional()
+    .default(true)
+    .describe('Whether a task that fails it goes back to its owner'),
+  image: z
+    .string()
+    .min(1)
+    .optional()
+    .describe("Container image, instead of the position's or the office's"),
+});
+
+const ChecksSchema = z
+  .array(CheckSchema)
+  .max(20)
+  .refine(
+    checks => new Set(checks.map(c => c.id)).size === checks.length,
+    'Each check needs its own id'
+  );
+
+/** `<project>/.ai-office/checks.yaml`. */
+export const ChecksFileSchema = z.strictObject({
+  checks: ChecksSchema.nullish(),
+});
+
 // Position template schema
 const PositionVariableSchema = z.object({
   name: z.string().regex(/^[a-z][a-z0-9_]*$/),
@@ -333,6 +380,9 @@ export const PositionSchema = z.object({
   workspace: PositionWorkspaceSchema,
   limits: PositionLimitsSchema,
   execution: PositionExecutionSchema,
+  checks: ChecksSchema.optional().describe(
+    "Run when a worker of this position hands in a task, besides the project's own; the project's win where an id is the same"
+  ),
   messages: z
     .record(z.string().regex(/^[a-z][a-z0-9_]*$/), MessageTemplateSchema)
     .optional()
@@ -497,3 +547,17 @@ export const GlobalConfigSchema = z.object({
     })
     .optional(),
 });
+
+/**
+ * Format Zod validation errors into a human-readable string
+ * @param error ZodError object
+ * @returns Formatted error message
+ */
+export function formatZodErrors(error: z.ZodError): string {
+  return error.issues
+    .map(e => {
+      const path = e.path.join('.');
+      return `Field: ${path}\nExpected: ${e.message}`;
+    })
+    .join('\n\n');
+}

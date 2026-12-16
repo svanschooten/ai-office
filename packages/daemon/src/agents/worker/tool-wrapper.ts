@@ -109,6 +109,15 @@ export function errorDetails(error: unknown): ErrorDetails {
   return details;
 }
 
+/** Most of an error that the event log keeps; a check's output can be long. */
+const MAX_RECORDED_ERROR = 1000;
+
+function excerpt(message: string): string {
+  return message.length <= MAX_RECORDED_ERROR
+    ? message
+    : `${message.slice(0, MAX_RECORDED_ERROR - 1)}…`;
+}
+
 /** A field of the arguments, if they are an object that has it. */
 function argument(args: unknown, name: string): unknown {
   return typeof args === 'object' && args !== null
@@ -171,7 +180,9 @@ export function wrapTools<T extends Record<string, unknown>>(
             tool: toolId,
             durationMs: Date.now() - started,
             ok: false,
-            error: error instanceof Error ? error.message : String(error),
+            error: excerpt(
+              error instanceof Error ? error.message : String(error)
+            ),
           });
           Logger.error(`Worker ${name} tool ${toolId} failed`, {
             error: errorDetails(error),

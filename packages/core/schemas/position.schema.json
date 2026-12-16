@@ -164,6 +164,46 @@
         "network": { "type": "string", "enum": ["none", "egress"] }
       }
     },
+    "checks": {
+      "description": "Run when a worker of this position hands in a task, besides the project's own; the project's win where an id is the same",
+      "maxItems": 20,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 40,
+            "pattern": "^[a-z][a-z0-9-]*$"
+          },
+          "command": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000,
+            "description": "Run with `sh -c` in the project folder, in the sandbox"
+          },
+          "timeout_seconds": {
+            "default": 120,
+            "description": "Stopped, and failed, after this long",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 900
+          },
+          "required": {
+            "default": true,
+            "description": "Whether a task that fails it goes back to its owner",
+            "type": "boolean"
+          },
+          "image": {
+            "description": "Container image, instead of the position's or the office's",
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": ["id", "command"],
+        "additionalProperties": false
+      }
+    },
     "messages": {
       "description": "The position's own message templates, e.g. `status_report`, over the office's",
       "type": "object",

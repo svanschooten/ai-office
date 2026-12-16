@@ -1,0 +1,29 @@
+# A writer whose first version fails the project's check, and who fixes it
+# in the same turn. Goes before happy.yaml.
+rules:
+  - name: writes too little
+    agent: content writer
+    after_tool: task_start
+    times: 1
+    reply:
+      tools:
+        - name: write_file
+          args: { path: post.md, content: "# Offices\n" }
+  - name: hands in too early
+    agent: content writer
+    after_tool: write_file
+    times: 1
+    capture:
+      task: "\\b(T\\d+)\\b"
+    reply:
+      tools:
+        - name: task_submit
+          args: { task_id: '${task}', summary: The post is in post.md. }
+  - name: fixes what the check shows
+    agent: content writer
+    after_tool: task_submit
+    times: 1
+    reply:
+      tools:
+        - name: write_file
+          args: { path: post.md, content: "# Offices\n\nThey have desks.\n" }

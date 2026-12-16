@@ -107,15 +107,15 @@ it works well. Before changing prompts or reviews, measure.
 
 ## Phase 2: Checks on hand-in (ADR-022)
 
-- [ ] `checks.yaml` schema, loading and validation; added to the forbidden
+- [x] `checks.yaml` schema, loading and validation; added to the forbidden
       paths and to `office doctor`.
-- [ ] A check runner on the execution service: sequential, with timeouts,
+- [x] A check runner on the execution service: sequential, with timeouts,
       output tails, and "not run" without a sandbox.
-- [ ] The board runs checks on `task_submit`, stores the results, bounces
+- [x] The board runs checks on `task_submit`, stores the results, bounces
       failed required checks (at most 3 times), and refuses to accept them.
-- [ ] `task.checks` event, the API and `task show`, and the board in the web
+- [x] `task.checks` event, the API and `task show`, and the board in the web
       UI.
-- [ ] `task_create` takes `checks`; the project manager's prompt mentions
+- [x] `task_create` takes `checks`; the project manager's prompt mentions
       them.
 - [ ] An eval run compared with the baseline.
 

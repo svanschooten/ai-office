@@ -4,6 +4,7 @@
  */
 import { z } from 'zod';
 import { SCOPES } from '@ai-office/core/auth';
+import { CHECK_OUTCOMES } from '@ai-office/core/checks';
 import { GlobalConfigSchema } from '@ai-office/core/config/schemas';
 import { CHECK_STATUSES } from '@ai-office/core/diagnosis';
 import { EVENT_TYPES } from '@ai-office/core/events';
@@ -101,6 +102,26 @@ export const TeamProposalResource = z
   })
   .meta({ id: 'TeamProposal' });
 
+const CheckResultResource = z
+  .object({
+    id: z.string(),
+    /** Empty for a check that is not defined any more. */
+    command: z.string(),
+    required: z.boolean(),
+    timeoutSeconds: z.number().optional(),
+    image: z.string().optional(),
+    outcome: z.enum(CHECK_OUTCOMES),
+    /** Unset when it did not run, or was stopped at its timeout. */
+    exitCode: z.number().optional(),
+    timedOut: z.boolean().optional(),
+    durationMs: z.number().optional(),
+    /** The end of what it printed. */
+    output: z.string().optional(),
+    /** Why it did not run. */
+    reason: z.string().optional(),
+  })
+  .meta({ id: 'CheckResult' });
+
 export const TaskResource = z
   .object({
     id: z.string(),
@@ -113,6 +134,17 @@ export const TaskResource = z
     dependsOn: z.array(z.string()),
     definitionOfDone: z.string(),
     note: z.string().optional(),
+    /** Ids of the checks it must pass; all that apply when unset. */
+    checks: z.array(z.string()).optional(),
+    /** The last time its checks ran. */
+    checkRun: z
+      .object({
+        at: z.string(),
+        results: z.array(CheckResultResource),
+        /** How often they sent it back since it was last handed out. */
+        bounces: z.number().int(),
+      })
+      .optional(),
     createdBy: z.string(),
     createdAt: z.string(),
     updatedAt: z.string(),

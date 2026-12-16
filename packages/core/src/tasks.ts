@@ -3,6 +3,7 @@
  * project managers plan and decide, workers report on their own tasks, and
  * the office moves tasks along as their dependencies finish.
  */
+import type { CheckRun } from './checks';
 import type { ProjectId } from './types';
 
 export const TASK_STATUSES = [
@@ -37,6 +38,13 @@ export interface Task {
   definitionOfDone: string;
   /** The owner's last word: why it is blocked, or what was delivered. */
   note?: string | undefined;
+  /**
+   * Ids of the checks it is judged by when it is handed in; all that apply
+   * when unset, none when empty.
+   */
+  checks?: string[] | undefined;
+  /** The last time its checks ran. */
+  checkRun?: CheckRun | undefined;
   /** A worker id. */
   createdBy: string;
   createdAt: string;
@@ -57,6 +65,8 @@ export interface NewTask {
   /** A worker's id or name. */
   owner?: string | undefined;
   workstream?: string | undefined;
+  /** Check ids, or `none`; all that apply when unset or empty. */
+  checks?: string[] | undefined;
 }
 
 export interface TaskChanges {
@@ -81,17 +91,28 @@ export interface TaskBoard {
   /** Project managers. */
   create(actor: TaskActor, task: NewTask): Promise<Task>;
   assign(actor: TaskActor, taskId: string, owner: string): Promise<Task>;
-  update(actor: TaskActor, taskId: string, changes: TaskChanges): Promise<Task>;
+  /** Accepting a task whose checks failed runs them again first. */
+  update(
+    actor: TaskActor,
+    taskId: string,
+    changes: TaskChanges,
+    signal?: AbortSignal
+  ): Promise<Task>;
   list(projectId: ProjectId): Promise<Task[]>;
   /** Workers, on their own tasks. */
   mine(actor: TaskActor): Promise<Task[]>;
   start(actor: TaskActor, taskId: string): Promise<Task>;
   block(actor: TaskActor, taskId: string, reason: string): Promise<Task>;
+  /**
+   * Hand a task in. Its checks run first: when a required one fails, the
+   * task stays with its owner, and the answer is not in `review`.
+   */
   submit(
     actor: TaskActor,
     taskId: string,
     summary: string,
-    message?: TaskSubmission
+    message?: TaskSubmission,
+    signal?: AbortSignal
   ): Promise<Task>;
   /** The owner's turn ended with the task in progress: hand it back. */
   carryOn(actor: TaskActor, taskId: string): Promise<void>;

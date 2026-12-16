@@ -53,6 +53,13 @@ export class TurnLedger {
     return paused;
   }
 
+  /** Its task came back with something to fix: the files may change again. */
+  allowRewrites(): void {
+    this.writes.clear();
+    this.refusals = 0;
+    this.pauseNext = false;
+  }
+
   wrote(file: string): void {
     const key = TurnLedger.key(file);
     this.writes.set(key, (this.writes.get(key) ?? 0) + 1);

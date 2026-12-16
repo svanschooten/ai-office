@@ -1,21 +1,36 @@
 import { spawn } from 'node:child_process';
 import { StringDecoder } from 'node:string_decoder';
-import type { RunResult } from './types';
+import { UnprotectablePathError, type RunResult } from './types';
 
 /** Grace period for a killed process to report its exit before we give up. */
 const KILL_GRACE_MS = 5000;
 
 /**
- * Collects output up to a byte limit and drops the rest.
+ * Collects output up to a byte limit and drops the rest: what comes after it,
+ * or, keeping the end, what came before.
  */
 class BoundedOutput {
   private chunks: Buffer[] = [];
   private size = 0;
   truncated = false;
 
-  constructor(private readonly limit: number) {}
+  constructor(
+    private readonly limit: number,
+    private readonly keep: 'start' | 'end' = 'start'
+  ) {}
 
   push(chunk: Buffer): void {
+    if (this.keep === 'end') {
+      this.chunks.push(chunk);
+      this.size += chunk.length;
+      // Whole chunks that fall outside the limit go; the rest is cut at the
+      // end, so nothing is copied for each chunk
+      while (this.size - this.chunks[0]!.length >= this.limit) {
+        this.size -= this.chunks.shift()!.length;
+        this.truncated = true;
+      }
+      return;
+    }
     const room = this.limit - this.size;
     if (chunk.length > room) {
       this.truncated = true;
@@ -29,7 +44,18 @@ class BoundedOutput {
   }
 
   toString(): string {
-    const bytes = Buffer.concat(this.chunks);
+    let bytes = Buffer.concat(this.chunks);
+    if (this.keep === 'end') {
+      if (bytes.length > this.limit) {
+        this.truncated = true;
+        bytes = bytes.subarray(bytes.length - this.limit);
+      }
+      if (!this.truncated) return bytes.toString('utf8');
+      // Skip the rest of a character cut off at the start
+      let start = 0;
+      while (start < 3 && (bytes[start]! & 0xc0) === 0x80) start++;
+      return bytes.subarray(start).toString('utf8');
+    }
     if (!this.truncated) {
       return bytes.toString('utf8');
     }
@@ -46,6 +72,8 @@ export interface SpawnBoundedOptions {
   timeoutMs: number;
   /** Limit for stdout and stderr combined. */
   maxOutputBytes: number;
+  /** Which part of output over the limit is kept; its start by default. */
+  keep?: 'start' | 'end' | undefined;
   /** Aborting it kills the process. */
   signal?: AbortSignal | undefined;
   /** Extra cleanup when the process is killed, e.g. removing a container. */
@@ -63,8 +91,8 @@ export function spawnBounded(
 ): Promise<RunResult> {
   return new Promise(resolve => {
     const half = Math.max(1, Math.floor(options.maxOutputBytes / 2));
-    const stdout = new BoundedOutput(half);
-    const stderr = new BoundedOutput(half);
+    const stdout = new BoundedOutput(half, options.keep);
+    const stderr = new BoundedOutput(half, options.keep);
     let timedOut = false;
     let aborted = false;
     let settled = false;
@@ -95,8 +123,9 @@ export function spawnBounded(
       if (spawnError !== undefined) {
         err += spawnError;
       }
+      const out = stdout.toString();
       resolve({
-        stdout: stdout.toString(),
+        stdout: out,
         stderr: err,
         exitCode: timedOut || aborted ? null : exitCode,
         truncated: stdout.truncated || stderr.truncated,
@@ -169,5 +198,6 @@ export function failure(error: unknown): RunResult {
     exitCode: null,
     truncated: false,
     timedOut: false,
+    ...(error instanceof UnprotectablePathError ? { unprotectable: true } : {}),
   };
 }

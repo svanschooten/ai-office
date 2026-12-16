@@ -1,6 +1,7 @@
 import { Command } from 'commander';
 import chalk from 'chalk';
 import { allPages, ApiClient, Task } from '../api/client';
+import { checkLine } from '@ai-office/core/checks';
 import { NotFoundError } from '@ai-office/core/errors';
 import { Runner } from '../action';
 import { CommandContext } from '../context';
@@ -11,9 +12,7 @@ export const listTasks = (client: ApiClient, projectId: string) =>
   allPages(query => client.getProjectsByIdTasks(projectId, query));
 
 /** Names of the active workers, by id. */
-async function workerNames(
-  client: ApiClient
-): Promise<(id: string) => string> {
+async function workerNames(client: ApiClient): Promise<(id: string) => string> {
   const names = new Map((await listWorkers(client)).map(w => [w.id, w.name]));
   return id => names.get(id) ?? id;
 }
@@ -25,6 +24,30 @@ async function requireTask(context: CommandContext, id: string) {
   );
   if (task === undefined) throw new NotFoundError('Task', id);
   return task;
+}
+
+/** What its checks found when it was last handed in, with what they printed. */
+function checkLines({ checks, checkRun }: Task): string[] {
+  const named =
+    checks === undefined
+      ? []
+      : ['', `Checks on hand-in: ${checks.join(', ') || 'none'}`];
+  if (checkRun === undefined) return named;
+  return [
+    ...named,
+    '',
+    `Checks of ${checkRun.at}:`,
+    ...checkRun.results.flatMap(result => [
+      `  ${checkLine(result)}`,
+      ...(result.output ?? '')
+        .split('\n')
+        .filter(line => line !== '')
+        .map(line => chalk.dim(`    ${line}`)),
+    ]),
+    ...(checkRun.bounces === 0
+      ? []
+      : [`Sent back by its checks: ${checkRun.bounces}`]),
+  ];
 }
 
 function taskLines(task: Task, owner: (id: string) => string): string[] {
@@ -44,6 +67,7 @@ function taskLines(task: Task, owner: (id: string) => string): string[] {
     '',
     `Done when: ${task.definitionOfDone}`,
     ...(task.note === undefined ? [] : ['', `Note: ${task.note}`]),
+    ...checkLines(task),
   ];
 }
 

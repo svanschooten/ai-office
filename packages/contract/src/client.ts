@@ -61,6 +61,20 @@ export type Check = {
   message: string;
 };
 
+export type CheckResult = {
+  id: string;
+  command: string;
+  required: boolean;
+  timeoutSeconds?: number | undefined;
+  image?: string | undefined;
+  outcome: 'passed' | 'failed' | 'not_run';
+  exitCode?: number | undefined;
+  timedOut?: boolean | undefined;
+  durationMs?: number | undefined;
+  output?: string | undefined;
+  reason?: string | undefined;
+};
+
 export type Diagnosis = {
   checks: Array<Check>;
 };
@@ -114,6 +128,7 @@ export type ApiEvent = {
     | 'project.manager_lost'
     | 'task.created'
     | 'task.updated'
+    | 'task.checks'
     | 'staff.requested'
     | 'staff.approved'
     | 'staff.rejected'
@@ -210,6 +225,7 @@ export type LogEntry = {
     | 'project.manager_lost'
     | 'task.created'
     | 'task.updated'
+    | 'task.checks'
     | 'staff.requested'
     | 'staff.approved'
     | 'staff.rejected'
@@ -663,6 +679,14 @@ export type Task = {
   dependsOn: Array<string>;
   definitionOfDone: string;
   note?: string | undefined;
+  checks?: Array<string> | undefined;
+  checkRun?:
+    | {
+        at: string;
+        results: Array<CheckResult>;
+        bounces: number;
+      }
+    | undefined;
   createdBy: string;
   createdAt: string;
   updatedAt: string;

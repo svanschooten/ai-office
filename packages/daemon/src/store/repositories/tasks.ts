@@ -1,4 +1,5 @@
 import type { Row } from '@libsql/client';
+import type { CheckRun } from '@ai-office/core/checks';
 import type { Task, TaskStatus } from '@ai-office/core/tasks';
 import type { ProjectId } from '@ai-office/core/types';
 import type { Executor } from '../database';
@@ -28,8 +29,8 @@ export class TaskRepository {
       sql: `INSERT INTO tasks (project_id, id, number, workstream, title,
               description_md, owner_worker_id, status, depends_on,
               definition_of_done, note, message_id, created_by, created_at,
-              updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+              updated_at, checks, check_run)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(project_id, id) DO UPDATE SET
               workstream = excluded.workstream,
               title = excluded.title,
@@ -40,7 +41,9 @@ export class TaskRepository {
               definition_of_done = excluded.definition_of_done,
               note = excluded.note,
               message_id = excluded.message_id,
-              updated_at = excluded.updated_at`,
+              updated_at = excluded.updated_at,
+              checks = excluded.checks,
+              check_run = excluded.check_run`,
       args: [
         task.projectId,
         task.id,
@@ -57,6 +60,8 @@ export class TaskRepository {
         task.createdBy,
         task.createdAt,
         task.updatedAt,
+        task.checks === undefined ? null : JSON.stringify(task.checks),
+        task.checkRun === undefined ? null : JSON.stringify(task.checkRun),
       ],
     });
   }
@@ -104,6 +109,8 @@ function toTask(row: Row): TaskRecord {
     dependsOn: json<string[]>(row, 'depends_on') ?? [],
     definitionOfDone: str(row, 'definition_of_done'),
     note: optStr(row, 'note'),
+    checks: json<string[]>(row, 'checks'),
+    checkRun: json<CheckRun>(row, 'check_run'),
     messageId: optStr(row, 'message_id'),
     createdBy: str(row, 'created_by'),
     createdAt: str(row, 'created_at'),

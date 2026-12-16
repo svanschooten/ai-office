@@ -11,6 +11,7 @@ import {
   PositionSchema,
   CEOPositionSchema,
   GlobalConfigSchema,
+  ChecksFileSchema,
 } from '../config/schemas';
 
 const SCHEMAS_DIR = path.resolve(__dirname, '..', '..', 'schemas');
@@ -20,6 +21,7 @@ const schemas = {
   position: PositionSchema,
   'ceo-position': CEOPositionSchema,
   config: GlobalConfigSchema,
+  checks: ChecksFileSchema,
 };
 
 async function main() {

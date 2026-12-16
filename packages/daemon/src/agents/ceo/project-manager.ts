@@ -102,7 +102,10 @@ Please answer these questions to clarify the project:
     private templates: MessageRenderer = builtinMessageTemplates(),
     /** Acts on a project's budget once an analysis is saved. */
     private enforceBudget: (projectId: ProjectId) => Promise<void> = async () =>
-      undefined
+      undefined,
+    /** What the lead hears of the checks on hand-in; empty without any. */
+    private checksBrief: (projectId: ProjectId) => Promise<string> = async () =>
+      ''
   ) {}
 
   public async handleAnalyzeProject(projectId: ProjectId): Promise<void> {
@@ -591,20 +594,21 @@ ${
       to: `worker:${lead.id}` as Address,
       intent: 'delegate',
       subject: 'Start Execution',
-      markdown: renderExecutionKickoff(
-        projectId,
-        workers
-          .filter(c => c.id !== lead.id)
-          .map(c => ({
-            id: c.id,
-            name: c.name,
-            position: c.position,
-            role: isProjectManager(c) ? 'project_manager' : 'worker',
-            workstream: c.workstream,
-          })),
-        this.templates,
-        team.find(w => w.getConfig().id === lead.id)?.getPosition().messages
-      ),
+      markdown:
+        renderExecutionKickoff(
+          projectId,
+          workers
+            .filter(c => c.id !== lead.id)
+            .map(c => ({
+              id: c.id,
+              name: c.name,
+              position: c.position,
+              role: isProjectManager(c) ? 'project_manager' : 'worker',
+              workstream: c.workstream,
+            })),
+          this.templates,
+          team.find(w => w.getConfig().id === lead.id)?.getPosition().messages
+        ) + (await this.checksBrief(projectId)),
       projectId,
       priority: MessagePriority.HIGH,
       createdAt: new Date().toISOString(),

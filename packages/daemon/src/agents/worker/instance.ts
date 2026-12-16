@@ -350,7 +350,9 @@ export class WorkerInstance extends BaseAgent {
       },
       track: run => {
         this.runningTools.add(run);
-        return run.finally(() => this.runningTools.delete(run));
+        return this.offTheClock(run).finally(() =>
+          this.runningTools.delete(run)
+        );
       },
       succeeded: (toolId, args) => {
         this.currentTurn?.ran.add(toolId);
@@ -437,6 +439,7 @@ export class WorkerInstance extends BaseAgent {
           templates: this.messageTemplates,
           own: this.position.messages,
           hasRead: file => this.turnLedger().hasRead(file),
+          sentBack: () => this.turnLedger().allowRewrites(),
         }),
       },
     });

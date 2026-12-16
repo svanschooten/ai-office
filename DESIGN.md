@@ -899,7 +899,7 @@ command allowlist could be walked around (`node -e`, `git -c`).
 
 ## ADR-022: Checks on Hand-In
 
-**Status:** Proposed  
+**Status:** Accepted  
 **Date:** 2026-12-08
 
 ### Context
@@ -928,6 +928,25 @@ there.
 - The manager cannot accept a task whose latest required checks failed. It
   can send it back, cancel it, or escalate.
 - Without a sandbox, checks are reported as not run, never as passed.
+
+Settled while building it:
+
+- The checks run inside the worker's `task_submit` call, before the board
+  changes: the board makes one change at a time and can't wait for minutes.
+  The worker reads the failure as the tool's error and can go on in the same
+  turn. A crash loses nothing: the task was never handed in.
+- What ran is stored with the task, the number of bounces included. They start
+  over when the manager sends the task back or gives it to someone else.
+- Failed checks run again when the manager accepts the task, so neither a wrong
+  check nor one that failed for its surroundings can block a task for good.
+- A review that can't be decided wakes the manager again and again. After three
+  refusals the task is blocked and the user, who can mend the checks, is told.
+- The time a tool takes doesn't count for the deadline of the model call it
+  runs in: checks may take longer than a model may.
+- A file that keeps the sandbox from running, which code in it can make, fails
+  the checks; otherwise it would switch them off.
+- A check that couldn't start (no image, a broken `checks.yaml`, an id that is
+  gone) is not run rather than failed, so it doesn't block a task either.
 
 ### Consequences
 

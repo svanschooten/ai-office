@@ -328,6 +328,31 @@ describe('working with a project', () => {
     expect(board.out).toContain('| T1 |');
     expect(board.out).toContain(`${lead.name} (project-manager)`);
 
+    const db = app.office.getDatabase();
+    const [stored] = await db.tasks.list(projectId);
+    await db.tasks.save({
+      ...stored!,
+      checks: ['tests'],
+      checkRun: {
+        at: '2026-12-16T10:00:00.000Z',
+        bounces: 2,
+        results: [
+          {
+            id: 'tests',
+            command: 'npm test',
+            required: true,
+            outcome: 'failed',
+            exitCode: 1,
+            output: '3 tests failed',
+          },
+        ],
+      },
+    });
+    const shown = await cli('task', 'show', 'T1');
+    expect(shown.out).toContain('tests (`npm test`): failed, exit code 1');
+    expect(shown.out).toContain('3 tests failed');
+    expect(shown.out).toContain('Sent back by its checks: 2');
+
     answer = false;
     await cli('task', 'cancel', 'T1');
     expect((await json('task', 'show', 'T1')).status).toBe('ready');

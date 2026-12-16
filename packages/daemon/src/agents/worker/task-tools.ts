@@ -5,6 +5,11 @@
 
 import { z } from 'zod';
 import { createTool } from '@mastra/core/tools';
+import {
+  MAX_CHECK_BOUNCES,
+  failedChecks,
+  renderChecks,
+} from '@ai-office/core/checks';
 import { AIOfficeError } from '@ai-office/core/errors';
 import { Task, TaskActor, TaskBoard, renderBoard } from '@ai-office/core/tasks';
 import type {
@@ -25,6 +30,8 @@ export interface TaskToolsContext {
   own?: MessageTemplateSet | undefined;
   /** Whether this turn read the file. */
   hasRead?(file: string): boolean;
+  /** Failed checks gave the turn its task back. */
+  sentBack?(): void;
 }
 
 const taskId = z.string().min(1).describe('Task id, e.g. T3');
@@ -39,6 +46,9 @@ function describe(task: Task): string {
       : [`Depends on: ${task.dependsOn.join(', ')}`]),
     task.description,
     `Definition of done: ${task.definitionOfDone}`,
+    ...(task.checks === undefined
+      ? []
+      : [`Checks on hand-in: ${task.checks.join(', ') || 'none'}`]),
     ...(task.note === undefined ? [] : [`Note: ${task.note}`]),
   ];
   return lines.filter(line => line !== '').join('\n');
@@ -53,6 +63,20 @@ function filesLine(files: readonly string[]): string {
   return files.length === 0
     ? ''
     : `\n\nFiles written for this task: ${files.join(', ')}. Read them before you accept it.`;
+}
+
+/** Said to an owner whose task failed its checks. */
+function notHandedIn(task: Task): string {
+  const { results = [], bounces = 0 } = task.checkRun ?? {};
+  const left = MAX_CHECK_BOUNCES - bounces;
+  const found = results.filter(r => r.outcome === 'failed');
+  return (
+    `${task.id} is not handed in: its checks ran, and failed.\n\n${renderChecks(found)}\n\n` +
+    `Fix what they show, then call task_submit again. ` +
+    (left > 0
+      ? `If you can't, say why with task_block.`
+      : `This was the last time it comes back to you: if it fails again, your project manager gets it as it is.`)
+  );
 }
 
 export function createTaskTools(ctx: TaskToolsContext) {
@@ -85,6 +109,12 @@ export function createTaskTools(ctx: TaskToolsContext) {
           depends_on: z.array(z.string()).optional().describe('Task ids'),
           owner: z.string().optional().describe('Worker id or name'),
           workstream: z.string().optional(),
+          checks: z
+            .array(z.string())
+            .optional()
+            .describe(
+              'Ids of the checks it must pass when handed in. Leave out for all, or ["none"]'
+            ),
         }),
         outputSchema: answer,
         execute: async input => {
@@ -97,6 +127,7 @@ export function createTaskTools(ctx: TaskToolsContext) {
               dependsOn: input.depends_on,
               owner: input.owner,
               workstream: input.workstream,
+              checks: input.checks,
             })
           );
         },
@@ -133,12 +164,10 @@ export function createTaskTools(ctx: TaskToolsContext) {
           note: z.string().optional(),
         }),
         outputSchema: answer,
-        execute: async ({
-          task_id,
-          definition_of_done,
-          depends_on,
-          ...rest
-        }) => {
+        execute: async (
+          { task_id, definition_of_done, depends_on, ...rest },
+          context?: { abortSignal?: AbortSignal | undefined }
+        ) => {
           const { board, actor } = use();
           // Deciding on a task again, as a small model does when it has lost
           // track: say so, rather than answer as if it had worked
@@ -167,11 +196,16 @@ export function createTaskTools(ctx: TaskToolsContext) {
             }
           }
           return done(
-            board.update(actor, task_id, {
-              ...rest,
-              definitionOfDone: definition_of_done,
-              dependsOn: depends_on,
-            })
+            board.update(
+              actor,
+              task_id,
+              {
+                ...rest,
+                definitionOfDone: definition_of_done,
+                dependsOn: depends_on,
+              },
+              context?.abortSignal
+            )
           );
         },
       }),
@@ -240,11 +274,17 @@ export function createTaskTools(ctx: TaskToolsContext) {
           { first: { task_id: taskId }, nonEmpty: ['summary'] }
         ),
         outputSchema: answer,
-        execute: async input => {
+        execute: async (
+          input,
+          context?: { abortSignal?: AbortSignal | undefined }
+        ) => {
           const { board, actor } = use();
           const { task_id: id = '', ...fields } = textFields(input);
-          return done(
-            board.submit(actor, id, fields['summary'] ?? '', {
+          const task = await board.submit(
+            actor,
+            id,
+            fields['summary'] ?? '',
+            {
               fields,
               render: task =>
                 ctx.templates.render(
@@ -260,9 +300,20 @@ export function createTaskTools(ctx: TaskToolsContext) {
                   ctx.own
                 ) +
                 filesLine(board.writtenFor(task.projectId, task.id)) +
-                (board.maySendBack(task.projectId, task.id) ? '' : LAST_REVIEW),
-            })
+                // With failed checks, the board says what is left to do
+                (board.maySendBack(task.projectId, task.id) ||
+                failedChecks(task.checkRun).length > 0
+                  ? ''
+                  : LAST_REVIEW),
+            },
+            context?.abortSignal
           );
+          // An error, so that the turn doesn't count it as handed in
+          if (task.status !== 'review') {
+            ctx.sentBack?.();
+            throw new AIOfficeError(notHandedIn(task));
+          }
+          return { result: describe(task) };
         },
       }),
   };

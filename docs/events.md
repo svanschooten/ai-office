@@ -95,6 +95,7 @@ A token limited to projects receives only their events; `project=` with another 
 |---|---|---|
 | `task.created` | A task was put on the board | `taskId`, `to` (status), `owner?` |
 | `task.updated` | A task changed | `taskId`, `from?`, `to`, `owner?` |
+| `task.checks` | A task's [checks](../SCHEMAS.md#checks) ran | `taskId`, `owner?`, `sentBack` (whether failed required checks sent it straight back), `results` (each with `id`, `outcome`: `passed`, `failed` or `not_run`, `required`, `exitCode?`, `durationMs?`) |
 
 ### Staff
 

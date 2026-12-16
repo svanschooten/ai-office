@@ -1,6 +1,6 @@
 # AI.Office configuration
 
-Every YAML file AI.Office reads. All of them live in the office home (`~/.ai-office/`, or `AI_OFFICE_HOME`), except a project's own templates.
+Every YAML file AI.Office reads. All of them live in the office home (`~/.ai-office/`, or `AI_OFFICE_HOME`), except a project's own templates and [checks](#checks).
 
 | File | What | Reloaded |
 |---|---|---|
@@ -10,6 +10,7 @@ Every YAML file AI.Office reads. All of them live in the office home (`~/.ai-off
 | `positions/ceo.yaml` | [The CEO](#ceo) | at the next start |
 | `templates/messages/*.md` | [Message templates](#message-templates) | as you save them |
 | `config/names.txt` | Worker names, one per line | at the next start |
+| `<project>/.ai-office/checks.yaml` | [What a task must pass](#checks) | at each hand-in |
 | `cli.yaml` | [CLI contexts](docs/deployment.md), written by `ai-office context` | each command |
 
 An invalid file is refused with the field and the reason; a running office keeps the previous version and puts a notice in your inbox. Values are not expanded: `${VAR}` is taken literally.
@@ -22,7 +23,7 @@ JSON Schemas generated from the code (`npm run generate:schemas`) give completio
 # yaml-language-server: $schema=../packages/core/schemas/position.schema.json
 ```
 
-`backends.schema.json`, `config.schema.json`, `position.schema.json` and `ceo-position.schema.json` are in [`packages/core/schemas/`](packages/core/schemas) (also in the `@ai-office/core` package).
+`backends.schema.json`, `config.schema.json`, `position.schema.json`, `checks.schema.json` and `ceo-position.schema.json` are in [`packages/core/schemas/`](packages/core/schemas) (also in the `@ai-office/core` package).
 
 ## Backends
 
@@ -149,11 +150,12 @@ messages:                         # this position's own message templates
 | `variables` | no | `name`, `default`, `description` |
 | `tools` | no | See below |
 | `execution`, `workspace`, `limits`, `messages` | no | As above |
+| `checks` | no | [Checks](#checks) for the tasks of its workers, as in a project's `checks.yaml` |
 | `default_brave_mode`, `workspace.sandbox_path`, `limits.max_concurrent_projects` | no | Accepted, no effect yet |
 
 `limits.max_task_steps` (default 20) and `limits.max_message_steps` (default 8) end a worker's turn after that many model steps: the first for a turn on a task, the second for a turn that only answers messages. Each takes 1 to 100, and the office's `budgets.turn.max_steps` caps both.
 
-The forbidden paths always include `.git/`, `.env`, `.env.*`, `.ai-office/project.md`, `.ai-office/positions/` and office databases. Workers' notes in `.ai-office/notes/` can be read, but only grow through `write_note`.
+The forbidden paths always include `.git/`, `.env`, `.env.*`, `.ai-office/project.md`, `.ai-office/positions/`, `.ai-office/checks.yaml` and office databases. Workers' notes in `.ai-office/notes/` can be read, but only grow through `write_note`.
 
 ### Tools
 
@@ -174,6 +176,37 @@ A position listing an unknown tool, or another role's, is invalid.
 ### Shipped positions
 
 `analyst`, `architect`, `civil-engineer`, `coder`, `designer`, `economist`, `hr`, `legal`, `manager`, `marketer`, `math`, `mechanical-engineer`, `physicist`, `project-manager`, `proofreader`, `researcher`, `tester`, `writer`. `ai-office position show <id>` prints one.
+
+## Checks
+
+Commands that judge a task when its worker hands it in, in `<project>/.ai-office/checks.yaml`:
+
+```yaml
+checks:
+  - id: tests
+    command: npm test
+  - id: lint
+    command: npm run lint
+    required: false               # optional: reported, but stops nothing
+  - id: python
+    command: pytest -q
+    timeout_seconds: 300          # default 120, at most 900
+    image: "python:3.13-slim"     # default: the position's, or the office's
+```
+
+Each runs with `sh -c` in the project folder, in the [execution sandbox](#execution-sandbox), one after another and without network: what a check needs, such as `node_modules`, must be there already. It passes with exit code 0.
+
+- **A failed required check** sends the task straight back to its worker with the end of the output, without the project manager. After three times the task goes to the manager with the failures.
+- **The manager can't accept** a task whose required checks failed. It can send it back, cancel it, or ask you. The checks run again each time the manager accepts the task, so it passes once you have mended what made them fail, or changed the check. After three refusals the task is blocked and you get a notice.
+- **Without a sandbox**, or with a `checks.yaml` that can't be read, checks are reported as not run, never as passed, and the manager decides as it does without checks. A check that failed before stays failed.
+
+All checks apply to every task, unless the manager names others when it plans the task (`none` for a task they can't judge). A position can bring checks of its own under `checks:`, for the tasks of its workers; the project's go first where an id is the same.
+
+Workers can read the file from the sandbox but not change it. When code first runs in a project without one, the office adds a file with only comments, so that code can't make up its own. Workers can still change what a command runs, such as the tests, or the `test` script in `package.json`: a check shows that the command passes, not that the tests are good.
+
+`ai-office task show <id>` and the task board in the web UI show what was found, and `ai-office office doctor` whether the files are valid.
+
+![A task its checks sent back, on the task board](design/checks-on-hand-in.png)
 
 ## CEO
 
@@ -386,7 +419,7 @@ At `warn_at` you get a notice.
 | Prompt too long | One more try with a shorter history, then the message fails |
 | Authentication, quota or unknown model | The agents on that backend pause and keep their messages. Fix it, then `ai-office backend resume <id>` (updating the backend or restarting also resumes) |
 
-`timeout_seconds` (default 600) is how long one call may take. A longer one fails as a timeout and is retried; raise it for a slow local model.
+`timeout_seconds` (default 600) is how long one call may take, without the time its tools take. A longer one fails as a timeout and is retried; raise it for a slow local model.
 
 ### What a worker remembers
 
@@ -435,7 +468,7 @@ A client with an `admin` token can change `config.yaml` through the API as well:
 
 Inside the project folder, the sandbox follows the same rules as the file tools. Paths matching the forbidden patterns (the defaults plus the position's `workspace.forbidden_paths`) are protected:
 
-- `.git`, `.ai-office/project.md`, `.ai-office/positions/` and `.ai-office/notes/` are read-only. `git status` and `git log` work, but commits, hooks and git config can't be written from the sandbox.
+- `.git`, `.ai-office/project.md`, `.ai-office/positions/`, `.ai-office/checks.yaml` and `.ai-office/notes/` are read-only, and `.ai-office` can't be renamed or removed. `git status` and `git log` work, but commits, hooks and git config can't be written from the sandbox.
 - `.env`, `.env.*`, the worker databases and other forbidden paths are hidden: they appear empty, and writes to them are discarded. `node_modules` is not scanned.
 
 The image is pulled before the first run, outside the tool's timeout. Output is capped, and processes are killed at their timeout; a timed-out container is force-removed. If no runner is available, the execution tools are disabled and `ai-office office doctor` explains why. A failed detection is retried after 30 seconds, so starting Docker later enables execution for new workers. With rootless Docker, containers run as container root, which is the host user.

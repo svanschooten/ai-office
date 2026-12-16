@@ -95,6 +95,9 @@ export class BwrapRunner implements ExecutionRunner {
       const target = `${SANDBOX_WORKSPACE}/${entry.rel}`;
       if (entry.mode === 'readonly') {
         args.push('--ro-bind', `${workspace}/${entry.rel}`, target);
+      } else if (entry.mode === 'pinned') {
+        // A mount point can't be renamed or removed
+        args.push('--bind', `${workspace}/${entry.rel}`, target);
       } else if (entry.isDirectory) {
         args.push('--tmpfs', target, '--remount-ro', target);
       } else {
@@ -123,6 +126,7 @@ export class BwrapRunner implements ExecutionRunner {
       stdin: request.stdin,
       timeoutMs: request.timeoutMs,
       signal: request.signal,
+      keep: request.keep,
       maxOutputBytes: this.config.max_output_bytes,
     });
   }
