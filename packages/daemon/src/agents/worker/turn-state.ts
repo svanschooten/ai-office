@@ -3,7 +3,16 @@
  * in it that waits for a manager's decision.
  */
 import type { StoredMessage } from '@ai-office/core/message';
-import type { AskedQuestion } from '../../runtime/turn-runner';
+import { isAsleep } from '../../store/repositories/message-leases';
+import type { AskedQuestion, AsleepInput } from '../../runtime/turn-runner';
+import type { UserNotice } from '../../runtime/user-notices';
+
+/**
+ * How many turns may end with board news undecided before it stops waking
+ * its manager. Enough to get past a bad answer or two; a model that still
+ * decides nothing won't the next time either, and every turn costs calls.
+ */
+export const MAX_UNDECIDED_TURNS = 5;
 
 /** What the running turn has done with its mail. */
 export interface TurnState {
@@ -71,4 +80,48 @@ export function decideNote(waiting: ReadonlyMap<string, Decision>): string {
 /** The reminder when a turn would end with board news undecided. */
 export function remindToDecide(waiting: ReadonlyMap<string, Decision>): string {
   return `Decide now, before your turn ends. ${howToDecideAll(waiting)}`;
+}
+
+/** The notice that a manager doesn't decide on a task. */
+function undecidedNotice(
+  { taskId, waitsIn }: Decision,
+  manager: { id: string; name: string; projectId: string }
+): UserNotice {
+  const { id, name, projectId } = manager;
+  return {
+    subject: `${taskId} waits for a decision`,
+    markdown: `Task ${taskId} of project ${projectId} ${
+      waitsIn === 'review' ? 'is handed in' : 'is blocked'
+    }, and ${name} (project manager) ended ${MAX_UNDECIDED_TURNS} turns without deciding on it. The office no longer wakes ${name} for it. See the task with \`ai-office task show ${taskId} --project ${projectId}\`, then tell ${name} what to do with \`ai-office message send worker:${id} "<text>" --project ${projectId}\`, or call the task off with \`ai-office task cancel ${taskId} --project ${projectId}\`.`,
+    projectId,
+    metadata: { projectId, taskId, undecided: waitsIn },
+  };
+}
+
+/**
+ * The board news that stops waking its manager after this turn, and what
+ * the user is told: once per task, when the limit is reached. While the
+ * manager waits for an answer, that answer wakes it, and the turn after it
+ * is the one that counts.
+ */
+export function stopWaking(
+  mail: readonly StoredMessage[],
+  undecided: ReadonlyMap<string, Decision>,
+  manager: { id: string; name: string; projectId: string },
+  awaitsAnswer: boolean
+): { asleep: AsleepInput[]; notices: UserNotice[] } {
+  const asleep: AsleepInput[] = [];
+  const notices = new Map<string, UserNotice>();
+  for (const message of mail) {
+    const decision = undecided.get(message.id);
+    const turns = message.deferrals + 1;
+    if (decision === undefined || turns < MAX_UNDECIDED_TURNS) continue;
+    asleep.push({ id: message.id, counted: !awaitsAnswer });
+    // Past the limit and awake: from an office without this limit
+    const news = turns === MAX_UNDECIDED_TURNS || !isAsleep(message);
+    if (news && !awaitsAnswer) {
+      notices.set(decision.taskId, undecidedNotice(decision, manager));
+    }
+  }
+  return { asleep, notices: [...notices.values()] };
 }

@@ -45,6 +45,8 @@ import { Logger } from '@ai-office/core/logger';
 import { z } from 'zod';
 import { ProjectDocument } from '@ai-office/core/project-document';
 import { ProjectManager } from './project-manager';
+import { answerByTool, answersByTool } from '../answer-tool';
+import { SEND_REPLY } from './send-reply';
 import type { PositionCatalog } from '@ai-office/core/config/positions';
 import { WorkerInstance } from '../worker/instance';
 import { WorkerSpawner } from '../worker/spawner';
@@ -226,7 +228,8 @@ export class CEOWorker
       deps.events,
       (project, analysis) => this.proposals.proposedSlots(project, analysis),
       messageTemplates,
-      async projectId => scheduler.budgets?.enforce(projectId)
+      async projectId => scheduler.budgets?.enforce(projectId),
+      this.beforeStep
     );
     this.projects = new ProjectLifecycle(this.context, this.projectManager);
     this.inbox = new OfficeInbox(this.context);
@@ -286,8 +289,9 @@ export class CEOWorker
         backend: this.config.backend,
         id: this.config.model,
       },
-      // No tools: what the CEO's calls need is in their prompt, and a small
-      // model offered a tool calls it step after step instead of answering
+      // No tools to look things up: what the CEO's calls need is in their
+      // prompt, and a small model calls such a tool step after step instead
+      // of answering
     });
 
     const database = this.office.getDatabase();
@@ -534,32 +538,48 @@ export class CEOWorker
       (byUser
         ? ''
         : ' If only the user can decide, say so and tell them to use the ask_user tool.');
-    let answer: string;
+    const type = this.backendType;
+    let answer = '';
+    let byTool = false;
     try {
-      const response = await this.callModel(
-        (feedback, meter) =>
-          this.mastraAgent!.generate(
-            [
-              feedback === undefined
-                ? prompt
-                : `${prompt}\n\nYour previous answer was not usable: ${feedback}`,
-            ],
-            {
-              maxSteps: 1,
-              onStepFinish: meter.onStepFinish,
-              abortSignal: meter.signal,
-              prepareStep: this.beforeStep,
+      await this.callModel(
+        async (feedback, meter) => {
+          const ask =
+            feedback === undefined
+              ? prompt
+              : `${prompt}\n\nYour previous answer was not usable: ${feedback}`;
+          answer = '';
+          byTool = false;
+          if (answersByTool(type)) {
+            const reply = await answerByTool(
+              this.mastraAgent!,
+              ask,
+              SEND_REPLY,
+              { backendType: type, meter, beforeStep: this.beforeStep }
+            );
+            if (reply !== undefined) {
+              byTool = true;
+              answer = reply.given?.message.trim() ?? reply.text;
+              return reply.result;
             }
-          ),
+          }
+          const response = await this.mastraAgent!.generate([ask], {
+            maxSteps: 1,
+            onStepFinish: meter.onStepFinish,
+            abortSignal: meter.signal,
+            prepareStep: this.beforeStep,
+          });
+          answer = response.text;
+          return response;
+        },
         {
           projectId,
-          validate: response =>
-            response.text.trim() === ''
-              ? 'it was empty. Answer in plain text.'
+          validate: () =>
+            answer.trim() === ''
+              ? `it was empty. ${byTool ? 'Call send_reply with your answer.' : 'Answer in plain text.'}`
               : undefined,
         }
       );
-      answer = response.text;
     } catch (error) {
       if (!(error instanceof InvalidOutputError)) throw error;
       // Never an empty reply: the asker would wait on nothing

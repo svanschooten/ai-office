@@ -16,6 +16,8 @@ import type { TeamSlot } from '@ai-office/core/team-proposal';
 import type { MessageRenderer } from '@ai-office/core/message-templates';
 import { builtinMessageTemplates } from '@ai-office/core/config/message-templates';
 import { ProjectAnalysis, ProjectAnalysisSchema } from './types';
+import { answerByTool, answersByTool } from '../answer-tool';
+import { analysisIn, SUBMIT_ANALYSIS } from './submit-analysis';
 import { AIOfficeError, NotFoundError } from '@ai-office/core/errors';
 import { renderTemplate } from '@ai-office/core/template-renderer';
 import type { PositionCatalog } from '@ai-office/core/config/positions';
@@ -102,7 +104,11 @@ Please answer these questions to clarify the project:
     private templates: MessageRenderer = builtinMessageTemplates(),
     /** Acts on a project's budget once an analysis is saved. */
     private enforceBudget: (projectId: ProjectId) => Promise<void> = async () =>
-      undefined
+      undefined,
+    /** Waits for the backend's rate limits before a step after the first. */
+    private beforeStep: (step: {
+      stepNumber: number;
+    }) => Promise<undefined> = async () => undefined
   ) {}
 
   public async handleAnalyzeProject(projectId: ProjectId): Promise<void> {
@@ -282,42 +288,67 @@ ${
     const positionsInfo = this.getAvailablePositionsInfo(root);
     const systemInstruction = `Available positions you can use for the team:\n${positionsInfo}\n\nPlease ensure the "position_id" in "team_composition" matches one of the available position IDs.`;
 
+    const type = this.getBackendType();
+    const local = answersByTool(type);
+    let taken: {
+      analysis?: ProjectAnalysis | undefined;
+      problem?: string | undefined;
+    } = {};
+
     try {
-      const result = await this.callModel(
-        (feedback, meter) => {
+      await this.callModel(
+        async (feedback, meter) => {
           const retry =
             feedback === undefined
               ? ''
               : `\n\nYour previous proposal was invalid. Feedback: ${feedback}. Please try again.`;
-          return mastraAgent.generate(
-            `${systemInstruction}\n\n${prompt}${retry}`,
-            {
-              abortSignal: meter.signal,
-              onStepFinish: meter.onStepFinish,
-              // Nothing to look up: offered a tool, a small model calls it
-              // step after step and never answers
-              activeTools: [],
-              structuredOutput: {
-                schema: ProjectAnalysisSchema,
-                jsonPromptInjection:
-                  this.getBackendType() === 'ollama' ||
-                  this.getBackendType() === 'openai-compatible',
-              },
+          const request = `${systemInstruction}\n\n${prompt}${retry}`;
+          taken = {};
+          if (local) {
+            const answer = await answerByTool(
+              mastraAgent,
+              request,
+              SUBMIT_ANALYSIS,
+              { backendType: type, meter, beforeStep: this.beforeStep }
+            );
+            if (answer !== undefined) {
+              taken =
+                answer.given === undefined
+                  ? analysisIn(answer.text)
+                  : { analysis: answer.given };
+              if (taken.analysis === undefined) {
+                taken.problem ??=
+                  'You handed in no analysis. Call submit_analysis with all its required fields';
+              }
+              return answer.result;
             }
-          );
+          }
+          const result = await mastraAgent.generate(request, {
+            abortSignal: meter.signal,
+            onStepFinish: meter.onStepFinish,
+            // Nothing to look up
+            activeTools: [],
+            structuredOutput: {
+              schema: ProjectAnalysisSchema,
+              jsonPromptInjection: local,
+            },
+          });
+          taken = { analysis: result.object as ProjectAnalysis | undefined };
+          return result;
         },
         {
           projectId,
           // The analysis is saved before the project can be paused
           enforceBudget: false,
-          validate: answer =>
-            this.validateTeamComposition(
-              answer.object as ProjectAnalysis | undefined,
-              root
-            ).feedback,
+          validate: () =>
+            taken.problem ??
+            this.validateTeamComposition(taken.analysis, root).feedback,
         }
       );
-      const analysis = result.object as ProjectAnalysis;
+      const { analysis } = taken;
+      if (analysis === undefined) {
+        throw new AIOfficeError('The model gave no project analysis');
+      }
       return {
         ...analysis,
         team_composition: withProjectManagers(analysis, id =>

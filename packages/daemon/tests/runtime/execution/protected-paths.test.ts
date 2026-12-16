@@ -48,6 +48,8 @@ describe('findProtectedPaths', () => {
       '.ai-office/project.md': 'readonly',
       // Made so it can be mounted: code can't plant templates there
       '.ai-office/positions': 'readonly/',
+      // So that it can't be moved aside with all this in it
+      '.ai-office': 'pinned/',
       // Notes only grow through write_note
       '.ai-office/notes': 'readonly/',
     });

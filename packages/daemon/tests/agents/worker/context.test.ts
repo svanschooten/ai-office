@@ -7,6 +7,13 @@ import { DefaultMessageBus, MessageBus } from '@ai-office/core/message-bus';
 import { OfficeDatabase } from '../../../src/store/office-database';
 import { WorkerStore } from '../../../src/store/worker-store';
 import { stubModels, workerDeps } from '../../../../../tests/helpers/office';
+import { BackendLimiters } from '../../../src/runtime/backend-limiter';
+import { Scheduler } from '../../../src/runtime/scheduler';
+import {
+  fakeBackend,
+  type FakeBackend,
+  type FakeReply,
+} from '../../../../../tests/helpers/fake-backend';
 import { createMessagingTools } from '../../../src/agents/worker/messaging-tools';
 /** One of a worker's messaging tools, built as the worker builds it. */
 const messagingTool = (
@@ -52,6 +59,7 @@ describe('worker prompt context', () => {
   });
 
   afterEach(async () => {
+    vi.restoreAllMocks();
     await worker.terminate().catch(() => undefined);
     await office.close();
     fs.rmSync(root, { recursive: true, force: true });
@@ -208,6 +216,7 @@ describe('worker prompt context', () => {
     const { Agent } = await import('@mastra/core/agent');
     vi.spyOn(Agent.prototype, 'generate').mockResolvedValue({
       text: 'short',
+      steps: [],
     } as any);
     const record = vi.spyOn(worker as any, 'record');
     await (worker as any).summarize(undefined, []);
@@ -225,7 +234,10 @@ describe('worker prompt context', () => {
       models,
       context: { summaryBackend: 'ollama', summaryModel: 'small' },
     });
-    const generate = vi.fn().mockResolvedValue({ text: 'short summary' });
+    const generate = vi.fn().mockResolvedValue({
+      text: 'short summary',
+      steps: [],
+    });
     const { Agent } = await import('@mastra/core/agent');
     vi.spyOn(Agent.prototype, 'generate').mockImplementation(generate);
 
@@ -242,6 +254,75 @@ describe('worker prompt context', () => {
     ]);
     expect(text).toBe('short summary');
     expect(models).toHaveBeenCalledWith('ollama', 'small');
+  });
+
+  describe('a summary by a live model', () => {
+    let backend: FakeBackend;
+    const save = (summary: string): FakeReply => ({
+      text: '',
+      tool: {
+        name: 'save_summary',
+        arguments: { notes: 'The worker did T2.', summary },
+      },
+    });
+    /** Summarise on a backend of this type; its replies in turn. */
+    const summarize = async (type: string, ...replies: FakeReply[]) => {
+      backend = await fakeBackend();
+      backend.reply = () =>
+        replies[Math.min(backend.requests.length, replies.length) - 1]!;
+      await hire({
+        models: (id: string, model: string) => ({
+          ...backend.models(id, model),
+          type,
+        }),
+        scheduler: new Scheduler({
+          limiters: new BackendLimiters(() => ({ max_tokens_per_call: 500 })),
+        }),
+      });
+      return (worker as any).summarize('T1 is done.', []) as Promise<string>;
+    };
+    afterEach(() => backend.close());
+
+    it.each(['openai-compatible', 'ollama'])(
+      'is handed in with a tool by a local one, in one call (%s)',
+      async type => {
+        expect(await summarize(type, save('T2 is done too.'))).toBe(
+          'T2 is done too.'
+        );
+        expect(backend.requests).toHaveLength(1);
+        expect(backend.requests[0]).toMatchObject({
+          tools: ['save_summary'],
+          maxTokens: 500,
+        });
+        expect(backend.requests[0]!.messages).toContain('T1 is done.');
+      }
+    );
+
+    it('is plain text on OpenAI', async () => {
+      expect(await summarize('openai', { text: 'T2 is done too.' })).toBe(
+        'T2 is done too.'
+      );
+      expect(backend.requests[0]!.tools).toEqual([]);
+    });
+
+    it('is plain text from a model that takes no tools', async () => {
+      const text = await summarize(
+        'ollama',
+        { status: 400, error: 'library/gemma3:4b does not support tools' },
+        { text: 'T2 is done too.' }
+      );
+      expect(text).toBe('T2 is done too.');
+      expect(backend.requests.map(r => r.tools)).toEqual([
+        ['save_summary'],
+        [],
+      ]);
+    });
+
+    it('is never empty: the worker would forget what it did', async () => {
+      await expect(
+        summarize('openai-compatible', { text: '' })
+      ).rejects.toThrow('the summary was empty');
+    });
   });
 
   it('writes long-term notes to .ai-office/notes/<worker id>.md', async () => {
