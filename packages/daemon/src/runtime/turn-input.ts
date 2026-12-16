@@ -1,5 +1,6 @@
 import type { StoredMessage } from '@ai-office/core/message';
 import { shortId } from '@ai-office/core/ids';
+import { isAsleep } from '../store/repositories/message-leases';
 import { INTERRUPTED } from './interrupts';
 
 export interface TurnSelectionOptions {
@@ -47,6 +48,9 @@ function estimateTokens(message: StoredMessage): number {
  * retry, or a task while the turn already has one, holds back the rest of its
  * thread. `accept` leaves messages out that the agent handles itself; they
  * hold nothing back.
+ *
+ * Mail that is asleep starts no turn and holds nothing back. It fills the
+ * room that is left in a turn with other input.
  */
 export function selectTurnInput(
   open: readonly StoredMessage[],
@@ -54,7 +58,8 @@ export function selectTurnInput(
   options: TurnSelectionOptions,
   accept: (message: StoredMessage) => boolean = () => true
 ): TurnSelection {
-  const relevant = open.filter(m => accept(m));
+  const accepted = open.filter(m => accept(m));
+  const relevant = accepted.filter(m => !isAsleep(m));
   const ready = (m: StoredMessage) =>
     m.status === 'pending' &&
     new Date(m.availableAt).getTime() <= now.getTime() &&
@@ -104,6 +109,17 @@ export function selectTurnInput(
       takenOf.set(m.threadId, (takenOf.get(m.threadId) ?? 0) + 1);
       progress = true;
       break;
+    }
+  }
+
+  if (task !== undefined || mail.length > 0) {
+    for (const m of accepted) {
+      if (!isAsleep(m) || m.status !== 'pending') continue;
+      const cost = estimateTokens(m);
+      if (mail.length >= options.mailBatch) break;
+      if (mail.length > 0 && tokens + cost > options.mailTokens) continue;
+      mail.push(m);
+      tokens += cost;
     }
   }
 

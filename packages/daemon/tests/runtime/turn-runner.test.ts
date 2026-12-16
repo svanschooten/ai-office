@@ -224,6 +224,50 @@ describe('TurnRunner', () => {
     expect(delays[3]!).toBeGreaterThan(3_000);
   });
 
+  it('starts no turn for mail that is asleep, and brings it along with the next', async () => {
+    await send('news');
+    const agent = new FakeAgent(async turn => ({
+      handled: turn.mail.map(m => m.id).filter(id => id !== 'news'),
+      asleep: [{ id: 'news', counted: true }],
+      notices: [{ subject: 'Stuck', markdown: 'Help.' }],
+    }));
+    const r = runner();
+    expect(await r.run(agent)).toBe(true);
+
+    expect(await office.messages.get('news')).toMatchObject({
+      status: 'pending',
+      attempts: 0,
+      deferrals: 1,
+    });
+    expect((await office.messages.mailbox('user')).map(m => m.subject)).toEqual(
+      ['Stuck']
+    );
+    // Not now, and not on a timer
+    expect(await r.run(agent)).toBe(false);
+    expect(await r.peek(agent)).toBeUndefined();
+    expect(await r.hasWork(agent)).toBe(false);
+    expect(await r.nextDue(agent, new Date())).toBeUndefined();
+
+    await send('other');
+    expect(await r.run(agent)).toBe(true);
+    expect(agent.turns.at(-1)!.mail.map(m => m.id)).toEqual(['news', 'other']);
+    expect(await statusOf('other')).toBe('completed');
+    expect(await r.run(agent)).toBe(false);
+  });
+
+  it('gives new mail room before mail that is asleep', async () => {
+    await send('old-1');
+    await send('old-2');
+    const agent = new FakeAgent(async turn => ({
+      handled: turn.mail.map(m => m.id).filter(id => !id.startsWith('old')),
+      asleep: ['old-1', 'old-2'].map(id => ({ id, counted: true })),
+    }));
+    await runner().run(agent);
+    await send('new');
+    await runner({ mailBatch: 2 }).run(agent);
+    expect(agent.turns.at(-1)!.mail.map(m => m.id)).toEqual(['old-1', 'new']);
+  });
+
   it('tries a failed commit again', async () => {
     await send('a');
     let turnRan = false;
