@@ -10,13 +10,20 @@
 
 - `model_calls.timeout_seconds` no longer counts the time a worker's tools take.
 
+## 0.2.1 (2026-12-16)
+
+Fixes only; nothing to do when you upgrade from 0.2.0.
+
+### Security
+
+- Code in the sandbox could rename a project's `.ai-office` folder and make a new one, with position templates or a project document of its own. The folder now stays where it is.
+
 ### Fixed
 
 - A new project could fail at the CEO's analysis with a small local model: asked for JSON, `qwen3.5-4b` reasoned until its answer was cut off. On the `openai-compatible` and `ollama` backends the CEO now hands in its analysis with a tool call.
-- Security: code in the sandbox could rename a project's `.ai-office` folder and make a new one, with position templates or a project document of its own. The folder now stays where it is.
+- The CEO's answers to you and to workers could take minutes or be cut off with a small local model, which reasoned without end. On the `openai-compatible` and `ollama` backends it now replies with a tool call.
 - Summaries of a worker's conversation took a small local model over half a minute each, as it reasoned at length. On the `openai-compatible` and `ollama` backends it now hands them in with a tool call. An empty summary no longer replaces the one before it, and `max_tokens_per_call` holds for summaries too.
 - A project manager that reads about a blocked or handed-in task and decides nothing is no longer woken for it without end. After five such turns your inbox says which task waits, and the manager sees the task again at its next turn, such as when you write to it.
-- The CEO's answers to you and to workers could take minutes or be cut off with a small local model, which reasoned without end. On the `openai-compatible` and `ollama` backends it now replies with a tool call.
 
 ## 0.2.0 (2026-12-16)
 
