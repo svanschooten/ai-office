@@ -4,6 +4,7 @@
  * view feeds it what the API says, and draws what it returns.
  */
 import type { CeoState, InboxItem, Project, SnapshotWorker, StaffRequest, Task } from '@ai-office/contract';
+import { senderOf, withoutDecisions } from '@/lib/inbox';
 import { meets } from './behaviour';
 
 export type RoomKind =
@@ -159,11 +160,11 @@ function waitingIn({ projects, inbox = [], staff = [] }: OfficeData): Waiting[] 
         projectId: s.projectId,
       })
     ),
-    ...inbox.map(
+    ...withoutDecisions(inbox, projects, staff).map(
       (m): Waiting => ({
         id: m.id,
         kind: 'message',
-        text: `${m.senderName}: ${firstLine(m.text)}`,
+        text: `${senderOf(m)}: ${firstLine(m.text.replace(/^\[\w+\] /, ''))}`,
         projectId: m.projectId,
         from: m.senderId.replace(/^worker:/, ''),
       })
@@ -252,6 +253,15 @@ export function buildingOf(data: OfficeData, { admin }: { admin: boolean }): Bui
     people: floors.flatMap(f => f.people),
   };
 }
+
+/** How many are in each state, those at work first. */
+export function byState(people: readonly Person[]): Array<{ status: string; count: number }> {
+  const by = new Map<string, number>();
+  for (const { status } of people) by.set(status, (by.get(status) ?? 0) + 1);
+  const rank = (s: string) => (STATES.includes(s) ? STATES.indexOf(s) : STATES.length);
+  return [...by].sort(([a], [b]) => rank(a) - rank(b)).map(([status, count]) => ({ status, count }));
+}
+const STATES: readonly string[] = ['working', 'waiting', 'paused', 'idle', 'hired'];
 
 /** Someone in the building, and the project they work on. */
 export function personById(building: Building, id: string): { person: Person; project: Project | undefined } | undefined {

@@ -10,15 +10,14 @@ import {
   DialogTitle,
   DialogTrigger,
 } from 'reka-ui';
-import { computed, reactive, ref } from 'vue';
+import { computed, ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { api, may } from '@/api/client';
-import { keys } from '@/api/keys';
+import { may } from '@/api/client';
 import { useProjects } from '@/api/queries';
 import ErrorNote from '@/components/ErrorNote.vue';
+import NewProjectForm from '@/components/NewProjectForm.vue';
 import RelTime from '@/components/RelTime.vue';
 import StateBadge from '@/components/StateBadge.vue';
-import { useAction } from '@/lib/action';
 import { projectLook } from '@/lib/states';
 
 const projects = useProjects();
@@ -36,31 +35,9 @@ const hidden = computed(
 );
 
 const open = ref(false);
-const form = reactive({ name: '', description: '', rootDirectory: '' });
-const { busy, error, run } = useAction();
-
-function reset(value: boolean) {
-  open.value = value;
-  if (value) {
-    Object.assign(form, { name: '', description: '', rootDirectory: '' });
-    error.value = null;
-  }
-}
-
-async function create() {
-  let id: string | undefined;
-  const ok = await run(async () => {
-    const created = await api.postProjects({
-      description: form.description.trim(),
-      rootDirectory: form.rootDirectory.trim(),
-      ...(form.name.trim() === '' ? {} : { name: form.name.trim() }),
-    });
-    id = created.projectId;
-  }, [keys.projects]);
-  if (ok && id !== undefined) {
-    open.value = false;
-    await router.push(`/projects/${id}`);
-  }
+async function created(id: string) {
+  open.value = false;
+  await router.push(`/projects/${id}`);
 }
 </script>
 
@@ -75,7 +52,7 @@ async function create() {
         <input v-model="showClosed" type="checkbox" /> Show archived
         <span v-if="hidden" class="mono">({{ hidden }})</span>
       </label>
-      <DialogRoot v-if="may('interact')" :open="open" @update:open="reset">
+      <DialogRoot v-if="may('interact')" v-model:open="open">
         <DialogTrigger class="button primary"><Plus aria-hidden="true" />New project</DialogTrigger>
         <DialogPortal>
           <DialogOverlay class="overlay" />
@@ -85,47 +62,9 @@ async function create() {
               Tell the CEO what you want done. It analyzes the project, may ask
               you questions, and proposes a team for you to approve.
             </DialogDescription>
-            <form class="stack-3" @submit.prevent="create">
-              <label class="field">
-                <span class="label">Name (optional)</span>
-                <input v-model="form.name" class="input" maxlength="200" />
-              </label>
-              <label class="field">
-                <span class="label">What should be done</span>
-                <textarea
-                  v-model="form.description"
-                  class="textarea"
-                  rows="5"
-                  required
-                  placeholder="Build a static site that…"
-                />
-              </label>
-              <label class="field">
-                <span class="label">Folder</span>
-                <input
-                  v-model="form.rootDirectory"
-                  class="input mono"
-                  required
-                  placeholder="/home/you/projects/site"
-                  spellcheck="false"
-                />
-                <span class="hint">
-                  The project's folder on the daemon's machine, as an absolute
-                  path. It must be inside a workspace root the daemon allows.
-                </span>
-              </label>
-              <ErrorNote :error="error" />
-              <div class="actions">
-                <DialogClose class="button ghost" type="button">Cancel</DialogClose>
-                <button
-                  class="button primary"
-                  type="submit"
-                  :disabled="busy || !form.description.trim() || !form.rootDirectory.trim()"
-                >
-                  Create project
-                </button>
-              </div>
-            </form>
+            <NewProjectForm @created="created">
+              <DialogClose class="button ghost" type="button">Cancel</DialogClose>
+            </NewProjectForm>
           </DialogContent>
         </DialogPortal>
       </DialogRoot>

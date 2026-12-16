@@ -15,17 +15,20 @@ import { subjectOf } from '@/lib/chat';
 import { workerLook } from '@/lib/states';
 import { remember, remembered } from '@/lib/storage';
 import { theme } from '@/lib/theme';
-import { Breaks, isBare, meets, reactionTo, type Reaction } from '@/office/behaviour';
+import { useAway } from '@/office/away';
+import { useBin } from '@/office/bin';
+import { Breaks, isBare, meets, passerOf, reactionTo, type Reaction } from '@/office/behaviour';
 import { toolIcon, useBubbles } from '@/office/bubbles';
 import ElevatorPanel from '@/office/ElevatorPanel.vue';
 import FloorPanel from '@/office/FloorPanel.vue';
 import type { LabelPlace, OfficeGame, View } from '@/office/game';
-import { buildingOf, floorById, nextFloor, personById, workOf } from '@/office/model';
+import { buildingOf, floorById, nextFloor, personById, projectName, workOf, type RoomKind } from '@/office/model';
 import { themeName } from '@/office/palette';
 import OpenPanel from '@/office/panels/OpenPanel.vue';
 import { readSeats, writeSeats } from '@/office/seats';
+import type { Signs } from '@/office/signs';
 import { storeyOf } from '@/office/stack';
-import { isThing, type Opened } from '@/office/things';
+import { isThing, thing, type Opened, type Target } from '@/office/things';
 
 const route = useRoute();
 const router = useRouter();
@@ -90,7 +93,7 @@ const chosen = ref<Opened | undefined>();
 const opened = computed(() => {
   const what = chosen.value;
   if (what === undefined || floor.value === undefined) return undefined;
-  const there = what.kind === 'thing' ? floor.value.project !== undefined : someone.value !== undefined;
+  const there = what.kind === 'thing' ? thing(what.id).on === floor.value.kind : someone.value !== undefined;
   return there ? what : undefined;
 });
 const someone = computed(() =>
@@ -113,6 +116,30 @@ const work = computed(() =>
   floor.value?.project === undefined || tasks.data.value === undefined ? undefined : workOf(tasks.data.value)
 );
 
+const { away, unread, read } = useAway(() => snapshot.data.value?.projects ?? []);
+watch(() => opened.value?.id, id => {
+  if (id === 'note') read();
+});
+const { fresh: undeliverable } = useBin(() => floor.value?.kind === 'lobby');
+const signs = computed<Signs | undefined>(() => {
+  const here = floor.value?.kind;
+  if (building.value === undefined || (here !== 'lobby' && here !== 'penthouse')) return undefined;
+  return {
+    tray: building.value.waiting.length,
+    thinking: floor.value?.people.some(p => p.role === 'ceo' && p.status === 'working') === true,
+    note: unread.value,
+    undeliverable: undeliverable.value,
+    plaques: building.value.floors.filter(f => f.project?.status === 'completed').length,
+  };
+});
+/** The lobby's lights go out when the daemon is gone, and nobody works in a penthouse the token doesn't show. */
+const dark = computed(() =>
+  floor.value?.kind === 'lobby' ? live.status === 'offline' : floor.value?.kind === 'penthouse' && floor.value.people.length === 0
+);
+/** Each kind of floor that can be visited has its map. */
+const MAPS = { project: 'project', lounge: 'lounge', lobby: 'lobby', penthouse: 'penthouse' } as const;
+const mapFor = (kind: RoomKind) => (kind in MAPS ? MAPS[kind as keyof typeof MAPS] : 'lobby');
+
 const storeys = computed(() => building.value?.floors.map(storeyOf) ?? []);
 const view = computed<View>(() =>
   floor.value === undefined
@@ -120,19 +147,34 @@ const view = computed<View>(() =>
     : {
         kind: 'floor',
         id: floor.value.id,
-        map: floor.value.kind === 'project' || floor.value.kind === 'lounge' ? floor.value.kind : 'room',
+        map: mapFor(floor.value.kind),
         people: floor.value.people,
         away: floor.value.away,
         meeting: meets(floor.value.project?.status),
         work: work.value,
+        signs: signs.value,
+        dark: dark.value,
         marked: opened.value?.kind === 'person' ? opened.value.id : undefined,
       }
 );
 
+/** What to open on the floor that is gone to. */
+let next: Opened | undefined;
 /** To a floor, or out to the whole building. Stepping along leaves no trail in the history. */
 function go(id: string | undefined, { step = false } = {}) {
+  next = undefined;
   const to = { path: '/office', query: id === undefined ? {} : { floor: id } };
   void (step ? router.replace(to) : router.push(to));
+}
+/** To a thing, on this floor or another. */
+function goTo({ floor: id, thing: what }: Target) {
+  const open: Opened | undefined = what === undefined ? undefined : { kind: 'thing', id: what };
+  if (floor.value?.id === id) {
+    chosen.value = open;
+    return;
+  }
+  go(id);
+  next = open;
 }
 function step(up: boolean) {
   if (building.value === undefined) return;
@@ -202,9 +244,20 @@ async function start(element: HTMLElement) {
 }
 
 const bubbles = useBubbles();
+/** Who walks through the lobby, by id, and what their label says. */
+const passing = ref<ReadonlyMap<string, { name: string; what: string }>>(new Map());
 /** What happens shows on the floor it happens on. Nothing waits for a page that isn't looked at. */
 const unhear = onEvent(event => {
   if (document.hidden || floor.value === undefined) return;
+  const passer = floor.value.kind === 'lobby' ? passerOf(event) : undefined;
+  if (passer !== undefined) {
+    const project = snapshot.data.value?.projects.find(p => p.id === event.project_id);
+    const parts = [passer.position, project && projectName(project)].filter(Boolean).join(', ');
+    const what = passer.way === 'in' ? parts || 'hired' : `leaves ${parts}`.trim();
+    passing.value = new Map(passing.value).set(passer.who, { name: passer.name, what });
+    game?.react(passer);
+    return;
+  }
   const reaction = reactionTo(event, new Set(floor.value.people.map(p => p.id)));
   if (reaction === undefined) return;
   if (reaction.kind === 'tool') bubbles.show(reaction.who, reaction);
@@ -256,7 +309,9 @@ watch(
   () => {
     hovered.value = undefined;
     pointed.value = undefined;
-    chosen.value = undefined;
+    chosen.value = next;
+    next = undefined;
+    passing.value = new Map();
     bubbles.clear();
   }
 );
@@ -272,6 +327,12 @@ const labelled = computed(() =>
         const found = floorById(building.value!, id);
         return found === undefined ? [] : [{ floor: found, style: { left: `${x}px`, top: `${y}px` } }];
       })
+);
+const passers = computed(() =>
+  labels.value.flatMap(({ id, x, y }) => {
+    const passer = passing.value.get(id);
+    return passer === undefined ? [] : [{ id, ...passer, style: { left: `${x}px`, top: `${y}px` } }];
+  })
 );
 /** Names over the one pointed at and the one who is open, and what people say and do. */
 const named = computed(() =>
@@ -325,6 +386,9 @@ const named = computed(() =>
             <span class="muted">{{ workerLook(person.status).label }}</span>
           </div>
         </div>
+        <div v-for="{ id, name, what, style } in passers" :key="id" class="over" :style="style">
+          <div class="tag name"><b>{{ name }}</b><span class="muted">{{ what }}</span></div>
+        </div>
       </div>
       <p v-if="failed" class="hud note tone-danger failed" role="alert">{{ failed }}</p>
       <footer class="hud hints muted">
@@ -332,9 +396,9 @@ const named = computed(() =>
         <span><Move aria-hidden="true" />Drag to look around</span>
         <span><Mouse aria-hidden="true" />{{ floor ? 'Wheel: next floor, with Ctrl: zoom' : 'Ctrl + wheel: zoom' }}</span>
       </footer>
-      <OpenPanel v-if="opened && floor" :key="`${opened.kind} ${opened.id}`" :opened="opened" :person="someone?.person" :project="opened.kind === 'person' ? someone?.project : floor.project" :left="onRight" @close="chosen = undefined" />
+      <OpenPanel v-if="opened && floor" :key="`${opened.kind} ${opened.id}`" :opened="opened" :building="building" :away="away" :person="someone?.person" :project="opened.kind === 'person' ? someone?.project : floor.project" :left="onRight" @goto="goTo" @close="chosen = undefined" />
     </div>
-    <FloorPanel :building="building" :floor="floor" :opened="opened" @open="chosen = $event" @point="pointed = $event" />
+    <FloorPanel :building="building" :floor="floor" :opened="opened" :note="unread" :undeliverable="undeliverable" @open="chosen = $event" @goto="goTo" @point="pointed = $event" />
   </div>
   <div v-else class="page">
     <ErrorNote :error="snapshot.error.value" />

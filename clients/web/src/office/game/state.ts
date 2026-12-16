@@ -6,6 +6,7 @@ import type { ThemeName } from '../palette';
 import type { Storey } from '../stack';
 import type { Person, Work } from '../model';
 import type { Seating } from '../seats';
+import type { Signs } from '../signs';
 import type { Wheel } from '../wheel';
 
 /** The whole building, from outside. */
@@ -21,7 +22,7 @@ export interface BuildingView {
 export interface FloorView {
   kind: 'floor';
   id: string;
-  map: 'project' | 'lounge' | 'room';
+  map: 'project' | 'lounge' | 'lobby' | 'penthouse';
   people: readonly Person[];
   /** Who works here and is elsewhere: their desks stay theirs. */
   away: readonly Person[];
@@ -29,6 +30,10 @@ export interface FloorView {
   meeting: boolean;
   /** What its whiteboard and boxes show: nothing on floors without them, or while it isn't known. */
   work: Work | undefined;
+  /** What its things show, in the lobby and the penthouse. */
+  signs: Signs | undefined;
+  /** Its lights are out. */
+  dark: boolean;
   /** The person to mark. */
   marked: string | undefined;
 }

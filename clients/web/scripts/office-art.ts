@@ -9,8 +9,8 @@
  *                                      `anchor` is the back corner of its base
  *   chars/worker.png + .json           Aseprite export (hash, frame tags)
  *   maps/*.tmj                         a project floor with 10, 16 or 22 desks,
- *                                      the lounge, and a plain room for the floors without
- *                                      their own yet, as Tiled saves them
+ *                                      the lounge, the lobby and the penthouse,
+ *                                      as Tiled saves them
  *
  * Run from clients/web:  node --experimental-strip-types scripts/office-art.ts
  */
@@ -469,6 +469,169 @@ const FURNITURE: Piece[] = [
     },
   },
   {
+    // In the back-left wall: double doors to the street
+    name: 'entrance',
+    footprint: { w: 0.1, d: 2 },
+    draw: (img, P) => {
+      const w = (t: number, z: number) => P(0.02, t, z);
+      const panel = (a: number, b: number, z0: number, z1: number, c: Rgb) => poly(img, [w(a, z0), w(b, z0), w(b, z1), w(a, z1)], c);
+      panel(0, 2, 0, 74, M('metal', 1));
+      for (const [a, b] of [[0.12, 0.96], [1.04, 1.88]] as const) {
+        panel(a, b, 2, 62, M('glass', 2));
+        panel(a, b, 2, 10, M('metal', 2));
+        line(img, w(a + 0.1, 30), w(a + 0.45, 58), M('glass', 3));
+      }
+      for (const t of [0.86, 1.14]) line(img, w(t, 26), w(t, 40), M('metal', 3));
+      panel(0.3, 1.7, 65, 71, M('lamp', 1));
+    },
+  },
+  {
+    name: 'directory',
+    footprint: { w: 2, d: 0.1 },
+    // On the back-right wall: a line per floor
+    draw: (img, P) => {
+      const w = (t: number, z: number) => P(t, 0.02, z);
+      const panel = (a: number, b: number, z0: number, z1: number, c: Rgb) => poly(img, [w(a, z0), w(b, z0), w(b, z1), w(a, z1)], c);
+      panel(0, 2, 24, 84, M('metal', 2));
+      panel(0.07, 1.93, 27, 81, M('screen', 0));
+      panel(0.2, 1.2, 73, 77, M('screen', 3));
+      for (let row = 0; row < 6; row++) {
+        const z = 65 - row * 6.5;
+        panel(0.2, 0.34, z, z + 3, M('screen', 2));
+        panel(0.46, 1 + ((row * 37) % 50) / 100, z, z + 2, M('screen', 2));
+        panel(1.66, 1.78, z, z + 3, M('lamp', row % 3 === 1 ? 1 : 0));
+      }
+    },
+  },
+  {
+    name: 'plaque',
+    footprint: { w: 0.46, d: 0 },
+    // One per completed project, hung on the back-right wall by its top left corner
+    draw: (img, P) => {
+      const w = (t: number, z: number) => P(t, 0.02, z);
+      poly(img, [w(0, -18), w(0.46, -18), w(0.46, 0), w(0, 0)], M('wood', 1));
+      poly(img, [w(0.06, -15), w(0.4, -15), w(0.4, -3), w(0.06, -3)], M('lamp', 1));
+      line(img, w(0.12, -7), w(0.34, -7), M('wood', 0));
+      line(img, w(0.15, -11), w(0.31, -11), M('wood', 0));
+    },
+  },
+  // With a card on it when there is something to read
+  ...[false, true].map(
+    (note): Piece => ({
+      name: note ? 'reception-note' : 'reception',
+      footprint: { w: 3, d: 0.9 },
+      draw: (img, P) => {
+        box(img, P, 0, 0, 0, 3, 0.5, 16, { top: 'deskTop', left: 'wood', right: 'wood' });
+        box(img, P, 0, 0.5, 0, 3, 0.4, 22, { top: 'deskTop', left: 'wood', right: 'wood', edge: true });
+        const f = (t: number, z: number) => P(t, 0.9, z);
+        poly(img, [f(0.1, 5), f(2.9, 5), f(2.9, 7), f(0.1, 7)], M('trim', 2));
+        box(img, P, 2.2, 0.62, 22, 0.3, 0.12, 5, { top: 'metal' });
+        if (!note) return;
+        const c = (t: number, z: number) => P(0.7 + t, 0.75, 22 + z);
+        poly(img, [c(-0.05, 0), c(0.75, 0), c(0.75, 19), c(-0.05, 19)], INK);
+        poly(img, [c(0, 1), c(0.7, 1), c(0.7, 18), c(0, 18)], M('lamp', 1));
+        for (const z of [13, 9, 5]) line(img, c(0.12, z), c(z === 5 ? 0.4 : 0.58, z), INK);
+      },
+    })
+  ),
+  {
+    name: 'mailroom',
+    footprint: { w: 0.5, d: 2 },
+    // Pigeonholes against the back-left wall, with some letters in them
+    draw: (img, P) => {
+      box(img, P, 0, 0, 0, 0.5, 2, 48, { top: 'wood', edge: true });
+      const f = (t: number, z: number) => P(0.5, t, z);
+      for (let row = 0; row < 4; row++) {
+        for (let column = 0; column < 5; column++) {
+          const [t, z] = [0.1 + column * 0.37, 5 + row * 10.5];
+          poly(img, [f(t, z), f(t + 0.3, z), f(t + 0.3, z + 8), f(t, z + 8)], INK);
+          if ((row * 5 + column * 3) % 4 < 2) poly(img, [f(t + 0.04, z), f(t + 0.26, z), f(t + 0.26, z + 3), f(t + 0.04, z + 3)], M('note', (row + column) % 3));
+        }
+      }
+    },
+  },
+  // For mail that can't be delivered
+  ...[false, true].map(
+    (full): Piece => ({
+      name: full ? 'bin-full' : 'bin',
+      footprint: { w: 0.6, d: 0.6 },
+      draw: (img, P) => {
+        box(img, P, 0, 0, 0, 0.6, 0.6, 15, { top: 'alert', edge: true });
+        poly(img, [P(0.08, 0.08, 15), P(0.52, 0.08, 15), P(0.52, 0.52, 15), P(0.08, 0.52, 15)], INK);
+        if (!full) return;
+        for (const [x, y, z] of [[0.18, 0.34, 15], [0.38, 0.22, 15], [0.3, 0.32, 19]] as const) {
+          const [cx, cy] = P(x, y, z);
+          rect(img, cx - 5, cy - 6, 10, 9, INK);
+          rect(img, cx - 4, cy - 5, 8, 7, M('note', 1));
+          line(img, [cx - 3, cy - 1], [cx + 1, cy - 4], INK);
+          line(img, [cx, cy], [cx + 3, cy - 2], INK);
+        }
+      },
+    })
+  ),
+  // Lit while the CEO thinks
+  ...[false, true].map(
+    (on): Piece => ({
+      name: on ? 'lamp-on' : 'lamp',
+      footprint: { w: 0.5, d: 0.5 },
+      draw: (img, P) => {
+        box(img, P, 0.08, 0.08, 0, 0.34, 0.34, 2, { top: 'metal' });
+        box(img, P, 0.21, 0.21, 2, 0.08, 0.08, 42, { top: 'metal' });
+        if (on) {
+          // Light on the floor around it
+          for (let k = 0; k < 40; k++) {
+            const a = (k / 40) * Math.PI * 2;
+            set(img, P(0.25, 0.25)[0] + Math.cos(a) * 22, P(0.25, 0.25)[1] + Math.sin(a) * 11, M('lamp', 1));
+          }
+        }
+        const shade = (t: number, u: number, z: number) => P(t, u, z);
+        poly(img, [shade(0, 0.5, 42), shade(0.5, 0.5, 42), shade(0.42, 0.42, 58), shade(0.08, 0.42, 58)], M(on ? 'lamp' : 'metal', on ? 1 : 2));
+        poly(img, [shade(0.5, 0, 42), shade(0.5, 0.5, 42), shade(0.42, 0.42, 58), shade(0.42, 0.08, 58)], M(on ? 'lamp' : 'metal', 1));
+        poly(img, [shade(0.08, 0.08, 58), shade(0.42, 0.08, 58), shade(0.42, 0.42, 58), shade(0.08, 0.42, 58)], M('metal', on ? 3 : 1));
+      },
+    })
+  ),
+  // Your tray, filling with paper
+  ...[0, 4, 10, 18].map(
+    (high, i): Piece => ({
+      name: i === 0 ? 'tray' : `tray-${i}`,
+      footprint: { w: 1.1, d: 0.9 },
+      draw: (img, P) => {
+        for (const [x, y] of [[0.05, 0.05], [0.95, 0.05], [0.05, 0.75], [0.95, 0.75]] as const) box(img, P, x, y, 0, 0.1, 0.1, 13, { top: 'metal' });
+        box(img, P, 0, 0, 13, 1.1, 0.9, 3, { top: 'deskTop', left: 'wood', right: 'wood', edge: true });
+        box(img, P, 0.15, 0.12, 16, 0.8, 0.66, 3, { top: 'metal', edge: true });
+        poly(img, [P(0.2, 0.17, 19), P(0.9, 0.17, 19), P(0.9, 0.73, 19), P(0.2, 0.73, 19)], M('metal', 0));
+        for (let z = 0; z < high; z += 2) {
+          const off = ((z * 7) % 5) / 50;
+          const at = (x: number, y: number, up: number) => P(0.24 + off + x, 0.2 + off / 2 + y, 18 + z + up);
+          poly(img, [at(0, 0.46, 0), at(0.56, 0.46, 0), at(0.56, 0.46, 2), at(0, 0.46, 2)], M('note', z % 4 === 0 ? 1 : 0));
+          poly(img, [at(0.56, 0, 0), at(0.56, 0.46, 0), at(0.56, 0.46, 2), at(0.56, 0, 2)], INK);
+          poly(img, [at(0, 0, 2), at(0.56, 0, 2), at(0.56, 0.46, 2), at(0, 0.46, 2)], M('note', 1));
+          if (z + 2 >= high) for (const y of [0.12, 0.22, 0.32]) line(img, at(0.1, y, 2), at(0.44, y, 2), INK);
+        }
+      },
+    })
+  ),
+  {
+    name: 'drafting',
+    footprint: { w: 1.8, d: 1.1 },
+    // Its board tilts to whoever stands before it; the blueprint is blank
+    draw: (img, P) => {
+      for (const x of [0.15, 1.55]) {
+        box(img, P, x, 0.2, 0, 0.1, 0.1, 30, { top: 'metal' });
+        box(img, P, x, 0.8, 0, 0.1, 0.1, 18, { top: 'metal' });
+      }
+      const b = (x: number, y: number, up = 0) => P(x, y, 36 - y * 17 + up);
+      poly(img, [b(1.8, 0, -3), b(1.8, 1.1, -3), b(1.8, 1.1), b(1.8, 0)], M('wood', 0));
+      poly(img, [b(0, 1.1, -3), b(1.8, 1.1, -3), b(1.8, 1.1), b(0, 1.1)], M('wood', 1));
+      poly(img, [b(0, 0), b(1.8, 0), b(1.8, 1.1), b(0, 1.1)], M('wood', 3));
+      poly(img, [b(0.12, 0.1), b(1.68, 0.1), b(1.68, 1), b(0.12, 1)], M('blueprint', 1));
+      for (const x of [0.38, 0.64, 0.9, 1.16, 1.42]) line(img, b(x, 0.1), b(x, 1), M('blueprint', 2));
+      for (const y of [0.32, 0.55, 0.78]) line(img, b(0.12, y), b(1.68, y), M('blueprint', 2));
+      for (const [x, y] of [[0.12, 0.1], [1.68, 0.1], [0.12, 1], [1.68, 1]] as const) rect(img, b(x, y)[0] - 1, b(x, y)[1] - 1, 3, 3, M('lamp', 1));
+    },
+  },
+  {
     // On its way to the post box or from it; placed by its bottom corner's middle
     name: 'letter',
     footprint: { w: 0, d: 0 },
@@ -912,6 +1075,8 @@ interface Plan {
   /** Whether a tile has carpet, and is its front edge. */
   rug: (x: number, y: number) => { on: boolean; edge: boolean };
   aisle: (x: number, y: number) => boolean;
+  /** Which wall tiles have a window: along x, and along y. */
+  windows?: { right: readonly number[]; left: readonly number[] };
   objects: () => MapObject[];
 }
 type MapProp = { name: string; type: string; value: string };
@@ -998,26 +1163,46 @@ const PLANS: Plan[] = [
     })
   ),
   {
-    file: 'maps/room.tmj',
+    file: 'maps/lobby.tmj',
     rows: 9,
-    rug: carpet(3, 3, 8, 6),
-    aisle: () => false,
+    rug: carpet(3, 5, 7, 8),
+    // From the street to the elevator
+    aisle: (_, y) => y === 2,
+    windows: { right: [10], left: [4, 5] },
     objects: () => [
-      ...[
-        [0.2, 0.3],
-        [11.1, 0.2],
-        [0.2, 8.1],
-      ].map(([x, y]) => point('plant', 'furniture', x!, y!, [prop('sprite', 'plant')])),
-      ...[
-        [5.5, 4.5],
-        [4.2, 3.8],
-        [7, 5.6],
-        [7.2, 3.6],
-        [4, 5.8],
-        [9.6, 4.4],
-        [2, 4.8],
-        [5.6, 7.6],
-      ].map(([x, y], i) => place('worker', x!, y!, i % 2 === 0 ? 'se' : 'sw')),
+      point('directory', 'furniture', 1.6, 0, [prop('sprite', 'directory'), prop('opens', 'directory')]),
+      point('plaques', 'plaques', 4.4, 0, [prop('opens', 'plaques')]),
+      point('front door', 'furniture', 0, 1.5, [prop('sprite', 'entrance'), prop('opens', 'door')]),
+      point('street', 'entrance', 0.5, 2.5),
+      point('reception', 'furniture', 4, 3.5, [prop('sprite', 'reception'), prop('opens', 'note')]),
+      point('mail room', 'furniture', 0.1, 6.1, [prop('sprite', 'mailroom'), prop('opens', 'mail')]),
+      point('undeliverable mail', 'furniture', 0.2, 8.25, [prop('sprite', 'bin'), prop('opens', 'mail')]),
+      point('sofa', 'furniture', 4.6, 5.8, [prop('sprite', 'sofa-sw')]),
+      point('low table', 'furniture', 5, 7.3, [prop('sprite', 'low-table')]),
+      point('plant', 'furniture', 0.2, 0.3, [prop('sprite', 'plant')]),
+      point('plant', 'furniture', 11.1, 0.2, [prop('sprite', 'plant')]),
+      point('plant', 'furniture', 11.1, 8.1, [prop('sprite', 'plant')]),
+      ...ELEVATOR,
+    ],
+  },
+  {
+    file: 'maps/penthouse.tmj',
+    rows: 9,
+    rug: carpet(2, 2, 7, 5),
+    aisle: () => false,
+    // The best view in the house
+    windows: { right: [1, 2, 3, 4, 5, 6, 7, 10, 11], left: [1, 2, 3, 4, 5, 6, 7, 8] },
+    objects: () => [
+      point('desk', 'furniture', 4, 2.8, [prop('sprite', 'desk')]),
+      point('seat', 'seat', 4 + SEAT.x, 2.8 + SEAT.y, [prop('sprite', 'chair'), prop('facing', 'ne')]),
+      point('lamp', 'furniture', 6.4, 2.7, [prop('sprite', 'lamp')]),
+      point('tray', 'furniture', 1.9, 4.3, [prop('sprite', 'tray'), prop('opens', 'tray')]),
+      point('drafting table', 'furniture', 8.6, 4.4, [prop('sprite', 'drafting'), prop('opens', 'blueprint')]),
+      point('sofa', 'furniture', 0.6, 6, [prop('sprite', 'sofa-se')]),
+      point('low table', 'furniture', 2.2, 6.6, [prop('sprite', 'low-table')]),
+      point('plant', 'furniture', 0.2, 0.3, [prop('sprite', 'plant')]),
+      point('plant', 'furniture', 11.1, 0.2, [prop('sprite', 'plant')]),
+      point('plant', 'furniture', 11.1, 8.1, [prop('sprite', 'plant')]),
       ...ELEVATOR,
     ],
   },
@@ -1078,8 +1263,9 @@ function map(plan: Plan, floorCount: number, wallCount: number) {
     }
   }
   const walls = new Array<number>(W * H).fill(0);
-  for (let x = 1; x < W; x++) walls[x] = WALLS + ([2, 6, 10].includes(x) ? 1 : 0);
-  for (let y = 1; y < H; y++) walls[y * W] = WALLS + 2 + (y % 3 === 0 ? 1 : 0);
+  const { right, left } = plan.windows ?? { right: [2, 6, 10], left: Array.from({ length: H }, (_, y) => y).filter(y => y % 3 === 0) };
+  for (let x = 1; x < W; x++) walls[x] = WALLS + (right.includes(x) ? 1 : 0);
+  for (let y = 1; y < H; y++) walls[y * W] = WALLS + 2 + (left.includes(y) ? 1 : 0);
   walls[0] = WALLS + 4;
 
   const objects = plan.objects().map((o, i) => ({ id: i + 1, ...o }));

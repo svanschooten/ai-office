@@ -1,8 +1,8 @@
-import type { ApiEvent, InboxItem, Message, OfficeStatus, Snapshot, Task, Thread } from '@ai-office/contract';
+import type { ApiEvent, InboxItem, Message, OfficeStatus, Snapshot, StaffRequest, Task, Thread } from '@ai-office/contract';
 import { ApiRequestError } from '@ai-office/contract';
 import { VueQueryPlugin } from '@tanstack/vue-query';
 import { flushPromises, mount } from '@vue/test-utils';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { reactive, ref } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
 import type { Sources } from '@/lib/chat';
@@ -47,9 +47,11 @@ const api = vi.hoisted(() => ({
   postInboxByIdDismiss: vi.fn(),
   postWorkersByIdReload: vi.fn(),
   getMessagesById: vi.fn(),
+  getEvents: vi.fn(),
+  postProjects: vi.fn(),
 }));
 const stream = vi.hoisted(() => ({ heard: new Set<(event: unknown) => void>(), recentEvents: { value: [] as unknown[] } }));
-const live = reactive({ known: true, status: 'live' });
+const live = reactive<{ known: boolean; status: string; seq?: number }>({ known: true, status: 'live' });
 vi.mock('@/api/live', () => ({
   live,
   recentEvents: stream.recentEvents,
@@ -62,6 +64,9 @@ const happens = async (event: Partial<ApiEvent>) => {
   stream.heard.forEach(f => f(event));
   await flushPromises();
 };
+const staff = ref<StaffRequest[]>([]);
+const mail = { all: ref<Message[]>([]), dead: ref<Message[]>([]), ceo: ref<Message[]>([]) };
+const arrivals = ref<ApiEvent[]>([]);
 const none = () => ({ data: ref([]), error: ref(null) });
 vi.mock('@/api/queries', () => ({
   LIST_CAP: 1000,
@@ -79,7 +84,12 @@ vi.mock('@/api/queries', () => ({
     error: ref(null),
     isFetching: ref(false),
   }),
-  usePendingStaff: none,
+  usePendingStaff: () => ({ data: staff, error: ref(null) }),
+  useProjects: () => ({ data: ref(office.value?.projects), error: ref(null) }),
+  MAIL_CAP: 100,
+  useMail: (which: keyof typeof mail) => ({ data: mail[which], error: ref(null) }),
+  useArrivals: () => ({ data: arrivals, error: ref(null) }),
+  addressOf: (id: string) => (id === 'ceo' ? id : `worker:${id}`),
   useStatus: () => ({ data: status, error: ref(null) }),
   useTasks: () => ({ data: tasks, error: ref(null) }),
   useProject: () => ({ data: ref({ project: office.value?.projects[0], etag: '1' }), error: ref(null) }),
@@ -133,6 +143,10 @@ beforeEach(() => {
   tasks.value = [];
   threads.value = [];
   inbox.value = [];
+  staff.value = [];
+  Object.values(mail).forEach(m => (m.value = []));
+  arrivals.value = [];
+  Object.assign(live, { known: true, status: 'live', seq: undefined });
   chat.value = { sent: [], received: [], toCeo: [], fromCeo: [] };
   Object.values(api).forEach(f => f.mockReset().mockResolvedValue({}));
   forgetDrafts();
@@ -200,7 +214,7 @@ describe('OfficeView', () => {
     game!.options.onFloor('penthouse');
     await flushPromises();
     expect(at()).toBe('penthouse');
-    expect(game!.shown).toMatchObject({ kind: 'floor', map: 'room' });
+    expect(game!.shown).toMatchObject({ kind: 'floor', map: 'penthouse' });
     view.unmount();
   });
 
@@ -760,5 +774,288 @@ describe('OfficeView', () => {
     expect(running()[0]!.shown).toMatchObject({ people: [{ id: 'w1', status: 'paused' }] });
     expect(view.get('.person').text()).toContain('Paused');
     view.unmount();
+  });
+
+  describe('the lobby', () => {
+    const things = (view: Awaited<ReturnType<typeof open>>['view']) => view.findAll('.things button').map(b => b.text());
+    const show = async (id: string) => {
+      running()[0]!.options.onOpen(id);
+      await flushPromises();
+    };
+
+    it('lists the floors, and who came and went', async () => {
+      status.value = { isActive: true, scheduler: { running: ['w1'], waiting: [], faults: [] } } as unknown as OfficeStatus;
+      arrivals.value = [
+        { seq: 1, ts: '2026-01-01', type: 'worker.hired', worker_id: 'w1', project_id: 'p1', data: { name: 'Ada', position: 'coder' } },
+        { seq: 2, ts: '2026-01-02', type: 'worker.terminated', worker_id: 'w0', project_id: 'gone', data: { name: 'Bo' } },
+      ] as ApiEvent[];
+      const { view, router } = await open('/office?floor=lobby');
+      expect(running()[0]!.shown).toMatchObject({ map: 'lobby', dark: false });
+      expect(things(view)).toEqual(['Reception', 'Directory', 'Mail room', 'Plaques', 'Front door']);
+      await show('directory');
+      const panel = view.get('.opened');
+      expect(panel.get('.note').text()).toContain('1 at work');
+      expect(panel.findAll('.passed').map(p => p.text().split(' · ')[0]!.trim())).toEqual(['Bo left', 'Ada was hired as coder, Atlas']);
+      await panel.findAll('.line').find(l => l.text().includes('Atlas'))!.trigger('click');
+      await flushPromises();
+      expect(router.currentRoute.value.query['floor']).toBe('project-p1');
+      view.unmount();
+    });
+
+    it('opens only its own things', async () => {
+      const { view } = await open('/office?floor=lobby');
+      await show('tray');
+      expect(view.find('.opened').exists()).toBe(false);
+      view.unmount();
+    });
+
+    it('shows who walks through, with their name', async () => {
+      const { view } = await open('/office?floor=lobby');
+      const [game] = running();
+      await happens({ type: 'worker.hired', worker_id: 'w9', project_id: 'p1', data: { name: 'Cy', position: 'tester' } });
+      expect(game!.reactions).toMatchObject([{ kind: 'pass', who: 'w9', way: 'in' }]);
+      expect(view.find('.tag.name').exists()).toBe(false);
+      game!.options.onLabels([{ id: 'w9', x: 1, y: 2 }]);
+      await flushPromises();
+      expect(view.get('.tag.name').text()).toBe('Cytester, Atlas');
+      await happens({ type: 'worker.terminated', worker_id: 'w9', project_id: 'p1', data: { name: 'Cy' } });
+      expect(view.get('.tag.name').text()).toBe('Cyleaves Atlas');
+      view.unmount();
+      // Elsewhere nobody comes by
+      const again = await open('/office?floor=lounge');
+      await happens({ type: 'worker.hired', worker_id: 'w9', data: { name: 'Cy' } });
+      expect(running()[0]!.reactions).toEqual([]);
+      again.view.unmount();
+    });
+
+    it('goes dark with the daemon, and shows undeliverable mail and completed projects', async () => {
+      office.value = { ...snapshot(), projects: [{ ...snapshot().projects[0]!, status: 'completed', description: 'A site', updatedAt: '2026-01-02' }] };
+      mail.dead.value = [{ id: 'm', seq: 1, from: 'worker:w1', to: 'worker:gone', subject: 'Port', markdown: '5310', createdAt: '2026-01-01' } as Message];
+      const { view } = await open('/office?floor=lobby');
+      const [game] = running();
+      expect(game!.shown).toMatchObject({ signs: { undeliverable: 1, plaques: 1, note: false } });
+      expect(things(view)[2]).toMatch(/^Mail room\s*1 undeliverable$/);
+      await show('mail');
+      await view.findAll('.opened [role="tab"]')[1]!.trigger('mousedown');
+      await flushPromises();
+      expect(view.get('.opened .mail').text()).toContain('Ada → gone');
+      // Looked at, the bin is empty, until something else lands in it
+      expect(game!.shown).toMatchObject({ signs: { undeliverable: 0 } });
+      expect(things(view)[2]).toBe('Mail room');
+      await show('directory');
+      mail.dead.value = [...mail.dead.value!, { ...mail.dead.value![0]!, id: 'm2', seq: 2 }];
+      await flushPromises();
+      expect(game!.shown).toMatchObject({ signs: { undeliverable: 1 } });
+      expect(JSON.parse(localStorage.getItem('aio.office.undeliverable')!)).toEqual(['m']);
+      await show('plaques');
+      expect(view.get('.plaque').text()).toContain('A site');
+      live.status = 'offline';
+      await flushPromises();
+      expect(game!.shown).toMatchObject({ dark: true });
+      view.unmount();
+    });
+
+    it('starts a project at the front door, keeps what is typed, and goes to its floor', async () => {
+      const { view, router } = await open('/office?floor=lobby');
+      await show('door');
+      await view.get('.opened textarea').setValue('A site');
+      await press('Escape');
+      await show('door');
+      expect(view.get<HTMLTextAreaElement>('.opened textarea').element.value).toBe('A site');
+      await view.get('.opened .input.mono').setValue('/w/site');
+      api.postProjects.mockImplementation(async () => {
+        office.value = { ...snapshot(), projects: [...snapshot().projects, { id: 'p2', status: 'analyzing', createdAt: '2026-02-01' }] } as Snapshot;
+        return { projectId: 'p2' };
+      });
+      await view.get('.opened form').trigger('submit');
+      await flushPromises();
+      expect(api.postProjects).toHaveBeenCalledWith({ description: 'A site', rootDirectory: '/w/site' });
+      expect(router.currentRoute.value.query['floor']).toBe('project-p2');
+      expect(running()[0]!.shown).toMatchObject({ id: 'project-p2' });
+      expect(view.find('.opened').exists()).toBe(false);
+      view.unmount();
+    });
+  });
+
+  describe('while the user was away', () => {
+    const SEEN = 'aio.office.seen';
+    const mark = () => JSON.parse(localStorage.getItem(SEEN)!) as { seq: number; at: string };
+    const leave = (seq: number, minutes: number) =>
+      localStorage.setItem(SEEN, JSON.stringify({ seq, at: new Date(Date.now() - minutes * 60_000).toISOString() }));
+    const done = { type: 'task.updated', project_id: 'p1', data: { taskId: 't', to: 'done' } };
+
+    it('begins with the first visit, without a note', async () => {
+      live.seq = 7;
+      const { view } = await open();
+      expect(mark().seq).toBe(7);
+      live.seq = 8;
+      expect(mark().seq).toBe(8);
+      expect(api.getEvents).not.toHaveBeenCalled();
+      expect(view.find('.away').exists()).toBe(false);
+      view.unmount();
+    });
+
+    it('leaves a note until it is read, and leads to what it tells of', async () => {
+      live.seq = 9;
+      leave(3, 30);
+      api.getEvents.mockResolvedValue({ items: [done] });
+      const { view, router } = await open();
+      expect(api.getEvents).toHaveBeenCalledWith(expect.objectContaining({ since: 3 }));
+      live.seq = 10;
+      // Not read: the next visit has it again
+      expect(mark().seq).toBe(3);
+      await view.get('.away').trigger('click');
+      await flushPromises();
+      expect(router.currentRoute.value.query['floor']).toBe('lobby');
+      expect(view.get('.opened').text()).toContain('Atlas: 1 task done');
+      expect(mark().seq).toBe(10);
+      expect(running()[0]!.shown).toMatchObject({ signs: { note: false } });
+      await view.get('.opened .line').trigger('click');
+      await flushPromises();
+      expect(router.currentRoute.value.query['floor']).toBe('project-p1');
+      expect(view.get('.opened').attributes('aria-label')).toBe('Finished work');
+      view.unmount();
+    });
+
+    it('says nothing after a moment, or when nothing worth it happened', async () => {
+      live.seq = 9;
+      leave(3, 0.5);
+      (await open()).view.unmount();
+      expect(api.getEvents).not.toHaveBeenCalled();
+      leave(3, 30);
+      api.getEvents.mockResolvedValue({ items: [{ ...done, data: { taskId: 't', to: 'in_progress' } }] });
+      const { view } = await open();
+      expect(api.getEvents).toHaveBeenCalled();
+      expect(view.find('.away').exists()).toBe(false);
+      expect(mark().seq).toBe(9);
+      view.unmount();
+    });
+
+    it('looks back when the daemon is found again, before what it missed counts as seen', async () => {
+      live.seq = 9;
+      const { view } = await open();
+      live.status = 'offline';
+      leave(9, 30);
+      let answer: (value: unknown) => void = () => {};
+      api.getEvents.mockReturnValue(new Promise(resolve => (answer = resolve)));
+      live.status = 'live';
+      live.seq = 12;
+      expect(mark().seq).toBe(9);
+      answer({ items: [done] });
+      await flushPromises();
+      expect(view.find('.away').exists()).toBe(true);
+      expect(mark().seq).toBe(9);
+      view.unmount();
+    });
+
+    describe('and the computer slept', () => {
+      beforeEach(() => vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'], now: new Date('2026-01-01T08:00:00Z') }));
+      afterEach(() => vi.useRealTimers());
+      const sleep = () => vi.setSystemTime(Date.now() + 8 * 3_600_000);
+      const visit = async () => {
+        live.seq = 9;
+        const { view } = await open();
+        vi.advanceTimersByTime(30_000);
+        expect(mark()).toEqual({ seq: 9, at: '2026-01-01T08:00:30.000Z' });
+        api.getEvents.mockResolvedValue({ items: [done] });
+        return view;
+      };
+
+      it('looks back once the connection was lost', async () => {
+        const view = await visit();
+        sleep();
+        live.status = 'offline';
+        expect(mark()).toEqual({ seq: 9, at: '2026-01-01T08:00:30.000Z' });
+        live.status = 'live';
+        live.seq = 12;
+        await flushPromises();
+        expect(api.getEvents).toHaveBeenCalledWith(expect.objectContaining({ since: 9 }));
+        expect(view.find('.away').exists()).toBe(true);
+        view.unmount();
+      });
+
+      it('looks back when the connection seems to have lasted, and again while there is no answer', async () => {
+        const view = await visit();
+        api.getEvents.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+        sleep();
+        live.seq = 12;
+        await flushPromises();
+        expect(mark().seq).toBe(9);
+        expect(view.find('.away').exists()).toBe(false);
+        live.seq = 13;
+        expect(mark().seq).toBe(9);
+        vi.advanceTimersByTime(10_000);
+        await flushPromises();
+        expect(view.find('.away').exists()).toBe(true);
+        view.unmount();
+      });
+    });
+
+    it('begins anew with another office', async () => {
+      live.seq = 2;
+      leave(300, 30);
+      api.getEvents.mockRejectedValue(new ApiRequestError('no such event', 409));
+      const { view } = await open();
+      expect(view.find('.away').exists()).toBe(false);
+      expect(mark().seq).toBe(2);
+      view.unmount();
+    });
+  });
+
+  describe('the penthouse', () => {
+    const ceo = (status: string) => ({ name: 'Chief', backend: 'b', model: 'm', status, queueDepth: 0 });
+
+    it('lights the lamp while the CEO thinks, and is dark without one', async () => {
+      office.value = { ...snapshot(), ceo: ceo('working') } as Snapshot;
+      const { view } = await open('/office?floor=penthouse');
+      const [game] = running();
+      expect(game!.shown).toMatchObject({ dark: false, signs: { thinking: true, tray: 0 } });
+      office.value = { ...snapshot(), ceo: ceo('idle') } as Snapshot;
+      await flushPromises();
+      expect(game!.shown).toMatchObject({ signs: { thinking: false } });
+      office.value = snapshot();
+      await flushPromises();
+      expect(game!.shown).toMatchObject({ dark: true });
+      view.unmount();
+    });
+
+    it('has what waits in the tray once, and a plan at its meeting table', async () => {
+      const item = (id: string, text: string) => ({ id, senderId: 'ceo', senderName: 'CEO', text, projectId: 'p1', createdAt: '2026-01-01' });
+      office.value = { ...snapshot(), projects: [{ ...snapshot().projects[0]!, status: 'awaiting_plan_approval' }] };
+      staff.value = [{ id: 'staff-1', projectId: 'p1', positionId: 'tester', count: 1, status: 'proposed', createdAt: '2026-01-01' } as StaffRequest];
+      // The daemon lists those two as items as well
+      inbox.value = [item('resume-p1', 'awaits approval'), item('staff-1', 'Staff request'), item('n', 'Connect a provider')];
+      const { view, router } = await open('/office?floor=penthouse');
+      expect(running()[0]!.shown).toMatchObject({ signs: { tray: 3 } });
+      running()[0]!.options.onOpen('tray');
+      await flushPromises();
+      expect(view.findAll('.opened .item')).toHaveLength(1);
+      // The CEO wouldn't read an answer to it
+      expect(view.find('.opened textarea').exists()).toBe(false);
+      expect(view.get('.opened .item').text()).toContain('Dismiss');
+      await view.get('.opened .decision').trigger('click');
+      await flushPromises();
+      expect(router.currentRoute.value.query['floor']).toBe('project-p1');
+      expect(view.get('.opened').text()).toContain('First the port.');
+      view.unmount();
+    });
+
+    it('asks the CEO, which takes no notes', async () => {
+      office.value = { ...snapshot(), ceo: ceo('idle') } as Snapshot;
+      status.value = { ceo: ceo('idle'), managedTeamsCount: 1 } as OfficeStatus;
+      mail.ceo.value = [{ id: 'm', seq: 1, from: 'worker:w1', to: 'ceo', subject: 'Status', markdown: 'ok', createdAt: '2026-01-01' } as Message];
+      const { view } = await open('/office?floor=penthouse');
+      running()[0]!.options.onPerson('ceo');
+      await flushPromises();
+      expect(view.get('.opened .mail').text()).toContain('Status');
+      await view.findAll('.opened [role="tab"]')[1]!.trigger('mousedown');
+      await flushPromises();
+      expect(view.find('.write .segmented').exists()).toBe(false);
+      await view.get('.write textarea').setValue('How is it going?');
+      await view.get('.write').trigger('submit');
+      await flushPromises();
+      expect(api.postMessages).toHaveBeenCalledWith({ to: 'ceo', subject: 'How is it going?', markdown: 'How is it going?', intent: 'request' });
+      view.unmount();
+    });
   });
 });

@@ -1,12 +1,13 @@
 <script setup lang="ts">
 /** Beside the building: who is on the floor shown, or in the whole office, and what waits for the user. */
-import { ArrowRight, MessageSquare } from '@lucide/vue';
+import { ArrowRight, MessageSquare, NotebookPen } from '@lucide/vue';
+import { may } from '@/api/client';
 import { computed } from 'vue';
 import RoleBadge from '@/components/RoleBadge.vue';
 import StateBadge from '@/components/StateBadge.vue';
 import { projectLook, waitLabel, workerLook } from '@/lib/states';
-import type { Building, Floor, Person, RoomKind, Waiting } from './model';
-import { THINGS, type Opened, type ThingId } from './things';
+import { byState, projectFloorId, type Building, type Floor, type Person, type RoomKind, type Waiting } from './model';
+import { THINGS, thing, type Opened, type Target, type ThingId } from './things';
 
 const props = defineProps<{
   building: Building;
@@ -14,37 +15,43 @@ const props = defineProps<{
   floor: Floor | undefined;
   /** The person or thing that is open. */
   opened: Opened | undefined;
+  /** There is a note at the reception about what happened while the user was away. */
+  note: boolean;
+  /** Messages that could not be delivered and were not looked at. */
+  undeliverable: number;
 }>();
-const emit = defineEmits<{ open: [what: Opened | undefined]; point: [id: string | undefined] }>();
+const emit = defineEmits<{ open: [what: Opened | undefined]; goto: [target: Target]; point: [id: string | undefined] }>();
 
 const ABOUT: Partial<Record<RoomKind, string>> = {
   penthouse: 'The CEO works here. What waits for you lands in your tray.',
   lounge: 'Workers come here when they have had nothing to do for a minute, and leave when there is work.',
-  lobby: 'Arrivals and the directory come here later.',
+  lobby: 'Whoever is hired comes in here, and whoever leaves goes out.',
 };
 const NOBODY: Partial<Record<RoomKind, string>> = {
   project: 'Nobody is here now.',
+  lobby: 'Nobody stays here: people only come and go.',
   penthouse: "Your token doesn't show the CEO.",
 };
 
 const isOpen = (kind: Opened['kind'], id: string) => props.opened?.kind === kind && props.opened.id === id;
 /** Again closes it. */
 const toggle = (what: Opened) => emit('open', isOpen(what.kind, what.id) ? undefined : what);
-const things = Object.entries(THINGS).map(([id, thing]) => ({ id: id as ThingId, ...thing }));
+const things = computed(() =>
+  (Object.keys(THINGS) as ThingId[])
+    .map(id => ({ id, ...thing(id), count: id === 'mail' ? props.undeliverable : id === 'tray' ? waiting.value.length : 0 }))
+    .filter(t => t.on === props.floor?.kind && (t.needs === undefined || may(t.needs)))
+);
 
 const people = computed(() => props.floor?.people ?? props.building.people);
 const waiting = computed(() => props.floor?.waiting ?? props.building.waiting);
 
-/** How many are in each state, those at work first. */
-const ORDER = ['working', 'waiting', 'paused', 'idle', 'hired'];
-const counts = computed(() => {
-  const by = new Map<string, number>();
-  for (const { status } of people.value) by.set(status, (by.get(status) ?? 0) + 1);
-  const rank = (s: string) => (ORDER.includes(s) ? ORDER.indexOf(s) : ORDER.length);
-  return [...by].sort(([a], [b]) => rank(a) - rank(b)).map(([status, count]) => ({ status, count }));
-});
+const counts = computed(() => byState(people.value));
 
-const pageOf = (w: Waiting) => ((w.kind === 'team' || w.kind === 'plan') && w.projectId ? `/projects/${w.projectId}` : '/inbox');
+/** Where it is decided: a team or plan at its project's meeting table, the rest in the tray. */
+const targetOf = (w: Waiting): Target =>
+  (w.kind === 'team' || w.kind === 'plan') && w.projectId !== undefined
+    ? { floor: projectFloorId(w.projectId), thing: 'plan' }
+    : { floor: 'penthouse', thing: 'tray' };
 /** A worker of this floor who wrote it: they are answered here. */
 const writerOf = (w: Waiting) =>
   [...(props.floor?.people ?? []), ...(props.floor?.away ?? [])].find(p => p.id === w.from && p.role !== 'ceo')?.id;
@@ -76,23 +83,27 @@ const nameOf = (p: Person) => (p.role === 'ceo' ? 'CEO' : p.name);
       </span>
     </div>
 
+    <button v-if="note && (!floor || floor.kind === 'lobby')" type="button" class="item target away" @click="emit('goto', { floor: 'lobby', thing: 'note' })">
+      <span><b>While you were away</b><br />A note is at the reception.</span><NotebookPen aria-hidden="true" />
+    </button>
+
     <section v-if="waiting.length">
       <h3 class="label">{{ floor?.kind === 'penthouse' ? 'In your tray' : 'Waits for you' }}</h3>
       <template v-for="w in waiting" :key="`${w.kind} ${w.id}`">
         <button v-if="writerOf(w)" type="button" class="item writer" @click="emit('open', { kind: 'person', id: writerOf(w)!, chat: true })">
           <span>{{ w.text }}</span><MessageSquare aria-hidden="true" />
         </button>
-        <RouterLink v-else :to="pageOf(w)" class="item">
+        <button v-else type="button" class="item target" @click="emit('goto', targetOf(w))">
           <span>{{ w.text }}</span><ArrowRight aria-hidden="true" />
-        </RouterLink>
+        </button>
       </template>
     </section>
 
-    <section v-if="floor?.project">
+    <section v-if="things.length">
       <h3 class="label">In the room</h3>
       <div class="things">
         <button
-          v-for="{ id, name, about, icon } in things"
+          v-for="{ id, name, about, icon, count } in things"
           :key="id"
           type="button"
           class="button small"
@@ -101,6 +112,7 @@ const nameOf = (p: Person) => (p.role === 'ceo' ? 'CEO' : p.name);
           @click="toggle({ kind: 'thing', id })"
         >
           <component :is="icon" aria-hidden="true" />{{ name }}
+          <span v-if="count" class="badge" :class="id === 'mail' ? 'tone-danger' : 'tone-highlight'">{{ count }}<span class="sr-only">{{ id === 'mail' ? ' undeliverable' : ' for you' }}</span></span>
         </button>
       </div>
     </section>
@@ -157,7 +169,9 @@ section { display: grid; gap: 6px; }
 }
 .item:hover { border-color: var(--border-strong); }
 .item > svg { width: 14px; height: 14px; color: var(--text-muted); }
-.person, .writer { cursor: pointer; }
+.person, .writer, .target { cursor: pointer; }
+.away { border-color: var(--highlight-fg); }
+.things .badge { margin-left: auto; padding: 0 5px; }
 .person[aria-pressed='true'] { border-color: var(--accent-fg); background: color-mix(in srgb, var(--accent-fill) 12%, transparent); }
 .what { grid-column: 1 / -1; display: flex; gap: 8px; align-items: center; font-size: 12px; }
 </style>

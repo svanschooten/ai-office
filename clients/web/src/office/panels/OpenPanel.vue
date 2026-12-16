@@ -9,14 +9,25 @@ import ProjectMessages from '@/components/project/ProjectMessages.vue';
 import StateBadge from '@/components/StateBadge.vue';
 import { workerLook } from '@/lib/states';
 import type { Project } from '@ai-office/contract';
-import type { Person } from '../model';
-import { THINGS, type Opened } from '../things';
+import InboxList from '@/components/InboxList.vue';
+import NewProjectForm from '@/components/NewProjectForm.vue';
+import { may } from '@/api/client';
+import type { Away } from '../away';
+import { projectFloorId, type Building, type Person } from '../model';
+import { thing, type Opened, type Target } from '../things';
+import AwayPanel from './AwayPanel.vue';
 import BoardPanel from './BoardPanel.vue';
+import DirectoryPanel from './DirectoryPanel.vue';
 import DonePanel from './DonePanel.vue';
+import MailPanel from './MailPanel.vue';
 import PersonPanel from './PersonPanel.vue';
+import PlaquesPanel from './PlaquesPanel.vue';
 
 const props = defineProps<{
   opened: Opened;
+  building: Building;
+  /** What happened while the user was away. */
+  away: Away | undefined;
   /** Who is open, if someone is. */
   person: Person | undefined;
   /** The floor's project, or the one they work on. */
@@ -24,12 +35,18 @@ const props = defineProps<{
   /** On the left, for someone who is on the right. */
   left: boolean;
 }>();
-const emit = defineEmits<{ close: [] }>();
+const emit = defineEmits<{ close: []; goto: [target: Target] }>();
 
 const title = computed(() => {
-  if (props.opened.kind === 'thing') return THINGS[props.opened.id].name;
+  if (props.opened.kind === 'thing') return thing(props.opened.id).name;
   return props.person?.role === 'ceo' ? 'CEO' : (props.person?.name ?? 'Someone');
 });
+
+const completed = computed(() =>
+  props.building.floors
+    .flatMap(f => (f.project?.status === 'completed' ? [f.project] : []))
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+);
 
 // The keyboard follows into the panel, to the part that PgUp and PgDn scroll,
 // and back to where it was
@@ -45,10 +62,10 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section ref="root" class="opened" :class="{ aside: opened.kind === 'person', left }" role="dialog" :aria-label="title">
+  <section ref="root" class="opened" :class="{ aside: opened.kind === 'person', slim: opened.kind === 'thing' && thing(opened.id).narrow, left }" role="dialog" :aria-label="title">
     <header>
       <h2>{{ title }}</h2>
-      <span v-if="opened.kind === 'thing'" class="muted about">{{ THINGS[opened.id].about }}</span>
+      <span v-if="opened.kind === 'thing'" class="muted about">{{ thing(opened.id).about }}</span>
       <StateBadge v-if="person && person.role !== 'ceo'" :look="workerLook(person.status)" :state="person.status" />
       <button type="button" class="button small ghost close" aria-label="Close" @click="emit('close')">
         <X aria-hidden="true" />
@@ -66,6 +83,18 @@ onBeforeUnmount(() => {
           :first="opened.id === 'plan' ? 'plan' : 'tasks'"
         />
       </template>
+      <AwayPanel v-else-if="opened.id === 'note'" :away="away" :waiting="building.waiting" @goto="emit('goto', $event)" />
+      <DirectoryPanel v-else-if="opened.id === 'directory'" :building="building" @go="emit('goto', { floor: $event })" />
+      <MailPanel v-else-if="opened.id === 'mail'" />
+      <PlaquesPanel v-else-if="opened.id === 'plaques'" :projects="completed" @go="emit('goto', { floor: $event })" />
+      <InboxList v-else-if="opened.id === 'tray'" inside @decide="emit('goto', { floor: projectFloorId($event), thing: 'plan' })" />
+      <template v-else-if="may('interact')">
+        <p class="muted intro">
+          Tell the CEO what you want done. It analyzes the project, may ask you questions, and proposes a team for you to approve.
+        </p>
+        <NewProjectForm @created="emit('goto', { floor: projectFloorId($event) })" />
+      </template>
+      <p v-else class="empty">Your token may look, but not start a project.</p>
     </div>
   </section>
 </template>
@@ -78,6 +107,7 @@ onBeforeUnmount(() => {
 }
 /* Beside the people it is about, as far as it can be */
 .opened.aside { left: auto; width: 350px; }
+.opened.slim { left: auto; width: 440px; max-width: calc(100% - 2 * var(--space-3)); }
 .opened.aside.left { left: var(--space-3); right: auto; }
 header { display: flex; align-items: center; gap: var(--space-2); padding: 8px 8px 8px 14px; border-bottom: 1px solid var(--border); }
 h2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -85,4 +115,5 @@ h2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .close { margin-left: auto; padding-inline: 6px; }
 .content { min-height: 0; overflow: auto; display: grid; gap: var(--space-3); align-content: start; padding: var(--space-3); outline: none; }
 .content > * { min-width: 0; }
+.intro { margin: 0; }
 </style>

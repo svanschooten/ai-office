@@ -177,7 +177,7 @@ describe('the way across a floor', () => {
 
   const read = (file: string) =>
     JSON.parse(fs.readFileSync(path.join(import.meta.dirname, '../public/office', file), 'utf8'));
-  it.each(['project', 'project-16', 'project-22', 'room', 'lounge'])('leads from the elevator to every place: %s', name => {
+  it.each(['project', 'project-16', 'project-22', 'lobby', 'penthouse', 'lounge'])('leads from the elevator to every place: %s', name => {
     const { frames } = read('sprites/furniture.json');
     const map = read(`maps/${name}.tmj`);
     const objects = (
@@ -190,11 +190,11 @@ describe('the way across a floor', () => {
       y: o.y / map.tileheight,
       ...frames[o.properties.find(p => p.name === 'sprite')?.value ?? '']?.footprint,
     }));
-    const onWall = ['whiteboard', 'elevator'];
+    const onWall = ['whiteboard', 'elevator', 'directory', 'front door'];
     const floor = new Walkable(map.width, map.height, objects.filter(o => 'w' in o && !onWall.includes(o.name)) as never);
     const door = objects.find(o => o.type === 'door')!;
-    const places = objects.filter(o => ['place', 'seat', 'meeting'].includes(o.type));
-    expect(places.length).toBeGreaterThan(7);
+    const places = objects.filter(o => ['place', 'seat', 'meeting', 'entrance'].includes(o.type));
+    expect(places.length).toBeGreaterThan(name === 'lobby' || name === 'penthouse' ? 0 : 7);
     expect(places.filter(p => floor.path(door, p) === undefined)).toEqual([]);
     if (name.startsWith('project')) expect(objects.filter(o => o.type === 'meeting')).toHaveLength(8);
   });

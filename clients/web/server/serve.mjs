@@ -247,6 +247,8 @@ function proxy(req, res) {
       res.writeHead(answer.statusCode ?? 502, out);
       // Streams, such as the event stream, pass as they come
       res.flushHeaders();
+      // Cut off before its end: the page must hear of that too
+      answer.on('error', () => res.destroy());
       answer.pipe(res);
     }
   );

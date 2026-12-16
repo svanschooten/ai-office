@@ -66,6 +66,12 @@ describe.skipIf(!built)('serve.mjs', () => {
   beforeAll(async () => {
     daemon = http.createServer((req, res) => {
       seen.push(req.headers);
+      if (req.url?.endsWith('/cut') === true) {
+        res.writeHead(200, { 'content-type': 'text/event-stream' });
+        res.write('id: 1\n\n');
+        setTimeout(() => res.destroy(), 50);
+        return;
+      }
       res.writeHead(200, { 'content-type': 'application/json' });
       res.end(JSON.stringify({ path: req.url }));
     });
@@ -95,6 +101,19 @@ describe.skipIf(!built)('serve.mjs', () => {
     const last = seen.at(-1)!;
     expect(last.host).toMatch(/^127\.0\.0\.1:\d+$/);
     expect(last.cookie).toBe('aio_session=s');
+  });
+
+  it('cuts a stream off when the daemon does', async () => {
+    const ended = await new Promise<string>((resolve, reject) => {
+      http
+        .get(`${base}/api/v1/cut`, res => {
+          res.resume();
+          res.on('error', () => resolve('cut off'));
+          res.on('end', () => resolve('ended'));
+        })
+        .on('error', reject);
+    });
+    expect(ended).toBe('cut off');
   });
 
   it('answers a missing file with 404, not the app', async () => {

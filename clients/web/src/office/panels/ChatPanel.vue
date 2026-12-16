@@ -1,12 +1,12 @@
 <script setup lang="ts">
-/** Writing with a worker: what was said, how far each message has come, and the next one. */
+/** Writing with a worker or the CEO: what was said, how far each message has come, and the next one. */
 import { MessageCircleQuestionMark, Send } from '@lucide/vue';
-import { ApiRequestError, type SnapshotWorker } from '@ai-office/contract';
+import { ApiRequestError } from '@ai-office/contract';
 import { useQueryClient } from '@tanstack/vue-query';
 import { computed, nextTick, ref, watch } from 'vue';
 import { api, may } from '@/api/client';
 import { keys } from '@/api/keys';
-import { CHAT_CAP, useChat } from '@/api/queries';
+import { addressOf, CHAT_CAP, useChat } from '@/api/queries';
 import ErrorNote from '@/components/ErrorNote.vue';
 import MarkdownText from '@/components/MarkdownText.vue';
 import RelTime from '@/components/RelTime.vue';
@@ -14,9 +14,10 @@ import { useAction } from '@/lib/action';
 import { chatOf, openQuestion, progressOf, subjectOf, unread } from '@/lib/chat';
 import { letterTo, typedSince, type Letter } from '@/lib/drafts';
 
-const props = defineProps<{ worker: SnapshotWorker }>();
+/** A worker, or the CEO as `ceo`. */
+const props = defineProps<{ who: { id: string; name: string; status?: string | undefined; projectId?: string | undefined } }>();
 
-const chat = useChat(() => props.worker.id);
+const chat = useChat(() => props.who.id);
 const lines = computed(() => (chat.data.value === undefined ? [] : chatOf(chat.data.value)));
 const capped = computed(() => {
   const data = chat.data.value;
@@ -30,7 +31,7 @@ const question = computed(() => {
 });
 const waiting = computed(() => unread(lines.value));
 
-const letter = computed(() => letterTo(props.worker.id));
+const letter = computed(() => letterTo(props.who.id));
 const written = computed(() => letter.value.markdown.trim() !== '');
 /** Whether a question is open is known, or won't be. */
 const known = computed(() => chat.data.value !== undefined || chat.error.value !== null);
@@ -58,12 +59,13 @@ const KINDS = {
   note: { label: 'Note', hint: 'It reads this, and may not answer.' },
 } as const;
 const kinds = computed(() =>
-  question.value === undefined ? (['ask', 'note'] as const) : (['answer', 'ask', 'note'] as const)
+  // The CEO takes no notes: it only acts on what is asked
+  props.who.id === 'ceo' ? (['ask'] as const) : question.value === undefined ? (['ask', 'note'] as const) : (['answer', 'ask', 'note'] as const)
 );
 
 const client = useQueryClient();
 const { busy, error, run } = useAction();
-const stale = computed(() => [keys.chat(props.worker.id), keys.inbox]);
+const stale = computed(() => [keys.chat(props.who.id), keys.inbox]);
 
 /** Refreshes what is shown also when it failed: it may be about something that is gone. */
 async function act(action: () => Promise<unknown>) {
@@ -77,12 +79,12 @@ async function send() {
   const markdown = text.trim();
   const as = kind.value;
   if (markdown === '' || as === undefined || busy.value) return;
-  const { id, projectId } = props.worker;
+  const { id, projectId } = props.who;
   const asked = as === 'answer' ? question.value : undefined;
   await act(async () => {
     if (asked === undefined) {
       await api.postMessages({
-        to: `worker:${id}`,
+        to: addressOf(id),
         subject: subjectOf(markdown),
         markdown,
         intent: as === 'note' ? 'inform' : 'request',
@@ -147,14 +149,14 @@ watch(
       class="bubble"
       :class="{ mine, asks: message === question }"
     >
-      <div class="from">{{ mine ? 'You' : worker.name }} · <RelTime :at="message.createdAt" /></div>
+      <div class="from">{{ mine ? 'You' : who.name }} · <RelTime :at="message.createdAt" /></div>
       <b v-if="message.intent === 'notification'">{{ message.subject }}</b>
       <MarkdownText :source="message.markdown" />
       <span v-if="message === question" class="state tone-warn">
         <MessageCircleQuestionMark aria-hidden="true" />Waits for your answer
       </span>
-      <span v-else-if="mine" class="state" :class="`tone-${progressOf(message, lines, worker.status === 'paused').tone}`">
-        {{ progressOf(message, lines, worker.status === 'paused').label }}
+      <span v-else-if="mine" class="state" :class="`tone-${progressOf(message, lines, who.status === 'paused').tone}`">
+        {{ progressOf(message, lines, who.status === 'paused').label }}
       </span>
     </article>
     <div v-if="waiting.length && may('interact')" class="row muted inbox">
@@ -162,7 +164,7 @@ watch(
       <button type="button" class="button small" :disabled="busy" @click="clear">Clear</button>
     </div>
     <form v-if="may('interact')" class="write" @submit.prevent="send">
-      <div class="segmented" role="group" aria-label="Kind of message">
+      <div v-if="kinds.length > 1" class="segmented" role="group" aria-label="Kind of message">
         <button v-for="k in kinds" :key="k" type="button" :aria-pressed="kind === k" @click="choose(k)">
           {{ KINDS[k].label }}
         </button>
@@ -171,8 +173,8 @@ watch(
         v-model="letter.markdown"
         class="textarea"
         rows="2"
-        :placeholder="`To ${worker.name} (markdown)`"
-        :aria-label="`Message to ${worker.name}`"
+        :placeholder="`To ${who.name} (markdown)`"
+        :aria-label="`Message to ${who.name}`"
         @keydown="onKey"
       />
       <ErrorNote :error="error" />
