@@ -276,7 +276,7 @@ tools:
 
 ## Project Status
 
-Version 0.2.0 is the first complete release: the daemon, the CLI, the API and the [web UI](clients/web/README.md), which runs from the source. See the [changelog](CHANGELOG.md), and the [roadmap](docs/roadmap.md) for what comes next. The work plan it followed, `tickets/`, is in the git history.
+Version 0.2 is the first complete release: the daemon, the CLI, the API and the [web UI](clients/web/README.md), which runs from the source. See the [changelog](CHANGELOG.md), and the [roadmap](docs/roadmap.md) for what comes next. The work plan it followed, `tickets/`, is in the git history.
 
 ## License
 

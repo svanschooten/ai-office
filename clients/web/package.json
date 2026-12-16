@@ -1,7 +1,7 @@
 {
   "name": "ai-office-web",
   "description": "The AI.Office web UI: a static app and a small server that serves it and passes its API calls to the daemon",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "type": "module",
   "license": "MIT",
