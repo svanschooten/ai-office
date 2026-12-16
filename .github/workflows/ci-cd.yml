@@ -59,7 +59,7 @@ jobs:
         run: npm run check:bench
 
       - name: Get the image of the sandbox tests
-        run: .github/scripts/pull-image.sh node:22-alpine
+        run: .github/scripts/pull-image.sh library/node:22-alpine node:22-alpine
 
       - name: Test
         env:
@@ -153,14 +153,22 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-    container:
-      # Pinned by digest, like the actions
-      image: semgrep/semgrep:1.187.0@sha256:0c8dfa7aa1ca8c50233ec9110e8cd88d139dedd603d56507493f74c6f4b3e062
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Semgrep
+      # Not the job's `container`, which only comes from Docker Hub
+      - name: Get Semgrep
+        # Pinned by digest, like the actions
         run: >
+          .github/scripts/pull-image.sh
+          semgrep/semgrep:1.187.0@sha256:0c8dfa7aa1ca8c50233ec9110e8cd88d139dedd603d56507493f74c6f4b3e062
+          semgrep
+
+      - name: Semgrep
+        # As the user who owns the checkout, or git refuses to list its files
+        run: >
+          docker run --rm --user "$(id -u):$(id -g)" --env HOME=/tmp
+          --volume "$PWD:/src:ro" --workdir /src semgrep
           semgrep scan --error --metrics=off
           --config p/typescript --config p/nodejs
           --config p/secrets --config p/github-actions
