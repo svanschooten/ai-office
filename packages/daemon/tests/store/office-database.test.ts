@@ -3,7 +3,6 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { createClient } from '@libsql/client';
 import { OfficeDatabase } from '../../src/store/office-database';
 import { WorkerStore } from '../../src/store/worker-store';
 import type { Project } from '@ai-office/core/types';
@@ -257,162 +256,48 @@ describe('OfficeDatabase', () => {
   });
 });
 
-describe('legacy import', () => {
+describe('an office still on 0.1.0', () => {
   let home: string;
 
   beforeEach(() => {
-    home = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-legacy-'));
+    home = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-old-'));
   });
 
   afterEach(() => {
     fs.rmSync(home, { recursive: true, force: true });
   });
 
-  /** A ceo.db and a worker.db with the pre-021 schemas. */
-  async function writeLegacyStores() {
-    const ceo = createClient({ url: `file:${path.join(home, 'ceo.db')}` });
-    await ceo.batch([
-      `CREATE TABLE projects (id TEXT PRIMARY KEY, name TEXT NOT NULL,
-        description TEXT NOT NULL DEFAULT '', status TEXT NOT NULL,
-        path TEXT NOT NULL, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)`,
-      `CREATE TABLE message_queue (id TEXT PRIMARY KEY, type TEXT NOT NULL,
-        sender TEXT NOT NULL, payload TEXT NOT NULL,
-        priority INTEGER NOT NULL DEFAULT 50,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)`,
-      `CREATE TABLE questions (id TEXT PRIMARY KEY, sender_id TEXT NOT NULL,
-        sender_name TEXT NOT NULL, text TEXT NOT NULL, project_id TEXT,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)`,
-      `CREATE TABLE inbox (id TEXT PRIMARY KEY, from_address TEXT NOT NULL,
-        to_address TEXT NOT NULL, intent TEXT NOT NULL, subject TEXT NOT NULL,
-        markdown TEXT NOT NULL, reply_to TEXT,
-        status TEXT NOT NULL DEFAULT 'pending', metadata TEXT,
-        created_at TEXT NOT NULL,
-        received_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)`,
-      `INSERT INTO projects (id, name, description, status, path, updated_at)
-        VALUES ('p1', 'Site', 'Build', 'executing', '/work/site', '2026-01-02 03:04:05')`,
-      `INSERT INTO message_queue (id, type, sender, payload, priority)
-        VALUES ('m1', 'ANALYZE_PROJECT', 'SYSTEM', '{"projectId":"p1"}', 80)`,
-      `INSERT INTO questions (id, sender_id, sender_name, text, project_id)
-        VALUES ('q1', 'worker-ada-1', 'Ada', 'Which colour?', 'p1')`,
-      `INSERT INTO inbox (id, from_address, to_address, intent, subject, markdown, created_at)
-        VALUES ('i1', 'ceo', 'user', 'inform', 'Hi', 'Hello', '2026-01-01T00:00:00Z')`,
-    ]);
-    ceo.close();
-
-    const workerDir = path.join(home, 'workers', workerConfig.id);
-    fs.mkdirSync(workerDir, { recursive: true });
-    const worker = createClient({
-      url: `file:${path.join(workerDir, 'worker.db')}`,
-    });
-    await worker.batch([
-      `CREATE TABLE worker_state (id TEXT PRIMARY KEY, status TEXT NOT NULL,
-        current_project TEXT, awaiting_input BOOLEAN DEFAULT 0,
-        last_question TEXT, config TEXT,
-        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)`,
-      `CREATE TABLE conversation_history (id INTEGER PRIMARY KEY AUTOINCREMENT,
-        role TEXT NOT NULL, content TEXT NOT NULL,
-        timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP, metadata TEXT)`,
-      `CREATE TABLE message_queue (id TEXT PRIMARY KEY, type TEXT NOT NULL,
-        sender TEXT NOT NULL, payload TEXT NOT NULL,
-        priority INTEGER NOT NULL DEFAULT 50,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)`,
-      {
-        sql: `INSERT INTO worker_state (id, status, current_project, config)
-          VALUES (?, 'idle', 'p1', ?)`,
-        args: [workerConfig.id, JSON.stringify(workerConfig)],
-      },
-      `INSERT INTO conversation_history (role, content) VALUES ('user', 'hi')`,
-      `INSERT INTO message_queue (id, type, sender, payload)
-        VALUES ('w1', 'TASK', 'ceo', '{}')`,
-    ]);
-    worker.close();
-  }
-
+  const oldDb = () => path.join(home, 'ceo.db');
   const open = () =>
-    new OfficeDatabase(path.join(home, 'office.db'), {
-      legacy: {
-        ceoDb: path.join(home, 'ceo.db'),
-        workersDir: path.join(home, 'workers'),
-      },
-    });
+    new OfficeDatabase(path.join(home, 'office.db'), { oldDb: oldDb() });
 
-  it('imports the old stores into a new office.db once', async () => {
-    await writeLegacyStores();
+  it('is not given an empty database, so that 0.2 can still import it', async () => {
+    fs.writeFileSync(oldDb(), 'projects');
     const store = open();
-    await store.initializeSchema();
-
-    expect(await store.projects.get('p1')).toMatchObject({
-      name: 'Site',
-      status: 'executing',
-      rootDirectory: '/work/site',
-      createdAt: '2026-01-02T03:04:05.000Z',
-    });
-    expect((await store.getMessages()).map(m => [m.id, m.payload])).toEqual([
-      ['m1', { projectId: 'p1' }],
-    ]);
-    expect(await store.messages.get('q1')).toMatchObject({
-      subject: 'Question',
-      status: 'awaiting_user',
-      projectId: 'p1',
-    });
-    // The user's inbox holds their messages and the questions waiting for them
-    expect((await store.getInbox()).map(m => m.id)).toEqual(['q1', 'i1']);
-
-    const worker = new WorkerStore(store, workerConfig.id);
-    expect(await worker.getState(workerConfig.id)).toMatchObject({
-      status: 'idle',
-      config: workerConfig,
-    });
-    expect((await worker.getConversationHistory()).map(m => m.content)).toEqual(
-      ['hi']
+    await expect(store.initializeSchema()).rejects.toThrow(
+      'Start version 0.2.1 once'
     );
-    expect((await worker.getMessages()).map(m => m.id)).toEqual(['w1']);
+    // At version 0 the import of 0.2 runs
+    expect(await store.db.version()).toBe(0);
     await store.close();
 
-    // Reopening never imports again
+    fs.rmSync(oldDb());
+    const fresh = open();
+    await fresh.initializeSchema();
+    expect(await fresh.projects.list()).toEqual([]);
+    await fresh.close();
+  });
+
+  it('opens as usual once it was imported, the old file left in place', async () => {
+    const imported = open();
+    await imported.initializeSchema();
+    await imported.projects.save(project());
+    await imported.close();
+
+    fs.writeFileSync(oldDb(), 'projects');
     const again = open();
     await again.initializeSchema();
-    expect(await again.getMessages()).toHaveLength(1);
+    expect((await again.projects.list()).map(p => p.id)).toEqual(['p1']);
     await again.close();
-  });
-
-  it('retries the import when it failed, leaving office.db empty', async () => {
-    fs.writeFileSync(path.join(home, 'ceo.db'), 'not a database');
-    const broken = open();
-    await expect(broken.initializeSchema()).rejects.toThrow(
-      'Could not import the legacy database'
-    );
-    expect(await broken.db.version()).toBe(0);
-    await broken.close();
-
-    // The user fixes ceo.db; the next start imports it
-    fs.rmSync(path.join(home, 'ceo.db'));
-    await writeLegacyStores();
-    const fixed = open();
-    await fixed.initializeSchema();
-    expect((await fixed.projects.list()).map(p => p.id)).toEqual(['p1']);
-    await fixed.close();
-  });
-
-  it('skips an unreadable worker without leaving partial rows', async () => {
-    await writeLegacyStores();
-    const badDir = path.join(home, 'workers', 'worker-broken-1');
-    fs.mkdirSync(badDir, { recursive: true });
-    fs.writeFileSync(path.join(badDir, 'worker.db'), 'not a database');
-
-    const store = open();
-    await store.initializeSchema();
-    expect((await store.workers.listActive()).map(w => w.id)).toEqual([
-      workerConfig.id,
-    ]);
-    expect(await store.workers.get('worker-broken-1')).toBeUndefined();
-    await store.close();
-  });
-
-  it('does nothing without legacy stores', async () => {
-    const store = open();
-    await store.initializeSchema();
-    expect(await store.projects.list()).toEqual([]);
-    await store.close();
   });
 });

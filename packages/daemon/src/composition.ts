@@ -107,12 +107,7 @@ export function createOffice(
 
   const database =
     options.database ??
-    new OfficeDatabase(paths.officeDb, {
-      legacy: {
-        ceoDb: paths.legacyCeoDb,
-        workersDir: paths.legacyWorkersDir,
-      },
-    });
+    new OfficeDatabase(paths.officeDb, { oldDb: paths.oldDb });
   const events = new EventBus(database.events);
   const auth = new Authenticator(new TokenService(database.apiTokens));
   /** Start listening, and tell the CLI of this machine where. */

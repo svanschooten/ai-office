@@ -18,15 +18,13 @@ import { TemplateVersionRepository } from './repositories/template-versions';
 import { OfficeStateRepository } from './repositories/office-state';
 import { TaskRepository } from './repositories/tasks';
 import { ApiTokenRepository } from './repositories/api-tokens';
-import {
-  hasLegacyData,
-  importLegacyData,
-  LegacySources,
-} from './legacy-import';
 
 export interface OfficeDatabaseOptions {
-  /** Pre-office.db stores to import when office.db is created. */
-  legacy?: LegacySources | undefined;
+  /**
+   * The database of 0.1.0. While it is there no new office.db is made: only
+   * 0.2 can import it, and an empty office would look like lost work.
+   */
+  oldDb?: string | undefined;
 }
 
 /**
@@ -89,22 +87,17 @@ export class OfficeDatabase {
     return new OfficeDatabase(file);
   }
 
-  /**
-   * Bring the schema up to date. A new database is created and filled from
-   * the legacy stores in one transaction. Safe to call more than once.
-   */
+  /** Bring the schema up to date. Safe to call more than once. */
   initializeSchema(): Promise<void> {
-    this.migrated ??= (async () => {
-      const legacy = this.options.legacy;
-      await this.db.migrate(
-        undefined,
-        legacy !== undefined && hasLegacyData(legacy)
-          ? async tx => {
-              await importLegacyData(tx, legacy);
-            }
-          : undefined
+    this.migrated ??= this.db.migrate(undefined, async () => {
+      const { oldDb } = this.options;
+      if (oldDb === undefined || !fs.existsSync(oldDb)) return;
+      throw new DatabaseError(
+        `This office is still on version 0.1.0 (${oldDb}), which this version can't import. ` +
+          'Start version 0.2.1 once, then this one again. ' +
+          'To begin with an empty office instead, move that file away.'
       );
-    })();
+    });
     return this.migrated;
   }
 

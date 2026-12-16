@@ -42,9 +42,8 @@ export interface OfficePaths {
   namesFile: string;
   pidFile: string;
   officeDb: string;
-  /** Pre-021 stores, imported once into office.db. */
-  legacyCeoDb: string;
-  legacyWorkersDir: string;
+  /** The database of 0.1.0, which only 0.2 can import. */
+  oldDb: string;
 }
 
 export interface ServerSettings {
@@ -109,8 +108,7 @@ export function officePaths(home: string, global?: GlobalConfig): OfficePaths {
     ),
     pidFile: path.join(home, 'daemon.pid'),
     officeDb: path.join(home, 'office.db'),
-    legacyCeoDb: path.join(home, 'ceo.db'),
-    legacyWorkersDir: path.join(dataDir, 'workers'),
+    oldDb: path.join(home, 'ceo.db'),
   };
 }
 
