@@ -2,6 +2,7 @@ import { Command } from 'commander';
 import chalk from 'chalk';
 import { allPages, Message, PostMessagesBody } from '../api/client';
 import { ConflictError } from '@ai-office/core/errors';
+import { replySubject } from '@ai-office/core/message';
 import { Runner } from '../action';
 import { CommandContext } from '../context';
 import { UsageError } from '../errors';
@@ -9,9 +10,10 @@ import { excerpt, table } from '../format';
 
 /** Who the user can write to. */
 const RECIPIENT = /^(ceo|(project|worker|position|pm):.+)$/;
-const SUBJECT_LENGTH = 200;
 const INTENTS = ['inform', 'request', 'delegate', 'response'] as const;
 type Intent = (typeof INTENTS)[number];
+/** The CEO answers what it is asked, and does nothing with anything else. */
+const TO_CEO: Intent = 'request';
 
 const TO =
   'ceo, worker:<id or name>, pm:<project>, project:<id> or position:<position>@<project>';
@@ -55,7 +57,10 @@ export function registerMessageCommands(program: Command, run: Runner) {
     .argument('<to>', TO)
     .argument('[text]', 'The message; - to read it from stdin')
     .option('-s, --subject <text>', 'Default: the start of the message')
-    .option('--intent <intent>', INTENTS.join(', '))
+    .option(
+      '--intent <intent>',
+      `${INTENTS.join(', ')}. Default: ${TO_CEO} to the CEO, which ignores an inform; inform to others`
+    )
     .action(
       run.action(
         async (
@@ -67,7 +72,8 @@ export function registerMessageCommands(program: Command, run: Runner) {
           if (!RECIPIENT.test(to)) {
             throw new UsageError(`Write to ${TO}`);
           }
-          const intent = intentOf(options.intent);
+          const intent =
+            intentOf(options.intent) ?? (to === 'ceo' ? TO_CEO : undefined);
           const markdown = await context.text(text);
           return send(context, {
             to,
@@ -145,11 +151,8 @@ export function registerMessageCommands(program: Command, run: Runner) {
         return send(context, {
           to,
           markdown: await context.text(text),
-          subject: `Re: ${found.subject.replace(/^Re: /, '')}`.slice(
-            0,
-            SUBJECT_LENGTH
-          ),
-          intent: 'response',
+          subject: replySubject(found.subject),
+          intent: to === 'ceo' ? TO_CEO : 'response',
           replyTo: found.id,
           projectId: found.projectId,
         });

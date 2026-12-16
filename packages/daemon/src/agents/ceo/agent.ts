@@ -25,7 +25,7 @@ import {
   InboxMessage,
 } from '@ai-office/core/message-bus';
 import { BaseAgent } from '../base-agent';
-import type { StoredMessage } from '@ai-office/core/message';
+import { replySubject, type StoredMessage } from '@ai-office/core/message';
 import { Scheduler, SchedulerSnapshot } from '../../runtime/scheduler';
 import { BackendUnavailableError } from '../../runtime/model-errors';
 import { InvalidOutputError } from '../../runtime/model-call';
@@ -496,13 +496,19 @@ export class CEOWorker
   }
 
   /**
-   * A worker asked the CEO something, or handed it work. A plan submission
+   * A worker or the user asked the CEO something, or handed it work. A plan submission
    * was handled when it arrived; anything else gets an answer from the
    * CEO's model, so the asker is never left waiting.
    */
   private async handleWorkerRequest(request: Message): Promise<void> {
     const manager = await this.managerFor(request);
-    if (request.subject === 'Submit Plan' && manager === undefined) return;
+    if (
+      request.subject === 'Submit Plan' &&
+      request.from !== 'user' &&
+      manager === undefined
+    ) {
+      return;
+    }
     // The CEO never manages a project: its workers ask their manager
     if (manager !== undefined) {
       await this.reply(
@@ -521,10 +527,13 @@ export class CEOWorker
       project === undefined
         ? 'No project is linked to this request.'
         : `Project ${project.name ?? project.id} (${project.id}), status ${project.status}.\n\n${project.description}`;
+    const byUser = request.from === 'user';
     const prompt =
-      `${request.from} asks you (${request.intent}):\n\n${request.markdown}\n\n` +
-      `${context}\n\nAnswer briefly and concretely. If only the user can ` +
-      'decide, say so and tell them to use the ask_user tool.';
+      `${byUser ? 'The user' : request.from} asks you (${request.intent}):\n\n${request.markdown}\n\n` +
+      `${context}\n\nAnswer briefly and concretely.` +
+      (byUser
+        ? ''
+        : ' If only the user can decide, say so and tell them to use the ask_user tool.');
     let answer: string;
     try {
       const response = await this.callModel(
@@ -559,7 +568,8 @@ export class CEOWorker
         from: request.from,
       });
       answer =
-        'The CEO could not answer this. If only the user can decide, use the ask_user tool.';
+        'The CEO could not answer this.' +
+        (byUser ? '' : ' If only the user can decide, use the ask_user tool.');
     }
     await this.reply(request, answer);
   }
@@ -571,9 +581,12 @@ export class CEOWorker
       from: 'ceo',
       to: request.from,
       intent: 'response',
-      subject: `Re: ${request.subject}`,
+      subject: replySubject(request.subject),
       markdown,
       replyTo: request.id,
+      // In the conversation the user asked in. A worker's answer begins its
+      // own: mail waits for what is open before it in its conversation
+      threadId: request.from === 'user' ? request.threadId : undefined,
       projectId,
       metadata: projectId === undefined ? undefined : { projectId },
       createdAt: new Date().toISOString(),
@@ -967,9 +980,16 @@ export class CEOWorker
   }
 }
 
-/** A worker's question for the user, sent through the CEO. */
+/**
+ * A worker's question for the user, sent through the CEO. The user's own, with
+ * that subject when they reply to one, is for the CEO.
+ */
 function isQuestion(message: Message): boolean {
-  return message.intent === 'request' && message.subject === 'Question';
+  return (
+    message.intent === 'request' &&
+    message.subject === 'Question' &&
+    message.from !== 'user'
+  );
 }
 
 /** The project a message belongs to. */

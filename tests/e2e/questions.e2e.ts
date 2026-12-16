@@ -73,3 +73,32 @@ describe('a worker asking a peer', () => {
     expect(matching(events, 'tool.call', { ok: false })).toEqual([]);
   });
 });
+
+describe('a question to the CEO', () => {
+  let office: TestOffice;
+  beforeAll(async () => {
+    office = await TestOffice.create({
+      scenario: ['ceo-question.yaml', 'happy.yaml'],
+    });
+  });
+  afterAll(() => office?.destroy());
+
+  it('is answered, and so is what follows, in one conversation', async () => {
+    await office.cli('message', 'send', 'ceo', 'How far are we?');
+    const { id } = await office.inboxItem('half way');
+    await office.cli('message', 'reply', id, 'And tomorrow?');
+    const followed = await office.inboxItem('Tomorrow it is finished');
+
+    const [first, second] = await Promise.all(
+      [id, followed.id].map(m => office.api().getMessagesById(m))
+    );
+    expect(second!.threadId).toBe(first!.threadId);
+    expect(second!.subject).toBe(first!.subject);
+
+    await office.cli('inbox', 'reply', followed.id, 'Who works on it?');
+    const last = await office.inboxItem('The writer does');
+    expect((await office.api().getMessagesById(last.id)).threadId).toBe(
+      first!.threadId
+    );
+  });
+});

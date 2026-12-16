@@ -363,6 +363,27 @@ describe('working with a project', () => {
       read: async () => 'From a pipe\n',
     });
     expect(piped.code).toBe(EXIT.ok);
+    // The CEO answers a request, and does nothing with a note
+    const asked = JSON.parse(piped.out) as { id: string };
+    expect(await json('message', 'show', asked.id)).toMatchObject({
+      intent: 'request',
+    });
+    const followed = await json('message', 'reply', asked.id, 'And then?');
+    expect(await json('message', 'show', followed.id)).toMatchObject({
+      to: 'ceo',
+      intent: 'request',
+    });
+    const note = await json(
+      'message',
+      'send',
+      'ceo',
+      'Hi',
+      '--intent',
+      'inform'
+    );
+    expect(await json('message', 'show', note.id)).toMatchObject({
+      intent: 'inform',
+    });
     // Without `-`, stdin is not waited for: it may never be written to
     const unasked = await runCli(['message', 'send', 'ceo'], {
       home,

@@ -57,6 +57,7 @@ The MVP: a complete office without a user interface.
 - A task started in a turn on other mail, e.g. answering a question, was never handed back to its owner when the turn ended, and the project stalled. Every task a worker has in progress now carries on, and a carry-on still queued when the task is handed in, accepted or cancelled is withdrawn.
 - A project manager could read a submission and end its turn without deciding, again each time the submission came back. A turn that would end with a submission or block undecided now gets one more call that asks for the decision.
 - The project manager's prompts named `project.md`, so it tried to open the file with `read_file`, which may not read it. They now name `manage_project_doc`.
+- The CEO never answered a message sent to it from a project's messages in the web UI: it went out as a note, which the CEO does nothing with. It now goes out as a request, and the question, the answer and what follows stay in one conversation. The CEO also answers the user's replies in a conversation about a worker's question or plan. The same goes for `ai-office message send ceo`, `message reply` and `inbox reply` to the CEO, which it ignored too.
 
 ## 0.1.0
 

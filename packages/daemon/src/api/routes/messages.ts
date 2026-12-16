@@ -151,9 +151,7 @@ export function messageRoutes(deps: ApiDeps): Route[] {
       response: pageOf(ThreadResource),
       handler: async ({ query }) => {
         requireProject(deps, query.project);
-        const messages = await deps.messages.forProject(
-          query.project
-        );
+        const messages = await deps.messages.forProject(query.project);
         return paginate(threadsOf(messages), query, t =>
           String(t.seq).padStart(16, '0')
         );
@@ -195,14 +193,22 @@ export function messageRoutes(deps: ApiDeps): Route[] {
         }
         const bus = deps.messageBus;
         const id = newId();
+        // What the user asks the CEO stays in the conversation it is part of.
+        // Not for workers: their mail waits for what is open before it there
+        const replied =
+          body.to === 'ceo' && body.replyTo !== undefined
+            ? await deps.messages.get(body.replyTo)
+            : undefined;
+        const threadId = replied?.threadId;
         await bus.publish({
           ...body,
+          threadId,
           to: body.to as Address,
           id,
           from: 'user',
           createdAt: new Date().toISOString(),
         });
-        return { id, threadId: body.replyTo ?? id };
+        return { id, threadId: threadId ?? body.replyTo ?? id };
       },
     }),
 

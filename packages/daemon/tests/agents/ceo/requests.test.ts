@@ -2,7 +2,10 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { CEOWorker } from '../../../src/agents/ceo/agent';
 import type { Office } from '../../../src/agents/office';
 import type { Message, StoredMessage } from '@ai-office/core/message';
-import { createTestCEO, createTestOffice } from '../../../../../tests/helpers/office';
+import {
+  createTestCEO,
+  createTestOffice,
+} from '../../../../../tests/helpers/office';
 import { fakeBackend } from '../../../../../tests/helpers/fake-backend';
 
 /** A stored message for the CEO. */
@@ -142,6 +145,44 @@ describe('CEO requests from workers', () => {
       questions: {},
     });
     expect(generate).not.toHaveBeenCalled();
+  });
+
+  it.each(['Which port?', 'Question', 'Submit Plan', 'Re: Which port?'])(
+    'answers the user, also in a conversation about "%s"',
+    async subject => {
+      const generate = vi.fn().mockResolvedValue({ text: 'It goes well' });
+      (ceo as any).mastraAgent = { generate };
+      const answers: Message[] = [];
+      office.getMessageBus().register('user', async m => {
+        answers.push(m);
+      });
+      const asked = stored({
+        id: `u-${subject}`,
+        from: 'user',
+        subject,
+        threadId: 'talk',
+      });
+      // It is the CEO's to answer, and doesn't wait in the user's inbox
+      expect(ceo.accepts(asked)).toBe(true);
+      await ceo.runTurn({ id: 'turn', task: asked, mail: [], questions: {} });
+      await vi.waitFor(() => expect(answers).toHaveLength(1));
+
+      expect(answers[0]).toMatchObject({
+        to: 'user',
+        intent: 'response',
+        subject: `Re: ${subject.replace('Re: ', '')}`,
+        replyTo: asked.id,
+        threadId: 'talk',
+        markdown: 'It goes well',
+      });
+      const prompt = String(generate.mock.calls[0]![0][0]);
+      expect(prompt).toContain('The user asks you');
+      expect(prompt).not.toContain('ask_user');
+    }
+  );
+
+  it("leaves a worker's question to the user", () => {
+    expect(ceo.accepts(stored({ id: 'q', subject: 'Question' }))).toBe(false);
   });
 
   it('refuses a message type it does not know, for good, and only that one', async () => {

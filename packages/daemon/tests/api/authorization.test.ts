@@ -275,6 +275,34 @@ describe('authorization', () => {
     expect(await send({ to: 'ceo', projectId: 'p1' })).toBe(202);
   });
 
+  it('keeps what the user asks the CEO in the conversation it replies in', async () => {
+    await access.database.messages.insert({
+      id: 'answer',
+      from: 'ceo',
+      to: 'user',
+      intent: 'response',
+      subject: 's',
+      markdown: 'm',
+      threadId: 'talk',
+      createdAt: '2026-01-01T00:00:00.000Z',
+    });
+    const call = await as(['interact']);
+    const send = async (to: string) =>
+      (
+        await call('POST', '/messages', {
+          to,
+          subject: 's',
+          markdown: 'm',
+          replyTo: 'answer',
+        })
+      ).json();
+    expect(await send('ceo')).toMatchObject({ threadId: 'talk' });
+    expect(publish.mock.lastCall![0]).toMatchObject({ threadId: 'talk' });
+    // A worker's mail would wait for what is open before it in there
+    expect(await send('worker:Ada')).toMatchObject({ threadId: 'answer' });
+    expect(publish.mock.lastCall![0].threadId).toBeUndefined();
+  });
+
   it('shows a limited token only the messages and events of its projects', async () => {
     for (const projectId of ['p1', 'p2', undefined]) {
       await access.database.messages.insert({

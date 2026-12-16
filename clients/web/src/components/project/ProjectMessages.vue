@@ -5,6 +5,7 @@ import { api, may } from '@/api/client';
 import { keys } from '@/api/keys';
 import { THREAD_CAP, useSnapshot, useThread, useThreads } from '@/api/queries';
 import { useAction } from '@/lib/action';
+import { replySubject } from '@/lib/chat';
 import { draftOf, isEmpty, typedSince } from '@/lib/drafts';
 import { clock } from '@/lib/format';
 import ErrorNote from '../ErrorNote.vue';
@@ -66,8 +67,10 @@ async function send() {
       projectId,
       subject:
         subject.trim() ||
-        (replying ? reply.subject : markdown.trim().slice(0, 60)),
+        (replying ? replySubject(reply.subject) : markdown.trim().slice(0, 60)),
       markdown: markdown.trim(),
+      // The CEO answers what it is asked, and does nothing with a note
+      intent: written.to === 'ceo' ? 'request' : 'inform',
       ...(replying ? { replyTo: reply.id } : {}),
     });
     // Unless the user went to another conversation since
@@ -141,7 +144,7 @@ async function send() {
         <textarea v-model="draft.markdown" class="textarea" rows="3" placeholder="Message (markdown)" aria-label="Message" />
         <ErrorNote :error="error" />
         <div class="row">
-          <span class="grow" />
+          <span class="muted grow hint">{{ draft.to === 'ceo' ? 'It answers each message on its own, without what was said before. That costs tokens.' : '' }}</span>
           <button class="button primary" type="submit" :disabled="busy || !draft.markdown.trim()">
             <Send aria-hidden="true" />Send
           </button>
@@ -168,4 +171,5 @@ async function send() {
 [data-style='retro'] .bubble.mine { background: var(--highlight-fill); color: var(--highlight-on); border-color: var(--border-strong); }
 [data-style='retro'] .bubble.mine .from { color: var(--highlight-on); opacity: 0.75; }
 @media (max-width: 900px) { .messages { grid-template-columns: minmax(0, 1fr); } }
+.hint { font-size: 12px; }
 </style>
