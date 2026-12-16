@@ -105,7 +105,7 @@ it works well. Before changing prompts or reviews, measure.
       can show their effect. One run so far, of 2026-12-10: see
       [tests/eval/baselines](../tests/eval/baselines/README.md).
 
-## Phase 2: Checks on hand-in (ADR-022)
+## Phase 2: Checks on hand-in (ADR-022, done)
 
 - [x] `checks.yaml` schema, loading and validation; added to the forbidden
       paths and to `office doctor`.
@@ -117,7 +117,7 @@ it works well. Before changing prompts or reviews, measure.
       UI.
 - [x] `task_create` takes `checks`; the project manager's prompt mentions
       them.
-- [ ] An eval run compared with the baseline.
+- [x] An eval run compared with the baseline: the same result, 26 of 27 checks.
 
 ## Phase 3: Marking untrusted content (ADR-024)
 

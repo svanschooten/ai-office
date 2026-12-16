@@ -129,6 +129,15 @@ describe('BackendLimiter', () => {
     expect(limiter.readyAt()).toBe(60_000);
   });
 
+  it('stops waiting for a next request when the call is stopped', async () => {
+    const limiter = new BackendLimiters(() => ({ rpm: 1 })).for('a');
+    const stop = new AbortController();
+    const permit = await limiter.acquire();
+    const call = permit.run(() => permit.nextRequest(), undefined, stop.signal);
+    stop.abort(new Error('stopped'));
+    await expect(call).rejects.toThrow('stopped');
+  });
+
   it('holds calls back as Retry-After says', async () => {
     vi.useFakeTimers();
     const limiter = new BackendLimiter('b');
