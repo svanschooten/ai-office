@@ -68,6 +68,8 @@ async function send() {
         subject.trim() ||
         (replying ? reply.subject : markdown.trim().slice(0, 60)),
       markdown: markdown.trim(),
+      // The CEO answers what it is asked, and does nothing with a note
+      intent: written.to === 'ceo' ? 'request' : 'inform',
       ...(replying ? { replyTo: reply.id } : {}),
     });
     // Unless the user went to another conversation since
@@ -141,7 +143,7 @@ async function send() {
         <textarea v-model="draft.markdown" class="textarea" rows="3" placeholder="Message (markdown)" aria-label="Message" />
         <ErrorNote :error="error" />
         <div class="row">
-          <span class="grow" />
+          <span class="muted grow hint">{{ draft.to === 'ceo' ? 'It answers in a turn of its own, which costs tokens.' : '' }}</span>
           <button class="button primary" type="submit" :disabled="busy || !draft.markdown.trim()">
             <Send aria-hidden="true" />Send
           </button>
@@ -168,4 +170,5 @@ async function send() {
 [data-style='retro'] .bubble.mine { background: var(--highlight-fill); color: var(--highlight-on); border-color: var(--border-strong); }
 [data-style='retro'] .bubble.mine .from { color: var(--highlight-on); opacity: 0.75; }
 @media (max-width: 900px) { .messages { grid-template-columns: minmax(0, 1fr); } }
+.hint { font-size: 12px; }
 </style>
