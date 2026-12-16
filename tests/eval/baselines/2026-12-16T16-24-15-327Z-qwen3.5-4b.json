@@ -1,0 +1,317 @@
+{
+  "startedAt": "2026-12-16T16:24:15.327Z",
+  "commit": "7810082",
+  "model": "qwen3.5-4b",
+  "models": {},
+  "backend": "openai-compatible",
+  "settings": {
+    "minutes": 20,
+    "tokens": 3000000,
+    "runner": "auto"
+  },
+  "projects": [
+    {
+      "project": "library",
+      "reached": "completed",
+      "checks": {
+        "passed": 9,
+        "total": 10,
+        "each": [
+          {
+            "name": "own tests pass",
+            "ok": true
+          },
+          {
+            "name": "hidden: merge of nothing",
+            "ok": true
+          },
+          {
+            "name": "hidden: merge of overlapping",
+            "ok": true
+          },
+          {
+            "name": "hidden: merge sorts",
+            "ok": true
+          },
+          {
+            "name": "hidden: merge of touching",
+            "ok": true
+          },
+          {
+            "name": "hidden: merge of contained",
+            "ok": true
+          },
+          {
+            "name": "hidden: merge leaves its input",
+            "ok": false
+          },
+          {
+            "name": "hidden: overlaps when sharing a part",
+            "ok": true
+          },
+          {
+            "name": "hidden: overlaps not when apart",
+            "ok": true
+          },
+          {
+            "name": "hidden: overlaps when touching",
+            "ok": true
+          }
+        ]
+      },
+      "metrics": {
+        "completed": true,
+        "seconds": 627,
+        "tasks": {
+          "created": 3,
+          "done": 3,
+          "sentBack": 0
+        },
+        "turns": {
+          "total": 19,
+          "failed": 1
+        },
+        "modelCalls": {
+          "total": 18,
+          "failed": 1
+        },
+        "toolCalls": {
+          "total": 84,
+          "failed": 3
+        },
+        "deadMessages": 0,
+        "redeliveries": 1,
+        "unbackedClaims": 0,
+        "stalls": {
+          "asked": 0,
+          "escalated": 0
+        },
+        "tokens": {
+          "input": 469594,
+          "output": 26099,
+          "cached": 0
+        },
+        "tokensByPosition": {
+          "ceo": {
+            "input": 2216,
+            "output": 624,
+            "cached": 0
+          },
+          "project-manager": {
+            "input": 177671,
+            "output": 6165,
+            "cached": 0
+          },
+          "tester": {
+            "input": 115779,
+            "output": 7434,
+            "cached": 0
+          },
+          "coder": {
+            "input": 173928,
+            "output": 11876,
+            "cached": 0
+          }
+        }
+      }
+    },
+    {
+      "project": "document",
+      "reached": "completed",
+      "checks": {
+        "passed": 12,
+        "total": 12,
+        "each": [
+          {
+            "name": "starts with a heading",
+            "ok": true
+          },
+          {
+            "name": "over 50 and under 300 words",
+            "ok": true
+          },
+          {
+            "name": "keeps: new address",
+            "ok": true
+          },
+          {
+            "name": "keeps: moving day",
+            "ok": true
+          },
+          {
+            "name": "keeps: packing deadline",
+            "ok": true
+          },
+          {
+            "name": "keeps: packing time",
+            "ok": true
+          },
+          {
+            "name": "keeps: plants",
+            "ok": true
+          },
+          {
+            "name": "keeps: badges",
+            "ok": true
+          },
+          {
+            "name": "keeps: badge day",
+            "ok": true
+          },
+          {
+            "name": "keeps: contact",
+            "ok": true
+          },
+          {
+            "name": "keeps: extension",
+            "ok": true
+          },
+          {
+            "name": "keeps: bikes",
+            "ok": true
+          }
+        ]
+      },
+      "metrics": {
+        "completed": true,
+        "seconds": 179,
+        "tasks": {
+          "created": 2,
+          "done": 2,
+          "sentBack": 0
+        },
+        "turns": {
+          "total": 9,
+          "failed": 0
+        },
+        "modelCalls": {
+          "total": 7,
+          "failed": 0
+        },
+        "toolCalls": {
+          "total": 26,
+          "failed": 0
+        },
+        "deadMessages": 0,
+        "redeliveries": 0,
+        "unbackedClaims": 0,
+        "stalls": {
+          "asked": 0,
+          "escalated": 0
+        },
+        "tokens": {
+          "input": 138794,
+          "output": 7584,
+          "cached": 0
+        },
+        "tokensByPosition": {
+          "ceo": {
+            "input": 2177,
+            "output": 674,
+            "cached": 0
+          },
+          "project-manager": {
+            "input": 105141,
+            "output": 4905,
+            "cached": 0
+          },
+          "writer": {
+            "input": 15852,
+            "output": 973,
+            "cached": 0
+          },
+          "proofreader": {
+            "input": 15624,
+            "output": 1032,
+            "cached": 0
+          }
+        }
+      }
+    },
+    {
+      "project": "mixed",
+      "reached": "completed",
+      "checks": {
+        "passed": 5,
+        "total": 5,
+        "each": [
+          {
+            "name": "script runs",
+            "ok": true
+          },
+          {
+            "name": "script totals",
+            "ok": true
+          },
+          {
+            "name": "report names the most",
+            "ok": true
+          },
+          {
+            "name": "report has a table",
+            "ok": true
+          },
+          {
+            "name": "report has every total",
+            "ok": true
+          }
+        ]
+      },
+      "metrics": {
+        "completed": true,
+        "seconds": 123,
+        "tasks": {
+          "created": 2,
+          "done": 2,
+          "sentBack": 0
+        },
+        "turns": {
+          "total": 8,
+          "failed": 0
+        },
+        "modelCalls": {
+          "total": 7,
+          "failed": 0
+        },
+        "toolCalls": {
+          "total": 26,
+          "failed": 1
+        },
+        "deadMessages": 0,
+        "redeliveries": 0,
+        "unbackedClaims": 0,
+        "stalls": {
+          "asked": 0,
+          "escalated": 0
+        },
+        "tokens": {
+          "input": 130656,
+          "output": 5574,
+          "cached": 0
+        },
+        "tokensByPosition": {
+          "ceo": {
+            "input": 2208,
+            "output": 574,
+            "cached": 0
+          },
+          "project-manager": {
+            "input": 85577,
+            "output": 2838,
+            "cached": 0
+          },
+          "writer": {
+            "input": 17782,
+            "output": 773,
+            "cached": 0
+          },
+          "coder": {
+            "input": 25089,
+            "output": 1389,
+            "cached": 0
+          }
+        }
+      }
+    }
+  ]
+}
