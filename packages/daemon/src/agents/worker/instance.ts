@@ -63,6 +63,7 @@ import { phaseTools } from './phase-tools';
 import type { MessageRenderer } from '@ai-office/core/message-templates';
 import { builtinMessageTemplates } from '@ai-office/core/config/message-templates';
 import type { TaskBoard } from '@ai-office/core/tasks';
+import { answerByTool, answersByTool, type AnswerTool } from '../answer-tool';
 import { TurnLedger } from './turn-ledger';
 import {
   createMessagingTools,
@@ -87,6 +88,26 @@ type WorkerConfig = z.infer<typeof WorkerSchema>;
  * Type for position configuration
  */
 type PositionConfig = z.infer<typeof PositionSchema>;
+
+/**
+ * How a local model hands in the summary of a conversation. It writes its
+ * notes first: without them qwen3.5-4b hardly reasons, and at times its
+ * summary said the opposite of what was decided. The notes aren't kept.
+ */
+const SAVE_SUMMARY: AnswerTool<{ notes: string; summary: string }> = {
+  id: 'save_summary',
+  description: 'Save the updated summary',
+  schema: z.object({
+    notes: z
+      .string()
+      .describe(
+        'First, for each new message in order: what was asked, what was decided and what is now true, in your own words'
+      ),
+    summary: z.string().min(1).describe('The whole summary, in Markdown'),
+  }),
+  prompt:
+    'Hand in the updated summary by calling the save_summary tool once. Do not answer in text.',
+};
 
 /** What a worker needs from the office. */
 export interface WorkerDeps {
@@ -167,7 +188,7 @@ export class WorkerInstance extends BaseAgent {
   /** Moved to another model: the context is set up again at the next turn. */
   private contextStale = false;
   private currentTurn: TurnState | null = null;
-  private summarizer: Agent | null = null;
+  private summarizer: { agent: Agent; type: string } | null = null;
   /** How many tools have run, to tell whether a model call had effects. */
   private toolRuns = 0;
   private runningTools = new Set<Promise<unknown>>();
@@ -1326,22 +1347,57 @@ How you work:
   ): Promise<string> {
     const backend = this.contextSettings.summaryBackend ?? this.config.backend;
     const model = this.contextSettings.summaryModel ?? this.config.model;
-    this.summarizer ??= new Agent({
-      ...NO_PROVIDER_RETRIES,
-      id: `${this.config.id}-summarizer`,
-      name: `${this.config.name} (summaries)`,
-      instructions: 'You summarise work conversations concisely.',
-      model: this.models(backend, model).modelConfig,
-    });
-    const summarizer = this.summarizer;
-    const result = await this.callModel(
-      () =>
-        summarizer.generate([summaryPrompt(previous, entries)], {
-          maxSteps: 1,
+    if (this.summarizer === null) {
+      const { modelConfig, type } = this.models(backend, model);
+      this.summarizer = {
+        type,
+        agent: new Agent({
+          ...NO_PROVIDER_RETRIES,
+          id: `${this.config.id}-summarizer`,
+          name: `${this.config.name} (summaries)`,
+          instructions: 'You summarise work conversations concisely.',
+          model: modelConfig,
         }),
-      { model: { backend, id: model }, background: true }
+      };
+    }
+    const { agent, type } = this.summarizer;
+    const prompt = summaryPrompt(previous, entries);
+    const maxOutputTokens =
+      this.scheduler.backends.for(backend).maxTokensPerCall;
+    let summary = '';
+    await this.callModel(
+      async (_feedback, meter) => {
+        if (answersByTool(type)) {
+          const answer = await answerByTool(agent, prompt, SAVE_SUMMARY, {
+            backendType: type,
+            meter,
+            beforeStep: this.beforeStep,
+            maxOutputTokens,
+          });
+          if (answer !== undefined) {
+            summary = answer.given?.summary.trim() ?? answer.text;
+            return answer.result;
+          }
+        }
+        const result = await agent.generate([prompt], {
+          maxSteps: 1,
+          onStepFinish: meter.onStepFinish,
+          abortSignal: meter.signal,
+          ...(maxOutputTokens === undefined
+            ? {}
+            : { modelSettings: { maxOutputTokens } }),
+        });
+        summary = result.text.trim();
+        return result;
+      },
+      {
+        model: { backend, id: model },
+        background: true,
+        // Saved, an empty one would replace what the worker remembers
+        validate: () => (summary === '' ? 'the summary was empty' : undefined),
+      }
     );
-    return result.text;
+    return summary;
   }
 
   /** Resolves once no background summary is being made. */
