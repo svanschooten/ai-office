@@ -21,8 +21,12 @@ export interface BuildingView {
 export interface FloorView {
   kind: 'floor';
   id: string;
-  map: 'project' | 'room';
+  map: 'project' | 'lounge' | 'room';
   people: readonly Person[];
+  /** Who works here and is elsewhere: their desks stay theirs. */
+  away: readonly Person[];
+  /** The team is at the meeting table, less those who are busy. */
+  meeting: boolean;
   /** What its whiteboard and boxes show: nothing on floors without them, or while it isn't known. */
   work: Work | undefined;
   /** The person to mark. */
@@ -50,6 +54,8 @@ export interface Reports {
   onPoint: (id: string | undefined) => void;
   /** An object was clicked: what it opens, as its map says. */
   onOpen: (opens: string) => void;
+  /** Someone came to someone else, or said it from where they are. */
+  onSay: (id: string, text: string) => void;
   /** Someone got another place: who has which on the floors visited. */
   onSeats: (seats: ReadonlyMap<string, Seating>) => void;
   /** The wheel asks for the next floor, up or down. */

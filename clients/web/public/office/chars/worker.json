@@ -377,6 +377,27 @@
     "h": 64
    },
    "duration": 1000
+  },
+  "18": {
+   "frame": {
+    "x": 576,
+    "y": 0,
+    "w": 32,
+    "h": 64
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 32,
+    "h": 64
+   },
+   "sourceSize": {
+    "w": 32,
+    "h": 64
+   },
+   "duration": 1000
   }
  },
  "meta": {
@@ -385,7 +406,7 @@
   "image": "worker.png",
   "format": "RGBA8888",
   "size": {
-   "w": 576,
+   "w": 608,
    "h": 64
   },
   "scale": "1",
@@ -448,6 +469,12 @@
     "name": "hand-ne",
     "from": 17,
     "to": 17,
+    "direction": "forward"
+   },
+   {
+    "name": "mug-se",
+    "from": 18,
+    "to": 18,
     "direction": "forward"
    }
   ],

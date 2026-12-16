@@ -8,7 +8,8 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import ProjectMessages from '@/components/project/ProjectMessages.vue';
 import StateBadge from '@/components/StateBadge.vue';
 import { workerLook } from '@/lib/states';
-import type { Floor } from '../model';
+import type { Project } from '@ai-office/contract';
+import type { Person } from '../model';
 import { THINGS, type Opened } from '../things';
 import BoardPanel from './BoardPanel.vue';
 import DonePanel from './DonePanel.vue';
@@ -16,18 +17,18 @@ import PersonPanel from './PersonPanel.vue';
 
 const props = defineProps<{
   opened: Opened;
-  floor: Floor;
+  /** Who is open, if someone is. */
+  person: Person | undefined;
+  /** The floor's project, or the one they work on. */
+  project: Project | undefined;
   /** On the left, for someone who is on the right. */
   left: boolean;
 }>();
 const emit = defineEmits<{ close: [] }>();
 
-const person = computed(() =>
-  props.opened.kind === 'person' ? props.floor.people.find(p => p.id === props.opened.id) : undefined
-);
 const title = computed(() => {
   if (props.opened.kind === 'thing') return THINGS[props.opened.id].name;
-  return person.value?.role === 'ceo' ? 'CEO' : (person.value?.name ?? 'Someone');
+  return props.person?.role === 'ceo' ? 'CEO' : (props.person?.name ?? 'Someone');
 });
 
 // The keyboard follows into the panel, to the part that PgUp and PgDn scroll,
@@ -54,14 +55,14 @@ onBeforeUnmount(() => {
       </button>
     </header>
     <div ref="content" class="content" tabindex="-1">
-      <PersonPanel v-if="opened.kind === 'person'" :key="opened.id" :opened="opened" :project="floor.project" />
-      <template v-else-if="floor.project">
-        <ProjectMessages v-if="opened.id === 'postbox'" :project-id="floor.project.id" />
-        <DonePanel v-else-if="opened.id === 'boxes'" :project-id="floor.project.id" />
+      <PersonPanel v-if="opened.kind === 'person'" :key="opened.id" :opened="opened" :project="project" />
+      <template v-else-if="project">
+        <ProjectMessages v-if="opened.id === 'postbox'" :project-id="project.id" />
+        <DonePanel v-else-if="opened.id === 'boxes'" :project-id="project.id" />
         <BoardPanel
           v-else
           :key="opened.id"
-          :project-id="floor.project.id"
+          :project-id="project.id"
           :first="opened.id === 'plan' ? 'plan' : 'tasks'"
         />
       </template>

@@ -1,6 +1,6 @@
 # The office building (gamified client)
 
-**Status:** proposal, 2026-12-10. Steps 1 to 5 of the [build plan](#build-plan) are built: the building, its elevator, the project floors with everyone at their desk, panels behind the things in the room, and chat with a worker (2026-12-15). See [The building so far](#the-building-so-far).
+**Status:** proposal, 2026-12-10. Steps 1 to 6 of the [build plan](#build-plan) are built: the building, its elevator, the project floors with everyone at their desk, panels behind the things in the room, chat with a worker, and people who walk, meet and take breaks (2026-12-16). See [The building so far](#the-building-so-far).
 
 An isometric pixel-art office building. You watch the workers walk, chat and work, and you run your projects by clicking the things in the rooms. It is a calm thing to leave open, and a lightly gamified project management tool.
 
@@ -197,8 +197,9 @@ clients/web/src/office/
   seats.ts        who sits where, remembered per browser          (pure)
   poses.ts        someone's state → pose and marker               (pure)
   things.ts       the objects that open a panel
-  behaviour.ts    step 6: state and events → what a figure does next      (pure)
-  path.ts         step 6: A* on a floor's walkable tiles                  (pure)
+  behaviour.ts    who has a break, what an event looks like       (pure)
+  path.ts         ways across a floor, around its furniture       (pure)
+  bubbles.ts      what shows over people for a moment
   palette.ts      theme tokens → material ramps                   (pure)
   game/           Phaser: a scene for the building, one for a floor
   ElevatorPanel.vue, FloorPanel.vue   the floors; who is there
@@ -207,7 +208,7 @@ clients/web/src/views/OfficeView.vue   queries → model → game
 clients/web/public/office/   maps (.tmj), tiles, sprite sheets
 ```
 
-The game holds no office state: it is told what each floor looks like and reports clicks. Reconnecting is just telling it again. `api/live.ts` needs a way to subscribe to events as they arrive.
+The game holds no office state: it is told what each floor looks like and reports clicks. Reconnecting is just telling it again. `onEvent` in `api/live.ts` passes on events as they happen.
 
 ### Maps
 
@@ -250,7 +251,7 @@ One pull request per step.
 | 3 | Building model and elevator | `/office` on desktop lists floors and who is on them; zoomed-out building; pure code tested | M, done |
 | 4 | Project floor | Seated workers by state; whiteboard, post box and worker panels open | L, done |
 | 5 | Worker chat and actions | Message, pause, resume, terminate, reload from a desk | M, done |
-| 6 | Life | Walking, lounge, event reactions; reduced motion respected | M |
+| 6 | Life | Walking, lounge, event reactions; reduced motion respected | M, done |
 | 7 | Lobby and penthouse | Directory, arrivals, while-you-were-away; CEO, tray, blueprint | M |
 | — | Wave 2, 3, 4 | A pull request per floor, in the order of [Waves](#waves) | M each |
 
@@ -268,20 +269,28 @@ After step 5, use it for a week before adding more.
 
 ![Chatting with a worker who has a question](building/worker-chat.png)
 
-- **Floors:** one per project, newest on top, until it is archived (every ended project can be). The penthouse, lounge and lobby can be visited but are a plain room until their own steps. The others are under scaffolding, or locked without the `admin` scope; the elevator passes them.
-- **People:** a project's workers are on its floor whatever their state, the CEO is in the penthouse, and the lounge has workers without a project. Idle workers going to the lounge needs walking, so it comes with step 6.
-- **Desks:** a project's workers sit at desks, managers stand by the whiteboard. A workstream sits together, the next one in another row. Nobody moves when someone else comes or goes, also not when the team outgrows its floor and the next map takes over; each browser remembers who sits where (`aio.office.seats`). Past 22 desks, the list beside the floor still has everyone.
+![A worker walks over to tell another about the port](building/visit.png)
+
+![The lounge, and someone leaving it for work](building/lounge.png)
+
+- **Floors:** one per project, newest on top, until it is archived (every ended project can be). The penthouse and lobby can be visited but are a plain room until their own steps. The others are under scaffolding, or locked without the `admin` scope; the elevator passes them.
+- **People:** a project's workers are on its floor, except on a break; the CEO is in the penthouse, and the lounge also has workers without a project.
+- **Desks:** a project's workers sit at desks, managers stand by the whiteboard. A workstream sits together, the next one in another row. Nobody moves when someone else comes or goes, also not when the team outgrows its floor and the next map takes over, which keeps the view too; each browser remembers who sits where (`aio.office.seats`). Past 22 desks, the list beside the floor still has everyone.
 - **States** show in pose and marker, as under [Workers](#workers): typing with the screen on, a hand raised with `?` or an hourglass, the chair turned away, or sitting before a dark screen. A manager at work writes on the board. Under `prefers-reduced-motion` nothing types or blinks.
 - **The whiteboard and the boxes** show real work: a note per task in to do, under way and done (12 per column), and a box per finished task (up to 6).
 - **Panels** open over the drawing and leave the rest of the page usable: the whiteboard (tasks, plan, brief), the meeting table (the same, at the plan), the post box (messages) and the boxes (finished tasks), made of the project page's own components. Someone's panel has their card, with pause, resume, reload and terminate, and their open tasks; a chat; and their history. All of them also open from buttons beside the floor. `PgUp` and `PgDn` scroll what is open, and `Esc` goes back one step at a time: out of a text, the panel, the floor. A message being written waits, per project, until it is sent, the page is reloaded or you sign out.
 - **Chat:** you *ask* (a `request`, which the worker always answers), leave a *note* (an `inform`, which it reads and may not answer) or *answer* the question it waits with, which went through the CEO. Each message of yours says how far it has come: queued, being read, read or answered. It opens by itself for someone who has something in your inbox, also from "Waits for you" beside the floor; *Clear* takes what you read out of the inbox. What you are writing is kept per worker, like the post box's drafts, and stays an ask, a note or an answer to that one question, whatever comes in meanwhile; if its question is gone, you choose again.
 - **History** shows what the worker was given and did, turn by turn, the latest first (`GET /workers/{id}/history?last=`).
-- **Not yet on a project floor:** the team gathering at the table (it needs walking, step 6) and the floor sign with pause, resume and budget; the project page has those.
+- **Coming and going:** people walk, around the furniture, from and to the elevator in the wall. Whoever is hired comes out of it, and whoever is terminated leaves by it. A person's panel stays open when they go to another floor.
+- **Breaks:** a worker who is idle for a minute goes to the lounge, to a sofa, an arcade cabinet or with a mug, and comes back at once when there is work. Their desk stays theirs, and the list beside their floor has them under "In the lounge". Managers stay. The daemon doesn't say how long someone is idle: the page counts from when it saw them stop or leave the meeting table, and on opening looks in the latest events before it draws anyone.
+- **Meetings:** while the plan is made or waits for you, those with nothing else to do stand around the meeting table, up to eight.
+- **Events:** for a message to someone on the same floor the sender walks over and says its subject, or its first words when the subject is only "Note" or the like. Up to three walk at a time; any other message is a letter to or from the post box. A tool shows as an icon over who used it, red when it failed. Notes slide over the whiteboard, and boxes are set down on the pallet.
+- **Nothing is acted out twice:** events sent again after a reconnect are skipped, told apart by the pace they come in, as the clocks may differ. Nor is anything while the page is in the background. Under `prefers-reduced-motion` everyone is simply where they belong, and bubbles still show.
+- **Not yet on a project floor:** the floor sign with pause, resume and budget; the project page has those.
 - **From outside** each person lights a window: standing at work, a raised hand when waiting, the blind half down when paused, sitting when idle. Those at work come first, up to ten per floor.
 - **What waits for you** is marked on its project's floor, and all of it on the penthouse.
 - **Below 1280 px** the list of people goes under the drawing, so that a floor still fits beside the elevator.
 - **The wheel** takes one step at a time and then rests for a moment, as a trackpad goes on turning (`wheel.ts`).
-- The walking routes of the spike are gone, as nobody walked them for a reason; `route` and `along` in `iso.ts` stay for step 6.
 
 ## What the spike showed
 
@@ -299,7 +308,7 @@ The spike drew one project floor with three made-up workers on fixed routes.
 - **Zoom:** whole steps keep pixels square. The floor shows at the largest zoom that fits, or one step more when that crops no more than 30%: 2x in a window from about 1760 pixels wide, now that panels stand beside it. Dragging looks around.
 - **Placeholder art** comes from `clients/web/scripts/office-art.ts` (`npm run office-art` in `clients/web`), which writes the tilesets, the furniture and building atlases, the worker's sheet and the maps to `public/office/`. Bought art replaces those files; the map stays editable in Tiled.
 
-Left for later steps: path finding, and the asset manifest with placeholder blocks for missing files.
+Left for later steps: the asset manifest with placeholder blocks for missing files.
 
 ## Phones and accessibility
 

@@ -79,7 +79,7 @@ describe('iso', () => {
     expect(sprite('ne')).toEqual({ drawn: 'ne', flip: false });
   });
 
-  it('walks a route and loops around', () => {
+  it('walks a route to its end', () => {
     const r = route([
       { x: 0, y: 0 },
       { x: 2, y: 0 },
@@ -89,7 +89,7 @@ describe('iso', () => {
     expect(r.length).toBeCloseTo(3 + Math.sqrt(5));
     expect(along(r, 1)).toMatchObject({ x: 1, y: 0, facing: 'se' });
     expect(along(r, 2.5)).toMatchObject({ x: 2, y: 0.5, facing: 'sw' });
-    expect(along(r, r.length + 1)).toMatchObject({ x: 1, y: 0 });
+    expect(along(r, r.length + 1)).toMatchObject({ x: 0, y: 0 });
     expect(along(route([{ x: 4, y: 5 }]), 3)).toMatchObject({ x: 4, y: 5 });
   });
 
@@ -130,7 +130,7 @@ describe('drawOrder', () => {
 describe('the placeholder maps', () => {
   const read = (file: string) => JSON.parse(fs.readFileSync(path.join(import.meta.dirname, '../public/office', file), 'utf8'));
 
-  it.each(['project', 'project-16', 'project-22', 'room'])('have nobody standing in the furniture or off the floor: %s', name => {
+  it.each(['project', 'project-16', 'project-22', 'room', 'lounge'])('have nobody standing in the furniture or off the floor: %s', name => {
     const { frames } = read('sprites/furniture.json');
     const map = read(`maps/${name}.tmj`);
     const objects = map.layers.find((l: { name: string }) => l.name === 'objects').objects as Array<{
@@ -140,10 +140,11 @@ describe('the placeholder maps', () => {
     const tile = map.tileheight as number;
     const at = (o: { x: number; y: number }) => ({ x: o.x / tile, y: o.y / tile });
     const pieces = objects
-      .filter(o => o.type !== 'place')
+      .filter(o => o.type === 'furniture' || o.type === 'seat')
       .map(o => ({ name: o.name, ...at(o), ...frames[String(o.properties.find(p => p.name === 'sprite')?.value)].footprint }));
     const hits = objects
-      .filter(o => o.type === 'place')
+      // Those on a sofa are in the furniture
+      .filter(o => o.type === 'place' && !o.properties.some(p => p.value === 'sit'))
       .map(at)
       .flatMap(({ x, y }) => [
         ...pieces.filter(p => x > p.x && x < p.x + p.w && y > p.y && y < p.y + p.d).map(p => `${x},${y}: ${p.name}`),

@@ -4,19 +4,23 @@
  * building drawn by the game, and who is there. The address says which floor:
  * `/office?floor=penthouse`.
  */
-import { MousePointerClick, Move, Mouse, Users } from '@lucide/vue';
+import { MousePointerClick, Move, Mouse, Users, X } from '@lucide/vue';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { may } from '@/api/client';
+import { api, may } from '@/api/client';
+import { live, onEvent, recentEvents } from '@/api/live';
 import { useInbox, usePendingStaff, useSnapshot, useStatus, useTasks } from '@/api/queries';
 import ErrorNote from '@/components/ErrorNote.vue';
+import { subjectOf } from '@/lib/chat';
 import { workerLook } from '@/lib/states';
 import { remember, remembered } from '@/lib/storage';
 import { theme } from '@/lib/theme';
+import { Breaks, isBare, meets, reactionTo, type Reaction } from '@/office/behaviour';
+import { toolIcon, useBubbles } from '@/office/bubbles';
 import ElevatorPanel from '@/office/ElevatorPanel.vue';
 import FloorPanel from '@/office/FloorPanel.vue';
 import type { LabelPlace, OfficeGame, View } from '@/office/game';
-import { buildingOf, floorById, nextFloor, workOf } from '@/office/model';
+import { buildingOf, floorById, nextFloor, personById, workOf } from '@/office/model';
 import { themeName } from '@/office/palette';
 import OpenPanel from '@/office/panels/OpenPanel.vue';
 import { readSeats, writeSeats } from '@/office/seats';
@@ -37,9 +41,24 @@ const isWide = ref(wide.matches);
 const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
 let game: OfficeGame | undefined;
 
+/** Who is on a break: idle for a while, so it changes by the clock too. */
+const breaks = new Breaks();
+const resting = ref<ReadonlySet<string>>(new Set());
+function rest() {
+  const office = snapshot.data.value;
+  if (office === undefined) return;
+  const now = breaks.update(office, Date.now(), live.known ? recentEvents.value : undefined);
+  // The same ones: nothing to draw again
+  if (now.size !== resting.value.size || [...now].some(id => !resting.value.has(id))) resting.value = now;
+}
+watch([() => snapshot.data.value, () => live.known], rest, { immediate: true, flush: 'sync' });
+let clock: ReturnType<typeof setInterval> | undefined;
+
+/** Who is on a break is known, or can't be: before that everyone would get up and leave as the page opens. */
+const settled = computed(() => live.known || live.status === 'offline');
 const building = computed(() => {
   const office = snapshot.data.value;
-  if (office === undefined) return undefined;
+  if (office === undefined || !settled.value) return undefined;
   return buildingOf(
     {
       projects: office.projects,
@@ -48,6 +67,7 @@ const building = computed(() => {
       ceo: office.ceo ?? status.data.value?.ceo,
       inbox: inbox.data.value,
       staff: staff.data.value,
+      resting: resting.value,
     },
     { admin: may('admin') }
   );
@@ -65,14 +85,17 @@ const hovered = ref<string | undefined>();
 const labels = ref<LabelPlace[]>([]);
 /** Someone on the floor the pointer is over, there or in the list. */
 const pointed = ref<string | undefined>();
-/** What was clicked on the floor; gone when whoever it is has left. */
+/** What was clicked on the floor; someone who goes to another floor stays open, until they leave the office. */
 const chosen = ref<Opened | undefined>();
 const opened = computed(() => {
   const what = chosen.value;
   if (what === undefined || floor.value === undefined) return undefined;
-  const there = what.kind === 'thing' ? floor.value.project !== undefined : floor.value.people.some(p => p.id === what.id);
+  const there = what.kind === 'thing' ? floor.value.project !== undefined : someone.value !== undefined;
   return there ? what : undefined;
 });
+const someone = computed(() =>
+  building.value === undefined || chosen.value?.kind !== 'person' ? undefined : personById(building.value, chosen.value.id)
+);
 
 /** Someone on the right half has their panel on the left, so that it doesn't cover them. */
 const onRight = ref(false);
@@ -97,8 +120,10 @@ const view = computed<View>(() =>
     : {
         kind: 'floor',
         id: floor.value.id,
-        map: floor.value.kind === 'project' ? 'project' : 'room',
+        map: floor.value.kind === 'project' || floor.value.kind === 'lounge' ? floor.value.kind : 'room',
         people: floor.value.people,
+        away: floor.value.away,
+        meeting: meets(floor.value.project?.status),
         work: work.value,
         marked: opened.value?.kind === 'person' ? opened.value.id : undefined,
       }
@@ -162,6 +187,7 @@ async function start(element: HTMLElement) {
       onOpen: id => {
         if (isThing(id)) chosen.value = { kind: 'thing', id };
       },
+      onSay: (id, text) => bubbles.show(id, { kind: 'say', text }),
       onSeats: seats => {
         const floors = building.value?.floors.map(f => f.id) ?? [];
         remember(SEATS, writeSeats(seats, floors));
@@ -173,6 +199,24 @@ async function start(element: HTMLElement) {
   } catch (error) {
     failed.value = error instanceof Error ? error.message : String(error);
   }
+}
+
+const bubbles = useBubbles();
+/** What happens shows on the floor it happens on. Nothing waits for a page that isn't looked at. */
+const unhear = onEvent(event => {
+  if (document.hidden || floor.value === undefined) return;
+  const reaction = reactionTo(event, new Set(floor.value.people.map(p => p.id)));
+  if (reaction === undefined) return;
+  if (reaction.kind === 'tool') bubbles.show(reaction.who, reaction);
+  else void react(reaction);
+});
+async function react(reaction: Exclude<Reaction, { kind: 'tool' }>) {
+  if (reaction.kind === 'visit' && reaction.message !== undefined && isBare(reaction.text)) {
+    // Its own first words then; the subject does when they can't be had
+    const words = await api.getMessagesById(reaction.message).then(m => subjectOf(m.markdown.replace(/[*`#>]/g, '')), () => '');
+    if (words !== '') reaction = { ...reaction, text: words };
+  }
+  game?.react(reaction);
 }
 
 function stop() {
@@ -187,12 +231,15 @@ const onWide = () => (isWide.value = wide.matches);
 const onMotion = () => game?.setStill(motion.matches);
 
 onMounted(() => {
+  clock = setInterval(rest, 5000);
   wide.addEventListener('change', onWide);
   motion.addEventListener('change', onMotion);
   // Before the page's dialogs, which are gone once they have had it
   window.addEventListener('keydown', onKey, { capture: true });
 });
 onBeforeUnmount(() => {
+  clearInterval(clock);
+  unhear();
   wide.removeEventListener('change', onWide);
   motion.removeEventListener('change', onMotion);
   window.removeEventListener('keydown', onKey, { capture: true });
@@ -210,6 +257,7 @@ watch(
     hovered.value = undefined;
     pointed.value = undefined;
     chosen.value = undefined;
+    bubbles.clear();
   }
 );
 watch(
@@ -225,12 +273,15 @@ const labelled = computed(() =>
         return found === undefined ? [] : [{ floor: found, style: { left: `${x}px`, top: `${y}px` } }];
       })
 );
-/** Names over the one pointed at and the one who is open. */
+/** Names over the one pointed at and the one who is open, and what people say and do. */
 const named = computed(() =>
   labels.value.flatMap(({ id, x, y }) => {
     const person = floor.value?.people.find(p => p.id === id);
     const shown = id === pointed.value || (opened.value?.kind === 'person' && opened.value.id === id);
-    return person === undefined || !shown ? [] : [{ person, style: { left: `${x}px`, top: `${y}px` } }];
+    const bubble = bubbles.bubbles.value.get(id);
+    return person === undefined || (!shown && bubble === undefined)
+      ? []
+      : [{ person, shown, bubble, style: { left: `${x}px`, top: `${y}px` } }];
   })
 );
 </script>
@@ -264,9 +315,15 @@ const named = computed(() =>
             <span v-if="f.waiting.length" class="badge tone-highlight">{{ f.waiting.length }} for you</span>
           </template>
         </div>
-        <div v-for="{ person, style } in named" :key="person.id" class="tag name" :style="style">
-          <b>{{ person.role === 'ceo' ? 'CEO' : person.name }}</b>
-          <span class="muted">{{ workerLook(person.status).label }}</span>
+        <div v-for="{ person, shown, bubble, style } in named" :key="person.id" class="over" :style="style">
+          <div v-if="bubble?.kind === 'say'" class="say">{{ bubble.text }}</div>
+          <div v-else-if="bubble" class="tool" :class="{ 'tone-danger': !bubble.ok }">
+            <component :is="toolIcon(bubble.tool)" /><X v-if="!bubble.ok" />
+          </div>
+          <div v-if="shown" class="tag name">
+            <b>{{ person.role === 'ceo' ? 'CEO' : person.name }}</b>
+            <span class="muted">{{ workerLook(person.status).label }}</span>
+          </div>
         </div>
       </div>
       <p v-if="failed" class="hud note tone-danger failed" role="alert">{{ failed }}</p>
@@ -275,7 +332,7 @@ const named = computed(() =>
         <span><Move aria-hidden="true" />Drag to look around</span>
         <span><Mouse aria-hidden="true" />{{ floor ? 'Wheel: next floor, with Ctrl: zoom' : 'Ctrl + wheel: zoom' }}</span>
       </footer>
-      <OpenPanel v-if="opened && floor" :key="`${opened.kind} ${opened.id}`" :opened="opened" :floor="floor" :left="onRight" @close="chosen = undefined" />
+      <OpenPanel v-if="opened && floor" :key="`${opened.kind} ${opened.id}`" :opened="opened" :person="someone?.person" :project="opened.kind === 'person' ? someone?.project : floor.project" :left="onRight" @close="chosen = undefined" />
     </div>
     <FloorPanel :building="building" :floor="floor" :opened="opened" @open="chosen = $event" @point="pointed = $event" />
   </div>
@@ -312,7 +369,16 @@ const named = computed(() =>
 .tag .badge { padding: 0 5px; font-size: 9px; }
 .count-of { display: inline-flex; align-items: center; gap: 3px; }
 .count-of svg { width: 11px; height: 11px; }
-.tag.name { transform: translate(-50%, -100%); padding: 1px 8px; pointer-events: none; }
+.over { position: absolute; transform: translate(-50%, -100%); display: grid; justify-items: center; gap: 3px; pointer-events: none; }
+.tag.name { position: static; transform: none; padding: 1px 8px; pointer-events: none; }
+.say, .tool { background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius); }
+.say {
+  max-width: 200px; padding: 4px 8px; font-size: 12px; line-height: 16px; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+}
+.tool { display: flex; gap: 2px; padding: 3px; }
+.tool.tone-danger { color: var(--c-fg); border-color: var(--c-fg); }
+.tool svg { width: 14px; height: 14px; }
 .failed { top: var(--space-3); left: var(--space-3); right: var(--space-3); }
 .hints { bottom: var(--space-2); left: var(--space-3); display: flex; flex-wrap: wrap; gap: 2px var(--space-4); font-size: 12px; pointer-events: none; }
 .hints span { display: inline-flex; gap: 6px; align-items: center; }

@@ -101,11 +101,11 @@ export function route(points: readonly Point[]): Route {
   return { points, length };
 }
 
-/** Where on a route a figure is after `distance` tiles, looping around. */
+/** Where on a route a figure is after `distance` tiles; at its end after more. */
 export function along(r: Route, distance: number): Point & { facing: Facing } {
   const first = r.points[0] ?? { x: 0, y: 0 };
   if (r.length === 0 || r.points.length < 2) return { ...first, facing: 'se' };
-  let left = ((distance % r.length) + r.length) % r.length;
+  let left = Math.max(0, distance);
   for (let i = 1; i < r.points.length; i++) {
     const a = r.points[i - 1]!;
     const b = r.points[i]!;

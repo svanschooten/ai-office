@@ -3,6 +3,7 @@
  * the rest of the app's bundle.
  */
 import Phaser from 'phaser';
+import type { Reaction } from '../behaviour';
 import type { ThemeName } from '../palette';
 import { PALETTES } from '../palette';
 import { BootScene, paint } from './art';
@@ -27,6 +28,8 @@ export interface GameOptions extends Reports {
 export interface OfficeGame {
   /** Show the building, or a floor; the same one again is brought up to date. */
   show(view: View): void;
+  /** Show what just happened on the floor shown. */
+  react(reaction: Reaction): void;
   setTheme(theme: ThemeName): void;
   setStill(still: boolean): void;
   destroy(): void;
@@ -48,6 +51,7 @@ export function startGame(parent: HTMLElement, options: GameOptions): OfficeGame
   const building = new BuildingScene(state);
   const floor = new FloorScene(state);
   let shown: string | undefined;
+  let shownFloor: string | undefined;
   let ready = false;
 
   const show = () => {
@@ -58,7 +62,10 @@ export function startGame(parent: HTMLElement, options: GameOptions): OfficeGame
       if (scene.sys.isActive()) scene.refresh();
       return;
     }
+    // The same floor with more desks or fewer: people and the view stay where they are
+    if (state.view.kind === 'floor' && state.view.id === shownFloor) floor.carry();
     shown = next;
+    shownFloor = state.view.kind === 'floor' ? state.view.id : undefined;
     game.scene.stop(scene === building ? 'floor' : 'building');
     game.scene.start(scene.sys.settings.key);
   };
@@ -94,6 +101,9 @@ export function startGame(parent: HTMLElement, options: GameOptions): OfficeGame
     show: view => {
       state.view = view;
       if (ready) show();
+    },
+    react: reaction => {
+      if (ready && floor.sys.isActive()) floor.react(reaction);
     },
     setTheme: theme => {
       state.theme = theme;
