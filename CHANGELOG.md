@@ -13,6 +13,7 @@
 ### Fixed
 
 - Security: code in the sandbox could rename a project's `.ai-office` folder and make a new one, with position templates or a project document of its own. The folder now stays where it is.
+- Summaries of a worker's conversation took a small local model over half a minute each, as it reasoned at length. On the `openai-compatible` and `ollama` backends it now hands them in with a tool call. An empty summary no longer replaces the one before it, and `max_tokens_per_call` holds for summaries too.
 - A project manager that reads about a blocked or handed-in task and decides nothing is no longer woken for it without end. After five such turns your inbox says which task waits, and the manager sees the task again at its next turn, such as when you write to it.
 
 ## 0.2.0 (2026-12-16)

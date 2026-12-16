@@ -87,6 +87,8 @@ export class Permit {
   private released = false;
   /** Requests of the running call after its first, already counted. */
   private extraRequests = 0;
+  /** Stops the running call. */
+  private signal: AbortSignal | undefined;
 
   constructor(
     private readonly limiter: BackendLimiter,
@@ -106,6 +108,7 @@ export class Permit {
     if (this.released) throw new Error('Permit already released');
     await this.limiter.startRequest(signal);
     this.extraRequests = 0;
+    this.signal = signal;
     let result: T;
     try {
       result = await call();
@@ -127,9 +130,10 @@ export class Permit {
 
   /**
    * Wait for the rate limits before another request of the running call
-   * (the next step of an agent loop), and count it.
+   * (the next step of an agent loop), and count it. The wait ends when the
+   * call is stopped.
    */
-  async nextRequest(signal?: AbortSignal): Promise<void> {
+  async nextRequest(signal = this.signal): Promise<void> {
     if (this.released) throw new Error('Permit already released');
     await this.limiter.startRequest(signal);
     this.extraRequests++;
