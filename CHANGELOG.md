@@ -14,6 +14,7 @@
 
 - Security: code in the sandbox could rename a project's `.ai-office` folder and make a new one, with position templates or a project document of its own. The folder now stays where it is.
 - A project manager that reads about a blocked or handed-in task and decides nothing is no longer woken for it without end. After five such turns your inbox says which task waits, and the manager sees the task again at its next turn, such as when you write to it.
+- The CEO's answers to you and to workers could take minutes or be cut off with a small local model, which reasoned without end. On the `openai-compatible` and `ollama` backends it now replies with a tool call.
 
 ## 0.2.0 (2026-12-16)
 
