@@ -10,6 +10,10 @@
 
 - `model_calls.timeout_seconds` no longer counts the time a worker's tools take.
 
+### Fixed
+
+- Asked how a project is going, the CEO made up progress, such as tests that passed before any were written: it was told the project's description and status, but not its tasks. It now answers from the task board, and from all open projects when you ask without naming one.
+
 ## 0.2.1 (2026-12-16)
 
 Fixes only; nothing to do when you upgrade from 0.2.0.
