@@ -16,7 +16,8 @@ import type { TeamSlot } from '@ai-office/core/team-proposal';
 import type { MessageRenderer } from '@ai-office/core/message-templates';
 import { builtinMessageTemplates } from '@ai-office/core/config/message-templates';
 import { ProjectAnalysis, ProjectAnalysisSchema } from './types';
-import { SUBMIT_ANALYSIS_PROMPT, submitAnalysis } from './submit-analysis';
+import { answerByTool, answersByTool } from '../answer-tool';
+import { analysisIn, SUBMIT_ANALYSIS } from './submit-analysis';
 import { AIOfficeError, NotFoundError } from '@ai-office/core/errors';
 import { renderTemplate } from '@ai-office/core/template-renderer';
 import type { PositionCatalog } from '@ai-office/core/config/positions';
@@ -103,7 +104,11 @@ Please answer these questions to clarify the project:
     private templates: MessageRenderer = builtinMessageTemplates(),
     /** Acts on a project's budget once an analysis is saved. */
     private enforceBudget: (projectId: ProjectId) => Promise<void> = async () =>
-      undefined
+      undefined,
+    /** Waits for the backend's rate limits before a step after the first. */
+    private beforeStep: (step: {
+      stepNumber: number;
+    }) => Promise<undefined> = async () => undefined
   ) {}
 
   public async handleAnalyzeProject(projectId: ProjectId): Promise<void> {
@@ -284,8 +289,11 @@ ${
     const systemInstruction = `Available positions you can use for the team:\n${positionsInfo}\n\nPlease ensure the "position_id" in "team_composition" matches one of the available position IDs.`;
 
     const type = this.getBackendType();
-    const local = type === 'ollama' || type === 'openai-compatible';
-    const taken: { analysis?: ProjectAnalysis | undefined } = {};
+    const local = answersByTool(type);
+    let taken: {
+      analysis?: ProjectAnalysis | undefined;
+      problem?: string | undefined;
+    } = {};
 
     try {
       await this.callModel(
@@ -295,27 +303,37 @@ ${
               ? ''
               : `\n\nYour previous proposal was invalid. Feedback: ${feedback}. Please try again.`;
           const request = `${systemInstruction}\n\n${prompt}${retry}`;
-          const options = {
-            abortSignal: meter.signal,
-            onStepFinish: meter.onStepFinish,
-          };
-          taken.analysis = undefined;
+          taken = {};
           if (local) {
-            const submit = submitAnalysis(type);
-            const result = await mastraAgent.generate(
-              `${request}\n\n${SUBMIT_ANALYSIS_PROMPT}`,
-              { ...options, ...submit.options }
+            const answer = await answerByTool(
+              mastraAgent,
+              request,
+              SUBMIT_ANALYSIS,
+              { backendType: type, meter, beforeStep: this.beforeStep }
             );
-            taken.analysis = submit.analysis(result.text);
-            return result;
+            if (answer !== undefined) {
+              taken =
+                answer.given === undefined
+                  ? analysisIn(answer.text)
+                  : { analysis: answer.given };
+              if (taken.analysis === undefined) {
+                taken.problem ??=
+                  'You handed in no analysis. Call submit_analysis with all its required fields';
+              }
+              return answer.result;
+            }
           }
           const result = await mastraAgent.generate(request, {
-            ...options,
+            abortSignal: meter.signal,
+            onStepFinish: meter.onStepFinish,
             // Nothing to look up
             activeTools: [],
-            structuredOutput: { schema: ProjectAnalysisSchema },
+            structuredOutput: {
+              schema: ProjectAnalysisSchema,
+              jsonPromptInjection: local,
+            },
           });
-          taken.analysis = result.object as ProjectAnalysis | undefined;
+          taken = { analysis: result.object as ProjectAnalysis | undefined };
           return result;
         },
         {
@@ -323,7 +341,8 @@ ${
           // The analysis is saved before the project can be paused
           enforceBudget: false,
           validate: () =>
-            this.validateTeamComposition(taken.analysis, root, local).feedback,
+            taken.problem ??
+            this.validateTeamComposition(taken.analysis, root).feedback,
         }
       );
       const { analysis } = taken;
@@ -346,8 +365,7 @@ ${
 
   private validateTeamComposition(
     analysis: ProjectAnalysis | undefined,
-    root: string | undefined,
-    byTool: boolean
+    root: string | undefined
   ): {
     valid: boolean;
     feedback?: string;
@@ -356,9 +374,8 @@ ${
     if (!Array.isArray(analysis?.team_composition)) {
       return {
         valid: false,
-        feedback: byTool
-          ? 'You handed in no analysis with a team_composition. Call submit_analysis with all its required fields'
-          : 'Your answer had no team_composition. Answer with the JSON object of the schema only, with no other text.',
+        feedback:
+          'Your answer had no team_composition. Answer with the JSON object of the schema only, with no other text.',
       };
     }
     const availablePositions = this.positions.list(root);

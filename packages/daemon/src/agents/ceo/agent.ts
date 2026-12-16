@@ -227,7 +227,8 @@ export class CEOWorker
       deps.events,
       (project, analysis) => this.proposals.proposedSlots(project, analysis),
       messageTemplates,
-      async projectId => scheduler.budgets?.enforce(projectId)
+      async projectId => scheduler.budgets?.enforce(projectId),
+      this.beforeStep
     );
     this.projects = new ProjectLifecycle(this.context, this.projectManager);
     this.inbox = new OfficeInbox(this.context);

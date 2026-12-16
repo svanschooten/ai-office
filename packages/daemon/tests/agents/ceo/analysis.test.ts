@@ -6,6 +6,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
+import { BackendLimiters } from '@ai-office/daemon/runtime/backend-limiter';
 import { Scheduler } from '../../../src/runtime/scheduler';
 import {
   createTestCEO,
@@ -14,6 +15,7 @@ import {
 } from '../../../../../tests/helpers/office';
 import {
   fakeBackend,
+  type FakeBackend,
   type FakeReply,
 } from '../../../../../tests/helpers/fake-backend';
 
@@ -41,9 +43,19 @@ describe("the CEO's project analysis", () => {
     const backend = await fakeBackend();
     backend.reply = () =>
       replies[Math.min(backend.requests.length, replies.length) - 1]!;
+    return analyseOn(backend, type);
+  };
+
+  const analyseOn = async (
+    backend: FakeBackend,
+    type: string,
+    limits: { rpm?: number } = {}
+  ) => {
     const office = createTestOffice();
     const ceo = createTestCEO(office, {
-      scheduler: new Scheduler(),
+      scheduler: new Scheduler({
+        limiters: new BackendLimiters(() => limits),
+      }),
       positions: positionsOf({
         id: 'coder',
         name: 'Coder',
@@ -145,5 +157,56 @@ describe("the CEO's project analysis", () => {
     const { project } = await analyse('openai-compatible', { text: 'Sure!' });
 
     expect(project?.status).toBe('failed');
+  });
+
+  it('takes null in JSON as text for a field that is left out', async () => {
+    const { backend, project } = await analyse(
+      'openai-compatible',
+      text({ ...ANALYSIS, questions: null, workstreams: null })
+    );
+
+    expect(backend.requests).toHaveLength(1);
+    expect(project?.status).toBe('proposed');
+  });
+
+  it('says which field JSON as text lacks', async () => {
+    const { backend, project } = await analyse(
+      'openai-compatible',
+      text({ ...ANALYSIS, complexity_estimate: undefined }),
+      submit(ANALYSIS)
+    );
+
+    expect(backend.requests).toHaveLength(2);
+    expect(backend.requests[1]!.messages).toContain(
+      'Your analysis was not valid: complexity_estimate'
+    );
+    expect(project?.status).toBe('proposed');
+  });
+
+  it('asks a model that takes no tools for JSON instead', async () => {
+    const backend = await fakeBackend();
+    backend.reply = request =>
+      request.tools.length > 0
+        ? { status: 400, error: 'library/gemma3:4b does not support tools' }
+        : text(ANALYSIS);
+    const { project } = await analyseOn(backend, 'ollama');
+
+    expect(backend.requests.map(r => r.tools)).toEqual([
+      ['submit_analysis'],
+      [],
+    ]);
+    expect(project?.status).toBe('proposed');
+  });
+
+  it("keeps to the backend's rate limit between corrections", async () => {
+    const backend = await fakeBackend();
+    backend.reply = () => submit({ formal_name: 'Website' });
+    void analyseOn(backend, 'openai-compatible', { rpm: 1 }).catch(
+      () => undefined
+    );
+
+    await vi.waitFor(() => expect(backend.requests).toHaveLength(1));
+    await new Promise(resolve => setTimeout(resolve, 500));
+    expect(backend.requests).toHaveLength(1);
   });
 });
