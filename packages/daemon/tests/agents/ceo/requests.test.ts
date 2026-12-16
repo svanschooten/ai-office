@@ -147,7 +147,7 @@ describe('CEO requests from workers', () => {
     expect(generate).not.toHaveBeenCalled();
   });
 
-  it.each(['Which port?', 'Question', 'Submit Plan'])(
+  it.each(['Which port?', 'Question', 'Submit Plan', 'Re: Which port?'])(
     'answers the user, also in a conversation about "%s"',
     async subject => {
       const generate = vi.fn().mockResolvedValue({ text: 'It goes well' });
@@ -170,6 +170,7 @@ describe('CEO requests from workers', () => {
       expect(answers[0]).toMatchObject({
         to: 'user',
         intent: 'response',
+        subject: `Re: ${subject.replace('Re: ', '')}`,
         replyTo: asked.id,
         threadId: 'talk',
         markdown: 'It goes well',

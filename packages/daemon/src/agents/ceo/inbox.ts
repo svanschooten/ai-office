@@ -6,6 +6,7 @@ import { newId } from '@ai-office/core/ids';
 import { ConflictError, NotFoundError } from '@ai-office/core/errors';
 import { TEAM_PROJECT_STATES } from '@ai-office/core/lifecycle';
 import { Logger } from '@ai-office/core/logger';
+import { replySubject } from '@ai-office/core/message';
 import type { InboxService } from '@ai-office/core/services';
 import type { InboxItem } from '@ai-office/core/types';
 import type { CeoContext } from './context';
@@ -183,10 +184,17 @@ export class OfficeInbox implements InboxService {
 
       await this.ctx.messageBus.publish({
         id: newId(),
-        from: 'ceo',
+        // What the CEO wrote itself is answered by the user, as a request: it
+        // does nothing with anything else. Others asked the user through it
+        ...(originalMessage.from === 'ceo'
+          ? {
+              from: 'user',
+              intent: 'request',
+              threadId: originalMessage.threadId,
+            }
+          : { from: 'ceo', intent: 'response' }),
         to: originalMessage.from,
-        intent: 'response',
-        subject: `Re: ${originalMessage.subject}`,
+        subject: replySubject(originalMessage.subject),
         markdown: response,
         replyTo: messageId,
         projectId: originalMessage.projectId,

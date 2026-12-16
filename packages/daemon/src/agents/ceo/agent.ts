@@ -25,7 +25,7 @@ import {
   InboxMessage,
 } from '@ai-office/core/message-bus';
 import { BaseAgent } from '../base-agent';
-import type { StoredMessage } from '@ai-office/core/message';
+import { replySubject, type StoredMessage } from '@ai-office/core/message';
 import { Scheduler, SchedulerSnapshot } from '../../runtime/scheduler';
 import { BackendUnavailableError } from '../../runtime/model-errors';
 import { InvalidOutputError } from '../../runtime/model-call';
@@ -581,7 +581,7 @@ export class CEOWorker
       from: 'ceo',
       to: request.from,
       intent: 'response',
-      subject: `Re: ${request.subject}`,
+      subject: replySubject(request.subject),
       markdown,
       replyTo: request.id,
       // In the conversation the user asked in. A worker's answer begins its

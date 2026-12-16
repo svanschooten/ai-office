@@ -862,7 +862,8 @@ Arguments:
 
 Options:
   -s, --subject <text>  Default: the start of the message
-  --intent <intent>     inform, request, delegate, response
+  --intent <intent>     inform, request, delegate, response. Default: request to the CEO,
+                        which ignores an inform; inform to others
   -h, --help            display help for command
 
 Examples:

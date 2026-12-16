@@ -15,12 +15,18 @@ vi.mock('@/api/queries', () => ({
   useThread: () => ({ data: ref([message]), error: ref(null) }),
 }));
 const { default: ProjectMessages } = await import('@/components/project/ProjectMessages.vue');
+const { replySubject } = await import('@/lib/chat');
 const { forgetDrafts } = await import('@/lib/drafts');
 
 describe('writing from the project messages', () => {
   beforeEach(() => {
     forgetDrafts();
     api.postMessages.mockReset().mockResolvedValue({ id: 'm', threadId: 't' });
+  });
+
+  it('keeps the subject of a long conversation as it is, and within what the API takes', () => {
+    expect(replySubject('Re: Re: Port')).toBe('Re: Port');
+    expect(replySubject('x'.repeat(200))).toHaveLength(200);
   });
 
   it.each([
@@ -33,7 +39,7 @@ describe('writing from the project messages', () => {
     await view.get('textarea').setValue('How is it going?');
     await view.get('form').trigger('submit');
     await flushPromises();
-    expect(api.postMessages).toHaveBeenCalledWith(expect.objectContaining({ ...sent, projectId: 'p1', replyTo: 'q' }));
+    expect(api.postMessages).toHaveBeenCalledWith(expect.objectContaining({ ...sent, projectId: 'p1', replyTo: 'q', subject: 'Re: Question' }));
     view.unmount();
   });
 });

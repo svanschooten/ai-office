@@ -77,3 +77,6 @@ export function subjectOf(markdown: string): string {
   const line = markdown.trim().split('\n', 1)[0]!.trim();
   return line.length > 60 ? `${line.slice(0, 59).trimEnd()}…` : line;
 }
+
+/** The subject of an answer: however long a conversation gets, one `Re:`, and no longer than the API takes. */
+export const replySubject = (subject: string): string => `Re: ${subject.replace(/^(Re: )+/, '')}`.slice(0, 200);

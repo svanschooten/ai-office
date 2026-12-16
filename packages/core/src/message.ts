@@ -114,3 +114,11 @@ export interface InboxMessage extends Message {
 export function defaultLane(intent: MessageIntent): MessageLane {
   return intent === 'request' || intent === 'delegate' ? 'task' : 'mail';
 }
+
+/** The longest subject the API takes. */
+const SUBJECT_LENGTH = 200;
+
+/** The subject of an answer: however long a conversation gets, one `Re:`. */
+export function replySubject(subject: string): string {
+  return `Re: ${subject.replace(/^(Re: )+/, '')}`.slice(0, SUBJECT_LENGTH);
+}

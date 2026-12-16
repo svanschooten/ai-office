@@ -551,6 +551,34 @@ describe('CEOWorker', () => {
     expect(updatedInbox.some(item => item.id === 'msg-123')).toBe(false);
   });
 
+  it('takes an answer to what it wrote as a question from the user', async () => {
+    await agent.start();
+    await agent.office.getDatabase().messages.insert({
+      id: 'from-ceo',
+      from: 'ceo',
+      to: 'user',
+      intent: 'response',
+      subject: 'Re: How far?',
+      markdown: 'Half way.',
+      threadId: 'talk',
+      createdAt: new Date().toISOString(),
+    });
+    // @ts-ignore
+    const publish = vi.spyOn(agent.messageBus, 'publish');
+    await agent.respondToInbox('from-ceo', 'And tomorrow?');
+    expect(publish).toHaveBeenCalledWith(
+      expect.objectContaining({
+        from: 'user',
+        to: 'ceo',
+        intent: 'request',
+        subject: 'Re: How far?',
+        threadId: 'talk',
+        replyTo: 'from-ceo',
+      })
+    );
+    expect(await agent.listInbox()).toEqual([]);
+  });
+
   it('should register for project addresses when started', async () => {
     await office.initialize();
     await office.addProject({

@@ -1,0 +1,11 @@
+# The user asks the CEO something, and follows up
+rules:
+  - name: answer from the inbox
+    match: Who works on it
+    reply: { text: The writer does. }
+  - name: answer the follow-up
+    match: And tomorrow
+    reply: { text: Tomorrow it is finished. }
+  - name: answer the user
+    match: How far are we
+    reply: { text: We are half way. }
