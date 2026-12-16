@@ -9,40 +9,53 @@ import { writersOf } from '@/api/keys';
 /** How long someone is idle before they go to the lounge: workers are, for a moment, between turns. */
 export const REST_AFTER = 60_000;
 
-interface Someone {
-  id: string;
-  status?: string | undefined;
+/** Whether a project's team is at the meeting table: its plan is being made, or waits for the user. */
+export const meets = (status: Project['status'] | undefined): boolean =>
+  status === 'planning' || status === 'awaiting_plan_approval';
+
+interface Office {
+  workers: ReadonlyArray<{ id: string; status?: string | undefined; projectId?: string | undefined }>;
+  projects: ReadonlyArray<Pick<Project, 'id' | 'status'>>;
 }
 
 /** Who has been idle long enough for a break. */
 export class Breaks {
   /** Since when, by worker. */
-  private since: Map<string, number> | undefined;
+  private since = new Map<string, number>();
+  /** Those who were idle at the first look: since when is in the events. */
+  private unsure: Set<string> | undefined;
 
   /**
-   * The workers as they are `now`. The first time, `events` tell who became
-   * idle just before: the others have been for longer.
+   * The office as it is `now`. `events` tell how long those who are idle at
+   * the first look have been: from before the page was opened, undefined as
+   * long as they haven't been read.
    */
-  update(workers: readonly Someone[], now: number, events: readonly ApiEvent[] = []): Set<string> {
-    const before = this.since;
+  update({ workers, projects }: Office, now: number, events: readonly ApiEvent[] | undefined): Set<string> {
+    const meeting = new Set(projects.filter(p => meets(p.status)).map(p => p.id));
+    // At the meeting table they are not on a break, nor waiting for one
+    const idle = workers.filter(w => w.status === 'idle' && !meeting.has(w.projectId ?? ''));
+    const before = this.unsure;
+    const unsure = new Set(idle.map(w => w.id).filter(id => before === undefined || before.has(id)));
     const since = new Map<string, number>();
-    for (const { id, status } of workers) {
-      if (status !== 'idle') continue;
-      since.set(id, before === undefined ? lastBusy(id, events) : (before.get(id) ?? now));
+    for (const { id, projectId } of idle) {
+      since.set(id, events !== undefined && unsure.has(id) ? lastBusy(id, projectId, events) : (this.since.get(id) ?? now));
     }
     this.since = since;
+    this.unsure = events === undefined ? unsure : new Set();
     return new Set([...since].filter(([, from]) => now - from >= REST_AFTER).map(([id]) => id));
   }
 }
 
-function lastBusy(id: string, events: readonly ApiEvent[]): number {
-  const times = events.filter(e => e.worker_id === id).map(e => Date.parse(e.ts));
+/** When someone last did something, or their team left the meeting table. */
+function lastBusy(id: string, projectId: string | undefined, events: readonly ApiEvent[]): number {
+  const leftTable = (e: ApiEvent) =>
+    e.type === 'project.status_changed' &&
+    projectId !== undefined &&
+    e.project_id === projectId &&
+    meets((e.data as { from?: Project['status'] } | undefined)?.from);
+  const times = events.filter(e => e.worker_id === id || leftTable(e)).map(e => Date.parse(e.ts));
   return Math.max(-Infinity, ...times.filter(t => !Number.isNaN(t)));
 }
-
-/** Whether a project's team is at the meeting table: its plan is being made, or waits for the user. */
-export const meets = (status: Project['status'] | undefined): boolean =>
-  status === 'planning' || status === 'awaiting_plan_approval';
 
 /** What an event looks like on a floor. People go by their `id`. */
 export type Reaction =

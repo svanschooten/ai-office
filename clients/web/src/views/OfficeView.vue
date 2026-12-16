@@ -8,7 +8,7 @@ import { MousePointerClick, Move, Mouse, Users, X } from '@lucide/vue';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { api, may } from '@/api/client';
-import { onEvent, recentEvents } from '@/api/live';
+import { live, onEvent, recentEvents } from '@/api/live';
 import { useInbox, usePendingStaff, useSnapshot, useStatus, useTasks } from '@/api/queries';
 import ErrorNote from '@/components/ErrorNote.vue';
 import { subjectOf } from '@/lib/chat';
@@ -45,18 +45,20 @@ let game: OfficeGame | undefined;
 const breaks = new Breaks();
 const resting = ref<ReadonlySet<string>>(new Set());
 function rest() {
-  const workers = snapshot.data.value?.workers;
-  if (workers === undefined) return;
-  const now = breaks.update(workers, Date.now(), recentEvents.value);
+  const office = snapshot.data.value;
+  if (office === undefined) return;
+  const now = breaks.update(office, Date.now(), live.known ? recentEvents.value : undefined);
   // The same ones: nothing to draw again
   if (now.size !== resting.value.size || [...now].some(id => !resting.value.has(id))) resting.value = now;
 }
-watch(() => snapshot.data.value, rest, { immediate: true, flush: 'sync' });
+watch([() => snapshot.data.value, () => live.known], rest, { immediate: true, flush: 'sync' });
 let clock: ReturnType<typeof setInterval> | undefined;
 
+/** Who is on a break is known, or can't be: before that everyone would get up and leave as the page opens. */
+const settled = computed(() => live.known || live.status === 'offline');
 const building = computed(() => {
   const office = snapshot.data.value;
-  if (office === undefined) return undefined;
+  if (office === undefined || !settled.value) return undefined;
   return buildingOf(
     {
       projects: office.projects,

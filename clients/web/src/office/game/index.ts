@@ -51,6 +51,7 @@ export function startGame(parent: HTMLElement, options: GameOptions): OfficeGame
   const building = new BuildingScene(state);
   const floor = new FloorScene(state);
   let shown: string | undefined;
+  let shownFloor: string | undefined;
   let ready = false;
 
   const show = () => {
@@ -61,7 +62,10 @@ export function startGame(parent: HTMLElement, options: GameOptions): OfficeGame
       if (scene.sys.isActive()) scene.refresh();
       return;
     }
+    // The same floor with more desks or fewer: people and the view stay where they are
+    if (state.view.kind === 'floor' && state.view.id === shownFloor) floor.carry();
     shown = next;
+    shownFloor = state.view.kind === 'floor' ? state.view.id : undefined;
     game.scene.stop(scene === building ? 'floor' : 'building');
     game.scene.start(scene.sys.settings.key);
   };

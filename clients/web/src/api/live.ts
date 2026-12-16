@@ -24,6 +24,8 @@ interface LiveState {
   seq: number | undefined;
   /** When it was lost, if it is. */
   lostAt: Date | undefined;
+  /** The events of before this page was opened are in `recentEvents`. */
+  known: boolean;
   /** A restart was asked for and has not finished. */
   restarting: 'quiet' | 'now' | undefined;
 }
@@ -32,6 +34,7 @@ const state = reactive<LiveState>({
   status: 'idle',
   seq: undefined,
   lostAt: undefined,
+  known: false,
   restarting: undefined,
 });
 
@@ -144,6 +147,7 @@ async function follow(client: QueryClient, signal: AbortSignal) {
         const { items } = await api.getEvents({ last: 100 });
         recentEvents.value = [];
         keep(items);
+        state.known = true;
         since = snapshot.seq;
         state.seq = since;
         // Whatever was cached may be older than the snapshot
@@ -202,4 +206,5 @@ export function stopLive(): void {
   stop?.abort();
   stop = undefined;
   state.status = 'idle';
+  state.known = false;
 }

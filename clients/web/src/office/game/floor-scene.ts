@@ -115,6 +115,15 @@ export function mapOf({ view, seats }: GameState): string {
   return view.map === 'project' ? projectMap([...view.people, ...view.away], seats.get(view.id)) : view.map;
 }
 
+/** What stays when a floor is drawn again on another map: their corners are the same. */
+interface Carried {
+  floor: string;
+  /** Where everyone was. */
+  at: ReadonlyMap<string, Point>;
+  /** What the user looked at, from the grid's origin, if they chose it. */
+  look: { x: number; y: number; zoom: number } | undefined;
+}
+
 export class FloorScene extends Phaser.Scene {
   private grid!: Grid;
   private places: Place[] = [];
@@ -147,14 +156,32 @@ export class FloorScene extends Phaser.Scene {
   private looked = false;
   private size = { width: 0, height: 0 };
   private time0 = 0;
+  private carried: Carried | undefined;
 
   constructor(private readonly state: GameState) {
     super('floor');
   }
 
+  /** Before the same floor starts again on another map. */
+  carry() {
+    const { view } = this.state;
+    if (!this.sys.isActive() || view.kind !== 'floor') return;
+    const { midPoint, zoom } = this.cameras.main;
+    this.carried = {
+      floor: view.id,
+      // Who is still in the elevator comes out of it yet
+      at: new Map([...this.figures].filter(([, f]) => f.trip?.wait === undefined).map(([id, f]) => [id, f.at])),
+      look: this.looked
+        ? { x: midPoint.x - this.grid.originX, y: midPoint.y - this.grid.originY, zoom }
+        : undefined,
+    };
+  }
+
   create() {
     const { view } = this.state;
     if (view.kind !== 'floor') return;
+    const carried = this.carried?.floor === view.id ? this.carried : undefined;
+    this.carried = undefined;
     // The scene is used again for each floor
     this.places = [];
     this.meeting = [];
@@ -162,7 +189,7 @@ export class FloorScene extends Phaser.Scene {
     this.elevator = undefined;
     this.postbox = undefined;
     this.letters = 0;
-    this.begun = false;
+    this.begun = carried !== undefined;
     this.figures = new Map();
     this.chairs = new Map();
     this.pieces = [];
@@ -219,6 +246,11 @@ export class FloorScene extends Phaser.Scene {
     const camera = this.cameras.main;
     camera.setBackgroundColor(PALETTES[this.state.theme].background);
     this.fit();
+    if (carried?.look !== undefined) {
+      this.looked = true;
+      camera.setZoom(carried.look.zoom);
+      camera.centerOn(carried.look.x + this.grid.originX, carried.look.y + this.grid.originY);
+    }
     onResize(this, () => {
       const { x, y } = camera.midPoint;
       if (this.looked) camera.centerOn(x, y);
@@ -240,15 +272,16 @@ export class FloorScene extends Phaser.Scene {
         this.labels();
       },
     });
-    this.refresh();
+    this.refresh(carried?.at);
   }
 
-  /** Bring the people and their work up to date with the state. */
-  refresh() {
+  /** Bring the people and their work up to date with the state; `were`: where they were on the map before. */
+  refresh(were?: Carried['at']) {
     const { view } = this.state;
     if (view.kind !== 'floor') return;
     this.show(view.work);
-    this.seat(view);
+    this.seat(view, were);
+    this.doors();
     this.sort();
     this.point(view.marked);
     this.labels();
@@ -290,7 +323,7 @@ export class FloorScene extends Phaser.Scene {
     this.labels();
   }
 
-  private seat({ id: floor, people, away, meeting }: FloorView) {
+  private seat({ id: floor, people, away, meeting }: FloorView, were?: Carried['at']) {
     const before = this.state.seats.get(floor);
     // Who is in the lounge keeps their desk
     const team = [...people, ...away];
@@ -313,12 +346,15 @@ export class FloorScene extends Phaser.Scene {
       const place = (meeting && free ? this.meeting[order.indexOf(person.id)] : undefined) ?? own;
       const pose = poseOf(person, place);
       const known = this.figures.get(person.id);
+      const was = were?.get(person.id);
+      const stays = was !== undefined && was.x === place.x && was.y === place.y;
+      const comes = this.begun && !this.state.still && this.door !== undefined ? this.door : place;
       const figure = known ?? {
         ...this.figure(person.id),
         person,
         place,
         pose,
-        at: this.begun && !this.state.still && this.door !== undefined ? this.door : place,
+        at: stays ? place : (was ?? comes),
         trip: undefined,
       };
       const moved = known !== undefined && (known.place !== place || known.trip?.to === 'out');
@@ -334,7 +370,7 @@ export class FloorScene extends Phaser.Scene {
       else if (figure.trip?.to === 'visit') continue;
       else if (moved || figure.at !== place) {
         if (!moved && figure.trip !== undefined) continue;
-        const waits = figure.trip?.wait ?? (known === undefined ? APART * arriving++ : 0);
+        const waits = figure.trip?.wait ?? (known === undefined && was === undefined ? APART * arriving++ : 0);
         if (this.go(figure, place, 'place') && waits > 0) this.hide(figure, waits);
       } else this.settle(figure);
     }

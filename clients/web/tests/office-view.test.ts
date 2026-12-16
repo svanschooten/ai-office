@@ -3,7 +3,7 @@ import { ApiRequestError } from '@ai-office/contract';
 import { VueQueryPlugin } from '@tanstack/vue-query';
 import { flushPromises, mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ref } from 'vue';
+import { reactive, ref } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
 import type { Sources } from '@/lib/chat';
 import type { Reaction } from '@/office/behaviour';
@@ -49,7 +49,9 @@ const api = vi.hoisted(() => ({
   getMessagesById: vi.fn(),
 }));
 const stream = vi.hoisted(() => ({ heard: new Set<(event: unknown) => void>(), recentEvents: { value: [] as unknown[] } }));
+const live = reactive({ known: true, status: 'live' });
 vi.mock('@/api/live', () => ({
+  live,
   recentEvents: stream.recentEvents,
   onEvent: (f: (event: unknown) => void) => {
     stream.heard.add(f);
@@ -552,6 +554,25 @@ describe('OfficeView', () => {
       expect(view.get('.opened [role="status"]').text()).toContain('already has the latest');
       view.unmount();
     });
+  });
+
+  it('waits to know who is on a break before it draws anyone, unless the daemon is away', async () => {
+    Object.assign(live, { known: false, status: 'connecting' });
+    const idle = { ...snapshot().workers[0]!, status: 'idle' };
+    office.value = { ...snapshot(), workers: [idle] } as Snapshot;
+    const { view } = await open('/office?floor=project-p1');
+    expect(games).toHaveLength(0);
+    stream.recentEvents.value = [{ type: 'turn.finished', worker_id: 'w1', ts: new Date().toISOString() }];
+    live.known = true;
+    await flushPromises();
+    expect(running()[0]!.shown).toMatchObject({ people: [{ id: 'w1' }], away: [] });
+    view.unmount();
+    Object.assign(live, { known: false, status: 'offline' });
+    const again = await open('/office?floor=project-p1');
+    expect(running()).toHaveLength(1);
+    again.view.unmount();
+    Object.assign(live, { known: true, status: 'live' });
+    stream.recentEvents.value = [];
   });
 
   describe('what happens on a floor', () => {

@@ -15,7 +15,7 @@ const event = (type: string, data: object, worker_id?: string) => ({ type, data,
 
 describe('a break', () => {
   const idle = { id: 'a', status: 'idle' };
-  const at = (now: number, breaks: Breaks, status = 'idle') => [...breaks.update([{ ...idle, status }], now)];
+  const at = (now: number, breaks: Breaks, status = 'idle') => [...breaks.update({ workers: [{ ...idle, status }], projects: [] }, now, [])];
 
   it('begins after a minute of nothing to do, and starts over after work', () => {
     const breaks = new Breaks();
@@ -30,8 +30,37 @@ describe('a break', () => {
   it('has begun already for those idle when the page opens, less who just worked', () => {
     const now = Date.parse('2026-01-01T12:00:00Z');
     const events = [{ ...event('turn.finished', {}, 'b'), ts: '2026-01-01T11:59:30Z' }];
-    const resting = new Breaks().update([idle, { id: 'b', status: 'idle' }], now, events);
+    const resting = new Breaks().update({ workers: [idle, { id: 'b', status: 'idle' }], projects: [] }, now, events);
     expect([...resting]).toEqual(['a']);
+  });
+
+  it('waits for the events that tell since when someone is idle', () => {
+    const now = Date.parse('2026-01-01T12:00:00Z');
+    const breaks = new Breaks();
+    const workers = [idle, { id: 'b', status: 'idle' }, { id: 'c', status: 'working' }];
+    expect(breaks.update({ workers, projects: [] }, now, undefined).size).toBe(0);
+    workers[2]!.status = 'idle';
+    expect(breaks.update({ workers, projects: [] }, now + 100, undefined).size).toBe(0);
+    const events = [{ ...event('turn.finished', {}, 'b'), ts: '2026-01-01T11:59:30Z' }];
+    // It saw the third stop itself
+    expect([...breaks.update({ workers, projects: [] }, now + 200, events)]).toEqual(['a']);
+    expect([...breaks.update({ workers, projects: [] }, now + 30_000, events)]).toEqual(['a', 'b']);
+  });
+
+  it('is not counted from before the team left the meeting table', () => {
+    const now = Date.parse('2026-01-01T12:00:00Z');
+    const workers = [{ ...idle, projectId: 'p' }];
+    const at = (breaks: Breaks, status: Project['status'], after: number, events: ApiEvent[] = []) =>
+      breaks.update({ workers, projects: [{ id: 'p', status }] }, now + after, events).size;
+    const breaks = new Breaks();
+    expect(at(breaks, 'awaiting_plan_approval', 0)).toBe(0);
+    expect(at(breaks, 'awaiting_plan_approval', 10 * REST_AFTER)).toBe(0);
+    expect(at(breaks, 'executing', 10 * REST_AFTER + 1)).toBe(0);
+    expect(at(breaks, 'executing', 11 * REST_AFTER + 1)).toBe(1);
+    // Nor when the page opens just after that
+    const left = { ...event('project.status_changed', { from: 'awaiting_plan_approval', to: 'executing' }), project_id: 'p', ts: '2026-01-01T11:59:30Z' };
+    expect(at(new Breaks(), 'executing', 0, [left])).toBe(0);
+    expect(at(new Breaks(), 'executing', 0, [{ ...left, project_id: 'q' }])).toBe(1);
   });
 
   const office = (status: Project['status'], more: Partial<SnapshotWorker> = {}) =>
