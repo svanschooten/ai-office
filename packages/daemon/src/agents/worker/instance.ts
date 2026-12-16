@@ -72,6 +72,7 @@ import { answerMetadata, describeAction, isAction } from './turn-actions';
 import { wrapTools, type ToolWrapperContext } from './tool-wrapper';
 import {
   remindToDecide,
+  stopWaking,
   submissionsIn,
   type Decision,
   type TurnState,
@@ -870,6 +871,7 @@ How you work:
       return {
         asked: state.asked,
         handled,
+        ...(await this.stopWaking(turn.mail, undecided, state)),
         conversation: {
           workerId: this.config.id,
           threadId: thread,
@@ -1397,6 +1399,29 @@ How you work:
       }
     }
     return waiting;
+  }
+
+  /**
+   * Which of the undecided board news stops waking this manager. Only other
+   * input would change its mind, and that brings the news along.
+   */
+  private async stopWaking(
+    mail: readonly StoredMessage[],
+    undecided: ReadonlyMap<string, Decision>,
+    state: TurnState
+  ): Promise<Pick<TurnResult, 'asleep' | 'notices'>> {
+    const projectId = this.config.current_project;
+    if (undecided.size === 0 || projectId === undefined) return {};
+    const awaitsAnswer =
+      state.asked.length > 0 ||
+      (await this.db.waits()).length > 0 ||
+      (await this.db.openQuestions()).length > 0;
+    return stopWaking(
+      mail,
+      undecided,
+      { id: this.config.id, name: this.config.name, projectId },
+      awaitsAnswer
+    );
   }
 
   /**

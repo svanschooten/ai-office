@@ -8,6 +8,17 @@ const HELD = `'reserved', 'processing'`;
 /** Addresses per `withWork` query. */
 const WITH_WORK_BATCH = 1000;
 
+/**
+ * When mail that is asleep is available: never by itself. It wakes nobody,
+ * and comes along with the next turn that other input starts.
+ */
+const ASLEEP_UNTIL = '9999-12-31T00:00:00.000Z';
+
+/** Whether a message waits without waking its agent (`sleep`). */
+export function isAsleep(message: StoredMessage): boolean {
+  return message.availableAt === ASLEEP_UNTIL;
+}
+
 /** What happened to a message that failed. */
 export interface FailedMessage {
   message: StoredMessage;
@@ -144,6 +155,34 @@ export class MessageLeases {
   }
 
   /**
+   * The turn left this mail for later, and it must not start a turn of its
+   * own again: see `isAsleep`. `counted` says whether it is a deferral more.
+   */
+  async sleep(
+    leaseId: string,
+    ids: readonly string[],
+    counted: boolean
+  ): Promise<number> {
+    if (ids.length === 0) return 0;
+    const result = await this.db.execute({
+      sql: `UPDATE messages
+            SET status = 'pending', deferrals = deferrals + ?,
+                available_at = ?, lease_id = NULL, lease_until = NULL,
+                updated_at = ?
+            WHERE lease_id = ? AND status IN (${HELD})
+              AND id IN (${ids.map(() => '?').join(', ')})`,
+      args: [
+        counted ? 1 : 0,
+        ASLEEP_UNTIL,
+        new Date().toISOString(),
+        leaseId,
+        ...ids,
+      ],
+    });
+    return result.rowsAffected;
+  }
+
+  /**
    * Put these messages back in the queue, with no attempt counted. `note`
    * says why, for the next turn.
    */
@@ -262,19 +301,19 @@ export class MessageLeases {
 
   /**
    * When, after `now`, the next message of `to` becomes available or a lease
-   * runs out.
+   * runs out. Mail that is asleep is never due.
    */
   async nextDue(to: Address, now: Date): Promise<Date | undefined> {
     const result = await this.db.execute({
       sql: `SELECT MIN(due) AS due FROM (
               SELECT available_at AS due FROM messages
               WHERE to_addr = ? AND status = 'pending' AND lane != 'control'
-                AND available_at > ?
+                AND available_at > ? AND available_at < ?
               UNION ALL
               SELECT lease_until FROM messages
               WHERE to_addr = ? AND status IN (${HELD})
                 AND lease_until IS NOT NULL)`,
-      args: [to, now.toISOString(), to],
+      args: [to, now.toISOString(), ASLEEP_UNTIL, to],
     });
     const due = result.rows[0]?.['due'];
     return due === null || due === undefined

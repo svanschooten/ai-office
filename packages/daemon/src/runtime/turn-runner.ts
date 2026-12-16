@@ -3,6 +3,7 @@ import type { Database, Executor } from '../store/database';
 import {
   MessageLeases,
   FailedMessage,
+  isAsleep,
 } from '../store/repositories/message-leases';
 import { MessageRepository } from '../store/repositories/messages';
 import { ConversationRepository } from '../store/repositories/conversations';
@@ -11,6 +12,7 @@ import { DeadMessageCause, EventSink, NO_EVENTS } from '@ai-office/core/events';
 import { newId } from '@ai-office/core/ids';
 import { Logger } from '@ai-office/core/logger';
 import { emitSafely } from './event-bus';
+import { notifyUser, UserNotice } from './user-notices';
 import { BackendUnavailableError, ModelCallError } from './model-errors';
 import { INTERRUPTED, TurnInterrupted, isUrgent } from './interrupts';
 import { BudgetExhaustedError } from './budget-service';
@@ -100,6 +102,13 @@ function because(
   return failed.map(f => ({ ...f, cause }));
 }
 
+/** Mail of a turn that waits without waking the agent. */
+export interface AsleepInput {
+  id: string;
+  /** Whether this turn counts as one more that left it for later. */
+  counted: boolean;
+}
+
 /** A message of a turn that failed while the rest of the turn went on. */
 export interface FailedInput {
   id: string;
@@ -118,6 +127,13 @@ export interface TurnResult {
    * out when the agent dealt with all of it.
    */
   handled?: readonly string[] | undefined;
+  /**
+   * Of the mail it didn't deal with, what must not start a turn again: it
+   * comes along with the next turn that other input starts.
+   */
+  asleep?: readonly AsleepInput[] | undefined;
+  /** For the user's inbox, saved with the acknowledgement. */
+  notices?: readonly UserNotice[] | undefined;
   /**
    * Messages of this turn (the task or mail) that failed on their own. They
    * are retried, or dead at once when `permanent`; the rest of the turn is
@@ -430,7 +446,7 @@ export class TurnRunner {
    */
   async peek(agent: TurnAgent, now = new Date()): Promise<number | undefined> {
     const { task, mail } = await this.prepare(agent, now);
-    const input = [...(task ? [task] : []), ...mail];
+    const input = [...(task ? [task] : []), ...mail].filter(m => !isAsleep(m));
     if (input.length === 0) return undefined;
     return Math.max(
       ...input.map(m => effectivePriority(m, now, this.options.agingPerMinute))
@@ -567,6 +583,8 @@ export class TurnRunner {
         ? mailIds
         : mailIds.filter(id => result.handled!.includes(id));
     const unhandled = mailIds.filter(id => !handled.includes(id));
+    const asleep = (result.asleep ?? []).filter(a => unhandled.includes(a.id));
+    const deferred = unhandled.filter(id => !asleep.some(a => a.id === id));
     const task =
       turn.task !== undefined && !failedInput.has(turn.task.id)
         ? turn.task
@@ -580,9 +598,15 @@ export class TurnRunner {
       await leases.ack(turn.id, done);
       if (park) await leases.park(turn.id, turn.task!.id);
       await this.recordWaits(tx, agent, turn, asked);
-      await leases.defer(turn.id, unhandled, deferrals =>
+      for (const { id, counted } of asleep) {
+        await leases.sleep(turn.id, [id], counted);
+      }
+      await leases.defer(turn.id, deferred, deferrals =>
         this.retryAt(deferrals)
       );
+      for (const notice of result.notices ?? []) {
+        await notifyUser(new MessageRepository(tx), notice);
+      }
       const failed: Failure[] = [];
       for (const input of failedInput.values()) {
         if (input.postponed === true) {
