@@ -6,7 +6,10 @@ import {
   createTestCEO,
   createTestOffice,
 } from '../../../../../tests/helpers/office';
-import { fakeBackend } from '../../../../../tests/helpers/fake-backend';
+import {
+  fakeBackend,
+  type FakeReply,
+} from '../../../../../tests/helpers/fake-backend';
 
 /** A stored message for the CEO. */
 function stored(
@@ -113,10 +116,14 @@ describe('CEO requests from workers', () => {
     });
   });
 
-  it('offers its model no tools', async () => {
+  /** Ask the CEO, on a live backend of this type; its replies in turn. */
+  const askLive = async (type: string, ...replies: FakeReply[]) => {
     const backend = await fakeBackend();
-    backend.reply = () => ({ text: 'Use SQLite' });
-    const live = createTestCEO(office, { models: backend.models });
+    backend.reply = () =>
+      replies[Math.min(backend.requests.length, replies.length) - 1]!;
+    const live = createTestCEO(office, {
+      models: (id, model) => ({ ...backend.models(id, model), type }),
+    });
     try {
       await live.start();
       await live.runTurn({
@@ -126,13 +133,103 @@ describe('CEO requests from workers', () => {
         questions: {},
       });
       await vi.waitFor(() => expect(received).toHaveLength(1));
-
-      expect(backend.requests).toHaveLength(1);
-      expect(backend.requests[0]!.tools).toEqual([]);
+      return backend.requests;
     } finally {
       await live.stop();
       await backend.close();
     }
+  };
+  const send = (message: unknown): FakeReply => ({
+    text: '',
+    tool: { name: 'send_reply', arguments: { message } },
+  });
+
+  // Without a tool, a small local model reasoned until it was cut off
+  it.each(['openai-compatible', 'ollama'])(
+    'has a local model reply with a tool, in one call (%s)',
+    async type => {
+      const requests = await askLive(type, send('Use SQLite'));
+
+      expect(requests).toHaveLength(1);
+      expect(requests[0]!.tools).toEqual(['send_reply']);
+      expect(received[0]!.markdown).toBe('Use SQLite');
+    }
+  );
+
+  it('offers no tools on OpenAI', async () => {
+    const requests = await askLive('openai', { text: 'Use SQLite' });
+
+    expect(requests).toHaveLength(1);
+    expect(requests[0]!.tools).toEqual([]);
+    expect(received[0]!.markdown).toBe('Use SQLite');
+  });
+
+  it('takes a reply a local model writes as text', async () => {
+    const requests = await askLive('openai-compatible', { text: 'Use SQLite' });
+
+    expect(requests).toHaveLength(1);
+    expect(received[0]!.markdown).toBe('Use SQLite');
+  });
+
+  it('lets the model correct an empty call', async () => {
+    const requests = await askLive(
+      'openai-compatible',
+      send(''),
+      send('Use SQLite')
+    );
+
+    expect(requests).toHaveLength(2);
+    expect(received[0]!.markdown).toBe('Use SQLite');
+  });
+
+  // Each was sent to the asker as the answer
+  it.each<[string, FakeReply]>([
+    [
+      'a call written as text',
+      {
+        text: '<tool_call>\n<function=send_reply>\n<parameter=message>\nUse SQLite\n</parameter>\n</function>\n</tool_call>',
+      },
+    ],
+    [
+      'a call written as text and cut off',
+      { text: '<tool_call>\n<function=send_reply>\n<parameter=message>\nUse' },
+    ],
+    [
+      'what it says beside a call that is refused',
+      {
+        text: 'Let me send the reply.',
+        tool: { name: 'send_reply', arguments: { text: 'Use SQLite' } },
+      },
+    ],
+  ])('does not take %s for the reply', async (_what, wrong) => {
+    const requests = await askLive(
+      'openai-compatible',
+      wrong,
+      send('Use SQLite')
+    );
+
+    expect(requests).toHaveLength(2);
+    expect(received[0]!.markdown).toBe('Use SQLite');
+  });
+
+  it('says so when it never gets the call right', async () => {
+    await askLive('openai-compatible', {
+      text: 'Let me send the reply.',
+      tool: { name: 'send_reply', arguments: { text: 'Use SQLite' } },
+    });
+
+    expect(received[0]!.markdown).toContain('The CEO could not answer this.');
+  });
+
+  it('asks a model that takes no tools for text instead', async () => {
+    const requests = await askLive(
+      'ollama',
+      { status: 400, error: 'library/gemma3:4b does not support tools' },
+      { text: 'Use SQLite' }
+    );
+
+    expect(requests.map(r => r.tools)).toEqual([['send_reply'], []]);
+    expect(received[0]!.markdown).toBe('Use SQLite');
   });
 
   it('acknowledges a plan submission without asking its model', async () => {
