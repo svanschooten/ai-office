@@ -6,7 +6,7 @@
 | `npm run test:coverage` | The same, with coverage; `packages/daemon/src/runtime`, `packages/daemon/src/agents` and `packages/cli/src` must stay at 80% of lines or more | Node |
 | `npm run test:e2e` | The built office as real processes, driven through the CLI and API, with a scripted model backend | Node, no network |
 | `npm run test:smoke` | One small project with a real model | A model backend |
-| `npm run eval` | Three fixed projects with a real model, scored by checks, to compare models and changes by | A model backend |
+| `npm run eval` | Four fixed projects with a real model, scored by checks, to compare models and changes by | A model backend |
 | `npm run bench:scheduler` | What one scheduler round costs at 10, 50 and 200 idle agents, in database queries and time, alone and while a turn keeps writing; `npm run check:bench` type-checks the benchmarks | Node |
 
 Run these from the repository root. `npx vitest --project core|contract|daemon|cli|system` runs the tests of one package (`system` is `tests/`, which spans packages); tests import `@ai-office/*` from source, so they need no build, but e2e, smoke and eval run the built output.
@@ -123,13 +123,14 @@ The model's context window is set where it runs, not by the office: in LM Studio
 
 ## Evals
 
-The smoke test asks whether the office works with a real model; the evals ask how well. Three fixed projects in `tests/eval/projects.ts`, each in its own temporary office, each for two positions working together:
+The smoke test asks whether the office works with a real model; the evals ask how well. Four fixed projects in `tests/eval/projects.ts`, each in its own temporary office, each for two positions working together:
 
 | Project | Positions it calls for | Checked by |
 |---|---|---|
 | `library` | coder, tester | the team's own `intervals.test.js`, and 9 tests of `intervals.js` the team doesn't see |
 | `document` | writer, proofreader | `announcement.md`: a heading, under 300 words, and the 10 facts of a given `facts.md` |
 | `mixed` | coder, writer | `summary.js` prints the right totals for a given `hours.csv`; `report.md` names who worked most, in a table with every total |
+| `checked` | writer, proofreader | `release-notes.md` keeps the 3 changes of a given `changes.md`, and ends with the line that the project's own check (`.ai-office/checks.yaml`) wants. The assignment doesn't tell of it: a first hand-in should fail, unless someone reads the check beforehand |
 
 ```bash
 AI_OFFICE_EVAL_URL=http://<host>:1234/v1 npm run eval
@@ -143,6 +144,7 @@ Each run is written to `test-data/evals/<start>-<model>.json` after each project
 |---|---|
 | `completed`, `seconds` | Whether the project was completed, and the time from its creation to its completion or to the last event. A project that was completed has no `error`, also when the lead's last turn doesn't end |
 | `tasks` | Tasks created, done, and sent back by a review (reopened, or given to someone else) |
+| `checkRuns` | Times the project's checks ran at a hand-in, and times they sent the task straight back. With 0 in `checked`, the manager planned every task without them |
 | `turns`, `modelCalls`, `toolCalls` | How many there were, and how many failed |
 | `deadMessages` | Messages given up on |
 | `redeliveries` | Turns that took up a message an earlier turn already had: mostly a hand-in or block that came back because its task wasn't decided. A task that goes on after `ask_worker` doesn't count |

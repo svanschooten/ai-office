@@ -22,6 +22,11 @@ export interface RunMetrics {
     /** Times a review handed a task back to be done again. */
     sentBack: number;
   };
+  /**
+   * Times the project's checks ran at a hand-in (`.ai-office/checks.yaml`),
+   * and times they sent the task straight back.
+   */
+  checkRuns: { total: number; sentBack: number };
   turns: { total: number; failed: number };
   modelCalls: { total: number; failed: number };
   toolCalls: { total: number; failed: number };
@@ -205,6 +210,12 @@ export function metrics(
       sentBack: moves.filter(
         move =>
           move.from === 'review' && (move.to === 'ready' || move.to === 'todo')
+      ).length,
+    },
+    checkRuns: {
+      total: count(events, 'task.checks'),
+      sentBack: events.filter(
+        e => e.type === 'task.checks' && data(e).sentBack === true
       ).length,
     },
     turns: {
