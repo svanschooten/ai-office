@@ -43,6 +43,7 @@ The MVP: a complete office without a user interface.
 
 ### Fixed
 
+- The web UI's server did not pass it on when the connection to the daemon was cut off, as in a crash: pages noticed only after 45 seconds without a sign of life.
 - The web UI's inbox listed a team or plan to approve and a staff request twice, once as a message with a CLI command, and counted both. It also offered to answer what can't be answered: such prompts, and messages from the CEO, which does not read a reply to them. Ask it in its chat instead.
 - A worker's notes in `.ai-office/notes/` could be overwritten with `write_file` or by code in the sandbox, and a link planted there let `write_note` write outside the project. Notes now only grow through `write_note`.
 - Security findings of the November 2026 audit: sandbox escapes through `execute_code` and file tools, ignored tool allowlists, requests to private addresses and an unauthenticated API.

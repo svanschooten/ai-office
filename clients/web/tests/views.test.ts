@@ -55,6 +55,7 @@ vi.mock('@/api/client', () => ({
   describeError: (error: unknown) => String(error),
 }));
 
+const { forgetDrafts } = await import('@/lib/drafts');
 const { default: InboxView } = await import('@/views/InboxView.vue');
 const { default: WorkersView } = await import('@/views/WorkersView.vue');
 
@@ -101,6 +102,7 @@ beforeEach(() => {
   data.workers.value = [];
   data.status.value = undefined;
   vi.clearAllMocks();
+  forgetDrafts();
 });
 
 describe('the workers page', () => {
@@ -173,6 +175,37 @@ describe('the workers page', () => {
 });
 
 describe('the inbox', () => {
+  it('keeps an answer being written until it is sent, dismissed or the user signs out', async () => {
+    data.inbox.value = [item('a', 'Which port?')];
+    const typed = (page: ReturnType<typeof render>) => page.get<HTMLTextAreaElement>('textarea').element.value;
+    let page = render(InboxView);
+    await page.get('textarea').setValue('5310');
+    page.unmount();
+    page = render(InboxView);
+    expect(typed(page)).toBe('5310');
+    await page.get('form').trigger('submit');
+    await flushPromises();
+    expect(api.postInboxByIdRespond).toHaveBeenCalledWith('a', { response: '5310' });
+    expect(typed(page)).toBe('');
+    await page.get('textarea').setValue('Never mind');
+    await page.findAll('button').find(b => b.text() === 'Dismiss')!.trigger('click');
+    await flushPromises();
+    expect(typed(page)).toBe('');
+    await page.get('textarea').setValue('Mine');
+    forgetDrafts();
+    await flushPromises();
+    expect(typed(page)).toBe('');
+    page.unmount();
+  });
+
+  it('says how to go on with a project the CEO finds unclear', () => {
+    data.inbox.value = [item('q-ceo-p1', 'Ambiguities in project p1: which?'), item('a', 'Which port?')];
+    const page = render(InboxView);
+    expect(page.findAll('.hint').map(h => h.get('code').text())).toEqual(['ai-office project re-evaluate p1']);
+    expect(page.findAll('form')).toHaveLength(1);
+    page.unmount();
+  });
+
   it('says so when nothing waits', () => {
     expect(render(InboxView).find('.empty').text()).toContain(
       'Nothing waits for you'

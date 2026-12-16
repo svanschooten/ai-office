@@ -9,7 +9,7 @@ export interface Signs {
   thinking: boolean;
   /** There is a note at the reception. */
   note: boolean;
-  /** Messages that could not be delivered, in the bin. */
+  /** Messages that could not be delivered and were not looked at, in the bin. */
   undeliverable: number;
   /** Completed projects, with a plaque each. */
   plaques: number;

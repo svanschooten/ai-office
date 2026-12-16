@@ -2,7 +2,7 @@
  * What happened while the user was away (design/GAME.md, "While you were
  * away"), from the event log: the note at the lobby's reception.
  */
-import { allPages, type ApiEvent, type Project } from '@ai-office/contract';
+import { allPages, ApiRequestError, InvalidAnswerError, type ApiEvent, type Project } from '@ai-office/contract';
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { api } from '@/api/client';
 import { live } from '@/api/live';
@@ -35,7 +35,7 @@ const TYPES = [
   'backend.resumed',
   'worker.hired',
   'worker.terminated',
-].join(',');
+];
 
 const list = (names: readonly string[]) =>
   names.length > 4 ? `${names.slice(0, 3).join(', ')} and ${names.length - 3} others` : names.join(', ');
@@ -102,8 +102,11 @@ export function happenedIn(events: readonly ApiEvent[], projects: readonly Proje
 const SEEN = 'aio.office.seen';
 /** Shorter than this isn't away. */
 const AWAY_AFTER = 60_000;
-/** The most events that are read. */
+/** The most events that are read from where the user left; after more, the latest of each type. */
 const MOST = 2000;
+const LATEST = 200;
+/** How often it is noted that the user is there: a computer that sleeps misses some. */
+const TICK = 10_000;
 
 interface Mark {
   /** The last event the user was there for. */
@@ -122,42 +125,67 @@ function readMark(): Mark | undefined {
 }
 
 /**
+ * What happened after `since`, oldest first. When that is more than is read,
+ * also how it ended: the latest of each type, so that a few that matter are
+ * not lost among many that don't.
+ */
+export async function eventsSince(since: number): Promise<{ events: ApiEvent[]; more: boolean }> {
+  const events = await allPages<ApiEvent>(query => api.getEvents({ ...query, since, types: TYPES.join(',') }), { max: MOST });
+  if (events.length < MOST) return { events, more: false };
+  const latest = await Promise.all(TYPES.map(types => api.getEvents({ since, types, last: LATEST })));
+  const all = new Map([...events, ...latest.flatMap(page => page.items)].map(e => [e.seq, e]));
+  return { events: [...all.values()].sort((a, b) => a.seq - b.seq), more: all.size > events.length };
+}
+
+/** Whether asking again may help: no answer, or the daemon has trouble. Not when it is another office's. */
+const passing = (error: unknown) =>
+  !(error instanceof InvalidAnswerError) && !(error instanceof ApiRequestError && error.status < 500);
+
+/**
  * The note for who comes back: to the building, to its tab, or with the
  * daemon after it was lost. It is kept, here and in this browser, until it
  * is read.
  */
 export function useAway(projects: () => readonly Project[]) {
-  const found = shallowRef<{ since: string; events: ApiEvent[] }>();
+  const found = shallowRef<{ since: string; events: ApiEvent[]; more: boolean }>();
   const isRead = ref(false);
   const away = computed<Away | undefined>(() =>
     found.value === undefined
       ? undefined
-      : { since: found.value.since, happened: happenedIn(found.value.events, projects()), more: found.value.events.length === MOST }
+      : { since: found.value.since, happened: happenedIn(found.value.events, projects()), more: found.value.more }
   );
   const unread = computed(() => !isRead.value && (away.value?.happened.length ?? 0) > 0);
 
   const there = () => !document.hidden && live.status === 'live';
   /** Looking back: until that is known nothing counts as seen. */
   let looking = false;
+  /** It failed, and is tried again. */
+  let owed = false;
   let gone = false;
+  /** When the user was last known to be there. */
+  let alive = Date.now();
+  const slept = () => Date.now() - alive > AWAY_AFTER;
   function stamp() {
-    if (looking || unread.value || live.seq === undefined) return;
-    remember(SEEN, JSON.stringify({ seq: live.seq, at: new Date().toISOString() } satisfies Mark));
+    if (looking || owed || unread.value || live.seq === undefined) return;
+    remember(SEEN, JSON.stringify({ seq: live.seq, at: new Date(slept() ? alive : Date.now()).toISOString() } satisfies Mark));
   }
   async function look() {
     if (looking) return;
+    alive = Date.now();
     const mark = readMark();
     if (mark === undefined || Date.now() - Date.parse(mark.at) < AWAY_AFTER) return stamp();
     looking = true;
     try {
-      const events = await allPages<ApiEvent>(query => api.getEvents({ ...query, since: mark.seq, types: TYPES }), { max: MOST });
+      const { events, more } = await eventsSince(mark.seq);
+      owed = false;
       // Nothing new leaves the last note to be read again
       if (!gone && happenedIn(events, projects()).length > 0) {
-        found.value = { since: mark.at, events };
+        found.value = { since: mark.at, events, more };
         isRead.value = false;
       }
-    } catch {
-      // Another office, or no answer: begin again from now
+    } catch (error) {
+      // Of another office: begin again from now
+      owed = passing(error);
     } finally {
       looking = false;
       if (!gone && there()) stamp();
@@ -169,8 +197,18 @@ export function useAway(projects: () => readonly Project[]) {
     if (now === 'live') void look();
     else if (before === 'live' && !document.hidden) stamp();
   }, { immediate: true, flush: 'sync' });
+  /** Still there, or back from a computer that slept, which hides no tab. */
+  function stay() {
+    if (!there()) return false;
+    if (slept()) {
+      void look();
+      return false;
+    }
+    alive = Date.now();
+    return true;
+  }
   watch(() => live.seq, () => {
-    if (there()) stamp();
+    if (stay()) stamp();
   }, { flush: 'sync' });
   const onSight = () => {
     if (document.hidden) {
@@ -180,12 +218,18 @@ export function useAway(projects: () => readonly Project[]) {
   const onLeave = () => {
     if (there()) stamp();
   };
+  let clock: ReturnType<typeof setInterval> | undefined;
   onMounted(() => {
+    clock = setInterval(() => {
+      if (owed && there()) void look();
+      else if (stay()) stamp();
+    }, TICK);
     document.addEventListener('visibilitychange', onSight);
     window.addEventListener('pagehide', onLeave);
   });
   onBeforeUnmount(() => {
     onLeave();
+    clearInterval(clock);
     gone = true;
     document.removeEventListener('visibilitychange', onSight);
     window.removeEventListener('pagehide', onLeave);

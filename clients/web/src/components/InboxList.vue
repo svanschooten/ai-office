@@ -13,7 +13,8 @@ import RelTime from '@/components/RelTime.vue';
 import StaffRequestCard from '@/components/StaffRequestCard.vue';
 import StateBadge from '@/components/StateBadge.vue';
 import { useAction } from '@/lib/action';
-import { canAnswer, isMessage, senderOf, withoutDecisions } from '@/lib/inbox';
+import { answers } from '@/lib/drafts';
+import { canAnswer, isMessage, reEvaluates, senderOf, withoutDecisions } from '@/lib/inbox';
 import { AWAITS_USER, projectLook } from '@/lib/states';
 
 /** `inside` the building: a decision is made on its project's floor, so it emits that instead of leaving for the page. */
@@ -33,7 +34,6 @@ const projectName = (id: string | undefined) =>
 /** Less what is among the decisions already. */
 const messages = computed(() => withoutDecisions(inbox.data.value ?? [], decisions.value, staff.data.value ?? []));
 
-const answers = reactive<Record<string, string>>({});
 const { busy, error, run } = useAction();
 const failed = reactive<{ id?: string }>({});
 /** The inbox, and the chat with the worker who wrote it. */
@@ -48,9 +48,9 @@ async function reply(item: InboxItem) {
   }
 }
 
-function dismiss(item: InboxItem) {
+async function dismiss(item: InboxItem) {
   failed.id = item.id;
-  void run(() => api.postInboxByIdDismiss(item.id), staleBy(item));
+  if (await run(() => api.postInboxByIdDismiss(item.id), staleBy(item))) delete answers[item.id];
 }
 
 const empty = computed(
@@ -114,6 +114,9 @@ const empty = computed(
         <RelTime :at="item.createdAt" />
       </header>
       <MarkdownText :source="item.text" />
+      <p v-if="reEvaluates(item)" class="muted hint">
+        To have the project analyzed again, run <code>ai-office project re-evaluate {{ reEvaluates(item) }}</code>.
+      </p>
       <div v-if="item.action && may('admin')" class="row">
         <RouterLink
           v-if="item.action === 'connect_provider'"
@@ -164,6 +167,7 @@ const empty = computed(
 .decision .go { width: 18px; height: 18px; color: var(--text-muted); }
 .sender { color: var(--text); font-size: 14px; }
 .item header { flex-wrap: wrap; }
+.hint { margin: 0; overflow-wrap: anywhere; }
 .clip { display: none; }
 [data-style='retro'] .clip { display: block; position: absolute; top: -12px; right: 24px; color: var(--text-muted); transform: rotate(8deg); }
 [data-style='retro'] .clip svg { width: 28px; height: 28px; }

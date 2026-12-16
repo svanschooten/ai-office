@@ -1,6 +1,9 @@
 import type { ApiEvent, Project } from '@ai-office/contract';
-import { describe, expect, it } from 'vitest';
-import { happenedIn } from '@/office/away';
+import { describe, expect, it, vi } from 'vitest';
+
+const api = vi.hoisted(() => ({ getEvents: vi.fn() }));
+vi.mock('@/api/client', () => ({ api }));
+const { eventsSince, happenedIn } = await import('@/office/away');
 
 const projects = [
   { id: 'p1', name: 'Atlas', status: 'executing' },
@@ -45,5 +48,35 @@ describe('what happened while the user was away', () => {
     const hired = (n: number) => Array.from({ length: n }, (_, i) => event('worker.hired', 'p1', { name: `W${i}` }, `w${i}`));
     expect(texts(...hired(1), event('worker.terminated', 'p1', { name: 'Bo' }, 'x'))).toEqual(['people: W0 was hired', 'people: Bo left']);
     expect(texts(...hired(6))).toEqual(['people: W0, W1, W2 and 3 others were hired']);
+  });
+});
+
+describe('what is read of the events', () => {
+  /** A daemon with these events. */
+  const log = (all: ApiEvent[]) =>
+    api.getEvents.mockReset().mockImplementation(async (q: { since: number; cursor?: string; limit?: number; last?: number; types: string }) => {
+      const found = all.filter(e => e.seq > Number(q.cursor ?? q.since) && q.types.split(',').includes(e.type));
+      if (q.last !== undefined) return { items: found.slice(-q.last) };
+      const items = found.slice(0, q.limit);
+      return { items, ...(found.length > items.length ? { nextCursor: String(items.at(-1)!.seq) } : {}) };
+    });
+  const steps = (n: number) => Array.from({ length: n }, (_, i) => ({ ...task(`t${i % 5}`, 'in_progress'), seq: i + 1 }));
+
+  it('is all of them, after the last one seen', async () => {
+    log(steps(300));
+    const { events, more } = await eventsSince(100);
+    expect([events.length, events[0]!.seq, more]).toEqual([200, 101, false]);
+  });
+
+  it('is also how it ended, when there are too many', async () => {
+    const late = [
+      { ...event('backend.unavailable', undefined, { backend: 'a', reason: 'down' }), seq: 3001 },
+      { ...event('project.status_changed', 'p2', { to: 'completed' }), seq: 3002 },
+    ];
+    log([...steps(3000), ...late]);
+    const { events, more } = await eventsSince(0);
+    expect(more).toBe(true);
+    expect(events.map(e => e.seq)).toEqual([...new Set(events.map(e => e.seq))].sort((a, b) => a - b));
+    expect(texts(...events)).toEqual(['finished: Blog is completed', 'failed: a can’t be used: down']);
   });
 });

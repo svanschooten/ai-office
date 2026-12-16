@@ -69,7 +69,11 @@ export function letterTo(workerId: string): Letter {
 export const newProject = reactive({ name: '', description: '', rootDirectory: '' });
 export const forgetNewProject = () => Object.assign(newProject, { name: '', description: '', rootDirectory: '' });
 
+/** Answers being written to what is in the inbox, by item: on its page, or in the tray. */
+export const answers = reactive<Record<string, string>>({});
+
 export function forgetDrafts(): void {
+  for (const id of Object.keys(answers)) delete answers[id];
   forgetNewProject();
   drafts.clear();
   letters.clear();

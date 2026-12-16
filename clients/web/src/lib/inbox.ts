@@ -29,3 +29,6 @@ export const canAnswer = (item: InboxItem): boolean => isMessage(item) && item.s
 
 /** Whether an item is a message. The others tell of a project, and go when that changes. */
 export const isMessage = ({ id }: Pick<InboxItem, 'id'>): boolean => !/^(q-approval|q-ceo|resume|staff)-/.test(id);
+
+/** The project whose description the CEO found unclear, if an item says that. Its other prompts name their command themselves. */
+export const reEvaluates = ({ id }: Pick<InboxItem, 'id'>): string | undefined => /^q-ceo-(.+)$/.exec(id)?.[1];

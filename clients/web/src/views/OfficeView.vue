@@ -9,13 +9,14 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { api, may } from '@/api/client';
 import { live, onEvent, recentEvents } from '@/api/live';
-import { useInbox, useMail, usePendingStaff, useSnapshot, useStatus, useTasks } from '@/api/queries';
+import { useInbox, usePendingStaff, useSnapshot, useStatus, useTasks } from '@/api/queries';
 import ErrorNote from '@/components/ErrorNote.vue';
 import { subjectOf } from '@/lib/chat';
 import { workerLook } from '@/lib/states';
 import { remember, remembered } from '@/lib/storage';
 import { theme } from '@/lib/theme';
 import { useAway } from '@/office/away';
+import { useBin } from '@/office/bin';
 import { Breaks, isBare, meets, passerOf, reactionTo, type Reaction } from '@/office/behaviour';
 import { toolIcon, useBubbles } from '@/office/bubbles';
 import ElevatorPanel from '@/office/ElevatorPanel.vue';
@@ -119,7 +120,7 @@ const { away, unread, read } = useAway(() => snapshot.data.value?.projects ?? []
 watch(() => opened.value?.id, id => {
   if (id === 'note') read();
 });
-const undeliverable = useMail('dead', () => floor.value?.kind === 'lobby');
+const { fresh: undeliverable } = useBin(() => floor.value?.kind === 'lobby');
 const signs = computed<Signs | undefined>(() => {
   const here = floor.value?.kind;
   if (building.value === undefined || (here !== 'lobby' && here !== 'penthouse')) return undefined;
@@ -127,7 +128,7 @@ const signs = computed<Signs | undefined>(() => {
     tray: building.value.waiting.length,
     thinking: floor.value?.people.some(p => p.role === 'ceo' && p.status === 'working') === true,
     note: unread.value,
-    undeliverable: undeliverable.data.value?.length ?? 0,
+    undeliverable: undeliverable.value,
     plaques: building.value.floors.filter(f => f.project?.status === 'completed').length,
   };
 });
@@ -397,7 +398,7 @@ const named = computed(() =>
       </footer>
       <OpenPanel v-if="opened && floor" :key="`${opened.kind} ${opened.id}`" :opened="opened" :building="building" :away="away" :person="someone?.person" :project="opened.kind === 'person' ? someone?.project : floor.project" :left="onRight" @goto="goTo" @close="chosen = undefined" />
     </div>
-    <FloorPanel :building="building" :floor="floor" :opened="opened" :note="unread" :undeliverable="undeliverable.data.value?.length ?? 0" @open="chosen = $event" @goto="goTo" @point="pointed = $event" />
+    <FloorPanel :building="building" :floor="floor" :opened="opened" :note="unread" :undeliverable="undeliverable" @open="chosen = $event" @goto="goTo" @point="pointed = $event" />
   </div>
   <div v-else class="page">
     <ErrorNote :error="snapshot.error.value" />

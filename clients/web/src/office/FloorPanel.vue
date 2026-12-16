@@ -17,7 +17,7 @@ const props = defineProps<{
   opened: Opened | undefined;
   /** There is a note at the reception about what happened while the user was away. */
   note: boolean;
-  /** Messages that could not be delivered. */
+  /** Messages that could not be delivered and were not looked at. */
   undeliverable: number;
 }>();
 const emit = defineEmits<{ open: [what: Opened | undefined]; goto: [target: Target]; point: [id: string | undefined] }>();

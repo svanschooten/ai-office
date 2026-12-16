@@ -2,7 +2,7 @@ import type { ApiEvent, InboxItem, Message, OfficeStatus, Snapshot, StaffRequest
 import { ApiRequestError } from '@ai-office/contract';
 import { VueQueryPlugin } from '@tanstack/vue-query';
 import { flushPromises, mount } from '@vue/test-utils';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { reactive, ref } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
 import type { Sources } from '@/lib/chat';
@@ -839,6 +839,14 @@ describe('OfficeView', () => {
       await view.findAll('.opened [role="tab"]')[1]!.trigger('mousedown');
       await flushPromises();
       expect(view.get('.opened .mail').text()).toContain('Ada → gone');
+      // Looked at, the bin is empty, until something else lands in it
+      expect(game!.shown).toMatchObject({ signs: { undeliverable: 0 } });
+      expect(things(view)[2]).toBe('Mail room');
+      await show('directory');
+      mail.dead.value = [...mail.dead.value!, { ...mail.dead.value![0]!, id: 'm2', seq: 2 }];
+      await flushPromises();
+      expect(game!.shown).toMatchObject({ signs: { undeliverable: 1 } });
+      expect(JSON.parse(localStorage.getItem('aio.office.undeliverable')!)).toEqual(['m']);
       await show('plaques');
       expect(view.get('.plaque').text()).toContain('A site');
       live.status = 'offline';
@@ -938,6 +946,49 @@ describe('OfficeView', () => {
       expect(view.find('.away').exists()).toBe(true);
       expect(mark().seq).toBe(9);
       view.unmount();
+    });
+
+    describe('and the computer slept', () => {
+      beforeEach(() => vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'], now: new Date('2026-01-01T08:00:00Z') }));
+      afterEach(() => vi.useRealTimers());
+      const sleep = () => vi.setSystemTime(Date.now() + 8 * 3_600_000);
+      const visit = async () => {
+        live.seq = 9;
+        const { view } = await open();
+        vi.advanceTimersByTime(30_000);
+        expect(mark()).toEqual({ seq: 9, at: '2026-01-01T08:00:30.000Z' });
+        api.getEvents.mockResolvedValue({ items: [done] });
+        return view;
+      };
+
+      it('looks back once the connection was lost', async () => {
+        const view = await visit();
+        sleep();
+        live.status = 'offline';
+        expect(mark()).toEqual({ seq: 9, at: '2026-01-01T08:00:30.000Z' });
+        live.status = 'live';
+        live.seq = 12;
+        await flushPromises();
+        expect(api.getEvents).toHaveBeenCalledWith(expect.objectContaining({ since: 9 }));
+        expect(view.find('.away').exists()).toBe(true);
+        view.unmount();
+      });
+
+      it('looks back when the connection seems to have lasted, and again while there is no answer', async () => {
+        const view = await visit();
+        api.getEvents.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+        sleep();
+        live.seq = 12;
+        await flushPromises();
+        expect(mark().seq).toBe(9);
+        expect(view.find('.away').exists()).toBe(false);
+        live.seq = 13;
+        expect(mark().seq).toBe(9);
+        vi.advanceTimersByTime(10_000);
+        await flushPromises();
+        expect(view.find('.away').exists()).toBe(true);
+        view.unmount();
+      });
     });
 
     it('begins anew with another office', async () => {
