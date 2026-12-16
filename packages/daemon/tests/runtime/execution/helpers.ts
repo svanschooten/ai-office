@@ -27,30 +27,38 @@ export function tempDir(prefix: string): string {
  * tests are then never skipped without anyone noticing.
  */
 export function dockerWithImage(): boolean {
-  const available = findDocker();
-  if (!available && process.env.AI_OFFICE_REQUIRE_DOCKER === 'true') {
-    throw new Error(
-      'AI_OFFICE_REQUIRE_DOCKER is set, but docker is not usable'
-    );
+  const problem = dockerProblem();
+  if (
+    problem !== undefined &&
+    process.env.AI_OFFICE_REQUIRE_DOCKER === 'true'
+  ) {
+    throw new Error(`AI_OFFICE_REQUIRE_DOCKER is set, but ${problem}`);
   }
-  return available;
+  return problem === undefined;
 }
 
-function findDocker(): boolean {
+/** Why the tests can't use docker, or undefined when they can. */
+function dockerProblem(): string | undefined {
   const info = spawnSync('docker', ['info'], { timeout: 15_000 });
   if (info.status !== 0) {
-    return false;
+    return `docker is not usable: ${reason(info)}`;
   }
   const inspect = spawnSync('docker', ['image', 'inspect', TEST_IMAGE], {
     timeout: 15_000,
   });
   if (inspect.status === 0) {
-    return true;
+    return undefined;
   }
   const pull = spawnSync('docker', ['pull', '-q', TEST_IMAGE], {
     timeout: 300_000,
   });
-  return pull.status === 0;
+  return pull.status === 0
+    ? undefined
+    : `the image ${TEST_IMAGE} can't be pulled: ${reason(pull)}`;
+}
+
+function reason(run: ReturnType<typeof spawnSync>): string {
+  return run.error?.message ?? run.stderr.toString().trim();
 }
 
 /**
