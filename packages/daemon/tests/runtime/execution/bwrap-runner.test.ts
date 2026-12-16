@@ -94,6 +94,21 @@ describe.skipIf(!bwrapWorks())('BwrapRunner on this host', () => {
     }
   });
 
+  it('cannot move the office folder aside and make up its own', async () => {
+    fs.mkdirSync(path.join(workspace, '.ai-office'));
+    try {
+      const result = await sh(
+        'mv .ai-office gone || echo stays; rm -rf .ai-office/positions || echo kept; echo note > .ai-office/page.md && echo writable'
+      );
+      expect(result.stdout).toBe('stays\nkept\nwritable\n');
+    } finally {
+      fs.rmSync(path.join(workspace, '.ai-office'), {
+        recursive: true,
+        force: true,
+      });
+    }
+  });
+
   it('cannot read host files outside /workspace', async () => {
     const result = await sh(`cat ${marker} /etc/passwd; echo done`);
     expect(result.stdout.trim()).toBe('done');

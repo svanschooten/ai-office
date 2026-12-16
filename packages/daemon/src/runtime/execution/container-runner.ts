@@ -122,6 +122,12 @@ export class ContainerRunner implements ExecutionRunner {
           '--mount',
           `type=bind,source=${workspace}/${entry.rel},target=${target},readonly`
         );
+      } else if (entry.mode === 'pinned') {
+        // A mount point can't be renamed or removed
+        args.push(
+          '--mount',
+          `type=bind,source=${workspace}/${entry.rel},target=${target}`
+        );
       } else if (entry.isDirectory) {
         args.push(
           '--mount',

@@ -14,13 +14,19 @@ import { assertMountablePath } from './types';
  *   project doc, which only `manage_project_doc` may change, and the workers'
  *   notes, which only grow through `write_note`)
  * - `hidden`: replaced by an empty, unwritable file or folder
+ * - `pinned`: changed as usual, but not renamed or removed: code could
+ *   otherwise move the office folder aside, with all that is protected in
+ *   it, and make up its own
  */
 export interface ProtectedPath {
   /** Path relative to the workspace, with forward slashes. */
   rel: string;
   isDirectory: boolean;
-  mode: 'readonly' | 'hidden';
+  mode: 'readonly' | 'hidden' | 'pinned';
 }
+
+/** Holds what the office trusts: templates, notes. */
+const OFFICE_FOLDER = '.ai-office';
 
 /** Folders that are not scanned for protected paths, for speed. */
 const SKIPPED_DIRS = new Set(['node_modules']);
@@ -100,6 +106,10 @@ export function findProtectedPaths(
         const mode = hit.every(isReadOnlyPattern) ? 'readonly' : 'hidden';
         found.push({ rel, isDirectory, mode });
         continue; // Everything below is covered by this mount.
+      }
+      if (rel === OFFICE_FOLDER && isDirectory) {
+        // Before what is in it, so that those mounts go over this one
+        found.push({ rel, isDirectory, mode: 'pinned' });
       }
       if (isDirectory && !SKIPPED_DIRS.has(entry.name)) {
         walk(path.join(dir, entry.name), rel);
