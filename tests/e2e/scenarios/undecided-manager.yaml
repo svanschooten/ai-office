@@ -1,0 +1,22 @@
+# The writer is stuck, and the manager reads that without ever deciding on
+# the task, until the user tells it what to do.
+rules:
+  - name: stuck
+    agent: content writer
+    match: Write the post
+    capture:
+      task: "\\b(T\\d+)\\b"
+    reply:
+      tools:
+        - name: task_block
+          args: { task_id: '${task}', reason: I have no topic. }
+
+  - name: told
+    agent: lead Project Manager
+    match: Call off the stuck task
+    capture:
+      task: "Task (T\\d+) is blocked"
+    reply:
+      tools:
+        - name: task_update
+          args: { task_id: '${task}', status: cancelled }

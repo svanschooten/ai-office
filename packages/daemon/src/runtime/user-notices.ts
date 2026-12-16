@@ -2,15 +2,18 @@ import { newId } from '@ai-office/core/ids';
 import { Logger } from '@ai-office/core/logger';
 import type { MessageRepository } from '../store/repositories/messages';
 
+/** A notification from the office. */
+export interface UserNotice {
+  subject: string;
+  markdown: string;
+  projectId?: string | undefined;
+  metadata?: Record<string, unknown> | undefined;
+}
+
 /** Put a notification from the office in the user's inbox. Never throws. */
 export async function notifyUser(
   messages: Pick<MessageRepository, 'insert'>,
-  notice: {
-    subject: string;
-    markdown: string;
-    projectId?: string | undefined;
-    metadata?: Record<string, unknown> | undefined;
-  }
+  notice: UserNotice
 ): Promise<void> {
   const now = new Date().toISOString();
   try {
@@ -40,7 +43,7 @@ export async function notifyUser(
  */
 export async function notifyUserOnce(
   messages: Pick<MessageRepository, 'insert' | 'mailbox'>,
-  notice: Parameters<typeof notifyUser>[1] & {
+  notice: UserNotice & {
     metadata: Record<string, unknown>;
   },
   since: string
