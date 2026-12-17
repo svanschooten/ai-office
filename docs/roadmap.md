@@ -16,8 +16,7 @@ flowchart LR
   A -. done .-> R(("0.2.0 release"))
 ```
 
-Phases 0, 1 and 6 are done. Phases 2 and 3 are independent and can run side
-by side. The office building in the web UI has a plan of its own, in
+Phases 0, 1, 2, 3 and 6 are done; playbooks (phase 4) are next. The office building in the web UI has a plan of its own, in
 [design/GAME.md](../design/GAME.md): its first wave is built, and the next one
 waits for a week of use.
 
@@ -119,13 +118,13 @@ it works well. Before changing prompts or reviews, measure.
       them.
 - [x] An eval run compared with the baseline: the same result, 26 of 27 checks.
 
-## Phase 3: Marking untrusted content (ADR-024)
+## Phase 3: Marking untrusted content (ADR-024, done)
 
-- [ ] A `source` field in the tool catalogue for every tool, with a test that
+- [x] A `source` field in the tool catalogue for every tool, with a test that
       none is missing.
-- [ ] The wrapper with escaping, in the tool wrapper. A test that content
+- [x] The wrapper with escaping, in the tool wrapper. A test that content
       cannot close it.
-- [ ] One line in the shared system prompt, and in the README's security
+- [x] One line in the shared system prompt, and in the README's security
       model.
 
 ## Phase 4: Playbooks (ADR-023)

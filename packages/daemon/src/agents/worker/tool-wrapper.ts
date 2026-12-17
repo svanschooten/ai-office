@@ -1,10 +1,13 @@
 /**
  * What happens around every tool a worker runs: it is refused once the
  * worker is terminated or its turn is stopped, its file writes are checked
- * and noted, it is logged and recorded as a `tool.call` event, and the turn
- * waits for it before it ends.
+ * and noted, it is logged and recorded as a `tool.call` event, the turn
+ * waits for it before it ends, and a result from outside the office is
+ * marked as data (ADR-024).
  */
 import { Logger } from '@ai-office/core/logger';
+import { externalSource } from '@ai-office/core/tool-catalog';
+import { markExternal, refOf } from './external-content';
 
 /** What the wrapper asks of the worker whose tools it wraps. */
 export interface ToolWrapperContext {
@@ -133,6 +136,7 @@ export function wrapTools<T extends Record<string, unknown>>(
   const wrappedTools: Record<string, unknown> = {};
   for (const [toolId, tool] of Object.entries(rawTools)) {
     const originalExecute = (tool as ExecutableTool).execute;
+    const source = externalSource(toolId);
     wrappedTools[toolId] = {
       ...(tool as object),
       execute: async (args: unknown, context?: ToolCallContext) => {
@@ -174,7 +178,9 @@ export function wrapTools<T extends Record<string, unknown>>(
             durationMs: Date.now() - started,
             ok: true,
           });
-          return result;
+          return source === undefined
+            ? result
+            : markExternal(result, source, refOf(args));
         } catch (error) {
           ctx.recordCall({
             tool: toolId,

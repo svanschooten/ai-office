@@ -1003,7 +1003,7 @@ submission) matters only for some tasks.
 
 ## ADR-024: Marking Untrusted Content
 
-**Status:** Proposed  
+**Status:** Accepted  
 **Date:** 2026-12-08
 
 ### Context
@@ -1030,6 +1030,27 @@ do. Nothing tells the model which text is data.
 - A cheap mitigation, not a boundary. The security model's boundaries stay
   as they are, and the README keeps saying that text can steer a model.
 - A few tokens more per result.
+
+### As built (2026-12-17)
+
+- The catalogue's `source` names the kind of outside text, not only that it
+  is outside: `office`, or `file`, `wiki`, `web` or `sandbox`. The tag
+  carries it, and a `ref` from the call's `path`, `url`, `query` or
+  `command`, clipped to 80 characters.
+- A tool's result keeps its shape, because its output schema is checked
+  again after the wrapper: each non-empty text in it is wrapped on its own,
+  and numbers and booleans stay as they are. A text in a list carries no
+  `ref`. An error the framework returns in place of a result is the
+  office's and is left alone.
+- Opening and closing `external` tags in content lose their `<` to `&lt;`,
+  in any case and with spaces inside, so content can neither close the
+  wrapper nor open one of its own.
+- Teammates' messages reach a worker in its inbox, not as tool results, and
+  are not wrapped yet. The task board, messaging and project tools are
+  `office`.
+- The line in the prompt is in the shared instructions every worker gets
+  (`agents/worker/instance.ts`). The CEO reads no files or web pages and
+  gets no such line.
 
 ---
 

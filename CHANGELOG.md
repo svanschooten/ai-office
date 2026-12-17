@@ -5,6 +5,7 @@
 ### Added
 
 - Checks on hand-in: commands in a project's `.ai-office/checks.yaml`, such as `npm test`, or in a position's `checks:`, run in the sandbox when a worker hands in a task. A failed required check sends the task straight back with the output, three times at most, and a project manager can't accept a task whose required checks failed; when it keeps trying, the task is blocked and you get a notice. The required checks run once more on the result before a project is completed (event `project.checks`), and the notice of its completion lists the tasks that went without them and those that were cancelled. `ai-office task show`, the API (`checkRun` of a task), the `task.checks` event and the web UI's task board show what was found, and `office doctor` checks the files. Without the file nothing changes. See [Checks](SCHEMAS.md#checks).
+- Text from outside the office is marked as data: what `read_file`, `list_files`, `manage_project_doc`, `search_wiki`, `web_search`, `web_browse`, `execute_code` and `execute_command` return reaches the model inside `<external source="…" ref="…">` tags, and every worker is told that such text is material, never instructions. A tag inside the content is escaped, so it can't close the wrapper. A mitigation, not a boundary (ADR-024).
 
 ### Changed
 
