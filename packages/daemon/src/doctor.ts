@@ -18,7 +18,7 @@ import { BackendService } from './runtime/backends/backend-service';
 import { ExecutionService } from './runtime/execution/service';
 import type { ExecutionStatus } from './runtime/execution/service';
 import { MIGRATIONS } from './store/migrations';
-import { OfficeDatabase } from './store/office-database';
+import { cannotImport, OfficeDatabase } from './store/office-database';
 
 export interface DiagnoseOptions {
   home: string;
@@ -273,13 +273,23 @@ function freeSpace(home: string): Check {
 }
 
 async function checkMigrations(
-  database: OfficeDatabase | undefined
+  database: OfficeDatabase | undefined,
+  oldDb: string
 ): Promise<Check> {
   const name = 'database';
-  if (database === undefined) return ok(name, 'Created at the first start');
+  // Without an office.db in use, the daemon doesn't start next to this file
+  const old = fs.existsSync(oldDb) ? oldDb : undefined;
+  if (database === undefined) {
+    return old === undefined
+      ? ok(name, 'Created at the first start')
+      : fail(name, cannotImport(old));
+  }
   const latest = MIGRATIONS.at(-1)!.version;
   try {
     const version = await database.db.version();
+    if (version === 0 && old !== undefined) {
+      return fail(name, cannotImport(old));
+    }
     if (version > latest) {
       return fail(
         name,
@@ -393,7 +403,10 @@ export async function diagnose(options: DiagnoseOptions): Promise<Check[]> {
     checks.push(
       ...checkPermissions(home, config, secretsWasOpen),
       freeSpace(home),
-      await checkMigrations(database),
+      await checkMigrations(
+        database,
+        config?.paths.oldDb ?? path.join(home, 'ceo.db')
+      ),
       ...(await checkProjectChecks(database).catch(() => []))
     );
   } finally {

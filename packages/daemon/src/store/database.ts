@@ -83,7 +83,8 @@ export class Database implements Executor {
    * transaction together with the version bump.
    *
    * A new database (version 0) is created in one transaction: every
-   * migration, then `onCreate`. If any of it fails, the database stays at version 0 and the next open tries again.
+   * migration, then `onCreate`. If any of it fails, the database stays at
+   * version 0 and the next open tries again.
    */
   async migrate(
     migrations: readonly Migration[] = MIGRATIONS,

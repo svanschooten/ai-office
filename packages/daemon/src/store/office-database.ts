@@ -19,6 +19,15 @@ import { OfficeStateRepository } from './repositories/office-state';
 import { TaskRepository } from './repositories/tasks';
 import { ApiTokenRepository } from './repositories/api-tokens';
 
+/** What to do about an office that only has the database of 0.1.0. */
+export function cannotImport(oldDb: string): string {
+  return (
+    `This office is still on version 0.1.0 (${oldDb}), which this version can't import. ` +
+    'Start version 0.2.1 once, then this one again. ' +
+    'To begin with an empty office instead, move that file away.'
+  );
+}
+
 export interface OfficeDatabaseOptions {
   /**
    * The database of 0.1.0. While it is there no new office.db is made: only
@@ -92,11 +101,7 @@ export class OfficeDatabase {
     this.migrated ??= this.db.migrate(undefined, async () => {
       const { oldDb } = this.options;
       if (oldDb === undefined || !fs.existsSync(oldDb)) return;
-      throw new DatabaseError(
-        `This office is still on version 0.1.0 (${oldDb}), which this version can't import. ` +
-          'Start version 0.2.1 once, then this one again. ' +
-          'To begin with an empty office instead, move that file away.'
-      );
+      throw new DatabaseError(cannotImport(oldDb));
     });
     return this.migrated;
   }
