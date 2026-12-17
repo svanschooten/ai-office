@@ -144,7 +144,7 @@ Each run is written to `test-data/evals/<start>-<model>.json` after each project
 |---|---|
 | `completed`, `seconds` | Whether the project was completed, and the time from its creation to its completion or to the last event. A project that was completed has no `error`, also when the lead's last turn doesn't end |
 | `tasks` | Tasks created, done, and sent back by a review (reopened, or given to someone else) |
-| `checkRuns` | Times the project's checks ran at a hand-in, and times they sent the task straight back. With 0 in `checked`, the manager planned every task without them |
+| `checkRuns` | Times the project's checks ran at a hand-in, and times they sent the task straight back. A hand-in where no check could run, such as without a sandbox, doesn't count. With 0 in `checked`, the manager planned every task without them, or there was no sandbox |
 | `turns`, `modelCalls`, `toolCalls` | How many there were, and how many failed |
 | `deadMessages` | Messages given up on |
 | `redeliveries` | Turns that took up a message an earlier turn already had: mostly a hand-in or block that came back because its task wasn't decided. A task that goes on after `ask_worker` doesn't count |

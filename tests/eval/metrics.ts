@@ -3,7 +3,7 @@
  * and the workers' stored answers: the same numbers come out of any office,
  * kept or replayed.
  */
-import type { OfficeEvent } from '@ai-office/core/events';
+import type { OfficeEvent, TaskChecksEventData } from '@ai-office/core/events';
 
 export interface Tokens {
   input: number;
@@ -24,7 +24,8 @@ export interface RunMetrics {
   };
   /**
    * Times the project's checks ran at a hand-in (`.ai-office/checks.yaml`),
-   * and times they sent the task straight back.
+   * and times they sent the task straight back. One where no check could
+   * run, such as without a sandbox, doesn't count.
    */
   checkRuns: { total: number; sentBack: number };
   turns: { total: number; failed: number };
@@ -213,7 +214,13 @@ export function metrics(
       ).length,
     },
     checkRuns: {
-      total: count(events, 'task.checks'),
+      total: events.filter(
+        e =>
+          e.type === 'task.checks' &&
+          (data(e).results as TaskChecksEventData['results']).some(
+            result => result.outcome !== 'not_run'
+          )
+      ).length,
       sentBack: events.filter(
         e => e.type === 'task.checks' && data(e).sentBack === true
       ).length,
