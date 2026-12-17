@@ -4,7 +4,7 @@
 
 ### Added
 
-- Checks on hand-in: commands in a project's `.ai-office/checks.yaml`, such as `npm test`, or in a position's `checks:`, run in the sandbox when a worker hands in a task. A failed required check sends the task straight back with the output, three times at most, and a project manager can't accept a task whose required checks failed; when it keeps trying, the task is blocked and you get a notice. `ai-office task show`, the API (`checkRun` of a task), the `task.checks` event and the web UI's task board show what was found, and `office doctor` checks the files. Without the file nothing changes. See [Checks](SCHEMAS.md#checks).
+- Checks on hand-in: commands in a project's `.ai-office/checks.yaml`, such as `npm test`, or in a position's `checks:`, run in the sandbox when a worker hands in a task. A failed required check sends the task straight back with the output, three times at most, and a project manager can't accept a task whose required checks failed; when it keeps trying, the task is blocked and you get a notice. The required checks run once more on the result before a project is completed (event `project.checks`), and the notice of its completion lists the tasks that went without them and those that were cancelled. `ai-office task show`, the API (`checkRun` of a task), the `task.checks` event and the web UI's task board show what was found, and `office doctor` checks the files. Without the file nothing changes. See [Checks](SCHEMAS.md#checks).
 
 ### Changed
 

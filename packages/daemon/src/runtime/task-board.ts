@@ -23,7 +23,7 @@ import {
 import { CHECKS_FILE } from '@ai-office/core/config/checks';
 import type { Address, Message } from '@ai-office/core/message';
 import type { MessageBus } from '@ai-office/core/message-bus';
-import type { EventSink } from '@ai-office/core/events';
+import type { CheckEventResult, EventSink } from '@ai-office/core/events';
 import { ProjectDocument } from '@ai-office/core/project-document';
 import {
   CLOSED_TASK_STATUSES,
@@ -331,7 +331,40 @@ export class TaskBoardService implements TaskBoard {
         position === undefined ? '' : `, for tasks of a ${position}`;
       return `${renderDefinitions([check])}${whose}`;
     });
-    return `\n\nChecks run when a task is handed in. One that fails a required check goes straight back to its owner; you get the results with each task that is handed in:\n${lines.join('\n')}\n\nAll of them run for every task. For a task they can't judge, such as writing a document before there is code, give task_create the \`checks\` that do apply, or ["${NO_CHECKS}"].`;
+    return `\n\nChecks run when a task is handed in. One that fails a required check goes straight back to its owner; you get the results with each task that is handed in:\n${lines.join('\n')}\n\nAll of them run for every task: leave \`checks\` out of task_create. Only for a task that can't pass yet, as it makes nothing they look at or needs other tasks first, give the ids of those it can pass, or ["${NO_CHECKS}"].\n\nThe required ones run once more on the result when you call project_complete, which is refused while one fails. Leaving a check out, or cancelling the task that fails it, only puts that off.`;
+  }
+
+  /**
+   * Run the required checks on the result of a project, before its lead may
+   * complete it. They run outside the queue of changes, as they can take
+   * minutes.
+   */
+  async finalChecks(
+    projectId: ProjectId,
+    signal?: AbortSignal
+  ): Promise<{ results: CheckResult[]; ofProject: string[] }> {
+    const { checks } = this.deps;
+    const project = this.deps.project(projectId);
+    if (checks === undefined || project === undefined) {
+      return { results: [], ofProject: [] };
+    }
+    const final = await checks.runRequired(
+      project,
+      await this.members(projectId),
+      signal
+    );
+    if (final.results.length > 0) {
+      emitSafely(this.deps.events, {
+        type: 'project.checks',
+        actor: 'system',
+        projectId,
+        data: {
+          passed: !final.results.some(r => r.outcome === 'failed'),
+          results: final.results.map(eventResult),
+        },
+      });
+    }
+    return final;
   }
 
   /** Check ids given to a new task: they must exist. */
@@ -507,13 +540,7 @@ export class TaskBoardService implements TaskBoard {
         taskId: task.id,
         owner: task.owner,
         sentBack,
-        results: results.map(r => ({
-          id: r.id,
-          outcome: r.outcome,
-          required: r.required,
-          exitCode: r.exitCode,
-          durationMs: r.durationMs,
-        })),
+        results: results.map(eventResult),
       },
     });
   }
@@ -1007,6 +1034,17 @@ export class TaskBoardService implements TaskBoard {
       });
     }
   }
+}
+
+/** A result for the event log, without its output. */
+function eventResult(result: CheckResult): CheckEventResult {
+  return {
+    id: result.id,
+    outcome: result.outcome,
+    required: result.required,
+    exitCode: result.exitCode,
+    durationMs: result.durationMs,
+  };
 }
 
 function find(tasks: readonly TaskRecord[], id: string): TaskRecord {

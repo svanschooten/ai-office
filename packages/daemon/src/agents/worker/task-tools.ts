@@ -113,7 +113,7 @@ export function createTaskTools(ctx: TaskToolsContext) {
             .array(z.string())
             .optional()
             .describe(
-              'Ids of the checks it must pass when handed in. Leave out for all, or ["none"]'
+              'Leave out: every check runs when it is handed in. Only for a task that can\'t pass one yet: the ids of those it can, or ["none"]'
             ),
         }),
         outputSchema: answer,

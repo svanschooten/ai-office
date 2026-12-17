@@ -200,7 +200,9 @@ Each runs with `sh -c` in the project folder, in the [execution sandbox](#execut
 - **The manager can't accept** a task whose required checks failed. It can send it back, cancel it, or ask you. The checks run again each time the manager accepts the task, so it passes once you have mended what made them fail, or changed the check. After three refusals the task is blocked and you get a notice.
 - **Without a sandbox**, or with a `checks.yaml` that can't be read, checks are reported as not run, never as passed, and the manager decides as it does without checks. A check that failed before stays failed.
 
-All checks apply to every task, unless the manager names others when it plans the task (`none` for a task they can't judge). A position can bring checks of its own under `checks:`, for the tasks of its workers; the project's go first where an id is the same.
+- **Before a project is completed**, the required checks run once more, on the result, whatever the tasks named: those of the project and of its workers' positions. While one fails, the project isn't completed. The manager gets the output to have it mended, and you get one notice. So completing a project takes as long as its checks do. The notice that a project is completed says what the checks found, which tasks were accepted without passing them, and which were cancelled.
+
+All checks apply to every task, unless the manager names others when it plans the task (`none` for a task that can't pass them yet). A position can bring checks of its own under `checks:`, for the tasks of its workers; the project's go first where an id is the same.
 
 Workers can read the file from the sandbox but not change it. When code first runs in a project without one, the office adds a file with only comments, so that code can't make up its own. Workers can still change what a command runs, such as the tests, or the `test` script in `package.json`: a check shows that the command passes, not that the tests are good.
 

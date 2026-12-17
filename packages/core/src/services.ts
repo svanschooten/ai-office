@@ -67,8 +67,15 @@ export interface ProjectOversight {
     manager: ManagerRef,
     request: StaffRequestInput
   ): Promise<string>;
-  /** The lead declares the project done. Throws when it can't be. */
-  completeProject(manager: ManagerRef, summary: string): Promise<void>;
+  /**
+   * The lead declares the project done. The required checks run first, which
+   * can take minutes. Throws when it can't be completed.
+   */
+  completeProject(
+    manager: ManagerRef,
+    summary: string,
+    signal?: AbortSignal
+  ): Promise<void>;
 }
 
 export interface HiringService {
