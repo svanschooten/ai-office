@@ -63,3 +63,27 @@ export async function notifyUserOnce(
   }
   await notifyUser(messages, notice);
 }
+
+/**
+ * Mark the notices in the user's inbox with `key` in their metadata done, or
+ * only those where it has `value`: what they tell is over. Never throws.
+ */
+export async function resolveNotices(
+  messages: Pick<MessageRepository, 'mailbox' | 'setStatus'>,
+  key: string,
+  value?: string
+): Promise<void> {
+  try {
+    for (const notice of await messages.mailbox('user')) {
+      const found = notice.metadata?.[key];
+      if (found === undefined) continue;
+      if (value !== undefined && found !== value) continue;
+      await messages.setStatus(notice.id, 'completed', ['pending', 'waiting']);
+    }
+  } catch (error) {
+    Logger.warn('Could not resolve inbox notices', {
+      key,
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
+}

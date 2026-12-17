@@ -33,6 +33,15 @@ interface Applied {
   position: PositionConfig | undefined;
 }
 
+/** The checks to run, and what keeps others from it. */
+interface Selected {
+  applied: Applied[];
+  /** Named by the task, and defined nowhere. */
+  missing: string[];
+  /** What is wrong with the project's file. */
+  invalid: string | undefined;
+}
+
 export interface TaskChecksDeps {
   database: OfficeDatabase;
   execution: () => Pick<ExecutionService, 'runner' | 'status'>;
@@ -56,9 +65,17 @@ export class TaskChecks {
     workers: readonly WorkerRecord[]
   ): Promise<{ check: CheckDefinition; position?: string }[]> {
     const own = this.ofProject(project).checks;
-    const offered: { check: CheckDefinition; position?: string }[] = own.map(
-      check => ({ check })
+    return (await this.every(own, workers)).map(({ check, position }) =>
+      position === undefined ? { check } : { check, position: position.id }
     );
+  }
+
+  /** The project's own checks, then those of the workers' positions. */
+  private async every(
+    own: readonly CheckDefinition[],
+    workers: readonly WorkerRecord[]
+  ): Promise<Applied[]> {
+    const every: Applied[] = own.map(check => ({ check, position: undefined }));
     const seen = new Set<string>();
     for (const worker of workers) {
       const position = await this.positionOf(worker);
@@ -66,10 +83,10 @@ export class TaskChecks {
       seen.add(position.id);
       for (const check of position.checks ?? []) {
         if (own.some(c => c.id === check.id)) continue;
-        offered.push({ check, position: position.id });
+        every.push({ check, position });
       }
     }
-    return offered;
+    return every;
   }
 
   /** The checks a task of `owner` is judged by. */
@@ -91,11 +108,43 @@ export class TaskChecks {
     task: Judged,
     signal?: AbortSignal
   ): Promise<CheckResult[]> {
-    const { applied, missing, invalid } = await this.select(
-      project,
-      owner,
-      task
-    );
+    const selected = await this.select(project, owner, task);
+    // A task that takes no checks says nothing about the file
+    if (task.checks?.length !== 0) await this.report(project, selected.invalid);
+    return this.runAll(project, selected, signal);
+  }
+
+  /**
+   * Run every required check once on the result of a project, whatever its
+   * tasks named: the project's own, and those of the workers' positions.
+   */
+  async runRequired(
+    project: Project,
+    workers: readonly WorkerRecord[],
+    signal?: AbortSignal
+  ): Promise<{ results: CheckResult[]; ofProject: string[] }> {
+    const { checks, invalid } = this.ofProject(project);
+    const applied = await this.every(checks, workers);
+    await this.report(project, invalid);
+    return {
+      results: await this.runAll(
+        project,
+        {
+          applied: applied.filter(a => a.check.required),
+          missing: [],
+          invalid,
+        },
+        signal
+      ),
+      ofProject: checks.filter(c => c.required).map(c => c.id),
+    };
+  }
+
+  private async runAll(
+    project: Project,
+    { applied, missing, invalid }: Selected,
+    signal: AbortSignal | undefined
+  ): Promise<CheckResult[]> {
     const results: CheckResult[] = missing.map(id => ({
       id,
       command: '',
@@ -112,8 +161,6 @@ export class TaskChecks {
         reason: `${CHECKS_FILE} is not valid`,
       });
     }
-    // A task that takes no checks says nothing about the file
-    if (task.checks?.length !== 0) await this.report(project, invalid);
     if (applied.length === 0) return results;
 
     const runner = await this.deps.execution().runner();
@@ -134,12 +181,7 @@ export class TaskChecks {
     project: Project,
     owner: WorkerRecord | undefined,
     task: Judged
-  ): Promise<{
-    applied: Applied[];
-    /** Named by the task, and defined nowhere. */
-    missing: string[];
-    invalid: string | undefined;
-  }> {
+  ): Promise<Selected> {
     const position =
       owner === undefined ? undefined : await this.positionOf(owner);
     const { checks, invalid } = this.ofProject(project);

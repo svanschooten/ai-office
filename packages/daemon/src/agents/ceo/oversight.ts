@@ -21,10 +21,17 @@ import { CLOSED_TASK_STATUSES, Task } from '@ai-office/core/tasks';
 import type { MessageRenderer } from '@ai-office/core/message-templates';
 import type { PositionCatalog } from '@ai-office/core/config/positions';
 import type { MessageBus, Address } from '@ai-office/core/message-bus';
-import { notifyUser } from '../../runtime/user-notices';
+import { notifyUser, resolveNotices } from '../../runtime/user-notices';
 import type { StaffRequest } from '../../store/repositories/staff-requests';
 import type { WorkerRecord } from '../../store/repositories/workers';
 import type { Office } from '../office';
+import {
+  completionNotes,
+  failedAtTheEnd,
+  type FinalChecks,
+  notComplete,
+  notCompleteNotice,
+} from './completion';
 
 export interface OversightDeps {
   office: Office;
@@ -37,6 +44,10 @@ export interface OversightDeps {
       projectId: ProjectId,
       decide: (tasks: Task[]) => Promise<T>
     ): Promise<T>;
+    finalChecks(
+      projectId: ProjectId,
+      signal?: AbortSignal
+    ): Promise<FinalChecks>;
   };
 }
 
@@ -46,6 +57,8 @@ const MAX_REQUESTED = 5;
 export class Oversight implements ProjectOversight {
   /** One loss at a time, so one manager gets one replacement proposal. */
   private losses: Promise<unknown> = Promise.resolve();
+  /** Projects whose checks run now, before they are completed. */
+  private readonly completing = new Set<ProjectId>();
 
   constructor(private readonly deps: OversightDeps) {}
 
@@ -83,38 +96,41 @@ export class Oversight implements ProjectOversight {
     });
   }
 
-  async completeProject(manager: ManagerRef, summary: string): Promise<void> {
+  async completeProject(
+    manager: ManagerRef,
+    summary: string,
+    signal?: AbortSignal
+  ): Promise<void> {
     const { project, record } = await this.managerOf(manager);
     if (record.config.lead === false) {
       throw new AIOfficeError(
         'Only the lead project manager can complete the project; report to the lead instead'
       );
     }
-    if (project.status !== 'executing') {
-      throw new AIOfficeError(
-        `The project is ${project.status}; only an executing project can be completed`
-      );
-    }
     const { office, events, board } = this.deps;
-    // Checked and done with the board held, so no task slips in between
-    await board.settle(project.id, async tasks => {
-      const open = tasks.filter(t => !CLOSED_TASK_STATUSES.includes(t.status));
-      if (open.length > 0) {
-        throw new AIOfficeError(
-          `Not every task is done or cancelled: ${open.map(t => `${t.id} (${t.status})`).join(', ')}`
-        );
-      }
-      if (!tasks.some(t => t.status === 'done')) {
-        throw new AIOfficeError(
-          'No task on the board is done: put the work on the board as tasks, and complete the project once they are done'
-        );
-      }
-      await office.lifecycle.project(
-        project,
-        'complete',
-        `worker:${record.id}`
-      );
+    // Checks on a project that can't be completed anyway would be for nothing
+    let tasks = await board.settle(project.id, async now => {
+      mayComplete(project, now);
+      return now;
     });
+    let final: FinalChecks;
+    let completed: boolean;
+    do {
+      final = await this.checkResult(project, signal);
+      const checked = tasks;
+      // Looked at again and done with the board held, so no task slips in
+      // between. Work finished while the checks ran has them run again.
+      [tasks, completed] = await board.settle(project.id, async now => {
+        mayComplete(project, now);
+        if (!sameBoard(checked, now)) return [now, false];
+        await office.lifecycle.project(
+          project,
+          'complete',
+          `worker:${record.id}`
+        );
+        return [now, true];
+      });
+    } while (!completed);
     await events.emit({
       type: 'project.completed',
       actor: `worker:${record.id}`,
@@ -130,9 +146,10 @@ export class Oversight implements ProjectOversight {
         error: error instanceof Error ? error.message : String(error),
       });
     });
+    const notes = completionNotes(tasks, final);
     await notifyUser(office.getDatabase().messages, {
       subject: 'Project Completed',
-      markdown: this.deps.templates.render(
+      markdown: `${this.deps.templates.render(
         'project_completed',
         {
           projectName: project.name ?? project.id,
@@ -141,11 +158,49 @@ export class Oversight implements ProjectOversight {
         },
         this.deps.positions.get(record.config.position, project.rootDirectory)
           ?.messages
-      ),
+      )}${notes === '' ? '' : `\n\n${notes}`}`,
       projectId: project.id,
       metadata: { projectId: project.id },
     });
     Logger.info(`Project ${project.id} completed`, { by: record.id });
+  }
+
+  /**
+   * Run the required checks on the result. Nothing the manager does with the
+   * tasks gets around them. The user hears of a failure once, not at each try.
+   */
+  private async checkResult(
+    project: Project,
+    signal: AbortSignal | undefined
+  ): Promise<FinalChecks> {
+    if (this.completing.has(project.id)) {
+      throw new AIOfficeError(
+        'The checks of the project are running already; wait for them.'
+      );
+    }
+    this.completing.add(project.id);
+    try {
+      const final = await this.deps.board.finalChecks(project.id, signal);
+      const failed = failedAtTheEnd(final);
+      const { state, messages } = this.deps.office.getDatabase();
+      const told = `failed-at-the-end:${project.id}`;
+      if (failed.length === 0) {
+        await state.set(told, '');
+        await resolveNotices(messages, 'failedAtTheEnd', project.id);
+        return final;
+      }
+      if (((await state.get(told)) ?? '') === '') {
+        await notifyUser(messages, {
+          ...notCompleteNotice(project, failed),
+          projectId: project.id,
+          metadata: { projectId: project.id, failedAtTheEnd: project.id },
+        });
+        await state.set(told, '1');
+      }
+      throw new AIOfficeError(notComplete(failed));
+    } finally {
+      this.completing.delete(project.id);
+    }
   }
 
   /**
@@ -287,5 +342,35 @@ export class Oversight implements ProjectOversight {
       throw new NotFoundError('Project', manager.projectId);
     }
     return { project, record };
+  }
+}
+
+/** Whether nothing on the board changed. */
+function sameBoard(before: readonly Task[], now: readonly Task[]): boolean {
+  return (
+    before.length === now.length &&
+    before.every(
+      (t, i) => t.id === now[i]?.id && t.updatedAt === now[i]?.updatedAt
+    )
+  );
+}
+
+/** Throws unless the project runs and its board is settled. */
+function mayComplete(project: Project, tasks: readonly Task[]): void {
+  if (project.status !== 'executing') {
+    throw new AIOfficeError(
+      `The project is ${project.status}; only an executing project can be completed`
+    );
+  }
+  const open = tasks.filter(t => !CLOSED_TASK_STATUSES.includes(t.status));
+  if (open.length > 0) {
+    throw new AIOfficeError(
+      `Not every task is done or cancelled: ${open.map(t => `${t.id} (${t.status})`).join(', ')}`
+    );
+  }
+  if (!tasks.some(t => t.status === 'done')) {
+    throw new AIOfficeError(
+      'No task on the board is done: put the work on the board as tasks, and complete the project once they are done'
+    );
   }
 }

@@ -88,3 +88,34 @@ describe.skipIf(!dockerWithImage())('checks on hand-in', () => {
     expect(prompts).toContain('post.md has no desks');
   }, 180_000);
 });
+
+describe.skipIf(!dockerWithImage())('checks a manager left out', () => {
+  let office: TestOffice;
+  afterAll(() => office?.destroy());
+
+  it('run before the project is completed', async () => {
+    office = await TestOffice.create({
+      scenario: ['skipping-manager.yaml', 'happy.yaml'],
+      config: { execution: { runner: 'docker', image: TEST_IMAGE } },
+      timeoutMs: 60_000,
+    });
+    const { id, root } = await office.createProject('Blog', 'Write a post', {});
+    fs.writeFileSync(path.join(root, '.ai-office/checks.yaml'), CHECKS);
+    await office.cli('approve', 'team', id);
+    await office.status(id, 'awaiting_plan_approval');
+    await office.cli('approve', 'plan', id);
+    await office.inboxItem("Blog isn't finished: its checks fail");
+    await office.completed(id);
+
+    const events = await office.events();
+    expect(matching(events, 'project.checks').map(e => e.data)).toMatchObject([
+      { passed: false, results: [{ id: 'desks', outcome: 'failed' }] },
+      { passed: true, results: [{ id: 'desks', outcome: 'passed' }] },
+    ]);
+    expect(fs.readFileSync(path.join(root, 'post.md'), 'utf8')).toContain(
+      'desks'
+    );
+    expect(JSON.stringify(office.calls())).toContain('post.md has no desks');
+    await office.inboxItem('Project Completed');
+  }, 180_000);
+});

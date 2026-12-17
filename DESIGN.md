@@ -948,6 +948,11 @@ Settled while building it:
   the checks; otherwise it would switch them off.
 - A check that couldn't start (no image, a broken `checks.yaml`, an id that is
   gone) is not run rather than failed, so it doesn't block a task either.
+- A manager can plan a task without checks, or cancel the one that fails them.
+  With a real model it did both, and the project was completed with work no
+  check had passed. So the required checks run again, on the result, when the
+  lead completes the project: nothing done to the tasks gets around that. The
+  user is told when they fail, and at completion which tasks went without.
 
 ### Consequences
 

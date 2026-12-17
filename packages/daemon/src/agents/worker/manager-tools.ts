@@ -169,8 +169,15 @@ export function createManagerTools(ctx: ManagerToolsContext) {
             .describe('What was delivered, for the user, in markdown'),
         }),
         outputSchema: sent,
-        execute: async ({ summary }) => {
-          await oversight().completeProject(manager(), summary);
+        execute: async (
+          { summary },
+          context?: { abortSignal?: AbortSignal | undefined }
+        ) => {
+          await oversight().completeProject(
+            manager(),
+            summary,
+            context?.abortSignal
+          );
           return { message: 'The project is complete' };
         },
       }),

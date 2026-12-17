@@ -26,6 +26,8 @@ export interface EventDataMap {
   'project.analyzed': { teamId: string; positions: string[] };
   'project.plan_approved': Record<string, never>;
   'project.plan_rejected': { reason: string };
+  /** The required checks ran on the result, before completing the project. */
+  'project.checks': ProjectChecksEventData;
   'project.completed': Record<string, never>;
   'project.archived': Record<string, never>;
   'project.status_reported': StatusReport;
@@ -187,13 +189,21 @@ export interface TaskChecksEventData {
   owner?: string | undefined;
   /** Whether failed required checks sent the task straight back. */
   sentBack: boolean;
-  results: {
-    id: string;
-    outcome: CheckOutcome;
-    required: boolean;
-    exitCode?: number | undefined;
-    durationMs?: number | undefined;
-  }[];
+  results: CheckEventResult[];
+}
+
+export interface ProjectChecksEventData {
+  /** Whether none failed, so that the project could be completed. */
+  passed: boolean;
+  results: CheckEventResult[];
+}
+
+export interface CheckEventResult {
+  id: string;
+  outcome: CheckOutcome;
+  required: boolean;
+  exitCode?: number | undefined;
+  durationMs?: number | undefined;
 }
 
 export interface StaffEventData {
@@ -234,6 +244,7 @@ export const EVENT_TYPES = [
   'project.analyzed',
   'project.plan_approved',
   'project.plan_rejected',
+  'project.checks',
   'project.completed',
   'project.archived',
   'project.status_reported',

@@ -1,0 +1,58 @@
+# A manager who plans the post without its check, accepts a post the check
+# would have failed, and completes the project: refused, it has the post
+# mended. Goes before happy.yaml.
+rules:
+  - name: plans without checks
+    agent: lead Project Manager
+    match: now in the EXECUTION phase
+    times: 1
+    capture:
+      writer: "\\(writer[^)]*\\): use '(worker-[a-z0-9-]+)'"
+    reply:
+      tools:
+        - name: task_create
+          args:
+            title: Write the post
+            description: Write post.md.
+            definition_of_done: post.md exists.
+            owner: '${writer}'
+            checks: [none]
+  - name: writes too little
+    agent: content writer
+    after_tool: task_start
+    times: 1
+    reply:
+      tools:
+        - name: write_file
+          args: { path: post.md, content: "# Offices\n" }
+  - name: has it mended
+    agent: lead Project Manager
+    after_tool: project_complete
+    times: 1
+    capture:
+      writer: "\\(writer[^)]*\\): use '(worker-[a-z0-9-]+)'"
+    reply:
+      tools:
+        - name: task_create
+          args:
+            title: Mend the post
+            description: post.md must mention the desks.
+            definition_of_done: The check passes.
+            owner: '${writer}'
+  - name: starts again
+    agent: content writer
+    match: Mend the post
+    times: 1
+    reply:
+      tools:
+        - name: task_start
+          args: { task_id: T2 }
+  - name: hands in again
+    agent: content writer
+    match: Mend the post
+    after_tool: write_file
+    times: 1
+    reply:
+      tools:
+        - name: task_submit
+          args: { task_id: T2, summary: It mentions the desks. }
