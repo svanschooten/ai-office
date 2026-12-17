@@ -774,9 +774,10 @@ Embeddings use libSQL's native `F32_BLOB` vectors in `doc_chunks`.
 - One query answers questions across workers and projects.
 - A daemon restart keeps projects, proposals, workers and queues.
 - LanceDB (and its native dependency tree) is gone.
-- Existing `ceo.db` and `worker.db` files are imported once, when
-  `office.db` is created. Old vectors are not imported; the sync engine
-  re-indexes on start.
+- Version 0.2 imported existing `ceo.db` and `worker.db` files once, when
+  it created `office.db`. Since 0.3.0 they can't be imported: the daemon
+  doesn't start on an office with only a `ceo.db`, and says to start 0.2
+  first.
 - The markdown in each project's `.ai-office/` folder stays the readable,
   portable layer.
 

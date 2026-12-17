@@ -9,6 +9,7 @@ import { systemdUnit } from '../src/commands/service';
 import { EXIT } from '../src/errors';
 import { loadOfficeConfig } from '@ai-office/core/config';
 import { checkDisk, diagnose } from '@ai-office/daemon/doctor';
+import { OfficeDatabase } from '@ai-office/daemon/store/office-database';
 import { runCli } from '../../../tests/helpers/cli';
 
 let home: string;
@@ -61,6 +62,35 @@ describe('doctor', () => {
     expect(named(checks, 'configuration')).toMatchObject({ status: 'ok' });
     expect(named(checks, 'database')).toMatchObject({ status: 'ok' });
     expect(JSON.stringify(checks)).not.toContain('sk-literal');
+  });
+
+  it('flags an office still on 0.1.0, also after a refused start', async () => {
+    loadOfficeConfig({ home, env: {} });
+    const oldDb = path.join(home, 'ceo.db');
+    fs.writeFileSync(oldDb, 'projects');
+    const refused = {
+      status: 'fail',
+      message: expect.stringContaining('Start version 0.2.1 once'),
+    };
+    expect(named(await diagnose({ home, env: {} }), 'database')).toMatchObject(
+      refused
+    );
+
+    const file = path.join(home, 'office.db');
+    const started = new OfficeDatabase(file, { oldDb });
+    await expect(started.initializeSchema()).rejects.toThrow('0.2.1');
+    await started.close();
+    expect(named(await diagnose({ home, env: {} }), 'database')).toMatchObject(
+      refused
+    );
+
+    // Imported by 0.2: the old file may stay
+    const imported = new OfficeDatabase(file);
+    await imported.initializeSchema();
+    await imported.close();
+    expect(named(await diagnose({ home, env: {} }), 'database')).toMatchObject({
+      status: 'ok',
+    });
   });
 
   it('flags settings that have no effect', async () => {

@@ -8,6 +8,7 @@
 
 ### Changed
 
+- **Breaking:** the databases of 0.1.0 are no longer imported. To upgrade from 0.1.0, start 0.2.1 once first; the daemon doesn't start on such an office until then, and says so.
 - `model_calls.timeout_seconds` no longer counts the time a worker's tools take.
 
 ### Fixed
