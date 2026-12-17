@@ -47,6 +47,7 @@ import { ProjectDocument } from '@ai-office/core/project-document';
 import { ProjectManager } from './project-manager';
 import { answerByTool, answersByTool } from '../answer-tool';
 import { SEND_REPLY } from './send-reply';
+import { PROGRESS_RULES, officeProgress, projectProgress } from './progress';
 import type { PositionCatalog } from '@ai-office/core/config/positions';
 import { WorkerInstance } from '../worker/instance';
 import { WorkerSpawner } from '../worker/spawner';
@@ -80,6 +81,7 @@ import { isProjectManager } from '@ai-office/core/roles';
 import { NotFoundError } from '@ai-office/core/errors';
 import {
   CeoContext,
+  ENDED_PROJECT_STATES,
   FINAL_PROJECT_STATES,
   type CEOConfig,
   type GlobalConfig,
@@ -534,11 +536,8 @@ export class CEOWorker
     const projectId = projectOf(request);
     const project =
       projectId === undefined ? undefined : this.office.getProject(projectId);
-    const context =
-      project === undefined
-        ? 'No project is linked to this request.'
-        : `Project ${project.name ?? project.id} (${project.id}), status ${project.status}.\n\n${project.description}`;
     const byUser = request.from === 'user';
+    const context = await this.progressFor(project, byUser);
     const prompt =
       `${byUser ? 'The user' : request.from} asks you (${request.intent}):\n\n${request.markdown}\n\n` +
       `${context}\n\nAnswer briefly and concretely.` +
@@ -599,6 +598,34 @@ export class CEOWorker
         (byUser ? '' : ' If only the user can decide, use the ask_user tool.');
     }
     await this.reply(request, answer);
+  }
+
+  /**
+   * What the CEO may say of the progress: the request's project with its task
+   * board, or, when the user asks without one, every open project.
+   */
+  private async progressFor(
+    project: Project | undefined,
+    byUser: boolean
+  ): Promise<string> {
+    if (project !== undefined) {
+      const [tasks, workers] = await Promise.all([
+        this.board.list(project.id),
+        this.office.getDatabase().workers.list(),
+      ]);
+      const names = new Map(workers.map(w => [w.id, w.config.name]));
+      return `${projectProgress(project, tasks, id => names.get(id) ?? id)}\n\n${PROGRESS_RULES}`;
+    }
+    // Workers hear of their own project only
+    if (!byUser) return 'No project is linked to this request.';
+    // A failed one too: the user can still have it evaluated again
+    const open = this.office
+      .listProjects()
+      .filter(p => !ENDED_PROJECT_STATES.includes(p.status));
+    const projects = await Promise.all(
+      open.map(async p => ({ project: p, tasks: await this.board.list(p.id) }))
+    );
+    return `${officeProgress(projects)}\n\n${PROGRESS_RULES}`;
   }
 
   private async reply(request: Message, markdown: string): Promise<void> {
