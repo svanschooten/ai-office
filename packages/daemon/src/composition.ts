@@ -25,7 +25,7 @@ import { BudgetService, BudgetSettings } from './runtime/budget-service';
 import { ConfigReloader } from './runtime/config-reload';
 import { projectTemplatesDir } from '@ai-office/core/config/template-registry';
 import { StallMonitor } from './runtime/stall-monitor';
-import { notifyUserOnce } from './runtime/user-notices';
+import { notifyUserOnce, resolveNotices } from './runtime/user-notices';
 import { CEOWorker } from './agents/ceo/agent';
 import { liveSettingsOf } from './agents/worker/spawner';
 import type { ExecutionService } from './runtime/execution/service';
@@ -487,24 +487,6 @@ export function createOffice(
   };
 
   return app;
-}
-
-/** Mark the inbox's notices with `key` in their metadata done. Never throws. */
-async function resolveNotices(
-  messages: OfficeDatabase['messages'],
-  key: string
-): Promise<void> {
-  try {
-    for (const notice of await messages.mailbox('user')) {
-      if (notice.metadata?.[key] === undefined) continue;
-      await messages.setStatus(notice.id, 'completed', ['pending', 'waiting']);
-    }
-  } catch (error) {
-    Logger.warn('Could not resolve inbox notices', {
-      key,
-      error: error instanceof Error ? error.message : String(error),
-    });
-  }
 }
 
 const isWildcard = (host: string) => hostHeaderName(host) === undefined;

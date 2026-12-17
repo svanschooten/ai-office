@@ -350,7 +350,7 @@ export class TaskBoardService implements TaskBoard {
     }
     const final = await checks.runRequired(
       project,
-      await this.members(projectId),
+      await this.contributors(projectId),
       signal
     );
     if (final.results.length > 0) {
@@ -917,6 +917,24 @@ export class TaskBoardService implements TaskBoard {
     return (await this.deps.database.workers.listActive()).filter(
       w => w.config.current_project === projectId
     );
+  }
+
+  /**
+   * The project's workers, and those who left it after a task of theirs was
+   * accepted: the result is their work too.
+   */
+  private async contributors(projectId: ProjectId): Promise<WorkerRecord[]> {
+    const members = await this.members(projectId);
+    const owners = new Set(
+      (await this.repo.list(projectId))
+        .filter(t => t.status === 'done')
+        .map(t => t.owner)
+    );
+    for (const member of members) owners.delete(member.id);
+    const gone = (await this.deps.database.workers.list()).filter(w =>
+      owners.has(w.id)
+    );
+    return [...members, ...gone];
   }
 
   private async manager(actor: TaskActor): Promise<WorkerRecord> {

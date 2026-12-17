@@ -192,6 +192,11 @@ describe('completing a project with checks', () => {
     run.mockResolvedValue(passes);
     await complete();
     expect(status()).toBe('completed');
+    const inbox = await office.getDatabase().messages.mailbox('user');
+    expect(inbox.map(m => [m.subject, m.status])).toEqual([
+      ['Project Completed', 'pending'],
+      ["Atlas isn't finished: its checks fail", 'completed'],
+    ]);
   });
 
   it('is not got around by cancelling the task that fails', async () => {
@@ -229,6 +234,48 @@ describe('completing a project with checks', () => {
       ['exec 2>&1\nnpm test', undefined],
       ['exec 2>&1\ntsc', 'node:22'],
     ]);
+  });
+
+  it('keeps the checks of a worker who left, if its work was accepted', async () => {
+    const { templateVersions, workers } = office.getDatabase();
+    for (const id of ['types', 'unused']) {
+      await templateVersions.save(id, {
+        id,
+        checks: [{ id, command: id, timeout_seconds: 5, required: true }],
+      } as unknown as PositionConfig);
+    }
+    await hire('worker-ada', 'Ada', { template_version: 'types' });
+    await hire('worker-bob', 'Bob', { template_version: 'unused' });
+    await unchecked();
+    await workers.updateState('worker-ada', { status: 'terminated' });
+    await workers.updateState('worker-bob', { status: 'terminated' });
+    await complete();
+    expect(run.mock.calls.map(([r]) => r.args![1])).toEqual([
+      'exec 2>&1\nnpm test',
+      'exec 2>&1\ntypes',
+    ]);
+  });
+
+  it('runs them again when work was finished while they ran', async () => {
+    await unchecked();
+    run.mockImplementationOnce(async () => {
+      await unchecked('One more thing');
+      return passes;
+    });
+    await complete();
+    expect(status()).toBe('completed');
+    expect(run).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not complete it when work finished meanwhile fails them', async () => {
+    await unchecked();
+    run.mockImplementationOnce(async () => {
+      await unchecked('One more thing');
+      return passes;
+    });
+    run.mockResolvedValue(fails);
+    await expect(complete()).rejects.toThrow('not complete');
+    expect(status()).toBe('executing');
   });
 
   it('completes it without a sandbox, and says what did not run', async () => {

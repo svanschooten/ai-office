@@ -21,7 +21,7 @@ import { CLOSED_TASK_STATUSES, Task } from '@ai-office/core/tasks';
 import type { MessageRenderer } from '@ai-office/core/message-templates';
 import type { PositionCatalog } from '@ai-office/core/config/positions';
 import type { MessageBus, Address } from '@ai-office/core/message-bus';
-import { notifyUser } from '../../runtime/user-notices';
+import { notifyUser, resolveNotices } from '../../runtime/user-notices';
 import type { StaffRequest } from '../../store/repositories/staff-requests';
 import type { WorkerRecord } from '../../store/repositories/workers';
 import type { Office } from '../office';
@@ -109,18 +109,28 @@ export class Oversight implements ProjectOversight {
     }
     const { office, events, board } = this.deps;
     // Checks on a project that can't be completed anyway would be for nothing
-    await board.settle(project.id, async tasks => mayComplete(project, tasks));
-    const final = await this.checkResult(project, signal);
-    // Checked again and done with the board held, so no task slips in between
-    const tasks = await board.settle(project.id, async now => {
+    let tasks = await board.settle(project.id, async now => {
       mayComplete(project, now);
-      await office.lifecycle.project(
-        project,
-        'complete',
-        `worker:${record.id}`
-      );
       return now;
     });
+    let final: FinalChecks;
+    let completed: boolean;
+    do {
+      final = await this.checkResult(project, signal);
+      const checked = tasks;
+      // Looked at again and done with the board held, so no task slips in
+      // between. Work finished while the checks ran has them run again.
+      [tasks, completed] = await board.settle(project.id, async now => {
+        mayComplete(project, now);
+        if (!sameBoard(checked, now)) return [now, false];
+        await office.lifecycle.project(
+          project,
+          'complete',
+          `worker:${record.id}`
+        );
+        return [now, true];
+      });
+    } while (!completed);
     await events.emit({
       type: 'project.completed',
       actor: `worker:${record.id}`,
@@ -176,13 +186,14 @@ export class Oversight implements ProjectOversight {
       const told = `failed-at-the-end:${project.id}`;
       if (failed.length === 0) {
         await state.set(told, '');
+        await resolveNotices(messages, 'failedAtTheEnd', project.id);
         return final;
       }
       if (((await state.get(told)) ?? '') === '') {
         await notifyUser(messages, {
           ...notCompleteNotice(project, failed),
           projectId: project.id,
-          metadata: { projectId: project.id },
+          metadata: { projectId: project.id, failedAtTheEnd: project.id },
         });
         await state.set(told, '1');
       }
@@ -332,6 +343,16 @@ export class Oversight implements ProjectOversight {
     }
     return { project, record };
   }
+}
+
+/** Whether nothing on the board changed. */
+function sameBoard(before: readonly Task[], now: readonly Task[]): boolean {
+  return (
+    before.length === now.length &&
+    before.every(
+      (t, i) => t.id === now[i]?.id && t.updatedAt === now[i]?.updatedAt
+    )
+  );
 }
 
 /** Throws unless the project runs and its board is settled. */
