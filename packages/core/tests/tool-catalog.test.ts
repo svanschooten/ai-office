@@ -21,7 +21,6 @@ describe('tool sources', () => {
     expect(Object.fromEntries(external)).toEqual({
       read_file: 'file',
       list_files: 'file',
-      manage_project_doc: 'file',
       search_wiki: 'wiki',
       web_search: 'web',
       web_browse: 'web',
@@ -33,5 +32,7 @@ describe('tool sources', () => {
   it('knows no source for a tool it does not list', () => {
     expect(externalSource('no_such_tool')).toBeUndefined();
     expect(externalSource('task_list')).toBeUndefined();
+    // The plan, the questions and the user's answers are the office's own
+    expect(externalSource('manage_project_doc')).toBeUndefined();
   });
 });

@@ -1037,20 +1037,34 @@ do. Nothing tells the model which text is data.
   is outside: `office`, or `file`, `wiki`, `web` or `sandbox`. The tag
   carries it, and a `ref` from the call's `path`, `url`, `query` or
   `command`, clipped to 80 characters.
-- A tool's result keeps its shape, because its output schema is checked
-  again after the wrapper: each non-empty text in it is wrapped on its own,
-  and numbers and booleans stay as they are. A text in a list carries no
-  `ref`. An error the framework returns in place of a result is the
-  office's and is left alone.
-- Opening and closing `external` tags in content lose their `<` to `&lt;`,
-  in any case and with spaces inside, so content can neither close the
-  wrapper nor open one of its own.
+- Instead of escaping, the tags carry a random id, new for each result:
+  `<external id="k3j9x2a7f0c1" source="file">…</external id="k3j9x2a7f0c1">`.
+  Only a closing tag with that id ends the block, and the text can't know
+  it, so the text is given exactly as it is: a file read and written back
+  stays the same, and a `</external>` in it, however spelt, closes nothing.
+- A tool's result keeps its shape: each non-empty text in it is wrapped on
+  its own, with the result's id, and numbers and booleans stay as they
+  are. A text in a list carries no `ref`. Names the model passes on to
+  another tool (`path`, `file`, `files`, `url`) are left bare. An error the
+  framework returns in place of a result is the office's and is left
+  alone.
+- The tool wrapper remembers the ids it gave a worker and takes those tags
+  out of every text in the worker's next calls, so a model that copies a
+  result whole into `write_file` writes only the text. Tags with other ids
+  are the text's own and stay.
+- The output of a failed check is wrapped as `sandbox` where a model reads
+  it (a sent-back task, the reviewer's task, the lead's notice), and so is
+  a web server's reason phrase in a `web_browse` error.
+- The project document is the office's (`manage_project_doc` is `office`):
+  its plan, the workers' questions and the user's answers are not marked.
 - Teammates' messages reach a worker in its inbox, not as tool results, and
   are not wrapped yet. The task board, messaging and project tools are
   `office`.
 - The line in the prompt is in the shared instructions every worker gets
-  (`agents/worker/instance.ts`). The CEO reads no files or web pages and
-  gets no such line.
+  (`agents/worker/instance.ts`). It names the office (the CEO and the
+  project manager), the task, the user and the user's answers in the
+  project document as where instructions come from. The CEO reads no files
+  or web pages and gets no such line.
 
 ---
 

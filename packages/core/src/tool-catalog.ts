@@ -70,7 +70,8 @@ export const TOOL_CATALOG = [
     id: 'manage_project_doc',
     category: 'project',
     risk: 'medium',
-    source: 'file',
+    // The office's own: the plan, the workers' questions and the user's answers
+    source: 'office',
     alwaysGranted: false,
   },
   {

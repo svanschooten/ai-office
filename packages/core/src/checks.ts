@@ -2,6 +2,7 @@
  * Checks on hand-in (ADR-022): the commands a project, or a position, judges
  * a task by when it is submitted, and what came of them.
  */
+import { wrapExternal } from './external-content';
 
 /** Given instead of check ids to a task that no check applies to. */
 export const NO_CHECKS = 'none';
@@ -81,14 +82,25 @@ function fenced(text: string): string {
   return `${fence}text\n${text}\n${fence}`;
 }
 
-/** Results as markdown; what failed comes with the end of its output. */
-export function renderChecks(results: readonly CheckResult[]): string {
+/**
+ * Results as markdown; what failed comes with the end of its output. For a
+ * model, `marked` wraps that output as text from the sandbox (ADR-024), as
+ * `execute_command` does with what it prints.
+ */
+export function renderChecks(
+  results: readonly CheckResult[],
+  { marked = false }: { marked?: boolean } = {}
+): string {
   return results
     .map(result => {
       const output = result.output ?? '';
-      return result.outcome === 'failed' && output !== ''
-        ? `- ${checkLine(result)}\n\n${fenced(output)}`
-        : `- ${checkLine(result)}`;
+      if (result.outcome !== 'failed' || output === '') {
+        return `- ${checkLine(result)}`;
+      }
+      const text = fenced(output);
+      return `- ${checkLine(result)}\n\n${
+        marked ? wrapExternal(text, 'sandbox', result.command) : text
+      }`;
     })
     .join('\n');
 }
