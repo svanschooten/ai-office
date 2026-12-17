@@ -407,6 +407,7 @@ export class TestOffice {
     const root = this.projectRoot(name);
     fs.mkdirSync(root);
     for (const [file, text] of Object.entries(seed)) {
+      fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
       fs.writeFileSync(path.join(root, file), text);
     }
     const { projectId } = await this.cli<{ projectId: string }>(

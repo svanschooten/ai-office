@@ -1,5 +1,6 @@
 import type { OfficeEvent } from '@ai-office/core/events';
 import { metrics } from './metrics';
+import { NODE_18 } from './projects';
 
 let seq = 0;
 /** An event at `second` seconds into the run. */
@@ -36,6 +37,13 @@ const call = (actor: string, ok: boolean, input: number, output: number) =>
 const PM = 'worker:worker-pm';
 const CODER = 'worker:worker-coder';
 
+const checked = (sentBack: boolean, outcome: string) =>
+  event(5, 'task.checks', CODER, {
+    taskId: 'T1',
+    sentBack,
+    results: [{ id: 'tests', outcome, required: true }],
+  });
+
 /** A run: a task sent back once, a dead message, a stall, then completed. */
 const RUN = [
   event(0, 'project.created', 'user', { rootDirectory: '/p' }),
@@ -54,6 +62,10 @@ const RUN = [
     from: 'in_progress',
     to: 'review',
   }),
+  checked(true, 'failed'),
+  checked(false, 'passed'),
+  // Without a sandbox: nothing ran
+  checked(false, 'not_run'),
   event(6, 'task.updated', PM, { taskId: 'T1', from: 'review', to: 'ready' }),
   event(7, 'task.updated', PM, { taskId: 'T1', from: 'review', to: 'done' }),
   event(7, 'task.updated', PM, { taskId: 'T2', from: 'todo', to: 'cancelled' }),
@@ -68,6 +80,28 @@ const RUN = [
   event(31, 'turn.finished', PM, { ok: true, durationMs: 1 }),
 ];
 
+describe('eval projects', () => {
+  it.each([
+    'Node 18',
+    'Node.js 18',
+    'Node.js v18',
+    'Node.js version 18',
+    'Node.js **18**',
+    '**Node.js** 18',
+    'Node.js\u00a018',
+    'NodeJS (18)',
+  ])('knows %s for Node.js 18', text => {
+    expect(NODE_18.test(`Support for ${text} is gone.`)).toBe(true);
+  });
+
+  it.each(['Node.js 20', 'Node.js 180', 'Node.js, and 18 fixes'])(
+    'does not take %s for it',
+    text => {
+      expect(NODE_18.test(text)).toBe(false);
+    }
+  );
+});
+
 describe('eval metrics', () => {
   it('counts what a run did, from its event log', () => {
     const inbox = [
@@ -80,6 +114,7 @@ describe('eval metrics', () => {
       completed: true,
       seconds: 30,
       tasks: { created: 2, done: 1, sentBack: 1 },
+      checkRuns: { total: 2, sentBack: 1 },
       turns: { total: 3, failed: 1 },
       modelCalls: { total: 4, failed: 1 },
       toolCalls: { total: 2, failed: 1 },
