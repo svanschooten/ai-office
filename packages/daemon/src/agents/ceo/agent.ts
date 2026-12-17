@@ -81,6 +81,7 @@ import { isProjectManager } from '@ai-office/core/roles';
 import { NotFoundError } from '@ai-office/core/errors';
 import {
   CeoContext,
+  ENDED_PROJECT_STATES,
   FINAL_PROJECT_STATES,
   type CEOConfig,
   type GlobalConfig,
@@ -617,9 +618,10 @@ export class CEOWorker
     }
     // Workers hear of their own project only
     if (!byUser) return 'No project is linked to this request.';
+    // A failed one too: the user can still have it evaluated again
     const open = this.office
       .listProjects()
-      .filter(p => !FINAL_PROJECT_STATES.includes(p.status));
+      .filter(p => !ENDED_PROJECT_STATES.includes(p.status));
     const projects = await Promise.all(
       open.map(async p => ({ project: p, tasks: await this.board.list(p.id) }))
     );

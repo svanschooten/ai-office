@@ -77,7 +77,7 @@ describe('the progress the CEO answers from', () => {
     expect(text.slice(text.indexOf('Its task board'))).toBe(
       [
         'Its task board now, with 1 of 3 tasks done:',
-        '- T3 Title of T3: not started, waits for T1, T4 (owner: nobody)',
+        '- T3 Title of T3: not started, waits for T4 (owner: nobody)',
         '- T4 Title of T4: handed in, not accepted yet (owner: Ada)',
         '  Checks: tests (`npm test`): failed, exit code 1',
         '- T1 Title of T1: done (owner: Ada)',
@@ -108,7 +108,10 @@ describe('the progress the CEO answers from', () => {
       project: project({ id: `p${i}` }),
       tasks: [],
     }));
-    expect(officeProgress(many)).toContain('- and 1 more project');
+    const overview = officeProgress(many);
+    expect(overview).toContain('- and 1 older project');
+    expect(overview).toContain('(p20)');
+    expect(overview).not.toContain('(p0)');
     expect(officeProgress([])).toBe('The office has no open projects now.');
   });
 });
@@ -123,6 +126,9 @@ describe('asking the CEO how it goes', () => {
     await office.addProject(project({ id: 'p2', name: 'Blog' }));
     await office.addProject(
       project({ id: 'p3', name: 'Old', status: 'completed' })
+    );
+    await office.addProject(
+      project({ id: 'p4', name: 'Shop', status: 'failed' })
     );
     await office.getDatabase().tasks.save(task('T1', { status: 'blocked' }));
   });
@@ -178,6 +184,7 @@ describe('asking the CEO how it goes', () => {
     expect(prompt).toContain(
       'Blog (p2): its team is at work; no tasks on its board'
     );
+    expect(prompt).toContain('Shop (p4): failed; nobody works on it');
     expect(prompt).not.toContain('Old');
   });
 

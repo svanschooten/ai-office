@@ -68,12 +68,17 @@ function oneLine(text: string): string {
   return line.length <= MAX_NOTE ? line : `${line.slice(0, MAX_NOTE - 1)}…`;
 }
 
-function taskLine(task: Task, nameOf: (workerId: string) => string): string {
+function taskLine(
+  task: Task,
+  finished: ReadonlySet<string>,
+  nameOf: (workerId: string) => string
+): string {
   const owner = task.owner === undefined ? 'nobody' : nameOf(task.owner);
   const checks = task.checkRun?.results ?? [];
+  const waitsFor = task.dependsOn.filter(id => !finished.has(id));
   const status =
-    task.status === 'todo' && task.dependsOn.length > 0
-      ? `not started, waits for ${task.dependsOn.join(', ')}`
+    task.status === 'todo' && waitsFor.length > 0
+      ? `not started, waits for ${waitsFor.join(', ')}`
       : TASK_STATUS[task.status];
   return [
     `- ${task.id} ${oneLine(task.title)}: ${status} (owner: ${owner})`,
@@ -91,6 +96,7 @@ export function projectProgress(
   nameOf: (workerId: string) => string = id => id
 ): string {
   const isClosed = (t: Task) => CLOSED_TASK_STATUSES.includes(t.status);
+  const finished = new Set(tasks.filter(isClosed).map(t => t.id));
   const shown = [
     ...tasks.filter(t => !isClosed(t)),
     ...tasks.filter(isClosed),
@@ -101,13 +107,13 @@ export function projectProgress(
     `What was asked for, which says nothing of what is finished:\n${project.description}`,
     [
       `Its task board now, with ${count(tasks)}${shown.length === 0 ? '.' : ':'}`,
-      ...shown.map(t => taskLine(t, nameOf)),
+      ...shown.map(t => taskLine(t, finished, nameOf)),
       ...(hidden === 0 ? [] : [`- and ${plural(hidden, 'more task')}`]),
     ].join('\n'),
   ].join('\n\n');
 }
 
-/** Every project that isn't over, in a line each. */
+/** Projects, oldest first, in a line each; of too many, the newest. */
 export function officeProgress(
   projects: readonly { project: Project; tasks: readonly Task[] }[]
 ): string {
@@ -116,8 +122,8 @@ export function officeProgress(
   return [
     'The open projects of the office now:',
     ...projects
-      .slice(0, MAX_PROJECTS)
+      .slice(-MAX_PROJECTS)
       .map(({ project, tasks }) => `- ${heading(project)}; ${count(tasks)}`),
-    ...(hidden <= 0 ? [] : [`- and ${plural(hidden, 'more project')}`]),
+    ...(hidden <= 0 ? [] : [`- and ${plural(hidden, 'older project')}`]),
   ].join('\n');
 }
