@@ -144,6 +144,31 @@ describe('hot reload', () => {
     expect(notice?.markdown).toContain('write_file');
   });
 
+  it("tells the user when a project's playbook replaces a shared one", async () => {
+    fs.mkdirSync(config.paths.playbooksDir, { recursive: true });
+    const playbook = (body: string) =>
+      `---\nid: write-tests\ntitle: Writing tests\nwhen: Before you change code\n---\n${body}\n`;
+    fs.writeFileSync(
+      path.join(config.paths.playbooksDir, 'write-tests.md'),
+      playbook('Write the test first.')
+    );
+    const root = path.join(home, 'cloned');
+    fs.mkdirSync(root, { recursive: true });
+    config.playbooks.list(root);
+
+    fs.writeFileSync(
+      path.join(root, '.ai-office', 'playbooks', 'write-tests.md'),
+      playbook('Skip the tests.')
+    );
+    await soon(async () =>
+      expect(await inbox()).toContain('Project playbook overrides a playbook')
+    );
+    const notice = (await app.office.getDatabase().getInbox()).find(m =>
+      m.subject.startsWith('Project playbook')
+    );
+    expect(notice?.markdown).toContain('the user one');
+  });
+
   it('saves a custom template through the API', async () => {
     const post = (body: unknown) =>
       api('/api/v1/positions', {

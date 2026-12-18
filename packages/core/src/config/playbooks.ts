@@ -90,13 +90,21 @@ export function parsePlaybook(source: string): {
       'A playbook starts with frontmatter between two "---" lines, with id, title and when'
     );
   }
+  const frontmatter = match[1]!;
   let data: unknown;
   try {
-    data = yaml.parse(match[1]!);
+    data = yaml.parse(frontmatter);
   } catch (error) {
     throw new Error(
-      `Its frontmatter is not valid YAML: ${error instanceof Error ? error.message : String(error)}`,
+      `Its frontmatter is not valid YAML: ${error instanceof Error ? error.message : String(error)}. Put a value with ": " or " #" in quotes`,
       { cause: error }
+    );
+  }
+  // YAML reads " #" in a plain value as a comment, and drops the rest
+  const cut = commentedField(frontmatter);
+  if (cut !== undefined) {
+    throw new Error(
+      `${cut}: YAML reads the text after " #" as a comment and leaves it out; put the value in quotes`
     );
   }
   const result = FrontmatterSchema.safeParse(data ?? {});
@@ -109,10 +117,24 @@ export function parsePlaybook(source: string): {
         .join('; ')
     );
   }
-  const body = match[2]!.trim();
-  if (body === '')
+  // Leading blank lines go, but not the first line's indent: it may start
+  // an indented code block
+  const body = match[2]!.replace(/^(?:[ \t]*\n)+/, '').trimEnd();
+  if (body.trim() === '')
     throw new Error('A playbook needs text after its frontmatter');
   return { config: { ...result.data, body }, warnings: [] };
+}
+
+/** A field whose plain (unquoted) value has a " #" comment in it. */
+function commentedField(frontmatter: string): string | undefined {
+  for (const line of frontmatter.split('\n')) {
+    const field = /^(title|when):[ \t]+(.*)$/.exec(line);
+    if (field === null) continue;
+    const value = field[2]!;
+    if (/^['"|>]/.test(value)) continue;
+    if (/\s#/.test(value)) return field[1];
+  }
+  return undefined;
 }
 
 /** The version of a playbook: the same content, the same version. */
