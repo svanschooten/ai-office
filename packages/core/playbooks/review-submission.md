@@ -13,6 +13,6 @@ A hand-in names the task, its definition of done, what its checks found and the 
 5. Send it back with task_update, status `ready`, only for a gap you can see by reading: something missing, wrong, broken or off-topic. Not for counts such as words or syllables, and not for taste.
 6. The note of a send-back reaches the owner. Name each gap and where it is, in one or two sentences, so the owner can mend it without asking.
 7. Decide with task_update, not with respond: a reply to a hand-in leaves the task waiting.
-8. A task that was sent back before and can't be again: accept it, or cancel it (status `cancelled`) and tell the user with escalate.
+8. A task that was sent back before and can't be again: accept it, or cancel it (status `cancelled`) and tell the user with escalate. If its required checks failed, you can't accept it: cancel it and tell the user.
 
 Decide once per hand-in. A task you accepted stays accepted; don't accept it again.
