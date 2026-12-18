@@ -170,6 +170,22 @@ describe('wrapTools', () => {
     expect(write.mock.calls[1]![0]).toEqual({ path: 'c.md', content: own });
   });
 
+  it("takes out the marks of the worker's mail too", async () => {
+    const write = vi.fn(async (_args: unknown) => ({ success: true }));
+    const marks = new Set(['abc123']);
+    const tools = wrapTools(
+      { write_file: { execute: write } },
+      context({ marks })
+    );
+    await call(tools.write_file, {
+      path: 'b.md',
+      content:
+        '<external id="abc123" source="worker" ref="worker:w2">plan</external id="abc123">',
+    });
+    expect(write.mock.calls[0]![0]).toEqual({ path: 'b.md', content: 'plan' });
+    expect(marks.size).toBe(1);
+  });
+
   it('refuses to run once the worker is terminated', async () => {
     vi.spyOn(Logger, 'error').mockImplementation(() => undefined);
     const execute = vi.fn();

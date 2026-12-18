@@ -11,12 +11,19 @@ import {
   renderChecks,
 } from '@ai-office/core/checks';
 import { AIOfficeError } from '@ai-office/core/errors';
-import { Task, TaskActor, TaskBoard, renderBoard } from '@ai-office/core/tasks';
+import {
+  Task,
+  TaskActor,
+  TaskBoard,
+  noteForModel,
+  renderBoard,
+} from '@ai-office/core/tasks';
 import type {
   MessageRenderer,
   MessageTemplateSet,
 } from '@ai-office/core/message-templates';
 import { fieldsSchema, textFields } from './message-fields';
+import { newMarkId, wrapExternal } from '@ai-office/core/external-content';
 
 export interface TaskToolsContext {
   config: {
@@ -49,7 +56,7 @@ function describe(task: Task): string {
     ...(task.checks === undefined
       ? []
       : [`Checks on hand-in: ${task.checks.join(', ') || 'none'}`]),
-    ...(task.note === undefined ? [] : [`Note: ${task.note}`]),
+    ...(task.note === undefined ? [] : [`Note: ${noteForModel(task)}`]),
   ];
   return lines.filter(line => line !== '').join('\n');
 }
@@ -290,7 +297,7 @@ export function createTaskTools(ctx: TaskToolsContext) {
                 ctx.templates.render(
                   'task_submission',
                   {
-                    ...fields,
+                    ...said(fields, `worker:${ctx.config.id}`),
                     taskId: task.id,
                     title: task.title,
                     definitionOfDone: task.definitionOfDone,
@@ -317,4 +324,21 @@ export function createTaskTools(ctx: TaskToolsContext) {
         },
       }),
   };
+}
+
+/**
+ * What a worker wrote in a hand-in, marked as material for its reviewer
+ * (ADR-024): one id for all of its fields. Empty fields stay empty.
+ */
+function said(
+  fields: Record<string, string>,
+  from: string
+): Record<string, string> {
+  const id = newMarkId();
+  return Object.fromEntries(
+    Object.entries(fields).map(([key, value]) => [
+      key,
+      value.trim() === '' ? value : wrapExternal(value, 'worker', from, id),
+    ])
+  );
 }

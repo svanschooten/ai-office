@@ -13,7 +13,6 @@ const messagingTool = (
   id: keyof ReturnType<typeof createMessagingTools>
 ): any => createMessagingTools((worker as any).messagingContext())[id]();
 
-
 const position = {
   id: 'coder',
   title: 'Coder',
@@ -61,8 +60,10 @@ describe('asynchronous worker communication', () => {
       const prompt = String(typeof last === 'string' ? last : last.content);
       const ask = async (to: string, text: string) =>
         (
-          await messagingTool(worker, 'ask_worker')
-            .execute({ workerId: to, message: text })
+          await messagingTool(worker, 'ask_worker').execute({
+            workerId: to,
+            message: text,
+          })
         ).response as string;
       return { text: await script(prompt, ask) };
     }) as any);
@@ -111,7 +112,11 @@ describe('asynchronous worker communication', () => {
       }
       return 'Built it on port 8080';
     });
-    await hire('bob', async () => 'Use 8080');
+    const bobPrompts: string[] = [];
+    await hire('bob', async prompt => {
+      bobPrompts.push(prompt);
+      return 'Use 8080';
+    });
 
     await bus.publish(task('build', 'worker:alice', 'Build the server'));
     await vi.waitFor(async () =>
@@ -123,8 +128,16 @@ describe('asynchronous worker communication', () => {
     // with the reply and the question
     expect(prompts[1]).toContain('## Task (continued): task');
     expect(prompts[1]).toContain('- Message ID: build');
-    expect(prompts[1]).toContain('Use 8080');
+    // The reply is a teammate's, marked as material; the question is alice's
+    expect(prompts[1]).toMatch(
+      /<external id="([0-9a-f]+)" source="worker" ref="worker:[^"]+">Use 8080<\/external id="\1">/
+    );
     expect(prompts[1]).toContain('> Which port?');
+    // Bob gets alice's question as his task, marked as a teammate's words
+    expect(bobPrompts[0]).toContain('## Task: Question from alice');
+    expect(bobPrompts[0]).toMatch(
+      /<external id="([0-9a-f]+)" source="worker" ref="worker:alice">Which port\?<\/external id="\1">/
+    );
     expect(replies.map(r => r.markdown)).toEqual(['Built it on port 8080']);
     expect(await alice.getStatus()).toBe('idle');
     expect(await new WorkerStore(office, 'alice').waits()).toEqual([]);

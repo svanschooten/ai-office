@@ -1057,9 +1057,32 @@ do. Nothing tells the model which text is data.
   a web server's reason phrase in a `web_browse` error.
 - The project document is the office's (`manage_project_doc` is `office`):
   its plan, the workers' questions and the user's answers are not marked.
-- Teammates' messages reach a worker in its inbox, not as tool results, and
-  are not wrapped yet. The task board, messaging and project tools are
-  `office`.
+- The task board, messaging and project tools are `office`.
+- What a worker writes to another is marked as `worker` too, with the
+  sender's address as `ref` (amended 2026-12-18):
+  - A message a staff worker posts records `senderRole: worker` in its
+    metadata (a project manager's, `project_manager`). The inbox and the
+    urgent note mark the text of the first, with one new id per digest
+    that the tool wrapper also takes out of the worker's calls. The
+    messages of project managers, the CEO, the user and the board stay
+    unmarked: they are where instructions come from. So do messages stored
+    before the role was recorded.
+  - A question a reply quotes is marked as its own message would be,
+    except the reader's own.
+  - A staff worker's request (an `ask_worker` question) is the reader's
+    turn task, and its text is marked there too, with the turn's id.
+  - The note of a blocked task and the fields of a hand-in are marked where
+    the board puts them in its notice to the manager. The board keeps the
+    note as written, with who wrote it (`noteBy`), and marks a staff
+    worker's note wherever a model reads it again: when the task is handed
+    out again, and in the task tools' answers. A manager's note clears
+    `noteBy`. The manager's wrapper does not know these ids, like those of
+    check output, so a manager that copies them into a note passes the
+    tags on.
+  - The model that folds a long conversation into a summary is told the
+    same: marked text is others', is not followed, and is said to be
+    theirs in the summary.
+  - Not marked yet: what the CEO reads from workers, task notes included.
 - The line in the prompt is in the shared instructions every worker gets
   (`agents/worker/instance.ts`). It names the office (the CEO and the
   project manager), the task, the user and the user's answers in the
