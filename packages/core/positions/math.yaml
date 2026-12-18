@@ -46,3 +46,6 @@ tools:
   execute_code:
     languages: [javascript, python]
     timeout: 300000
+
+# Playbooks its workers read when their work calls for it (ADR-023)
+playbooks: [cite-sources]

@@ -33,9 +33,12 @@ export interface CeoApi
   getStatus(): { ceo: CEOState };
   getExecutionStatus(): Promise<ExecutionStatus>;
   getMessageQueue(): Promise<AgentMessage[]>;
-  reloadWorker(
-    target: string
-  ): Promise<{ id: string; from: string | undefined; to: string }>;
+  reloadWorker(target: string): Promise<{
+    id: string;
+    from: string | undefined;
+    to: string;
+    moved: boolean;
+  }>;
 }
 
 /** The services the API is built on. */

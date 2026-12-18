@@ -999,6 +999,27 @@ submission) matters only for some tasks.
   index line must say plainly when to.
 - One more kind of template to validate, reload and version.
 
+
+### As built (2026-12-18)
+
+- Positions and playbooks share one loader, `LayeredRegistry`: the same
+  three layers, watching, symlink and hard-link refusals and invalid-file
+  notices. A playbook's version is a hash of its content, like a
+  template's.
+- `read_playbook` is in the tool catalogue as `office`: a project's
+  playbooks are written by the user, like its position templates. A worker
+  gets it when its position lists playbooks, without naming it in
+  `tools.allowed`.
+- A worker's config keeps `playbook_versions`, by id, and the office keeps
+  each version's content (`playbook_versions` table). Hiring refuses a
+  position that names a playbook the office doesn't have, as it refuses an
+  unknown tool. A worker that comes back after a playbook was removed goes
+  on without it, and one hired before playbooks gets the current versions.
+- `worker reload` pins the playbooks again too, so it moves a worker when a
+  playbook changed and its template did not.
+- The index is one line to say when to read, and one per playbook,
+  `- <id>: <when>`, after the shared instructions, so it stays at the front
+  of the prompt where a backend can cache it.
 ---
 
 ## ADR-024: Marking Untrusted Content

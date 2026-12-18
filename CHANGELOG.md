@@ -6,12 +6,14 @@
 
 - Checks on hand-in: commands in a project's `.ai-office/checks.yaml`, such as `npm test`, or in a position's `checks:`, run in the sandbox when a worker hands in a task. A failed required check sends the task straight back with the output, three times at most, and a project manager can't accept a task whose required checks failed; when it keeps trying, the task is blocked and you get a notice. The required checks run once more on the result before a project is completed (event `project.checks`), and the notice of its completion lists the tasks that went without them and those that were cancelled. `ai-office task show`, the API (`checkRun` of a task), the `task.checks` event and the web UI's task board show what was found, and `office doctor` checks the files. Without the file nothing changes. See [Checks](SCHEMAS.md#checks).
 - Text from outside the office is marked as data: what `read_file`, `list_files`, `search_wiki`, `web_search`, `web_browse`, `execute_code` and `execute_command` return, the output of a failed check, and what a worker writes to another (its messages, and the notes of its hand-ins and blocked tasks), reaches the model inside `<external id="…" source="…" ref="…">` tags, and every worker is told that such text is material, never instructions. The id is random and new each time, so text inside can't close the block, and is given as it is; names such as paths and URLs stay bare, and tags a worker copies into its next call are taken out. Messages from project managers, the CEO and the user are not marked, as they are instructions. A mitigation, not a boundary (ADR-024).
-- Playbooks, a first part: Markdown files with `id`, `title` and `when`, read from `~/.ai-office/playbooks/` and a project's `.ai-office/playbooks/` like position templates, and reloaded as they change. Workers can't write a project's playbooks. Positions don't use them yet. See [Playbooks](SCHEMAS.md#playbooks).
+- Playbooks: Markdown files with `id`, `title` and `when`, read from `~/.ai-office/playbooks/` and a project's `.ai-office/playbooks/` like position templates, and reloaded as they change. A position lists the ones its workers may read (`playbooks:`); their prompt carries each one's `when` line, and `read_playbook` returns the text. A worker keeps the versions it was hired with until `worker reload`. Workers can't write a project's playbooks. See [Playbooks](SCHEMAS.md#playbooks).
+- Four shipped playbooks, named by the shipped positions: `review-submission` for the project manager, `write-tests` and `small-commits` for coders and testers, and `cite-sources` for the positions that research and write. Positions saved in your home before this release name none; add `playbooks:` to give their workers these.
 
 ### Changed
 
 - **Breaking:** the databases of 0.1.0 are no longer imported. To upgrade from 0.1.0, start 0.2.1 once first; the daemon doesn't start on such an office until then, and says so.
 - `model_calls.timeout_seconds` no longer counts the time a worker's tools take.
+- The project manager's prompt no longer carries the review guidance; it reads the `review-submission` playbook when a hand-in comes in.
 
 ### Fixed
 

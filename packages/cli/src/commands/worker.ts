@@ -220,12 +220,15 @@ export function registerWorkerCommands(program: Command, run: Runner) {
     .action(
       run.action(async (context: CommandContext, name: string) => {
         const data = await context.client.postWorkersByIdReload(name);
-        const { id, from, to } = data;
+        const { id, from, to, moved } = data;
         return {
           data,
-          text:
-            from === to
-              ? chalk.yellow(`Worker ${name} (${id}) is up to date (${to}).`)
+          text: !moved
+            ? chalk.yellow(`Worker ${name} (${id}) is up to date (${to}).`)
+            : from === to
+              ? chalk.green(
+                  `Worker ${name} (${id}) moves to the latest versions of its playbooks at its next turn.`
+                )
               : chalk.green(
                   `Worker ${name} (${id}) moves to version ${to} at its next turn.`
                 ),

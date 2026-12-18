@@ -556,7 +556,7 @@ describe('OfficeView', () => {
     });
 
     it('reloads it, and says what came of that', async () => {
-      api.postWorkersByIdReload.mockResolvedValue({ id: 'w1', from: '1', to: '1' });
+      api.postWorkersByIdReload.mockResolvedValue({ id: 'w1', from: '1', to: '1', moved: false });
       const view = await desk();
       await view.findAll('.opened button').find(b => b.text() === 'Reload')!.trigger('click');
       await flushPromises();

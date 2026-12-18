@@ -259,6 +259,7 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
     );
     await office.stopProjectEngine(id);
     this.ctx.positions.release?.(project.rootDirectory);
+    this.ctx.playbooks?.release?.(project.rootDirectory);
     this.ctx.updateSubscriptions();
     return project;
   }
@@ -277,7 +278,10 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
    */
   async deleteProject(id: ProjectId): Promise<void> {
     const root = this.ctx.office.getProject(id)?.rootDirectory;
-    if (root !== undefined) this.ctx.positions.release?.(root);
+    if (root !== undefined) {
+      this.ctx.positions.release?.(root);
+      this.ctx.playbooks?.release?.(root);
+    }
     this.ctx.unsubscribeProject(id);
     // Also removes the project's analysis and team proposals
     await this.ctx.office.deleteProject(id);

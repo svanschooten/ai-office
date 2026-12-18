@@ -12,8 +12,13 @@
 import type { AnswerMetadata } from '../../runtime/conversation-context';
 import { LOOKUP_TOOLS } from '../lookup-filter';
 
-/** Tools that only keep the turn's books; they change nothing in the office. */
-const BOOKKEEPING: readonly string[] = ['mark_handled'];
+/**
+ * Tools that change nothing in the office besides the lookups: the turn's
+ * books, and reading a playbook. A playbook's text isn't kept for the next
+ * turn, so a record of reading it would only tell that turn not to read it
+ * again. It isn't a lookup either: its text stays for the whole turn.
+ */
+const BOOKKEEPING: readonly string[] = ['mark_handled', 'read_playbook'];
 
 /** The arguments that say what a call did, in the order they are shown. */
 const SHOWN = [

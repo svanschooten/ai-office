@@ -14,6 +14,7 @@ import {
 import { AIOfficeError, NotFoundError } from '@ai-office/core/errors';
 import { templateVersion } from '@ai-office/core/config/positions';
 import type { PositionCatalog } from '@ai-office/core/config/positions';
+import { pinPlaybooks, type PlaybookCatalog } from './playbook-pins';
 import { Logger } from '@ai-office/core/logger';
 import type { PositionRole } from '@ai-office/core/roles';
 import { ExecutionService } from '../../runtime/execution/service';
@@ -39,10 +40,12 @@ export function liveSettingsOf(globalConfig: GlobalConfig): LiveSettings {
 
 export interface SpawnerDeps extends Omit<
   WorkerDeps,
-  'web' | 'docs' | 'templates' | 'variableDefaults'
+  'web' | 'docs' | 'templates' | 'playbooks' | 'variableDefaults'
 > {
   /** The office store; workers keep their state in office.db. */
   store: OfficeDatabase;
+  /** The playbooks workers are pinned to when hired (ADR-023). */
+  playbooks?: PlaybookCatalog | undefined;
 }
 
 /**
@@ -90,6 +93,7 @@ export class WorkerSpawner {
       project: id => deps.store.projects.get(id),
       messageTemplates: deps.messageTemplates,
       templates: deps.store.templateVersions,
+      playbooks: deps.store.playbookVersions,
       mayRetire: deps.mayRetire,
       ...liveSettingsOf(globalConfig),
     };
@@ -152,6 +156,12 @@ export class WorkerSpawner {
       current_project: options.projectId,
       slot_id: options.slotId,
       template_version: options.version ?? templateVersion(position),
+      // A position that names a playbook the office lacks is refused
+      playbook_versions: await pinPlaybooks(position.playbooks ?? [], {
+        catalog: this.deps.playbooks,
+        store: this.store.playbookVersions,
+        projectRoot: options.rootDirectory,
+      }),
       role: options.role,
       lead: options.lead,
       workstream: options.workstream,
@@ -217,7 +227,10 @@ export class WorkerSpawner {
         ? undefined
         : await this.store.templateVersions.get(version);
     if (stored !== undefined) {
-      return { position: stored, config: record.config };
+      return {
+        position: stored,
+        config: await this.withPlaybooks(stored, record.config),
+      };
     }
     const current = positions.find(
       record.config.position,
@@ -229,7 +242,36 @@ export class WorkerSpawner {
     await this.store.templateVersions.save(current.version, current.config);
     return {
       position: current.config,
-      config: { ...record.config, template_version: current.version },
+      config: await this.withPlaybooks(current.config, {
+        ...record.config,
+        template_version: current.version,
+      }),
+    };
+  }
+
+  /**
+   * A stored worker's config with its playbooks pinned: those it was hired
+   * with, or for one hired before playbooks were, the current ones.
+   */
+  private async withPlaybooks(
+    position: PositionConfig,
+    config: WorkerRecord['config']
+  ): Promise<WorkerRecord['config']> {
+    const listed = position.playbooks ?? [];
+    if (config.playbook_versions !== undefined || listed.length === 0) {
+      return config;
+    }
+    return {
+      ...config,
+      playbook_versions: await pinPlaybooks(
+        listed,
+        {
+          catalog: this.deps.playbooks,
+          store: this.store.playbookVersions,
+          projectRoot: config.root_directory,
+        },
+        { lenient: true }
+      ),
     };
   }
 

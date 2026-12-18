@@ -72,6 +72,8 @@ describe('a hostile worker', () => {
         'task_start',
         'task_block',
         'task_submit',
+        // Granted by the template's playbooks (ADR-023)
+        ...(template.playbooks === undefined ? [] : ['read_playbook']),
       ]).toContain(tool);
     }
 

@@ -1206,6 +1206,7 @@ export type PostWorkersByIdReloadResponse = {
   id: string;
   from?: string | undefined;
   to: string;
+  moved: boolean;
 };
 
 export type PostWorkersByIdPauseResponse = {

@@ -46,6 +46,7 @@
               "execute_command",
               "ask_user",
               "ask_worker",
+              "read_playbook",
               "submit_plan",
               "notify_worker",
               "respond",
@@ -202,6 +203,15 @@
         },
         "required": ["id", "command"],
         "additionalProperties": false
+      }
+    },
+    "playbooks": {
+      "description": "Playbooks this position's workers may read with read_playbook; their prompt lists each one's `when` line",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "maxLength": 64,
+        "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
       }
     },
     "messages": {

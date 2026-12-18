@@ -7,8 +7,11 @@
  */
 import { LOOKUP_TOOLS } from '../lookup-filter';
 
-/** Tools that only keep the turn's books; claiming them changes nothing. */
-const BOOKKEEPING: readonly string[] = ['mark_handled'];
+/**
+ * Tools that only keep the turn's books, or only read a playbook; claiming
+ * them changes nothing.
+ */
+const BOOKKEEPING: readonly string[] = ['mark_handled', 'read_playbook'];
 
 /**
  * The office's records of a turn, as an answer may copy them: the line the
