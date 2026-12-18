@@ -152,6 +152,7 @@ messages:                         # this position's own message templates
 | `tools` | no | See below |
 | `execution`, `workspace`, `limits`, `messages` | no | As above |
 | `checks` | no | [Checks](#checks) for the tasks of its workers, as in a project's `checks.yaml` |
+| `playbooks` | no | Ids of the [playbooks](#playbooks) its workers may read, e.g. `[write-tests]` |
 | `default_brave_mode`, `workspace.sandbox_path`, `limits.max_concurrent_projects` | no | Accepted, no effect yet |
 
 `limits.max_task_steps` (default 20) and `limits.max_message_steps` (default 8) end a worker's turn after that many model steps: the first for a turn on a task, the second for a turn that only answers messages. Each takes 1 to 100, and the office's `budgets.turn.max_steps` caps both.
@@ -227,7 +228,13 @@ Write the test first, and run it to see it fail…
 
 Playbooks come from three folders, each overriding the one before by id: the office's, yours (`~/.ai-office/playbooks/`) and a project's (`<project>/.ai-office/playbooks/`). Workers can't write the project's folder, neither with their file tools nor from the sandbox. A changed file is read again at once; an invalid one keeps its previous version, and you get a notice.
 
-Positions don't name playbooks yet: that comes with the next steps of [phase 4](docs/roadmap.md#phase-4-playbooks-adr-023).
+A position names the playbooks its workers may read:
+
+```yaml
+playbooks: [write-tests, small-commits]
+```
+
+Its workers' prompt then lists each one's `when` line, and they get the `read_playbook` tool, which returns a playbook's text. A worker reads only its position's playbooks. It keeps the versions it was hired with, like its template, until `ai-office worker reload <name>`, which also moves it to a playbook that changed while the template did not. A position that names a playbook the office doesn't have can't be hired from; a worker that comes back after one was removed goes on without it.
 
 ## CEO
 

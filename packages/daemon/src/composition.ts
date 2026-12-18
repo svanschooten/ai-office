@@ -197,6 +197,7 @@ export function createOffice(
     config: config.ceo,
     globalConfig: global,
     positions: templates,
+    playbooks,
     messageTemplates,
     messageBus,
     models,

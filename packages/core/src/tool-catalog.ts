@@ -116,6 +116,14 @@ export const TOOL_CATALOG = [
     source: 'office',
     alwaysGranted: false,
   },
+  // Granted to a position that lists playbooks (ADR-023)
+  {
+    id: 'read_playbook',
+    category: 'knowledge',
+    risk: 'low',
+    source: 'office',
+    alwaysGranted: false,
+  },
   {
     id: 'submit_plan',
     category: 'project',

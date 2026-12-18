@@ -5,6 +5,7 @@
  */
 
 import { z } from 'zod';
+import { PlaybookIdSchema } from './playbooks';
 import { NO_CHECKS } from '../checks';
 import { TOOL_IDS } from '../tool-catalog';
 import { POSITION_ROLES } from '../roles';
@@ -383,6 +384,12 @@ export const PositionSchema = z.object({
   checks: ChecksSchema.optional().describe(
     "Run when a worker of this position hands in a task, besides the project's own; the project's win where an id is the same"
   ),
+  playbooks: z
+    .array(PlaybookIdSchema)
+    .optional()
+    .describe(
+      "Playbooks this position's workers may read with read_playbook; their prompt lists each one's `when` line"
+    ),
   messages: z
     .record(z.string().regex(/^[a-z][a-z0-9_]*$/), MessageTemplateSchema)
     .optional()
@@ -431,6 +438,8 @@ export const WorkerSchema = z.object({
   slot_id: z.string().optional(),
   /** The template version it works from. */
   template_version: z.string().optional(),
+  /** The version of each playbook it reads, by id (ADR-023). */
+  playbook_versions: z.record(z.string(), z.string()).optional(),
   /** The role of the slot the worker fills. */
   role: z.enum(POSITION_ROLES).optional(),
   /** The lead project manager: the CEO's one contact for the project. */

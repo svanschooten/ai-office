@@ -11,6 +11,7 @@ import type {
   PositionCatalog,
   Template,
 } from '@ai-office/core/config/positions';
+import type { PlaybookCatalog } from '../worker/playbook-pins';
 import type {
   CEOPositionSchema,
   GlobalConfigSchema,
@@ -101,6 +102,7 @@ export interface CeoContextDeps {
   config: CEOConfig;
   globalConfig: GlobalConfig;
   positions: PositionCatalog;
+  playbooks?: PlaybookCatalog | undefined;
   messageBus: MessageBus;
   models: ModelResolver;
   events: EventSink;
@@ -125,6 +127,7 @@ export class CeoContext {
   readonly config: CEOConfig;
   readonly globalConfig: GlobalConfig;
   readonly positions: PositionCatalog;
+  readonly playbooks: PlaybookCatalog | undefined;
   readonly messageBus: MessageBus;
   /** Checks that a backend serves a model; replaceable in tests. */
   models: ModelResolver;
@@ -161,6 +164,7 @@ export class CeoContext {
     this.config = deps.config;
     this.globalConfig = deps.globalConfig;
     this.positions = deps.positions;
+    this.playbooks = deps.playbooks;
     this.messageBus = deps.messageBus;
     this.models = deps.models;
     this.events = deps.events;

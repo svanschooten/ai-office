@@ -49,6 +49,11 @@ import { answerByTool, answersByTool } from '../answer-tool';
 import { SEND_REPLY } from './send-reply';
 import { PROGRESS_RULES, officeProgress, projectProgress } from './progress';
 import type { PositionCatalog } from '@ai-office/core/config/positions';
+import {
+  pinPlaybooks,
+  samePins,
+  type PlaybookCatalog,
+} from '../worker/playbook-pins';
 import { WorkerInstance } from '../worker/instance';
 import { WorkerSpawner } from '../worker/spawner';
 import type {
@@ -97,6 +102,8 @@ export interface CEODeps {
   config: CEOConfig;
   globalConfig: GlobalConfig;
   positions: PositionCatalog;
+  /** Playbooks workers are pinned to (ADR-023); none when omitted. */
+  playbooks?: PlaybookCatalog | undefined;
   messageBus: MessageBus;
   models: ModelResolver;
   embeddings: Embedder;
@@ -144,6 +151,7 @@ export class CEOWorker
   private config: CEOConfig;
   private globalConfig: GlobalConfig;
   private positions: PositionCatalog;
+  private readonly playbooks: PlaybookCatalog | undefined;
   private spawner: WorkerSpawner;
   private projectManager: ProjectManager;
   private oversight: Oversight;
@@ -166,6 +174,7 @@ export class CEOWorker
     this.config = deps.config;
     this.globalConfig = deps.globalConfig;
     this.positions = deps.positions;
+    this.playbooks = deps.playbooks;
     const messageTemplates = deps.messageTemplates ?? builtinMessageTemplates();
     this.messageBus = deps.messageBus;
     this.board = new TaskBoardService({
@@ -193,6 +202,7 @@ export class CEOWorker
       embeddings: deps.embeddings,
       execution: deps.execution,
       store: deps.office.getDatabase(),
+      playbooks: deps.playbooks,
       events: deps.events,
       scheduler,
       oversight: this.oversight,
@@ -206,6 +216,7 @@ export class CEOWorker
       config: deps.config,
       globalConfig: deps.globalConfig,
       positions: deps.positions,
+      playbooks: deps.playbooks,
       messageBus: deps.messageBus,
       models: deps.models,
       events: deps.events,
@@ -829,8 +840,17 @@ export class CEOWorker
       throw new NotFoundError('Position', config.position);
     }
     const from = config.template_version;
-    if (from !== template.version) {
-      await worker.reload(template.config, template.version);
+    // Its playbooks move to their latest versions too
+    const playbooks = await pinPlaybooks(template.config.playbooks ?? [], {
+      catalog: this.playbooks,
+      store: this.office.getDatabase().playbookVersions,
+      projectRoot: config.root_directory,
+    });
+    if (
+      from !== template.version ||
+      !samePins(playbooks, config.playbook_versions)
+    ) {
+      await worker.reload(template.config, template.version, playbooks);
       await this.events.emit({
         type: 'worker.reloaded',
         actor: 'user',
