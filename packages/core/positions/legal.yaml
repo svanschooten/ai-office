@@ -42,3 +42,6 @@ tools:
     - ask_user
     - ask_worker
     - write_note
+
+# Playbooks its workers read when their work calls for it (ADR-023)
+playbooks: [cite-sources]

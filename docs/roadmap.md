@@ -135,7 +135,7 @@ it works well. Before changing prompts or reviews, measure.
       the pinning itself comes with the next item.
 - [x] `playbooks:` in position templates, the prompt index and the
       `read_playbook` tool, with workers pinned to their playbook versions.
-- [ ] Four shipped playbooks. Move review guidance out of the project
+- [x] Four shipped playbooks. Move review guidance out of the project
       manager's prompt into `review-submission`.
 - [ ] A `playbook` command to list, show and validate playbooks.
 - [ ] An eval run: prompt tokens per turn and results compared with phase 2.

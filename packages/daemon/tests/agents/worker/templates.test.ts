@@ -17,6 +17,7 @@ import { loadPositionConfig } from '@ai-office/core/config/loader';
 import { BackendError, UnprocessableError } from '@ai-office/core/errors';
 import { GlobalConfigSchema } from '@ai-office/core/config/schemas';
 import {
+  parsePlaybook,
   playbookVersion,
   type Playbook,
 } from '@ai-office/core/config/playbooks';
@@ -140,11 +141,18 @@ describe('worker templates', () => {
     const coder = loadPositionConfig(
       path.join(process.cwd(), 'packages/core/positions', 'coder.yaml')
     );
+    const shipped = path.join(process.cwd(), 'packages/core/playbooks');
+    for (const id of coder.playbooks ?? []) {
+      const source = fs.readFileSync(path.join(shipped, `${id}.md`), 'utf8');
+      shelf.set(id, parsePlaybook(source).config);
+    }
     const worker = await hire(coder);
 
     const prompt = await promptOf(worker, 'm1');
     expect(prompt).toContain('general');
     expect(prompt).not.toContain('{{');
+    expect(prompt).toContain('- write-tests: ');
+    expect(prompt).toContain('- small-commits: ');
   });
 
   it('keeps the hired version until reloaded, also across restarts', async () => {

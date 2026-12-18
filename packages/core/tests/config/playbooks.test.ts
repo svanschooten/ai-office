@@ -223,3 +223,32 @@ describe('PlaybookRegistry', () => {
     expect(() => registry.save('no frontmatter')).toThrow(ValidationError);
   });
 });
+
+describe('the shipped playbooks', () => {
+  const shelf = path.join(process.cwd(), 'packages/core/playbooks');
+  const positions = path.join(process.cwd(), 'packages/core/positions');
+
+  it('parse, and each is named after its id', () => {
+    const files = fs.readdirSync(shelf).filter(name => name.endsWith('.md'));
+    expect(files.length).toBeGreaterThanOrEqual(4);
+    for (const file of files) {
+      const source = fs.readFileSync(path.join(shelf, file), 'utf8');
+      const { config, warnings } = parsePlaybook(source);
+      expect(warnings, file).toEqual([]);
+      expect(`${config.id}.md`).toBe(file);
+    }
+  });
+
+  it('hold every playbook a shipped position names', () => {
+    for (const file of fs.readdirSync(positions)) {
+      const source = fs.readFileSync(path.join(positions, file), 'utf8');
+      const named = source.match(/^playbooks: *\[(.*)\]/m)?.[1];
+      for (const id of named?.split(',').map(s => s.trim()) ?? []) {
+        expect(
+          fs.existsSync(path.join(shelf, `${id}.md`)),
+          `${file}: ${id}`
+        ).toBe(true);
+      }
+    }
+  });
+});

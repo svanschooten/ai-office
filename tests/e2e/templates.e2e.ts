@@ -84,7 +84,7 @@ describe('a playbook', () => {
     );
     fs.writeFileSync(
       path.join(office.home, 'positions', 'writer.yaml'),
-      `${shipped}\nplaybooks: [house-style]\n`
+      shipped.replace(/^playbooks: .*$/m, 'playbooks: [house-style]')
     );
     await office.event('position.updated', {
       positionId: 'writer',

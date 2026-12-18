@@ -238,6 +238,15 @@ playbooks: [write-tests, small-commits]
 
 Its workers' prompt then lists each one's `when` line, and they get the `read_playbook` tool, which returns a playbook's text. A worker reads only its position's playbooks. It keeps the versions it was hired with, like its template, until `ai-office worker reload <name>`, which also moves it to a playbook that changed while the template did not. A position that names a playbook the office doesn't have can't be hired from; a worker that comes back after one was removed goes on without it.
 
+The office ships four, which the shipped positions name. Save one with the same id in `~/.ai-office/playbooks/` to change it for your office:
+
+| Id | For | Named by |
+|----|-----|----------|
+| `review-submission` | Reviewing a hand-in: the definition of done point by point, when to send back | project-manager |
+| `write-tests` | Writing and running tests before a change, never deleting or loosening them | coder, tester |
+| `small-commits` | Changing code in small steps that each leave it working | coder, tester |
+| `cite-sources` | Linking each fact found on the web or in files to its source | analyst, architect, researcher, writer and the other advisory positions |
+
 ## CEO
 
 `positions/ceo.yaml` in your home, else the shipped one.
