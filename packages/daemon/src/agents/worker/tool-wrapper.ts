@@ -1,10 +1,34 @@
 /**
  * What happens around every tool a worker runs: it is refused once the
  * worker is terminated or its turn is stopped, its file writes are checked
- * and noted, it is logged and recorded as a `tool.call` event, and the turn
- * waits for it before it ends.
+ * and noted, it is logged and recorded as a `tool.call` event, the turn
+ * waits for it before it ends, and a result from outside the office is
+ * marked as data (ADR-024).
  */
 import { Logger } from '@ai-office/core/logger';
+import { externalSource } from '@ai-office/core/tool-catalog';
+import {
+  markExternal,
+  newMarkId,
+  refOf,
+  unmarkExternal,
+} from '@ai-office/core/external-content';
+
+/** How many marks a worker remembers, to take them out of its arguments. */
+const MAX_MARKS = 1000;
+
+/** Arguments with the given marks taken out of every text in them. */
+function unmarkArguments(args: unknown, marks: ReadonlySet<string>): unknown {
+  if (typeof args === 'string') return unmarkExternal(args, marks);
+  if (Array.isArray(args)) return args.map(a => unmarkArguments(a, marks));
+  if (typeof args === 'object' && args !== null) {
+    if (Object.getPrototypeOf(args) !== Object.prototype) return args;
+    return Object.fromEntries(
+      Object.entries(args).map(([k, v]) => [k, unmarkArguments(v, marks)])
+    );
+  }
+  return args;
+}
 
 /** What the wrapper asks of the worker whose tools it wraps. */
 export interface ToolWrapperContext {
@@ -131,11 +155,16 @@ export function wrapTools<T extends Record<string, unknown>>(
   ctx: ToolWrapperContext
 ): T {
   const wrappedTools: Record<string, unknown> = {};
+  // The ids of the marks given to this worker: a model that copies a
+  // marked text into a call passes on the text, not the tags (ADR-024)
+  const marks = new Set<string>();
   for (const [toolId, tool] of Object.entries(rawTools)) {
     const originalExecute = (tool as ExecutableTool).execute;
+    const source = externalSource(toolId);
     wrappedTools[toolId] = {
       ...(tool as object),
-      execute: async (args: unknown, context?: ToolCallContext) => {
+      execute: async (given: unknown, context?: ToolCallContext) => {
+        const args = unmarkArguments(given, marks);
         const name = ctx.name();
         Logger.info(`Worker ${name} is using tool: ${toolId}`);
         Logger.debug(`Worker ${name} tool ${toolId} arguments`, {
@@ -174,7 +203,13 @@ export function wrapTools<T extends Record<string, unknown>>(
             durationMs: Date.now() - started,
             ok: true,
           });
-          return result;
+          if (source === undefined) return result;
+          const id = newMarkId();
+          marks.add(id);
+          if (marks.size > MAX_MARKS) {
+            marks.delete(marks.values().next().value as string);
+          }
+          return markExternal(result, source, refOf(args), id);
         } catch (error) {
           ctx.recordCall({
             tool: toolId,

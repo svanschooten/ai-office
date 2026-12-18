@@ -24,7 +24,7 @@ export function failedAtTheEnd({ results }: FinalChecks): CheckResult[] {
 /** What the lead is told when the project can't be completed. */
 export function notComplete(failed: readonly CheckResult[]): string {
   return (
-    `The project is not complete: its required checks ran on the result, and failed.\n\n${renderChecks(failed)}\n\n` +
+    `The project is not complete: its required checks ran on the result, and failed.\n\n${renderChecks(failed, { marked: true })}\n\n` +
     'Have what they show mended: make a task for it with task_create, and complete the project once it is done. ' +
     'Cancelling a task, or leaving its checks out, does not help: they run again each time you complete the project. ' +
     `If the work can't mend it, tell the user with escalate and wait for the answer: only the user can change the checks, in ${CHECKS_FILE}.`

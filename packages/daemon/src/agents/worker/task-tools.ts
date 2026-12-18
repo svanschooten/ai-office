@@ -71,7 +71,7 @@ function notHandedIn(task: Task): string {
   const left = MAX_CHECK_BOUNCES - bounces;
   const found = results.filter(r => r.outcome === 'failed');
   return (
-    `${task.id} is not handed in: its checks ran, and failed.\n\n${renderChecks(found)}\n\n` +
+    `${task.id} is not handed in: its checks ran, and failed.\n\n${renderChecks(found, { marked: true })}\n\n` +
     `Fix what they show, then call task_submit again. ` +
     (left > 0
       ? `If you can't, say why with task_block.`

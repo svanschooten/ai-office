@@ -152,10 +152,11 @@ describe('webTools', () => {
         statusText: 'Not Found',
       });
 
+      // The reason phrase is the server's text, so it is marked (ADR-024)
       await expect(
         tool.execute({ url: 'https://example.com/404' })
       ).rejects.toThrow(
-        'Failed to browse https://example.com/404: undefined Not Found'
+        /^Failed to browse https:\/\/example\.com\/404: undefined <external id="([0-9a-f]+)" source="web" ref="https:\/\/example\.com\/404">Not Found<\/external id="\1">$/
       );
     });
   });

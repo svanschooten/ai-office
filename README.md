@@ -94,7 +94,7 @@ The office runs agents that read and write your files, so it assumes a model may
 | Secrets | API keys are never returned or logged; keep them in environment variables |
 | Audit | Every change is in a hash-chained event log (`ai-office events verify`) |
 
-Not covered: a single user, who is trusted; whoever can use your account, or the Docker socket, controls the office; what you let workers read goes to the model backend you chose; text from the web or a project can steer a model within the limits above.
+Not covered: a single user, who is trusted; whoever can use your account, or the Docker socket, controls the office; what you let workers read goes to the model backend you chose; text from the web or a project can steer a model within the limits above. Tool results from files, the wiki, the web and the sandbox reach a model inside `<external>` tags, which it is told to read as material and never as instructions; this makes steering harder, but it is not a boundary.
 
 ## Remote Setup
 

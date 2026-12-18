@@ -1,6 +1,7 @@
 import { createTool } from '@mastra/core/tools';
 import { z } from 'zod';
 import { Logger } from '@ai-office/core/logger';
+import { wrapExternal } from '@ai-office/core/external-content';
 import {
   DEFAULT_WEB_POLICY,
   GuardDeps,
@@ -404,8 +405,13 @@ export function createWebBrowseTool(
         );
 
         if (!response.ok) {
+          // The reason phrase is the server's own text (ADR-024)
+          const reason =
+            response.statusText === ''
+              ? ''
+              : ` ${wrapExternal(response.statusText, 'web', url)}`;
           const error: WebError = new Error(
-            `Failed to browse ${url}: ${response.status} ${response.statusText}`
+            `Failed to browse ${url}: ${response.status}${reason}`
           );
           error.status = response.status;
           error.url = url;
