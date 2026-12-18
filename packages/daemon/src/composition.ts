@@ -24,6 +24,7 @@ import { reportBackendFault } from './runtime/backend-notices';
 import { BudgetService, BudgetSettings } from './runtime/budget-service';
 import { ConfigReloader } from './runtime/config-reload';
 import { projectTemplatesDir } from '@ai-office/core/config/template-registry';
+import { projectPlaybooksDir } from '@ai-office/core/config/playbooks';
 import { StallMonitor } from './runtime/stall-monitor';
 import { notifyUserOnce, resolveNotices } from './runtime/user-notices';
 import { CEOWorker } from './agents/ceo/agent';
@@ -132,6 +133,7 @@ export function createOffice(
     });
   };
   const templates = config.positions;
+  const playbooks = config.playbooks;
   const messageBus =
     options.messageBus ??
     new MessageService({
@@ -336,6 +338,32 @@ export function createOffice(
         metadata: { templateFile: invalid.file, hash: invalid.hash },
       });
     });
+    playbooks.onChange(change => {
+      // Workers follow a playbook: a project's own one silently replacing
+      // a shared one would change what they do, so say so
+      const shared =
+        change.level === 'project' && change.version !== undefined
+          ? playbooks.find(change.id)
+          : undefined;
+      if (shared !== undefined && change.projectRoot !== undefined) {
+        notifyOnce({
+          subject: 'Project playbook overrides a playbook',
+          markdown: `The project at \`${change.projectRoot}\` has its own \`${change.id}\` playbook, which replaces the ${shared.level} one for that project. Check \`${projectPlaybooksDir(change.projectRoot)}\` if you did not put it there.`,
+          metadata: {
+            playbookOverride: change.id,
+            projectRoot: change.projectRoot,
+            version: change.version,
+          },
+        });
+      }
+    });
+    playbooks.onInvalid(invalid => {
+      notifyOnce({
+        subject: 'Invalid playbook',
+        markdown: `\`${invalid.file}\` is not valid; a previous version of it, if the office had one, stays in use.\n\n${invalid.error}`,
+        metadata: { playbookFile: invalid.file, hash: invalid.hash },
+      });
+    });
     messageTemplates.onInvalid(invalid => {
       notifyOnce({
         subject: 'Invalid message template',
@@ -346,8 +374,10 @@ export function createOffice(
     messageTemplates.watch();
     for (const project of office.listProjects()) {
       templates.list(project.rootDirectory);
+      playbooks.list(project.rootDirectory);
     }
     templates.watch();
+    playbooks.watch();
     reloader.watch();
     stalls.start();
   };
@@ -358,6 +388,7 @@ export function createOffice(
     await stalls.close();
     await reloader.close();
     await templates.close();
+    await playbooks.close();
     await messageTemplates.close();
     if (started && ceo.getStatus().isActive) {
       await ceo.stop();

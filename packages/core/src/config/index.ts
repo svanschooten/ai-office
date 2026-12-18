@@ -16,6 +16,7 @@ import {
   getAIOfficeHome,
   getConfigDir,
   getLogsDir,
+  getPlaybooksDir,
   getPositionsDir,
   resolvePath,
 } from '../paths';
@@ -24,6 +25,7 @@ import { BackendsStore } from './backends';
 import { SecretStore } from './secret-store';
 import { ensureHome, packageRoot } from './defaults';
 import { TemplateRegistry } from './template-registry';
+import { PlaybookRegistry } from './playbooks';
 import { MessageTemplates } from './message-templates';
 
 export type GlobalConfig = z.infer<typeof GlobalConfigSchema>;
@@ -33,6 +35,7 @@ export interface OfficePaths {
   home: string;
   configDir: string;
   positionsDir: string;
+  playbooksDir: string;
   logsDir: string;
   dataDir: string;
   configFile: string;
@@ -74,6 +77,8 @@ export interface OfficeConfig {
   backends: BackendsStore;
   ceo: CEOConfig;
   positions: TemplateRegistry;
+  /** Playbooks (ADR-023): the package's, the user's and each project's. */
+  playbooks: PlaybookRegistry;
   messages: MessageTemplates;
   server: ServerSettings;
 }
@@ -94,6 +99,7 @@ export function officePaths(home: string, global?: GlobalConfig): OfficePaths {
     home,
     configDir,
     positionsDir: getPositionsDir(home),
+    playbooksDir: getPlaybooksDir(home),
     logsDir:
       global?.log_directory === undefined
         ? getLogsDir(home)
@@ -186,6 +192,10 @@ export function loadOfficeConfig(options: LoadOptions = {}): OfficeConfig {
       builtin: path.join(packageRoot(), 'positions'),
       user: paths.positionsDir,
     }),
+    playbooks: new PlaybookRegistry({
+      builtin: path.join(packageRoot(), 'playbooks'),
+      user: paths.playbooksDir,
+    }),
     messages: new MessageTemplates(path.join(home, 'templates', 'messages')),
     server: {
       port: parsePort(env.AI_OFFICE_PORT, server.port),
@@ -227,4 +237,5 @@ export {
   type TemplateLevel,
 } from './positions';
 export { TemplateRegistry } from './template-registry';
+export { PlaybookRegistry, type Playbook } from './playbooks';
 export { ensureHome, packageRoot } from './defaults';

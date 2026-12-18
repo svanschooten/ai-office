@@ -21,6 +21,11 @@ export function getPositionsDir(home: string = getAIOfficeHome()): string {
   return path.join(home, 'positions');
 }
 
+/** The user's own playbooks, in the home folder. */
+export function getPlaybooksDir(home: string = getAIOfficeHome()): string {
+  return path.join(home, 'playbooks');
+}
+
 /** The log directory in the home folder. */
 export function getLogsDir(home: string = getAIOfficeHome()): string {
   return path.join(home, 'log');

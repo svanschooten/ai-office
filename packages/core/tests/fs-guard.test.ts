@@ -166,6 +166,9 @@ describe('fs-guard', () => {
         '.ai-office/project.db-wal',
         '.ai-office/lancedb/data.lance',
         '.ai-office/project.md',
+        '.ai-office/positions/coder.yaml',
+        '.ai-office/playbooks/write-tests.md',
+        '.ai-office/playbooks',
       ]) {
         expect(() => resolveInside(root, p, { policy })).toThrow(FsGuardError);
       }
