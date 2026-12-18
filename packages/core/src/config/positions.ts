@@ -3,23 +3,15 @@ import type { z } from 'zod';
 import type { PositionSchema } from './schemas';
 import { NotFoundError } from '../errors';
 import { canonicalJson } from '../events';
+import type { LayerLevel, LayeredEntry } from './layered-registry';
 
 export type PositionConfig = z.infer<typeof PositionSchema>;
 
 /** Where a template comes from; a later level overrides an earlier one. */
-export type TemplateLevel = 'builtin' | 'user' | 'project';
+export type TemplateLevel = LayerLevel;
 
 /** A valid position template, as it is now. */
-export interface Template {
-  config: PositionConfig;
-  /** A hash of its content: workers keep the one they were hired with. */
-  version: string;
-  level: TemplateLevel;
-  /** The file it was read from; empty for one made in code. */
-  file: string;
-  /** Things that are allowed but probably wrong. */
-  warnings: string[];
-}
+export type Template = LayeredEntry<PositionConfig>;
 
 /**
  * The position templates the office can hire from. `projectRoot` adds that

@@ -22,6 +22,8 @@ export const DEFAULT_FORBIDDEN_PATHS = [
   '.ai-office/project.md',
   // A template grants tools: only the user writes them
   '.ai-office/positions/',
+  // Nor the know-how a worker is told to follow
+  '.ai-office/playbooks/',
   // Nor may a worker change the checks it is judged by
   '.ai-office/checks.yaml',
 ];

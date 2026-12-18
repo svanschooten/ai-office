@@ -1,0 +1,201 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
+import {
+  MAX_PLAYBOOK_BYTES,
+  PlaybookRegistry,
+  parsePlaybook,
+  playbookVersion,
+} from '../../src/config/playbooks';
+import {
+  ConflictError,
+  NotFoundError,
+  ValidationError,
+} from '../../src/errors';
+
+const playbook = (
+  id: string,
+  body = 'Write the test first.',
+  when = 'Before you change code that has tests'
+) => `---
+id: ${id}
+title: ${id} guide
+when: ${when}
+---
+
+${body}
+`;
+
+describe('parsePlaybook', () => {
+  it('reads the frontmatter and the text', () => {
+    expect(parsePlaybook(playbook('write-tests')).config).toEqual({
+      id: 'write-tests',
+      title: 'write-tests guide',
+      when: 'Before you change code that has tests',
+      body: 'Write the test first.',
+    });
+  });
+
+  it('reads Windows line ends and a byte order mark', () => {
+    const source = `\uFEFF${playbook('cite').replace(/\n/g, '\r\n')}`;
+    expect(parsePlaybook(source).config).toMatchObject({
+      id: 'cite',
+      body: 'Write the test first.',
+    });
+  });
+
+  it.each([
+    ['no frontmatter', 'Just text', /starts with frontmatter/],
+    [
+      'an unclosed frontmatter',
+      '---\nid: a\ntitle: A\nwhen: w\n',
+      /frontmatter/,
+    ],
+    ['invalid YAML', '---\nid: [a\n---\ntext', /not valid YAML/],
+    ['a bad id', playbook('Write Tests'), /id: use lowercase/],
+    ['no when', '---\nid: a\ntitle: A\n---\ntext', /when/],
+    [
+      'an unknown key',
+      '---\nid: a\ntitle: A\nwhen: w\ntools: [x]\n---\ntext',
+      /tools/,
+    ],
+    ['no text', playbook('a', ''), /needs text/],
+    ['a long when', playbook('a', 'text', 'x'.repeat(201)), /when/],
+    [
+      'a when of two lines',
+      '---\nid: a\ntitle: A\nwhen: |\n  one\n  two\n---\ntext',
+      /one line/,
+    ],
+  ])('refuses %s', (_, source, error) => {
+    expect(() => parsePlaybook(source)).toThrow(error);
+  });
+
+  it(`refuses more than ${MAX_PLAYBOOK_BYTES} bytes`, () => {
+    const body = 'x'.repeat(MAX_PLAYBOOK_BYTES);
+    expect(() => parsePlaybook(playbook('big', body))).toThrow(
+      /at most 8192 bytes/
+    );
+  });
+
+  it('gives the same content the same version', () => {
+    const a = parsePlaybook(playbook('a')).config;
+    expect(playbookVersion(a)).toBe(
+      playbookVersion(parsePlaybook(playbook('a')).config)
+    );
+    expect(playbookVersion(a)).not.toBe(
+      playbookVersion(parsePlaybook(playbook('a', 'Other text.')).config)
+    );
+  });
+});
+
+describe('PlaybookRegistry', () => {
+  let root: string;
+  let builtin: string;
+  let user: string;
+  let project: string;
+  let registry: PlaybookRegistry;
+
+  const write = (dir: string, file: string, content: string) => {
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, file), content);
+  };
+  const projectDir = () => path.join(project, '.ai-office', 'playbooks');
+  const open = () => (registry = new PlaybookRegistry({ builtin, user }));
+  const soon = (check: () => void) => vi.waitFor(check, { timeout: 10_000 });
+
+  beforeEach(() => {
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-playbooks-'));
+    builtin = path.join(root, 'builtin');
+    user = path.join(root, 'user');
+    project = path.join(root, 'project');
+    fs.mkdirSync(project);
+    write(builtin, 'write-tests.md', playbook('write-tests', 'Built in.'));
+    write(builtin, 'cite-sources.md', playbook('cite-sources'));
+    write(builtin, '.gitkeep', '');
+    write(builtin, 'notes.txt', 'not a playbook');
+  });
+
+  afterEach(async () => {
+    await registry.close();
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+
+  it('lets the user override the built-in, and a project the user', () => {
+    write(user, 'write-tests.md', playbook('write-tests', 'Mine.'));
+    write(projectDir(), 'tests.md', playbook('write-tests', 'Ours.'));
+    open();
+
+    expect(registry.get('write-tests')?.body).toBe('Mine.');
+    expect(registry.find('write-tests', project)).toMatchObject({
+      level: 'project',
+      config: { body: 'Ours.' },
+    });
+    expect(registry.find('cite-sources', project)?.level).toBe('builtin');
+    expect(registry.list().map(p => p.id)).toEqual([
+      'cite-sources',
+      'write-tests',
+    ]);
+  });
+
+  it('names what is missing', () => {
+    open();
+    expect(() => registry.require('nope')).toThrow(NotFoundError);
+  });
+
+  it('reports an invalid file and keeps the version it had', async () => {
+    write(user, 'review.md', playbook('review', 'First.'));
+    open();
+    const invalid = vi.fn();
+    registry.onInvalid(invalid);
+    registry.watch();
+
+    write(user, 'review.md', '---\nid: review\n---\n');
+    await soon(() => expect(invalid).toHaveBeenCalled());
+    expect(invalid.mock.calls[0]![0]).toMatchObject({
+      file: path.join(user, 'review.md'),
+      level: 'user',
+    });
+    expect(registry.get('review')?.body).toBe('First.');
+    expect(registry.invalidFiles()).toHaveLength(1);
+  });
+
+  it('reloads a changed file and announces its new version', async () => {
+    open();
+    const changes = vi.fn();
+    registry.onChange(changes);
+    registry.watch();
+
+    write(user, 'write-tests.md', playbook('write-tests', 'Changed.'));
+    await soon(() =>
+      expect(registry.get('write-tests')?.body).toBe('Changed.')
+    );
+    expect(changes).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'write-tests', level: 'user' })
+    );
+  });
+
+  it("ignores a project's playbooks behind a symlink", () => {
+    const elsewhere = path.join(root, 'elsewhere');
+    write(elsewhere, 'write-tests.md', playbook('write-tests', 'Planted.'));
+    fs.mkdirSync(path.join(project, '.ai-office'));
+    fs.symlinkSync(elsewhere, projectDir());
+    open();
+    expect(registry.get('write-tests', project)?.body).toBe('Built in.');
+  });
+
+  it('saves a playbook, and replaces one only when asked', () => {
+    open();
+    const saved = registry.save(playbook('small-commits'), {
+      projectRoot: project,
+    });
+    expect(saved.file).toBe(path.join(projectDir(), 'small-commits.md'));
+    expect(registry.get('small-commits', project)).toBeDefined();
+    expect(registry.get('small-commits')).toBeUndefined();
+
+    expect(() =>
+      registry.save(playbook('small-commits'), { projectRoot: project })
+    ).toThrow(ConflictError);
+    expect(() => registry.save('no frontmatter')).toThrow(ValidationError);
+  });
+});

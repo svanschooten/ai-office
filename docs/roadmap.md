@@ -129,8 +129,10 @@ it works well. Before changing prompts or reviews, measure.
 
 ## Phase 4: Playbooks (ADR-023)
 
-- [ ] Playbook schema, three-layer loading, hot reload and pinned versions,
-      reusing the template registry.
+- [x] Playbook schema, three-layer loading, hot reload and pinned versions,
+      reusing the template registry. Positions and playbooks now share one
+      layered registry; the versions a worker is pinned to are stored, and
+      the pinning itself comes with the next item.
 - [ ] `playbooks:` in position templates, the prompt index and the
       `read_playbook` tool.
 - [ ] Four shipped playbooks. Move review guidance out of the project

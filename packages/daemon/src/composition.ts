@@ -132,6 +132,7 @@ export function createOffice(
     });
   };
   const templates = config.positions;
+  const playbooks = config.playbooks;
   const messageBus =
     options.messageBus ??
     new MessageService({
@@ -336,6 +337,13 @@ export function createOffice(
         metadata: { templateFile: invalid.file, hash: invalid.hash },
       });
     });
+    playbooks.onInvalid(invalid => {
+      notifyOnce({
+        subject: 'Invalid playbook',
+        markdown: `\`${invalid.file}\` is not valid; a previous version of it, if the office had one, stays in use.\n\n${invalid.error}`,
+        metadata: { playbookFile: invalid.file, hash: invalid.hash },
+      });
+    });
     messageTemplates.onInvalid(invalid => {
       notifyOnce({
         subject: 'Invalid message template',
@@ -348,6 +356,7 @@ export function createOffice(
       templates.list(project.rootDirectory);
     }
     templates.watch();
+    playbooks.watch();
     reloader.watch();
     stalls.start();
   };
@@ -358,6 +367,7 @@ export function createOffice(
     await stalls.close();
     await reloader.close();
     await templates.close();
+    await playbooks.close();
     await messageTemplates.close();
     if (started && ceo.getStatus().isActive) {
       await ceo.stop();

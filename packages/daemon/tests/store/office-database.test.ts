@@ -76,6 +76,20 @@ describe('OfficeDatabase', () => {
     expect(await store.projects.list()).toHaveLength(1);
   });
 
+  it('keeps each playbook version once, as it was first saved', async () => {
+    const playbook = {
+      id: 'write-tests',
+      title: 'Writing tests',
+      when: 'Before you change code that has tests',
+      body: 'Write the test first.',
+    };
+    await store.playbookVersions.save('v1', playbook);
+    await store.playbookVersions.save('v1', { ...playbook, body: 'Other.' });
+    await reopen();
+    expect(await store.playbookVersions.get('v1')).toEqual(playbook);
+    expect(await store.playbookVersions.get('v2')).toBeUndefined();
+  });
+
   it('keeps analyses and team proposals with their slots', async () => {
     const analysis = {
       formal_name: 'Site',

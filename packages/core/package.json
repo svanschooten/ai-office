@@ -25,6 +25,7 @@
     "dist/",
     "!dist/scripts/",
     "config/",
+    "playbooks/",
     "positions/",
     "schemas/",
     "templates/"

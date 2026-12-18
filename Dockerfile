@@ -37,6 +37,7 @@ COPY packages/daemon/package.json packages/daemon/
 COPY packages/cli/package.json packages/cli/
 COPY packages/core/config ./packages/core/config
 COPY packages/core/positions ./packages/core/positions
+COPY packages/core/playbooks ./packages/core/playbooks
 COPY packages/core/templates ./packages/core/templates
 # The embedding model is downloaded to its cache on first use, as whatever
 # user the container runs as

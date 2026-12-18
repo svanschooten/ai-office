@@ -15,6 +15,7 @@ import { EventRepository } from './repositories/events';
 import { UsageRepository } from './repositories/usage';
 import { StaffRequestRepository } from './repositories/staff-requests';
 import { TemplateVersionRepository } from './repositories/template-versions';
+import { PlaybookVersionRepository } from './repositories/playbook-versions';
 import { OfficeStateRepository } from './repositories/office-state';
 import { TaskRepository } from './repositories/tasks';
 import { ApiTokenRepository } from './repositories/api-tokens';
@@ -55,6 +56,7 @@ export class OfficeDatabase {
   readonly usage: UsageRepository;
   readonly staffRequests: StaffRequestRepository;
   readonly templateVersions: TemplateVersionRepository;
+  readonly playbookVersions: PlaybookVersionRepository;
   readonly state: OfficeStateRepository;
   readonly tasks: TaskRepository;
   readonly apiTokens: ApiTokenRepository;
@@ -80,6 +82,7 @@ export class OfficeDatabase {
     this.usage = new UsageRepository(this.db);
     this.staffRequests = new StaffRequestRepository(this.db);
     this.templateVersions = new TemplateVersionRepository(this.db);
+    this.playbookVersions = new PlaybookVersionRepository(this.db);
     this.state = new OfficeStateRepository(this.db);
     this.tasks = new TaskRepository(this.db);
     this.apiTokens = new ApiTokenRepository(this.db);

@@ -9,6 +9,7 @@ Every YAML file AI.Office reads. All of them live in the office home (`~/.ai-off
 | `positions/*.yaml` | [Your position templates](#position-templates) | as you save them |
 | `positions/ceo.yaml` | [The CEO](#ceo) | at the next start |
 | `templates/messages/*.md` | [Message templates](#message-templates) | as you save them |
+| `playbooks/*.md` | [Your playbooks](#playbooks) | as you save them |
 | `config/names.txt` | Worker names, one per line | at the next start |
 | `<project>/.ai-office/checks.yaml` | [What a task must pass](#checks) | at each hand-in |
 | `cli.yaml` | [CLI contexts](docs/deployment.md), written by `ai-office context` | each command |
@@ -209,6 +210,24 @@ Workers can read the file from the sandbox but not change it. When code first ru
 `ai-office task show <id>` and the task board in the web UI show what was found, and `ai-office office doctor` whether the files are valid.
 
 ![A task its checks sent back, on the task board](design/checks-on-hand-in.png)
+
+## Playbooks
+
+Know-how a worker reads when it needs it, such as how to write tests or how to review a hand-in, instead of carrying it in every prompt (ADR-023). A playbook is a Markdown file with frontmatter, at most 8 KB:
+
+```markdown
+---
+id: write-tests                 # lowercase letters, digits and hyphens
+title: Writing tests
+when: Before you write or change code that has tests   # one line
+---
+
+Write the test first, and run it to see it fail…
+```
+
+Playbooks come from three folders, each overriding the one before by id: the office's, yours (`~/.ai-office/playbooks/`) and a project's (`<project>/.ai-office/playbooks/`). Workers can't write the project's folder, neither with their file tools nor from the sandbox. A changed file is read again at once; an invalid one keeps its previous version, and you get a notice.
+
+Positions don't name playbooks yet: that comes with the next steps of [phase 4](docs/roadmap.md#phase-4-playbooks-adr-023).
 
 ## CEO
 

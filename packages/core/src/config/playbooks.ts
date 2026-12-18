@@ -1,0 +1,165 @@
+/**
+ * Playbooks (ADR-023): know-how a worker reads when a task calls for it,
+ * instead of carrying it in every prompt. A playbook is a Markdown file
+ * with frontmatter:
+ *
+ * ```markdown
+ * ---
+ * id: write-tests
+ * title: Writing tests
+ * when: Before you write or change code that has tests
+ * ---
+ * The text, in Markdown.
+ * ```
+ *
+ * They are kept like position templates, in three layers: the package's
+ * (`playbooks/`), the user's (`~/.ai-office/playbooks/`) and a project's
+ * (`<project>/.ai-office/playbooks/`), which workers can't write.
+ */
+
+import { createHash } from 'crypto';
+import * as path from 'path';
+import * as yaml from 'yaml';
+import { z } from 'zod';
+import { NotFoundError } from '../errors';
+import { canonicalJson } from '../events';
+import {
+  InvalidFile,
+  LayeredChange,
+  LayeredEntry,
+  LayeredFolders,
+  LayeredKind,
+  LayeredRegistry,
+} from './layered-registry';
+
+/** Most bytes a playbook file may have, frontmatter included. */
+export const MAX_PLAYBOOK_BYTES = 8 * 1024;
+
+/** Longest `when` line: it is in every prompt that lists the playbook. */
+export const MAX_WHEN_CHARS = 200;
+
+export const PlaybookIdSchema = z
+  .string()
+  .max(64)
+  .regex(
+    /^[a-z0-9]+(-[a-z0-9]+)*$/,
+    'use lowercase letters, digits and single hyphens, like "write-tests"'
+  );
+
+const FrontmatterSchema = z
+  .object({
+    id: PlaybookIdSchema,
+    title: z.string().trim().min(1).max(100),
+    when: z
+      .string()
+      .trim()
+      .min(1)
+      .max(MAX_WHEN_CHARS)
+      .refine(when => !when.includes('\n'), 'must be one line'),
+  })
+  .strict();
+
+export interface Playbook {
+  id: string;
+  title: string;
+  /** One line on when to read it; a prompt's index shows it. */
+  when: string;
+  /** The text `read_playbook` returns. */
+  body: string;
+}
+
+export type PlaybookEntry = LayeredEntry<Playbook>;
+export type PlaybookChange = LayeredChange;
+export type InvalidPlaybook = InvalidFile;
+
+/** Parse and check a playbook file; throws with what is wrong. */
+export function parsePlaybook(source: string): {
+  config: Playbook;
+  warnings: string[];
+} {
+  const bytes = Buffer.byteLength(source, 'utf8');
+  if (bytes > MAX_PLAYBOOK_BYTES) {
+    throw new Error(
+      `A playbook is at most ${MAX_PLAYBOOK_BYTES} bytes; this one has ${bytes}`
+    );
+  }
+  const text = source.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
+  const match = /^---\n([\s\S]*?)\n---(?:\n|$)([\s\S]*)$/.exec(text);
+  if (match === null) {
+    throw new Error(
+      'A playbook starts with frontmatter between two "---" lines, with id, title and when'
+    );
+  }
+  let data: unknown;
+  try {
+    data = yaml.parse(match[1]!);
+  } catch (error) {
+    throw new Error(
+      `Its frontmatter is not valid YAML: ${error instanceof Error ? error.message : String(error)}`,
+      { cause: error }
+    );
+  }
+  const result = FrontmatterSchema.safeParse(data ?? {});
+  if (!result.success) {
+    throw new Error(
+      result.error.issues
+        .map(
+          issue => `${issue.path.join('.') || 'frontmatter'}: ${issue.message}`
+        )
+        .join('; ')
+    );
+  }
+  const body = match[2]!.trim();
+  if (body === '')
+    throw new Error('A playbook needs text after its frontmatter');
+  return { config: { ...result.data, body }, warnings: [] };
+}
+
+/** The version of a playbook: the same content, the same version. */
+export function playbookVersion(playbook: Playbook): string {
+  return createHash('sha256')
+    .update(canonicalJson(playbook))
+    .digest('hex')
+    .slice(0, 16);
+}
+
+export function isPlaybookFile(name: string): boolean {
+  return name.endsWith('.md') && !name.startsWith('.');
+}
+
+export function projectPlaybooksDir(projectRoot: string): string {
+  return path.join(projectRoot, '.ai-office', 'playbooks');
+}
+
+const PLAYBOOKS: LayeredKind<Playbook> = {
+  name: 'playbook',
+  field: 'playbook',
+  projectDir: projectPlaybooksDir,
+  isFile: isPlaybookFile,
+  fileName: id => `${id}.md`,
+  maxBytes: MAX_PLAYBOOK_BYTES,
+  parse: parsePlaybook,
+  idOf: playbook => playbook.id,
+  version: playbookVersion,
+};
+
+/** The playbooks the office has; `projectRoot` adds that project's. */
+export class PlaybookRegistry extends LayeredRegistry<Playbook> {
+  constructor(folders: LayeredFolders) {
+    super(folders, PLAYBOOKS);
+  }
+
+  get(id: string, projectRoot?: string): Playbook | undefined {
+    return this.find(id, projectRoot)?.config;
+  }
+
+  require(id: string, projectRoot?: string): Playbook {
+    const playbook = this.get(id, projectRoot);
+    if (playbook === undefined) throw new NotFoundError('Playbook', id);
+    return playbook;
+  }
+
+  list(projectRoot?: string): Playbook[] {
+    return this.entries(projectRoot).map(entry => entry.config);
+  }
+}

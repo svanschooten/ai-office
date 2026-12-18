@@ -37,6 +37,7 @@ const READ_ONLY_PATTERNS = new Set([
   '.git',
   '.ai-office/project.md',
   '.ai-office/positions',
+  '.ai-office/playbooks',
   '.ai-office/notes',
   '.ai-office/checks.yaml',
 ]);
@@ -52,7 +53,11 @@ function isReadOnlyPattern(pattern: string): boolean {
  * exist are mounted read-only, so code could otherwise create one and plant
  * files the office trusts (a position template grants tools).
  */
-const GUARDED_FOLDERS = ['.ai-office/positions', '.ai-office/notes'];
+const GUARDED_FOLDERS = [
+  '.ai-office/positions',
+  '.ai-office/playbooks',
+  '.ai-office/notes',
+];
 
 /** What a project without checks gets, so that code can't make up its own. */
 const NO_CHECKS_YET = `# Commands to run when a task is handed in, e.g.

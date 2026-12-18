@@ -967,7 +967,7 @@ Settled while building it:
 
 ## ADR-023: Playbooks
 
-**Status:** Proposed  
+**Status:** Accepted  
 **Date:** 2026-12-08
 
 ### Context
