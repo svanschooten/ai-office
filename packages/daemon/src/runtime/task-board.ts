@@ -8,6 +8,7 @@
 import { AIOfficeError, NotFoundError } from '@ai-office/core/errors';
 import { InvalidTransition } from '@ai-office/core/lifecycle';
 import { newId } from '@ai-office/core/ids';
+import { wrapExternal } from '@ai-office/core/external-content';
 import { Logger } from '@ai-office/core/logger';
 import { isProjectManager } from '@ai-office/core/roles';
 import {
@@ -718,13 +719,17 @@ export class TaskBoardService implements TaskBoard {
       await this.touch(actor.workerId, task, previous);
       if (move !== 'start') {
         const verb = move === 'block' ? 'blocked' : 'submitted';
-        await this.tellManager(actor.projectId, `worker:${actor.workerId}`, {
+        const from = `worker:${actor.workerId}` as const;
+        // The worker's own words are material for the manager (ADR-024)
+        const said =
+          note === undefined ? '' : wrapExternal(note, 'worker', from);
+        await this.tellManager(actor.projectId, from, {
           subject: `Task ${task.id} ${verb}: ${task.title}`,
           markdown:
             move === 'block'
-              ? `Task ${task.id} is blocked: ${note}${failures(task)}`
+              ? `Task ${task.id} is blocked: ${said}${failures(task)}`
               : (submission?.render(task) ??
-                  `Task ${task.id} is ready for review.\n\n${note}`) +
+                  `Task ${task.id} is ready for review.\n\n${said}`) +
                 this.findings(task),
           metadata:
             submission === undefined

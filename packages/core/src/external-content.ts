@@ -15,6 +15,13 @@
 import { randomBytes } from 'crypto';
 import type { ExternalSource } from './tool-catalog';
 
+/**
+ * Where a marked text comes from: a tool's kind of outside text, or
+ * `worker` for what a worker wrote to another, such as a message or a
+ * hand-in note.
+ */
+export type MarkSource = ExternalSource | 'worker';
+
 /** The arguments that name what a result came from, in order. */
 const REF_ARGUMENTS = ['path', 'url', 'query', 'command'] as const;
 
@@ -57,7 +64,7 @@ export function refOf(args: unknown): string | undefined {
 /** One text, wrapped; the id is never one the text holds. */
 export function wrapExternal(
   text: string,
-  source: ExternalSource,
+  source: MarkSource,
   ref?: string,
   id: string = newMarkId()
 ): string {

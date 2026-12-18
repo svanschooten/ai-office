@@ -17,6 +17,7 @@ import type {
   MessageTemplateSet,
 } from '@ai-office/core/message-templates';
 import { fieldsSchema, textFields } from './message-fields';
+import { newMarkId, wrapExternal } from '@ai-office/core/external-content';
 
 export interface TaskToolsContext {
   config: {
@@ -290,7 +291,7 @@ export function createTaskTools(ctx: TaskToolsContext) {
                 ctx.templates.render(
                   'task_submission',
                   {
-                    ...fields,
+                    ...said(fields, `worker:${ctx.config.id}`),
                     taskId: task.id,
                     title: task.title,
                     definitionOfDone: task.definitionOfDone,
@@ -317,4 +318,21 @@ export function createTaskTools(ctx: TaskToolsContext) {
         },
       }),
   };
+}
+
+/**
+ * What a worker wrote in a hand-in, marked as material for its reviewer
+ * (ADR-024): one id for all of its fields. Empty fields stay empty.
+ */
+function said(
+  fields: Record<string, string>,
+  from: string
+): Record<string, string> {
+  const id = newMarkId();
+  return Object.fromEntries(
+    Object.entries(fields).map(([key, value]) => [
+      key,
+      value.trim() === '' ? value : wrapExternal(value, 'worker', from, id),
+    ])
+  );
 }

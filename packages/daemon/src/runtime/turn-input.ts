@@ -1,5 +1,6 @@
 import type { StoredMessage } from '@ai-office/core/message';
 import { shortId } from '@ai-office/core/ids';
+import { wrapExternal } from '@ai-office/core/external-content';
 import { isAsleep } from '../store/repositories/message-leases';
 import { INTERRUPTED } from './interrupts';
 
@@ -134,13 +135,42 @@ function taskOf(message: StoredMessage): string | undefined {
 }
 
 /**
+ * Whether a staff worker wrote the message: its text is material for the
+ * reader, not an instruction (ADR-024). Messages of project managers, the
+ * CEO, the user and the board are the office's, and so are those stored
+ * before the sender's role was recorded.
+ */
+export function writtenByStaff(message: StoredMessage): boolean {
+  return message.metadata?.['senderRole'] === 'worker';
+}
+
+/**
+ * A message's text as the model reads it: marked with `markId` when a
+ * staff worker wrote it, and as it is without a `markId`.
+ */
+function bodyOf(message: StoredMessage, markId: string | undefined): string {
+  const text = message.markdown.trim();
+  if (text === '') return '(empty)';
+  return markId !== undefined && writtenByStaff(message)
+    ? wrapExternal(text, 'worker', message.from, markId)
+    : text;
+}
+
+/** Whether the question a reply quotes is the reader's own. */
+function ownQuestion(reply: StoredMessage, question: StoredMessage): boolean {
+  return question.from === reply.to;
+}
+
+/**
  * The mail of a turn as one markdown digest for the model, oldest first.
  * A message's own ID is labelled as such, apart from the task it is about:
- * small models take the first thing called an ID for a task's.
+ * small models take the first thing called an ID for a task's. With a
+ * `markId`, what staff workers wrote is marked as material.
  */
 export function mailDigest(
   mail: readonly StoredMessage[],
-  questions: Readonly<Record<string, StoredMessage>> = {}
+  questions: Readonly<Record<string, StoredMessage>> = {},
+  markId?: string
 ): string {
   const entries = mail.map(m => {
     const question = m.replyTo === undefined ? undefined : questions[m.replyTo];
@@ -156,13 +186,12 @@ export function mailDigest(
         : [
             '',
             `In reply to ${question.from === m.to ? 'your' : `${question.from}'s`} message:`,
-            ...question.markdown
-              .trim()
+            ...bodyOf(question, ownQuestion(m, question) ? undefined : markId)
               .split('\n')
               .map(line => `> ${line}`),
           ]),
       '',
-      m.markdown.trim() || '(empty)',
+      bodyOf(m, markId),
     ].join('\n');
   });
   return [
@@ -175,7 +204,8 @@ export function mailDigest(
 /** The note that brings urgent messages into a running turn. */
 export function urgentNote(
   messages: readonly StoredMessage[],
-  questions: Readonly<Record<string, StoredMessage>> = {}
+  questions: Readonly<Record<string, StoredMessage>> = {},
+  markId?: string
 ): string {
   const entries = messages.map(m => {
     const question = m.replyTo === undefined ? undefined : questions[m.replyTo];
@@ -183,8 +213,10 @@ export function urgentNote(
       `- From ${m.from}: ${m.subject || '(no subject)'} (message ID: ${shortId(m.id)}${taskOf(m) === undefined ? '' : `, task ${taskOf(m)}`})`,
       ...(question === undefined
         ? []
-        : [`  In reply to: ${question.markdown.trim()}`]),
-      m.markdown.trim() || '(empty)',
+        : [
+            `  In reply to: ${bodyOf(question, ownQuestion(m, question) ? undefined : markId)}`,
+          ]),
+      bodyOf(m, markId),
     ].join('\n');
   });
   return [

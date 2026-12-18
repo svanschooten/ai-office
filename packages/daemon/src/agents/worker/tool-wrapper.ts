@@ -34,6 +34,12 @@ function unmarkArguments(args: unknown, marks: ReadonlySet<string>): unknown {
 export interface ToolWrapperContext {
   /** The worker's name, for logs. */
   name(): string;
+  /**
+   * The ids of the marks given to this worker, which the wrapper adds to.
+   * The worker adds those of its mail, so their tags are taken out of its
+   * calls too. Without it, the wrapper keeps its own.
+   */
+  marks?: Set<string>;
   terminated(): boolean;
   /** Aborted when the running turn must stop. */
   signal(): AbortSignal | undefined;
@@ -149,6 +155,14 @@ function argument(args: unknown, name: string): unknown {
     : undefined;
 }
 
+/** Remember a mark given to a worker; the oldest go past `MAX_MARKS`. */
+export function rememberMark(marks: Set<string>, id: string): void {
+  marks.add(id);
+  if (marks.size > MAX_MARKS) {
+    marks.delete(marks.values().next().value as string);
+  }
+}
+
 /** The tools, each wrapped; their names and everything else stay. */
 export function wrapTools<T extends Record<string, unknown>>(
   rawTools: T,
@@ -157,7 +171,7 @@ export function wrapTools<T extends Record<string, unknown>>(
   const wrappedTools: Record<string, unknown> = {};
   // The ids of the marks given to this worker: a model that copies a
   // marked text into a call passes on the text, not the tags (ADR-024)
-  const marks = new Set<string>();
+  const marks = ctx.marks ?? new Set<string>();
   for (const [toolId, tool] of Object.entries(rawTools)) {
     const originalExecute = (tool as ExecutableTool).execute;
     const source = externalSource(toolId);
@@ -205,10 +219,7 @@ export function wrapTools<T extends Record<string, unknown>>(
           });
           if (source === undefined) return result;
           const id = newMarkId();
-          marks.add(id);
-          if (marks.size > MAX_MARKS) {
-            marks.delete(marks.values().next().value as string);
-          }
+          rememberMark(marks, id);
           return markExternal(result, source, refOf(args), id);
         } catch (error) {
           ctx.recordCall({

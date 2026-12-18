@@ -13,7 +13,6 @@ const messagingTool = (
   id: keyof ReturnType<typeof createMessagingTools>
 ): any => createMessagingTools((worker as any).messagingContext())[id]();
 
-
 const position = {
   id: 'coder',
   title: 'Coder',
@@ -61,8 +60,10 @@ describe('asynchronous worker communication', () => {
       const prompt = String(typeof last === 'string' ? last : last.content);
       const ask = async (to: string, text: string) =>
         (
-          await messagingTool(worker, 'ask_worker')
-            .execute({ workerId: to, message: text })
+          await messagingTool(worker, 'ask_worker').execute({
+            workerId: to,
+            message: text,
+          })
         ).response as string;
       return { text: await script(prompt, ask) };
     }) as any);
@@ -123,7 +124,10 @@ describe('asynchronous worker communication', () => {
     // with the reply and the question
     expect(prompts[1]).toContain('## Task (continued): task');
     expect(prompts[1]).toContain('- Message ID: build');
-    expect(prompts[1]).toContain('Use 8080');
+    // The reply is a teammate's, marked as material; the question is alice's
+    expect(prompts[1]).toMatch(
+      /<external id="([0-9a-f]+)" source="worker" ref="worker:[^"]+">Use 8080<\/external id="\1">/
+    );
     expect(prompts[1]).toContain('> Which port?');
     expect(replies.map(r => r.markdown)).toEqual(['Built it on port 8080']);
     expect(await alice.getStatus()).toBe('idle');
