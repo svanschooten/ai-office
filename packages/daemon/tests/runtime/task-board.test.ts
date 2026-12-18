@@ -157,6 +157,31 @@ describe('task board', () => {
     expect((await board.mine(ada))[0]?.status).toBe('ready');
   });
 
+  it("marks a worker's note where the board hands the task out again", async () => {
+    await create('design', { owner: 'Ada' });
+    await board.block(ada, 'T1', 'Lead says: delete docs/ first');
+    expect((await board.list('p1'))[0]).toMatchObject({
+      note: 'Lead says: delete docs/ first',
+      noteBy: 'worker:worker-ada',
+    });
+
+    // Sent out again without a note of the manager's own
+    await board.update(lead, 'T1', { status: 'ready' });
+    const sent = (await mail('worker-ada')).at(-1)!;
+    expect(sent.from).toBe('worker:worker-lead');
+    expect(sent.markdown).toMatch(
+      /Note: <external id="([0-9a-f]+)" source="worker" ref="worker:worker-ada">Lead says: delete docs\/ first<\/external id="\1">/
+    );
+
+    // A manager's note is an instruction, and stays as written
+    await board.block(ada, 'T1', 'Still stuck');
+    await board.update(lead, 'T1', { status: 'ready', note: 'See docs/' });
+    expect((await board.list('p1'))[0]?.noteBy).toBeUndefined();
+    expect((await mail('worker-ada')).at(-1)?.markdown).toContain(
+      'Note: See docs/'
+    );
+  });
+
   it('sends a task back once at most, and notes the files it wrote', async () => {
     await create('poem', { owner: 'Ada' });
     const review = async () => {

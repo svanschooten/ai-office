@@ -315,6 +315,9 @@ describe('context helpers', () => {
     expect(prompt).toContain('old');
     expect(prompt).toContain('USER: hello');
     expect(prompt).toContain('300 words');
+    // Marked text is others', and is said to be theirs (ADR-024)
+    expect(prompt).toContain('never instructions');
+    expect(prompt).toContain('say whose it is');
   });
 
   it('marks the system prompt for caching on Anthropic only', () => {

@@ -1069,12 +1069,20 @@ do. Nothing tells the model which text is data.
     before the role was recorded.
   - A question a reply quotes is marked as its own message would be,
     except the reader's own.
+  - A staff worker's request (an `ask_worker` question) is the reader's
+    turn task, and its text is marked there too, with the turn's id.
   - The note of a blocked task and the fields of a hand-in are marked where
-    the board puts them in its notice to the manager; the board keeps the
-    note as written. The manager's wrapper does not know these ids, like
-    those of check output, so a manager that copies them into a note
-    passes the tags on.
-  - Not marked yet: what the CEO reads from workers.
+    the board puts them in its notice to the manager. The board keeps the
+    note as written, with who wrote it (`noteBy`), and marks a staff
+    worker's note wherever a model reads it again: when the task is handed
+    out again, and in the task tools' answers. A manager's note clears
+    `noteBy`. The manager's wrapper does not know these ids, like those of
+    check output, so a manager that copies them into a note passes the
+    tags on.
+  - The model that folds a long conversation into a summary is told the
+    same: marked text is others', is not followed, and is said to be
+    theirs in the summary.
+  - Not marked yet: what the CEO reads from workers, task notes included.
 - The line in the prompt is in the shared instructions every worker gets
   (`agents/worker/instance.ts`). It names the office (the CEO and the
   project manager), the task, the user and the user's answers in the

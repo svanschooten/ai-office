@@ -35,6 +35,7 @@ import {
   TaskChanges,
   TaskStatus,
   TaskSubmission,
+  noteForModel,
   renderBoard,
 } from '@ai-office/core/tasks';
 import type { Project, ProjectId } from '@ai-office/core/types';
@@ -235,7 +236,10 @@ export class TaskBoardService implements TaskBoard {
       if (changes.dependsOn !== undefined) {
         task.dependsOn = this.dependencies(tasks, task.id, changes.dependsOn);
       }
-      if (changes.note !== undefined) task.note = changes.note;
+      if (changes.note !== undefined) {
+        task.note = changes.note;
+        task.noteBy = undefined;
+      }
       if (sendingBack) {
         this.sendBack(actor.projectId, task.id);
       }
@@ -499,6 +503,7 @@ export class TaskBoardService implements TaskBoard {
     const failed = failedChecks(task.checkRun);
     task.status = 'blocked';
     task.note = `Its checks keep failing: ${failed.map(checkLine).join('; ')}`;
+    task.noteBy = undefined;
     await this.touch(actor.workerId, task, 'review');
     await notifyUser(this.deps.database.messages, {
       subject: `Task ${task.id} is stuck on its checks: ${task.title}`,
@@ -715,11 +720,14 @@ export class TaskBoardService implements TaskBoard {
         }
       }
       task.status = to;
-      if (note !== undefined) task.note = note;
+      const from = `worker:${actor.workerId}` as const;
+      if (note !== undefined) {
+        task.note = note;
+        task.noteBy = from;
+      }
       await this.touch(actor.workerId, task, previous);
       if (move !== 'start') {
         const verb = move === 'block' ? 'blocked' : 'submitted';
-        const from = `worker:${actor.workerId}` as const;
         // The worker's own words are material for the manager (ADR-024)
         const said =
           note === undefined ? '' : wrapExternal(note, 'worker', from);
@@ -822,7 +830,7 @@ export class TaskBoardService implements TaskBoard {
         intent: 'delegate',
         lane: 'task',
         subject: `Task ${task.id}: ${task.title}`,
-        markdown: `You are assigned task ${task.id}: ${task.title}\n\n${task.description}\n\nDefinition of done: ${task.definitionOfDone}${finished}${task.note === undefined ? '' : `\n\nNote: ${task.note}`}\n\nCall task_start('${task.id}') when you begin, task_submit when it meets its definition of done, or task_block if you can't go on.${checks}`,
+        markdown: `You are assigned task ${task.id}: ${task.title}\n\n${task.description}\n\nDefinition of done: ${task.definitionOfDone}${finished}${task.note === undefined ? '' : `\n\nNote: ${noteForModel(task)}`}\n\nCall task_start('${task.id}') when you begin, task_submit when it meets its definition of done, or task_block if you can't go on.${checks}`,
         projectId: task.projectId,
         metadata: { projectId: task.projectId, taskId: task.id },
         createdAt: new Date().toISOString(),

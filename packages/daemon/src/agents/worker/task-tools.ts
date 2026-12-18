@@ -11,7 +11,13 @@ import {
   renderChecks,
 } from '@ai-office/core/checks';
 import { AIOfficeError } from '@ai-office/core/errors';
-import { Task, TaskActor, TaskBoard, renderBoard } from '@ai-office/core/tasks';
+import {
+  Task,
+  TaskActor,
+  TaskBoard,
+  noteForModel,
+  renderBoard,
+} from '@ai-office/core/tasks';
 import type {
   MessageRenderer,
   MessageTemplateSet,
@@ -50,7 +56,7 @@ function describe(task: Task): string {
     ...(task.checks === undefined
       ? []
       : [`Checks on hand-in: ${task.checks.join(', ') || 'none'}`]),
-    ...(task.note === undefined ? [] : [`Note: ${task.note}`]),
+    ...(task.note === undefined ? [] : [`Note: ${noteForModel(task)}`]),
   ];
   return lines.filter(line => line !== '').join('\n');
 }
