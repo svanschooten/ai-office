@@ -219,13 +219,15 @@ Know-how a worker reads when it needs it, such as how to write tests or how to r
 ---
 id: write-tests                 # lowercase letters, digits and hyphens
 title: Writing tests
-when: Before you write or change code that has tests   # one line
+when: Before you write or change code that has tests
 ---
 
 Write the test first, and run it to see it fail…
 ```
 
-Playbooks come from three folders, each overriding the one before by id: the office's, yours (`~/.ai-office/playbooks/`) and a project's (`<project>/.ai-office/playbooks/`). Workers can't write the project's folder, neither with their file tools nor from the sandbox. A changed file is read again at once; an invalid one keeps its previous version, and you get a notice.
+Playbooks come from three folders, each overriding the one before by id: the office's, yours (`~/.ai-office/playbooks/`) and a project's (`<project>/.ai-office/playbooks/`). Workers can't write the project's folder, neither with their file tools nor from the sandbox. A changed file is read again at once; an invalid one keeps its previous version, and you get a notice. You also get one when a project's playbook replaces yours or the office's.
+
+`when` is one line. Put `title` or `when` in quotes if it has `: ` or ` #` in it: YAML would read the rest after ` #` as a comment, so such a file is refused.
 
 Positions don't name playbooks yet: that comes with the next steps of [phase 4](docs/roadmap.md#phase-4-playbooks-adr-023).
 

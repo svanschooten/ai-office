@@ -37,6 +37,30 @@ describe('parsePlaybook', () => {
     });
   });
 
+  it("keeps the first line's indent, as in a code block", () => {
+    const source =
+      '---\nid: a\ntitle: A\nwhen: w\n---\n\n    npm test\n\nThen fix it.\n\n';
+    expect(parsePlaybook(source).config.body).toBe(
+      '    npm test\n\nThen fix it.'
+    );
+  });
+
+  it('refuses a plain value that YAML would cut at " #"', () => {
+    expect(() =>
+      parsePlaybook('---\nid: a\ntitle: A\nwhen: Before a #1 fix\n---\ntext')
+    ).toThrow(/when: YAML reads the text after " #" as a comment/);
+    expect(
+      parsePlaybook('---\nid: a\ntitle: A\nwhen: "Before a #1 fix"\n---\ntext')
+        .config.when
+    ).toBe('Before a #1 fix');
+  });
+
+  it('says to quote a value with ": " in it', () => {
+    expect(() =>
+      parsePlaybook('---\nid: a\ntitle: A\nwhen: Before: a fix\n---\ntext')
+    ).toThrow(/in quotes/);
+  });
+
   it('reads Windows line ends and a byte order mark', () => {
     const source = `\uFEFF${playbook('cite').replace(/\n/g, '\r\n')}`;
     expect(parsePlaybook(source).config).toMatchObject({
