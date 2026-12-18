@@ -40,11 +40,10 @@ const terminate = () => api.postWorkersByIdTerminate(props.worker.id);
 const reloaded = ref<string | undefined>();
 async function reload() {
   reloaded.value = undefined;
-  const { from, to } = await api.postWorkersByIdReload(props.worker.id);
-  reloaded.value =
-    from === to
-      ? 'It already has the latest version of its template.'
-      : 'It works from the latest version of its template from its next turn on.';
+  const { moved } = await api.postWorkersByIdReload(props.worker.id);
+  reloaded.value = moved
+    ? 'It works from the latest version of its template and playbooks from its next turn on.'
+    : 'It already has the latest version of its template and playbooks.';
 }
 </script>
 

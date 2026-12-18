@@ -821,9 +821,13 @@ export class CEOWorker
    * Move a worker, by id or name, to the latest version of its template from
    * its next turn on.
    */
-  async reloadWorker(
-    target: string
-  ): Promise<{ id: string; from: string | undefined; to: string }> {
+  async reloadWorker(target: string): Promise<{
+    id: string;
+    from: string | undefined;
+    to: string;
+    /** Whether its template or its playbooks changed. */
+    moved: boolean;
+  }> {
     const workers = this.office.getActiveWorkers();
     const worker =
       workers.get(target) ??
@@ -846,20 +850,23 @@ export class CEOWorker
       store: this.office.getDatabase().playbookVersions,
       projectRoot: config.root_directory,
     });
-    if (
-      from !== template.version ||
-      !samePins(playbooks, config.playbook_versions)
-    ) {
+    const playbooksMoved = !samePins(playbooks, config.playbook_versions);
+    const moved = from !== template.version || playbooksMoved;
+    if (moved) {
       await worker.reload(template.config, template.version, playbooks);
       await this.events.emit({
         type: 'worker.reloaded',
         actor: 'user',
         workerId: config.id,
         projectId: config.current_project,
-        data: { from, to: template.version },
+        data: {
+          from,
+          to: template.version,
+          ...(playbooksMoved ? { playbooks } : {}),
+        },
       });
     }
-    return { id: config.id, from, to: template.version };
+    return { id: config.id, from, to: template.version, moved };
   }
 
   /**

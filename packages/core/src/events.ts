@@ -64,8 +64,13 @@ export interface EventDataMap {
   'worker.recovered': { name: string; position: string };
   'worker.status_changed': { from?: string | undefined; to: string };
   'worker.terminated': { name: string };
-  /** Moved to another version of its template. */
-  'worker.reloaded': { from?: string | undefined; to: string };
+  /** Moved to another version of its template, or of its playbooks. */
+  'worker.reloaded': {
+    from?: string | undefined;
+    to: string;
+    /** The playbook versions it moved to, by id, when they changed. */
+    playbooks?: Record<string, string> | undefined;
+  };
 
   'message.sent': MessageEventData;
   'message.delivered': MessageEventData;

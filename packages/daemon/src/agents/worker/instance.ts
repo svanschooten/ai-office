@@ -231,6 +231,8 @@ export class WorkerInstance extends BaseAgent {
   /** A template version to work from at the next turn. */
   /** The playbooks this worker reads, in the versions it is pinned to. */
   private playbooks: readonly Playbook[] = [];
+  /** The versions `playbooks` were loaded from, to go back to. */
+  private playbookPins: Readonly<Record<string, string>> | undefined;
   private nextTemplate: {
     config: PositionConfig;
     version: string;
@@ -315,10 +317,8 @@ export class WorkerInstance extends BaseAgent {
       );
     }
 
-    this.playbooks = await this.loadPlaybooks(
-      this.position,
-      this.config.playbook_versions
-    );
+    this.playbookPins = this.config.playbook_versions;
+    this.playbooks = await this.loadPlaybooks(this.position, this.playbookPins);
     await this.buildAgent(toolIds);
 
     /**
@@ -659,7 +659,10 @@ How you work:
   ): Promise<Playbook[]> {
     const loaded: Playbook[] = [];
     for (const id of position.playbooks ?? []) {
-      const version = versions?.[id];
+      const version =
+        versions !== undefined && Object.hasOwn(versions, id)
+          ? versions[id]
+          : undefined;
       const playbook =
         version === undefined
           ? undefined
@@ -709,12 +712,11 @@ How you work:
     if (next === null) return;
     const previous = this.position;
     const previousPlaybooks = this.playbooks;
-    this.position = next.config;
-    this.playbooks = await this.loadPlaybooks(
-      next.config,
-      next.playbooks ?? this.config.playbook_versions
-    );
+    const previousPins = this.playbookPins;
+    const pins = next.playbooks ?? this.config.playbook_versions;
     try {
+      this.position = next.config;
+      this.playbooks = await this.loadPlaybooks(next.config, pins);
       await this.buildAgent(
         validatePositionTools(next.config.tools, roleOf(next.config))
       );
@@ -723,9 +725,10 @@ How you work:
       this.position = previous;
       this.playbooks = previousPlaybooks;
       if (this.nextTemplate === next) this.nextTemplate = null;
-      await this.revertTemplate(previous, next.version, error);
+      await this.revertTemplate(previous, previousPins, next.version, error);
       return;
     }
+    this.playbookPins = pins;
     await this.context?.idle();
     this.context = this.createContext();
     // A newer one may have arrived meanwhile
@@ -735,6 +738,7 @@ How you work:
   /** Pin the worker back to the template it works from, and say why. */
   private async revertTemplate(
     position: PositionConfig,
+    pins: Readonly<Record<string, string>> | undefined,
     failed: string,
     error: unknown
   ): Promise<void> {
@@ -748,7 +752,13 @@ How you work:
     );
     const version = templateVersion(position);
     await this.templates?.save(version, position);
-    this.config = { ...this.config, template_version: version };
+    // Its playbooks go back too, or a restart would bring the new ones
+    const { playbook_versions: _, ...rest } = this.config;
+    this.config = {
+      ...rest,
+      template_version: version,
+      ...(pins === undefined ? {} : { playbook_versions: { ...pins } }),
+    };
     await this.db.updateState(this.config.id, {}, this.config);
     await this.post({
       to: 'user',

@@ -392,6 +392,42 @@ describe('worker templates', () => {
       expect(record?.config.playbook_versions).toEqual(next);
     });
 
+    it('keeps its playbook versions when a reload can not be applied', async () => {
+      shelf.set('write-tests', tests);
+      const worker = await hire(withPlaybooks());
+      const hired = worker.getConfig().playbook_versions;
+      const changed = { ...tests, when: 'Whenever you touch code' };
+      const next = { 'write-tests': playbookVersion(changed) };
+      await database.playbookVersions.save(next['write-tests'], changed);
+      await worker.reload(withPlaybooks(), 'next', next);
+      const build = (worker as any).buildAgent.bind(worker);
+      let calls = 0;
+      (worker as any).buildAgent = (...args: unknown[]) =>
+        ++calls === 1 ? Promise.reject(new Error('no model')) : build(...args);
+
+      expect(await promptOf(worker, 'm1')).toContain(tests.when);
+      expect(worker.getConfig().playbook_versions).toEqual(hired);
+      const record = await database.workers.get(worker.getConfig().id);
+      expect(record?.config.playbook_versions).toEqual(hired);
+    });
+
+    it('leaves out a listed playbook it has no version of', async () => {
+      shelf.set('constructor', { ...tests, id: 'constructor' });
+      shelf.set('write-tests', tests);
+      const worker = await hire({
+        ...position(PROMPT),
+        playbooks: ['write-tests'],
+      });
+      // Listed by a newer template, but never pinned
+      await worker.reload(
+        { ...position(PROMPT), playbooks: ['write-tests', 'constructor'] },
+        'next'
+      );
+      const prompt = await promptOf(worker, 'm1');
+      expect(prompt).toContain('- write-tests:');
+      expect(prompt).not.toContain('- constructor:');
+    });
+
     it('pins a worker hired before playbooks to the current ones', async () => {
       shelf.set('write-tests', tests);
       const worker = await hire(position(PROMPT));

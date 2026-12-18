@@ -82,7 +82,7 @@ async function reloadWorkers() {
   await run(async () => {
     for (const worker of hired.value) {
       const answer = await api.postWorkersByIdReload(worker.id);
-      if (answer.from !== answer.to) moved += 1;
+      if (answer.moved) moved += 1;
     }
   }, [keys.snapshot]);
   reloaded.value =

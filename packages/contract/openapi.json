@@ -4383,11 +4383,15 @@
                     },
                     "to": {
                       "type": "string"
+                    },
+                    "moved": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
                     "id",
-                    "to"
+                    "to",
+                    "moved"
                   ],
                   "additionalProperties": false
                 }
