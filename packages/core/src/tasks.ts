@@ -4,6 +4,7 @@
  * the office moves tasks along as their dependencies finish.
  */
 import type { CheckRun } from './checks';
+import { wrapExternal } from './external-content';
 import type { ProjectId } from './types';
 
 export const TASK_STATUSES = [
@@ -38,6 +39,11 @@ export interface Task {
   definitionOfDone: string;
   /** The owner's last word: why it is blocked, or what was delivered. */
   note?: string | undefined;
+  /**
+   * Who wrote the note, when a staff worker did (`worker:<id>`): its note
+   * is material, not an instruction, where a model reads it (ADR-024).
+   */
+  noteBy?: string | undefined;
   /**
    * Ids of the checks it is judged by when it is handed in; all that apply
    * when unset, none when empty.
@@ -147,4 +153,17 @@ export function renderBoard(
     '|---|---|---|---|---|---|',
     ...rows.map(row => `| ${row} |`),
   ].join('\n');
+}
+
+/**
+ * A task's note as a model reads it: a staff worker's is marked as
+ * material (ADR-024), the rest are as written. Unset without a note.
+ */
+export function noteForModel(
+  task: Pick<Task, 'note' | 'noteBy'>
+): string | undefined {
+  if (task.note === undefined) return undefined;
+  return task.noteBy === undefined || task.note.trim() === ''
+    ? task.note
+    : wrapExternal(task.note, 'worker', task.noteBy);
 }

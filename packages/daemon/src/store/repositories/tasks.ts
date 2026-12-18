@@ -28,9 +28,9 @@ export class TaskRepository {
     await this.db.execute({
       sql: `INSERT INTO tasks (project_id, id, number, workstream, title,
               description_md, owner_worker_id, status, depends_on,
-              definition_of_done, note, message_id, created_by, created_at,
-              updated_at, checks, check_run)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+              definition_of_done, note, note_by, message_id, created_by,
+              created_at, updated_at, checks, check_run)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(project_id, id) DO UPDATE SET
               workstream = excluded.workstream,
               title = excluded.title,
@@ -40,6 +40,7 @@ export class TaskRepository {
               depends_on = excluded.depends_on,
               definition_of_done = excluded.definition_of_done,
               note = excluded.note,
+              note_by = excluded.note_by,
               message_id = excluded.message_id,
               updated_at = excluded.updated_at,
               checks = excluded.checks,
@@ -56,6 +57,7 @@ export class TaskRepository {
         JSON.stringify(task.dependsOn),
         task.definitionOfDone,
         task.note ?? null,
+        task.noteBy ?? null,
         task.messageId ?? null,
         task.createdBy,
         task.createdAt,
@@ -109,6 +111,7 @@ function toTask(row: Row): TaskRecord {
     dependsOn: json<string[]>(row, 'depends_on') ?? [],
     definitionOfDone: str(row, 'definition_of_done'),
     note: optStr(row, 'note'),
+    noteBy: optStr(row, 'note_by'),
     checks: json<string[]>(row, 'checks'),
     checkRun: json<CheckRun>(row, 'check_run'),
     messageId: optStr(row, 'message_id'),
