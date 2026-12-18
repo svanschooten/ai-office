@@ -76,6 +76,8 @@ import {
 } from './messaging-tools';
 import { answerMetadata, describeAction, isAction } from './turn-actions';
 import { newMarkId, wrapExternal } from '@ai-office/core/external-content';
+import type { Playbook } from '@ai-office/core/config/playbooks';
+import { createReadPlaybookTool, playbookIndex } from './playbook-tools';
 import {
   rememberMark,
   wrapTools,
@@ -148,6 +150,9 @@ export interface WorkerDeps {
   templates?:
     | { save(version: string, config: PositionConfig): Promise<void> }
     | undefined;
+  /** Keeps the playbook versions workers are pinned to (ADR-023). */
+  playbooks?:
+    { get(version: string): Promise<Playbook | undefined> } | undefined;
   /** Configured variable values per position. */
   variableDefaults?: Record<string, Record<string, string>> | undefined;
   /** How turns lease, batch and retry messages. */
@@ -212,6 +217,7 @@ export class WorkerInstance extends BaseAgent {
   private mayRetire: WorkerDeps['mayRetire'];
   private oversight: WorkerDeps['oversight'];
   private templates: WorkerDeps['templates'];
+  private readonly playbookStore: WorkerDeps['playbooks'];
   private board: WorkerDeps['board'];
   private readonly project: WorkerDeps['project'];
   private messageTemplates: MessageRenderer;
@@ -223,8 +229,15 @@ export class WorkerInstance extends BaseAgent {
   private toolNames: string[] = [];
   private variableDefaults: WorkerDeps['variableDefaults'];
   /** A template version to work from at the next turn. */
-  private nextTemplate: { config: PositionConfig; version: string } | null =
-    null;
+  /** The playbooks this worker reads, in the versions it is pinned to. */
+  private playbooks: readonly Playbook[] = [];
+  /** The versions `playbooks` were loaded from, to go back to. */
+  private playbookPins: Readonly<Record<string, string>> | undefined;
+  private nextTemplate: {
+    config: PositionConfig;
+    version: string;
+    playbooks?: Record<string, string> | undefined;
+  } | null = null;
   /** Office settings to follow from the next turn. */
   private nextSettings: LiveSettings | null = null;
   /** The web policy or prompt variables changed and the agent is not built with them yet. */
@@ -249,6 +262,7 @@ export class WorkerInstance extends BaseAgent {
     this.mayRetire = deps.mayRetire;
     this.oversight = deps.oversight;
     this.templates = deps.templates;
+    this.playbookStore = deps.playbooks;
     this.board = deps.board;
     this.project = deps.project;
     this.messageTemplates = deps.messageTemplates ?? builtinMessageTemplates();
@@ -303,6 +317,8 @@ export class WorkerInstance extends BaseAgent {
       );
     }
 
+    this.playbookPins = this.config.playbook_versions;
+    this.playbooks = await this.loadPlaybooks(this.position, this.playbookPins);
     await this.buildAgent(toolIds);
 
     /**
@@ -455,9 +471,13 @@ export class WorkerInstance extends BaseAgent {
     // communication tools) are built and shown to the model.
     // Execution tools are dropped when there is no sandbox runner.
     const execution = await this.resolveExecution(toolIds);
+    const granted: readonly ToolId[] =
+      this.playbooks.length > 0 && !toolIds.includes('read_playbook')
+        ? [...toolIds, 'read_playbook']
+        : toolIds;
     const builtIds = execution
-      ? toolIds
-      : toolIds.filter(id => !EXECUTION_TOOL_IDS.includes(id));
+      ? granted
+      : granted.filter(id => !EXECUTION_TOOL_IDS.includes(id));
     const rawTools = buildTools(builtIds, {
       rootDirectory: this.config.root_directory,
       fsPolicy,
@@ -468,6 +488,7 @@ export class WorkerInstance extends BaseAgent {
       settings: this.position.tools ?? {},
       workerTools: {
         ...createMessagingTools(this.messagingContext()),
+        read_playbook: () => createReadPlaybookTool(() => this.playbooks),
         ...createManagerTools({
           config: this.config,
           post: fields => this.post(fields),
@@ -516,6 +537,7 @@ How you work:
       instructions:
         baseInstructions +
         extraInstructions +
+        playbookIndex(this.playbooks) +
         teamInstructions(this.config, await this.objective()),
       model: {
         backend: this.config.backend,
@@ -628,10 +650,45 @@ How you work:
   }
 
   /**
-   * Work from another version of the template from the next turn on. Its
-   * role and the worker's backend and model stay as they are.
+   * The playbooks a position lists, in the versions given, in its order.
+   * One whose version the office no longer has is left out, and logged.
    */
-  async reload(position: PositionConfig, version: string): Promise<void> {
+  private async loadPlaybooks(
+    position: PositionConfig,
+    versions: Readonly<Record<string, string>> | undefined
+  ): Promise<Playbook[]> {
+    const loaded: Playbook[] = [];
+    for (const id of position.playbooks ?? []) {
+      const version =
+        versions !== undefined && Object.hasOwn(versions, id)
+          ? versions[id]
+          : undefined;
+      const playbook =
+        version === undefined
+          ? undefined
+          : await this.playbookStore?.get(version);
+      if (playbook === undefined) {
+        Logger.warn(`Worker ${this.config.name} has no playbook ${id}`, {
+          workerId: this.config.id,
+          version,
+        });
+        continue;
+      }
+      loaded.push(playbook);
+    }
+    return loaded;
+  }
+
+  /**
+   * Work from another version of the template from the next turn on. Its
+   * role and the worker's backend and model stay as they are. With
+   * `playbooks`, the playbook versions move as well.
+   */
+  async reload(
+    position: PositionConfig,
+    version: string,
+    playbooks?: Record<string, string>
+  ): Promise<void> {
     if (this.terminated) return;
     validatePositionTools(position.tools, roleOf(position));
     if (roleOf(position) !== roleOf(this.position)) {
@@ -641,27 +698,37 @@ How you work:
       );
     }
     await this.templates?.save(version, position);
-    this.config = { ...this.config, template_version: version };
+    this.config = {
+      ...this.config,
+      template_version: version,
+      ...(playbooks === undefined ? {} : { playbook_versions: playbooks }),
+    };
     await this.db.updateState(this.config.id, {}, this.config);
-    this.nextTemplate = { config: position, version };
+    this.nextTemplate = { config: position, version, playbooks };
   }
 
   private async applyNextTemplate(): Promise<void> {
     const next = this.nextTemplate;
     if (next === null) return;
     const previous = this.position;
-    this.position = next.config;
+    const previousPlaybooks = this.playbooks;
+    const previousPins = this.playbookPins;
+    const pins = next.playbooks ?? this.config.playbook_versions;
     try {
+      this.position = next.config;
+      this.playbooks = await this.loadPlaybooks(next.config, pins);
       await this.buildAgent(
         validatePositionTools(next.config.tools, roleOf(next.config))
       );
     } catch (error) {
       // Keep working from the version that worked, or every turn would fail
       this.position = previous;
+      this.playbooks = previousPlaybooks;
       if (this.nextTemplate === next) this.nextTemplate = null;
-      await this.revertTemplate(previous, next.version, error);
+      await this.revertTemplate(previous, previousPins, next.version, error);
       return;
     }
+    this.playbookPins = pins;
     await this.context?.idle();
     this.context = this.createContext();
     // A newer one may have arrived meanwhile
@@ -671,6 +738,7 @@ How you work:
   /** Pin the worker back to the template it works from, and say why. */
   private async revertTemplate(
     position: PositionConfig,
+    pins: Readonly<Record<string, string>> | undefined,
     failed: string,
     error: unknown
   ): Promise<void> {
@@ -684,7 +752,13 @@ How you work:
     );
     const version = templateVersion(position);
     await this.templates?.save(version, position);
-    this.config = { ...this.config, template_version: version };
+    // Its playbooks go back too, or a restart would bring the new ones
+    const { playbook_versions: _, ...rest } = this.config;
+    this.config = {
+      ...rest,
+      template_version: version,
+      ...(pins === undefined ? {} : { playbook_versions: { ...pins } }),
+    };
     await this.db.updateState(this.config.id, {}, this.config);
     await this.post({
       to: 'user',

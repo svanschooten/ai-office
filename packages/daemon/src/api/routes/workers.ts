@@ -216,6 +216,8 @@ export function workerRoutes(deps: ApiDeps): Route[] {
         id: z.string(),
         from: z.string().optional(),
         to: z.string(),
+        /** Whether its template or its playbooks changed. */
+        moved: z.boolean(),
       }),
       handler: ({ params }) => ceo.reloadWorker(params.id),
     }),

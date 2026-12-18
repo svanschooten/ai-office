@@ -16,6 +16,12 @@ import { StaticPositionCatalog } from '@ai-office/core/config/positions';
 import { loadPositionConfig } from '@ai-office/core/config/loader';
 import { BackendError, UnprocessableError } from '@ai-office/core/errors';
 import { GlobalConfigSchema } from '@ai-office/core/config/schemas';
+import {
+  playbookVersion,
+  type Playbook,
+} from '@ai-office/core/config/playbooks';
+import { ValidationError } from '@ai-office/core/errors';
+import type { PlaybookCatalog } from '../../../src/agents/worker/playbook-pins';
 import { stubEmbedder } from '../../../../../tests/helpers/office';
 import { eventually } from '../../../../../tests/helpers/eventually';
 import {
@@ -54,11 +60,23 @@ describe('worker templates', () => {
 
   afterEach(async () => {
     for (const w of workers.splice(0)) await w.terminate();
+    shelf.clear();
     scheduler.close();
     await database.close();
     await backend.close();
     fs.rmSync(root, { recursive: true, force: true });
   });
+
+  /** The office's playbooks; tests change them. */
+  const shelf = new Map<string, Playbook>();
+  const catalog: PlaybookCatalog = {
+    find: id => {
+      const config = shelf.get(id);
+      return config === undefined
+        ? undefined
+        : { config, version: playbookVersion(config) };
+    },
+  };
 
   const spawner = (variableDefaults = {}) =>
     new WorkerSpawner(
@@ -72,6 +90,7 @@ describe('worker templates', () => {
         embeddings: stubEmbedder(),
         events: new EventBus(database.events),
         scheduler,
+        playbooks: catalog,
       }
     );
 
@@ -300,5 +319,139 @@ describe('worker templates', () => {
     await expect(
       worker.reload({ ...position(PROMPT), role: 'project_manager' }, 'next')
     ).rejects.toThrow(/role/);
+  });
+
+  describe('playbooks (ADR-023)', () => {
+    const tests: Playbook = {
+      id: 'write-tests',
+      title: 'Writing tests',
+      when: 'Before you change code that has tests',
+      body: 'Write the test first.',
+    };
+    const withPlaybooks = () => ({
+      ...position(PROMPT),
+      playbooks: ['write-tests'],
+    });
+    const lastTools = () => backend.requests.at(-1)!.tools;
+
+    it('lists them in the prompt and gives read_playbook', async () => {
+      shelf.set('write-tests', tests);
+      const worker = await hire(withPlaybooks());
+
+      const prompt = await promptOf(worker, 'm1');
+      expect(prompt).toContain(
+        '- write-tests: Before you change code that has tests'
+      );
+      expect(lastTools()).toContain('read_playbook');
+      const pinned = worker.getConfig().playbook_versions!;
+      expect(pinned).toEqual({ 'write-tests': playbookVersion(tests) });
+      expect(
+        await database.playbookVersions.get(pinned['write-tests']!)
+      ).toEqual(tests);
+    });
+
+    it('gives neither to a position without playbooks', async () => {
+      const worker = await hire(position(PROMPT));
+      expect(await promptOf(worker, 'm1')).not.toContain('Playbooks:');
+      expect(lastTools()).not.toContain('read_playbook');
+      expect(worker.getConfig().playbook_versions).toEqual({});
+    });
+
+    it('refuses to hire for a playbook the office lacks', async () => {
+      await expect(hire(withPlaybooks())).rejects.toThrow(ValidationError);
+      await expect(hire(withPlaybooks())).rejects.toThrow(
+        'No playbook write-tests'
+      );
+    });
+
+    it('keeps the hired version across restarts, until reloaded', async () => {
+      shelf.set('write-tests', tests);
+      const worker = await hire(withPlaybooks());
+      await worker.waitForQueue();
+      scheduler.close();
+      scheduler = new Scheduler();
+      workers.splice(0);
+
+      const changed = { ...tests, when: 'Whenever you touch code' };
+      shelf.set('write-tests', changed);
+      const [recovered] = await spawner().recoverWorkers(
+        new StaticPositionCatalog([withPlaybooks()])
+      );
+      workers.push(recovered!);
+      expect(await promptOf(recovered!, 'm1')).toContain(tests.when);
+
+      const next = { 'write-tests': playbookVersion(changed) };
+      await database.playbookVersions.save(next['write-tests'], changed);
+      await recovered!.reload(
+        withPlaybooks(),
+        recovered!.getConfig().template_version!,
+        next
+      );
+      expect(await promptOf(recovered!, 'm2')).toContain(changed.when);
+      const record = await database.workers.get(recovered!.getConfig().id);
+      expect(record?.config.playbook_versions).toEqual(next);
+    });
+
+    it('keeps its playbook versions when a reload can not be applied', async () => {
+      shelf.set('write-tests', tests);
+      const worker = await hire(withPlaybooks());
+      const hired = worker.getConfig().playbook_versions;
+      const changed = { ...tests, when: 'Whenever you touch code' };
+      const next = { 'write-tests': playbookVersion(changed) };
+      await database.playbookVersions.save(next['write-tests'], changed);
+      await worker.reload(withPlaybooks(), 'next', next);
+      const build = (worker as any).buildAgent.bind(worker);
+      let calls = 0;
+      (worker as any).buildAgent = (...args: unknown[]) =>
+        ++calls === 1 ? Promise.reject(new Error('no model')) : build(...args);
+
+      expect(await promptOf(worker, 'm1')).toContain(tests.when);
+      expect(worker.getConfig().playbook_versions).toEqual(hired);
+      const record = await database.workers.get(worker.getConfig().id);
+      expect(record?.config.playbook_versions).toEqual(hired);
+    });
+
+    it('leaves out a listed playbook it has no version of', async () => {
+      shelf.set('constructor', { ...tests, id: 'constructor' });
+      shelf.set('write-tests', tests);
+      const worker = await hire({
+        ...position(PROMPT),
+        playbooks: ['write-tests'],
+      });
+      // Listed by a newer template, but never pinned
+      await worker.reload(
+        { ...position(PROMPT), playbooks: ['write-tests', 'constructor'] },
+        'next'
+      );
+      const prompt = await promptOf(worker, 'm1');
+      expect(prompt).toContain('- write-tests:');
+      expect(prompt).not.toContain('- constructor:');
+    });
+
+    it('pins a worker hired before playbooks to the current ones', async () => {
+      shelf.set('write-tests', tests);
+      const worker = await hire(position(PROMPT));
+      const id = worker.getConfig().id;
+      await worker.waitForQueue();
+      scheduler.close();
+      scheduler = new Scheduler();
+      workers.splice(0);
+      // As stored before playbooks existed
+      const record = (await database.workers.get(id))!;
+      const { playbook_versions: _, ...old } = record.config;
+      await database.workers.saveConfig(
+        { ...old, template_version: undefined },
+        record.status
+      );
+
+      const [recovered] = await spawner().recoverWorkers(
+        new StaticPositionCatalog([withPlaybooks()])
+      );
+      workers.push(recovered!);
+      expect(recovered!.getConfig().playbook_versions).toEqual({
+        'write-tests': playbookVersion(tests),
+      });
+      expect(await promptOf(recovered!, 'm1')).toContain(tests.when);
+    });
   });
 });

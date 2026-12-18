@@ -133,8 +133,8 @@ it works well. Before changing prompts or reviews, measure.
       reusing the template registry. Positions and playbooks now share one
       layered registry; the versions a worker is pinned to are stored, and
       the pinning itself comes with the next item.
-- [ ] `playbooks:` in position templates, the prompt index and the
-      `read_playbook` tool.
+- [x] `playbooks:` in position templates, the prompt index and the
+      `read_playbook` tool, with workers pinned to their playbook versions.
 - [ ] Four shipped playbooks. Move review guidance out of the project
       manager's prompt into `review-submission`.
 - [ ] A `playbook` command to list, show and validate playbooks.

@@ -53,3 +53,71 @@ describe('a hot-reloaded template', () => {
     }
   });
 });
+
+describe('a playbook', () => {
+  let office: TestOffice;
+  beforeAll(async () => {
+    office = await TestOffice.create({ scenario: ['happy.yaml'] });
+  });
+  afterAll(() => office?.destroy());
+
+  const playbook = (when: string) =>
+    `---\nid: house-style\ntitle: House style\nwhen: ${when}\n---\n\nUse short sentences.\n`;
+
+  it("is in a reloaded worker's prompt, in the version it was reloaded to", async () => {
+    const { id } = await office.createProject();
+    await office.cli('approve', 'team', id);
+    await office.status(id, 'awaiting_plan_approval');
+    const writer = await office.worker('writer');
+    const asWriter = () =>
+      office.calls().filter(c => c.system.includes('content writer'));
+
+    const playbooks = path.join(office.home, 'playbooks');
+    fs.mkdirSync(playbooks, { recursive: true });
+    fs.writeFileSync(
+      path.join(playbooks, 'house-style.md'),
+      playbook('Before you write a first draft')
+    );
+    const shipped = fs.readFileSync(
+      path.resolve(__dirname, '../../packages/core/positions/writer.yaml'),
+      'utf8'
+    );
+    fs.writeFileSync(
+      path.join(office.home, 'positions', 'writer.yaml'),
+      `${shipped}\nplaybooks: [house-style]\n`
+    );
+    await office.event('position.updated', {
+      positionId: 'writer',
+      level: 'user',
+    });
+    await office.cli('worker', 'reload', writer.name);
+    await office.event('worker.reloaded', { workerId: writer.id });
+
+    // Only the playbook changes: a reload moves the worker to it
+    fs.writeFileSync(
+      path.join(playbooks, 'house-style.md'),
+      playbook('Before you write anything at all')
+    );
+    for (let tries = 0; tries < 50; tries++) {
+      await office.cli('worker', 'reload', writer.name);
+      const reloads = (await office.events()).filter(
+        e => e.type === 'worker.reloaded' && e.workerId === writer.id
+      );
+      if (reloads.length >= 2) break;
+      await new Promise(resolve => setTimeout(resolve, 200));
+    }
+    await office.event('worker.reloaded', { workerId: writer.id }, 2);
+    await office.cli('approve', 'plan', id);
+    await office.status(id, 'completed');
+
+    const calls = asWriter();
+    expect(calls).not.toHaveLength(0);
+    for (const call of calls) {
+      expect(call.system).toContain(
+        '- house-style: Before you write anything at all'
+      );
+      expect(call.system).not.toContain('first draft');
+      expect(call.tools).toContain('read_playbook');
+    }
+  });
+});

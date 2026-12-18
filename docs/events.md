@@ -125,7 +125,7 @@ A token limited to projects receives only their events; `project=` with another 
 | `worker.recovered` | A worker was brought back after a restart | `name`, `position` |
 | `worker.status_changed` | A worker moved to another state | `from?`, `to` |
 | `worker.terminated` | A worker was terminated | `name` |
-| `worker.reloaded` | A worker moved to another template version | `from?`, `to` |
+| `worker.reloaded` | A worker moved to another template version, or to newer versions of its playbooks | `from?`, `to`, `playbooks?` |
 
 ### Messages
 
