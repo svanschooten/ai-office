@@ -42,6 +42,7 @@ export function testApiDeps(
     providerConnected: async () => {},
     scheduler: unused('scheduler'),
     templates: unused('templates'),
+    playbooks: unused('playbooks'),
     messageTemplates: unused('messageTemplates'),
     settings: unused('settings'),
     shutdownSeconds: () => 0,

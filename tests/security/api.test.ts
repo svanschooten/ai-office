@@ -39,6 +39,7 @@ const resourceOf: Record<string, string> = {
   inbox: 'inbox',
   messages: 'message',
   positions: 'position',
+  playbooks: 'playbook',
   'message-templates': 'messageTemplate',
   'staff-requests': 'staff',
 };
@@ -191,6 +192,7 @@ beforeAll(async () => {
     message: await first('/messages'),
     inbox: await first('/inbox'),
     position: 'writer',
+    playbook: 'write-tests',
     messageTemplate: 'status_report',
     taskId: 'T1',
   };

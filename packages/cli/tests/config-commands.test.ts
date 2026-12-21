@@ -160,12 +160,47 @@ tools:
   });
 });
 
-describe('positions and models, from the daemon', () => {
+const playbook = (id: string) =>
+  `---\nid: ${id}\ntitle: Release notes\nwhen: Before a release\n---\n\nList what changed.\n`;
+
+describe('playbook validate, on local files', () => {
+  it('checks the files in a folder and reports each', async () => {
+    const folder = path.join(home, 'shelf');
+    fs.mkdirSync(folder);
+    fs.writeFileSync(path.join(folder, 'notes.md'), playbook('notes'));
+    fs.writeFileSync(path.join(folder, 'bad.md'), 'Just text');
+    fs.writeFileSync(path.join(folder, 'coder.yaml'), 'ignored');
+
+    const run = await cli(['playbook', 'validate', 'shelf']);
+    expect(run.code).toBe(EXIT.usage);
+    expect(run.out).toContain('OK   ' + path.join(folder, 'notes.md'));
+    expect(run.out).toContain('FAIL ' + path.join(folder, 'bad.md'));
+    expect(run.out).toContain('starts with frontmatter');
+    expect(run.out).toContain('1 of 2 files are invalid.');
+    expect(run.out).not.toContain('coder.yaml');
+
+    const one = await cli(['playbook', 'validate', 'shelf/notes.md']);
+    expect(one.code).toBe(EXIT.ok);
+    const gone = await cli(['playbook', 'validate', 'shelf/gone.md']);
+    expect(gone.code).toBe(EXIT.usage);
+    expect(gone.out).toContain('ENOENT');
+  });
+
+  it('says when a folder holds none', async () => {
+    fs.mkdirSync(path.join(home, 'empty'));
+    const none = await cli(['playbook', 'validate', 'empty']);
+    expect(none.code).toBe(EXIT.usage);
+    expect(none.err).toContain('No playbooks found.');
+  });
+});
+
+describe('positions, playbooks and models, from the daemon', () => {
   let backend: FakeBackend;
   let app: OfficeApp;
+  let config: ReturnType<typeof loadOfficeConfig>;
 
   beforeEach(async () => {
-    const config = loadOfficeConfig({ home, env: {} });
+    config = loadOfficeConfig({ home, env: {} });
     config.server.port = 0;
     backend = await fakeBackend();
     app = createOffice(config, {
@@ -208,6 +243,62 @@ describe('positions and models, from the daemon', () => {
     const validated = await cli(['position', 'validate']);
     expect(validated.code).toBe(EXIT.ok);
     expect(validated.out).toMatch(/All \d+ templates are valid\./);
+  });
+
+  it('lists, shows and validates playbooks', async () => {
+    const { playbooks, invalid, missing } = await json('playbook', 'list');
+    expect({ invalid, missing }).toEqual({ invalid: [], missing: [] });
+    expect(playbooks.map((p: { id: string }) => p.id)).toEqual([
+      'cite-sources',
+      'review-submission',
+      'small-commits',
+      'write-tests',
+    ]);
+    const listed = await cli(['playbook', 'list']);
+    expect(listed.out).toContain(playbooks[0].when);
+
+    const shown = await cli(['playbook', 'show', 'write-tests']);
+    expect(shown.code).toBe(EXIT.ok);
+    expect(shown.out).toContain(config.playbooks.get('write-tests')!.body);
+    const unknown = await cli(['playbook', 'show', 'nope']);
+    expect(unknown.code).not.toBe(EXIT.ok);
+    expect(unknown.err).toContain('nope');
+
+    const validated = await cli(['playbook', 'validate']);
+    expect(validated.code).toBe(EXIT.ok);
+    expect(validated.out).toContain('All 4 files are valid.');
+  });
+
+  it('reports invalid playbooks, and positions that name a missing one', async () => {
+    fs.mkdirSync(config.paths.playbooksDir, { recursive: true });
+    const bad = path.join(config.paths.playbooksDir, 'bad.md');
+    fs.writeFileSync(bad, 'Just text');
+    config.playbooks.refresh();
+    const reviewer = config.positions.save(`id: reviewer
+name: Reviewer
+system_prompt: You review what others wrote and say what is wrong with it.
+playbooks: [write-tests, release-notes]
+tools:
+  allowed: [read_file]
+`);
+
+    const run = await cli(['playbook', 'validate']);
+    expect(run.code).toBe(EXIT.usage);
+    expect(run.out).toContain(`FAIL ${bad}`);
+    expect(run.out).toContain(`FAIL ${reviewer.file}`);
+    expect(run.out).toContain(
+      "position reviewer names playbooks the office doesn't have: release-notes"
+    );
+    expect(run.out).toContain('2 of 6 files are invalid.');
+
+    const listed = await cli(['playbook', 'list']);
+    expect(listed.out).toContain(`invalid: ${bad}`);
+    expect(listed.out).toContain('missing: position reviewer');
+
+    config.playbooks.save(playbook('release-notes'));
+    fs.rmSync(bad);
+    config.playbooks.refresh();
+    expect((await cli(['playbook', 'validate'])).code).toBe(EXIT.ok);
   });
 
   it("reports a backend it can't list models of, and fails when it was named", async () => {

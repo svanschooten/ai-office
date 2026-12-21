@@ -93,6 +93,30 @@ describe('doctor', () => {
     });
   });
 
+  it('flags invalid playbooks and positions that name a missing one', async () => {
+    const { paths, positions } = loadOfficeConfig({ home, env: {} });
+    const playbooks = async () =>
+      (await diagnose({ home, env: {} })).filter(c => c.name === 'playbooks');
+    expect(await playbooks()).toMatchObject([{ status: 'ok' }]);
+
+    fs.mkdirSync(paths.playbooksDir, { recursive: true });
+    fs.writeFileSync(path.join(paths.playbooksDir, 'bad.md'), 'Just text');
+    positions.save(`id: reviewer
+name: Reviewer
+system_prompt: You review what others wrote and say what is wrong with it.
+playbooks: [release-notes]
+tools:
+  allowed: [read_file]
+`);
+    expect(await playbooks()).toMatchObject([
+      { status: 'fail', message: expect.stringContaining('bad.md') },
+      {
+        status: 'warn',
+        message: expect.stringContaining('reviewer names release-notes'),
+      },
+    ]);
+  });
+
   it('flags settings that have no effect', async () => {
     loadOfficeConfig({ home, env: {} });
     expect(named(await diagnose({ home, env: {} }), 'settings')).toMatchObject({

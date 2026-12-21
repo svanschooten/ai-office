@@ -191,6 +191,9 @@ describe('the CLI against a remote office', () => {
     await cli('position', 'show', 'writer');
     await cli('position', 'new', 'reviewer', '--from', 'writer');
     await cli('position', 'validate');
+    await cli('playbook', 'list');
+    await cli('playbook', 'show', 'write-tests');
+    await cli('playbook', 'validate');
   });
 
   it('takes projects through approvals and rejections', async () => {

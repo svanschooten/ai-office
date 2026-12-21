@@ -1,5 +1,6 @@
 import type { Check } from '@ai-office/core/diagnosis';
 import type { BackendsStore } from '@ai-office/core/config/backends';
+import type { PlaybookRegistry } from '@ai-office/core/config/playbooks';
 import type { TemplateRegistry } from '@ai-office/core/config/template-registry';
 import type { EventSink } from '@ai-office/core/events';
 import type { MessageBus } from '@ai-office/core/message-bus';
@@ -60,6 +61,8 @@ export interface ApiDeps {
   scheduler: Pick<Scheduler, 'resumeBackend'>;
   /** Behind `/positions`. */
   templates: TemplateRegistry;
+  /** Behind `/playbooks`. */
+  playbooks: PlaybookRegistry;
   /** Behind `/message-templates`. */
   messageTemplates: MessageTemplates;
   /** Behind `/settings`. */

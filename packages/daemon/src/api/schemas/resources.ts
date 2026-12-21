@@ -348,6 +348,36 @@ export const InvalidTemplateResource = z
   .object({ file: z.string(), level: z.string(), error: z.string() })
   .meta({ id: 'InvalidTemplate' });
 
+const playbookFields = {
+  id: z.string(),
+  title: z.string(),
+  /** The line a worker's prompt shows, on when to read it. */
+  when: z.string(),
+  level: z.enum(['builtin', 'user', 'project']),
+  version: z.string(),
+  file: z.string(),
+};
+
+export const PlaybookResource = z
+  .object(playbookFields)
+  .meta({ id: 'Playbook' });
+
+export const PlaybookDetailResource = z
+  .object({
+    ...playbookFields,
+    /** What `read_playbook` returns, without the frontmatter. */
+    body: z.string(),
+  })
+  .meta({ id: 'PlaybookDetail' });
+
+export const MissingPlaybooksResource = z
+  .object({
+    position: z.string(),
+    file: z.string(),
+    playbooks: z.array(z.string()),
+  })
+  .meta({ id: 'MissingPlaybooks' });
+
 const messageTemplateFields = {
   id: z.string(),
   /** `user` when your copy is used in place of the shipped one. */

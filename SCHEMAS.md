@@ -238,6 +238,8 @@ playbooks: [write-tests, small-commits]
 
 Its workers' prompt then lists each one's `when` line, and they get the `read_playbook` tool, which returns a playbook's text. A worker reads only its position's playbooks. It keeps the versions it was hired with, like its template, until `ai-office worker reload <name>`, which also moves it to a playbook that changed while the template did not. A position that names a playbook the office doesn't have can't be hired from; a worker that comes back after one was removed goes on without it.
 
+`ai-office playbook list` shows the playbooks there are, `ai-office playbook show <id>` what a worker reads, and `ai-office playbook validate <file>` checks a file before you save it. Without a file, `validate` checks the office's own, and that every playbook a position names exists, as `ai-office office doctor` does. With `--project` all three include that project's.
+
 The office ships four, which the shipped positions name. Save one with the same id in `~/.ai-office/playbooks/` to change it for your office:
 
 | Id | For | Named by |

@@ -440,6 +440,7 @@ export function createOffice(
         }),
       scheduler,
       templates,
+      playbooks,
       messageTemplates,
       settings: reloader,
       tasks: ceo.board,

@@ -18,6 +18,7 @@
  */
 
 import { createHash } from 'crypto';
+import * as fs from 'fs';
 import * as path from 'path';
 import * as yaml from 'yaml';
 import { z } from 'zod';
@@ -31,6 +32,7 @@ import {
   LayeredKind,
   LayeredRegistry,
 } from './layered-registry';
+import type { Template } from './positions';
 
 /** Most bytes a playbook file may have, frontmatter included. */
 export const MAX_PLAYBOOK_BYTES = 8 * 1024;
@@ -143,6 +145,53 @@ export function playbookVersion(playbook: Playbook): string {
     .update(canonicalJson(playbook))
     .digest('hex')
     .slice(0, 16);
+}
+
+export interface PlaybookValidationResult {
+  file: string;
+  ok: boolean;
+  error?: string;
+}
+
+/** Validate playbook files the way the office would load them. */
+export function validatePlaybookFiles(
+  files: readonly string[]
+): PlaybookValidationResult[] {
+  return files.map(file => {
+    try {
+      parsePlaybook(fs.readFileSync(file, 'utf8'));
+      return { file, ok: true };
+    } catch (error) {
+      return {
+        file,
+        ok: false,
+        error: error instanceof Error ? error.message : String(error),
+      };
+    }
+  });
+}
+
+/** A position that names playbooks the office doesn't have. */
+export interface MissingPlaybooks {
+  position: string;
+  /** The position's file. */
+  file: string;
+  playbooks: string[];
+}
+
+/** The positions that can't be hired from, as a playbook they name is gone. */
+export function missingPlaybooks(
+  templates: readonly Pick<Template, 'config' | 'file'>[],
+  playbooks: Pick<PlaybookRegistry, 'list'>,
+  projectRoot?: string
+): MissingPlaybooks[] {
+  const known = new Set(playbooks.list(projectRoot).map(p => p.id));
+  return templates.flatMap(({ config, file }) => {
+    const missing = (config.playbooks ?? []).filter(id => !known.has(id));
+    return missing.length === 0
+      ? []
+      : [{ position: config.id, file, playbooks: missing }];
+  });
 }
 
 export function isPlaybookFile(name: string): boolean {
