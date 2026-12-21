@@ -2,10 +2,44 @@
 
 Run files of `npm run eval` (see [docs/testing.md](../../../docs/testing.md#evals)) kept as reference points. Compare a new run with the latest baseline for the same model and settings. A 4B model varies a lot between runs, so a difference of one run is a hint, not a result.
 
-| File                                       | Code                                                                               | Model                                                    | Settings                                         | Result                                                    |
-| ------------------------------------------ | ---------------------------------------------------------------------------------- | -------------------------------------------------------- | ------------------------------------------------ | --------------------------------------------------------- |
-| `2026-12-10T00-24-11-975Z-qwen3.5-4b.json` | master `9d049ac` (the run file names the local commit `b3e598d`, the same code)    | `qwen3.5-4b` in LM Studio, 64k context, 2 parallel slots | `_MINUTES=20`, `_TOKENS=3000000`, sandbox `auto` | 26/27 checks, all 3 projects completed in 15 min, one run |
-| `2026-12-16T16-24-15-327Z-qwen3.5-4b.json` | `7810082`: master with checks on hand-in (#208), and the fix of the CEO's analysis | `qwen3.5-4b` in LM Studio, 64k context, 2 parallel slots | `_MINUTES=20`, `_TOKENS=3000000`, sandbox `auto` | 26/27 checks, all 3 projects completed in 15 min, one run |
+| File                                            | Code                                                                               | Model                                                         | Settings                                         | Result                                                    |
+| ----------------------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------- | ------------------------------------------------ | --------------------------------------------------------- |
+| `2026-12-10T00-24-11-975Z-qwen3.5-4b.json`      | master `9d049ac` (the run file names the local commit `b3e598d`, the same code)    | `qwen3.5-4b` in LM Studio, 64k context, 2 parallel slots      | `_MINUTES=20`, `_TOKENS=3000000`, sandbox `auto` | 26/27 checks, all 3 projects completed in 15 min, one run |
+| `2026-12-16T16-24-15-327Z-qwen3.5-4b.json`      | `7810082`: master with checks on hand-in (#208), and the fix of the CEO's analysis | `qwen3.5-4b` in LM Studio, 64k context, 2 parallel slots      | `_MINUTES=20`, `_TOKENS=3000000`, sandbox `auto` | 26/27 checks, all 3 projects completed in 15 min, one run |
+| `2026-12-21T20-20-51-433Z-qwen3.5-4b.json`      | `f3700f7`: with playbooks (#226 to #229)                                           | `qwen3.5-4b` in LM Studio, 64k context, 2 parallel slots      | `_MINUTES=20`, `_TOKENS=3000000`, sandbox `auto` | 32/33 checks, 3 of 4 projects completed                   |
+| `2026-12-21T21-03-35-682Z-qwen3.5-4b.json`      | `b96668a`: the control, the last commit before playbooks                           | `qwen3.5-4b` in LM Studio, 64k context, 2 parallel slots      | `_MINUTES=20`, `_TOKENS=3000000`, sandbox `auto` | 31/33 checks, 3 of 4 projects completed                   |
+| `2026-12-21T21-34-31-914Z-qwen3.5-4b.json`      | `b96668a`: the control, the last commit before playbooks                           | `qwen3.5-4b` in LM Studio, 64k context, 2 parallel slots      | `_MINUTES=20`, `_TOKENS=3000000`, sandbox `auto` | `library` only: 4/10, not completed                       |
+| `2026-12-21T21-55-26-273Z-qwen3.5-4b.json`      | `f3700f7`: with playbooks (#226 to #229)                                           | `qwen3.5-4b` in LM Studio, 64k context, 2 parallel slots      | `_MINUTES=20`, `_TOKENS=3000000`, sandbox `auto` | `library` only: 9/10, completed                           |
+| `2026-12-21T21-59-54-896Z-qwen3.5-4b.json`      | `b96668a`: the control, the last commit before playbooks                           | `qwen3.5-4b` in LM Studio, 64k context, 2 parallel slots      | `_MINUTES=20`, `_TOKENS=3000000`, sandbox `auto` | `library` only: 8/10, not completed                       |
+| `2026-12-21T22-21-07-138Z-qwen3.5-4b.json`      | `f3700f7`: with playbooks (#226 to #229)                                           | `qwen3.5-4b` in LM Studio, 64k context, 2 parallel slots      | `_MINUTES=20`, `_TOKENS=3000000`, sandbox `auto` | `library` only: 9/10, completed                           |
+| `2026-12-21T22-29-03-293Z-qwen_qwen3.5-9b.json` | `f3700f7`: with playbooks (#226 to #229)                                           | `qwen/qwen3.5-9b` in LM Studio, 64k context, 2 parallel slots | `_MINUTES=40`, `_TOKENS=3000000`, sandbox `auto` | `library` only: 10/10, not completed                      |
+| `2026-12-21T23-11-45-779Z-qwen_qwen3.5-9b.json` | `f3700f7`: with playbooks (#226 to #229)                                           | `qwen/qwen3.5-9b` in LM Studio, 64k context, 2 parallel slots | `_MINUTES=40`, `_TOKENS=3000000`, sandbox `auto` | `library` only: 10/10, not completed                      |
+
+## 2026-12-21, with playbooks (phase 4)
+
+Master changed a lot between phase 2 and playbooks (marked outside text, summaries and CEO replies through tools), so this compares playbooks with a control: the last commit before them, run the same evening. The runs went one after the other, on the same loaded model.
+
+| Project  | With playbooks                     | Control                            | Input per turn, with / control / 2026-12-16 |
+| -------- | ---------------------------------- | ---------------------------------- | ------------------------------------------- |
+| library  | 9/10, out of time after 20m, 1458k | 8/10, out of time after 20m, 1418k | 35.2k / 31.1k / 24.7k                       |
+| document | 12/12, 2m 43s, 141k                | 12/12, 2m 39s, 130k                | 16.9k / 15.5k / 15.4k                       |
+| mixed    | 5/5, 15m 43s, 475k                 | 5/5, 2m 57s, 170k                  | 22.8k / 18.1k / 16.3k                       |
+| checked  | 6/6, 2m 58s, 175k                  | 6/6, 4m 13s, 258k                  | 20.9k / 22.6k / not run                     |
+
+`library` ran twice more on each, as it went out of time on both:
+
+| `library`, `qwen3.5-4b` | With playbooks           | Control                  |
+| ----------------------- | ------------------------ | ------------------------ |
+| 1                       | 9/10, out of time, 1458k | 8/10, out of time, 1418k |
+| 2                       | 9/10, 4m 20s, 217k       | 4/10, out of time, 1508k |
+| 3                       | 9/10, 7m 19s, 326k       | 8/10, out of time, 1235k |
+
+- **Results are no worse with playbooks.** `library` was completed in 2 of 3 runs with them and in none of 3 without: too few to say that they help.
+- **Prompts did not get smaller.** Each model call carries more: about 100 tokens for the project manager (25 fewer of guidance, 38 of index, 90 of `read_playbook`), 135 for the writer and 150 for the coder, counted with the model's tokenizer on the position's prompt. Input per turn sums every call of a turn, so it says more about how many steps a turn took.
+- **Playbooks are hardly read.** In the 6 projects on `qwen3.5-4b`, two testers read one, once each. No project manager read `review-submission` in any run, on either model, though its review guidance moved there: that guidance does not reach it.
+- **How `library` gets stuck** is the same in all four `qwen3.5-4b` runs that went out of time, with playbooks or not: a tester or coder ends its turns without handing in or saying what stops it, the office blocks the task after 3, the manager gives it back, and it starts again. The office did 21 of the 22 blocks in those runs. The two completed runs had 2 tasks; the four others had 3 to 5.
+- **`library` may have become worse before playbooks:** the control completed none of 3, the runs of 2026-12-10 and 2026-12-16 were all completed.
+- **`qwen/qwen3.5-9b` writes better code but is too slow here.** Both runs pass 10/10, with the `merge leaves its input` check that the 4B model fails nearly always. Neither was completed in 40 minutes: 5 of 17 and 12 of 28 turns failed, most of them as a call took longer than the eval's 240 s. So they don't show whether its team works together better.
 
 ## 2026-12-16, after checks on hand-in (phase 2)
 

@@ -1023,6 +1023,10 @@ submission) matters only for some tasks.
 - `ai-office playbook list`, `show` and `validate` read `GET /playbooks`,
   which also names the positions whose playbooks don't exist; `office doctor`
   warns of them.
+- Measured on 2026-12-21: with one or two playbooks, the index and the tool
+  add more to a prompt than moving the guidance out saved, and `qwen3.5-4b`
+  seldom reads one. No project manager read `review-submission`. See
+  `tests/eval/baselines/README.md`.
 ---
 
 ## ADR-024: Marking Untrusted Content

@@ -1,0 +1,124 @@
+{
+  "startedAt": "2026-12-21T23:11:45.779Z",
+  "commit": "f3700f7",
+  "model": "qwen/qwen3.5-9b",
+  "models": {},
+  "backend": "openai-compatible",
+  "settings": {
+    "minutes": 40,
+    "tokens": 3000000,
+    "runner": "auto"
+  },
+  "projects": [
+    {
+      "project": "library",
+      "reached": "executing",
+      "checks": {
+        "passed": 10,
+        "total": 10,
+        "each": [
+          {
+            "name": "own tests pass",
+            "ok": true
+          },
+          {
+            "name": "hidden: merge of nothing",
+            "ok": true
+          },
+          {
+            "name": "hidden: merge of overlapping",
+            "ok": true
+          },
+          {
+            "name": "hidden: merge sorts",
+            "ok": true
+          },
+          {
+            "name": "hidden: merge of touching",
+            "ok": true
+          },
+          {
+            "name": "hidden: merge of contained",
+            "ok": true
+          },
+          {
+            "name": "hidden: merge leaves its input",
+            "ok": true
+          },
+          {
+            "name": "hidden: overlaps when sharing a part",
+            "ok": true
+          },
+          {
+            "name": "hidden: overlaps not when apart",
+            "ok": true
+          },
+          {
+            "name": "hidden: overlaps when touching",
+            "ok": true
+          }
+        ]
+      },
+      "metrics": {
+        "completed": false,
+        "seconds": 2683,
+        "tasks": {
+          "created": 5,
+          "done": 3,
+          "sentBack": 0
+        },
+        "checkRuns": {
+          "total": 0,
+          "sentBack": 0
+        },
+        "turns": {
+          "total": 28,
+          "failed": 12
+        },
+        "modelCalls": {
+          "total": 26,
+          "failed": 12
+        },
+        "toolCalls": {
+          "total": 161,
+          "failed": 10
+        },
+        "deadMessages": 0,
+        "redeliveries": 0,
+        "unbackedClaims": 0,
+        "stalls": {
+          "asked": 0,
+          "escalated": 0
+        },
+        "tokens": {
+          "input": 729773,
+          "output": 31285,
+          "cached": 0
+        },
+        "tokensByPosition": {
+          "ceo": {
+            "input": 2216,
+            "output": 1118,
+            "cached": 0
+          },
+          "project-manager": {
+            "input": 198343,
+            "output": 8068,
+            "cached": 0
+          },
+          "coder": {
+            "input": 209627,
+            "output": 11475,
+            "cached": 0
+          },
+          "tester": {
+            "input": 319587,
+            "output": 10624,
+            "cached": 0
+          }
+        }
+      },
+      "error": "Timed out waiting for 1 project.status_changed {\"projectId\":\"46b12bd7-0151-4032-8700-d39a344e2ac2\",\"to\":\"completed\"}. The log ends with:\n346 tool.call {\"tool\":\"task_update\",\"durationMs\":0,\"ok\":true}\n347 tool.call {\"tool\":\"task_list\",\"durationMs\":1,\"ok\":true}\n348 tool.call {\"tool\":\"task_update\",\"durationMs\":1,\"ok\":false,\"error\":\"T4 isn't handed in yet (it is blocked). It comes to you for review when its owner submits it; cancel it with status 'cancelled' if it isn't needed.\"}\n349 tool.call {\"tool\":\"task_update\",\"durationMs\":0,\"ok\":true}\n350 task.updated {\"taskId\":\"T4\",\"from\":\"blocked\",\"to\":\"cancelled\",\"owner\":\"worker-772d5f1f-13fa-4c91-9fe8-79162bccd9e5\"}\n351 tool.call {\"tool\":\"task_update\",\"durationMs\":4,\"ok\":true}\n352 llm.call {\"backend\":\"lmstudio\",\"model\":\"qwen/qwen3.5-9b\",\"durationMs\":163539,\"ok\":true,\"inputTokens\":39218,\"outputTokens\":1401,\"cachedTokens\":0}\n353 worker.status_changed {\"from\":\"working\",\"to\":\"idle\"}\n354 turn.finished {\"turnId\":\"03225a10-8834-47bf-b36c-d8a44e63b2ef\",\"messageId\":\"b9c3ea58-9d9b-4f00-b2e6-cd2515e49e4c\",\"messageType\":\"mail\",\"messageIds\":[\"b9c3ea58-9d9b-4f00-b2e6-cd2515e49e4c\"],\"ok\":true,\"durationMs\":163553}\n355 turn.started {\"turnId\":\"c8aa3170-0de9-4ade-95c9-49bea1b8d240\",\"messageId\":\"420689ef-1e28-490f-bf2b-960a0f53d350\",\"messageType\":\"mail\",\"messageIds\":[\"420689ef-1e28-490f-bf2b-960a0f53d350\"]}\n356 worker.status_changed {\"from\":\"idle\",\"to\":\"working\"}\n357 tool.call {\"tool\":\"task_assign\",\"durationMs\":1,\"ok\":false,\"error\":\"Task T4 is cancelled\"}\n358 task.created {\"taskId\":\"T5\",\"to\":\"todo\",\"owner\":\"worker-219f4831-5ab4-4716-8d73-d92a63771647\"}\n359 task.updated {\"taskId\":\"T5\",\"from\":\"todo\",\"to\":\"ready\",\"owner\":\"worker-219f4831-5ab4-4716-8d73-d92a63771647\"}\n360 message.sent {\"messageId\":\"d4865daa-26ed-4e25-8f97-e16e47dbb950\",\"from\":\"worker:worker-3dadd79c-9b7a-454d-be7d-5a256d7e3582\",\"to\":\"worker:worker-219f4831-5ab4-4716-8d73-d92a63771647\",\"intent\":\"delegate\",\"subject\":\"Task T5: Test merge() function\"}\n361 message.delivered {\"messageId\":\"d…"
+    }
+  ]
+}
