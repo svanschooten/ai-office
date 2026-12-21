@@ -130,6 +130,13 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 | `PUT /positions/{id}` | Replace your own copy of a template | `admin` | `yaml` |
 | `GET /positions/{id}` | A position template, with its source | `admin` | `?project?` |
 
+## playbooks
+
+| Route | What | Scope | Takes |
+|---|---|---|---|
+| `GET /playbooks` | Playbooks, the files that are invalid, and the positions that name one there is not | `admin` | `?cursor?` `?limit?` `?project?` |
+| `GET /playbooks/{id}` | A playbook, with the text a worker reads | `admin` | `?project?` |
+
 ## message-templates
 
 | Route | What | Scope | Takes |

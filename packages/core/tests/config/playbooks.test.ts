@@ -5,6 +5,7 @@ import * as path from 'path';
 import {
   MAX_PLAYBOOK_BYTES,
   PlaybookRegistry,
+  missingPlaybooks,
   parsePlaybook,
   playbookVersion,
 } from '../../src/config/playbooks';
@@ -221,6 +222,25 @@ describe('PlaybookRegistry', () => {
       registry.save(playbook('small-commits'), { projectRoot: project })
     ).toThrow(ConflictError);
     expect(() => registry.save('no frontmatter')).toThrow(ValidationError);
+  });
+});
+
+describe('missingPlaybooks', () => {
+  const names = (id: string, playbooks?: string[]) => ({
+    file: `${id}.yaml`,
+    config: { id, playbooks } as never,
+  });
+
+  it("names the positions whose playbooks don't exist, by project", () => {
+    const shelf = {
+      list: (root?: string) =>
+        (root === undefined ? ['a'] : ['a', 'b']).map(id => ({ id }) as never),
+    };
+    const templates = [names('x'), names('y', ['a']), names('z', ['a', 'b'])];
+    expect(missingPlaybooks(templates, shelf)).toEqual([
+      { position: 'z', file: 'z.yaml', playbooks: ['b'] },
+    ]);
+    expect(missingPlaybooks(templates, shelf, '/project')).toEqual([]);
   });
 });
 

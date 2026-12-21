@@ -10,6 +10,7 @@ import { registerInboxCommands } from './commands/inbox';
 import { registerMessageCommands } from './commands/message';
 import { registerModelCommands } from './commands/models';
 import { registerOfficeCommands, registerShortcuts } from './commands/office';
+import { registerPlaybookCommands } from './commands/playbook';
 import { registerPositionCommands } from './commands/position';
 import { registerProjectCommands } from './commands/project';
 import { registerTaskCommands } from './commands/task';
@@ -86,6 +87,7 @@ export function buildCli(
     registerBoardCommands,
     registerTaskCommands,
     registerPositionCommands,
+    registerPlaybookCommands,
     registerBackendCommands,
     registerModelCommands,
     registerTokenCommands,

@@ -108,6 +108,13 @@ export const EXAMPLES: Record<string, readonly string[]> = {
   'position show': ['ai-office position show coder'],
   'position new': ['ai-office position new reviewer --from coder'],
   'position validate': ['ai-office position validate ./reviewer.yaml'],
+  playbook: ['ai-office playbook list'],
+  'playbook list': ['ai-office playbook list --project <id>'],
+  'playbook show': ['ai-office playbook show write-tests'],
+  'playbook validate': [
+    'ai-office playbook validate',
+    'ai-office playbook validate ./release-notes.md',
+  ],
   backend: ['ai-office backend list'],
   'backend list': ['ai-office backend list'],
   'backend connect': [

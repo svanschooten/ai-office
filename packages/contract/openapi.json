@@ -5601,6 +5601,171 @@
         }
       }
     },
+    "/playbooks": {
+      "get": {
+        "operationId": "getPlaybooks",
+        "summary": "Playbooks, the files that are invalid, and the positions that name one there is not",
+        "tags": [
+          "playbooks"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "admin"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "admin"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            }
+          },
+          {
+            "name": "project",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Playbook"
+                      }
+                    },
+                    "nextCursor": {
+                      "type": "string"
+                    },
+                    "invalid": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/InvalidTemplate"
+                      }
+                    },
+                    "missing": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/MissingPlaybooks"
+                      }
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "invalid",
+                    "missing"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/playbooks/{id}": {
+      "get": {
+        "operationId": "getPlaybooksById",
+        "summary": "A playbook, with the text a worker reads",
+        "tags": [
+          "playbooks"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "admin"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "admin"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "project",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaybookDetail"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/message-templates": {
       "get": {
         "operationId": "getMessageTemplates",
@@ -8868,6 +9033,29 @@
         ],
         "additionalProperties": false
       },
+      "MissingPlaybooks": {
+        "type": "object",
+        "properties": {
+          "position": {
+            "type": "string"
+          },
+          "file": {
+            "type": "string"
+          },
+          "playbooks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "position",
+          "file",
+          "playbooks"
+        ],
+        "additionalProperties": false
+      },
       "Model": {
         "type": "object",
         "properties": {
@@ -9066,6 +9254,84 @@
           "projectId",
           "status",
           "plan"
+        ],
+        "additionalProperties": false
+      },
+      "Playbook": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "when": {
+            "type": "string"
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "builtin",
+              "user",
+              "project"
+            ]
+          },
+          "version": {
+            "type": "string"
+          },
+          "file": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "when",
+          "level",
+          "version",
+          "file"
+        ],
+        "additionalProperties": false
+      },
+      "PlaybookDetail": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "when": {
+            "type": "string"
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "builtin",
+              "user",
+              "project"
+            ]
+          },
+          "version": {
+            "type": "string"
+          },
+          "file": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "when",
+          "level",
+          "version",
+          "file",
+          "body"
         ],
         "additionalProperties": false
       },

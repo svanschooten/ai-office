@@ -11,6 +11,7 @@ import { selfSignedFiles } from './api/tls';
 import { TokenService } from './api/auth/tokens';
 import { loadOfficeConfig, OfficeConfig } from '@ai-office/core/config';
 import { credentialsFile } from '@ai-office/core/credentials';
+import { missingPlaybooks } from '@ai-office/core/config/playbooks';
 import { loadProjectChecks } from '@ai-office/core/config/checks';
 import { getConfigDir } from '@ai-office/core/paths';
 import type { Check } from '@ai-office/core/diagnosis';
@@ -341,6 +342,25 @@ function checkUnusedSettings(config: OfficeConfig): Check {
     : warn('settings', `These have no effect: ${unused.join('; ')}`);
 }
 
+/** Every playbook file is valid, and every playbook a position names exists. */
+function checkPlaybooks({ positions, playbooks }: OfficeConfig): Check[] {
+  const name = 'playbooks';
+  const problems = [
+    ...playbooks
+      .invalidFiles()
+      .map(bad => fail(name, `${bad.file}: ${bad.error}`)),
+    ...missingPlaybooks(positions.templates(), playbooks).map(m =>
+      warn(
+        name,
+        `Position ${m.position} names ${m.playbooks.join(', ')}, which the office doesn't have: only a project with its own can hire from it`
+      )
+    ),
+  ];
+  return problems.length > 0
+    ? problems
+    : [ok(name, `${playbooks.list().length} valid`)];
+}
+
 /** The checks of every project that isn't over can be read. */
 async function checkProjectChecks(
   database: OfficeDatabase | undefined
@@ -395,6 +415,7 @@ export async function diagnose(options: DiagnoseOptions): Promise<Check[]> {
     if (config !== undefined) {
       checks.push(
         checkUnusedSettings(config),
+        ...checkPlaybooks(config),
         ...(await checkBackends(config)),
         await checkExecution(config, options.execution),
         ...(await checkNetwork(config, database))

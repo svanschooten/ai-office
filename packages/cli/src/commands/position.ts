@@ -1,27 +1,11 @@
 import { Command } from 'commander';
 import chalk from 'chalk';
-import * as fs from 'fs';
-import * as path from 'path';
 import { validatePositionFiles } from '@ai-office/core/config/template-validation';
 import { allPages, ApiClient, InvalidTemplate } from '../api/client';
 import { Runner } from '../action';
 import { CommandContext } from '../context';
-import { EXIT, UsageError } from '../errors';
-
-/** YAML files among the paths, which may be folders. */
-function collectPositionFiles(cwd: string, paths: string[]): string[] {
-  return paths.flatMap(given => {
-    const target = path.resolve(cwd, given);
-    if (fs.existsSync(target) && fs.statSync(target).isDirectory()) {
-      return fs
-        .readdirSync(target)
-        .filter(name => name.endsWith('.yaml') || name.endsWith('.yml'))
-        .sort()
-        .map(name => path.join(target, name));
-    }
-    return [target];
-  });
-}
+import { UsageError } from '../errors';
+import { collectFiles, validationReport } from '../validation';
 
 /** The template's source with another id (and name, if given). */
 function renameTemplate(
@@ -44,38 +28,6 @@ async function listPositions(client: ApiClient, project?: string) {
     return found;
   });
   return { positions, invalid };
-}
-
-interface Validation {
-  file: string;
-  ok: boolean;
-  error?: string | undefined;
-  warnings?: readonly string[] | undefined;
-}
-
-function validationReport(results: readonly Validation[]) {
-  const failed = results.filter(r => !r.ok).length;
-  return {
-    data: results,
-    text: [
-      ...results.flatMap(r =>
-        r.ok
-          ? [
-              `${chalk.green('OK  ')} ${r.file}`,
-              ...(r.warnings ?? []).map(w => chalk.yellow(`     ${w}`)),
-            ]
-          : [
-              `${chalk.red('FAIL')} ${r.file}`,
-              chalk.red(`     ${r.error ?? ''}`),
-            ]
-      ),
-      '',
-      failed === 0
-        ? chalk.green(`All ${results.length} templates are valid.`)
-        : chalk.red(`${failed} of ${results.length} templates are invalid.`),
-    ],
-    exitCode: failed === 0 ? EXIT.ok : EXIT.usage,
-  };
 }
 
 export function registerPositionCommands(program: Command, run: Runner) {
@@ -173,20 +125,27 @@ export function registerPositionCommands(program: Command, run: Runner) {
             context.client,
             context.options.project
           );
-          return validationReport([
-            ...positions.map(p => ({
-              file: p.file,
-              ok: true,
-              warnings: p.warnings,
-            })),
-            ...invalid.map(bad => ({ ...bad, ok: false })),
-          ]);
+          return validationReport(
+            [
+              ...positions.map(p => ({
+                file: p.file,
+                ok: true,
+                warnings: p.warnings,
+              })),
+              ...invalid.map(bad => ({ ...bad, ok: false })),
+            ],
+            'templates'
+          );
         }
-        const files = collectPositionFiles(context.environment.cwd, paths);
+        const files = collectFiles(
+          context.environment.cwd,
+          paths,
+          name => name.endsWith('.yaml') || name.endsWith('.yml')
+        );
         if (files.length === 0) {
           throw new UsageError('No position templates found.');
         }
-        return validationReport(validatePositionFiles(files));
+        return validationReport(validatePositionFiles(files), 'templates');
       })
     );
 }

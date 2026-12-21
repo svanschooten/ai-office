@@ -1020,6 +1020,9 @@ submission) matters only for some tasks.
 - The index is one line to say when to read, and one per playbook,
   `- <id>: <when>`, after the shared instructions, so it stays at the front
   of the prompt where a backend can cache it.
+- `ai-office playbook list`, `show` and `validate` read `GET /playbooks`,
+  which also names the positions whose playbooks don't exist; `office doctor`
+  warns of them.
 ---
 
 ## ADR-024: Marking Untrusted Content

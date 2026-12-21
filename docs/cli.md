@@ -72,6 +72,7 @@ Commands:
   board               A project's tasks and who works on them
   task                Look at a project's tasks (--project, or this folder's)
   position            Work with position templates
+  playbook            Work with playbooks, the know-how workers read when needed
   backend             Manage backends
   model               Look at the models the backends offer
   token               Manage API access tokens
@@ -1192,6 +1193,74 @@ Options:
 
 Examples:
   $ ai-office position validate ./reviewer.yaml
+```
+
+## ai-office playbook
+
+```text
+Usage: ai-office playbook [options] [command]
+
+Work with playbooks, the know-how workers read when needed
+
+Options:
+  -h, --help           display help for command
+
+Commands:
+  list                 List the playbooks (--project adds a project's own)
+  show <id>            Show a playbook, with the text a worker reads
+  validate [paths...]  Validate playbooks, and that those positions name exist
+
+Examples:
+  $ ai-office playbook list
+```
+
+## ai-office playbook list
+
+```text
+Usage: ai-office playbook list [options]
+
+List the playbooks (--project adds a project's own)
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office playbook list --project <id>
+```
+
+## ai-office playbook show
+
+```text
+Usage: ai-office playbook show [options] <id>
+
+Show a playbook, with the text a worker reads
+
+Arguments:
+  id          Playbook id
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office playbook show write-tests
+```
+
+## ai-office playbook validate
+
+```text
+Usage: ai-office playbook validate [options] [paths...]
+
+Validate playbooks, and that those positions name exist
+
+Arguments:
+  paths       Local files or folders (default: the daemon's playbooks and positions)
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office playbook validate
+  $ ai-office playbook validate ./release-notes.md
 ```
 
 ## ai-office backend

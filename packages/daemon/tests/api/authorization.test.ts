@@ -218,6 +218,7 @@ describe('authorization', () => {
       ['GET', '/tokens'],
       ['GET', '/backends'],
       ['GET', '/positions'],
+      ['GET', '/playbooks'],
       ['GET', '/usage'],
       ['GET', '/messages/board?project=p2'],
       ['GET', '/workers/w2'],

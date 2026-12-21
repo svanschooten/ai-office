@@ -75,6 +75,7 @@ describe('the command set', () => {
       inbox: ['list', 'show', 'reply', 'dismiss'],
       board: ['show'],
       task: ['list', 'show', 'cancel'],
+      playbook: ['list', 'show', 'validate'],
       position: ['list', 'show', 'new', 'validate'],
       backend: [
         'connect',

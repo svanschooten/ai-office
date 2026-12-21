@@ -312,6 +312,12 @@ export type MessageTemplateDetail = {
   builtin: string;
 };
 
+export type MissingPlaybooks = {
+  position: string;
+  file: string;
+  playbooks: Array<string>;
+};
+
 export type Model = {
   id: string;
   name: string;
@@ -366,6 +372,25 @@ export type Plan = {
     | 'failed'
     | 'cancelled';
   plan: string;
+};
+
+export type Playbook = {
+  id: string;
+  title: string;
+  when: string;
+  level: 'builtin' | 'user' | 'project';
+  version: string;
+  file: string;
+};
+
+export type PlaybookDetail = {
+  id: string;
+  title: string;
+  when: string;
+  level: 'builtin' | 'user' | 'project';
+  version: string;
+  file: string;
+  body: string;
 };
 
 export type Position = {
@@ -1320,6 +1345,25 @@ export type GetPositionsByIdQuery = {
 };
 
 export type GetPositionsByIdResponse = PositionDetail;
+
+export type GetPlaybooksQuery = {
+  cursor?: string | undefined;
+  limit?: number | undefined;
+  project?: string | undefined;
+};
+
+export type GetPlaybooksResponse = {
+  items: Array<Playbook>;
+  nextCursor?: string | undefined;
+  invalid: Array<InvalidTemplate>;
+  missing: Array<MissingPlaybooks>;
+};
+
+export type GetPlaybooksByIdQuery = {
+  project?: string | undefined;
+};
+
+export type GetPlaybooksByIdResponse = PlaybookDetail;
 
 export type GetMessageTemplatesResponse = {
   items: Array<MessageTemplate>;
@@ -2410,6 +2454,31 @@ export abstract class ApiClient extends ApiTransport {
       query,
       ...options,
       route: '/positions/{id}',
+    });
+  }
+
+  /** Playbooks, the files that are invalid, and the positions that name one there is not */
+  getPlaybooks(
+    query: GetPlaybooksQuery = {},
+    options: RequestOptions = {}
+  ): Promise<GetPlaybooksResponse> {
+    return this.request('GET', `/playbooks`, {
+      query,
+      ...options,
+      route: '/playbooks',
+    });
+  }
+
+  /** A playbook, with the text a worker reads */
+  getPlaybooksById(
+    id: string,
+    query: GetPlaybooksByIdQuery = {},
+    options: RequestOptions = {}
+  ): Promise<GetPlaybooksByIdResponse> {
+    return this.request('GET', `/playbooks/${encodeURIComponent(id)}`, {
+      query,
+      ...options,
+      route: '/playbooks/{id}',
     });
   }
 

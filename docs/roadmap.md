@@ -137,7 +137,8 @@ it works well. Before changing prompts or reviews, measure.
       `read_playbook` tool, with workers pinned to their playbook versions.
 - [x] Four shipped playbooks. Move review guidance out of the project
       manager's prompt into `review-submission`.
-- [ ] A `playbook` command to list, show and validate playbooks.
+- [x] A `playbook` command to list, show and validate playbooks. `office
+      doctor` also names positions whose playbooks don't exist.
 - [ ] An eval run: prompt tokens per turn and results compared with phase 2.
 
 ## Phase 5: Lessons (ADR-025)

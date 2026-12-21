@@ -63,7 +63,7 @@ A certificate a public authority signed needs no `--fingerprint`. Restart the da
 ### What differs from a local daemon
 
 - `ai-office project create` sends the folder you are in, or `--dir`; it must exist on the server, inside its `workspace_roots`.
-- `ai-office position validate <paths>` checks files of the machine you run it on; without paths it reports on the daemon's templates.
+- `ai-office position validate <paths>` and `ai-office playbook validate <paths>` check files of the machine you run them on; without paths they report on the daemon's.
 - `ai-office stop` stops the daemon the context names (it needs the `admin` scope).
 
 ## Behind a Caddy reverse proxy
