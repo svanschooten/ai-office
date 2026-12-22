@@ -91,7 +91,7 @@ The engine room opens the backend, template and settings pages proposed in [SETT
 | 1 | Project floors, lounge, lobby, penthouse | The daily loop: watch work, answer the tray, start projects |
 | 2 | Accounting, HR, archive | Admin pages that already exist, given a place |
 | 3 | Engine room, roof terrace; day and night cycle | Nice to have |
-| 4 | Test lab, library | Wait for roadmap phases 2, 4 and 5 |
+| 4 | Test lab, library | Waited for roadmap phases 2, 4 and 5, which are done |
 
 ### Workers
 
@@ -256,7 +256,7 @@ One pull request per step.
 | 5 | Worker chat and actions | Message, pause, resume, terminate, reload from a desk | M, done |
 | 6 | Life | Walking, lounge, event reactions; reduced motion respected | M, done |
 | 7 | Lobby and penthouse | Directory, arrivals, while-you-were-away; CEO, tray, blueprint | M, done |
-| — | Wave 2, 3, 4 | A pull request per floor, in the order of [Waves](#waves) | M each |
+| — | Wave 2, 3, 4 | A pull request per floor, in the order of [phase 8 of the roadmap](../docs/roadmap.md#phase-8-the-other-floors) | M each |
 
 After step 5, use it for a week before adding more.
 
