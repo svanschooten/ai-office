@@ -14,6 +14,27 @@ Run files of `npm run eval` (see [docs/testing.md](../../../docs/testing.md#eval
 | `2026-12-21T22-21-07-138Z-qwen3.5-4b.json`      | `f3700f7`: with playbooks (#226 to #229)                                           | `qwen3.5-4b` in LM Studio, 64k context, 2 parallel slots      | `_MINUTES=20`, `_TOKENS=3000000`, sandbox `auto` | `library` only: 9/10, completed                           |
 | `2026-12-21T22-29-03-293Z-qwen_qwen3.5-9b.json` | `f3700f7`: with playbooks (#226 to #229)                                           | `qwen/qwen3.5-9b` in LM Studio, 64k context, 2 parallel slots | `_MINUTES=40`, `_TOKENS=3000000`, sandbox `auto` | `library` only: 10/10, not completed                      |
 | `2026-12-21T23-11-45-779Z-qwen_qwen3.5-9b.json` | `f3700f7`: with playbooks (#226 to #229)                                           | `qwen/qwen3.5-9b` in LM Studio, 64k context, 2 parallel slots | `_MINUTES=40`, `_TOKENS=3000000`, sandbox `auto` | `library` only: 10/10, not completed                      |
+| `2026-12-22T09-04-22-548Z-qwen3.5-4b.json`      | `fix/turns-cut-short` with `feature/review-guidance` merged into it                | `qwen3.5-4b` in LM Studio, 64k context, 2 parallel slots      | `_MINUTES=20`, `_TOKENS=3000000`, sandbox `auto` | `library` only: 9/10, completed                           |
+| `2026-12-22T09-18-48-118Z-qwen3.5-4b.json`      | `fix/turns-cut-short` with `feature/review-guidance` merged into it                | `qwen3.5-4b` in LM Studio, 64k context, 2 parallel slots      | `_MINUTES=20`, `_TOKENS=3000000`, sandbox `auto` | 32/33 checks, 3 of 4 projects completed                   |
+| `2026-12-22T09-53-29-592Z-qwen3.5-4b.json`      | `fix/turns-cut-short` with `feature/review-guidance` merged into it                | `qwen3.5-4b` in LM Studio, 64k context, 2 parallel slots      | `_MINUTES=20`, `_TOKENS=3000000`, sandbox `auto` | `library` only: 9/10, not completed                       |
+
+## 2026-12-22, with a warning before a turn is cut off
+
+Both changes together: a worker is told before the last step of its turn, a blocked task goes back to its owner twice at most, and each hand-in brings the review guidance. The same model and limits as on 2026-12-21.
+
+| `library` | Result                   | Tasks done | Hand-ins | Blocked | Worker turns cut off | of which ended with a hand-in |
+| --------- | ------------------------ | ---------- | -------- | ------- | -------------------- | ----------------------------- |
+| 1         | 9/10, 14m 16s, 846k      | 5/5        | 5        | 0       | 7                    | 3                             |
+| 2         | 9/10, out of time, 1086k | 1/5        | 4        | 2       | 9                    | 1                             |
+| 3         | 9/10, out of time, 1261k | 5/5        | 5        | 1       | 15                   | 3                             |
+
+The other projects were all completed: `document` 12/12 in 3m 11s, `mixed` 5/5 in 2m 13s, `checked` 6/6 in 8m 05s.
+
+- **The loop is gone.** 3 blocks in 3 runs, against 22 in the 4 stuck runs of the day before, and no task went back more than twice. So the limit on giving a task back was never reached: only the unit tests cover it.
+- **Workers do hand in at the end.** 7 of 31 worker turns that were cut off ended with a hand-in, against 1 of 63 the day before.
+- **`library` is not completed more often:** 1 of 3, against 2 of 3 with playbooks before. All three plans had 5 tasks here, against 2 in the runs that were completed then. Run 3 had its last task accepted 6 seconds before the run ended, with only the project left to complete.
+- **Turns are still cut off a lot**, the project manager's too. In run 2 the coder spent its turns on a wrong expectation in its own test.
+- **The failed check** is `merge leaves its input` again, in all three.
 
 ## 2026-12-21, with playbooks (phase 4)
 
@@ -37,7 +58,7 @@ Master changed a lot between phase 2 and playbooks (marked outside text, summari
 - **Results are no worse with playbooks.** `library` was completed in 2 of 3 runs with them and in none of 3 without: too few to say that they help.
 - **Prompts did not get smaller.** Each model call carries more: about 100 tokens for the project manager (25 fewer of guidance, 38 of index, 90 of `read_playbook`), 135 for the writer and 150 for the coder, counted with the model's tokenizer on the position's prompt. Input per turn sums every call of a turn, so it says more about how many steps a turn took.
 - **Playbooks are hardly read.** In the 6 projects on `qwen3.5-4b`, two testers read one, once each. No project manager read `review-submission` in any run, on either model, though its review guidance moved there: that guidance does not reach it.
-- **How `library` gets stuck** is the same in all four `qwen3.5-4b` runs that went out of time, with playbooks or not: a tester or coder ends its turns without handing in or saying what stops it, the office blocks the task after 3, the manager gives it back, and it starts again. The office did 21 of the 22 blocks in those runs. The two completed runs had 2 tasks; the four others had 3 to 5.
+- **How `library` gets stuck** is the same in all four `qwen3.5-4b` runs that went out of time, with playbooks or not: a tester or coder has its turn cut off at the eval's limit of 40,000 tokens, without a word of it, so the work is not handed in. The office blocks the task after 3 such turns, the manager gives it back, and it starts again. That happened in 89 turns of those runs, against 0 to 4 in a completed one, and the office did 21 of the 22 blocks. An office has a limit of 200,000 by default, so this is rarer there. The two completed runs had 2 tasks; the four others had 3 to 5.
 - **`library` may have become worse before playbooks:** the control completed none of 3, the runs of 2026-12-10 and 2026-12-16 were all completed.
 - **`qwen/qwen3.5-9b` writes better code but is too slow here.** Both runs pass 10/10, with the `merge leaves its input` check that the 4B model fails nearly always. Neither was completed in 40 minutes: 5 of 17 and 12 of 28 turns failed, most of them as a call took longer than the eval's 240 s. So they don't show whether its team works together better.
 

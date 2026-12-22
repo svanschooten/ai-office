@@ -138,7 +138,7 @@ it works well. Before changing prompts or reviews, measure.
 - [x] Four shipped playbooks. Move review guidance out of the project
       manager's prompt into `review-submission`.
 - [x] A `playbook` command to list, show and validate playbooks. `office
-    doctor` also names positions whose playbooks don't exist.
+  doctor` also names positions whose playbooks don't exist.
 - [x] An eval run: prompt tokens per turn and results compared with phase 2,
       and with the code just before playbooks. Results are no worse, but
       prompts grew by 100 to 150 tokens a call, and `qwen3.5-4b` hardly
