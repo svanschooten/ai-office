@@ -145,12 +145,15 @@ it works well. Before changing prompts or reviews, measure.
       reads playbooks: see
       [tests/eval/baselines](../tests/eval/baselines/README.md).
 
-Open from that run, none of it started:
+From that run:
 
-- [ ] Get the review guidance to the project manager, which never read
-      `review-submission`: back in its prompt, or sent with each hand-in.
-- [ ] End the loop of a task that is blocked and given back again and again
-      with nothing handed in.
+- [x] Get the review guidance to the project manager, which never read
+      `review-submission`. Each hand-in brings it now, and the playbook is
+      gone.
+- [x] End the loop of a task that is blocked and given back again and again
+      with nothing handed in. Most such turns were stopped at their limit on
+      tokens: a worker is told before its last step now, and a manager can
+      hand a blocked task back twice.
 
 ## Phase 5: Lessons (ADR-025)
 

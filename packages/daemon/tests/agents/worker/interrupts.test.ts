@@ -357,6 +357,71 @@ describe('interrupting a worker', () => {
     expect(backend.requests[2]!.messages).toContain('Use port 8080');
   });
 
+  describe('before the last step of a turn', () => {
+    const LAST = 'this is its last step';
+    /** Steps that never end by themselves, on a task from the board. */
+    const run = async (
+      limits: object,
+      tasks: { id: string; status: string }[]
+    ) => {
+      let call = 0;
+      backend.reply = async () =>
+        tool('write_file', { path: `f${++call}.txt`, content: 'x' });
+      const alice = await hire('alice', limits);
+      const carryOn = vi.fn().mockResolvedValue(undefined);
+      (alice as any).board = {
+        mine: async () => tasks,
+        list: async () => tasks,
+        carryOn,
+        noteWrite: async () => undefined,
+      };
+      await send('t1', { metadata: { taskId: 'T1' } });
+      await completed('t1');
+      return {
+        told: backend.requests.map(r => r.messages.includes(LAST)),
+        last: backend.requests.at(-1)!.messages,
+        carryOn,
+      };
+    };
+
+    it('tells the worker to hand in, and the board that it was cut short', async () => {
+      const { told, last, carryOn } = await run({ max_task_steps: 3 }, [
+        { id: 'T1', status: 'ready' },
+        { id: 'T2', status: 'in_progress' },
+        { id: 'T3', status: 'ready' },
+      ]);
+      expect(told).toEqual([false, false, true]);
+      // Its own task, though never marked as begun, and the one it began
+      expect(last).toContain('Your open tasks: T1, T2.');
+      expect(last).toContain('call task_submit now');
+      expect(carryOn).toHaveBeenCalledWith(expect.anything(), 'T1', true);
+    });
+
+    it('knows it from the tokens left too', async () => {
+      scheduler.close();
+      scheduler = new Scheduler({
+        budgets: {
+          // A call of the fake backend takes 10
+          turnLimits: { maxTokens: 35 },
+          exhausted: async () => false,
+          record: async () => undefined,
+          blockedUntil: async () => undefined,
+        } as any,
+      });
+      scheduler.listen(events);
+      const { told } = await run({}, [{ id: 'T1', status: 'in_progress' }]);
+      expect(told.filter(Boolean)).toHaveLength(1);
+      expect(told.at(-1)).toBe(true);
+    });
+
+    it('says nothing when there is nothing to hand in', async () => {
+      const { told } = await run({ max_task_steps: 2 }, [
+        { id: 'T1', status: 'review' },
+      ]);
+      expect(told).toEqual([false, false]);
+    });
+  });
+
   it("takes a turn's steps from the position's limits", async () => {
     let call = 0;
     backend.reply = async () =>

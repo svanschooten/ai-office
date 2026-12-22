@@ -514,7 +514,10 @@ describe('WorkerInstance', () => {
   it('keeps a blocked task in the inbox until the manager decides on it', async () => {
     const lead = create({ ...mockConfig, current_project: 'p1' });
     const board = [{ id: 'T3', status: 'blocked' }];
-    (lead as any).board = { list: async () => board };
+    (lead as any).board = {
+      list: async () => board,
+      mayHandBack: () => true,
+    };
     await lead.initialize();
     await office.messages.insert({
       id: 'blk-1',

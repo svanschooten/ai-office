@@ -308,6 +308,107 @@ describe('task board', () => {
     expect((await board.mine(ada))[0]?.status).toBe('review');
   });
 
+  it('says when the last turn was cut short, to its owner and its manager', async () => {
+    await create('poem', { owner: 'Ada' });
+    await board.start(ada, 'T1');
+    for (let turn = 0; turn < 2; turn++) {
+      await board.carryOn(ada, 'T1', true);
+      const queued = (await mail('worker-ada')).find(m =>
+        m.subject.includes('(continued)')
+      );
+      expect(queued!.markdown).toContain('stopped at its limit');
+      await database.messages.setStatus(queued!.id, 'completed');
+    }
+    await board.carryOn(ada, 'T1', true);
+    expect((await mail('worker-lead')).at(-1)!.markdown).toContain(
+      'the last one was stopped at its limit'
+    );
+  });
+
+  describe('a blocked task handed back again and again', () => {
+    const round = async () => {
+      await board.block(ada, 'T1', 'No access');
+      return board.update(lead, 'T1', { status: 'ready' });
+    };
+    beforeEach(async () => {
+      await create('poem', { owner: 'Ada' });
+      await round();
+      await round();
+      await board.block(ada, 'T1', 'No access');
+    });
+    const handBack = () => board.update(lead, 'T1', { status: 'ready' });
+
+    it('is refused after two times, and the user hears of it once', async () => {
+      expect(board.mayHandBack('p1', 'T1', 'worker-ada')).toBe(false);
+      await expect(handBack()).rejects.toThrow('task_assign');
+      await expect(handBack()).rejects.toThrow("can't go back once more");
+      expect((await board.mine(ada))[0]?.status).toBe('blocked');
+      const notices = (await database.getInbox()).filter(n =>
+        n.subject.startsWith('Task T1 is stuck')
+      );
+      expect(notices).toHaveLength(1);
+      expect(notices[0]!.markdown).toContain('> No access');
+    });
+
+    it('can go to someone else, who starts afresh', async () => {
+      await board.assign(lead, 'T1', 'Bob');
+      expect(board.mayHandBack('p1', 'T1', 'worker-bob')).toBe(true);
+      expect((await board.mine(bob))[0]?.status).toBe('ready');
+    });
+
+    it("can't go round its owners for ever", async () => {
+      await board.assign(lead, 'T1', 'Bob');
+      for (let time = 0; time < 2; time++) {
+        await board.block(bob, 'T1', 'No access');
+        await board.update(lead, 'T1', { status: 'ready' });
+      }
+      await board.block(bob, 'T1', 'No access');
+      await expect(handBack()).rejects.toThrow("can't go back once more");
+      // Back to the owner it went round with already
+      await expect(board.assign(lead, 'T1', 'Ada')).rejects.toThrow(
+        'went back to'
+      );
+      expect((await board.list('p1'))[0]).toMatchObject({
+        owner: 'worker-bob',
+        status: 'blocked',
+      });
+    });
+
+    it('can still be taken up and handed in by its owner', async () => {
+      await board.start(ada, 'T1');
+      await board.submit(ada, 'T1', 'Got access');
+      expect(board.mayHandBack('p1', 'T1', 'worker-ada')).toBe(true);
+    });
+
+    it('can go back once another task is done, which it may have waited for', async () => {
+      await create('access', { owner: 'Bob' });
+      await board.start(bob, 'T2');
+      await board.submit(bob, 'T2', 'Granted');
+      await board.update(lead, 'T2', { status: 'done' });
+      expect((await handBack()).status).toBe('ready');
+    });
+  });
+
+  it('gives an owner all of its turns again when a task is handed back', async () => {
+    await create('poem', { owner: 'Ada' });
+    const turn = async () => {
+      await board.carryOn(ada, 'T1');
+      for (const m of await mail('worker-ada')) {
+        await database.messages.setStatus(m.id, 'completed');
+      }
+      return (await board.mine(ada))[0]?.status;
+    };
+    await board.start(ada, 'T1');
+    await turn();
+    await turn();
+    expect(await turn()).toBe('blocked');
+    await board.update(lead, 'T1', { status: 'ready' });
+    for (const m of await mail('worker-ada')) {
+      await database.messages.setStatus(m.id, 'completed');
+    }
+    expect(await turn()).toBe('ready');
+  });
+
   it('withdraws a carry-on once the task is handed in', async () => {
     await create('poem', { owner: 'Ada' });
     await board.start(ada, 'T1');

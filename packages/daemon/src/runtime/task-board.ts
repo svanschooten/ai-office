@@ -65,6 +65,10 @@ const WORKER_MOVES = {
   { from: readonly TaskStatus[]; to: TaskStatus }
 >;
 
+/** What a manager can do with a blocked task that can't go back again. */
+export const INSTEAD_OF_HAND_BACK =
+  "Give it to someone else with task_assign; or, if what it asks for is there already or it is too big, cancel it with status 'cancelled' and add what is still missing as smaller tasks with task_create.";
+
 /** Statuses a PM can set that leave a pending hand-out with its owner. */
 const STILL_HANDED_OUT: readonly TaskStatus[] = ['in_progress', 'blocked'];
 /** How often a review may send one task back. */
@@ -73,6 +77,11 @@ export const MAX_SEND_BACKS = 1;
 const MAX_REFUSALS = 3;
 /** How often a task goes back to an owner whose turn ended without it. */
 export const MAX_CARRY_ONS = 2;
+/**
+ * How often a blocked task goes back to the same owner, with nothing handed
+ * in and no other task done in between.
+ */
+export const MAX_HAND_BACKS = 2;
 /** A file its owner writes counts for a task in these. */
 const WORKED_ON: readonly TaskStatus[] = ['ready', 'in_progress', 'blocked'];
 
@@ -117,6 +126,11 @@ export class TaskBoardService implements TaskBoard {
   private readonly refused = new Map<string, number>();
   /** How often a task went back to an owner who stopped, per `project/task`. */
   private readonly carriedOn = new Map<string, number>();
+  /**
+   * How often a blocked task went back to an owner, per `project/task/owner`.
+   * A new owner doesn't clear it: a task passed round its owners ends too.
+   */
+  private readonly handedBack = new Map<string, number>();
   /** The carry-on message last sent for a task, by project and task. */
   private readonly carryOns = new Map<string, string>();
   /** Tasks whose checks are running, as `project/task`. */
@@ -171,10 +185,20 @@ export class TaskBoardService implements TaskBoard {
       }
       const owner = await this.assignable(actor.projectId, ownerRef);
       if (task.owner === owner.id) return task;
+      if (
+        task.status === 'blocked' &&
+        !this.mayHandBack(task.projectId, task.id, owner.id)
+      ) {
+        throw new AIOfficeError(
+          `${task.id} went back to ${owner.config.name} ${MAX_HAND_BACKS} times already and was blocked again each time: give it to someone else, or cancel it with status 'cancelled' and add what is still missing as smaller tasks with task_create.`
+        );
+      }
       // Handing a task in review to someone else sends it back as well
       if (task.status === 'review') this.sendBack(actor.projectId, task.id);
       await this.withdraw(task);
       forgetBounces(task);
+      // The new owner gets all its turns; what earlier owners got back counts
+      this.carriedOn.delete(`${task.projectId}/${task.id}`);
       task.owner = owner.id;
       task.workstream ??= owner.config.workstream;
       // The new owner starts from the beginning
@@ -211,6 +235,18 @@ export class TaskBoardService implements TaskBoard {
         refused = await this.refuse(actor, task, why);
         return task;
       }
+      const handingBack =
+        from === 'blocked' &&
+        task.owner !== undefined &&
+        (changes.status === 'ready' || changes.status === 'todo');
+      if (
+        handingBack &&
+        !this.mayHandBack(task.projectId, task.id, task.owner)
+      ) {
+        refused = await this.refuseHandBack(task);
+        return task;
+      }
+      if (handingBack) this.handBack(task);
       // A small model deciding on a task copies the review, or the hand-in,
       // into it; what to fix belongs in the note, and the task stays the
       // record of what was asked
@@ -514,6 +550,43 @@ export class TaskBoardService implements TaskBoard {
     return `${task.id} is blocked now, as its checks keep failing, and the user has been told. Leave it until you hear from them; then hand it back to its owner with status 'ready'.`;
   }
 
+  /** Count a blocked task that goes back to its owner, who starts afresh. */
+  private handBack(task: TaskRecord): void {
+    const key = handBackKey(task.projectId, task.id, task.owner);
+    this.handedBack.set(key, (this.handedBack.get(key) ?? 0) + 1);
+    this.carriedOn.delete(`${task.projectId}/${task.id}`);
+  }
+
+  /** A task was handed in, or closed: no owner's hand-backs count. */
+  private startOver(task: TaskRecord): void {
+    const prefix = `${task.projectId}/${task.id}/`;
+    for (const key of this.handedBack.keys()) {
+      if (key.startsWith(prefix)) this.handedBack.delete(key);
+    }
+    this.carriedOn.delete(`${task.projectId}/${task.id}`);
+  }
+
+  /**
+   * Refuse to hand a blocked task to the same owner once more: a small model
+   * does so for ever, and each round costs the owner's turns. The user hears
+   * of it once.
+   */
+  private async refuseHandBack(task: TaskRecord): Promise<string> {
+    const key = handBackKey(task.projectId, task.id, task.owner);
+    const times = this.handedBack.get(key) ?? 0;
+    if (times === MAX_HAND_BACKS) {
+      this.handedBack.set(key, times + 1);
+      const why = task.note === undefined ? '' : `\n\n> ${quoted(task.note)}`;
+      await notifyUser(this.deps.database.messages, {
+        subject: `Task ${task.id} is stuck: ${task.title}`,
+        markdown: `Its owner got it back ${MAX_HAND_BACKS} times and it was blocked again each time, so the project manager can't hand it back once more.${why}\n\nThe project manager can give it to someone else, or replace it. To help its owner yourself, write to it with \`ai-office message send worker:${task.owner!} "<text>" --project ${task.projectId}\`; it can still take the task up and hand it in. Or call it off with \`ai-office task cancel ${task.id} --project ${task.projectId}\`.`,
+        projectId: task.projectId,
+        metadata: { projectId: task.projectId, taskId: task.id },
+      });
+    }
+    return `${task.id} went back to its owner ${MAX_HAND_BACKS} times and was blocked again each time: it can't go back once more. ${INSTEAD_OF_HAND_BACK}`;
+  }
+
   /** What a manager can do with a task whose required checks failed. */
   private afterFailure(task: Task): string {
     if (task.status !== 'review') {
@@ -571,7 +644,11 @@ export class TaskBoardService implements TaskBoard {
    * would wake it again. The task goes back to it, twice at most; then it is
    * blocked, so that the manager hears of it.
    */
-  async carryOn(actor: TaskActor, taskId: string): Promise<void> {
+  async carryOn(
+    actor: TaskActor,
+    taskId: string,
+    cutShort = false
+  ): Promise<void> {
     const task = (await this.repo.list(actor.projectId)).find(
       t => t.id === taskId && t.owner === actor.workerId
     );
@@ -590,7 +667,9 @@ export class TaskBoardService implements TaskBoard {
       await this.block(
         actor,
         taskId,
-        `Its owner ended ${times + 1} turns without handing it in or saying what stops it.`
+        cutShort
+          ? `Its owner used ${times + 1} turns without handing it in; the last one was stopped at its limit on steps or tokens. It may be nearly done, or too big for one task: look at its files.`
+          : `Its owner ended ${times + 1} turns without handing it in or saying what stops it.`
       );
       return;
     }
@@ -604,7 +683,7 @@ export class TaskBoardService implements TaskBoard {
       intent: 'delegate',
       lane: 'task',
       subject: `Task ${taskId} (continued): ${task.title}`,
-      markdown: `Task ${taskId} is not finished: ${task.title}\n\nDefinition of done: ${task.definitionOfDone}\n\nFinish it and hand it in with task_submit, or say what stops you with task_block.${failures(task)}`,
+      markdown: `Task ${taskId} is not finished: ${task.title}\n\nDefinition of done: ${task.definitionOfDone}\n\n${cutShort ? CUT_SHORT : ''}Finish it and hand it in with task_submit, or say what stops you with task_block.${failures(task)}`,
       projectId: actor.projectId,
       metadata: { projectId: actor.projectId, taskId },
       createdAt: new Date().toISOString(),
@@ -630,6 +709,19 @@ export class TaskBoardService implements TaskBoard {
   /** Whether a review may still send the task back. */
   maySendBack(projectId: ProjectId, taskId: string): boolean {
     return (this.sentBack.get(`${projectId}/${taskId}`) ?? 0) < MAX_SEND_BACKS;
+  }
+
+  /** Whether a blocked task may still go back to `owner`. */
+  mayHandBack(
+    projectId: ProjectId,
+    taskId: string,
+    owner: string | undefined
+  ): boolean {
+    if (owner === undefined) return true;
+    return (
+      (this.handedBack.get(handBackKey(projectId, taskId, owner)) ?? 0) <
+      MAX_HAND_BACKS
+    );
   }
 
   /** Why a project can't be completed yet: its unfinished tasks. */
@@ -708,6 +800,7 @@ export class TaskBoardService implements TaskBoard {
       if (move === 'submit') {
         // A new hand-in is a new review
         this.refused.delete(`${task.projectId}/${task.id}`);
+        this.startOver(task);
         const bounces = task.checkRun?.bounces ?? 0;
         const sentBack =
           bounces < MAX_CHECK_BOUNCES &&
@@ -1024,6 +1117,15 @@ export class TaskBoardService implements TaskBoard {
       this.sentBack.delete(key);
       this.refused.delete(key);
       this.carriedOn.delete(key);
+      this.startOver(task);
+    }
+    if (task.status === 'done') {
+      // What another task waited for may be there now
+      for (const other of this.handedBack.keys()) {
+        if (other.startsWith(`${task.projectId}/`)) {
+          this.handedBack.delete(other);
+        }
+      }
     }
     this.record(actor, task, from);
   }
@@ -1066,6 +1168,19 @@ export class TaskBoardService implements TaskBoard {
     }
   }
 }
+
+/** The key of a task's hand-backs to one owner. */
+function handBackKey(
+  projectId: ProjectId,
+  taskId: string,
+  owner: string | undefined
+): string {
+  return `${projectId}/${taskId}/${owner ?? ''}`;
+}
+
+/** Said to an owner whose last turn was stopped, so it doesn't start over. */
+const CUT_SHORT =
+  "Your last turn was stopped at its limit before you handed it in. Go on from where you were and don't start over: if the work already meets the definition of done, hand it in first.\n\n";
 
 /** A result for the event log, without its output. */
 function eventResult(result: CheckResult): CheckEventResult {
@@ -1142,6 +1257,11 @@ function failures(task: Task): string {
   return failed.length === 0
     ? ''
     : `\n\nWhen it was last handed in, these checks failed:\n\n${renderChecks(failed, { marked: true })}`;
+}
+
+/** Text as the lines of a markdown quote, after its first `> `. */
+function quoted(text: string): string {
+  return text.trim().replace(/\n/g, '\n> ');
 }
 
 function required(field: string, value: string): string {
