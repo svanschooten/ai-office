@@ -92,6 +92,17 @@ describe('pinPlaybooks', () => {
     ).toEqual({ 'write-tests': 'v1' });
   });
 
+  it('leaves out a playbook the office no longer ships', async () => {
+    // Named by a position saved, or a team proposed, before it went
+    const store = { save: vi.fn(async () => undefined) };
+    expect(
+      await pinPlaybooks(['write-tests', 'review-submission'], {
+        catalog,
+        store,
+      })
+    ).toEqual({ 'write-tests': 'v1' });
+  });
+
   it('tells whether pins differ, in any order', () => {
     expect(samePins({ a: '1', b: '2' }, { b: '2', a: '1' })).toBe(true);
     expect(samePins({ a: '1' }, { a: '2' })).toBe(false);

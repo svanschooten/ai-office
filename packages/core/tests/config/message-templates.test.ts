@@ -65,6 +65,17 @@ describe('message templates', () => {
     expect(templates.render('status_report', REPORT)).toContain('## Risks');
   });
 
+  it('tells a reviewer how to decide, with each hand-in', () => {
+    const text = templates.render('task_submission', {
+      taskId: 'T1',
+      summary: 'Done.',
+      definitionOfDone: 'It works.',
+    });
+    expect(text).toContain('Definition of done: It works.');
+    expect(text).toContain('Read the files it delivered');
+    expect(text).toMatch(/status 'ready' with a note, only for a gap/);
+  });
+
   it('takes added fields from the frontmatter', () => {
     write(
       'task_submission',

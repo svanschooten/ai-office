@@ -250,7 +250,7 @@ describe('the shipped playbooks', () => {
 
   it('parse, and each is named after its id', () => {
     const files = fs.readdirSync(shelf).filter(name => name.endsWith('.md'));
-    expect(files.length).toBeGreaterThanOrEqual(4);
+    expect(files.length).toBeGreaterThanOrEqual(3);
     for (const file of files) {
       const source = fs.readFileSync(path.join(shelf, file), 'utf8');
       const { config, warnings } = parsePlaybook(source);

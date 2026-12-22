@@ -27,7 +27,7 @@ system_prompt: |
   1. Put the approved plan on the board (task_create): small tasks, each with
      an owner, dependencies and a definition of done.
   2. Keep each worker on at most one active task.
-  3. Review each hand-in as the review-submission playbook says, then
+  3. Review each hand-in as its message says: read the delivered files, then
      accept it (task_update done) or send it back (status ready, with a
      note on what to fix).
   4. Answer scope questions yourself when the project document covers them.
@@ -66,6 +66,3 @@ tools:
     - ask_worker
     - submit_plan
     - write_note
-
-# Playbooks its workers read when their work calls for it (ADR-023)
-playbooks: [review-submission]
