@@ -363,6 +363,16 @@ describe('positions, playbooks and models, from the daemon', () => {
     );
     const approved = await cli(['lesson', 'approve', id, '--add']);
     expect(approved.out).toContain('Work on a copy.');
+    expect(approved.out).toContain('(project, ');
+    const save = (text: string) =>
+      database.lessonProposals.save('p1', 0, [
+        { projectId: 'p1', position: 'coder', text, taskId: 'T1', review: '' },
+      ]);
+    const [all] = await save('For all.');
+    const everywhere = ['--every-project'];
+    expect(
+      (await cli(['lesson', 'approve', all!.id, ...everywhere])).out
+    ).toContain('(office, ');
     const [no] = await database.lessonProposals.save('p1', 0, [
       {
         projectId: 'p1',

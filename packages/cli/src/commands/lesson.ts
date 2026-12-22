@@ -107,7 +107,10 @@ export function registerLessonCommands(program: Command, run: Runner) {
       'Take the place of these lessons (default: the one it changes)'
     )
     .option('--add', 'Take the place of none, also when it changes one')
-    .option('--for-project', 'Only for the project it comes from')
+    .option(
+      '--every-project',
+      'For the whole office (default: only the project it comes from, or where the lesson is that it replaces)'
+    )
     .action(
       run.action(
         async (
@@ -117,7 +120,7 @@ export function registerLessonCommands(program: Command, run: Runner) {
             text?: string;
             replace?: string[];
             add?: boolean;
-            forProject?: boolean;
+            everyProject?: boolean;
           }
         ) => {
           if (options.add === true && options.replace !== undefined) {
@@ -128,7 +131,7 @@ export function registerLessonCommands(program: Command, run: Runner) {
             {
               text: options.text,
               replaces: options.add === true ? [] : options.replace,
-              level: options.forProject === true ? 'project' : undefined,
+              level: options.everyProject === true ? 'user' : undefined,
             }
           );
           return {

@@ -180,7 +180,9 @@ describe('/api/v1/lessons', () => {
     expect(written()).toBe('');
     expect((await call('GET')).body.items).toEqual([]);
 
-    const approved = await call('POST', `/proposals/${id}/approve`, {});
+    const approved = await call('POST', `/proposals/${id}/approve`, {
+      level: 'user',
+    });
     expect(approved.status).toBe(201);
     expect(approved.body).toMatchObject({
       text: 'Sort a copy.',
@@ -206,12 +208,11 @@ describe('/api/v1/lessons', () => {
     expect(await statusOf(id)).toBe('approved');
   });
 
-  it('writes your own text, for the project alone when asked', async () => {
+  it('writes your own text, and for its own project unless told otherwise', async () => {
     const call = await as(['read', 'approve']);
     const id = await propose('Drafted.');
     const { body } = await call('POST', `/proposals/${id}/approve`, {
       text: 'Mine.',
-      level: 'project',
     });
     expect(body).toMatchObject({ text: 'Mine.', level: 'project' });
     expect(written()).toBe('');
@@ -248,7 +249,10 @@ describe('/api/v1/lessons', () => {
     const refused = await call('POST', `/proposals/${late}/approve`, {});
     expect(refused.status).toBe(409);
     expect(await statusOf(late)).toBe('proposed');
-    await call('POST', `/proposals/${late}/approve`, { replaces: [] });
+    await call('POST', `/proposals/${late}/approve`, {
+      replaces: [],
+      level: 'user',
+    });
     expect((await texts()).sort()).toEqual(['Later.', 'New.']);
   });
 
@@ -257,7 +261,9 @@ describe('/api/v1/lessons', () => {
     const one = await call('POST', '', { position: 'coder', text: 'One.' });
     await call('POST', '', { position: 'coder', text: 'Two.' });
     const id = await propose('Three.');
-    const full = await call('POST', `/proposals/${id}/approve`, {});
+    const full = await call('POST', `/proposals/${id}/approve`, {
+      level: 'user',
+    });
     expect(full.status).toBe(409);
     expect(await statusOf(id)).toBe('proposed');
     const fits = await call('POST', `/proposals/${id}/approve`, {
@@ -293,7 +299,7 @@ describe('/api/v1/lessons', () => {
     for (const [id, answer] of [
       [other, {}],
       // For every project, so not this token's to approve
-      [own, {}],
+      [own, { level: 'user' }],
     ] as const) {
       const { status } = await limited(
         'POST',
@@ -303,10 +309,8 @@ describe('/api/v1/lessons', () => {
       expect([403, 404]).toContain(status);
       expect(await statusOf(id)).toBe('proposed');
     }
-    const allowed = await limited('POST', `/proposals/${own}/approve`, {
-      level: 'project',
-    });
-    expect(allowed.status).toBe(201);
+    const allowed = await limited('POST', `/proposals/${own}/approve`, {});
+    expect(allowed.body.level).toBe('project');
 
     const reader = await as(['read', 'interact']);
     expect((await reader('POST', `/proposals/${other}/reject`)).status).toBe(

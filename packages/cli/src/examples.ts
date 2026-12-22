@@ -121,7 +121,7 @@ export const EXAMPLES: Record<string, readonly string[]> = {
   'lesson proposals': ['ai-office lesson proposals --project <id>'],
   'lesson approve': [
     'ai-office lesson approve <id>',
-    'ai-office lesson approve <id> --text "Sort a copy" --for-project',
+    'ai-office lesson approve <id> --text "Sort a copy" --every-project',
   ],
   'lesson reject': ['ai-office lesson reject <id>'],
   'lesson add': [

@@ -1352,12 +1352,13 @@ Options:
   --text <text>       Your text, instead of the drafted one
   --replace <ids...>  Take the place of these lessons (default: the one it changes)
   --add               Take the place of none, also when it changes one
-  --for-project       Only for the project it comes from
+  --every-project     For the whole office (default: only the project it comes from, or
+                      where the lesson is that it replaces)
   -h, --help          display help for command
 
 Examples:
   $ ai-office lesson approve <id>
-  $ ai-office lesson approve <id> --text "Sort a copy" --for-project
+  $ ai-office lesson approve <id> --text "Sort a copy" --every-project
 ```
 
 ## ai-office lesson reject

@@ -174,8 +174,9 @@ export function lessonRoutes(deps: ApiDeps): Route[] {
          */
         replaces: z.array(z.string().min(1)).max(100).optional(),
         /**
-         * `user` for every project, `project` for the one it comes from. Left
-         * out, where the lesson is that it replaces, or else `user`.
+         * `project` for the one it comes from, `user` for every project. Left
+         * out, where the lesson is that it replaces, or else `project`: a
+         * draft may be right for its own project only.
          */
         level: z.enum(['user', 'project']).optional(),
       }),
@@ -186,7 +187,7 @@ export function lessonRoutes(deps: ApiDeps): Route[] {
         const project = requireProject(deps, found.projectId);
         const root = project.rootDirectory;
         const replaced = placeOf(found, body.replaces, root);
-        const level = body.level ?? replaced[0]?.level ?? 'user';
+        const level = body.level ?? replaced[0]?.level ?? 'project';
         if (level === 'user' && principal.projects !== undefined) {
           throw new ApiError(
             'forbidden',

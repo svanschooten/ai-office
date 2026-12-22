@@ -1301,6 +1301,9 @@ and opens the lessons page itself.
   count; when the lesson can't be written, the proposal waits again.
 - A change whose old lesson was edited or removed since is refused until you say
   what it takes the place of.
+- An approved lesson is for the project it comes from unless you say otherwise,
+  as a draft can be right there and wrong elsewhere. A change stays in the list
+  of the lesson it is of.
 - A token limited to some projects can approve only for a project, not for the
   whole office.
 - Tried with `qwen3.5-4b` on six made-up logs, twice each: a proposal in 6 of 12,

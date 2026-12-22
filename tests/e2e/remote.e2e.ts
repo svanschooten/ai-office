@@ -244,7 +244,7 @@ describe('the CLI against a remote office', () => {
     }[];
     const idOf = (text: string) => proposals.find(p => p.text === text)!.id;
     await cli('lesson', 'reject', idOf('Write in capitals'));
-    await cli('lesson', 'approve', idOf('Name your sources'), '--for-project');
+    await cli('lesson', 'approve', idOf('Name your sources'));
     expect(await cli('lesson', 'proposals')).toEqual([]);
     expect(await cli('lesson', 'list', '--project', done)).toMatchObject({
       lessons: [{ text: 'Name your sources', level: 'project' }],
