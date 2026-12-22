@@ -5,6 +5,7 @@
  */
 import Phaser from 'phaser';
 import { fitZoom } from '../iso';
+import { goesTo } from '../model';
 import { PALETTES } from '../palette';
 import { FRONT, SIDE, STOREY, stack, type Stack, type Storey } from '../stack';
 import { controls, onResize, type Controls } from './controls';
@@ -86,9 +87,9 @@ export class BuildingScene extends Phaser.Scene {
 
   private storey(storey: Storey, y: number) {
     const body = this.part(0, y, storey.look);
-    body.setInteractive({ pixelPerfect: true, useHandCursor: storey.access === 'open' });
+    body.setInteractive({ pixelPerfect: true, useHandCursor: goesTo(storey) });
     body.on('pointerup', (p: Phaser.Input.Pointer) => {
-      if (this.controls.clicked(p) && storey.access === 'open') this.state.report.onFloor(storey.id);
+      if (this.controls.clicked(p) && goesTo(storey)) this.state.report.onFloor(storey.id);
     });
     body.on('pointerover', () => this.state.report.onHover(storey.id));
     body.on('pointerout', () => this.state.report.onHover(undefined));

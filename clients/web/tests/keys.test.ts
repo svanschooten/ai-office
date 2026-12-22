@@ -41,6 +41,16 @@ describe('staleAfter', () => {
     expect(turn('turn.finished')).toEqual(expect.arrayContaining([chat, { queryKey: keys.history('w1') }]));
   });
 
+  it('refreshes the lessons, and the inbox that names drafts, on a lesson event', () => {
+    expect(keysOf('lesson.approved', 'p1')).toEqual([
+      { key: keys.lessons, exact: false },
+      { key: keys.inbox, exact: true },
+    ]);
+    const lessons = { key: keys.lessons, exact: false };
+    expect(keysOf('project.deleted', 'p1')).toContainEqual(lessons);
+    expect(keysOf('project.created', 'p1')).not.toContainEqual(lessons);
+  });
+
   it('refreshes the workers on a worker event', () => {
     expect(keysOf('worker.status_changed', 'p1')).toContainEqual({ key: keys.snapshot, exact: true });
   });

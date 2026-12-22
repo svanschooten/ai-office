@@ -173,7 +173,7 @@ Off unless you turn it on, for the office or one project.
       remove lessons.
 - [x] Approve and reject proposals, in the same places. Nothing is written before
       you approve it, and no agent sees a proposal.
-- [ ] A lessons page in the web UI, on the same routes. The library floor of the
+- [x] A lessons page in the web UI, on the same routes. The library floor of the
       office opens it.
 - [x] Keep lessons in a `lessons` playbook, and bring them with the tasks handed
       out.

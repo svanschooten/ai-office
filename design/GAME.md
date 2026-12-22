@@ -46,7 +46,7 @@ One floor is on screen at a time. An elevator panel at the side lists the floors
 └──────────────────────────────┘
 ```
 
-A floor your token may not use shows a locked elevator button. A floor that is designed but not built yet is under scaffolding, and its button is dimmed.
+A floor your token may not use shows a locked elevator button. A floor that is designed but not built yet is under scaffolding, and its button is dimmed. The library has no room yet either, but its button opens the lessons page.
 
 ### Floors
 
@@ -61,7 +61,7 @@ A floor your token may not use shows a locked elevator button. A floor that is d
 | **HR** | Filing drawers, one per position; a pinboard of open requests | Drawer | The position template and who holds it | `admin` |
 | | | Pinboard | Staff requests | `approve` |
 | **Library** | Shelves of project notes and playbooks | Shelf | Read them | `read`; needs API routes |
-| | A shelf of lessons, with a tray for the proposals | Lessons shelf | The lessons page: read, approve, edit, remove | `read`, `approve` to change; roadmap phase 5 |
+| | A shelf of lessons, with a tray for the proposals | Lessons shelf | The lessons page: read, approve, edit, remove | `read`, `approve` to change; until the room is there, the floor itself opens it |
 | **Project** | Whiteboard with notes and lines | Whiteboard | Description, status, plan, task board | `read` |
 | | Post box | Post box | The project's message board | `read` |
 | | Workers at desks, in a cluster per workstream; the manager by the board | Worker | Chat, state, history, pause, resume, terminate, reload | `approve` |

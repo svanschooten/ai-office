@@ -24,10 +24,11 @@ export type RoomKind =
 export type Part = 'top' | 'projects' | 'bottom' | 'basement';
 
 /**
- * `open`: it can be visited. `soon`: designed but not built yet, so under
+ * `open`: it can be visited. `page`: it has no room yet, and opens a page of
+ * the app. `soon`: designed but not built yet, so under
  * scaffolding. `locked`: the token lacks the scope it needs.
  */
-export type Access = 'open' | 'soon' | 'locked';
+export type Access = 'open' | 'page' | 'soon' | 'locked';
 
 /** Someone in the building: a worker, or the CEO. */
 export interface Person {
@@ -65,6 +66,8 @@ export interface Floor {
   no: string;
   name: string;
   access: Access;
+  /** What a floor without a room opens. */
+  page: string | undefined;
   project: Project | undefined;
   /** Who is here. */
   people: readonly Person[];
@@ -98,6 +101,8 @@ interface Room {
   name: string;
   /** Not built yet. */
   soon?: boolean;
+  /** Without a room yet: the page it opens. */
+  page?: string;
   /** Its use needs the `admin` scope. */
   admin?: boolean;
 }
@@ -108,7 +113,7 @@ const ROOMS: readonly Room[] = [
   { kind: 'penthouse', part: 'top', name: 'Penthouse' },
   { kind: 'accounting', part: 'top', name: 'Accounting', soon: true },
   { kind: 'hr', part: 'top', name: 'HR', soon: true, admin: true },
-  { kind: 'library', part: 'top', name: 'Library', soon: true },
+  { kind: 'library', part: 'top', name: 'Library', page: '/lessons' },
   { kind: 'lab', part: 'bottom', name: 'Test lab', soon: true },
   { kind: 'lounge', part: 'bottom', name: 'Lounge' },
   { kind: 'lobby', part: 'bottom', name: 'Lobby' },
@@ -220,7 +225,9 @@ export function buildingOf(data: OfficeData, { admin }: { admin: boolean }): Bui
     kind: room.kind,
     part: room.part,
     name: room.name,
-    access: room.admin === true && !admin ? 'locked' : room.soon === true ? 'soon' : 'open',
+    access:
+      room.admin === true && !admin ? 'locked' : room.soon === true ? 'soon' : room.page === undefined ? 'open' : 'page',
+    page: room.page,
     project: undefined,
     people: room.kind === 'penthouse' ? ceo : room.kind === 'lounge' ? lounge : [],
     away: [],
@@ -236,6 +243,7 @@ export function buildingOf(data: OfficeData, { admin }: { admin: boolean }): Bui
         part: 'projects',
         name: projectName(project),
         access: 'open',
+        page: undefined,
         project,
         people: staffed.get(project.id)!.here,
         away: staffed.get(project.id)!.away,
@@ -269,6 +277,9 @@ export function personById(building: Building, id: string): { person: Person; pr
   if (person === undefined) return undefined;
   return { person, project: building.floors.find(f => f.project?.id === person.projectId)?.project };
 }
+
+/** Whether a click on it does something. */
+export const goesTo = ({ access }: Pick<Floor, 'access'>): boolean => access === 'open' || access === 'page';
 
 export function floorById(building: Building, id: string | undefined): Floor | undefined {
   return building.floors.find(f => f.id === id);

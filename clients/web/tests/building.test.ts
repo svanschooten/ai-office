@@ -99,6 +99,7 @@ describe('the building', () => {
     const access = (admin: boolean) =>
       Object.fromEntries(build({}, admin).floors.map(f => [f.kind, f.access]));
     expect(access(false)).toMatchObject({ hr: 'locked', archive: 'locked', engine: 'locked', lobby: 'open' });
+    expect(access(true)).toMatchObject({ library: 'page' });
     expect(access(true)).toMatchObject({ hr: 'soon', archive: 'soon', engine: 'soon', lobby: 'open' });
   });
 });

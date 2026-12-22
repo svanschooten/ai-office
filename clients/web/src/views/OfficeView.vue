@@ -22,7 +22,7 @@ import { toolIcon, useBubbles } from '@/office/bubbles';
 import ElevatorPanel from '@/office/ElevatorPanel.vue';
 import FloorPanel from '@/office/FloorPanel.vue';
 import type { LabelPlace, OfficeGame, View } from '@/office/game';
-import { buildingOf, floorById, nextFloor, personById, projectName, workOf, type RoomKind } from '@/office/model';
+import { buildingOf, floorById, goesTo, nextFloor, personById, projectName, workOf, type RoomKind } from '@/office/model';
 import { themeName } from '@/office/palette';
 import OpenPanel from '@/office/panels/OpenPanel.vue';
 import { readSeats, writeSeats } from '@/office/seats';
@@ -163,6 +163,11 @@ let next: Opened | undefined;
 /** To a floor, or out to the whole building. Stepping along leaves no trail in the history. */
 function go(id: string | undefined, { step = false } = {}) {
   next = undefined;
+  const page = building.value === undefined ? undefined : floorById(building.value, id)?.page;
+  if (page !== undefined) {
+    void router.push(page);
+    return;
+  }
   const to = { path: '/office', query: id === undefined ? {} : { floor: id } };
   void (step ? router.replace(to) : router.push(to));
 }
@@ -363,7 +368,7 @@ const named = computed(() =>
           class="tag"
           :class="[f.access, { hovered: f.id === hovered }]"
           :style="style"
-          @click="f.access === 'open' && go(f.id)"
+          @click="goesTo(f) && go(f.id)"
           @pointerenter="hovered = f.id"
           @pointerleave="hovered = undefined"
         >
@@ -371,6 +376,7 @@ const named = computed(() =>
           <b>{{ f.name }}</b>
           <span v-if="f.access === 'soon'" class="muted">soon</span>
           <span v-else-if="f.access === 'locked'" class="muted">admin</span>
+          <span v-else-if="f.access === 'page'" class="muted">page</span>
           <template v-else>
             <span v-if="f.people.length" class="muted count-of"><Users />{{ f.people.length }}</span>
             <span v-if="f.waiting.length" class="badge tone-highlight">{{ f.waiting.length }} for you</span>
@@ -422,7 +428,7 @@ const named = computed(() =>
   padding: 1px 8px 1px 3px; font-size: 12px; line-height: 18px; pointer-events: auto;
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
 }
-.tag.open { cursor: pointer; }
+.tag:is(.open, .page) { cursor: pointer; }
 .tag.soon { opacity: 0.7; }
 .tag.hovered { border-color: var(--accent-fg); }
 .tag b { max-width: 180px; overflow: hidden; text-overflow: ellipsis; }

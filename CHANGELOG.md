@@ -11,6 +11,7 @@
 - `ai-office playbook list`, `show` and `validate`, and `GET /playbooks` and `/playbooks/{id}` in the API. `validate` and `office doctor` also report a position that names a playbook the office doesn't have.
 - Lessons: one-line advice for a position, such as "sort a copy of an array, not the caller's", that comes with each task its workers get. `ai-office lesson add`, `list`, `edit`, `merge` and `remove` manage them, for the office or with `--project` for one project, and so do `/lessons` in the API. They are kept in a `lessons` playbook. A position gets ten at most (`lessons.max_per_position`). You write them yourself.
 - The office can draft lessons from what was sent back in a completed project. Off by default: turn it on with `lessons.enabled`, or for one project with `ai-office project lessons on`. `lessons.backend` and `lessons.model` say what drafts them, else the lead manager's model does. Drafts are proposals: your inbox names them, `ai-office lesson proposals` and `GET /lessons/proposals` show them, and no worker gets one. `ai-office lesson approve` writes one, with your own text if you like, and `lesson reject` turns it down; the API has the same. A draft much like a lesson you turned down or removed is not proposed again.
+- The web UI has a Lessons page: approve a draft, with your own text or in the place of another lesson, or reject it, and add, edit, merge and remove lessons. The library floor of the building opens it.
 
 ### Changed
 

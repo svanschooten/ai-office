@@ -18,6 +18,7 @@ export const router = createRouter({
       props: true,
     },
     { path: '/workers', component: () => import('./views/WorkersView.vue') },
+    { path: '/lessons', component: () => import('./views/LessonsView.vue') },
     // The office building (design/GAME.md)
     { path: '/office', component: () => import('./views/OfficeView.vue') },
     { path: '/activity', component: () => import('./views/ActivityView.vue') },

@@ -722,6 +722,16 @@ describe('OfficeView', () => {
     view.unmount();
   });
 
+  it('opens the lessons from the library, which has no room', async () => {
+    const { view, router } = await open();
+    const button = view.findAll('button.floor').find(b => b.text().includes('Library'))!;
+    expect(button.attributes('disabled')).toBeUndefined();
+    await button.trigger('click');
+    await flushPromises();
+    expect(router.currentRoute.value.path).toBe('/lessons');
+    view.unmount();
+  });
+
   it('leaves PgUp and PgDn to a list of people that scrolls', async () => {
     const { view, router } = await open('/office?floor=project-p1');
     const at = () => router.currentRoute.value.query['floor'];
