@@ -161,12 +161,18 @@ Off unless you turn it on, for the office or one project.
 
 - [x] Compare two models on drafting lessons. The review notes matter more
       than the model: see ADR-025.
-- [ ] A `lessons` setting, off by default, with an override per project and
-      an optional model for drafting.
+- [ ] Compare the models again, with existing lessons in the prompt: do they
+      merge and leave out what is there?
+- [ ] A `lessons` setting, off by default, with an override per project, an
+      optional model for drafting, and a limit per position (default 10).
 - [ ] On completion, draft lessons from send-backs and failed checks that were
-      mended, and keep them as proposals. No model call when there are none.
-- [ ] Approve, change or reject each lesson, from the command line and the web
-      UI. Nothing is written before that, and no agent sees a proposal.
+      mended, and keep them as proposals. No model call when there are none. The
+      existing lessons go along, so a draft can change or merge them.
+- [ ] API routes and `ai-office lesson` commands to list, approve, reject, edit
+      and remove lessons. Nothing is written before you approve it, and no
+      agent sees a proposal.
+- [ ] A lessons page in the web UI, on the same routes. The library floor of the
+      office opens it.
 - [ ] Write approved lessons to a `lessons` playbook, each with its source
       project and task, and bring them with the tasks handed out.
 - [ ] An eval run with and without an approved lesson.

@@ -1159,6 +1159,7 @@ lessons:
   enabled: false                # a project can set its own
   backend: lmstudio             # optional, with `model`: what drafts them;
   model: qwen/qwen3.5-9b        # else the lead manager's own
+  max_per_position: 10          # optional; 10 is the default
 ```
 
 **What they are drafted from.** When an opted-in project completes, the office
@@ -1170,6 +1171,18 @@ left out. If nothing remains, no model is called and you hear nothing.
 none is a good answer. Each names the note or check it comes from and the
 positions it is for. The office drops one whose source is not in the log. The
 notes are marked as data (ADR-024).
+
+**Existing lessons come first.** The call also gets the lessons these positions
+have, the proposals that wait, and the ones you rejected or removed. So a
+draft is one of two things:
+
+- a new lesson, when none covers it;
+- a change to an existing one, that widens it or merges some into one. You see
+  the old text beside the new, and the old stays until you approve.
+
+What an existing lesson covers already is not proposed again, and neither is
+what you turned down. The office drops an exact repeat itself; for one in other
+words it depends on the model, and on you.
 
 **Nothing is written before you approve it.** Opting in lets the office draft
 lessons, not use them:
@@ -1187,11 +1200,31 @@ lessons, not use them:
 
 **Where they go.** An approved lesson is added to a `lessons` playbook, the
 office's or the project's as you choose, under its position and with its source
-project and task. It is a file: edit it or take a lesson out at any time.
+project and task.
+
+**Seeing and changing them.** Every client can list the lessons and the
+proposals, with their position, source and dates, and edit or remove a lesson
+at any time. They use the same API routes, so none has rules of its own:
+
+- the command line: `ai-office lesson list`, `show`, `approve`, `reject`,
+  `edit` and `remove`;
+- the web UI: a page of lessons, with the proposals on top;
+- the office building: the lessons shelf in the library, which opens that page.
+
+Reading needs the `read` scope and every change `approve`. What you write
+yourself needs no second approval. A change is in the event log with the old
+text, so it can be put back. The playbook is a file as well, and an edit there
+counts the same.
+
+**A limit.** A position has at most `max_per_position` lessons, the office's and
+the project's together. At the limit, a new lesson can only be approved in the
+place of one you pick, and the drafting is told to propose changes rather than
+new ones. Lowering the setting removes nothing: the newest count, and the
+clients show which are left out.
 
 **How they reach a worker.** Small models seldom open a playbook (ADR-023), so
 the message that hands out a task carries the lessons for its owner's position,
-ten at most. They are read when the task is handed out, so a lesson counts from
+up to the limit. They are read when the task is handed out, so a lesson counts from
 the next task on, also for workers hired before it.
 
 ### Consequences
@@ -1202,8 +1235,10 @@ the next task on, also for workers hired before it.
   keeps them few: most eval projects so far would give none.
 - A wrong lesson you approve still spreads, so it shows where it came from
   and can be removed.
-- Each task message grows by its lessons, and the limit of ten means that old
-  ones have to go.
+- Each task message grows by its lessons. The limit and the merging keep that
+  small, at the cost of a choice from you once a position is full.
+- Whether a small model merges lessons well is not tested: the comparison gave
+  it no existing ones. That comes before building the drafting.
 - Whether lessons make later projects better is not known yet. The test is
   the `library` eval with and without an approved lesson not to change the
   caller's data, a check `qwen3.5-4b` nearly always fails.
