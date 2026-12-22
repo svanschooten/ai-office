@@ -1,9 +1,10 @@
 # Roadmap
 
-As of 2026-12-22, with release 0.2.1. The architecture review is finished,
-the first baseline is measured and settings can be managed from clients. Next:
-make the office's reviews rest on evidence. Every item below ships as its own
-pull request.
+As of 2026-12-22, with release 0.2.1. Phases 0 to 6 are done: checks,
+playbooks, lessons and settings from clients are on `master`, not released yet.
+Next, in this order: a review and cleanup of the code, the other floors of the
+office building, and then release 0.3.0. Every item below ships as its own pull
+request.
 
 ```mermaid
 flowchart LR
@@ -14,11 +15,15 @@ flowchart LR
   E --> F["5 · Lessons<br/>ADR-025"]
   A --> G["6 · Settings from clients<br/>ADR-027"]
   A -. done .-> R(("0.2.0 release"))
+  F --> H["7 · Review and cleanup"]
+  G --> H
+  H --> I["8 · The other floors"]
+  I --> J(("9 · 0.3.0 release"))
 ```
 
-Phases 0 to 4 and 6 are done; lessons (phase 5) are next. The office building in the web UI has a plan of its own, in
-[design/GAME.md](../design/GAME.md): its first wave is built, and the next one
-waits for a week of use.
+What is in each floor of the office building is in
+[design/GAME.md](../design/GAME.md): its first wave is built, and phase 8 has
+the others.
 
 ## Where things stand
 
@@ -29,8 +34,10 @@ waits for a week of use.
   (#144).
 - **Decided:** the web UI and the daemon are hosted separately; the daemon
   is for local development.
-- **Still large:** `agents/worker/instance.ts` (1,695 lines), `ceo/agent.ts`
-  (1,004) and `runtime/turn-runner.ts` (858).
+- **Still large:** `agents/worker/instance.ts` (2,006 lines),
+  `runtime/task-board.ts` (1,330), `ceo/agent.ts` (1,123) and
+  `runtime/turn-runner.ts` (882). The first and third have grown by more than a
+  tenth since the review; phase 7 splits them.
 
 ## Ideas taken from ECC
 
@@ -155,7 +162,7 @@ From that run:
       tokens: a worker is told before its last step now, and a manager can
       hand a blocked task back twice.
 
-## Phase 5: Lessons (ADR-025)
+## Phase 5: Lessons (ADR-025, done)
 
 Off unless you turn it on, for the office or one project.
 
@@ -211,3 +218,67 @@ API, a safe restart and the pages. See [design/SETTINGS.md](../design/SETTINGS.m
       and a first-run prompt in the inbox.
 - [x] Presets for OpenAI-compatible servers, Ollama and LM Studio:
       `backend connect lmstudio|ollama|openai-compatible [--url]`.
+
+## Phase 7: Code and architecture review, and cleanup
+
+Phases 2 to 6 added much to a few files. This phase changes how the code is
+laid out, not what the office does: the unit and e2e tests keep passing, and
+change only where they reach into what moved. Sizes and counts are of
+2026-12-22.
+
+- [ ] **Review.** Go through the daemon, the contract, the CLI and the web UI as
+      on 2026-12-04: who depends on whom, what each part is for, how errors are
+      handled, security, and what the tests miss. Findings become items here,
+      so the list below can grow or change.
+- [ ] **Worker.** Split `agents/worker/instance.ts`. Candidates: moving to
+      another model, template or settings; what happens to a turn that ends with
+      nothing handed in; and the prompt's helpers. `runTurn` and `work` are the
+      core that stays.
+- [ ] **Task board.** Split `runtime/task-board.ts`: running checks and refusing
+      a hand-in, and the notes that go with a task, apart from the moves of a
+      task.
+- [ ] **CEO.** Split `ceo/agent.ts`: answering workers apart from starting and
+      stopping. Some 30 methods only pass a call on to projects, hiring or the
+      inbox; let callers use those directly where they can.
+- [ ] **Complex functions.** `execute` in `webTools.ts` (cyclomatic complexity
+      42), the handler in `api/routes/providers.ts` (39), `listInbox` (38) and
+      `classifyModelError` (29).
+- [ ] **Web UI, before the new floors.** `seat` in `office/game/floor-scene.ts`
+      (44), and the large templates of `FloorPanel`, `InboxList`,
+      `ConnectProvider` and `ProjectView`. A new floor should be a map, its
+      things and its panels, with no change to the scene.
+- [ ] **Loose ends.** The import cycle in the CLI (`chat` → `task` → `worker` →
+      `chat`), 9 exports and 20 types nobody imports, and the code that is in
+      `ceo/project-manager.ts` twice.
+- [ ] **Lint.** Fix the 56 warnings left, or turn a rule off with a reason, and
+      lower the budget from 65 to 0.
+- [ ] An eval run compared with the latest baselines, as the worker's turns were
+      taken apart.
+
+## Phase 8: The other floors
+
+A pull request per floor, in this order. What is in each room is under
+[Floors](../design/GAME.md#floors).
+
+- [ ] **Accounting:** a meter per project, and the ledger.
+- [ ] **HR:** a drawer per position, and the staff requests.
+- [ ] **Archive:** the audit log and its verification, and archived projects.
+- [ ] **Engine room:** a rack per backend, and the control panel, which open the
+      pages of phase 6.
+- [ ] **Test lab:** the benches with check results of phase 2.
+- [ ] **Library:** shelves of playbooks and project notes, and the lessons shelf.
+      Reading project notes needs an API route.
+- [ ] **Roof terrace,** and the day and night cycle.
+- [ ] **Floor sign** on a project's floor: pause, resume and budget.
+
+Still to decide: the art. Placeholders do until then, so it holds up no floor.
+
+## Phase 9: Release 0.3.0
+
+- [ ] Try the upgrade: an office of 0.2.1 starts with its projects, workers and
+      settings, and one of 0.1.0 is refused with word of what to do.
+- [ ] Run all evals once more on the code to be released.
+- [ ] Set the version of every package to 0.3.0 (`master` still says 0.2.0), date
+      the changelog, and go through the README and the docs.
+- [ ] Tag it and create the GitHub release, which starts the publication to npm.
+      Yours to do or to approve.
