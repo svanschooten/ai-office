@@ -767,6 +767,9 @@ All state lives in one libSQL database, `~/.ai-office/office.db`, in WAL
 mode. Schema changes are numbered migrations tracked with
 `PRAGMA user_version` (`packages/daemon/src/store/migrations/`). Each table has a
 repository in `packages/daemon/src/store/repositories/`; no SQL lives outside `store/`.
+Statements and transactions run one at a time. Only the scheduler's look at
+who has work goes over a second connection, `Database.reads`, which can't
+write and waits for no transaction; the turn chooses its input again.
 Embeddings use libSQL's native `F32_BLOB` vectors in `doc_chunks`.
 
 ### Consequences

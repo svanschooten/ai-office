@@ -4,6 +4,9 @@ import * as path from 'path';
 import { DatabaseError } from '@ai-office/core/errors';
 import { MIGRATIONS, Migration } from './migrations';
 
+/** How long a statement waits for a lock another process holds. */
+const BUSY_TIMEOUT = 'PRAGMA busy_timeout=5000';
+
 /** Something that runs SQL: the database or an open transaction. */
 export interface Executor {
   execute(statement: InStatement): Promise<ResultSet>;
@@ -16,6 +19,7 @@ export interface Executor {
 export class Database implements Executor {
   private readonly client: Client;
   private queue: Promise<unknown> = Promise.resolve();
+  private reader: Promise<Client> | undefined;
 
   /**
    * @param file Path to the database file, or ':memory:'
@@ -36,6 +40,25 @@ export class Database implements Executor {
     await db.migrate(migrations);
     return db;
   }
+
+  /**
+   * Reads on a connection of their own, which wait for no transaction and
+   * can't write. They see what is committed when they run: not what was only
+   * asked for before them. For a look that is taken again when something
+   * changes, such as the scheduler's; read what a write depends on with
+   * `execute` or in its transaction.
+   */
+  readonly reads: Executor = {
+    execute: async statement => {
+      // Each connection to ':memory:' is a database of its own
+      if (this.file === ':memory:') return this.execute(statement);
+      this.reader ??= openReader(this.file).catch(error => {
+        this.reader = undefined; // So the next read tries again
+        throw error;
+      });
+      return (await this.reader).execute(statement);
+    },
+  };
 
   /** Run one statement. Statements and transactions run one at a time. */
   execute(statement: InStatement): Promise<ResultSet> {
@@ -92,7 +115,7 @@ export class Database implements Executor {
   ): Promise<void> {
     await this.execute('PRAGMA journal_mode=WAL');
     await this.execute('PRAGMA synchronous=NORMAL');
-    await this.execute('PRAGMA busy_timeout=5000');
+    await this.execute(BUSY_TIMEOUT);
     await this.execute('PRAGMA foreign_keys=ON');
 
     const current = await this.version();
@@ -119,8 +142,17 @@ export class Database implements Executor {
 
   async close(): Promise<void> {
     await this.queue;
+    (await this.reader)?.close();
     this.client.close();
   }
+}
+
+async function openReader(file: string): Promise<Client> {
+  // One connection, as these settings are the connection's
+  const client = createClient({ url: `file:${file}`, concurrency: 1 });
+  await client.execute(BUSY_TIMEOUT);
+  await client.execute('PRAGMA query_only=ON');
+  return client;
 }
 
 async function applyMigration(tx: Executor, migration: Migration) {

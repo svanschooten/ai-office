@@ -61,8 +61,8 @@ them.
 - [x] **5 Scheduler queries.** One database queue for everything, and a query
       per idle agent per wake. First a benchmark at 10, 50 and 200 agents,
       then a read connection or a batched `peek`. Done in #146: one query
-      per round finds which agents have work. A read connection is left as a
-      follow-up.
+      per round finds which agents have work. The read connection came
+      later, for the scheduler's look at who has work.
 - [x] **6 Global state.** `Logger.configure`, the model-call timeout setter,
       and `api: undefined as unknown as HttpServer` (`composition.ts:341`).
       Pass both through the composition root. Done in #158; `Logger` stays a

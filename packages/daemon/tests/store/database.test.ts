@@ -61,6 +61,33 @@ describe('Database migrations', () => {
     await second.close();
   });
 
+  it('reads what is committed without waiting for a transaction', async () => {
+    const db = await Database.open(tmpFile());
+    const versions = async () =>
+      (await db.reads.execute('SELECT n FROM seen')).rows.map(r => r['n']);
+    await db.execute('CREATE TABLE seen (n)');
+    await db.execute('INSERT INTO seen VALUES (1)');
+    await db.transaction(async tx => {
+      await tx.execute('INSERT INTO seen VALUES (2)');
+      // Through the database itself this would never return
+      expect(await versions()).toEqual([1]);
+    });
+    expect(await versions()).toEqual([1, 2]);
+    await expect(
+      db.reads.execute('INSERT INTO seen VALUES (3)')
+    ).rejects.toThrow(/readonly/);
+    await db.close();
+  });
+
+  it('reads the same database when it is in memory', async () => {
+    const db = await Database.open(':memory:');
+    await db.execute('CREATE TABLE seen (n)');
+    await db.execute('INSERT INTO seen VALUES (1)');
+    const { rows } = await db.reads.execute('SELECT n FROM seen');
+    expect(rows.map(r => r['n'])).toEqual([1]);
+    await db.close();
+  });
+
   it('applies only newer migrations, each atomically', async () => {
     const file = tmpFile();
     const v1: Migration = {

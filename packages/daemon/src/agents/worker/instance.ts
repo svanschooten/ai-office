@@ -1187,7 +1187,7 @@ How you work:
   }
 
   async isPaused(): Promise<boolean> {
-    return !this.terminated && (await this.db.status()) === 'paused';
+    return !this.terminated && (await this.db.lastStatus()) === 'paused';
   }
 
   /** Shown as `waiting` for `capacity` while it has work but no slot. */
