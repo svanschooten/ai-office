@@ -38,12 +38,14 @@ export function playbookRoutes(deps: ApiDeps): Route[] {
       method: 'get',
       path: '/playbooks',
       summary:
-        'Playbooks, the files that are invalid, and the positions that name one there is not',
+        'Playbooks, the files that are invalid or not used, and the positions that name one there is not',
       tag,
       access: 'admin',
       query: PageQuery.extend(ProjectQuery.shape),
       response: pageOf(PlaybookResource).extend({
         invalid: z.array(InvalidTemplateResource),
+        /** Valid files that another of the same folder overrides by id. */
+        shadowed: z.array(InvalidTemplateResource),
         missing: z.array(MissingPlaybooksResource),
       }),
       handler: ({ query }) => {
@@ -52,6 +54,7 @@ export function playbookRoutes(deps: ApiDeps): Route[] {
         return {
           ...paginate(playbooks.entries(root).map(summary), query, p => p.id),
           invalid: playbooks.invalidFiles(root),
+          shadowed: playbooks.shadowedFiles(root),
           missing: missingPlaybooks(templates.templates(root), playbooks, root),
         };
       },

@@ -44,6 +44,14 @@ export interface LayeredChange {
   projectRoot?: string | undefined;
 }
 
+/** A valid file that another of the same folder overrides by id. */
+export interface ShadowedFile {
+  file: string;
+  level: LayerLevel;
+  /** Which file is used instead. */
+  error: string;
+}
+
 export interface InvalidFile {
   file: string;
   level: LayerLevel;
@@ -136,6 +144,29 @@ export class LayeredRegistry<T> {
     return this.folders(projectRoot).flatMap(f =>
       Array.from(f.invalid.values())
     );
+  }
+
+  /**
+   * Valid files that are not used: another file in the same folder has
+   * their id, and the later file name wins.
+   */
+  shadowedFiles(projectRoot?: string): ShadowedFile[] {
+    return this.folders(projectRoot).flatMap(folder => {
+      const used = folder.byId(c => this.kind.idOf(c));
+      return Array.from(folder.entries.values()).flatMap(entry => {
+        const id = this.kind.idOf(entry.config);
+        const winner = used.get(id);
+        return winner === undefined || winner === entry
+          ? []
+          : [
+              {
+                file: entry.file,
+                level: folder.level,
+                error: `Not used: ${winner.file} has the same id, ${id}, and is used instead`,
+              },
+            ];
+      });
+    });
   }
 
   onChange(listener: (change: LayeredChange) => void): void {

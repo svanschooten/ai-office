@@ -300,6 +300,25 @@ tools:
     expect((await cli(['playbook', 'validate'])).code).toBe(EXIT.ok);
   });
 
+  it('warns of a playbook another of the same folder overrides, and passes', async () => {
+    fs.mkdirSync(config.paths.playbooksDir, { recursive: true });
+    const unused = path.join(config.paths.playbooksDir, 'a.md');
+    fs.writeFileSync(unused, playbook('write-tests'));
+    fs.writeFileSync(
+      path.join(config.paths.playbooksDir, 'write-tests.md'),
+      playbook('write-tests')
+    );
+    config.playbooks.refresh();
+
+    const run = await cli(['playbook', 'validate']);
+    expect(run.code).toBe(EXIT.ok);
+    expect(run.out).toContain(`OK   ${unused}`);
+    expect(run.out).toContain('Not used:');
+    expect((await cli(['playbook', 'list'])).out).toContain(
+      `not used: ${unused}`
+    );
+  });
+
   it("reports a backend it can't list models of, and fails when it was named", async () => {
     const all = await cli(['model', 'list', '--json']);
     expect(all.code).toBe(EXIT.usage);
