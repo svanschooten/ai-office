@@ -92,18 +92,24 @@ export function remindToDecide(waiting: ReadonlyMap<string, Decision>): string {
   return `Decide now, before your turn ends. ${howToDecideAll(waiting)}`;
 }
 
+/** The reminder when a lead closed the last task and leaves it at that. */
+export const REMIND_TO_COMPLETE =
+  "Every task is done or cancelled, and the project is still open. If the result matches the project description, call project_complete now: saying so doesn't complete it. If something is missing, make a task for it with task_create. If the user asked you to wait, leave it open.";
+
 /**
- * Said before the last step a turn has, to a worker with work to hand in or
- * a decision to make: cut off without a word, it would do the same again in
+ * Said before the last step a turn has, to a worker with work to hand in, a
+ * decision to make or a project to complete: cut off without a word, it would do the same again in
  * its next turn. Undefined when there is nothing to settle.
  */
 export function lastStepNote(
   waiting: ReadonlyMap<string, Decision>,
-  open: readonly string[]
+  open: readonly string[],
+  toComplete: boolean
 ): string | undefined {
-  if (waiting.size === 0 && open.length === 0) return undefined;
+  if (waiting.size === 0 && open.length === 0 && !toComplete) return undefined;
   const lines = ['This turn has reached its limit: this is its last step.'];
   if (waiting.size > 0) lines.push(howToDecideAll(waiting));
+  if (toComplete) lines.push(REMIND_TO_COMPLETE);
   if (open.length > 0) {
     lines.push(
       `Your open tasks: ${open.join(', ')}. For one that meets its definition of done, call task_submit now. For one you can't go on with, call task_block. If neither is so, call no tool: write in two or three sentences what is done and what is left, and you go on from there in your next turn.`

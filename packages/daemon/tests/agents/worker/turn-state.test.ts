@@ -25,8 +25,14 @@ function waiting(...ids: string[]): Map<string, Decision> {
 
 describe('lastStepNote', () => {
   it('has a manager decide on what waits, and says nothing without any', () => {
-    expect(lastStepNote(waiting('a'), [])).toContain('T1 is still blocked');
-    expect(lastStepNote(new Map(), [])).toBeUndefined();
+    expect(lastStepNote(waiting('a'), [], false)).toContain(
+      'T1 is still blocked'
+    );
+    expect(lastStepNote(new Map(), [], false)).toBeUndefined();
+  });
+
+  it('has a lead complete a project that is finished', () => {
+    expect(lastStepNote(new Map(), [], true)).toContain('project_complete');
   });
 });
 

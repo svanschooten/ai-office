@@ -428,6 +428,73 @@ describe('a team led by a project manager', { timeout: 20_000 }, () => {
     expect(script).toEqual([]);
   });
 
+  describe('a lead that closes the last task and only says it is complete', () => {
+    /** Runs a project of one task up to the turn that accepts it. */
+    const accept = async (...then: typeof script) => {
+      const projectId = await submit();
+      script.push([
+        /Plan the project now/,
+        tool('submit_plan', { planSummary: 'One page' }),
+      ]);
+      await app.ceo.approveTeam(`team-${projectId}`);
+      await eventually(() => status(projectId, 'awaiting_plan_approval'));
+      const coder = byPosition('coder').getConfig();
+      script.push(
+        [
+          /EXECUTION phase/,
+          tool('task_create', {
+            title: 'Write the page',
+            description: 'index.html',
+            definition_of_done: 'The page exists',
+            owner: coder.name,
+          }),
+        ],
+        [/You are assigned task T1/, tool('task_start', { task_id: 'T1' })],
+        [
+          /T1 \[in_progress\]/,
+          tool('write_file', { path: 'index.html', content: '<h1>Hi</h1>' }),
+        ],
+        [
+          /\{\\"success\\":true\}/,
+          tool('task_submit', { task_id: 'T1', summary: 'Up' }),
+        ],
+        [/Task T1 submitted/, tool('read_file', { path: 'index.html' })],
+        [
+          /<h1>Hi<\/h1>/,
+          tool('task_update', { task_id: 'T1', status: 'done' }),
+        ],
+        ...then
+      );
+      await app.ceo.approveProjectPlan(projectId);
+      return projectId;
+    };
+    const REMINDER = /saying so doesn't complete it/;
+
+    it('is reminded in the same turn', async () => {
+      const projectId = await accept(
+        [/T1 \[done\]/, { text: 'All done. I will declare it complete.' }],
+        [REMINDER, tool('project_complete', { summary: 'The page is up' })]
+      );
+      await eventually(() => status(projectId, 'completed'));
+      expect(script).toEqual([]);
+    });
+
+    it('is not reminded while its question waits for the user', async () => {
+      const projectId = await accept(
+        [
+          /T1 \[done\]/,
+          tool('escalate', { title: 'Host it?', details: 'Where?' }),
+        ],
+        [/The user has your escalation/, { text: 'I wait for the answer.' }],
+        [REMINDER, { text: 'never asked' }]
+      );
+      await eventually(() => expect(script).toHaveLength(1));
+      await byPosition('project-manager').waitForQueue();
+      expect(script).toHaveLength(1);
+      status(projectId, 'executing');
+    });
+  });
+
   it('gives a worker its task back when a turn ends without finishing it', async () => {
     const projectId = await submit();
     script.push([
