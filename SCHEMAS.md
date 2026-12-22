@@ -240,11 +240,10 @@ Its workers' prompt then lists each one's `when` line, and they get the `read_pl
 
 `ai-office playbook list` shows the playbooks there are, `ai-office playbook show <id>` what a worker reads, and `ai-office playbook validate <file>` checks a file before you save it. Without a file, `validate` checks the office's own, and that every playbook a position names exists, as `ai-office office doctor` does. With `--project` all three include that project's.
 
-The office ships four, which the shipped positions name. Save one with the same id in `~/.ai-office/playbooks/` to change it for your office:
+The office ships three, which the shipped positions name. Save one with the same id in `~/.ai-office/playbooks/` to change it for your office:
 
 | Id | For | Named by |
 |----|-----|----------|
-| `review-submission` | Reviewing a hand-in: the definition of done point by point, when to send back | project-manager |
 | `write-tests` | Writing and running tests before a change, never deleting or loosening them | coder, tester |
 | `small-commits` | Changing code in small steps that each leave it working | coder, tester |
 | `cite-sources` | Linking each fact found on the web or in files to its source | analyst, architect, researcher, writer and the other advisory positions |

@@ -1027,6 +1027,10 @@ submission) matters only for some tasks.
   add more to a prompt than moving the guidance out saved, and `qwen3.5-4b`
   seldom reads one. No project manager read `review-submission`. See
   `tests/eval/baselines/README.md`.
+- So `review-submission` is gone (2026-12-22), and its guidance is in the
+  `task_submission` message, which the manager gets with each hand-in. What a
+  worker needs at one moment the office knows of belongs in the message of
+  that moment; a playbook is for what only the worker can tell it needs.
 ---
 
 ## ADR-024: Marking Untrusted Content

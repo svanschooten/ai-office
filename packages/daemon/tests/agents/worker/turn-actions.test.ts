@@ -13,7 +13,7 @@ describe('turn actions', () => {
     expect(isAction('task_list', {})).toBe(false);
     expect(isAction('mark_handled', { handled: ['m1'] })).toBe(false);
     // Its text isn't kept for the next turn: a record would say it was read
-    expect(isAction('read_playbook', { id: 'review-submission' })).toBe(false);
+    expect(isAction('read_playbook', { id: 'write-tests' })).toBe(false);
     expect(isAction('manage_project_doc', { action: 'read' })).toBe(false);
     expect(isAction('manage_project_doc', { action: 'update_plan' })).toBe(
       true

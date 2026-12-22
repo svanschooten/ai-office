@@ -250,7 +250,6 @@ describe('positions, playbooks and models, from the daemon', () => {
     expect({ invalid, missing }).toEqual({ invalid: [], missing: [] });
     expect(playbooks.map((p: { id: string }) => p.id)).toEqual([
       'cite-sources',
-      'review-submission',
       'small-commits',
       'write-tests',
     ]);
@@ -266,7 +265,7 @@ describe('positions, playbooks and models, from the daemon', () => {
 
     const validated = await cli(['playbook', 'validate']);
     expect(validated.code).toBe(EXIT.ok);
-    expect(validated.out).toContain('All 4 files are valid.');
+    expect(validated.out).toContain('All 3 files are valid.');
   });
 
   it('reports invalid playbooks, and positions that name a missing one', async () => {
@@ -289,7 +288,7 @@ tools:
     expect(run.out).toContain(
       "position reviewer names playbooks the office doesn't have: release-notes"
     );
-    expect(run.out).toContain('2 of 6 files are invalid.');
+    expect(run.out).toContain('2 of 5 files are invalid.');
 
     const listed = await cli(['playbook', 'list']);
     expect(listed.out).toContain(`invalid: ${bad}`);
