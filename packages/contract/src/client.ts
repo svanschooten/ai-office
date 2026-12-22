@@ -1356,6 +1356,7 @@ export type GetPlaybooksResponse = {
   items: Array<Playbook>;
   nextCursor?: string | undefined;
   invalid: Array<InvalidTemplate>;
+  shadowed: Array<InvalidTemplate>;
   missing: Array<MissingPlaybooks>;
 };
 
@@ -2457,7 +2458,7 @@ export abstract class ApiClient extends ApiTransport {
     });
   }
 
-  /** Playbooks, the files that are invalid, and the positions that name one there is not */
+  /** Playbooks, the files that are invalid or not used, and the positions that name one there is not */
   getPlaybooks(
     query: GetPlaybooksQuery = {},
     options: RequestOptions = {}

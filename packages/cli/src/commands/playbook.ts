@@ -18,13 +18,14 @@ import { collectFiles, validationReport } from '../validation';
 /** The playbooks the daemon has, and what is wrong with the others. */
 async function listPlaybooks(client: ApiClient, project?: string) {
   let invalid: InvalidTemplate[] = [];
+  let shadowed: InvalidTemplate[] = [];
   let missing: MissingPlaybooks[] = [];
   const playbooks = await allPages(async page => {
     const found = await client.getPlaybooks({ ...page, project });
-    ({ invalid, missing } = found);
+    ({ invalid, shadowed, missing } = found);
     return found;
   });
-  return { playbooks, invalid, missing };
+  return { playbooks, invalid, shadowed, missing };
 }
 
 const missingText = (m: MissingPlaybooks) =>
@@ -53,6 +54,9 @@ export function registerPlaybookCommands(program: Command, run: Runner) {
             ]),
             ...found.invalid.map(bad =>
               chalk.red(`invalid: ${bad.file}\n  ${bad.error}`)
+            ),
+            ...found.shadowed.map(unused =>
+              chalk.yellow(`not used: ${unused.file}\n  ${unused.error}`)
             ),
             ...found.missing.map(m => chalk.red(`missing: ${missingText(m)}`)),
           ],
@@ -91,7 +95,7 @@ export function registerPlaybookCommands(program: Command, run: Runner) {
     .action(
       run.action(async (context: CommandContext, paths: string[]) => {
         if (paths.length === 0) {
-          const { playbooks, invalid, missing } = await listPlaybooks(
+          const { playbooks, invalid, shadowed, missing } = await listPlaybooks(
             context.client,
             context.options.project
           );
@@ -99,6 +103,12 @@ export function registerPlaybookCommands(program: Command, run: Runner) {
             [
               ...playbooks.map(p => ({ file: p.file, ok: true })),
               ...invalid.map(bad => ({ ...bad, ok: false })),
+              // Valid, but another file is used: a warning, as doctor says
+              ...shadowed.map(unused => ({
+                file: unused.file,
+                ok: true,
+                warnings: [unused.error],
+              })),
               ...missing.map(m => ({
                 file: m.file,
                 ok: false,
