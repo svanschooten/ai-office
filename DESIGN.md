@@ -1268,8 +1268,8 @@ the next task on, also for workers hired before it.
 
 ### As built (2026-12-22)
 
-The lessons themselves are built, and you write them; drafting and proposals
-are not.
+The lessons themselves are built, and drafting them as proposals; approving and
+turning down a proposal are not.
 
 - `LessonBook` keeps the lessons as list items in the `lessons` playbook, on the
   registry that already reads, watches and safely writes playbooks. It changes
@@ -1281,8 +1281,23 @@ are not.
   project's go first and the office's oldest are left out.
 - There is an `ai-office lesson add` as well, and no `show` yet: `list` shows
   all there is until a proposal has a review note to show.
-- `lessons.enabled`, `backend` and `model` come with the drafting. Lessons you
-  wrote reach workers without them.
+- Lessons you wrote reach workers without `lessons.enabled`: it is for drafting.
+- What a review sends back, or a required check finds, is kept in
+  `task_reviews` as it happens, as a task only holds its last note. This is
+  done for every project, so one can opt in while it runs.
+- A project's own choice is in the database (`PATCH /projects/{id}`), not in a
+  file of the project: a folder from elsewhere can't opt itself in.
+- Drafting is work in the CEO's queue, so it survives a restart. The reviews are
+  marked as used together with saving the proposals: nothing is drafted twice.
+- The model names an entry of the log by its id, not by quoting it, and a lesson
+  is for the position whose work was sent back: the model doesn't choose one.
+- It can change one existing lesson, not make one of several, as no model did
+  that when tried.
+- Lessons you removed are not told to the model yet, only ones you turned down.
+- Tried with `qwen3.5-4b` on six made-up logs, twice each: a proposal in 6 of 12,
+  none for a mistake that was covered already, and one like a turned-down lesson
+  dropped by the comparison. Of the drafts from a failed date test, one was wrong:
+  it called every day 86,400 seconds, the mistake the test had found.
 
 ---
 

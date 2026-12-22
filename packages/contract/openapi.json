@@ -1721,7 +1721,7 @@
       },
       "patch": {
         "operationId": "patchProjectsById",
-        "summary": "Change a project's name, description or folder",
+        "summary": "Change a project's name, description or folder, or whether lessons are drafted from it",
         "tags": [
           "projects"
         ],
@@ -1772,6 +1772,12 @@
                   "rootDirectory": {
                     "type": "string",
                     "minLength": 1
+                  },
+                  "draftLessons": {
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
                   }
                 },
                 "additionalProperties": false
@@ -5952,6 +5958,95 @@
         }
       }
     },
+    "/lessons/proposals": {
+      "get": {
+        "operationId": "getLessonsProposals",
+        "summary": "Lessons drafted from reviews that wait for you, oldest first",
+        "tags": [
+          "lessons"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "read"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "read"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            }
+          },
+          {
+            "name": "project",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/LessonProposal"
+                      }
+                    },
+                    "nextCursor": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/lessons/{id}": {
       "patch": {
         "operationId": "patchLessonsById",
@@ -8097,6 +8192,24 @@
                       {
                         "type": "object",
                         "properties": {
+                          "enabled": {
+                            "type": [
+                              "boolean",
+                              "null"
+                            ]
+                          },
+                          "backend": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "model": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
                           "max_per_position": {
                             "anyOf": [
                               {
@@ -8901,6 +9014,8 @@
               "task.created",
               "task.updated",
               "task.checks",
+              "lesson.proposed",
+              "lesson.dropped",
               "lesson.changed",
               "staff.requested",
               "staff.approved",
@@ -9147,6 +9262,87 @@
         ],
         "additionalProperties": false
       },
+      "LessonProposal": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "projectId": {
+            "type": "string"
+          },
+          "position": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "taskId": {
+            "type": "string"
+          },
+          "review": {
+            "type": "string"
+          },
+          "replaces": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "text"
+            ],
+            "additionalProperties": false
+          },
+          "similar": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "text"
+            ],
+            "additionalProperties": false
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "proposed",
+              "approved",
+              "rejected"
+            ]
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "projectId",
+          "position",
+          "text",
+          "taskId",
+          "review",
+          "status",
+          "createdAt",
+          "updatedAt"
+        ],
+        "additionalProperties": false
+      },
       "LogEntry": {
         "type": "object",
         "properties": {
@@ -9176,6 +9372,8 @@
               "task.created",
               "task.updated",
               "task.checks",
+              "lesson.proposed",
+              "lesson.dropped",
               "lesson.changed",
               "staff.requested",
               "staff.approved",
@@ -9925,6 +10123,9 @@
           "budget": {
             "$ref": "#/components/schemas/ProjectBudget"
           },
+          "draftLessons": {
+            "type": "boolean"
+          },
           "createdAt": {
             "type": "string"
           },
@@ -10537,6 +10738,16 @@
               "lessons": {
                 "type": "object",
                 "properties": {
+                  "enabled": {
+                    "default": false,
+                    "type": "boolean"
+                  },
+                  "backend": {
+                    "type": "string"
+                  },
+                  "model": {
+                    "type": "string"
+                  },
                   "max_per_position": {
                     "default": 10,
                     "type": "integer",
@@ -10545,6 +10756,7 @@
                   }
                 },
                 "required": [
+                  "enabled",
                   "max_per_position"
                 ],
                 "additionalProperties": false

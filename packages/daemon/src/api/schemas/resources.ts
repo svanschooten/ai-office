@@ -54,6 +54,8 @@ export const ProjectResource = z
       .enum(['budget', 'project_manager', 'recovered_after_crash'])
       .optional(),
     budget: Budget.optional(),
+    /** Whether lessons are drafted from it; the office's setting if unset. */
+    draftLessons: z.boolean().optional(),
     createdAt: z.string(),
     updatedAt: z.string(),
   })
@@ -369,6 +371,29 @@ export const PlaybookDetailResource = z
     body: z.string(),
   })
   .meta({ id: 'PlaybookDetail' });
+
+const LessonRef = z.object({ id: z.string(), text: z.string() });
+
+export const LessonProposalResource = z
+  .object({
+    id: z.string(),
+    /** The project it was learned in. */
+    projectId: z.string(),
+    position: z.string(),
+    text: z.string(),
+    /** The task whose review it comes from. */
+    taskId: z.string(),
+    /** What the review said. */
+    review: z.string(),
+    /** The lesson it is a changed text of, as it was then. */
+    replaces: LessonRef.optional(),
+    /** A lesson that says much the same, as it was then. */
+    similar: LessonRef.optional(),
+    status: z.enum(['proposed', 'approved', 'rejected']),
+    createdAt: z.string(),
+    updatedAt: z.string(),
+  })
+  .meta({ id: 'LessonProposal' });
 
 export const LessonResource = z
   .object({

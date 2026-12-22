@@ -17,6 +17,7 @@ import {
   InboxItem,
   AgentMessage,
   AgentMessageType,
+  MessagePriority,
 } from '@ai-office/core/types';
 import {
   MessageBus,
@@ -80,7 +81,9 @@ import type {
   ProposalService,
   TeamProposal,
 } from '@ai-office/core/team-proposal';
-import { TaskBoardService, type LessonsFor } from '../../runtime/task-board';
+import type { LessonBook } from '@ai-office/core/config/lessons';
+import { LessonDrafter } from './draft-lessons';
+import { TaskBoardService } from '../../runtime/task-board';
 import { TaskChecks } from '../../runtime/task-checks';
 import { isProjectManager } from '@ai-office/core/roles';
 import { NotFoundError } from '@ai-office/core/errors';
@@ -105,7 +108,7 @@ export interface CEODeps {
   /** Playbooks workers are pinned to (ADR-023); none when omitted. */
   playbooks?: PlaybookCatalog | undefined;
   /** What earlier reviews taught a position; nothing when omitted. */
-  lessons?: LessonsFor | undefined;
+  lessons?: Pick<LessonBook, 'list' | 'forPosition'> | undefined;
   messageBus: MessageBus;
   models: ModelResolver;
   embeddings: Embedder;
@@ -167,6 +170,7 @@ export class CEOWorker
   private readonly hiring: TeamHiring;
   private readonly proposals: TeamProposals;
   private readonly inbox: OfficeInbox;
+  private readonly lessonDrafter: LessonDrafter;
 
   constructor(deps: CEODeps) {
     // The CEO and its workers share one scheduler
@@ -184,7 +188,8 @@ export class CEOWorker
       messageBus: deps.messageBus,
       events: deps.events,
       project: id => deps.office.getProject(id),
-      lessons: deps.lessons,
+      lessons: (position, root) =>
+        deps.lessons?.forPosition(position, root) ?? [],
       checks: new TaskChecks({
         database: deps.office.getDatabase(),
         // The spawner is made below, with this board
@@ -198,6 +203,20 @@ export class CEOWorker
       positions: deps.positions,
       messageBus: deps.messageBus,
       events: deps.events,
+      completed: projectId => this.queueLessons(projectId),
+    });
+    this.lessonDrafter = new LessonDrafter({
+      database: deps.office.getDatabase(),
+      project: id => deps.office.getProject(id),
+      settings: () => deps.globalConfig.lessons,
+      lessons: deps.lessons ?? { list: () => [] },
+      models: deps.models,
+      embeddings: deps.embeddings,
+      events: deps.events,
+      callModel: (call, options) => this.callModel(call, options),
+      beforeStep: this.beforeStep,
+      maxTokensPerCall: backend =>
+        scheduler.backends.for(backend).maxTokensPerCall,
     });
     this.spawner = new WorkerSpawner(deps.globalConfig, {
       messageBus: deps.messageBus,
@@ -483,6 +502,19 @@ export class CEOWorker
     this.wake();
   }
 
+  /** Have lessons drafted from a completed project that opted in. */
+  private async queueLessons(projectId: ProjectId): Promise<void> {
+    if (!this.lessonDrafter.wanted(projectId)) return;
+    await this.enqueueMessage({
+      id: newId(),
+      type: AgentMessageType.DRAFT_LESSONS,
+      sender: 'SYSTEM',
+      payload: { projectId },
+      priority: MessagePriority.LOW,
+      createdAt: new Date().toISOString(),
+    });
+  }
+
   public getMessageBus(): MessageBus {
     return this.messageBus;
   }
@@ -504,6 +536,9 @@ export class CEOWorker
         );
         return;
       }
+      case AgentMessageType.DRAFT_LESSONS:
+        await this.lessonDrafter.draft(message.payload.projectId);
+        return;
       case AgentMessageType.PEER_MESSAGE:
         // Progress reports and notifications from workers
         await this.handleWorkerMessage(message);

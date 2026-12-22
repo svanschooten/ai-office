@@ -87,6 +87,7 @@ describe('API contract', () => {
     expect(open).toEqual([
       'filtered get /events',
       'filtered get /inbox',
+      'filtered get /lessons/proposals',
       'filtered get /messages',
       'filtered get /office/snapshot',
       'filtered get /projects',

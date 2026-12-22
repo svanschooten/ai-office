@@ -164,9 +164,9 @@ Off unless you turn it on, for the office or one project.
 - [x] Compare the models again, with existing lessons in the prompt. They leave
       out what is there, but seldom widen a lesson and never merge two.
 - [x] A limit per position, `lessons.max_per_position` (default 10).
-- [ ] Opting in to drafting, off by default, with an override per project and an
+- [x] Opting in to drafting, off by default, with an override per project and an
       optional model.
-- [ ] On completion, draft lessons from send-backs and failed checks that were
+- [x] On completion, draft lessons from send-backs and failed checks that were
       mended, and keep them as proposals. No model call when there are none. The
       existing lessons go along, and the office compares each draft with them.
 - [x] API routes and `ai-office lesson` commands to list, add, edit, merge and

@@ -34,7 +34,7 @@ export interface BackendUserSources {
   /** The effective templates of the office, then of each project. */
   templates: (projectRoot?: string) => Template[];
   projectRoots: () => string[];
-  settings: () => Pick<GlobalConfig, 'default_backend' | 'context'>;
+  settings: () => Pick<GlobalConfig, 'default_backend' | 'context' | 'lessons'>;
 }
 
 /** Everything that names backend `id`; empty when it can go. */
@@ -88,6 +88,12 @@ export async function backendUsers(
       path: 'settings.context.summary_backend',
       message:
         'It makes conversation summaries (context.summary_backend in config.yaml)',
+    });
+  }
+  if (settings.lessons?.backend === id) {
+    uses.push({
+      path: 'settings.lessons.backend',
+      message: 'It drafts lessons (lessons.backend in config.yaml)',
     });
   }
   return uses;

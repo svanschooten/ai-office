@@ -13,6 +13,7 @@ import { testApiDeps } from '../../../../tests/helpers/api-deps';
 describe('/api/v1/lessons', () => {
   const cleanup: Array<() => Promise<unknown> | void> = [];
   let emit: ReturnType<typeof vi.fn>;
+  const listProposals = vi.fn();
   let as: (
     scopes: Scope[],
     projects?: string[]
@@ -52,6 +53,7 @@ describe('/api/v1/lessons', () => {
           }),
           () => 2
         ),
+        lessonProposals: { list: listProposals } as never,
         events: { emit } as never,
       })
     ).getApp();
@@ -122,6 +124,30 @@ describe('/api/v1/lessons', () => {
       ['replaced', 'Both.', ['First.', 'Two.']],
       ['removed', 'Both.', []],
     ]);
+  });
+
+  it('shows a limited token the proposals of its projects', async () => {
+    const proposal = (id: string, projectId: string) => ({
+      id,
+      projectId,
+      position: 'coder',
+      text: 'Sort a copy.',
+      taskId: 'T1',
+      review: 'It changes the list.',
+      status: 'proposed',
+      createdAt: '2026-12-22T12:00:00.000Z',
+      updatedAt: '2026-12-22T12:00:00.000Z',
+    });
+    listProposals.mockResolvedValue([proposal('a', 'p1'), proposal('b', 'p2')]);
+    const all = await (await as(['read']))('GET', '/proposals');
+    expect(all.body.items).toHaveLength(2);
+    const limited = await as(['read'], ['p1']);
+    const { body } = await limited('GET', '/proposals');
+    expect(body.items.map((p: { id: string }) => p.id)).toEqual(['a']);
+    expect(listProposals).toHaveBeenLastCalledWith({
+      projectId: undefined,
+      status: 'proposed',
+    });
   });
 
   it('refuses a position there is not, and changes without the scope', async () => {

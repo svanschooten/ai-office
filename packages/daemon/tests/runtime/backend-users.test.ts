@@ -60,6 +60,7 @@ describe('backendUsers', () => {
         settings: () => ({
           default_backend: 'cloud',
           context: { summary_backend: 'cloud' } as any,
+          lessons: { backend: 'cloud' } as any,
         }),
       })
     );
@@ -72,6 +73,7 @@ describe('backendUsers', () => {
       'positions.poet',
       'settings.default_backend',
       'settings.context.summary_backend',
+      'settings.lessons.backend',
     ]);
     expect(uses[1]!.message).toBe('Ada uses it');
   });

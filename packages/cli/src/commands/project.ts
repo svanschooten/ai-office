@@ -40,6 +40,9 @@ function details(project: Project): string[] {
           ...project.questions.map((q, i) => `${i + 1}. ${q}`),
         ]),
     ...(project.teamId === undefined ? [] : ['', `Team: ${project.teamId}`]),
+    ...(project.draftLessons === undefined
+      ? []
+      : ['', `Drafts lessons: ${project.draftLessons ? 'yes' : 'no'}`]),
   ];
 }
 
@@ -234,6 +237,36 @@ export function registerProjectCommands(program: Command, run: Runner) {
         })
       );
   }
+
+  project
+    .command('lessons')
+    .description('Say whether lessons are drafted from its reviews')
+    .argument('<choice>', 'on, off, or default for the setting of the office')
+    .argument('[id]', ID_ARGUMENT)
+    .action(
+      run.action(
+        async (
+          context: CommandContext,
+          choice: string,
+          id: string | undefined
+        ) => {
+          if (choice !== 'on' && choice !== 'off' && choice !== 'default') {
+            throw new UsageError('Say on, off or default.');
+          }
+          const projectId = await context.requireProject(id);
+          const data = await context.client.patchProjectsById(projectId, {
+            draftLessons: choice === 'default' ? null : choice === 'on',
+          });
+          const text = {
+            on: 'Lessons are drafted from its reviews once it is completed, for you to approve.',
+            off: 'No lessons are drafted from it.',
+            default:
+              'It follows the office: lessons.enabled in config.yaml, off by default.',
+          }[choice];
+          return { data, text: chalk.green(text) };
+        }
+      )
+    );
 
   budgetOptions(
     project

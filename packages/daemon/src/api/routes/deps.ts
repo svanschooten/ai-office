@@ -4,6 +4,7 @@ import type { LessonBook } from '@ai-office/core/config/lessons';
 import type { PlaybookRegistry } from '@ai-office/core/config/playbooks';
 import type { TemplateRegistry } from '@ai-office/core/config/template-registry';
 import type { EventSink } from '@ai-office/core/events';
+import type { LessonProposalRepository } from '../../store/repositories/lesson-proposals';
 import type { MessageBus } from '@ai-office/core/message-bus';
 import type {
   HiringService,
@@ -66,6 +67,8 @@ export interface ApiDeps {
   playbooks: PlaybookRegistry;
   /** Behind `/lessons`. */
   lessons: LessonBook;
+  /** Behind `/lessons/proposals`. */
+  lessonProposals: LessonProposalRepository;
   /** Behind `/message-templates`. */
   messageTemplates: MessageTemplates;
   /** Behind `/settings`. */

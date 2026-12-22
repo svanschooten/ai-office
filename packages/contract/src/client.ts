@@ -130,6 +130,8 @@ export type ApiEvent = {
     | 'task.created'
     | 'task.updated'
     | 'task.checks'
+    | 'lesson.proposed'
+    | 'lesson.dropped'
     | 'lesson.changed'
     | 'staff.requested'
     | 'staff.approved'
@@ -218,6 +220,30 @@ export type Lesson = {
   used: boolean;
 };
 
+export type LessonProposal = {
+  id: string;
+  projectId: string;
+  position: string;
+  text: string;
+  taskId: string;
+  review: string;
+  replaces?:
+    | {
+        id: string;
+        text: string;
+      }
+    | undefined;
+  similar?:
+    | {
+        id: string;
+        text: string;
+      }
+    | undefined;
+  status: 'proposed' | 'approved' | 'rejected';
+  createdAt: string;
+  updatedAt: string;
+};
+
 export type LogEntry = {
   seq: number;
   ts: string;
@@ -239,6 +265,8 @@ export type LogEntry = {
     | 'task.created'
     | 'task.updated'
     | 'task.checks'
+    | 'lesson.proposed'
+    | 'lesson.dropped'
     | 'lesson.changed'
     | 'staff.requested'
     | 'staff.approved'
@@ -468,6 +496,7 @@ export type Project = {
   pauseReason?:
     'budget' | 'project_manager' | 'recovered_after_crash' | undefined;
   budget?: ProjectBudget | undefined;
+  draftLessons?: boolean | undefined;
   createdAt: string;
   updatedAt: string;
 };
@@ -591,6 +620,9 @@ export type Settings = {
       minutes: number;
     };
     lessons: {
+      enabled: boolean;
+      backend?: string | undefined;
+      model?: string | undefined;
       max_per_position: number;
     };
     model_calls: {
@@ -1028,6 +1060,7 @@ export type PatchProjectsByIdBody = {
   name?: string | undefined;
   description?: string | undefined;
   rootDirectory?: string | undefined;
+  draftLessons?: boolean | null | undefined;
 };
 
 export type PatchProjectsByIdResponse = Project;
@@ -1405,6 +1438,17 @@ export type PostLessonsQuery = {
 
 export type PostLessonsResponse = Lesson;
 
+export type GetLessonsProposalsQuery = {
+  cursor?: string | undefined;
+  limit?: number | undefined;
+  project?: string | undefined;
+};
+
+export type GetLessonsProposalsResponse = {
+  items: Array<LessonProposal>;
+  nextCursor?: string | undefined;
+};
+
 export type PatchLessonsByIdBody = {
   text: string;
 };
@@ -1644,6 +1688,9 @@ export type PatchSettingsBody = {
     | undefined;
   lessons?:
     | {
+        enabled?: boolean | null | undefined;
+        backend?: string | null | undefined;
+        model?: string | null | undefined;
         max_per_position?: number | null | undefined;
       }
     | null
@@ -1975,7 +2022,7 @@ export abstract class ApiClient extends ApiTransport {
     });
   }
 
-  /** Change a project's name, description or folder */
+  /** Change a project's name, description or folder, or whether lessons are drafted from it */
   patchProjectsById(
     id: string,
     body: PatchProjectsByIdBody | undefined = {},
@@ -2567,6 +2614,18 @@ export abstract class ApiClient extends ApiTransport {
       query,
       ...options,
       route: '/lessons',
+    });
+  }
+
+  /** Lessons drafted from reviews that wait for you, oldest first */
+  getLessonsProposals(
+    query: GetLessonsProposalsQuery = {},
+    options: RequestOptions = {}
+  ): Promise<GetLessonsProposalsResponse> {
+    return this.request('GET', `/lessons/proposals`, {
+      query,
+      ...options,
+      route: '/lessons/proposals',
     });
   }
 

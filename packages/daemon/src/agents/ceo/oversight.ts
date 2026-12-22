@@ -34,6 +34,8 @@ import {
 } from './completion';
 
 export interface OversightDeps {
+  /** Told of a completed project. */
+  completed?: ((projectId: ProjectId) => Promise<void>) | undefined;
   office: Office;
   positions: PositionCatalog;
   messageBus: MessageBus;
@@ -163,6 +165,12 @@ export class Oversight implements ProjectOversight {
       metadata: { projectId: project.id },
     });
     Logger.info(`Project ${project.id} completed`, { by: record.id });
+    // The project is completed whether or not something is learned from it
+    await this.deps.completed?.(project.id).catch((error: unknown) => {
+      Logger.warn(`Could not have lessons drafted from ${project.id}`, {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    });
   }
 
   async awaitsCompletion(manager: ManagerRef): Promise<boolean> {

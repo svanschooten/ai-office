@@ -66,6 +66,7 @@ function modelsInUse(config: OfficeConfig): Map<string, Set<string>> {
     config.global.context.summary_backend,
     config.global.context.summary_model
   );
+  add(config.global.lessons.backend, config.global.lessons.model);
   return used;
 }
 

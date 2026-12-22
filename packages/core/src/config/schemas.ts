@@ -128,6 +128,15 @@ const StallConfigSchema = z.object({
 
 // What earlier reviews taught (see config/lessons.ts)
 const LessonsConfigSchema = z.object({
+  /**
+   * Draft lessons from the reviews of a completed project, for you to
+   * approve. A project can choose for itself.
+   */
+  enabled: z.boolean().optional().default(false),
+  /** What drafts them; the backend of the project's lead manager when unset. */
+  backend: z.string().optional(),
+  /** The model on it; the lead manager's when unset. */
+  model: z.string().optional(),
   /** Most lessons a position gets, the office's and a project's together. */
   max_per_position: z.number().int().min(1).max(50).optional().default(10),
 });

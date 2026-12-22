@@ -6,7 +6,7 @@ import type { EventDataMap } from '@ai-office/core/events';
 import { ApiError } from '../errors';
 import { PageQuery, pageOf, paginate } from '../pagination';
 import { Route, route } from '../route';
-import { LessonResource } from '../schemas/resources';
+import { LessonProposalResource, LessonResource } from '../schemas/resources';
 import { IdParams, requireProject } from './common';
 import type { ApiDeps } from './deps';
 
@@ -79,6 +79,30 @@ export function lessonRoutes(deps: ApiDeps): Route[] {
         ),
         maxPerPosition: deps.lessons.maxPerPosition,
       }),
+    }),
+    route({
+      method: 'get',
+      path: '/lessons/proposals',
+      summary: 'Lessons drafted from reviews that wait for you, oldest first',
+      tag,
+      access: 'read',
+      forProjects: 'filtered',
+      query: PageQuery.extend(ProjectQuery.shape),
+      response: pageOf(LessonProposalResource),
+      handler: async ({ query, principal }) => {
+        const waiting = await deps.lessonProposals.list({
+          projectId: query.project,
+          status: 'proposed',
+        });
+        const { projects } = principal;
+        return paginate(
+          waiting.filter(
+            p => projects === undefined || projects.includes(p.projectId)
+          ),
+          query,
+          proposal => proposal.id
+        );
+      },
     }),
     route({
       method: 'post',

@@ -495,6 +495,92 @@ describe('a team led by a project manager', { timeout: 20_000 }, () => {
     });
   });
 
+  it('drafts lessons from what was sent back, for a project that opted in', async () => {
+    const projectId = await submit();
+    await app.ceo.updateProject(projectId, { draftLessons: true });
+    script.push([
+      /Plan the project now/,
+      tool('submit_plan', { planSummary: 'One page' }),
+    ]);
+    await app.ceo.approveTeam(`team-${projectId}`);
+    await eventually(() => status(projectId, 'awaiting_plan_approval'));
+    const coder = byPosition('coder').getConfig();
+    script.push(
+      [
+        /EXECUTION phase/,
+        tool('task_create', {
+          title: 'Write the page',
+          description: 'index.html',
+          definition_of_done: 'The page exists',
+          owner: coder.name,
+        }),
+      ],
+      [/You are assigned task T1/, tool('task_start', { task_id: 'T1' })],
+      [
+        /T1 \[in_progress\]/,
+        tool('write_file', { path: 'index.html', content: '<h1>Hi</h1>' }),
+      ],
+      [
+        /\{\\"success\\":true\}/,
+        tool('task_submit', { task_id: 'T1', summary: 'Up' }),
+      ],
+      [/Task T1 submitted/, tool('read_file', { path: 'index.html' })],
+      [
+        /<h1>Hi<\/h1>/,
+        tool('task_update', {
+          task_id: 'T1',
+          status: 'ready',
+          note: 'The page has no title. Add one.',
+        }),
+      ],
+      [
+        /has no title[\s\S]*Call task_start/,
+        tool('task_start', { task_id: 'T1' }),
+      ],
+      [
+        /T1 \[in_progress\]/,
+        tool('write_file', {
+          path: 'index.html',
+          content: '<title>Hi</title>',
+        }),
+      ],
+      [
+        /Replaced the existing index.html/,
+        tool('task_submit', { task_id: 'T1', summary: 'Titled' }),
+      ],
+      [/Task T1 submitted/, tool('read_file', { path: 'index.html' })],
+      [
+        /<title>Hi<\/title>/,
+        tool('task_update', { task_id: 'T1', status: 'done' }),
+      ],
+      [/T1 \[done\]/, tool('project_complete', { summary: 'The page is up' })],
+      [
+        /Review log[\s\S]*work of a coder, sent back[\s\S]*has no title/,
+        tool('propose_lessons', {
+          lessons: [
+            {
+              review: 'R1',
+              closest: 'none',
+              decision: 'new',
+              lesson: 'Give every page a title.',
+            },
+          ],
+        }),
+      ]
+    );
+
+    await app.ceo.approveProjectPlan(projectId);
+    await eventually(async () =>
+      expect(await inbox()).toContainEqual(
+        expect.stringContaining('A lesson drafted from Site')
+      )
+    );
+    expect(script).toEqual([]);
+    expect(await app.office.getDatabase().lessonProposals.list()).toMatchObject(
+      [{ position: 'coder', text: 'Give every page a title.', taskId: 'T1' }]
+    );
+  });
+
   it('gives a worker its task back when a turn ends without finishing it', async () => {
     const projectId = await submit();
     script.push([
