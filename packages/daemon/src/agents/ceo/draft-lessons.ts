@@ -10,7 +10,7 @@ import {
   type Lesson,
   type LessonBook,
 } from '@ai-office/core/config/lessons';
-import type { EventSink } from '@ai-office/core/events';
+import type { EventDataMap, EventSink } from '@ai-office/core/events';
 import { wrapExternal } from '@ai-office/core/external-content';
 import { Logger } from '@ai-office/core/logger';
 import { isProjectManager } from '@ai-office/core/roles';
@@ -115,6 +115,18 @@ interface Known {
   lessons: Map<string, Lesson>;
 }
 
+/** A lesson the user doesn't want: a proposal turned down, or one removed. */
+interface TurnedDown {
+  position: string;
+  text: string;
+}
+
+/** What the user has or has not decided on, for the positions of a draft. */
+interface Earlier {
+  waiting: LessonProposal[];
+  turnedDown: TurnedDown[];
+}
+
 export class LessonDrafter {
   constructor(private readonly deps: LessonDrafterDeps) {}
 
@@ -140,9 +152,7 @@ export class LessonDrafter {
     const existing = this.deps.lessons
       .list(project.rootDirectory)
       .filter(l => positions.has(l.position));
-    const before = (await lessonProposals.list()).filter(p =>
-      positions.has(p.position)
-    );
+    const before = await this.earlier(project, positions, existing);
     const drafted = await this.ask(project, reviews, existing, before);
     const proposals = await this.compare(projectId, drafted, existing, before);
 
@@ -192,11 +202,44 @@ export class LessonDrafter {
       .slice(-MAX_REVIEWS);
   }
 
+  /**
+   * The proposals that wait, and the lessons the user doesn't want: turned
+   * down, or removed from the office's or this project's, and not back since.
+   * Those come from the event log, which outlives a deleted project.
+   */
+  private async earlier(
+    project: Project,
+    positions: ReadonlySet<string>,
+    existing: readonly Lesson[]
+  ): Promise<Earlier> {
+    const { lessonProposals, events } = this.deps.database;
+    const waiting = await lessonProposals.list({ status: 'proposed' });
+    const unwanted = (
+      await events.list({ types: ['lesson.rejected', 'lesson.changed'] })
+    ).flatMap((e): TurnedDown[] => {
+      if (e.type === 'lesson.rejected') {
+        return [e.data as EventDataMap['lesson.rejected']];
+      }
+      const data = e.data as EventDataMap['lesson.changed'];
+      const here = e.projectId === undefined || e.projectId === project.id;
+      return here && data.action === 'removed' ? [data] : [];
+    });
+    return {
+      waiting: waiting.filter(p => positions.has(p.position)),
+      turnedDown: unwanted.filter(
+        (no, i) =>
+          positions.has(no.position) &&
+          !existing.some(l => isSame(l, no)) &&
+          unwanted.findIndex(other => isSame(other, no)) === i
+      ),
+    };
+  }
+
   private async ask(
     project: Project,
     reviews: readonly TaskReview[],
     existing: readonly Lesson[],
-    before: readonly LessonProposal[]
+    before: Earlier
   ): Promise<NewLessonProposal[]> {
     const { backend, model } = await this.model(project.id);
     const { modelConfig, type } = this.deps.models(backend, model);
@@ -285,19 +328,16 @@ export class LessonDrafter {
     projectId: ProjectId,
     drafts: readonly NewLessonProposal[],
     existing: readonly Lesson[],
-    before: readonly LessonProposal[]
+    { waiting, turnedDown }: Earlier
   ): Promise<NewLessonProposal[]> {
     const kept: NewLessonProposal[] = [];
     for (const draft of drafts) {
       const forPosition = (l: { position: string }) =>
         l.position === draft.position;
-      const taken = [...existing, ...before, ...kept].filter(forPosition);
-      if (taken.some(l => sameText(l.text, draft.text))) continue;
+      const taken = [...existing, ...waiting, ...kept];
+      if (taken.some(l => isSame(l, draft))) continue;
       if (kept.length === MAX_DRAFTS) break;
-      const no = await this.closest(
-        draft.text,
-        before.filter(p => p.status === 'rejected' && forPosition(p))
-      );
+      const no = await this.closest(draft.text, turnedDown.filter(forPosition));
       if (no !== undefined) {
         await this.deps.events.emit({
           type: 'lesson.dropped',
@@ -355,7 +395,7 @@ export class LessonDrafter {
         .map(p => `- ${p.position}: ${p.text}`)
         .join(
           '\n'
-        )}\n\nSee where they come from with \`ai-office lesson proposals\`.`,
+        )}\n\nSee where ${saved.length === 1 ? 'it comes' : 'they come'} from with \`ai-office lesson proposals\`, then \`ai-office lesson approve <id>\` or \`reject <id>\`.`,
       projectId: project.id,
       metadata: { projectId: project.id, lessonProposals: project.id },
     });
@@ -366,24 +406,22 @@ export class LessonDrafter {
 export function draftPrompt(
   project: Project,
   { reviews, lessons }: Known,
-  before: readonly LessonProposal[]
+  { waiting, turnedDown }: Earlier
 ): string {
   const list = (lines: string[]) =>
     lines.length === 0 ? '- none' : lines.join('\n');
-  const waiting = before
-    .filter(p => p.status === 'proposed')
-    .slice(-MAX_EARLIER);
-  const turnedDown = before
-    .filter(p => p.status === 'rejected')
-    .slice(-MAX_EARLIER);
   return [
     `Project: ${project.name ?? project.id}`,
     `Existing lessons:\n${list([
       ...[...lessons].map(([id, l]) => `- ${id} (${l.position}): ${l.text}`),
-      ...waiting.map((p, i) => `- W${i + 1} (${p.position}): ${p.text}`),
+      ...waiting
+        .slice(-MAX_EARLIER)
+        .map((p, i) => `- W${i + 1} (${p.position}): ${p.text}`),
     ])}`,
     `Turned down by the user:\n${list(
-      turnedDown.map((p, i) => `- X${i + 1} (${p.position}): ${p.text}`)
+      turnedDown
+        .slice(-MAX_EARLIER)
+        .map((p, i) => `- X${i + 1} (${p.position}): ${p.text}`)
     )}`,
     `Review log (each was mended and accepted):\n\n${[...reviews]
       .map(([id, r]) => {
@@ -440,8 +478,11 @@ function clip(note: string): string {
     : `${note.slice(0, MAX_REVIEW_CHARS - 1)}…`;
 }
 
-function sameText(a: string, b: string): boolean {
-  return a.toLowerCase() === b.toLowerCase();
+/** The same words for the same position. */
+function isSame(a: TurnedDown, b: TurnedDown): boolean {
+  return (
+    a.position === b.position && a.text.toLowerCase() === b.text.toLowerCase()
+  );
 }
 
 function cosine(a: readonly number[], b: readonly number[]): number {

@@ -46,6 +46,15 @@ export interface EventDataMap {
     /** The text of the lesson it changes. */
     replaces?: string | undefined;
   };
+  /** The user approved a proposal: `lesson.changed` has what was written. */
+  'lesson.approved': {
+    proposalId: string;
+    lessonId: string;
+    /** The drafted text, when the user approved another. */
+    drafted?: string | undefined;
+  };
+  /** The user turned a proposal down. */
+  'lesson.rejected': { proposalId: string; position: string; text: string };
   /** A draft was left out: it is much like one the user turned down. */
   'lesson.dropped': { position: string; text: string; like: string };
   /** The user changed what earlier reviews taught. */
@@ -279,6 +288,8 @@ export const EVENT_TYPES = [
   'task.checks',
   'lesson.proposed',
   'lesson.dropped',
+  'lesson.approved',
+  'lesson.rejected',
   'lesson.changed',
   'staff.requested',
   'staff.approved',

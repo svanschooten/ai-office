@@ -273,6 +273,8 @@ when: Before you start a task, for what earlier reviews taught
 
 The office can also draft lessons, which is off by default. Turn it on for every project with `lessons.enabled`, or for one with `ai-office project lessons on` (`off` and `default` undo that). When such a project is completed, what its reviews and checks sent back is put to a model once, with the lessons there are, and at most five drafts come of it. Without anything sent back no model is called. A draft is only a proposal: your inbox names it, `ai-office lesson proposals` shows the review it comes from, and no worker gets it. Read it with care: a small model can draft a lesson that is wrong.
 
+`ai-office lesson approve <id>` writes a draft, word for word or with your `--text`, for every project or with `--for-project` for the one it comes from. A draft that changes a lesson takes its place, unless you name others with `--replace` or none with `--add`. `ai-office lesson reject <id>` turns one down. Lessons you turned down or removed are told to the model, and a draft much like one is dropped. To allow one again, add it yourself.
+
 ## CEO
 
 `positions/ceo.yaml` in your home, else the shipped one.

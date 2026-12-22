@@ -1268,8 +1268,8 @@ the next task on, also for workers hired before it.
 
 ### As built (2026-12-22)
 
-The lessons themselves are built, and drafting them as proposals; approving and
-turning down a proposal are not.
+The lessons themselves are built, and drafting, approving and turning them down,
+in the API and the command line. The web page is not.
 
 - `LessonBook` keeps the lessons as list items in the `lessons` playbook, on the
   registry that already reads, watches and safely writes playbooks. It changes
@@ -1279,8 +1279,8 @@ turning down a proposal are not.
 - A project's file adds to the office's, unlike other playbooks. Adding is
   limited per list; when the two together pass `max_per_position`, the
   project's go first and the office's oldest are left out.
-- There is an `ai-office lesson add` as well, and no `show` yet: `list` shows
-  all there is until a proposal has a review note to show.
+- There is an `ai-office lesson add` as well, and no `show`: `list` and
+  `proposals` show all there is, with the review note.
 - Lessons you wrote reach workers without `lessons.enabled`: it is for drafting.
 - What a review sends back, or a required check finds, is kept in
   `task_reviews` as it happens, as a task only holds its last note. This is
@@ -1293,7 +1293,15 @@ turning down a proposal are not.
   is for the position whose work was sent back: the model doesn't choose one.
 - It can change one existing lesson, not make one of several, as no model did
   that when tried.
-- Lessons you removed are not told to the model yet, only ones you turned down.
+- What you turned down or removed is read from the event log, which outlives a
+  deleted project. A lesson removed from one project counts there only. One that
+  is back in the list no longer counts.
+- Approving marks the proposal first and then writes, so two answers can't both
+  count; when the lesson can't be written, the proposal waits again.
+- A change whose old lesson was edited or removed since is refused until you say
+  what it takes the place of.
+- A token limited to some projects can approve only for a project, not for the
+  whole office.
 - Tried with `qwen3.5-4b` on six made-up logs, twice each: a proposal in 6 of 12,
   none for a mistake that was covered already, and one like a turned-down lesson
   dropped by the comparison. Of the drafts from a failed date test, one was wrong:

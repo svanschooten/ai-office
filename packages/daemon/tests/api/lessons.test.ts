@@ -6,6 +6,9 @@ import type { AddressInfo } from 'net';
 import type { Scope } from '@ai-office/core/auth';
 import { LessonBook } from '@ai-office/core/config/lessons';
 import { PlaybookRegistry } from '@ai-office/core/config/playbooks';
+import { notifyUser } from '../../src/runtime/user-notices';
+import { OfficeDatabase } from '../../src/store/office-database';
+import type { NewLessonProposal } from '../../src/store/repositories/lesson-proposals';
 import { HttpServer } from '../../src/api/http-server';
 import { bearer, testAuth } from '../../../../tests/helpers/auth';
 import { testApiDeps } from '../../../../tests/helpers/api-deps';
@@ -13,7 +16,8 @@ import { testApiDeps } from '../../../../tests/helpers/api-deps';
 describe('/api/v1/lessons', () => {
   const cleanup: Array<() => Promise<unknown> | void> = [];
   let emit: ReturnType<typeof vi.fn>;
-  const listProposals = vi.fn();
+  let database: OfficeDatabase;
+  let root: string;
   let as: (
     scopes: Scope[],
     projects?: string[]
@@ -26,15 +30,28 @@ describe('/api/v1/lessons', () => {
   >;
 
   beforeEach(async () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'lessons-api-'));
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'lessons-api-'));
     cleanup.push(() => fs.rmSync(root, { recursive: true, force: true }));
     const projects = new Map(
       ['p1', 'p2'].map(id => {
         const rootDirectory = path.join(root, id);
         fs.mkdirSync(rootDirectory);
-        return [id, { id, rootDirectory }];
+        return [id, { id, name: `Shop ${id}`, rootDirectory }];
       })
     );
+    database = new OfficeDatabase(':memory:');
+    await database.initializeSchema();
+    cleanup.push(() => database.close());
+    const at = '2026-12-22T12:00:00.000Z';
+    for (const project of projects.values()) {
+      await database.projects.save({
+        ...project,
+        description: 'A shop',
+        status: 'completed',
+        createdAt: at,
+        updatedAt: at,
+      });
+    }
     emit = vi.fn().mockResolvedValue(undefined);
     const { auth } = await testAuth();
     const app = new HttpServer(
@@ -53,7 +70,8 @@ describe('/api/v1/lessons', () => {
           }),
           () => 2
         ),
-        lessonProposals: { list: listProposals } as never,
+        lessonProposals: database.lessonProposals,
+        messages: database.messages,
         events: { emit } as never,
       })
     ).getApp();
@@ -126,28 +144,174 @@ describe('/api/v1/lessons', () => {
     ]);
   });
 
-  it('shows a limited token the proposals of its projects', async () => {
-    const proposal = (id: string, projectId: string) => ({
-      id,
-      projectId,
-      position: 'coder',
+  /** Save a proposal, and give its id. */
+  const propose = async (
+    text: string,
+    more: Partial<NewLessonProposal> = {}
+  ) => {
+    const projectId = more.projectId ?? 'p1';
+    const [saved] = await database.lessonProposals.save(projectId, 0, [
+      {
+        projectId,
+        position: 'coder',
+        text,
+        taskId: 'T1',
+        review: 'It changes the list.',
+        ...more,
+      },
+    ]);
+    return saved!.id;
+  };
+  // Making a token is in the log too
+  const lessonEvents = () =>
+    emit.mock.calls
+      .map(([event]) => event)
+      .filter(event => event.type.startsWith('lesson.'));
+  const statusOf = async (id: string) =>
+    (await database.lessonProposals.get(id))?.status;
+  const written = () =>
+    fs.existsSync(path.join(root, 'user', 'lessons.md'))
+      ? fs.readFileSync(path.join(root, 'user', 'lessons.md'), 'utf8')
+      : '';
+
+  it('writes a proposal only once it is approved, with where it is from', async () => {
+    const call = await as(['read', 'approve']);
+    const id = await propose('Sort a copy.');
+    expect(written()).toBe('');
+    expect((await call('GET')).body.items).toEqual([]);
+
+    const approved = await call('POST', `/proposals/${id}/approve`, {});
+    expect(approved.status).toBe(201);
+    expect(approved.body).toMatchObject({
       text: 'Sort a copy.',
-      taskId: 'T1',
-      review: 'It changes the list.',
-      status: 'proposed',
-      createdAt: '2026-12-22T12:00:00.000Z',
-      updatedAt: '2026-12-22T12:00:00.000Z',
+      level: 'user',
     });
-    listProposals.mockResolvedValue([proposal('a', 'p1'), proposal('b', 'p2')]);
+    expect(approved.body.source).toMatch(/^\d{4}-\d\d-\d\d, T1 of Shop p1$/);
+    expect(written()).toContain('Sort a copy.');
+    expect((await call('GET', '/proposals')).body.items).toEqual([]);
+    expect(lessonEvents().map(e => e.type)).toEqual([
+      'lesson.approved',
+      'lesson.changed',
+    ]);
+
+    // Only the first answer counts
+    for (const answer of ['approve', 'reject']) {
+      const again = await call(
+        'POST',
+        `/proposals/${id}/${answer}`,
+        answer === 'approve' ? {} : undefined
+      );
+      expect(again.status).toBe(409);
+    }
+    expect(await statusOf(id)).toBe('approved');
+  });
+
+  it('writes your own text, for the project alone when asked', async () => {
+    const call = await as(['read', 'approve']);
+    const id = await propose('Drafted.');
+    const { body } = await call('POST', `/proposals/${id}/approve`, {
+      text: 'Mine.',
+      level: 'project',
+    });
+    expect(body).toMatchObject({ text: 'Mine.', level: 'project' });
+    expect(written()).toBe('');
+    expect(lessonEvents()[0].data.drafted).toBe('Drafted.');
+  });
+
+  it('writes nothing for one that is rejected, and records it', async () => {
+    const call = await as(['read', 'approve']);
+    const id = await propose('No.');
+    const { body } = await call('POST', `/proposals/${id}/reject`);
+    expect(body).toMatchObject({ id, status: 'rejected' });
+    expect(written()).toBe('');
+    expect(lessonEvents().map(e => [e.type, e.projectId])).toEqual([
+      ['lesson.rejected', 'p1'],
+    ]);
+  });
+
+  it('puts a change in the place of the lesson it is of', async () => {
+    const call = await as(['read', 'approve']);
+    const old = await call('POST', '', { position: 'coder', text: 'Old.' });
+    const replaces = { id: old.body.id, text: 'Old.' };
+    const id = await propose('New.', { replaces });
+    const late = await propose('Later.', { replaces });
+    await call('POST', `/proposals/${id}/approve`, {});
+    const texts = async () =>
+      (await call('GET')).body.items.map((l: { text: string }) => l.text);
+    expect(await texts()).toEqual(['New.']);
+    expect(changes().at(-1).data).toMatchObject({
+      action: 'replaced',
+      was: ['Old.'],
+    });
+
+    // What the other one changes is gone, so the user has to choose
+    const refused = await call('POST', `/proposals/${late}/approve`, {});
+    expect(refused.status).toBe(409);
+    expect(await statusOf(late)).toBe('proposed');
+    await call('POST', `/proposals/${late}/approve`, { replaces: [] });
+    expect((await texts()).sort()).toEqual(['Later.', 'New.']);
+  });
+
+  it('keeps a proposal waiting when the list is full', async () => {
+    const call = await as(['read', 'approve']);
+    const one = await call('POST', '', { position: 'coder', text: 'One.' });
+    await call('POST', '', { position: 'coder', text: 'Two.' });
+    const id = await propose('Three.');
+    const full = await call('POST', `/proposals/${id}/approve`, {});
+    expect(full.status).toBe(409);
+    expect(await statusOf(id)).toBe('proposed');
+    const fits = await call('POST', `/proposals/${id}/approve`, {
+      replaces: [one.body.id],
+    });
+    expect(fits.status).toBe(201);
+  });
+
+  it("resolves the inbox notice with the project's last proposal", async () => {
+    const call = await as(['read', 'approve']);
+    const ids = [await propose('One.'), await propose('Two.')];
+    await notifyUser(database.messages, {
+      subject: '2 lessons',
+      markdown: 'Look',
+      metadata: { lessonProposals: 'p1' },
+    });
+    const notice = async () => (await database.getInbox())[0]!.status;
+    await call('POST', `/proposals/${ids[0]}/reject`);
+    expect(await notice()).not.toBe('completed');
+    await call('POST', `/proposals/${ids[1]}/reject`);
+    expect(await notice()).toBe('completed');
+  });
+
+  it('keeps a limited token to the proposals of its projects', async () => {
+    const own = await propose('Own.');
+    const other = await propose('Other.', { projectId: 'p2' });
     const all = await (await as(['read']))('GET', '/proposals');
     expect(all.body.items).toHaveLength(2);
-    const limited = await as(['read'], ['p1']);
+
+    const limited = await as(['read', 'approve'], ['p1']);
     const { body } = await limited('GET', '/proposals');
-    expect(body.items.map((p: { id: string }) => p.id)).toEqual(['a']);
-    expect(listProposals).toHaveBeenLastCalledWith({
-      projectId: undefined,
-      status: 'proposed',
+    expect(body.items.map((p: { id: string }) => p.id)).toEqual([own]);
+    for (const [id, answer] of [
+      [other, {}],
+      // For every project, so not this token's to approve
+      [own, {}],
+    ] as const) {
+      const { status } = await limited(
+        'POST',
+        `/proposals/${id}/approve`,
+        answer
+      );
+      expect([403, 404]).toContain(status);
+      expect(await statusOf(id)).toBe('proposed');
+    }
+    const allowed = await limited('POST', `/proposals/${own}/approve`, {
+      level: 'project',
     });
+    expect(allowed.status).toBe(201);
+
+    const reader = await as(['read', 'interact']);
+    expect((await reader('POST', `/proposals/${other}/reject`)).status).toBe(
+      403
+    );
   });
 
   it('refuses a position there is not, and changes without the scope', async () => {

@@ -288,6 +288,7 @@ describe('secrets', () => {
 /** A body each route accepts, to which a field it doesn't name is added. */
 const BODIES: Record<string, Record<string, unknown>> = {
   'post /lessons': { position: 'writer', text: 'Name your sources' },
+  'post /lessons/proposals/:id/approve': {},
   'patch /lessons/:id': { text: 'Name your sources' },
   'post /auth/session': { token: 'x' },
   'post /tokens': { name: 'x', scopes: ['read'] },

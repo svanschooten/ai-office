@@ -338,6 +338,28 @@ describe('positions, playbooks and models, from the daemon', () => {
     expect(out).toContain('from T1 of project p1: It changes the list.');
     expect(out).toContain('changes: Sort a copy.');
 
+    const [{ id }] = await json('lesson', 'proposals');
+    // The lesson it changes was never written here
+    const refused = await cli(['lesson', 'approve', id]);
+    expect(refused.code).not.toBe(EXIT.ok);
+    const both = ['--add', '--replace', 'aaaa'];
+    expect((await cli(['lesson', 'approve', id, ...both])).code).toBe(
+      EXIT.usage
+    );
+    const approved = await cli(['lesson', 'approve', id, '--add']);
+    expect(approved.out).toContain('Work on a copy.');
+    const [no] = await database.lessonProposals.save('p1', 0, [
+      {
+        projectId: 'p1',
+        position: 'coder',
+        text: 'Not this.',
+        taskId: 'T1',
+        review: 'No.',
+      },
+    ]);
+    const rejected = await cli(['lesson', 'reject', no!.id]);
+    expect(rejected.out).toContain('Not this.');
+
     for (const [choice, kept] of [
       ['on', true],
       ['off', false],

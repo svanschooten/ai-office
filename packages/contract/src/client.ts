@@ -132,6 +132,8 @@ export type ApiEvent = {
     | 'task.checks'
     | 'lesson.proposed'
     | 'lesson.dropped'
+    | 'lesson.approved'
+    | 'lesson.rejected'
     | 'lesson.changed'
     | 'staff.requested'
     | 'staff.approved'
@@ -267,6 +269,8 @@ export type LogEntry = {
     | 'task.checks'
     | 'lesson.proposed'
     | 'lesson.dropped'
+    | 'lesson.approved'
+    | 'lesson.rejected'
     | 'lesson.changed'
     | 'staff.requested'
     | 'staff.approved'
@@ -1449,6 +1453,16 @@ export type GetLessonsProposalsResponse = {
   nextCursor?: string | undefined;
 };
 
+export type PostLessonsProposalsByIdApproveBody = {
+  text?: string | undefined;
+  replaces?: Array<string> | undefined;
+  level?: 'user' | 'project' | undefined;
+};
+
+export type PostLessonsProposalsByIdApproveResponse = Lesson;
+
+export type PostLessonsProposalsByIdRejectResponse = LessonProposal;
+
 export type PatchLessonsByIdBody = {
   text: string;
 };
@@ -2627,6 +2641,31 @@ export abstract class ApiClient extends ApiTransport {
       ...options,
       route: '/lessons/proposals',
     });
+  }
+
+  /** Write a drafted lesson, with your own text if you give one; workers get it from their next task on */
+  postLessonsProposalsByIdApprove(
+    id: string,
+    body: PostLessonsProposalsByIdApproveBody | undefined = {},
+    options: RequestOptions = {}
+  ): Promise<PostLessonsProposalsByIdApproveResponse> {
+    return this.request(
+      'POST',
+      `/lessons/proposals/${encodeURIComponent(id)}/approve`,
+      { body, ...options, route: '/lessons/proposals/{id}/approve' }
+    );
+  }
+
+  /** Turn a drafted lesson down; one much like it is not proposed */
+  postLessonsProposalsByIdReject(
+    id: string,
+    options: RequestOptions = {}
+  ): Promise<PostLessonsProposalsByIdRejectResponse> {
+    return this.request(
+      'POST',
+      `/lessons/proposals/${encodeURIComponent(id)}/reject`,
+      { ...options, route: '/lessons/proposals/{id}/reject' }
+    );
   }
 
   /** Change the text of a lesson, which gives it another id */

@@ -1295,7 +1295,11 @@ Options:
 
 Commands:
   list [options]                   List the lessons (--project adds a project's own)
-  proposals                        Lessons drafted from reviews; no worker gets one
+  proposals                        Lessons drafted from reviews; no worker gets one before
+                                   you approve it
+  approve [options] <id>           Write a drafted lesson, for workers to get with their
+                                   tasks
+  reject <id>                      Turn a drafted lesson down, and ones much like it
   add [options] <position> <text>  Add a lesson (--project: to that project's own)
   edit <id> <text>                 Change the text of a lesson, which gives it another id
   merge [options] <ids...>         Make one lesson of several for the same position
@@ -1325,13 +1329,52 @@ Examples:
 ```text
 Usage: ai-office lesson proposals [options]
 
-Lessons drafted from reviews; no worker gets one
+Lessons drafted from reviews; no worker gets one before you approve it
 
 Options:
   -h, --help  display help for command
 
 Examples:
   $ ai-office lesson proposals --project <id>
+```
+
+## ai-office lesson approve
+
+```text
+Usage: ai-office lesson approve [options] <id>
+
+Write a drafted lesson, for workers to get with their tasks
+
+Arguments:
+  id                  Proposal id, from lesson proposals
+
+Options:
+  --text <text>       Your text, instead of the drafted one
+  --replace <ids...>  Take the place of these lessons (default: the one it changes)
+  --add               Take the place of none, also when it changes one
+  --for-project       Only for the project it comes from
+  -h, --help          display help for command
+
+Examples:
+  $ ai-office lesson approve <id>
+  $ ai-office lesson approve <id> --text "Sort a copy" --for-project
+```
+
+## ai-office lesson reject
+
+```text
+Usage: ai-office lesson reject [options] <id>
+
+Turn a drafted lesson down, and ones much like it
+
+Arguments:
+  id          Proposal id, from lesson proposals
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office lesson reject <id>
 ```
 
 ## ai-office lesson add

@@ -180,7 +180,9 @@ A token limited to projects receives only their events; `project=` with another 
 | Type | When | `data` |
 |---|---|---|
 | `lesson.proposed` | A lesson was drafted from a completed project's reviews, and waits for you | `proposalId`, `position`, `text`, `replaces` (the text of the lesson it changes) |
-| `lesson.dropped` | A draft was left out, as it is much like one you turned down | `position`, `text`, `like` (the one turned down) |
+| `lesson.dropped` | A draft was left out, as it is much like one you turned down or removed | `position`, `text`, `like` (the one you don't want) |
+| `lesson.approved` | You approved a draft; `lesson.changed` has what was written | `proposalId`, `lessonId`, `drafted` (the drafted text, when you approved another) |
+| `lesson.rejected` | You turned a draft down | `proposalId`, `position`, `text` |
 | `lesson.changed` | You changed the lessons; one of the office's own has no project | `action` (`added`, `replaced`, `edited` or `removed`), `lessonId`, `position`, `text`, `was` (the texts it took the place of) |
 
 ### Configuration

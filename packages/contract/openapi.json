@@ -6047,6 +6047,147 @@
         }
       }
     },
+    "/lessons/proposals/{id}/approve": {
+      "post": {
+        "operationId": "postLessonsProposalsByIdApprove",
+        "summary": "Write a drafted lesson, with your own text if you give one; workers get it from their next task on",
+        "tags": [
+          "lessons"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "approve"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "approve"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  },
+                  "replaces": {
+                    "maxItems": 100,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "level": {
+                    "type": "string",
+                    "enum": [
+                      "user",
+                      "project"
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Lesson"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/lessons/proposals/{id}/reject": {
+      "post": {
+        "operationId": "postLessonsProposalsByIdReject",
+        "summary": "Turn a drafted lesson down; one much like it is not proposed",
+        "tags": [
+          "lessons"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "approve"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "approve"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LessonProposal"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/lessons/{id}": {
       "patch": {
         "operationId": "patchLessonsById",
@@ -9016,6 +9157,8 @@
               "task.checks",
               "lesson.proposed",
               "lesson.dropped",
+              "lesson.approved",
+              "lesson.rejected",
               "lesson.changed",
               "staff.requested",
               "staff.approved",
@@ -9374,6 +9517,8 @@
               "task.checks",
               "lesson.proposed",
               "lesson.dropped",
+              "lesson.approved",
+              "lesson.rejected",
               "lesson.changed",
               "staff.requested",
               "staff.approved",

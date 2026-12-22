@@ -108,6 +108,32 @@ export class LessonProposalRepository {
     });
   }
 
+  async get(id: string): Promise<LessonProposal | undefined> {
+    const result = await this.db.execute({
+      sql: 'SELECT * FROM lesson_proposals WHERE id = ?',
+      args: [id],
+    });
+    const row = result.rows[0];
+    return row === undefined ? undefined : toProposal(row);
+  }
+
+  /**
+   * Move a proposal from one status to another. False when it was no longer
+   * in `from`, so two answers can't both apply.
+   */
+  async setStatus(
+    id: string,
+    from: LessonProposalStatus,
+    to: LessonProposalStatus
+  ): Promise<boolean> {
+    const result = await this.db.execute({
+      sql: `UPDATE lesson_proposals SET status = ?, updated_at = ?
+            WHERE id = ? AND status = ?`,
+      args: [to, now(), id, from],
+    });
+    return result.rowsAffected > 0;
+  }
+
   /** Oldest first. */
   async list(
     filter: {
