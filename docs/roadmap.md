@@ -1,6 +1,6 @@
 # Roadmap
 
-As of 2026-12-16, with release 0.2.0. The architecture review is finished,
+As of 2026-12-22, with release 0.2.1. The architecture review is finished,
 the first baseline is measured and settings can be managed from clients. Next:
 make the office's reviews rest on evidence. Every item below ships as its own
 pull request.
@@ -16,7 +16,7 @@ flowchart LR
   A -. done .-> R(("0.2.0 release"))
 ```
 
-Phases 0, 1, 2, 3 and 6 are done; playbooks (phase 4) are next. The office building in the web UI has a plan of its own, in
+Phases 0 to 4 and 6 are done; lessons (phase 5) are next. The office building in the web UI has a plan of its own, in
 [design/GAME.md](../design/GAME.md): its first wave is built, and the next one
 waits for a week of use.
 
@@ -127,7 +127,7 @@ it works well. Before changing prompts or reviews, measure.
 - [x] One line in the shared system prompt, and in the README's security
       model.
 
-## Phase 4: Playbooks (ADR-023)
+## Phase 4: Playbooks (ADR-023, done)
 
 - [x] Playbook schema, three-layer loading, hot reload and pinned versions,
       reusing the template registry. Positions and playbooks now share one
@@ -139,7 +139,18 @@ it works well. Before changing prompts or reviews, measure.
       manager's prompt into `review-submission`.
 - [x] A `playbook` command to list, show and validate playbooks. `office
       doctor` also names positions whose playbooks don't exist.
-- [ ] An eval run: prompt tokens per turn and results compared with phase 2.
+- [x] An eval run: prompt tokens per turn and results compared with phase 2,
+      and with the code just before playbooks. Results are no worse, but
+      prompts grew by 100 to 150 tokens a call, and `qwen3.5-4b` hardly
+      reads playbooks: see
+      [tests/eval/baselines](../tests/eval/baselines/README.md).
+
+Open from that run, none of it started:
+
+- [ ] Get the review guidance to the project manager, which never read
+      `review-submission`: back in its prompt, or sent with each hand-in.
+- [ ] End the loop of a task that is blocked and given back again and again
+      with nothing handed in.
 
 ## Phase 5: Lessons (ADR-025)
 

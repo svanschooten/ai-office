@@ -1,0 +1,119 @@
+{
+  "startedAt": "2026-12-21T22:29:03.293Z",
+  "commit": "f3700f7",
+  "model": "qwen/qwen3.5-9b",
+  "models": {},
+  "backend": "openai-compatible",
+  "settings": {
+    "minutes": 40,
+    "tokens": 3000000,
+    "runner": "auto"
+  },
+  "projects": [
+    {
+      "project": "library",
+      "reached": "executing",
+      "checks": {
+        "passed": 10,
+        "total": 10,
+        "each": [
+          {
+            "name": "own tests pass",
+            "ok": true
+          },
+          {
+            "name": "hidden: merge of nothing",
+            "ok": true
+          },
+          {
+            "name": "hidden: merge of overlapping",
+            "ok": true
+          },
+          {
+            "name": "hidden: merge sorts",
+            "ok": true
+          },
+          {
+            "name": "hidden: merge of touching",
+            "ok": true
+          },
+          {
+            "name": "hidden: merge of contained",
+            "ok": true
+          },
+          {
+            "name": "hidden: merge leaves its input",
+            "ok": true
+          },
+          {
+            "name": "hidden: overlaps when sharing a part",
+            "ok": true
+          },
+          {
+            "name": "hidden: overlaps not when apart",
+            "ok": true
+          },
+          {
+            "name": "hidden: overlaps when touching",
+            "ok": true
+          }
+        ]
+      },
+      "metrics": {
+        "completed": false,
+        "seconds": 2537,
+        "tasks": {
+          "created": 2,
+          "done": 0,
+          "sentBack": 0
+        },
+        "checkRuns": {
+          "total": 0,
+          "sentBack": 0
+        },
+        "turns": {
+          "total": 17,
+          "failed": 5
+        },
+        "modelCalls": {
+          "total": 15,
+          "failed": 5
+        },
+        "toolCalls": {
+          "total": 76,
+          "failed": 1
+        },
+        "deadMessages": 0,
+        "redeliveries": 0,
+        "unbackedClaims": 0,
+        "stalls": {
+          "asked": 0,
+          "escalated": 0
+        },
+        "tokens": {
+          "input": 421944,
+          "output": 24541,
+          "cached": 0
+        },
+        "tokensByPosition": {
+          "ceo": {
+            "input": 2216,
+            "output": 1174,
+            "cached": 0
+          },
+          "project-manager": {
+            "input": 94055,
+            "output": 4378,
+            "cached": 0
+          },
+          "coder": {
+            "input": 325673,
+            "output": 18989,
+            "cached": 0
+          }
+        }
+      },
+      "error": "Timed out waiting for 1 project.status_changed {\"projectId\":\"7c486e18-8c13-4f6a-965c-9d796dcc01b8\",\"to\":\"completed\"}. The log ends with:\n174 tool.call {\"tool\":\"read_file\",\"durationMs\":1,\"ok\":true}\n175 tool.call {\"tool\":\"read_file\",\"durationMs\":1,\"ok\":true}\n176 tool.call {\"tool\":\"execute_command\",\"durationMs\":0,\"ok\":true}\n177 tool.call {\"tool\":\"execute_command\",\"durationMs\":498,\"ok\":true}\n178 tool.call {\"tool\":\"write_file\",\"durationMs\":1,\"ok\":true}\n179 tool.call {\"tool\":\"execute_command\",\"durationMs\":537,\"ok\":true}\n180 llm.call {\"backend\":\"lmstudio\",\"model\":\"qwen/qwen3.5-9b\",\"durationMs\":214943,\"ok\":true,\"inputTokens\":41964,\"outputTokens\":1639,\"cachedTokens\":0}\n181 task.updated {\"taskId\":\"T1\",\"from\":\"in_progress\",\"to\":\"blocked\",\"owner\":\"worker-dd48e2c9-05c1-4e35-bcd2-15b53fb99674\"}\n182 message.sent {\"messageId\":\"4b23563f-d5cf-4ba3-a74e-20b65870b6f1\",\"from\":\"worker:worker-dd48e2c9-05c1-4e35-bcd2-15b53fb99674\",\"to\":\"worker:worker-02c702b4-020f-488f-861e-ae1d43f9c4d6\",\"intent\":\"inform\",\"subject\":\"Task T1 blocked: Implement intervals module with merge() and overlaps() functions\"}\n183 message.delivered {\"messageId\":\"4b23563f-d5cf-4ba3-a74e-20b65870b6f1\",\"from\":\"worker:worker-dd48e2c9-05c1-4e35-bcd2-15b53fb99674\",\"to\":\"worker:worker-02c702b4-020f-488f-861e-ae1d43f9c4d6\",\"intent\":\"inform\",\"subject\":\"Task T1 blocked: Implement intervals module with merge() and overlaps() functions\"}\n184 turn.started {\"turnId\":\"81002d1b-2302-4496-8cd8-473acc8bbed5\",\"messageId\":\"4b23563f-d5cf-4ba3-a74e-20b65870b6f1\",\"messageType\":\"mail\",\"messageIds\":[\"4b23563f-d5cf-4ba3-a74e-20b65870b6f1\"]}\n185 worker.status_changed {\"from\":\"idle\",\"to\":\"working\"}\n186 worker.status_changed {\"from\":\"working\",\"to\":\"idle\"}\n187 turn.finished {\"turnId\":\"3b18e1cd-2c78-49e5-af19-7a9be6de1b4e\",\"messageId\":\"c759230b-3e43-4c41-b4ac-f74e90e7b41d\",\"messageType\":\"task\",\"messageIds\":[\"c759230b-3e43-4c41-b4ac-f74e90e7b41d\"],\"ok\":true,\"durationMs\":214982}\n188 message.sent {\"messageId\":\"0957021b-ca5b-47d8-be0c-9ac71ce4c59e\",\"fr…"
+    }
+  ]
+}
