@@ -1185,7 +1185,9 @@ left out. If nothing remains, no model is called and you hear nothing.
 **Drafting.** One model call returns up to five lessons through a tool, and
 none is a good answer. Each names the note or check it comes from and the
 positions it is for. The office drops one whose source is not in the log. The
-notes are marked as data (ADR-024).
+notes are marked as data (ADR-024). The model is asked for a short example where
+one fits: in the evals of 2026-12-22 a coder followed a lesson with one in 3 of
+3 runs, and the same lesson in words only in 2 of 3.
 
 **Existing lessons come first.** The call also gets the lessons these positions
 have, the proposals that wait, and the ones you rejected or removed. For each

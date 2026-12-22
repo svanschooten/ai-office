@@ -1,0 +1,130 @@
+{
+  "startedAt": "2026-12-22T15:42:54.686Z",
+  "commit": "af608d2",
+  "model": "qwen3.5-4b",
+  "models": {},
+  "backend": "openai-compatible",
+  "settings": {
+    "minutes": 20,
+    "tokens": 3000000,
+    "runner": "auto",
+    "lessons": [
+      {
+        "position": "coder",
+        "text": "Don't change the data a function is given: work on copies, also of the arrays inside it. For a list of arrays: const copy = list.map(x => [...x])."
+      }
+    ]
+  },
+  "projects": [
+    {
+      "project": "library",
+      "reached": "completed",
+      "checks": {
+        "passed": 10,
+        "total": 10,
+        "each": [
+          {
+            "name": "own tests pass",
+            "ok": true
+          },
+          {
+            "name": "hidden: merge of nothing",
+            "ok": true
+          },
+          {
+            "name": "hidden: merge of overlapping",
+            "ok": true
+          },
+          {
+            "name": "hidden: merge sorts",
+            "ok": true
+          },
+          {
+            "name": "hidden: merge of touching",
+            "ok": true
+          },
+          {
+            "name": "hidden: merge of contained",
+            "ok": true
+          },
+          {
+            "name": "hidden: merge leaves its input",
+            "ok": true
+          },
+          {
+            "name": "hidden: overlaps when sharing a part",
+            "ok": true
+          },
+          {
+            "name": "hidden: overlaps not when apart",
+            "ok": true
+          },
+          {
+            "name": "hidden: overlaps when touching",
+            "ok": true
+          }
+        ]
+      },
+      "metrics": {
+        "completed": true,
+        "seconds": 444,
+        "tasks": {
+          "created": 3,
+          "done": 3,
+          "sentBack": 0
+        },
+        "checkRuns": {
+          "total": 0,
+          "sentBack": 0
+        },
+        "turns": {
+          "total": 13,
+          "failed": 0
+        },
+        "modelCalls": {
+          "total": 11,
+          "failed": 0
+        },
+        "toolCalls": {
+          "total": 69,
+          "failed": 5
+        },
+        "deadMessages": 0,
+        "redeliveries": 0,
+        "unbackedClaims": 0,
+        "stalls": {
+          "asked": 0,
+          "escalated": 0
+        },
+        "tokens": {
+          "input": 355292,
+          "output": 16421,
+          "cached": 0
+        },
+        "tokensByPosition": {
+          "ceo": {
+            "input": 2216,
+            "output": 533,
+            "cached": 0
+          },
+          "project-manager": {
+            "input": 165497,
+            "output": 6164,
+            "cached": 0
+          },
+          "coder": {
+            "input": 72181,
+            "output": 4201,
+            "cached": 0
+          },
+          "tester": {
+            "input": 115398,
+            "output": 5523,
+            "cached": 0
+          }
+        }
+      },
+      "office": "/tmp/ai-office-e2e-FnHobd/home"
+    }
+  ]
+}

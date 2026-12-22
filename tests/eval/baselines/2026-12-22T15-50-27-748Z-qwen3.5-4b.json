@@ -1,0 +1,131 @@
+{
+  "startedAt": "2026-12-22T15:50:27.748Z",
+  "commit": "af608d2",
+  "model": "qwen3.5-4b",
+  "models": {},
+  "backend": "openai-compatible",
+  "settings": {
+    "minutes": 20,
+    "tokens": 3000000,
+    "runner": "auto",
+    "lessons": [
+      {
+        "position": "coder",
+        "text": "Don't change the data a function is given: work on copies, also of the arrays inside it. For a list of arrays: const copy = list.map(x => [...x])."
+      }
+    ]
+  },
+  "projects": [
+    {
+      "project": "library",
+      "reached": "executing",
+      "checks": {
+        "passed": 10,
+        "total": 10,
+        "each": [
+          {
+            "name": "own tests pass",
+            "ok": true
+          },
+          {
+            "name": "hidden: merge of nothing",
+            "ok": true
+          },
+          {
+            "name": "hidden: merge of overlapping",
+            "ok": true
+          },
+          {
+            "name": "hidden: merge sorts",
+            "ok": true
+          },
+          {
+            "name": "hidden: merge of touching",
+            "ok": true
+          },
+          {
+            "name": "hidden: merge of contained",
+            "ok": true
+          },
+          {
+            "name": "hidden: merge leaves its input",
+            "ok": true
+          },
+          {
+            "name": "hidden: overlaps when sharing a part",
+            "ok": true
+          },
+          {
+            "name": "hidden: overlaps not when apart",
+            "ok": true
+          },
+          {
+            "name": "hidden: overlaps when touching",
+            "ok": true
+          }
+        ]
+      },
+      "metrics": {
+        "completed": false,
+        "seconds": 1022,
+        "tasks": {
+          "created": 4,
+          "done": 4,
+          "sentBack": 1
+        },
+        "checkRuns": {
+          "total": 0,
+          "sentBack": 0
+        },
+        "turns": {
+          "total": 40,
+          "failed": 0
+        },
+        "modelCalls": {
+          "total": 39,
+          "failed": 0
+        },
+        "toolCalls": {
+          "total": 176,
+          "failed": 12
+        },
+        "deadMessages": 0,
+        "redeliveries": 3,
+        "unbackedClaims": 0,
+        "stalls": {
+          "asked": 0,
+          "escalated": 0
+        },
+        "tokens": {
+          "input": 1271345,
+          "output": 35974,
+          "cached": 0
+        },
+        "tokensByPosition": {
+          "ceo": {
+            "input": 2216,
+            "output": 610,
+            "cached": 0
+          },
+          "project-manager": {
+            "input": 643842,
+            "output": 15441,
+            "cached": 0
+          },
+          "coder": {
+            "input": 28848,
+            "output": 2801,
+            "cached": 0
+          },
+          "tester": {
+            "input": 596439,
+            "output": 17122,
+            "cached": 0
+          }
+        }
+      },
+      "error": "Timed out waiting for 1 project.status_changed {\"projectId\":\"f4c30caf-8e8a-4c9e-914c-5ee747a4050c\",\"to\":\"completed\"}. The log ends with:\n474 worker.status_changed {\"from\":\"idle\",\"to\":\"working\"}\n475 llm.call {\"backend\":\"lmstudio\",\"model\":\"qwen3.5-4b\",\"durationMs\":3096,\"ok\":true,\"inputTokens\":8074,\"outputTokens\":90,\"cachedTokens\":0}\n476 task.updated {\"taskId\":\"T4\",\"from\":\"ready\",\"to\":\"blocked\",\"owner\":\"worker-c376f5a1-3079-44df-9ea1-956a254c02bb\"}\n477 message.sent {\"messageId\":\"770ff681-9eca-4dbd-a2c3-a0827c1d5703\",\"from\":\"worker:worker-c376f5a1-3079-44df-9ea1-956a254c02bb\",\"to\":\"worker:worker-cd917ff7-e975-4007-87df-16fac436b859\",\"intent\":\"inform\",\"subject\":\"Task T4 blocked: Run and verify all tests pass\"}\n478 message.delivered {\"messageId\":\"770ff681-9eca-4dbd-a2c3-a0827c1d5703\",\"from\":\"worker:worker-c376f5a1-3079-44df-9ea1-956a254c02bb\",\"to\":\"worker:worker-cd917ff7-e975-4007-87df-16fac436b859\",\"intent\":\"inform\",\"subject\":\"Task T4 blocked: Run and verify all tests pass\"}\n479 turn.started {\"turnId\":\"6966e960-c222-437e-a17b-06d18b880ee6\",\"messageId\":\"770ff681-9eca-4dbd-a2c3-a0827c1d5703\",\"messageType\":\"mail\",\"messageIds\":[\"770ff681-9eca-4dbd-a2c3-a0827c1d5703\"]}\n480 worker.status_changed {\"from\":\"idle\",\"to\":\"working\"}\n481 worker.status_changed {\"from\":\"working\",\"to\":\"idle\"}\n482 turn.finished {\"turnId\":\"9ba48874-8558-49fc-ae2c-afe77c435cd8\",\"messageId\":\"9b75058d-698d-42dc-a8ee-329d4658daf8\",\"messageType\":\"task\",\"messageIds\":[\"9b75058d-698d-42dc-a8ee-329d4658daf8\"],\"ok\":true,\"durationMs\":3126}\n483 message.sent {\"messageId\":\"4c66c7d7-c339-458d-93f2-86087dbadf32\",\"from\":\"worker:worker-cd917ff7-e975-4007-87df-16fac436b859\",\"to\":\"worker:worker-c376f5a1-3079-44df-9ea1-956a254c02bb\",\"intent\":\"request\",\"subject\":\"Question from Alex\"}\n484 tool.call {\"tool\":\"ask_worker\",\"durationMs\":2,\"ok\":true}\n485 message.delivered {\"messageId\":\"4c66c7d7-c339-458d-93f2-86087dbadf32\",\"from\":\"worker:worker-cd917ff7-e975-4007-87df-16fac436b859\",\"to\":\"worker:worker-c376f5a1-3079-44df-9ea1-956a254c0…",
+      "office": "/tmp/ai-office-e2e-2pnHx5/home"
+    }
+  ]
+}
