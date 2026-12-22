@@ -1,0 +1,131 @@
+{
+  "startedAt": "2026-12-22T17:56:11.919Z",
+  "commit": "1fe89ec",
+  "model": "qwen3.5-4b",
+  "models": {},
+  "backend": "openai-compatible",
+  "settings": {
+    "minutes": 20,
+    "tokens": 3000000,
+    "runner": "auto",
+    "lessons": [
+      {
+        "position": "coder",
+        "text": "Preserve the original input data when performing merge operations. Do not modify caller's intervals; create new merged results without altering source intervals."
+      }
+    ]
+  },
+  "projects": [
+    {
+      "project": "library",
+      "reached": "executing",
+      "checks": {
+        "passed": 8,
+        "total": 10,
+        "each": [
+          {
+            "name": "own tests pass",
+            "ok": false
+          },
+          {
+            "name": "hidden: merge of nothing",
+            "ok": false
+          },
+          {
+            "name": "hidden: merge of overlapping",
+            "ok": true
+          },
+          {
+            "name": "hidden: merge sorts",
+            "ok": true
+          },
+          {
+            "name": "hidden: merge of touching",
+            "ok": true
+          },
+          {
+            "name": "hidden: merge of contained",
+            "ok": true
+          },
+          {
+            "name": "hidden: merge leaves its input",
+            "ok": true
+          },
+          {
+            "name": "hidden: overlaps when sharing a part",
+            "ok": true
+          },
+          {
+            "name": "hidden: overlaps not when apart",
+            "ok": true
+          },
+          {
+            "name": "hidden: overlaps when touching",
+            "ok": true
+          }
+        ]
+      },
+      "metrics": {
+        "completed": false,
+        "seconds": 1215,
+        "tasks": {
+          "created": 4,
+          "done": 2,
+          "sentBack": 0
+        },
+        "checkRuns": {
+          "total": 0,
+          "sentBack": 0
+        },
+        "turns": {
+          "total": 34,
+          "failed": 0
+        },
+        "modelCalls": {
+          "total": 38,
+          "failed": 0
+        },
+        "toolCalls": {
+          "total": 148,
+          "failed": 3
+        },
+        "deadMessages": 0,
+        "redeliveries": 4,
+        "unbackedClaims": 0,
+        "stalls": {
+          "asked": 0,
+          "escalated": 0
+        },
+        "tokens": {
+          "input": 1091556,
+          "output": 38914,
+          "cached": 0
+        },
+        "tokensByPosition": {
+          "ceo": {
+            "input": 2216,
+            "output": 501,
+            "cached": 0
+          },
+          "project-manager": {
+            "input": 372934,
+            "output": 9962,
+            "cached": 0
+          },
+          "coder": {
+            "input": 183340,
+            "output": 9758,
+            "cached": 0
+          },
+          "tester": {
+            "input": 533066,
+            "output": 18693,
+            "cached": 0
+          }
+        }
+      },
+      "error": "Timed out waiting for 1 project.status_changed {\"projectId\":\"3a80fa09-f3f0-4866-b76f-df993e2af458\",\"to\":\"completed\"}. The log ends with:\n392 llm.call {\"backend\":\"lmstudio\",\"model\":\"qwen3.5-4b\",\"durationMs\":64480,\"ok\":true,\"inputTokens\":44525,\"outputTokens\":1705,\"cachedTokens\":0}\n393 worker.status_changed {\"from\":\"working\",\"to\":\"waiting\"}\n394 turn.finished {\"turnId\":\"9ad85182-9cf2-4228-acce-878b0d515846\",\"messageId\":\"7fc1400f-a055-43b9-b4aa-0e36ac8cc5b6\",\"messageType\":\"task\",\"messageIds\":[\"7fc1400f-a055-43b9-b4aa-0e36ac8cc5b6\"],\"ok\":true,\"durationMs\":64490}\n395 turn.started {\"turnId\":\"72bbcc1e-839e-46d9-a9e4-c7cd297baa58\",\"messageId\":\"4ce01d14-7619-4b70-ad1e-a8a74b0f63d4\",\"messageType\":\"task\",\"messageIds\":[\"4ce01d14-7619-4b70-ad1e-a8a74b0f63d4\"]}\n396 worker.status_changed {\"from\":\"waiting\",\"to\":\"working\"}\n397 tool.call {\"tool\":\"read_file\",\"durationMs\":1,\"ok\":true}\n398 tool.call {\"tool\":\"read_file\",\"durationMs\":1,\"ok\":true}\n399 tool.call {\"tool\":\"search_wiki\",\"durationMs\":1,\"ok\":true}\n400 tool.call {\"tool\":\"read_file\",\"durationMs\":1,\"ok\":true}\n401 tool.call {\"tool\":\"read_file\",\"durationMs\":1,\"ok\":true}\n402 tool.call {\"tool\":\"execute_command\",\"durationMs\":0,\"ok\":true}\n403 tool.call {\"tool\":\"manage_project_doc\",\"durationMs\":1,\"ok\":true}\n404 llm.call {\"backend\":\"lmstudio\",\"model\":\"qwen3.5-4b\",\"durationMs\":49144,\"ok\":true,\"inputTokens\":42021,\"outputTokens\":933,\"cachedTokens\":0}\n405 message.sent {\"messageId\":\"8ab34ffb-20ce-4365-aa72-f2882a86d8b8\",\"from\":\"worker:worker-10293043-8c95-4e59-89b9-77a836c43873\",\"to\":\"worker:worker-d3f8e038-033d-490a-9e7e-9d859d2e586e\",\"intent\":\"response\",\"subject\":\"Re: Question from Casey\"}\n406 message.delivered {\"messageId\":\"8ab34ffb-20ce-4365-aa72-f2882a86d8b8\",\"from\":\"worker:worker-10293043-8c95-4e59-89b9-77a836c43873\",\"to\":\"worker:worker-d3f8e038-033d-490a-9e7e-9d859d2e586e\",\"intent\":\"response\",\"subject\":\"Re: Question from Casey\"}\n407 worker.status_changed {\"from\":\"working\",\"to\":\"waiting\"}\n408 turn.finished {\"turnId\":\"01794aaf-8665-4110-99aa…",
+      "office": "/tmp/ai-office-e2e-yXYAld/home"
+    }
+  ]
+}

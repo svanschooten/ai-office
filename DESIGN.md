@@ -1307,6 +1307,11 @@ and opens the lessons page itself.
   none for a mistake that was covered already, and one like a turned-down lesson
   dropped by the comparison. Of the drafts from a failed date test, one was wrong:
   it called every day 86,400 seconds, the mistake the test had found.
+- In three eval projects with drafting on, one lesson was drafted, from a failed
+  required check. It was right for its project only. From a review of the
+  mistake that `library` nearly always has, all three drafts were partly wrong.
+  With one of those approved, its wrong example cut, the check passed in 2 of 3
+  runs, against none of 3 without a lesson and 3 of 3 with a right example.
 
 ---
 

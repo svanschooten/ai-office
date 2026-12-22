@@ -181,7 +181,8 @@ Off unless you turn it on, for the office or one project.
 - [x] An eval with and without a lesson written by hand. The check it was
       written for passed in 2 of 3 runs with it and in none of 3 without; with
       an example in the lesson, in 3 of 3.
-- [ ] The same with a lesson that was drafted and approved.
+- [x] The same with a lesson that was drafted and approved, with its wrong
+      example cut: 2 of 3.
 
 ## Phase 6: Settings from clients (ADR-027, done)
 

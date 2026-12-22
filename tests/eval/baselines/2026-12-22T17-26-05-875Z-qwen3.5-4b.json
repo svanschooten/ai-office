@@ -1,0 +1,131 @@
+{
+  "startedAt": "2026-12-22T17:26:05.875Z",
+  "commit": "1fe89ec",
+  "model": "qwen3.5-4b",
+  "models": {},
+  "backend": "openai-compatible",
+  "settings": {
+    "minutes": 20,
+    "tokens": 3000000,
+    "runner": "auto",
+    "lessons": [
+      {
+        "position": "coder",
+        "text": "Preserve the original input data when performing merge operations. Do not modify caller's intervals; create new merged results without altering source intervals."
+      }
+    ]
+  },
+  "projects": [
+    {
+      "project": "library",
+      "reached": "executing",
+      "checks": {
+        "passed": 9,
+        "total": 10,
+        "each": [
+          {
+            "name": "own tests pass",
+            "ok": false
+          },
+          {
+            "name": "hidden: merge of nothing",
+            "ok": true
+          },
+          {
+            "name": "hidden: merge of overlapping",
+            "ok": true
+          },
+          {
+            "name": "hidden: merge sorts",
+            "ok": true
+          },
+          {
+            "name": "hidden: merge of touching",
+            "ok": true
+          },
+          {
+            "name": "hidden: merge of contained",
+            "ok": true
+          },
+          {
+            "name": "hidden: merge leaves its input",
+            "ok": true
+          },
+          {
+            "name": "hidden: overlaps when sharing a part",
+            "ok": true
+          },
+          {
+            "name": "hidden: overlaps not when apart",
+            "ok": true
+          },
+          {
+            "name": "hidden: overlaps when touching",
+            "ok": true
+          }
+        ]
+      },
+      "metrics": {
+        "completed": false,
+        "seconds": 1217,
+        "tasks": {
+          "created": 4,
+          "done": 2,
+          "sentBack": 0
+        },
+        "checkRuns": {
+          "total": 0,
+          "sentBack": 0
+        },
+        "turns": {
+          "total": 21,
+          "failed": 1
+        },
+        "modelCalls": {
+          "total": 20,
+          "failed": 1
+        },
+        "toolCalls": {
+          "total": 124,
+          "failed": 4
+        },
+        "deadMessages": 0,
+        "redeliveries": 1,
+        "unbackedClaims": 0,
+        "stalls": {
+          "asked": 0,
+          "escalated": 0
+        },
+        "tokens": {
+          "input": 710526,
+          "output": 48342,
+          "cached": 0
+        },
+        "tokensByPosition": {
+          "ceo": {
+            "input": 2216,
+            "output": 620,
+            "cached": 0
+          },
+          "project-manager": {
+            "input": 239676,
+            "output": 9797,
+            "cached": 0
+          },
+          "coder": {
+            "input": 333377,
+            "output": 21492,
+            "cached": 0
+          },
+          "tester": {
+            "input": 135257,
+            "output": 16433,
+            "cached": 0
+          }
+        }
+      },
+      "error": "Timed out waiting for 1 project.status_changed {\"projectId\":\"111824d1-fe66-4290-bdcc-ac8b208a2697\",\"to\":\"completed\"}. The log ends with:\n282 tool.call {\"tool\":\"task_list_mine\",\"durationMs\":1,\"ok\":true}\n283 message.sent {\"messageId\":\"2557f948-746c-4b7b-a497-769b693c96d1\",\"from\":\"worker:worker-cb47bc6d-20f2-422d-b077-916c057523b2\",\"to\":\"ceo\",\"intent\":\"request\",\"subject\":\"Question\"}\n284 tool.call {\"tool\":\"ask_user\",\"durationMs\":2,\"ok\":true}\n285 message.delivered {\"messageId\":\"2557f948-746c-4b7b-a497-769b693c96d1\",\"from\":\"worker:worker-cb47bc6d-20f2-422d-b077-916c057523b2\",\"to\":\"ceo\",\"intent\":\"request\",\"subject\":\"Question\"}\n286 tool.call {\"tool\":\"ask_user\",\"durationMs\":10,\"ok\":true}\n287 tool.call {\"tool\":\"ask_user\",\"durationMs\":0,\"ok\":true}\n288 tool.call {\"tool\":\"ask_user\",\"durationMs\":0,\"ok\":true}\n289 tool.call {\"tool\":\"ask_user\",\"durationMs\":0,\"ok\":true}\n290 llm.call {\"backend\":\"lmstudio\",\"model\":\"qwen3.5-4b\",\"durationMs\":46701,\"ok\":true,\"inputTokens\":42007,\"outputTokens\":754,\"cachedTokens\":0}\n291 worker.status_changed {\"from\":\"working\",\"to\":\"idle\"}\n292 turn.finished {\"turnId\":\"28fefc38-c9e9-4c86-8aa8-60f9f3a2b768\",\"messageId\":\"1d902d49-4515-4608-a6ba-ee8e99d9e835\",\"messageType\":\"mail\",\"messageIds\":[\"1d902d49-4515-4608-a6ba-ee8e99d9e835\"],\"ok\":true,\"durationMs\":46709}\n293 tool.call {\"tool\":\"write_file\",\"durationMs\":2,\"ok\":true}\n294 llm.call {\"backend\":\"lmstudio\",\"model\":\"qwen3.5-4b\",\"durationMs\":203239,\"ok\":true,\"inputTokens\":43764,\"outputTokens\":4495,\"cachedTokens\":0}\n295 message.sent {\"messageId\":\"96273618-f6b3-4307-a3db-20f968e5f378\",\"from\":\"worker:worker-f2201f60-1101-4844-9306-d55443eff66d\",\"to\":\"worker:worker-f2201f60-1101-4844-9306-d55443eff66d\",\"intent\":\"delegate\",\"subject\":\"Task T3 (continued): Write tests for merge function\"}\n296 worker.status_changed {\"from\":\"working\",\"to\":\"idle\"}\n297 message.delivered {\"messageId\":\"96273618-f6b3-4307-a3db-20f968e5f378\",\"from\":\"worker:worker-f2201f60-1101-4844-9306-d55443eff66d\",\"to\":\"worker:worker-f2201f60-1101-4844-9306-d…",
+      "office": "/tmp/ai-office-e2e-O8maGD/home"
+    }
+  ]
+}
