@@ -349,6 +349,9 @@ function checkPlaybooks({ positions, playbooks }: OfficeConfig): Check[] {
     ...playbooks
       .invalidFiles()
       .map(bad => fail(name, `${bad.file}: ${bad.error}`)),
+    ...playbooks
+      .shadowedFiles()
+      .map(unused => warn(name, `${unused.file}: ${unused.error}`)),
     ...missingPlaybooks(positions.templates(), playbooks).map(m =>
       warn(
         name,

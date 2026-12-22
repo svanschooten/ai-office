@@ -101,6 +101,10 @@ describe('doctor', () => {
 
     fs.mkdirSync(paths.playbooksDir, { recursive: true });
     fs.writeFileSync(path.join(paths.playbooksDir, 'bad.md'), 'Just text');
+    const notes = (body: string) =>
+      `---\nid: notes\ntitle: Notes\nwhen: Before a release\n---\n\n${body}\n`;
+    fs.writeFileSync(path.join(paths.playbooksDir, 'a.md'), notes('Old.'));
+    fs.writeFileSync(path.join(paths.playbooksDir, 'notes.md'), notes('New.'));
     positions.save(`id: reviewer
 name: Reviewer
 system_prompt: You review what others wrote and say what is wrong with it.
@@ -110,6 +114,10 @@ tools:
 `);
     expect(await playbooks()).toMatchObject([
       { status: 'fail', message: expect.stringContaining('bad.md') },
+      {
+        status: 'warn',
+        message: expect.stringContaining('a.md: Not used'),
+      },
       {
         status: 'warn',
         message: expect.stringContaining('reviewer names release-notes'),

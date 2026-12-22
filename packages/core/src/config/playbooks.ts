@@ -151,23 +151,62 @@ export interface PlaybookValidationResult {
   file: string;
   ok: boolean;
   error?: string;
+  warnings?: string[];
 }
 
-/** Validate playbook files the way the office would load them. */
+/**
+ * Validate playbook files as the office reads them: a regular file within
+ * the size limit, with valid content. A hard link, which the office
+ * refuses in a project's folder, and a file that another in the same
+ * folder overrides by id, are warned of.
+ */
 export function validatePlaybookFiles(
   files: readonly string[]
 ): PlaybookValidationResult[] {
-  return files.map(file => {
+  const results = files.map(file => {
     try {
-      parsePlaybook(fs.readFileSync(file, 'utf8'));
-      return { file, ok: true };
+      const stat = fs.statSync(file);
+      if (!stat.isFile()) throw new Error('Not a regular file');
+      if (stat.size > MAX_PLAYBOOK_BYTES) {
+        throw new Error(
+          `A playbook is at most ${MAX_PLAYBOOK_BYTES} bytes; this one has ${stat.size}`
+        );
+      }
+      const { config } = parsePlaybook(fs.readFileSync(file, 'utf8'));
+      const warnings =
+        stat.nlink > 1
+          ? ["It is hard-linked: a project's playbooks folder refuses it"]
+          : [];
+      return { file, ok: true as const, id: config.id, warnings };
     } catch (error) {
       return {
         file,
-        ok: false,
+        ok: false as const,
         error: error instanceof Error ? error.message : String(error),
       };
     }
+  });
+  // In a folder, the later file name wins an id, as the office loads them
+  const used = new Map<string, string>();
+  const byName = (a: { file: string }, b: { file: string }) => {
+    const [x, y] = [path.basename(a.file), path.basename(b.file)];
+    return x < y ? -1 : x > y ? 1 : 0;
+  };
+  for (const result of [...results].sort(byName)) {
+    if (result.ok) {
+      used.set(`${path.dirname(result.file)}\0${result.id}`, result.file);
+    }
+  }
+  return results.map(result => {
+    if (!result.ok) return result;
+    const { id, warnings, ...rest } = result;
+    const winner = used.get(`${path.dirname(result.file)}\0${id}`);
+    if (winner !== undefined && winner !== result.file) {
+      warnings.push(
+        `Not used: ${winner} has the same id, ${id}, and is used instead`
+      );
+    }
+    return warnings.length === 0 ? rest : { ...rest, warnings };
   });
 }
 

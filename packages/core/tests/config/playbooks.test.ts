@@ -8,6 +8,7 @@ import {
   missingPlaybooks,
   parsePlaybook,
   playbookVersion,
+  validatePlaybookFiles,
 } from '../../src/config/playbooks';
 import {
   ConflictError,
@@ -146,6 +147,25 @@ describe('PlaybookRegistry', () => {
     fs.rmSync(root, { recursive: true, force: true });
   });
 
+  it('names the files another of the same folder overrides by id', () => {
+    write(user, 'a-tests.md', playbook('write-tests', 'Old.'));
+    write(user, 'write-tests.md', playbook('write-tests', 'New.'));
+    open();
+
+    expect(registry.get('write-tests')?.body).toBe('New.');
+    expect(registry.shadowedFiles()).toEqual([
+      {
+        file: path.join(user, 'a-tests.md'),
+        level: 'user',
+        error: `Not used: ${path.join(user, 'write-tests.md')} has the same id, write-tests, and is used instead`,
+      },
+    ]);
+    // Over another layer is not shadowed: that is how one overrides
+    expect(registry.shadowedFiles().map(s => s.file)).not.toContain(
+      path.join(builtin, 'write-tests.md')
+    );
+  });
+
   it('lets the user override the built-in, and a project the user', () => {
     write(user, 'write-tests.md', playbook('write-tests', 'Mine.'));
     write(projectDir(), 'tests.md', playbook('write-tests', 'Ours.'));
@@ -222,6 +242,53 @@ describe('PlaybookRegistry', () => {
       registry.save(playbook('small-commits'), { projectRoot: project })
     ).toThrow(ConflictError);
     expect(() => registry.save('no frontmatter')).toThrow(ValidationError);
+  });
+});
+
+describe('validatePlaybookFiles', () => {
+  let dir: string;
+  beforeEach(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-validate-'));
+  });
+  afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const at = (name: string) => path.join(dir, name);
+
+  it('reads files as the office does', () => {
+    fs.writeFileSync(at('ok.md'), playbook('ok'));
+    fs.writeFileSync(
+      at('big.md'),
+      playbook('big', 'x'.repeat(MAX_PLAYBOOK_BYTES))
+    );
+    fs.mkdirSync(at('folder.md'));
+    fs.writeFileSync(at('linked.md'), playbook('linked'));
+    fs.linkSync(at('linked.md'), at('other.md'));
+
+    const results = validatePlaybookFiles(
+      ['ok.md', 'big.md', 'folder.md', 'linked.md'].map(at)
+    );
+    expect(results[0]).toEqual({ file: at('ok.md'), ok: true });
+    expect(results[1]).toMatchObject({ ok: false, error: /at most/ });
+    expect(results[2]).toMatchObject({
+      ok: false,
+      error: 'Not a regular file',
+    });
+    expect(results[3]).toMatchObject({
+      ok: true,
+      warnings: [expect.stringContaining('hard-linked')],
+    });
+  });
+
+  it('warns of a file another of the same folder overrides by id', () => {
+    fs.writeFileSync(at('a.md'), playbook('notes', 'Old.'));
+    fs.writeFileSync(at('notes.md'), playbook('notes', 'New.'));
+    const [old, used] = validatePlaybookFiles([at('a.md'), at('notes.md')]);
+    expect(old).toMatchObject({
+      ok: true,
+      warnings: [
+        `Not used: ${at('notes.md')} has the same id, notes, and is used instead`,
+      ],
+    });
+    expect(used).toEqual({ file: at('notes.md'), ok: true });
   });
 });
 

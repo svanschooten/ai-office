@@ -51,7 +51,10 @@ export function playbookRoutes(deps: ApiDeps): Route[] {
         const { playbooks, templates } = deps;
         return {
           ...paginate(playbooks.entries(root).map(summary), query, p => p.id),
-          invalid: playbooks.invalidFiles(root),
+          invalid: [
+            ...playbooks.invalidFiles(root),
+            ...playbooks.shadowedFiles(root),
+          ],
           missing: missingPlaybooks(templates.templates(root), playbooks, root),
         };
       },
