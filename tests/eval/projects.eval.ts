@@ -8,6 +8,7 @@ import { execFileSync } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
 import type { OfficeEvent } from '@ai-office/core/events';
+import type { LessonProposal } from '@ai-office/contract';
 import { matching, TestOffice } from '../e2e/harness';
 import {
   lessons,
@@ -39,9 +40,13 @@ const MINUTES = positive('AI_OFFICE_EVAL_MINUTES', 60);
 const RUNNER = process.env.AI_OFFICE_EVAL_RUNNER ?? 'auto';
 /** What the office's positions have learned: `coder=Work on copies.` */
 const LESSONS = lessons('AI_OFFICE_EVAL_LESSONS');
+/** Let each office draft lessons from its completed project. */
+const DRAFT = process.env.AI_OFFICE_EVAL_DRAFT === '1';
 /** Leave each office, its event log and its project, to look into. */
 const KEEP = process.env.AI_OFFICE_EVAL_KEEP === '1';
 const ROOT = path.resolve(__dirname, '../..');
+
+type Drafted = Pick<LessonProposal, 'position' | 'text' | 'review'>;
 
 /** One project of a run. */
 interface ProjectResult {
@@ -50,6 +55,8 @@ interface ProjectResult {
   reached: string | null;
   checks: { passed: number; total: number; each: Check[] };
   metrics: RunMetrics;
+  /** The lessons drafted from it, with `AI_OFFICE_EVAL_DRAFT=1`. */
+  drafted?: Drafted[];
   /** Why the harness stopped waiting, when it did. */
   error?: string;
   /** Where the office was kept, with `AI_OFFICE_EVAL_KEEP=1`. */
@@ -80,6 +87,7 @@ describe('the evals', () => {
         tokens: TOKENS,
         runner: RUNNER,
         ...(LESSONS.length === 0 ? {} : { lessons: LESSONS }),
+        ...(DRAFT ? { draft: true } : {}),
       },
       projects: results,
     };
@@ -115,6 +123,7 @@ describe('the evals', () => {
           // where nothing moves for 10 minutes gets its manager asked, as in
           // a real office (where it's 30)
           stall: { minutes: 10 },
+          lessons: { enabled: DRAFT },
         },
       });
       // Not a result when these fail: the run would measure something else
@@ -152,6 +161,8 @@ describe('the evals', () => {
         // failure, so it sets no error
         await office.completed(projectId).catch(() => undefined);
       }
+      const drafted =
+        DRAFT && error === undefined ? await drafts(office) : undefined;
       // Work left unfinished still counts for what it gets right, and every
       // run has every check, also one that never got to the work
       const checks: Check[] = await project.check(
@@ -179,6 +190,7 @@ describe('the evals', () => {
             return null;
           })
         ),
+        ...(drafted === undefined ? {} : { drafted }),
         ...(error === undefined ? {} : { error }),
         ...(KEEP ? { office: office.home } : {}),
       };
@@ -188,6 +200,27 @@ describe('the evals', () => {
     });
   }
 });
+
+/**
+ * What the CEO drafted from the completed project: it was asked to before the
+ * lead's last turn ended, so it is done once nothing waits for it.
+ */
+async function drafts(office: TestOffice): Promise<Drafted[]> {
+  const deadline = Date.now() + 5 * 60_000;
+  const busy = async () => {
+    const { ceo } = await office.api().getOfficeStatus();
+    return ceo.queueDepth > 0 || ceo.status !== 'idle';
+  };
+  while ((await busy()) && Date.now() < deadline) {
+    await new Promise(resolve => setTimeout(resolve, 1000));
+  }
+  const proposals = await office.cli<LessonProposal[]>('lesson', 'proposals');
+  return proposals.map(({ position, text, review }) => ({
+    position,
+    text,
+    review,
+  }));
+}
 
 /** Every answer the project's workers stored, terminated workers' too. */
 async function answers(
