@@ -165,6 +165,22 @@ export class Oversight implements ProjectOversight {
     Logger.info(`Project ${project.id} completed`, { by: record.id });
   }
 
+  async awaitsCompletion(manager: ManagerRef): Promise<boolean> {
+    const { project, record } = await this.managerOf(manager);
+    if (record.config.lead === false) return false;
+    const reason = await this.deps.board.settle(project.id, async tasks =>
+      whyNotComplete(project, tasks)
+    );
+    if (reason !== undefined) return false;
+    const inbox = await this.deps.office.getDatabase().getInbox();
+    return !inbox.some(
+      m =>
+        m.projectId === project.id &&
+        (m.status === 'awaiting_user' ||
+          (m.intent === 'escalation' && m.status === 'pending'))
+    );
+  }
+
   /**
    * Run the required checks on the result. Nothing the manager does with the
    * tasks gets around them. The user hears of a failure once, not at each try.
@@ -357,20 +373,24 @@ function sameBoard(before: readonly Task[], now: readonly Task[]): boolean {
 
 /** Throws unless the project runs and its board is settled. */
 function mayComplete(project: Project, tasks: readonly Task[]): void {
+  const reason = whyNotComplete(project, tasks);
+  if (reason !== undefined) throw new AIOfficeError(reason);
+}
+
+/** Why the project can't be completed as its board stands, if it can't. */
+function whyNotComplete(
+  project: Project,
+  tasks: readonly Task[]
+): string | undefined {
   if (project.status !== 'executing') {
-    throw new AIOfficeError(
-      `The project is ${project.status}; only an executing project can be completed`
-    );
+    return `The project is ${project.status}; only an executing project can be completed`;
   }
   const open = tasks.filter(t => !CLOSED_TASK_STATUSES.includes(t.status));
   if (open.length > 0) {
-    throw new AIOfficeError(
-      `Not every task is done or cancelled: ${open.map(t => `${t.id} (${t.status})`).join(', ')}`
-    );
+    return `Not every task is done or cancelled: ${open.map(t => `${t.id} (${t.status})`).join(', ')}`;
   }
   if (!tasks.some(t => t.status === 'done')) {
-    throw new AIOfficeError(
-      'No task on the board is done: put the work on the board as tasks, and complete the project once they are done'
-    );
+    return 'No task on the board is done: put the work on the board as tasks, and complete the project once they are done';
   }
+  return undefined;
 }

@@ -76,6 +76,11 @@ export interface ProjectOversight {
     summary: string,
     signal?: AbortSignal
   ): Promise<void>;
+  /**
+   * Whether all that is left is for this manager to complete the project:
+   * its tasks are done, and nothing waits for the user.
+   */
+  awaitsCompletion(manager: ManagerRef): Promise<boolean>;
 }
 
 export interface HiringService {

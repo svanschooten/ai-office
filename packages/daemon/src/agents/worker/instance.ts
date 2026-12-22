@@ -85,6 +85,7 @@ import {
 } from './tool-wrapper';
 import {
   lastStepNote,
+  REMIND_TO_COMPLETE,
   remindToDecide,
   stopWaking,
   submissionsIn,
@@ -1063,6 +1064,9 @@ How you work:
     // the submission then wakes it again and again. It is reminded once a
     // turn, so each turn that would end undecided costs one more call.
     let reminded = false;
+    // The same for a lead that closes the last task and only says that the
+    // project is complete
+    let toldToComplete = false;
     // An answer that claims a call that didn't run is asked once for the call
     let nudged = false;
     // The answer that was asked about, kept if the retry says nothing
@@ -1143,6 +1147,15 @@ How you work:
           note = remindToDecide(waiting);
           urgent.push(note);
         }
+      }
+      if (
+        note === undefined &&
+        !toldToComplete &&
+        (await this.leftToComplete(state))
+      ) {
+        toldToComplete = true;
+        note = REMIND_TO_COMPLETE;
+        urgent.push(note);
       }
       if (note === undefined) return { response: answer, urgent };
       input = [
@@ -1604,8 +1617,39 @@ How you work:
   }
 
   /**
+   * Whether this lead settled the board in its turn, and all that is left is
+   * to complete the project. Only in that turn: in a later one the user may
+   * have asked for something else.
+   */
+  private async leftToComplete(state: TurnState): Promise<boolean> {
+    const projectId = this.config.current_project;
+    if (
+      this.oversight === undefined ||
+      projectId === undefined ||
+      !state.ran.has('task_update') ||
+      state.asked.length > 0
+    ) {
+      return false;
+    }
+    const { id: workerId, name } = this.config;
+    try {
+      return await this.oversight.awaitsCompletion({
+        workerId,
+        name,
+        projectId,
+      });
+    } catch (error) {
+      // The turn is worth more than the reminder
+      Logger.warn(`Worker ${name}: could not see if its project is finished`, {
+        error: error instanceof Error ? error.message : String(error),
+      });
+      return false;
+    }
+  }
+
+  /**
    * What to tell the model before the last step of its turn, once a turn:
-   * its open tasks, and the news it hasn't decided on.
+   * its open tasks, the news it hasn't decided on, and a project to complete.
    */
   private async beforeCutOff(): Promise<string | undefined> {
     const state = this.currentTurn;
@@ -1614,7 +1658,8 @@ How you work:
     try {
       return lastStepNote(
         await this.undecided([...state.mail]),
-        await this.openTasks(state.boardTask)
+        await this.openTasks(state.boardTask),
+        await this.leftToComplete(state)
       );
     } catch (error) {
       // The turn is worth more than the note
