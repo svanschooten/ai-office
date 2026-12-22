@@ -31,7 +31,7 @@ Both changes together: a worker is told before the last step of its turn, a bloc
 The other projects were all completed: `document` 12/12 in 3m 11s, `mixed` 5/5 in 2m 13s, `checked` 6/6 in 8m 05s.
 
 - **The loop is gone.** 3 blocks in 3 runs, against 22 in the 4 stuck runs of the day before, and no task went back more than twice. So the limit on giving a task back was never reached: only the unit tests cover it.
-- **Workers do hand in at the end.** 7 of 31 worker turns that were cut off ended with a hand-in, against 1 of 63 the day before.
+- **Workers do hand in at the end.** 7 of 31 worker turns that were cut off ended with a hand-in, against 1 of 61 in the stuck runs of the day before.
 - **`library` is not completed more often:** 1 of 3, against 2 of 3 with playbooks before. All three plans had 5 tasks here, against 2 in the runs that were completed then. Run 3 had its last task accepted 6 seconds before the run ended, with only the project left to complete.
 - **Turns are still cut off a lot**, the project manager's too. In run 2 the coder spent its turns on a wrong expectation in its own test.
 - **The failed check** is `merge leaves its input` again, in all three.
