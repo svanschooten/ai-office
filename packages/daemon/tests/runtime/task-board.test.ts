@@ -339,7 +339,7 @@ describe('task board', () => {
     const handBack = () => board.update(lead, 'T1', { status: 'ready' });
 
     it('is refused after two times, and the user hears of it once', async () => {
-      expect(board.mayHandBack('p1', 'T1')).toBe(false);
+      expect(board.mayHandBack('p1', 'T1', 'worker-ada')).toBe(false);
       await expect(handBack()).rejects.toThrow('task_assign');
       await expect(handBack()).rejects.toThrow("can't go back once more");
       expect((await board.mine(ada))[0]?.status).toBe('blocked');
@@ -352,14 +352,32 @@ describe('task board', () => {
 
     it('can go to someone else, who starts afresh', async () => {
       await board.assign(lead, 'T1', 'Bob');
-      expect(board.mayHandBack('p1', 'T1')).toBe(true);
+      expect(board.mayHandBack('p1', 'T1', 'worker-bob')).toBe(true);
       expect((await board.mine(bob))[0]?.status).toBe('ready');
+    });
+
+    it("can't go round its owners for ever", async () => {
+      await board.assign(lead, 'T1', 'Bob');
+      for (let time = 0; time < 2; time++) {
+        await board.block(bob, 'T1', 'No access');
+        await board.update(lead, 'T1', { status: 'ready' });
+      }
+      await board.block(bob, 'T1', 'No access');
+      await expect(handBack()).rejects.toThrow("can't go back once more");
+      // Back to the owner it went round with already
+      await expect(board.assign(lead, 'T1', 'Ada')).rejects.toThrow(
+        'went back to'
+      );
+      expect((await board.list('p1'))[0]).toMatchObject({
+        owner: 'worker-bob',
+        status: 'blocked',
+      });
     });
 
     it('can still be taken up and handed in by its owner', async () => {
       await board.start(ada, 'T1');
       await board.submit(ada, 'T1', 'Got access');
-      expect(board.mayHandBack('p1', 'T1')).toBe(true);
+      expect(board.mayHandBack('p1', 'T1', 'worker-ada')).toBe(true);
     });
 
     it('can go back once another task is done, which it may have waited for', async () => {

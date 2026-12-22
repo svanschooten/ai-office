@@ -131,8 +131,12 @@ export interface TaskBoard {
   writtenFor(projectId: ProjectId, taskId: string): readonly string[];
   /** Whether a review may still send the task back. */
   maySendBack(projectId: ProjectId, taskId: string): boolean;
-  /** Whether a blocked task may still go back to the owner it has. */
-  mayHandBack(projectId: ProjectId, taskId: string): boolean;
+  /** Whether a blocked task may still go back to `owner`. */
+  mayHandBack(
+    projectId: ProjectId,
+    taskId: string,
+    owner: string | undefined
+  ): boolean;
 }
 
 /** The board as markdown, for project.md and the terminal. */

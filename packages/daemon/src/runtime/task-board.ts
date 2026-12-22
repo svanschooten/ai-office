@@ -126,7 +126,10 @@ export class TaskBoardService implements TaskBoard {
   private readonly refused = new Map<string, number>();
   /** How often a task went back to an owner who stopped, per `project/task`. */
   private readonly carriedOn = new Map<string, number>();
-  /** How often a blocked task went back to its owner, per `project/task`. */
+  /**
+   * How often a blocked task went back to an owner, per `project/task/owner`.
+   * A new owner doesn't clear it: a task passed round its owners ends too.
+   */
   private readonly handedBack = new Map<string, number>();
   /** The carry-on message last sent for a task, by project and task. */
   private readonly carryOns = new Map<string, string>();
@@ -182,11 +185,20 @@ export class TaskBoardService implements TaskBoard {
       }
       const owner = await this.assignable(actor.projectId, ownerRef);
       if (task.owner === owner.id) return task;
+      if (
+        task.status === 'blocked' &&
+        !this.mayHandBack(task.projectId, task.id, owner.id)
+      ) {
+        throw new AIOfficeError(
+          `${task.id} went back to ${owner.config.name} ${MAX_HAND_BACKS} times already and was blocked again each time: give it to someone else, or cancel it with status 'cancelled' and add what is still missing as smaller tasks with task_create.`
+        );
+      }
       // Handing a task in review to someone else sends it back as well
       if (task.status === 'review') this.sendBack(actor.projectId, task.id);
       await this.withdraw(task);
       forgetBounces(task);
-      this.startOver(task);
+      // The new owner gets all its turns; what earlier owners got back counts
+      this.carriedOn.delete(`${task.projectId}/${task.id}`);
       task.owner = owner.id;
       task.workstream ??= owner.config.workstream;
       // The new owner starts from the beginning
@@ -227,7 +239,10 @@ export class TaskBoardService implements TaskBoard {
         from === 'blocked' &&
         task.owner !== undefined &&
         (changes.status === 'ready' || changes.status === 'todo');
-      if (handingBack && !this.mayHandBack(task.projectId, task.id)) {
+      if (
+        handingBack &&
+        !this.mayHandBack(task.projectId, task.id, task.owner)
+      ) {
         refused = await this.refuseHandBack(task);
         return task;
       }
@@ -537,16 +552,18 @@ export class TaskBoardService implements TaskBoard {
 
   /** Count a blocked task that goes back to its owner, who starts afresh. */
   private handBack(task: TaskRecord): void {
-    const key = `${task.projectId}/${task.id}`;
+    const key = handBackKey(task.projectId, task.id, task.owner);
     this.handedBack.set(key, (this.handedBack.get(key) ?? 0) + 1);
-    this.carriedOn.delete(key);
+    this.carriedOn.delete(`${task.projectId}/${task.id}`);
   }
 
-  /** A task got a new owner: what the last one ran into doesn't count. */
+  /** A task was handed in, or closed: no owner's hand-backs count. */
   private startOver(task: TaskRecord): void {
-    const key = `${task.projectId}/${task.id}`;
-    this.handedBack.delete(key);
-    this.carriedOn.delete(key);
+    const prefix = `${task.projectId}/${task.id}/`;
+    for (const key of this.handedBack.keys()) {
+      if (key.startsWith(prefix)) this.handedBack.delete(key);
+    }
+    this.carriedOn.delete(`${task.projectId}/${task.id}`);
   }
 
   /**
@@ -555,7 +572,7 @@ export class TaskBoardService implements TaskBoard {
    * of it once.
    */
   private async refuseHandBack(task: TaskRecord): Promise<string> {
-    const key = `${task.projectId}/${task.id}`;
+    const key = handBackKey(task.projectId, task.id, task.owner);
     const times = this.handedBack.get(key) ?? 0;
     if (times === MAX_HAND_BACKS) {
       this.handedBack.set(key, times + 1);
@@ -694,10 +711,16 @@ export class TaskBoardService implements TaskBoard {
     return (this.sentBack.get(`${projectId}/${taskId}`) ?? 0) < MAX_SEND_BACKS;
   }
 
-  /** Whether a blocked task may still go back to the owner it has. */
-  mayHandBack(projectId: ProjectId, taskId: string): boolean {
+  /** Whether a blocked task may still go back to `owner`. */
+  mayHandBack(
+    projectId: ProjectId,
+    taskId: string,
+    owner: string | undefined
+  ): boolean {
+    if (owner === undefined) return true;
     return (
-      (this.handedBack.get(`${projectId}/${taskId}`) ?? 0) < MAX_HAND_BACKS
+      (this.handedBack.get(handBackKey(projectId, taskId, owner)) ?? 0) <
+      MAX_HAND_BACKS
     );
   }
 
@@ -1094,7 +1117,7 @@ export class TaskBoardService implements TaskBoard {
       this.sentBack.delete(key);
       this.refused.delete(key);
       this.carriedOn.delete(key);
-      this.handedBack.delete(key);
+      this.startOver(task);
     }
     if (task.status === 'done') {
       // What another task waited for may be there now
@@ -1144,6 +1167,15 @@ export class TaskBoardService implements TaskBoard {
       });
     }
   }
+}
+
+/** The key of a task's hand-backs to one owner. */
+function handBackKey(
+  projectId: ProjectId,
+  taskId: string,
+  owner: string | undefined
+): string {
+  return `${projectId}/${taskId}/${owner ?? ''}`;
 }
 
 /** Said to an owner whose last turn was stopped, so it doesn't start over. */

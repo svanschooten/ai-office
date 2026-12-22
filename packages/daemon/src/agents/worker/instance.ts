@@ -1564,15 +1564,16 @@ How you work:
     }
     const asked = ids.filter(id => turn.submissions.has(id));
     if (asked.length === 0) return waiting;
-    const status = new Map(
-      (await this.board.list(projectId)).map(task => [task.id, task.status])
+    const tasks = new Map(
+      (await this.board.list(projectId)).map(task => [task.id, task])
     );
     for (const id of asked) {
       const decision = turn.submissions.get(id)!;
-      if (status.get(decision.taskId) === decision.waitsIn) {
+      const task = tasks.get(decision.taskId);
+      if (task?.status === decision.waitsIn) {
         const noHandBack =
           decision.waitsIn === 'blocked' &&
-          !this.board.mayHandBack(projectId, decision.taskId);
+          !this.board.mayHandBack(projectId, decision.taskId, task.owner);
         waiting.set(id, noHandBack ? { ...decision, noHandBack } : decision);
       }
     }
