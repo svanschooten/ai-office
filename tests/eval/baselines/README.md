@@ -17,6 +17,29 @@ Run files of `npm run eval` (see [docs/testing.md](../../../docs/testing.md#eval
 | `2026-12-22T09-04-22-548Z-qwen3.5-4b.json`      | `fix/turns-cut-short` with `feature/review-guidance` merged into it                | `qwen3.5-4b` in LM Studio, 64k context, 2 parallel slots      | `_MINUTES=20`, `_TOKENS=3000000`, sandbox `auto` | `library` only: 9/10, completed                           |
 | `2026-12-22T09-18-48-118Z-qwen3.5-4b.json`      | `fix/turns-cut-short` with `feature/review-guidance` merged into it                | `qwen3.5-4b` in LM Studio, 64k context, 2 parallel slots      | `_MINUTES=20`, `_TOKENS=3000000`, sandbox `auto` | 32/33 checks, 3 of 4 projects completed                   |
 | `2026-12-22T09-53-29-592Z-qwen3.5-4b.json`      | `fix/turns-cut-short` with `feature/review-guidance` merged into it                | `qwen3.5-4b` in LM Studio, 64k context, 2 parallel slots      | `_MINUTES=20`, `_TOKENS=3000000`, sandbox `auto` | `library` only: 9/10, not completed                       |
+| `2026-12-22T13-27-49-441Z-qwen3.5-4b.json`      | `c4db3c2`: with lessons (#235), one lesson for the coder                           | `qwen3.5-4b` in LM Studio, 64k context, 2 parallel slots      | `_MINUTES=20`, `_TOKENS=3000000`, sandbox `auto` | `library` only: 8/10, not completed                       |
+| `2026-12-22T13-48-44-842Z-qwen3.5-4b.json`      | `c4db3c2`: with lessons (#235), no lesson                                          | `qwen3.5-4b` in LM Studio, 64k context, 2 parallel slots      | `_MINUTES=20`, `_TOKENS=3000000`, sandbox `auto` | `library` only: 8/10, not completed                       |
+| `2026-12-22T14-09-27-287Z-qwen3.5-4b.json`      | `c4db3c2`: with lessons (#235), one lesson for the coder                           | `qwen3.5-4b` in LM Studio, 64k context, 2 parallel slots      | `_MINUTES=20`, `_TOKENS=3000000`, sandbox `auto` | `library` only: 10/10, completed                          |
+| `2026-12-22T14-24-31-630Z-qwen3.5-4b.json`      | `c4db3c2`: with lessons (#235), no lesson                                          | `qwen3.5-4b` in LM Studio, 64k context, 2 parallel slots      | `_MINUTES=20`, `_TOKENS=3000000`, sandbox `auto` | `library` only: 9/10, completed                           |
+| `2026-12-22T14-32-35-517Z-qwen3.5-4b.json`      | `c4db3c2`: with lessons (#235), one lesson for the coder                           | `qwen3.5-4b` in LM Studio, 64k context, 2 parallel slots      | `_MINUTES=20`, `_TOKENS=3000000`, sandbox `auto` | `library` only: 10/10, completed                          |
+| `2026-12-22T14-45-31-769Z-qwen3.5-4b.json`      | `c4db3c2`: with lessons (#235), no lesson                                          | `qwen3.5-4b` in LM Studio, 64k context, 2 parallel slots      | `_MINUTES=20`, `_TOKENS=3000000`, sandbox `auto` | `library` only: 9/10, completed                           |
+
+## 2026-12-22, with a lesson for the coder
+
+`library` six times on the same code, with and without a lesson in turn (`AI_OFFICE_EVAL_LESSONS`). The lesson was written by hand for the check that the 4B model fails nearly always, `merge leaves its input`: "Don't change the data a function is given, also not the objects or arrays inside it: work on copies."
+
+| `library` | `merge leaves its input` | Result                   | Tasks done |
+| --------- | ------------------------ | ------------------------ | ---------- |
+| With 1    | failed                   | 8/10, out of time, 1200k | 2/5        |
+| With 2    | **passed**               | 10/10, 14m 52s, 1050k    | 4/4        |
+| With 3    | **passed**               | 10/10, 12m 45s, 542k     | 4/4        |
+| Without 1 | failed                   | 8/10, out of time, 1219k | 1/2        |
+| Without 2 | failed                   | 9/10, 7m 54s, 399k       | 3/3        |
+| Without 3 | failed                   | 9/10, 17m 29s, 1042k     | 7/7        |
+
+- **The lesson probably helps:** the check passed in 2 of 3 runs with it and in none of 3 without. In the runs kept here from before, `qwen3.5-4b` passed it once in 11. Three runs each are too few to be sure, and a lesson written for the check it is measured by says nothing about other lessons.
+- **It is not always followed.** In the first run the coder copied the outer array and then changed the pairs in it, as without the lesson. The lesson was in its task.
+- **No sign of harm:** the other failed check, `own tests pass`, failed once on each side, both times in a run that went out of time.
 
 ## 2026-12-22, with a warning before a turn is cut off
 
