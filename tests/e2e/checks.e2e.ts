@@ -104,8 +104,13 @@ describe.skipIf(!dockerWithImage())('checks a manager left out', () => {
     await office.cli('approve', 'team', id);
     await office.status(id, 'awaiting_plan_approval');
     await office.cli('approve', 'plan', id);
-    await office.inboxItem("Blog isn't finished: its checks fail");
     await office.completed(id);
+
+    // In the inbox only until the checks pass, which can be too short to see
+    const { items } = await office.api().getMessages({ project: id });
+    expect(
+      items.find(m => m.subject === "Blog isn't finished: its checks fail")
+    ).toMatchObject({ to: 'user', status: 'completed' });
 
     const events = await office.events();
     expect(matching(events, 'project.checks').map(e => e.data)).toMatchObject([
