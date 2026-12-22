@@ -20,6 +20,26 @@ export function list(value: string | undefined): string[] | undefined {
   return items.length === 0 ? undefined : items;
 }
 
+/**
+ * Lessons to give an office, one `position=text` per line; a line that is
+ * neither fails rather than goes unused.
+ */
+export function lessons(name: string): { position: string; text: string }[] {
+  return (process.env[name] ?? '')
+    .split('\n')
+    .map(line => line.trim())
+    .filter(line => line !== '')
+    .map(line => {
+      const at = line.indexOf('=');
+      const position = line.slice(0, Math.max(at, 0)).trim();
+      const text = line.slice(at + 1).trim();
+      if (!POSITIONS.includes(position) || text === '') {
+        throw new Error(`${name}: "${line}" is not position=lesson`);
+      }
+      return { position, text };
+    });
+}
+
 /** A positive number from the environment, or `fallback` when unset. */
 export function positive(name: string, fallback: number): number {
   const value = process.env[name];

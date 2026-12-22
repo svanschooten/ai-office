@@ -10,6 +10,7 @@ import * as path from 'path';
 import type { OfficeEvent } from '@ai-office/core/events';
 import { matching, TestOffice } from '../e2e/harness';
 import {
+  lessons,
   list,
   positive,
   realModel,
@@ -36,6 +37,8 @@ const TOKENS = positive('AI_OFFICE_EVAL_TOKENS', 3_000_000);
 const MINUTES = positive('AI_OFFICE_EVAL_MINUTES', 60);
 /** The sandbox the team runs code in, as in `execution.runner`. */
 const RUNNER = process.env.AI_OFFICE_EVAL_RUNNER ?? 'auto';
+/** What the office's positions have learned: `coder=Work on copies.` */
+const LESSONS = lessons('AI_OFFICE_EVAL_LESSONS');
 /** Leave each office, its event log and its project, to look into. */
 const KEEP = process.env.AI_OFFICE_EVAL_KEEP === '1';
 const ROOT = path.resolve(__dirname, '../..');
@@ -72,7 +75,12 @@ describe('the evals', () => {
       model: model.model,
       models: model.models,
       backend: model.backend.type,
-      settings: { minutes: MINUTES, tokens: TOKENS, runner: RUNNER },
+      settings: {
+        minutes: MINUTES,
+        tokens: TOKENS,
+        runner: RUNNER,
+        ...(LESSONS.length === 0 ? {} : { lessons: LESSONS }),
+      },
       projects: results,
     };
     fs.writeFileSync(file, `${JSON.stringify(run, null, 2)}\n`);
@@ -109,6 +117,10 @@ describe('the evals', () => {
           stall: { minutes: 10 },
         },
       });
+      // Not a result when these fail: the run would measure something else
+      for (const { position, text } of LESSONS) {
+        await office.cli('lesson', 'add', position, text);
+      }
       try {
         const { id } = await office.createProject(
           project.name,
