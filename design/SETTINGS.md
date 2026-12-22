@@ -1,6 +1,9 @@
 # Settings From Clients
 
-Proposal, 2026-12-10. Decision record: [ADR-027](../DESIGN.md#adr-027-settings-managed-from-clients).
+Proposal of 2026-12-10, built since: see
+[phase 6 of the roadmap](../docs/roadmap.md#phase-6-settings-from-clients-adr-027-done).
+"Today" and "What is missing" below are about the office before it. Decision
+record: [ADR-027](../DESIGN.md#adr-027-settings-managed-from-clients).
 
 Today an office is set up by editing YAML files and running CLI commands.
 This proposal lets a client (the web UI first) manage backends, templates and
@@ -192,8 +195,8 @@ come back by itself.
 
 ## Connecting a provider
 
-Built for **Anthropic and OpenAI**; OpenAI-compatible servers, Ollama and LM
-Studio keep using `backend add` for now and can join the table later.
+Built for **Anthropic and OpenAI**, and for OpenAI-compatible servers, Ollama
+and LM Studio, which need an address instead of a key.
 
 ```http
 GET  /api/v1/providers                 → presets, and whether their variable is set
