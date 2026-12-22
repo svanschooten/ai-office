@@ -1,0 +1,131 @@
+{
+  "startedAt": "2026-12-22T13:27:49.441Z",
+  "commit": "c4db3c2",
+  "model": "qwen3.5-4b",
+  "models": {},
+  "backend": "openai-compatible",
+  "settings": {
+    "minutes": 20,
+    "tokens": 3000000,
+    "runner": "auto",
+    "lessons": [
+      {
+        "position": "coder",
+        "text": "Don't change the data a function is given, also not the objects or arrays inside it: work on copies."
+      }
+    ]
+  },
+  "projects": [
+    {
+      "project": "library",
+      "reached": "executing",
+      "checks": {
+        "passed": 8,
+        "total": 10,
+        "each": [
+          {
+            "name": "own tests pass",
+            "ok": false
+          },
+          {
+            "name": "hidden: merge of nothing",
+            "ok": true
+          },
+          {
+            "name": "hidden: merge of overlapping",
+            "ok": true
+          },
+          {
+            "name": "hidden: merge sorts",
+            "ok": true
+          },
+          {
+            "name": "hidden: merge of touching",
+            "ok": true
+          },
+          {
+            "name": "hidden: merge of contained",
+            "ok": true
+          },
+          {
+            "name": "hidden: merge leaves its input",
+            "ok": false
+          },
+          {
+            "name": "hidden: overlaps when sharing a part",
+            "ok": true
+          },
+          {
+            "name": "hidden: overlaps not when apart",
+            "ok": true
+          },
+          {
+            "name": "hidden: overlaps when touching",
+            "ok": true
+          }
+        ]
+      },
+      "metrics": {
+        "completed": false,
+        "seconds": 1250,
+        "tasks": {
+          "created": 5,
+          "done": 2,
+          "sentBack": 2
+        },
+        "checkRuns": {
+          "total": 0,
+          "sentBack": 0
+        },
+        "turns": {
+          "total": 31,
+          "failed": 1
+        },
+        "modelCalls": {
+          "total": 33,
+          "failed": 1
+        },
+        "toolCalls": {
+          "total": 190,
+          "failed": 14
+        },
+        "deadMessages": 0,
+        "redeliveries": 3,
+        "unbackedClaims": 0,
+        "stalls": {
+          "asked": 0,
+          "escalated": 0
+        },
+        "tokens": {
+          "input": 1152311,
+          "output": 47468,
+          "cached": 0
+        },
+        "tokensByPosition": {
+          "ceo": {
+            "input": 2216,
+            "output": 671,
+            "cached": 0
+          },
+          "project-manager": {
+            "input": 462281,
+            "output": 13336,
+            "cached": 0
+          },
+          "tester": {
+            "input": 408418,
+            "output": 16103,
+            "cached": 0
+          },
+          "coder": {
+            "input": 279396,
+            "output": 17358,
+            "cached": 0
+          }
+        }
+      },
+      "error": "Timed out waiting for 1 project.status_changed {\"projectId\":\"2c67599e-fa9a-4118-873f-6a8a23a5d5ce\",\"to\":\"completed\"}. The log ends with:\n418 llm.call {\"backend\":\"lmstudio\",\"model\":\"qwen3.5-4b\",\"durationMs\":104262,\"ok\":true,\"inputTokens\":41260,\"outputTokens\":1344,\"cachedTokens\":0}\n419 task.updated {\"taskId\":\"T2\",\"from\":\"in_progress\",\"to\":\"blocked\",\"owner\":\"worker-b1612fdd-d3f1-4c76-bf4e-9a5ebe44b831\"}\n420 message.sent {\"messageId\":\"a57000cb-2d69-4c8c-9248-333c35145af6\",\"from\":\"worker:worker-b1612fdd-d3f1-4c76-bf4e-9a5ebe44b831\",\"to\":\"worker:worker-3bd517d5-0e49-4804-b438-ebe02e47809f\",\"intent\":\"inform\",\"subject\":\"Task T2 blocked: Implement overlaps() function in intervals.js\"}\n421 message.delivered {\"messageId\":\"a57000cb-2d69-4c8c-9248-333c35145af6\",\"from\":\"worker:worker-b1612fdd-d3f1-4c76-bf4e-9a5ebe44b831\",\"to\":\"worker:worker-3bd517d5-0e49-4804-b438-ebe02e47809f\",\"intent\":\"inform\",\"subject\":\"Task T2 blocked: Implement overlaps() function in intervals.js\"}\n422 turn.started {\"turnId\":\"e5678d16-ec47-450d-891b-e779acffe568\",\"messageId\":\"a57000cb-2d69-4c8c-9248-333c35145af6\",\"messageType\":\"mail\",\"messageIds\":[\"a57000cb-2d69-4c8c-9248-333c35145af6\"]}\n423 worker.status_changed {\"from\":\"idle\",\"to\":\"working\"}\n424 worker.status_changed {\"from\":\"working\",\"to\":\"idle\"}\n425 turn.finished {\"turnId\":\"16c01c7b-20a4-45d0-835f-e04390f2bb35\",\"messageId\":\"446f2b84-f121-41b7-a108-c2927da4c1a8\",\"messageType\":\"task\",\"messageIds\":[\"446f2b84-f121-41b7-a108-c2927da4c1a8\"],\"ok\":true,\"durationMs\":104287}\n426 tool.call {\"tool\":\"read_file\",\"durationMs\":1,\"ok\":true}\n427 tool.call {\"tool\":\"read_file\",\"durationMs\":0,\"ok\":true}\n428 tool.call {\"tool\":\"task_list\",\"durationMs\":1,\"ok\":true}\n429 tool.call {\"tool\":\"task_update\",\"durationMs\":1,\"ok\":false,\"error\":\"T2 isn't handed in yet (it is blocked). It comes to you for review when its owner submits it; cancel it with status 'cancelled' if it isn't needed.\"}\n430 tool.call {\"tool\":\"task_assign\",\"durationMs\":4,\"ok\":true}\n431 tool.call {\"tool\":\"write_file\",…",
+      "office": "/tmp/ai-office-e2e-V4VqtC/home"
+    }
+  ]
+}

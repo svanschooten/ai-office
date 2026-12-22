@@ -178,7 +178,9 @@ Off unless you turn it on, for the office or one project.
 - [x] Keep lessons in a `lessons` playbook, and bring them with the tasks handed
       out.
 - [ ] Write approved lessons there, each with its source project and task.
-- [ ] An eval run with and without an approved lesson.
+- [x] An eval with and without a lesson written by hand. The check it was
+      written for passed in 2 of 3 runs with it and in none of 3 without.
+- [ ] The same with a lesson that was drafted and approved.
 
 ## Phase 6: Settings from clients (ADR-027, done)
 
