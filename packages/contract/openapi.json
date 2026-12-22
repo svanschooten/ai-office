@@ -5773,6 +5773,328 @@
         }
       }
     },
+    "/lessons": {
+      "get": {
+        "operationId": "getLessons",
+        "summary": "The office's lessons, by position; `project` adds its own",
+        "tags": [
+          "lessons"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "read"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "read"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            }
+          },
+          {
+            "name": "project",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Lesson"
+                      }
+                    },
+                    "nextCursor": {
+                      "type": "string"
+                    },
+                    "maxPerPosition": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "maxPerPosition"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "postLessons",
+        "summary": "Add a lesson to the office's, or with `project` to that project's; it can take the place of others",
+        "tags": [
+          "lessons"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "approve"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "approve"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "project",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "position": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  },
+                  "replaces": {
+                    "maxItems": 100,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  }
+                },
+                "required": [
+                  "position",
+                  "text"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Lesson"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/lessons/{id}": {
+      "patch": {
+        "operationId": "patchLessonsById",
+        "summary": "Change the text of a lesson, which gives it another id",
+        "tags": [
+          "lessons"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "approve"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "approve"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "project",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  }
+                },
+                "required": [
+                  "text"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Lesson"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteLessonsById",
+        "summary": "Remove a lesson",
+        "tags": [
+          "lessons"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "approve"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "approve"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "project",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Lesson"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/message-templates": {
       "get": {
         "operationId": "getMessageTemplates",
@@ -7770,6 +8092,31 @@
                       }
                     ]
                   },
+                  "lessons": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "max_per_position": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 50
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "model_calls": {
                     "anyOf": [
                       {
@@ -8554,6 +8901,7 @@
               "task.created",
               "task.updated",
               "task.checks",
+              "lesson.changed",
               "staff.requested",
               "staff.approved",
               "staff.rejected",
@@ -8760,6 +9108,45 @@
         ],
         "additionalProperties": false
       },
+      "Lesson": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "position": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "user",
+              "project"
+            ]
+          },
+          "file": {
+            "type": "string"
+          },
+          "used": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "position",
+          "text",
+          "level",
+          "file",
+          "used"
+        ],
+        "additionalProperties": false
+      },
       "LogEntry": {
         "type": "object",
         "properties": {
@@ -8789,6 +9176,7 @@
               "task.created",
               "task.updated",
               "task.checks",
+              "lesson.changed",
               "staff.requested",
               "staff.approved",
               "staff.rejected",
@@ -10146,6 +10534,21 @@
                 ],
                 "additionalProperties": false
               },
+              "lessons": {
+                "type": "object",
+                "properties": {
+                  "max_per_position": {
+                    "default": 10,
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 50
+                  }
+                },
+                "required": [
+                  "max_per_position"
+                ],
+                "additionalProperties": false
+              },
               "model_calls": {
                 "type": "object",
                 "properties": {
@@ -10365,6 +10768,7 @@
               "scheduler",
               "shutdown",
               "stall",
+              "lessons",
               "model_calls",
               "budgets",
               "context"

@@ -53,7 +53,12 @@ export interface TaskBoardDeps {
   project: (id: ProjectId) => Project | undefined;
   /** Runs the checks of a task that is handed in; without it, none do. */
   checks?: TaskChecks | undefined;
+  /** The lessons for a position (ADR-025), sent along with its tasks. */
+  lessons?: LessonsFor | undefined;
 }
+
+/** What earlier reviews taught a position, in a project's folder. */
+export type LessonsFor = (position: string, projectRoot: string) => string[];
 
 /** What a worker may do with its task, by the status the task is in. */
 const WORKER_MOVES = {
@@ -911,6 +916,7 @@ export class TaskBoardService implements TaskBoard {
   private async handOut(task: TaskRecord): Promise<void> {
     const messageId = newId();
     const checks = await this.checksNote(task);
+    const lessons = await this.lessonsNote(task);
     const finished =
       task.dependsOn.length === 0
         ? ''
@@ -923,7 +929,7 @@ export class TaskBoardService implements TaskBoard {
         intent: 'delegate',
         lane: 'task',
         subject: `Task ${task.id}: ${task.title}`,
-        markdown: `You are assigned task ${task.id}: ${task.title}\n\n${task.description}\n\nDefinition of done: ${task.definitionOfDone}${finished}${task.note === undefined ? '' : `\n\nNote: ${noteForModel(task)}`}\n\nCall task_start('${task.id}') when you begin, task_submit when it meets its definition of done, or task_block if you can't go on.${checks}`,
+        markdown: `You are assigned task ${task.id}: ${task.title}\n\n${task.description}\n\nDefinition of done: ${task.definitionOfDone}${finished}${task.note === undefined ? '' : `\n\nNote: ${noteForModel(task)}`}${lessons}\n\nCall task_start('${task.id}') when you begin, task_submit when it meets its definition of done, or task_block if you can't go on.${checks}`,
         projectId: task.projectId,
         metadata: { projectId: task.projectId, taskId: task.id },
         createdAt: new Date().toISOString(),
@@ -938,6 +944,18 @@ export class TaskBoardService implements TaskBoard {
     }
     task.messageId = messageId;
     await this.repo.save(task);
+  }
+
+  /** What earlier reviews taught the position of the task's owner. */
+  private async lessonsNote(task: TaskRecord): Promise<string> {
+    const project = this.deps.project(task.projectId);
+    const owner = await this.ownerOf(task);
+    if (project === undefined || owner === undefined) return '';
+    const lessons =
+      this.deps.lessons?.(owner.config.position, project.rootDirectory) ?? [];
+    return lessons.length === 0
+      ? ''
+      : `\n\nLessons from earlier reviews, for the parts of this task they fit:\n${lessons.map(l => `- ${l}`).join('\n')}`;
   }
 
   /** The checks the owner of a task will be judged by. */

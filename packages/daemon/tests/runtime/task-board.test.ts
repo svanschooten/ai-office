@@ -40,7 +40,10 @@ describe('task board', () => {
       'idle'
     );
 
+  let lessons: Record<string, string[]>;
+
   beforeEach(async () => {
+    lessons = {};
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-board-'));
     database = new OfficeDatabase(':memory:');
     await database.initializeSchema();
@@ -73,6 +76,7 @@ describe('task board', () => {
       messageBus: messages,
       events: NO_EVENTS,
       project: id => (id === 'p1' ? project : undefined),
+      lessons: position => lessons[position] ?? [],
     });
   });
 
@@ -93,6 +97,16 @@ describe('task board', () => {
       m => m.status !== 'cancelled'
     );
   const subjects = async (id: string) => (await mail(id)).map(m => m.subject);
+
+  it("brings the lessons for its owner's position with a task", async () => {
+    await create('poem', { owner: 'Ada' });
+    expect((await mail('worker-ada'))[0]!.markdown).not.toContain('Lessons');
+    lessons = { coder: ['Sort a copy.', 'Quote commas.'], writer: ['Ask.'] };
+    await create('song', { owner: 'Ada' });
+    const { markdown } = (await mail('worker-ada'))[0]!;
+    expect(markdown).toContain('- Sort a copy.\n- Quote commas.\n\nCall');
+    expect(markdown).not.toContain('Ask.');
+  });
 
   it('hands a ready task to its owner and a dependent one afterwards', async () => {
     const design = await create('design', { owner: 'Ada' });

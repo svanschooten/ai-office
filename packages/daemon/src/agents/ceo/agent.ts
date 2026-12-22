@@ -80,7 +80,7 @@ import type {
   ProposalService,
   TeamProposal,
 } from '@ai-office/core/team-proposal';
-import { TaskBoardService } from '../../runtime/task-board';
+import { TaskBoardService, type LessonsFor } from '../../runtime/task-board';
 import { TaskChecks } from '../../runtime/task-checks';
 import { isProjectManager } from '@ai-office/core/roles';
 import { NotFoundError } from '@ai-office/core/errors';
@@ -104,6 +104,8 @@ export interface CEODeps {
   positions: PositionCatalog;
   /** Playbooks workers are pinned to (ADR-023); none when omitted. */
   playbooks?: PlaybookCatalog | undefined;
+  /** What earlier reviews taught a position; nothing when omitted. */
+  lessons?: LessonsFor | undefined;
   messageBus: MessageBus;
   models: ModelResolver;
   embeddings: Embedder;
@@ -182,6 +184,7 @@ export class CEOWorker
       messageBus: deps.messageBus,
       events: deps.events,
       project: id => deps.office.getProject(id),
+      lessons: deps.lessons,
       checks: new TaskChecks({
         database: deps.office.getDatabase(),
         // The spawner is made below, with this board

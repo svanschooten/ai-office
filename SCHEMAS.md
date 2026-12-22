@@ -248,6 +248,29 @@ The office ships three, which the shipped positions name. Save one with the same
 | `small-commits` | Changing code in small steps that each leave it working | coder, tester |
 | `cite-sources` | Linking each fact found on the web or in files to its source | analyst, architect, researcher, writer and the other advisory positions |
 
+### Lessons
+
+What earlier reviews taught, one line each, by the position it is for. The message that hands out a task brings the lessons for its owner's position, so a small model needs no playbook to read them. They count from the next task on, also for workers hired before.
+
+They are in a playbook with the id `lessons`: `~/.ai-office/playbooks/lessons.md` for every project, and `<project>/.ai-office/playbooks/lessons.md` for one, which adds to the office's instead of replacing it. Use `ai-office lesson`, or edit the file:
+
+```markdown
+---
+id: lessons
+title: Lessons from reviews
+when: Before you start a task, for what earlier reviews taught
+---
+
+## coder
+
+- Sort a copy of an array, not the caller's. <!-- 2026-12-22 -->
+```
+
+- A heading `## <position>` starts a position's lessons, and each list item is one. A comment says where it comes from; workers don't see it. Other text is left alone.
+- A lesson is at most 300 characters, in one line, and the file at most 8 KB, like any playbook.
+- A position gets `lessons.max_per_position` at most. A project's own go first, and then the newest, which are last in the file. `lesson list` shows which are left out. Adding one to a full list is refused, unless it takes the place of another.
+- A file that isn't valid keeps its last valid lessons in use, and can't be changed with the commands until you mend it.
+
 ## CEO
 
 `positions/ceo.yaml` in your home, else the shipped one.
@@ -380,6 +403,9 @@ shutdown:
 
 stall:
   minutes: 30                     # quiet executing projects are chased; 0 turns it off
+
+lessons:
+  max_per_position: 10            # 1 to 50: the most lessons a task brings
 
 budgets:
   # project: { tokens: 2000000, cost: 5 }   # no default

@@ -1,5 +1,6 @@
 import type { Check } from '@ai-office/core/diagnosis';
 import type { BackendsStore } from '@ai-office/core/config/backends';
+import type { LessonBook } from '@ai-office/core/config/lessons';
 import type { PlaybookRegistry } from '@ai-office/core/config/playbooks';
 import type { TemplateRegistry } from '@ai-office/core/config/template-registry';
 import type { EventSink } from '@ai-office/core/events';
@@ -63,6 +64,8 @@ export interface ApiDeps {
   templates: TemplateRegistry;
   /** Behind `/playbooks`. */
   playbooks: PlaybookRegistry;
+  /** Behind `/lessons`. */
+  lessons: LessonBook;
   /** Behind `/message-templates`. */
   messageTemplates: MessageTemplates;
   /** Behind `/settings`. */

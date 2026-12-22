@@ -38,6 +38,16 @@ export interface EventDataMap {
   /** The checks of a task ran, when it was handed in. */
   'task.checks': TaskChecksEventData;
 
+  /** The user changed what earlier reviews taught. */
+  'lesson.changed': {
+    action: 'added' | 'replaced' | 'edited' | 'removed';
+    lessonId: string;
+    position: string;
+    text: string;
+    /** The texts it took the place of. */
+    was: string[];
+  };
+
   'staff.requested': StaffEventData;
   'staff.approved': StaffEventData;
   'staff.rejected': StaffEventData;
@@ -257,6 +267,7 @@ export const EVENT_TYPES = [
   'task.created',
   'task.updated',
   'task.checks',
+  'lesson.changed',
   'staff.requested',
   'staff.approved',
   'staff.rejected',

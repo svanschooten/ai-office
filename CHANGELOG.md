@@ -9,6 +9,7 @@
 - Playbooks: Markdown files with `id`, `title` and `when`, read from `~/.ai-office/playbooks/` and a project's `.ai-office/playbooks/` like position templates, and reloaded as they change. A position lists the ones its workers may read (`playbooks:`); their prompt carries each one's `when` line, and `read_playbook` returns the text. A worker keeps the versions it was hired with until `worker reload`. Workers can't write a project's playbooks. See [Playbooks](SCHEMAS.md#playbooks).
 - Three shipped playbooks, named by the shipped positions: `write-tests` and `small-commits` for coders and testers, and `cite-sources` for the positions that research and write. Positions saved in your home before this release name none; add `playbooks:` to give their workers these.
 - `ai-office playbook list`, `show` and `validate`, and `GET /playbooks` and `/playbooks/{id}` in the API. `validate` and `office doctor` also report a position that names a playbook the office doesn't have.
+- Lessons: one-line advice for a position, such as "sort a copy of an array, not the caller's", that comes with each task its workers get. `ai-office lesson add`, `list`, `edit`, `merge` and `remove` manage them, for the office or with `--project` for one project, and so do `/lessons` in the API. They are kept in a `lessons` playbook. A position gets ten at most (`lessons.max_per_position`). You write them yourself for now: the office doesn't draft any yet.
 
 ### Changed
 
