@@ -1269,7 +1269,8 @@ the next task on, also for workers hired before it.
 ### As built (2026-12-22)
 
 The lessons themselves are built, and drafting, approving and turning them down,
-in the API and the command line. The web page is not.
+in the API, the command line and the web UI. The library floor has no room yet,
+and opens the lessons page itself.
 
 - `LessonBook` keeps the lessons as list items in the `lessons` playbook, on the
   registry that already reads, watches and safely writes playbooks. It changes

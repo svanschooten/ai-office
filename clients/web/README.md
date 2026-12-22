@@ -8,6 +8,7 @@ The office in a browser: what waits for you, your projects and their teams, and 
 | Projects | Every project; create one with a description and a folder |
 | Project | Its brief, team proposal or plan to approve, task board, message threads (write to its project manager or the CEO) and team |
 | Workers | Everyone hired, their state, and pause, resume or terminate |
+| Lessons | What earlier reviews taught: the drafts that wait, to change, approve or reject, and the lessons of the office and of each project, to add, edit, make one of several or remove |
 | Building (preview, desktop) | The office building of [design/GAME.md](../../design/GAME.md): the whole building, an elevator with a floor per project, the workers at their desks by state, chat with them, and panels for the tasks, the plan and the messages; a lobby with the directory, the mail room and what happened while you were away, and a penthouse with the CEO and your tray; placeholder art |
 | Activity | The office's events as they happen |
 | Usage | Tokens and cost by project and model, and budgets |

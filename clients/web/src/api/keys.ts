@@ -28,6 +28,10 @@ export const keys = {
   arrivals: ['arrivals'] as const,
   staff: ['staff'] as const,
   positions: ['positions'] as const,
+  /** The lessons of the office and of each project, and the proposals. */
+  lessons: ['lessons'] as const,
+  lessonsOf: (project: string | undefined) => ['lessons', 'list', project ?? ''] as const,
+  lessonProposals: ['lessons', 'proposals'] as const,
   usage: ['usage'] as const,
   audit: ['audit'] as const,
   // What the settings pages show; `config` is the root of all of them
@@ -94,7 +98,11 @@ export function staleAfter(event: ApiEvent): Stale[] {
         only(keys.snapshot),
         only(keys.inbox),
         only(keys.status),
+        // Its proposals went with it
+        ...(what === 'deleted' ? [all(keys.lessons)] : []),
       ];
+    case 'lesson':
+      return [all(keys.lessons), only(keys.inbox)];
     case 'task':
       return ofProject(p => [only(keys.tasks(p))]);
     case 'staff':
@@ -154,6 +162,8 @@ export function staleAfter(event: ApiEvent): Stale[] {
       return [
         only(keys.positions),
         all(['config']),
+        // Their limit may be another
+        all(keys.lessons),
         ...((event.data as { file?: string } | undefined)?.file === 'ceo.yaml'
           ? [only(keys.snapshot), only(keys.status)]
           : []),

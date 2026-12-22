@@ -243,6 +243,32 @@ export function usePositions() {
   });
 }
 
+/** The office's lessons, with a project's own if one is named, and the most a position has. */
+export function useLessons(project: MaybeRefOrGetter<string | undefined>) {
+  return useQuery({
+    queryKey: computed(() => keys.lessonsOf(toValue(project))),
+    queryFn: async ({ signal }) => {
+      let maxPerPosition = 0;
+      const lessons = await capped(async query => {
+        const page = await api.getLessons({ ...query, project: toValue(project) }, { signal });
+        ({ maxPerPosition } = page);
+        return page;
+      });
+      return { lessons, maxPerPosition };
+    },
+    // An edit of the file by hand is in no event
+    staleTime: 0,
+  });
+}
+
+/** Lessons drafted from reviews that wait for the user, oldest first. */
+export function useLessonProposals() {
+  return useQuery({
+    queryKey: keys.lessonProposals,
+    queryFn: ({ signal }) => capped(query => api.getLessonsProposals(query, { signal })),
+  });
+}
+
 export function useUsage(project: MaybeRefOrGetter<string | undefined>) {
   return useQuery({
     queryKey: computed(() => [...keys.usage, toValue(project) ?? '']),

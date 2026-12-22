@@ -395,7 +395,7 @@ export class LessonDrafter {
         .map(p => `- ${p.position}: ${p.text}`)
         .join(
           '\n'
-        )}\n\nSee where ${saved.length === 1 ? 'it comes' : 'they come'} from with \`ai-office lesson proposals\`, then \`ai-office lesson approve <id>\` or \`reject <id>\`.`,
+        )}\n\nSee where ${saved.length === 1 ? 'it comes' : 'they come'} from with \`ai-office lesson proposals\`, then \`ai-office lesson approve <id>\` or \`reject <id>\`. The Lessons page of the web UI does the same.`,
       projectId: project.id,
       metadata: { projectId: project.id, lessonProposals: project.id },
     });
