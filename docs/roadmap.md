@@ -38,13 +38,13 @@ waits for a week of use.
 skills and hooks for coding assistants such as Claude Code. It is not a
 runtime like this one, so its ideas are taken, not its code.
 
-| ECC idea | Here | Phase |
-|---|---|---|
-| Quality gates and verification loops | Checks run in the sandbox when a task is handed in | 2 |
-| Memory is "context, not an instruction" | External tool results are marked as data | 3 |
-| Skills loaded on demand | Playbooks: a prompt carries their index, a tool their text | 4 |
-| Continuous learning, instincts | Lessons from reviews, approved by you | 5 |
-| Eval harness | Baseline runs against a real model | 1 |
+| ECC idea                                | Here                                                       | Phase |
+| --------------------------------------- | ---------------------------------------------------------- | ----- |
+| Quality gates and verification loops    | Checks run in the sandbox when a task is handed in         | 2     |
+| Memory is "context, not an instruction" | External tool results are marked as data                   | 3     |
+| Skills loaded on demand                 | Playbooks: a prompt carries their index, a tool their text | 4     |
+| Continuous learning, instincts          | Lessons from reviews, approved by you                      | 5     |
+| Eval harness                            | Baseline runs against a real model                         | 1     |
 
 Left out:
 
@@ -138,19 +138,22 @@ it works well. Before changing prompts or reviews, measure.
 - [x] Four shipped playbooks. Move review guidance out of the project
       manager's prompt into `review-submission`.
 - [x] A `playbook` command to list, show and validate playbooks. `office
-      doctor` also names positions whose playbooks don't exist.
+    doctor` also names positions whose playbooks don't exist.
 - [x] An eval run: prompt tokens per turn and results compared with phase 2,
       and with the code just before playbooks. Results are no worse, but
       prompts grew by 100 to 150 tokens a call, and `qwen3.5-4b` hardly
       reads playbooks: see
       [tests/eval/baselines](../tests/eval/baselines/README.md).
 
-Open from that run, none of it started:
+From that run:
 
-- [ ] Get the review guidance to the project manager, which never read
-      `review-submission`: back in its prompt, or sent with each hand-in.
-- [ ] End the loop of a task that is blocked and given back again and again
-      with nothing handed in.
+- [x] Get the review guidance to the project manager, which never read
+      `review-submission`. Each hand-in brings it now, and the playbook is
+      gone.
+- [x] End the loop of a task that is blocked and given back again and again
+      with nothing handed in. Most such turns were stopped at their limit on
+      tokens: a worker is told before its last step now, and a manager can
+      hand a blocked task back twice.
 
 ## Phase 5: Lessons (ADR-025)
 

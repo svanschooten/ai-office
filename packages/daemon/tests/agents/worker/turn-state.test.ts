@@ -2,6 +2,8 @@ import type { StoredMessage } from '@ai-office/core/message';
 import {
   Decision,
   MAX_UNDECIDED_TURNS,
+  howToDecide,
+  lastStepNote,
   stopWaking,
 } from '@ai-office/daemon/agents/worker/turn-state';
 
@@ -20,6 +22,23 @@ function news(
 function waiting(...ids: string[]): Map<string, Decision> {
   return new Map(ids.map(id => [id, { taskId: 'T1', waitsIn: 'blocked' }]));
 }
+
+describe('lastStepNote', () => {
+  it('has a manager decide on what waits, and says nothing without any', () => {
+    expect(lastStepNote(waiting('a'), [])).toContain('T1 is still blocked');
+    expect(lastStepNote(new Map(), [])).toBeUndefined();
+  });
+});
+
+describe('howToDecide', () => {
+  it("doesn't offer to hand back a task that can't go back again", () => {
+    const blocked = { taskId: 'T1', waitsIn: 'blocked' } as const;
+    expect(howToDecide(blocked)).toContain("status 'ready'");
+    const text = howToDecide({ ...blocked, noHandBack: true });
+    expect(text).not.toContain("status 'ready'");
+    expect(text).toContain('task_assign');
+  });
+});
 
 describe('stopWaking', () => {
   const last = MAX_UNDECIDED_TURNS - 1;

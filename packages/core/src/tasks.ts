@@ -120,14 +120,19 @@ export interface TaskBoard {
     message?: TaskSubmission,
     signal?: AbortSignal
   ): Promise<Task>;
-  /** The owner's turn ended with the task in progress: hand it back. */
-  carryOn(actor: TaskActor, taskId: string): Promise<void>;
+  /**
+   * The owner's turn ended with the task in progress: hand it back. With
+   * `cutShort` the turn was stopped at its limit on steps or tokens.
+   */
+  carryOn(actor: TaskActor, taskId: string, cutShort?: boolean): Promise<void>;
   /** A worker wrote a file: it counts for its open tasks. */
   noteWrite(actor: TaskActor, file: string): Promise<void>;
   /** The files written for a task, as far as this run of the office saw. */
   writtenFor(projectId: ProjectId, taskId: string): readonly string[];
   /** Whether a review may still send the task back. */
   maySendBack(projectId: ProjectId, taskId: string): boolean;
+  /** Whether a blocked task may still go back to the owner it has. */
+  mayHandBack(projectId: ProjectId, taskId: string): boolean;
 }
 
 /** The board as markdown, for project.md and the terminal. */

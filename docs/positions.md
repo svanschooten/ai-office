@@ -89,7 +89,7 @@ The lead manager puts the work on the board, and workers report on their own tas
 | Worker | `task_list_mine`, `task_start`, `task_block`, `task_submit` |
 
 - A task is `ready` once its dependencies are done or cancelled. A ready task is sent to its owner while the project is executing.
-- The manager hears about blocked and submitted tasks.
+- The manager hears about blocked and submitted tasks. It can hand a blocked task back to the same owner twice; after that it has to give it to someone else or replace it, and you get a notice. A hand-in, or another task that is done, starts the count again.
 - A project is complete only when the lead calls `project_complete`. That needs every task done or cancelled, and at least one done.
 - `project.md` shows the board. Ticking its checkboxes means nothing to the office.
 - If nothing moves for `stall.minutes` (default 30, `0` turns it off), the manager is asked once. After as long again, you get one notice.

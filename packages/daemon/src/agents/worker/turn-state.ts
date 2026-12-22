@@ -3,6 +3,7 @@
  * in it that waits for a manager's decision.
  */
 import type { StoredMessage } from '@ai-office/core/message';
+import { INSTEAD_OF_HAND_BACK } from '../../runtime/task-board';
 import { isAsleep } from '../../store/repositories/message-leases';
 import type { AskedQuestion, AsleepInput } from '../../runtime/turn-runner';
 import type { UserNotice } from '../../runtime/user-notices';
@@ -18,6 +19,8 @@ export const MAX_UNDECIDED_TURNS = 5;
 export interface TurnState {
   id: string;
   taskId?: string | undefined;
+  /** The board's task it hands out, e.g. T3. */
+  boardTask?: string | undefined;
   /** Questions asked in this turn; the turn ends to wait for the replies. */
   asked: AskedQuestion[];
   mail: Set<string>;
@@ -31,6 +34,8 @@ export interface TurnState {
   actions: string[];
   /** The tools that ran without error, lookups too. */
   ran: Set<string>;
+  /** The turn reached its limit on steps or tokens, or is about to. */
+  cutShort: boolean;
 }
 
 /**
@@ -40,6 +45,8 @@ export interface TurnState {
 export interface Decision {
   taskId: string;
   waitsIn: 'review' | 'blocked';
+  /** A blocked task that went back to its owner too often to go again. */
+  noHandBack?: boolean | undefined;
 }
 
 /** The board news among a turn's mail that asks for a decision. */
@@ -60,7 +67,10 @@ export function submissionsIn(
 }
 
 /** How to decide on a task, by where it waits. */
-export function howToDecide({ taskId, waitsIn }: Decision): string {
+export function howToDecide({ taskId, waitsIn, noHandBack }: Decision): string {
+  if (waitsIn === 'blocked' && noHandBack === true) {
+    return `${taskId} is still blocked, and can't go back to its owner again. ${INSTEAD_OF_HAND_BACK}`;
+  }
   return waitsIn === 'review'
     ? `${taskId} still waits in review: accept it with task_update status 'done', or send it back with status 'ready' and a note.`
     : `${taskId} is still blocked: hand it back to its owner with task_update status 'ready' and a note on how to go on, give it to someone else with task_assign, or call it off with status 'cancelled'.`;
@@ -80,6 +90,26 @@ export function decideNote(waiting: ReadonlyMap<string, Decision>): string {
 /** The reminder when a turn would end with board news undecided. */
 export function remindToDecide(waiting: ReadonlyMap<string, Decision>): string {
   return `Decide now, before your turn ends. ${howToDecideAll(waiting)}`;
+}
+
+/**
+ * Said before the last step a turn has, to a worker with work to hand in or
+ * a decision to make: cut off without a word, it would do the same again in
+ * its next turn. Undefined when there is nothing to settle.
+ */
+export function lastStepNote(
+  waiting: ReadonlyMap<string, Decision>,
+  open: readonly string[]
+): string | undefined {
+  if (waiting.size === 0 && open.length === 0) return undefined;
+  const lines = ['This turn has reached its limit: this is its last step.'];
+  if (waiting.size > 0) lines.push(howToDecideAll(waiting));
+  if (open.length > 0) {
+    lines.push(
+      `Your open tasks: ${open.join(', ')}. For one that meets its definition of done, call task_submit now. For one you can't go on with, call task_block. If neither is so, call no tool: write in two or three sentences what is done and what is left, and you go on from there in your next turn.`
+    );
+  }
+  return lines.join(' ');
 }
 
 /** The notice that a manager doesn't decide on a task. */

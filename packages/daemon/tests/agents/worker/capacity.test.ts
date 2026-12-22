@@ -112,7 +112,7 @@ describe('workers on a busy backend', () => {
       // Three steps, as an agent loop with two tool calls makes them
       await hire('alice', async options => {
         for (let stepNumber = 0; stepNumber < 3; stepNumber++) {
-          await options.prepareStep({ stepNumber });
+          await options.prepareStep({ stepNumber, steps: [] });
           started.push(Date.now());
         }
       });

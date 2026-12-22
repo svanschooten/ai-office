@@ -18,6 +18,8 @@
 
 ### Fixed
 
+- A worker whose turn was stopped at its limit on steps or tokens got no word of it, and ran into it again in its next turn, with the work done but never handed in. It is now told before the last step of a turn to hand in, to say what stops it, or to write down where it is; its next turn says that the last one was cut short, and so does the message its manager gets.
+- A project manager could hand a blocked task back to the same owner for ever. It can now do so twice, unless the task was handed in or another task was finished in between. After that it gives it to someone else or replaces it, and you get a notice.
 - Asked how a project is going, the CEO made up progress, such as tests that passed before any were written: it was told the project's description and status, but not its tasks. It now answers from the task board, and from all open projects when you ask without naming one.
 
 ## 0.2.1 (2026-12-16)

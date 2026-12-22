@@ -84,6 +84,7 @@ import {
   type ToolWrapperContext,
 } from './tool-wrapper';
 import {
+  lastStepNote,
   remindToDecide,
   stopWaking,
   submissionsIn,
@@ -923,6 +924,7 @@ How you work:
     const state: TurnState = {
       id: turn.id,
       taskId: task?.id,
+      boardTask: boardTaskOf(task),
       asked: [],
       mail: new Set(turn.mail.map(m => m.id)),
       submissions: submissionsIn(turn.mail),
@@ -931,6 +933,7 @@ How you work:
       marked: false,
       actions: [],
       ran: new Set(),
+      cutShort: false,
     };
     // Paused after the scheduler chose this turn, before it claimed its
     // input: the input waits, untouched
@@ -1123,6 +1126,7 @@ How you work:
       }
       // At a ceiling: urgent input waits for the next turn
       if (stepsLeft <= 0 || spent >= (limits?.maxTokens ?? Infinity)) {
+        state.cutShort = true;
         return { response: answer, urgent };
       }
       let note = await take();
@@ -1333,6 +1337,7 @@ How you work:
     const toolRuns = this.toolRuns;
     const budgets = this.scheduler.budgets;
     const limits = budgets?.turnLimits;
+    const maxSteps = Math.min(steps, limits?.maxSteps ?? steps);
     let outOfBudget = false;
     // Looked up once a call: the tools stay the same from step to step, so
     // the prompt's front does too, where a backend can cache it
@@ -1350,7 +1355,7 @@ How you work:
                 },
               ],
           {
-            maxSteps: Math.min(steps, limits?.maxSteps ?? steps),
+            maxSteps,
             onStepFinish: meter.onStepFinish,
             abortSignal: meter.signal,
             prepareStep: async args => {
@@ -1361,7 +1366,15 @@ How you work:
                     name => name !== 'write_file'
                   )
                 : phase;
-              const note = await urgent();
+              const last = isLastStep(args.steps, {
+                steps: maxSteps,
+                tokens: (limits?.maxTokens ?? Infinity) - spentBefore,
+              });
+              const notes = [
+                await urgent(),
+                last ? await this.beforeCutOff() : undefined,
+              ].filter(text => text !== undefined);
+              const note = notes.length === 0 ? undefined : notes.join('\n\n');
               if (note !== undefined) {
                 args.messageList.add({ role: 'user', content: note }, 'input');
               }
@@ -1557,7 +1570,10 @@ How you work:
     for (const id of asked) {
       const decision = turn.submissions.get(id)!;
       if (status.get(decision.taskId) === decision.waitsIn) {
-        waiting.set(id, decision);
+        const noHandBack =
+          decision.waitsIn === 'blocked' &&
+          !this.board.mayHandBack(projectId, decision.taskId);
+        waiting.set(id, noHandBack ? { ...decision, noHandBack } : decision);
       }
     }
     return waiting;
@@ -1587,6 +1603,44 @@ How you work:
   }
 
   /**
+   * What to tell the model before the last step of its turn, once a turn:
+   * its open tasks, and the news it hasn't decided on.
+   */
+  private async beforeCutOff(): Promise<string | undefined> {
+    const state = this.currentTurn;
+    if (state === null || state.cutShort) return undefined;
+    state.cutShort = true;
+    try {
+      return lastStepNote(
+        await this.undecided([...state.mail]),
+        await this.openTasks(state.boardTask)
+      );
+    } catch (error) {
+      // The turn is worth more than the note
+      Logger.warn(`Worker ${this.config.name}: no note before the last step`, {
+        error: error instanceof Error ? error.message : String(error),
+      });
+      return undefined;
+    }
+  }
+
+  /**
+   * The tasks this worker has begun and not handed in; with `own`, that one
+   * too when it was handed out and never marked as begun.
+   */
+  private async openTasks(own?: string): Promise<string[]> {
+    const projectId = this.config.current_project;
+    if (this.board === undefined || projectId === undefined) return [];
+    const mine = await this.board.mine({ workerId: this.config.id, projectId });
+    return mine
+      .filter(
+        t =>
+          t.status === 'in_progress' || (t.status === 'ready' && t.id === own)
+      )
+      .map(t => t.id);
+  }
+
+  /**
    * The turn waits for no answer, and tasks of this worker are still open:
    * its own task, and any it started in this turn or before. Nothing would
    * wake the worker for them again, so the board hands them back.
@@ -1605,29 +1659,26 @@ How you work:
     }
     const board = this.board;
     const actor = { workerId: this.config.id, projectId };
-    const own = task?.metadata?.['taskId'];
+    const own = boardTaskOf(task);
     const warn = (what: string, error: unknown) =>
       Logger.warn(`Worker ${this.config.name}: could not carry on ${what}`, {
         error: error instanceof Error ? error.message : String(error),
       });
     let started: string[];
     try {
-      started = (await board.mine(actor))
-        .filter(t => t.status === 'in_progress')
-        .map(t => t.id);
+      started = await this.openTasks();
     } catch (error) {
       warn('its tasks', error);
       started = [];
     }
-    const ids = new Set([
-      ...(typeof own === 'string' ? [own] : []),
-      ...started,
-    ]);
+    const ids = new Set([...(own === undefined ? [] : [own]), ...started]);
     // One task that can't carry on doesn't keep the others from it
     for (const taskId of ids) {
-      await board.carryOn(actor, taskId).catch((error: unknown) => {
-        warn(taskId, error);
-      });
+      await board
+        .carryOn(actor, taskId, state.cutShort)
+        .catch((error: unknown) => {
+          warn(taskId, error);
+        });
     }
   }
 
@@ -1826,6 +1877,22 @@ Where a task leaves something open, the user's description settles it; ask your 
 ${project}`;
 }
 
+/**
+ * Whether the step about to run is the last a turn may have: the last by
+ * number, or one that uses up its tokens if it takes as many as the step
+ * before it. A turn's first step has nothing to round off.
+ */
+function isLastStep(
+  done: readonly unknown[],
+  left: { steps: number; tokens: number }
+): boolean {
+  if (done.length === 0) return false;
+  return (
+    done.length + 1 >= left.steps ||
+    tokensOf(done) + tokensOf(done.slice(-1)) >= left.tokens
+  );
+}
+
 /** The tokens a loop's finished steps used. */
 function tokensOf(steps: readonly unknown[]): number {
   let total = 0;
@@ -1844,12 +1911,18 @@ function isContextTooLong(error: unknown): boolean {
   );
 }
 
+/** The board's task a message hands out, if it does. */
+function boardTaskOf(task: StoredMessage | undefined): string | undefined {
+  const id = task?.metadata?.['taskId'];
+  return typeof id === 'string' ? id : undefined;
+}
+
 /** The line that names a task message in its prompt, and the board's task. */
 function taskMarker(task: StoredMessage): string {
-  const boardTask = task.metadata?.['taskId'];
+  const boardTask = boardTaskOf(task);
   return [
     `- Message ID: ${shortId(task.id)}`,
-    ...(typeof boardTask === 'string' ? [`- Task: ${boardTask}`] : []),
+    ...(boardTask === undefined ? [] : [`- Task: ${boardTask}`]),
   ].join('\n');
 }
 
