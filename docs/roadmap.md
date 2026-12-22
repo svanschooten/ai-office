@@ -157,10 +157,19 @@ From that run:
 
 ## Phase 5: Lessons (ADR-025)
 
-- [ ] Keep send-back notes and check failures per project.
-- [ ] On completion, the lead manager proposes lessons to your inbox.
-- [ ] Approved lessons are written to a `lessons` playbook, each with its
-      source project and task.
+Off unless you turn it on, for the office or one project.
+
+- [x] Compare two models on drafting lessons. The review notes matter more
+      than the model: see ADR-025.
+- [ ] A `lessons` setting, off by default, with an override per project and
+      an optional model for drafting.
+- [ ] On completion, draft lessons from send-backs and failed checks that were
+      mended, and keep them as proposals. No model call when there are none.
+- [ ] Approve, change or reject each lesson, from the command line and the web
+      UI. Nothing is written before that, and no agent sees a proposal.
+- [ ] Write approved lessons to a `lessons` playbook, each with its source
+      project and task, and bring them with the tasks handed out.
+- [ ] An eval run with and without an approved lesson.
 
 ## Phase 6: Settings from clients (ADR-027, done)
 
