@@ -7,7 +7,9 @@ import { createOffice, OfficeApp } from '@ai-office/daemon/composition';
 import { loadOfficeConfig } from '@ai-office/core/config';
 import { OfficeDatabase } from '@ai-office/daemon/store/office-database';
 import { ExecutionService } from '@ai-office/daemon/runtime/execution/service';
+import { readEndpoint } from '@ai-office/core/endpoint';
 import { EXIT } from '../src/errors';
+import { officeHeaders } from '../../../tests/helpers/auth';
 import { stubEmbedder } from '../../../tests/helpers/office';
 import { FakeBackend, fakeBackend } from '../../../tests/helpers/fake-backend';
 import { CliRun, runCli } from '../../../tests/helpers/cli';
@@ -268,13 +270,26 @@ describe('positions, playbooks and models, from the daemon', () => {
     expect(validated.out).toContain('All 3 files are valid.');
   });
 
+  /**
+   * Saved in config.yaml: a limit set in memory alone is gone when the
+   * office reads the file again, which it does soon after it was made.
+   */
+  const limitLessons = async (max: number) => {
+    const res = await fetch(`${readEndpoint(home)!.url}/api/v1/settings`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json', ...officeHeaders(home) },
+      body: JSON.stringify({ lessons: { max_per_position: max } }),
+    });
+    expect(res.status).toBe(200);
+  };
+
   it('adds, lists, edits, merges and removes lessons', async () => {
     expect((await cli(['lesson', 'list'])).out).toContain('No lessons.');
     const one = await json('lesson', 'add', 'coder', 'Sort a copy.');
     const two = await json('lesson', 'add', 'coder', 'Return a new object.');
     await json('lesson', 'add', 'writer', 'Ask.');
 
-    config.global.lessons.max_per_position = 2;
+    await limitLessons(2);
     const full = await cli(['lesson', 'add', 'coder', 'Quote commas.']);
     expect(full.code).not.toBe(EXIT.ok);
     expect(full.err).toContain('Replace, merge or remove one first');
@@ -282,7 +297,7 @@ describe('positions, playbooks and models, from the daemon', () => {
 
     const edited = await cli(['lesson', 'edit', one.id, 'Work on a copy.']);
     expect(edited.out).toContain('Work on a copy.');
-    config.global.lessons.max_per_position = 1;
+    await limitLessons(1);
     const listed = await cli(['lesson', 'list', '--position', 'coder']);
     expect(listed.out).toContain('coder  1 of at most 1');
     expect(listed.out).toMatch(/Work on a copy\..*not used: past the limit/);
