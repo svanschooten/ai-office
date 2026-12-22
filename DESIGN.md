@@ -29,12 +29,12 @@ This document records the architectural decisions, patterns, and rationale behin
 | [019](#adr-019-a-turn-based-runtime-with-lanes) | A Turn-Based Runtime with Lanes | Accepted |
 | [020](#adr-020-api-authentication-with-scoped-tokens) | API Authentication with Scoped Tokens | Accepted |
 | [021](#adr-021-isolated-execution) | Isolated Execution | Accepted |
-| [022](#adr-022-checks-on-hand-in) | Checks on Hand-In | Proposed |
-| [023](#adr-023-playbooks) | Playbooks | Proposed |
-| [024](#adr-024-marking-untrusted-content) | Marking Untrusted Content | Proposed |
-| [025](#adr-025-lessons-from-reviews) | Lessons from Reviews | Proposed |
+| [022](#adr-022-checks-on-hand-in) | Checks on Hand-In | Accepted |
+| [023](#adr-023-playbooks) | Playbooks | Accepted |
+| [024](#adr-024-marking-untrusted-content) | Marking Untrusted Content | Accepted |
+| [025](#adr-025-lessons-from-reviews) | Lessons from Reviews | Accepted |
 | [026](#adr-026-what-a-worker-remembers-between-turns) | What a Worker Remembers Between Turns | Accepted |
-| [027](#adr-027-settings-managed-from-clients) | Settings Managed From Clients | Proposed |
+| [027](#adr-027-settings-managed-from-clients) | Settings Managed From Clients | Accepted |
 
 After the decisions: [Patterns](#patterns), [Anti-Patterns Avoided](#anti-patterns-avoided), [Future Considerations](#future-considerations), [References](#references).
 
@@ -1125,7 +1125,7 @@ do. Nothing tells the model which text is data.
 
 ## ADR-025: Lessons from Reviews
 
-**Status:** Proposed  
+**Status:** Accepted  
 **Date:** 2026-12-08, revised 2026-12-22  
 **Depends on:** ADR-022, ADR-023, ADR-024
 
@@ -1356,7 +1356,7 @@ Why:
   teammates' work included. Reading it again gives what is true now.
 - **Untrusted text.** A web page or a file can carry instructions. Dropped
   after the turn, it can't keep steering later turns. This holds today,
-  before the marking proposed in ADR-024.
+  before the marking of ADR-024.
 
 ### Consequences
 
@@ -1417,7 +1417,7 @@ text.
 
 ## ADR-027: Settings Managed From Clients
 
-**Status:** Proposed  
+**Status:** Accepted  
 **Date:** 2026-12-10
 
 ### Context
