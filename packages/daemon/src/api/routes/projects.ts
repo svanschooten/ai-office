@@ -1,6 +1,9 @@
 import { z } from 'zod';
 import { NotFoundError, ValidationError } from '@ai-office/core/errors';
-import { ParsedDocument, ProjectDocument } from '@ai-office/core/project-document';
+import {
+  ParsedDocument,
+  ProjectDocument,
+} from '@ai-office/core/project-document';
 import { ProposalPatchSchema } from '@ai-office/core/team-proposal';
 import type { Project, ProjectId } from '@ai-office/core/types';
 import { ApiError } from '../errors';
@@ -30,6 +33,8 @@ const ProjectPatchBody = z.strictObject({
   name: z.string().optional(),
   description: z.string().optional(),
   rootDirectory: z.string().min(1).optional(),
+  /** Draft lessons from its reviews; null follows `lessons.enabled`. */
+  draftLessons: z.boolean().nullable().optional(),
 });
 
 const TeamPatchBody = z.strictObject({ status: z.string().min(1) });
@@ -149,7 +154,8 @@ export function projectRoutes(deps: ApiDeps): Route[] {
     route({
       method: 'patch',
       path: '/projects/:id',
-      summary: "Change a project's name, description or folder",
+      summary:
+        "Change a project's name, description or folder, or whether lessons are drafted from it",
       tag,
       access: 'approve',
       forProjects: ({ params }) => params.id,
@@ -171,6 +177,7 @@ export function projectRoutes(deps: ApiDeps): Route[] {
         }
         // Fields the body leaves out are absent, not undefined
         const update = { ...body } as Partial<Project>;
+        if (body.draftLessons === null) update.draftLessons = undefined;
         if (body.rootDirectory !== undefined) {
           update.rootDirectory = safeRoot(body.rootDirectory);
         }
@@ -455,10 +462,7 @@ export function projectRoutes(deps: ApiDeps): Route[] {
       response: pageOf(ReportResource),
       handler: async ({ params, query }) => {
         requireProject(deps, params.id);
-        const found = await deps.messages.templated(
-          params.id,
-          query.template
-        );
+        const found = await deps.messages.templated(params.id, query.template);
         const page = paginate(found, query, m =>
           String(m.seq).padStart(16, '0')
         );
@@ -476,7 +480,8 @@ export function projectRoutes(deps: ApiDeps): Route[] {
     route({
       method: 'get',
       path: '/staff-requests',
-      summary: 'Staff requests, oldest first; `status=proposed` for the open ones',
+      summary:
+        'Staff requests, oldest first; `status=proposed` for the open ones',
       tag,
       access: 'read',
       forProjects: 'filtered',

@@ -45,6 +45,7 @@ export const EXAMPLES: Record<string, readonly string[]> = {
   'project re-evaluate': ['ai-office project re-evaluate'],
   'project archive': ['ai-office project archive <id>'],
   'project delete': ['ai-office project delete <id> --yes'],
+  'project lessons': ['ai-office project lessons on'],
   'project budget': ['ai-office project budget --tokens 2000000 --cost 5'],
   approve: ['ai-office approve team', 'ai-office approve plan'],
   'approve team': [
@@ -117,6 +118,7 @@ export const EXAMPLES: Record<string, readonly string[]> = {
   ],
   lesson: ['ai-office lesson list'],
   'lesson list': ['ai-office lesson list --position coder'],
+  'lesson proposals': ['ai-office lesson proposals --project <id>'],
   'lesson add': [
     'ai-office lesson add coder "Sort a copy of an array, not the caller\'s"',
     'ai-office lesson add coder "Work on a copy" --replace 1f3a9c02',

@@ -228,6 +228,8 @@ describe('the CLI against a remote office', () => {
     await cli('project', 'list');
     await cli('project', 'show', done);
     await cli('project', 'status', done);
+    await cli('project', 'lessons', 'on', done);
+    expect(await cli('lesson', 'proposals')).toEqual([]);
     await cli('project', 'budget', done, '--tokens', '1000000');
     await cli('board', 'show', done);
     await cli('task', 'list', '--project', done);

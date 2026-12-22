@@ -55,6 +55,7 @@ describe('the command set', () => {
         're-evaluate',
         'archive',
         'delete',
+        'lessons',
         'budget',
       ],
       approve: ['team', 'plan', 'staff'],
@@ -76,7 +77,7 @@ describe('the command set', () => {
       board: ['show'],
       task: ['list', 'show', 'cancel'],
       playbook: ['list', 'show', 'validate'],
-      lesson: ['list', 'add', 'edit', 'merge', 'remove'],
+      lesson: ['list', 'proposals', 'add', 'edit', 'merge', 'remove'],
       position: ['list', 'show', 'new', 'validate'],
       backend: [
         'connect',

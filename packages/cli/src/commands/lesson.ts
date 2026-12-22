@@ -1,6 +1,6 @@
 import { Command } from 'commander';
 import chalk from 'chalk';
-import { allPages, ApiClient, Lesson } from '../api/client';
+import { allPages, ApiClient, Lesson, LessonProposal } from '../api/client';
 import { Runner } from '../action';
 import { CommandContext } from '../context';
 import { UsageError } from '../errors';
@@ -23,6 +23,17 @@ function line(lesson: Lesson): string {
   return `${chalk.cyan(lesson.id)}  ${lesson.text}  ${chalk.gray(`(${notes})`)}${
     lesson.used ? '' : chalk.yellow('  not used: past the limit')
   }`;
+}
+
+function proposalLines(p: LessonProposal): string[] {
+  const about = (label: string, text: string) =>
+    `  ${chalk.gray(`${label}:`)} ${text.replace(/\s+/g, ' ')}`;
+  return [
+    `${chalk.cyan(p.id)}  ${p.position}  ${p.text}`,
+    about(`from ${p.taskId} of project ${p.projectId}`, p.review),
+    ...(p.replaces === undefined ? [] : [about('changes', p.replaces.text)]),
+    ...(p.similar === undefined ? [] : [about('much like', p.similar.text)]),
+  ];
 }
 
 export function registerLessonCommands(program: Command, run: Runner) {
@@ -63,6 +74,25 @@ export function registerLessonCommands(program: Command, run: Runner) {
           };
         }
       )
+    );
+
+  lesson
+    .command('proposals')
+    .description('Lessons drafted from reviews; no worker gets one')
+    .action(
+      run.action(async (context: CommandContext) => {
+        const { project } = context.options;
+        const proposals = await allPages(page =>
+          context.client.getLessonsProposals({ ...page, project })
+        );
+        return {
+          data: proposals,
+          text:
+            proposals.length === 0
+              ? ['No lessons were drafted.']
+              : proposals.flatMap(proposalLines),
+        };
+      })
     );
 
   lesson

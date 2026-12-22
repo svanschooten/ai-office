@@ -86,6 +86,7 @@ export enum AgentMessageType {
   REEVALUATE_PROJECT = 'REEVALUATE_PROJECT',
   EXECUTE_TASK = 'EXECUTE_TASK',
   PEER_MESSAGE = 'PEER_MESSAGE',
+  DRAFT_LESSONS = 'DRAFT_LESSONS',
 }
 
 /**
@@ -126,6 +127,11 @@ export interface Project {
   pauseReason?: PauseReason | undefined;
   /** Its own spending limits; the configured default otherwise. */
   budget?: ProjectBudget | undefined;
+  /**
+   * Whether lessons are drafted from its reviews when it is completed
+   * (ADR-025); `lessons.enabled` in config.yaml when unset.
+   */
+  draftLessons?: boolean | undefined;
   createdAt: string;
   updatedAt: string;
 }

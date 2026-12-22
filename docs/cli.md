@@ -286,6 +286,7 @@ Commands:
   archive [id]                    Archive a project that has ended: workers are
                                   terminated, history kept
   delete [id]                     Delete a project
+  lessons <choice> [id]           Say whether lessons are drafted from its reviews
   budget [options] [id]           Change what a project may spend
 
 Examples:
@@ -444,6 +445,24 @@ Options:
 
 Examples:
   $ ai-office project delete <id> --yes
+```
+
+## ai-office project lessons
+
+```text
+Usage: ai-office project lessons [options] <choice> [id]
+
+Say whether lessons are drafted from its reviews
+
+Arguments:
+  choice      on, off, or default for the setting of the office
+  id          Project ID (default: --project or the current folder)
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office project lessons on
 ```
 
 ## ai-office project budget
@@ -1276,6 +1295,7 @@ Options:
 
 Commands:
   list [options]                   List the lessons (--project adds a project's own)
+  proposals                        Lessons drafted from reviews; no worker gets one
   add [options] <position> <text>  Add a lesson (--project: to that project's own)
   edit <id> <text>                 Change the text of a lesson, which gives it another id
   merge [options] <ids...>         Make one lesson of several for the same position
@@ -1298,6 +1318,20 @@ Options:
 
 Examples:
   $ ai-office lesson list --position coder
+```
+
+## ai-office lesson proposals
+
+```text
+Usage: ai-office lesson proposals [options]
+
+Lessons drafted from reviews; no worker gets one
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office lesson proposals --project <id>
 ```
 
 ## ai-office lesson add

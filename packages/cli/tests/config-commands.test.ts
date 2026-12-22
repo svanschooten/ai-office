@@ -307,6 +307,50 @@ describe('positions, playbooks and models, from the daemon', () => {
     ]);
   });
 
+  it('lists the lessons drafted from reviews', async () => {
+    expect((await cli(['lesson', 'proposals'])).out).toContain(
+      'No lessons were drafted.'
+    );
+    const database = app.office.getDatabase();
+    const now = new Date().toISOString();
+    await app.office.addProject({
+      id: 'p1',
+      description: 'A shop',
+      rootDirectory: home,
+      status: 'completed',
+      createdAt: now,
+      updatedAt: now,
+    });
+    const lesson = { id: 'aaaa', text: 'Sort a copy.' };
+    await database.lessonProposals.save('p1', 0, [
+      {
+        projectId: 'p1',
+        position: 'coder',
+        text: 'Work on a copy.',
+        taskId: 'T1',
+        review: 'It changes the\nlist.',
+        replaces: lesson,
+        similar: lesson,
+      },
+    ]);
+    const { out } = await cli(['lesson', 'proposals']);
+    expect(out).toContain('coder  Work on a copy.');
+    expect(out).toContain('from T1 of project p1: It changes the list.');
+    expect(out).toContain('changes: Sort a copy.');
+
+    for (const [choice, kept] of [
+      ['on', true],
+      ['off', false],
+      ['default', undefined],
+    ] as const) {
+      await cli(['project', 'lessons', choice, 'p1']);
+      expect((await database.projects.get('p1'))?.draftLessons).toBe(kept);
+    }
+    expect((await cli(['project', 'lessons', 'maybe', 'p1'])).code).toBe(
+      EXIT.usage
+    );
+  });
+
   it('reports invalid playbooks, and positions that name a missing one', async () => {
     fs.mkdirSync(config.paths.playbooksDir, { recursive: true });
     const bad = path.join(config.paths.playbooksDir, 'bad.md');

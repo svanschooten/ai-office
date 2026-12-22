@@ -271,6 +271,8 @@ when: Before you start a task, for what earlier reviews taught
 - A position gets `lessons.max_per_position` at most. A project's own go first, and then the newest, which are last in the file. `lesson list` shows which are left out. Adding one to a full list is refused, unless it takes the place of another.
 - A file that isn't valid keeps its last valid lessons in use, and can't be changed with the commands until you mend it.
 
+The office can also draft lessons, which is off by default. Turn it on for every project with `lessons.enabled`, or for one with `ai-office project lessons on` (`off` and `default` undo that). When such a project is completed, what its reviews and checks sent back is put to a model once, with the lessons there are, and at most five drafts come of it. Without anything sent back no model is called. A draft is only a proposal: your inbox names it, `ai-office lesson proposals` shows the review it comes from, and no worker gets it. Read it with care: a small model can draft a lesson that is wrong.
+
 ## CEO
 
 `positions/ceo.yaml` in your home, else the shipped one.
@@ -405,6 +407,9 @@ stall:
   minutes: 30                     # quiet executing projects are chased; 0 turns it off
 
 lessons:
+  enabled: false                  # draft lessons from the reviews of completed projects
+  # backend: lmstudio             # what drafts them; default: the lead manager's
+  # model: qwen3.5-4b
   max_per_position: 10            # 1 to 50: the most lessons a task brings
 
 budgets:

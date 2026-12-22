@@ -18,6 +18,7 @@ import { TemplateVersionRepository } from './repositories/template-versions';
 import { PlaybookVersionRepository } from './repositories/playbook-versions';
 import { OfficeStateRepository } from './repositories/office-state';
 import { TaskRepository } from './repositories/tasks';
+import { LessonProposalRepository } from './repositories/lesson-proposals';
 import { ApiTokenRepository } from './repositories/api-tokens';
 
 /** What to do about an office that only has the database of 0.1.0. */
@@ -59,6 +60,7 @@ export class OfficeDatabase {
   readonly playbookVersions: PlaybookVersionRepository;
   readonly state: OfficeStateRepository;
   readonly tasks: TaskRepository;
+  readonly lessonProposals: LessonProposalRepository;
   readonly apiTokens: ApiTokenRepository;
   private migrated: Promise<void> | null = null;
 
@@ -85,6 +87,7 @@ export class OfficeDatabase {
     this.playbookVersions = new PlaybookVersionRepository(this.db);
     this.state = new OfficeStateRepository(this.db);
     this.tasks = new TaskRepository(this.db);
+    this.lessonProposals = new LessonProposalRepository(this.db);
     this.apiTokens = new ApiTokenRepository(this.db);
   }
 

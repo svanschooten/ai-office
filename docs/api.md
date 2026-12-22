@@ -58,7 +58,7 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 | `GET /projects` | List projects | `read` | `?cursor?` `?limit?` |
 | `POST /projects` | Submit a new project | `approve` | `description` `name?` `rootDirectory` |
 | `GET /projects/{id}` | A project | `read` |  |
-| `PATCH /projects/{id}` | Change a project's name, description or folder | `approve` | `name?` `description?` `rootDirectory?` |
+| `PATCH /projects/{id}` | Change a project's name, description or folder, or whether lessons are drafted from it | `approve` | `name?` `description?` `rootDirectory?` `draftLessons?` |
 | `DELETE /projects/{id}` | Delete a project | `approve` |  |
 | `PUT /projects/{id}/budget` | Change what a project may spend | `approve` | `tokens?` `cost?` `workerTokens?` |
 | `POST /projects/{id}/pause` | Pause a project | `approve` |  |
@@ -143,6 +143,7 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 |---|---|---|---|
 | `GET /lessons` | The office's lessons, by position; `project` adds its own | `read` | `?cursor?` `?limit?` `?project?` |
 | `POST /lessons` | Add a lesson to the office's, or with `project` to that project's; it can take the place of others | `approve` | `?project?` `position` `text` `replaces?` |
+| `GET /lessons/proposals` | Lessons drafted from reviews that wait for you, oldest first | `read` | `?cursor?` `?limit?` `?project?` |
 | `PATCH /lessons/{id}` | Change the text of a lesson, which gives it another id | `approve` | `?project?` `text` |
 | `DELETE /lessons/{id}` | Remove a lesson | `approve` | `?project?` |
 

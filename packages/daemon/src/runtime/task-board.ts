@@ -283,6 +283,7 @@ export class TaskBoardService implements TaskBoard {
       }
       if (sendingBack) {
         this.sendBack(actor.projectId, task.id);
+        await this.remember(task, changes.note);
       }
       if (sendingBack || (from === 'blocked' && changes.status === 'ready')) {
         forgetBounces(task);
@@ -630,6 +631,35 @@ export class TaskBoardService implements TaskBoard {
   }
 
   /**
+   * Keep what was wrong with a task, for the lessons drafted when the project
+   * is completed (ADR-025). The task itself only has its last note.
+   */
+  private async remember(
+    task: Task,
+    note: string | undefined,
+    checkId?: string
+  ): Promise<void> {
+    const position = (await this.ownerOf(task))?.config.position;
+    if (position === undefined || note === undefined || note.trim() === '') {
+      return;
+    }
+    try {
+      await this.deps.database.lessonProposals.addReview({
+        projectId: task.projectId,
+        taskId: task.id,
+        position,
+        checkId,
+        note: note.trim(),
+      });
+    } catch (error) {
+      // The review is worth more than what is learned from it
+      Logger.warn(`Could not keep what was wrong with ${task.id}`, {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+
+  /**
    * Count a review that sends a task back. A small model can hold work to a
    * standard it can't meet itself, e.g. counting syllables, for ever.
    */
@@ -811,6 +841,9 @@ export class TaskBoardService implements TaskBoard {
           bounces < MAX_CHECK_BOUNCES &&
           results.some(r => r.required && r.outcome === 'failed');
         this.saveRun(task, results, sentBack ? bounces + 1 : bounces, sentBack);
+        for (const failed of failedChecks(task.checkRun)) {
+          await this.remember(task, renderChecks([failed]), failed.id);
+        }
         if (sentBack) {
           task.status = 'in_progress';
           await this.touch(actor.workerId, task, previous);
