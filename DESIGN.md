@@ -1126,8 +1126,8 @@ do. Nothing tells the model which text is data.
 ## ADR-025: Lessons from Reviews
 
 **Status:** Proposed  
-**Date:** 2026-12-08  
-**Depends on:** ADR-022, ADR-023
+**Date:** 2026-12-08, revised 2026-12-22  
+**Depends on:** ADR-022, ADR-023, ADR-024
 
 ### Context
 
@@ -1135,18 +1135,134 @@ Send-back notes and failed checks say what went wrong, and that is lost when
 the task is done. The same mistakes repeat on the next task and the next
 project.
 
+A lesson becomes part of what later agents are told, so a wrong one does harm
+in every project after it. Two models drafted lessons from the same nine
+review logs, three times each (2026-12-22, five logs from eval runs and four
+written for it):
+
+- From a review that says what is wrong, `qwen3.5-4b` and `qwen/qwen3.5-9b`
+  both drafted useful lessons. The 4B model missed a clear one once.
+- From logs with only reminders, waiting and blocked tasks there is nothing
+  to learn. The 4B model still drafted lessons in 5 of 9 tries, the 9B model
+  in all 9.
+- Both gave bad advice at times, such as to start work before the tasks it
+  depends on are done.
+
+With existing lessons in the prompt (nine cases, three times each, asked in two
+ways), the models did about as well, and the 9B model took 3.5 times as long:
+
+| | 4B, a list | 4B, per mistake | 9B, a list | 9B, per mistake |
+| --- | --- | --- | --- | --- |
+| Covered already: nothing proposed | 9 of 9 | 9 of 9 | 9 of 9 | 9 of 9 |
+| New: added | 5 of 6 | 6 of 6 | 6 of 6 | 6 of 6 |
+| Turned down: left out | 2 of 3 | 2 of 3 | 3 of 3 | 1 of 3 |
+| Close to one: that one widened | 0 of 6 | 3 of 6 | 1 of 6 | 3 of 6 |
+
+Neither ever made one lesson of two. One change dropped what the old lesson
+said. The office's embedding model scored the four repeats of a turned-down
+lesson at 0.60 to 0.71, and nothing unrelated above 0.46. It missed most
+lessons that were close in meaning but shared few words.
+
 ### Decision
 
-- Send-back notes and check failures are kept per project.
-- When a project completes, the lead manager drafts up to five lessons from
-  them. They land in your inbox as a proposal.
-- An approved lesson is added to a `lessons` playbook: the project's, or the
-  office's if you choose. Nothing is learned without approval.
+**Opt-in.** The office drafts no lessons unless you turn it on, in
+`config.yaml` or for one project. Without it no model is called and nothing
+is proposed.
+
+```yaml
+lessons:
+  enabled: false                # a project can set its own
+  backend: lmstudio             # optional, with `model`: what drafts them;
+  model: qwen3.5-4b             # else the lead manager's own
+  max_per_position: 10          # optional; 10 is the default
+```
+
+**What they are drafted from.** When an opted-in project completes, the office
+gathers the send-back notes and failed checks of tasks that were accepted
+afterwards. Blocked tasks, tasks given back to go on with, and reminders are
+left out. If nothing remains, no model is called and you hear nothing.
+
+**Drafting.** One model call returns up to five lessons through a tool, and
+none is a good answer. Each names the note or check it comes from and the
+positions it is for. The office drops one whose source is not in the log. The
+notes are marked as data (ADR-024).
+
+**Existing lessons come first.** The call also gets the lessons these positions
+have, the proposals that wait, and the ones you rejected or removed. For each
+mistake in the log the model names the closest of them and decides: covered,
+turned down, a change to that one, or new. Only the last two become a proposal.
+
+The office doesn't rely on that alone. It compares each proposal with the
+lessons there are, with the local embedding model:
+
+- One much like a lesson you turned down is dropped, and the event log says so.
+- One much like an existing lesson is shown beside it, and you choose: add it,
+  put it in the place of the old one, or make one text of both.
+
+A proposed change is shown with the text it replaces, which stays until you
+approve, as a model can leave out half of what the old one said. Models don't
+tidy the list: you make one lesson of several in a client, by picking them and
+writing the text.
+
+**Nothing is written before you approve it.** Opting in lets the office draft
+lessons, not use them:
+
+- A draft is kept in the database as a proposal, and your inbox says that it
+  waits. It is in no playbook, message or prompt, and no agent has a tool
+  that reads or approves one.
+- You decide on each lesson by itself, and see the note it comes from beside
+  it. You can change its text first; what you approve is what is written, word
+  for word.
+- A rejected lesson is never written. One you don't decide on stays a
+  proposal: there is no deadline, and no setting that approves by itself.
+- Approving needs the `approve` scope, as for teams and plans, and both
+  decisions are in the event log.
+
+**Where they go.** An approved lesson is added to a `lessons` playbook, the
+office's or the project's as you choose, under its position and with its source
+project and task.
+
+**Seeing and changing them.** Every client can list the lessons and the
+proposals, with their position, source and dates, and edit or remove a lesson
+at any time. They use the same API routes, so none has rules of its own:
+
+- the command line: `ai-office lesson list`, `show`, `approve`, `reject`,
+  `edit`, `merge` and `remove`;
+- the web UI: a page of lessons, with the proposals on top;
+- the office building: the lessons shelf in the library, which opens that page.
+
+Reading needs the `read` scope and every change `approve`. What you write
+yourself needs no second approval. A change is in the event log with the old
+text, so it can be put back. The playbook is a file as well, and an edit there
+counts the same.
+
+**A limit.** A position has at most `max_per_position` lessons, the office's and
+the project's together. At the limit, a new lesson can only be approved in the
+place of one you pick. Lowering the setting removes nothing: the newest count, and the
+clients show which are left out.
+
+**How they reach a worker.** Small models seldom open a playbook (ADR-023), so
+the message that hands out a task carries the lessons for its owner's position,
+up to the limit. They are read when the task is handed out, so a lesson counts from
+the next task on, also for workers hired before it.
 
 ### Consequences
 
-- The office improves from its own reviews, under your control.
-- A wrong lesson spreads, so it shows where it came from and can be removed.
+- The office improves from its own reviews, and only by what you have read
+  and approved.
+- You have to look at each lesson. Drafting only from work that was mended
+  keeps them few: most eval projects so far would give none.
+- A wrong lesson you approve still spreads, so it shows where it came from
+  and can be removed.
+- Each task message grows by its lessons. The limit and the merging keep that
+  small, at the cost of a choice from you once a position is full.
+- Some lessons will overlap without the office seeing it, so the list needs a
+  look from you now and then.
+- The threshold for "much like" comes from few and made-up cases. It starts
+  strict, at 0.5, and is to be checked on real lessons.
+- Whether lessons make later projects better is not known yet. The test is
+  the `library` eval with and without an approved lesson not to change the
+  caller's data, a check `qwen3.5-4b` nearly always fails.
 
 ---
 
