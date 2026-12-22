@@ -34,6 +34,15 @@ import {
 } from './layered-registry';
 import type { Template } from './positions';
 
+/**
+ * Playbooks the office shipped once and no longer does. A position saved, or
+ * a team proposed, before one went may still name it: hiring and reloading
+ * leave it out rather than fail.
+ */
+export const RETIRED_PLAYBOOKS: ReadonlySet<string> = new Set([
+  'review-submission',
+]);
+
 /** Most bytes a playbook file may have, frontmatter included. */
 export const MAX_PLAYBOOK_BYTES = 8 * 1024;
 

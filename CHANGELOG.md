@@ -14,7 +14,7 @@
 
 - **Breaking:** the databases of 0.1.0 are no longer imported. To upgrade from 0.1.0, start 0.2.1 once first; the daemon doesn't start on such an office until then, and says so.
 - `model_calls.timeout_seconds` no longer counts the time a worker's tools take.
-- The project manager's prompt no longer carries the review guidance; each hand-in brings it, in the `task_submission` message template. A copy of that template in your home stays as it is.
+- The project manager's prompt no longer carries the review guidance; each hand-in brings it, in the `task_submission` message template. A copy of that template in your home stays as it is. The `review-submission` playbook is gone: a position or a team proposed before this release that names it is still hired, without it.
 
 ### Fixed
 

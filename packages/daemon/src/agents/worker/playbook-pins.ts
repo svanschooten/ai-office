@@ -5,7 +5,10 @@
  */
 import { Logger } from '@ai-office/core/logger';
 import { ValidationError } from '@ai-office/core/errors';
-import type { Playbook } from '@ai-office/core/config/playbooks';
+import {
+  RETIRED_PLAYBOOKS,
+  type Playbook,
+} from '@ai-office/core/config/playbooks';
 
 /** The playbooks the office has now; `projectRoot` adds a project's. */
 export interface PlaybookCatalog {
@@ -26,6 +29,7 @@ export interface PlaybookVersionStore {
  * The current version of each playbook, saved to the store, by id. A
  * playbook the office doesn't have is refused, or with `lenient` left out
  * and logged: a worker that comes back after one was removed keeps working.
+ * One the office no longer ships is always left out, and logged.
  */
 export async function pinPlaybooks(
   ids: readonly string[],
@@ -38,14 +42,21 @@ export async function pinPlaybooks(
 ): Promise<Record<string, string>> {
   const pins: Record<string, string> = {};
   const missing: string[] = [];
+  const retired: string[] = [];
   for (const id of ids) {
     const found = sources.catalog?.find(id, sources.projectRoot);
     if (found === undefined) {
-      missing.push(id);
+      (RETIRED_PLAYBOOKS.has(id) ? retired : missing).push(id);
       continue;
     }
     await sources.store.save(found.version, found.config);
     pins[id] = found.version;
+  }
+  if (retired.length > 0) {
+    Logger.warn(
+      `Playbook ${retired.join(', ')} no longer ships with the office; left out`,
+      { projectRoot: sources.projectRoot }
+    );
   }
   if (missing.length > 0) {
     const what = `No playbook ${missing.join(', ')}`;
