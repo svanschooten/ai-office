@@ -82,7 +82,14 @@ export interface ApiDeps {
   /** Behind `/messages` and `/projects/:id/messages`. */
   messages: Pick<
     MessageRepository,
-    'templated' | 'search' | 'get' | 'forProject' | 'depths'
+    | 'templated'
+    | 'search'
+    | 'get'
+    | 'forProject'
+    | 'depths'
+    // To resolve the notices of what was decided
+    | 'mailbox'
+    | 'setStatus'
   >;
   /** Behind `/messages`. */
   messageBus: Pick<MessageBus, 'publish'>;

@@ -171,13 +171,13 @@ Off unless you turn it on, for the office or one project.
       existing lessons go along, and the office compares each draft with them.
 - [x] API routes and `ai-office lesson` commands to list, add, edit, merge and
       remove lessons.
-- [ ] Approve and reject proposals, in the same places. Nothing is written before
+- [x] Approve and reject proposals, in the same places. Nothing is written before
       you approve it, and no agent sees a proposal.
 - [ ] A lessons page in the web UI, on the same routes. The library floor of the
       office opens it.
 - [x] Keep lessons in a `lessons` playbook, and bring them with the tasks handed
       out.
-- [ ] Write approved lessons there, each with its source project and task.
+- [x] Write approved lessons there, each with its source project and task.
 - [x] An eval with and without a lesson written by hand. The check it was
       written for passed in 2 of 3 runs with it and in none of 3 without; with
       an example in the lesson, in 3 of 3.

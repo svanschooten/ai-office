@@ -144,6 +144,8 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 | `GET /lessons` | The office's lessons, by position; `project` adds its own | `read` | `?cursor?` `?limit?` `?project?` |
 | `POST /lessons` | Add a lesson to the office's, or with `project` to that project's; it can take the place of others | `approve` | `?project?` `position` `text` `replaces?` |
 | `GET /lessons/proposals` | Lessons drafted from reviews that wait for you, oldest first | `read` | `?cursor?` `?limit?` `?project?` |
+| `POST /lessons/proposals/{id}/approve` | Write a drafted lesson, with your own text if you give one; workers get it from their next task on | `approve` | `text?` `replaces?` `level?` |
+| `POST /lessons/proposals/{id}/reject` | Turn a drafted lesson down; one much like it is not proposed | `approve` |  |
 | `PATCH /lessons/{id}` | Change the text of a lesson, which gives it another id | `approve` | `?project?` `text` |
 | `DELETE /lessons/{id}` | Remove a lesson | `approve` | `?project?` |
 

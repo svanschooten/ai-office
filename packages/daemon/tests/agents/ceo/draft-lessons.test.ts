@@ -207,18 +207,17 @@ describe('LessonDrafter', () => {
 
   describe('with a lesson the user turned down', () => {
     beforeEach(async () => {
-      await database.lessonProposals.save('p1', 0, [
-        {
-          projectId: 'p1',
+      // From a project that was deleted since
+      await database.events.append({
+        type: 'lesson.rejected',
+        actor: 'api',
+        projectId: 'gone',
+        data: {
+          proposalId: 'x',
           position: 'coder',
           text: 'Write a comment above every function.',
-          taskId: 'T0',
-          review: 'No comments.',
         },
-      ]);
-      await database.db.execute(
-        "UPDATE lesson_proposals SET status = 'rejected'"
-      );
+      });
       await task('T1', 'done');
       await review('T1', 'No comments again.');
       answer = [entry('Write a comment above each function.')];
@@ -227,14 +226,52 @@ describe('LessonDrafter', () => {
     it('drops one much like it, and records that', async () => {
       await drafter().draft('p1');
       expect(prompt()).toContain('X1 (coder): Write a comment above every');
-      expect(await proposals()).toHaveLength(1);
+      expect(await proposals()).toEqual([]);
       expect(emit.mock.calls.map(([e]) => e.type)).toEqual(['lesson.dropped']);
     });
 
     it('leaves it to the user when they can not be compared', async () => {
       embed.mockRejectedValue(new Error('no model'));
       await drafter().draft('p1');
-      expect(await proposals()).toHaveLength(2);
+      expect(await proposals()).toHaveLength(1);
     });
+  });
+
+  it('treats a lesson the user removed as turned down, unless it is back', async () => {
+    const removed = (text: string, projectId?: string) =>
+      database.events.append({
+        type: 'lesson.changed',
+        actor: 'api',
+        projectId,
+        data: {
+          action: 'removed',
+          lessonId: 'x',
+          position: 'coder',
+          text,
+          was: [],
+        },
+      });
+    await removed('Write a comment above every function.');
+    await removed('Only in this project.', 'p1');
+    await removed('Only in another project.', 'p2');
+    await removed(COPY);
+    existing = [
+      {
+        id: 'bbbb',
+        position: 'coder',
+        text: COPY,
+        level: 'user',
+        file: 'lessons.md',
+        used: true,
+      },
+    ];
+    await task('T1', 'done');
+    await review('T1', 'No comments.');
+    answer = [entry('Write a comment above each function.')];
+    await drafter().draft('p1');
+    expect(prompt()).toContain('X1 (coder): Write a comment above every');
+    expect(prompt()).toContain('X2 (coder): Only in this project.');
+    expect(prompt()).not.toContain('X3');
+    expect(await proposals()).toEqual([]);
   });
 });

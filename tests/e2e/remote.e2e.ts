@@ -8,6 +8,7 @@ import type { TLSSocket } from 'tls';
 import { WebSocket } from 'ws';
 import { buildCli } from '@ai-office/cli/program';
 import { readEndpoint } from '@ai-office/core/endpoint';
+import { OfficeDatabase } from '@ai-office/daemon/store/office-database';
 import { TestOffice } from './harness';
 
 /** Every command that can be run, as the CLI declares them. */
@@ -229,7 +230,25 @@ describe('the CLI against a remote office', () => {
     await cli('project', 'show', done);
     await cli('project', 'status', done);
     await cli('project', 'lessons', 'on', done);
+    // As the office drafts them; how it does is in the unit tests
+    const database = new OfficeDatabase(path.join(office.home, 'office.db'));
+    const draft = { projectId: done, taskId: 'T1', review: 'No sources.' };
+    await database.lessonProposals.save(done, 0, [
+      { ...draft, position: 'writer', text: 'Name your sources' },
+      { ...draft, position: 'writer', text: 'Write in capitals' },
+    ]);
+    await database.close();
+    const proposals = (await cli('lesson', 'proposals')) as {
+      id: string;
+      text: string;
+    }[];
+    const idOf = (text: string) => proposals.find(p => p.text === text)!.id;
+    await cli('lesson', 'reject', idOf('Write in capitals'));
+    await cli('lesson', 'approve', idOf('Name your sources'), '--for-project');
     expect(await cli('lesson', 'proposals')).toEqual([]);
+    expect(await cli('lesson', 'list', '--project', done)).toMatchObject({
+      lessons: [{ text: 'Name your sources', level: 'project' }],
+    });
     await cli('project', 'budget', done, '--tokens', '1000000');
     await cli('board', 'show', done);
     await cli('task', 'list', '--project', done);

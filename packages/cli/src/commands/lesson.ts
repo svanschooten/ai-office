@@ -78,7 +78,9 @@ export function registerLessonCommands(program: Command, run: Runner) {
 
   lesson
     .command('proposals')
-    .description('Lessons drafted from reviews; no worker gets one')
+    .description(
+      'Lessons drafted from reviews; no worker gets one before you approve it'
+    )
     .action(
       run.action(async (context: CommandContext) => {
         const { project } = context.options;
@@ -91,6 +93,63 @@ export function registerLessonCommands(program: Command, run: Runner) {
             proposals.length === 0
               ? ['No lessons were drafted.']
               : proposals.flatMap(proposalLines),
+        };
+      })
+    );
+
+  lesson
+    .command('approve')
+    .description('Write a drafted lesson, for workers to get with their tasks')
+    .argument('<id>', 'Proposal id, from lesson proposals')
+    .option('--text <text>', 'Your text, instead of the drafted one')
+    .option(
+      '--replace <ids...>',
+      'Take the place of these lessons (default: the one it changes)'
+    )
+    .option('--add', 'Take the place of none, also when it changes one')
+    .option('--for-project', 'Only for the project it comes from')
+    .action(
+      run.action(
+        async (
+          context: CommandContext,
+          id: string,
+          options: {
+            text?: string;
+            replace?: string[];
+            add?: boolean;
+            forProject?: boolean;
+          }
+        ) => {
+          if (options.add === true && options.replace !== undefined) {
+            throw new UsageError('Give --add or --replace, not both.');
+          }
+          const approved = await context.client.postLessonsProposalsByIdApprove(
+            id,
+            {
+              text: options.text,
+              replaces: options.add === true ? [] : options.replace,
+              level: options.forProject === true ? 'project' : undefined,
+            }
+          );
+          return {
+            data: approved,
+            text: [chalk.green('Approved:'), line(approved)],
+          };
+        }
+      )
+    );
+
+  lesson
+    .command('reject')
+    .description('Turn a drafted lesson down, and ones much like it')
+    .argument('<id>', 'Proposal id, from lesson proposals')
+    .action(
+      run.action(async (context: CommandContext, id: string) => {
+        const rejected =
+          await context.client.postLessonsProposalsByIdReject(id);
+        return {
+          data: rejected,
+          text: [chalk.green('Turned down:'), `  ${rejected.text}`],
         };
       })
     );
