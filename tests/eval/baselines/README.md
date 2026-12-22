@@ -23,6 +23,25 @@ Run files of `npm run eval` (see [docs/testing.md](../../../docs/testing.md#eval
 | `2026-12-22T14-24-31-630Z-qwen3.5-4b.json`      | `c4db3c2`: with lessons (#235), no lesson                                          | `qwen3.5-4b` in LM Studio, 64k context, 2 parallel slots      | `_MINUTES=20`, `_TOKENS=3000000`, sandbox `auto` | `library` only: 9/10, completed                           |
 | `2026-12-22T14-32-35-517Z-qwen3.5-4b.json`      | `c4db3c2`: with lessons (#235), one lesson for the coder                           | `qwen3.5-4b` in LM Studio, 64k context, 2 parallel slots      | `_MINUTES=20`, `_TOKENS=3000000`, sandbox `auto` | `library` only: 10/10, completed                          |
 | `2026-12-22T14-45-31-769Z-qwen3.5-4b.json`      | `c4db3c2`: with lessons (#235), no lesson                                          | `qwen3.5-4b` in LM Studio, 64k context, 2 parallel slots      | `_MINUTES=20`, `_TOKENS=3000000`, sandbox `auto` | `library` only: 9/10, completed                           |
+| `2026-12-22T15-24-57-023Z-qwen3.5-4b.json`      | `af608d2`: the same office, one lesson with an example for the coder               | `qwen3.5-4b` in LM Studio, 64k context, 2 parallel slots      | `_MINUTES=20`, `_TOKENS=3000000`, sandbox `auto` | `library` only: 10/10, completed                          |
+| `2026-12-22T15-42-54-686Z-qwen3.5-4b.json`      | `af608d2`: the same office, one lesson with an example for the coder               | `qwen3.5-4b` in LM Studio, 64k context, 2 parallel slots      | `_MINUTES=20`, `_TOKENS=3000000`, sandbox `auto` | `library` only: 10/10, completed                          |
+| `2026-12-22T15-50-27-748Z-qwen3.5-4b.json`      | `af608d2`: the same office, one lesson with an example for the coder               | `qwen3.5-4b` in LM Studio, 64k context, 2 parallel slots      | `_MINUTES=20`, `_TOKENS=3000000`, sandbox `auto` | `library` only: 10/10, not completed                      |
+
+## 2026-12-22, with an example in the lesson
+
+The same lesson as in the section below, now with an example: "Don't change the data a function is given: work on copies, also of the arrays inside it. For a list of arrays: const copy = list.map(x => [...x])." The office is the same code; these three ran after the six below, not in turn with them.
+
+| `library` | `merge leaves its input` | Result                    | Tasks done |
+| --------- | ------------------------ | ------------------------- | ---------- |
+| 1         | **passed**               | 10/10, 17m 48s, 728k      | 3/4        |
+| 2         | **passed**               | 10/10, 7m 24s, 372k       | 3/3        |
+| 3         | **passed**               | 10/10, out of time, 1307k | 4/4        |
+
+In run 1 the fourth task was cancelled.
+
+- **The check passed in all 3 runs,** against 2 of 3 with the lesson in words only and none of 3 without a lesson. One run of difference between the two wordings can be chance.
+- **The coder uses the example.** Two runs have `intervals.map(x => [...x])` as it is in the lesson, the third a helper that does the same.
+- **Run 3 had all its work accepted, but was not completed.** After it accepted the last task the project manager answered "I'll declare the project complete" and ended its turn without calling `project_complete`. Nothing told it so in the 3.5 minutes until the run ended; the office asks a manager where nothing moves after 10 minutes here, and after 30 by default.
 
 ## 2026-12-22, with a lesson for the coder
 
