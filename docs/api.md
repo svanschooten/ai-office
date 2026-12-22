@@ -137,6 +137,15 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 | `GET /playbooks` | Playbooks, the files that are invalid or not used, and the positions that name one there is not | `admin` | `?cursor?` `?limit?` `?project?` |
 | `GET /playbooks/{id}` | A playbook, with the text a worker reads | `admin` | `?project?` |
 
+## lessons
+
+| Route | What | Scope | Takes |
+|---|---|---|---|
+| `GET /lessons` | The office's lessons, by position; `project` adds its own | `read` | `?cursor?` `?limit?` `?project?` |
+| `POST /lessons` | Add a lesson to the office's, or with `project` to that project's; it can take the place of others | `approve` | `?project?` `position` `text` `replaces?` |
+| `PATCH /lessons/{id}` | Change the text of a lesson, which gives it another id | `approve` | `?project?` `text` |
+| `DELETE /lessons/{id}` | Remove a lesson | `approve` | `?project?` |
+
 ## message-templates
 
 | Route | What | Scope | Takes |
@@ -166,4 +175,4 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 | Route | What | Scope | Takes |
 |---|---|---|---|
 | `GET /settings` | The office settings in config.yaml, and which wait for a restart | `admin` |  |
-| `PATCH /settings` | Change settings in config.yaml; most apply at once | `admin` | `names_file?` `name_collision_strategy?` `data_directory?` `log_directory?` `default_backend?` `embedding_model?` `default_position_variables?` `max_concurrent_teams?` `max_workers_per_team?` `max_total_workers?` `execution?` `web?` `server?` `turns?` `scheduler?` `shutdown?` `stall?` `model_calls?` `budgets?` `context?` `workspace_roots?` `features?` `logging?` |
+| `PATCH /settings` | Change settings in config.yaml; most apply at once | `admin` | `names_file?` `name_collision_strategy?` `data_directory?` `log_directory?` `default_backend?` `embedding_model?` `default_position_variables?` `max_concurrent_teams?` `max_workers_per_team?` `max_total_workers?` `execution?` `web?` `server?` `turns?` `scheduler?` `shutdown?` `stall?` `lessons?` `model_calls?` `budgets?` `context?` `workspace_roots?` `features?` `logging?` |

@@ -194,6 +194,18 @@ describe('the CLI against a remote office', () => {
     await cli('playbook', 'list');
     await cli('playbook', 'show', 'write-tests');
     await cli('playbook', 'validate');
+    const lesson = async (...args: string[]) =>
+      ((await cli('lesson', ...args)) as { id: string }).id;
+    const ids = [
+      await lesson('add', 'writer', 'Name your sources'),
+      await lesson('add', 'writer', 'Say where a fact is from'),
+    ];
+    ids[0] = await lesson('edit', ids[0]!, 'Name every source');
+    const merged = await lesson('merge', ...ids, '--text', 'Cite each fact');
+    expect(await cli('lesson', 'list')).toMatchObject({
+      lessons: [{ id: merged, text: 'Cite each fact', used: true }],
+    });
+    await cli('lesson', 'remove', merged);
   });
 
   it('takes projects through approvals and rejections', async () => {

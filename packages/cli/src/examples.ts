@@ -115,6 +115,17 @@ export const EXAMPLES: Record<string, readonly string[]> = {
     'ai-office playbook validate',
     'ai-office playbook validate ./release-notes.md',
   ],
+  lesson: ['ai-office lesson list'],
+  'lesson list': ['ai-office lesson list --position coder'],
+  'lesson add': [
+    'ai-office lesson add coder "Sort a copy of an array, not the caller\'s"',
+    'ai-office lesson add coder "Work on a copy" --replace 1f3a9c02',
+  ],
+  'lesson edit': ['ai-office lesson edit 1f3a9c02 "Work on a copy"'],
+  'lesson merge': [
+    'ai-office lesson merge 1f3a9c02 77b0e4d1 --text "Work on a copy"',
+  ],
+  'lesson remove': ['ai-office lesson remove 1f3a9c02'],
   backend: ['ai-office backend list'],
   'backend list': ['ai-office backend list'],
   'backend connect': [

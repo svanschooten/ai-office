@@ -24,6 +24,7 @@ import { reportBackendFault } from './runtime/backend-notices';
 import { BudgetService, BudgetSettings } from './runtime/budget-service';
 import { ConfigReloader } from './runtime/config-reload';
 import { projectTemplatesDir } from '@ai-office/core/config/template-registry';
+import { LessonBook, LESSONS_PLAYBOOK } from '@ai-office/core/config/lessons';
 import { projectPlaybooksDir } from '@ai-office/core/config/playbooks';
 import { StallMonitor } from './runtime/stall-monitor';
 import { notifyUserOnce, resolveNotices } from './runtime/user-notices';
@@ -134,6 +135,10 @@ export function createOffice(
   };
   const templates = config.positions;
   const playbooks = config.playbooks;
+  const lessons = new LessonBook(
+    playbooks,
+    () => global.lessons.max_per_position
+  );
   const messageBus =
     options.messageBus ??
     new MessageService({
@@ -199,6 +204,7 @@ export function createOffice(
     globalConfig: global,
     positions: templates,
     playbooks,
+    lessons: (position, root) => lessons.forPosition(position, root),
     messageTemplates,
     messageBus,
     models,
@@ -341,9 +347,12 @@ export function createOffice(
     });
     playbooks.onChange(change => {
       // Workers follow a playbook: a project's own one silently replacing
-      // a shared one would change what they do, so say so
+      // a shared one would change what they do, so say so. A project's
+      // lessons come on top of the office's
       const shared =
-        change.level === 'project' && change.version !== undefined
+        change.id !== LESSONS_PLAYBOOK &&
+        change.level === 'project' &&
+        change.version !== undefined
           ? playbooks.find(change.id)
           : undefined;
       if (shared !== undefined && change.projectRoot !== undefined) {
@@ -441,6 +450,7 @@ export function createOffice(
       scheduler,
       templates,
       playbooks,
+      lessons,
       messageTemplates,
       settings: reloader,
       tasks: ceo.board,

@@ -1264,6 +1264,24 @@ the next task on, also for workers hired before it.
   the `library` eval with and without an approved lesson not to change the
   caller's data, a check `qwen3.5-4b` nearly always fails.
 
+### As built (2026-12-22)
+
+The lessons themselves are built, and you write them; drafting and proposals
+are not.
+
+- `LessonBook` keeps the lessons as list items in the `lessons` playbook, on the
+  registry that already reads, watches and safely writes playbooks. It changes
+  only the lines of a lesson, so what else you wrote in the file stays.
+- A lesson's id is a hash of its level, position and text. The file needs no
+  ids, and a change to a lesson that was edited meanwhile finds nothing.
+- A project's file adds to the office's, unlike other playbooks. Adding is
+  limited per list; when the two together pass `max_per_position`, the
+  project's go first and the office's oldest are left out.
+- There is an `ai-office lesson add` as well, and no `show` yet: `list` shows
+  all there is until a proposal has a review note to show.
+- `lessons.enabled`, `backend` and `model` come with the drafting. Lessons you
+  wrote reach workers without them.
+
 ---
 
 ## ADR-026: What a Worker Remembers Between Turns

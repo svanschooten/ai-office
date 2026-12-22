@@ -73,6 +73,7 @@ Commands:
   task                Look at a project's tasks (--project, or this folder's)
   position            Work with position templates
   playbook            Work with playbooks, the know-how workers read when needed
+  lesson              Work with lessons, what earlier reviews taught a position
   backend             Manage backends
   model               Look at the models the backends offer
   token               Manage API access tokens
@@ -1261,6 +1262,115 @@ Options:
 Examples:
   $ ai-office playbook validate
   $ ai-office playbook validate ./release-notes.md
+```
+
+## ai-office lesson
+
+```text
+Usage: ai-office lesson [options] [command]
+
+Work with lessons, what earlier reviews taught a position
+
+Options:
+  -h, --help                       display help for command
+
+Commands:
+  list [options]                   List the lessons (--project adds a project's own)
+  add [options] <position> <text>  Add a lesson (--project: to that project's own)
+  edit <id> <text>                 Change the text of a lesson, which gives it another id
+  merge [options] <ids...>         Make one lesson of several for the same position
+  remove <id>                      Remove a lesson; the event log keeps its text
+
+Examples:
+  $ ai-office lesson list
+```
+
+## ai-office lesson list
+
+```text
+Usage: ai-office lesson list [options]
+
+List the lessons (--project adds a project's own)
+
+Options:
+  --position <id>  Only those for this position
+  -h, --help       display help for command
+
+Examples:
+  $ ai-office lesson list --position coder
+```
+
+## ai-office lesson add
+
+```text
+Usage: ai-office lesson add [options] <position> <text>
+
+Add a lesson (--project: to that project's own)
+
+Arguments:
+  position        Position it is for, such as coder
+  text            The lesson, in one line
+
+Options:
+  --replace <id>  Take the place of this lesson, as when the position is full
+  -h, --help      display help for command
+
+Examples:
+  $ ai-office lesson add coder "Sort a copy of an array, not the caller's"
+  $ ai-office lesson add coder "Work on a copy" --replace 1f3a9c02
+```
+
+## ai-office lesson edit
+
+```text
+Usage: ai-office lesson edit [options] <id> <text>
+
+Change the text of a lesson, which gives it another id
+
+Arguments:
+  id          Lesson id
+  text        The new text, in one line
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office lesson edit 1f3a9c02 "Work on a copy"
+```
+
+## ai-office lesson merge
+
+```text
+Usage: ai-office lesson merge [options] <ids...>
+
+Make one lesson of several for the same position
+
+Arguments:
+  ids            Lesson ids, two or more
+
+Options:
+  --text <text>  The text of the one lesson
+  -h, --help     display help for command
+
+Examples:
+  $ ai-office lesson merge 1f3a9c02 77b0e4d1 --text "Work on a copy"
+```
+
+## ai-office lesson remove
+
+```text
+Usage: ai-office lesson remove [options] <id>
+
+Remove a lesson; the event log keeps its text
+
+Arguments:
+  id          Lesson id
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office lesson remove 1f3a9c02
 ```
 
 ## ai-office backend

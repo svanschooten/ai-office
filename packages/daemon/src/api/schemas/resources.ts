@@ -370,6 +370,23 @@ export const PlaybookDetailResource = z
   })
   .meta({ id: 'PlaybookDetail' });
 
+export const LessonResource = z
+  .object({
+    /** Made from its text, so an edited lesson has another. */
+    id: z.string(),
+    /** The position whose workers get it. */
+    position: z.string(),
+    text: z.string(),
+    /** Where it comes from, such as the date it was added. */
+    source: z.string().optional(),
+    /** `user` for the office's own, which every project gets. */
+    level: z.enum(['user', 'project']),
+    file: z.string(),
+    /** False for one that is past the limit of its position. */
+    used: z.boolean(),
+  })
+  .meta({ id: 'Lesson' });
+
 export const MissingPlaybooksResource = z
   .object({
     position: z.string(),

@@ -264,6 +264,18 @@
         "minutes": { "default": 30, "type": "number", "minimum": 0 }
       }
     },
+    "lessons": {
+      "default": {},
+      "type": "object",
+      "properties": {
+        "max_per_position": {
+          "default": 10,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50
+        }
+      }
+    },
     "model_calls": {
       "default": {},
       "type": "object",

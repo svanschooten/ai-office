@@ -76,6 +76,7 @@ describe('the command set', () => {
       board: ['show'],
       task: ['list', 'show', 'cancel'],
       playbook: ['list', 'show', 'validate'],
+      lesson: ['list', 'add', 'edit', 'merge', 'remove'],
       position: ['list', 'show', 'new', 'validate'],
       backend: [
         'connect',

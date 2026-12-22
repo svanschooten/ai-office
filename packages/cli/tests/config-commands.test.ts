@@ -268,6 +268,45 @@ describe('positions, playbooks and models, from the daemon', () => {
     expect(validated.out).toContain('All 3 files are valid.');
   });
 
+  it('adds, lists, edits, merges and removes lessons', async () => {
+    expect((await cli(['lesson', 'list'])).out).toContain('No lessons.');
+    const one = await json('lesson', 'add', 'coder', 'Sort a copy.');
+    const two = await json('lesson', 'add', 'coder', 'Return a new object.');
+    await json('lesson', 'add', 'writer', 'Ask.');
+
+    config.global.lessons.max_per_position = 2;
+    const full = await cli(['lesson', 'add', 'coder', 'Quote commas.']);
+    expect(full.code).not.toBe(EXIT.ok);
+    expect(full.err).toContain('Replace, merge or remove one first');
+    await json('lesson', 'add', 'coder', 'Quote commas.', '--replace', two.id);
+
+    const edited = await cli(['lesson', 'edit', one.id, 'Work on a copy.']);
+    expect(edited.out).toContain('Work on a copy.');
+    config.global.lessons.max_per_position = 1;
+    const listed = await cli(['lesson', 'list', '--position', 'coder']);
+    expect(listed.out).toContain('coder  1 of at most 1');
+    expect(listed.out).toMatch(/Work on a copy\..*not used: past the limit/);
+    expect(listed.out).not.toContain('Ask.');
+
+    const { lessons } = await json('lesson', 'list', '--position', 'coder');
+    const ids = lessons.map((l: { id: string }) => l.id);
+    const text = ['--text', 'Copy and quote.'];
+    const single = await cli(['lesson', 'merge', ids[0], ids[0], ...text]);
+    expect(single.code).toBe(EXIT.usage);
+    const gone = await cli(['lesson', 'merge', 'nope', ids[0], ...text]);
+    expect(gone.err).toContain('There is no lesson nope');
+    const merged = await cli(['lesson', 'merge', ...ids, ...text]);
+    expect(merged.out).toContain('Merged 2 into:');
+
+    const left = await json('lesson', 'list', '--position', 'coder');
+    expect(left.lessons).toHaveLength(1);
+    const removed = await cli(['lesson', 'remove', left.lessons[0].id]);
+    expect(removed.out).toContain('Copy and quote.');
+    expect((await json('lesson', 'list')).lessons).toMatchObject([
+      { position: 'writer', text: 'Ask.' },
+    ]);
+  });
+
   it('reports invalid playbooks, and positions that name a missing one', async () => {
     fs.mkdirSync(config.paths.playbooksDir, { recursive: true });
     const bad = path.join(config.paths.playbooksDir, 'bad.md');

@@ -126,6 +126,12 @@ const StallConfigSchema = z.object({
   minutes: z.number().min(0).optional().default(30),
 });
 
+// What earlier reviews taught (see config/lessons.ts)
+const LessonsConfigSchema = z.object({
+  /** Most lessons a position gets, the office's and a project's together. */
+  max_per_position: z.number().int().min(1).max(50).optional().default(10),
+});
+
 // Which agent runs a turn next (see src/runtime/scheduler.ts)
 const SchedulerConfigSchema = z.object({
   /** Most turns running at once, over all agents. */
@@ -532,6 +538,7 @@ export const GlobalConfigSchema = z.object({
   scheduler: SchedulerConfigSchema.prefault({}),
   shutdown: ShutdownConfigSchema.prefault({}),
   stall: StallConfigSchema.prefault({}),
+  lessons: LessonsConfigSchema.prefault({}),
   model_calls: ModelCallsConfigSchema.prefault({}),
   budgets: BudgetsConfigSchema.prefault({}),
   context: ContextConfigSchema.prefault({}),

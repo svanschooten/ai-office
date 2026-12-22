@@ -130,6 +130,7 @@ export type ApiEvent = {
     | 'task.created'
     | 'task.updated'
     | 'task.checks'
+    | 'lesson.changed'
     | 'staff.requested'
     | 'staff.approved'
     | 'staff.rejected'
@@ -207,6 +208,16 @@ export type InvalidTemplate = {
   error: string;
 };
 
+export type Lesson = {
+  id: string;
+  position: string;
+  text: string;
+  source?: string | undefined;
+  level: 'user' | 'project';
+  file: string;
+  used: boolean;
+};
+
 export type LogEntry = {
   seq: number;
   ts: string;
@@ -228,6 +239,7 @@ export type LogEntry = {
     | 'task.created'
     | 'task.updated'
     | 'task.checks'
+    | 'lesson.changed'
     | 'staff.requested'
     | 'staff.approved'
     | 'staff.rejected'
@@ -577,6 +589,9 @@ export type Settings = {
     };
     stall: {
       minutes: number;
+    };
+    lessons: {
+      max_per_position: number;
     };
     model_calls: {
       max_retries: number;
@@ -1366,6 +1381,46 @@ export type GetPlaybooksByIdQuery = {
 
 export type GetPlaybooksByIdResponse = PlaybookDetail;
 
+export type GetLessonsQuery = {
+  cursor?: string | undefined;
+  limit?: number | undefined;
+  project?: string | undefined;
+};
+
+export type GetLessonsResponse = {
+  items: Array<Lesson>;
+  nextCursor?: string | undefined;
+  maxPerPosition: number;
+};
+
+export type PostLessonsBody = {
+  position: string;
+  text: string;
+  replaces?: Array<string> | undefined;
+};
+
+export type PostLessonsQuery = {
+  project?: string | undefined;
+};
+
+export type PostLessonsResponse = Lesson;
+
+export type PatchLessonsByIdBody = {
+  text: string;
+};
+
+export type PatchLessonsByIdQuery = {
+  project?: string | undefined;
+};
+
+export type PatchLessonsByIdResponse = Lesson;
+
+export type DeleteLessonsByIdQuery = {
+  project?: string | undefined;
+};
+
+export type DeleteLessonsByIdResponse = Lesson;
+
 export type GetMessageTemplatesResponse = {
   items: Array<MessageTemplate>;
   invalid: Array<InvalidMessageTemplate>;
@@ -1584,6 +1639,12 @@ export type PatchSettingsBody = {
   stall?:
     | {
         minutes?: number | null | undefined;
+      }
+    | null
+    | undefined;
+  lessons?:
+    | {
+        max_per_position?: number | null | undefined;
       }
     | null
     | undefined;
@@ -2480,6 +2541,60 @@ export abstract class ApiClient extends ApiTransport {
       query,
       ...options,
       route: '/playbooks/{id}',
+    });
+  }
+
+  /** The office's lessons, by position; `project` adds its own */
+  getLessons(
+    query: GetLessonsQuery = {},
+    options: RequestOptions = {}
+  ): Promise<GetLessonsResponse> {
+    return this.request('GET', `/lessons`, {
+      query,
+      ...options,
+      route: '/lessons',
+    });
+  }
+
+  /** Add a lesson to the office's, or with `project` to that project's; it can take the place of others */
+  postLessons(
+    body: PostLessonsBody,
+    query: PostLessonsQuery = {},
+    options: RequestOptions = {}
+  ): Promise<PostLessonsResponse> {
+    return this.request('POST', `/lessons`, {
+      body,
+      query,
+      ...options,
+      route: '/lessons',
+    });
+  }
+
+  /** Change the text of a lesson, which gives it another id */
+  patchLessonsById(
+    id: string,
+    body: PatchLessonsByIdBody,
+    query: PatchLessonsByIdQuery = {},
+    options: RequestOptions = {}
+  ): Promise<PatchLessonsByIdResponse> {
+    return this.request('PATCH', `/lessons/${encodeURIComponent(id)}`, {
+      body,
+      query,
+      ...options,
+      route: '/lessons/{id}',
+    });
+  }
+
+  /** Remove a lesson */
+  deleteLessonsById(
+    id: string,
+    query: DeleteLessonsByIdQuery = {},
+    options: RequestOptions = {}
+  ): Promise<DeleteLessonsByIdResponse> {
+    return this.request('DELETE', `/lessons/${encodeURIComponent(id)}`, {
+      query,
+      ...options,
+      route: '/lessons/{id}',
     });
   }
 

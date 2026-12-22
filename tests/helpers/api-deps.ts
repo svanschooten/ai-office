@@ -43,6 +43,7 @@ export function testApiDeps(
     scheduler: unused('scheduler'),
     templates: unused('templates'),
     playbooks: unused('playbooks'),
+    lessons: unused('lessons'),
     messageTemplates: unused('messageTemplates'),
     settings: unused('settings'),
     shutdownSeconds: () => 0,

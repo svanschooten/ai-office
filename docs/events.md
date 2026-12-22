@@ -175,6 +175,12 @@ A token limited to projects receives only their events; `project=` with another 
 |---|---|---|
 | `position.updated` | A position template changed (admin) | `positionId`, `level`, `version?` (unset when removed) |
 
+### Lessons
+
+| Type | When | `data` |
+|---|---|---|
+| `lesson.changed` | You changed the lessons; one of the office's own has no project | `action` (`added`, `replaced`, `edited` or `removed`), `lessonId`, `position`, `text`, `was` (the texts it took the place of) |
+
 ### Configuration
 
 | Type | When | `data` |
