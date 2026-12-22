@@ -22,7 +22,8 @@ const lessons = useLessons(() => props.proposal.projectId);
 const there = computed(() => lessons.data.value?.lessons ?? []);
 
 const text = ref(props.proposal.text);
-const level = ref<Lesson['level']>('user');
+// A draft may be right for its own project only
+const level = ref<Lesson['level']>('project');
 /** The lesson it takes the place of; empty for none. */
 const instead = ref('');
 const old = computed(() => (lessons.data.value === undefined ? undefined : changes(props.proposal, there.value)));
@@ -88,8 +89,8 @@ const reject = () => run(() => api.postLessonsProposalsByIdReject(props.proposal
         <label class="field">
           <span class="label">For</span>
           <select v-model="level" class="select" @change="chosen = true">
-            <option value="user">Every project</option>
             <option value="project">Only {{ projectName }}</option>
+            <option value="user">Every project</option>
           </select>
         </label>
         <label class="field grow">

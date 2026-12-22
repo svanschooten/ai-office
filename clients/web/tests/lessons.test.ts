@@ -98,7 +98,7 @@ describe('a proposal', () => {
     expect(view.get('.proposal').text()).toContain('Shop');
     await view.get('.proposal form').trigger('submit');
     await flushPromises();
-    expect(api.postLessonsProposalsByIdApprove).toHaveBeenCalledWith('x1', { replaces: [], level: 'user' });
+    expect(api.postLessonsProposalsByIdApprove).toHaveBeenCalledWith('x1', { replaces: [], level: 'project' });
     expect(view.find('.proposal').exists()).toBe(false);
     expect(button('Reject')).toBeUndefined();
   });
@@ -108,32 +108,32 @@ describe('a proposal', () => {
     proposals = [proposal()];
     const { view } = await open();
     const [level, instead] = view.findAll<HTMLSelectElement>('.proposal select');
-    expect(instead!.findAll('option').map(o => o.element.value)).toEqual(['', 'a']);
-    await instead!.setValue('a');
+    expect(instead!.findAll('option').map(o => o.element.value)).toEqual(['', 'b']);
+    await instead!.setValue('b');
     // Another list: the lesson picked is not in it
-    await level!.setValue('project');
+    await level!.setValue('user');
     await flushPromises();
     expect(instead!.element.value).toBe('');
-    await instead!.setValue('b');
+    await instead!.setValue('a');
     await view.get('.proposal textarea').setValue('Mine.\n');
     await view.get('.proposal form').trigger('submit');
     expect(api.postLessonsProposalsByIdApprove).toHaveBeenCalledWith('x1', {
       text: 'Mine.',
-      replaces: ['b'],
-      level: 'project',
+      replaces: ['a'],
+      level: 'user',
     });
   });
 
   it('that changes a lesson takes its place, or says that it is gone', async () => {
-    lessons = [lesson('b', 'Old', { level: 'project' })];
+    lessons = [lesson('b', 'Old')];
     proposals = [proposal({ replaces: { id: 'b', text: 'Old' } })];
     let { view } = await open();
     const chosen = () => view.findAll<HTMLSelectElement>('.proposal select').map(s => s.element.value);
-    expect(chosen()).toEqual(['project', 'b']);
+    expect(chosen()).toEqual(['user', 'b']);
     unmount();
     lessons = [];
     ({ view } = await open());
-    expect(chosen()).toEqual(['user', '']);
+    expect(chosen()).toEqual(['project', '']);
     expect(view.get('.proposal').text()).toContain('edited or removed since');
   });
 
