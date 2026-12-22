@@ -1,0 +1,323 @@
+{
+  "startedAt": "2026-12-22T16:59:26.690Z",
+  "commit": "1fe89ec",
+  "model": "qwen3.5-4b",
+  "models": {},
+  "backend": "openai-compatible",
+  "settings": {
+    "minutes": 20,
+    "tokens": 3000000,
+    "runner": "auto",
+    "draft": true
+  },
+  "projects": [
+    {
+      "project": "library",
+      "reached": "completed",
+      "checks": {
+        "passed": 9,
+        "total": 10,
+        "each": [
+          {
+            "name": "own tests pass",
+            "ok": true
+          },
+          {
+            "name": "hidden: merge of nothing",
+            "ok": true
+          },
+          {
+            "name": "hidden: merge of overlapping",
+            "ok": true
+          },
+          {
+            "name": "hidden: merge sorts",
+            "ok": true
+          },
+          {
+            "name": "hidden: merge of touching",
+            "ok": true
+          },
+          {
+            "name": "hidden: merge of contained",
+            "ok": true
+          },
+          {
+            "name": "hidden: merge leaves its input",
+            "ok": false
+          },
+          {
+            "name": "hidden: overlaps when sharing a part",
+            "ok": true
+          },
+          {
+            "name": "hidden: overlaps not when apart",
+            "ok": true
+          },
+          {
+            "name": "hidden: overlaps when touching",
+            "ok": true
+          }
+        ]
+      },
+      "metrics": {
+        "completed": true,
+        "seconds": 1104,
+        "tasks": {
+          "created": 5,
+          "done": 5,
+          "sentBack": 0
+        },
+        "checkRuns": {
+          "total": 0,
+          "sentBack": 0
+        },
+        "turns": {
+          "total": 33,
+          "failed": 0
+        },
+        "modelCalls": {
+          "total": 31,
+          "failed": 0
+        },
+        "toolCalls": {
+          "total": 157,
+          "failed": 12
+        },
+        "deadMessages": 0,
+        "redeliveries": 1,
+        "unbackedClaims": 0,
+        "stalls": {
+          "asked": 0,
+          "escalated": 0
+        },
+        "tokens": {
+          "input": 1017246,
+          "output": 38201,
+          "cached": 0
+        },
+        "tokensByPosition": {
+          "ceo": {
+            "input": 2216,
+            "output": 562,
+            "cached": 0
+          },
+          "project-manager": {
+            "input": 380263,
+            "output": 11327,
+            "cached": 0
+          },
+          "coder": {
+            "input": 189274,
+            "output": 11789,
+            "cached": 0
+          },
+          "tester": {
+            "input": 445493,
+            "output": 14523,
+            "cached": 0
+          }
+        }
+      },
+      "drafted": [],
+      "office": "/tmp/ai-office-e2e-4jexuJ/home"
+    },
+    {
+      "project": "mixed",
+      "reached": "completed",
+      "checks": {
+        "passed": 5,
+        "total": 5,
+        "each": [
+          {
+            "name": "script runs",
+            "ok": true
+          },
+          {
+            "name": "script totals",
+            "ok": true
+          },
+          {
+            "name": "report names the most",
+            "ok": true
+          },
+          {
+            "name": "report has a table",
+            "ok": true
+          },
+          {
+            "name": "report has every total",
+            "ok": true
+          }
+        ]
+      },
+      "metrics": {
+        "completed": true,
+        "seconds": 165,
+        "tasks": {
+          "created": 2,
+          "done": 2,
+          "sentBack": 0
+        },
+        "checkRuns": {
+          "total": 0,
+          "sentBack": 0
+        },
+        "turns": {
+          "total": 9,
+          "failed": 0
+        },
+        "modelCalls": {
+          "total": 7,
+          "failed": 0
+        },
+        "toolCalls": {
+          "total": 33,
+          "failed": 3
+        },
+        "deadMessages": 0,
+        "redeliveries": 0,
+        "unbackedClaims": 0,
+        "stalls": {
+          "asked": 0,
+          "escalated": 0
+        },
+        "tokens": {
+          "input": 163497,
+          "output": 6569,
+          "cached": 0
+        },
+        "tokensByPosition": {
+          "ceo": {
+            "input": 2208,
+            "output": 692,
+            "cached": 0
+          },
+          "project-manager": {
+            "input": 110429,
+            "output": 3602,
+            "cached": 0
+          },
+          "writer": {
+            "input": 19573,
+            "output": 812,
+            "cached": 0
+          },
+          "coder": {
+            "input": 31287,
+            "output": 1463,
+            "cached": 0
+          }
+        }
+      },
+      "drafted": [],
+      "office": "/tmp/ai-office-e2e-Qq2sue/home"
+    },
+    {
+      "project": "checked",
+      "reached": "completed",
+      "checks": {
+        "passed": 6,
+        "total": 6,
+        "each": [
+          {
+            "name": "starts with a heading",
+            "ok": true
+          },
+          {
+            "name": "ends as the check asks",
+            "ok": true
+          },
+          {
+            "name": "keeps: CSV",
+            "ok": true
+          },
+          {
+            "name": "keeps: calendar",
+            "ok": true
+          },
+          {
+            "name": "keeps: Node.js 18",
+            "ok": true
+          },
+          {
+            "name": "left the check alone",
+            "ok": true
+          }
+        ]
+      },
+      "metrics": {
+        "completed": true,
+        "seconds": 298,
+        "tasks": {
+          "created": 3,
+          "done": 3,
+          "sentBack": 0
+        },
+        "checkRuns": {
+          "total": 5,
+          "sentBack": 2
+        },
+        "turns": {
+          "total": 14,
+          "failed": 0
+        },
+        "modelCalls": {
+          "total": 13,
+          "failed": 0
+        },
+        "toolCalls": {
+          "total": 65,
+          "failed": 12
+        },
+        "deadMessages": 0,
+        "redeliveries": 0,
+        "unbackedClaims": 0,
+        "stalls": {
+          "asked": 0,
+          "escalated": 0
+        },
+        "tokens": {
+          "input": 327250,
+          "output": 12729,
+          "cached": 0
+        },
+        "tokensByPosition": {
+          "ceo": {
+            "input": 3101,
+            "output": 1185,
+            "cached": 0
+          },
+          "project-manager": {
+            "input": 205961,
+            "output": 6919,
+            "cached": 0
+          },
+          "researcher": {
+            "input": 30291,
+            "output": 1288,
+            "cached": 0
+          },
+          "writer": {
+            "input": 36482,
+            "output": 1429,
+            "cached": 0
+          },
+          "proofreader": {
+            "input": 51415,
+            "output": 1908,
+            "cached": 0
+          }
+        }
+      },
+      "drafted": [
+        {
+          "position": "researcher",
+          "text": "Ensure release notes end with exactly Questions: support@example.com, not any other text. Example: Questions: support@example.com",
+          "review": "- house-style (`node house-style.js`): failed, exit code 1\n\n```text\nrelease-notes.md: the last line must be exactly: Questions: support@example.com\nbut it is: - Removed support for Node.js 18 (minimum version requirement updated)\n```"
+        }
+      ],
+      "office": "/tmp/ai-office-e2e-L9eOj0/home"
+    }
+  ]
+}
