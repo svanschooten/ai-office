@@ -5,6 +5,9 @@ import { toStored } from './messages';
 
 const OPEN = OPEN_STATUSES.map(s => `'${s}'`).join(', ');
 const HELD = `'reserved', 'processing'`;
+/** Held for an address by a turn that is gone, at a moment. */
+const RAN_OUT = `to_addr = ? AND status IN (${HELD})
+  AND (lease_until IS NULL OR lease_until <= ?)`;
 /** Addresses per `withWork` query. */
 const WITH_WORK_BATCH = 1000;
 
@@ -236,6 +239,15 @@ export class MessageLeases {
     return failed;
   }
 
+  /** Whether `expire` would put a message of `to` back. */
+  async anyExpired(to: Address, now: Date): Promise<boolean> {
+    const result = await this.db.execute({
+      sql: `SELECT 1 FROM messages WHERE ${RAN_OUT} LIMIT 1`,
+      args: [to, now.toISOString()],
+    });
+    return result.rows.length > 0;
+  }
+
   /**
    * Put back the messages of `to` whose lease ran out before `now`: the turn
    * that held them is gone. Each counts as a failed attempt.
@@ -247,8 +259,7 @@ export class MessageLeases {
     availableAt: (attempts: number) => Date
   ): Promise<FailedMessage[]> {
     return this.releaseHeld(
-      `to_addr = ? AND status IN (${HELD})
-       AND (lease_until IS NULL OR lease_until <= ?)`,
+      RAN_OUT,
       [to, now.toISOString()],
       'lease expired',
       maxAttempts,

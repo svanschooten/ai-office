@@ -64,6 +64,19 @@ export class WaitRepository {
     }));
   }
 
+  /** Whether `settle` would end a wait of `agent`. */
+  async anyOver(agent: Address, now: Date): Promise<boolean> {
+    const result = await this.db.execute({
+      sql: `SELECT 1 FROM waits w
+            WHERE w.agent = ? AND (w.deadline <= ? OR EXISTS (
+              SELECT 1 FROM messages m
+              WHERE m.reply_to = w.request_id AND m.to_addr = w.agent))
+            LIMIT 1`,
+      args: [agent, now.toISOString()],
+    });
+    return result.rows.length > 0;
+  }
+
   /**
    * Put back the tasks of `agent` that are parked but have no wait left:
    * nothing would ever wake them. Returns how many.

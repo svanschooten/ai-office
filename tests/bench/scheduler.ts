@@ -53,7 +53,7 @@ class IdleAgent implements ScheduledAgent {
   }
   async isPaused() {
     // As WorkerInstance does: one query for its status
-    await this.db.execute({
+    await this.db.reads.execute({
       sql: 'SELECT 1 FROM messages WHERE to_addr = ? LIMIT 1',
       args: [this.address],
     });
@@ -67,7 +67,12 @@ class IdleAgent implements ScheduledAgent {
 function counting(db: Database): { count: () => number; reset: () => void } {
   let n = 0;
   const execute = db.execute.bind(db);
+  const read = db.reads.execute.bind(db.reads);
   const transaction = db.transaction.bind(db);
+  db.reads.execute = statement => {
+    n++;
+    return read(statement);
+  };
   db.execute = (statement: InStatement) => {
     n++;
     return execute(statement);

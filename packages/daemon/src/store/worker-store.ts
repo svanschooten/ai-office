@@ -17,7 +17,11 @@ import type { ConversationRepository } from './repositories/conversations';
 import type { Database } from './database';
 import type { OfficeDatabase } from './office-database';
 import { EventSink, NO_EVENTS } from '@ai-office/core/events';
-import type { WorkerConfig, WorkerRecord } from './repositories/workers';
+import {
+  type WorkerConfig,
+  type WorkerRecord,
+  WorkerRepository,
+} from './repositories/workers';
 
 /**
  * One worker's view of the office store: its state, conversation, queue and
@@ -63,6 +67,12 @@ export class WorkerStore {
   /** The worker's status, as stored. */
   async status(): Promise<WorkerStatus | undefined> {
     return (await this.store.workers.get(this.workerId))?.status;
+  }
+
+  /** The same, as last committed: a look that waits for no transaction. */
+  async lastStatus(): Promise<WorkerStatus | undefined> {
+    const workers = new WorkerRepository(this.store.db.reads);
+    return (await workers.get(this.workerId))?.status;
   }
 
   getState(id: string): Promise<WorkerRecord | undefined> {

@@ -1,5 +1,10 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
 import { OfficeDatabase } from '../../src/store/office-database';
+import { MessageLeases } from '../../src/store/repositories/message-leases';
+import { WaitRepository } from '../../src/store/repositories/waits';
 import type { Address, Message, StoredMessage } from '@ai-office/core/message';
 import {
   backoff,
@@ -102,6 +107,56 @@ describe('TurnRunner', () => {
   afterEach(async () => {
     for (const s of loops) s.close();
     await office.close();
+  });
+
+  it('looks at who has work while another turn is being committed', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-peek-'));
+    const memory = office;
+    office = new OfficeDatabase(path.join(dir, 'office.db'));
+    await office.initializeSchema();
+    await send('m1');
+    const r = runner();
+    const agent = new FakeAgent();
+    // Anything that waited for the transaction would never return
+    await office.db.transaction(async () => {
+      expect(await r.withWork([AGENT])).toEqual(new Set([AGENT]));
+      expect(await r.peek(agent)).toBeGreaterThan(0);
+      expect(await r.nextDue(agent, new Date())).toBeUndefined();
+    });
+    await office.close();
+    office = memory;
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('puts back what ran out, and ends a wait, when it looks', async () => {
+    const past = new Date(Date.now() - 1000);
+    const r = runner({ maxAttempts: 5 });
+    const agent = new FakeAgent();
+    await send('held');
+    const leases = new MessageLeases(office.db);
+    await leases.claim(AGENT, ['held'], 'gone', past, past);
+    await r.peek(agent);
+    expect(await statusOf('held')).toBe('pending');
+
+    const waits = new WaitRepository(office.db);
+    const wait = {
+      requestId: 'q',
+      agent: AGENT,
+      peer: 'worker:w2' as const,
+      createdAt: past.toISOString(),
+    };
+    const later = new Date(Date.now() + 60_000).toISOString();
+    await waits.add({ ...wait, deadline: later });
+    await r.peek(agent);
+    expect(await waits.list(AGENT)).toHaveLength(1);
+    // The reply ends it before its deadline
+    await send('answer', { replyTo: 'q' });
+    await r.peek(agent);
+    expect(await waits.list(AGENT)).toEqual([]);
+    await waits.add({ ...wait, deadline: past.toISOString() });
+    await office.db.execute("DELETE FROM messages WHERE id = 'answer'");
+    await r.peek(agent);
+    expect(await waits.list(AGENT)).toEqual([]);
   });
 
   it('returns false when there is nothing to do', async () => {

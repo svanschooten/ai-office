@@ -442,14 +442,41 @@ export class TurnRunner {
 
   /**
    * The priority of the most urgent message a turn of `agent` could take
-   * now, or undefined when there is none.
+   * now, or undefined when there is none. Only a look: the turn itself
+   * chooses its input again.
    */
   async peek(agent: TurnAgent, now = new Date()): Promise<number | undefined> {
-    const { task, mail } = await this.prepare(agent, now);
+    const { task, mail } = await this.look(agent, now);
     const input = [...(task ? [task] : []), ...mail].filter(m => !isAsleep(m));
     if (input.length === 0) return undefined;
     return Math.max(
       ...input.map(m => effectivePriority(m, now, this.options.agingPerMinute))
+    );
+  }
+
+  /** What `prepare` chooses, without waiting for the database if it can. */
+  private async look(agent: TurnAgent, now: Date): Promise<TurnSelection> {
+    const { reads } = this.deps.database;
+    const leases = new MessageLeases(reads);
+    if (
+      (await leases.anyExpired(agent.address, now)) ||
+      (await new WaitRepository(reads).anyOver(agent.address, now))
+    ) {
+      return this.prepare(agent, now);
+    }
+    return this.select(agent, leases, now);
+  }
+
+  private async select(
+    agent: TurnAgent,
+    leases: MessageLeases,
+    now: Date
+  ): Promise<TurnSelection> {
+    return selectTurnInput(
+      await leases.open(agent.address),
+      now,
+      this.options,
+      m => agent.accepts?.(m) ?? true
     );
   }
 
@@ -469,12 +496,7 @@ export class TurnRunner {
         new WaitRepository(tx).settle(agent.address, now)
       );
     }
-    return selectTurnInput(
-      await new MessageLeases(this.deps.database).open(agent.address),
-      now,
-      this.options,
-      m => agent.accepts?.(m) ?? true
-    );
+    return this.select(agent, new MessageLeases(this.deps.database), now);
   }
 
   /**
@@ -504,7 +526,10 @@ export class TurnRunner {
    * retry due or lease running out after `after`.
    */
   nextDue(agent: TurnAgent, after: Date): Promise<Date | undefined> {
-    return new MessageLeases(this.deps.database).nextDue(agent.address, after);
+    return new MessageLeases(this.deps.database.reads).nextDue(
+      agent.address,
+      after
+    );
   }
 
   /**
@@ -512,17 +537,15 @@ export class TurnRunner {
    * `peek` or `nextDue` this round.
    */
   withWork(addresses: readonly Address[]): Promise<Set<Address>> {
-    return new MessageLeases(this.deps.database).withWork(addresses);
+    return new MessageLeases(this.deps.database.reads).withWork(addresses);
   }
 
   /** Whether `agent` has messages a turn could take now. */
   async hasWork(agent: TurnAgent): Promise<boolean> {
-    const now = new Date();
-    const selection = selectTurnInput(
-      await new MessageLeases(this.deps.database).open(agent.address),
-      now,
-      this.options,
-      m => agent.accepts?.(m) ?? true
+    const selection = await this.select(
+      agent,
+      new MessageLeases(this.deps.database),
+      new Date()
     );
     return selection.task !== undefined || selection.mail.length > 0;
   }
