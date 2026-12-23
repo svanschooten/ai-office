@@ -83,6 +83,7 @@ describe('a setting with known values', () => {
           problems: {},
         }),
     });
+    document.body.append(root);
     app.mount(root);
     const select = root.querySelector('select')!;
     const pick = async (value: string) => {
@@ -99,10 +100,18 @@ describe('a setting with known values', () => {
 
     await pick('');
     const input = root.querySelector('input')!;
+    expect(input.value).toBe('');
+    expect(document.activeElement).toBe(input);
+    for (const control of [select, input]) {
+      expect(control.getAttribute('aria-describedby')).toBe(
+        root.querySelector('.hint')!.id
+      );
+    }
     input.value = 'owner/name';
     input.dispatchEvent(new Event('input'));
     await nextTick();
     expect(holder.embedding_model).toBe('owner/name');
     app.unmount();
+    root.remove();
   });
 });

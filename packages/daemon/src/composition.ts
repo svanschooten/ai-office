@@ -155,20 +155,31 @@ export function createOffice(
       workers: database.workers,
       events,
     });
+  // In order: a model that works again closes the notice after it is there
+  let modelNotice = Promise.resolve();
   const embeddings: Embedder =
     options.embeddings ??
     (global.embedding_model === HASH_EMBEDDING_MODEL
       ? new HashEmbedder()
-      : new EmbeddingService(global.embedding_model, undefined, error => {
-          void notifyUserUnlessOpen(
-            database.messages,
-            {
-              subject: 'Wiki search has no model',
-              markdown: `The embedding model \`${global.embedding_model}\` could not be loaded, so wiki search does not work. Choose another one in the web UI under Settings, Office, "Embedding model" (or \`embedding_model\` in config.yaml), then restart the office.\n\n${error}`,
-              metadata: { embeddingModel: global.embedding_model },
-            },
-            'embeddingModel'
-          );
+      : new EmbeddingService(global.embedding_model, undefined, {
+          onUnloadable: error => {
+            modelNotice = modelNotice.then(() =>
+              notifyUserUnlessOpen(
+                database.messages,
+                {
+                  subject: 'Wiki search has no model',
+                  markdown: `The embedding model \`${global.embedding_model}\` could not be loaded, so wiki search does not work.\n\nIf this machine had no internet, nothing needs changing: the next search tries again, and documents that were missed are indexed after a restart or when they change. Otherwise choose another model in the web UI under Settings, Office, "Embedding model" (or \`embedding_model\` in config.yaml), then restart the office.\n\n${fenced(error)}`,
+                  metadata: { embeddingModel: global.embedding_model },
+                },
+                'embeddingModel'
+              )
+            );
+          },
+          onWorking: () => {
+            modelNotice = modelNotice.then(() =>
+              resolveNotices(database.messages, 'embeddingModel')
+            );
+          },
         }));
   const backends = new BackendService(config.backends);
   const models = options.models ?? backends.resolver();
@@ -543,6 +554,8 @@ export function createOffice(
       // Refused before anything runs
       await database.initializeSchema();
       await assertSafeBinding(server, () => auth.tokens.hasClientToken());
+      // Before anything embeds: what still fails is told again
+      await resolveNotices(database.messages, 'embeddingModel');
       await ceo.start();
       started = true;
       // What runs now is what is saved: a pending restart is done

@@ -3,7 +3,7 @@
  * One setting of config.yaml, edited as its schema says; a group of them
  * nests. Edits go into `holder[name]`, the draft the page sends as a patch.
  */
-import { computed, inject, onUnmounted, ref, watch } from 'vue';
+import { computed, inject, nextTick, onUnmounted, ref, watch } from 'vue';
 import {
   fieldKind,
   humanize,
@@ -149,9 +149,11 @@ const choice = computed({
   },
   set: (v: string) => {
     own.value = v === OWN;
-    if (v !== OWN) value.value = v;
+    value.value = v;
+    if (v === OWN) void nextTick(() => ownInput.value?.focus());
   },
 });
+const ownInput = ref<HTMLInputElement>();
 
 const number = computed({
   get: () => (typeof value.value === 'number' ? value.value : ''),
@@ -208,19 +210,21 @@ const defaultText = computed(() => {
         <option v-for="o in kind.options" :key="o" :value="o">{{ o }}</option>
       </select>
       <template v-else-if="kind.kind === 'text' && suggested.length">
-        <select :id="id" v-model="choice" class="select" :disabled="readOnly">
+        <select :id="id" v-model="choice" class="select" :aria-describedby="`${id}-hint`" :disabled="readOnly">
           <option v-for="o in suggested" :key="o" :value="o">{{ o }}</option>
           <option value="">Another…</option>
         </select>
         <input
           v-if="choice === ''"
+          ref="ownInput"
           v-model="value"
           class="input mono"
           :aria-label="`${humanize(name)}, your own`"
+          :aria-describedby="`${id}-hint`"
           placeholder="owner/name"
           :disabled="readOnly"
         />
-        <span class="hint muted">{{ schema.description }}</span>
+        <span :id="`${id}-hint`" class="hint muted">{{ schema.description }}</span>
       </template>
       <input
         v-else-if="kind.kind === 'text'"

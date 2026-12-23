@@ -54,11 +54,17 @@ export class EmbeddingService implements Embedder {
 
   private readonly script: WorkerScript;
 
-  /** `onUnloadable` is told once that the model can't be loaded. */
   constructor(
     model: string = DEFAULT_EMBEDDING_MODEL,
     script?: string,
-    private readonly onUnloadable?: (error: string) => void
+    /**
+     * `onUnloadable` is told once that the model can't be loaded, and
+     * `onWorking` that it did load after all.
+     */
+    private readonly listeners: {
+      onUnloadable?: (error: string) => void;
+      onWorking?: () => void;
+    } = {}
   ) {
     this.model = model;
     this.script =
@@ -100,10 +106,16 @@ export class EmbeddingService implements Embedder {
       if ('error' in reply) {
         if (reply.unloadable === true && !this.toldUnloadable) {
           this.toldUnloadable = true;
-          this.onUnloadable?.(reply.error);
+          this.listeners.onUnloadable?.(reply.error);
         }
         waiting?.reject(new Error(reply.error));
-      } else waiting?.resolve(reply.vector);
+      } else {
+        if (this.toldUnloadable) {
+          this.toldUnloadable = false;
+          this.listeners.onWorking?.();
+        }
+        waiting?.resolve(reply.vector);
+      }
     });
     const lost = (error: Error) => {
       if (this.worker !== worker) return;

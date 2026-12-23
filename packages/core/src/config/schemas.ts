@@ -551,7 +551,7 @@ export const GlobalConfigSchema = z.object({
     .default('Xenova/all-MiniLM-L6-v2')
     .meta({
       description:
-        "Finds documents for wiki search. The daemon downloads the model from Hugging Face and loads it outside the sandbox, so only choose one you trust. hash needs no model and matches words only. A folder on the daemon's machine can only be set in config.yaml.",
+        "Finds documents for wiki search. The daemon downloads the model from Hugging Face and loads it outside the sandbox, so only choose one you trust. hash needs no model and matches words only. A folder on the daemon's machine can only be set in config.yaml. After the restart all documents are indexed again, and until then search finds less.",
       // Offered by the web UI, besides a name of your own
       examples: ['Xenova/all-MiniLM-L6-v2', 'hash'],
     }),

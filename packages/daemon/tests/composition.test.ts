@@ -7,6 +7,7 @@ import { loadOfficeConfig, OfficeConfig } from '@ai-office/core/config';
 import { credentialsFile, readCredentials } from '@ai-office/core/credentials';
 import { readEndpoint } from '@ai-office/core/endpoint';
 import { createOffice } from '../src/composition';
+import { notifyUser } from '../src/runtime/user-notices';
 import { OfficeDatabase } from '../src/store/office-database';
 import { ExecutionService } from '../src/runtime/execution/service';
 import { stubEmbedder } from '../../../tests/helpers/office';
@@ -34,6 +35,30 @@ describe('createOffice', () => {
       execution: new ExecutionService({ runner: 'disabled' } as any),
     });
 
+  it('closes the notice about the embedding model at the next start', async () => {
+    const database = new OfficeDatabase(':memory:');
+    await database.initializeSchema();
+    await notifyUser(database.messages, {
+      subject: 'Wiki search has no model',
+      markdown: 'm',
+      metadata: { embeddingModel: 'a/b' },
+    });
+    const app = createOffice(config, {
+      database,
+      embeddings: stubEmbedder(),
+      execution: new ExecutionService({ runner: 'disabled' } as any),
+    });
+    await app.start();
+    try {
+      const inbox = await database.messages.mailbox('user');
+      expect(
+        inbox.find(m => m.subject === 'Wiki search has no model')?.status
+      ).toBe('completed');
+    } finally {
+      await app.stop();
+    }
+  });
+
   it('says in the inbox that a model of your own can not be loaded', async () => {
     vi.stubEnv('AI_OFFICE_OFFLINE', 'true');
     config.global.embedding_model = 'nobody/no-such-model';
@@ -50,6 +75,7 @@ describe('createOffice', () => {
             m => m.subject === 'Wiki search has no model'
           );
           expect(notice?.markdown).toContain('nobody/no-such-model');
+          expect(notice?.markdown).toContain('had no internet');
         },
         { timeout: 30_000, interval: 100 }
       );
