@@ -293,6 +293,14 @@ Each was seen to happen in a test or a measurement, unless it says otherwise.
 - [x] **Stopping gives up halfway.** If one step fails, such as stopping the
       CEO, the rest is skipped: `endpoint.json` stays, and the database is not
       closed.
+- [ ] **A stopped sandbox can keep running.** When the office stops a bwrap
+      sandbox while it starts up, as when a worker is paused just then, only
+      the outer `bwrap` ends. The code in it runs on, with the project writable
+      and without a time limit. Killed after 100 ms it did so 30 of 30 times,
+      after 500 ms never; a busy computer takes longer to start one, and our
+      own tests left 24 endless loops that way. Suggested: have bwrap report
+      the process inside (`--info-fd`) and end that one too. Not tried with
+      Docker.
 - [x] **A restart forgets the limits on loops.** How often a task was sent back,
       refused or handed back is only in memory, so a loop that was nearly
       stopped starts counting again (from reading the code).
