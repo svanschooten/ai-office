@@ -266,11 +266,12 @@ Each was seen to happen in a test or a measurement, unless it says otherwise.
       the name again doesn't help, as the API shows it. Decide which variables
       a client may name, for instance only those a file on the daemon's
       machine lists.
-- [ ] **A turn that could not be saved counts as a good one.** After three
-      failed tries `turn.finished` still says `ok: true`. And if reading the
-      questions a turn answers fails, its messages stay reserved until the
-      lease ends, without a retry being counted.
-- [ ] **Stopping gives up halfway.** If one step fails, such as stopping the
+- [x] **A turn that could not be saved counted as a good one.** After three
+      failed tries `turn.finished` still said `ok: true`, and its messages
+      waited for the lease to end. They did so too when the questions a turn
+      answers could not be read. Such a turn now counts as failed and is tried
+      again, and no worker is blamed for it (2026-12-23).
+- [x] **Stopping gives up halfway.** If one step fails, such as stopping the
       CEO, the rest is skipped: `endpoint.json` stays, and the database is not
       closed.
 - [ ] **A restart forgets the limits on loops.** How often a task was sent back,

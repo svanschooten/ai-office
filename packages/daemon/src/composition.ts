@@ -16,6 +16,7 @@ import {
 } from './runtime/backends/backend-service';
 import { Logger } from '@ai-office/core/logger';
 import { Office } from './agents/office';
+import { runStopSteps } from './runtime/stop-steps';
 import { Scheduler } from './runtime/scheduler';
 import { BackendLimiters } from './runtime/backend-limiter';
 import { BackendFaults } from './runtime/backend-faults';
@@ -421,22 +422,24 @@ export function createOffice(
 
   let started = false;
   let stopping: Promise<void> | undefined;
-  const shutDown = async () => {
-    await stalls.close();
-    await reloader.close();
-    await templates.close();
-    await playbooks.close();
-    await messageTemplates.close();
-    if (started && ceo.getStatus().isActive) {
-      await ceo.stop();
-    }
-    scheduler.close();
-    removeEndpoint(paths.home, process.pid);
-    await api.close();
-    await office.close();
-    await embeddings.close?.();
-    await modelCalls.close();
-  };
+  const shutDown = () =>
+    runStopSteps([
+      ['stop looking for stalled projects', () => stalls.close()],
+      ['stop watching the settings', () => reloader.close()],
+      ['stop watching the positions', () => templates.close()],
+      ['stop watching the playbooks', () => playbooks.close()],
+      ['stop watching the message templates', () => messageTemplates.close()],
+      [
+        'stop the CEO',
+        () => (started && ceo.getStatus().isActive ? ceo.stop() : undefined),
+      ],
+      ['close the scheduler', () => scheduler.close()],
+      ['remove endpoint.json', () => removeEndpoint(paths.home, process.pid)],
+      ['close the API', () => api.close()],
+      ['close the office', () => office.close()],
+      ['close the embeddings', () => embeddings.close?.()],
+      ['close the model calls', () => modelCalls.close()],
+    ]);
   // Stopping through the API stops the app, which is made below
   const api = new HttpServer(
     {
