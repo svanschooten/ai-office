@@ -13,6 +13,7 @@ import { keys } from '@/api/keys';
 import { useBackends, useProviders } from '@/api/settings';
 import ErrorNote from '@/components/ErrorNote.vue';
 import { useAction } from '@/lib/action';
+import { needsKeyAgain } from '@/lib/backends';
 import SettingsDialog from './SettingsDialog.vue';
 
 const open = defineModel<boolean>('open', { required: true });
@@ -52,8 +53,11 @@ const existing = computed(() =>
 /** Its own address, so that connecting again doesn't move it back to the default. */
 const savedUrl = computed(() => existing.value?.url ?? chosen.value?.url ?? '');
 const hasKey = computed(() => (existing.value?.api_key_source ?? 'none') !== 'none');
+/** The stored key doesn't go along to another server. */
+const keyAgain = computed(() => needsKeyAgain(existing.value, form.url));
+const canKeep = computed(() => hasKey.value && !keyAgain.value);
 const usualKey = computed(() => {
-  if (local.value) return hasKey.value ? 'keep' : 'none';
+  if (local.value) return canKeep.value ? 'keep' : keyAgain.value ? 'paste' : 'none';
   return chosen.value?.env_set ? 'env' : 'paste';
 });
 
@@ -178,7 +182,7 @@ async function finish() {
         </label>
         <div class="segmented" role="group" aria-label="Key">
           <button
-            v-if="hasKey"
+            v-if="canKeep"
             type="button"
             :aria-pressed="form.from === 'keep'"
             @click="form.from = 'keep'"
@@ -195,6 +199,10 @@ async function finish() {
             Use a variable of the daemon
           </button>
         </div>
+        <p v-if="keyAgain" class="muted small" role="status">
+          This is another server. The stored key is only for {{ existing?.url }}: paste it again
+          if this one needs it.
+        </p>
       </template>
       <template v-else-if="chosen">
         <a

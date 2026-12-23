@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { BackendSchema, BackendsConfigSchema } from './schemas';
 import { saveBackendsConfig } from './loader';
+import { DEFAULT_URLS } from './providers';
 import { redactBackend } from './secrets';
 import type { SecretStore } from './secret-store';
 import { ConflictError, NotFoundError, ValidationError } from '../errors';
@@ -22,10 +23,26 @@ function parseBackend(value: unknown): BackendConfig {
 }
 
 /**
+ * The server a backend's key is sent to: scheme, host and port. Another path
+ * is the same server; http instead of https is not, as others can then read
+ * the key on its way.
+ */
+function serverOf(backend: Pick<BackendConfig, 'type' | 'url'>): string {
+  const own = backend.url === undefined || backend.url === '';
+  if (own && backend.type === 'fake') return 'fake';
+  const url = own
+    ? DEFAULT_URLS[backend.type as keyof typeof DEFAULT_URLS]
+    : backend.url!;
+  const { protocol, host } = new URL(url);
+  return `${protocol}//${host}`;
+}
+
+/**
  * The configured backends. Changes are validated, kept
  * in memory and written through to `backends.yaml` (when a file is given).
  * With a secret store, a key given through `add` or `update` is kept there
- * instead of in `backends.yaml`.
+ * instead of in `backends.yaml`. A key stays with the server it was given for:
+ * a change that sends it to another one must give it again.
  */
 export class BackendsStore {
   private config: BackendsConfig;
@@ -94,6 +111,18 @@ export class BackendsStore {
     }
     const { key, rest } = this.takeKey(backend);
     const parsed = parseBackend(rest);
+    // Left by a backend that was taken out of backends.yaml by hand; which
+    // server it was for is not known, but the provider's own is safe
+    if (
+      key === undefined &&
+      this.secrets?.backendKey(id) !== undefined &&
+      serverOf(parsed) !== serverOf({ type: parsed.type })
+    ) {
+      throw new ValidationError(
+        'api_key',
+        `secrets.yaml still has a key for ${id}, which is not sent to ${serverOf(parsed)} unasked: give the key again, or take it out of secrets.yaml`
+      );
+    }
     return this.withKey(id, key, () => this.put(id, parsed));
   }
 
@@ -112,7 +141,29 @@ export class BackendsStore {
     if (key !== undefined) delete merged['api_key'];
     // Store what the schema accepts, not the raw request body
     const parsed = parseBackend(merged);
+    const from = serverOf(current);
+    const to = serverOf(parsed);
+    // Also one that api_key_env outranks now: the variable can go away
+    if (
+      from !== to &&
+      update['api_key'] === undefined &&
+      this.hasStoredKey(id)
+    ) {
+      throw new ValidationError(
+        'api_key',
+        `the key of ${id} was given for ${from} and is not sent to ${to} unasked: give the key again, or remove it`
+      );
+    }
     return this.withKey(id, key, () => this.put(id, parsed));
+  }
+
+  /** Whether the office keeps a key for it, used or not. */
+  private hasStoredKey(id: string): boolean {
+    const literal = this.config.backends[id]?.api_key;
+    return (
+      this.secrets?.backendKey(id) !== undefined ||
+      (literal !== undefined && literal !== '')
+    );
   }
 
   /** Remove a backend; whether it is in use is the caller's to check. */

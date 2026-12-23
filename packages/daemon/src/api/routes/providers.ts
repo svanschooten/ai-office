@@ -37,7 +37,8 @@ const ConnectBody = z.strictObject({
     .optional(),
   /**
    * A key to keep in secrets.yaml, readable by the office's user alone.
-   * Without it or `api_key_env`, a backend that has a key keeps it; a new
+   * Without it or `api_key_env`, a backend that has a key keeps it, unless
+   * `url` is another server: then a stored one must be given again. A new
    * one uses the provider's variable, if the daemon has it. `null` removes
    * the key of a local server.
    */

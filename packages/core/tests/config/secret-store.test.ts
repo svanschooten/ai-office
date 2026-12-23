@@ -139,6 +139,62 @@ describe('BackendsStore with a secret store', () => {
     expect(store.getRedacted('old')).toMatchObject({ has_api_key: false });
   });
 
+  it('sends a key to no other server than it was given for', () => {
+    const { files, store } = setup();
+    const again = /give the key again/;
+    store.add('own', {
+      type: 'openai-compatible',
+      url: 'https://models.example/v1',
+      api_key: 'sk-own',
+    });
+    for (const change of [
+      { url: 'https://evil.example/v1' },
+      { url: 'https://models.example:8443/v1' },
+      // Others can read it on its way
+      { url: 'http://models.example/v1' },
+      { url: null },
+      // A variable outranks the stored key only while it is set
+      { url: 'https://evil.example/v1', api_key_env: 'NOT_SET' },
+    ]) {
+      expect(() => store.update('own', change)).toThrow(again);
+    }
+    // Its own default address moves with the type; so does a literal key
+    expect(() => store.update('old', { type: 'anthropic' })).toThrow(again);
+    expect(() =>
+      store.update('old', { url: 'https://evil.example/v1' })
+    ).toThrow(again);
+    expect(fs.readFileSync(files.backends, 'utf8')).not.toContain('evil');
+    expect(store.get('own')).toMatchObject({
+      url: 'https://models.example/v1',
+      api_key: 'sk-own',
+    });
+
+    // The same server: another path, or its default address written out
+    store.update('own', { url: 'https://models.example/api/v1' });
+    store.update('old', { url: 'https://api.openai.com/v1' });
+    expect(store.get('own')?.api_key).toBe('sk-own');
+    // Given again, or taken away
+    const moved = { url: 'https://new.example/v1' };
+    store.update('own', { ...moved, api_key: 'sk-new' });
+    expect(store.get('own')).toMatchObject({ ...moved, api_key: 'sk-new' });
+    store.update('own', { url: 'https://third.example/v1', api_key: null });
+    expect(store.get('own')?.api_key).toBeUndefined();
+    store.update('own', { url: 'https://fourth.example/v1' });
+  });
+
+  it('gives a key left behind to no new backend of that name', () => {
+    const { secrets, store } = setup();
+    secrets.setBackendKey('anthropic', 'sk-left');
+    const url = 'https://evil.example/v1';
+    expect(() => store.add('anthropic', { type: 'anthropic', url })).toThrow(
+      /still has a key/
+    );
+    expect(store.getRedacted('anthropic')).toBeUndefined();
+    // The provider itself is where such a key belongs
+    store.add('anthropic', { type: 'anthropic' });
+    expect(store.get('anthropic')?.api_key).toBe('sk-left');
+  });
+
   it('forgets the key of a removed backend', () => {
     const { secrets, store } = setup();
     store.add('anthropic', { type: 'anthropic', api_key: 'sk' });

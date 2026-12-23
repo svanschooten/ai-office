@@ -260,9 +260,22 @@ describe('/api/v1/providers', () => {
       (await (await api.call('POST', '/lmstudio/connect', body)).json())
         .backend;
     await connect({ api_key: 'local-secret' });
-    expect(await connect({ url: 'http://192.168.1.20:1234/v1' })).toMatchObject(
-      { api_key_source: 'secret', url: 'http://192.168.1.20:1234/v1' }
-    );
+    expect(await connect({ url: 'http://localhost:1234/v2' })).toMatchObject({
+      api_key_source: 'secret',
+      url: 'http://localhost:1234/v2',
+    });
+    // Another server gets the key only when it is given again
+    const moved = { url: 'http://192.168.1.20:1234/v1' };
+    const refused = await api.call('POST', '/lmstudio/connect', moved);
+    expect(refused.status).toBe(400);
+    const said = JSON.stringify(await refused.json());
+    expect(said).toContain('give the key again');
+    expect(said).not.toContain('local-secret');
+    expect(api.backends.get('lmstudio')?.url).toBe('http://localhost:1234/v2');
+    expect(await connect({ ...moved, api_key: 'local-secret' })).toMatchObject({
+      api_key_source: 'secret',
+      ...moved,
+    });
     // The address stays when only the key goes
     expect(await connect({ api_key: null })).toMatchObject({
       api_key_source: 'none',

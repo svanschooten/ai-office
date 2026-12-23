@@ -226,7 +226,10 @@ export function registerBackendCommands(program: Command, run: Runner) {
     .command('update')
     .description('Update a backend')
     .argument('<id>', 'Backend ID')
-    .option('--url <url>', 'API URL')
+    .option(
+      '--url <url>',
+      'API URL; for another server, give a stored key again or clear it'
+    )
     .option(...API_KEY_ENV)
     .option(...API_KEY)
     .option('--clear-api-key', 'Remove the stored API key')

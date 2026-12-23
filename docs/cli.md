@@ -1501,7 +1501,8 @@ Options:
   --api-key <key>       The key, kept in secrets.yaml for your user alone; - reads it from
                         stdin, which keeps it out of your shell history
   --api-key-env <name>  Or the environment variable the daemon reads the key from. With
-                        neither, a backend that has a key keeps it
+                        neither, a backend that has a key keeps it; a stored one must be
+                        given again when --url is another server
   --no-api-key          Remove the key a local server has
   --model <model>       The model for --ceo (default: the first listed)
   --ceo                 Move the CEO to it from its next turn on; new hires whose position
@@ -1640,7 +1641,7 @@ Arguments:
   id                    Backend ID
 
 Options:
-  --url <url>           API URL
+  --url <url>           API URL; for another server, give a stored key again or clear it
   --api-key-env <name>  Environment variable holding the API key (recommended)
   --api-key <apiKey>    API key, kept in secrets.yaml for your user alone; - reads it from
                         stdin

@@ -28,6 +28,24 @@ export function keyLabel(backend: Backend): { text: string; tone: string } {
   }
 }
 
+/** Whether an address is on another server than the one before it. */
+function otherServer(url: string, before: string | undefined): boolean {
+  if (before === undefined || !URL.canParse(url) || !URL.canParse(before)) return false;
+  return new URL(url).origin !== new URL(before).origin;
+}
+
+/**
+ * Whether the backend's stored key must be given again at this address: the
+ * daemon doesn't send it to another server than the one it was given for.
+ */
+export function needsKeyAgain(backend: Backend | undefined, url: string): boolean {
+  return (
+    backend !== undefined &&
+    (backend.api_key_source === 'secret' || backend.literal_api_key_stored) &&
+    otherServer(url.trim(), backend.url)
+  );
+}
+
 /** A backend the scheduler stopped using, if it is. */
 export function faultOf(status: OfficeStatus | undefined, id: string) {
   return status?.scheduler.faults.find(
