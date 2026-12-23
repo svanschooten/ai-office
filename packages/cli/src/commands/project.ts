@@ -8,7 +8,8 @@ import { Runner } from '../action';
 import { budgetOf, budgetOptions, spendLines } from '../budget';
 import { CommandContext } from '../context';
 import { UsageError } from '../errors';
-import { table } from '../format';
+import { printable, table } from '../format';
+import { moveHint, sameFolder } from '../project-folder';
 
 const listProjects = (client: ApiClient) =>
   allPages(query => client.getProjects(query));
@@ -105,8 +106,12 @@ export function registerProjectCommands(program: Command, run: Runner) {
           p => p.id === existing?.id
         );
         if (known !== undefined && known.status !== 'archived') {
+          const folder = known.rootDirectory;
+          // Never say to archive or delete a project of another folder
           throw new ConflictError(
-            `${rootDirectory} already holds project ${known.id} (${known.status}). Archive or delete it first.`
+            folder !== undefined && (await sameFolder(folder, rootDirectory))
+              ? `${rootDirectory} already holds project ${known.id} (${known.status}). Archive or delete it first.`
+              : `${rootDirectory}/.ai-office/project.json names project ${known.id}, whose folder is ${printable(folder ?? 'not set')}. If you want a new project here, remove that file. If the project's folder was moved here, ${moveHint(known.id, rootDirectory)}.`
           );
         }
       }

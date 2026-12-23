@@ -2,9 +2,15 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { findProject } from '../src/project-folder';
+import { projectFolders } from '../src/project-folder';
 
-describe('findProject', () => {
+/** The nearest manifest upwards: what a remote daemon's user gets. */
+async function nearest(start: string) {
+  for await (const found of projectFolders(start)) return found;
+  return undefined;
+}
+
+describe('projectFolders', () => {
   let root: string;
   const manifest = (folder: string, id: string) => {
     fs.mkdirSync(path.join(folder, '.ai-office'), { recursive: true });
@@ -25,7 +31,7 @@ describe('findProject', () => {
     manifest(root, 'p1');
     const sub = path.join(root, 'a', 'b');
     fs.mkdirSync(sub, { recursive: true });
-    expect(await findProject(sub)).toEqual({ id: 'p1', root });
+    expect(await nearest(sub)).toEqual({ id: 'p1', root });
   });
 
   it('walks past the empty manifest the sandbox leaves', async () => {
@@ -33,7 +39,7 @@ describe('findProject', () => {
     const sub = path.join(root, 'nested');
     fs.mkdirSync(path.join(sub, '.ai-office'), { recursive: true });
     fs.writeFileSync(path.join(sub, '.ai-office', 'project.json'), '');
-    expect(await findProject(sub)).toEqual({ id: 'p3', root });
+    expect(await nearest(sub)).toEqual({ id: 'p3', root });
   });
 
   it('skips an .ai-office folder without a manifest', async () => {
@@ -42,6 +48,6 @@ describe('findProject', () => {
     const sub = path.join(root, 'nested');
     fs.mkdirSync(path.join(sub, '.ai-office'), { recursive: true });
     fs.writeFileSync(path.join(sub, '.ai-office', 'project.md'), 'ID: no\n');
-    expect(await findProject(sub)).toEqual({ id: 'p2', root });
+    expect(await nearest(sub)).toEqual({ id: 'p2', root });
   });
 });

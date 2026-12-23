@@ -1,11 +1,12 @@
 /** What every command gets: the daemon, the global flags and the terminal. */
 import confirm from '@inquirer/confirm';
 import * as readline from 'readline/promises';
-import { ApiClient, clientOptionsFromEnv } from './api/client';
+import { ApiClient, ApiRequestError, clientOptionsFromEnv } from './api/client';
 import { getAIOfficeHome } from '@ai-office/core/paths';
 import { UsageError } from './errors';
 import type { Outcome } from './action';
-import { findProject } from './project-folder';
+import { findProject, FolderProject } from './project-folder';
+import { printable } from './format';
 
 /** The flags every command takes. */
 export interface GlobalOptions {
@@ -177,21 +178,43 @@ export class CommandContext {
 
   /** The project asked for: the argument, `--project` or the folder's. */
   async findProject(argument?: string): Promise<string | undefined> {
-    return (
-      argument ??
-      this.options.project ??
-      (await findProject(this.environment.cwd))?.id
-    );
+    const asked = argument ?? this.options.project;
+    if (asked !== undefined) return asked;
+    const { found, unused } = await this.folderProject();
+    unused.forEach(line => this.notice(line));
+    return found?.id;
   }
 
   async requireProject(argument?: string): Promise<string> {
-    const found = await this.findProject(argument);
-    if (found === undefined || found === '') {
+    let id = argument ?? this.options.project;
+    if (id === undefined) {
+      const { found, unused, refused } = await this.folderProject();
+      if (found === undefined && unused.length > 0) {
+        const why = [...unused, 'Name the project with --project.'].join('\n');
+        // What the daemon refused keeps its exit code
+        throw refused === undefined
+          ? new UsageError(why)
+          : new ApiRequestError(why, refused.status, refused.code);
+      }
+      unused.forEach(line => this.notice(line));
+      id = found?.id;
+    }
+    if (id === undefined || id === '') {
       throw new UsageError(
         'Name a project (an id or --project), or run this in a project folder'
       );
     }
-    return found;
+    return id;
+  }
+
+  /** The current folder's project; says so when it can't be checked. */
+  private async folderProject(): Promise<FolderProject> {
+    const result = await findProject(this.environment.cwd, () => this.client);
+    const { found } = result;
+    if (found !== undefined && !this.client.isLocal) {
+      this.notice(`Project ${found.id}, from ${printable(found.root)}`);
+    }
+    return result;
   }
 
   /**

@@ -119,6 +119,15 @@ ai-office context add home --url https://office:5300 --fingerprint AB:CD:… --t
 
 Commands read `ai-office <noun> <verb>`, and `--help` on any of them shows examples. The [CLI reference](docs/cli.md) lists every command, the global flags (such as `--json` and `--project`) and the exit codes.
 
+### Which project a command is about
+
+Name it with `--project <id>`, or an id as argument where a command takes one. Otherwise the CLI looks for `.ai-office/project.json` in the current folder and then upwards. Workers can write such a file in a subfolder of their project, so it is not taken at its word:
+
+- **Daemon on this machine:** a file counts only if the office's project it names has that folder as its folder, links resolved. Others are passed over with a message on stderr, and the search goes on upwards. The CLI asks the daemon for this, so the token needs the `read` scope and access to the project; else name it with `--project`.
+- **Daemon on another machine** (a context, or an address elsewhere): its folders can't be compared with yours, so the nearest file counts. stderr says which project is used and from which folder; check it in folders where workers' files end up.
+
+If you move a project's folder, tell the office: `PATCH /api/v1/projects/<id>` with `{"rootDirectory": "/new/folder"}` ([API](docs/api.md)); there is no command for it.
+
 The ones you use most:
 
 | To | Command |

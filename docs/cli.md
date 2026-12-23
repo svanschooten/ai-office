@@ -23,7 +23,7 @@ They go before or after the command.
 | Flag | Meaning |
 |---|---|
 | `--json` | Print the result as JSON. Errors go to stderr as `{ "error": { "code", "message", "status"? } }`. |
-| `-p, --project <id>` | The project to act on or filter by. Commands that need one otherwise use the project of the current folder (the nearest `.ai-office/project.json` upwards). |
+| `-p, --project <id>` | The project to act on or filter by. Commands that need one otherwise use the project of the current folder: the nearest `.ai-office/project.json` upwards. With a daemon on this machine, one only counts if the project the office has of that id is in that folder, so the daemon is asked; with a remote daemon the nearest one counts, and stderr says which project and folder are used. |
 | `-y, --yes` | Go ahead without asking |
 | `-q, --quiet` | Print the result only |
 | `--context <name>` | The daemon to talk to (see `context list`); "local" for this machine |
