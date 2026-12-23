@@ -301,16 +301,17 @@ Each was seen to happen in a test or a measurement, unless it says otherwise.
       a `git clean`, or a move to a new folder, code can make the folder with
       templates and checks of its own. The folder is now made before each run,
       and nothing runs where it is a link or a file (2026-12-23).
-- [ ] **A protected file that is replaced during a run loses its protection.**
+- [x] **A protected file that is replaced during a run loses its protection.**
       The office writes `project.md` by renaming a new file over it, which
       removes the read-only mount from a sandbox that is running (seen with
-      bwrap; not tried with Docker). Code can then change the file. Decide how:
-      for instance the folder read-only, and only the wiki pages writable.
-- [ ] **A file moved during the search for protected files is missed.** Code in
+      bwrap; not tried with Docker). Code can then change the file. The whole
+      `.ai-office` folder is now read-only in the sandbox; wiki pages are
+      written with the file tools (2026-12-23).
+- [x] **A file moved during the search for protected files is missed.** Code in
       another sandbox on the same project can move a folder while the files are
       looked for, so that a `.env` in it is not hidden and can be read in that
       run (seen in a test, before and after the search stopped holding up the
-      daemon).
+      daemon). This is accepted for now and documented (2026-12-23).
 
 ### Cleanup
 

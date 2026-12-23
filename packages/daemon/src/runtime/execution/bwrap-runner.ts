@@ -37,7 +37,8 @@ const ETC_NETWORK_ENTRIES = [
 /**
  * Linux-only runner for hosts without a container engine. Uses bubblewrap
  * namespaces: only system folders (read-only) and the project folder are
- * visible (its git folder read-only, secrets and worker databases hidden), the environment is cleared and the network is unshared.
+ * visible (its git and office folders read-only, secrets and worker databases
+ * hidden), the environment is cleared and the network is unshared.
  *
  * Weaker than the container runner: no memory, CPU or pids limits, and
  * only programs installed on the host under /usr are available.
@@ -90,7 +91,7 @@ export class BwrapRunner implements ExecutionRunner {
       workspace,
       SANDBOX_WORKSPACE
     );
-    // The git folder stays read-only; secrets and worker databases are hidden.
+    // Git and office folders stay read-only; secrets and databases are hidden.
     const protectedPaths = await findProtectedPaths(
       workspace,
       request.forbiddenPaths,
@@ -100,9 +101,6 @@ export class BwrapRunner implements ExecutionRunner {
       const target = `${SANDBOX_WORKSPACE}/${entry.rel}`;
       if (entry.mode === 'readonly') {
         args.push('--ro-bind', `${workspace}/${entry.rel}`, target);
-      } else if (entry.mode === 'pinned') {
-        // A mount point can't be renamed or removed
-        args.push('--bind', `${workspace}/${entry.rel}`, target);
       } else if (entry.isDirectory) {
         args.push('--tmpfs', target, '--remount-ro', target);
       } else {

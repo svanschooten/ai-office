@@ -620,13 +620,7 @@ describe.skipIf(!dockerWithImage())('checks in a container', () => {
       execConfig({ image: TEST_IMAGE })
     );
     const file = '.ai-office/checks.yaml';
-    // A worker's code can't make up the file, nor change or replace it
-    for (const script of [
-      `echo 'checks: []' > ${file}`,
-      `rm -f ${file}`,
-      `mv ${file} x`,
-      'mv .ai-office y',
-    ]) {
+    const refused = async (script: string) => {
       const result = await sandbox.run({
         cmd: 'sh',
         args: ['-c', script],
@@ -634,6 +628,17 @@ describe.skipIf(!dockerWithImage())('checks in a container', () => {
         timeoutMs: 30_000,
       });
       expect([script, result.exitCode]).not.toEqual([script, 0]);
+    };
+    // A worker's code can't make up the file, nor change or replace it
+    await refused(`echo 'checks: []' > ${file}`);
+    fs.writeFileSync(path.join(root, file), '');
+    for (const script of [
+      `echo 'checks: []' > ${file}`,
+      `rm -f ${file}`,
+      `mv ${file} x`,
+      'mv .ai-office y',
+    ]) {
+      await refused(script);
     }
     fs.writeFileSync(
       path.join(root, file),
