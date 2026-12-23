@@ -33,7 +33,11 @@ import {
   type ProjectId,
   type TeamId,
 } from '@ai-office/core/types';
-import { notifyUser } from '../../runtime/user-notices';
+import {
+  CASE_INSENSITIVE_RISK,
+  isCaseInsensitive,
+} from '../../runtime/folder-case';
+import { notifyUser, notifyUserOnce } from '../../runtime/user-notices';
 import type { PendingTeam } from '../office';
 import {
   CRASH_PAUSED_STATES,
@@ -74,6 +78,8 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
 
     await this.addProject(project);
     const projectUrl = await writeInitialProjectDocument(project);
+    // After the document: the folder then holds a name to ask about
+    await this.warnOfFolderCase(project);
 
     await this.ctx.enqueue({
       id: newId(),
@@ -209,9 +215,32 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
     update: Partial<Project>
   ): Promise<Project> {
     this.requireNotArchived(id, 'update');
+    const before = this.ctx.office.getProject(id)?.rootDirectory;
     const project = await this.ctx.office.updateProject(id, update);
     this.ctx.updateSubscriptions();
+    if (project.rootDirectory !== before) await this.warnOfFolderCase(project);
     return project;
+  }
+
+  /** Tell the user, once per project, of a folder the sandbox can't guard. */
+  private async warnOfFolderCase(project: Project): Promise<void> {
+    if (isCaseInsensitive(project.rootDirectory) !== true) return;
+    const name = project.name ?? project.id;
+    await notifyUserOnce(
+      this.ctx.office.getDatabase().messages,
+      {
+        subject: `The folder of ${name} is case-insensitive`,
+        // The inbox shows the first 100 characters: they must do on their own
+        markdown: [
+          'Code that agents run can read `.env` in it. Keep no secrets there: see `ai-office office doctor`.',
+          '',
+          `${project.rootDirectory} ${CASE_INSENSITIVE_RISK}.`,
+        ].join('\n'),
+        projectId: project.id,
+        metadata: { caseInsensitiveProject: project.id },
+      },
+      ''
+    );
   }
 
   /**

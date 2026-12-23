@@ -50,7 +50,7 @@ What a background daemon prints before it can log, such as a crash while startin
 | execution runner | No sandbox is available, so execution tools are off |
 | network, certificate | Others could reach the daemon unsafely, or a certificate expires |
 | permissions | A file with secrets (`secrets.yaml`, the credentials, TLS keys) can be read by others |
-| folder | A project's workers reach the office's home or config folder (see below) |
+| folder | A project's workers reach the office's home or config folder, or work on a case-insensitive drive (see below) |
 | disk space | Less than 1 GB (warn) or 200 MB (fail) is free |
 | database | Migrations are pending, or the schema is newer than this build |
 
@@ -66,6 +66,16 @@ A project can't be inside the office's home folder or contain it, such as your w
 - Replace your keys if you don't trust what those workers may have read.
 
 A project moved to another folder through the API leaves the workers it had in the old one, so it is warned of as well.
+
+### A project on a case-insensitive drive
+
+On a Windows drive (such as `/mnt/c` in WSL), and usually on a Mac's disk, `.env` and `.ENV` are the same file. The sandbox protects `.env`, `.git` and `.ai-office` by mounting over those names, so code that agents run gets past it with another spelling: it can read your `.env`, write git hooks that later run on your machine, and add position templates that grant tools. Mounts can't prevent this, so the office warns: in the inbox when a project is created in or moved to such a folder, and here for every project that isn't archived.
+
+- Keep projects on a case-sensitive drive: in WSL the Linux side, such as your home folder.
+- Keep no secrets in a project that stays, and replace any that agents could have read.
+- To move one, copy its folder and change its `rootDirectory` through the API (see [project folders](../SCHEMAS.md#project-folders)). Workers it already has stay in the old folder, and are warned of; to avoid that, delete the project and create it again, which loses its tasks, plan and team.
+
+The office tells by asking for a file in the folder under another spelling, so a Linux folder that ignores case counts too, and a case-sensitive one on `/mnt/c` doesn't. Folders inside a project that differ from it in this are not looked at.
 
 ## As a service
 
