@@ -53,7 +53,7 @@ describe('detectRunner', () => {
         );
         expect(status).toMatchObject({ available: true, version: '29.0.0' });
         expect(status.reason).toMatch(/rootless/);
-        const args = (runner as ContainerRunner).buildArgs(
+        const args = await (runner as ContainerRunner).buildArgs(
           { cmd: 'true', workspace: dir, timeoutMs: 1000 },
           'n'
         );
