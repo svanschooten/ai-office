@@ -74,7 +74,7 @@ A backend's `limits` hold calls back before they are made; `Retry-After` and rat
 Keys:
 
 - The daemon reads `api_key_env` when it calls the backend.
-- Through the API (also the CLI and the web UI), `api_key_env` can only name a variable listed in `config/api-key-variables.txt` in the office's home folder, one name per line (`#` starts a comment). No API can change that file, and an edit counts at once. `ANTHROPIC_API_KEY` and `OPENAI_API_KEY` need no listing for their own provider's server. Without this, whoever has the `admin` scope could have any variable of the daemon sent to a server of their own. What you write in `backends.yaml` by hand is not checked.
+- Through the API (also the CLI and the web UI), `api_key_env` can only name a variable listed in `config/api-key-variables.txt` in the office's home folder, one name per line (`#` starts a comment). No API can change that file, and an edit counts at once. `ANTHROPIC_API_KEY` and `OPENAI_API_KEY` need no listing for their own provider's server. Without this, whoever has the `admin` scope could have any variable of the daemon sent to a server of their own. A listed variable can be sent to any address a client gives, so list only keys meant for that. What you write in `backends.yaml` by hand is not checked.
 - The API never returns a key: backends show `has_api_key` and `api_key_source` instead.
 - A stored key stays with the server it was given for. A change through the API that sends it to another one (scheme, host or port) must give the key again, or remove it with `null`. A key from `api_key_env` is held to the list above instead.
 - The API writes `backends.yaml` with `0600` permissions.

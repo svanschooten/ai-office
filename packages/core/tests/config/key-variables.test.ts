@@ -55,6 +55,17 @@ describe('which variables a client may name', () => {
     });
   });
 
+  it('says so when the list cannot be read', () => {
+    const { store, file } = setup();
+    fs.mkdirSync(file);
+    expect(() => store.add('a', compatible('MY_KEY'))).toThrow(
+      new ValidationError(
+        'api_key_env',
+        "config/api-key-variables.txt in the office's home folder can't be read (EISDIR); the daemon's user must be able to"
+      )
+    );
+  });
+
   it('refuses one that is not listed, naming it and the file', () => {
     vi.stubEnv('SOME_SECRET', 'hunter2-value');
     const { store } = setup('MY_KEY\n');

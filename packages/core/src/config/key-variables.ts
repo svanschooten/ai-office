@@ -19,8 +19,12 @@ function listedVariables(file: string | undefined): Set<string> {
   try {
     text = fs.readFileSync(file, 'utf8');
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return names;
-    throw error;
+    const { code } = error as NodeJS.ErrnoException;
+    if (code === 'ENOENT') return names;
+    throw new ValidationError(
+      'api_key_env',
+      `config/api-key-variables.txt in the office's home folder can't be read (${code ?? String(error)}); the daemon's user must be able to`
+    );
   }
   text.split('\n').forEach((line, index) => {
     const name = line.replace(/#.*/, '').trim();
