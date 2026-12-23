@@ -3,7 +3,8 @@
  * CEO's running state, and the queue that team changes take one at a time.
  * The CEO creates one and hands it to each of its services.
  */
-import { UnavailableError } from '@ai-office/core/errors';
+import { ConflictError, UnavailableError } from '@ai-office/core/errors';
+import { dataFolderClash } from '../../runtime/data-folder';
 import type { MessageBus } from '@ai-office/core/message-bus';
 import type { MessageRenderer } from '@ai-office/core/message-templates';
 import type { NameAllocator } from '@ai-office/core/names';
@@ -108,6 +109,8 @@ export interface CeoContextDeps {
   events: EventSink;
   messageTemplates: MessageRenderer;
   scheduler: Scheduler;
+  /** The office's own folders, which no project may reach. */
+  deniedRoots: readonly string[];
   board: TaskBoardService;
   oversight: Oversight;
   spawner: WorkerSpawner;
@@ -136,6 +139,7 @@ export class CeoContext {
   readonly events: EventSink;
   readonly messageTemplates: MessageRenderer;
   readonly scheduler: Scheduler;
+  private readonly deniedRoots: readonly string[];
   readonly board: TaskBoardService;
   readonly oversight: Oversight;
   readonly spawner: WorkerSpawner;
@@ -172,6 +176,7 @@ export class CeoContext {
     this.events = deps.events;
     this.messageTemplates = deps.messageTemplates;
     this.scheduler = deps.scheduler;
+    this.deniedRoots = deps.deniedRoots;
     this.board = deps.board;
     this.oversight = deps.oversight;
     this.spawner = deps.spawner;
@@ -180,6 +185,34 @@ export class CeoContext {
     this.updateSubscriptions = deps.updateSubscriptions;
     this.unsubscribeProject = deps.unsubscribeProject;
     this.managerLost = deps.managerLost;
+  }
+
+  /**
+   * Whether a project's folder reaches the office's, as no new one may: its
+   * workers could read the stored keys.
+   */
+  reachesOffice({ rootDirectory }: Project): boolean {
+    return (
+      rootDirectory !== '' &&
+      dataFolderClash(rootDirectory, this.deniedRoots) !== undefined
+    );
+  }
+
+  /** Why such a project is held back, and what to do about it. */
+  heldBack({ id, rootDirectory, status }: Project): string {
+    const archive = FINAL_PROJECT_STATES.includes(status)
+      ? ` You can also archive it: ai-office project archive ${id}.`
+      : '';
+    return `Its folder ${rootDirectory} lies in or around the office's own, so its workers could read the stored keys and change the office's settings. Move it to another folder (PATCH /api/v1/projects/${id}, see "A project that reaches the office's folder" in docs/operations.md), or delete it: ai-office project delete ${id}.${archive}`;
+  }
+
+  /** Refuse work in a project that is held back. */
+  requireAwayFromOffice(project: Project): void {
+    if (this.reachesOffice(project)) {
+      throw new ConflictError(
+        `Project ${project.id} is held back. ${this.heldBack(project)}`
+      );
+    }
   }
 
   /** Refuse while the CEO is not running. */

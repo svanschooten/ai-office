@@ -126,6 +126,10 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
       throw new NotFoundError('Project', projectId);
     }
 
+    if (!ENDED_PROJECT_STATES.includes(project.status)) {
+      this.ctx.requireAwayFromOffice(project);
+    }
+
     if (description) {
       project.description = description;
     }
@@ -237,9 +241,47 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
         this.ctx.positions.release?.(before);
         this.ctx.playbooks?.release?.(before);
       }
+      if (!this.ctx.reachesOffice(project)) await this.resolveOfficeNotice(id);
       await this.warnOfFolderCase(project);
     }
     return project;
+  }
+
+  /**
+   * A project from before whose folder reaches the office's is paused and
+   * told of: new ones are refused. For the start, before any turn runs.
+   */
+  async pauseAroundOffice(): Promise<void> {
+    const { office } = this.ctx;
+    const { messages } = office.getDatabase();
+    for (const project of office.listProjects()) {
+      // Archived ones have no workers and can't be run again
+      if (project.status === 'archived') continue;
+      if (!this.ctx.reachesOffice(project)) continue;
+      await office.pauseBySystem(project.id, 'office_folder');
+      const name = project.name ?? project.id;
+      await notifyUserOnce(
+        messages,
+        {
+          subject: `The folder of ${name} reaches the office's keys`,
+          // The inbox shows the first 100 characters: they must do on their own
+          markdown: [
+            'Delete or move it: its workers could read the keys. `ai-office office doctor` says how.',
+            '',
+            this.ctx.heldBack(project),
+          ].join('\n'),
+          projectId: project.id,
+          metadata: { aroundOfficeProject: project.id },
+        },
+        ''
+      );
+    }
+  }
+
+  /** The notice of a project that no longer reaches the office's folder. */
+  private async resolveOfficeNotice(id: ProjectId): Promise<void> {
+    const { messages } = this.ctx.office.getDatabase();
+    await resolveNotices(messages, 'aroundOfficeProject', id);
   }
 
   /** A folder changes only while no worker runs a turn in the old one. */
@@ -338,6 +380,7 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
       doc.setStatus(project.status)
     );
     await office.stopProjectEngine(id);
+    await this.resolveOfficeNotice(id);
     this.ctx.positions.release?.(project.rootDirectory);
     this.ctx.playbooks?.release?.(project.rootDirectory);
     this.ctx.updateSubscriptions();
@@ -368,6 +411,7 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
       await this.endWorkers(id);
       // Also removes the project's analysis and team proposals
       await this.ctx.office.deleteProject(id);
+      await this.resolveOfficeNotice(id);
     } finally {
       this.ctx.leaving.delete(id);
     }
@@ -408,6 +452,10 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
     const project = office.getProject(projectId);
     if (!project) {
       throw new NotFoundError('Project', projectId);
+    }
+
+    if (!ENDED_PROJECT_STATES.includes(project.status)) {
+      this.ctx.requireAwayFromOffice(project);
     }
 
     office.startProjectEngine(projectId);

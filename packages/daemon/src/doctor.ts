@@ -426,12 +426,12 @@ async function checkProjectChecks(
 /** What stops the workers of a project in this state. */
 function howToStop({ id, status }: Project): string {
   if ((ACTIVE_PROJECT_STATES as readonly string[]).includes(status)) {
-    return `Stop them: ai-office project pause ${id}`;
+    return `Stop them: ai-office project pause ${id}, then move it or delete it`;
   }
   if (['completed', 'failed', 'cancelled'].includes(status)) {
-    return `End them: ai-office project archive ${id}`;
+    return `Move it, or end them: ai-office project archive ${id}`;
   }
-  return `Don't resume it; to remove it: ai-office project delete ${id}`;
+  return `The office doesn't resume it: move it, or delete it: ai-office project delete ${id}`;
 }
 
 /**

@@ -10488,7 +10488,8 @@
             "enum": [
               "budget",
               "project_manager",
-              "recovered_after_crash"
+              "recovered_after_crash",
+              "office_folder"
             ]
           },
           "budget": {
