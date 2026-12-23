@@ -269,10 +269,22 @@ Each was seen to happen in a test or a measurement, unless it says otherwise.
       whole home folder. Its workers can then read the stored keys and change
       the office's settings. Refuse such a folder, and have `office doctor`
       warn of projects that already have one.
-- [ ] **A client can choose which file names come from.** `names_file` can be
+- [x] **A client can choose which file names come from.** `names_file` can be
       changed through the API, with the `admin` scope, to any file the daemon
       can read, whose lines then show up as workers' names. Only the config
-      file should set it. Look at `data_directory` and `log_directory` too.
+      file should set it. It now is, and so are `data_directory` and
+      `log_directory`, which let a client keep the daemon from starting and
+      read or delete log files elsewhere (2026-12-23).
+- [ ] **A client can open the sandbox's network through a position.** Only
+      `config.yaml` sets the sandbox's network and image, but a position's own
+      `execution` goes before it, and a client with the `admin` scope can save
+      a position with `network: egress` and any image. Decide whether the API
+      should refuse that, or the docs say that a position can do so.
+- [ ] **A client can choose which model the daemon loads for wiki search.**
+      `embedding_model` takes any public model on Hugging Face, or a folder on
+      the daemon's machine, also one that workers wrote. It is loaded outside
+      the sandbox. Only the config file should set it, or the API should take
+      only the models we know.
 - [x] **A turn that could not be saved counted as a good one.** After three
       failed tries `turn.finished` still said `ok: true`, and its messages
       waited for the lease to end. They did so too when the questions a turn
