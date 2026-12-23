@@ -2,14 +2,20 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { BwrapRunner } from '../../../src/runtime/execution/bwrap-runner';
-import { bwrapWorks, execConfig, tempDir } from './helpers';
+import {
+  bwrapWorks,
+  engineCalls,
+  execConfig,
+  fakeEngine,
+  tempDir,
+} from './helpers';
 
 describe('BwrapRunner arguments', () => {
   const workspace = tempDir('bwrap-args');
   const runner = new BwrapRunner(execConfig());
 
-  it('isolates namespaces, environment and network', () => {
-    const args = runner.buildArgs({
+  it('isolates namespaces, environment and network', async () => {
+    const args = await runner.buildArgs({
       cmd: 'ls',
       workspace,
       cwd: 'src',
@@ -37,8 +43,8 @@ describe('BwrapRunner arguments', () => {
     expect(args.slice(-2)).toEqual(['--', 'ls']);
   });
 
-  it('shares the network only for egress', () => {
-    const args = runner.buildArgs({
+  it('shares the network only for egress', async () => {
+    const args = await runner.buildArgs({
       cmd: 'ls',
       workspace,
       timeoutMs: 1000,
@@ -46,6 +52,43 @@ describe('BwrapRunner arguments', () => {
     });
     expect(args).toContain('--share-net');
     expect(args).toContain('/etc/resolv.conf');
+  });
+
+  it('starts nothing when cancelled while the files are looked through', async () => {
+    const dir = tempDir('bwrap-abort');
+    try {
+      const abort = new AbortController();
+      const running = new BwrapRunner(execConfig(), {
+        binary: fakeEngine(dir),
+      }).run({
+        cmd: 'true',
+        workspace: dir,
+        timeoutMs: 1000,
+        signal: abort.signal,
+      });
+      abort.abort();
+
+      const result = await running;
+      expect(result.exitCode).toBeNull();
+      expect(result.stderr).toMatch(/aborted/);
+      expect(engineCalls(dir)).toEqual([]);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('starts nothing in a project with a file it cannot protect', async () => {
+    const dir = tempDir('bwrap-odd');
+    try {
+      fs.writeFileSync(path.join(dir, '.env.a,b'), 'x');
+      const result = await new BwrapRunner(execConfig(), {
+        binary: fakeEngine(dir),
+      }).run({ cmd: 'true', workspace: dir, timeoutMs: 1000 });
+      expect(result).toMatchObject({ exitCode: null, unprotectable: true });
+      expect(engineCalls(dir)).toEqual([]);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 

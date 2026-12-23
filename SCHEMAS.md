@@ -463,6 +463,8 @@ By default the daemon listens on loopback only. Any other `host` needs `tls` (a 
 
 A project's `rootDirectory` must be inside one of `workspace_roots`. The default is your home folder. A project can't be inside the office's home folder (`~/.ai-office`, or `AI_OFFICE_HOME`), nor contain it: its workers could read the stored keys and change the office's settings. So your whole home folder is refused; choose a folder of its own. A project that has such a folder from before stays open, and `ai-office office doctor` warns of it. If you set `workspace_roots`, list at least one folder. `PATCH /api/v1/projects/:id` only accepts `name`, `description` and `rootDirectory`, and checks `rootDirectory` the same way.
 
+The office writes `.ai-office/project.json` (`id`, `name`, `created`) into a project's folder, and the CLI finds the project of the current folder by it: the nearest one upwards. With a daemon on the same machine it only counts if that project's `rootDirectory` is that folder, however it is spelled or reached; one that doesn't fit is passed over with a message. With a remote daemon the nearest one counts, and the CLI says which it used. After moving a project's folder, change its `rootDirectory` with the `PATCH` above.
+
 ### Turns
 
 An agent runs one turn at a time: its current task plus a batch of mail (`mail_batch`, `mail_tokens`).
@@ -555,7 +557,8 @@ A client with an `admin` token can change `config.yaml` through the API as well:
 Inside the project folder, the sandbox follows the same rules as the file tools. Paths matching the forbidden patterns (the defaults plus the position's `workspace.forbidden_paths`) are protected:
 
 - `.git`, `.ai-office/project.md`, `.ai-office/project.json`, `.ai-office/positions/`, `.ai-office/checks.yaml` and `.ai-office/notes/` are read-only, and `.ai-office` can't be renamed or removed. `git status` and `git log` work, but commits, hooks and git config can't be written from the sandbox.
-- `.env`, `.env.*`, the worker databases and other forbidden paths are hidden: they appear empty, and writes to them are discarded. `node_modules` is not scanned.
+- `.env`, `.env.*`, the worker databases and other forbidden paths are hidden: they appear empty, and writes to them are discarded.
+- `node_modules` is not scanned, as it can hold hundreds of thousands of files: what is in it is neither hidden nor protected, whatever its name, so code in the sandbox can read and change it. Don't keep secrets there.
 
 The image is pulled before the first run, outside the tool's timeout. Output is capped, and processes are killed at their timeout; a timed-out container is force-removed. If no runner is available, the execution tools are disabled and `ai-office office doctor` explains why. A failed detection is retried after 30 seconds, so starting Docker later enables execution for new workers. With rootless Docker, containers run as container root, which is the host user.
 

@@ -284,19 +284,20 @@ Each was seen to happen in a test or a measurement, unless it says otherwise.
 - [x] **A restart forgets the limits on loops.** How often a task was sent back,
       refused or handed back is only in memory, so a loop that was nearly
       stopped starts counting again (from reading the code).
-- [ ] **Looking for files to protect holds up the daemon.** Before each run in
+- [x] **Looking for files to protect holds up the daemon.** Before each run in
       the sandbox it goes through the whole project: 0.22 seconds for 20,000
       files, in which nothing else happens. Files in `node_modules` are not
       looked at, so a `.env` in there can be read in the sandbox. Say so in
       SCHEMAS.md, or hide those too.
 - [x] **Workers can change `.ai-office/project.json`,** by which the CLI knows
       which project a folder is. Protect it as `project.md` is.
-- [ ] **A folder inside a project can claim to be another project.** Workers can
+- [x] **A folder inside a project can claim to be another project.** Workers can
       still make `<folder>/.ai-office/project.json`, and the CLI takes the
       nearest one, so commands run in that folder go to the project it names.
-      The sandbox can't stop code from making new files. Let the CLI believe a
-      manifest only if the office's project with that id has that folder as its
-      root; decide what to do with a remote daemon, whose paths differ.
+      The sandbox can't stop code from making new files. With a daemon on this
+      machine the CLI now believes a manifest only if the office's project with
+      that id has that folder as its root; with a remote daemon it takes the
+      nearest one and says which project and folder it uses (2026-12-23).
 - [ ] **A project without `.ai-office` is not protected in the sandbox.** After
       a `git clean`, or a move to a new folder, code can make the folder with
       templates and checks of its own. Make it before each run instead.
@@ -305,6 +306,11 @@ Each was seen to happen in a test or a measurement, unless it says otherwise.
       removes the read-only mount from a sandbox that is running (seen with
       bwrap; not tried with Docker). Code can then change the file. Decide how:
       for instance the folder read-only, and only the wiki pages writable.
+- [ ] **A file moved during the search for protected files is missed.** Code in
+      another sandbox on the same project can move a folder while the files are
+      looked for, so that a `.env` in it is not hidden and can be read in that
+      run (seen in a test, before and after the search stopped holding up the
+      daemon).
 
 ### Cleanup
 

@@ -1,5 +1,6 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { setImmediate as nextTurn } from 'node:timers/promises';
 import {
   DEFAULT_FORBIDDEN_PATHS,
   matchesForbidden,
@@ -32,6 +33,9 @@ const OFFICE_FOLDER = '.ai-office';
 
 /** Folders that are not scanned for protected paths, for speed. */
 const SKIPPED_DIRS = new Set(['node_modules']);
+
+/** A large folder is matched in parts of this size, with other work between. */
+const ENTRIES_PER_TURN = 500;
 
 /** Patterns whose matches stay readable (but not writable) in the sandbox. */
 const READ_ONLY_PATTERNS = new Set([
@@ -112,10 +116,11 @@ function ensureGuardedPaths(workspace: string): void {
  * Symbolic links are skipped: inside the sandbox they resolve against the
  * sandbox filesystem, which only contains the workspace.
  */
-export function findProtectedPaths(
+export async function findProtectedPaths(
   workspace: string,
-  extraPatterns: readonly string[] = []
-): ProtectedPath[] {
+  extraPatterns: readonly string[] = [],
+  signal?: AbortSignal
+): Promise<ProtectedPath[]> {
   ensureGuardedPaths(workspace);
   const patterns = [
     ...DEFAULT_FORBIDDEN_PATHS,
@@ -123,15 +128,23 @@ export function findProtectedPaths(
     ...extraPatterns,
   ];
   const found: ProtectedPath[] = [];
+  let seen = 0;
 
-  const walk = (dir: string, relDir: string) => {
+  // One folder at a time, so that the order of the result is fixed: mounts go
+  // over each other.
+  const walk = async (dir: string, relDir: string) => {
+    signal?.throwIfAborted();
     let entries: fs.Dirent[];
     try {
-      entries = fs.readdirSync(dir, { withFileTypes: true });
+      entries = await fs.promises.readdir(dir, { withFileTypes: true });
     } catch {
       return;
     }
     for (const entry of entries) {
+      if (++seen % ENTRIES_PER_TURN === 0) {
+        await nextTurn();
+        signal?.throwIfAborted();
+      }
       if (entry.isSymbolicLink()) {
         continue;
       }
@@ -154,11 +167,11 @@ export function findProtectedPaths(
         found.push({ rel, isDirectory, mode: 'pinned' });
       }
       if (isDirectory && !SKIPPED_DIRS.has(entry.name)) {
-        walk(path.join(dir, entry.name), rel);
+        await walk(path.join(dir, entry.name), rel);
       }
     }
   };
 
-  walk(workspace, '');
+  await walk(workspace, '');
   return found;
 }
