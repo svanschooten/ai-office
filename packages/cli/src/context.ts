@@ -1,7 +1,7 @@
 /** What every command gets: the daemon, the global flags and the terminal. */
 import confirm from '@inquirer/confirm';
 import * as readline from 'readline/promises';
-import { ApiClient, ApiRequestError, clientOptionsFromEnv } from './api/client';
+import { ApiClient, clientOptionsFromEnv } from './api/client';
 import { getAIOfficeHome } from '@ai-office/core/paths';
 import { UsageError } from './errors';
 import type { Outcome } from './action';
@@ -121,6 +121,7 @@ export function processEnvironment(): CliEnvironment {
 
 export class CommandContext {
   private made: ApiClient | undefined;
+  private held: string[] = [];
   private signal: AbortSignal | undefined;
   /** The office home: contexts and the local daemon's records. */
   readonly home: string;
@@ -163,6 +164,7 @@ export class CommandContext {
 
   /** One line of a result that keeps coming: JSON takes one per line. */
   stream(data: unknown, text: string | readonly string[]): void {
+    this.release();
     const lines = this.json
       ? [JSON.stringify(data)]
       : typeof text === 'string'
@@ -174,6 +176,11 @@ export class CommandContext {
   /** About the command itself, kept out of its output. */
   notice(text: string): void {
     if (this.options.quiet !== true) this.environment.io.err(`${text}\n`);
+  }
+
+  /** Say what was held back until the command turned out to work. */
+  release(): void {
+    this.held.splice(0).forEach(line => this.notice(line));
   }
 
   /** The project asked for: the argument, `--project` or the folder's. */
@@ -188,13 +195,11 @@ export class CommandContext {
   async requireProject(argument?: string): Promise<string> {
     let id = argument ?? this.options.project;
     if (id === undefined) {
-      const { found, unused, refused } = await this.folderProject();
+      const { found, unused } = await this.folderProject();
       if (found === undefined && unused.length > 0) {
-        const why = [...unused, 'Name the project with --project.'].join('\n');
-        // What the daemon refused keeps its exit code
-        throw refused === undefined
-          ? new UsageError(why)
-          : new ApiRequestError(why, refused.status, refused.code);
+        throw new UsageError(
+          [...unused, 'Name the project with --project.'].join('\n')
+        );
       }
       unused.forEach(line => this.notice(line));
       id = found?.id;
@@ -207,12 +212,15 @@ export class CommandContext {
     return id;
   }
 
-  /** The current folder's project; says so when it can't be checked. */
+  /** The current folder's project; with a remote daemon, says which. */
   private async folderProject(): Promise<FolderProject> {
     const result = await findProject(this.environment.cwd, () => this.client);
     const { found } = result;
     if (found !== undefined && !this.client.isLocal) {
-      this.notice(`Project ${found.id}, from ${printable(found.root)}`);
+      const line = `Project ${found.id}, from ${printable(found.root)}`;
+      // With `--json`, a failure leaves the error alone on stderr
+      if (this.json) this.held.push(line);
+      else this.notice(line);
     }
     return result;
   }

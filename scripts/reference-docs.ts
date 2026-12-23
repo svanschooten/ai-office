@@ -59,7 +59,7 @@ const CLI_USAGE = [
 
 /** What a global flag's own description leaves out, by its long name. */
 const FLAG_NOTES: Record<string, string> = {
-  json: 'Errors go to stderr as `{ "error": { "code", "message", "status"? } }`.',
+  json: 'Errors go to stderr as `{ "error": { "code", "message", "status"? } }`; notices may come before it, and the error is the last line.',
   project:
     'Commands that need one otherwise use the project of the current folder: the nearest `.ai-office/project.json` upwards. With a daemon on this machine, one only counts if the project the office has of that id is in that folder, so the daemon is asked; with a remote daemon the nearest one counts, and stderr says which project and folder are used.',
 };

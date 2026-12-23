@@ -9,7 +9,7 @@ import { budgetOf, budgetOptions, spendLines } from '../budget';
 import { CommandContext } from '../context';
 import { UsageError } from '../errors';
 import { printable, table } from '../format';
-import { moveHint, sameFolder } from '../project-folder';
+import { compareFolder, moveHint } from '../project-folder';
 
 const listProjects = (client: ApiClient) =>
   allPages(query => client.getProjects(query));
@@ -107,11 +107,19 @@ export function registerProjectCommands(program: Command, run: Runner) {
         );
         if (known !== undefined && known.status !== 'archived') {
           const folder = known.rootDirectory;
+          const compared =
+            folder === undefined
+              ? 'other'
+              : await compareFolder(folder, rootDirectory);
+          const moved =
+            compared === 'missing'
+              ? ` If the project's folder was moved here, ${moveHint(known.id, rootDirectory)}.`
+              : '';
           // Never say to archive or delete a project of another folder
           throw new ConflictError(
-            folder !== undefined && (await sameFolder(folder, rootDirectory))
+            compared === 'same'
               ? `${rootDirectory} already holds project ${known.id} (${known.status}). Archive or delete it first.`
-              : `${rootDirectory}/.ai-office/project.json names project ${known.id}, whose folder is ${printable(folder ?? 'not set')}. If you want a new project here, remove that file. If the project's folder was moved here, ${moveHint(known.id, rootDirectory)}.`
+              : `${rootDirectory}/.ai-office/project.json names project ${known.id}, whose folder is ${printable(folder ?? 'not set')}. If this folder is a copy, or you want a new project here, remove that file.${moved}`
           );
         }
       }

@@ -463,7 +463,7 @@ By default the daemon listens on loopback only. Any other `host` needs `tls` (a 
 
 A project's `rootDirectory` must be inside one of `workspace_roots`. The default is your home folder, and never `~/.ai-office`. If you set it, list at least one folder. `PATCH /api/v1/projects/:id` only accepts `name`, `description` and `rootDirectory`, and checks `rootDirectory` the same way.
 
-The office writes `.ai-office/project.json` (`id`, `name`, `created`) into a project's folder, and the CLI finds the project of the current folder by it: the nearest one upwards. With a daemon on the same machine it only counts if that project's `rootDirectory` is that folder, links resolved; one that doesn't fit is passed over with a message. With a remote daemon the nearest one counts, and the CLI says which it used. After moving a project's folder, change its `rootDirectory` with the `PATCH` above.
+The office writes `.ai-office/project.json` (`id`, `name`, `created`) into a project's folder, and the CLI finds the project of the current folder by it: the nearest one upwards. With a daemon on the same machine it only counts if that project's `rootDirectory` is that folder, however it is spelled or reached; one that doesn't fit is passed over with a message. With a remote daemon the nearest one counts, and the CLI says which it used. After moving a project's folder, change its `rootDirectory` with the `PATCH` above.
 
 ### Turns
 

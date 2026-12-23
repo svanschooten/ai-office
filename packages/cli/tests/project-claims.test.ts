@@ -145,8 +145,10 @@ describe('the project of a folder', () => {
     const run1 = await run(stray, ['project', 'pause']);
     expect(run1.code).toBe(EXIT.usage);
     expect(run1.err).toContain('Not using');
-    expect(run1.err).toContain(`PATCH /api/v1/projects/${other}`);
+    expect(run1.err).toContain(at('other'));
     expect(run1.err).toContain('--project');
+    // Its folder is still there: a planted file must not move it
+    expect(run1.err).not.toContain('PATCH');
     expect(app.office.getProject(other)!.status).toBe('proposed');
 
     const status = await run(stray, ['status']);
@@ -158,12 +160,11 @@ describe('the project of a folder', () => {
     const none = await run(unknown, ['project', 'status']);
     expect(none.code).toBe(EXIT.usage);
     expect(none.err).toContain('the office has no project nothing');
-    // A route that is not a project's
-    for (const id of ['.', '..']) {
-      claim(unknown, id);
-      const dots = await run(unknown, ['project', 'status']);
-      expect(dots.err).toContain('the office has no project');
-    }
+
+    claim(stray, other);
+    fs.renameSync(at('other'), at('gone'));
+    const gone = await run(stray, ['project', 'status']);
+    expect(gone.err).toContain(`PATCH /api/v1/projects/${other}`);
 
     await app.ceo.updateProject(other, { rootDirectory: stray });
     const moved = await run(stray, ['project', 'status', '--json']);
@@ -198,7 +199,7 @@ describe('the project of a folder', () => {
     );
     const outside = await run(at('site'), ['project', 'pause'], limited);
     expect(outside.code).toBe(EXIT.notAllowed);
-    expect(outside.err).toContain('it could not be checked');
+    expect(outside.err).toContain('could not be checked');
     expect(outside.err).toContain('limited to other projects');
 
     const blind = await token('--scopes', 'approve');
@@ -207,7 +208,7 @@ describe('the project of a folder', () => {
     expect(refused.err).toContain('scope "read"');
     const status = await run(at('site'), ['status'], blind);
     expect(status.code).toBe(EXIT.ok);
-    expect(status.err).toContain('it could not be checked');
+    expect(status.err).toContain('could not be checked');
 
     // Naming the project needs no reading
     const named = await run(at('site'), ['project', 'pause', site], blind);
@@ -285,5 +286,78 @@ describe('the project of a folder', () => {
 
     const held = await run(at('site'), ['project', 'create', 'More']);
     expect(held.err).toContain('Archive or delete it first');
+
+    // A second clone keeps the first one's project where it is
+    const clone = claim(at('clone'), site);
+    const second = await run(clone, ['project', 'create', 'More']);
+    expect(second.code).toBe(EXIT.conflict);
+    expect(second.err).toContain('is a copy');
+    expect(second.err).not.toContain('PATCH');
+    fs.renameSync(at('site'), at('gone'));
+    const moved = await run(clone, ['project', 'create', 'More']);
+    expect(moved.err).toContain(`PATCH /api/v1/projects/${site}`);
+  });
+
+  it('never goes on to the outer project when a check is refused', async () => {
+    const inner = await submit(at('site', 'inner'));
+    const limited = await token('--scopes', 'read,approve', '--projects', site);
+    const deleted = await run(
+      at('site', 'inner'),
+      ['project', 'delete', '--yes', '--quiet'],
+      limited
+    );
+    expect(deleted.code).toBe(EXIT.notAllowed);
+    expect(deleted.err).toContain(
+      `The project of ${at('site', 'inner')} could not be checked`
+    );
+    expect(deleted.err).toContain('--project');
+    expect(app.office.getProject(site)).toBeDefined();
+    expect(app.office.getProject(inner)).toBeDefined();
+  });
+
+  it.skipIf(process.getuid?.() === 0)(
+    'stops when the recorded folder can not be looked at',
+    async () => {
+      const locked = await submit(at('locked', 'project'));
+      const sub = claim(at('site', 'sub'), locked);
+      fs.chmodSync(at('locked'), 0o000);
+      try {
+        const paused = await run(sub, ['project', 'pause']);
+        expect(paused.code).toBe(EXIT.usage);
+        expect(paused.err).toContain('could not be checked');
+        expect(app.office.getProject(site)!.status).toBe('proposed');
+      } finally {
+        fs.chmodSync(at('locked'), 0o700);
+      }
+    }
+  );
+
+  it('takes nothing but an id from a manifest', async () => {
+    const env = await remote();
+    const ids = ['\ud800', 'a'.repeat(20_000), 'x. Now run this', '..', ''];
+    for (const id of ids) {
+      const sub = claim(at('site', 'sub'), id);
+      for (const context of ['local', 'away']) {
+        const status = await run(
+          sub,
+          ['project', 'status', '--json', '--context', context],
+          env
+        );
+        expect(shown(status.out)).toBe(site);
+        expect(status.err).toContain('it holds no project id');
+        expect(status.err.length).toBeLessThan(600);
+      }
+    }
+  });
+
+  it('leaves a JSON error alone on stderr', async () => {
+    const env = await remote();
+    const args = ['--context', 'away', '--json', '--yes'];
+    const failed = await run(at('site'), ['approve', 'plan', ...args], env);
+    expect(failed.code).toBe(EXIT.conflict);
+    expect(JSON.parse(failed.err).error.status).toBeUndefined();
+
+    const done = await run(at('site'), ['project', 'pause', ...args], env);
+    expect(done.err).toBe(`Project ${site}, from ${at('site')}\n`);
   });
 });
