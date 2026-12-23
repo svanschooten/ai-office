@@ -19,6 +19,8 @@ import { missingPlaybooks } from '@ai-office/core/config/playbooks';
 import { loadProjectChecks } from '@ai-office/core/config/checks';
 import { getConfigDir } from '@ai-office/core/paths';
 import type { Check } from '@ai-office/core/diagnosis';
+import { ACTIVE_PROJECT_STATES } from '@ai-office/core/lifecycle';
+import type { Project } from '@ai-office/core/types';
 import { BackendService } from './runtime/backends/backend-service';
 import { ExecutionService } from './runtime/execution/service';
 import type { ExecutionStatus } from './runtime/execution/service';
@@ -417,8 +419,19 @@ async function checkProjectChecks(
     : [ok('checks on hand-in', `${defined} defined by projects`)];
 }
 
+/** What stops the workers of a project in this state. */
+function howToStop({ id, status }: Project): string {
+  if ((ACTIVE_PROJECT_STATES as readonly string[]).includes(status)) {
+    return `Stop them: ai-office project pause ${id}`;
+  }
+  if (['completed', 'failed', 'cancelled'].includes(status)) {
+    return `End them: ai-office project archive ${id}`;
+  }
+  return `Don't resume it; to remove it: ai-office project delete ${id}`;
+}
+
 /**
- * No project or worker may reach the data folder. The API refuses such a
+ * No project's workers may reach the data folder. The API refuses such a
  * folder, but a project may have it from before, and moving a project leaves
  * its workers in the folder they were hired in.
  */
@@ -427,34 +440,26 @@ async function checkProjectFolders(
   database: OfficeDatabase | undefined
 ): Promise<Check[]> {
   if (database === undefined) return [];
+  const denied = [home, getConfigDir(home)];
   const clashes = (folder: string) =>
-    folder !== '' && dataFolderClash(folder, [home]) !== undefined;
-  const reach = `reaches the office's data folder (${home}), so`;
+    folder !== '' && dataFolderClash(folder, denied) !== undefined;
+  const workers = await database.workers.listActive();
   const checks: Check[] = [];
-  const reported = new Set<string>();
   for (const project of await database.projects.list()) {
     // Archived ones have no workers and can't be run again
-    if (project.status === 'archived' || !clashes(project.rootDirectory)) {
-      continue;
-    }
-    reported.add(project.id);
+    if (project.status === 'archived') continue;
+    const left = workers.find(
+      w =>
+        w.config.current_project === project.id &&
+        clashes(w.config.root_directory)
+    )?.config.root_directory;
+    const own = clashes(project.rootDirectory);
+    const folder = own ? project.rootDirectory : left;
+    if (folder === undefined) continue;
     checks.push(
       warn(
         `folder of ${project.name ?? project.id}`,
-        `${project.rootDirectory} ${reach} its workers can read the stored keys and change the settings. End its workers (ai-office worker terminate <id>), delete it (ai-office project delete ${project.id}) and create it again in a folder that doesn't contain the data folder`
-      )
-    );
-  }
-  for (const worker of await database.workers.listActive()) {
-    const folder = worker.config.root_directory;
-    const project = worker.config.current_project;
-    if ((project !== undefined && reported.has(project)) || !clashes(folder)) {
-      continue;
-    }
-    checks.push(
-      warn(
-        `folder of ${worker.config.name}`,
-        `Still works in ${folder}, which ${reach} it can read the stored keys and change the settings. End it: ai-office worker terminate ${worker.id}`
+        `${own ? '' : 'Workers still work in '}${folder}${own ? '' : ', which'} reaches the office's data folder (${home}): they can read the stored keys and change the settings. ${howToStop(project)}. See "A project that reaches the office's folder" in docs/operations.md`
       )
     );
   }

@@ -268,7 +268,17 @@ Each was seen to happen in a test or a measurement, unless it says otherwise.
       inside the office's home folder, but it may be around it, as with your
       whole home folder. Its workers can then read the stored keys and change
       the office's settings. Such a folder is now refused, and `office doctor`
-      warns of projects and workers that already have one (2026-12-23).
+      warns of projects that already have one (2026-12-23).
+- [ ] **Moving a project leaves its workers behind.** `PATCH /projects/<id>`
+      with a new `rootDirectory` (only the API can do it) doesn't change the
+      folder of workers already hired: their file tools, notes and project
+      document stay in the old folder, while the checks and the office use the
+      new one, also after a restart (seen). Suggested: only while the project is
+      paused; change the workers' folder and rebuild their tools.
+- [ ] **An existing project around the office's folder keeps working.** New
+      ones are refused and `office doctor` warns, but the workers of one that
+      exists can still read the stored keys. Suggested: pause it at start with a
+      notice, and don't resume it until it is moved; needs the item above.
 - [ ] **A client can choose which file names come from.** `names_file` can be
       changed through the API, with the `admin` scope, to any file the daemon
       can read, whose lines then show up as workers' names. Only the config

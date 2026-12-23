@@ -503,7 +503,8 @@ export function createOffice(
       host: server.host,
       allowedHosts: server.allowedHosts,
       workspaceRoots: server.workspaceRoots,
-      deniedRoots: [paths.home],
+      // The config folder too: it may be a link to elsewhere
+      deniedRoots: [paths.home, paths.configDir],
       socketPath: server.socketPath,
       trustedProxy: server.trustedProxy,
       forwardedBy: server.forwardedBy,
