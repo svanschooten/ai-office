@@ -298,6 +298,11 @@ Each was seen to happen in a test or a measurement, unless it says otherwise.
       removes the read-only mount from a sandbox that is running (seen with
       bwrap; not tried with Docker). Code can then change the file. Decide how:
       for instance the folder read-only, and only the wiki pages writable.
+- [ ] **A file moved during the search for protected files is missed.** Code in
+      another sandbox on the same project can move a folder while the files are
+      looked for, so that a `.env` in it is not hidden and can be read in that
+      run (seen in a test, before and after the search stopped holding up the
+      daemon).
 
 ### Cleanup
 

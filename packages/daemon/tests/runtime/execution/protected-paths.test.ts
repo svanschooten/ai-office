@@ -1,4 +1,4 @@
-import { describe, it, expect, afterAll } from 'vitest';
+import { describe, it, expect, afterAll, vi } from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { findProtectedPaths } from '../../../src/runtime/execution/protected-paths';
@@ -151,5 +151,54 @@ describe('findProtectedPaths', () => {
     done = true;
 
     expect(turns).toBeGreaterThan(0);
+  });
+
+  it('lets other work go on while it goes through a large folder', async () => {
+    const large = tempDir('protected-large');
+    for (let i = 0; i < 2000; i++) {
+      fs.writeFileSync(path.join(large, `file-${i}`), '');
+    }
+    // Only turns after the folder is read count: the read gives some anyway
+    const readdir = fs.promises.readdir.bind(fs.promises);
+    let read = false;
+    let done = false;
+    let turns = 0;
+    const spy = vi.spyOn(fs.promises, 'readdir').mockImplementation((async (
+      ...args: Parameters<typeof readdir>
+    ) => {
+      const entries = await readdir(...args);
+      read = true;
+      return entries;
+    }) as typeof fs.promises.readdir);
+    const count = () => {
+      if (read) turns += 1;
+      if (!done) setImmediate(count);
+    };
+    try {
+      setImmediate(count);
+      await findProtectedPaths(large);
+      done = true;
+
+      expect(turns).toBeGreaterThanOrEqual(3);
+    } finally {
+      done = true;
+      spy.mockRestore();
+      fs.rmSync(large, { recursive: true, force: true });
+    }
+  });
+
+  it('stops looking when cancelled', async () => {
+    const abort = new AbortController();
+    const spy = vi.spyOn(fs.promises, 'readdir');
+    try {
+      const looking = findProtectedPaths(workspace, [], abort.signal);
+      abort.abort();
+
+      await expect(looking).rejects.toThrow(/aborted/);
+      // The folder it was reading, and none after it
+      expect(spy).toHaveBeenCalledTimes(1);
+    } finally {
+      spy.mockRestore();
+    }
   });
 });

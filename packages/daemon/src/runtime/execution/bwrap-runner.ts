@@ -93,7 +93,8 @@ export class BwrapRunner implements ExecutionRunner {
     // The git folder stays read-only; secrets and worker databases are hidden.
     const protectedPaths = await findProtectedPaths(
       workspace,
-      request.forbiddenPaths
+      request.forbiddenPaths,
+      request.signal
     );
     for (const entry of protectedPaths) {
       const target = `${SANDBOX_WORKSPACE}/${entry.rel}`;

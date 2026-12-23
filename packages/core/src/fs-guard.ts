@@ -141,13 +141,23 @@ function realpathLenient(target: string): string {
   }
 }
 
+/**
+ * Kept, as a walk asks for each pattern once per file. Patterns come from
+ * config, so there are few; without the `g` or `y` flag a RegExp has no state.
+ */
+const compiled = new Map<string, RegExp>();
+
 function patternToRegExp(pattern: string): RegExp {
+  const known = compiled.get(pattern);
+  if (known !== undefined) return known;
   const source = pattern
     .replace(/[.+?^${}()|[\]\\]/g, '\\$&')
     .replace(/\*\*/g, '__GLOBSTAR__')
     .replace(/\*/g, '[^/]*')
     .replace(/__GLOBSTAR__/g, '.*');
-  return new RegExp(`^${source}$`, 'i');
+  const re = new RegExp(`^${source}$`, 'i');
+  compiled.set(pattern, re);
+  return re;
 }
 
 /**
