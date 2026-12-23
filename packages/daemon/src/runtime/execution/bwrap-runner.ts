@@ -68,6 +68,10 @@ export class BwrapRunner implements ExecutionRunner {
       '--die-with-parent',
       '--new-session',
       '--unshare-all',
+      // In a user namespace of its own, code could take the mounts below
+      // apart and move what they protect
+      '--unshare-user',
+      '--disable-userns',
       ...(network === 'egress' ? ['--share-net'] : []),
       '--clearenv',
     ];

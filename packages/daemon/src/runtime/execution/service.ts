@@ -231,9 +231,12 @@ async function probeBwrap(
       timeoutMs: PROBE_TIMEOUT_MS,
     });
     if (result.exitCode !== 0) {
+      const detail = firstLine(result.stderr) || 'sandbox failed to start';
       return {
         ok: false,
-        detail: firstLine(result.stderr) || 'sandbox failed to start',
+        detail: detail.includes('disable-userns')
+          ? `needs bubblewrap 0.8.0 or newer, not installed setuid (${version.stdout.trim()}: ${detail})`
+          : detail,
       };
     }
   } finally {

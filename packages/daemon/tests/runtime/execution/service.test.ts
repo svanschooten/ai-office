@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import * as fs from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
+import * as path from 'node:path';
 import {
   DETECTION_RETRY_MS,
   ExecutionService,
@@ -76,6 +77,33 @@ describe('detectRunner', () => {
     });
     expect(status).toMatchObject({ available: false, configured: 'podman' });
   });
+
+  it.skipIf(process.platform !== 'linux')(
+    'says which version it needs when bwrap is too old',
+    async () => {
+      const dir = tempDir('old-bwrap');
+      try {
+        const binary = path.join(dir, 'bwrap');
+        fs.writeFileSync(
+          binary,
+          `#!/bin/sh
+[ "$1" = --version ] && { echo 'bubblewrap 0.6.1'; exit; }
+echo 'bwrap: Unknown option --disable-userns' >&2
+exit 1
+`,
+          { mode: 0o755 }
+        );
+        const { runner, status } = await detectRunner(
+          execConfig({ runner: 'bwrap' }),
+          { bwrap: binary }
+        );
+        expect(runner).toBeNull();
+        expect(status.reason).toMatch(/0\.8\.0 or newer.*bubblewrap 0\.6\.1/);
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    }
+  );
 
   it.skipIf(!bwrapWorks())(
     'detects a working bwrap with a caveat',

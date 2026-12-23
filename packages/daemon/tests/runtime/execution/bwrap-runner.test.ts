@@ -28,6 +28,8 @@ describe('BwrapRunner arguments', () => {
     expect(args).toEqual(
       expect.arrayContaining([
         '--unshare-all',
+        '--unshare-user',
+        '--disable-userns',
         '--clearenv',
         '--die-with-parent',
       ])
@@ -139,6 +141,14 @@ describe.skipIf(!bwrapWorks())('BwrapRunner on this host', () => {
       fs.rmSync(path.join(workspace, '.git'), { recursive: true, force: true });
       fs.rmSync(path.join(workspace, '.env'), { force: true });
     }
+  });
+
+  it('cannot make namespaces to take the mounts apart', async () => {
+    const result = await sh(
+      'command -v unshare >/dev/null && unshare --user --mount true || echo blocked'
+    );
+    expect(result.stdout).toBe('blocked\n');
+    expect(result.stderr).toMatch(/unshare failed/);
   });
 
   it('cannot make up the office folder where there was none', async () => {

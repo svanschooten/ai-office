@@ -75,6 +75,7 @@ m('012 no pids limit', C, "      '--pids-limit',\n      String(this.config.pids)
 m('012 no cpu limit', C, "      '--cpus',\n      String(this.config.cpus),\n", "")
 m('012 root user', C, "      return NOBODY;", "      return '0:0';")
 m('012 protected paths', C, "for (const entry of protectedPaths) {", "for (const entry of [] as typeof protectedPaths) {")
+m('012 bwrap namespaces', 'packages/daemon/src/runtime/execution/bwrap-runner.ts', "      '--unshare-user',\n      '--disable-userns',\n", "")
 m('012 bwrap env', 'packages/daemon/src/runtime/execution/bwrap-runner.ts', "      '--clearenv',\n", "")
 W='packages/daemon/src/tools/web-guard.ts'
 m('013 private allowed', W, "  if (!policy.allow_private) {", "  if (false) {")
