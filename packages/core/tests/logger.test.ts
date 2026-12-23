@@ -82,6 +82,33 @@ describe('Logger', () => {
     );
   });
 
+  describe('what others wrote, on the console', () => {
+    const evil = 'a\u001b[2Jb\u009b2J\u202ec';
+    const drives = /[\u001b\u009b\u202e]/;
+
+    it('does not drive the terminal as text', () => {
+      Logger.infoC(evil, { note: evil });
+      const line = consoleSpy.mock.calls[0][0] as string;
+      expect(line).toContain('a?[2Jb?2J?c');
+      expect(line).not.toMatch(drives);
+    });
+
+    it('is escaped as JSON, and left as it is in the log file', () => {
+      const written: string[] = [];
+      Logger.configure({ format: 'json' });
+      Logger.writeTo({ write: line => written.push(line) });
+      try {
+        Logger.info(evil, { note: evil });
+      } finally {
+        Logger.writeTo(undefined);
+      }
+      const line = consoleSpy.mock.calls[0][0] as string;
+      expect(line).not.toMatch(drives);
+      expect(JSON.parse(line)).toMatchObject({ message: evil, note: evil });
+      expect(written[0]).toContain('\u009b');
+    });
+  });
+
   describe('Uncolored methods (*C)', () => {
     it('should log infoC without colors', () => {
       Logger.infoC('uncolored info');

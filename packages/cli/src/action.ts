@@ -3,7 +3,7 @@ import chalk from 'chalk';
 import { Command } from 'commander';
 import { CliEnvironment, CommandContext, GlobalOptions } from './context';
 import { errorShape, EXIT, ExitCode, exitCodeOf } from './errors';
-import { escapeJson, terminalSafe } from './format';
+import { escapeJson, terminalSafe } from '@ai-office/core/terminal';
 
 export interface Outcome {
   /** What `--json` prints; its shape is part of the CLI's contract. */

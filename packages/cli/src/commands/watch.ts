@@ -27,7 +27,7 @@ const TROUBLE =
 
 function color(type: string): (text: string) => string {
   if (TROUBLE.test(type)) return chalk.red;
-  return COLORS[type.split('.')[0]!] ?? chalk.white;
+  return COLORS[type.split('.')[0]!] ?? (text => text);
 }
 
 /** `12:00:00  task.updated  worker:…  {…}` */

@@ -5,7 +5,8 @@ import * as http from 'http';
 import * as os from 'os';
 import * as path from 'path';
 import chalk from 'chalk';
-import { escapeJson, terminalSafe } from '../src/format';
+import { escapeJson, terminalSafe } from '@ai-office/core/terminal';
+import { table } from '../src/format';
 import { runCli } from '../../../tests/helpers/cli';
 
 /** Clear the screen, set the clipboard, overwrite a line, C1 and reordering. */
@@ -18,6 +19,24 @@ describe('terminalSafe', () => {
   it('replaces what drives a terminal', () => {
     expect(terminalSafe(EVIL)).toBe(SHOWN);
     expect(terminalSafe('\u001b[8mhidden\u001b[2K')).toBe('?[8mhidden?[2K');
+  });
+
+  it('lets no black or white through, which would hide text', () => {
+    expect(terminalSafe('a\u001b[30mb\u001b[37mc')).toBe('a?[30mb?[37mc');
+  });
+
+  it('ends a colour or style left open', () => {
+    expect(terminalSafe('\u001b[31mred')).toBe('\u001b[31mred\u001b[39m');
+    expect(terminalSafe('\u001b[2m\u001b[90mfaint')).toBe(
+      '\u001b[2m\u001b[90mfaint\u001b[39m\u001b[22m'
+    );
+  });
+
+  it('keeps a cell of a table on its row', () => {
+    expect(table([{ From: 'Ada\ni9  user' }])).toEqual([
+      'From',
+      'Ada i9  user',
+    ]);
   });
 
   it('keeps newlines, tabs and joined emoji', () => {
@@ -39,7 +58,6 @@ describe('terminalSafe', () => {
         chalk.green,
         chalk.magenta,
         chalk.red,
-        chalk.white,
         chalk.yellow,
       ];
       for (const style of styles) {
@@ -88,6 +106,7 @@ describe('the CLI', () => {
     'GET /api/v1/events/log': { items: [{ seq: 1, data: EVIL }] },
     'GET /api/v1/tokens': { items: [{ id: 't1', name: EVIL, scopes: [] }] },
     'POST /api/v1/tokens': { id: 't1', name: EVIL, token: 'secret' },
+    'GET /api/v1/office/logs': { lines: [EVIL], cursor: 'x' },
   };
 
   beforeAll(async () => {
@@ -113,6 +132,7 @@ describe('the CLI', () => {
 
   it.each([
     ['a result', ['inbox', 'show', 'i1']],
+    ['a streamed line', ['office', 'logs']],
     ['a table', ['inbox']],
     ['an error', ['inbox', 'show', 'gone']],
     ['a notice', ['token', 'create', '--name', 'n', '--scopes', 'read']],
@@ -140,6 +160,7 @@ describe('the CLI', () => {
 
   it.each([
     [['inbox', 'show', 'i1', '--json']],
+    [['office', 'logs', '--json']],
     [['inbox', 'show', 'gone', '--json']],
   ])('escapes what %j prints', async args => {
     const { out, err } = await cli(args);

@@ -6,7 +6,8 @@ import { getAIOfficeHome } from '@ai-office/core/paths';
 import { UsageError } from './errors';
 import type { Outcome } from './action';
 import { findProject, FolderProject } from './project-folder';
-import { escapeJson, printable, terminalSafe } from './format';
+import { escapeJson, terminalSafe } from '@ai-office/core/terminal';
+import { printable } from './format';
 
 /** The flags every command takes. */
 export interface GlobalOptions {
