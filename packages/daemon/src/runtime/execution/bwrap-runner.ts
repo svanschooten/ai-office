@@ -1,4 +1,5 @@
 import * as fs from 'node:fs';
+import { GUARD_ARGS, guardSandbox } from './bwrap-sandbox';
 import { failure, hostToolEnv, spawnBounded } from './process';
 import { findProtectedPaths } from './protected-paths';
 import {
@@ -130,7 +131,8 @@ export class BwrapRunner implements ExecutionRunner {
     } catch (error) {
       return failure(error);
     }
-    return spawnBounded(this.binary, args, {
+    return spawnBounded(this.binary, [...GUARD_ARGS, ...args], {
+      guard: guardSandbox,
       env: hostToolEnv(),
       stdin: request.stdin,
       timeoutMs: request.timeoutMs,
