@@ -5,6 +5,7 @@
  * board's to decide.
  */
 
+import { fenced } from '@ai-office/core/checks';
 import type { CheckDefinition, CheckResult } from '@ai-office/core/checks';
 import { CHECKS_FILE, loadProjectChecks } from '@ai-office/core/config/checks';
 import type { PositionConfig } from '@ai-office/core/config/positions';
@@ -249,7 +250,7 @@ export class TaskChecks {
     }
     await notifyUser(messages, {
       subject: `The checks of ${project.name ?? 'a project'} can't run`,
-      markdown: `Tasks are handed in without the project's checks until this is fixed.\n\n${invalid}`,
+      markdown: `Tasks are handed in without the project's checks until this is fixed.\n\n${fenced(invalid)}`,
       projectId: project.id,
       metadata: { projectId: project.id },
     });

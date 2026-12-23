@@ -24,7 +24,7 @@
 
 ### Fixed
 
-- The inbox cut a notice off after 100 characters, so errors and commands you had to run were lost in `ai-office inbox show`, `--watch`, the web UI and the API. It now shows the whole notice, under its subject.
+- The inbox cut a notice off after 100 characters, so errors and commands you had to run were lost in `ai-office inbox show`, `--watch`, the web UI and the API. It now shows the whole notice, under its subject, with error messages in a block of their own, where the web UI no longer drops parts such as `<token>`.
 - A worker whose turn was stopped at its limit on steps or tokens got no word of it, and ran into it again in its next turn, with the work done but never handed in. It is now told before the last step of a turn to hand in, to say what stops it, or to write down where it is; its next turn says that the last one was cut short, and so does the message its manager gets.
 - A worker could change `.ai-office/project.json` in the project's folder, by which the CLI knows which project a folder is, and so send your commands to another project. The file tools now refuse to write it, and code in the sandbox can only read it.
 - A project manager could hand a blocked task back to the same owner for ever. It can now do so twice, unless the task was handed in or another task was finished in between. After that it gives it to someone else or replaces it, and you get a notice; it can't give it back to an owner it went back to twice already.

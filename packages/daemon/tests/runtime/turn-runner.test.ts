@@ -563,7 +563,7 @@ describe('TurnRunner', () => {
       subject: 'Undeliverable: Do the thing',
       projectId: 'p1',
     });
-    expect(inbox[0]!.markdown).toContain('always');
+    expect(inbox[0]!.markdown).toMatch(/```text\n.*always.*\n```/);
   });
 
   it('makes a message the agent can never handle dead at once', async () => {
