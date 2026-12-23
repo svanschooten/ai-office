@@ -48,6 +48,8 @@ m('010 notes link followed', 'packages/daemon/src/agents/worker/messaging-tools.
 m('010 folders above protected paths not locked', 'packages/daemon/src/runtime/execution/protected-paths.ts', "        add(above, true, 'locked');\n", "")
 # A link put in a locked folder's place leads its mount out of the project
 m('012 locked folders share the project', 'packages/daemon/src/runtime/execution/sandbox-turns.ts', "      end = await takeTurn(workspace, true, signal);", "      end = await takeTurn(workspace, false, signal);")
+# Else the sandbox doesn't start, and a task's checks count as not run
+m('012 no limit on protected paths', 'packages/daemon/src/runtime/execution/protected-paths.ts', "if (found.length > MAX_MOUNTS || pathBytes > MAX_MOUNTED_PATH_BYTES) {", "if (false) {")
 # Code can take the right to read a folder away, and open its files by name
 m('010 unreadable folder skipped', 'packages/daemon/src/runtime/execution/protected-paths.ts', "if (error.code === 'ENOENT') return;", "return;")
 m('010 position forbidden paths', G, "      ...(policy.forbiddenPaths ?? []),\n", "")

@@ -36,6 +36,14 @@ const SKIPPED_DIRS = new Set(['node_modules']);
 /** A large folder is matched in parts of this size, with other work between. */
 const ENTRIES_PER_TURN = 500;
 
+/**
+ * Each protected path is a mount on the runner's command line. bwrap takes
+ * 9000 arguments, up to four a mount, and Docker fails with E2BIG when the
+ * line gets too long.
+ */
+const MAX_MOUNTS = 2000;
+const MAX_MOUNTED_PATH_BYTES = 500_000;
+
 /** Patterns whose matches stay readable (but not writable) in the sandbox. */
 const READ_ONLY_PATTERNS = new Set([
   '.git',
@@ -105,6 +113,7 @@ export async function findProtectedPaths(
   const found: ProtectedPath[] = [];
   let seen = 0;
   const locked = new Set<string>();
+  let pathBytes = 0;
 
   const add = (
     rel: string,
@@ -119,6 +128,12 @@ export async function findProtectedPaths(
       );
     }
     found.push({ rel, isDirectory, mode });
+    pathBytes += Buffer.byteLength(rel);
+    if (found.length > MAX_MOUNTS || pathBytes > MAX_MOUNTED_PATH_BYTES) {
+      throw new UnprotectablePathError(
+        `Nothing runs in the sandbox: ${workspace} has too many files to protect, such as \`.env\` files and the folders above them, for the sandbox to start (at most ${MAX_MOUNTS}, with shorter paths where they are very long). Remove some of them, or move them out of the project.`
+      );
+    }
   };
 
   const mount = (

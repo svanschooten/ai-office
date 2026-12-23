@@ -324,6 +324,33 @@ describe('findProtectedPaths', () => {
     }
   });
 
+  it.each([
+    ['files', '', 1999],
+    // 700 paths of 750 bytes are over the limit on their length
+    ['bytes of paths', Array(3).fill('d'.repeat(250)).join('/'), 640],
+  ])(
+    'refuses more %s than the sandbox can start with',
+    async (_, dir, fits) => {
+      const project = tempDir('protected-many');
+      const at = (i: number) => path.join(project, dir, `.env.${i}`);
+      try {
+        fs.mkdirSync(path.join(project, dir), { recursive: true });
+        for (let i = 0; i < fits; i++) fs.writeFileSync(at(i), '');
+        await expect(findProtectedPaths(project)).resolves.toBeDefined();
+
+        for (let i = fits; i < fits + 60; i++) fs.writeFileSync(at(i), '');
+        const found = findProtectedPaths(project);
+
+        await expect(found).rejects.toThrow(UnprotectablePathError);
+        await expect(found).rejects.toThrow(
+          /too many files to protect.*Remove some of them/
+        );
+      } finally {
+        fs.rmSync(project, { recursive: true, force: true });
+      }
+    }
+  );
+
   it('lets other work go on while it looks', async () => {
     let turns = 0;
     let done = false;

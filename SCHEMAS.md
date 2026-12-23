@@ -568,6 +568,8 @@ Each folder above a protected path is mounted onto itself in the sandbox. It sta
 - Renaming from inside such a folder to outside it, or the other way, fails with `EXDEV` ("Invalid cross-device link"), and so does making a hard link. `mv` then copies and deletes instead, without the protected files; a program that only renames fails.
 - While a project has such folders, its sandboxes run one at a time, so a run can wait for another worker's. A link that another sandbox put in a folder's place would otherwise lead the mount out of the project. Waiting doesn't count against the run's timeout.
 
+Every protected file, and every folder above one, is a mount of its own, and starting them does count against the timeout: with 100 packages that each have a `.env`, a sandbox takes a few seconds to start. Over 2000 mounts, or less where the paths are very long, nothing runs, and a task with checks fails them.
+
 Keep secrets outside the project where you can, as hiding a file has limits:
 
 - A file made while a sandbox is running isn't protected from that run. Nor are the folders above it locked there: if they held nothing protected when the run started, its code can move them, and a later run may not find the file.
