@@ -1440,7 +1440,10 @@ before the office does anything. The full proposal is in
   keeps comments and key order.
 - `GET` and `PATCH /settings` manage `config.yaml`. `server`,
   `workspace_roots`, `execution` and `web.allow_private` stay file-only,
-  because they decide what the daemon exposes and what agents can reach.
+  because they decide what the daemon exposes and what agents can reach. So do
+  `names_file`, `data_directory` and `log_directory`: a client that chose them
+  could read, write or delete files elsewhere on the machine, or keep the
+  daemon from starting.
 - A change applies between turns. A setting is reported as applied only if
   the running office follows it; the others are saved and marked as needing a
   restart.

@@ -269,10 +269,12 @@ Each was seen to happen in a test or a measurement, unless it says otherwise.
       whole home folder. Its workers can then read the stored keys and change
       the office's settings. Refuse such a folder, and have `office doctor`
       warn of projects that already have one.
-- [ ] **A client can choose which file names come from.** `names_file` can be
+- [x] **A client can choose which file names come from.** `names_file` can be
       changed through the API, with the `admin` scope, to any file the daemon
       can read, whose lines then show up as workers' names. Only the config
-      file should set it. Look at `data_directory` and `log_directory` too.
+      file should set it. It now is, and so are `data_directory` and
+      `log_directory`, which let a client keep the daemon from starting and
+      read or delete log files elsewhere (2026-12-23).
 - [x] **A turn that could not be saved counted as a good one.** After three
       failed tries `turn.finished` still said `ok: true`, and its messages
       waited for the lease to end. They did so too when the questions a turn
