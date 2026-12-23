@@ -12,6 +12,7 @@ import {
   loadBackendsConfig,
   loadGlobalConfig,
 } from '@ai-office/core/config/loader';
+import { checkSearchKeyVariable } from '@ai-office/core/config/key-variables';
 import type { BackendsStore } from '@ai-office/core/config/backends';
 import type { GlobalConfig } from '@ai-office/core/config';
 import { GlobalConfigSchema } from '@ai-office/core/config/schemas';
@@ -61,6 +62,8 @@ export interface SettingsView {
 export interface ConfigReloadDeps {
   configFile: string;
   backendsFile: string;
+  /** The variables a client may name for a key. */
+  keyVariablesFile: string;
   /** The running config, changed in place. */
   global: GlobalConfig;
   backends: BackendsStore;
@@ -177,13 +180,16 @@ export class ConfigReloader {
     }
     // Compared with defaults filled in, so sending back an unchanged value
     // that the file leaves out is not a change
-    const [fileOnly] = fileOnlyChanges(
-      before.success ? before.data : this.saved,
-      result.data
-    );
+    const was = before.success ? before.data : this.saved;
+    const [fileOnly] = fileOnlyChanges(was, result.data);
     if (fileOnly !== undefined) {
       throw new ValidationError(fileOnly, `can only be changed in ${name}`);
     }
+    checkSearchKeyVariable(
+      was.web.search,
+      result.data.web.search,
+      this.deps.keyVariablesFile
+    );
     const next = doc.toString();
     if (next !== source) {
       writeFileAtomic(file, next, modeOf(file));

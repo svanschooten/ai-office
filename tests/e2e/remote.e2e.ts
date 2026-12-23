@@ -191,6 +191,10 @@ describe('the CLI against a remote office', () => {
 
     // Refused before a search is tried, so nothing leaves this machine
     note(['web-search', 'connect']);
+    fs.writeFileSync(
+      path.join(office.home, 'config', 'api-key-variables.txt'),
+      'NO_SUCH_KEY\n'
+    );
     const keyless = await office.runCli(
       ['web-search', 'connect', 'tavily', '--api-key-env', 'NO_SUCH_KEY'],
       laptop

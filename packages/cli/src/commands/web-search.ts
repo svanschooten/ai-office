@@ -59,7 +59,7 @@ export function registerWebSearchCommands(program: Command, run: Runner) {
     )
     .option(
       '--api-key-env <name>',
-      'Or the environment variable the daemon reads the key from. With neither, the key it has stays, else TAVILY_API_KEY or BRAVE_API_KEY is used'
+      'Or the environment variable the daemon reads the key from. With neither, the key it has stays, else TAVILY_API_KEY or BRAVE_API_KEY is used; a name of your own must be listed in config/api-key-variables.txt where the daemon runs'
     )
     .action(
       run.action(

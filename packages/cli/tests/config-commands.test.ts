@@ -299,6 +299,10 @@ describe('the search service', () => {
 
   it('takes its key from a variable, and never the key of the other', async () => {
     vi.stubEnv('MY_SEARCH_KEY', 'good-key');
+    fs.writeFileSync(
+      path.join(home, 'config', 'api-key-variables.txt'),
+      'MY_SEARCH_KEY\nNOT_SET\n'
+    );
     const connected = await json(
       'web-search',
       'connect',

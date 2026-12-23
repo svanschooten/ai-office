@@ -47,7 +47,7 @@ Larger models do better work: give the CEO, the project managers and the positio
 ai-office backend connect anthropic --api-key - --ceo
 ```
 
-`--api-key -` reads the key from stdin (paste it, then Ctrl+D), which keeps it out of your shell history. To use a variable of the daemon's environment instead, give `--api-key-env OPENAI_API_KEY`.
+`--api-key -` reads the key from stdin (paste it, then Ctrl+D), which keeps it out of your shell history. To use a variable of the daemon's environment instead, give `--api-key-env OPENAI_API_KEY`. A variable with a name of your own must first be listed in `config/api-key-variables.txt` in the office's home folder, one name per line.
 
 To let workers search the web, give the office a key of [Tavily](https://app.tavily.com) or [Brave Search](https://api-dashboard.search.brave.com):
 

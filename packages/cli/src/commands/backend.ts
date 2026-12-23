@@ -15,7 +15,7 @@ interface KeyOptions {
 
 const API_KEY_ENV = [
   '--api-key-env <name>',
-  'Environment variable holding the API key (recommended)',
+  'Environment variable holding the API key (recommended); a name of your own must be listed in config/api-key-variables.txt where the daemon runs',
 ] as const;
 const API_KEY = [
   '--api-key <apiKey>',

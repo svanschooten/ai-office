@@ -49,6 +49,7 @@ export function testApiDeps(
     settings: unused('settings'),
     webSearch: unused('webSearch'),
     secrets: unused('secrets'),
+    keyVariablesFile: '/nonexistent/api-key-variables.txt',
     shutdownSeconds: () => 0,
     tasks: unused('tasks'),
     messages: unused('messages'),

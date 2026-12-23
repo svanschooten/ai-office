@@ -81,7 +81,7 @@ A system service runs as an ordinary account, never as root:
 sudo "$(command -v node)" "$(command -v ai-office)" office service install --run-as office
 ```
 
-`--print` shows the unit without writing it. The unit records the Node.js, program and home folder of the command that wrote it: run `install` again after moving any of them. API keys named by `api_key_env` go in `~/.ai-office/environment` as `NAME=value` lines (`chmod 600`); keys given with `backend connect` or `--api-key` are kept in `~/.ai-office/config/secrets.yaml` instead and need nothing more. The output of a service also goes to the journal (`journalctl --user -u ai-office`).
+`--print` shows the unit without writing it. The unit records the Node.js, program and home folder of the command that wrote it: run `install` again after moving any of them. API keys named by `api_key_env` go in `~/.ai-office/environment` as `NAME=value` lines (`chmod 600`); to choose a name of your own through the CLI, web UI or API, list it in `~/.ai-office/config/api-key-variables.txt` too, one name per line (see [keys](../SCHEMAS.md#backends)); keys given with `backend connect` or `--api-key` are kept in `~/.ai-office/config/secrets.yaml` instead and need nothing more. The output of a service also goes to the journal (`journalctl --user -u ai-office`).
 
 ### macOS (launchd)
 

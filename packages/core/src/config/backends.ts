@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import { BackendSchema, BackendsConfigSchema } from './schemas';
 import { saveBackendsConfig } from './loader';
-import { DEFAULT_URLS } from './providers';
+import { DEFAULT_URLS, PROVIDERS } from './providers';
+import { checkKeyVariable } from './key-variables';
 import { redactBackend } from './secrets';
 import type { SecretStore } from './secret-store';
 import { ConflictError, NotFoundError, ValidationError } from '../errors';
@@ -42,7 +43,9 @@ function serverOf(backend: Pick<BackendConfig, 'type' | 'url'>): string {
  * in memory and written through to `backends.yaml` (when a file is given).
  * With a secret store, a key given through `add` or `update` is kept there
  * instead of in `backends.yaml`. A key stays with the server it was given for:
- * a change that sends it to another one must give it again.
+ * a change that sends it to another one must give it again. A change that
+ * names a variable for the key, or sends the named one to another server, is
+ * held to the list in `key-variables.ts`.
  */
 export class BackendsStore {
   private config: BackendsConfig;
@@ -51,7 +54,8 @@ export class BackendsStore {
   constructor(
     config: BackendsConfig,
     private readonly filePath?: string,
-    private readonly secrets?: SecretStore
+    private readonly secrets?: SecretStore,
+    private readonly keyVariablesFile?: string
   ) {
     this.config = { ...config, backends: { ...config.backends } };
   }
@@ -123,6 +127,7 @@ export class BackendsStore {
         `secrets.yaml still has a key for ${id}, which is not sent to ${serverOf(parsed)} unasked: give the key again, or take it out of secrets.yaml`
       );
     }
+    this.checkVariable(parsed);
     return this.withKey(id, key, () => this.put(id, parsed));
   }
 
@@ -154,7 +159,21 @@ export class BackendsStore {
         `the key of ${id} was given for ${from} and is not sent to ${to} unasked: give the key again, or remove it`
       );
     }
+    if (parsed.api_key_env !== current.api_key_env || from !== to) {
+      this.checkVariable(parsed);
+    }
     return this.withKey(id, key, () => this.put(id, parsed));
+  }
+
+  /** A provider's own variable is allowed for the provider's own server. */
+  private checkVariable(backend: BackendConfig): void {
+    const name = backend.api_key_env;
+    if (name === undefined) return;
+    const server = serverOf(backend);
+    const own = PROVIDERS.some(
+      p => p.env === name && serverOf({ type: p.type }) === server
+    );
+    checkKeyVariable(name, server, own, this.keyVariablesFile);
   }
 
   /** Whether the office keeps a key for it, used or not. */

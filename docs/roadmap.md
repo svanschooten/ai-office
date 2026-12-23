@@ -260,12 +260,19 @@ Each was seen to happen in a test or a measurement, unless it says otherwise.
       backend's `url` could have its stored key, which the API never shows,
       sent to a server of their own. A stored key now stays with the server it
       was given for: for another one it must be given again (2026-12-23).
-- [ ] **A backend can name any variable of the daemon.** `api_key_env` takes
-      every name, so with the `admin` scope the value of any variable in the
-      daemon's environment can be sent to a server of one's own. Asking for
-      the name again doesn't help, as the API shows it. Decide which variables
-      a client may name, for instance only those a file on the daemon's
-      machine lists.
+- [x] **A backend could name any variable of the daemon.** With the `admin`
+      scope the value of any variable in the daemon's environment could be sent
+      to a server of one's own. A client can now only name those in
+      `config/api-key-variables.txt`, which no API can change (2026-12-23).
+- [ ] **A project can contain the office's own folder.** A project may not be
+      inside the office's home folder, but it may be around it, as with your
+      whole home folder. Its workers can then read the stored keys and change
+      the office's settings. Refuse such a folder, and have `office doctor`
+      warn of projects that already have one.
+- [ ] **A client can choose which file names come from.** `names_file` can be
+      changed through the API, with the `admin` scope, to any file the daemon
+      can read, whose lines then show up as workers' names. Only the config
+      file should set it. Look at `data_directory` and `log_directory` too.
 - [x] **A turn that could not be saved counted as a good one.** After three
       failed tries `turn.finished` still said `ok: true`, and its messages
       waited for the lease to end. They did so too when the questions a turn

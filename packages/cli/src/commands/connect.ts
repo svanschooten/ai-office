@@ -36,7 +36,7 @@ export function registerConnectCommand(backend: Command, run: Runner) {
     )
     .option(
       '--api-key-env <name>',
-      'Or the environment variable the daemon reads the key from. With neither, a backend that has a key keeps it; a stored one must be given again when --url is another server'
+      'Or the environment variable the daemon reads the key from. With neither, a backend that has a key keeps it; a stored one must be given again when --url is another server. The provider\'s own variable is allowed for its own server; else the name must be listed in config/api-key-variables.txt where the daemon runs'
     )
     .option('--no-api-key', 'Remove the key a local server has')
     .option(
