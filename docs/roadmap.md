@@ -426,6 +426,23 @@ A pull request per floor, in this order. What is in each room is under
         elevator and panels. The browser leaves fullscreen on `Esc`, which now
         closes a panel or the floor: decide what goes first. Opening the page
         can't start fullscreen by itself, so that choice is not remembered.
+- [ ] **Every setting from the clients.** All configuration should be possible
+      in the UI, and an admin may change it (decided 2026-12-23; changes
+      ADR-027). Only the files can now change `server`, `workspace_roots`,
+      `execution`, `web.allow_private`, `names_file`, `data_directory` and
+      `log_directory`. Not tied to a floor either:
+      - Only with the `admin` scope, never by an agent, and in the event log.
+      - What opens the office further, or lets agents reach more, says so and
+        asks to confirm: the sandbox's network and image, private addresses,
+        a server address others can reach, and wider project folders.
+      - A mistake can't lock you out. The new values are tried before they are
+        saved, and if the office doesn't start with them, or no client gets
+        through, the old ones come back.
+      - A client can't use the paths to read, fill or delete other files, as
+        was possible with `names_file` and `log_directory`: decide which
+        folders they may be in.
+      - `api-key-variables.txt` stays a file: it protects the daemon's other
+        keys if an admin token leaks.
 
 Still to decide: the art. Placeholders do until then, so it holds up no floor.
 
