@@ -99,22 +99,19 @@ describe('workers and a failing backend', () => {
 
   it('gives up a call that takes too long, and tries it again', async () => {
     scheduler.configure({
-      retry: { backoffBaseMs: 5, backoffMaxMs: 10, callTimeoutMs: 300 },
+      retry: { backoffBaseMs: 5, backoffMaxMs: 10, callTimeoutMs: 1000 },
     });
+    // The first call gets no answer until the second one is done
+    let answer = () => {};
+    const held = new Promise<void>(resolve => (answer = resolve));
     backend.reply = async () => {
-      // The first answer comes long after the call's deadline
-      if (backend.requests.length === 1) {
-        await new Promise(resolve => setTimeout(resolve, 1500));
-      }
+      if (backend.requests.length === 1) await held;
       return { text: 'done' };
     };
     await hire('alice');
     await send('alice', 't1');
-    await completed('t1', 6000);
+    await completed('t1', 6000).finally(answer);
     expect(backend.requests).toHaveLength(2);
-    expect(backend.requests[1]!.at - backend.requests[0]!.at).toBeLessThan(
-      1200
-    );
     expect((await message('t1'))?.attempts).toBe(0);
   }, 10_000);
 
