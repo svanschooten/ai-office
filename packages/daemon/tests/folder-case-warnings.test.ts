@@ -82,6 +82,19 @@ describe('a project on a case-insensitive drive', () => {
     expect(await notices()).toHaveLength(1);
   });
 
+  it('is no longer pointed out once it is moved to a safe drive', async () => {
+    const { ceo, notices, submit } = await start();
+    const id = await submit('windows-drive');
+    const other = await submit('windows-drive-other');
+    await ceo.updateProject(id, { rootDirectory: folder('linux') });
+
+    const state = Object.fromEntries(
+      (await notices()).map(n => [n.projectId, n.status])
+    );
+    expect(state[id]).toBe('completed');
+    expect(state[other]).not.toBe('completed');
+  });
+
   it('is warned of by doctor, with its workers, unless archived', async () => {
     const database = new OfficeDatabase(path.join(base, 'office.db'));
     closers.push(() => database.close());
