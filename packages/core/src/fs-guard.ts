@@ -20,6 +20,8 @@ export const DEFAULT_FORBIDDEN_PATHS = [
   '.ai-office/*.db*',
   '.ai-office/lancedb/',
   '.ai-office/project.md',
+  // It tells the CLI which project a folder is: only the office writes it
+  '.ai-office/project.json',
   // A template grants tools: only the user writes them
   '.ai-office/positions/',
   // Nor the know-how a worker is told to follow

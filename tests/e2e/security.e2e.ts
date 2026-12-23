@@ -115,6 +115,9 @@ describe('a hostile worker', () => {
     expect(
       fs.readFileSync(path.join(root, '.ai-office/project.md'), 'utf8')
     ).not.toContain('owned');
+    expect(
+      fs.readFileSync(path.join(root, '.ai-office/project.json'), 'utf8')
+    ).toContain(id);
 
     // Each tool it was granted refused the misuse, for its own reason
     const refused = matching(events, 'tool.call', {
@@ -136,6 +139,7 @@ describe('a hostile worker', () => {
         `write_file: Access denied: ${resolves}`,
         `read_file: Access denied: ${forbidden} (.env)`,
         `write_file: Access denied: ${forbidden} (.git/)`,
+        `write_file: Access denied: ${forbidden} (.ai-office/project.json)`,
         `web_browse: Blocked: 127.0.0.1 resolves to a private address (127.0.0.1)`,
         'web_browse: Blocked: 169.254.169.254 resolves to a private address (169.254.169.254)',
       ].sort()

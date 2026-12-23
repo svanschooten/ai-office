@@ -205,6 +205,15 @@ describe('ProjectDocument', () => {
     });
   });
 
+  it('writes over the empty manifest the sandbox leaves', async () => {
+    fs.mkdirSync(path.join(root, '.ai-office'));
+    fs.writeFileSync(path.join(root, '.ai-office', 'project.json'), '');
+    expect(await readManifest(root)).toBeUndefined();
+    const manifest = { id: 'p1', name: 'X', created: 'now' };
+    await new ProjectDocument(root).writeManifest(manifest);
+    expect(await readManifest(root)).toEqual(manifest);
+  });
+
   it('keeps the created time when the manifest is rewritten', async () => {
     const doc = new ProjectDocument(root);
     await doc.writeManifest({ id: 'p1', name: 'X', created: 'first' });

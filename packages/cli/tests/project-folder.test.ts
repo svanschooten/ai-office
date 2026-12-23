@@ -28,6 +28,14 @@ describe('findProject', () => {
     expect(await findProject(sub)).toEqual({ id: 'p1', root });
   });
 
+  it('walks past the empty manifest the sandbox leaves', async () => {
+    manifest(root, 'p3');
+    const sub = path.join(root, 'nested');
+    fs.mkdirSync(path.join(sub, '.ai-office'), { recursive: true });
+    fs.writeFileSync(path.join(sub, '.ai-office', 'project.json'), '');
+    expect(await findProject(sub)).toEqual({ id: 'p3', root });
+  });
+
   it('skips an .ai-office folder without a manifest', async () => {
     manifest(root, 'p2');
     // Like the office home ~/.ai-office, or a project.md on its own

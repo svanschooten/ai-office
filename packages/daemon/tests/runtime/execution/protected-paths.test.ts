@@ -18,6 +18,7 @@ describe('findProtectedPaths', () => {
   touch('.ai-office/worker-1.db');
   touch('.ai-office/worker-1.db-wal');
   touch('.ai-office/project.md');
+  touch('.ai-office/project.json');
   touch('.ai-office/wiki/page.md');
   touch('node_modules/pkg/.env');
   touch('secrets/key.pem');
@@ -46,6 +47,7 @@ describe('findProtectedPaths', () => {
       '.ai-office/worker-1.db': 'hidden',
       '.ai-office/worker-1.db-wal': 'hidden',
       '.ai-office/project.md': 'readonly',
+      '.ai-office/project.json': 'readonly',
       // Made so it can be mounted: code can't plant templates there
       '.ai-office/positions': 'readonly/',
       // And playbooks, the know-how a worker is told to follow
@@ -66,6 +68,26 @@ describe('findProtectedPaths', () => {
       expect(fs.existsSync(path.join(plain, '.ai-office'))).toBe(false);
     } finally {
       fs.rmSync(plain, { recursive: true, force: true });
+    }
+  });
+
+  it('mounts an empty manifest where there is none, and keeps one', () => {
+    const project = tempDir('protected-manifest');
+    const manifest = path.join(project, '.ai-office/project.json');
+    try {
+      fs.mkdirSync(path.dirname(manifest));
+      expect(findProtectedPaths(project)).toContainEqual({
+        rel: '.ai-office/project.json',
+        isDirectory: false,
+        mode: 'readonly',
+      });
+      expect(fs.readFileSync(manifest, 'utf8')).toBe('');
+
+      fs.writeFileSync(manifest, '{"id":"p1"}');
+      findProtectedPaths(project);
+      expect(fs.readFileSync(manifest, 'utf8')).toBe('{"id":"p1"}');
+    } finally {
+      fs.rmSync(project, { recursive: true, force: true });
     }
   });
 
