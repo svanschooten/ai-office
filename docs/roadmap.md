@@ -323,6 +323,15 @@ A pull request per floor, in this order. What is in each room is under
       Reading project notes needs an API route.
 - [ ] **Roof terrace,** and the day and night cycle.
 - [ ] **Floor sign** on a project's floor: pause, resume and budget.
+- [ ] **View options** for the building, chosen from buttons on the view and
+      remembered per browser. Not tied to a floor, so it can come at any time:
+      - **Normal:** as now, with the app's menu beside it.
+      - **Theatre:** the app's menu folds away, so the building gets its room.
+        The elevator and the panels stay.
+      - **Fullscreen:** only the building view, on the whole screen, with its
+        elevator and panels. The browser leaves fullscreen on `Esc`, which now
+        closes a panel or the floor: decide what goes first. Opening the page
+        can't start fullscreen by itself, so that choice is not remembered.
 
 Still to decide: the art. Placeholders do until then, so it holds up no floor.
 
