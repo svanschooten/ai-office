@@ -260,7 +260,6 @@ export class TaskBoardService implements TaskBoard {
         refused = await this.refuseHandBack(task);
         return task;
       }
-      if (handingBack) this.handBack(task);
       // A small model deciding on a task copies the review, or the hand-in,
       // into it; what to fix belongs in the note, and the task stays the
       // record of what was asked
@@ -290,6 +289,8 @@ export class TaskBoardService implements TaskBoard {
         task.note = changes.note;
         task.noteBy = undefined;
       }
+      // Counted once nothing can refuse the change any more
+      if (handingBack) this.handBack(task);
       if (sendingBack) {
         this.sendBack(actor.projectId, task.id);
         await this.remember(task, changes.note);
@@ -1229,8 +1230,20 @@ export class TaskBoardService implements TaskBoard {
     from: TaskStatus | undefined
   ): Promise<void> {
     task.updatedAt = new Date().toISOString();
-    // Cleared before the save, which writes what is left
-    if (CLOSED_TASK_STATUSES.includes(task.status)) {
+    // A closed task keeps no counts; they are forgotten once that is saved
+    const closed = CLOSED_TASK_STATUSES.includes(task.status);
+    if (task.status === 'done') {
+      await this.deps.database.db.transaction(async tx => {
+        const repo = new TaskRepository(tx);
+        await repo.save(task);
+        await repo.forgetHandBacks(task.projectId);
+      });
+    } else if (closed) {
+      await this.repo.save(task);
+    } else {
+      await this.save(task);
+    }
+    if (closed) {
       // Reviews of it are over
       const key = `${task.projectId}/${task.id}`;
       this.written.delete(key);
@@ -1239,20 +1252,13 @@ export class TaskBoardService implements TaskBoard {
       this.carriedOn.delete(key);
       this.startOver(task);
     }
-    if (task.status !== 'done') {
-      await this.save(task);
-    } else {
+    if (task.status === 'done') {
       // What another task waited for may be there now
       for (const other of this.handedBack.keys()) {
         if (other.startsWith(`${task.projectId}/`)) {
           this.handedBack.delete(other);
         }
       }
-      await this.deps.database.db.transaction(async tx => {
-        const repo = new TaskRepository(tx);
-        await repo.save(task, this.countsOf(task));
-        await repo.forgetHandBacks(task.projectId);
-      });
     }
     this.record(actor, task, from);
   }

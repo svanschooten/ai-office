@@ -4,6 +4,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { TaskBoardDeps, TaskBoardService } from '../../src/runtime/task-board';
 import { StallMonitor } from '../../src/runtime/stall-monitor';
+import { TaskRepository } from '../../src/store/repositories/tasks';
 import { OfficeDatabase } from '../../src/store/office-database';
 import { MessageService } from '../../src/runtime/message-service';
 import { ProjectDocument } from '@ai-office/core/project-document';
@@ -392,6 +393,17 @@ describe('task board', () => {
       });
     });
 
+    it('counts no hand-back for a change that is refused', async () => {
+      await board.assign(lead, 'T1', 'Bob');
+      await board.block(bob, 'T1', 'No access');
+      for (let time = 0; time < 2; time++) {
+        await expect(
+          board.update(lead, 'T1', { status: 'ready', dependsOn: ['T9'] })
+        ).rejects.toThrow('No task T9');
+      }
+      expect((await handBack()).status).toBe('ready');
+    });
+
     it('can still be taken up and handed in by its owner', async () => {
       await board.start(ada, 'T1');
       await board.submit(ada, 'T1', 'Got access');
@@ -567,6 +579,8 @@ describe('task board', () => {
       expect(board.maySendBack('p1', 'T1')).toBe(false);
       await board.start(ada, 'T1');
       await board.submit(ada, 'T1', 'Shorter now');
+      // Those two saves kept the count too
+      await restart();
       await expect(
         board.update(lead, 'T1', { status: 'ready', note: 'Shorter!' })
       ).rejects.toThrow('sent back once already');
@@ -635,6 +649,8 @@ describe('task board', () => {
       const handBack = () => board.update(lead, 'T1', { status: 'ready' });
       const round = async (worker: typeof ada) => {
         await board.block(worker, 'T1', 'No access');
+        // Blocking it saved the counts too
+        await restart();
         await handBack();
         await restart();
       };
@@ -680,6 +696,32 @@ describe('task board', () => {
       expect((await counts()).get('T1')).toBeUndefined();
       expect((await counts()).get('T2')?.handedBack).toBeUndefined();
     });
+
+    it.each(['done', 'cancelled'] as const)(
+      'keeps the limits when saving a task as %s fails',
+      async status => {
+        await board.submit(ada, 'T1', 'Written');
+        await board.update(lead, 'T1', { status: 'ready', note: 'Shorter' });
+        await board.start(ada, 'T1');
+        await board.submit(ada, 'T1', 'Shorter now');
+        await create('access', { owner: 'Bob' });
+        for (let time = 0; time < 2; time++) {
+          await board.block(bob, 'T2', 'No key');
+          await board.update(lead, 'T2', { status: 'ready' });
+        }
+
+        const save = vi
+          .spyOn(TaskRepository.prototype, 'save')
+          .mockRejectedValueOnce(new Error('disk full'));
+        await expect(board.update(lead, 'T1', { status })).rejects.toThrow(
+          'disk full'
+        );
+        save.mockRestore();
+
+        expect(board.maySendBack('p1', 'T1')).toBe(false);
+        expect(board.mayHandBack('p1', 'T2', 'worker-bob')).toBe(false);
+      }
+    );
 
     it('keeps the counts out of the task', async () => {
       await board.carryOn(ada, 'T1');
