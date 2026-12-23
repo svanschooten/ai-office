@@ -10,6 +10,8 @@ import {
   engineCalls,
   execConfig,
   fakeEngine,
+  moveProtectedFolders,
+  runTwoWithLockedFolders,
   tempDir,
   warmUpDocker,
   writeAfterReplace,
@@ -62,6 +64,25 @@ describe('ContainerRunner arguments', () => {
     expect(valueAfter(args, '--cpus')).toBe('1');
     expect(valueAfter(args, '--pids-limit')).toBe('256');
     expect(args).not.toContain('--privileged');
+  });
+
+  it('mounts each folder above a protected path onto itself', async () => {
+    const project = tempDir('container-locked');
+    try {
+      fs.mkdirSync(path.join(project, 'packages'));
+      fs.writeFileSync(path.join(project, 'packages/.env'), 'x');
+
+      const locked = await runner.buildArgs(
+        { cmd: 'true', workspace: project, timeoutMs: 1000 },
+        'n'
+      );
+
+      expect(locked).toContain(
+        `type=bind,source=${project}/packages,target=/workspace/packages`
+      );
+    } finally {
+      fs.rmSync(project, { recursive: true, force: true });
+    }
   });
 
   it('runs the command from the configured image', () => {
@@ -286,6 +307,31 @@ describe.skipIf(process.platform === 'win32')(
         fs.rmSync(dir, { recursive: true, force: true });
       }
     }, 10_000);
+
+    it('lets no other run start in locked folders until the container is gone', async () => {
+      const dir = tempDir('fake-engine-turns');
+      try {
+        fs.mkdirSync(path.join(dir, 'packages'));
+        fs.writeFileSync(path.join(dir, 'packages/.env'), 'x');
+        const runner = new ContainerRunner('docker', execConfig(), {
+          binary: fakeEngine(dir),
+          uid: 1000,
+        });
+        const run = () =>
+          runner.run({ cmd: 'node', workspace: dir, timeoutMs: 300 });
+
+        await Promise.all([run(), run()]);
+
+        const calls = engineCalls(dir)
+          .map(c => c.split(' ')[0])
+          .filter(c => c === 'run' || c === 'rm');
+        expect(calls.slice(0, 5)).toEqual(['run', 'rm', 'rm', 'rm', 'run']);
+        // The second one's removal goes on behind it
+        await new Promise(resolve => setTimeout(resolve, 2500));
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    }, 20_000);
   }
 );
 
@@ -512,4 +558,32 @@ describe.skipIf(!dockerAvailable)('ContainerRunner with docker', () => {
     expect(result.exitCode).toBe(137);
     expect(result.stderr).toMatch(/memory limit/);
   }, 120_000);
+
+  it('cannot move a folder with a protected path in it', async () => {
+    const project = tempDir('container-move');
+    try {
+      const { first, second } = await moveProtectedFolders(runner, project);
+
+      expect(first.stdout).toBe(
+        'writable\nconfig/secrets\npackages/api\nsub/.git\n'
+      );
+      expect(second.stdout).toBe('done\n');
+      expect(
+        fs.readFileSync(path.join(project, 'packages/api/.env'), 'utf8')
+      ).toBe('secret-env');
+    } finally {
+      fs.rmSync(project, { recursive: true, force: true });
+    }
+  }, 180_000);
+
+  it('runs alone where folders are locked', async () => {
+    const project = tempDir('container-turns');
+    try {
+      const second = await runTwoWithLockedFolders(runner, project);
+
+      expect(second.stdout).toBe('after\n');
+    } finally {
+      fs.rmSync(project, { recursive: true, force: true });
+    }
+  }, 180_000);
 });

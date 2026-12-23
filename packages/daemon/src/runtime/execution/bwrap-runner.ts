@@ -1,6 +1,7 @@
 import * as fs from 'node:fs';
 import { failure, hostToolEnv, spawnBounded } from './process';
-import { findProtectedPaths } from './protected-paths';
+import { findProtectedPaths, type ProtectedPath } from './protected-paths';
+import { withProtectedPaths } from './sandbox-turns';
 import {
   ExecutionConfig,
   ExecutionRunner,
@@ -55,7 +56,10 @@ export class BwrapRunner implements ExecutionRunner {
   }
 
   /** Arguments for bwrap, exposed for tests. */
-  async buildArgs(request: RunRequest): Promise<string[]> {
+  async buildArgs(
+    request: RunRequest,
+    found?: ProtectedPath[]
+  ): Promise<string[]> {
     const workspace = resolveWorkspace(request.workspace);
     const network = request.network ?? this.config.network;
     const env = sandboxEnv(this.config.env, request.env);
@@ -92,14 +96,18 @@ export class BwrapRunner implements ExecutionRunner {
       SANDBOX_WORKSPACE
     );
     // Git and office folders stay read-only; secrets and databases are hidden.
-    const protectedPaths = await findProtectedPaths(
-      workspace,
-      request.forbiddenPaths,
-      request.signal
-    );
+    const protectedPaths =
+      found ??
+      (await findProtectedPaths(
+        workspace,
+        request.forbiddenPaths,
+        request.signal
+      ));
     for (const entry of protectedPaths) {
       const target = `${SANDBOX_WORKSPACE}/${entry.rel}`;
-      if (entry.mode === 'readonly') {
+      if (entry.mode === 'locked') {
+        args.push('--bind', `${workspace}/${entry.rel}`, target);
+      } else if (entry.mode === 'readonly') {
         args.push('--ro-bind', `${workspace}/${entry.rel}`, target);
       } else if (entry.isDirectory) {
         args.push('--tmpfs', target, '--remount-ro', target);
@@ -118,22 +126,28 @@ export class BwrapRunner implements ExecutionRunner {
   }
 
   async run(request: RunRequest): Promise<RunResult> {
-    let args: string[];
     try {
-      args = await this.buildArgs(request);
-      // It may have been cancelled while the files were looked through
-      request.signal?.throwIfAborted();
+      return await withProtectedPaths(
+        resolveWorkspace(request.workspace),
+        request.forbiddenPaths,
+        request.signal,
+        async paths => {
+          const args = await this.buildArgs(request, paths);
+          // It may have been cancelled while the files were looked through
+          request.signal?.throwIfAborted();
+          return spawnBounded(this.binary, args, {
+            env: hostToolEnv(),
+            stdin: request.stdin,
+            timeoutMs: request.timeoutMs,
+            signal: request.signal,
+            keep: request.keep,
+            maxOutputBytes: this.config.max_output_bytes,
+          });
+        }
+      );
     } catch (error) {
       return failure(error);
     }
-    return spawnBounded(this.binary, args, {
-      env: hostToolEnv(),
-      stdin: request.stdin,
-      timeoutMs: request.timeoutMs,
-      signal: request.signal,
-      keep: request.keep,
-      maxOutputBytes: this.config.max_output_bytes,
-    });
   }
 
   /** Keep merged-/usr symlinks (e.g. /bin -> usr/bin) as symlinks. */

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { failure, hostToolEnv, spawnBounded } from './process';
-import { findProtectedPaths } from './protected-paths';
+import { findProtectedPaths, type ProtectedPath } from './protected-paths';
+import { withProtectedPaths } from './sandbox-turns';
 import {
   ExecutionConfig,
   ExecutionRunner,
@@ -70,7 +71,11 @@ export class ContainerRunner implements ExecutionRunner {
   }
 
   /** Arguments for `<binary> run`, exposed for tests. */
-  async buildArgs(request: RunRequest, name: string): Promise<string[]> {
+  async buildArgs(
+    request: RunRequest,
+    name: string,
+    found?: ProtectedPath[]
+  ): Promise<string[]> {
     const workspace = resolveWorkspace(request.workspace);
     const network = request.network ?? this.config.network;
     const env = sandboxEnv(this.config.env, request.env);
@@ -115,14 +120,21 @@ export class ContainerRunner implements ExecutionRunner {
       '--mount',
       `type=bind,source=${workspace},target=${SANDBOX_WORKSPACE}`
     );
-    const protectedPaths = await findProtectedPaths(
-      workspace,
-      request.forbiddenPaths,
-      request.signal
-    );
+    const protectedPaths =
+      found ??
+      (await findProtectedPaths(
+        workspace,
+        request.forbiddenPaths,
+        request.signal
+      ));
     for (const entry of protectedPaths) {
       const target = `${SANDBOX_WORKSPACE}/${entry.rel}`;
-      if (entry.mode === 'readonly') {
+      if (entry.mode === 'locked') {
+        args.push(
+          '--mount',
+          `type=bind,source=${workspace}/${entry.rel},target=${target}`
+        );
+      } else if (entry.mode === 'readonly') {
         args.push(
           '--mount',
           `type=bind,source=${workspace}/${entry.rel},target=${target},readonly`
@@ -154,26 +166,37 @@ export class ContainerRunner implements ExecutionRunner {
 
   async run(request: RunRequest): Promise<RunResult> {
     const name = `ai-office-exec-${randomUUID()}`;
-    let args: string[];
+    let result: RunResult;
     try {
-      args = await this.buildArgs(request, name);
-      // Cancelled while the files were looked through: don't pull for it
-      request.signal?.throwIfAborted();
-      await this.ensureImage(this.image(request));
-      request.signal?.throwIfAborted();
+      result = await withProtectedPaths(
+        resolveWorkspace(request.workspace),
+        request.forbiddenPaths,
+        request.signal,
+        async (paths, until) => {
+          const args = await this.buildArgs(request, name, paths);
+          // Cancelled while the files were looked through: don't pull for it
+          request.signal?.throwIfAborted();
+          await this.ensureImage(this.image(request));
+          request.signal?.throwIfAborted();
+          return spawnBounded(this.binary, args, {
+            env: hostToolEnv(),
+            stdin: request.stdin,
+            timeoutMs: request.timeoutMs,
+            signal: request.signal,
+            keep: request.keep,
+            maxOutputBytes: this.config.max_output_bytes,
+            onTimeout: () => {
+              const removed = this.remove(name);
+              // The container may still run until then
+              until(removed);
+              return removed;
+            },
+          });
+        }
+      );
     } catch (error) {
       return failure(error);
     }
-
-    const result = await spawnBounded(this.binary, args, {
-      env: hostToolEnv(),
-      stdin: request.stdin,
-      timeoutMs: request.timeoutMs,
-      signal: request.signal,
-      keep: request.keep,
-      maxOutputBytes: this.config.max_output_bytes,
-      onTimeout: () => this.remove(name),
-    });
 
     if (!result.timedOut && result.exitCode === EXIT_KILLED) {
       result.stderr += `\nKilled (exit ${EXIT_KILLED}); the memory limit of ${this.config.memory_mb} MB may have been exceeded`;

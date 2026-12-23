@@ -320,13 +320,15 @@ Each was seen to happen in a test or a measurement, unless it says otherwise.
       bwrap; not tried with Docker). Code can then change the file. The whole
       `.ai-office` folder is now read-only in the sandbox; wiki pages are
       written with the file tools (2026-12-23).
-- [ ] **A folder with a protected file in it can be moved away.** One run moves
+- [x] **A folder with a protected file in it can be moved away.** One run moves
       a folder with a `.env` into `node_modules`, or a folder named in
       `forbidden_paths` to another name, and the next run can read it. Code in
       another sandbox can also move a folder while the files are looked for, so
-      that a `.env` in it is missed. Mount each folder above a protected path
-      onto itself, so that it can't be moved (tried with both runners); a
-      rename across such a folder's edge then fails with EXDEV.
+      that a `.env` in it is missed. Each folder above a protected path is now
+      mounted onto itself, so a rename across its edge fails with EXDEV, and a
+      project with such folders runs its sandboxes one at a time, as a link put
+      in a folder's place would lead the mount out of the project
+      (2026-12-23).
 - [ ] **A drive that ignores case undoes the protection.** On such a drive, as
       `/mnt/c` in WSL, code reaches every protected path under another spelling
       (`.ENV`, `.AI-OFFICE/…`, `.GIT/hooks`). The office can see it: after

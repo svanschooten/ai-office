@@ -44,6 +44,10 @@ m('010 notes writable', 'packages/daemon/src/tools/builtin/fileTools.ts', "     
 # Not mounted, it can be moved aside, and the notes in it written
 m('010 office folder writable in the sandbox', 'packages/daemon/src/runtime/execution/protected-paths.ts', "(officeItself ||", "(false ||")
 m('010 notes link followed', 'packages/daemon/src/agents/worker/messaging-tools.ts', '      const file = resolveInside(root, rel);\n      const entry = `\\n## ${new Date().toISOString()}\\n\\n${note.trim()}\\n`;\n      assertWriteAllowed(\n        root,\n        file,\n        Buffer.byteLength(entry) +\n          (fs.statSync(file, { throwIfNoEntry: false })?.size ?? 0),\n        undefined\n      );\n      writeFileGuarded(root, file, entry, { append: true });', '      const file = `${root}/${rel}`;\n      const entry = `\\n${note}\\n`;\n      fs.mkdirSync(`${root}/.ai-office/notes`, { recursive: true });\n      fs.appendFileSync(file, entry);')
+# A folder above a protected path that is not a mount can be moved away with it
+m('010 folders above protected paths not locked', 'packages/daemon/src/runtime/execution/protected-paths.ts', "        add(above, true, 'locked');\n", "")
+# A link put in a locked folder's place leads its mount out of the project
+m('012 locked folders share the project', 'packages/daemon/src/runtime/execution/sandbox-turns.ts', "      end = await takeTurn(workspace, true, signal);", "      end = await takeTurn(workspace, false, signal);")
 # Code can take the right to read a folder away, and open its files by name
 m('010 unreadable folder skipped', 'packages/daemon/src/runtime/execution/protected-paths.ts', "if (error.code === 'ENOENT') return;", "return;")
 m('010 position forbidden paths', G, "      ...(policy.forbiddenPaths ?? []),\n", "")

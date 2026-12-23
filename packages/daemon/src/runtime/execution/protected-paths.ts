@@ -12,13 +12,15 @@ import { assertMountablePath, UnprotectablePathError } from './types';
  * - `readonly`: visible but not writable (the git folder, so `git status`
  *   and `git log` still work but hooks and config can't be planted, and the
  *   office folder)
+ * - `locked`: a folder above one of the others, mounted onto itself and still
+ *   writable, so that it can't be moved or removed with what is in it
  * - `hidden`: replaced by an empty, unwritable file or folder
  */
 export interface ProtectedPath {
   /** Path relative to the workspace, with forward slashes. */
   rel: string;
   isDirectory: boolean;
-  mode: 'readonly' | 'hidden';
+  mode: 'readonly' | 'hidden' | 'locked';
 }
 
 /**
@@ -102,8 +104,9 @@ export async function findProtectedPaths(
   const patterns = [...DEFAULT_FORBIDDEN_PATHS, ...extraPatterns];
   const found: ProtectedPath[] = [];
   let seen = 0;
+  const locked = new Set<string>();
 
-  const mount = (
+  const add = (
     rel: string,
     isDirectory: boolean,
     mode: ProtectedPath['mode']
@@ -116,6 +119,25 @@ export async function findProtectedPaths(
       );
     }
     found.push({ rel, isDirectory, mode });
+  };
+
+  const mount = (
+    rel: string,
+    isDirectory: boolean,
+    mode: ProtectedPath['mode']
+  ) => {
+    // A move of any folder above takes the path along, out of reach of the
+    // next run's mounts. Not in the office folder: nothing moves in there,
+    // and a mount onto itself would be writable.
+    const parts = rel.split('/');
+    for (let i = 1; i < parts.length && !isOfficeFolder(parts[0]!); i++) {
+      const above = parts.slice(0, i).join('/');
+      if (!locked.has(above)) {
+        locked.add(above);
+        add(above, true, 'locked');
+      }
+    }
+    add(rel, isDirectory, mode);
   };
 
   /**

@@ -47,6 +47,8 @@ describe('findProtectedPaths', () => {
       '.git': 'readonly/',
       '.env': 'hidden',
       '.env.local': 'hidden',
+      packages: 'locked/',
+      'packages/api': 'locked/',
       'packages/api/.env': 'hidden',
       '.ai-office/worker-1.db': 'hidden',
       '.ai-office/worker-1.db-wal': 'hidden',
@@ -250,12 +252,75 @@ describe('findProtectedPaths', () => {
         '.ai-office',
         '.ai-office/w.db',
         '.env',
+        'a',
+        'a/b',
+        'a/b/c',
+        'a/b/c/d',
         'a/b/c/d/.env',
+        'm',
         'm/.env',
         'z.pem',
       ]);
     } finally {
       fs.rmSync(ordered, { recursive: true, force: true });
+    }
+  });
+
+  it('locks every folder above a protected path, once, before what is in it', async () => {
+    const project = tempDir('protected-locked');
+    try {
+      for (const rel of [
+        'packages/api/.env',
+        'packages/api/key.pem',
+        'packages/web/index.ts',
+        'config/secrets/db',
+        'sub/.git/HEAD',
+        '.ai-office/wiki/private/page.md',
+      ]) {
+        const file = path.join(project, rel);
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        fs.writeFileSync(file, 'x');
+      }
+
+      const found = await findProtectedPaths(project, [
+        '*.pem',
+        'config/secrets/',
+        '.ai-office/wiki/private/',
+      ]);
+
+      // Nothing in the office folder: a mount onto itself would be writable
+      expect(found.map(p => `${p.rel} ${p.mode}`)).toEqual([
+        '.ai-office readonly',
+        '.ai-office/wiki/private hidden',
+        'config locked',
+        'config/secrets hidden',
+        'packages locked',
+        'packages/api locked',
+        'packages/api/.env hidden',
+        'packages/api/key.pem hidden',
+        'sub locked',
+        'sub/.git readonly',
+      ]);
+    } finally {
+      fs.rmSync(project, { recursive: true, force: true });
+    }
+  });
+
+  it('refuses a folder name that breaks the mount syntax only above a protected path', async () => {
+    const project = tempDir('protected-odd-folder');
+    try {
+      fs.mkdirSync(path.join(project, 'a,b'));
+      fs.writeFileSync(path.join(project, 'a,b/notes.txt'), 'x');
+      await expect(findProtectedPaths(project)).resolves.toHaveLength(1);
+
+      fs.writeFileSync(path.join(project, 'a,b/.env'), 'x');
+      const found = findProtectedPaths(project);
+      await expect(found).rejects.toThrow(UnprotectablePathError);
+      await expect(found).rejects.toThrow(
+        /unsupported characters: a,b\. Rename or remove it\./
+      );
+    } finally {
+      fs.rmSync(project, { recursive: true, force: true });
     }
   });
 

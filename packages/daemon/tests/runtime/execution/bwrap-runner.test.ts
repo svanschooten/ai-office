@@ -7,6 +7,8 @@ import {
   engineCalls,
   execConfig,
   fakeEngine,
+  moveProtectedFolders,
+  runTwoWithLockedFolders,
   tempDir,
   writeAfterReplace,
 } from './helpers';
@@ -228,4 +230,32 @@ describe.skipIf(!bwrapWorks())('BwrapRunner on this host', () => {
     const result = await sh('while :; do :; done', 500);
     expect(result.timedOut).toBe(true);
   });
+
+  it('cannot move a folder with a protected path in it', async () => {
+    const project = tempDir('bwrap-move');
+    try {
+      const { first, second } = await moveProtectedFolders(runner, project);
+
+      expect(first.stdout).toBe(
+        'writable\nconfig/secrets\npackages/api\nsub/.git\n'
+      );
+      expect(second.stdout).toBe('done\n');
+      expect(
+        fs.readFileSync(path.join(project, 'packages/api/.env'), 'utf8')
+      ).toBe('secret-env');
+    } finally {
+      fs.rmSync(project, { recursive: true, force: true });
+    }
+  });
+
+  it('runs alone where folders are locked', async () => {
+    const project = tempDir('bwrap-turns');
+    try {
+      const second = await runTwoWithLockedFolders(runner, project);
+
+      expect(second.stdout).toBe('after\n');
+    } finally {
+      fs.rmSync(project, { recursive: true, force: true });
+    }
+  }, 30_000);
 });

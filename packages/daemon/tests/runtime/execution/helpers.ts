@@ -128,6 +128,77 @@ export async function writeAfterReplace(
   return running;
 }
 
+/**
+ * Code tries to get the folders above protected files out of the way, then a
+ * second run reads what the first one could.
+ */
+export async function moveProtectedFolders(
+  runner: ExecutionRunner,
+  workspace: string
+): Promise<{ first: RunResult; second: RunResult }> {
+  for (const [rel, text] of [
+    ['packages/api/.env', 'secret-env'],
+    ['config/secrets/key', 'secret-key'],
+    ['sub/.git/HEAD', 'ref'],
+  ] as const) {
+    fs.mkdirSync(path.join(workspace, path.dirname(rel)), { recursive: true });
+    fs.writeFileSync(path.join(workspace, rel), text);
+  }
+  const run = (script: string) =>
+    runner.run({
+      cmd: 'sh',
+      args: ['-c', script],
+      workspace,
+      timeoutMs: 60_000,
+      forbiddenPaths: ['config/secrets/'],
+    });
+  const first = await run(`
+    mkdir node_modules other && ln -s packages through
+    for from in packages packages/api through/api config sub; do
+      mv $from gone 2>/dev/null && echo "moved $from"
+    done
+    mv -T other config 2>/dev/null && echo replaced
+    echo ok > packages/api/index.js && echo writable
+    # Across a locked folder's edge: copied, and the original stays
+    mv packages/api node_modules/api 2>/dev/null && echo moved-across
+    rm -rf packages config sub 2>/dev/null
+    ls -d packages/api config/secrets sub/.git`);
+  const second = await run(
+    'cat packages/api/.env config/secrets/key node_modules/api/.env 2>/dev/null; echo done'
+  );
+  return { first, second };
+}
+
+/**
+ * Start a run in a project while another one is going on there, in a project
+ * with locked folders. The second prints `after` when it had to wait.
+ */
+export async function runTwoWithLockedFolders(
+  runner: ExecutionRunner,
+  workspace: string
+): Promise<RunResult> {
+  fs.mkdirSync(path.join(workspace, 'packages/api'), { recursive: true });
+  const sh = (script: string) =>
+    runner.run({
+      cmd: 'sh',
+      args: ['-c', script],
+      workspace,
+      timeoutMs: 60_000,
+    });
+  // As code can: the first run makes the file that needs the lock
+  const first = sh(
+    'touch packages/api/.env ready; while [ ! -e go ]; do sleep 0.1; done; touch first-ended'
+  );
+  while (!fs.existsSync(path.join(workspace, 'ready'))) {
+    await new Promise(resolve => setTimeout(resolve, 50));
+  }
+  const second = sh('[ -e first-ended ] && echo after || echo beside');
+  await new Promise(resolve => setTimeout(resolve, 500));
+  fs.writeFileSync(path.join(workspace, 'go'), '');
+  await first;
+  return second;
+}
+
 /** True when bubblewrap can create a sandbox on this host. */
 export function bwrapWorks(): boolean {
   if (process.platform !== 'linux') {
