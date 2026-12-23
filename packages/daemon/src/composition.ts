@@ -4,6 +4,7 @@
  * globally.
  */
 import { diagnose } from './doctor';
+import { fenced } from '@ai-office/core/checks';
 import { saveCEOModel, type OfficeConfig } from '@ai-office/core/config';
 import { OfficeDatabase } from './store/office-database';
 import type { MessageBus } from '@ai-office/core/message-bus';
@@ -380,7 +381,7 @@ export function createOffice(
     templates.onInvalid(invalid => {
       notifyOnce({
         subject: 'Invalid position template',
-        markdown: `\`${invalid.file}\` is not valid; a previous version of it, if the office had one, stays in use.\n\n${invalid.error}`,
+        markdown: `\`${invalid.file}\` is not valid; a previous version of it, if the office had one, stays in use.\n\n${fenced(invalid.error)}`,
         metadata: { templateFile: invalid.file, hash: invalid.hash },
       });
     });
@@ -409,14 +410,14 @@ export function createOffice(
     playbooks.onInvalid(invalid => {
       notifyOnce({
         subject: 'Invalid playbook',
-        markdown: `\`${invalid.file}\` is not valid; a previous version of it, if the office had one, stays in use.\n\n${invalid.error}`,
+        markdown: `\`${invalid.file}\` is not valid; a previous version of it, if the office had one, stays in use.\n\n${fenced(invalid.error)}`,
         metadata: { playbookFile: invalid.file, hash: invalid.hash },
       });
     });
     messageTemplates.onInvalid(invalid => {
       notifyOnce({
         subject: 'Invalid message template',
-        markdown: `\`${invalid.file}\` is not valid; a previous version of it, if the office had one, or the built-in stays in use.\n\n${invalid.error}`,
+        markdown: `\`${invalid.file}\` is not valid; a previous version of it, if the office had one, or the built-in stays in use.\n\n${fenced(invalid.error)}`,
         metadata: { templateFile: invalid.file, hash: invalid.hash },
       });
     });

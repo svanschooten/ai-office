@@ -1,3 +1,4 @@
+import { fenced } from '@ai-office/core/checks';
 import { newId, shortId } from '@ai-office/core/ids';
 import { InvalidTransition, WorkerEvent } from '@ai-office/core/lifecycle';
 import { ValidationError } from '@ai-office/core/errors';
@@ -772,7 +773,7 @@ How you work:
       to: 'user',
       intent: 'notification',
       subject: `Reload of ${this.config.name} failed`,
-      markdown: `${this.config.name} could not move to version ${failed} of template \`${position.id}\` and keeps working from version ${version}.\n\n${reason}`,
+      markdown: `${this.config.name} could not move to version ${failed} of template \`${position.id}\` and keeps working from version ${version}.\n\n${fenced(reason)}`,
     }).catch(() => undefined);
   }
 
