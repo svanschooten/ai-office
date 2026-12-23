@@ -143,7 +143,8 @@ function restart(when: 'quiet' | 'now') {
       settings apply at once, from the next turn on. Those marked
       <span class="badge tone-warn">restart</span> wait for one;
       <span class="badge tone-muted">file only</span> settings decide what the
-      office exposes and what its agents can reach, so only the file changes them.
+      office exposes, what its agents can reach and which files it uses, so only
+      the file changes them.
     </p>
 
     <form v-if="view && schema.data.value" class="stack-3" @submit.prevent="save">
