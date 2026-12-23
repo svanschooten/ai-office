@@ -2,8 +2,9 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { TaskBoardService } from '../../src/runtime/task-board';
+import { TaskBoardDeps, TaskBoardService } from '../../src/runtime/task-board';
 import { StallMonitor } from '../../src/runtime/stall-monitor';
+import { TaskRepository } from '../../src/store/repositories/tasks';
 import { OfficeDatabase } from '../../src/store/office-database';
 import { MessageService } from '../../src/runtime/message-service';
 import { ProjectDocument } from '@ai-office/core/project-document';
@@ -71,14 +72,18 @@ describe('task board', () => {
     });
     await hire('worker-ada', 'Ada');
     await hire('worker-bob', 'Bob');
-    board = new TaskBoardService({
+    board = newBoard();
+  });
+
+  const newBoard = (checks?: TaskBoardDeps['checks']) =>
+    new TaskBoardService({
+      checks,
       database,
       messageBus: messages,
       events: NO_EVENTS,
       project: id => (id === 'p1' ? project : undefined),
       lessons: position => lessons[position] ?? [],
     });
-  });
 
   afterEach(async () => {
     await database.close();
@@ -388,6 +393,17 @@ describe('task board', () => {
       });
     });
 
+    it('counts no hand-back for a change that is refused', async () => {
+      await board.assign(lead, 'T1', 'Bob');
+      await board.block(bob, 'T1', 'No access');
+      for (let time = 0; time < 2; time++) {
+        await expect(
+          board.update(lead, 'T1', { status: 'ready', dependsOn: ['T9'] })
+        ).rejects.toThrow('No task T9');
+      }
+      expect((await handBack()).status).toBe('ready');
+    });
+
     it('can still be taken up and handed in by its owner', async () => {
       await board.start(ada, 'T1');
       await board.submit(ada, 'T1', 'Got access');
@@ -533,6 +549,186 @@ describe('task board', () => {
     expect((await board.list('p1'))[0]).toMatchObject({
       owner: 'worker-bob',
       status: 'review',
+    });
+  });
+
+  describe('after a restart', () => {
+    let checks: TaskBoardDeps['checks'];
+    /** A new board on the same database, which has read it. */
+    const restart = async () => {
+      board = newBoard(checks);
+      await board.list('p1');
+    };
+    const takeAll = async () => {
+      for (const m of await mail('worker-ada')) {
+        await database.messages.setStatus(m.id, 'completed');
+      }
+    };
+    const counts = () => database.tasks.loopCounts('p1');
+    beforeEach(async () => {
+      checks = undefined;
+      await create('poem', { owner: 'Ada' });
+      await board.start(ada, 'T1');
+    });
+
+    it('remembers that a task was sent back', async () => {
+      await board.submit(ada, 'T1', 'Written');
+      await board.update(lead, 'T1', { status: 'ready', note: 'Shorter' });
+      await restart();
+
+      expect(board.maySendBack('p1', 'T1')).toBe(false);
+      await board.start(ada, 'T1');
+      await board.submit(ada, 'T1', 'Shorter now');
+      // Those two saves kept the count too
+      await restart();
+      await expect(
+        board.update(lead, 'T1', { status: 'ready', note: 'Shorter!' })
+      ).rejects.toThrow('sent back once already');
+    });
+
+    it('goes on counting refusals of failed checks', async () => {
+      await board.submit(ada, 'T1', 'Written');
+      const [task] = await database.tasks.list('p1');
+      const failed = {
+        id: 'test',
+        command: 'npm test',
+        required: true,
+        outcome: 'failed' as const,
+        exitCode: 1,
+        durationMs: 1,
+        output: '',
+      };
+      await database.tasks.save({
+        ...task!,
+        checkRun: { at: task!.updatedAt, results: [failed], bounces: 0 },
+      });
+      // Run again when the manager accepts, and they fail again
+      checks = {
+        run: async () => [failed],
+        applying: async () => [],
+      } as unknown as TaskBoardDeps['checks'];
+      const accept = () => board.update(lead, 'T1', { status: 'done' });
+      await restart();
+
+      await expect(accept()).rejects.toThrow("can't be accepted");
+      await restart();
+      await expect(accept()).rejects.toThrow("can't be accepted");
+      await restart();
+      await expect(accept()).rejects.toThrow('is blocked now');
+      expect((await counts()).get('T1')?.refused).toBeUndefined();
+    });
+
+    it('goes on counting carry-ons, and knows the one still queued', async () => {
+      const continued = async () =>
+        (await subjects('worker-ada')).filter(s => s.includes('(continued)'));
+      await board.carryOn(ada, 'T1');
+      await restart();
+      // One queued already: no second one
+      await board.carryOn(ada, 'T1');
+      expect(await continued()).toHaveLength(1);
+
+      await takeAll();
+      await restart();
+      await board.carryOn(ada, 'T1');
+      await takeAll();
+      await restart();
+      await board.carryOn(ada, 'T1');
+      expect((await board.mine(ada))[0]?.status).toBe('blocked');
+    });
+
+    it('withdraws a carry-on queued before it', async () => {
+      await board.carryOn(ada, 'T1');
+      await restart();
+      await board.submit(ada, 'T1', 'Written after all');
+      expect(
+        (await subjects('worker-ada')).filter(s => s.includes('(continued)'))
+      ).toEqual([]);
+    });
+
+    it("goes on counting each owner's hand-backs", async () => {
+      const handBack = () => board.update(lead, 'T1', { status: 'ready' });
+      const round = async (worker: typeof ada) => {
+        await board.block(worker, 'T1', 'No access');
+        // Blocking it saved the counts too
+        await restart();
+        await handBack();
+        await restart();
+      };
+      await round(ada);
+      await round(ada);
+      await board.block(ada, 'T1', 'No access');
+      await expect(handBack()).rejects.toThrow("can't go back once more");
+      await restart();
+      // The user heard of it once
+      await expect(handBack()).rejects.toThrow("can't go back once more");
+      expect(
+        (await database.getInbox()).filter(n =>
+          n.subject.startsWith('Task T1 is stuck')
+        )
+      ).toHaveLength(1);
+
+      // A new owner doesn't clear the old one's
+      await board.assign(lead, 'T1', 'Bob');
+      await restart();
+      await round(bob);
+      await board.block(bob, 'T1', 'No access');
+      expect(board.mayHandBack('p1', 'T1', 'worker-ada')).toBe(false);
+      expect(board.mayHandBack('p1', 'T1', 'worker-bob')).toBe(true);
+    });
+
+    it('remembers what a hand-in or an accepted task cleared', async () => {
+      await board.block(ada, 'T1', 'No access');
+      await board.update(lead, 'T1', { status: 'ready' });
+      await create('access', { owner: 'Bob' });
+      await board.start(bob, 'T2');
+      await board.block(bob, 'T2', 'No key');
+      await board.update(lead, 'T2', { status: 'ready' });
+      // A hand-in clears the task's own, and no other task's
+      await board.submit(ada, 'T1', 'Got access');
+      expect((await counts()).get('T1')?.handedBack).toBeUndefined();
+      expect((await counts()).get('T2')?.handedBack).toEqual({
+        'worker-bob': 1,
+      });
+
+      // An accepted task clears all of them
+      await board.update(lead, 'T1', { status: 'done' });
+      await restart();
+      expect((await counts()).get('T1')).toBeUndefined();
+      expect((await counts()).get('T2')?.handedBack).toBeUndefined();
+    });
+
+    it.each(['done', 'cancelled'] as const)(
+      'keeps the limits when saving a task as %s fails',
+      async status => {
+        await board.submit(ada, 'T1', 'Written');
+        await board.update(lead, 'T1', { status: 'ready', note: 'Shorter' });
+        await board.start(ada, 'T1');
+        await board.submit(ada, 'T1', 'Shorter now');
+        await create('access', { owner: 'Bob' });
+        for (let time = 0; time < 2; time++) {
+          await board.block(bob, 'T2', 'No key');
+          await board.update(lead, 'T2', { status: 'ready' });
+        }
+
+        const save = vi
+          .spyOn(TaskRepository.prototype, 'save')
+          .mockRejectedValueOnce(new Error('disk full'));
+        await expect(board.update(lead, 'T1', { status })).rejects.toThrow(
+          'disk full'
+        );
+        save.mockRestore();
+
+        expect(board.maySendBack('p1', 'T1')).toBe(false);
+        expect(board.mayHandBack('p1', 'T2', 'worker-bob')).toBe(false);
+      }
+    );
+
+    it('keeps the counts out of the task', async () => {
+      await board.carryOn(ada, 'T1');
+      await restart();
+      const [task] = await board.list('p1');
+      expect(task).not.toHaveProperty('loopCounts');
+      expect(task).not.toHaveProperty('carriedOn');
     });
   });
 

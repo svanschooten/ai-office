@@ -281,7 +281,7 @@ Each was seen to happen in a test or a measurement, unless it says otherwise.
 - [x] **Stopping gives up halfway.** If one step fails, such as stopping the
       CEO, the rest is skipped: `endpoint.json` stays, and the database is not
       closed.
-- [ ] **A restart forgets the limits on loops.** How often a task was sent back,
+- [x] **A restart forgets the limits on loops.** How often a task was sent back,
       refused or handed back is only in memory, so a loop that was nearly
       stopped starts counting again (from reading the code).
 - [ ] **Looking for files to protect holds up the daemon.** Before each run in
