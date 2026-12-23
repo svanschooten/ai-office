@@ -517,6 +517,7 @@ For long-term notes, list `write_note` in a position's `tools.allowed`. Each wor
 
 - In `allowlist` and `denylist`, `example.com` matches only that host and `*.example.com` only its subdomains: list both to cover both. A trailing dot is ignored.
 - `timeout_ms` applies to the response headers and, separately, to reading the body.
+- The whole office loads up to eight pages at once, and two from one site; more wait their turn.
 
 `web_search` asks a search service with your own key, and doesn't work until you choose one: [Tavily](https://app.tavily.com) or [Brave Search](https://api-dashboard.search.brave.com). `ai-office web-search connect tavily --api-key -` saves the choice in `config.yaml` and the key in `secrets.yaml`, and tests it with one search, which counts towards your plan. The web UI does the same under Settings → Tools, which the engine room of the office building opens too.
 
