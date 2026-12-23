@@ -135,7 +135,10 @@ export function bwrapWorks(): boolean {
   }
   const result = spawnSync(
     'bwrap',
-    ['--unshare-all', '--ro-bind', '/', '/', 'true'],
+    [
+      ...['--unshare-all', '--unshare-user', '--disable-userns'],
+      ...['--ro-bind', '/', '/', '--proc', '/proc', 'true'],
+    ],
     { timeout: 15_000 }
   );
   return result.status === 0;

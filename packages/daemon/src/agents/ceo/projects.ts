@@ -288,12 +288,7 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
       messages,
       {
         subject: `The folder of ${name} is case-insensitive`,
-        // The inbox shows the first 100 characters: they must do on their own
-        markdown: [
-          'Code that agents run can read `.env` in it. Keep no secrets there: see `ai-office office doctor`.',
-          '',
-          `${project.rootDirectory} ${CASE_INSENSITIVE_RISK}.`,
-        ].join('\n'),
+        markdown: `${project.rootDirectory} ${CASE_INSENSITIVE_RISK}.\n\n\`ai-office office doctor\` lists every project this applies to.`,
         projectId: project.id,
         metadata: { caseInsensitiveProject: project.id },
       },

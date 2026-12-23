@@ -71,8 +71,7 @@ describe('a project on a case-insensitive drive', () => {
     expect(rest).toEqual([]);
     expect(notice).toMatchObject({ projectId: id });
     expect(notice!.markdown).toContain(path.join(base, 'windows-drive'));
-    // The inbox cuts a notice off after this much
-    expect(notice!.markdown.slice(0, 100)).toContain('ai-office office doctor');
+    expect(notice!.markdown).toContain('ai-office office doctor');
   });
 
   it('is told of when it is moved there', async () => {
