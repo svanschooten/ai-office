@@ -69,7 +69,11 @@ describe('webTools', () => {
 });
 
 describe('several pages at once', () => {
-  type Reply = { status?: number; html?: string };
+  type Reply = {
+    status?: number;
+    html?: string;
+    headers?: Record<string, string>;
+  };
   /** A web whose pages answer when told to; what was asked for, in order. */
   function web(options: { total?: number; perHost?: number } = {}) {
     const asked: { url: string; answer: (reply?: Reply) => void }[] = [];
@@ -87,8 +91,8 @@ describe('several pages at once', () => {
           );
           asked.push({
             url,
-            answer: ({ status = 200, html = '<p>text</p>' } = {}) =>
-              resolve(new Response(html, { status })),
+            answer: ({ status = 200, html = '<p>text</p>', headers } = {}) =>
+              resolve(new Response(html, { status, headers })),
           });
         })) as typeof fetch,
     });
@@ -189,6 +193,42 @@ describe('several pages at once', () => {
     await vi.waitFor(() => expect(asked).toHaveLength(3));
     asked[2]!.answer();
     expect((await limited).content).toBe('text');
+  });
+
+  it('gives a site that asked for fewer pages none, from anyone, until its rest is over', async () => {
+    const { asked, browse, urls } = web();
+    const limited = browse('https://a.example/1');
+    const sameSite = browse('https://a.example/2');
+    await settle();
+    asked[0]!.answer({ status: 429 });
+    asked[1]!.answer();
+    await sameSite;
+    // Its own retry and a third page wait; another site doesn't
+    const third = browse('https://a.example/3');
+    const other = browse('https://b.example/');
+    await settle();
+    expect(urls().slice(2)).toEqual(['https://b.example/']);
+    asked[2]!.answer();
+    await other;
+    await vi.waitFor(() => expect(asked).toHaveLength(5));
+    expect(urls().slice(3).sort()).toEqual([
+      'https://a.example/1',
+      'https://a.example/3',
+    ]);
+    for (const { answer } of asked.slice(3)) answer();
+    await Promise.all([limited, third]);
+  });
+
+  it('waits as long as the site says, within reason', async () => {
+    const { asked, browse } = web();
+    const page = browse('https://a.example/');
+    await settle();
+    const start = performance.now();
+    asked[0]!.answer({ status: 429, headers: { 'retry-after': '1' } });
+    await vi.waitFor(() => expect(asked).toHaveLength(2), { timeout: 2000 });
+    expect(performance.now() - start).toBeGreaterThanOrEqual(950);
+    asked[1]!.answer();
+    await page;
   });
 });
 

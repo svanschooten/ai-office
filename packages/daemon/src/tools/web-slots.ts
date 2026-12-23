@@ -2,8 +2,10 @@
  * How many pages are loaded at once: some in all, and few from one site, so
  * that a team that reads the same site doesn't look like an attack on it. A
  * page waits only for its own site or when all slots are taken, and leaves
- * the queue when its worker is interrupted.
+ * the queue when its worker is interrupted. A site that asks the office to
+ * slow down gets no page from anyone until the time it asked for is over.
  */
+import { setTimeout as sleep } from 'node:timers/promises';
 
 interface Waiting {
   host: string;
@@ -15,6 +17,8 @@ export class WebSlots {
   private readonly perHost = new Map<string, number>();
   /** In the order they came; one that can't start lets later ones pass. */
   private queue: Waiting[] = [];
+  /** Until when each site that answered 429 gets nothing, in ms since 1970. */
+  private readonly resting = new Map<string, number>();
 
   constructor(
     private readonly limits: { total: number; perHost: number } = {
@@ -29,11 +33,45 @@ export class WebSlots {
     signal: AbortSignal | undefined,
     load: () => Promise<T>
   ): Promise<T> {
-    await this.enter(host, signal);
+    for (;;) {
+      await this.rested(host, signal);
+      await this.enter(host, signal);
+      // It may have been told to slow down while this one waited for a slot
+      if (this.restLeft(host) === 0) break;
+      this.leave(host);
+    }
     try {
       return await load();
     } finally {
       this.leave(host);
+    }
+  }
+
+  /**
+   * `host` gets no page for `ms` from now, from any worker: it answered that
+   * it gets too many. A longer rest it is in already stays.
+   */
+  rest(host: string, ms: number): void {
+    const until = Date.now() + ms;
+    if (until > (this.resting.get(host) ?? 0)) this.resting.set(host, until);
+  }
+
+  /** How long `host` still rests, in ms. */
+  private restLeft(host: string): number {
+    const until = this.resting.get(host);
+    if (until === undefined) return 0;
+    const left = until - Date.now();
+    if (left > 0) return left;
+    this.resting.delete(host);
+    return 0;
+  }
+
+  private async rested(
+    host: string,
+    signal: AbortSignal | undefined
+  ): Promise<void> {
+    for (let left = this.restLeft(host); left > 0; left = this.restLeft(host)) {
+      await sleep(left, undefined, { signal });
     }
   }
 

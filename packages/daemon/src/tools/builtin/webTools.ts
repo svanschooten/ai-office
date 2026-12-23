@@ -77,6 +77,24 @@ async function fetchWithTimeout(
   }
 }
 
+/** A 429, with how long the site asked to be left alone. */
+type RateLimited = WebError & { retryAfterMs?: number | undefined };
+
+/** The longest wait a site's `Retry-After` gets: it is read from a stranger. */
+const MAX_RETRY_AFTER_MS = 60_000;
+
+/** `Retry-After` in ms, in seconds or as a date; none if it says neither. */
+function retryAfterMs(headers: Headers): number | undefined {
+  const value = headers.get('retry-after')?.trim();
+  if (value === undefined || value === '') return undefined;
+  const ms = /^\d+$/.test(value)
+    ? Number(value) * 1000
+    : Date.parse(value) - Date.now();
+  return Number.isFinite(ms)
+    ? Math.min(Math.max(ms, 0), MAX_RETRY_AFTER_MS)
+    : undefined;
+}
+
 /** A page as it was answered: its text, or why there is none. */
 interface Page {
   ok: boolean;
@@ -132,7 +150,11 @@ async function loadPage(
         }
         // Nobody reads it: let its connection go
         await response.body?.cancel().catch(() => undefined);
-        if (status === 429) throw new Error('Rate limited');
+        if (status === 429) {
+          const limited: RateLimited = new Error('Rate limited');
+          limited.retryAfterMs = retryAfterMs(response.headers);
+          throw limited;
+        }
         return { ok, status, statusText, html: '' };
       });
     } catch (error) {
@@ -141,13 +163,18 @@ async function loadPage(
       const failure = asError(error);
       // A policy violation won't go away by retrying
       if (failure.name === 'WebGuardError') throw error;
+      // Longer delay for rate limits or connection timeouts
+      const isRateLimit =
+        failure.message === 'Rate limited' || failure.status === 429;
+      const baseDelay = isRateLimit ? backoff * 3 : backoff;
+      const delay = Math.max(
+        baseDelay * Math.pow(2, i) + (Math.random() * backoff) / 2,
+        (failure as RateLimited).retryAfterMs ?? 0
+      );
+      // The site asked for fewer pages: the other workers wait too, also
+      // after the last try
+      if (isRateLimit) slots.rest(host, delay);
       if (i < retries - 1) {
-        // Longer delay for rate limits or connection timeouts
-        const isRateLimit =
-          failure.message === 'Rate limited' || failure.status === 429;
-        const baseDelay = isRateLimit ? backoff * 3 : backoff;
-        const delay =
-          baseDelay * Math.pow(2, i) + (Math.random() * backoff) / 2;
         await sleep(delay, undefined, { signal: options.signal });
       }
     }
