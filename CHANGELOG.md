@@ -29,6 +29,7 @@
 - Asked how a project is going, the CEO made up progress, such as tests that passed before any were written: it was told the project's description and status, but not its tasks. It now answers from the task board, and from all open projects when you ask without naming one.
 - A project manager could accept the last task, say that the project is complete and end its turn without completing it. The project then sat finished until the stall check asked, after 30 minutes by default. The manager is now reminded in the same turn.
 - A web page made for it, or just a broken one, could hold up the whole office: `web_browse` took 12 seconds to clean 200 KB of `<`, in which the daemon did nothing else, and far longer for a larger page. The time now grows only with the page's size.
+- `web_browse` loaded one page at a time for the whole office, so one slow site held up every worker, and a worker that waited for its turn didn't stop when it was paused. Eight pages now load at once, two per site, and a paused worker stops waiting.
 
 ## 0.2.1 (2026-12-16)
 

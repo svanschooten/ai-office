@@ -1,6 +1,5 @@
 import { createTool } from '@mastra/core/tools';
 import { z } from 'zod';
-import { Logger } from '@ai-office/core/logger';
 import { wrapExternal } from '@ai-office/core/external-content';
 import {
   DEFAULT_WEB_POLICY,
@@ -10,8 +9,16 @@ import {
   readTextLimited,
 } from '../web-guard';
 import { cleanHtml, extractTitle } from '../html-text';
+import { WebSlots } from '../web-slots';
 import { WebSearchError, type WebSearcher } from '../web-search';
 import { setTimeout as sleep } from 'node:timers/promises';
+
+/** Replaced in tests. */
+export interface BrowseDeps extends GuardDeps {
+  slots?: WebSlots;
+  /** The first wait before another try, in ms; doubles each time. */
+  backoffMs?: number;
+}
 
 /** What a web tool asks of `fetch`. */
 interface WebRequest {
@@ -70,14 +77,28 @@ async function fetchWithTimeout(
   }
 }
 
-async function fetchWithRetry(
+/** A page as it was answered: its text, or why there is none. */
+interface Page {
+  ok: boolean;
+  status: number;
+  statusText: string;
+  html: string;
+}
+
+/**
+ * Load a page, and try again when that may help. Each try has a slot of its
+ * own: the wait before the next one keeps nobody else waiting.
+ */
+async function loadPage(
   url: string,
   options: WebRequest,
   policy: WebPolicy,
-  deps: GuardDeps,
-  retries = 3,
-  backoff = 3000
-) {
+  deps: BrowseDeps
+): Promise<Page> {
+  const retries = 3;
+  const backoff = deps.backoffMs ?? 3000;
+  const slots = deps.slots ?? SLOTS;
+  const { host } = new URL(url);
   let lastError: unknown;
   for (let i = 0; i < retries; i++) {
     try {
@@ -93,16 +114,27 @@ async function fetchWithRetry(
             }
           : options;
 
-      const response = await fetchWithTimeout(
-        url,
-        currentOptions,
-        policy,
-        deps
-      );
-      if (response.status === 429) {
-        throw new Error('Rate limited');
-      }
-      return response;
+      return await slots.use(host, options.signal, async () => {
+        const response = await fetchWithTimeout(
+          url,
+          currentOptions,
+          policy,
+          deps
+        );
+        const { ok, status, statusText } = response;
+        if (ok) {
+          const html = await readTextLimited(
+            response,
+            policy.max_bytes,
+            policy.timeout_ms
+          );
+          return { ok, status, statusText, html };
+        }
+        // Nobody reads it: let its connection go
+        await response.body?.cancel().catch(() => undefined);
+        if (status === 429) throw new Error('Rate limited');
+        return { ok, status, statusText, html: '' };
+      });
     } catch (error) {
       lastError = error;
       options.signal?.throwIfAborted();
@@ -114,7 +146,8 @@ async function fetchWithRetry(
         const isRateLimit =
           failure.message === 'Rate limited' || failure.status === 429;
         const baseDelay = isRateLimit ? backoff * 3 : backoff;
-        const delay = baseDelay * Math.pow(2, i) + Math.random() * 2000;
+        const delay =
+          baseDelay * Math.pow(2, i) + (Math.random() * backoff) / 2;
         await sleep(delay, undefined, { signal: options.signal });
       }
     }
@@ -133,35 +166,8 @@ const USER_AGENTS = [
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36 Edg/121.0.0.0',
 ];
 
-// Global semaphore for web requests to prevent rate limiting
-let activeWebRequests = 0;
-const MAX_CONCURRENT_WEB_REQUESTS = 1;
-const semaphoreQueue: Array<() => void> = [];
-
-async function acquireLock(label?: string) {
-  if (activeWebRequests < MAX_CONCURRENT_WEB_REQUESTS) {
-    activeWebRequests++;
-    if (label !== undefined) {
-      Logger.debug(`Web lock acquired immediately by ${label}`);
-    }
-    return;
-  }
-  if (label !== undefined) {
-    Logger.debug(`Web lock queued for ${label}`);
-  }
-  return new Promise<void>(resolve => {
-    semaphoreQueue.push(resolve);
-  });
-}
-
-function releaseLock() {
-  activeWebRequests--;
-  const next = semaphoreQueue.shift();
-  if (next) {
-    activeWebRequests++;
-    next();
-  }
-}
+/** Shared by all workers of the process. */
+const SLOTS = new WebSlots();
 
 function getRandomUserAgent(): string {
   return USER_AGENTS[Math.floor(Math.random() * USER_AGENTS.length)]!;
@@ -208,7 +214,7 @@ export function createWebSearchTool(search?: WebSearcher) {
  */
 export function createWebBrowseTool(
   policy: WebPolicy = DEFAULT_WEB_POLICY,
-  deps: GuardDeps = {}
+  deps: BrowseDeps = {}
 ) {
   return createTool({
     id: 'web_browse',
@@ -217,52 +223,39 @@ export function createWebBrowseTool(
       url: z.string().url().describe('The URL to browse'),
     }),
     execute: async ({ url }, context) => {
-      const signal = context?.abortSignal;
-      await acquireLock(`browse:${url.substring(0, 30)}`);
-      try {
-        signal?.throwIfAborted();
-        const response = await fetchWithRetry(
-          url,
-          {
-            signal,
-            headers: {
-              'User-Agent': getRandomUserAgent(),
-              Accept:
-                'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8',
-            },
+      const page = await loadPage(
+        url,
+        {
+          signal: context?.abortSignal,
+          headers: {
+            'User-Agent': getRandomUserAgent(),
+            Accept:
+              'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8',
           },
-          policy,
-          deps
+        },
+        policy,
+        deps
+      );
+
+      if (!page.ok) {
+        // The reason phrase is the server's own text (ADR-024)
+        const reason =
+          page.statusText === ''
+            ? ''
+            : ` ${wrapExternal(page.statusText, 'web', url)}`;
+        const error: WebError = new Error(
+          `Failed to browse ${url}: ${page.status}${reason}`
         );
-
-        if (!response.ok) {
-          // The reason phrase is the server's own text (ADR-024)
-          const reason =
-            response.statusText === ''
-              ? ''
-              : ` ${wrapExternal(response.statusText, 'web', url)}`;
-          const error: WebError = new Error(
-            `Failed to browse ${url}: ${response.status}${reason}`
-          );
-          error.status = response.status;
-          error.url = url;
-          throw error;
-        }
-
-        const html = await readTextLimited(
-          response,
-          policy.max_bytes,
-          policy.timeout_ms
-        );
-
-        return {
-          title: extractTitle(html),
-          content: cleanHtml(html),
-          url: url,
-        };
-      } finally {
-        releaseLock();
+        error.status = page.status;
+        error.url = url;
+        throw error;
       }
+
+      return {
+        title: extractTitle(page.html),
+        content: cleanHtml(page.html),
+        url,
+      };
     },
   });
 }

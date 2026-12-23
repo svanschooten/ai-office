@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { createWebBrowseTool } from '../../../src/tools/builtin/webTools';
 import { DEFAULT_WEB_POLICY } from '../../../src/tools/web-guard';
+import { WebSlots } from '../../../src/tools/web-slots';
 
 const deps = {
   resolver: async () => [{ address: '93.184.216.34', family: 4 as const }],
@@ -64,6 +65,130 @@ describe('webTools', () => {
         /^Failed to browse https:\/\/example\.com\/404: undefined <external id="([0-9a-f]+)" source="web" ref="https:\/\/example\.com\/404">Not Found<\/external id="\1">$/
       );
     });
+  });
+});
+
+describe('several pages at once', () => {
+  type Reply = { status?: number; html?: string };
+  /** A web whose pages answer when told to; what was asked for, in order. */
+  function web(options: { total?: number; perHost?: number } = {}) {
+    const asked: { url: string; answer: (reply?: Reply) => void }[] = [];
+    const tool = createWebBrowseTool(DEFAULT_WEB_POLICY, {
+      resolver: deps.resolver,
+      slots: new WebSlots({
+        total: options.total ?? 8,
+        perHost: options.perHost ?? 2,
+      }),
+      backoffMs: 20,
+      fetch: ((url: string, init: RequestInit) =>
+        new Promise<Response>((resolve, reject) => {
+          init.signal?.addEventListener('abort', () =>
+            reject(init.signal?.reason as Error)
+          );
+          asked.push({
+            url,
+            answer: ({ status = 200, html = '<p>text</p>' } = {}) =>
+              resolve(new Response(html, { status })),
+          });
+        })) as typeof fetch,
+    });
+    const browse = (url: string, abortSignal?: AbortSignal) =>
+      (tool as any).execute({ url }, { abortSignal }) as Promise<{
+        content: string;
+      }>;
+    const urls = () => asked.map(a => a.url);
+    return { asked, browse, urls };
+  }
+  const settle = () => new Promise(resolve => setTimeout(resolve, 5));
+
+  it('loads other sites while one is slow, and two pages of one site', async () => {
+    const { asked, browse, urls } = web();
+    const pages = [
+      'https://a.example/1',
+      'https://a.example/2',
+      'https://a.example/3',
+      'https://b.example/1',
+    ].map(url => browse(url));
+    await settle();
+    expect(urls()).toEqual([
+      'https://a.example/1',
+      'https://a.example/2',
+      'https://b.example/1',
+    ]);
+    asked[0]!.answer();
+    await settle();
+    expect(urls().at(-1)).toBe('https://a.example/3');
+    for (const { answer } of asked) answer();
+    expect((await Promise.all(pages)).map(p => p.content)).toEqual(
+      Array(4).fill('text')
+    );
+  });
+
+  it('stops at the limit in all, and then goes on in order', async () => {
+    const { asked, browse, urls } = web({ total: 1 });
+    const pages = ['a', 'b', 'c'].map(h => browse(`https://${h}.example/`));
+    for (const count of [1, 2, 3]) {
+      await settle();
+      expect(asked).toHaveLength(count);
+      asked[count - 1]!.answer();
+    }
+    await Promise.all(pages);
+    expect(urls()).toEqual([
+      'https://a.example/',
+      'https://b.example/',
+      'https://c.example/',
+    ]);
+  });
+
+  it('leaves the queue at once when its worker is paused', async () => {
+    const { asked, browse, urls } = web({ total: 1 });
+    const first = browse('https://a.example/');
+    await settle();
+    const abort = new AbortController();
+    const waiting = browse('https://b.example/', abort.signal);
+    const last = browse('https://c.example/');
+    await settle();
+    abort.abort(new Error('paused'));
+    await expect(waiting).rejects.toThrow('paused');
+    expect(asked).toHaveLength(1);
+    // Its place goes to the next one
+    asked[0]!.answer();
+    await settle();
+    expect(urls()).toEqual(['https://a.example/', 'https://c.example/']);
+    asked[1]!.answer();
+    await Promise.all([first, last]);
+  });
+
+  it('gives its slot back when it is paused or fails while loading', async () => {
+    const { asked, browse } = web({ total: 1 });
+    const abort = new AbortController();
+    const paused = browse('https://a.example/', abort.signal);
+    await settle();
+    abort.abort(new Error('paused'));
+    await expect(paused).rejects.toThrow('paused');
+    const missing = browse('https://b.example/');
+    await settle();
+    asked[1]!.answer({ status: 404 });
+    await expect(missing).rejects.toThrow('404');
+    const next = browse('https://c.example/');
+    await settle();
+    asked[2]!.answer();
+    await next;
+  });
+
+  it('lets others go first while it waits to try again', async () => {
+    const { asked, browse, urls } = web({ total: 1 });
+    const limited = browse('https://a.example/');
+    await settle();
+    const other = browse('https://b.example/');
+    asked[0]!.answer({ status: 429 });
+    await settle();
+    expect(urls()).toEqual(['https://a.example/', 'https://b.example/']);
+    asked[1]!.answer();
+    await other;
+    await vi.waitFor(() => expect(asked).toHaveLength(3));
+    asked[2]!.answer();
+    expect((await limited).content).toBe('text');
   });
 });
 
