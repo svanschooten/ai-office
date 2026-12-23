@@ -142,9 +142,10 @@ describe('ContainerRunner arguments', () => {
           `type=bind,source=${ws}/.ai-office,target=/workspace/.ai-office`,
           `type=bind,source=${ws}/.ai-office/notes,target=/workspace/.ai-office/notes,readonly`,
           `type=bind,source=${ws}/.ai-office/checks.yaml,target=/workspace/.ai-office/checks.yaml,readonly`,
+          `type=bind,source=${ws}/.ai-office/project.json,target=/workspace/.ai-office/project.json,readonly`,
         ])
       );
-      expect(mounts).toHaveLength(10);
+      expect(mounts).toHaveLength(11);
       // The workspace is mounted first, so the others are layered over it
       expect(mounts[0]).toBe(`type=bind,source=${ws},target=/workspace`);
     } finally {

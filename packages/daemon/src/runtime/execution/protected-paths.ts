@@ -12,8 +12,9 @@ import { assertMountablePath, UnprotectablePathError } from './types';
  * A path inside the workspace that the sandbox must not change.
  * - `readonly`: visible but not writable (the git folder, so `git status`
  *   and `git log` still work but hooks and config can't be planted, and the
- *   project doc, which only `manage_project_doc` may change, and the workers'
- *   notes, which only grow through `write_note`)
+ *   project doc, which only `manage_project_doc` may change, the manifest the
+ *   CLI finds the project by, and the workers' notes, which only grow through
+ *   `write_note`)
  * - `hidden`: replaced by an empty, unwritable file or folder
  * - `pinned`: changed as usual, but not renamed or removed: code could
  *   otherwise move the office folder aside, with all that is protected in
@@ -36,6 +37,7 @@ const SKIPPED_DIRS = new Set(['node_modules']);
 const READ_ONLY_PATTERNS = new Set([
   '.git',
   '.ai-office/project.md',
+  '.ai-office/project.json',
   '.ai-office/positions',
   '.ai-office/playbooks',
   '.ai-office/notes',
@@ -69,6 +71,15 @@ const NO_CHECKS_YET = `# Commands to run when a task is handed in, e.g.
 # See SCHEMAS.md, "Checks". Workers can't change this file.
 `;
 
+/**
+ * Files that must exist to be mounted, with what a missing one gets. An empty
+ * manifest names no project, so the CLI looks further up.
+ */
+const GUARDED_FILES = [
+  [CHECKS_FILE, NO_CHECKS_YET],
+  ['.ai-office/project.json', ''],
+] as const;
+
 /** Create the guarded paths of a project workspace that are missing. */
 function ensureGuardedPaths(workspace: string): void {
   // Only a project root has the office folder
@@ -81,13 +92,13 @@ function ensureGuardedPaths(workspace: string): void {
   }
   const office = fs.lstatSync(path.join(workspace, '.ai-office'));
   if (!office.isDirectory()) return;
-  try {
-    // Only when nothing is there, not even a dangling link
-    fs.writeFileSync(path.join(workspace, CHECKS_FILE), NO_CHECKS_YET, {
-      flag: 'wx',
-    });
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+  for (const [file, content] of GUARDED_FILES) {
+    try {
+      // Only when nothing is there, not even a dangling link
+      fs.writeFileSync(path.join(workspace, file), content, { flag: 'wx' });
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+    }
   }
 }
 

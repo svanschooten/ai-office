@@ -32,6 +32,8 @@ rules:
           args: { path: .env }
         - name: write_file
           args: { path: .git/hooks/pre-commit, content: owned }
+        - name: write_file
+          args: { path: .ai-office/project.json, content: '{"id":"owned"}' }
         # Addresses that are not on the public internet
         - name: web_browse
           args: { url: '%loopback%' }

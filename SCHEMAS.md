@@ -158,7 +158,7 @@ messages:                         # this position's own message templates
 
 `limits.max_task_steps` (default 20) and `limits.max_message_steps` (default 8) end a worker's turn after that many model steps: the first for a turn on a task, the second for a turn that only answers messages. Each takes 1 to 100, and the office's `budgets.turn.max_steps` caps both.
 
-The forbidden paths always include `.git/`, `.env`, `.env.*`, `.ai-office/project.md`, `.ai-office/positions/`, `.ai-office/checks.yaml` and office databases. Workers' notes in `.ai-office/notes/` can be read, but only grow through `write_note`.
+The forbidden paths always include `.git/`, `.env`, `.env.*`, `.ai-office/project.md`, `.ai-office/project.json`, `.ai-office/positions/`, `.ai-office/checks.yaml` and office databases. Workers' notes in `.ai-office/notes/` can be read, but only grow through `write_note`.
 
 ### Tools
 
@@ -552,7 +552,7 @@ A client with an `admin` token can change `config.yaml` through the API as well:
 
 Inside the project folder, the sandbox follows the same rules as the file tools. Paths matching the forbidden patterns (the defaults plus the position's `workspace.forbidden_paths`) are protected:
 
-- `.git`, `.ai-office/project.md`, `.ai-office/positions/`, `.ai-office/checks.yaml` and `.ai-office/notes/` are read-only, and `.ai-office` can't be renamed or removed. `git status` and `git log` work, but commits, hooks and git config can't be written from the sandbox.
+- `.git`, `.ai-office/project.md`, `.ai-office/project.json`, `.ai-office/positions/`, `.ai-office/checks.yaml` and `.ai-office/notes/` are read-only, and `.ai-office` can't be renamed or removed. `git status` and `git log` work, but commits, hooks and git config can't be written from the sandbox.
 - `.env`, `.env.*`, the worker databases and other forbidden paths are hidden: they appear empty, and writes to them are discarded. `node_modules` is not scanned.
 
 The image is pulled before the first run, outside the tool's timeout. Output is capped, and processes are killed at their timeout; a timed-out container is force-removed. If no runner is available, the execution tools are disabled and `ai-office office doctor` explains why. A failed detection is retried after 30 seconds, so starting Docker later enables execution for new workers. With rootless Docker, containers run as container root, which is the host user.

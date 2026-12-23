@@ -281,7 +281,7 @@ Each was seen to happen in a test or a measurement, unless it says otherwise.
       files, in which nothing else happens. Files in `node_modules` are not
       looked at, so a `.env` in there can be read in the sandbox. Say so in
       SCHEMAS.md, or hide those too.
-- [ ] **Workers can change `.ai-office/project.json`,** by which the CLI knows
+- [x] **Workers can change `.ai-office/project.json`,** by which the CLI knows
       which project a folder is. Protect it as `project.md` is.
 
 ### Cleanup
