@@ -1,3 +1,4 @@
+import { fenced } from '@ai-office/core/checks';
 import type { EventSink } from '@ai-office/core/events';
 import { Logger } from '@ai-office/core/logger';
 import type { MessageRepository } from '../store/repositories/messages';
@@ -40,8 +41,8 @@ export function reportBackendFault(
     {
       subject: `${what} can't be used`,
       markdown:
-        `${what} refused a call (${failure.reason.replace(/_/g, ' ')}): ` +
-        `${failure.message}\n\nThe agents that use it are paused and their ` +
+        `${what} refused a call (${failure.reason.replace(/_/g, ' ')}):` +
+        `\n\n${fenced(failure.message)}\n\nThe agents that use it are paused and their ` +
         'messages wait. Fix the backend, then run ' +
         `\`ai-office backend resume ${backend}\`.`,
       metadata: { backend, model, reason: failure.reason },

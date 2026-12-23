@@ -477,6 +477,7 @@ describe('checks on hand-in', () => {
     );
     expect(notices).toHaveLength(1);
     expect(notices[0]!.markdown).toContain('command');
+    expect(notices[0]!.markdown).toContain('```text\n');
     // Good in between: the same mistake is news
     tests();
     await create();

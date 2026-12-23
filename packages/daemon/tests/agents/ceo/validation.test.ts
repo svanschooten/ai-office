@@ -209,6 +209,7 @@ describe('CEOWorker Validation', () => {
       'Analysis failed: ' + projectId,
     ]);
     expect(inbox[0]!.markdown).toContain('ai-office project resume');
+    expect(inbox[0]!.markdown).toContain('```text\nFailed to generate');
 
     // A retried message for the failed project does nothing
     await (agent as any).projectManager.handleAnalyzeProject(projectId);

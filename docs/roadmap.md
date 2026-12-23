@@ -273,9 +273,10 @@ Each was seen to happen in a test or a measurement, unless it says otherwise.
       Windows drive or most Macs, code reaches `.env` as `.ENV`. Mounts can't
       prevent that, so the inbox and `office doctor` now warn of it
       (2026-12-23).
-- [ ] **The inbox cuts notices short.** Whatever isn't an escalation is cut at
+- [x] **The inbox cuts notices short.** Whatever isn't an escalation is cut at
       100 characters, in `inbox show`, the web UI and the API, so errors and
-      commands to run are lost. Only `message show <id>` has the whole text.
+      commands to run are lost. The inbox now gives every notice whole, under
+      its subject (2026-12-23).
 - [ ] **Moving a project leaves its workers behind.** `PATCH /projects/<id>`
       with a new `rootDirectory` (only the API can do it) doesn't change the
       folder of workers already hired: their file tools, notes and project
@@ -371,6 +372,9 @@ Each was seen to happen in a test or a measurement, unless it says otherwise.
       clipboard or hide text. Such characters are now shown as `?` (in `--json`
       as escapes); a `worker export` or `events export` that isn't to a
       terminal is left as written (2026-12-23).
+- [x] **Code could take the bwrap sandbox's protection apart.** It could make a
+      user namespace of its own, detach the mounts and then move `.env`, `.git`
+      or `.ai-office`. The sandbox no longer allows that (2026-12-23).
 
 ### Cleanup
 
@@ -428,6 +432,23 @@ A pull request per floor, in this order. What is in each room is under
         elevator and panels. The browser leaves fullscreen on `Esc`, which now
         closes a panel or the floor: decide what goes first. Opening the page
         can't start fullscreen by itself, so that choice is not remembered.
+- [ ] **Every setting from the clients.** All configuration should be possible
+      in the UI, and an admin may change it (decided 2026-12-23; changes
+      ADR-027). Only the files can now change `server`, `workspace_roots`,
+      `execution`, `web.allow_private`, `names_file`, `data_directory` and
+      `log_directory`. Not tied to a floor either:
+      - Only with the `admin` scope, never by an agent, and in the event log.
+      - What opens the office further, or lets agents reach more, says so and
+        asks to confirm: the sandbox's network and image, private addresses,
+        a server address others can reach, and wider project folders.
+      - A mistake can't lock you out. The new values are tried before they are
+        saved, and if the office doesn't start with them, or no client gets
+        through, the old ones come back.
+      - A client can't use the paths to read, fill or delete other files, as
+        was possible with `names_file` and `log_directory`: decide which
+        folders they may be in.
+      - `api-key-variables.txt` stays a file: it protects the daemon's other
+        keys if an admin token leaks.
 
 Still to decide: the art. Placeholders do until then, so it holds up no floor.
 
