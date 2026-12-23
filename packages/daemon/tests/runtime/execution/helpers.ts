@@ -4,7 +4,11 @@ import * as path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { ExecutionConfigSchema } from '@ai-office/core/config/schemas';
 import { ContainerRunner } from '../../../src/runtime/execution/container-runner';
-import type { ExecutionConfig } from '../../../src/runtime/execution/types';
+import type {
+  ExecutionConfig,
+  ExecutionRunner,
+  RunResult,
+} from '../../../src/runtime/execution/types';
 
 /** Small image for container integration tests. */
 export const TEST_IMAGE = process.env.AI_OFFICE_TEST_IMAGE ?? 'node:22-alpine';
@@ -90,6 +94,38 @@ export async function warmUpDocker(): Promise<void> {
   } finally {
     fs.rmSync(workspace, { recursive: true, force: true });
   }
+}
+
+/**
+ * Replace `.ai-office/project.md` while code runs, by renaming a new file over
+ * it as the office does, then let the code try to change it.
+ */
+export async function writeAfterReplace(
+  runner: ExecutionRunner,
+  workspace: string
+): Promise<RunResult> {
+  const at = (file: string) => path.join(workspace, file);
+  const doc = at('.ai-office/project.md');
+  fs.mkdirSync(at('.ai-office'), { recursive: true });
+  fs.writeFileSync(doc, 'old\n');
+  const running = runner.run({
+    cmd: 'sh',
+    args: [
+      '-c',
+      'touch ready; while [ ! -e go ]; do sleep 0.1; done; cat .ai-office/project.md; echo evil > .ai-office/project.md || echo blocked',
+    ],
+    workspace,
+    timeoutMs: 60_000,
+  });
+  let ended = false;
+  void running.then(() => (ended = true));
+  while (!ended && !fs.existsSync(at('ready'))) {
+    await new Promise(resolve => setTimeout(resolve, 50));
+  }
+  fs.writeFileSync(at('new'), 'new\n');
+  fs.renameSync(at('new'), doc);
+  fs.writeFileSync(at('go'), '');
+  return running;
 }
 
 /** True when bubblewrap can create a sandbox on this host. */

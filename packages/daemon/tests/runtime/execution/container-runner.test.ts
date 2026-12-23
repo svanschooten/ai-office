@@ -12,6 +12,7 @@ import {
   fakeEngine,
   tempDir,
   warmUpDocker,
+  writeAfterReplace,
 } from './helpers';
 
 function valueAfter(args: string[], flag: string): string | undefined {
@@ -130,7 +131,7 @@ describe('ContainerRunner arguments', () => {
     expect(valueAfter(args, '--pull')).toBe('never');
   });
 
-  it('keeps git read-only and hides secrets and worker databases', async () => {
+  it('keeps git and the office folder read-only and hides secrets', async () => {
     const ws = tempDir('container-protected');
     try {
       fs.mkdirSync(path.join(ws, '.git/hooks'), { recursive: true });
@@ -150,17 +151,19 @@ describe('ContainerRunner arguments', () => {
           'type=bind,source=/dev/null,target=/workspace/.env,readonly',
           'type=bind,source=/dev/null,target=/workspace/.ai-office/w.db,readonly',
           'type=tmpfs,target=/workspace/.ai-office/lancedb,tmpfs-size=4k,tmpfs-mode=0500',
-          `type=bind,source=${ws}/.ai-office/positions,target=/workspace/.ai-office/positions,readonly`,
-          `type=bind,source=${ws}/.ai-office/playbooks,target=/workspace/.ai-office/playbooks,readonly`,
-          `type=bind,source=${ws}/.ai-office,target=/workspace/.ai-office`,
-          `type=bind,source=${ws}/.ai-office/notes,target=/workspace/.ai-office/notes,readonly`,
-          `type=bind,source=${ws}/.ai-office/checks.yaml,target=/workspace/.ai-office/checks.yaml,readonly`,
-          `type=bind,source=${ws}/.ai-office/project.json,target=/workspace/.ai-office/project.json,readonly`,
+          `type=bind,source=${ws}/.ai-office,target=/workspace/.ai-office,readonly`,
         ])
       );
-      expect(mounts).toHaveLength(11);
-      // The workspace is mounted first, so the others are layered over it
+      expect(mounts).toHaveLength(6);
+      // The workspace is mounted first, so the others are layered over it,
+      // and what is hidden in the office folder goes over that folder
       expect(mounts[0]).toBe(`type=bind,source=${ws},target=/workspace`);
+      const office = mounts.findIndex(m => m.includes('/.ai-office,readonly'));
+      for (const hidden of ['w.db', 'lancedb']) {
+        expect(mounts.findIndex(m => m.includes(hidden))).toBeGreaterThan(
+          office
+        );
+      }
     } finally {
       fs.rmSync(ws, { recursive: true, force: true });
     }
@@ -367,8 +370,11 @@ describe.skipIf(!dockerAvailable)('ContainerRunner with docker', () => {
     try {
       const result = await node(
         `const fs = require('fs');
-         for (const file of ['positions/own.yaml', 'checks.yaml']) {
-           try { fs.writeFileSync('.ai-office/' + file, 'x'); console.log('written'); }
+         for (const make of [
+           () => fs.mkdirSync('.ai-office/positions'),
+           () => fs.writeFileSync('.ai-office/checks.yaml', 'x'),
+         ]) {
+           try { make(); console.log('made'); }
            catch (e) { console.log(e.code); }
          }`
       );
@@ -406,6 +412,42 @@ describe.skipIf(!dockerAvailable)('ContainerRunner with docker', () => {
     } finally {
       fs.rmSync(path.join(workspace, '.git'), { recursive: true, force: true });
       fs.rmSync(path.join(workspace, '.env'), { force: true });
+    }
+  }, 120_000);
+
+  it('cannot change a protected file that was replaced during the run', async () => {
+    const office = path.join(workspace, '.ai-office');
+    try {
+      const result = await writeAfterReplace(runner, workspace);
+
+      expect(result.stdout).toBe('new\nblocked\n');
+      expect(fs.readFileSync(path.join(office, 'project.md'), 'utf8')).toBe(
+        'new\n'
+      );
+    } finally {
+      for (const file of [office, 'ready', 'go']) {
+        fs.rmSync(path.resolve(workspace, file), {
+          recursive: true,
+          force: true,
+        });
+      }
+    }
+  }, 120_000);
+
+  it('keeps files in the office folder hidden', async () => {
+    const office = path.join(workspace, '.ai-office');
+    fs.mkdirSync(path.join(office, 'lancedb'), { recursive: true });
+    fs.writeFileSync(path.join(office, 'lancedb/table'), 'secret');
+    fs.writeFileSync(path.join(office, 'w.db'), 'secret');
+    try {
+      const result = await node(
+        `const fs = require('fs');
+         console.log(JSON.stringify(fs.readFileSync('.ai-office/w.db', 'utf8')));
+         console.log(fs.existsSync('.ai-office/lancedb/table'));`
+      );
+      expect(result.stdout).toBe('""\nfalse\n');
+    } finally {
+      fs.rmSync(office, { recursive: true, force: true });
     }
   }, 120_000);
 

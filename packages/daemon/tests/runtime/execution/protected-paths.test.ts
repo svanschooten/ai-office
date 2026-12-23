@@ -42,7 +42,7 @@ describe('findProtectedPaths', () => {
       ])
     );
 
-  it('keeps git, the project doc and notes read-only and hides secrets and databases', async () => {
+  it('keeps git and the office folder read-only and hides secrets and databases', async () => {
     expect(await byPath()).toEqual({
       '.git': 'readonly/',
       '.env': 'hidden',
@@ -50,18 +50,8 @@ describe('findProtectedPaths', () => {
       'packages/api/.env': 'hidden',
       '.ai-office/worker-1.db': 'hidden',
       '.ai-office/worker-1.db-wal': 'hidden',
-      '.ai-office/project.md': 'readonly',
-      '.ai-office/project.json': 'readonly',
-      // Made so it can be mounted: code can't plant templates there
-      '.ai-office/positions': 'readonly/',
-      // And playbooks, the know-how a worker is told to follow
-      '.ai-office/playbooks': 'readonly/',
-      // So that it can't be moved aside with all this in it
-      '.ai-office': 'pinned/',
-      // Notes only grow through write_note
-      '.ai-office/notes': 'readonly/',
-      // Made as well: code can't make up the checks it is judged by
-      '.ai-office/checks.yaml': 'readonly',
+      // What the office trusts, and what code could add to it
+      '.ai-office': 'readonly/',
     });
   });
 
@@ -76,13 +66,10 @@ describe('findProtectedPaths', () => {
         const found = await findProtectedPaths(project);
 
         expect(found.map(p => `${p.rel} ${p.mode}`)).toEqual([
-          '.ai-office pinned',
-          '.ai-office/checks.yaml readonly',
-          '.ai-office/notes readonly',
-          '.ai-office/playbooks readonly',
-          '.ai-office/positions readonly',
-          '.ai-office/project.json readonly',
+          '.ai-office readonly',
         ]);
+        // Nothing has to be there first: the folder covers it
+        expect(fs.readdirSync(office)).toEqual([]);
       }
     } finally {
       fs.rmSync(project, { recursive: true, force: true });
@@ -113,21 +100,34 @@ describe('findProtectedPaths', () => {
     }
   });
 
-  it('mounts an empty manifest where there is none, and keeps one', async () => {
-    const project = tempDir('protected-manifest');
-    const manifest = path.join(project, '.ai-office/project.json');
+  it('hides files in the office folder over the read-only folder', async () => {
+    const project = tempDir('protected-office');
     try {
-      fs.mkdirSync(path.dirname(manifest));
-      expect(await findProtectedPaths(project)).toContainEqual({
-        rel: '.ai-office/project.json',
-        isDirectory: false,
-        mode: 'readonly',
-      });
-      expect(fs.readFileSync(manifest, 'utf8')).toBe('');
+      for (const rel of [
+        '.ai-office/w.db',
+        '.ai-office/lancedb/table',
+        '.ai-office/notes/key.pem',
+        '.ai-office/positions/own.yaml',
+        '.ai-office/wiki/private/page.md',
+      ]) {
+        const file = path.join(project, rel);
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        fs.writeFileSync(file, 'x');
+      }
 
-      fs.writeFileSync(manifest, '{"id":"p1"}');
-      await findProtectedPaths(project);
-      expect(fs.readFileSync(manifest, 'utf8')).toBe('{"id":"p1"}');
+      const found = await findProtectedPaths(project, [
+        '*.pem',
+        '.ai-office/wiki/private/',
+      ]);
+
+      expect(found[0]?.rel).toBe('.ai-office');
+      expect(found.map(p => `${p.rel} ${p.mode}`).sort()).toEqual([
+        '.ai-office readonly',
+        '.ai-office/lancedb hidden',
+        '.ai-office/notes/key.pem hidden',
+        '.ai-office/w.db hidden',
+        '.ai-office/wiki/private hidden',
+      ]);
     } finally {
       fs.rmSync(project, { recursive: true, force: true });
     }
@@ -153,6 +153,69 @@ describe('findProtectedPaths', () => {
     }
   );
 
+  it.skipIf(noPermissions)(
+    'runs nothing when the project folder cannot be read',
+    async () => {
+      const project = tempDir('protected-unreadable');
+      try {
+        fs.writeFileSync(path.join(project, '.env'), 'x');
+        // As code can: the files in it can still be opened by name
+        fs.chmodSync(project, 0o311);
+
+        const found = findProtectedPaths(project);
+
+        await expect(found).rejects.toThrow(UnprotectablePathError);
+        await expect(found).rejects.toThrow(
+          /project folder can't be read.*chmod u\+rwx/
+        );
+      } finally {
+        fs.chmodSync(project, 0o700);
+        fs.rmSync(project, { recursive: true, force: true });
+      }
+    }
+  );
+
+  it.skipIf(noPermissions).each(['packages', '.ai-office'])(
+    'hides the folder %s when it cannot be read',
+    async folder => {
+      const project = tempDir('protected-unreadable-folder');
+      const unreadable = path.join(project, folder);
+      try {
+        fs.mkdirSync(path.join(unreadable, 'api'), { recursive: true });
+        fs.writeFileSync(path.join(unreadable, 'api/.env'), 'x');
+        fs.chmodSync(unreadable, 0o311);
+
+        const found = await findProtectedPaths(project);
+
+        // Once: two mounts can't go on the same place
+        expect(found.filter(p => p.rel.startsWith(folder))).toEqual([
+          { rel: folder, isDirectory: true, mode: 'hidden' },
+        ]);
+      } finally {
+        fs.chmodSync(unreadable, 0o700);
+        fs.rmSync(project, { recursive: true, force: true });
+      }
+    }
+  );
+
+  it('knows the office folder by its name without case', async () => {
+    const project = tempDir('protected-case');
+    try {
+      fs.mkdirSync(path.join(project, '.AI-Office'));
+      fs.writeFileSync(path.join(project, '.AI-Office/project.md'), 'x');
+      fs.writeFileSync(path.join(project, '.AI-Office/w.db'), 'x');
+
+      const found = await findProtectedPaths(project);
+
+      expect(found.filter(p => p.rel.startsWith('.AI-Office'))).toEqual([
+        { rel: '.AI-Office', isDirectory: true, mode: 'readonly' },
+        { rel: '.AI-Office/w.db', isDirectory: false, mode: 'hidden' },
+      ]);
+    } finally {
+      fs.rmSync(project, { recursive: true, force: true });
+    }
+  });
+
   it("hides the position's own forbidden paths", async () => {
     expect(await byPath(['secrets/'])).toMatchObject({ secrets: 'hidden/' });
   });
@@ -169,7 +232,7 @@ describe('findProtectedPaths', () => {
     }
   });
 
-  it('lists what a folder holds in the order of its entries, after a pinned folder', async () => {
+  it('lists what a folder holds in the order of its entries, after the folder', async () => {
     const ordered = tempDir('protected-order');
     try {
       // The first is found last by anything that takes reads as they finish
@@ -179,22 +242,18 @@ describe('findProtectedPaths', () => {
         fs.writeFileSync(file, 'x');
       }
       fs.mkdirSync(path.join(ordered, '.ai-office'));
+      fs.writeFileSync(path.join(ordered, '.ai-office/w.db'), '');
 
       const found = await findProtectedPaths(ordered, ['*.pem']);
 
       expect(found.map(p => p.rel)).toEqual([
         '.ai-office',
-        '.ai-office/checks.yaml',
-        '.ai-office/notes',
-        '.ai-office/playbooks',
-        '.ai-office/positions',
-        '.ai-office/project.json',
+        '.ai-office/w.db',
         '.env',
         'a/b/c/d/.env',
         'm/.env',
         'z.pem',
       ]);
-      expect(found[0]?.mode).toBe('pinned');
     } finally {
       fs.rmSync(ordered, { recursive: true, force: true });
     }

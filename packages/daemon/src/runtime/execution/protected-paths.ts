@@ -4,31 +4,28 @@ import { setImmediate as nextTurn } from 'node:timers/promises';
 import {
   DEFAULT_FORBIDDEN_PATHS,
   matchesForbidden,
-  OFFICE_WRITTEN_PATHS,
 } from '@ai-office/core/fs-guard';
-import { CHECKS_FILE } from '@ai-office/core/config/checks';
 import { assertMountablePath, UnprotectablePathError } from './types';
 
 /**
  * A path inside the workspace that the sandbox must not change.
  * - `readonly`: visible but not writable (the git folder, so `git status`
  *   and `git log` still work but hooks and config can't be planted, and the
- *   project doc, which only `manage_project_doc` may change, the manifest the
- *   CLI finds the project by, and the workers' notes, which only grow through
- *   `write_note`)
+ *   office folder)
  * - `hidden`: replaced by an empty, unwritable file or folder
- * - `pinned`: changed as usual, but not renamed or removed: code could
- *   otherwise move the office folder aside, with all that is protected in
- *   it, and make up its own
  */
 export interface ProtectedPath {
   /** Path relative to the workspace, with forward slashes. */
   rel: string;
   isDirectory: boolean;
-  mode: 'readonly' | 'hidden' | 'pinned';
+  mode: 'readonly' | 'hidden';
 }
 
-/** Holds what the office trusts: templates, checks, notes. */
+/**
+ * Holds what the office trusts: templates, checks, notes. Read-only as a
+ * whole, as the mount of a single file is gone once the office renames a new
+ * one over it. Workers write wiki pages with their file tools, not from here.
+ */
 const OFFICE_FOLDER = '.ai-office';
 
 /** Folders that are not scanned for protected paths, for speed. */
@@ -48,6 +45,10 @@ const READ_ONLY_PATTERNS = new Set([
   '.ai-office/checks.yaml',
 ]);
 
+function isOfficeFolder(name: string): boolean {
+  return name.toLowerCase() === OFFICE_FOLDER;
+}
+
 function isReadOnlyPattern(pattern: string): boolean {
   return READ_ONLY_PATTERNS.has(
     pattern.replace(/\\/g, '/').replace(/\/+$/, '')
@@ -55,43 +56,13 @@ function isReadOnlyPattern(pattern: string): boolean {
 }
 
 /**
- * Folders that must be protected before anything is in them: only paths that
- * exist are mounted read-only, so code could otherwise create one and plant
- * files the office trusts (a position template grants tools).
+ * Make the office folder where it is missing. Code runs in project folders
+ * only, and could otherwise make it itself, e.g. after a `git clean` or a
+ * move to a new folder.
  */
-const GUARDED_FOLDERS = [
-  '.ai-office/positions',
-  '.ai-office/playbooks',
-  '.ai-office/notes',
-];
-
-/** What a project without checks gets, so that code can't make up its own. */
-const NO_CHECKS_YET = `# Commands to run when a task is handed in, e.g.
-#
-# checks:
-#   - id: tests
-#     command: npm test
-#
-# See SCHEMAS.md, "Checks". Workers can't change this file.
-`;
-
-/**
- * Files that must exist to be mounted, with what a missing one gets. An empty
- * manifest names no project, so the CLI looks further up.
- */
-const GUARDED_FILES = [
-  [CHECKS_FILE, NO_CHECKS_YET],
-  ['.ai-office/project.json', ''],
-] as const;
-
-/**
- * Make the office folder and the guarded paths in it, where they are missing.
- * Code runs in project folders only, and could otherwise make them itself,
- * e.g. after a `git clean` or a move to a new folder.
- */
-function ensureGuardedPaths(workspace: string): void {
+function ensureOfficeFolder(workspace: string): void {
+  const office = path.join(workspace, OFFICE_FOLDER);
   try {
-    const office = path.join(workspace, OFFICE_FOLDER);
     if (fs.lstatSync(office, { throwIfNoEntry: false }) === undefined) {
       fs.mkdirSync(office, { recursive: true });
     }
@@ -100,17 +71,6 @@ function ensureGuardedPaths(workspace: string): void {
       throw new UnprotectablePathError(
         `${OFFICE_FOLDER} is a link or a file: nothing runs in the sandbox until it is a real folder. Rename or remove it.`
       );
-    }
-    for (const folder of GUARDED_FOLDERS) {
-      fs.mkdirSync(path.join(workspace, folder), { recursive: true });
-    }
-    for (const [file, content] of GUARDED_FILES) {
-      try {
-        // Only when nothing is there, not even a dangling link
-        fs.writeFileSync(path.join(workspace, file), content, { flag: 'wx' });
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
-      }
     }
   } catch (error) {
     if (error instanceof UnprotectablePathError) throw error;
@@ -138,14 +98,43 @@ export async function findProtectedPaths(
   extraPatterns: readonly string[] = [],
   signal?: AbortSignal
 ): Promise<ProtectedPath[]> {
-  ensureGuardedPaths(workspace);
-  const patterns = [
-    ...DEFAULT_FORBIDDEN_PATHS,
-    ...OFFICE_WRITTEN_PATHS,
-    ...extraPatterns,
-  ];
+  ensureOfficeFolder(workspace);
+  const patterns = [...DEFAULT_FORBIDDEN_PATHS, ...extraPatterns];
   const found: ProtectedPath[] = [];
   let seen = 0;
+
+  const mount = (
+    rel: string,
+    isDirectory: boolean,
+    mode: ProtectedPath['mode']
+  ) => {
+    try {
+      assertMountablePath(rel);
+    } catch (error) {
+      throw new UnprotectablePathError(
+        `${(error as Error).message}. Rename or remove it.`
+      );
+    }
+    found.push({ rel, isDirectory, mode });
+  };
+
+  /**
+   * Hide a folder that can't be looked through: code could take the right to
+   * read it away, and open the files in it by name in its next run.
+   */
+  const unreadable = (relDir: string, error: NodeJS.ErrnoException) => {
+    // Removed since the folder above it was read
+    if (error.code === 'ENOENT') return;
+    if (relDir === '') {
+      throw new UnprotectablePathError(
+        `Nothing runs in the sandbox: the project folder can't be read, so what to protect in it can't be found (${error.message}). Make it readable again, e.g. with \`chmod u+rwx\`.`
+      );
+    }
+    // The office folder is mounted already; nothing goes on the same place
+    const mounted = found.find(p => p.rel === relDir);
+    if (mounted !== undefined) mounted.mode = 'hidden';
+    else mount(relDir, true, 'hidden');
+  };
 
   // One folder at a time, so that the order of the result is fixed: mounts go
   // over each other.
@@ -154,7 +143,8 @@ export async function findProtectedPaths(
     let entries: fs.Dirent[];
     try {
       entries = await fs.promises.readdir(dir, { withFileTypes: true });
-    } catch {
+    } catch (error) {
+      unreadable(relDir, error as NodeJS.ErrnoException);
       return;
     }
     for (const entry of entries) {
@@ -168,22 +158,20 @@ export async function findProtectedPaths(
       const rel = relDir === '' ? entry.name : `${relDir}/${entry.name}`;
       const isDirectory = entry.isDirectory();
       const hit = patterns.filter(p => matchesForbidden(rel, p));
-      if (hit.length > 0) {
-        try {
-          assertMountablePath(rel);
-        } catch (error) {
-          throw new UnprotectablePathError(
-            `${(error as Error).message}. Rename or remove it.`
-          );
-        }
-        // Hidden wins when a path matches both kinds of pattern.
-        const mode = hit.every(isReadOnlyPattern) ? 'readonly' : 'hidden';
-        found.push({ rel, isDirectory, mode });
-        continue; // Everything below is covered by this mount.
-      }
-      if (rel === OFFICE_FOLDER && isDirectory) {
+      // Hidden wins when a path matches both kinds of pattern.
+      const hidden = hit.some(p => !isReadOnlyPattern(p));
+      // Without case, as the patterns: a drive may not tell the names apart
+      const officeItself = relDir === '' && isOfficeFolder(entry.name);
+      const inOffice = relDir !== '' && isOfficeFolder(relDir.split('/')[0]!);
+      // What is only read-only in the office folder is that by the folder
+      const readonly =
+        !hidden && (officeItself || (hit.length > 0 && !inOffice));
+      if (hidden || readonly) {
         // Before what is in it, so that those mounts go over this one
-        found.push({ rel, isDirectory, mode: 'pinned' });
+        mount(rel, isDirectory, hidden ? 'hidden' : 'readonly');
+        // Everything below is covered by this mount, but the office folder
+        // has files to hide
+        if (hidden || !officeItself) continue;
       }
       if (isDirectory && !SKIPPED_DIRS.has(entry.name)) {
         await walk(path.join(dir, entry.name), rel);

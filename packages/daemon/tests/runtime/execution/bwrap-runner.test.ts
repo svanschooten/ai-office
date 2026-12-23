@@ -8,6 +8,7 @@ import {
   execConfig,
   fakeEngine,
   tempDir,
+  writeAfterReplace,
 } from './helpers';
 
 describe('BwrapRunner arguments', () => {
@@ -35,11 +36,7 @@ describe('BwrapRunner arguments', () => {
       workspace,
       '/workspace',
     ]);
-    // Besides it, only the office folder in it is writable
-    expect(args.filter((_, i) => args[i - 1] === '--bind')).toEqual([
-      workspace,
-      `${workspace}/.ai-office`,
-    ]);
+    expect(args.filter(a => a === '--bind')).toHaveLength(1);
     expect(
       args.slice(args.indexOf('--chdir'), args.indexOf('--chdir') + 2)
     ).toEqual(['--chdir', '/workspace/src']);
@@ -146,7 +143,7 @@ describe.skipIf(!bwrapWorks())('BwrapRunner on this host', () => {
     fs.rmSync(office, { recursive: true, force: true });
     try {
       const result = await sh(
-        'mkdir .ai-office || echo there; echo x > .ai-office/positions/own.yaml || echo blocked; echo x > .ai-office/checks.yaml || echo blocked'
+        'mkdir .ai-office || echo there; mkdir .ai-office/positions || echo blocked; echo x > .ai-office/checks.yaml || echo blocked'
       );
       expect(result.stdout).toBe('there\nblocked\nblocked\n');
     } finally {
@@ -158,14 +155,48 @@ describe.skipIf(!bwrapWorks())('BwrapRunner on this host', () => {
     fs.mkdirSync(path.join(workspace, '.ai-office'));
     try {
       const result = await sh(
-        'mv .ai-office gone || echo stays; rm -f .ai-office/checks.yaml || echo kept; echo note > .ai-office/page.md && echo writable'
+        'mv .ai-office gone || echo stays; echo note > .ai-office/page.md || echo read-only; mkdir .ai-office/more || echo read-only'
       );
-      expect(result.stdout).toBe('stays\nkept\nwritable\n');
+      expect(result.stdout).toBe('stays\nread-only\nread-only\n');
     } finally {
       fs.rmSync(path.join(workspace, '.ai-office'), {
         recursive: true,
         force: true,
       });
+    }
+  });
+
+  it('cannot change a protected file that was replaced during the run', async () => {
+    const office = path.join(workspace, '.ai-office');
+    try {
+      const result = await writeAfterReplace(runner, workspace);
+
+      expect(result.stdout).toBe('new\nblocked\n');
+      expect(fs.readFileSync(path.join(office, 'project.md'), 'utf8')).toBe(
+        'new\n'
+      );
+    } finally {
+      for (const file of [office, 'ready', 'go']) {
+        fs.rmSync(path.resolve(workspace, file), {
+          recursive: true,
+          force: true,
+        });
+      }
+    }
+  });
+
+  it('keeps files in the office folder hidden', async () => {
+    const office = path.join(workspace, '.ai-office');
+    fs.mkdirSync(path.join(office, 'lancedb'), { recursive: true });
+    fs.writeFileSync(path.join(office, 'lancedb/table'), 'secret');
+    fs.writeFileSync(path.join(office, 'w.db'), 'secret');
+    try {
+      const result = await sh(
+        'echo "[$(cat .ai-office/w.db)]"; echo "[$(ls .ai-office/lancedb)]"'
+      );
+      expect(result.stdout).toBe('[]\n[]\n');
+    } finally {
+      fs.rmSync(office, { recursive: true, force: true });
     }
   });
 

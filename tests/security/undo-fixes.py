@@ -41,9 +41,11 @@ m('010 .git allowed', G, "  '.git/',\n", "")
 m('010 templates writable', G, "  '.ai-office/positions/',\n", "")
 m('010 manifest writable', G, "  '.ai-office/project.json',\n", "")
 m('010 notes writable', 'packages/daemon/src/tools/builtin/fileTools.ts', "      assertNotOfficeWritten(rootDirectory, fullPath);\n", "")
-m('010 office folder can be moved aside', 'packages/daemon/src/runtime/execution/protected-paths.ts', "        found.push({ rel, isDirectory, mode: 'pinned' });\n", "")
-m('010 notes mounted writable', 'packages/daemon/src/runtime/execution/protected-paths.ts', "    ...OFFICE_WRITTEN_PATHS,\n", "")
+# Not mounted, it can be moved aside, and the notes in it written
+m('010 office folder writable in the sandbox', 'packages/daemon/src/runtime/execution/protected-paths.ts', "(officeItself ||", "(false ||")
 m('010 notes link followed', 'packages/daemon/src/agents/worker/messaging-tools.ts', '      const file = resolveInside(root, rel);\n      const entry = `\\n## ${new Date().toISOString()}\\n\\n${note.trim()}\\n`;\n      assertWriteAllowed(\n        root,\n        file,\n        Buffer.byteLength(entry) +\n          (fs.statSync(file, { throwIfNoEntry: false })?.size ?? 0),\n        undefined\n      );\n      writeFileGuarded(root, file, entry, { append: true });', '      const file = `${root}/${rel}`;\n      const entry = `\\n${note}\\n`;\n      fs.mkdirSync(`${root}/.ai-office/notes`, { recursive: true });\n      fs.appendFileSync(file, entry);')
+# Code can take the right to read a folder away, and open its files by name
+m('010 unreadable folder skipped', 'packages/daemon/src/runtime/execution/protected-paths.ts', "if (error.code === 'ENOENT') return;", "return;")
 m('010 position forbidden paths', G, "      ...(policy.forbiddenPaths ?? []),\n", "")
 m('010 extensions', G, "if (!allowed.includes(path.extname(real).toLowerCase())) {", "if (false) {")
 m('010 write size', G, "  if (bytes > maxFile) {", "  if (false) {")

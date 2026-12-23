@@ -44,7 +44,7 @@ export interface ContainerRunnerOptions {
 /**
  * Runs each request in a fresh Docker or Podman container:
  * - only the project folder is mounted, read-write at /workspace, with the
- *   git folder read-only and secrets and worker databases hidden
+ *   git and office folders read-only and secrets and worker databases hidden
  * - non-root user, all capabilities dropped, no privilege escalation
  * - read-only root filesystem with a small tmpfs at /tmp
  * - no network unless egress is configured
@@ -126,12 +126,6 @@ export class ContainerRunner implements ExecutionRunner {
         args.push(
           '--mount',
           `type=bind,source=${workspace}/${entry.rel},target=${target},readonly`
-        );
-      } else if (entry.mode === 'pinned') {
-        // A mount point can't be renamed or removed
-        args.push(
-          '--mount',
-          `type=bind,source=${workspace}/${entry.rel},target=${target}`
         );
       } else if (entry.isDirectory) {
         args.push(
