@@ -39,7 +39,11 @@ import {
   renderBoard,
 } from '@ai-office/core/tasks';
 import type { Project, ProjectId } from '@ai-office/core/types';
-import type { TaskRecord } from '../store/repositories/tasks';
+import {
+  LoopCounts,
+  TaskRecord,
+  TaskRepository,
+} from '../store/repositories/tasks';
 import type { OfficeDatabase } from '../store/office-database';
 import type { WorkerRecord } from '../store/repositories/workers';
 import { emitSafely } from './event-bus';
@@ -140,6 +144,11 @@ export class TaskBoardService implements TaskBoard {
   private readonly carryOns = new Map<string, string>();
   /** Tasks whose checks are running, as `project/task`. */
   private readonly checking = new Set<string>();
+  /**
+   * Projects whose counts were read back from the database. The counts and
+   * carry-ons above are saved with their tasks, so a restart keeps them.
+   */
+  private readonly restored = new Set<ProjectId>();
 
   constructor(private readonly deps: TaskBoardDeps) {}
 
@@ -175,7 +184,7 @@ export class TaskBoardService implements TaskBoard {
         updatedAt: now,
       };
       tasks.push(task);
-      await this.repo.save(task);
+      await this.save(task);
       this.record(actor.workerId, task, undefined);
       return task;
     });
@@ -326,7 +335,7 @@ export class TaskBoardService implements TaskBoard {
   }
 
   async list(projectId: ProjectId): Promise<Task[]> {
-    return (await this.repo.list(projectId)).map(publicTask);
+    return (await this.tasksOf(projectId)).map(publicTask);
   }
 
   async mine(actor: TaskActor): Promise<Task[]> {
@@ -456,7 +465,7 @@ export class TaskBoardService implements TaskBoard {
     const project = this.deps.project(projectId);
     // Without a project the change that follows says what is wrong
     if (checks === undefined || project === undefined) return [];
-    const task = find(await this.repo.list(projectId), taskId);
+    const task = find(await this.tasksOf(projectId), taskId);
     may(task);
     const key = `${projectId}/${task.id}`;
     if (this.checking.has(key)) {
@@ -485,7 +494,7 @@ export class TaskBoardService implements TaskBoard {
     taskId: string,
     signal: AbortSignal | undefined
   ): Promise<void> {
-    const task = find(await this.repo.list(actor.projectId), taskId);
+    const task = find(await this.tasksOf(actor.projectId), taskId);
     const run = task.checkRun;
     if (task.status !== 'review' || run === undefined) return;
     if (failedChecks(run).length === 0) return;
@@ -501,7 +510,7 @@ export class TaskBoardService implements TaskBoard {
       if (current.status !== 'review') return;
       const kept = results.map(result => stillFailed(run, result));
       this.saveRun(current, kept, run.bounces, false);
-      await this.repo.save(current);
+      await this.save(current);
     });
   }
 
@@ -540,7 +549,10 @@ export class TaskBoardService implements TaskBoard {
     const key = `${task.projectId}/${task.id}`;
     const times = (this.refused.get(key) ?? 0) + 1;
     this.refused.set(key, times);
-    if (times < MAX_REFUSALS) return why;
+    if (times < MAX_REFUSALS) {
+      await this.saveCounts(task);
+      return why;
+    }
     this.refused.delete(key);
     const failed = failedChecks(task.checkRun);
     task.status = 'blocked';
@@ -589,6 +601,7 @@ export class TaskBoardService implements TaskBoard {
         projectId: task.projectId,
         metadata: { projectId: task.projectId, taskId: task.id },
       });
+      await this.saveCounts(task);
     }
     return `${task.id} went back to its owner ${MAX_HAND_BACKS} times and was blocked again each time: it can't go back once more. ${INSTEAD_OF_HAND_BACK}`;
   }
@@ -684,7 +697,7 @@ export class TaskBoardService implements TaskBoard {
     taskId: string,
     cutShort = false
   ): Promise<void> {
-    const task = (await this.repo.list(actor.projectId)).find(
+    const task = (await this.tasksOf(actor.projectId)).find(
       t => t.id === taskId && t.owner === actor.workerId
     );
     // Started, or handed out and never started
@@ -723,6 +736,7 @@ export class TaskBoardService implements TaskBoard {
       metadata: { projectId: actor.projectId, taskId },
       createdAt: new Date().toISOString(),
     });
+    await this.saveCounts(task);
   }
 
   async noteWrite(actor: TaskActor, file: string): Promise<void> {
@@ -774,7 +788,7 @@ export class TaskBoardService implements TaskBoard {
     decide: (tasks: Task[]) => Promise<T>
   ): Promise<T> {
     const run = this.queue.then(async () =>
-      decide((await this.repo.list(projectId)).map(publicTask))
+      decide((await this.tasksOf(projectId)).map(publicTask))
     );
     this.queue = run.catch(() => undefined);
     return run;
@@ -814,6 +828,61 @@ export class TaskBoardService implements TaskBoard {
 
   private get repo() {
     return this.deps.database.tasks;
+  }
+
+  /**
+   * A project's tasks. Their counts are read back first, so `maySendBack` and
+   * `mayHandBack` can be asked once this has run.
+   */
+  private async tasksOf(projectId: ProjectId): Promise<TaskRecord[]> {
+    if (!this.restored.has(projectId)) await this.restore(projectId);
+    return this.repo.list(projectId);
+  }
+
+  private async restore(projectId: ProjectId): Promise<void> {
+    const saved = await this.repo.loopCounts(projectId);
+    // Another caller was first, and may have counted on since
+    if (this.restored.has(projectId)) return;
+    this.restored.add(projectId);
+    for (const [taskId, counts] of saved) {
+      const key = `${projectId}/${taskId}`;
+      const { sentBack, refused, carriedOn, carryOn, handedBack } = counts;
+      if (sentBack !== undefined) this.sentBack.set(key, sentBack);
+      if (refused !== undefined) this.refused.set(key, refused);
+      if (carriedOn !== undefined) this.carriedOn.set(key, carriedOn);
+      if (carryOn !== undefined) this.carryOns.set(key, carryOn);
+      for (const [owner, times] of Object.entries(handedBack ?? {})) {
+        this.handedBack.set(handBackKey(projectId, taskId, owner), times);
+      }
+    }
+  }
+
+  /** What is counted on a task now, as it is saved. */
+  private countsOf(task: Task): LoopCounts | undefined {
+    const key = `${task.projectId}/${task.id}`;
+    const prefix = `${key}/`;
+    const handedBack = [...this.handedBack]
+      .filter(([other]) => other.startsWith(prefix))
+      .map(([other, times]) => [other.slice(prefix.length), times] as const);
+    const counts: LoopCounts = {
+      sentBack: this.sentBack.get(key),
+      refused: this.refused.get(key),
+      carriedOn: this.carriedOn.get(key),
+      carryOn: this.carryOns.get(key),
+      handedBack:
+        handedBack.length === 0 ? undefined : Object.fromEntries(handedBack),
+    };
+    return Object.values(counts).some(v => v !== undefined)
+      ? counts
+      : undefined;
+  }
+
+  private save(task: TaskRecord): Promise<void> {
+    return this.repo.save(task, this.countsOf(task));
+  }
+
+  private saveCounts(task: Task): Promise<void> {
+    return this.repo.saveCounts(task.projectId, task.id, this.countsOf(task));
   }
 
   private work(
@@ -910,7 +979,7 @@ export class TaskBoardService implements TaskBoard {
       if (['completed', 'archived', 'cancelled'].includes(project.status)) {
         throw new AIOfficeError(`The project is ${project.status}`);
       }
-      const tasks = await this.repo.list(projectId);
+      const tasks = await this.tasksOf(projectId);
       const result = await apply(tasks);
       await this.advance(project, tasks);
       await this.render(project, tasks);
@@ -976,7 +1045,7 @@ export class TaskBoardService implements TaskBoard {
       return;
     }
     task.messageId = messageId;
-    await this.repo.save(task);
+    await this.save(task);
   }
 
   /** What earlier reviews taught the position of the task's owner. */
@@ -1160,7 +1229,7 @@ export class TaskBoardService implements TaskBoard {
     from: TaskStatus | undefined
   ): Promise<void> {
     task.updatedAt = new Date().toISOString();
-    await this.repo.save(task);
+    // Cleared before the save, which writes what is left
     if (CLOSED_TASK_STATUSES.includes(task.status)) {
       // Reviews of it are over
       const key = `${task.projectId}/${task.id}`;
@@ -1170,13 +1239,20 @@ export class TaskBoardService implements TaskBoard {
       this.carriedOn.delete(key);
       this.startOver(task);
     }
-    if (task.status === 'done') {
+    if (task.status !== 'done') {
+      await this.save(task);
+    } else {
       // What another task waited for may be there now
       for (const other of this.handedBack.keys()) {
         if (other.startsWith(`${task.projectId}/`)) {
           this.handedBack.delete(other);
         }
       }
+      await this.deps.database.db.transaction(async tx => {
+        const repo = new TaskRepository(tx);
+        await repo.save(task, this.countsOf(task));
+        await repo.forgetHandBacks(task.projectId);
+      });
     }
     this.record(actor, task, from);
   }
