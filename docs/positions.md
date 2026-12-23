@@ -56,6 +56,20 @@ You can also set:
 
 Every field and tool is described under [position templates](../SCHEMAS.md#position-templates). Check a file with `ai-office position validate <file>`.
 
+## The sandbox
+
+Code and commands of a position's workers run in the [sandbox](../SCHEMAS.md#execution-sandbox) that `config.yaml` sets, without network unless you say otherwise. A position can set its own:
+
+```yaml
+execution:
+  network: egress          # none | egress
+  image: "python:3.13-slim"
+```
+
+`egress` lets code these workers run reach the internet, and so send project files there. A check can name its own `image` too.
+
+You can set this in the file, or with an `admin` token through the API and the web UI's position editor; no agent can. The event log records each saved version (`position.updated`), and `ai-office office doctor` lists the positions that open the network. A project's own templates can open it too, so read them before you approve a team in a project you didn't create.
+
 ## Project managers
 
 Every team has at least one project manager ([ADR-016](../DESIGN.md#adr-016-project-manager-in-every-team)): a position with `role: project_manager`, by default `project-manager`. The CEO proposes one, or more for a large project with independent workstreams.

@@ -3,6 +3,8 @@
  * Every dependency is created here and passed in; nothing is looked up
  * globally.
  */
+import { sandboxOf } from '@ai-office/core/config/positions';
+import type { TemplateChange } from '@ai-office/core/config/template-registry';
 import { diagnose } from './doctor';
 import { saveCEOModel, type OfficeConfig } from '@ai-office/core/config';
 import { OfficeDatabase } from './store/office-database';
@@ -336,6 +338,14 @@ export function createOffice(
     },
   });
 
+  /** What the saved template opens of the sandbox, for the event log. */
+  const sandboxOfChange = (change: TemplateChange) => {
+    const found = templates.find(change.id, change.projectRoot);
+    return found !== undefined && found.version === change.version
+      ? sandboxOf(found.config)
+      : {};
+  };
+
   /** Reload templates and config as their files change. */
   const watchFiles = () => {
     templates.onChange(change => {
@@ -363,6 +373,7 @@ export function createOffice(
           positionId: change.id,
           level: change.level,
           version: change.version,
+          ...sandboxOfChange(change),
         },
       });
     });

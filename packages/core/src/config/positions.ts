@@ -30,6 +30,24 @@ export interface PositionCatalog {
   release?(projectRoot: string): void;
 }
 
+/**
+ * What a template opens of the sandbox, whatever `config.yaml` says: the
+ * network, and the images its tools and checks run in.
+ */
+export function sandboxOf(config: PositionConfig): {
+  network?: 'egress';
+  images?: string[];
+} {
+  const named = [
+    config.execution?.image,
+    ...(config.checks ?? []).map(check => check.image),
+  ].filter(image => image !== undefined);
+  return {
+    ...(config.execution?.network === 'egress' ? { network: 'egress' } : {}),
+    ...(named.length === 0 ? {} : { images: [...new Set(named)] }),
+  };
+}
+
 /** The version of a template: the same content, the same version. */
 export function templateVersion(config: PositionConfig): string {
   return createHash('sha256')

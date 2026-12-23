@@ -96,7 +96,7 @@ The office runs agents that read and write your files, so it assumes a model may
 | You decide | Teams, plans and extra staff need your approval; budgets pause a project that spends too much |
 | Tools | A worker gets only the tools its position lists, plus messaging and its role's. Project templates can't be written by workers |
 | Files | Only inside the project folder: no `..`, no symlinks or hard links out, no `.git`, `.env*` or the project document |
-| Code and commands | A disposable container that sees only the project folder, without network by default. No sandbox, no execution |
+| Code and commands | A disposable container that sees only the project folder, without network by default. No sandbox, no execution. `config.yaml`, or a [position](docs/positions.md#the-sandbox) (its file or an `admin` client), can open the network |
 | Web | Public addresses only, checked again at every redirect |
 | API | Loopback only by default; a token with scopes on every request; remote use only with TLS |
 | Secrets | API keys are never returned or logged; keep them in environment variables |

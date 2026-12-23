@@ -119,7 +119,7 @@ tools:
     allowed_commands: [ls, git, npm]  # policy; the sandbox is the boundary
     timeout: 60000
 
-execution:                        # overrides of the office's sandbox
+execution:                        # overrides of the office's sandbox; see below
   image: "node:22-bookworm"
   network: none                   # none | egress
 
@@ -156,6 +156,8 @@ messages:                         # this position's own message templates
 | `checks` | no | [Checks](#checks) for the tasks of its workers, as in a project's `checks.yaml` |
 | `playbooks` | no | Ids of the [playbooks](#playbooks) its workers may read, e.g. `[write-tests]` |
 | `default_brave_mode`, `workspace.sandbox_path`, `limits.max_concurrent_projects` | no | Accepted, no effect yet |
+
+`execution` goes before `config.yaml` for this position's workers. `network: egress` lets code they run reach the internet, and so send project files there; `image`, as a check's `image`, chooses what it runs in. The file sets these, and so can a client with an `admin` token (`POST` and `PUT /positions`, the web UI's position editor, or a custom template in a team proposal); no agent can. `ai-office office doctor` lists the positions that open the network.
 
 `limits.max_task_steps` (default 20) and `limits.max_message_steps` (default 8) end a worker's turn after that many model steps: the first for a turn on a task, the second for a turn that only answers messages. Each takes 1 to 100, and the office's `budgets.turn.max_steps` caps both.
 

@@ -292,11 +292,14 @@ Each was seen to happen in a test or a measurement, unless it says otherwise.
       file should set it. It now is, and so are `data_directory` and
       `log_directory`, which let a client keep the daemon from starting and
       read or delete log files elsewhere (2026-12-23).
-- [ ] **A client can open the sandbox's network through a position.** Only
-      `config.yaml` sets the sandbox's network and image, but a position's own
-      `execution` goes before it, and a client with the `admin` scope can save
-      a position with `network: egress` and any image. Decide whether the API
-      should refuse that, or the docs say that a position can do so.
+- [x] **A client can open the sandbox's network through a position.** Only
+      `config.yaml` sets the office's sandbox, but a position's own `execution`
+      goes before it, and a client with the `admin` scope can save a position
+      with `network: egress` and any image. Decided: that stays, as everything
+      should be configurable in the web UI, and no agent or other scope may do
+      it. Built: the editor and docs say what these open, the event log records
+      it and `office doctor` lists the positions that open the network
+      (2026-12-23).
 - [ ] **A client can choose which model the daemon loads for wiki search.**
       `embedding_model` takes any public model on Hugging Face, or a folder on
       the daemon's machine, also one that workers wrote. It is loaded outside

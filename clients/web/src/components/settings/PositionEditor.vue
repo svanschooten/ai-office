@@ -43,6 +43,12 @@ watch(
   { immediate: true }
 );
 
+/** The saved template opens the network. */
+const online = computed(() => {
+  const execution = detail.data.value?.position.config['execution'];
+  return (execution as { network?: string } | undefined)?.network === 'egress';
+});
+
 const changed = computed(() => text.value !== loaded.value);
 const hired = computed(
   () =>
@@ -114,6 +120,19 @@ async function reloadWorkers() {
       <li v-for="w in detail.data.value.position.warnings" :key="w">{{ w }}</li>
     </ul>
     <ErrorNote :error="detail.error.value" />
+    <p v-if="online" class="note tone-warn small" role="status">
+      <span>
+        This position opens the network: code its workers run can reach the
+        internet and send project files there.
+      </span>
+    </p>
+    <p class="muted small">
+      Sandbox of this position's workers: <code>execution.network: egress</code>
+      lets code they run reach the internet and send project files there, and
+      <code>execution.image</code> (or a check's <code>image</code>) chooses what
+      it runs in. Left out, <code>config.yaml</code> decides; it has no network
+      unless you set it. Saving needs an <code>admin</code> token.
+    </p>
     <textarea
       v-model="text"
       class="textarea mono source"

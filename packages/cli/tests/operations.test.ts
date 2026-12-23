@@ -176,6 +176,45 @@ describe('doctor', () => {
     );
   });
 
+  it('lists the positions that open the network', async () => {
+    const { positions } = loadOfficeConfig({ home, env: {} });
+    const listed = async () =>
+      named(await diagnose({ home, env: {} }), 'position network');
+    expect(await listed()).toMatchObject({
+      message: 'No position opens the network',
+    });
+
+    const template = (id: string) => `id: ${id}
+name: ${id}
+system_prompt: You look things up with code and report what you found.
+execution:
+  network: egress
+`;
+    positions.save(template('online'));
+    const root = path.join(home, '..', path.basename(home) + '-project');
+    positions.save(template('local'), { projectRoot: root });
+    const database = new OfficeDatabase(path.join(home, 'office.db'));
+    await database.initializeSchema();
+    await database.projects.save({
+      id: 'p',
+      name: 'site',
+      description: 'd',
+      rootDirectory: root,
+      status: 'executing',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    });
+    await database.close();
+
+    try {
+      expect((await listed()).message).toContain(
+        'online, local (project site)'
+      );
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   it('flags invalid playbooks and positions that name a missing one', async () => {
     const { paths, positions } = loadOfficeConfig({ home, env: {} });
     const playbooks = async () =>

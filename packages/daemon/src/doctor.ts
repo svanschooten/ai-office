@@ -3,6 +3,7 @@
  * each time, so that a change the running daemon refused shows, and a daemon
  * that can't start can still be examined.
  */
+import { sandboxOf, Template } from '@ai-office/core/config/positions';
 import {
   findSearchKey,
   SEARCH_SERVICES,
@@ -399,6 +400,37 @@ function checkPlaybooks({ positions, playbooks }: OfficeConfig): Check[] {
     : [ok(name, `${playbooks.list().length} valid`)];
 }
 
+/** Which positions open the sandbox's network, whatever config.yaml says. */
+async function checkPositionNetwork(
+  { positions }: OfficeConfig,
+  database: OfficeDatabase | undefined
+): Promise<Check> {
+  const opens = (template: Template) =>
+    sandboxOf(template.config).network !== undefined;
+  const found = positions
+    .templates()
+    .filter(opens)
+    .map(t => t.config.id);
+  // An office still on an old database has no projects to read
+  const projects = await database?.projects.list().catch(() => []);
+  for (const project of projects ?? []) {
+    if (project.status === 'archived') continue;
+    for (const template of positions.templates(project.rootDirectory)) {
+      if (template.level === 'project' && opens(template)) {
+        found.push(
+          `${template.config.id} (project ${project.name ?? project.id})`
+        );
+      }
+    }
+  }
+  return ok(
+    'position network',
+    found.length === 0
+      ? 'No position opens the network'
+      : `Code of these positions' workers can reach the internet: ${found.join(', ')}`
+  );
+}
+
 /** The checks of every project that isn't over can be read. */
 async function checkProjectChecks(
   database: OfficeDatabase | undefined
@@ -546,6 +578,9 @@ export async function diagnose(options: DiagnoseOptions): Promise<Check[]> {
         database,
         config?.paths.oldDb ?? path.join(home, 'ceo.db')
       ),
+      ...(config === undefined
+        ? []
+        : [await checkPositionNetwork(config, database)]),
       ...(await checkProjectChecks(database).catch(() => [])),
       ...(await checkProjectFolders(home, database).catch(() => [])),
       ...(await checkFolderCase(database).catch(() => []))
