@@ -332,6 +332,11 @@ Each was seen to happen in a test or a measurement, unless it says otherwise.
       (`.ENV`, `.AI-OFFICE/…`, `.GIT/hooks`). The office can see it: after
       making `.ai-office`, check whether `.AI-OFFICE` is the same folder.
       Decide whether to refuse to run there or to warn in `office doctor`.
+- [ ] **A project without `.git` lets code make one.** Only what exists is made
+      read-only, so in a folder that isn't a repository yet, code in the
+      sandbox can make `.git` with hooks of its own. They run on your machine
+      once you use git there, also after your own `git init` (from reading the
+      code).
 - [ ] **Very many files to protect keep the sandbox from starting.** With
       30,000 files named `.env.N`, bwrap's limit of 9000 arguments is passed
       and Docker fails with `spawn E2BIG`, so checks count as not run instead
