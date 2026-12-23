@@ -74,7 +74,7 @@ Every security finding of the November 2026 audit, and the tickets' fixes, have 
 
 A new route is covered by itself: the sweeps walk the route table, and the one for unknown fields fails until the route has an example body in `tests/security/api.test.ts`. A new tool must be listed in the catalog and registry, and positions only get what they list.
 
-`npm run test:security-fixes` checks that claim. It undoes each fix in turn, in a throwaway worktree, and runs the tests of its area, which must then fail. It needs Python 3 and Docker, takes about a quarter of an hour, and isn't part of CI. When a fix's code changes, update its undo in `tests/security/undo-fixes.py`; the script reports it as `NOMATCH`.
+`npm run test:security-fixes` checks that claim. It undoes each fix in turn, in a throwaway worktree, and runs the tests of its area, which must then fail. It needs Python 3 and Docker, takes about a quarter of an hour, and isn't part of CI. Arguments pick fixes by the start of their id (`npm run test:security-fixes -- 010 014`). When a fix's code changes, update its undo in `tests/security/undo-fixes.py`; `npm run check:security-fixes`, which CI runs and which needs only Python 3, reports such a fix as `NOMATCH`.
 
 The tests that run real containers are skipped without Docker. CI sets `AI_OFFICE_REQUIRE_DOCKER=true`, which makes that a failure. CI also runs `npm audit --omit=dev --audit-level=high` and Semgrep; mark a false positive with `// nosemgrep: <rule>` and say why on the line above.
 

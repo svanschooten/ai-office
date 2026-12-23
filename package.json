@@ -26,6 +26,7 @@
     "test:smoke": "npm run build && vitest --config vitest.smoke.config.ts",
     "eval": "npm run build && vitest --config vitest.eval.config.ts",
     "test:security-fixes": "python3 -I tests/security/undo-fixes.py",
+    "check:security-fixes": "python3 -I tests/security/undo-fixes.py --check",
     "lint": "eslint packages/*/src scripts tests/bench --max-warnings 65",
     "lint:fix": "eslint packages/*/src scripts --fix",
     "format": "prettier --write packages/ scripts/ tests/",
