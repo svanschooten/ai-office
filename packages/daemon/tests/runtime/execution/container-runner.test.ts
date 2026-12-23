@@ -275,8 +275,7 @@ describe.skipIf(process.platform === 'win32')(
           timeoutMs: 300,
         });
         expect(result.timedOut).toBe(true);
-        // Removal is retried in the background, a second apart
-        await new Promise(resolve => setTimeout(resolve, 2500));
+        // Removal is retried a second apart, and done before the result is in
         const calls = engineCalls(dir);
         const name = calls
           .find(c => c.startsWith('run '))!
