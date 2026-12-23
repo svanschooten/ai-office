@@ -461,7 +461,7 @@ By default the daemon listens on loopback only. Any other `host` needs `tls` (a 
 
 ### Project folders
 
-A project's `rootDirectory` must be inside one of `workspace_roots`. The default is your home folder, and never `~/.ai-office`. If you set it, list at least one folder. `PATCH /api/v1/projects/:id` only accepts `name`, `description` and `rootDirectory`, and checks `rootDirectory` the same way.
+A project's `rootDirectory` must be inside one of `workspace_roots`. The default is your home folder. A project can't be inside the office's home folder (`~/.ai-office`, or `AI_OFFICE_HOME`), nor contain it: its workers could read the stored keys and change the office's settings. So your whole home folder is refused; choose a folder of its own. A project that has such a folder from before stays open, and `ai-office office doctor` warns of it. If you set `workspace_roots`, list at least one folder. `PATCH /api/v1/projects/:id` only accepts `name`, `description` and `rootDirectory`, and checks `rootDirectory` the same way.
 
 ### Turns
 

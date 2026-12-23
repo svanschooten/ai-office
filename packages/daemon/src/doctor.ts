@@ -10,7 +10,7 @@ import {
 import { X509Certificate } from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
-import { isLoopbackAddress } from './api/guards';
+import { dataFolderClash, isLoopbackAddress } from './api/guards';
 import { selfSignedFiles } from './api/tls';
 import { TokenService } from './api/auth/tokens';
 import { loadOfficeConfig, OfficeConfig } from '@ai-office/core/config';
@@ -417,6 +417,50 @@ async function checkProjectChecks(
     : [ok('checks on hand-in', `${defined} defined by projects`)];
 }
 
+/**
+ * No project or worker may reach the data folder. The API refuses such a
+ * folder, but a project may have it from before, and moving a project leaves
+ * its workers in the folder they were hired in.
+ */
+async function checkProjectFolders(
+  home: string,
+  database: OfficeDatabase | undefined
+): Promise<Check[]> {
+  if (database === undefined) return [];
+  const clashes = (folder: string) =>
+    folder !== '' && dataFolderClash(folder, [home]) !== undefined;
+  const reach = `reaches the office's data folder (${home}), so`;
+  const checks: Check[] = [];
+  const reported = new Set<string>();
+  for (const project of await database.projects.list()) {
+    // Archived ones have no workers and can't be run again
+    if (project.status === 'archived' || !clashes(project.rootDirectory)) {
+      continue;
+    }
+    reported.add(project.id);
+    checks.push(
+      warn(
+        `folder of ${project.name ?? project.id}`,
+        `${project.rootDirectory} ${reach} its workers can read the stored keys and change the settings. End its workers (ai-office worker terminate <id>), delete it (ai-office project delete ${project.id}) and create it again in a folder that doesn't contain the data folder`
+      )
+    );
+  }
+  for (const worker of await database.workers.listActive()) {
+    const folder = worker.config.root_directory;
+    const project = worker.config.current_project;
+    if ((project !== undefined && reported.has(project)) || !clashes(folder)) {
+      continue;
+    }
+    checks.push(
+      warn(
+        `folder of ${worker.config.name}`,
+        `Still works in ${folder}, which ${reach} it can read the stored keys and change the settings. End it: ai-office worker terminate ${worker.id}`
+      )
+    );
+  }
+  return checks;
+}
+
 export async function diagnose(options: DiagnoseOptions): Promise<Check[]> {
   const { home, env = process.env } = options;
   let config: OfficeConfig | undefined;
@@ -461,7 +505,8 @@ export async function diagnose(options: DiagnoseOptions): Promise<Check[]> {
         database,
         config?.paths.oldDb ?? path.join(home, 'ceo.db')
       ),
-      ...(await checkProjectChecks(database).catch(() => []))
+      ...(await checkProjectChecks(database).catch(() => [])),
+      ...(await checkProjectFolders(home, database).catch(() => []))
     );
   } finally {
     await own?.close();

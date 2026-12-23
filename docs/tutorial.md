@@ -50,7 +50,7 @@ Hosted models work the same way: [add a backend](../SCHEMAS.md#backends) with th
 
 ## 3. Submit the project
 
-A project lives in a folder inside your home folder (see `workspace_roots`).
+A project lives in a folder inside your home folder (see `workspace_roots`), but not the home folder itself: a project may not contain the office's data folder.
 
 ```bash
 mkdir -p ~/office-tutorial && cd ~/office-tutorial

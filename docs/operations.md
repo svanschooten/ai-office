@@ -50,6 +50,7 @@ What a background daemon prints before it can log, such as a crash while startin
 | execution runner | No sandbox is available, so execution tools are off |
 | network, certificate | Others could reach the daemon unsafely, or a certificate expires |
 | permissions | A file with secrets (`secrets.yaml`, the credentials, TLS keys) can be read by others |
+| folder | A project or a worker reaches the office's home folder, which no new project may |
 | disk space | Less than 1 GB (warn) or 200 MB (fail) is free |
 | database | Migrations are pending, or the schema is newer than this build |
 

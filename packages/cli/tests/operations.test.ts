@@ -119,6 +119,55 @@ describe('doctor', () => {
     });
   });
 
+  it('warns of projects and workers that reach the data folder', async () => {
+    loadOfficeConfig({ home, env: {} });
+    const around = path.dirname(home);
+    const database = new OfficeDatabase(path.join(home, 'office.db'));
+    await database.initializeSchema();
+    const project = (id: string, rootDirectory: string, status = 'planning') =>
+      database.projects.save({
+        id,
+        name: id,
+        description: 'd',
+        rootDirectory,
+        status: status as 'planning',
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      });
+    const worker = (id: string, projectId: string, root: string) =>
+      database.workers.saveConfig({
+        id,
+        name: id,
+        position: 'coder',
+        current_project: projectId,
+        root_directory: root,
+      } as Parameters<typeof database.workers.saveConfig>[0]);
+    await project('wide', around);
+    await project('old', around, 'archived');
+    await project('moved', path.join(around, 'elsewhere'));
+    await worker('ann', 'wide', around);
+    await worker('bob', 'moved', around);
+    await worker('cas', 'moved', path.join(around, 'elsewhere'));
+    await database.close();
+
+    const found = (await diagnose({ home, env: {} })).filter(c =>
+      c.name.startsWith('folder of ')
+    );
+    expect(found).toEqual([
+      {
+        name: 'folder of wide',
+        status: 'warn',
+        message: expect.stringContaining('ai-office project delete wide'),
+      },
+      {
+        name: 'folder of bob',
+        status: 'warn',
+        message: expect.stringContaining('ai-office worker terminate bob'),
+      },
+    ]);
+    expect(found[0]?.message).toContain(around);
+  });
+
   it('flags invalid playbooks and positions that name a missing one', async () => {
     const { paths, positions } = loadOfficeConfig({ home, env: {} });
     const playbooks = async () =>

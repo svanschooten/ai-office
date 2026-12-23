@@ -264,11 +264,11 @@ Each was seen to happen in a test or a measurement, unless it says otherwise.
       scope the value of any variable in the daemon's environment could be sent
       to a server of one's own. A client can now only name those in
       `config/api-key-variables.txt`, which no API can change (2026-12-23).
-- [ ] **A project can contain the office's own folder.** A project may not be
+- [x] **A project can contain the office's own folder.** A project may not be
       inside the office's home folder, but it may be around it, as with your
       whole home folder. Its workers can then read the stored keys and change
-      the office's settings. Refuse such a folder, and have `office doctor`
-      warn of projects that already have one.
+      the office's settings. Such a folder is now refused, and `office doctor`
+      warns of projects and workers that already have one (2026-12-23).
 - [ ] **A client can choose which file names come from.** `names_file` can be
       changed through the API, with the `admin` scope, to any file the daemon
       can read, whose lines then show up as workers' names. Only the config
