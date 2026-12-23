@@ -266,11 +266,12 @@ Each was seen to happen in a test or a measurement, unless it says otherwise.
       the name again doesn't help, as the API shows it. Decide which variables
       a client may name, for instance only those a file on the daemon's
       machine lists.
-- [ ] **A turn that could not be saved counts as a good one.** After three
-      failed tries `turn.finished` still says `ok: true`. And if reading the
-      questions a turn answers fails, its messages stay reserved until the
-      lease ends, without a retry being counted.
-- [ ] **Stopping gives up halfway.** If one step fails, such as stopping the
+- [x] **A turn that could not be saved counted as a good one.** After three
+      failed tries `turn.finished` still said `ok: true`, and its messages
+      waited for the lease to end. They did so too when the questions a turn
+      answers could not be read. Such a turn now counts as failed and is tried
+      again, and no worker is blamed for it (2026-12-23).
+- [x] **Stopping gives up halfway.** If one step fails, such as stopping the
       CEO, the rest is skipped: `endpoint.json` stays, and the database is not
       closed.
 - [ ] **A restart forgets the limits on loops.** How often a task was sent back,
@@ -281,8 +282,22 @@ Each was seen to happen in a test or a measurement, unless it says otherwise.
       files, in which nothing else happens. Files in `node_modules` are not
       looked at, so a `.env` in there can be read in the sandbox. Say so in
       SCHEMAS.md, or hide those too.
-- [ ] **Workers can change `.ai-office/project.json`,** by which the CLI knows
+- [x] **Workers can change `.ai-office/project.json`,** by which the CLI knows
       which project a folder is. Protect it as `project.md` is.
+- [ ] **A folder inside a project can claim to be another project.** Workers can
+      still make `<folder>/.ai-office/project.json`, and the CLI takes the
+      nearest one, so commands run in that folder go to the project it names.
+      The sandbox can't stop code from making new files. Let the CLI believe a
+      manifest only if the office's project with that id has that folder as its
+      root; decide what to do with a remote daemon, whose paths differ.
+- [ ] **A project without `.ai-office` is not protected in the sandbox.** After
+      a `git clean`, or a move to a new folder, code can make the folder with
+      templates and checks of its own. Make it before each run instead.
+- [ ] **A protected file that is replaced during a run loses its protection.**
+      The office writes `project.md` by renaming a new file over it, which
+      removes the read-only mount from a sandbox that is running (seen with
+      bwrap; not tried with Docker). Code can then change the file. Decide how:
+      for instance the folder read-only, and only the wiki pages writable.
 
 ### Cleanup
 

@@ -4,6 +4,7 @@ import * as os from 'os';
 import * as path from 'path';
 import type { AddressInfo } from 'net';
 import { loadOfficeConfig, OfficeConfig } from '@ai-office/core/config';
+import { readEndpoint } from '@ai-office/core/endpoint';
 import { createOffice } from '../src/composition';
 import { OfficeDatabase } from '../src/store/office-database';
 import { ExecutionService } from '../src/runtime/execution/service';
@@ -77,6 +78,87 @@ describe('createOffice', () => {
     await app.start();
     await app.stop();
     expect(limits.close).toHaveBeenCalledTimes(1);
+  });
+
+  describe('stopping when a part of it fails', () => {
+    const start = async () => {
+      const limits = { set: vi.fn(), close: vi.fn(async () => undefined) };
+      const file = path.join(home, 'office.db');
+      const app = createOffice(config, {
+        database: new OfficeDatabase(file),
+        embeddings: stubEmbedder(),
+        execution: new ExecutionService({ runner: 'disabled' } as any),
+        modelCalls: () => limits,
+      });
+      await app.start();
+      const server = (app.api as any).server;
+      expect(readEndpoint(home)).toBeDefined();
+      const running = async () => {
+        const again = new OfficeDatabase(file);
+        try {
+          return await again.state.get('running');
+        } finally {
+          await again.close();
+        }
+      };
+      return { app, limits, server, running };
+    };
+    /** Everything after the CEO is closed. */
+    const expectClosed = async ({
+      app,
+      limits,
+      server,
+    }: Awaited<ReturnType<typeof start>>) => {
+      expect(readEndpoint(home)).toBeUndefined();
+      expect(server.listening).toBe(false);
+      expect(limits.close).toHaveBeenCalledTimes(1);
+      await expect(
+        app.office.getDatabase().state.get('running')
+      ).rejects.toThrow(/closed/i);
+    };
+
+    it('goes on after the CEO, and says what failed', async () => {
+      const office = await start();
+      vi.spyOn(office.app.ceo, 'stop').mockRejectedValue(new Error('no'));
+      vi.spyOn(office.app.api, 'close').mockImplementationOnce(async () => {
+        office.server.close();
+        throw new Error('port stuck');
+      });
+      await expect(office.app.stop()).rejects.toThrow(
+        'could not stop the CEO: no; could not close the API: port stuck'
+      );
+      await expectClosed(office);
+    });
+
+    it('unloads every worker, and leaves the stop marked as not clean', async () => {
+      const office = await start();
+      let unloaded = false;
+      const workers = office.app.office.getActiveWorkers() as Map<string, any>;
+      workers.set('a', {
+        unload: async () => {
+          throw new Error('worker hung');
+        },
+      });
+      workers.set('b', {
+        unload: async () => {
+          await new Promise(resolve => setTimeout(resolve, 20));
+          unloaded = true;
+        },
+      });
+      await expect(office.app.stop()).rejects.toThrow('worker hung');
+      expect(unloaded).toBe(true);
+      expect(office.app.ceo.getStatus().isActive).toBe(false);
+      await expectClosed(office);
+      // The next start then pauses the projects, as after a crash
+      expect(await office.running()).toBe('1');
+    });
+
+    it('marks a stop without failures as clean', async () => {
+      const office = await start();
+      await office.app.stop();
+      await expectClosed(office);
+      expect(await office.running()).toBe('0');
+    });
   });
 
   it('asks to connect a provider while no backend answers', async () => {

@@ -6,7 +6,11 @@ import {
   ProjectStatus,
   TeamId,
 } from '@ai-office/core/types';
-import { ACTIVE_PROJECT_STATES, TEAM_PROJECT_STATES } from '@ai-office/core/lifecycle';
+import {
+  ACTIVE_PROJECT_STATES,
+  TEAM_PROJECT_STATES,
+} from '@ai-office/core/lifecycle';
+import { allDone, runStopSteps } from '../runtime/stop-steps';
 import type { Admission } from '../runtime/scheduler';
 import { MessageBus } from '@ai-office/core/message-bus';
 import { NotFoundError } from '@ai-office/core/errors';
@@ -361,9 +365,17 @@ export class Office {
   public async close(): Promise<void> {
     const engines = Array.from(this.projectEngines.values());
     this.projectEngines.clear();
-    await Promise.all(engines.map(engine => engine.stop()));
-    await Promise.allSettled(this.initializationPromises.values());
-    await this.database.close();
+    await runStopSteps([
+      [
+        'stop indexing the projects',
+        () => allDone(engines.map(engine => engine.stop())),
+      ],
+      [
+        'finish starting up',
+        () => Promise.allSettled(this.initializationPromises.values()),
+      ],
+      ['close the database', () => this.database.close()],
+    ]);
   }
 
   /** Stop a project's engine, if it runs. */

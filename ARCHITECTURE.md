@@ -71,7 +71,7 @@ A message is `pending`, then `reserved` while a turn leases it, then `completed`
 
 ### Turns
 
-An agent does one thing at a time: a turn. `TurnRunner` claims the input (the most urgent task plus a batch of mail, with older messages gaining priority and each thread kept in order) under a lease, runs the agent, and commits in one transaction: acknowledge each message by id, save the conversation, defer what was not handled. A failed turn's messages are retried with backoff. News of a blocked or handed-in task stays in its manager's queue until the manager decides on the task; after five turns without a decision it no longer starts turns, the user gets a notice, and it comes along with the manager's next turn.
+An agent does one thing at a time: a turn. `TurnRunner` claims the input (the most urgent task plus a batch of mail, with older messages gaining priority and each thread kept in order) under a lease, runs the agent, and commits in one transaction: acknowledge each message by id, save the conversation, defer what was not handled. The messages of a turn that failed, or could not be saved, are retried with backoff. News of a blocked or handed-in task stays in its manager's queue until the manager decides on the task; after five turns without a decision it no longer starts turns, the user gets a notice, and it comes along with the manager's next turn.
 
 Delivery is at least once. What a failed or interrupted turn already did, such as files written or messages sent, is not undone; its retried input says so.
 
@@ -162,7 +162,7 @@ Nobody blocks on anybody, so two agents asking each other cannot deadlock. `noti
 
 A worker gets the tools its position lists, plus the messaging tools and those of its role (task and manager tools). Nothing else is built or described to the model.
 
-- **Files** go through `core/fs-guard.ts`: inside the project folder only, no escaping symlinks or hard links, forbidden paths (`.git`, `.env*`, `project.md`, project templates, `checks.yaml` and the position's own), extension and size limits.
+- **Files** go through `core/fs-guard.ts`: inside the project folder only, no escaping symlinks or hard links, forbidden paths (`.git`, `.env*`, `project.md`, `project.json`, project templates, `checks.yaml` and the position's own), extension and size limits.
 - **Code and commands** run in a disposable container (or bwrap) that sees only the project folder, with no network by default and resource limits. Without a runner these tools are off; nothing runs on the host.
 - **Checks** (`runtime/task-checks.ts`) run in the same sandbox when a worker hands in a task, before the board changes; the board (`runtime/task-board.ts`) decides what a failure means. See [SCHEMAS.md](SCHEMAS.md#checks).
 - **Web** requests reach only public addresses, checked and pinned at every redirect.

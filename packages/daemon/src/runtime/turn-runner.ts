@@ -71,6 +71,11 @@ export class UnhandledMessageError extends Error {
   }
 }
 
+/** What a turn needs could not be read, before its agent began. */
+class StoreReadError extends Error {
+  override name = 'StoreReadError';
+}
+
 /** Whether trying a message again after `error` is pointless. */
 export function isPermanent(error: unknown): boolean {
   return (
@@ -80,10 +85,11 @@ export function isPermanent(error: unknown): boolean {
 }
 
 /**
- * Whose failure `error` is: a model call's, or the agent's own. A model
+ * Whose failure `error` is: a model call's, the store's, or the agent's own. A model
  * call's error may be wrapped, by a tool that made the call, say.
  */
-export function failureCause(error: unknown): 'model' | 'agent' {
+export function failureCause(error: unknown): 'model' | 'agent' | 'store' {
+  if (error instanceof StoreReadError) return 'store';
   for (let e = error, depth = 0; e != null && depth < 8; depth++) {
     if (e instanceof ModelCallError) return 'model';
     e = e instanceof Error ? e.cause : undefined;
@@ -114,7 +120,7 @@ export interface FailedInput {
   id: string;
   error: string;
   /** Whose failure it was; the agent's unless said. */
-  cause?: 'model' | 'agent' | undefined;
+  cause?: DeadMessageCause | undefined;
   /** Retrying won't help: `dead` at once. */
   permanent?: boolean | undefined;
   /** Not the message's fault: queued again without counting an attempt. */
@@ -331,16 +337,25 @@ export class TurnRunner {
       questions: {},
       signal,
     };
-    await this.addQuestions(turn, turn.mail);
     let injected = 0;
     turn.urgent = async () => {
-      const claimedNow = await this.claimUrgent(
-        agent,
-        turn,
-        this.options.maxUrgent - injected
-      );
-      injected += claimedNow.length;
-      return claimedNow;
+      try {
+        const claimedNow = await this.claimUrgent(
+          agent,
+          turn,
+          this.options.maxUrgent - injected
+        );
+        injected += claimedNow.length;
+        return claimedNow;
+      } catch (error) {
+        // It waits for the next step, or the next turn: no reason to lose
+        // the work of this one
+        Logger.warn(`${agent.label}: could not take urgent mail`, {
+          turnId,
+          error: message(error),
+        });
+        return [];
+      }
     };
 
     const scope = agent.eventScope();
@@ -368,8 +383,20 @@ export class TurnRunner {
     );
     renewal.unref?.();
 
+    const finished = (error?: string) =>
+      this.emit({
+        type: 'turn.finished',
+        ...scope,
+        data: {
+          ...turnData,
+          ok: error === undefined,
+          durationMs: Date.now() - started,
+          ...(error === undefined ? {} : { error }),
+        },
+      });
     let result: TurnResult | void;
     try {
+      await this.addQuestions(turn, turn.mail);
       // Everything logged during the turn says whose it is
       result = await Logger.child(
         {
@@ -405,27 +432,20 @@ export class TurnRunner {
         );
       }
       await this.after(agent, turn);
-      this.emit({
-        type: 'turn.finished',
-        ...scope,
-        data: {
-          ...turnData,
-          ok: false,
-          durationMs: Date.now() - started,
-          error: message(error),
-        },
-      });
+      finished(message(error));
       return true;
     }
     clearInterval(renewal);
 
-    await this.commitWithRetry(agent, turn, result ?? {});
+    let unsaved: string | undefined;
+    try {
+      await this.commitWithRetry(agent, turn, result ?? {});
+    } catch (error) {
+      unsaved = `the turn could not be saved: ${message(error)}`;
+      await this.failTurn(agent, turn, unsaved, 'store');
+    }
     await this.after(agent, turn);
-    this.emit({
-      type: 'turn.finished',
-      ...scope,
-      data: { ...turnData, ok: true, durationMs: Date.now() - started },
-    });
+    finished(unsaved);
     return true;
   }
 
@@ -562,7 +582,7 @@ export class TurnRunner {
 
   /**
    * Commit, trying again a few times: a turn whose commit is lost runs
-   * again, with all its side effects.
+   * again, with all its side effects. Throws when it stays lost.
    */
   private async commitWithRetry(
     agent: TurnAgent,
@@ -574,14 +594,7 @@ export class TurnRunner {
         await this.commit(agent, turn, result);
         return;
       } catch (error) {
-        if (attempt >= COMMIT_ATTEMPTS) {
-          // The lease runs out and the messages come back
-          Logger.error(`${agent.label}: could not commit turn`, {
-            turnId: turn.id,
-            error: message(error),
-          });
-          return;
-        }
+        if (attempt >= COMMIT_ATTEMPTS) throw error;
         Logger.warn(`${agent.label}: commit failed, trying again`, {
           turnId: turn.id,
           attempt,
@@ -717,7 +730,7 @@ export class TurnRunner {
     agent: TurnAgent,
     turn: Turn,
     error: string,
-    cause: 'model' | 'agent',
+    cause: DeadMessageCause,
     /** The message that can never be handled, or `all` of them. */
     permanent?: string | undefined
   ): Promise<void> {
@@ -751,6 +764,7 @@ export class TurnRunner {
       });
       this.emitDead(failed);
     } catch (storeError) {
+      // The lease runs out and the messages come back, counted as failed
       Logger.error(`${agent.label}: could not record failed turn`, {
         turnId: turn.id,
         error: message(storeError),
@@ -766,7 +780,9 @@ export class TurnRunner {
     const messages = new MessageRepository(this.deps.database);
     for (const { replyTo } of mail) {
       if (replyTo === undefined) continue;
-      const question = await messages.get(replyTo);
+      const question = await messages.get(replyTo).catch((error: unknown) => {
+        throw new StoreReadError(message(error), { cause: error });
+      });
       if (question !== undefined) turn.questions[question.id] = question;
     }
   }
@@ -787,17 +803,17 @@ export class TurnRunner {
           isUrgent(m) &&
           (agent.accepts?.(m) ?? true)
       )
-      .slice(0, room)
-      .map(m => m.id);
+      .slice(0, room);
+    // First, as what is claimed must reach the agent
+    await this.addQuestions(turn, wanted);
     const claimed = await leases.claim(
       agent.address,
-      wanted,
+      wanted.map(m => m.id),
       turn.id,
       this.leaseUntil(),
       now
     );
     turn.mail.push(...claimed);
-    await this.addQuestions(turn, claimed);
     return claimed;
   }
 
@@ -897,7 +913,7 @@ export class TurnRunner {
   }
 }
 
-/** How often a turn's commit is tried before its lease is left to run out. */
+/** How often a turn's commit is tried before the turn counts as failed. */
 const COMMIT_ATTEMPTS = 3;
 
 function message(error: unknown): string {

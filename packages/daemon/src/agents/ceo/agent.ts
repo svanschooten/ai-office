@@ -27,6 +27,7 @@ import {
 } from '@ai-office/core/message-bus';
 import { BaseAgent } from '../base-agent';
 import { replySubject, type StoredMessage } from '@ai-office/core/message';
+import { allDone, runStopSteps } from '../../runtime/stop-steps';
 import { Scheduler, SchedulerSnapshot } from '../../runtime/scheduler';
 import { BackendUnavailableError } from '../../runtime/model-errors';
 import { InvalidOutputError } from '../../runtime/model-call';
@@ -756,43 +757,48 @@ export class CEOWorker
     if (stuck.length > 0) {
       Logger.warn('Stopping with turns still running', { agents: stuck });
     }
-    // Workers keep their state, and are rebuilt at the next start
     const left = stuck.length > 0 ? 1000 : graceMs;
-    await Promise.all(
-      Array.from(this.office.getActiveWorkers().values(), worker =>
-        worker.unload(left)
-      )
-    );
-    this.office.getActiveWorkers().clear();
-
-    /**
-     * Unregister from message bus
-     */
-    this.messageBus.unregister('ceo', this.messageHandler);
-    for (const project of this.office.listProjects()) {
-      this.messageBus.unregister(
-        `project:${project.id}` as Address,
-        this.messageHandler
-      );
+    const workers = Array.from(this.office.getActiveWorkers().values());
+    const projects = this.office.listProjects();
+    try {
+      await runStopSteps([
+        // Workers keep their state, and are rebuilt at the next start
+        [
+          'unload every worker',
+          () => allDone(workers.map(worker => worker.unload(left))),
+        ],
+        [
+          'unregister the CEO',
+          () => {
+            this.messageBus.unregister('ceo', this.messageHandler);
+            for (const project of projects) {
+              this.messageBus.unregister(
+                `project:${project.id}` as Address,
+                this.messageHandler
+              );
+            }
+          },
+        ],
+        ...projects
+          .filter(project => !FINAL_PROJECT_STATES.includes(project.status))
+          .map(
+            project =>
+              [
+                `save project ${project.id}`,
+                () => this.context.persistProject(project.id),
+              ] as const
+          ),
+        ["end the CEO's turns", () => this.stopTurns(left)],
+      ]);
+      // Only after a clean stop: else the next start pauses the projects, as
+      // it does after a crash
+      await this.office.getDatabase().state.set(RUNNING_KEY, '0');
+    } finally {
+      this.office.getActiveWorkers().clear();
+      this.context.isActive = false;
+      this.context.currentProjectId = null;
+      this.context.managedTeams.clear();
     }
-
-    /**
-     * Persist all active projects
-     */
-    for (const project of this.office.listProjects()) {
-      if (!FINAL_PROJECT_STATES.includes(project.status)) {
-        await this.context.persistProject(project.id);
-      }
-    }
-
-    /**
-     * Clean up resources
-     */
-    await this.stopTurns(left);
-    await this.office.getDatabase().state.set(RUNNING_KEY, '0');
-    this.context.isActive = false;
-    this.context.currentProjectId = null;
-    this.context.managedTeams.clear();
 
     Logger.info('CEO agent stopped');
   }
