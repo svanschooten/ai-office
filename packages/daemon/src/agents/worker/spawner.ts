@@ -86,6 +86,7 @@ export class WorkerSpawner {
       docs: deps.store.docs,
       events: deps.events,
       execution: this.execution,
+      search: deps.search,
       scheduler: deps.scheduler,
       onTerminated: deps.onTerminated,
       oversight: deps.oversight,

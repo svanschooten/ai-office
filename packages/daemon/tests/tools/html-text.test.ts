@@ -1,12 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  allBetween,
-  between,
-  cleanHtml,
-  extractTitle,
-  stripTags,
-} from '../../src/tools/html-text';
-import { readSearchResults } from '../../src/tools/builtin/search-results';
+import { cleanHtml, extractTitle, stripTags } from '../../src/tools/html-text';
 import { DEFAULT_WEB_POLICY } from '../../src/tools/web-guard';
 
 describe('cleanHtml', () => {
@@ -49,19 +42,6 @@ describe('extractTitle', () => {
   });
 });
 
-describe('between', () => {
-  it('gives the first text, and all of them', () => {
-    expect(between('[a][b]', '[', ']')).toBe('a');
-    expect(allBetween('[a][b][c', '[', ']')).toEqual(['a', 'b']);
-  });
-
-  it('gives nothing without both ends', () => {
-    expect(between('a]', '[', ']')).toBeUndefined();
-    expect(between('[a', '[', ']')).toBeUndefined();
-    expect(allBetween('[a', '[', ']')).toEqual([]);
-  });
-});
-
 /**
  * The largest page that is let in, filled with one text. A pattern that
  * looks through the rest of the page at each one takes minutes to hours.
@@ -96,29 +76,6 @@ describe('a page made to take long', () => {
         cleanHtml(page);
         stripTags(page);
         extractTitle(page);
-      })
-    ).toBeLessThan(LIMIT_MS);
-  });
-
-  it.each([
-    ['https://duckduckgo.com/html/?q=a', '<div class="result__body">'],
-    [
-      'https://duckduckgo.com/html/?q=a',
-      '<div class="result__body"><a class="result__a" href="',
-    ],
-    ['https://duckduckgo.com/lite/?q=a', '<a class="result-link" href="'],
-    ['https://duckduckgo.com/lite/?q=a', '<td class="result-snippet">'],
-    ['https://www.bing.com/search?q=a', '<li class="b_algo"><h2><a href="'],
-    ['https://www.google.com/search?q=a', '<a href="/url?q='],
-    ['https://www.google.com/search?q=a', '<a href="/url?q=a&amp;">'],
-  ])('is searched for results in time (%s, %s)', (url, text) => {
-    const page = fill(text);
-    // Also with an end after all of it, so there is one large result
-    const closed = `${page}</a></h2></td></li></div>`;
-    expect(
-      timed(() => {
-        readSearchResults(url, page);
-        readSearchResults(url, closed);
       })
     ).toBeLessThan(LIMIT_MS);
   });

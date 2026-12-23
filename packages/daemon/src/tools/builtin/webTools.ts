@@ -10,7 +10,7 @@ import {
   readTextLimited,
 } from '../web-guard';
 import { cleanHtml, extractTitle } from '../html-text';
-import { readSearchResults } from './search-results';
+import { WebSearchError, type WebSearcher } from '../web-search';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 /** What a web tool asks of `fetch`. */
@@ -167,81 +167,36 @@ function getRandomUserAgent(): string {
   return USER_AGENTS[Math.floor(Math.random() * USER_AGENTS.length)]!;
 }
 
+/** Told to a worker whose office has no search. */
+const NO_SEARCH =
+  'web_search is not set up in this office. Do not call it again: browse addresses you know, and say in your work what you could not look up.';
+
 /**
  * Web Search Tool
- * Uses DuckDuckGo HTML/Lite interface to search without an API key
+ * Asks the search service the office is set up with
  */
-export function createWebSearchTool(
-  policy: WebPolicy = DEFAULT_WEB_POLICY,
-  deps: GuardDeps = {}
-) {
+export function createWebSearchTool(search?: WebSearcher) {
   return createTool({
     id: 'web_search',
-    description: 'Search the web for information using DuckDuckGo.',
+    description:
+      'Search the web for information. Gives the title, address and a short description of each result.',
     inputSchema: z.object({
-      query: z.string().describe('The search query'),
+      query: z.string().min(1).describe('The search query'),
     }),
     execute: async ({ query }, context) => {
-      const signal = context?.abortSignal;
-      // Add a small random initial delay to de-synchronize multiple workers
-      // and then acquire the global lock
-      await sleep(Math.random() * 2000, undefined, { signal });
-
-      await acquireLock(`search:${query.substring(0, 20)}`);
-
+      if (search === undefined) throw new Error(NO_SEARCH);
       try {
-        signal?.throwIfAborted();
-        // Try HTML interface first, then Lite, then Bing, then Google as fallback
-        const endpoints = [
-          `https://duckduckgo.com/html/?q=${encodeURIComponent(query)}`,
-          `https://duckduckgo.com/lite/?q=${encodeURIComponent(query)}`,
-          `https://www.bing.com/search?q=${encodeURIComponent(query)}`,
-          `https://www.google.com/search?q=${encodeURIComponent(query)}&gbv=1`,
-        ];
-
-        let lastError: unknown;
-        for (const url of endpoints) {
-          try {
-            const response = await fetchWithRetry(
-              url,
-              {
-                signal,
-                headers: {
-                  'User-Agent': getRandomUserAgent(),
-                  Accept:
-                    'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8',
-                  'Accept-Language': 'en-US,en;q=0.5',
-                },
-              },
-              policy,
-              deps
-            );
-
-            if (!response.ok) {
-              continue;
-            }
-
-            const html = await readTextLimited(
-              response,
-              policy.max_bytes,
-              policy.timeout_ms
-            );
-            const results = readSearchResults(url, html);
-            if (results.length > 0) {
-              return results;
-            }
-          } catch (error) {
-            signal?.throwIfAborted();
-            if (typeof error === 'object' && error !== null) {
-              (error as WebError).url = url;
-            }
-            lastError = error;
-          }
+        return await search.search(query, context?.abortSignal);
+      } catch (error) {
+        if (error instanceof WebSearchError && error.reason !== 'unavailable') {
+          throw new Error(
+            error.reason === 'not_set_up'
+              ? NO_SEARCH
+              : `web_search does not work now: ${error.message}. The user has been told. Go on without it, and say in your work what you could not look up.`,
+            { cause: error }
+          );
         }
-
-        throw lastError ?? new Error('Search returned no results or failed');
-      } finally {
-        releaseLock();
+        throw error;
       }
     },
   });

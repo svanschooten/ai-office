@@ -76,6 +76,7 @@ Commands:
   lesson              Work with lessons, what earlier reviews taught a position
   backend             Manage backends
   model               Look at the models the backends offer
+  web-search          Manage the search service behind web_search
   token               Manage API access tokens
   context             The daemons the CLI can talk to
   tls                 This machine's daemon certificate
@@ -1680,6 +1681,79 @@ Options:
 
 Examples:
   $ ai-office model list --backend lmstudio
+```
+
+## ai-office web-search
+
+```text
+Usage: ai-office web-search [options] [command]
+
+Manage the search service behind web_search
+
+Options:
+  -h, --help                   display help for command
+
+Commands:
+  show                         Show the search service in use
+  connect [options] <service>  Search with Tavily or Brave Search from now on, with your
+                               key; tests it with one search, which counts towards your
+                               plan
+  disconnect                   Turn web_search off and remove the stored keys
+
+Examples:
+  $ ai-office web-search show
+```
+
+## ai-office web-search show
+
+```text
+Usage: ai-office web-search show [options]
+
+Show the search service in use
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office web-search show
+```
+
+## ai-office web-search connect
+
+```text
+Usage: ai-office web-search connect [options] <service>
+
+Search with Tavily or Brave Search from now on, with your key; tests it with one search,
+which counts towards your plan
+
+Arguments:
+  service               tavily or brave
+
+Options:
+  --api-key <key>       The key, kept in secrets.yaml for your user alone; - reads it from
+                        stdin, which keeps it out of your shell history
+  --api-key-env <name>  Or the environment variable the daemon reads the key from. With
+                        neither, the key it has stays, else TAVILY_API_KEY or
+                        BRAVE_API_KEY is used
+  -h, --help            display help for command
+
+Examples:
+  $ ai-office web-search connect tavily --api-key -
+  $ ai-office web-search connect brave --api-key-env BRAVE_API_KEY
+```
+
+## ai-office web-search disconnect
+
+```text
+Usage: ai-office web-search disconnect [options]
+
+Turn web_search off and remove the stored keys
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office web-search disconnect
 ```
 
 ## ai-office token

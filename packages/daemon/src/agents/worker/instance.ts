@@ -20,6 +20,7 @@ import {
   validatePositionTools,
 } from '../../tools/registry';
 import type { WebPolicy } from '../../tools/web-guard';
+import type { WebSearcher } from '../../tools/web-search';
 import type { ExecutionService } from '../../runtime/execution/service';
 import { AgentMessage, Project, WorkerStatus } from '@ai-office/core/types';
 import { MessageBus, Address, Message } from '@ai-office/core/message-bus';
@@ -134,6 +135,8 @@ export interface WorkerDeps {
   /** Sandbox for execution tools; without it they are disabled. */
   execution?: ExecutionService | undefined;
   web?: WebPolicy | undefined;
+  /** What `web_search` asks; follows the settings by itself. */
+  search?: WebSearcher | undefined;
   /** Gives workers their turns; a worker without one schedules itself. */
   scheduler?: Scheduler | undefined;
   /** Called when the worker has terminated. */
@@ -197,6 +200,7 @@ export class WorkerInstance extends BaseAgent {
   private askedQuestions: Set<string> = new Set();
   private execution: ExecutionService | undefined;
   private web: WebPolicy | undefined;
+  private readonly search: WebSearcher | undefined;
   private embeddings: Embedder;
   private docs: DocSearch;
   private turnOptions: Partial<TurnOptions> | undefined;
@@ -276,6 +280,7 @@ export class WorkerInstance extends BaseAgent {
     this.messageBus = deps.messageBus;
     this.execution = deps.execution;
     this.web = deps.web;
+    this.search = deps.search;
     this.embeddings = deps.embeddings;
     this.docs = deps.docs;
   }
@@ -485,6 +490,7 @@ export class WorkerInstance extends BaseAgent {
       fsPolicy,
       execution,
       web: this.web,
+      search: this.search,
       embeddings: this.embeddings,
       docs: this.docs,
       settings: this.position.tools ?? {},

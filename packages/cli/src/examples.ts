@@ -133,6 +133,13 @@ export const EXAMPLES: Record<string, readonly string[]> = {
     'ai-office lesson merge 1f3a9c02 77b0e4d1 --text "Work on a copy"',
   ],
   'lesson remove': ['ai-office lesson remove 1f3a9c02'],
+  'web-search': ['ai-office web-search show'],
+  'web-search show': ['ai-office web-search show'],
+  'web-search connect': [
+    'ai-office web-search connect tavily --api-key -',
+    'ai-office web-search connect brave --api-key-env BRAVE_API_KEY',
+  ],
+  'web-search disconnect': ['ai-office web-search disconnect'],
   backend: ['ai-office backend list'],
   'backend list': ['ai-office backend list'],
   'backend connect': [

@@ -585,6 +585,10 @@ export type Settings = {
       max_redirects: number;
       max_bytes: number;
       timeout_ms: number;
+      search: {
+        service?: 'tavily' | 'brave' | undefined;
+        api_key_env?: string | undefined;
+      };
     };
     server: {
       host: string;
@@ -877,6 +881,19 @@ export type VerifyResult = {
   head?: string | undefined;
   seq?: number | undefined;
   reason?: string | undefined;
+};
+
+export type WebSearch = {
+  service: 'tavily' | 'brave' | null;
+  key_source: 'env' | 'secret' | 'none';
+  key_env?: string | undefined;
+  services: Array<{
+    id: 'tavily' | 'brave';
+    name: string;
+    env: string;
+    env_set: boolean;
+    keys_url: string;
+  }>;
 };
 
 export type Worker = {
@@ -1644,6 +1661,13 @@ export type PatchSettingsBody = {
         max_redirects?: number | null | undefined;
         max_bytes?: number | null | undefined;
         timeout_ms?: number | null | undefined;
+        search?:
+          | {
+              service?: 'tavily' | 'brave' | null | undefined;
+              api_key_env?: string | null | undefined;
+            }
+          | null
+          | undefined;
       }
     | null
     | undefined;
@@ -1775,6 +1799,25 @@ export type PatchSettingsBody = {
 };
 
 export type PatchSettingsResponse = Settings;
+
+export type GetWebSearchResponse = WebSearch;
+
+export type DeleteWebSearchResponse = WebSearch;
+
+export type PostWebSearchConnectBody = {
+  service: 'tavily' | 'brave';
+  api_key?: string | undefined;
+  api_key_env?: string | undefined;
+};
+
+export type PostWebSearchConnectResponse = {
+  web_search: WebSearch;
+  test: {
+    ok: boolean;
+    results?: number | undefined;
+    error?: string | undefined;
+  };
+};
 
 export abstract class ApiClient extends ApiTransport {
   /** Whether the daemon answers; shows no data */
@@ -2871,6 +2914,36 @@ export abstract class ApiClient extends ApiTransport {
       body,
       ...options,
       route: '/settings',
+    });
+  }
+
+  /** The search service behind the workers' `web_search`, and those to choose from */
+  getWebSearch(options: RequestOptions = {}): Promise<GetWebSearchResponse> {
+    return this.request('GET', `/web-search`, {
+      ...options,
+      route: '/web-search',
+    });
+  }
+
+  /** Turn `web_search` off and remove the stored keys */
+  deleteWebSearch(
+    options: RequestOptions = {}
+  ): Promise<DeleteWebSearchResponse> {
+    return this.request('DELETE', `/web-search`, {
+      ...options,
+      route: '/web-search',
+    });
+  }
+
+  /** Choose the search service and give its key, then test it with one search, which counts towards your plan */
+  postWebSearchConnect(
+    body: PostWebSearchConnectBody,
+    options: RequestOptions = {}
+  ): Promise<PostWebSearchConnectResponse> {
+    return this.request('POST', `/web-search/connect`, {
+      body,
+      ...options,
+      route: '/web-search/connect',
     });
   }
 }

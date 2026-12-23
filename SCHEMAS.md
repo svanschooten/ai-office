@@ -387,6 +387,9 @@ web:
   max_redirects: 5
   max_bytes: 5000000
   timeout_ms: 30000
+  search:                         # what web_search asks; off without a service
+    service: tavily               # or brave
+    api_key_env: TAVILY_API_KEY   # optional; else the key in secrets.yaml
 
 turns:
   lease_seconds: 120              # a crashed turn's messages come back after this
@@ -510,10 +513,16 @@ For long-term notes, list `write_note` in a position's `tools.allowed`. Each wor
 
 ### Web access
 
-`web_search` and `web_browse` reach only the public internet. Loopback, private, link-local and metadata addresses are blocked, also after redirects.
+`web_browse` reaches only the public internet. Loopback, private, link-local and metadata addresses are blocked, also after redirects.
 
 - In `allowlist` and `denylist`, `example.com` matches only that host and `*.example.com` only its subdomains: list both to cover both. A trailing dot is ignored.
 - `timeout_ms` applies to the response headers and, separately, to reading the body.
+
+`web_search` asks a search service with your own key, and doesn't work until you choose one: [Tavily](https://app.tavily.com) or [Brave Search](https://api-dashboard.search.brave.com). `ai-office web-search connect tavily --api-key -` saves the choice in `config.yaml` and the key in `secrets.yaml`, and tests it with one search, which counts towards your plan.
+
+- The key comes from the variable `api_key_env` names, else from `secrets.yaml`, else from `TAVILY_API_KEY` or `BRAVE_API_KEY`. Each service has its own key.
+- What workers search for goes to that service. `allowlist` and `denylist` don't apply to it, and results from any site are shown; opening one with `web_browse` follows the lists.
+- When searching doesn't work (no service, a refused key, a plan that is used up), the worker is told to go on without and you get a notice.
 
 ### Project wiki
 

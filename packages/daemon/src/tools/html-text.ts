@@ -90,34 +90,3 @@ export function extractTitle(html: string): string {
   const end = matchFrom(TITLE_END, html, from);
   return end === null ? '' : oneLine(html.slice(from + 1, end.index));
 }
-
-/** Each text between `open` and the first `close` after it. */
-export function allBetween(
-  html: string,
-  open: string,
-  close: string
-): string[] {
-  const found: string[] = [];
-  let start = html.indexOf(open);
-  while (start !== -1) {
-    const from = start + open.length;
-    const end = html.indexOf(close, from);
-    if (end === -1) break;
-    found.push(html.slice(from, end));
-    start = html.indexOf(open, end + close.length);
-  }
-  return found;
-}
-
-/** The first text between `open` and the first `close` after it. */
-export function between(
-  html: string,
-  open: string,
-  close: string
-): string | undefined {
-  const start = html.indexOf(open);
-  if (start === -1) return undefined;
-  const from = start + open.length;
-  const end = html.indexOf(close, from);
-  return end === -1 ? undefined : html.slice(from, end);
-}

@@ -65,6 +65,24 @@ export async function notifyUserOnce(
 }
 
 /**
+ * Like `notifyUser`, unless a notice with the same value for `key` in its
+ * metadata is still open in the user's inbox.
+ */
+export async function notifyUserUnlessOpen(
+  messages: Pick<MessageRepository, 'insert' | 'mailbox'>,
+  notice: UserNotice & { metadata: Record<string, unknown> },
+  key: string
+): Promise<void> {
+  const open = await messages.mailbox('user').catch(() => []);
+  const same = open.some(
+    m =>
+      (m.status === 'pending' || m.status === 'waiting') &&
+      m.metadata?.[key] === notice.metadata[key]
+  );
+  if (!same) await notifyUser(messages, notice);
+}
+
+/**
  * Mark the notices in the user's inbox with `key` in their metadata done, or
  * only those where it has `value`: what they tell is over. Never throws.
  */

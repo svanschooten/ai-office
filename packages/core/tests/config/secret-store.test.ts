@@ -48,6 +48,21 @@ describe('SecretStore', () => {
     );
   });
 
+  it('keeps the keys of search services apart from those of backends', () => {
+    const files = folder();
+    const store = new SecretStore(files.secrets);
+    store.setBackendKey('brave', 'backend-key');
+    store.setSearchKey('brave', 'search-key');
+    const again = new SecretStore(files.secrets);
+    expect(again.backendKey('brave')).toBe('backend-key');
+    expect(again.searchKey('brave')).toBe('search-key');
+    expect(again.searchKey('tavily')).toBeUndefined();
+
+    expect(store.removeSearchKey('brave')).toBe(true);
+    expect(store.removeSearchKey('brave')).toBe(false);
+    expect(store.backendKey('brave')).toBe('backend-key');
+  });
+
   it('follows the file when it is edited by hand', () => {
     const files = folder();
     const store = new SecretStore(files.secrets);

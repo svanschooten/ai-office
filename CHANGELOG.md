@@ -12,10 +12,12 @@
 - Lessons: one-line advice for a position, such as "sort a copy of an array, not the caller's", that comes with each task its workers get. `ai-office lesson add`, `list`, `edit`, `merge` and `remove` manage them, for the office or with `--project` for one project, and so do `/lessons` in the API. They are kept in a `lessons` playbook. A position gets ten at most (`lessons.max_per_position`). You write them yourself.
 - The office can draft lessons from what was sent back in a completed project. Off by default: turn it on with `lessons.enabled`, or for one project with `ai-office project lessons on`. `lessons.backend` and `lessons.model` say what drafts them, else the lead manager's model does. Drafts are proposals: your inbox names them, `ai-office lesson proposals` and `GET /lessons/proposals` show them, and no worker gets one. `ai-office lesson approve` writes one, with your own text if you like, for its own project or with `--every-project` for the whole office, and `lesson reject` turns it down; the API has the same. A draft much like a lesson you turned down or removed is not proposed again.
 - The web UI has a Lessons page: approve a draft, with your own text or in the place of another lesson, or reject it, and add, edit, merge and remove lessons. The library floor of the building opens it.
+- `web_search` asks a search service with your key, [Tavily](https://app.tavily.com) or [Brave Search](https://api-dashboard.search.brave.com). `ai-office web-search connect`, `show` and `disconnect` manage it, and so does `/web-search` in the API. The key is kept in `secrets.yaml` or read from a variable. When searching can't work, the worker is told to go on without, you get a notice, and `office doctor` says why. See [Web access](SCHEMAS.md#web-access).
 
 ### Changed
 
 - **Breaking:** the databases of 0.1.0 are no longer imported. To upgrade from 0.1.0, start 0.2.1 once first; the daemon doesn't start on such an office until then, and says so.
+- **Breaking:** `web_search` no longer reads the result pages of DuckDuckGo, Bing and Google, which had stopped giving results. Until you connect a search service it doesn't work, and says so.
 - `model_calls.timeout_seconds` no longer counts the time a worker's tools take.
 - The project manager's prompt no longer carries the review guidance; each hand-in brings it, in the `task_submission` message template. A copy of that template in your home stays as it is. The `review-submission` playbook is gone: a position or a team proposed before this release that names it is still hired, without it.
 

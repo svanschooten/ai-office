@@ -46,6 +46,7 @@ What a background daemon prints before it can log, such as a crash while startin
 | configuration | A file is invalid, also one changed since the daemon started |
 | backend | A backend doesn't answer (fail) or doesn't offer a configured model |
 | api key | A literal key is in `backends.yaml`; move it to `secrets.yaml` with `backend update <id> --api-key -` |
+| web search | No search service or no key for it, so `web_search` finds nothing. The key is not tried, as a search counts towards your plan |
 | execution runner | No sandbox is available, so execution tools are off |
 | network, certificate | Others could reach the daemon unsafely, or a certificate expires |
 | permissions | A file with secrets (`secrets.yaml`, the credentials, TLS keys) can be read by others |
