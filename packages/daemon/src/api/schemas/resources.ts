@@ -321,9 +321,12 @@ export const InboxItemResource = z
     fields: Fields.optional(),
     /**
      * What a notice asks the user to do: `connect_provider` (no backend
-     * answers) or `restart` (saved settings wait for one).
+     * answers), `connect_search` (`web_search` doesn't work) or `restart`
+     * (saved settings wait for one).
      */
-    action: z.enum(['connect_provider', 'restart']).optional(),
+    action: z
+      .enum(['connect_provider', 'connect_search', 'restart'])
+      .optional(),
     createdAt: z.string(),
   })
   .meta({ id: 'InboxItem' });
@@ -553,6 +556,8 @@ export const WebSearchResource = z
         env: z.string(),
         /** Whether that variable is set where the daemon runs. */
         env_set: z.boolean(),
+        /** Whether secrets.yaml has a key for it. */
+        key_stored: z.boolean(),
         /** Where to create a key. */
         keys_url: z.string(),
       })

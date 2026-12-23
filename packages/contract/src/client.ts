@@ -197,7 +197,7 @@ export type InboxItem = {
   text: string;
   projectId?: string | undefined;
   fields?: Record<string, unknown> | undefined;
-  action?: 'connect_provider' | 'restart' | undefined;
+  action?: 'connect_provider' | 'connect_search' | 'restart' | undefined;
   createdAt: string;
 };
 
@@ -892,6 +892,7 @@ export type WebSearch = {
     name: string;
     env: string;
     env_set: boolean;
+    key_stored: boolean;
     keys_url: string;
   }>;
 };

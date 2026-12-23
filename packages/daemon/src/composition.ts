@@ -215,8 +215,8 @@ export function createOffice(
           subject: 'Web search does not work',
           markdown:
             problem.reason === 'not_set_up'
-              ? `A worker tried to search the web. ${problem.message}, so it goes on without.\n\nSet it up with \`ai-office web-search connect tavily --api-key -\` (or \`brave\`); \`ai-office web-search show\` says where to create a key.`
-              : `${problem.message}. Workers go on without searching.\n\nCheck your plan with the service, or give another key: \`ai-office web-search connect <service> --api-key -\`.`,
+              ? `A worker tried to search the web. ${problem.message}, so it goes on without.\n\nSet it up in the web UI under **Settings → Tools**, or with \`ai-office web-search connect tavily --api-key -\` (or \`brave\`).`
+              : `${problem.message}. Workers go on without searching.\n\nCheck your plan with the service, or give another key: in the web UI under **Settings → Tools**, or with \`ai-office web-search connect <service> --api-key -\`.`,
           metadata: { webSearch: problem.reason },
         },
         'webSearch'

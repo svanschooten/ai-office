@@ -55,6 +55,8 @@ To let workers search the web, give the office a key of [Tavily](https://app.tav
 ai-office web-search connect tavily --api-key -
 ```
 
+Or do it in the web UI, under Settings → Tools.
+
 Give the office a project, in its folder:
 
 ```bash

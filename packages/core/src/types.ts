@@ -164,8 +164,11 @@ export interface InboxItem {
   createdAt: string;
 }
 
-/** `connect_provider`: no backend answers. `restart`: settings wait for one. */
-export type InboxAction = 'connect_provider' | 'restart';
+/**
+ * `connect_provider`: no backend answers. `connect_search`: `web_search`
+ * doesn't work. `restart`: settings wait for one.
+ */
+export type InboxAction = 'connect_provider' | 'connect_search' | 'restart';
 
 /**
  * Generic result type for operations that can succeed or fail

@@ -722,13 +722,16 @@ describe('OfficeView', () => {
     view.unmount();
   });
 
-  it('opens the lessons from the library, which has no room', async () => {
+  it.each([
+    ['the lessons', 'Library', '/lessons'],
+    ['the settings', 'Engine room', '/settings'],
+  ])('opens %s from the floor %s, which has no room', async (_what, name, page) => {
     const { view, router } = await open();
-    const button = view.findAll('button.floor').find(b => b.text().includes('Library'))!;
+    const button = view.findAll('button.floor').find(b => b.text().includes(name))!;
     expect(button.attributes('disabled')).toBeUndefined();
     await button.trigger('click');
     await flushPromises();
-    expect(router.currentRoute.value.path).toBe('/lessons');
+    expect(router.currentRoute.value.path).toBe(page);
     view.unmount();
   });
 

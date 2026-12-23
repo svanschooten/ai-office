@@ -81,7 +81,9 @@ A floor your token may not use shows a locked elevator button. A floor that is d
 
 The lobby's lights go out when the daemon can't be reached, and come back on with the stream.
 
-The engine room opens the backend, template and settings pages proposed in [SETTINGS.md](SETTINGS.md). Those pages come first as ordinary admin pages; the room is a way into them.
+The engine room opens the backend, template and settings pages proposed in [SETTINGS.md](SETTINGS.md). Those pages come first as ordinary admin pages; the room is a way into them. Until it is there, the floor itself opens the settings.
+
+A tool that needs something of the user, such as a key, is set up in the settings under Tools, and a notice about it in the tray leads there.
 
 ### Waves
 

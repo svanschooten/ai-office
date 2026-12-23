@@ -261,6 +261,10 @@ describe('the search service', () => {
         'Web search does not work'
       )
     );
+    // What the web UI offers a button for
+    expect(await notices()).toContainEqual(
+      expect.objectContaining({ action: 'connect_search' })
+    );
 
     const right = await cli([
       'web-search',

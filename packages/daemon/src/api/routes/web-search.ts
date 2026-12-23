@@ -45,6 +45,7 @@ export function webSearchRoutes(deps: ApiDeps): Route[] {
           name,
           env: variable,
           env_set: (env[variable] ?? '') !== '',
+          key_stored: deps.secrets.searchKey(id) !== undefined,
           keys_url: keysUrl,
         };
       }),

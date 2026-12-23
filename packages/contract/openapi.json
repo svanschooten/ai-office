@@ -9539,6 +9539,7 @@
             "type": "string",
             "enum": [
               "connect_provider",
+              "connect_search",
               "restart"
             ]
           },
@@ -12158,6 +12159,9 @@
                 "env_set": {
                   "type": "boolean"
                 },
+                "key_stored": {
+                  "type": "boolean"
+                },
                 "keys_url": {
                   "type": "string"
                 }
@@ -12167,6 +12171,7 @@
                 "name",
                 "env",
                 "env_set",
+                "key_stored",
                 "keys_url"
               ],
               "additionalProperties": false
