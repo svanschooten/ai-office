@@ -552,7 +552,7 @@ A client with an `admin` token can change `config.yaml` through the API as well:
 `execute_code` and `execute_command` never run on the host. Each call runs in a fresh, disposable sandbox:
 
 - **Container runner** (Docker or Podman): only the project folder is mounted, read-write at `/workspace`. The process runs as a non-root user, with all capabilities dropped, a read-only root filesystem, no network (unless `network: egress`), and memory, CPU and pids limits.
-- **bwrap runner** (Linux, opt-in): bubblewrap namespaces with only `/usr` (read-only) and the project folder visible. It has no memory, CPU or pids limits, so prefer a container runner.
+- **bwrap runner** (Linux, opt-in): bubblewrap namespaces with only `/usr` (read-only) and the project folder visible. It needs bubblewrap 0.8.0 or newer, and one that isn't installed setuid. It has no memory, CPU or pids limits, so prefer a container runner.
 
 Inside the project folder, the sandbox follows the same rules as the file tools. Paths matching the forbidden patterns (the defaults plus the position's `workspace.forbidden_paths`) are protected:
 
