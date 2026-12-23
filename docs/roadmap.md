@@ -350,15 +350,10 @@ Each was seen to happen in a test or a measurement, unless it says otherwise.
       `forbidden_paths` to another name, and the next run can read it. Code in
       another sandbox can also move a folder while the files are looked for, so
       that a `.env` in it is missed. Each folder above a protected path is now
-      mounted onto itself, so a rename across its edge fails with EXDEV, and a
-      project with such folders runs its sandboxes one at a time, as a link put
-      in a folder's place would lead the mount out of the project
+      mounted onto itself, so a rename across its edge fails with EXDEV.
+      Sandboxes of a project run side by side only while they mount the same,
+      as a link put in a folder's place would lead a mount out of the project
       (2026-12-23).
-- [ ] **A drive that ignores case undoes the protection.** On such a drive, as
-      `/mnt/c` in WSL, code reaches every protected path under another spelling
-      (`.ENV`, `.AI-OFFICE/…`, `.GIT/hooks`). The office can see it: after
-      making `.ai-office`, check whether `.AI-OFFICE` is the same folder.
-      Decide whether to refuse to run there or to warn in `office doctor`.
 - [ ] **A project without `.git` lets code make one.** Only what exists is made
       read-only, so in a folder that isn't a repository yet, code in the
       sandbox can make `.git` with hooks of its own. They run on your machine

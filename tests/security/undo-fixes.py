@@ -46,8 +46,8 @@ m('010 office folder writable in the sandbox', 'packages/daemon/src/runtime/exec
 m('010 notes link followed', 'packages/daemon/src/agents/worker/messaging-tools.ts', '      const file = resolveInside(root, rel);\n      const entry = `\\n## ${new Date().toISOString()}\\n\\n${note.trim()}\\n`;\n      assertWriteAllowed(\n        root,\n        file,\n        Buffer.byteLength(entry) +\n          (fs.statSync(file, { throwIfNoEntry: false })?.size ?? 0),\n        undefined\n      );\n      writeFileGuarded(root, file, entry, { append: true });', '      const file = `${root}/${rel}`;\n      const entry = `\\n${note}\\n`;\n      fs.mkdirSync(`${root}/.ai-office/notes`, { recursive: true });\n      fs.appendFileSync(file, entry);')
 # A folder above a protected path that is not a mount can be moved away with it
 m('010 folders above protected paths not locked', 'packages/daemon/src/runtime/execution/protected-paths.ts', "        add(above, true, 'locked');\n", "")
-# A link put in a locked folder's place leads its mount out of the project
-m('012 locked folders share the project', 'packages/daemon/src/runtime/execution/sandbox-turns.ts', "      end = await takeTurn(workspace, true, signal);", "      end = await takeTurn(workspace, false, signal);")
+# A link put where another sandbox is about to mount leads out of the project
+m('012 sandboxes with other mounts side by side', 'packages/daemon/src/runtime/execution/sandbox-turns.ts', " || a.mounts !== b.mounts\n", "\n")
 # Else the sandbox doesn't start, and a task's checks count as not run
 m('012 no limit on protected paths', 'packages/daemon/src/runtime/execution/protected-paths.ts', "if (found.length > MAX_MOUNTS || pathBytes > MAX_MOUNTED_PATH_BYTES) {", "if (false) {")
 # Code can take the right to read a folder away, and open its files by name

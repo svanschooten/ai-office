@@ -2,6 +2,8 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { vi } from 'vitest';
+import { Logger } from '@ai-office/core/logger';
 import { ExecutionConfigSchema } from '@ai-office/core/config/schemas';
 import { ContainerRunner } from '../../../src/runtime/execution/container-runner';
 import type {
@@ -169,31 +171,75 @@ export async function moveProtectedFolders(
   return { first, second };
 }
 
+/** Resolves when a run next says that it waits for others. */
+export function nextWait(): Promise<'waiting'> {
+  return new Promise(resolve => {
+    const info = vi.spyOn(Logger, 'info').mockImplementation(message => {
+      if (!message.startsWith('Sandbox: waiting')) return;
+      info.mockRestore();
+      resolve('waiting');
+    });
+  });
+}
+
+const shell = (
+  runner: ExecutionRunner,
+  workspace: string,
+  script: string
+): Promise<RunResult> =>
+  runner.run({
+    cmd: 'sh',
+    args: ['-c', script],
+    workspace,
+    timeoutMs: 60_000,
+  });
+
+/** A script's wait for a file, for half a minute at most. */
+const awaitFile = (file: string) =>
+  `i=0; while [ ! -e ${file} ] && [ $i -lt 300 ]; do sleep 0.1; i=$((i+1)); done`;
+
+/** Two runs that mount the same, each waiting for the other to be there. */
+export async function runTwoBesideEachOther(
+  runner: ExecutionRunner,
+  workspace: string
+): Promise<string[]> {
+  fs.mkdirSync(path.join(workspace, 'packages/api'), { recursive: true });
+  fs.writeFileSync(path.join(workspace, 'packages/api/.env'), 'x');
+  const meet = (own: string, other: string) =>
+    shell(
+      runner,
+      workspace,
+      `touch ${own}; ${awaitFile(other)}; [ -e ${other} ] && echo met || echo alone`
+    );
+  const results = await Promise.all([meet('one', 'two'), meet('two', 'one')]);
+  return results.map(r => r.stdout.trim());
+}
+
 /**
- * Start a run in a project while another one is going on there, in a project
- * with locked folders. The second prints `after` when it had to wait.
+ * Start a run while another one is going on that has made a protected file.
+ * The second prints `after` when it had to wait for the first.
  */
-export async function runTwoWithLockedFolders(
+export async function runWhileMountsDiffer(
   runner: ExecutionRunner,
   workspace: string
 ): Promise<RunResult> {
   fs.mkdirSync(path.join(workspace, 'packages/api'), { recursive: true });
-  const sh = (script: string) =>
-    runner.run({
-      cmd: 'sh',
-      args: ['-c', script],
-      workspace,
-      timeoutMs: 60_000,
-    });
-  // As code can: the first run makes the file that needs the lock
-  const first = sh(
-    'touch packages/api/.env ready; while [ ! -e go ]; do sleep 0.1; done; touch first-ended'
+  const first = shell(
+    runner,
+    workspace,
+    `touch packages/api/.env ready; ${awaitFile('go')}; touch first-ended`
   );
   while (!fs.existsSync(path.join(workspace, 'ready'))) {
     await new Promise(resolve => setTimeout(resolve, 50));
   }
-  const second = sh('[ -e first-ended ] && echo after || echo beside');
-  await new Promise(resolve => setTimeout(resolve, 500));
+  const waits = nextWait();
+  const second = shell(
+    runner,
+    workspace,
+    '[ -e first-ended ] && echo after || echo beside'
+  );
+  // It waits, or, where nothing holds it, ends while the first goes on
+  await Promise.race([waits, second]);
   fs.writeFileSync(path.join(workspace, 'go'), '');
   await first;
   return second;

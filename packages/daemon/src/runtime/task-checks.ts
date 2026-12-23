@@ -320,7 +320,8 @@ async function runOne(
     outcome: passed ? 'passed' : 'failed',
     ...(result.exitCode === null ? {} : { exitCode: result.exitCode }),
     ...(result.timedOut ? { timedOut: true } : {}),
-    durationMs: Date.now() - started,
+    // How long the check took, not what it waited for other sandboxes
+    durationMs: Date.now() - started - (result.waitedMs ?? 0),
     ...(output === '' ? {} : { output }),
   };
 }

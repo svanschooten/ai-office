@@ -10,8 +10,10 @@ import {
   engineCalls,
   execConfig,
   fakeEngine,
+  nextWait,
   moveProtectedFolders,
-  runTwoWithLockedFolders,
+  runTwoBesideEachOther,
+  runWhileMountsDiffer,
   tempDir,
   warmUpDocker,
   writeAfterReplace,
@@ -308,8 +310,17 @@ describe.skipIf(process.platform === 'win32')(
       }
     }, 10_000);
 
-    it('lets no other run start in locked folders until the container is gone', async () => {
+    it('holds its turn until a stopped container is removed', async () => {
       const dir = tempDir('fake-engine-turns');
+      const until = async (found: () => boolean) => {
+        while (!found()) {
+          await new Promise(resolve => setTimeout(resolve, 20));
+        }
+      };
+      const calls = () =>
+        engineCalls(dir)
+          .map(c => c.split(' ')[0])
+          .filter(c => c === 'run' || c === 'rm');
       try {
         fs.mkdirSync(path.join(dir, 'packages'));
         fs.writeFileSync(path.join(dir, 'packages/.env'), 'x');
@@ -317,17 +328,31 @@ describe.skipIf(process.platform === 'win32')(
           binary: fakeEngine(dir),
           uid: 1000,
         });
-        const run = () =>
-          runner.run({ cmd: 'node', workspace: dir, timeoutMs: 300 });
+        const run = (abort: AbortController, forbiddenPaths?: string[]) =>
+          runner.run({
+            cmd: 'node',
+            workspace: dir,
+            timeoutMs: 60_000,
+            signal: abort.signal,
+            ...(forbiddenPaths === undefined ? {} : { forbiddenPaths }),
+          });
+        const [one, two] = [new AbortController(), new AbortController()];
 
-        await Promise.all([run(), run()]);
+        const first = run(one);
+        await until(() => calls().includes('run'));
+        const waits = nextWait();
+        // It mounts something else, so it waits
+        const second = run(two, ['packages/']);
+        await waits;
+        one.abort();
+        await first;
+        await until(() => calls().filter(c => c === 'run').length === 2);
+        two.abort();
+        await second;
 
-        const calls = engineCalls(dir)
-          .map(c => c.split(' ')[0])
-          .filter(c => c === 'run' || c === 'rm');
-        expect(calls.slice(0, 5)).toEqual(['run', 'rm', 'rm', 'rm', 'run']);
+        expect(calls().slice(0, 5)).toEqual(['run', 'rm', 'rm', 'rm', 'run']);
         // The second one's removal goes on behind it
-        await new Promise(resolve => setTimeout(resolve, 2500));
+        await until(() => calls().filter(c => c === 'rm').length === 6);
       } finally {
         fs.rmSync(dir, { recursive: true, force: true });
       }
@@ -576,12 +601,24 @@ describe.skipIf(!dockerAvailable)('ContainerRunner with docker', () => {
     }
   }, 180_000);
 
-  it('runs alone where folders are locked', async () => {
-    const project = tempDir('container-turns');
+  it('waits for a run that mounts something else', async () => {
+    const project = tempDir('container-waits');
     try {
-      const second = await runTwoWithLockedFolders(runner, project);
+      const second = await runWhileMountsDiffer(runner, project);
 
       expect(second.stdout).toBe('after\n');
+    } finally {
+      fs.rmSync(project, { recursive: true, force: true });
+    }
+  }, 180_000);
+
+  it('runs beside a run that mounts the same', async () => {
+    const project = tempDir('container-beside');
+    try {
+      expect(await runTwoBesideEachOther(runner, project)).toEqual([
+        'met',
+        'met',
+      ]);
     } finally {
       fs.rmSync(project, { recursive: true, force: true });
     }

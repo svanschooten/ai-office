@@ -563,16 +563,23 @@ Inside the project folder, the sandbox follows the same rules as the file tools.
 
 **Keep projects on a case-sensitive drive.** On one that ignores case, such as `/mnt/c` in WSL, the protection of files in the project doesn't hold: code reaches them under another spelling, such as `.ENV` or `.GIT/hooks`. What is said here about protected files is true only on a case-sensitive one.
 
-Each folder above a protected path is mounted onto itself in the sandbox. It stays writable, but code can't rename, move or remove it, so what is protected stays where the next run looks for it. This has two side effects:
+Each folder above a protected path is mounted onto itself in the sandbox. It stays writable, but code can't rename, move or remove it, so what is protected stays where the next run looks for it. A side effect:
 
 - Renaming from inside such a folder to outside it, or the other way, fails with `EXDEV` ("Invalid cross-device link"), and so does making a hard link. `mv` then copies and deletes instead, without the protected files; a program that only renames fails.
-- While a project has such folders, its sandboxes run one at a time, so a run can wait for another worker's. A link that another sandbox put in a folder's place would otherwise lead the mount out of the project. Waiting doesn't count against the run's timeout.
+
+Sandboxes of a project run side by side only while they protect the same files. Code in one could otherwise put a link where another is about to mount a folder or a read-only file, which would lead that mount out of the project. A run therefore waits for the others when:
+
+- a protected file or folder appeared or disappeared while they ran, or a locked or read-only one was replaced by a new one (files in `.ai-office` don't count);
+- their positions' `forbidden_paths` make them protect different files;
+- one of them runs in a project folder inside the other's.
+
+The wait is logged and doesn't count against the run's timeout or a check's duration.
 
 Every protected file, and every folder above one, is a mount of its own, and starting them does count against the timeout: with 100 packages that each have a `.env`, a sandbox takes a few seconds to start. Over 2000 mounts, or less where the paths are very long, nothing runs, and a task with checks fails them.
 
 Keep secrets outside the project where you can, as hiding a file has limits:
 
-- A file made while a sandbox is running isn't protected from that run. Nor are the folders above it locked there: if they held nothing protected when the run started, its code can move them, and a later run may not find the file.
+- A file made while a sandbox is running isn't protected from that run. Nor are the folders above it locked there: if they held nothing protected when the run started, its code can move them, and a later run, or one that starts beside it, may not find the file.
 - A hidden or read-only file can show up again in a run that is going on when a program outside the sandbox renames a new file over it, as many editors do to save: code in that run can then read and change it.
 - A position's own `forbidden_paths` are kept from its own workers. Code that another position runs can read, change and move them.
 - One office can only keep its own sandboxes apart. Don't have two offices run code in the same folder.

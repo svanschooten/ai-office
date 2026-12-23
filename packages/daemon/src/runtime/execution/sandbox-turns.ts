@@ -1,15 +1,37 @@
+import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { Logger } from '@ai-office/core/logger';
 import { findProtectedPaths, type ProtectedPath } from './protected-paths';
+import type { RunResult } from './types';
+
+/*
+ * Both runners mount a locked or read-only path from its path on the host, and
+ * follow a link there to anywhere. Code in another sandbox of the project
+ * could put one in its place between the search and the mount. It can't do
+ * that to a path it has mounted itself, so sandboxes run beside each other
+ * only where they mount the same, and else wait.
+ */
+
+/** After so many searches that another run made useless, a run goes alone. */
+const MAX_SEARCHES = 3;
+
+/** With this many mounts, starting them takes seconds of the timeout. */
+const MANY_MOUNTS = 100;
 
 interface Turn {
   workspace: string;
-  /** No other sandbox of this project may run meanwhile. */
+  /** What it mounts; runs that mount the same may run beside each other. */
+  mounts: string;
   alone: boolean;
-  start: () => void;
+  /** Set while it sleeps in the queue. */
+  wake?: (() => void) | undefined;
 }
 
 const running = new Set<Turn>();
+/** In the order they came. */
 const waiting: Turn[] = [];
+/** For each search going on, the runs that were running during it. */
+const searches = new Set<Set<Turn>>();
 
 /** The same folder, or one inside the other. */
 function overlap(a: string, b: string): boolean {
@@ -21,93 +43,159 @@ function overlap(a: string, b: string): boolean {
 }
 
 function clash(a: Turn, b: Turn): boolean {
-  return (a.alone || b.alone) && overlap(a.workspace, b.workspace);
+  if (!overlap(a.workspace, b.workspace)) return false;
+  // A project inside another one may lack mounts the other has, and the
+  // other way around: they never run beside each other
+  return (
+    a.alone || b.alone || a.workspace !== b.workspace || a.mounts !== b.mounts
+  );
 }
 
-/** In the order they came, so that one that waits to be alone gets there. */
-function startNext(): void {
-  for (let i = 0; i < waiting.length;) {
-    const turn = waiting[i]!;
-    const blocked =
-      [...running].some(other => clash(turn, other)) ||
-      waiting.slice(0, i).some(other => clash(turn, other));
-    if (blocked) {
-      i++;
-      continue;
-    }
-    waiting.splice(i, 1);
-    running.add(turn);
-    turn.start();
+/** One that runs, or that came first, keeps this one from running. */
+function blocked(turn: Turn): boolean {
+  const place = waiting.indexOf(turn);
+  const ahead = place === -1 ? waiting : waiting.slice(0, place);
+  return [...running, ...ahead].some(other => clash(turn, other));
+}
+
+function wakeNext(): void {
+  for (const turn of [...waiting]) {
+    if (turn.wake !== undefined && !blocked(turn)) turn.wake();
   }
 }
 
-/** Wait for a turn; call the result to end it. */
-function takeTurn(
-  workspace: string,
-  alone: boolean,
-  signal: AbortSignal | undefined
-): Promise<() => void> {
+function admit(turn: Turn): void {
+  const place = waiting.indexOf(turn);
+  if (place !== -1) waiting.splice(place, 1);
+  running.add(turn);
+  for (const seen of searches) seen.add(turn);
+  wakeNext();
+}
+
+function leave(turn: Turn): void {
+  const place = waiting.indexOf(turn);
+  if (place !== -1) waiting.splice(place, 1);
+  running.delete(turn);
+  wakeNext();
+}
+
+function sleep(turn: Turn, signal: AbortSignal | undefined): Promise<void> {
   return new Promise((resolve, reject) => {
     signal?.throwIfAborted();
-    const cancel = () => {
-      waiting.splice(waiting.indexOf(turn), 1);
-      reject(signal!.reason as Error);
-      startNext();
-    };
-    const turn: Turn = {
-      workspace,
-      alone,
-      start: () => {
-        signal?.removeEventListener('abort', cancel);
-        resolve(() => {
-          running.delete(turn);
-          startNext();
-        });
-      },
+    const cancel = () => reject(signal!.reason as Error);
+    turn.wake = () => {
+      turn.wake = undefined;
+      signal?.removeEventListener('abort', cancel);
+      resolve();
     };
     signal?.addEventListener('abort', cancel, { once: true });
-    waiting.push(turn);
-    startNext();
   });
 }
 
 /**
- * Give `use` the protected paths of `workspace`, and keep the project's other
- * sandboxes out where they could undo them.
- *
- * A locked folder is mounted from its path on the host, and both runners
- * follow a link there, to anywhere. Another sandbox of the project could put
- * one in its place after the files were looked for. So a run with locked
- * folders runs alone; other runs share the project.
+ * The mounts another run of the project must have too. Not those in the office
+ * folder: it is read-only in every sandbox, and databases come and go there.
+ */
+function mountsOf(workspace: string, paths: ProtectedPath[]): string {
+  return JSON.stringify(
+    paths
+      .filter(p => !p.rel.toLowerCase().startsWith('.ai-office/'))
+      .map(({ rel, mode }) => {
+        if (mode === 'hidden') return [rel, mode];
+        // Its source too: a program outside may have replaced it, and a
+        // running sandbox then holds the old one
+        const now = fs.lstatSync(path.join(workspace, rel), {
+          bigint: true,
+          throwIfNoEntry: false,
+        });
+        return [rel, mode, String(now?.ino)];
+      })
+  );
+}
+
+/**
+ * Give `use` the protected paths of `workspace` once no other sandbox of the
+ * project can change what they stand for.
  *
  * `use` passes what may outlive it, such as a container being removed, to
  * `until`: the turn ends after that.
  */
-export async function withProtectedPaths<T>(
+export async function withProtectedPaths(
   workspace: string,
   extraPatterns: readonly string[] | undefined,
   signal: AbortSignal | undefined,
   use: (
     paths: ProtectedPath[],
     until: (gone: Promise<unknown>) => void
-  ) => Promise<T>
-): Promise<T> {
-  let end = await takeTurn(workspace, false, signal);
+  ) => Promise<RunResult>
+): Promise<RunResult> {
+  const turn: Turn = { workspace, mounts: '', alone: false };
+  let waitedSince: number | undefined;
   let gone: Promise<unknown> | undefined;
-  try {
-    let paths = await findProtectedPaths(workspace, extraPatterns, signal);
-    if (paths.some(p => p.mode === 'locked')) {
-      end();
-      end = () => undefined;
-      end = await takeTurn(workspace, true, signal);
-      // What was found may be out of date after the wait
-      paths = await findProtectedPaths(workspace, extraPatterns, signal);
+
+  const search = async () => {
+    const paths = await findProtectedPaths(workspace, extraPatterns, signal);
+    turn.mounts = mountsOf(workspace, paths);
+    return paths;
+  };
+  const queue = async () => {
+    if (!waiting.includes(turn)) waiting.push(turn);
+    // What it mounts may have changed, so others may go now
+    wakeNext();
+    if (!blocked(turn)) return;
+    if (waitedSince === undefined) {
+      waitedSince = Date.now();
+      Logger.info('Sandbox: waiting for other runs in the project', {
+        workspace,
+      });
     }
-    return await use(paths, promise => {
+    await sleep(turn, signal);
+  };
+
+  try {
+    let paths: ProtectedPath[] | undefined;
+    for (let searched = 0; paths === undefined; searched++) {
+      signal?.throwIfAborted();
+      if (searched === MAX_SEARCHES) {
+        turn.alone = true;
+        while (blocked(turn)) await queue();
+        admit(turn);
+        paths = await search();
+        break;
+      }
+      const seen = new Set(running);
+      searches.add(seen);
+      let found: ProtectedPath[];
+      try {
+        found = await search();
+      } finally {
+        searches.delete(seen);
+      }
+      // A run that mounts something else could have moved what was looked
+      // for, also one that has ended since
+      const stale = [...seen].some(other => clash(turn, other));
+      if (!stale && !blocked(turn)) {
+        admit(turn);
+        paths = found;
+      } else {
+        await queue();
+      }
+    }
+
+    let waitedMs = 0;
+    if (waitedSince !== undefined) {
+      waitedMs = Date.now() - waitedSince;
+      Logger.info('Sandbox: done waiting', { workspace, waitedMs });
+    }
+    const result = await use(paths, promise => {
       gone = promise;
     });
+    if (result.timedOut && paths.length >= MANY_MOUNTS) {
+      result.stderr += `\nThe sandbox had ${paths.length} protected paths to mount first, and that counts against the timeout`;
+    }
+    return waitedMs > 0 ? { ...result, waitedMs } : result;
   } finally {
-    if (gone === undefined) end();
-    else void gone.finally(end);
+    if (gone === undefined) leave(turn);
+    else void gone.finally(() => leave(turn));
   }
 }

@@ -8,7 +8,8 @@ import {
   execConfig,
   fakeEngine,
   moveProtectedFolders,
-  runTwoWithLockedFolders,
+  runTwoBesideEachOther,
+  runWhileMountsDiffer,
   tempDir,
   writeAfterReplace,
 } from './helpers';
@@ -248,14 +249,26 @@ describe.skipIf(!bwrapWorks())('BwrapRunner on this host', () => {
     }
   });
 
-  it('runs alone where folders are locked', async () => {
-    const project = tempDir('bwrap-turns');
+  it('waits for a run that mounts something else', async () => {
+    const project = tempDir('bwrap-waits');
     try {
-      const second = await runTwoWithLockedFolders(runner, project);
+      const second = await runWhileMountsDiffer(runner, project);
 
       expect(second.stdout).toBe('after\n');
     } finally {
       fs.rmSync(project, { recursive: true, force: true });
     }
-  }, 30_000);
+  }, 40_000);
+
+  it('runs beside a run that mounts the same', async () => {
+    const project = tempDir('bwrap-beside');
+    try {
+      expect(await runTwoBesideEachOther(runner, project)).toEqual([
+        'met',
+        'met',
+      ]);
+    } finally {
+      fs.rmSync(project, { recursive: true, force: true });
+    }
+  }, 40_000);
 });
