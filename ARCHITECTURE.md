@@ -169,7 +169,7 @@ A worker gets the tools its position lists, plus the messaging tools and those o
 
 ## Data
 
-Everything lives in `~/.ai-office/`: configuration (`config/`), your templates (`positions/`, `templates/`), logs (`log/`), the CLI's token (`credentials`) and one database, `office.db` (libSQL, WAL mode, numbered migrations).
+Everything lives in `~/.ai-office/`: configuration (`config/`), your templates (`positions/`, `templates/`), logs (`log/`), the CLI's token (`credentials`) and one database, `office.db` (libSQL, WAL mode, numbered migrations). A running daemon holds a lock on `daemon.lock` there, so that only one runs on a home folder.
 
 | Tables | Holds |
 |---|---|

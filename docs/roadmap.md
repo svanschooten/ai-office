@@ -249,11 +249,11 @@ Each was seen to happen in a test or a measurement, unless it says otherwise.
       (2026-12-23).
 - [ ] **The web tools wait too long.** All workers share one request at a time,
       and one that waits for its turn doesn't stop when its worker is paused.
-- [ ] **A stale PID file keeps the daemon from starting.** After a crash or a
-      power cut it takes any process that now has the number for a running
-      daemon, even itself. In a container the daemon is always number 1, so
-      after a hard stop it would never start again on the same volume (not
-      tried in a container).
+- [x] **A stale PID file kept the daemon from starting.** After a crash or a
+      power cut it took any process that now had the number for a running
+      daemon, even itself, as in a container, where it is always number 1. The
+      daemon now holds a lock on its home folder, which the system drops when
+      the process ends (2026-12-23).
 - [ ] **A backend's key goes along to a new address.** Whoever may change a
       backend's `url` can have its stored key, which the API never shows, sent
       to a server of their own. It takes the `admin` scope. Ask for the key
