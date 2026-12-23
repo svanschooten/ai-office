@@ -133,7 +133,7 @@ A token limited to projects receives only their events; `project=` with another 
 |---|---|---|
 | `message.sent` | A message was stored for its recipient | `messageId`, `from`, `to`, `intent`, `subject` |
 | `message.delivered` | The recipient took a message | as `message.sent` |
-| `message.failed` | A message could not be delivered or handled | as `message.sent`, plus `reason`; when it won't be tried again, `dead: true` and `cause`: `model` (a model call failed), `agent` (the agent failed on it some other way) or `lease` (its turn never finished) |
+| `message.failed` | A message could not be delivered or handled | as `message.sent`, plus `reason`; when it won't be tried again, `dead: true` and `cause`: `model` (a model call failed), `agent` (the agent failed on it some other way), `store` (the office could not read or save the turn) or `lease` (its turn never finished) |
 
 ### Turns
 

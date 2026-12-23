@@ -13,7 +13,7 @@ import type { CheckOutcome } from './checks';
  *   own code, a message it can't handle)
  * - `lease`: its turn never finished, as when the daemon stopped mid-turn
  */
-export type DeadMessageCause = 'model' | 'agent' | 'lease';
+export type DeadMessageCause = 'model' | 'agent' | 'store' | 'lease';
 
 /** The data each event type carries. */
 export interface EventDataMap {

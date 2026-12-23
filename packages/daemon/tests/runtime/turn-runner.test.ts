@@ -346,6 +346,128 @@ describe('TurnRunner', () => {
     expect(await statusOf('a')).toBe('completed');
   });
 
+  describe('when the store fails', () => {
+    /** Runs `agent` once, with the events of its turn. */
+    const runOnce = async (
+      agent: TurnAgent,
+      options: Partial<TurnOptions> = {}
+    ) => {
+      const events: EventInput<EventType>[] = [];
+      await new TurnRunner({
+        database: office.db,
+        options,
+        events: { emit: async event => void events.push(event) },
+      }).run(agent);
+      const of = (type: EventType) =>
+        events.filter(e => e.type === type).map(e => e.data);
+      return { finished: of('turn.finished'), failed: of('message.failed') };
+    };
+    /** The transactions after the agent ran fail, up to `times`. */
+    const failSaving = (times: number) => {
+      const db = office.db;
+      const transaction = db.transaction.bind(db);
+      const state = { turnRan: false, tries: 0 };
+      vi.spyOn(db, 'transaction').mockImplementation((async (
+        fn: Parameters<typeof db.transaction>[0]
+      ) => {
+        if (state.turnRan && ++state.tries <= times) {
+          throw new Error('database is locked');
+        }
+        return transaction(fn);
+      }) as typeof db.transaction);
+      return new FakeAgent(async () => {
+        state.turnRan = true;
+      });
+    };
+    /** Reading the message `id` fails, as long as `broken`. */
+    const failReading = (id: string) => {
+      const db = office.db;
+      const execute = db.execute.bind(db);
+      const state = { broken: true };
+      vi.spyOn(db, 'execute').mockImplementation(async statement => {
+        const args = typeof statement === 'string' ? [] : statement.args;
+        if (state.broken && Array.isArray(args) && args[0] === id) {
+          throw new Error('disk I/O error');
+        }
+        return execute(statement);
+      });
+      return state;
+    };
+
+    it('says that a turn it could not save failed, and tries it again', async () => {
+      await send('a');
+      const { finished } = await runOnce(failSaving(3));
+
+      const error = 'the turn could not be saved: database is locked';
+      expect(finished).toEqual([expect.objectContaining({ ok: false, error })]);
+      expect(await office.messages.get('a')).toMatchObject({
+        status: 'pending',
+        attempts: 1,
+        lastError: error,
+      });
+    });
+
+    it('leaves the messages to their lease when it cannot save that either', async () => {
+      await send('a');
+      const { finished } = await runOnce(failSaving(Infinity));
+      expect(finished).toEqual([expect.objectContaining({ ok: false })]);
+      expect(await statusOf('a')).toBe('reserved');
+    });
+
+    it('does not blame the agent for a message that dies of it', async () => {
+      await send('a');
+      const { failed } = await runOnce(failSaving(3), { maxAttempts: 1 });
+      expect(failed).toEqual([
+        expect.objectContaining({ dead: true, cause: 'store' }),
+      ]);
+    });
+
+    it('retries a turn whose questions cannot be read', async () => {
+      await send('question', { to: 'worker:w2', from: AGENT });
+      await send('answer', { replyTo: 'question' });
+      const reading = failReading('question');
+      const agent = new FakeAgent();
+
+      const { finished } = await runOnce(agent, { backoffBaseMs: 0 });
+      expect(agent.turns).toEqual([]);
+      expect(finished).toEqual([
+        expect.objectContaining({ ok: false, error: 'disk I/O error' }),
+      ]);
+      expect(await office.messages.get('answer')).toMatchObject({
+        status: 'pending',
+        attempts: 1,
+      });
+
+      reading.broken = false;
+      await runOnce(agent);
+      expect(Object.keys(agent.turns[0]!.questions)).toEqual(['question']);
+      expect(await statusOf('answer')).toBe('completed');
+    });
+
+    it('leaves urgent mail for later when its question cannot be read', async () => {
+      await send('task', { intent: 'request' });
+      await send('question', { to: 'worker:w2', from: AGENT });
+      const reading = failReading('question');
+      const taken: string[][] = [];
+      const agent = new FakeAgent(async turn => {
+        await send('urgent', {
+          from: 'user',
+          replyTo: 'question',
+          priority: 10,
+        });
+        taken.push((await turn.urgent!()).map(m => m.id));
+        expect(await statusOf('urgent')).toBe('pending');
+        reading.broken = false;
+        taken.push((await turn.urgent!()).map(m => m.id));
+      });
+
+      const { finished } = await runOnce(agent);
+      expect(finished).toEqual([expect.objectContaining({ ok: true })]);
+      expect(taken).toEqual([[], ['urgent']]);
+      expect(await statusOf('urgent')).toBe('completed');
+    });
+  });
+
   it('fails only the messages a turn reports as failed', async () => {
     await send('task', { intent: 'request' });
     await send('ok');
