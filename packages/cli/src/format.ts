@@ -18,6 +18,14 @@ export function table(
   );
 }
 
+/**
+ * A text from a file anyone may have written, fit for a terminal: without the
+ * characters that move the cursor, start a new line or reorder what is shown.
+ */
+export function printable(text: string): string {
+  return text.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, '?');
+}
+
 /** The first line of a text, cut to `max` characters. */
 export function excerpt(text: string, max = 50): string {
   const line = text.replace(/\s+/g, ' ').trim();
