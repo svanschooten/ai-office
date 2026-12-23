@@ -1,4 +1,4 @@
-import { describe, it, expect, afterAll } from 'vitest';
+import { describe, it, expect, afterAll, vi } from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { findProtectedPaths } from '../../../src/runtime/execution/protected-paths';
@@ -30,16 +30,16 @@ describe('findProtectedPaths', () => {
 
   afterAll(() => fs.rmSync(workspace, { recursive: true, force: true }));
 
-  const byPath = (patterns?: string[]) =>
+  const byPath = async (patterns?: string[]) =>
     Object.fromEntries(
-      findProtectedPaths(workspace, patterns).map(p => [
+      (await findProtectedPaths(workspace, patterns)).map(p => [
         p.rel,
         `${p.mode}${p.isDirectory ? '/' : ''}`,
       ])
     );
 
-  it('keeps git, the project doc and notes read-only and hides secrets and databases', () => {
-    expect(byPath()).toEqual({
+  it('keeps git, the project doc and notes read-only and hides secrets and databases', async () => {
+    expect(await byPath()).toEqual({
       '.git': 'readonly/',
       '.env': 'hidden',
       '.env.local': 'hidden',
@@ -61,22 +61,22 @@ describe('findProtectedPaths', () => {
     });
   });
 
-  it('makes the positions folder only in a project root', () => {
+  it('makes the positions folder only in a project root', async () => {
     const plain = tempDir('protected-plain');
     try {
-      findProtectedPaths(plain);
+      await findProtectedPaths(plain);
       expect(fs.existsSync(path.join(plain, '.ai-office'))).toBe(false);
     } finally {
       fs.rmSync(plain, { recursive: true, force: true });
     }
   });
 
-  it('mounts an empty manifest where there is none, and keeps one', () => {
+  it('mounts an empty manifest where there is none, and keeps one', async () => {
     const project = tempDir('protected-manifest');
     const manifest = path.join(project, '.ai-office/project.json');
     try {
       fs.mkdirSync(path.dirname(manifest));
-      expect(findProtectedPaths(project)).toContainEqual({
+      expect(await findProtectedPaths(project)).toContainEqual({
         rel: '.ai-office/project.json',
         isDirectory: false,
         mode: 'readonly',
@@ -84,24 +84,121 @@ describe('findProtectedPaths', () => {
       expect(fs.readFileSync(manifest, 'utf8')).toBe('');
 
       fs.writeFileSync(manifest, '{"id":"p1"}');
-      findProtectedPaths(project);
+      await findProtectedPaths(project);
       expect(fs.readFileSync(manifest, 'utf8')).toBe('{"id":"p1"}');
     } finally {
       fs.rmSync(project, { recursive: true, force: true });
     }
   });
 
-  it("hides the position's own forbidden paths", () => {
-    expect(byPath(['secrets/'])).toMatchObject({ secrets: 'hidden/' });
+  it("hides the position's own forbidden paths", async () => {
+    expect(await byPath(['secrets/'])).toMatchObject({ secrets: 'hidden/' });
   });
 
-  it('refuses names that would break the mount syntax', () => {
+  it('refuses names that would break the mount syntax', async () => {
     const odd = tempDir('protected-odd');
     try {
       fs.writeFileSync(path.join(odd, '.env.a,b'), 'x');
-      expect(() => findProtectedPaths(odd)).toThrow(/unsupported characters/);
+      await expect(findProtectedPaths(odd)).rejects.toThrow(
+        /unsupported characters/
+      );
     } finally {
       fs.rmSync(odd, { recursive: true, force: true });
+    }
+  });
+
+  it('lists what a folder holds in the order of its entries, after a pinned folder', async () => {
+    const ordered = tempDir('protected-order');
+    try {
+      // The first is found last by anything that takes reads as they finish
+      for (const rel of ['a/b/c/d/.env', 'm/.env', 'z.pem', '.env']) {
+        const file = path.join(ordered, rel);
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        fs.writeFileSync(file, 'x');
+      }
+      fs.mkdirSync(path.join(ordered, '.ai-office'));
+
+      const found = await findProtectedPaths(ordered, ['*.pem']);
+
+      expect(found.map(p => p.rel)).toEqual([
+        '.ai-office',
+        '.ai-office/checks.yaml',
+        '.ai-office/notes',
+        '.ai-office/playbooks',
+        '.ai-office/positions',
+        '.ai-office/project.json',
+        '.env',
+        'a/b/c/d/.env',
+        'm/.env',
+        'z.pem',
+      ]);
+      expect(found[0]?.mode).toBe('pinned');
+    } finally {
+      fs.rmSync(ordered, { recursive: true, force: true });
+    }
+  });
+
+  it('lets other work go on while it looks', async () => {
+    let turns = 0;
+    let done = false;
+    const count = () => {
+      turns += 1;
+      if (!done) setImmediate(count);
+    };
+    setImmediate(count);
+
+    await findProtectedPaths(workspace);
+    done = true;
+
+    expect(turns).toBeGreaterThan(0);
+  });
+
+  it('lets other work go on while it goes through a large folder', async () => {
+    const large = tempDir('protected-large');
+    for (let i = 0; i < 2000; i++) {
+      fs.writeFileSync(path.join(large, `file-${i}`), '');
+    }
+    // Only turns after the folder is read count: the read gives some anyway
+    const readdir = fs.promises.readdir.bind(fs.promises);
+    let read = false;
+    let done = false;
+    let turns = 0;
+    const spy = vi.spyOn(fs.promises, 'readdir').mockImplementation((async (
+      ...args: Parameters<typeof readdir>
+    ) => {
+      const entries = await readdir(...args);
+      read = true;
+      return entries;
+    }) as typeof fs.promises.readdir);
+    const count = () => {
+      if (read) turns += 1;
+      if (!done) setImmediate(count);
+    };
+    try {
+      setImmediate(count);
+      await findProtectedPaths(large);
+      done = true;
+
+      expect(turns).toBeGreaterThanOrEqual(3);
+    } finally {
+      done = true;
+      spy.mockRestore();
+      fs.rmSync(large, { recursive: true, force: true });
+    }
+  });
+
+  it('stops looking when cancelled', async () => {
+    const abort = new AbortController();
+    const spy = vi.spyOn(fs.promises, 'readdir');
+    try {
+      const looking = findProtectedPaths(workspace, [], abort.signal);
+      abort.abort();
+
+      await expect(looking).rejects.toThrow(/aborted/);
+      // The folder it was reading, and none after it
+      expect(spy).toHaveBeenCalledTimes(1);
+    } finally {
+      spy.mockRestore();
     }
   });
 });
