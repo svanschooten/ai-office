@@ -458,7 +458,7 @@ async function checkFolderCase(
       checks.push(
         warn(
           `folder of ${project.name ?? project.id}`,
-          `${own ? '' : 'Workers still work in '}${folder}${own ? '' : ', which'} ${CASE_INSENSITIVE_RISK}. See "A project on a case-insensitive drive" in docs/operations.md`
+          `${own ? '' : 'Workers still work in '}${folder}${own ? '' : ', which'} ${CASE_INSENSITIVE_RISK}. ${own ? '' : "Restart the daemon: it moves them to the project's folder. "}See "A project on a case-insensitive drive" in docs/operations.md`
         )
       );
     }

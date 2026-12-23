@@ -135,5 +135,7 @@ describe('a project on a case-insensitive drive', () => {
     expect(told['folder of there']).toContain(path.join(base, 'windows-drive'));
     expect(told['folder of there']).toContain('keep no secrets');
     expect(told['folder of moved']).toContain(`Workers still work in ${left}`);
+    expect(told['folder of moved']).toContain('Restart the daemon');
+    expect(told['folder of there']).not.toContain('Restart the daemon');
   });
 });
