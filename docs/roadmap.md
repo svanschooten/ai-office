@@ -273,9 +273,10 @@ Each was seen to happen in a test or a measurement, unless it says otherwise.
       Windows drive or most Macs, code reaches `.env` as `.ENV`. Mounts can't
       prevent that, so the inbox and `office doctor` now warn of it
       (2026-12-23).
-- [ ] **The inbox cuts notices short.** Whatever isn't an escalation is cut at
+- [x] **The inbox cuts notices short.** Whatever isn't an escalation is cut at
       100 characters, in `inbox show`, the web UI and the API, so errors and
-      commands to run are lost. Only `message show <id>` has the whole text.
+      commands to run are lost. The inbox now gives every notice whole, under
+      its subject (2026-12-23).
 - [ ] **Moving a project leaves its workers behind.** `PATCH /projects/<id>`
       with a new `rootDirectory` (only the API can do it) doesn't change the
       folder of workers already hired: their file tools, notes and project

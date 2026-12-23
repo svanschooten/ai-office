@@ -1,3 +1,4 @@
+import { fenced } from '@ai-office/core/checks';
 import type { Address, StoredMessage } from '@ai-office/core/message';
 import type { Database, Executor } from '../store/database';
 import {
@@ -868,7 +869,7 @@ export class TurnRunner {
           subject: `Undeliverable: ${m.subject}`,
           markdown:
             `${agent.label} gave up on message ${m.id} from ${m.from} ` +
-            `after ${m.attempts} attempts.\n\nLast error: ${m.lastError ?? 'unknown'}`,
+            `after ${m.attempts} attempts.\n\nLast error:\n\n${fenced(m.lastError ?? 'unknown')}`,
           createdAt: now,
           threadId: m.threadId,
           projectId: m.projectId,

@@ -15,7 +15,10 @@ import { CEOWorker } from '../../../src/agents/ceo/agent';
 import { Office } from '../../../src/agents/office';
 import { AIOfficeError, ValidationError } from '@ai-office/core/errors';
 import { AgentMessageType, MessagePriority } from '@ai-office/core/types';
-import { createTestCEO, createTestOffice } from '../../../../../tests/helpers/office';
+import {
+  createTestCEO,
+  createTestOffice,
+} from '../../../../../tests/helpers/office';
 import type { PositionCatalog } from '@ai-office/core/config/positions';
 import { OfficeDatabase } from '../../../src/store/office-database';
 import { EventBus } from '../../../src/runtime/event-bus';
@@ -386,6 +389,29 @@ describe('CEOWorker', () => {
     );
     expect(approvalQuestion).toBeDefined();
     expect(approvalQuestion?.projectId).toBe(projectId);
+  });
+
+  it('lists a notice whole, however long it is', async () => {
+    const markdown = [
+      'The office could not do it. '.repeat(20),
+      '',
+      'Run `ai-office backend resume fake`.',
+    ].join('\n');
+    await office.getDatabase().addToInbox({
+      id: 'long-notice',
+      from: 'ceo',
+      to: 'user',
+      intent: 'notification',
+      subject: 'It failed',
+      markdown,
+      createdAt: new Date().toISOString(),
+      status: 'pending',
+      receivedAt: new Date().toISOString(),
+    });
+
+    const [notice] = await agent.listInbox();
+
+    expect(notice?.text).toBe(`[notification] It failed\n\n${markdown}`);
   });
 
   it('should detect interrupted projects in inbox', async () => {

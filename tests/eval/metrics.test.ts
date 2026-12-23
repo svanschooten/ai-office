@@ -106,7 +106,7 @@ describe('eval metrics', () => {
   it('counts what a run did, from its event log', () => {
     const inbox = [
       {
-        text: "[notification] Project stalled: Project 'P' has made no progress since 12:00, also after its project...",
+        text: "[notification] Project stalled\n\nProject 'P' has made no progress since 12:00, also after its project manager was asked.",
       },
       { text: 'Something else' },
     ];

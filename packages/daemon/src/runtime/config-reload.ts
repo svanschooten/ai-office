@@ -8,6 +8,7 @@
 import { createHash } from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
+import { fenced } from '@ai-office/core/checks';
 import {
   loadBackendsConfig,
   loadGlobalConfig,
@@ -278,7 +279,7 @@ export class ConfigReloader {
       });
       this.deps.notify({
         subject: `Invalid ${path.basename(file)}`,
-        markdown: `The change to \`${file}\` was not applied; the previous settings stay in force.\n\n${message}`,
+        markdown: `The change to \`${file}\` was not applied; the previous settings stay in force.\n\n${fenced(message)}`,
         metadata: { configFile: file, hash: hashOf(readOr(file, message)) },
       });
     }
