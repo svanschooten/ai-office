@@ -75,6 +75,7 @@ Keys:
 
 - The daemon reads `api_key_env` when it calls the backend.
 - The API never returns a key: backends show `has_api_key` and `api_key_source` instead.
+- A stored key stays with the server it was given for. A change through the API that sends it to another one (scheme, host or port) must give the key again, or remove it with `null`. A key from `api_key_env` is not held back.
 - The API writes `backends.yaml` with `0600` permissions.
 - `ai-office office doctor` warns about literal keys, including unused ones left behind after switching to `api_key_env`.
 - Logs redact secret-named fields and shorten long values.

@@ -103,6 +103,14 @@ export const PROVIDERS: readonly Provider[] = [
   },
 ];
 
+/** Where a backend of a type is reached when it has no `url`. */
+export const DEFAULT_URLS: Readonly<Record<Provider['type'], string>> = {
+  anthropic: 'https://api.anthropic.com/v1',
+  openai: 'https://api.openai.com/v1',
+  'openai-compatible': 'https://api.openai.com/v1',
+  ollama: 'http://localhost:11434',
+};
+
 export function findProvider(id: string): Provider | undefined {
   return PROVIDERS.find(p => p.id === id);
 }

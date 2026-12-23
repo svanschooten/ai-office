@@ -129,7 +129,7 @@ describe('BackendsStore secrets', () => {
       s.listRedacted(),
       s.getRedacted('openai'),
       s.add('other', { type: 'anthropic', api_key: SECRET }),
-      s.update('openai', { url: 'https://example.com' }),
+      s.update('openai', { url: 'https://example.com', api_key: SECRET }),
     ];
     for (const r of responses) {
       expect(JSON.stringify(r)).not.toContain(SECRET);

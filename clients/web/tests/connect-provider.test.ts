@@ -99,6 +99,41 @@ describe('ConnectProvider', () => {
     ]);
   });
 
+  it('asks for the key again when the address is another server', async () => {
+    backends.value = [backend({ has_api_key: true, api_key_source: 'secret' })];
+    const { submit, view } = await dialog();
+    const keep = () => view.findAll('button').some(b => b.text() === 'Keep its key');
+    const address = view.get('input[type=url]');
+    expect(keep()).toBe(true);
+    await address.setValue('http://192.168.1.20:1234/api/v1');
+    expect(keep()).toBe(true);
+
+    await address.setValue('http://192.168.1.30:1234/v1');
+    expect(keep()).toBe(false);
+    expect(view.text()).toContain('The stored key is only for http://192.168.1.20:1234/v1');
+    await view.get('input[type=password]').setValue('again');
+    expect((await submit())?.[1]).toMatchObject({
+      url: 'http://192.168.1.30:1234/v1',
+      api_key: 'again',
+    });
+
+    // Back at its own address, it keeps the key again
+    await address.setValue('http://192.168.1.20:1234/v1');
+    expect(keep()).toBe(true);
+  });
+
+  it('keeps a key from a variable at another address', async () => {
+    backends.value = [
+      backend({ has_api_key: true, api_key_source: 'env', api_key_env: 'LM_KEY' }),
+    ];
+    const { submit, view } = await dialog();
+    await view.get('input[type=url]').setValue('http://192.168.1.30:1234/v1');
+    expect((await submit())?.[1]).toEqual({
+      backend_id: 'lmstudio',
+      url: 'http://192.168.1.30:1234/v1',
+    });
+  });
+
   it('removes the key when asked to', async () => {
     backends.value = [backend({ has_api_key: true, api_key_source: 'secret' })];
     const { submit, view } = await dialog();

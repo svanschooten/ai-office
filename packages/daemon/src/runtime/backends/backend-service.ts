@@ -1,6 +1,7 @@
 import { BackendId, ModelInfo } from '@ai-office/core/types';
 import { BackendError, NotFoundError } from '@ai-office/core/errors';
 import type { BackendConfig } from '@ai-office/core/config/backends';
+import { DEFAULT_URLS } from '@ai-office/core/config/providers';
 import { resolveApiKey } from '@ai-office/core/config/secrets';
 import { fakeModel, FakeProvider } from './fake/model';
 import { loadFakeScript, ScriptPlayer } from './fake/script';
@@ -166,7 +167,7 @@ export class BackendService {
     id: BackendId,
     config: BackendConfig
   ): Promise<ModelInfo[]> {
-    const url = nonEmpty(config.url) ? config.url : 'http://localhost:11434';
+    const url = nonEmpty(config.url) ? config.url : DEFAULT_URLS.ollama;
     try {
       const response = await fetch(`${url}/api/tags`, {
         signal: AbortSignal.timeout(config.timeout || 30000),
@@ -202,7 +203,7 @@ export class BackendService {
     id: BackendId,
     config: BackendConfig
   ): Promise<ModelInfo[]> {
-    const url = nonEmpty(config.url) ? config.url : 'https://api.openai.com/v1';
+    const url = nonEmpty(config.url) ? config.url : DEFAULT_URLS.openai;
     const apiKey = resolveApiKey(config);
 
     if (config.type === 'openai' && !nonEmpty(apiKey)) {
@@ -244,7 +245,7 @@ export class BackendService {
     // The same base the model calls use; a proxy can stand in for the API
     const base = nonEmpty(config.url)
       ? config.url.replace(/\/$/, '')
-      : 'https://api.anthropic.com/v1';
+      : DEFAULT_URLS.anthropic;
     // One page holds them all: there are far fewer than the limit
     const url = `${base}/models?limit=1000`;
     const apiKey = resolveApiKey(config);
@@ -334,7 +335,7 @@ function modelConfigFor(config: BackendConfig, modelId: string) {
     case 'ollama':
       return {
         id: `openai/${modelId}`,
-        url: `${config.url ?? 'http://localhost:11434'}/v1`,
+        url: `${config.url ?? DEFAULT_URLS.ollama}/v1`,
         // Ollama ignores the key, but the OpenAI client wants one
         apiKey: 'ollama',
       };

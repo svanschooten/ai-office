@@ -9,7 +9,7 @@ import { api } from '@/api/client';
 import { keys } from '@/api/keys';
 import ErrorNote from '@/components/ErrorNote.vue';
 import { useAction } from '@/lib/action';
-import { BACKEND_TYPES, type ProviderType } from '@/lib/backends';
+import { BACKEND_TYPES, needsKeyAgain, type ProviderType } from '@/lib/backends';
 import SettingsDialog from './SettingsDialog.vue';
 
 const props = defineProps<{ backend?: Backend | undefined }>();
@@ -56,6 +56,8 @@ watch(
 
 const editing = computed(() => props.backend !== undefined);
 const { busy, error, run } = useAction();
+/** The stored key doesn't go along to another server. */
+const keyAgain = computed(() => needsKeyAgain(props.backend, form.url));
 
 /** A number field's value: Vue gives numbers, an emptied field ''. */
 const number = (value: string | number | undefined) =>
@@ -165,11 +167,18 @@ async function save() {
             type="password"
             autocomplete="off"
             :disabled="form.clearKey"
+            :required="keyAgain && !form.clearKey"
             :placeholder="
-              editing && backend?.api_key_source === 'secret' ? 'Keep the stored key' : ''
+              editing && !keyAgain && backend?.api_key_source === 'secret'
+                ? 'Keep the stored key'
+                : ''
             "
           />
-          <span class="hint">Kept in secrets.yaml, readable by you alone; never shown.</span>
+          <span v-if="keyAgain" class="hint" role="status">
+            Another server: give the key again, or remove it. The stored one is only for
+            {{ backend?.url }}.
+          </span>
+          <span v-else class="hint">Kept in secrets.yaml, readable by you alone; never shown.</span>
         </label>
         <label class="field">
           <span class="label">Or from the variable</span>
@@ -182,7 +191,7 @@ async function save() {
           <span class="hint">Set where the daemon runs; it wins over a stored key.</span>
         </label>
       </div>
-      <label v-if="editing && backend?.has_api_key" class="row">
+      <label v-if="editing && (backend?.has_api_key || keyAgain)" class="row">
         <input v-model="form.clearKey" type="checkbox" /> Remove the stored key
       </label>
       <fieldset class="limits">
@@ -214,7 +223,7 @@ async function save() {
 </template>
 
 <style scoped>
-.two { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); align-items: start; }
 .limits { border: 1px solid var(--border); border-radius: var(--radius); padding: var(--space-2) var(--space-3); display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--space-2); margin: 0; }
 .limits legend { padding: 0 4px; }
 @media (max-width: 600px) {

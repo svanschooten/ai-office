@@ -277,6 +277,7 @@ describe('secrets', () => {
       // Refused: the refusal must not repeat what was sent
       ['post', '/backends', { id: 'bad', type: 'nope', api_key: LITERAL_KEY }],
       ['patch', '/backends/literal', { api_key: LITERAL_KEY, extra: 1 }],
+      ['patch', '/backends/literal', { url: 'https://elsewhere.example/v1' }],
     ] as const) {
       expectClean(`${method} ${route}`, await call(method, route, body));
     }
