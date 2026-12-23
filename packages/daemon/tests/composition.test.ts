@@ -34,6 +34,31 @@ describe('createOffice', () => {
       execution: new ExecutionService({ runner: 'disabled' } as any),
     });
 
+  it('says in the inbox that a model of your own can not be loaded', async () => {
+    vi.stubEnv('AI_OFFICE_OFFLINE', 'true');
+    config.global.embedding_model = 'nobody/no-such-model';
+    const app = createOffice(config, {
+      database: new OfficeDatabase(':memory:'),
+      execution: new ExecutionService({ runner: 'disabled' } as any),
+    });
+    try {
+      await app.start();
+      await vi.waitFor(
+        async () => {
+          const inbox = await app.office.getDatabase().getInbox();
+          const notice = inbox.find(
+            m => m.subject === 'Wiki search has no model'
+          );
+          expect(notice?.markdown).toContain('nobody/no-such-model');
+        },
+        { timeout: 30_000, interval: 100 }
+      );
+    } finally {
+      await app.stop();
+      vi.unstubAllEnvs();
+    }
+  }, 40_000);
+
   it('builds a working office from the config alone', async () => {
     const app = build();
     await app.start();

@@ -12,7 +12,9 @@ export interface Embedder {
   close?(): Promise<void>;
 }
 
-type Reply = { id: number } & ({ vector: number[] } | { error: string });
+type Reply = { id: number } & (
+  { vector: number[] } | { error: string; unloadable?: boolean }
+);
 
 interface Pending {
   resolve: (vector: number[]) => void;
@@ -48,10 +50,16 @@ export class EmbeddingService implements Embedder {
   private readonly pending = new Map<number, Pending>();
   private nextId = 0;
   private closed = false;
+  private toldUnloadable = false;
 
   private readonly script: WorkerScript;
 
-  constructor(model: string = DEFAULT_EMBEDDING_MODEL, script?: string) {
+  /** `onUnloadable` is told once that the model can't be loaded. */
+  constructor(
+    model: string = DEFAULT_EMBEDDING_MODEL,
+    script?: string,
+    private readonly onUnloadable?: (error: string) => void
+  ) {
     this.model = model;
     this.script =
       script === undefined ? workerScript() : { code: script, eval: false };
@@ -89,8 +97,13 @@ export class EmbeddingService implements Embedder {
       const waiting = this.pending.get(reply.id);
       this.pending.delete(reply.id);
       if (this.pending.size === 0) worker.unref();
-      if ('error' in reply) waiting?.reject(new Error(reply.error));
-      else waiting?.resolve(reply.vector);
+      if ('error' in reply) {
+        if (reply.unloadable === true && !this.toldUnloadable) {
+          this.toldUnloadable = true;
+          this.onUnloadable?.(reply.error);
+        }
+        waiting?.reject(new Error(reply.error));
+      } else waiting?.resolve(reply.vector);
     });
     const lost = (error: Error) => {
       if (this.worker !== worker) return;

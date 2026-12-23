@@ -61,3 +61,48 @@ describe('a setting edited as text', () => {
     expect(JSON.parse(field.area.value)).toEqual({ a: 1 });
   });
 });
+
+describe('a setting with known values', () => {
+  it('offers them, and takes a value of your own', async () => {
+    const holder = reactive({ embedding_model: 'hash' as string });
+    const root = document.createElement('div');
+    const app = createApp({
+      render: () =>
+        h(SettingField, {
+          name: 'embedding_model',
+          path: 'embedding_model',
+          schema: {
+            type: 'string',
+            description: 'Only one you trust.',
+            examples: ['Xenova/all-MiniLM-L6-v2', 'hash'],
+          },
+          definitions: {},
+          holder,
+          fileOnly: [],
+          restartOnly: ['embedding_model'],
+          problems: {},
+        }),
+    });
+    app.mount(root);
+    const select = root.querySelector('select')!;
+    const pick = async (value: string) => {
+      select.value = value;
+      select.dispatchEvent(new Event('change'));
+      await nextTick();
+    };
+
+    expect(select.value).toBe('hash');
+    expect(root.querySelector('input')).toBeNull();
+    expect(root.textContent).toContain('Only one you trust.');
+    await pick('Xenova/all-MiniLM-L6-v2');
+    expect(holder.embedding_model).toBe('Xenova/all-MiniLM-L6-v2');
+
+    await pick('');
+    const input = root.querySelector('input')!;
+    input.value = 'owner/name';
+    input.dispatchEvent(new Event('input'));
+    await nextTick();
+    expect(holder.embedding_model).toBe('owner/name');
+    app.unmount();
+  });
+});

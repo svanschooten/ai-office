@@ -16,6 +16,8 @@
     "default_backend": { "type": "string" },
     "embedding_model": {
       "default": "Xenova/all-MiniLM-L6-v2",
+      "description": "Finds documents for wiki search. The daemon downloads the model from Hugging Face and loads it outside the sandbox, so only choose one you trust. hash needs no model and matches words only. A folder on the daemon's machine can only be set in config.yaml.",
+      "examples": ["Xenova/all-MiniLM-L6-v2", "hash"],
       "type": "string"
     },
     "default_position_variables": {

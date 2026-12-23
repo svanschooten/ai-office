@@ -28,6 +28,9 @@ const props = defineProps<{
   locked?: boolean;
 }>();
 
+/** The select's entry for a value of your own. */
+const OWN = '';
+
 const kind = computed(() => fieldKind(props.schema, props.definitions));
 const readOnly = computed(
   () => props.locked === true || under(props.path, props.fileOnly) !== undefined
@@ -132,6 +135,24 @@ function fromText(input: string) {
   value.value = result.value;
 }
 
+// A text with known values: pick one, or type your own
+const suggested = computed(() => (props.schema.examples ?? []).map(String));
+const own = ref(false);
+watch(
+  () => props.holder,
+  () => (own.value = false)
+);
+const choice = computed({
+  get: () => {
+    const current = String(value.value ?? '');
+    return own.value || !suggested.value.includes(current) ? OWN : current;
+  },
+  set: (v: string) => {
+    own.value = v === OWN;
+    if (v !== OWN) value.value = v;
+  },
+});
+
 const number = computed({
   get: () => (typeof value.value === 'number' ? value.value : ''),
   set: (v: number | string) => (value.value = v === '' ? undefined : Number(v)),
@@ -186,6 +207,21 @@ const defaultText = computed(() => {
         <option :value="undefined">{{ defaultText ? `Default (${defaultText})` : 'Not set' }}</option>
         <option v-for="o in kind.options" :key="o" :value="o">{{ o }}</option>
       </select>
+      <template v-else-if="kind.kind === 'text' && suggested.length">
+        <select :id="id" v-model="choice" class="select" :disabled="readOnly">
+          <option v-for="o in suggested" :key="o" :value="o">{{ o }}</option>
+          <option value="">Another…</option>
+        </select>
+        <input
+          v-if="choice === ''"
+          v-model="value"
+          class="input mono"
+          :aria-label="`${humanize(name)}, your own`"
+          placeholder="owner/name"
+          :disabled="readOnly"
+        />
+        <span class="hint muted">{{ schema.description }}</span>
+      </template>
       <input
         v-else-if="kind.kind === 'text'"
         :id="id"

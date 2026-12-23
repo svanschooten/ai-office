@@ -9,6 +9,7 @@ import { OfficeDatabase } from './store/office-database';
 import type { MessageBus } from '@ai-office/core/message-bus';
 import { MessageService } from './runtime/message-service';
 import { EmbeddingService, Embedder } from './runtime/embedding-service';
+import { DEFAULT_EMBEDDING_MODEL } from './runtime/embedding-model';
 import { HashEmbedder, HASH_EMBEDDING_MODEL } from './runtime/hash-embedder';
 import {
   BackendService,
@@ -157,7 +158,17 @@ export function createOffice(
     options.embeddings ??
     (global.embedding_model === HASH_EMBEDDING_MODEL
       ? new HashEmbedder()
-      : new EmbeddingService(global.embedding_model));
+      : new EmbeddingService(global.embedding_model, undefined, error => {
+          void notifyUserUnlessOpen(
+            database.messages,
+            {
+              subject: 'Wiki search has no model',
+              markdown: `The embedding model \`${global.embedding_model}\` could not be loaded, so wiki search does not work. Choose another one in the web UI under Settings, Office, "Embedding model" (or \`embedding_model\` in config.yaml), then restart the office.\n\n${error}`,
+              metadata: { embeddingModel: global.embedding_model },
+            },
+            'embeddingModel'
+          );
+        }));
   const backends = new BackendService(config.backends);
   const models = options.models ?? backends.resolver();
 
@@ -418,6 +429,15 @@ export function createOffice(
     playbooks.watch();
     reloader.watch();
     stalls.start();
+    // A model of the user's own is tried at once, so they hear that it can't
+    // be loaded now rather than at the first search
+    if (
+      options.embeddings === undefined &&
+      global.embedding_model !== HASH_EMBEDDING_MODEL &&
+      global.embedding_model !== DEFAULT_EMBEDDING_MODEL
+    ) {
+      void embeddings.embed('ready').catch(() => undefined);
+    }
   };
 
   let started = false;

@@ -545,7 +545,16 @@ export const GlobalConfigSchema = z.object({
   data_directory: z.string().optional().default('~/.ai-office'),
   log_directory: z.string().optional().default('~/.ai-office/log'),
   default_backend: z.string().optional(),
-  embedding_model: z.string().optional().default('Xenova/all-MiniLM-L6-v2'),
+  embedding_model: z
+    .string()
+    .optional()
+    .default('Xenova/all-MiniLM-L6-v2')
+    .meta({
+      description:
+        "Finds documents for wiki search. The daemon downloads the model from Hugging Face and loads it outside the sandbox, so only choose one you trust. hash needs no model and matches words only. A folder on the daemon's machine can only be set in config.yaml.",
+      // Offered by the web UI, besides a name of your own
+      examples: ['Xenova/all-MiniLM-L6-v2', 'hash'],
+    }),
   default_position_variables: z
     .record(z.string(), z.record(z.string(), z.string()))
     .optional(),

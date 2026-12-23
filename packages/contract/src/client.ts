@@ -562,6 +562,7 @@ export type Settings = {
     data_directory: string;
     log_directory: string;
     default_backend?: string | undefined;
+    /** Finds documents for wiki search. The daemon downloads the model from Hugging Face and loads it outside the sandbox, so only choose one you trust. hash needs no model and matches words only. A folder on the daemon's machine can only be set in config.yaml. */
     embedding_model: string;
     default_position_variables?:
       Record<string, Record<string, string>> | undefined;
