@@ -9,37 +9,9 @@ import {
   guardedFetch,
   readTextLimited,
 } from '../web-guard';
+import { cleanHtml, extractTitle } from '../html-text';
+import { readSearchResults } from './search-results';
 import { setTimeout as sleep } from 'node:timers/promises';
-
-/**
- * Clean HTML content to plain text
- */
-function cleanHtml(html: string): string {
-  return html
-    .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
-    .replace(/<style\b[^<]*(?:(?!<\/style>)<[^<]*)*<\/style>/gi, '')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-/** HTML's text, without its tags. */
-function stripTags(html: string): string {
-  return html.replace(/<[^>]+>/g, '').trim();
-}
-
-/** Whether a regex group matched something. */
-function present(text: string | undefined): text is string {
-  return text !== undefined && text !== '';
-}
-
-/**
- * Extract title from HTML
- */
-function extractTitle(html: string): string {
-  const match = html.match(/<title>(.*?)<\/title>/i);
-  return match?.[1]?.trim() ?? '';
-}
 
 /** What a web tool asks of `fetch`. */
 interface WebRequest {
@@ -254,103 +226,7 @@ export function createWebSearchTool(
               policy.max_bytes,
               policy.timeout_ms
             );
-            const results: Array<{
-              title: string;
-              url: string;
-              description: string;
-            }> = [];
-
-            if (url.includes('duckduckgo.com/html/')) {
-              // Regex for /html/ interface
-              const resultBlocks =
-                html.match(/<div class="result__body">([\s\S]*?)<\/div>/g) ??
-                [];
-
-              for (const block of resultBlocks) {
-                const titleMatch = block.match(
-                  /<a class="result__a" href="(.*?)">([\s\S]*?)<\/a>/
-                );
-                const snippetMatch = block.match(
-                  /<p class="result__snippet">([\s\S]*?)<\/p>/
-                );
-
-                if (present(titleMatch?.[1]) && present(titleMatch[2])) {
-                  results.push({
-                    url: titleMatch[1],
-                    title: stripTags(titleMatch[2]),
-                    description: stripTags(snippetMatch?.[1] ?? ''),
-                  });
-                }
-              }
-            } else if (url.includes('duckduckgo.com/lite/')) {
-              // Regex for /lite/ interface
-              const resultLinks =
-                html.match(
-                  /<a class="result-link" href="(.*?)">([\s\S]*?)<\/a>/g
-                ) ?? [];
-              const snippets =
-                html.match(/<td class="result-snippet">([\s\S]*?)<\/td>/g) ??
-                [];
-
-              for (let i = 0; i < resultLinks.length; i++) {
-                const link = resultLinks[i];
-                if (link === undefined) continue;
-                const linkMatch = link.match(
-                  /<a class="result-link" href="(.*?)">([\s\S]*?)<\/a>/
-                );
-                const snippet = stripTags(snippets[i] ?? '');
-
-                if (present(linkMatch?.[1]) && present(linkMatch[2])) {
-                  results.push({
-                    url: linkMatch[1],
-                    title: stripTags(linkMatch[2]),
-                    description: snippet,
-                  });
-                }
-              }
-            } else if (url.includes('bing.com')) {
-              // Regex for Bing
-              const resultBlocks =
-                html.match(/<li class="b_algo">([\s\S]*?)<\/li>/g) ?? [];
-              for (const block of resultBlocks) {
-                const linkMatch = block.match(/<h2><a href="(.*?)"/);
-                const titleMatch = block.match(
-                  /<h2><a .*?>([\s\S]*?)<\/a><\/h2>/
-                );
-                const snippetMatch = block.match(/<p>([\s\S]*?)<\/p>/);
-
-                if (present(linkMatch?.[1]) && present(titleMatch?.[1])) {
-                  results.push({
-                    url: linkMatch[1],
-                    title: stripTags(titleMatch[1]),
-                    description: stripTags(snippetMatch?.[1] ?? ''),
-                  });
-                }
-              }
-            } else if (url.includes('google.com')) {
-              // Simple regex for Google NoJS
-              const links =
-                html.match(
-                  /<a href="\/url\?q=(.*?)&amp;.*?">([\s\S]*?)<\/a>/g
-                ) ?? [];
-              for (const link of links) {
-                const m = link.match(
-                  /<a href="\/url\?q=(.*?)&amp;.*?">([\s\S]*?)<\/a>/
-                );
-                if (
-                  present(m?.[1]) &&
-                  present(m[2]) &&
-                  !m[1].includes('google.com/')
-                ) {
-                  results.push({
-                    url: decodeURIComponent(m[1]),
-                    title: stripTags(m[2]),
-                    description: '',
-                  });
-                }
-              }
-            }
-
+            const results = readSearchResults(url, html);
             if (results.length > 0) {
               return results;
             }
