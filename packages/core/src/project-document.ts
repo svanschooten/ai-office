@@ -1,4 +1,4 @@
-import { promises as fs } from 'fs';
+import { constants, promises as fs } from 'fs';
 import * as path from 'path';
 import { newId } from './ids';
 
@@ -259,14 +259,28 @@ export class ProjectDocument {
   }
 }
 
+/** Anything else, such as a named pipe, could keep a reader waiting. */
+async function readRegularFile(file: string): Promise<string> {
+  // Without it, opening a pipe already waits for a writer
+  const handle = await fs.open(
+    file,
+    constants.O_RDONLY | (constants.O_NONBLOCK ?? 0)
+  );
+  try {
+    if (!(await handle.stat()).isFile()) throw new Error('Not a file');
+    return await handle.readFile('utf8');
+  } finally {
+    await handle.close();
+  }
+}
+
 /** The project id recorded in `<root>/.ai-office/project.json`, if any. */
 export async function readManifest(
   rootDirectory: string
 ): Promise<ProjectManifest | undefined> {
   try {
-    const raw = await fs.readFile(
-      path.join(rootDirectory, '.ai-office', MANIFEST_FILE),
-      'utf8'
+    const raw = await readRegularFile(
+      path.join(rootDirectory, '.ai-office', MANIFEST_FILE)
     );
     const parsed = JSON.parse(raw) as Partial<ProjectManifest>;
     return typeof parsed.id === 'string'

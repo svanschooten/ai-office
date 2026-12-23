@@ -50,6 +50,7 @@ export function createRunner(environment: CliEnvironment): Runner {
         );
         try {
           const outcome = await handler(context, ...args);
+          context.release();
           if (outcome === undefined) return;
           if (context.json) {
             io.out(`${JSON.stringify(outcome.data ?? null, null, 2)}\n`);

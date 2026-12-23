@@ -8,6 +8,7 @@ import { ChildProcess, spawn } from 'child_process';
 import { readEndpoint, readLogLocation } from '@ai-office/core/endpoint';
 import {
   ApiClient,
+  ApiRequestError,
   clientOptionsFromEnv,
   OfficeStatus,
   UnreachableError,
@@ -356,7 +357,12 @@ async function checkStatus(context: CommandContext): Promise<Outcome> {
   await client.getHealth();
   // Health already answered; the details are optional
   const status = await client.getOfficeStatus().catch(() => undefined);
-  const projectId = await context.findProject();
+  // Optional like the rest: a token that is refused still gets the answer
+  const projectId = await context.findProject().catch((error: unknown) => {
+    if (!(error instanceof ApiRequestError)) throw error;
+    context.notice(`Not showing this folder's project: ${error.message}`);
+    return undefined;
+  });
   const project =
     projectId === undefined
       ? undefined
