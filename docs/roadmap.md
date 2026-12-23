@@ -237,11 +237,11 @@ moved. Sizes and counts are of 2026-12-22.
 
 Each was seen to happen in a test or a measurement, unless it says otherwise.
 
-- [ ] **A web page can freeze the office.** `web_browse` cleans a page with
-      patterns whose time grows with the square of its size: 200 KB of `<`
-      takes 12 seconds, in which the daemon does nothing else, and a page may
-      be 5 MB. Clean it in one pass. The patterns that read search results
-      need the same look.
+- [x] **A web page can freeze the office.** `web_browse` cleaned a page with
+      patterns whose time grew with the square of its size: 200 KB of `<`
+      took 12 seconds, in which the daemon did nothing else, and a page may
+      be 5 MB. Pages, and the results of a search, are now read in one pass
+      (2026-12-23).
 - [ ] **`web_search` finds nothing.** One search on 2026-12-23: DuckDuckGo
       answered with a page without results (status 202), and Bing's results no
       longer look as the tool expects. The tests use made-up pages, so they
