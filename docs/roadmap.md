@@ -221,15 +221,64 @@ API, a safe restart and the pages. See [design/SETTINGS.md](../design/SETTINGS.m
 
 ## Phase 7: Code and architecture review, and cleanup
 
-Phases 2 to 6 added much to a few files. This phase changes how the code is
-laid out, not what the office does: the unit and e2e tests keep passing, and
-change only where they reach into what moved. Sizes and counts are of
-2026-12-22.
+Phases 2 to 6 added much to a few files. After the faults the review found are
+fixed, this phase changes how the code is laid out, not what the office does:
+the unit and e2e tests keep passing, and change only where they reach into what
+moved. Sizes and counts are of 2026-12-22.
 
-- [ ] **Review.** Go through the daemon, the contract, the CLI and the web UI as
-      on 2026-12-04: who depends on whom, what each part is for, how errors are
-      handled, security, and what the tests miss. Findings become items here,
-      so the list below can grow or change.
+- [x] **Review** (2026-12-23) of the daemon, the contract, the CLI and the web
+      UI: who depends on whom, what each part is for, how errors are handled,
+      security, and what the tests miss. The layers hold: the runtime never
+      imports the agents, and the store only core. Nothing was found wrong in
+      signing in, tokens, the host check, the web address guard, the event
+      stream or the web UI's server. What was found is below.
+
+### Faults to fix first
+
+Each was seen to happen in a test or a measurement, unless it says otherwise.
+
+- [ ] **A web page can freeze the office.** `web_browse` cleans a page with
+      patterns whose time grows with the square of its size: 200 KB of `<`
+      takes 12 seconds, in which the daemon does nothing else, and a page may
+      be 5 MB. Clean it in one pass. The patterns that read search results
+      need the same look.
+- [ ] **`web_search` finds nothing.** One search on 2026-12-23: DuckDuckGo
+      answered with a page without results (status 202), and Bing's results no
+      longer look as the tool expects. The tests use made-up pages, so they
+      pass. 14 of the positions that come with the office have this tool. To
+      decide: a search service with an API key, or keep reading result pages,
+      which will break again. Either way, say so when a search can't work.
+- [ ] **The web tools wait too long.** All workers share one request at a time,
+      and one that waits for its turn doesn't stop when its worker is paused.
+- [ ] **A stale PID file keeps the daemon from starting.** After a crash or a
+      power cut it takes any process that now has the number for a running
+      daemon, even itself. In a container the daemon is always number 1, so
+      after a hard stop it would never start again on the same volume (not
+      tried in a container).
+- [ ] **A backend's key goes along to a new address.** Whoever may change a
+      backend's `url` can have its stored key, which the API never shows, sent
+      to a server of their own. It takes the `admin` scope. Ask for the key
+      again when the address changes.
+- [ ] **A turn that could not be saved counts as a good one.** After three
+      failed tries `turn.finished` still says `ok: true`. And if reading the
+      questions a turn answers fails, its messages stay reserved until the
+      lease ends, without a retry being counted.
+- [ ] **Stopping gives up halfway.** If one step fails, such as stopping the
+      CEO, the rest is skipped: `endpoint.json` stays, and the database is not
+      closed.
+- [ ] **A restart forgets the limits on loops.** How often a task was sent back,
+      refused or handed back is only in memory, so a loop that was nearly
+      stopped starts counting again (from reading the code).
+- [ ] **Looking for files to protect holds up the daemon.** Before each run in
+      the sandbox it goes through the whole project: 0.22 seconds for 20,000
+      files, in which nothing else happens. Files in `node_modules` are not
+      looked at, so a `.env` in there can be read in the sandbox. Say so in
+      SCHEMAS.md, or hide those too.
+- [ ] **Workers can change `.ai-office/project.json`,** by which the CLI knows
+      which project a folder is. Protect it as `project.md` is.
+
+### Cleanup
+
 - [ ] **Worker.** Split `agents/worker/instance.ts`. Candidates: moving to
       another model, template or settings; what happens to a turn that ends with
       nothing handed in; and the prompt's helpers. `runTurn` and `work` are the
@@ -248,8 +297,12 @@ change only where they reach into what moved. Sizes and counts are of
       `ConnectProvider` and `ProjectView`. A new floor should be a map, its
       things and its panels, with no change to the scene.
 - [ ] **Loose ends.** The import cycle in the CLI (`chat` → `task` → `worker` →
-      `chat`), 9 exports and 20 types nobody imports, and the code that is in
-      `ceo/project-manager.ts` twice.
+      `chat`), 9 exports and 20 types nobody imports, the code that is in
+      `ceo/project-manager.ts` twice, and one helper for the message of an
+      error, which is written out in 97 places.
+- [ ] **What the tests miss.** The unit tests run 5% of the CLI's
+      `backend connect`, 53% of `logs`, 56% of its `context.ts` and 62% of
+      `office`; 47% of the API's office routes, and 75% of the web tools.
 - [ ] **Lint.** Fix the 56 warnings left, or turn a rule off with a reason, and
       lower the budget from 65 to 0.
 - [ ] An eval run compared with the latest baselines, as the worker's turns were
