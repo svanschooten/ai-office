@@ -366,6 +366,11 @@ Each was seen to happen in a test or a measurement, unless it says otherwise.
       30,000 files named `.env.N`, bwrap's limit of 9000 arguments is passed
       and Docker fails with `spawn E2BIG`, so checks count as not run instead
       of failed. Make too many protected paths an `UnprotectablePathError`.
+- [x] **Agents can drive your terminal.** The CLI printed what agents wrote as
+      it was, so escape sequences in it could clear the screen, set the
+      clipboard or hide text. Such characters are now shown as `?` (in `--json`
+      as escapes); a `worker export` or `events export` that isn't to a
+      terminal is left as written (2026-12-23).
 
 ### Cleanup
 

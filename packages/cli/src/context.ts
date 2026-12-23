@@ -6,7 +6,7 @@ import { getAIOfficeHome } from '@ai-office/core/paths';
 import { UsageError } from './errors';
 import type { Outcome } from './action';
 import { findProject, FolderProject } from './project-folder';
-import { printable } from './format';
+import { escapeJson, printable, terminalSafe } from './format';
 
 /** The flags every command takes. */
 export interface GlobalOptions {
@@ -154,7 +154,16 @@ export class CommandContext {
 
   /** A line of the result, for a person to read. */
   print(line = ''): void {
-    if (!this.json) this.environment.io.out(`${line}\n`);
+    if (!this.json) this.environment.io.out(`${terminalSafe(line)}\n`);
+  }
+
+  /**
+   * A whole file of a result, as is, so that it can be piped: no line is
+   * added. Only a terminal is kept safe from it.
+   */
+  write(text: string): void {
+    const { out, interactive } = this.environment.io;
+    out(interactive === true ? terminalSafe(text) : text);
   }
 
   /** What is nice to know but not the result: left out by `--quiet`. */
@@ -166,16 +175,16 @@ export class CommandContext {
   stream(data: unknown, text: string | readonly string[]): void {
     this.release();
     const lines = this.json
-      ? [JSON.stringify(data)]
-      : typeof text === 'string'
-        ? [text]
-        : text;
+      ? [escapeJson(JSON.stringify(data))]
+      : (typeof text === 'string' ? [text] : text).map(terminalSafe);
     for (const line of lines) this.environment.io.out(`${line}\n`);
   }
 
   /** About the command itself, kept out of its output. */
   notice(text: string): void {
-    if (this.options.quiet !== true) this.environment.io.err(`${text}\n`);
+    if (this.options.quiet !== true) {
+      this.environment.io.err(`${terminalSafe(text)}\n`);
+    }
   }
 
   /** Say what was held back until the command turned out to work. */
@@ -260,6 +269,6 @@ export class CommandContext {
       throw new UsageError(`Pass --yes to ${question} without being asked`);
     }
     const capitalized = question.charAt(0).toUpperCase() + question.slice(1);
-    return ask(`${capitalized}?`);
+    return ask(terminalSafe(`${capitalized}?`));
   }
 }

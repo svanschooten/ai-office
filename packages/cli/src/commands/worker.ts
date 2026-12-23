@@ -169,9 +169,8 @@ export function registerWorkerCommands(program: Command, run: Runner) {
               text: `Wrote ${entries.length} entries to ${file}`,
             };
           }
-          // As is, so that it can be piped: no line is added
           if (!context.json) {
-            context.environment.io.out(markdown);
+            context.write(markdown);
             return undefined;
           }
           return { data: entries };
