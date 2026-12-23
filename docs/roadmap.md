@@ -247,8 +247,10 @@ Each was seen to happen in a test or a measurement, unless it says otherwise.
       now asks a search service with your key, Tavily or Brave Search, set up
       from the CLI or the web UI, and says so when a search can't work
       (2026-12-23).
-- [ ] **The web tools wait too long.** All workers share one request at a time,
-      and one that waits for its turn doesn't stop when its worker is paused.
+- [x] **The web tools wait too long.** All workers shared one request at a time,
+      also while it waited to try again, and one that waited for its turn
+      didn't stop when its worker was paused. Eight pages now load at once,
+      two per site, and a paused worker leaves the queue (2026-12-23).
 - [ ] **A stale PID file keeps the daemon from starting.** After a crash or a
       power cut it takes any process that now has the number for a running
       daemon, even itself. In a container the daemon is always number 1, so
