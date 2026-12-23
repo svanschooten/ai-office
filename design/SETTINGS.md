@@ -108,10 +108,11 @@ PATCH /api/v1/settings          ← partial settings; null removes a key
 - The file watcher sees the API's own write. It compares the result with
   what is running, finds nothing changed, and does nothing.
 - A small set of settings is not editable through the API at all, because
-  they decide what the office exposes and what its agents can reach:
-  `server`, `workspace_roots`, `execution` (the sandbox of agents' commands,
-  its network included) and `web.allow_private` (agents' access to private
-  addresses). They stay file-only. A client shows them read-only.
+  they decide what the office exposes, what its agents can reach and which
+  files of the machine it uses: `server`, `workspace_roots`, `execution` (the
+  sandbox of agents' commands, its network included), `web.allow_private`
+  (agents' access to private addresses), `names_file`, `data_directory` and
+  `log_directory`. They stay file-only. A client shows them read-only.
 
 ## Backends
 

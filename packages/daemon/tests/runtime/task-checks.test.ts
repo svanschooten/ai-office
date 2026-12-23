@@ -640,7 +640,7 @@ describe.skipIf(!dockerWithImage())('checks in a container', () => {
       `checks:
   - { id: good, command: 'echo out; echo err >&2' }
   - { id: bad, command: 'echo broken >&2; exit 3' }
-  - { id: slow, command: 'echo waiting; sleep 30', timeout_seconds: 3 }
+  - { id: slow, command: 'echo waiting; sleep 60', timeout_seconds: 10 }
   - { id: gone, command: 'true', image: 'ai-office.invalid/no-such-image' }
 `
     );

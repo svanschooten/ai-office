@@ -7,16 +7,21 @@ import { canonicalJson } from '../events';
 import { GlobalConfigSchema } from './schemas';
 
 /**
- * Settings only the file can change: they decide what the office exposes
- * and what its agents can reach (the API's address, the folders projects may
- * be in, the sandbox of agents' commands with its network, and agents'
- * access to private addresses).
+ * Settings only the file can change: they decide what the office exposes,
+ * what its agents can reach (the API's address, the folders projects may be
+ * in, the sandbox of agents' commands with its network, and agents' access to
+ * private addresses), and which files and folders of the machine it uses: a
+ * client that chose those could read, fill or delete files elsewhere, or keep
+ * the office from starting.
  */
 export const FILE_ONLY_SETTINGS = [
   'server',
   'workspace_roots',
   'execution',
   'web.allow_private',
+  'names_file',
+  'data_directory',
+  'log_directory',
 ] as const;
 
 /** Shown in place of a value a client may not read. */
