@@ -74,8 +74,9 @@ A backend's `limits` hold calls back before they are made; `Retry-After` and rat
 Keys:
 
 - The daemon reads `api_key_env` when it calls the backend.
+- Through the API (also the CLI and the web UI), `api_key_env` can only name a variable listed in `config/api-key-variables.txt` in the office's home folder, one name per line (`#` starts a comment). No API can change that file, and an edit counts at once. `ANTHROPIC_API_KEY` and `OPENAI_API_KEY` need no listing for their own provider's server. Without this, whoever has the `admin` scope could have any variable of the daemon sent to a server of their own. What you write in `backends.yaml` by hand is not checked.
 - The API never returns a key: backends show `has_api_key` and `api_key_source` instead.
-- A stored key stays with the server it was given for. A change through the API that sends it to another one (scheme, host or port) must give the key again, or remove it with `null`. A key from `api_key_env` is not held back.
+- A stored key stays with the server it was given for. A change through the API that sends it to another one (scheme, host or port) must give the key again, or remove it with `null`. A key from `api_key_env` is held to the list above instead.
 - The API writes `backends.yaml` with `0600` permissions.
 - `ai-office office doctor` warns about literal keys, including unused ones left behind after switching to `api_key_env`.
 - Logs redact secret-named fields and shorten long values.
@@ -523,6 +524,7 @@ For long-term notes, list `write_note` in a position's `tools.allowed`. Each wor
 `web_search` asks a search service with your own key, and doesn't work until you choose one: [Tavily](https://app.tavily.com) or [Brave Search](https://api-dashboard.search.brave.com). `ai-office web-search connect tavily --api-key -` saves the choice in `config.yaml` and the key in `secrets.yaml`, and tests it with one search, which counts towards your plan. The web UI does the same under Settings → Tools, which the engine room of the office building opens too.
 
 - The key comes from the variable `api_key_env` names, else from `secrets.yaml`, else from `TAVILY_API_KEY` or `BRAVE_API_KEY`. Each service has its own key.
+- A change through the API can only name a variable listed in `config/api-key-variables.txt` (see the backends' [keys](#backends)), or the service's own, `TAVILY_API_KEY` or `BRAVE_API_KEY`.
 - What workers search for goes to that service. `allowlist` and `denylist` don't apply to it, and results from any site are shown; opening one with `web_browse` follows the lists.
 - When searching doesn't work (no service, a refused key, a plan that is used up), the worker is told to go on without and you get a notice.
 

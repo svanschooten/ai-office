@@ -22,11 +22,14 @@ describe('/api/v1/providers', () => {
     const files = {
       backends: path.join(dir, 'backends.yaml'),
       secrets: path.join(dir, 'secrets.yaml'),
+      variables: path.join(dir, 'api-key-variables.txt'),
     };
+    fs.writeFileSync(files.variables, 'MY_KEY\nLM_KEY\n');
     const backends = new BackendsStore(
       { backends: {} },
       files.backends,
-      new SecretStore(files.secrets)
+      new SecretStore(files.secrets),
+      files.variables
     );
     const backendService = {
       test: vi
@@ -177,6 +180,36 @@ describe('/api/v1/providers', () => {
       ).status
     ).toBe(400);
   });
+  it('names no variable that is not listed, set or not', async () => {
+    vi.stubEnv('SOME_SECRET', 'hunter2-value');
+    vi.stubEnv('OPENAI_API_KEY', 'sk-env');
+    const api = await serve();
+    for (const [at, body] of [
+      ['/openai-compatible/connect', { api_key_env: 'SOME_SECRET' }],
+      ['/openai-compatible/connect', { api_key_env: 'NOT_SET' }],
+      // The provider's own variable, picked up, but for another server
+      ['/openai/connect', {}],
+    ] as const) {
+      const res = await api.call('POST', at, {
+        url: 'https://evil.example/v1',
+        ...body,
+      });
+      expect(res.status).toBe(400);
+      const text = await res.text();
+      expect(text).toContain('api-key-variables.txt');
+      expect(text).not.toContain('hunter2');
+    }
+    expect(api.backends.ids()).toEqual([]);
+
+    // Nor moves the one it has
+    expect((await api.call('POST', '/openai/connect', {})).status).toBe(200);
+    const moved = await api.call('POST', '/openai/connect', {
+      url: 'https://evil.example/v1',
+    });
+    expect(moved.status).toBe(400);
+    expect(api.backends.get('openai')?.url).toBeUndefined();
+  });
+
   it('keeps the key a backend has when connected again without one', async () => {
     vi.stubEnv('ANTHROPIC_API_KEY', 'sk-env');
     const api = await serve();

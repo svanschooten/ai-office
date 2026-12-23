@@ -43,6 +43,8 @@ export interface OfficePaths {
   /** Keys kept for the user, 0600; never shown through the API. */
   secretsFile: string;
   namesFile: string;
+  /** The variables a client may name for a key; no API writes it. */
+  keyVariablesFile: string;
   pidFile: string;
   /** Held by the daemon that runs on this home folder. */
   lockFile: string;
@@ -116,6 +118,7 @@ export function officePaths(home: string, global?: GlobalConfig): OfficePaths {
       global?.names_file ?? path.join(configDir, 'names.txt'),
       home
     ),
+    keyVariablesFile: path.join(configDir, 'api-key-variables.txt'),
     pidFile: path.join(home, 'daemon.pid'),
     lockFile: path.join(home, 'daemon.lock'),
     officeDb: path.join(home, 'office.db'),
@@ -193,7 +196,8 @@ export function loadOfficeConfig(options: LoadOptions = {}): OfficeConfig {
     backends: new BackendsStore(
       loadBackendsConfig(paths.backendsFile),
       paths.backendsFile,
-      secrets
+      secrets,
+      paths.keyVariablesFile
     ),
     ceo: loadCEOConfig(ceoFile(paths)),
     positions: new TemplateRegistry({

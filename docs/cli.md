@@ -1502,7 +1502,9 @@ Options:
                         stdin, which keeps it out of your shell history
   --api-key-env <name>  Or the environment variable the daemon reads the key from. With
                         neither, a backend that has a key keeps it; a stored one must be
-                        given again when --url is another server
+                        given again when --url is another server. The provider's own
+                        variable is allowed for its own server; else the name must be
+                        listed in config/api-key-variables.txt where the daemon runs
   --no-api-key          Remove the key a local server has
   --model <model>       The model for --ceo (default: the first listed)
   --ceo                 Move the CEO to it from its next turn on; new hires whose position
@@ -1621,7 +1623,9 @@ Arguments:
 Options:
   --type <type>         Backend type
   --url <url>           API URL
-  --api-key-env <name>  Environment variable holding the API key (recommended)
+  --api-key-env <name>  Environment variable holding the API key (recommended); a name of
+                        your own must be listed in config/api-key-variables.txt where the
+                        daemon runs
   --api-key <apiKey>    API key, kept in secrets.yaml for your user alone; - reads it from
                         stdin
   -h, --help            display help for command
@@ -1642,7 +1646,9 @@ Arguments:
 
 Options:
   --url <url>           API URL; for another server, give a stored key again or clear it
-  --api-key-env <name>  Environment variable holding the API key (recommended)
+  --api-key-env <name>  Environment variable holding the API key (recommended); a name of
+                        your own must be listed in config/api-key-variables.txt where the
+                        daemon runs
   --api-key <apiKey>    API key, kept in secrets.yaml for your user alone; - reads it from
                         stdin
   --clear-api-key       Remove the stored API key
@@ -1735,7 +1741,8 @@ Options:
                         stdin, which keeps it out of your shell history
   --api-key-env <name>  Or the environment variable the daemon reads the key from. With
                         neither, the key it has stays, else TAVILY_API_KEY or
-                        BRAVE_API_KEY is used
+                        BRAVE_API_KEY is used; a name of your own must be listed in
+                        config/api-key-variables.txt where the daemon runs
   -h, --help            display help for command
 
 Examples:

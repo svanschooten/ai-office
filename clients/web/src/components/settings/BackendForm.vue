@@ -188,7 +188,7 @@ async function save() {
             pattern="[A-Za-z_][A-Za-z0-9_]*"
             placeholder="OPENAI_API_KEY"
           />
-          <span class="hint">Set where the daemon runs; it wins over a stored key.</span>
+          <span class="hint">Set where the daemon runs, and listed in config/api-key-variables.txt there; it wins over a stored key.</span>
         </label>
       </div>
       <label v-if="editing && (backend?.has_api_key || keyAgain)" class="row">

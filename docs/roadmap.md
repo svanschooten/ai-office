@@ -260,7 +260,7 @@ Each was seen to happen in a test or a measurement, unless it says otherwise.
       backend's `url` could have its stored key, which the API never shows,
       sent to a server of their own. A stored key now stays with the server it
       was given for: for another one it must be given again (2026-12-23).
-- [ ] **A backend can name any variable of the daemon.** `api_key_env` takes
+- [x] **A backend can name any variable of the daemon.** `api_key_env` takes
       every name, so with the `admin` scope the value of any variable in the
       daemon's environment can be sent to a server of one's own. Asking for
       the name again doesn't help, as the API shows it. Decide which variables
