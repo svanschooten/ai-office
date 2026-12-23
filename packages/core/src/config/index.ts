@@ -44,6 +44,8 @@ export interface OfficePaths {
   secretsFile: string;
   namesFile: string;
   pidFile: string;
+  /** Held by the daemon that runs on this home folder. */
+  lockFile: string;
   officeDb: string;
   /** The database of 0.1.0, which only 0.2 can import. */
   oldDb: string;
@@ -115,6 +117,7 @@ export function officePaths(home: string, global?: GlobalConfig): OfficePaths {
       home
     ),
     pidFile: path.join(home, 'daemon.pid'),
+    lockFile: path.join(home, 'daemon.lock'),
     officeDb: path.join(home, 'office.db'),
     oldDb: path.join(home, 'ceo.db'),
   };

@@ -4,14 +4,17 @@ import { loadOfficeConfig, type OfficeConfig } from '@ai-office/core/config';
 import { ConflictError } from '@ai-office/core/errors';
 import { createOffice, CreateOfficeOptions, OfficeApp } from './composition';
 import type { DaemonInterface } from './api/types';
+import { lockHome, type HomeLock } from './home-lock';
 
 /**
- * The daemon process: owns the PID file and signal handling, and runs the
+ * The daemon process: owns the home folder's lock, the PID file and signal handling, and runs the
  * office built by the composition root.
  */
 export class Daemon implements DaemonInterface {
   private app: OfficeApp;
   private pidFile: string;
+  private readonly lockFile: string;
+  private lock: HomeLock | undefined;
   private dataDir: string;
   private readonly home: string;
   /**
@@ -32,6 +35,7 @@ export class Daemon implements DaemonInterface {
     private readonly options: CreateOfficeOptions = {}
   ) {
     this.pidFile = config.paths.pidFile;
+    this.lockFile = config.paths.lockFile;
     this.dataDir = config.paths.dataDir;
     this.home = config.paths.home;
     this.app = createOffice(config, { ...options, daemon: this });
@@ -46,7 +50,7 @@ export class Daemon implements DaemonInterface {
    * Start the daemon
    */
   public async start() {
-    this.checkPID();
+    this.lock = await this.takeLock();
     fs.mkdirSync(this.dataDir, { recursive: true });
     fs.writeFileSync(this.pidFile, process.pid.toString());
 
@@ -234,31 +238,29 @@ export class Daemon implements DaemonInterface {
     process.exit(exitCode);
   }
 
-  private checkPID() {
-    if (!fs.existsSync(this.pidFile)) return;
-    const content = fs.readFileSync(this.pidFile, 'utf8').trim();
-    if (!content) return;
-
-    const pid = parseInt(content);
-    if (isNaN(pid)) return;
-
-    let running: boolean;
+  /** The lock on the home folder; ends the process when it can't be had. */
+  private async takeLock(): Promise<HomeLock> {
+    let message: string;
     try {
-      // Check if process is still running
-      process.kill(pid, 0);
-      running = true;
-    } catch {
-      running = false;
+      const lock = await lockHome(this.lockFile);
+      if (lock !== undefined) return lock;
+      // Only to tell the user which one: the file itself proves nothing
+      const pid = this.recordedPid();
+      message = `Another instance is already running${pid === undefined ? '' : ` (PID: ${pid})`}.`;
+    } catch (error) {
+      message = error instanceof Error ? error.message : String(error);
     }
+    Logger.error(`Daemon: ${message}`);
+    // The log may only go to files
+    process.stderr.write(`Daemon: ${message}\n`);
+    process.exit(1);
+  }
 
-    if (running) {
-      const message = `Daemon: Another instance is already running (PID: ${pid}).`;
-      Logger.error(message);
-      // The log may only go to files
-      process.stderr.write(`${message}\n`);
-      process.exit(1);
-    } else {
-      Logger.warn(`Daemon: Found stale PID file for PID ${pid}. Overwriting.`);
+  private recordedPid(): string | undefined {
+    try {
+      return /^\d+$/.exec(fs.readFileSync(this.pidFile, 'utf8').trim())?.[0];
+    } catch {
+      return undefined;
     }
   }
 
@@ -266,5 +268,7 @@ export class Daemon implements DaemonInterface {
     if (fs.existsSync(this.pidFile)) {
       fs.unlinkSync(this.pidFile);
     }
+    this.lock?.release();
+    this.lock = undefined;
   }
 }

@@ -1,3 +1,5 @@
+import * as fs from 'fs';
+import * as path from 'path';
 import { matching, TestOffice } from './harness';
 
 describe('a crash', () => {
@@ -17,6 +19,8 @@ describe('a crash', () => {
     await office.event('turn.finished', { workerId: pm.id }, 2);
     await office.crash();
     office.setScenario('happy.yaml');
+    // Its number now belongs to another program, as it may after a reboot
+    fs.writeFileSync(path.join(office.home, 'daemon.pid'), `${process.pid}`);
     await office.start();
 
     await office.status(id, 'paused');

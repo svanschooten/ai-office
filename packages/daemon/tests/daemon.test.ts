@@ -4,6 +4,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { Daemon } from '../src/daemon';
 import { createOffice } from '../src/composition';
+import { lockHome } from '../src/home-lock';
 import { getConfigDir } from '@ai-office/core/paths';
 
 vi.mock('../src/composition', () => ({
@@ -34,7 +35,12 @@ describe('Daemon', () => {
 
   const config = () =>
     ({
-      paths: { pidFile, dataDir: path.join(home, 'data'), home },
+      paths: {
+        pidFile,
+        lockFile: path.join(home, 'daemon.lock'),
+        dataDir: path.join(home, 'data'),
+        home,
+      },
     }) as any;
 
   beforeEach(() => {
@@ -68,21 +74,44 @@ describe('Daemon', () => {
     expect(app.start).toHaveBeenCalled();
   });
 
-  it('fails if another instance is running', async () => {
+  it('fails if another instance is running, and leaves its files alone', async () => {
+    const other = await lockHome(path.join(home, 'daemon.lock'));
     fs.writeFileSync(pidFile, '12345');
-    const killSpy = vi.spyOn(process, 'kill').mockReturnValue(true as any);
+    const said = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
     await expect(new Daemon(config()).start()).rejects.toThrow('exit 1');
-    expect(killSpy).toHaveBeenCalledWith(12345, 0);
+    expect(said).toHaveBeenCalledWith(
+      'Daemon: Another instance is already running (PID: 12345).\n'
+    );
     expect(app.start).not.toHaveBeenCalled();
+    expect(fs.readFileSync(pidFile, 'utf8')).toBe('12345');
+    other!.release();
   });
 
-  it('overwrites a stale PID file', async () => {
-    fs.writeFileSync(pidFile, '12345');
-    vi.spyOn(process, 'kill').mockImplementation(() => {
-      throw new Error('no process');
-    });
+  it.each([
+    ['this very process, as in a container', String(process.pid)],
+    ['another program that runs', String(process.ppid)],
+    ['nothing', 'rubbish'],
+  ])('starts when a left PID file names %s', async (_what, content) => {
+    fs.writeFileSync(pidFile, content);
     await new Daemon(config()).start();
+    expect(app.start).toHaveBeenCalled();
     expect(fs.readFileSync(pidFile, 'utf8')).toBe(String(process.pid));
+  });
+
+  it('lets another daemon start once this one failed to', async () => {
+    app.start.mockRejectedValueOnce(new Error('boom'));
+    await expect(new Daemon(config()).start()).rejects.toThrow('exit 1');
+    await new Daemon(config()).start();
+    expect(app.start).toHaveBeenCalledTimes(2);
+  });
+
+  it('says so when the lock cannot be made', async () => {
+    fs.mkdirSync(path.join(home, 'daemon.lock'));
+    const said = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+    await expect(new Daemon(config()).start()).rejects.toThrow('exit 1');
+    expect(said).toHaveBeenCalledWith(
+      expect.stringContaining('Could not lock')
+    );
   });
 
   it('removes the PID file and exits 1 when the office fails to start', async () => {
