@@ -84,18 +84,25 @@ const GUARDED_FILES = [
   ['.ai-office/project.json', ''],
 ] as const;
 
-/** Create the guarded paths of a project workspace that are missing. */
+/**
+ * Make the office folder and the guarded paths in it, where they are missing.
+ * Code runs in project folders only, and could otherwise make them itself,
+ * e.g. after a `git clean` or a move to a new folder.
+ */
 function ensureGuardedPaths(workspace: string): void {
-  // Only a project root has the office folder
-  if (!fs.existsSync(path.join(workspace, '.ai-office'))) return;
-  for (const folder of GUARDED_FOLDERS) {
-    const full = path.join(workspace, folder);
-    const parent = fs.lstatSync(path.dirname(full), { throwIfNoEntry: false });
-    if (parent?.isDirectory() !== true) continue;
-    fs.mkdirSync(full, { recursive: true });
+  const office = path.join(workspace, OFFICE_FOLDER);
+  if (fs.lstatSync(office, { throwIfNoEntry: false }) === undefined) {
+    fs.mkdirSync(office, { recursive: true });
   }
-  const office = fs.lstatSync(path.join(workspace, '.ai-office'));
-  if (!office.isDirectory()) return;
+  // Code could remove a link or a file, and make a folder of its own
+  if (!fs.lstatSync(office).isDirectory()) {
+    throw new UnprotectablePathError(
+      `${OFFICE_FOLDER} is a link or a file, not a folder`
+    );
+  }
+  for (const folder of GUARDED_FOLDERS) {
+    fs.mkdirSync(path.join(workspace, folder), { recursive: true });
+  }
   for (const [file, content] of GUARDED_FILES) {
     try {
       // Only when nothing is there, not even a dangling link
