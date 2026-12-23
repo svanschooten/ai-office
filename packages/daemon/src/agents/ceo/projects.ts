@@ -227,14 +227,7 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
     nextProjectState(project.status, 'archive');
 
     const database = office.getDatabase();
-    for (const record of await database.workers.listActive()) {
-      if (record.config.current_project !== id) continue;
-      const active = office.getActiveWorkers().get(record.id);
-      if (active !== undefined) await active.terminate();
-      else {
-        await office.lifecycle.worker(record.id, 'terminate', 'user');
-      }
-    }
+    await this.endWorkers(id);
     for (const request of await this.ctx.oversight.openRequests(id)) {
       await database.staffRequests.setStatus(
         request.id,
@@ -283,8 +276,38 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
       this.ctx.playbooks?.release?.(root);
     }
     this.ctx.unsubscribeProject(id);
-    // Also removes the project's analysis and team proposals
-    await this.ctx.office.deleteProject(id);
+    this.ctx.leaving.add(id);
+    try {
+      await this.endWorkers(id);
+      // Also removes the project's analysis and team proposals
+      await this.ctx.office.deleteProject(id);
+    } finally {
+      this.ctx.leaving.delete(id);
+    }
+  }
+
+  /** Terminate a project's workers, running or not. */
+  private async endWorkers(id: ProjectId): Promise<void> {
+    const { office } = this.ctx;
+    for (const record of await office.getDatabase().workers.listActive()) {
+      if (record.config.current_project !== id) continue;
+      const active = office.getActiveWorkers().get(record.id);
+      if (active !== undefined) await active.terminate();
+      else {
+        await office.lifecycle.worker(record.id, 'terminate', 'user');
+      }
+    }
+  }
+
+  /** Workers of projects that were deleted while their workers stayed. */
+  async endOrphans(): Promise<void> {
+    const { office } = this.ctx;
+    for (const record of await office.getDatabase().workers.listActive()) {
+      const project = record.config.current_project;
+      if (project === undefined || office.getProject(project)) continue;
+      await office.lifecycle.worker(record.id, 'terminate', 'system');
+      Logger.info(`Ended worker ${record.id}: its project was deleted`);
+    }
   }
 
   /**

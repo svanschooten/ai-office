@@ -188,6 +188,61 @@ describe('office restarts', { timeout: 20_000 }, () => {
     expect(task?.attempts).toBe(0);
   });
 
+  it('ends the workers of a deleted project', async () => {
+    const app = await boot();
+    const { projectId, release } = await executing(app);
+    const database = app.office.getDatabase();
+
+    await app.ceo.deleteProject(projectId);
+    release({ text: 'late' });
+
+    expect(workers(app)).toEqual([]);
+    expect(await database.workers.listActive()).toEqual([]);
+    // Losing its manager this way asks for nothing
+    const types = (await database.events.list()).map(e => e.type);
+    expect(types).not.toContain('project.manager_lost');
+    expect(types).not.toContain('staff.requested');
+  });
+
+  it('ends workers that are not running when their project is deleted', async () => {
+    const first = await boot();
+    const { projectId, release } = await executing(first);
+    await first.ceo.pauseProject(projectId);
+    await first.stop();
+    release({ text: 'late' });
+    const second = await boot();
+    expect(workers(second)).toEqual([]);
+    const database = second.office.getDatabase();
+    expect(await database.workers.listActive()).not.toEqual([]);
+
+    await second.ceo.deleteProject(projectId);
+
+    expect(await database.workers.listActive()).toEqual([]);
+  });
+
+  it('ends at start the workers of projects that are gone, and no others', async () => {
+    const first = await boot();
+    const { projectId, release } = await executing(first);
+    const database = first.office.getDatabase();
+    const [hired] = await database.workers.listActive();
+    await database.workers.saveConfig({
+      ...hired!.config,
+      id: 'worker-free',
+      team: undefined,
+      current_project: undefined,
+    });
+    // As an earlier version deleted it: the workers stayed
+    await first.office.deleteProject(projectId);
+    await first.stop();
+    release({ text: 'late' });
+
+    const second = await boot();
+
+    expect(
+      (await second.office.getDatabase().workers.listActive()).map(w => w.id)
+    ).toEqual(['worker-free']);
+  });
+
   it('keeps a proposal across a restart and approves it', async () => {
     const first = await boot();
     const projectId = await propose(first);

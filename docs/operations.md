@@ -50,10 +50,22 @@ What a background daemon prints before it can log, such as a crash while startin
 | execution runner | No sandbox is available, so execution tools are off |
 | network, certificate | Others could reach the daemon unsafely, or a certificate expires |
 | permissions | A file with secrets (`secrets.yaml`, the credentials, TLS keys) can be read by others |
+| folder | A project's workers reach the office's home or config folder (see below) |
 | disk space | Less than 1 GB (warn) or 200 MB (fail) is free |
 | database | Migrations are pending, or the schema is newer than this build |
 
 It exits with 1 if anything fails. With this machine's daemon not running, it checks the installation all the same.
+
+### A project that reaches the office's folder
+
+A project can't be inside the office's home folder or contain it, such as your whole home folder `~`: its workers could read the stored keys and change the office's settings. New ones are refused, but one from before keeps working until you act.
+
+- Stop its workers. `ai-office project pause <id>` stops those of an active project at once and loses nothing. Don't resume it. A completed, failed or cancelled project can be archived instead: `ai-office project archive <id>`.
+- To go on elsewhere, delete it (`ai-office project delete <id>`) and create it again in another folder. This loses its tasks, plan and team. Copy your own files over, but not `.ai-office`.
+- For a project on a folder that holds the office's home, such as `~`, never delete `.ai-office`: that is the office itself.
+- Replace your keys if you don't trust what those workers may have read.
+
+A project moved to another folder through the API leaves the workers it had in the old one, so it is warned of as well.
 
 ## As a service
 
