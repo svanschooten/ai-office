@@ -1,3 +1,4 @@
+import { fenced } from '@ai-office/core/checks';
 import { newId } from '@ai-office/core/ids';
 import { notifyUser } from '../../runtime/user-notices';
 import * as path from 'path';
@@ -194,9 +195,9 @@ Please answer these questions to clarify the project:
     await this.failProject(project);
     await notifyUser(this.office.getDatabase().messages, {
       subject: `Analysis failed: ${project.name ?? project.id}`,
-      markdown: `The CEO could not analyse the project: ${
+      markdown: `The CEO could not analyse the project:\n\n${fenced(
         error instanceof Error ? error.message : String(error)
-      }\n\nFix the cause, then try again with \`ai-office project resume ${project.id}\`.`,
+      )}\n\nFix the cause, then try again with \`ai-office project resume ${project.id}\`.`,
       projectId: project.id,
       metadata: { projectId: project.id, notice: 'analysis_failed' },
     });

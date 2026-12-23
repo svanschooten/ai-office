@@ -73,7 +73,7 @@ export function checkLine(result: CheckResult): string {
 }
 
 /** A fence longer than any run of backticks in the text. */
-function fenced(text: string): string {
+export function fenced(text: string): string {
   const longest = Math.max(
     2,
     ...Array.from(text.matchAll(/`+/g), m => m[0].length)
