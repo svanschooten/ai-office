@@ -188,6 +188,17 @@ describe('the CLI against a remote office', () => {
     await cli('backend', 'remove', 'claude');
     expect(fs.readFileSync(secrets, 'utf8')).not.toContain('sk-ant-e2e-secret');
     await cli('model', 'list', '--backend', 'lmstudio');
+
+    // Refused before a search is tried, so nothing leaves this machine
+    note(['web-search', 'connect']);
+    const keyless = await office.runCli(
+      ['web-search', 'connect', 'tavily', '--api-key-env', 'NO_SUCH_KEY'],
+      laptop
+    );
+    expect(keyless.code).not.toBe(0);
+    expect(keyless.err).toContain('NO_SUCH_KEY is not set');
+    await cli('web-search', 'show');
+    await cli('web-search', 'disconnect');
     await cli('position', 'list');
     await cli('position', 'show', 'writer');
     await cli('position', 'new', 'reviewer', '--from', 'writer');

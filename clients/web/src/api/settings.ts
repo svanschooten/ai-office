@@ -42,6 +42,13 @@ export function useProviders() {
   });
 }
 
+export function useWebSearch() {
+  return useQuery({
+    queryKey: keys.webSearch,
+    queryFn: ({ signal }) => api.getWebSearch({ signal }),
+  });
+}
+
 export function useCeoModel() {
   return useQuery({
     queryKey: keys.ceo,

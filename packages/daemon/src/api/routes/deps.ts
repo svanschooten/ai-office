@@ -1,5 +1,6 @@
 import type { Check } from '@ai-office/core/diagnosis';
 import type { BackendsStore } from '@ai-office/core/config/backends';
+import type { SecretStore } from '@ai-office/core/config/secret-store';
 import type { LessonBook } from '@ai-office/core/config/lessons';
 import type { PlaybookRegistry } from '@ai-office/core/config/playbooks';
 import type { TemplateRegistry } from '@ai-office/core/config/template-registry';
@@ -21,6 +22,7 @@ import type { BackendUse } from '../../runtime/backend-users';
 import type { BudgetService } from '../../runtime/budget-service';
 import type { ConfigReloader } from '../../runtime/config-reload';
 import type { ExecutionStatus } from '../../runtime/execution/service';
+import type { WebSearcher } from '../../tools/web-search';
 import type { Scheduler } from '../../runtime/scheduler';
 import type { EventRepository } from '../../store/repositories/events';
 import type { MessageTemplates } from '@ai-office/core/config/message-templates';
@@ -73,6 +75,10 @@ export interface ApiDeps {
   messageTemplates: MessageTemplates;
   /** Behind `/settings`. */
   settings: Pick<ConfigReloader, 'settings' | 'update'>;
+  /** Behind `/web-search`: tests a key. */
+  webSearch: WebSearcher;
+  /** Keeps the keys given to `/web-search`. */
+  secrets: Pick<SecretStore, 'searchKey' | 'setSearchKey' | 'removeSearchKey'>;
   /** How long stopping may wind down running turns, in seconds. */
   shutdownSeconds: () => number;
   /** Behind `/projects/:id/tasks`. */

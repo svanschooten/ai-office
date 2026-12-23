@@ -13,6 +13,7 @@ import { playbookRoutes } from './playbooks';
 import { positionRoutes } from './positions';
 import { projectRoutes } from './projects';
 import { settingsRoutes } from './settings';
+import { webSearchRoutes } from './web-search';
 import { workerRoutes } from './workers';
 
 export type { ApiDeps, CeoApi } from './deps';
@@ -37,5 +38,6 @@ export function apiRoutes(
     ...backendRoutes(deps),
     ...providerRoutes(deps),
     ...settingsRoutes(deps),
+    ...webSearchRoutes(deps),
   ];
 }

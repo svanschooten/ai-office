@@ -3,6 +3,7 @@ import { TOOL_CATALOG, ToolId } from '@ai-office/core/tool-catalog';
 import { ToolSettings } from '@ai-office/core/position-tools';
 import { FsPolicy } from '@ai-office/core/fs-guard';
 import { WebPolicy } from './web-guard';
+import type { WebSearcher } from './web-search';
 import {
   createListFilesTool,
   createProjectDocTool,
@@ -63,6 +64,8 @@ export interface ToolContext {
   execution?: ExecutionContext | undefined;
   /** Web access policy; defaults to public internet only. */
   web?: WebPolicy | undefined;
+  /** What `web_search` asks; without it the tool says it isn't set up. */
+  search?: WebSearcher | undefined;
   settings: ToolSettings;
   /** Embeddings and the document index for wiki search. */
   embeddings: Embedder;
@@ -103,7 +106,7 @@ export const TOOL_FACTORIES: Record<ToolId, ToolFactory> = {
       ctx.fsPolicy.forbiddenPaths
     ),
   manage_project_doc: ctx => createProjectDocTool(ctx.rootDirectory),
-  web_search: ctx => createWebSearchTool(ctx.web),
+  web_search: ctx => createWebSearchTool(ctx.search),
   web_browse: ctx => createWebBrowseTool(ctx.web),
   execute_code: ctx =>
     createExecuteCodeTool(

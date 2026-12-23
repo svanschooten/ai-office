@@ -42,6 +42,7 @@ export const keys = {
   providers: ['config', 'providers'] as const,
   ceo: ['config', 'ceo'] as const,
   settings: ['config', 'settings'] as const,
+  webSearch: ['config', 'web-search'] as const,
   // Not under config: it is the daemon's code, which no settings change
   // alters, and it is large
   settingsSchema: ['settings-schema'] as const,

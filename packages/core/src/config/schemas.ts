@@ -9,6 +9,7 @@ import { PlaybookIdSchema } from './playbooks';
 import { NO_CHECKS } from '../checks';
 import { TOOL_IDS } from '../tool-catalog';
 import { POSITION_ROLES } from '../roles';
+import { SEARCH_SERVICE_IDS } from './web-search';
 
 /** What a backend allows, enforced by the scheduler. A missing limit is no limit. */
 const BackendLimitsSchema = z.object({
@@ -91,6 +92,17 @@ const WebConfigSchema = z.object({
   max_redirects: z.number().int().min(0).optional().default(5),
   max_bytes: z.number().int().positive().optional().default(5_000_000),
   timeout_ms: z.number().int().positive().optional().default(30_000),
+  /** What `web_search` asks (see config/web-search.ts); off without a service. */
+  search: z
+    .object({
+      service: z.enum(SEARCH_SERVICE_IDS).optional(),
+      /** The variable the daemon reads the key from, instead of secrets.yaml. */
+      api_key_env: z
+        .string()
+        .regex(/^[A-Za-z_][A-Za-z0-9_]*$/)
+        .optional(),
+    })
+    .prefault({}),
 });
 
 // Worker turns (see src/runtime/turn-runner.ts)

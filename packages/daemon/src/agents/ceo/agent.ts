@@ -63,6 +63,7 @@ import type {
 } from '../../runtime/execution/service';
 import type { ModelResolver } from '../../runtime/backends/backend-service';
 import type { Embedder } from '../../runtime/embedding-service';
+import type { WebSearcher } from '../../tools/web-search';
 import type { EventSink } from '@ai-office/core/events';
 import type { EventScope } from '../base-agent';
 import type {
@@ -120,6 +121,8 @@ export interface CEODeps {
   namesFile: string;
   /** Sandbox for execution tools; created from the config when omitted. */
   execution?: ExecutionService | undefined;
+  /** What the workers' `web_search` asks. */
+  search?: WebSearcher | undefined;
   /** Gives the CEO and its workers their turns; its own when omitted. */
   scheduler?: Scheduler | undefined;
 }
@@ -223,6 +226,7 @@ export class CEOWorker
       models: deps.models,
       embeddings: deps.embeddings,
       execution: deps.execution,
+      search: deps.search,
       store: deps.office.getDatabase(),
       playbooks: deps.playbooks,
       events: deps.events,

@@ -7963,6 +7963,44 @@
                                 "type": "null"
                               }
                             ]
+                          },
+                          "search": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "service": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "enum": [
+                                          "tavily",
+                                          "brave"
+                                        ]
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "api_key_env": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  }
+                                },
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         },
                         "additionalProperties": false
@@ -8774,6 +8812,193 @@
           }
         }
       }
+    },
+    "/web-search": {
+      "get": {
+        "operationId": "getWebSearch",
+        "summary": "The search service behind the workers' `web_search`, and those to choose from",
+        "tags": [
+          "web-search"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "admin"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "admin"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebSearch"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteWebSearch",
+        "summary": "Turn `web_search` off and remove the stored keys",
+        "tags": [
+          "web-search"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "admin"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "admin"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebSearch"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/web-search/connect": {
+      "post": {
+        "operationId": "postWebSearchConnect",
+        "summary": "Choose the search service and give its key, then test it with one search, which counts towards your plan",
+        "tags": [
+          "web-search"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "admin"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "admin"
+            ]
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "service": {
+                    "type": "string",
+                    "enum": [
+                      "tavily",
+                      "brave"
+                    ]
+                  },
+                  "api_key": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  },
+                  "api_key_env": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+                  }
+                },
+                "required": [
+                  "service"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "web_search": {
+                      "$ref": "#/components/schemas/WebSearch"
+                    },
+                    "test": {
+                      "type": "object",
+                      "properties": {
+                        "ok": {
+                          "type": "boolean"
+                        },
+                        "results": {
+                          "type": "number"
+                        },
+                        "error": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "ok"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "web_search",
+                    "test"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -9314,6 +9539,7 @@
             "type": "string",
             "enum": [
               "connect_provider",
+              "connect_search",
               "restart"
             ]
           },
@@ -10650,6 +10876,23 @@
                     "type": "integer",
                     "exclusiveMinimum": 0,
                     "maximum": 9007199254740991
+                  },
+                  "search": {
+                    "type": "object",
+                    "properties": {
+                      "service": {
+                        "type": "string",
+                        "enum": [
+                          "tavily",
+                          "brave"
+                        ]
+                      },
+                      "api_key_env": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+                      }
+                    },
+                    "additionalProperties": false
                   }
                 },
                 "required": [
@@ -10658,7 +10901,8 @@
                   "allowlist",
                   "max_redirects",
                   "max_bytes",
-                  "timeout_ms"
+                  "timeout_ms",
+                  "search"
                 ],
                 "additionalProperties": false
               },
@@ -11863,6 +12107,81 @@
         "required": [
           "ok",
           "count"
+        ],
+        "additionalProperties": false
+      },
+      "WebSearch": {
+        "type": "object",
+        "properties": {
+          "service": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "tavily",
+                  "brave"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "key_source": {
+            "type": "string",
+            "enum": [
+              "env",
+              "secret",
+              "none"
+            ]
+          },
+          "key_env": {
+            "type": "string"
+          },
+          "services": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "enum": [
+                    "tavily",
+                    "brave"
+                  ]
+                },
+                "name": {
+                  "type": "string"
+                },
+                "env": {
+                  "type": "string"
+                },
+                "env_set": {
+                  "type": "boolean"
+                },
+                "key_stored": {
+                  "type": "boolean"
+                },
+                "keys_url": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "env",
+                "env_set",
+                "key_stored",
+                "keys_url"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "service",
+          "key_source",
+          "services"
         ],
         "additionalProperties": false
       },

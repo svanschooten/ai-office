@@ -179,3 +179,11 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 |---|---|---|---|
 | `GET /settings` | The office settings in config.yaml, and which wait for a restart | `admin` |  |
 | `PATCH /settings` | Change settings in config.yaml; most apply at once | `admin` | `names_file?` `name_collision_strategy?` `data_directory?` `log_directory?` `default_backend?` `embedding_model?` `default_position_variables?` `max_concurrent_teams?` `max_workers_per_team?` `max_total_workers?` `execution?` `web?` `server?` `turns?` `scheduler?` `shutdown?` `stall?` `lessons?` `model_calls?` `budgets?` `context?` `workspace_roots?` `features?` `logging?` |
+
+## web-search
+
+| Route | What | Scope | Takes |
+|---|---|---|---|
+| `GET /web-search` | The search service behind the workers' `web_search`, and those to choose from | `admin` |  |
+| `DELETE /web-search` | Turn `web_search` off and remove the stored keys | `admin` |  |
+| `POST /web-search/connect` | Choose the search service and give its key, then test it with one search, which counts towards your plan | `admin` | `service` `api_key?` `api_key_env?` |

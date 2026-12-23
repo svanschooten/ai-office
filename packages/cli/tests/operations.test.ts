@@ -1,5 +1,5 @@
 /** Starting, checking and hosting the daemon (ticket 063). */
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as net from 'net';
 import * as os from 'os';
@@ -41,6 +41,32 @@ const literalKey = {
 };
 
 describe('doctor', () => {
+  it('says whether web_search can work', async () => {
+    vi.stubEnv('TAVILY_API_KEY', '');
+    const check = async () =>
+      named(await diagnose({ home, env: {} }), 'web search');
+    const file = path.join(home, 'config', 'config.yaml');
+    try {
+      loadOfficeConfig({ home, env: {} });
+      expect(await check()).toMatchObject({
+        status: 'warn',
+        message: expect.stringContaining('web-search connect'),
+      });
+      fs.appendFileSync(file, '\nweb:\n  search:\n    service: tavily\n');
+      expect(await check()).toMatchObject({
+        status: 'warn',
+        message: expect.stringContaining('No key for Tavily'),
+      });
+      vi.stubEnv('TAVILY_API_KEY', 'a-key');
+      expect(await check()).toMatchObject({
+        status: 'ok',
+        message: expect.stringContaining('TAVILY_API_KEY'),
+      });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   const named = (checks: { name: string }[], name: string) =>
     checks.find(c => c.name === name);
 

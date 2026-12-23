@@ -242,12 +242,11 @@ Each was seen to happen in a test or a measurement, unless it says otherwise.
       took 12 seconds, in which the daemon did nothing else, and a page may
       be 5 MB. Pages, and the results of a search, are now read in one pass
       (2026-12-23).
-- [ ] **`web_search` finds nothing.** One search on 2026-12-23: DuckDuckGo
-      answered with a page without results (status 202), and Bing's results no
-      longer look as the tool expects. The tests use made-up pages, so they
-      pass. 14 of the positions that come with the office have this tool. To
-      decide: a search service with an API key, or keep reading result pages,
-      which will break again. Either way, say so when a search can't work.
+- [x] **`web_search` finds nothing.** DuckDuckGo answered with a page without
+      results, and Bing's results no longer looked as the tool expected. It
+      now asks a search service with your key, Tavily or Brave Search, set up
+      from the CLI or the web UI, and says so when a search can't work
+      (2026-12-23).
 - [ ] **The web tools wait too long.** All workers share one request at a time,
       and one that waits for its turn doesn't stop when its worker is paused.
 - [ ] **A stale PID file keeps the daemon from starting.** After a crash or a
@@ -317,7 +316,8 @@ A pull request per floor, in this order. What is in each room is under
 - [ ] **HR:** a drawer per position, and the staff requests.
 - [ ] **Archive:** the audit log and its verification, and archived projects.
 - [ ] **Engine room:** a rack per backend, and the control panel, which open the
-      pages of phase 6.
+      pages of phase 6. Until then the floor opens the settings. The tools that
+      need setting up, for now `web_search`, get a place there too.
 - [ ] **Test lab:** the benches with check results of phase 2.
 - [ ] **Library:** shelves of playbooks and project notes, and the lessons shelf.
       Reading project notes needs an API route.

@@ -88,6 +88,7 @@ describe('the command set', () => {
         'remove',
       ],
       position: ['list', 'show', 'new', 'validate'],
+      'web-search': ['show', 'connect', 'disconnect'],
       backend: [
         'connect',
         'list',

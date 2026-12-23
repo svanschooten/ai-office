@@ -1,5 +1,5 @@
 /** The commands about the CLI's own setup, positions and models. */
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -193,6 +193,136 @@ describe('playbook validate, on local files', () => {
     const none = await cli(['playbook', 'validate', 'empty']);
     expect(none.code).toBe(EXIT.usage);
     expect(none.err).toContain('No playbooks found.');
+  });
+});
+
+describe('the search service', () => {
+  let app: OfficeApp;
+  /** The keys Tavily was asked with; only `good-key` is right. */
+  let keys: string[];
+
+  beforeEach(async () => {
+    vi.stubEnv('TAVILY_API_KEY', '');
+    vi.stubEnv('BRAVE_API_KEY', '');
+    keys = [];
+    const real = globalThis.fetch;
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
+      if (String(url) !== 'https://api.tavily.com/search') {
+        return real(url, init);
+      }
+      const key = new Headers(init?.headers).get('authorization') ?? '';
+      keys.push(key.replace('Bearer ', ''));
+      return key === 'Bearer good-key'
+        ? Response.json({ results: [{ url: 'https://a.example/' }] })
+        : Response.json({}, { status: 401 });
+    });
+    const config = loadOfficeConfig({ home, env: {} });
+    config.server.port = 0;
+    app = createOffice(config, {
+      database: new OfficeDatabase(path.join(home, 'office.db')),
+      embeddings: stubEmbedder(),
+      execution: new ExecutionService({ runner: 'disabled' } as never),
+    });
+    await app.start();
+  });
+
+  afterEach(async () => {
+    await app.stop();
+    vi.restoreAllMocks();
+    vi.unstubAllEnvs();
+  });
+
+  const file = (name: string) =>
+    fs.readFileSync(path.join(home, 'config', name), 'utf8');
+  const notices = async () =>
+    (await json('inbox', 'list')) as { subject: string }[];
+
+  it('is chosen, tested, shown and turned off', async () => {
+    const none = await cli(['web-search', 'show']);
+    expect(none.out).toContain('not set up');
+    expect(none.out).toContain('https://app.tavily.com');
+
+    const keyless = await cli(['web-search', 'connect', 'tavily']);
+    expect(keyless.code).not.toBe(EXIT.ok);
+    expect(keyless.err).toContain('TAVILY_API_KEY');
+    expect((await json('web-search', 'show')).service).toBeNull();
+
+    const wrong = await cli([
+      'web-search',
+      'connect',
+      'tavily',
+      '--api-key',
+      'bad-key',
+    ]);
+    expect(wrong.code).not.toBe(EXIT.ok);
+    expect(wrong.err).toContain('refuses its API key');
+    await vi.waitFor(async () =>
+      expect(JSON.stringify(await notices())).toContain(
+        'Web search does not work'
+      )
+    );
+    // What the web UI offers a button for
+    expect(await notices()).toContainEqual(
+      expect.objectContaining({ action: 'connect_search' })
+    );
+
+    const right = await cli([
+      'web-search',
+      'connect',
+      'tavily',
+      '--api-key',
+      'good-key',
+    ]);
+    expect(right.code).toBe(EXIT.ok);
+    expect(right.out).toContain('A test search gave 1 results.');
+    expect(keys).toEqual(['bad-key', 'good-key']);
+    // The notice is done, the key is in secrets.yaml alone and never shown
+    await vi.waitFor(async () =>
+      expect(JSON.stringify(await notices())).not.toContain(
+        'Web search does not work'
+      )
+    );
+    expect(file('secrets.yaml')).toContain('good-key');
+    expect(file('config.yaml')).toMatch(/service: tavily/);
+    expect(file('config.yaml')).not.toContain('good-key');
+    const shown = await cli(['web-search', 'show', '--json']);
+    expect(shown.out).not.toContain('good-key');
+    expect(JSON.parse(shown.out)).toMatchObject({
+      service: 'tavily',
+      key_source: 'secret',
+    });
+
+    expect((await cli(['web-search', 'disconnect'])).code).toBe(EXIT.ok);
+    expect((await json('web-search', 'show')).service).toBeNull();
+    expect(file('secrets.yaml')).not.toContain('good-key');
+  });
+
+  it('takes its key from a variable, and never the key of the other', async () => {
+    vi.stubEnv('MY_SEARCH_KEY', 'good-key');
+    const connected = await json(
+      'web-search',
+      'connect',
+      'tavily',
+      '--api-key-env',
+      'MY_SEARCH_KEY'
+    );
+    expect(connected.web_search).toMatchObject({
+      key_source: 'env',
+      key_env: 'MY_SEARCH_KEY',
+    });
+    const other = await cli(['web-search', 'connect', 'brave']);
+    expect(other.err).toContain('BRAVE_API_KEY');
+    const unset = await cli([
+      'web-search',
+      'connect',
+      'tavily',
+      '--api-key-env',
+      'NOT_SET',
+    ]);
+    expect(unset.err).toContain('NOT_SET is not set');
+    expect((await json('web-search', 'show')).key_env).toBe('MY_SEARCH_KEY');
+    const unknown = await cli(['web-search', 'connect', 'altavista']);
+    expect(unknown.err).toContain('tavily or brave');
   });
 });
 

@@ -47,6 +47,8 @@ export function testApiDeps(
     lessonProposals: unused('lessonProposals'),
     messageTemplates: unused('messageTemplates'),
     settings: unused('settings'),
+    webSearch: unused('webSearch'),
+    secrets: unused('secrets'),
     shutdownSeconds: () => 0,
     tasks: unused('tasks'),
     messages: unused('messages'),

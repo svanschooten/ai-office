@@ -3,6 +3,10 @@
  * each time, so that a change the running daemon refused shows, and a daemon
  * that can't start can still be examined.
  */
+import {
+  findSearchKey,
+  SEARCH_SERVICES,
+} from '@ai-office/core/config/web-search';
 import { X509Certificate } from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -121,6 +125,30 @@ async function checkBackends(config: OfficeConfig): Promise<Check[]> {
       warn(`backend ${id}`, 'Named by a position, but not configured')
     ),
   ];
+}
+
+/** Whether `web_search` can work. Not tried: a search costs the user one. */
+function checkWebSearch(config: OfficeConfig): Check {
+  const name = 'web search';
+  const settings = config.global.web.search;
+  if (settings.service === undefined) {
+    return warn(
+      name,
+      'Not set up, so web_search finds nothing: ai-office web-search connect tavily --api-key -'
+    );
+  }
+  const service = SEARCH_SERVICES[settings.service];
+  const key = findSearchKey(settings, id => config.secrets.searchKey(id));
+  if (key === undefined) {
+    return warn(
+      name,
+      `No key for ${service.name}, so web_search finds nothing: ai-office web-search connect ${service.id} --api-key -`
+    );
+  }
+  return ok(
+    name,
+    `${service.name}, with the key from ${key.env ?? 'secrets.yaml'} (not tried)`
+  );
 }
 
 async function checkExecution(
@@ -421,6 +449,7 @@ export async function diagnose(options: DiagnoseOptions): Promise<Check[]> {
         checkUnusedSettings(config),
         ...checkPlaybooks(config),
         ...(await checkBackends(config)),
+        checkWebSearch(config),
         await checkExecution(config, options.execution),
         ...(await checkNetwork(config, database))
       );

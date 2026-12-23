@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** What waits for the user: decisions, then messages to answer. The inbox page, and the tray in the building. */
 import type { InboxItem } from '@ai-office/contract';
-import { ArrowRight, Paperclip, PlugZap, RotateCw, Send, X } from '@lucide/vue';
+import { ArrowRight, Paperclip, PlugZap, RotateCw, Search, Send, X } from '@lucide/vue';
 import { computed, reactive } from 'vue';
 import { RouterLink } from 'vue-router';
 import { api, may } from '@/api/client';
@@ -125,7 +125,10 @@ const empty = computed(
         >
           <PlugZap aria-hidden="true" />Connect a provider
         </RouterLink>
-        <RouterLink v-else class="button primary" to="/settings/office">
+        <RouterLink v-else-if="item.action === 'connect_search'" class="button primary" to="/settings/tools">
+          <Search aria-hidden="true" />Set up web search
+        </RouterLink>
+        <RouterLink v-else-if="item.action === 'restart'" class="button primary" to="/settings/office">
           <RotateCw aria-hidden="true" />Restart from Settings
         </RouterLink>
       </div>

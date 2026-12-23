@@ -38,6 +38,10 @@ export const router = createRouter({
           component: () => import('./components/settings/TemplatesPanel.vue'),
         },
         {
+          path: 'tools',
+          component: () => import('./components/settings/ToolsPanel.vue'),
+        },
+        {
           path: 'office',
           component: () => import('./components/settings/OfficePanel.vue'),
         },

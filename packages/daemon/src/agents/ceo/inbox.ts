@@ -55,9 +55,11 @@ export class OfficeInbox implements InboxService {
           action:
             msg.metadata?.['connectProvider'] !== undefined
               ? 'connect_provider'
-              : msg.metadata?.['restartSettings'] !== undefined
-                ? 'restart'
-                : undefined,
+              : msg.metadata?.['webSearch'] !== undefined
+                ? 'connect_search'
+                : msg.metadata?.['restartSettings'] !== undefined
+                  ? 'restart'
+                  : undefined,
           createdAt: msg.receivedAt,
         });
       }

@@ -2,7 +2,8 @@
  * The keys the office keeps for the user, in `secrets.yaml` next to
  * `backends.yaml`: readable by the user alone (0600), never sent back
  * through the API. A key pasted in a client lands here, so `backends.yaml`
- * can be shared or committed without one.
+ * can be shared or committed without one. The key of a search service is kept
+ * here too.
  */
 
 import * as fs from 'fs';
@@ -13,23 +14,33 @@ import { ConfigurationError } from '../errors';
 import { Logger } from '../logger';
 import { parseYamlDocument, writeFileAtomic } from './yaml-edit';
 
+const KeysSchema = z
+  .record(z.string(), z.object({ api_key: z.string().min(1) }).strict())
+  .optional()
+  .default({});
+
 const SecretsSchema = z.object({
-  backends: z
-    .record(z.string(), z.object({ api_key: z.string().min(1) }).strict())
-    .optional()
-    .default({}),
+  backends: KeysSchema,
+  /** By search service, for `web_search`. */
+  search: KeysSchema,
 });
 
-const HEADER = `Keys AI.Office keeps for you, by backend id. Only your user can read this
-file, and the API never shows what is in it. Set and remove keys with
-\`ai-office backend connect\`, \`backend update --api-key\` or the web UI.
+/** A part of the file: whose keys they are. */
+type Section = keyof z.output<typeof SecretsSchema>;
+
+const HEADER = `Keys AI.Office keeps for you, by backend id and search service.
+Only your user can read this file, and the API never shows what is in it. Set
+and remove keys with \`ai-office backend connect\`, \`backend update --api-key\`,
+\`web-search connect\` or the web UI.
 `;
 
 /** Owner read and write only. */
 const PRIVATE = 0o600;
 
+const NO_KEYS = { backends: {}, search: {} };
+
 export class SecretStore {
-  private keys: Record<string, string> = {};
+  private keys: Record<Section, Record<string, string>> = NO_KEYS;
   /** When the file was read, to pick up a change made by hand. */
   private readAt: number | undefined;
 
@@ -39,23 +50,51 @@ export class SecretStore {
 
   /** The stored key of a backend, if any. */
   backendKey(id: string): string | undefined {
-    this.refresh();
-    return Object.hasOwn(this.keys, id) ? this.keys[id] : undefined;
+    return this.key('backends', id);
   }
 
   /** Store a backend's key; the file is created with 0600. */
   setBackendKey(id: string, key: string): void {
-    if (key === '') throw new ConfigurationError('An API key cannot be empty');
-    this.write(doc =>
-      doc.setIn(['backends', id], doc.createNode({ api_key: key }))
-    );
+    this.setKey('backends', id, key);
   }
 
   /** Remove a backend's key; whether it had one. */
   removeBackendKey(id: string): boolean {
-    if (this.backendKey(id) === undefined) return false;
+    return this.removeKey('backends', id);
+  }
+
+  /** The stored key of a search service, if any. */
+  searchKey(service: string): string | undefined {
+    return this.key('search', service);
+  }
+
+  /** Store a search service's key; the file is created with 0600. */
+  setSearchKey(service: string, key: string): void {
+    this.setKey('search', service, key);
+  }
+
+  /** Remove a search service's key; whether it had one. */
+  removeSearchKey(service: string): boolean {
+    return this.removeKey('search', service);
+  }
+
+  private key(section: Section, id: string): string | undefined {
+    this.refresh();
+    const keys = this.keys[section];
+    return Object.hasOwn(keys, id) ? keys[id] : undefined;
+  }
+
+  private setKey(section: Section, id: string, key: string): void {
+    if (key === '') throw new ConfigurationError('An API key cannot be empty');
+    this.write(doc =>
+      doc.setIn([section, id], doc.createNode({ api_key: key }))
+    );
+  }
+
+  private removeKey(section: Section, id: string): boolean {
+    if (this.key(section, id) === undefined) return false;
     this.write(doc => {
-      doc.deleteIn(['backends', id]);
+      doc.deleteIn([section, id]);
     });
     return true;
   }
@@ -96,7 +135,7 @@ export class SecretStore {
       stat = fs.statSync(this.filePath);
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
-      this.keys = {};
+      this.keys = NO_KEYS;
       this.readAt = undefined;
       return;
     }
@@ -125,8 +164,10 @@ export class SecretStore {
   }
 
   private set(data: z.output<typeof SecretsSchema>): void {
-    this.keys = Object.fromEntries(
-      Object.entries(data.backends).map(([id, { api_key }]) => [id, api_key])
-    );
+    const keysOf = (section: Section) =>
+      Object.fromEntries(
+        Object.entries(data[section]).map(([id, { api_key }]) => [id, api_key])
+      );
+    this.keys = { backends: keysOf('backends'), search: keysOf('search') };
   }
 }

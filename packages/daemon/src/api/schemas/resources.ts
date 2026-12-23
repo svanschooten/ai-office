@@ -2,6 +2,7 @@
  * What the API shows of each resource. A field that isn't named here never
  * leaves the office, whatever the internal object holds.
  */
+import { SEARCH_SERVICE_IDS } from '@ai-office/core/config/web-search';
 import { z } from 'zod';
 import { SCOPES } from '@ai-office/core/auth';
 import { CHECK_OUTCOMES } from '@ai-office/core/checks';
@@ -320,9 +321,12 @@ export const InboxItemResource = z
     fields: Fields.optional(),
     /**
      * What a notice asks the user to do: `connect_provider` (no backend
-     * answers) or `restart` (saved settings wait for one).
+     * answers), `connect_search` (`web_search` doesn't work) or `restart`
+     * (saved settings wait for one).
      */
-    action: z.enum(['connect_provider', 'restart']).optional(),
+    action: z
+      .enum(['connect_provider', 'connect_search', 'restart'])
+      .optional(),
     createdAt: z.string(),
   })
   .meta({ id: 'InboxItem' });
@@ -535,6 +539,31 @@ export const ProviderResource = z
     backends: z.array(z.string()),
   })
   .meta({ id: 'Provider' });
+
+export const WebSearchResource = z
+  .object({
+    /** The service in use; null when `web_search` is off. */
+    service: z.enum(SEARCH_SERVICE_IDS).nullable(),
+    /** Where its key is; the key itself is never shown. */
+    key_source: z.enum(['env', 'secret', 'none']),
+    /** The variable the key comes from, if it does. */
+    key_env: z.string().optional(),
+    services: z.array(
+      z.object({
+        id: z.enum(SEARCH_SERVICE_IDS),
+        name: z.string(),
+        /** The environment variable its own tools read the key from. */
+        env: z.string(),
+        /** Whether that variable is set where the daemon runs. */
+        env_set: z.boolean(),
+        /** Whether secrets.yaml has a key for it. */
+        key_stored: z.boolean(),
+        /** Where to create a key. */
+        keys_url: z.string(),
+      })
+    ),
+  })
+  .meta({ id: 'WebSearch' });
 
 export const BackendTestResource = z
   .object({

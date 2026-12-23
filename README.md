@@ -49,6 +49,14 @@ ai-office backend connect anthropic --api-key - --ceo
 
 `--api-key -` reads the key from stdin (paste it, then Ctrl+D), which keeps it out of your shell history. To use a variable of the daemon's environment instead, give `--api-key-env OPENAI_API_KEY`.
 
+To let workers search the web, give the office a key of [Tavily](https://app.tavily.com) or [Brave Search](https://api-dashboard.search.brave.com):
+
+```bash
+ai-office web-search connect tavily --api-key -
+```
+
+Or do it in the web UI, under Settings → Tools.
+
 Give the office a project, in its folder:
 
 ```bash
@@ -212,7 +220,7 @@ AI.Office keeps its configuration in `~/.ai-office/` (`AI_OFFICE_HOME` moves it)
 |---|---|
 | `config/config.yaml` | Office settings: limits, budgets, server, sandbox |
 | `config/backends.yaml` | The model providers |
-| `config/secrets.yaml` | API keys given through the CLI or the web UI; readable by you only, never shown |
+| `config/secrets.yaml` | API keys of providers and the search service, given through the CLI or the web UI; readable by you only, never shown |
 | `config/names.txt` | Worker names, one per line |
 | `positions/*.yaml` | Your own [position templates](#positions--workers) |
 | `templates/messages/*.md` | Your own versions of the office's messages |

@@ -75,6 +75,8 @@ export interface OfficeConfig {
   paths: OfficePaths;
   global: GlobalConfig;
   backends: BackendsStore;
+  /** The keys in `secrets.yaml`; those of backends come with `backends`. */
+  secrets: SecretStore;
   ceo: CEOConfig;
   positions: TemplateRegistry;
   /** Playbooks (ADR-023): the package's, the user's and each project's. */
@@ -179,13 +181,16 @@ export function loadOfficeConfig(options: LoadOptions = {}): OfficeConfig {
   const paths = officePaths(home, global);
   const server = global.server ?? ServerConfigSchema.parse({});
 
+  const secrets = new SecretStore(paths.secretsFile);
+
   return {
     paths,
     global,
+    secrets,
     backends: new BackendsStore(
       loadBackendsConfig(paths.backendsFile),
       paths.backendsFile,
-      new SecretStore(paths.secretsFile)
+      secrets
     ),
     ceo: loadCEOConfig(ceoFile(paths)),
     positions: new TemplateRegistry({

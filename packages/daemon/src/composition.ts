@@ -27,7 +27,13 @@ import { projectTemplatesDir } from '@ai-office/core/config/template-registry';
 import { LessonBook, LESSONS_PLAYBOOK } from '@ai-office/core/config/lessons';
 import { projectPlaybooksDir } from '@ai-office/core/config/playbooks';
 import { StallMonitor } from './runtime/stall-monitor';
-import { notifyUserOnce, resolveNotices } from './runtime/user-notices';
+import {
+  notifyUserOnce,
+  notifyUserUnlessOpen,
+  resolveNotices,
+} from './runtime/user-notices';
+import { findSearchKey } from '@ai-office/core/config/web-search';
+import { WebSearch } from './tools/web-search';
 import { CEOWorker } from './agents/ceo/agent';
 import { liveSettingsOf } from './agents/worker/spawner';
 import type { ExecutionService } from './runtime/execution/service';
@@ -198,6 +204,25 @@ export function createOffice(
     admission: projectId => office.admission(projectId),
   });
   scheduler.listen(events);
+  const webSearch = new WebSearch({
+    service: () => global.web.search.service,
+    key: () =>
+      findSearchKey(global.web.search, id => config.secrets.searchKey(id)),
+    onProblem: problem =>
+      notifyUserUnlessOpen(
+        database.messages,
+        {
+          subject: 'Web search does not work',
+          markdown:
+            problem.reason === 'not_set_up'
+              ? `A worker tried to search the web. ${problem.message}, so it goes on without.\n\nSet it up in the web UI under **Settings → Tools**, or with \`ai-office web-search connect tavily --api-key -\` (or \`brave\`).`
+              : `${problem.message}. Workers go on without searching.\n\nCheck your plan with the service, or give another key: in the web UI under **Settings → Tools**, or with \`ai-office web-search connect <service> --api-key -\`.`,
+          metadata: { webSearch: problem.reason },
+        },
+        'webSearch'
+      ),
+    onWorking: () => resolveNotices(database.messages, 'webSearch'),
+  });
   const ceo = new CEOWorker({
     office,
     config: config.ceo,
@@ -212,6 +237,7 @@ export function createOffice(
     events,
     namesFile: paths.namesFile,
     execution: options.execution,
+    search: webSearch,
     scheduler,
   });
 
@@ -454,6 +480,8 @@ export function createOffice(
       lessonProposals: database.lessonProposals,
       messageTemplates,
       settings: reloader,
+      webSearch,
+      secrets: config.secrets,
       tasks: ceo.board,
       messages: database.messages,
       messageBus,
