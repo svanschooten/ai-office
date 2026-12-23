@@ -6,11 +6,13 @@
 import * as path from 'path';
 import { newId } from '@ai-office/core/ids';
 import {
+  ConflictError,
   LimitExceededError,
   NotFoundError,
   ValidationError,
 } from '@ai-office/core/errors';
 import {
+  ACTIVE_PROJECT_STATES,
   InvalidTransition,
   TEAM_PROJECT_STATES,
   TEAM_STATES,
@@ -219,11 +221,58 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
     update: Partial<Project>
   ): Promise<Project> {
     this.requireNotArchived(id, 'update');
-    const before = this.ctx.office.getProject(id)?.rootDirectory;
+    const current = this.ctx.office.getProject(id);
+    const before = current?.rootDirectory;
+    if (
+      current !== undefined &&
+      update.rootDirectory !== undefined &&
+      update.rootDirectory !== before
+    ) {
+      this.requireAtRest(current);
+    }
     const project = await this.ctx.office.updateProject(id, update);
     this.ctx.updateSubscriptions();
-    if (project.rootDirectory !== before) await this.warnOfFolderCase(project);
+    if (project.rootDirectory !== before) {
+      if (before !== undefined) {
+        this.ctx.positions.release?.(before);
+        this.ctx.playbooks?.release?.(before);
+      }
+      await this.warnOfFolderCase(project);
+    }
     return project;
+  }
+
+  /** A folder changes only while no worker runs a turn in the old one. */
+  private requireAtRest({ id, status }: Project): void {
+    if ((ACTIVE_PROJECT_STATES as readonly string[]).includes(status)) {
+      throw new ConflictError(
+        `Pause the project before you move its folder: ai-office project pause ${id}`
+      );
+    }
+    const busy = Array.from(this.ctx.office.getActiveWorkers().values()).some(
+      w => w.getConfig().current_project === id && w.isGenerating
+    );
+    if (busy) {
+      throw new ConflictError(
+        `A worker of project ${id} is still finishing a turn. Try again in a moment.`
+      );
+    }
+  }
+
+  /**
+   * Moving a project once left its workers in the folder they were hired in:
+   * bring them to the project's. For the start, before any turn runs.
+   */
+  async moveStrayWorkers(): Promise<void> {
+    const { office } = this.ctx;
+    for (const project of office.listProjects()) {
+      if (!project.rootDirectory) continue;
+      const left = await office.moveFolder(project, project.rootDirectory);
+      if (left.length === 0) continue;
+      Logger.info(
+        `Moved workers of project ${project.id} from ${left.join(', ')} to ${project.rootDirectory}`
+      );
+    }
   }
 
   /** Tell the user, once per project, of a folder the sandbox can't guard. */

@@ -1,0 +1,234 @@
+/** Moving a project's folder, with its hired workers. */
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
+import { loadOfficeConfig, OfficeConfig } from '@ai-office/core/config';
+import { ConflictError } from '@ai-office/core/errors';
+import { createOffice, OfficeApp } from '../../../src/composition';
+import { ExecutionService } from '../../../src/runtime/execution/service';
+import { WorkerRepository } from '../../../src/store/repositories/workers';
+import { stubEmbedder } from '../../../../../tests/helpers/office';
+import { eventually } from '../../../../../tests/helpers/eventually';
+import {
+  FakeBackend,
+  fakeBackend,
+} from '../../../../../tests/helpers/fake-backend';
+
+const ANALYSIS = {
+  formal_name: 'Site',
+  details: 'A small site',
+  subprojects: [],
+  team_composition: [{ position_id: 'coder', count: 2, reason: 'code' }],
+  complexity_estimate: 'low',
+};
+
+describe("moving a project's folder", { timeout: 30_000 }, () => {
+  let base: string;
+  /** The office's own; projects are beside it. */
+  let home: string;
+  let config: OfficeConfig;
+  let backend: FakeBackend;
+  let apps: OfficeApp[];
+
+  beforeEach(async () => {
+    base = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-move-'));
+    home = path.join(base, 'office');
+    config = loadOfficeConfig({ home, env: {} });
+    config.server.port = 0;
+    backend = await fakeBackend();
+    apps = [];
+    backend.reply = request => {
+      if (request.messages.includes('Available positions you can use')) {
+        return { text: JSON.stringify(ANALYSIS) };
+      }
+      const latest = JSON.stringify(
+        (JSON.parse(request.messages) as unknown[]).at(-1)
+      );
+      if (latest.includes('Plan the project now')) {
+        return {
+          text: '',
+          tool: { name: 'submit_plan', arguments: { planSummary: 'plan' } },
+        };
+      }
+      const write = /WRITE (\w+\.txt)/.exec(latest);
+      if (write !== null) {
+        return {
+          text: '',
+          tool: {
+            name: 'write_file',
+            arguments: { path: write[1], content: 'here' },
+          },
+        };
+      }
+      return { text: 'noted' };
+    };
+  });
+
+  afterEach(async () => {
+    for (const app of apps) await app.stop().catch(() => undefined);
+    await backend.close();
+    fs.rmSync(base, { recursive: true, force: true });
+  });
+
+  const boot = async () => {
+    const app = createOffice(config, {
+      embeddings: stubEmbedder(),
+      execution: new ExecutionService({ runner: 'disabled' } as any),
+      models: backend.models,
+    });
+    apps.push(app);
+    await app.start();
+    return app;
+  };
+
+  const folder = (name: string) => {
+    const full = path.join(base, name);
+    fs.mkdirSync(full, { recursive: true });
+    return fs.realpathSync(full);
+  };
+
+  const coders = (app: OfficeApp) =>
+    Array.from(app.office.getActiveWorkers().values()).filter(
+      w => w.getConfig().position === 'coder'
+    );
+  const storedFolders = async (app: OfficeApp) =>
+    new Set(
+      (await app.office.getDatabase().workers.listActive()).map(
+        w => w.config.root_directory
+      )
+    );
+
+  /** No turn runs, or the one a pause interrupted has ended. */
+  const idle = (app: OfficeApp) =>
+    eventually(() => expect(app.ceo.getStatus().scheduler.running).toEqual([]));
+
+  /** A staffed project whose plan waits for approval. */
+  const staffed = async (app: OfficeApp) => {
+    const old = folder('old');
+    const { projectId } = await app.ceo.submitProject({
+      description: 'Build a site',
+      rootDirectory: old,
+    });
+    const status = () => app.office.getProject(projectId)?.status;
+    await eventually(() => expect(status()).toBe('proposed'));
+    await app.ceo.approveTeam(`team-${projectId}`);
+    await eventually(() => expect(status()).toBe('awaiting_plan_approval'));
+    await idle(app);
+    return { projectId, old };
+  };
+
+  const write = async (app: OfficeApp, id: string, file: string) => {
+    const worker = coders(app)[0]!;
+    await app.ceo.getMessageBus().publish({
+      id: `write-${file}`,
+      from: 'user',
+      to: worker.address,
+      intent: 'request',
+      subject: 'write',
+      markdown: `WRITE ${file}`,
+      projectId: id,
+      createdAt: new Date().toISOString(),
+    });
+  };
+
+  const written = (dir: string, file: string) =>
+    eventually(() => expect(fs.existsSync(path.join(dir, file))).toBe(true));
+
+  it('is refused while the project is under way', async () => {
+    const app = await boot();
+    const { projectId, old } = await staffed(app);
+
+    await expect(
+      app.ceo.updateProject(projectId, { rootDirectory: folder('new') })
+    ).rejects.toThrow(`ai-office project pause ${projectId}`);
+
+    expect(app.office.getProject(projectId)?.rootDirectory).toBe(old);
+    expect(await storedFolders(app)).toEqual(new Set([old]));
+    // What leaves the folder as it is, is not held back
+    await app.ceo.updateProject(projectId, { name: 'x', rootDirectory: old });
+  });
+
+  it('is refused while a worker still finishes a turn', async () => {
+    const app = await boot();
+    const { projectId } = await staffed(app);
+    await app.ceo.pauseProject(projectId);
+    vi.spyOn(coders(app)[0]!, 'isGenerating', 'get').mockReturnValue(true);
+
+    await expect(
+      app.ceo.updateProject(projectId, { rootDirectory: folder('new') })
+    ).rejects.toThrow(ConflictError);
+  });
+
+  it('takes the workers along, also after a restart', async () => {
+    const app = await boot();
+    const { projectId, old } = await staffed(app);
+    await write(app, projectId, 'before.txt');
+    await written(old, 'before.txt');
+    await app.ceo.pauseProject(projectId);
+    await idle(app);
+    const next = folder('new');
+
+    await app.ceo.updateProject(projectId, { rootDirectory: next });
+
+    expect(await storedFolders(app)).toEqual(new Set([next]));
+    for (const worker of app.office.getActiveWorkers().values()) {
+      expect(worker.getConfig().root_directory).toBe(next);
+    }
+    await app.ceo.resumeProject(projectId);
+    // The worker that runs has its tools for the new folder
+    await write(app, projectId, 'after.txt');
+    await written(next, 'after.txt');
+    expect(fs.existsSync(path.join(old, 'after.txt'))).toBe(false);
+
+    await app.stop();
+    const again = await boot();
+    await write(again, projectId, 'restart.txt');
+    await written(next, 'restart.txt');
+    expect(fs.existsSync(path.join(old, 'restart.txt'))).toBe(false);
+  });
+
+  it('moves every worker or none', async () => {
+    const app = await boot();
+    const { projectId, old } = await staffed(app);
+    await app.ceo.pauseProject(projectId);
+    const save = WorkerRepository.prototype.saveConfig;
+    let calls = 0;
+    const spy = vi
+      .spyOn(WorkerRepository.prototype, 'saveConfig')
+      .mockImplementation(function (this: WorkerRepository, ...args) {
+        if (++calls === 2) return Promise.reject(new Error('disk full'));
+        return save.apply(this, args);
+      });
+
+    await expect(
+      app.ceo.updateProject(projectId, { rootDirectory: folder('new') })
+    ).rejects.toThrow('disk full');
+    spy.mockRestore();
+
+    expect(app.office.getProject(projectId)?.rootDirectory).toBe(old);
+    const database = app.office.getDatabase();
+    expect((await database.projects.get(projectId))?.rootDirectory).toBe(old);
+    expect(await storedFolders(app)).toEqual(new Set([old]));
+    for (const worker of app.office.getActiveWorkers().values()) {
+      expect(worker.getConfig().root_directory).toBe(old);
+    }
+  });
+
+  it('brings along at start workers an earlier move left behind', async () => {
+    const app = await boot();
+    const { projectId } = await staffed(app);
+    const next = folder('new');
+    // As a move left the office before: the project alone
+    const project = app.office.getProject(projectId)!;
+    project.rootDirectory = next;
+    await app.office.saveProject(projectId);
+    await app.stop();
+
+    const again = await boot();
+
+    expect(await storedFolders(again)).toEqual(new Set([next]));
+    await write(again, projectId, 'after.txt');
+    await written(next, 'after.txt');
+  });
+});

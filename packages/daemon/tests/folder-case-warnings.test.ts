@@ -52,16 +52,19 @@ describe('a project on a case-insensitive drive', () => {
           rootDirectory: folder(name),
         })
       ).projectId;
-    return { ceo, notices, submit };
+    // Its analysis may have failed by now, which is at rest too
+    const hold = (id: string) => ceo.pauseProject(id).catch(() => undefined);
+    return { ceo, notices, submit, hold };
   };
 
   it('is told of in the inbox when it is created there, once', async () => {
-    const { ceo, notices, submit } = await start();
+    const { ceo, notices, submit, hold } = await start();
     await submit('linux');
     expect(await notices()).toEqual([]);
 
     const id = await submit('windows-drive');
     expect(await notices()).toHaveLength(1);
+    await hold(id);
     await ceo.updateProject(id, { rootDirectory: folder('windows-drive-2') });
 
     const [notice, ...rest] = await notices();
@@ -73,19 +76,21 @@ describe('a project on a case-insensitive drive', () => {
   });
 
   it('is told of when it is moved there', async () => {
-    const { ceo, notices, submit } = await start();
+    const { ceo, notices, submit, hold } = await start();
     const id = await submit('linux');
     await ceo.updateProject(id, { name: 'Renamed' });
     expect(await notices()).toEqual([]);
 
+    await hold(id);
     await ceo.updateProject(id, { rootDirectory: folder('windows-drive') });
     expect(await notices()).toHaveLength(1);
   });
 
   it('is no longer pointed out once it is moved to a safe drive', async () => {
-    const { ceo, notices, submit } = await start();
+    const { ceo, notices, submit, hold } = await start();
     const id = await submit('windows-drive');
     const other = await submit('windows-drive-other');
+    await hold(id);
     await ceo.updateProject(id, { rootDirectory: folder('linux') });
 
     const state = Object.fromEntries(

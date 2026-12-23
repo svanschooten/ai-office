@@ -1721,7 +1721,7 @@
       },
       "patch": {
         "operationId": "patchProjectsById",
-        "summary": "Change a project's name, description or folder, or whether lessons are drafted from it",
+        "summary": "Change a project's name, description or folder (not while it is under way: pause it first), or whether lessons are drafted from it",
         "tags": [
           "projects"
         ],
