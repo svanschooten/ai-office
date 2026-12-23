@@ -50,7 +50,7 @@ Hosted models work the same way: [add a backend](../SCHEMAS.md#backends) with th
 
 ## 3. Submit the project
 
-A project lives in a folder inside your home folder (see `workspace_roots`), but not the home folder itself: a project may not contain the office's data folder.
+A project lives in a folder inside your home folder (see `workspace_roots`), but not the home folder itself: a project may not contain the office's data folder. In WSL, keep it on the Linux side, not under `/mnt/c`: on a Windows drive the [sandbox can't protect](operations.md#a-project-on-a-case-insensitive-drive) files such as `.env`.
 
 ```bash
 mkdir -p ~/office-tutorial && cd ~/office-tutorial

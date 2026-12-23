@@ -24,6 +24,10 @@ import type { Project } from '@ai-office/core/types';
 import { BackendService } from './runtime/backends/backend-service';
 import { ExecutionService } from './runtime/execution/service';
 import type { ExecutionStatus } from './runtime/execution/service';
+import {
+  CASE_INSENSITIVE_RISK,
+  isCaseInsensitive,
+} from './runtime/folder-case';
 import { MIGRATIONS } from './store/migrations';
 import { cannotImport, OfficeDatabase } from './store/office-database';
 
@@ -431,6 +435,38 @@ function howToStop({ id, status }: Project): string {
 }
 
 /**
+ * Also the folders workers were left in by a move: that is where their code
+ * runs.
+ */
+async function checkFolderCase(
+  database: OfficeDatabase | undefined
+): Promise<Check[]> {
+  if (database === undefined) return [];
+  const workers = await database.workers.listActive();
+  const checks: Check[] = [];
+  for (const project of await database.projects.list()) {
+    if (project.status === 'archived') continue;
+    const folders = new Set([
+      project.rootDirectory,
+      ...workers
+        .filter(w => w.config.current_project === project.id)
+        .map(w => w.config.root_directory),
+    ]);
+    for (const folder of folders) {
+      if (folder === '' || isCaseInsensitive(folder) !== true) continue;
+      const own = folder === project.rootDirectory;
+      checks.push(
+        warn(
+          `folder of ${project.name ?? project.id}`,
+          `${own ? '' : 'Workers still work in '}${folder}${own ? '' : ', which'} ${CASE_INSENSITIVE_RISK}. See "A project on a case-insensitive drive" in docs/operations.md`
+        )
+      );
+    }
+  }
+  return checks;
+}
+
+/**
  * No project's workers may reach the data folder. The API refuses such a
  * folder, but a project may have it from before, and moving a project leaves
  * its workers in the folder they were hired in.
@@ -511,7 +547,8 @@ export async function diagnose(options: DiagnoseOptions): Promise<Check[]> {
         config?.paths.oldDb ?? path.join(home, 'ceo.db')
       ),
       ...(await checkProjectChecks(database).catch(() => [])),
-      ...(await checkProjectFolders(home, database).catch(() => []))
+      ...(await checkProjectFolders(home, database).catch(() => [])),
+      ...(await checkFolderCase(database).catch(() => []))
     );
   } finally {
     await own?.close();
