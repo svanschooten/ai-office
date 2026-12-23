@@ -556,9 +556,12 @@ A client with an `admin` token can change `config.yaml` through the API as well:
 
 Inside the project folder, the sandbox follows the same rules as the file tools. Paths matching the forbidden patterns (the defaults plus the position's `workspace.forbidden_paths`) are protected:
 
-- `.git` and the whole `.ai-office` folder are read-only: code can't change, add, move or remove anything in them. Workers write wiki pages with their file tools, which run outside the sandbox. Where a project has no `.ai-office`, the office makes it before a run; where it is a link or a file, nothing runs. `git status` and `git log` work, but commits, hooks and git config can't be written from the sandbox.
+- The project's `.git` and the whole `.ai-office` folder are read-only: code can't change, add, move or remove anything in them. If you rename `.ai-office` yourself during a run, code in that run can make a new one. Workers write wiki pages with their file tools, which run outside the sandbox. Where a project has no `.ai-office`, the office makes it before a run; where it is a link or a file, nothing runs. `git status` and `git log` work, but commits, hooks and git config can't be written from the sandbox.
 - `.env`, `.env.*`, the worker databases and other forbidden paths are hidden: they appear empty, and writes to them are discarded.
 - `node_modules` is not scanned, as it can hold hundreds of thousands of files: what is in it is neither hidden nor protected, whatever its name, so code in the sandbox can read and change it. Don't keep secrets there.
+- A folder that can't be read, such as a database's data folder of another user, is hidden as a whole. When the project folder itself can't be read, nothing runs.
+
+**Keep projects on a case-sensitive drive.** On one that ignores case, such as `/mnt/c` in WSL, the protection of files in the project doesn't hold: code reaches them under another spelling, such as `.ENV` or `.GIT/hooks`. What is said here about protected files is true only on a case-sensitive one.
 
 Keep secrets outside the project where you can, as hiding a file has limits. A `.env` in a subfolder is not fully protected: code can move the folder it is in, for instance into `node_modules`, and read it in a later run, or move it while another sandbox of the same project looks for the files to hide. Code can't move, remove or overwrite a `.env` directly in the project's root. Either kind can show up again in a run that is going on when a program outside the sandbox renames a new file over it, as many editors do to save: code in that run can then read and change it.
 

@@ -5,6 +5,9 @@ import { findProtectedPaths } from '../../../src/runtime/execution/protected-pat
 import { UnprotectablePathError } from '../../../src/runtime/execution/types';
 import { tempDir } from './helpers';
 
+/** Permissions that keep nothing out, so nothing to test. */
+const noPermissions = process.platform === 'win32' || process.getuid?.() === 0;
+
 describe('findProtectedPaths', () => {
   const workspace = tempDir('protected');
   const touch = (rel: string) => {
@@ -86,7 +89,9 @@ describe('findProtectedPaths', () => {
       const found = findProtectedPaths(project);
 
       await expect(found).rejects.toThrow(UnprotectablePathError);
-      await expect(found).rejects.toThrow(/\.ai-office is a link or a file/);
+      await expect(found).rejects.toThrow(
+        /\.ai-office is a link or a file.*until it is a real folder\. Rename or remove it\./
+      );
       // Nothing is made where the link points
       expect(fs.readdirSync(path.join(project, 'docs'))).toEqual([]);
       expect(fs.existsSync(path.join(project, 'gone'))).toBe(false);
@@ -128,6 +133,89 @@ describe('findProtectedPaths', () => {
     }
   });
 
+  it.skipIf(noPermissions)(
+    'says why the office folder could not be made, and where',
+    async () => {
+      const project = tempDir('protected-unwritable');
+      try {
+        fs.chmodSync(project, 0o500);
+
+        const found = findProtectedPaths(project);
+
+        await expect(found).rejects.toThrow(UnprotectablePathError);
+        await expect(found).rejects.toThrow(
+          `.ai-office, which protects what the office trusts, can't be made in ${project} (EACCES`
+        );
+      } finally {
+        fs.chmodSync(project, 0o700);
+        fs.rmSync(project, { recursive: true, force: true });
+      }
+    }
+  );
+
+  it.skipIf(noPermissions)(
+    'runs nothing when the project folder cannot be read',
+    async () => {
+      const project = tempDir('protected-unreadable');
+      try {
+        fs.writeFileSync(path.join(project, '.env'), 'x');
+        // As code can: the files in it can still be opened by name
+        fs.chmodSync(project, 0o311);
+
+        const found = findProtectedPaths(project);
+
+        await expect(found).rejects.toThrow(UnprotectablePathError);
+        await expect(found).rejects.toThrow(
+          /project folder can't be read.*chmod u\+rwx/
+        );
+      } finally {
+        fs.chmodSync(project, 0o700);
+        fs.rmSync(project, { recursive: true, force: true });
+      }
+    }
+  );
+
+  it.skipIf(noPermissions).each(['packages', '.ai-office'])(
+    'hides the folder %s when it cannot be read',
+    async folder => {
+      const project = tempDir('protected-unreadable-folder');
+      const unreadable = path.join(project, folder);
+      try {
+        fs.mkdirSync(path.join(unreadable, 'api'), { recursive: true });
+        fs.writeFileSync(path.join(unreadable, 'api/.env'), 'x');
+        fs.chmodSync(unreadable, 0o311);
+
+        const found = await findProtectedPaths(project);
+
+        // Once: two mounts can't go on the same place
+        expect(found.filter(p => p.rel.startsWith(folder))).toEqual([
+          { rel: folder, isDirectory: true, mode: 'hidden' },
+        ]);
+      } finally {
+        fs.chmodSync(unreadable, 0o700);
+        fs.rmSync(project, { recursive: true, force: true });
+      }
+    }
+  );
+
+  it('knows the office folder by its name without case', async () => {
+    const project = tempDir('protected-case');
+    try {
+      fs.mkdirSync(path.join(project, '.AI-Office'));
+      fs.writeFileSync(path.join(project, '.AI-Office/project.md'), 'x');
+      fs.writeFileSync(path.join(project, '.AI-Office/w.db'), 'x');
+
+      const found = await findProtectedPaths(project);
+
+      expect(found.filter(p => p.rel.startsWith('.AI-Office'))).toEqual([
+        { rel: '.AI-Office', isDirectory: true, mode: 'readonly' },
+        { rel: '.AI-Office/w.db', isDirectory: false, mode: 'hidden' },
+      ]);
+    } finally {
+      fs.rmSync(project, { recursive: true, force: true });
+    }
+  });
+
   it("hides the position's own forbidden paths", async () => {
     expect(await byPath(['secrets/'])).toMatchObject({ secrets: 'hidden/' });
   });
@@ -137,7 +225,7 @@ describe('findProtectedPaths', () => {
     try {
       fs.writeFileSync(path.join(odd, '.env.a,b'), 'x');
       await expect(findProtectedPaths(odd)).rejects.toThrow(
-        /unsupported characters/
+        /unsupported characters.*Rename or remove it\./
       );
     } finally {
       fs.rmSync(odd, { recursive: true, force: true });

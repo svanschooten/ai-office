@@ -69,7 +69,7 @@ export const createExecuteCodeTool = (
 
   return createTool({
     id: 'execute_code',
-    description: `Run a script (${languages.join(', ')}) in an isolated sandbox. The project folder is the working directory (/workspace). Print results to stdout.`,
+    description: `Run a script (${languages.join(', ')}) in an isolated sandbox. The project folder is the working directory (/workspace). Print results to stdout. \`.git\` and \`.ai-office\` are read-only here; write wiki pages with \`write_file\`.`,
     inputSchema,
     outputSchema: RunOutputSchema,
     execute: async (

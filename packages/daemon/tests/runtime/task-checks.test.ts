@@ -401,7 +401,9 @@ describe('checks on hand-in', () => {
       })
     ).toMatchObject({
       outcome: 'failed',
-      output: expect.stringContaining('.env.a,b'),
+      // The sandbox says what to do, once
+      output:
+        "The sandbox can't run in this project. Path contains unsupported characters: .env.a,b",
     });
     expect(
       await outcomeOf({ exitCode: null, timedOut: true, stdout: 'hangs' })

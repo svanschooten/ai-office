@@ -28,7 +28,7 @@ export const createExecuteCommandTool = (
 
   return createTool({
     id: 'execute_command',
-    description: `Run a command in an isolated sandbox with the project folder as /workspace. Allowed commands: ${allowedCommands.join(', ')}`,
+    description: `Run a command in an isolated sandbox with the project folder as /workspace. Allowed commands: ${allowedCommands.join(', ')}. \`.git\` and \`.ai-office\` are read-only here; write wiki pages with \`write_file\`.`,
     inputSchema,
     outputSchema: RunOutputSchema,
     execute: async (

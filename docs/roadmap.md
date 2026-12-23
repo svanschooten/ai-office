@@ -320,11 +320,22 @@ Each was seen to happen in a test or a measurement, unless it says otherwise.
       bwrap; not tried with Docker). Code can then change the file. The whole
       `.ai-office` folder is now read-only in the sandbox; wiki pages are
       written with the file tools (2026-12-23).
-- [x] **A file moved during the search for protected files is missed.** Code in
-      another sandbox on the same project can move a folder while the files are
-      looked for, so that a `.env` in it is not hidden and can be read in that
-      run (seen in a test, before and after the search stopped holding up the
-      daemon). This is accepted for now and documented (2026-12-23).
+- [ ] **A folder with a protected file in it can be moved away.** One run moves
+      a folder with a `.env` into `node_modules`, or a folder named in
+      `forbidden_paths` to another name, and the next run can read it. Code in
+      another sandbox can also move a folder while the files are looked for, so
+      that a `.env` in it is missed. Mount each folder above a protected path
+      onto itself, so that it can't be moved (tried with both runners); a
+      rename across such a folder's edge then fails with EXDEV.
+- [ ] **A drive that ignores case undoes the protection.** On such a drive, as
+      `/mnt/c` in WSL, code reaches every protected path under another spelling
+      (`.ENV`, `.AI-OFFICE/…`, `.GIT/hooks`). The office can see it: after
+      making `.ai-office`, check whether `.AI-OFFICE` is the same folder.
+      Decide whether to refuse to run there or to warn in `office doctor`.
+- [ ] **Very many files to protect keep the sandbox from starting.** With
+      30,000 files named `.env.N`, bwrap's limit of 9000 arguments is passed
+      and Docker fails with `spawn E2BIG`, so checks count as not run instead
+      of failed. Make too many protected paths an `UnprotectablePathError`.
 
 ### Cleanup
 
