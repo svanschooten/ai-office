@@ -71,7 +71,7 @@ A message is `pending`, then `reserved` while a turn leases it, then `completed`
 
 ### Turns
 
-An agent does one thing at a time: a turn. `TurnRunner` claims the input (the most urgent task plus a batch of mail, with older messages gaining priority and each thread kept in order) under a lease, runs the agent, and commits in one transaction: acknowledge each message by id, save the conversation, defer what was not handled. A failed turn's messages are retried with backoff. News of a blocked or handed-in task stays in its manager's queue until the manager decides on the task; after five turns without a decision it no longer starts turns, the user gets a notice, and it comes along with the manager's next turn.
+An agent does one thing at a time: a turn. `TurnRunner` claims the input (the most urgent task plus a batch of mail, with older messages gaining priority and each thread kept in order) under a lease, runs the agent, and commits in one transaction: acknowledge each message by id, save the conversation, defer what was not handled. The messages of a turn that failed, or could not be saved, are retried with backoff. News of a blocked or handed-in task stays in its manager's queue until the manager decides on the task; after five turns without a decision it no longer starts turns, the user gets a notice, and it comes along with the manager's next turn.
 
 Delivery is at least once. What a failed or interrupted turn already did, such as files written or messages sent, is not undone; its retried input says so.
 

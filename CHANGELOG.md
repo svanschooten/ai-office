@@ -32,6 +32,7 @@
 - `web_browse` loaded one page at a time for the whole office, so one slow site held up every worker, and a worker that waited for its turn didn't stop when it was paused. Eight pages now load at once, two per site, and a paused worker stops waiting. A site that answers 429 gets no page from any worker until its wait is over, as long as its `Retry-After` asks, up to a minute.
 - After a crash or a power cut the daemon could refuse to start with "Another instance is already running", because another program had got its old process number. In a container, where the daemon is always number 1, that happened after every hard stop. It now holds a lock on its home folder (`daemon.lock`), which the system drops when the process ends.
 - Who may change a backend's address (the `admin` scope) could have its stored key, which the API never shows, sent to a server of their own. A stored key now stays with the server it was given for: when the scheme, host or port changes, give the key again or remove it. The API answers 400 until you do, and the web UI asks for it.
+- A turn whose result could not be saved was reported as a good one (`turn.finished` with `ok: true`), and its messages waited two minutes before anyone looked at them again. It now counts as failed, with the reason, and is tried again after a few seconds. When a message dies of such a fault, `message.failed` gives the new cause `store`, so no manager is replaced for it.
 
 ## 0.2.1 (2026-12-16)
 
