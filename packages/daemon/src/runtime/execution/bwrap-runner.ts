@@ -54,7 +54,7 @@ export class BwrapRunner implements ExecutionRunner {
   }
 
   /** Arguments for bwrap, exposed for tests. */
-  buildArgs(request: RunRequest): string[] {
+  async buildArgs(request: RunRequest): Promise<string[]> {
     const workspace = resolveWorkspace(request.workspace);
     const network = request.network ?? this.config.network;
     const env = sandboxEnv(this.config.env, request.env);
@@ -91,7 +91,11 @@ export class BwrapRunner implements ExecutionRunner {
       SANDBOX_WORKSPACE
     );
     // The git folder stays read-only; secrets and worker databases are hidden.
-    for (const entry of findProtectedPaths(workspace, request.forbiddenPaths)) {
+    const protectedPaths = await findProtectedPaths(
+      workspace,
+      request.forbiddenPaths
+    );
+    for (const entry of protectedPaths) {
       const target = `${SANDBOX_WORKSPACE}/${entry.rel}`;
       if (entry.mode === 'readonly') {
         args.push('--ro-bind', `${workspace}/${entry.rel}`, target);
@@ -117,7 +121,9 @@ export class BwrapRunner implements ExecutionRunner {
   async run(request: RunRequest): Promise<RunResult> {
     let args: string[];
     try {
-      args = this.buildArgs(request);
+      args = await this.buildArgs(request);
+      // It may have been cancelled while the files were looked through
+      request.signal?.throwIfAborted();
     } catch (error) {
       return failure(error);
     }

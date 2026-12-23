@@ -1,5 +1,6 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { setImmediate as nextTurn } from 'node:timers/promises';
 import {
   DEFAULT_FORBIDDEN_PATHS,
   matchesForbidden,
@@ -31,6 +32,12 @@ const OFFICE_FOLDER = '.ai-office';
 
 /** Folders that are not scanned for protected paths, for speed. */
 const SKIPPED_DIRS = new Set(['node_modules']);
+
+/** Folders read at the same time: one by one takes more than twice as long. */
+const PARALLEL_READS = 8;
+
+/** A large folder is matched in parts of this size, with other work between. */
+const ENTRIES_PER_TURN = 500;
 
 /** Patterns whose matches stay readable (but not writable) in the sandbox. */
 const READ_ONLY_PATTERNS = new Set([
@@ -101,30 +108,39 @@ function ensureGuardedPaths(workspace: string): void {
  * Symbolic links are skipped: inside the sandbox they resolve against the
  * sandbox filesystem, which only contains the workspace.
  */
-export function findProtectedPaths(
+export async function findProtectedPaths(
   workspace: string,
   extraPatterns: readonly string[] = []
-): ProtectedPath[] {
+): Promise<ProtectedPath[]> {
   ensureGuardedPaths(workspace);
   const patterns = [
     ...DEFAULT_FORBIDDEN_PATHS,
     ...OFFICE_WRITTEN_PATHS,
     ...extraPatterns,
   ];
-  const found: ProtectedPath[] = [];
+  // What a folder holds, in the order its entries are listed
+  interface Folder {
+    rel: string;
+    items: (ProtectedPath | Folder)[];
+  }
+  let matched = 0;
 
-  const walk = (dir: string, relDir: string) => {
+  const read = async (folder: Folder) => {
     let entries: fs.Dirent[];
     try {
-      entries = fs.readdirSync(dir, { withFileTypes: true });
+      entries = await fs.promises.readdir(path.join(workspace, folder.rel), {
+        withFileTypes: true,
+      });
     } catch {
       return;
     }
     for (const entry of entries) {
+      if (++matched % ENTRIES_PER_TURN === 0) await nextTurn();
       if (entry.isSymbolicLink()) {
         continue;
       }
-      const rel = relDir === '' ? entry.name : `${relDir}/${entry.name}`;
+      const rel =
+        folder.rel === '' ? entry.name : `${folder.rel}/${entry.name}`;
       const isDirectory = entry.isDirectory();
       const hit = patterns.filter(p => matchesForbidden(rel, p));
       if (hit.length > 0) {
@@ -135,19 +151,30 @@ export function findProtectedPaths(
         }
         // Hidden wins when a path matches both kinds of pattern.
         const mode = hit.every(isReadOnlyPattern) ? 'readonly' : 'hidden';
-        found.push({ rel, isDirectory, mode });
+        folder.items.push({ rel, isDirectory, mode });
         continue; // Everything below is covered by this mount.
       }
       if (rel === OFFICE_FOLDER && isDirectory) {
         // Before what is in it, so that those mounts go over this one
-        found.push({ rel, isDirectory, mode: 'pinned' });
+        folder.items.push({ rel, isDirectory, mode: 'pinned' });
       }
       if (isDirectory && !SKIPPED_DIRS.has(entry.name)) {
-        walk(path.join(dir, entry.name), rel);
+        const below: Folder = { rel, items: [] };
+        folder.items.push(below);
+        queue.push(below);
       }
     }
   };
 
-  walk(workspace, '');
-  return found;
+  const root: Folder = { rel: '', items: [] };
+  const queue = [root];
+  while (queue.length > 0) {
+    await Promise.all(queue.splice(0, PARALLEL_READS).map(read));
+  }
+
+  // Put together afterwards, so the order doesn't depend on which read
+  // finished first: mounts go over each other.
+  const inOrder = (folder: Folder): ProtectedPath[] =>
+    folder.items.flatMap(item => ('items' in item ? inOrder(item) : [item]));
+  return inOrder(root);
 }

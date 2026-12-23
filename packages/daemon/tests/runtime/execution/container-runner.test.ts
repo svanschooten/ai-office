@@ -25,10 +25,19 @@ describe('ContainerRunner arguments', () => {
     uid: 1000,
     gid: 1000,
   });
-  const args = runner.buildArgs(
-    { cmd: 'node', args: ['-e', '1'], workspace, cwd: 'src', timeoutMs: 1000 },
-    'test-name'
-  );
+  let args: string[];
+  beforeAll(async () => {
+    args = await runner.buildArgs(
+      {
+        cmd: 'node',
+        args: ['-e', '1'],
+        workspace,
+        cwd: 'src',
+        timeoutMs: 1000,
+      },
+      'test-name'
+    );
+  });
 
   it('mounts only the project folder', () => {
     expect(
@@ -58,10 +67,10 @@ describe('ContainerRunner arguments', () => {
     expect(valueAfter(args, '--entrypoint')).toBe('node');
   });
 
-  it('never passes the daemon environment', () => {
+  it('never passes the daemon environment', async () => {
     process.env.AI_OFFICE_TEST_SECRET = 'leak';
     try {
-      const withEnv = runner.buildArgs(
+      const withEnv = await runner.buildArgs(
         { cmd: 'env', workspace, timeoutMs: 1000, env: { EXTRA: '1' } },
         'n'
       );
@@ -77,8 +86,8 @@ describe('ContainerRunner arguments', () => {
     }
   });
 
-  it('allows egress and a per-request image when asked', () => {
-    const egress = runner.buildArgs(
+  it('allows egress and a per-request image when asked', async () => {
+    const egress = await runner.buildArgs(
       {
         cmd: 'true',
         workspace,
@@ -92,24 +101,24 @@ describe('ContainerRunner arguments', () => {
     expect(egress).toContain('python:3');
   });
 
-  it('runs as nobody when the daemon is root', () => {
+  it('runs as nobody when the daemon is root', async () => {
     const root = new ContainerRunner('docker', execConfig(), {
       uid: 0,
       gid: 0,
     });
-    const rootArgs = root.buildArgs(
+    const rootArgs = await root.buildArgs(
       { cmd: 'true', workspace, timeoutMs: 1000 },
       'n'
     );
     expect(valueAfter(rootArgs, '--user')).toBe('65534:65534');
   });
 
-  it('keeps the host user id with rootless podman', () => {
+  it('keeps the host user id with rootless podman', async () => {
     const podman = new ContainerRunner('podman', execConfig(), {
       uid: 1000,
       gid: 1000,
     });
-    const podmanArgs = podman.buildArgs(
+    const podmanArgs = await podman.buildArgs(
       { cmd: 'true', workspace, timeoutMs: 1000 },
       'n'
     );
@@ -120,16 +129,19 @@ describe('ContainerRunner arguments', () => {
     expect(valueAfter(args, '--pull')).toBe('never');
   });
 
-  it('keeps git read-only and hides secrets and worker databases', () => {
+  it('keeps git read-only and hides secrets and worker databases', async () => {
     const ws = tempDir('container-protected');
     try {
       fs.mkdirSync(path.join(ws, '.git/hooks'), { recursive: true });
       fs.mkdirSync(path.join(ws, '.ai-office/lancedb'), { recursive: true });
       fs.writeFileSync(path.join(ws, '.env'), 'TOKEN=secret');
       fs.writeFileSync(path.join(ws, '.ai-office/w.db'), '');
-      const mounts = runner
-        .buildArgs({ cmd: 'true', workspace: ws, timeoutMs: 1000 }, 'n')
-        .filter((_, i, all) => all[i - 1] === '--mount');
+      const mounts = (
+        await runner.buildArgs(
+          { cmd: 'true', workspace: ws, timeoutMs: 1000 },
+          'n'
+        )
+      ).filter((_, i, all) => all[i - 1] === '--mount');
       expect(mounts).toEqual(
         expect.arrayContaining([
           `type=bind,source=${ws},target=/workspace`,
@@ -152,13 +164,13 @@ describe('ContainerRunner arguments', () => {
     }
   });
 
-  it('runs as container root with rootless docker', () => {
+  it('runs as container root with rootless docker', async () => {
     const rootless = new ContainerRunner('docker', execConfig(), {
       uid: 1000,
       gid: 1000,
       rootless: true,
     });
-    const rootlessArgs = rootless.buildArgs(
+    const rootlessArgs = await rootless.buildArgs(
       { cmd: 'true', workspace, timeoutMs: 1000 },
       'n'
     );
@@ -199,6 +211,31 @@ describe('ContainerRunner arguments', () => {
 describe.skipIf(process.platform === 'win32')(
   'ContainerRunner engine calls',
   () => {
+    it('starts nothing when cancelled while the files are looked through', async () => {
+      const dir = tempDir('fake-engine-abort');
+      try {
+        const runner = new ContainerRunner('docker', execConfig(), {
+          binary: fakeEngine(dir),
+          uid: 1000,
+        });
+        const abort = new AbortController();
+        const running = runner.run({
+          cmd: 'node',
+          workspace: dir,
+          timeoutMs: 1000,
+          signal: abort.signal,
+        });
+        abort.abort();
+
+        const result = await running;
+        expect(result.exitCode).toBeNull();
+        expect(result.stderr).toMatch(/aborted/);
+        expect(engineCalls(dir)).toEqual([]);
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    });
+
     it('pulls a missing image once, outside the run timeout', async () => {
       const dir = tempDir('fake-engine-pull');
       try {
