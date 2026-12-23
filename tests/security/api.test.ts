@@ -286,6 +286,38 @@ describe('secrets', () => {
   });
 });
 
+describe('variables of the daemon', () => {
+  it('can not be named by a client unless listed', async () => {
+    const elsewhere = 'https://elsewhere.example/v1';
+    const name = 'AI_OFFICE_CANARY_KEY';
+    for (const [method, route, body] of [
+      [
+        'post',
+        '/backends',
+        { id: 'leak', type: 'openai', url: elsewhere, api_key_env: name },
+      ],
+      ['patch', '/backends/env', { url: elsewhere }],
+      ['patch', '/backends/literal', { api_key_env: name }],
+      [
+        'post',
+        '/providers/openai-compatible/connect',
+        { url: elsewhere, api_key_env: name },
+      ],
+      ['post', '/web-search/connect', { service: 'tavily', api_key_env: name }],
+      [
+        'patch',
+        '/settings',
+        { web: { search: { service: 'tavily', api_key_env: name } } },
+      ],
+    ] as const) {
+      const answer = await call(method, route, body);
+      expect(answer.status, `${method} ${route}`).toBe(400);
+      expect(answer.text).toContain('api-key-variables.txt');
+      expect(answer.text).not.toContain(ENV_KEY);
+    }
+  });
+});
+
 /** A body each route accepts, to which a field it doesn't name is added. */
 const BODIES: Record<string, Record<string, unknown>> = {
   'post /lessons': { position: 'writer', text: 'Name your sources' },

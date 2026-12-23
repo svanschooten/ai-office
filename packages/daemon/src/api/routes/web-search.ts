@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { checkSearchKeyVariable } from '@ai-office/core/config/key-variables';
 import {
   findSearchKey,
   SEARCH_SERVICE_IDS,
@@ -94,6 +95,12 @@ export function webSearchRoutes(deps: ApiDeps): Route[] {
           (key === undefined && before.service === service
             ? before.api_key_env
             : undefined);
+        // Before looking it up: that would tell whether it is set
+        checkSearchKeyVariable(
+          before,
+          { service, api_key_env: variable },
+          deps.keyVariablesFile
+        );
         const found = findSearchKey(
           { service, api_key_env: variable },
           id => key ?? deps.secrets.searchKey(id),

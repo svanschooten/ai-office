@@ -241,7 +241,7 @@ async function finish() {
         <label v-else-if="form.from === 'env'" class="field">
           <span class="label">Variable</span>
           <input v-model="form.env" class="input mono" required pattern="[A-Za-z_][A-Za-z0-9_]*" />
-          <span class="hint">Set where the daemon runs, before it starts.</span>
+          <span class="hint">Set where the daemon runs, before it starts. Another name must also be listed in config/api-key-variables.txt there.</span>
         </label>
         <details>
           <summary class="muted small">Backend id</summary>

@@ -79,6 +79,8 @@ export interface ApiDeps {
   webSearch: WebSearcher;
   /** Keeps the keys given to `/web-search`. */
   secrets: Pick<SecretStore, 'searchKey' | 'setSearchKey' | 'removeSearchKey'>;
+  /** The variables a client may name for a key. */
+  keyVariablesFile: string;
   /** How long stopping may wind down running turns, in seconds. */
   shutdownSeconds: () => number;
   /** Behind `/projects/:id/tasks`. */

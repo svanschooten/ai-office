@@ -129,6 +129,7 @@ export interface TaskBoard {
   noteWrite(actor: TaskActor, file: string): Promise<void>;
   /** The files written for a task, as far as this run of the office saw. */
   writtenFor(projectId: ProjectId, taskId: string): readonly string[];
+  // Ask these two only after the project's tasks were read (`list`, a change)
   /** Whether a review may still send the task back. */
   maySendBack(projectId: ProjectId, taskId: string): boolean;
   /** Whether a blocked task may still go back to `owner`. */

@@ -307,6 +307,7 @@ export function createOffice(
   const reloader = new ConfigReloader({
     configFile: config.paths.configFile,
     backendsFile: config.paths.backendsFile,
+    keyVariablesFile: config.paths.keyVariablesFile,
     global,
     backends: config.backends,
     events,
@@ -485,6 +486,7 @@ export function createOffice(
       settings: reloader,
       webSearch,
       secrets: config.secrets,
+      keyVariablesFile: paths.keyVariablesFile,
       tasks: ceo.board,
       messages: database.messages,
       messageBus,
