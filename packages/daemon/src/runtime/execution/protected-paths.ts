@@ -90,26 +90,36 @@ const GUARDED_FILES = [
  * e.g. after a `git clean` or a move to a new folder.
  */
 function ensureGuardedPaths(workspace: string): void {
-  const office = path.join(workspace, OFFICE_FOLDER);
-  if (fs.lstatSync(office, { throwIfNoEntry: false }) === undefined) {
-    fs.mkdirSync(office, { recursive: true });
-  }
-  // Code could remove a link or a file, and make a folder of its own
-  if (!fs.lstatSync(office).isDirectory()) {
-    throw new UnprotectablePathError(
-      `${OFFICE_FOLDER} is a link or a file, not a folder`
-    );
-  }
-  for (const folder of GUARDED_FOLDERS) {
-    fs.mkdirSync(path.join(workspace, folder), { recursive: true });
-  }
-  for (const [file, content] of GUARDED_FILES) {
-    try {
-      // Only when nothing is there, not even a dangling link
-      fs.writeFileSync(path.join(workspace, file), content, { flag: 'wx' });
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+  try {
+    const office = path.join(workspace, OFFICE_FOLDER);
+    if (fs.lstatSync(office, { throwIfNoEntry: false }) === undefined) {
+      fs.mkdirSync(office, { recursive: true });
     }
+    // Code could remove a link or a file, and make a folder of its own
+    if (!fs.lstatSync(office).isDirectory()) {
+      throw new UnprotectablePathError(
+        `${OFFICE_FOLDER} is a link or a file: nothing runs in the sandbox until it is a real folder. Rename or remove it.`
+      );
+    }
+    for (const folder of GUARDED_FOLDERS) {
+      fs.mkdirSync(path.join(workspace, folder), { recursive: true });
+    }
+    for (const [file, content] of GUARDED_FILES) {
+      try {
+        // Only when nothing is there, not even a dangling link
+        fs.writeFileSync(path.join(workspace, file), content, { flag: 'wx' });
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+      }
+    }
+  } catch (error) {
+    if (error instanceof UnprotectablePathError) throw error;
+    const { code, message } = error as NodeJS.ErrnoException;
+    const told = `Nothing runs in the sandbox: ${OFFICE_FOLDER}, which protects what the office trusts, can't be made in ${workspace} (${message}). Check that the daemon can write there.`;
+    // Code can take the permission away itself, so then checks fail
+    throw code === 'EACCES' || code === 'EPERM'
+      ? new UnprotectablePathError(told)
+      : new Error(told);
   }
 }
 
@@ -162,7 +172,9 @@ export async function findProtectedPaths(
         try {
           assertMountablePath(rel);
         } catch (error) {
-          throw new UnprotectablePathError((error as Error).message);
+          throw new UnprotectablePathError(
+            `${(error as Error).message}. Rename or remove it.`
+          );
         }
         // Hidden wins when a path matches both kinds of pattern.
         const mode = hit.every(isReadOnlyPattern) ? 'readonly' : 'hidden';

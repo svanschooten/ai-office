@@ -296,11 +296,11 @@ async function runOne(
   });
   signal?.throwIfAborted();
   if (result.unprotectable === true) {
-    // Code in the sandbox can make such a file: no way around the checks
+    // Code in the sandbox can cause this: no way around the checks
     return {
       ...base(check),
       outcome: 'failed',
-      output: `The sandbox can't run in this project. ${result.stderr}. Rename or remove it.`,
+      output: `The sandbox can't run in this project. ${result.stderr}`,
     };
   }
   if (neverStarted(result)) {
