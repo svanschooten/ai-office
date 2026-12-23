@@ -271,7 +271,7 @@ Each was seen to happen in a test or a measurement, unless it says otherwise.
       waited for the lease to end. They did so too when the questions a turn
       answers could not be read. Such a turn now counts as failed and is tried
       again, and no worker is blamed for it (2026-12-23).
-- [ ] **Stopping gives up halfway.** If one step fails, such as stopping the
+- [x] **Stopping gives up halfway.** If one step fails, such as stopping the
       CEO, the rest is skipped: `endpoint.json` stays, and the database is not
       closed.
 - [ ] **A restart forgets the limits on loops.** How often a task was sent back,

@@ -142,8 +142,11 @@ export class Database implements Executor {
 
   async close(): Promise<void> {
     await this.queue;
-    (await this.reader)?.close();
-    this.client.close();
+    try {
+      (await this.reader)?.close();
+    } finally {
+      this.client.close();
+    }
   }
 }
 
