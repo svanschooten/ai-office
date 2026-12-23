@@ -70,7 +70,7 @@ export class ContainerRunner implements ExecutionRunner {
   }
 
   /** Arguments for `<binary> run`, exposed for tests. */
-  buildArgs(request: RunRequest, name: string): string[] {
+  async buildArgs(request: RunRequest, name: string): Promise<string[]> {
     const workspace = resolveWorkspace(request.workspace);
     const network = request.network ?? this.config.network;
     const env = sandboxEnv(this.config.env, request.env);
@@ -115,7 +115,12 @@ export class ContainerRunner implements ExecutionRunner {
       '--mount',
       `type=bind,source=${workspace},target=${SANDBOX_WORKSPACE}`
     );
-    for (const entry of findProtectedPaths(workspace, request.forbiddenPaths)) {
+    const protectedPaths = await findProtectedPaths(
+      workspace,
+      request.forbiddenPaths,
+      request.signal
+    );
+    for (const entry of protectedPaths) {
       const target = `${SANDBOX_WORKSPACE}/${entry.rel}`;
       if (entry.mode === 'readonly') {
         args.push(
@@ -157,7 +162,9 @@ export class ContainerRunner implements ExecutionRunner {
     const name = `ai-office-exec-${randomUUID()}`;
     let args: string[];
     try {
-      args = this.buildArgs(request, name);
+      args = await this.buildArgs(request, name);
+      // Cancelled while the files were looked through: don't pull for it
+      request.signal?.throwIfAborted();
       await this.ensureImage(this.image(request));
       request.signal?.throwIfAborted();
     } catch (error) {

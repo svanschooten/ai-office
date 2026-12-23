@@ -275,6 +275,16 @@ Each was seen to happen in a test or a measurement, unless it says otherwise.
       file should set it. It now is, and so are `data_directory` and
       `log_directory`, which let a client keep the daemon from starting and
       read or delete log files elsewhere (2026-12-23).
+- [ ] **A client can open the sandbox's network through a position.** Only
+      `config.yaml` sets the sandbox's network and image, but a position's own
+      `execution` goes before it, and a client with the `admin` scope can save
+      a position with `network: egress` and any image. Decide whether the API
+      should refuse that, or the docs say that a position can do so.
+- [ ] **A client can choose which model the daemon loads for wiki search.**
+      `embedding_model` takes any public model on Hugging Face, or a folder on
+      the daemon's machine, also one that workers wrote. It is loaded outside
+      the sandbox. Only the config file should set it, or the API should take
+      only the models we know.
 - [x] **A turn that could not be saved counted as a good one.** After three
       failed tries `turn.finished` still said `ok: true`, and its messages
       waited for the lease to end. They did so too when the questions a turn
@@ -286,7 +296,7 @@ Each was seen to happen in a test or a measurement, unless it says otherwise.
 - [x] **A restart forgets the limits on loops.** How often a task was sent back,
       refused or handed back is only in memory, so a loop that was nearly
       stopped starts counting again (from reading the code).
-- [ ] **Looking for files to protect holds up the daemon.** Before each run in
+- [x] **Looking for files to protect holds up the daemon.** Before each run in
       the sandbox it goes through the whole project: 0.22 seconds for 20,000
       files, in which nothing else happens. Files in `node_modules` are not
       looked at, so a `.env` in there can be read in the sandbox. Say so in
@@ -307,6 +317,11 @@ Each was seen to happen in a test or a measurement, unless it says otherwise.
       removes the read-only mount from a sandbox that is running (seen with
       bwrap; not tried with Docker). Code can then change the file. Decide how:
       for instance the folder read-only, and only the wiki pages writable.
+- [ ] **A file moved during the search for protected files is missed.** Code in
+      another sandbox on the same project can move a folder while the files are
+      looked for, so that a `.env` in it is not hidden and can be read in that
+      run (seen in a test, before and after the search stopped holding up the
+      daemon).
 
 ### Cleanup
 

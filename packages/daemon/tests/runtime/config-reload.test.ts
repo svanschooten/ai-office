@@ -152,6 +152,10 @@ describe('hot reload', () => {
       path.join(config.paths.playbooksDir, 'write-tests.md'),
       playbook('Write the test first.')
     );
+    // Each folder is watched by itself, so the project's could be read first
+    await soon(async () =>
+      expect(config.playbooks.find('write-tests')?.level).toBe('user')
+    );
     const root = path.join(home, 'cloned');
     fs.mkdirSync(root, { recursive: true });
     config.playbooks.list(root);
@@ -300,9 +304,15 @@ describe('hot reload', () => {
         expect(fs.readFileSync(config.paths.configFile, 'utf8')).toBe(before);
         const shown = await (await api('/api/v1/settings')).json();
         expect(shown.fileOnly).toContain(key);
-        // Sending back what is shown, or removing what is not set, is no change
+        // Sending back what is shown, or removing the default, is no change
         expect((await patch({ [key]: shown.settings[key] })).status).toBe(200);
         expect((await patch({ [key]: null })).status).toBe(200);
+        // Removing what the file sets is one
+        fs.writeFileSync(
+          config.paths.configFile,
+          before.replace(new RegExp(`^${key}:.*`, 'm'), `${key}: ${elsewhere}`)
+        );
+        expect((await patch({ [key]: null })).status).toBe(400);
       }
     );
 
