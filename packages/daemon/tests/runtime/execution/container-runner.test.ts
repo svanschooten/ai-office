@@ -40,12 +40,13 @@ describe('ContainerRunner arguments', () => {
   });
 
   it('mounts only the project folder', () => {
-    expect(
-      args.filter(a => a === '--mount' || a === '--volume' || a === '-v')
-    ).toEqual(['--mount']);
-    expect(valueAfter(args, '--mount')).toBe(
-      `type=bind,source=${workspace},target=/workspace`
-    );
+    expect(args.filter(a => a === '--volume' || a === '-v')).toEqual([]);
+    const [first, ...others] = args.filter((_, i) => args[i - 1] === '--mount');
+    expect(first).toBe(`type=bind,source=${workspace},target=/workspace`);
+    // The rest protects what is in it
+    for (const mount of others) {
+      expect(mount).toContain(`source=${workspace}/.ai-office`);
+    }
     expect(valueAfter(args, '--workdir')).toBe('/workspace/src');
   });
 
@@ -358,6 +359,23 @@ describe.skipIf(!dockerAvailable)('ContainerRunner with docker', () => {
     const written = path.join(workspace, 'out.txt');
     expect(fs.readFileSync(written, 'utf8')).toBe('hi');
     expect(fs.statSync(written).uid).toBe(process.getuid?.());
+  }, 120_000);
+
+  it('cannot make up the office folder where there was none', async () => {
+    const office = path.join(workspace, '.ai-office');
+    fs.rmSync(office, { recursive: true, force: true });
+    try {
+      const result = await node(
+        `const fs = require('fs');
+         for (const file of ['positions/own.yaml', 'checks.yaml']) {
+           try { fs.writeFileSync('.ai-office/' + file, 'x'); console.log('written'); }
+           catch (e) { console.log(e.code); }
+         }`
+      );
+      expect(result.stdout).toBe('EROFS\nEROFS\n');
+    } finally {
+      fs.rmSync(office, { recursive: true, force: true });
+    }
   }, 120_000);
 
   it('cannot plant git hooks or read secrets', async () => {

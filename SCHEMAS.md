@@ -556,7 +556,7 @@ A client with an `admin` token can change `config.yaml` through the API as well:
 
 Inside the project folder, the sandbox follows the same rules as the file tools. Paths matching the forbidden patterns (the defaults plus the position's `workspace.forbidden_paths`) are protected:
 
-- `.git`, `.ai-office/project.md`, `.ai-office/project.json`, `.ai-office/positions/`, `.ai-office/checks.yaml` and `.ai-office/notes/` are read-only, and `.ai-office` can't be renamed or removed. `git status` and `git log` work, but commits, hooks and git config can't be written from the sandbox.
+- `.git`, `.ai-office/project.md`, `.ai-office/project.json`, `.ai-office/positions/`, `.ai-office/checks.yaml` and `.ai-office/notes/` are read-only, and `.ai-office` can't be renamed or removed. Where a project has no `.ai-office`, the office makes it before a run; where it is a link or a file, nothing runs. `git status` and `git log` work, but commits, hooks and git config can't be written from the sandbox.
 - `.env`, `.env.*`, the worker databases and other forbidden paths are hidden: they appear empty, and writes to them are discarded.
 - `node_modules` is not scanned, as it can hold hundreds of thousands of files: what is in it is neither hidden nor protected, whatever its name, so code in the sandbox can read and change it. Don't keep secrets there.
 

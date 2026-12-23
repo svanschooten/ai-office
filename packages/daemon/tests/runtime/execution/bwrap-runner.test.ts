@@ -35,7 +35,11 @@ describe('BwrapRunner arguments', () => {
       workspace,
       '/workspace',
     ]);
-    expect(args.filter(a => a === '--bind')).toHaveLength(1);
+    // Besides it, only the office folder in it is writable
+    expect(args.filter((_, i) => args[i - 1] === '--bind')).toEqual([
+      workspace,
+      `${workspace}/.ai-office`,
+    ]);
     expect(
       args.slice(args.indexOf('--chdir'), args.indexOf('--chdir') + 2)
     ).toEqual(['--chdir', '/workspace/src']);
@@ -134,6 +138,19 @@ describe.skipIf(!bwrapWorks())('BwrapRunner on this host', () => {
     } finally {
       fs.rmSync(path.join(workspace, '.git'), { recursive: true, force: true });
       fs.rmSync(path.join(workspace, '.env'), { force: true });
+    }
+  });
+
+  it('cannot make up the office folder where there was none', async () => {
+    const office = path.join(workspace, '.ai-office');
+    fs.rmSync(office, { recursive: true, force: true });
+    try {
+      const result = await sh(
+        'mkdir .ai-office || echo there; echo x > .ai-office/positions/own.yaml || echo blocked; echo x > .ai-office/checks.yaml || echo blocked'
+      );
+      expect(result.stdout).toBe('there\nblocked\nblocked\n');
+    } finally {
+      fs.rmSync(office, { recursive: true, force: true });
     }
   });
 

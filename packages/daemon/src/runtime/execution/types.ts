@@ -109,7 +109,10 @@ export function assertMountablePath(p: string): void {
   }
 }
 
-/** A file in the project whose name can't be mounted over to protect it. */
+/**
+ * Something in the project that keeps it from being protected, such as a file
+ * whose name can't be mounted over.
+ */
 export class UnprotectablePathError extends Error {}
 
 const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;

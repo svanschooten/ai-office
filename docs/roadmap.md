@@ -328,9 +328,10 @@ Each was seen to happen in a test or a measurement, unless it says otherwise.
       machine the CLI now believes a manifest only if the office's project with
       that id has that folder as its root; with a remote daemon it takes the
       nearest one and says which project and folder it uses (2026-12-23).
-- [ ] **A project without `.ai-office` is not protected in the sandbox.** After
+- [x] **A project without `.ai-office` is not protected in the sandbox.** After
       a `git clean`, or a move to a new folder, code can make the folder with
-      templates and checks of its own. Make it before each run instead.
+      templates and checks of its own. The folder is now made before each run,
+      and nothing runs where it is a link or a file (2026-12-23).
 - [ ] **A protected file that is replaced during a run loses its protection.**
       The office writes `project.md` by renaming a new file over it, which
       removes the read-only mount from a sandbox that is running (seen with

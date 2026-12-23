@@ -2,7 +2,11 @@ import { describe, it, expect, afterAll, vi } from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { findProtectedPaths } from '../../../src/runtime/execution/protected-paths';
+import { UnprotectablePathError } from '../../../src/runtime/execution/types';
 import { tempDir } from './helpers';
+
+/** Permissions that keep nothing out, so nothing to test. */
+const noPermissions = process.platform === 'win32' || process.getuid?.() === 0;
 
 describe('findProtectedPaths', () => {
   const workspace = tempDir('protected');
@@ -61,13 +65,51 @@ describe('findProtectedPaths', () => {
     });
   });
 
-  it('makes the positions folder only in a project root', async () => {
-    const plain = tempDir('protected-plain');
+  it('makes the office folder before a run where it is missing', async () => {
+    const project = tempDir('protected-missing');
+    const office = path.join(project, '.ai-office');
     try {
-      await findProtectedPaths(plain);
-      expect(fs.existsSync(path.join(plain, '.ai-office'))).toBe(false);
+      // Before the first run, and after it was removed, e.g. by `git clean`
+      for (let run = 0; run < 2; run++) {
+        fs.rmSync(office, { recursive: true, force: true });
+
+        const found = await findProtectedPaths(project);
+
+        expect(found.map(p => `${p.rel} ${p.mode}`)).toEqual([
+          '.ai-office pinned',
+          '.ai-office/checks.yaml readonly',
+          '.ai-office/notes readonly',
+          '.ai-office/playbooks readonly',
+          '.ai-office/positions readonly',
+          '.ai-office/project.json readonly',
+        ]);
+      }
     } finally {
-      fs.rmSync(plain, { recursive: true, force: true });
+      fs.rmSync(project, { recursive: true, force: true });
+    }
+  });
+
+  it.each([
+    ['a file', (office: string) => fs.writeFileSync(office, 'x')],
+    ['a link to a folder', (office: string) => fs.symlinkSync('docs', office)],
+    ['a link to nothing', (office: string) => fs.symlinkSync('gone', office)],
+  ])('refuses an office folder that is %s', async (_, make) => {
+    const project = tempDir('protected-not-a-folder');
+    try {
+      fs.mkdirSync(path.join(project, 'docs'));
+      make(path.join(project, '.ai-office'));
+
+      const found = findProtectedPaths(project);
+
+      await expect(found).rejects.toThrow(UnprotectablePathError);
+      await expect(found).rejects.toThrow(
+        /\.ai-office is a link or a file.*until it is a real folder\. Rename or remove it\./
+      );
+      // Nothing is made where the link points
+      expect(fs.readdirSync(path.join(project, 'docs'))).toEqual([]);
+      expect(fs.existsSync(path.join(project, 'gone'))).toBe(false);
+    } finally {
+      fs.rmSync(project, { recursive: true, force: true });
     }
   });
 
@@ -91,6 +133,26 @@ describe('findProtectedPaths', () => {
     }
   });
 
+  it.skipIf(noPermissions)(
+    'says why the office folder could not be made, and where',
+    async () => {
+      const project = tempDir('protected-unwritable');
+      try {
+        fs.chmodSync(project, 0o500);
+
+        const found = findProtectedPaths(project);
+
+        await expect(found).rejects.toThrow(UnprotectablePathError);
+        await expect(found).rejects.toThrow(
+          `.ai-office, which protects what the office trusts, can't be made in ${project} (EACCES`
+        );
+      } finally {
+        fs.chmodSync(project, 0o700);
+        fs.rmSync(project, { recursive: true, force: true });
+      }
+    }
+  );
+
   it("hides the position's own forbidden paths", async () => {
     expect(await byPath(['secrets/'])).toMatchObject({ secrets: 'hidden/' });
   });
@@ -100,7 +162,7 @@ describe('findProtectedPaths', () => {
     try {
       fs.writeFileSync(path.join(odd, '.env.a,b'), 'x');
       await expect(findProtectedPaths(odd)).rejects.toThrow(
-        /unsupported characters/
+        /unsupported characters.*Rename or remove it\./
       );
     } finally {
       fs.rmSync(odd, { recursive: true, force: true });
