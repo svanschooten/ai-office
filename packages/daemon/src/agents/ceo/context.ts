@@ -123,6 +123,8 @@ export interface CeoContextDeps {
 }
 
 export class CeoContext {
+  /** Projects being deleted: losing their workers calls for nothing. */
+  readonly leaving = new Set<ProjectId>();
   readonly office: Office;
   readonly config: CEOConfig;
   readonly globalConfig: GlobalConfig;
