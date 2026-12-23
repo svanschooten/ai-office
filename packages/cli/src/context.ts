@@ -5,7 +5,8 @@ import { ApiClient, clientOptionsFromEnv } from './api/client';
 import { getAIOfficeHome } from '@ai-office/core/paths';
 import { UsageError } from './errors';
 import type { Outcome } from './action';
-import { findProject } from './project-folder';
+import { findProject, FolderProject } from './project-folder';
+import { printable } from './format';
 
 /** The flags every command takes. */
 export interface GlobalOptions {
@@ -120,6 +121,7 @@ export function processEnvironment(): CliEnvironment {
 
 export class CommandContext {
   private made: ApiClient | undefined;
+  private held: string[] = [];
   private signal: AbortSignal | undefined;
   /** The office home: contexts and the local daemon's records. */
   readonly home: string;
@@ -162,6 +164,7 @@ export class CommandContext {
 
   /** One line of a result that keeps coming: JSON takes one per line. */
   stream(data: unknown, text: string | readonly string[]): void {
+    this.release();
     const lines = this.json
       ? [JSON.stringify(data)]
       : typeof text === 'string'
@@ -175,23 +178,51 @@ export class CommandContext {
     if (this.options.quiet !== true) this.environment.io.err(`${text}\n`);
   }
 
+  /** Say what was held back until the command turned out to work. */
+  release(): void {
+    this.held.splice(0).forEach(line => this.notice(line));
+  }
+
   /** The project asked for: the argument, `--project` or the folder's. */
   async findProject(argument?: string): Promise<string | undefined> {
-    return (
-      argument ??
-      this.options.project ??
-      (await findProject(this.environment.cwd))?.id
-    );
+    const asked = argument ?? this.options.project;
+    if (asked !== undefined) return asked;
+    const { found, unused } = await this.folderProject();
+    unused.forEach(line => this.notice(line));
+    return found?.id;
   }
 
   async requireProject(argument?: string): Promise<string> {
-    const found = await this.findProject(argument);
-    if (found === undefined || found === '') {
+    let id = argument ?? this.options.project;
+    if (id === undefined) {
+      const { found, unused } = await this.folderProject();
+      if (found === undefined && unused.length > 0) {
+        throw new UsageError(
+          [...unused, 'Name the project with --project.'].join('\n')
+        );
+      }
+      unused.forEach(line => this.notice(line));
+      id = found?.id;
+    }
+    if (id === undefined || id === '') {
       throw new UsageError(
         'Name a project (an id or --project), or run this in a project folder'
       );
     }
-    return found;
+    return id;
+  }
+
+  /** The current folder's project; with a remote daemon, says which. */
+  private async folderProject(): Promise<FolderProject> {
+    const result = await findProject(this.environment.cwd, () => this.client);
+    const { found } = result;
+    if (found !== undefined && !this.client.isLocal) {
+      const line = `Project ${found.id}, from ${printable(found.root)}`;
+      // With `--json`, a failure leaves the error alone on stderr
+      if (this.json) this.held.push(line);
+      else this.notice(line);
+    }
+    return result;
   }
 
   /**

@@ -6,9 +6,11 @@ fail. Run by hand, with Docker (the sandbox tests need it):
 
     npm run test:security-fixes          # every fix
     npm run test:security-fixes -- 013   # those whose id starts with 013
+    npm run check:security-fixes         # only that every undo still applies
 
 Prints `caught`, `MISSED` (no test failed) or `NOMATCH` (the code changed, so
 the undo below needs updating) per fix, and exits 1 unless all were caught.
+`--check` runs no tests and needs no Docker: CI runs it on every change.
 """
 import os, pathlib, subprocess, sys, tempfile
 
@@ -76,7 +78,7 @@ m('013 redirect cap', W, "      if (hop >= policy.max_redirects) {", "      if (
 m('013 body size', W, "      if (total > maxBytes) {", "      if (false) {")
 m('014 key in responses', 'packages/core/src/config/secrets.ts', "  const { api_key: _key, ...rest } = backend;", "  const rest = backend;\n  const _key = 0;")
 m('014 log redaction', 'packages/core/src/logger.ts', "if (key !== '' && isSensitiveKey(key)) return '[redacted]';", "")
-m('014 backends file mode', 'packages/core/src/config/loader.ts', "      mode: 0o600,\n      flag: 'wx',\n    });\n    fs.chmodSync(tmp, 0o600);", "      mode: 0o644,\n      flag: 'wx',\n    });\n    fs.chmodSync(tmp, 0o644);")
+m('014 backends file mode', 'packages/core/src/config/loader.ts', "writeFileAtomic(filePath, doc.toString(), 0o600);", "writeFileAtomic(filePath, doc.toString(), 0o644);")
 S='packages/daemon/src/api/guards.ts'
 m('015 any Host', S, "if (!parsed || !allowed.has(parsed.hostname) || !portOk) {", "if (false) {")
 m('015 any Host port', S, "if (!parsed || !allowed.has(parsed.hostname) || !portOk) {", "if (!parsed || !allowed.has(parsed.hostname)) {")
@@ -112,11 +114,21 @@ m('053 bootstrap counts', T, "tokens.some(t => !t.bootstrap && this.isLive(t))",
 m('053 bind unchecked', 'packages/daemon/src/composition.ts', "      await assertSafeBinding(server, () => auth.tokens.hasClientToken());", "")
 SE='packages/daemon/src/api/security.ts'
 m('053 proxy only', SE, "      trusts(address, 0)\n    ) {", "      true\n    ) {")
-m('053 no security headers', SE, "(req.secure ? secure : plain)(req, res, next)", "next()")
+m('053 no security headers', SE, "(overTls ? secure : plain)(req, res, next)", "next()")
 m('053 any origin', SE, "if (origin === undefined || !allowed.has(origin)) {", "if (origin === undefined) {")
 m('053 no token throttle', SE, "  if (perMinute === 0) return", "  if (perMinute >= 0) return")
 m('053 TLS key mode', 'packages/daemon/src/api/tls.ts', "made.private, { mode: 0o600 })", "made.private, { mode: 0o644 })")
 m('053 pin ignored', 'packages/cli/src/api/transport.ts', "if (presented === fingerprint) {", "if (presented !== '') {")
+
+def check():
+    """Exits 1 if the code an undo replaces is gone; runs no tests."""
+    bad = [id for id, file, old, *_ in M
+           if not (REPO / file).is_file() or old not in (REPO / file).read_text()]
+    for id in bad:
+        print(f'NOMATCH  {id}')
+    print(f'{len(M) - len(bad)} of {len(M)} undos match the code')
+    sys.exit(1 if bad else 0)
+
 
 def run(root, only):
     """Returns the ids that were not caught."""
@@ -149,6 +161,8 @@ def run(root, only):
 
 def main():
     only = sys.argv[1:]
+    if only == ['--check']:
+        check()
     with tempfile.TemporaryDirectory(prefix='ai-office-undo-fixes-') as tmp:
         root = pathlib.Path(tmp) / 'tree'
         subprocess.run(['git', 'worktree', 'add', '--detach', '-q', str(root), 'HEAD'],

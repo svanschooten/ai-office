@@ -141,6 +141,12 @@ The other groups:
 | `token`, `context`, `tls` | Access from other machines |
 | `events` | Export and verify the audit log |
 
+### Which project a command is about
+
+Name it with `--project <id>`, or an id as argument. Without one, a command that needs a project (and `status`, which shows it) takes it from `.ai-office/project.json` in the current folder or above; other commands don't look there. Workers can write such a file in a subfolder, so with a daemon on this machine it only counts in the folder the office has for that project; this takes a token with the `read` scope. A remote daemon's folders can't be compared with yours: the nearest file counts, and stderr says which project and folder.
+
+After moving a project's folder, send `PATCH /api/v1/projects/<id>` with `{"rootDirectory": "/new/folder"}` ([API](docs/api.md)); there is no command for it.
+
 ## Web UI
 
 A browser UI for the office: your inbox and decisions (team proposals, plans, staff requests), projects with their board and messages, workers, live activity, usage and the audit log, in the four themes of [the design language](design/DESIGN.md). It lives in [`clients/web`](clients/web) and talks to the daemon through the API only.

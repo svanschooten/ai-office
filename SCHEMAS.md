@@ -463,6 +463,8 @@ By default the daemon listens on loopback only. Any other `host` needs `tls` (a 
 
 A project's `rootDirectory` must be inside one of `workspace_roots`. The default is your home folder, and never `~/.ai-office`. If you set it, list at least one folder. `PATCH /api/v1/projects/:id` only accepts `name`, `description` and `rootDirectory`, and checks `rootDirectory` the same way.
 
+The office writes `.ai-office/project.json` (`id`, `name`, `created`) into a project's folder, and the CLI finds the project of the current folder by it: the nearest one upwards. With a daemon on the same machine it only counts if that project's `rootDirectory` is that folder, however it is spelled or reached; one that doesn't fit is passed over with a message. With a remote daemon the nearest one counts, and the CLI says which it used. After moving a project's folder, change its `rootDirectory` with the `PATCH` above.
+
 ### Turns
 
 An agent runs one turn at a time: its current task plus a batch of mail (`mail_batch`, `mail_tokens`).
@@ -539,11 +541,11 @@ For long-term notes, list `write_note` in a position's `tools.allowed`. Each wor
 
 ### Reloading
 
-`config.yaml` and `backends.yaml` apply as you save them, except the server address and its other `server` settings, `workspace_roots`, folders, `embedding_model` and `execution`, which need a restart (your inbox says so).
+`config.yaml` and `backends.yaml` apply as you save them, except the server address and its other `server` settings, `workspace_roots`, `names_file`, `data_directory`, `log_directory`, `embedding_model` and `execution`, which need a restart (your inbox says so).
 
 Hired workers follow changes to `turns`, `context`, `web` and `default_position_variables` from their next turn; the CEO follows `turns` at once.
 
-A client with an `admin` token can change `config.yaml` through the API as well: `GET /api/v1/settings` shows the saved settings and which of them wait for a restart, and `PATCH /api/v1/settings` takes the settings to change, as in the file (an object merges, `null` removes a key). The change is checked first, unknown keys included, and written with the file's comments kept. `server`, `workspace_roots`, `execution` and `web.allow_private` can only be changed in the file, because they decide what the office exposes and what its agents can reach; the values of `execution.env` are never shown. Changes to `backends.yaml` through the API keep its comments too.
+A client with an `admin` token can change `config.yaml` through the API as well: `GET /api/v1/settings` shows the saved settings and which of them wait for a restart, and `PATCH /api/v1/settings` takes the settings to change, as in the file (an object merges, `null` removes a key). The change is checked first, unknown keys included, and written with the file's comments kept. `server`, `workspace_roots`, `execution`, `web.allow_private`, `names_file`, `data_directory` and `log_directory` can only be changed in the file, because they decide what the office exposes, what its agents can reach and which files of the machine it uses; the values of `execution.env` are never shown. Changes to `backends.yaml` through the API keep its comments too.
 
 ### Execution sandbox
 

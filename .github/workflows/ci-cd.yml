@@ -58,6 +58,9 @@ jobs:
       - name: Type-check the benchmarks
         run: npm run check:bench
 
+      - name: Check that every undone security fix still matches the code
+        run: npm run check:security-fixes
+
       - name: Get the image of the sandbox tests
         run: .github/scripts/pull-image.sh library/node:22-alpine node:22-alpine
 

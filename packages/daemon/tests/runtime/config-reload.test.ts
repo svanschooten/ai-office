@@ -152,6 +152,10 @@ describe('hot reload', () => {
       path.join(config.paths.playbooksDir, 'write-tests.md'),
       playbook('Write the test first.')
     );
+    // Each folder is watched by itself, so the project's could be read first
+    await soon(async () =>
+      expect(config.playbooks.find('write-tests')?.level).toBe('user')
+    );
     const root = path.join(home, 'cloned');
     fs.mkdirSync(root, { recursive: true });
     config.playbooks.list(root);
@@ -286,6 +290,31 @@ describe('hot reload', () => {
       expect(JSON.stringify(await server.json())).toContain('server');
       expect(fs.readFileSync(config.paths.configFile, 'utf8')).toBe(before);
     });
+
+    it.each(['names_file', 'data_directory', 'log_directory'])(
+      'leaves %s to the file',
+      async key => {
+        const before = fs.readFileSync(config.paths.configFile, 'utf8');
+        const elsewhere = path.join(home, 'elsewhere');
+
+        const changed = await patch({ [key]: elsewhere });
+
+        expect(changed.status).toBe(400);
+        expect(JSON.stringify(await changed.json())).toContain(key);
+        expect(fs.readFileSync(config.paths.configFile, 'utf8')).toBe(before);
+        const shown = await (await api('/api/v1/settings')).json();
+        expect(shown.fileOnly).toContain(key);
+        // Sending back what is shown, or removing the default, is no change
+        expect((await patch({ [key]: shown.settings[key] })).status).toBe(200);
+        expect((await patch({ [key]: null })).status).toBe(200);
+        // Removing what the file sets is one
+        fs.writeFileSync(
+          config.paths.configFile,
+          before.replace(new RegExp(`^${key}:.*`, 'm'), `${key}: ${elsewhere}`)
+        );
+        expect((await patch({ [key]: null })).status).toBe(400);
+      }
+    );
 
     it('refuses to change a file that is not valid YAML', async () => {
       fs.writeFileSync(config.paths.configFile, 'scheduler: [broken');
