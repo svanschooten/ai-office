@@ -115,7 +115,7 @@ function ensureGuardedPaths(workspace: string): void {
   } catch (error) {
     if (error instanceof UnprotectablePathError) throw error;
     const { code, message } = error as NodeJS.ErrnoException;
-    const told = `Nothing runs in the sandbox: ${OFFICE_FOLDER}, which protects what the office trusts, can't be made in ${workspace} (${message}). Check that the daemon can write there.`;
+    const told = `Nothing runs in the sandbox: ${OFFICE_FOLDER}, which protects what the office trusts, can't be made in ${workspace} (${message}). Give the daemon's user read and write access to that folder.`;
     // Code can take the permission away itself, so then checks fail
     throw code === 'EACCES' || code === 'EPERM'
       ? new UnprotectablePathError(told)
