@@ -181,37 +181,71 @@ describe('doctor', () => {
     const listed = async () =>
       named(await diagnose({ home, env: {} }), 'position network');
     expect(await listed()).toMatchObject({
+      status: 'ok',
       message: 'No position opens the network',
     });
 
-    const template = (id: string) => `id: ${id}
+    const template = (id: string, tool = 'execute_code') => `id: ${id}
 name: ${id}
 system_prompt: You look things up with code and report what you found.
+tools:
+  allowed: [${tool}]
 execution:
   network: egress
 `;
     positions.save(template('online'));
-    const root = path.join(home, '..', path.basename(home) + '-project');
+    // Runs no code, so it opens nothing
+    positions.save(template('reader', 'read_file'));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-site-'));
+    const broken = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-broken-'));
+    fs.writeFileSync(path.join(broken, '.ai-office'), 'not a folder');
     positions.save(template('local'), { projectRoot: root });
     const database = new OfficeDatabase(path.join(home, 'office.db'));
     await database.initializeSchema();
-    await database.projects.save({
-      id: 'p',
-      name: 'site',
-      description: 'd',
-      rootDirectory: root,
-      status: 'executing',
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
+    for (const [name, rootDirectory] of [
+      ['broken', broken],
+      ['site', root],
+    ] as const) {
+      await database.projects.save({
+        id: name,
+        name,
+        description: 'd',
+        rootDirectory,
+        status: 'executing',
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      });
+    }
+    // Hired from a version that opened the network, which the file may not
+    await database.templateVersions.save('v1', {
+      ...positions.require('online'),
+      id: 'coder',
     });
+    await database.workers.saveConfig({
+      id: 'w1',
+      name: 'Ann',
+      position: 'coder',
+      template_version: 'v1',
+      root_directory: root,
+    } as Parameters<typeof database.workers.saveConfig>[0]);
     await database.close();
 
     try {
+      const check = await listed();
+      expect(check.status).toBe('warn');
+      expect(check.message).toContain(
+        'online, local (project site), worker Ann (coder)'
+      );
+      expect(check.message).toContain('Could not read the positions of broken');
+      expect(check.message).not.toContain('reader');
+
+      configure('config', { execution: { network: 'egress' } });
       expect((await listed()).message).toContain(
-        'online, local (project site)'
+        'config.yaml opens the network for every position'
       );
     } finally {
       fs.rmSync(root, { recursive: true, force: true });
+      fs.rmSync(broken, { recursive: true, force: true });
     }
   });
 

@@ -11837,6 +11837,10 @@
           },
           "reason": {
             "type": "string"
+          },
+          "network": {
+            "type": "string",
+            "const": "egress"
           }
         },
         "required": [

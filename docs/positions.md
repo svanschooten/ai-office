@@ -66,9 +66,9 @@ execution:
   image: "python:3.13-slim"
 ```
 
-`egress` lets code these workers run reach the internet, and so send project files there. A check can name its own `image` too.
+`egress` lets code these workers run reach the internet, your local network and, with bwrap, services on this machine, and so send project files there. A check can name its own `image` too.
 
-You can set this in the file, or with an `admin` token through the API and the web UI's position editor; no agent can. The event log records each saved version (`position.updated`), and `ai-office office doctor` lists the positions that open the network. A project's own templates can open it too, so read them before you approve a team in a project you didn't create.
+You can set this in the file, or with an `admin` token through the API and the web UI's position editor. Through the API only an `admin` can, and workers can't write to a project's own `.ai-office/positions`. They can write one in a subfolder (`sub/.ai-office/positions/`), which counts once `sub` is made a project of its own. The event log records each saved version (`position.updated`), and `ai-office office doctor` lists the positions and hired workers that open the network. A project's own templates can open it too: your inbox says so, and a team proposal marks the slot. Read them before you approve a team in a project you didn't create.
 
 ## Project managers
 

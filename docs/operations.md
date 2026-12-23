@@ -48,6 +48,7 @@ What a background daemon prints before it can log, such as a crash while startin
 | api key | A literal key is in `backends.yaml`; move it to `secrets.yaml` with `backend update <id> --api-key -` |
 | web search | No search service or no key for it, so `web_search` finds nothing. The key is not tried, as a search counts towards your plan |
 | execution runner | No sandbox is available, so execution tools are off |
+| position network | A project's positions can't be read. It also lists where code that agents run has the network: by `config.yaml`, a [position](positions.md#the-sandbox) or a hired worker |
 | network, certificate | Others could reach the daemon unsafely, or a certificate expires |
 | permissions | A file with secrets (`secrets.yaml`, the credentials, TLS keys) can be read by others |
 | folder | A project's workers reach the office's home or config folder, or work on a case-insensitive drive (see below) |

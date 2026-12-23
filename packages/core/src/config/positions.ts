@@ -3,6 +3,7 @@ import type { z } from 'zod';
 import type { PositionSchema } from './schemas';
 import { NotFoundError } from '../errors';
 import { canonicalJson } from '../events';
+import { TOOL_CATALOG } from '../tool-catalog';
 import type { LayerLevel, LayeredEntry } from './layered-registry';
 
 export type PositionConfig = z.infer<typeof PositionSchema>;
@@ -46,6 +47,20 @@ export function sandboxOf(config: PositionConfig): {
     ...(config.execution?.network === 'egress' ? { network: 'egress' } : {}),
     ...(named.length === 0 ? {} : { images: [...new Set(named)] }),
   };
+}
+
+/**
+ * Whether code its workers run can reach the network, whatever `config.yaml`
+ * says: it asks for it and has a tool that runs code.
+ */
+export function opensNetwork(config: PositionConfig): boolean {
+  const allowed: readonly string[] = config.tools?.allowed ?? [];
+  return (
+    config.execution?.network === 'egress' &&
+    TOOL_CATALOG.some(
+      tool => tool.category === 'execution' && allowed.includes(tool.id)
+    )
+  );
 }
 
 /** The version of a template: the same content, the same version. */

@@ -868,6 +868,34 @@ describe('a team led by a project manager', { timeout: 20_000 }, () => {
     status(projectId, 'planning');
   });
 
+  it('says which proposed slots open the network', async () => {
+    const projectId = await submit();
+    const template = `id: fetcher
+name: Fetcher
+system_prompt: You look things up with code and report what you found.
+tools:
+  allowed: [execute_code]
+execution:
+  network: egress
+`;
+    const add = [{ op: 'add_slot', template }] as const;
+    const open = (proposal: {
+      slots: { template_id: string; network?: string | undefined }[];
+    }) => proposal.slots.filter(s => s.network).map(s => s.template_id);
+
+    const dry = await app.ceo.changeTeamProposal(projectId, add, {
+      dryRun: true,
+    });
+    expect(open(dry)).toEqual(['fetcher']);
+    const changed = await app.ceo.changeTeamProposal(projectId, add);
+    expect(open(changed)).toEqual(['fetcher']);
+    expect(open(await app.ceo.getTeamProposal(projectId))).toEqual(['fetcher']);
+    // Said when shown, not kept
+    expect(
+      open(app.office.getTeam(`team-${projectId}`)!.proposal as never)
+    ).toEqual([]);
+  });
+
   it('spreads the workers over the lead and the further managers', async () => {
     const projectId = await submit();
     const team = app.office.getTeam(`team-${projectId}`)!;

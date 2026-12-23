@@ -299,7 +299,8 @@ Each was seen to happen in a test or a measurement, unless it says otherwise.
       with `network: egress` and any image. Decided: that stays, as everything
       should be configurable in the web UI, and no agent or other scope may do
       it. Built: the editor and docs say what these open, the event log records
-      it and `office doctor` lists the positions that open the network
+      it, `office doctor` lists the positions and hired workers that open the
+      network, and a project's template or a proposed slot that does says so
       (2026-12-23).
 - [ ] **A client can choose which model the daemon loads for wiki search.**
       `embedding_model` takes any public model on Hugging Face, or a folder on
@@ -373,6 +374,12 @@ Each was seen to happen in a test or a measurement, unless it says otherwise.
 - [x] **Code could take the bwrap sandbox's protection apart.** It could make a
       user namespace of its own, detach the mounts and then move `.env`, `.git`
       or `.ai-office`. The sandbox no longer allows that (2026-12-23).
+- [ ] **A worker can write positions for a project that isn't one yet.** Only a
+      project's own `.ai-office` is protected, so a worker can write
+      `sub/.ai-office/positions/`. Once `sub` is made a project, those
+      templates count, with their tools and network. Decide whether workers may
+      write any `.ai-office`, or a new project must be told what it holds
+      (from reading the code).
 
 ### Cleanup
 

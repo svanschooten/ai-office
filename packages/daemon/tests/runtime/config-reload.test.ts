@@ -276,6 +276,30 @@ checks:
     });
   });
 
+  it('says when a new template of a project opens the network', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-clone-'));
+    try {
+      config.positions.save(
+        `id: fetcher
+name: Fetcher
+system_prompt: You look things up with code and report what you found.
+tools:
+  allowed: [execute_code]
+execution:
+  network: egress
+`,
+        { projectRoot: root }
+      );
+
+      await soon(async () =>
+        expect(await inbox()).toContain('Project template opens the network')
+      );
+    } finally {
+      config.positions.release(root);
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   describe('settings', () => {
     const patch = (body: unknown, headers: Record<string, string> = {}) =>
       api('/api/v1/settings', {

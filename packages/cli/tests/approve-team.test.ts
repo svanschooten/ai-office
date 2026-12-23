@@ -1,0 +1,25 @@
+describe('a proposal shown', () => {
+  it('marks a slot whose position opens the network', () => {
+    const slot = {
+      role: 'worker' as const,
+      template_version: 'v',
+      variables: {},
+      backend: 'b',
+      model: 'm',
+      reason: 'r',
+    };
+    const lines = proposalLines({
+      projectId: 'p',
+      teamId: 'team-p',
+      status: 'proposed',
+      project_managers: 0,
+      slots: [
+        { ...slot, slot_id: 'a-1', template_id: 'a', network: 'egress' },
+        { ...slot, slot_id: 'b-1', template_id: 'b' },
+      ],
+    });
+
+    expect(lines[1]).toContain('[opens the network]');
+    expect(lines[2]).not.toContain('network');
+  });
+});

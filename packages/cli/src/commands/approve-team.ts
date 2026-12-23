@@ -40,7 +40,8 @@ function describeSlot(slot: TeamSlot): string {
   const variables = Object.entries(slot.variables)
     .map(([k, v]) => `${k}=${v}`)
     .join(', ');
-  return `${slot.slot_id}  ${slot.template_id}  ${slot.backend}/${slot.model}${variables === '' ? '' : `  {${variables}}`}`;
+  const network = slot.network === undefined ? '' : '  [opens the network]';
+  return `${slot.slot_id}  ${slot.template_id}  ${slot.backend}/${slot.model}${variables === '' ? '' : `  {${variables}}`}${network}`;
 }
 
 export function proposalLines(proposal: TeamProposal): string[] {
@@ -55,10 +56,7 @@ export function proposalLines(proposal: TeamProposal): string[] {
 }
 
 /** What differs between two versions of a proposal. */
-function changeLines(
-  before: TeamProposal,
-  after: TeamProposal
-): string[] {
+function changeLines(before: TeamProposal, after: TeamProposal): string[] {
   const old = new Map(before.slots.map(s => [s.slot_id, describeSlot(s)]));
   const lines: string[] = [];
   for (const slot of after.slots) {
