@@ -37,7 +37,11 @@ import {
   CASE_INSENSITIVE_RISK,
   isCaseInsensitive,
 } from '../../runtime/folder-case';
-import { notifyUser, notifyUserOnce } from '../../runtime/user-notices';
+import {
+  notifyUser,
+  notifyUserOnce,
+  resolveNotices,
+} from '../../runtime/user-notices';
 import type { PendingTeam } from '../office';
 import {
   CRASH_PAUSED_STATES,
@@ -224,10 +228,15 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
 
   /** Tell the user, once per project, of a folder the sandbox can't guard. */
   private async warnOfFolderCase(project: Project): Promise<void> {
-    if (isCaseInsensitive(project.rootDirectory) !== true) return;
+    const { messages } = this.ctx.office.getDatabase();
+    const ignoresCase = isCaseInsensitive(project.rootDirectory);
+    if (ignoresCase === false) {
+      await resolveNotices(messages, 'caseInsensitiveProject', project.id);
+    }
+    if (ignoresCase !== true) return;
     const name = project.name ?? project.id;
     await notifyUserOnce(
-      this.ctx.office.getDatabase().messages,
+      messages,
       {
         subject: `The folder of ${name} is case-insensitive`,
         // The inbox shows the first 100 characters: they must do on their own
