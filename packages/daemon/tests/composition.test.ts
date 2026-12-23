@@ -4,6 +4,7 @@ import * as os from 'os';
 import * as path from 'path';
 import type { AddressInfo } from 'net';
 import { loadOfficeConfig, OfficeConfig } from '@ai-office/core/config';
+import { credentialsFile, readCredentials } from '@ai-office/core/credentials';
 import { readEndpoint } from '@ai-office/core/endpoint';
 import { createOffice } from '../src/composition';
 import { OfficeDatabase } from '../src/store/office-database';
@@ -51,6 +52,36 @@ describe('createOffice', () => {
     }
     expect(app.ceo.getStatus().isActive).toBe(false);
     expect(app.ceo.getStatus().ceo.status).toBe('stopped');
+  });
+
+  it('refuses a project on the folder the config folder links to', async () => {
+    const elsewhere = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-conf-'));
+    const target = path.join(elsewhere, 'config');
+    fs.renameSync(config.paths.configDir, target);
+    fs.symlinkSync(target, config.paths.configDir);
+    config.server.workspaceRoots = [elsewhere];
+    const app = build();
+    await app.start();
+    try {
+      const server = (app.api as any).server;
+      if (!server.listening) {
+        await new Promise(r => server.once('listening', r));
+      }
+      const { port } = server.address() as AddressInfo;
+      const token = readCredentials(credentialsFile(home));
+      const res = await fetch(`http://127.0.0.1:${port}/api/v1/projects`, {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${token}`,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({ description: 'x', rootDirectory: target }),
+      });
+      expect(await res.text()).toContain('AI.Office data folder');
+    } finally {
+      await app.stop();
+      fs.rmSync(elsewhere, { recursive: true, force: true });
+    }
   });
 
   it('builds independent offices: no shared singletons', () => {

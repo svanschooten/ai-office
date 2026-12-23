@@ -264,11 +264,28 @@ Each was seen to happen in a test or a measurement, unless it says otherwise.
       scope the value of any variable in the daemon's environment could be sent
       to a server of one's own. A client can now only name those in
       `config/api-key-variables.txt`, which no API can change (2026-12-23).
-- [ ] **A project can contain the office's own folder.** A project may not be
+- [x] **A project can contain the office's own folder.** A project may not be
       inside the office's home folder, but it may be around it, as with your
       whole home folder. Its workers can then read the stored keys and change
-      the office's settings. Refuse such a folder, and have `office doctor`
-      warn of projects that already have one.
+      the office's settings. Such a folder is now refused, and `office doctor`
+      warns of projects that already have one (2026-12-23).
+- [x] **A drive that ignores case undoes the sandbox's protection.** On a
+      Windows drive or most Macs, code reaches `.env` as `.ENV`. Mounts can't
+      prevent that, so the inbox and `office doctor` now warn of it
+      (2026-12-23).
+- [ ] **The inbox cuts notices short.** Whatever isn't an escalation is cut at
+      100 characters, in `inbox show`, the web UI and the API, so errors and
+      commands to run are lost. Only `message show <id>` has the whole text.
+- [ ] **Moving a project leaves its workers behind.** `PATCH /projects/<id>`
+      with a new `rootDirectory` (only the API can do it) doesn't change the
+      folder of workers already hired: their file tools, notes and project
+      document stay in the old folder, while the checks and the office use the
+      new one, also after a restart (seen). Suggested: only while the project is
+      paused; change the workers' folder and rebuild their tools.
+- [ ] **An existing project around the office's folder keeps working.** New
+      ones are refused and `office doctor` warns, but the workers of one that
+      exists can still read the stored keys. Suggested: pause it at start with a
+      notice, and don't resume it until it is moved; needs the item above.
 - [x] **A client can choose which file names come from.** `names_file` can be
       changed through the API, with the `admin` scope, to any file the daemon
       can read, whose lines then show up as workers' names. Only the config
@@ -293,6 +310,14 @@ Each was seen to happen in a test or a measurement, unless it says otherwise.
 - [x] **Stopping gives up halfway.** If one step fails, such as stopping the
       CEO, the rest is skipped: `endpoint.json` stays, and the database is not
       closed.
+- [ ] **A stopped sandbox can keep running.** When the office stops a bwrap
+      sandbox while it starts up, as when a worker is paused just then, only
+      the outer `bwrap` ends. The code in it runs on, with the project writable
+      and without a time limit. Killed after 100 ms it did so 30 of 30 times,
+      after 500 ms never; a busy computer takes longer to start one, and our
+      own tests left 24 endless loops that way. Suggested: have bwrap report
+      the process inside (`--info-fd`) and end that one too. Not tried with
+      Docker.
 - [x] **A restart forgets the limits on loops.** How often a task was sent back,
       refused or handed back is only in memory, so a loop that was nearly
       stopped starts counting again (from reading the code).

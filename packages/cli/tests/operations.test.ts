@@ -119,6 +119,63 @@ describe('doctor', () => {
     });
   });
 
+  it('warns of projects whose workers reach the data folder', async () => {
+    loadOfficeConfig({ home, env: {} });
+    const around = path.dirname(home);
+    const elsewhere = path.join(around, 'elsewhere');
+    const database = new OfficeDatabase(path.join(home, 'office.db'));
+    await database.initializeSchema();
+    const project = (id: string, rootDirectory: string, status: string) =>
+      database.projects.save({
+        id,
+        name: id,
+        description: 'd',
+        rootDirectory,
+        status: status as 'planning',
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      });
+    const worker = (id: string, projectId: string, root: string) =>
+      database.workers.saveConfig({
+        id,
+        name: id,
+        position: 'coder',
+        current_project: projectId,
+        root_directory: root,
+      } as Parameters<typeof database.workers.saveConfig>[0]);
+    await project('active', around, 'executing');
+    await project('done', around, 'completed');
+    await project('held', path.join(home, 'config'), 'paused');
+    await project('old', around, 'archived');
+    await project('moved', elsewhere, 'planning');
+    await project('fine', elsewhere, 'planning');
+    await worker('ann', 'active', around);
+    await worker('bob', 'moved', around);
+    await worker('cas', 'fine', elsewhere);
+    await database.close();
+
+    const found = (await diagnose({ home, env: {} })).filter(c =>
+      c.name.startsWith('folder of ')
+    );
+    const advice = Object.fromEntries(found.map(c => [c.name, c.message]));
+    expect(Object.keys(advice).sort()).toEqual([
+      'folder of active',
+      'folder of done',
+      'folder of held',
+      'folder of moved',
+    ]);
+    expect(advice['folder of active']).toContain(
+      'ai-office project pause active'
+    );
+    expect(advice['folder of done']).toContain(
+      'ai-office project archive done'
+    );
+    expect(advice['folder of held']).toContain('ai-office project delete held');
+    expect(advice['folder of moved']).toContain(
+      `Workers still work in ${around}`
+    );
+  });
+
   it('flags invalid playbooks and positions that name a missing one', async () => {
     const { paths, positions } = loadOfficeConfig({ home, env: {} });
     const playbooks = async () =>

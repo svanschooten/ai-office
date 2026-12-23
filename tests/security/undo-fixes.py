@@ -91,7 +91,8 @@ S='packages/daemon/src/api/guards.ts'
 m('015 any Host', S, "if (!parsed || !allowed.has(parsed.hostname) || !portOk) {", "if (false) {")
 m('015 any Host port', S, "if (!parsed || !allowed.has(parsed.hostname) || !portOk) {", "if (!parsed || !allowed.has(parsed.hostname)) {")
 m('015 any project root', S, "  if (!allowedRoots.some(r => isInside(real, r))) {", "  if (false) {")
-m('015 office home as project', S, "  if (denied.some(d => isInside(real, realpathLoose(d)))) {", "  if (false) {")
+m('015 office home as project', S, "  if (clash === 'inside') {", "  if (false) {")
+m('015 project around the office', S, "  if (clash === 'around') {", "  if (false) {")
 m('015 bind all by default', 'packages/core/src/config/schemas.ts', "default('127.0.0.1'),\n  /** `AI_OFFICE_PORT`", "default('0.0.0.0'),\n  /** `AI_OFFICE_PORT`")
 m('015 server default host', 'packages/daemon/src/api/http-server.ts', "this.host = options.host ?? '127.0.0.1';", "this.host = options.host ?? '0.0.0.0';")
 R='packages/daemon/src/api/route.ts'

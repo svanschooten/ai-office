@@ -346,6 +346,7 @@ export class CEOWorker
     await database.state.set(RUNNING_KEY, '1');
     // Before any turn runs, so none works on a project about to pause
     if (crashed) await this.projects.pauseAfterCrash();
+    await this.projects.endOrphans();
     this.scheduler.accept();
 
     // Put back what a previous run was working on, then start taking turns
@@ -404,6 +405,8 @@ export class CEOWorker
   private async onWorkerTerminated(workerId: string): Promise<void> {
     this.office.removeWorker(workerId);
     if (this.context.isStopping) return;
+    const record = await this.office.getDatabase().workers.get(workerId);
+    if (this.context.leaving.has(record?.config.current_project ?? '')) return;
     await this.board.releaseOwner(workerId).catch((error: unknown) => {
       Logger.warn('Could not release the tasks of a worker', {
         workerId,

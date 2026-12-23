@@ -10,7 +10,7 @@ import {
 import { X509Certificate } from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
-import { isLoopbackAddress } from './api/guards';
+import { dataFolderClash, isLoopbackAddress } from './api/guards';
 import { selfSignedFiles } from './api/tls';
 import { TokenService } from './api/auth/tokens';
 import { loadOfficeConfig, OfficeConfig } from '@ai-office/core/config';
@@ -19,9 +19,15 @@ import { missingPlaybooks } from '@ai-office/core/config/playbooks';
 import { loadProjectChecks } from '@ai-office/core/config/checks';
 import { getConfigDir } from '@ai-office/core/paths';
 import type { Check } from '@ai-office/core/diagnosis';
+import { ACTIVE_PROJECT_STATES } from '@ai-office/core/lifecycle';
+import type { Project } from '@ai-office/core/types';
 import { BackendService } from './runtime/backends/backend-service';
 import { ExecutionService } from './runtime/execution/service';
 import type { ExecutionStatus } from './runtime/execution/service';
+import {
+  CASE_INSENSITIVE_RISK,
+  isCaseInsensitive,
+} from './runtime/folder-case';
 import { MIGRATIONS } from './store/migrations';
 import { cannotImport, OfficeDatabase } from './store/office-database';
 
@@ -417,6 +423,85 @@ async function checkProjectChecks(
     : [ok('checks on hand-in', `${defined} defined by projects`)];
 }
 
+/** What stops the workers of a project in this state. */
+function howToStop({ id, status }: Project): string {
+  if ((ACTIVE_PROJECT_STATES as readonly string[]).includes(status)) {
+    return `Stop them: ai-office project pause ${id}`;
+  }
+  if (['completed', 'failed', 'cancelled'].includes(status)) {
+    return `End them: ai-office project archive ${id}`;
+  }
+  return `Don't resume it; to remove it: ai-office project delete ${id}`;
+}
+
+/**
+ * Also the folders workers were left in by a move: that is where their code
+ * runs.
+ */
+async function checkFolderCase(
+  database: OfficeDatabase | undefined
+): Promise<Check[]> {
+  if (database === undefined) return [];
+  const workers = await database.workers.listActive();
+  const checks: Check[] = [];
+  for (const project of await database.projects.list()) {
+    if (project.status === 'archived') continue;
+    const folders = new Set([
+      project.rootDirectory,
+      ...workers
+        .filter(w => w.config.current_project === project.id)
+        .map(w => w.config.root_directory),
+    ]);
+    for (const folder of folders) {
+      if (folder === '' || isCaseInsensitive(folder) !== true) continue;
+      const own = folder === project.rootDirectory;
+      checks.push(
+        warn(
+          `folder of ${project.name ?? project.id}`,
+          `${own ? '' : 'Workers still work in '}${folder}${own ? '' : ', which'} ${CASE_INSENSITIVE_RISK}. See "A project on a case-insensitive drive" in docs/operations.md`
+        )
+      );
+    }
+  }
+  return checks;
+}
+
+/**
+ * No project's workers may reach the data folder. The API refuses such a
+ * folder, but a project may have it from before, and moving a project leaves
+ * its workers in the folder they were hired in.
+ */
+async function checkProjectFolders(
+  home: string,
+  database: OfficeDatabase | undefined
+): Promise<Check[]> {
+  if (database === undefined) return [];
+  const denied = [home, getConfigDir(home)];
+  const clashes = (folder: string) =>
+    folder !== '' && dataFolderClash(folder, denied) !== undefined;
+  const workers = await database.workers.listActive();
+  const checks: Check[] = [];
+  for (const project of await database.projects.list()) {
+    // Archived ones have no workers and can't be run again
+    if (project.status === 'archived') continue;
+    const left = workers.find(
+      w =>
+        w.config.current_project === project.id &&
+        clashes(w.config.root_directory)
+    )?.config.root_directory;
+    const own = clashes(project.rootDirectory);
+    const folder = own ? project.rootDirectory : left;
+    if (folder === undefined) continue;
+    checks.push(
+      warn(
+        `folder of ${project.name ?? project.id}`,
+        `${own ? '' : 'Workers still work in '}${folder}${own ? '' : ', which'} reaches the office's data folder (${home}): they can read the stored keys and change the settings. ${howToStop(project)}. See "A project that reaches the office's folder" in docs/operations.md`
+      )
+    );
+  }
+  return checks;
+}
+
 export async function diagnose(options: DiagnoseOptions): Promise<Check[]> {
   const { home, env = process.env } = options;
   let config: OfficeConfig | undefined;
@@ -461,7 +546,9 @@ export async function diagnose(options: DiagnoseOptions): Promise<Check[]> {
         database,
         config?.paths.oldDb ?? path.join(home, 'ceo.db')
       ),
-      ...(await checkProjectChecks(database).catch(() => []))
+      ...(await checkProjectChecks(database).catch(() => [])),
+      ...(await checkProjectFolders(home, database).catch(() => [])),
+      ...(await checkFolderCase(database).catch(() => []))
     );
   } finally {
     await own?.close();

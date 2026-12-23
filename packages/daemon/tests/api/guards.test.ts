@@ -52,6 +52,46 @@ describe('validateRootDirectory', () => {
     ).toThrow(/data folder/);
   });
 
+  it('rejects folders around the data folder', () => {
+    expect(() => validateRootDirectory(home, opts())).toThrow(
+      /may not contain the AI.Office data folder.*choose a folder/
+    );
+    expect(() =>
+      validateRootDirectory(base, { roots: [base], denied: [data] })
+    ).toThrow(/may not contain/);
+  });
+
+  it('rejects folders around a data folder that does not exist yet', () => {
+    const denied = [path.join(home, 'work', 'later', '.ai-office')];
+    expect(() =>
+      validateRootDirectory(path.join(home, 'work'), { roots: [home], denied })
+    ).toThrow(/may not contain/);
+  });
+
+  it('rejects folders around a linked data folder or around its link', () => {
+    const target = path.join(outside, 'deep', 'office');
+    fs.mkdirSync(target, { recursive: true });
+    fs.mkdirSync(path.join(home, 'linked'));
+    const link = path.join(home, 'linked', '.ai-office');
+    fs.symlinkSync(target, link);
+    const options = { roots: [base], denied: [link] };
+    for (const folder of [
+      path.join(outside, 'deep'),
+      path.join(home, 'linked'),
+    ]) {
+      expect(() => validateRootDirectory(folder, options)).toThrow(
+        /may not contain/
+      );
+    }
+  });
+
+  it('rejects folders around a data folder below a ..name', () => {
+    const denied = [path.join(home, 'work', '..kept', '.ai-office')];
+    expect(() =>
+      validateRootDirectory(path.join(home, 'work'), { roots: [home], denied })
+    ).toThrow(/may not contain/);
+  });
+
   it('rejects non-strings and relative paths', () => {
     expect(() => validateRootDirectory(undefined, opts())).toThrow();
     expect(() => validateRootDirectory('rel', opts())).toThrow(/absolute/);

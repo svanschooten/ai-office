@@ -50,10 +50,33 @@ What a background daemon prints before it can log, such as a crash while startin
 | execution runner | No sandbox is available, so execution tools are off |
 | network, certificate | Others could reach the daemon unsafely, or a certificate expires |
 | permissions | A file with secrets (`secrets.yaml`, the credentials, TLS keys) can be read by others |
+| folder | A project's workers reach the office's home or config folder, or work on a case-insensitive drive (see below) |
 | disk space | Less than 1 GB (warn) or 200 MB (fail) is free |
 | database | Migrations are pending, or the schema is newer than this build |
 
 It exits with 1 if anything fails. With this machine's daemon not running, it checks the installation all the same.
+
+### A project that reaches the office's folder
+
+A project can't be inside the office's home folder or contain it, such as your whole home folder `~`: its workers could read the stored keys and change the office's settings. New ones are refused, but one from before keeps working until you act.
+
+- Stop its workers. `ai-office project pause <id>` stops those of an active project at once and loses nothing. Don't resume it. A completed, failed or cancelled project can be archived instead: `ai-office project archive <id>`.
+- To go on elsewhere, delete it (`ai-office project delete <id>`) and create it again in another folder. This loses its tasks, plan and team. Copy your own files over, but not `.ai-office`.
+- For a project on a folder that holds the office's home, such as `~`, never delete `.ai-office`: that is the office itself.
+- Replace your keys if you don't trust what those workers may have read.
+
+A project moved to another folder through the API leaves the workers it had in the old one, so it is warned of as well.
+
+### A project on a case-insensitive drive
+
+On a Windows drive (such as `/mnt/c` in WSL), and usually on a Mac's disk, `.env` and `.ENV` are the same file. The sandbox protects `.env`, `.git` and `.ai-office` by mounting over those names, so code that agents run gets past it with another spelling: it can read your `.env`, write git hooks that later run on your machine, and add position templates that grant tools. Mounts can't prevent this, so the office warns: in the inbox when a project is created in or moved to such a folder, and here for every project that isn't archived.
+
+- Keep projects on a case-sensitive drive: in WSL the Linux side, such as your home folder. On a Mac, add a volume with the format APFS (Case-sensitive) in Disk Utility, and list its folder in `workspace_roots`, with your home folder if you keep projects there too.
+- Keep no secrets in a project that stays, and replace any that agents could have read.
+- Before you move one, look in `.git/hooks`, `.git/config` and `.ai-office` (`positions`, `playbooks`, `notes`, `checks.yaml`) for anything you didn't put there, or clone the repository afresh: a copy takes along what code may have planted.
+- To move one, copy its folder and change its `rootDirectory` through the API (see [project folders](../SCHEMAS.md#project-folders)). Workers it already has stay in the old folder, and are warned of; to avoid that, delete the project and create it again, which loses its tasks, plan and team.
+
+The office tells by asking for a file in the folder under another spelling, so a Linux folder that ignores case counts too, and a case-sensitive one on `/mnt/c` doesn't. Folders inside a project that differ from it in this are not looked at, and on some network drives the office can't tell and says nothing.
 
 ## As a service
 
