@@ -563,9 +563,7 @@ Inside the project folder, the sandbox follows the same rules as the file tools.
 
 **Keep projects on a case-sensitive drive.** On one that ignores case, such as `/mnt/c` in WSL, the protection of files in the project doesn't hold: code reaches them under another spelling, such as `.ENV` or `.GIT/hooks`. What is said here about protected files is true only on a case-sensitive one.
 
-Each folder above a protected path is mounted onto itself in the sandbox. It stays writable, but code can't rename, move or remove it, so what is protected stays where the next run looks for it. A side effect:
-
-- Renaming from inside such a folder to outside it, or the other way, fails with `EXDEV` ("Invalid cross-device link"), and so does making a hard link. `mv` then copies and deletes instead, without the protected files; a program that only renames fails.
+Each folder above a protected path is mounted onto itself in the sandbox. It stays writable, but code can't rename, move or remove it, so what is protected stays where the next run looks for it. As a side effect, renaming from inside such a folder to outside it, or the other way, fails with `EXDEV` ("Invalid cross-device link"), and so does making a hard link. `mv` then copies and deletes instead, without the protected files; a program that only renames fails.
 
 Sandboxes of a project run side by side only while they protect the same files. Code in one could otherwise put a link where another is about to mount a folder or a read-only file, which would lead that mount out of the project. A run therefore waits for the others when:
 
