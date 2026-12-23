@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { failure, hostToolEnv, spawnBounded } from './process';
+import { Logger } from '@ai-office/core/logger';
 import { findProtectedPaths, type ProtectedPath } from './protected-paths';
 import { withProtectedPaths } from './sandbox-turns';
 import {
@@ -40,6 +41,8 @@ export interface ContainerRunnerOptions {
    * host user, so the container runs as root to own the workspace.
    */
   rootless?: boolean;
+  /** Marks this office's containers, so that it finds what it left behind. */
+  officeId?: string | undefined;
 }
 
 /**
@@ -56,6 +59,8 @@ export class ContainerRunner implements ExecutionRunner {
   private readonly uid: number | undefined;
   private readonly gid: number | undefined;
   private readonly rootless: boolean;
+  /** The label on every container. */
+  private readonly label: string;
   /** Images that are present locally, or being pulled. */
   private readonly images = new Map<string, Promise<void>>();
 
@@ -68,6 +73,7 @@ export class ContainerRunner implements ExecutionRunner {
     this.uid = options.uid ?? process.getuid?.();
     this.gid = options.gid ?? process.getgid?.();
     this.rootless = options.rootless ?? false;
+    this.label = `ai-office.execution=${options.officeId ?? '1'}`;
   }
 
   /** Arguments for `<binary> run`, exposed for tests. */
@@ -87,7 +93,7 @@ export class ContainerRunner implements ExecutionRunner {
       '--name',
       name,
       '--label',
-      'ai-office.execution=1',
+      this.label,
       // The image is pulled beforehand by ensureImage, outside the timeout.
       '--pull',
       'never',
@@ -202,6 +208,40 @@ export class ContainerRunner implements ExecutionRunner {
       result.stderr += `\nKilled (exit ${EXIT_KILLED}); the memory limit of ${this.config.memory_mb} MB may have been exceeded`;
     }
     return result;
+  }
+
+  /**
+   * Remove the containers this office left behind: one that was running when
+   * the daemon crashed goes on, with the project writable and no time limit.
+   */
+  async removeLeftovers(): Promise<void> {
+    const found = await this.engine([
+      'ps',
+      '--all',
+      '--quiet',
+      '--filter',
+      `label=${this.label}`,
+    ]);
+    const ids = found.stdout.split('\n').filter(id => id !== '');
+    const removed =
+      ids.length === 0 ? found : await this.engine(['rm', '--force', ...ids]);
+    if (removed.exitCode !== 0) {
+      Logger.warn('Could not remove containers left by an earlier run', {
+        error: removed.stderr.trim(),
+      });
+    } else if (ids.length > 0) {
+      Logger.warn('Removed containers left by an earlier run', {
+        containers: ids.length,
+      });
+    }
+  }
+
+  private engine(args: string[]): Promise<RunResult> {
+    return spawnBounded(this.binary, args, {
+      env: hostToolEnv(),
+      timeoutMs: 30_000,
+      maxOutputBytes: 64 * 1024,
+    });
   }
 
   /**

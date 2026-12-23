@@ -276,6 +276,7 @@ echo "$*" >> '${log}'
 case "$1" in
   info) echo '29.0.0|${security}' ;;
   image) exit 1 ;;
+  ps) cat '${dir}/leftovers' 2>/dev/null ;;
   run) exec sleep 30 ;;
 esac
 exit 0

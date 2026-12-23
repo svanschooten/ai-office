@@ -84,6 +84,27 @@ describe('createOffice', () => {
     }
   });
 
+  it('claims its sandboxes at start, under the same id every time', async () => {
+    const claimed: string[] = [];
+    const database = new OfficeDatabase(path.join(home, 'office.db'));
+    for (let start = 0; start < 2; start++) {
+      const execution = new ExecutionService({ runner: 'disabled' } as any);
+      vi.spyOn(execution, 'claim').mockImplementation(
+        id => void claimed.push(id)
+      );
+      const app = createOffice(config, {
+        database: start === 0 ? database : undefined,
+        embeddings: stubEmbedder(),
+        execution,
+      });
+      await app.start();
+      await app.stop();
+    }
+
+    expect(claimed).toHaveLength(2);
+    expect(claimed[1]).toBe(claimed[0]);
+  });
+
   it('builds independent offices: no shared singletons', () => {
     const a = build();
     const b = build();

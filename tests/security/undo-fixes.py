@@ -48,6 +48,8 @@ m('010 notes link followed', 'packages/daemon/src/agents/worker/messaging-tools.
 m('010 folders above protected paths not locked', 'packages/daemon/src/runtime/execution/protected-paths.ts', "        add(above, true, 'locked');\n", "")
 # A link put where another sandbox is about to mount leads out of the project
 m('012 sandboxes with other mounts side by side', 'packages/daemon/src/runtime/execution/sandbox-turns.ts', " || a.mounts !== b.mounts\n", "\n")
+# A container that outlived a crash goes on writing beside the next runs
+m('012 leftover containers kept', 'packages/daemon/src/runtime/execution/service.ts', "          await result.runner.removeLeftovers();\n", "")
 # Else the sandbox doesn't start, and a task's checks count as not run
 m('012 no limit on protected paths', 'packages/daemon/src/runtime/execution/protected-paths.ts', "if (found.length > MAX_MOUNTS || pathBytes > MAX_MOUNTED_PATH_BYTES) {", "if (false) {")
 # Code can take the right to read a folder away, and open its files by name

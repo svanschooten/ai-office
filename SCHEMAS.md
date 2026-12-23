@@ -584,7 +584,7 @@ Keep secrets outside the project where you can, as hiding a file has limits:
 - A position's own `forbidden_paths` are kept from its own workers. Code that another position runs can read, change and move them.
 - One office can only keep its own sandboxes apart. Don't have two offices run code in the same folder.
 
-The image is pulled before the first run, outside the tool's timeout. Output is capped, and processes are killed at their timeout; a timed-out container is force-removed. If no runner is available, the execution tools are disabled and `ai-office office doctor` explains why. A failed detection is retried after 30 seconds, so starting Docker later enables execution for new workers. With rootless Docker, containers run as container root, which is the host user.
+When the daemon starts, it removes the containers of this office that are still there, such as one that was running when the daemon crashed. The image is pulled before the first run, outside the tool's timeout. Output is capped, and processes are killed at their timeout; a timed-out container is force-removed. If no runner is available, the execution tools are disabled and `ai-office office doctor` explains why. A failed detection is retried after 30 seconds, so starting Docker later enables execution for new workers. With rootless Docker, containers run as container root, which is the host user.
 
 ## Templating
 

@@ -38,6 +38,7 @@ import { WebSearch } from './tools/web-search';
 import { CEOWorker } from './agents/ceo/agent';
 import { liveSettingsOf } from './agents/worker/spawner';
 import type { ExecutionService } from './runtime/execution/service';
+import { officeId } from './runtime/execution/office-id';
 import { HttpServer } from './api/http-server';
 import { Authenticator } from './api/auth/authenticator';
 import { TokenService } from './api/auth/tokens';
@@ -522,6 +523,8 @@ export function createOffice(
       // Refused before anything runs
       await database.initializeSchema();
       await assertSafeBinding(server, () => auth.tokens.hasClientToken());
+      // Before the CEO starts workers that run code
+      ceo.claimSandboxes(await officeId(database.state, paths.home));
       await ceo.start();
       started = true;
       // What runs now is what is saved: a pending restart is done
