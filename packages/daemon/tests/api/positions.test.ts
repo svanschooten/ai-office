@@ -1,0 +1,123 @@
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
+import type { AddressInfo } from 'net';
+import { TemplateRegistry } from '@ai-office/core/config/template-registry';
+import { TOOL_IDS } from '@ai-office/core/tool-catalog';
+import { HttpServer } from '../../src/api/http-server';
+import { bearer, testAuth } from '../../../../tests/helpers/auth';
+import { testApiDeps } from '../../../../tests/helpers/api-deps';
+
+const template = (extra = '', name = 'Writer') => `id: writer
+name: ${name}
+system_prompt: |
+  You are {{name}}, and you do careful work for project {{project}} every day.
+${extra}`;
+
+describe('/api/v1/positions', () => {
+  const cleanup: Array<() => Promise<unknown> | void> = [];
+  afterEach(async () => {
+    for (const done of cleanup.splice(0).reverse()) await done();
+  });
+
+  const serve = async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'positions-'));
+    cleanup.push(() => fs.rmSync(dir, { recursive: true, force: true }));
+    const folders = {
+      builtin: path.join(dir, 'builtin'),
+      user: path.join(dir, 'user'),
+    };
+    fs.mkdirSync(folders.builtin);
+    fs.writeFileSync(path.join(folders.builtin, 'writer.yaml'), template());
+    const templates = new TemplateRegistry(folders);
+    cleanup.push(() => templates.close());
+    const { auth, token } = await testAuth();
+    const headers = {
+      ...bearer(await token()),
+      'content-type': 'application/json',
+    };
+    const app = new HttpServer(
+      testApiDeps({
+        auth,
+        templates,
+        events: { emit: vi.fn().mockResolvedValue(undefined) } as never,
+      })
+    ).getApp();
+    const server = await new Promise<ReturnType<typeof app.listen>>(resolve => {
+      const s = app.listen(0, '127.0.0.1', () => resolve(s));
+    });
+    cleanup.push(() => new Promise(resolve => server.close(resolve)));
+    const { port } = server.address() as AddressInfo;
+    return async (method: string, at: string, yaml?: string) => {
+      const res = await fetch(`http://127.0.0.1:${port}/api/v1${at}`, {
+        method,
+        headers,
+        ...(yaml === undefined ? {} : { body: JSON.stringify({ yaml }) }),
+      });
+      return { status: res.status, body: await res.json() };
+    };
+  };
+
+  it('gives and replaces a template as text', async () => {
+    const call = await serve();
+    const before = await call('GET', '/positions/writer');
+    expect(before.body).toMatchObject({ level: 'builtin', yaml: template() });
+    const mine = template('limits: { max_task_steps: 5 } # mine\n', 'Mine');
+    const saved = await call('PUT', '/positions/writer', mine);
+    expect(saved.status).toBe(200);
+    expect(saved.body).toMatchObject({
+      level: 'user',
+      yaml: mine,
+      config: { name: 'Mine', limits: { max_task_steps: 5 } },
+    });
+  });
+
+  it.each([
+    ['PUT', '/positions/writer'],
+    ['POST', '/positions'],
+  ])('says which fields are wrong on %s %s', async (method, at) => {
+    const call = await serve();
+    const wrong = async (yaml: string) => {
+      const { status, body } = await call(method, at, yaml);
+      expect(status).toBe(400);
+      expect(body.error.code).toBe('validation_error');
+      return body.error.details?.map((d: { path: string }) => d.path);
+    };
+    const checks = 'checks:\n  - id: Tests\n    command: npm test\n';
+    expect(await wrong(template(checks, 'x'.repeat(51)))).toEqual([
+      'name',
+      'checks.0.id',
+    ]);
+    expect(await wrong(template('tools: { allowed: [task_create] }'))).toEqual([
+      'tools.allowed',
+    ]);
+    expect(await wrong(template().replace('{{name}}', '{{#name}}'))).toEqual([
+      'system_prompt',
+    ]);
+    expect(await wrong('id: [')).toBeUndefined();
+  });
+
+  it('keeps the id of a template', async () => {
+    const call = await serve();
+    const other = template().replace('id: writer', 'id: poet');
+    const { status, body } = await call('PUT', '/positions/writer', other);
+    expect(status).toBe(400);
+    expect(body.error.details).toEqual([
+      { path: 'id', message: 'its id must be "writer"' },
+    ]);
+  });
+
+  it('describes a template, so that a form can be built from it', async () => {
+    const call = await serve();
+    const { body } = await call('GET', '/openapi.json');
+    const { properties } = body.components.schemas.PositionTemplate;
+    expect(properties.default_model).toMatchObject({
+      'x-pick': 'model',
+      'x-backend': 'default_backend',
+    });
+    const options = properties.tools.properties.allowed['x-options'];
+    expect(options.map((o: { value: string }) => o.value)).toEqual(TOOL_IDS);
+    expect(options[0].description).toBeTruthy();
+  });
+});

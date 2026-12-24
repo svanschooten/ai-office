@@ -476,8 +476,150 @@ export type PositionDetail = {
   version: string;
   file: string;
   warnings: Array<string>;
-  config: Record<string, unknown>;
+  config: PositionTemplate;
   yaml: string;
+};
+
+export type PositionTemplate = {
+  id: string;
+  name: string;
+  /** What it does, for the CEO, who picks the team, and for you */
+  description?: string | undefined;
+  /** An emoji */
+  icon?: string | undefined;
+  /** Which kind of team slot the template fills (default `worker`). Only `project_manager` templates can manage a team. */
+  role?: 'worker' | 'project_manager' | undefined;
+  /** What its workers run on; the CEO's when unset. A team proposal can change it. */
+  default_backend?: string | undefined;
+  /** The model on it; the CEO's when unset */
+  default_model?: string | undefined;
+  default_brave_mode: boolean;
+  /** Who its workers are and how they work, at least 50 characters. {{name}}, {{id}}, {{team}}, {{project}} and the variables below are filled in. */
+  system_prompt: string;
+  /** What the prompt can fill in */
+  variables?:
+    | Array<{
+        /** The prompt shows its value where it says {{name}} */
+        name: string;
+        /** Its value */
+        default?: string | undefined;
+        description?: string | undefined;
+      }>
+    | undefined;
+  tools?:
+    | {
+        /** What its workers may use */
+        allowed?:
+          | Array<
+              | 'read_file'
+              | 'write_file'
+              | 'list_files'
+              | 'search_wiki'
+              | 'manage_project_doc'
+              | 'web_search'
+              | 'web_browse'
+              | 'execute_code'
+              | 'execute_command'
+              | 'take_screenshot'
+              | 'ask_user'
+              | 'ask_worker'
+              | 'read_playbook'
+              | 'submit_plan'
+              | 'notify_worker'
+              | 'respond'
+              | 'mark_handled'
+              | 'write_note'
+              | 'report_status'
+              | 'escalate'
+              | 'request_staff'
+              | 'project_complete'
+              | 'task_create'
+              | 'task_assign'
+              | 'task_update'
+              | 'task_list'
+              | 'task_list_mine'
+              | 'task_start'
+              | 'task_block'
+              | 'task_submit'
+            >
+          | undefined;
+        execute_code?:
+          | {
+              languages?: Array<'javascript' | 'python' | 'bash'> | undefined;
+              /** In milliseconds */
+              timeout: number;
+            }
+          | undefined;
+        execute_command?:
+          | {
+              /** The programs it may start. Policy, not protection: the sandbox is the boundary. */
+              allowed_commands?: Array<string> | undefined;
+              /** In milliseconds */
+              timeout: number;
+            }
+          | undefined;
+      }
+    | undefined;
+  workspace?:
+    | {
+        sandbox_path: string;
+        /** Maximum total workspace size, not counting .git, node_modules and .ai-office. */
+        max_size_mb: number;
+        /** File extensions the file tools may read and write. Use "" for files without an extension. */
+        allowed_extensions?: Array<string> | undefined;
+        /** Paths and patterns the file tools refuse, besides those they always do, e.g. `secrets/` or `*.pem` */
+        forbidden_paths?: Array<string> | undefined;
+      }
+    | undefined;
+  limits?:
+    | {
+        max_concurrent_projects: number;
+        /** Messages kept in full before older ones are summarised */
+        max_context_messages: number;
+        /** Most model steps in a turn on a task; the office's `budgets.turn.max_steps` caps it */
+        max_task_steps: number;
+        /** Most model steps in a turn that only answers messages; the office's `budgets.turn.max_steps` caps it */
+        max_message_steps: number;
+        /** Most tokens one of its workers may use on a project */
+        token_budget_per_project?: number | undefined;
+      }
+    | undefined;
+  execution?:
+    | {
+        /** egress lets the code its workers run reach the internet, your local network and, with bwrap, services on this machine, and so send project files there. When unset, what config.yaml says: none, unless you set it. */
+        network?: 'none' | 'egress' | undefined;
+        /** The container image their code and commands run in; the office's when unset */
+        image?: string | undefined;
+        /** What take_screenshot runs in, an image with Node.js and Chromium; the office's when unset */
+        browser_image?: string | undefined;
+      }
+    | undefined;
+  /** Run when a worker of this position hands in a task, besides the project's own; the project's win where an id is the same */
+  checks?:
+    | Array<{
+        id: string;
+        /** Run with `sh -c` in the project folder, in the sandbox */
+        command: string;
+        /** Stopped, and failed, after this long */
+        timeout_seconds: number;
+        /** Whether a task that fails it goes back to its owner */
+        required: boolean;
+        /** Container image, instead of the position's or the office's */
+        image?: string | undefined;
+      }>
+    | undefined;
+  /** Playbooks this position's workers may read with read_playbook; their prompt lists each one's `when` line */
+  playbooks?: Array<string> | undefined;
+  /** The position's own message templates, e.g. `status_report`, over the office's */
+  messages?:
+    | Record<
+        string,
+        {
+          fields?: Array<string> | undefined;
+          template: string;
+        }
+      >
+    | undefined;
 };
 
 export type Project = {
