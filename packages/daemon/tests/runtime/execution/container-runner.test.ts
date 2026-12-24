@@ -10,6 +10,10 @@ import {
   engineCalls,
   execConfig,
   fakeEngine,
+  nextWait,
+  moveProtectedFolders,
+  runTwoBesideEachOther,
+  runWhileMountsDiffer,
   tempDir,
   warmUpDocker,
   writeAfterReplace,
@@ -62,6 +66,25 @@ describe('ContainerRunner arguments', () => {
     expect(valueAfter(args, '--cpus')).toBe('1');
     expect(valueAfter(args, '--pids-limit')).toBe('256');
     expect(args).not.toContain('--privileged');
+  });
+
+  it('mounts each folder above a protected path onto itself', async () => {
+    const project = tempDir('container-locked');
+    try {
+      fs.mkdirSync(path.join(project, 'packages'));
+      fs.writeFileSync(path.join(project, 'packages/.env'), 'x');
+
+      const locked = await runner.buildArgs(
+        { cmd: 'true', workspace: project, timeoutMs: 1000 },
+        'n'
+      );
+
+      expect(locked).toContain(
+        `type=bind,source=${project}/packages,target=/workspace/packages`
+      );
+    } finally {
+      fs.rmSync(project, { recursive: true, force: true });
+    }
   });
 
   it('runs the command from the configured image', () => {
@@ -332,6 +355,52 @@ exit 0
       },
       30_000
     );
+
+    it('holds its turn until a stopped container is removed', async () => {
+      const dir = tempDir('fake-engine-turns');
+      const until = async (found: () => boolean) => {
+        while (!found()) {
+          await new Promise(resolve => setTimeout(resolve, 20));
+        }
+      };
+      const calls = () =>
+        engineCalls(dir)
+          .map(c => c.split(' ')[0])
+          .filter(c => c === 'run' || c === 'rm');
+      try {
+        fs.mkdirSync(path.join(dir, 'packages'));
+        fs.writeFileSync(path.join(dir, 'packages/.env'), 'x');
+        const runner = new ContainerRunner('docker', execConfig(), {
+          binary: fakeEngine(dir),
+          uid: 1000,
+        });
+        const run = (abort: AbortController, forbiddenPaths?: string[]) =>
+          runner.run({
+            cmd: 'node',
+            workspace: dir,
+            timeoutMs: 60_000,
+            signal: abort.signal,
+            ...(forbiddenPaths === undefined ? {} : { forbiddenPaths }),
+          });
+        const [one, two] = [new AbortController(), new AbortController()];
+
+        const first = run(one);
+        await until(() => calls().includes('run'));
+        const waits = nextWait();
+        // It mounts something else, so it waits
+        const second = run(two, ['packages/']);
+        await waits;
+        one.abort();
+        await first;
+        await until(() => calls().filter(c => c === 'run').length === 2);
+        two.abort();
+        await second;
+
+        expect(calls().slice(0, 5)).toEqual(['run', 'rm', 'rm', 'rm', 'run']);
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    }, 20_000);
   }
 );
 
@@ -558,4 +627,44 @@ describe.skipIf(!dockerAvailable)('ContainerRunner with docker', () => {
     expect(result.exitCode).toBe(137);
     expect(result.stderr).toMatch(/memory limit/);
   }, 120_000);
+
+  it('cannot move a folder with a protected path in it', async () => {
+    const project = tempDir('container-move');
+    try {
+      const { first, second } = await moveProtectedFolders(runner, project);
+
+      expect(first.stdout).toBe(
+        'writable\nconfig/secrets\npackages/api\nsub/.git\n'
+      );
+      expect(second.stdout).toBe('done\n');
+      expect(
+        fs.readFileSync(path.join(project, 'packages/api/.env'), 'utf8')
+      ).toBe('secret-env');
+    } finally {
+      fs.rmSync(project, { recursive: true, force: true });
+    }
+  }, 180_000);
+
+  it('waits for a run that mounts something else', async () => {
+    const project = tempDir('container-waits');
+    try {
+      const second = await runWhileMountsDiffer(runner, project);
+
+      expect(second.stdout).toBe('after\n');
+    } finally {
+      fs.rmSync(project, { recursive: true, force: true });
+    }
+  }, 180_000);
+
+  it('runs beside a run that mounts the same', async () => {
+    const project = tempDir('container-beside');
+    try {
+      expect(await runTwoBesideEachOther(runner, project)).toEqual([
+        'met',
+        'met',
+      ]);
+    } finally {
+      fs.rmSync(project, { recursive: true, force: true });
+    }
+  }, 180_000);
 });

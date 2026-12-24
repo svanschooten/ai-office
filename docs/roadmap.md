@@ -354,27 +354,30 @@ Each was seen to happen in a test or a measurement, unless it says otherwise.
       bwrap; not tried with Docker). Code can then change the file. The whole
       `.ai-office` folder is now read-only in the sandbox; wiki pages are
       written with the file tools (2026-12-23).
-- [ ] **A folder with a protected file in it can be moved away.** One run moves
+- [x] **A folder with a protected file in it can be moved away.** One run moves
       a folder with a `.env` into `node_modules`, or a folder named in
       `forbidden_paths` to another name, and the next run can read it. Code in
       another sandbox can also move a folder while the files are looked for, so
-      that a `.env` in it is missed. Mount each folder above a protected path
-      onto itself, so that it can't be moved (tried with both runners); a
-      rename across such a folder's edge then fails with EXDEV.
-- [ ] **A drive that ignores case undoes the protection.** On such a drive, as
-      `/mnt/c` in WSL, code reaches every protected path under another spelling
-      (`.ENV`, `.AI-OFFICE/…`, `.GIT/hooks`). The office can see it: after
-      making `.ai-office`, check whether `.AI-OFFICE` is the same folder.
-      Decide whether to refuse to run there or to warn in `office doctor`.
-- [ ] **A project without `.git` lets code make one.** Only what exists is made
+      that a `.env` in it is missed. Each folder above a protected path is now
+      mounted onto itself, so a rename across its edge fails with EXDEV.
+      Sandboxes of a project run side by side only while they mount the same,
+      as a link put in a folder's place would lead a mount out of the project
+      (2026-12-23).
+- [ ] **A worker waiting for another sandbox isn't shown.** While its command
+      waits, the clients show it as working, and it keeps one of the 8 turns,
+      so a few of them in one project can hold up the office.
+- [x] **A project without `.git` lets code make one.** Only what exists is made
       read-only, so in a folder that isn't a repository yet, code in the
       sandbox can make `.git` with hooks of its own. They run on your machine
-      once you use git there, also after your own `git init` (from reading the
-      code).
-- [ ] **Very many files to protect keep the sandbox from starting.** With
+      once you use git there, also after your own `git init`. Decided: not
+      prevented, as covering the missing `.git` breaks `go build` and
+      `npm version` on your machine during a run. SCHEMAS.md says to run
+      `git init` before agents start (2026-12-24).
+- [x] **Very many files to protect keep the sandbox from starting.** With
       30,000 files named `.env.N`, bwrap's limit of 9000 arguments is passed
       and Docker fails with `spawn E2BIG`, so checks count as not run instead
-      of failed. Make too many protected paths an `UnprotectablePathError`.
+      of failed. Over 2000 protected paths, or 500,000 bytes of them, is now an
+      `UnprotectablePathError` that says what to do (2026-12-23).
 - [x] **Agents can drive your terminal.** The CLI and the daemon's console
       output printed what agents wrote as it was, so escape sequences in it
       could clear the screen, set the clipboard or hide text. Such characters
