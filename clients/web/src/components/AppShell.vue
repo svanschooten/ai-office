@@ -57,7 +57,8 @@ const office = computed(() => {
   const faults = s.scheduler.faults.filter(f => f.resumedAt === undefined);
   return {
     workers: s.activeWorkersCount,
-    running: s.scheduler.running.length - s.scheduler.standing.length,
+    // A daemon before 0.3.0 doesn't tell which turns stand still
+    running: s.scheduler.running.length - (s.scheduler.standing?.length ?? 0),
     generating: s.isGenerating,
     faults: faults.length,
   };
