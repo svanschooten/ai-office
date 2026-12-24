@@ -84,7 +84,7 @@ describe('wrapTools', () => {
     });
     expect(result).toBe('written');
     expect(tools.write_file.id).toBe('write_file');
-    expect(ctx.checkWrite).toHaveBeenCalledWith('a.txt');
+    expect(ctx.checkWrite).toHaveBeenCalledWith('a.txt', true);
     expect(ctx.noteFile).toHaveBeenCalledWith('write_file', 'a.txt', true);
     expect(ctx.recordCall).toHaveBeenCalledWith(
       expect.objectContaining({ tool: 'write_file', ok: true })

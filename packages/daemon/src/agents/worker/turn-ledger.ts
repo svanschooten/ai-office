@@ -25,8 +25,18 @@ export class TurnLedger {
       .replace(/^\/+/, '');
   }
 
-  /** Throws when this turn wrote `file` too often already. */
-  checkWrite(file: string): void {
+  /**
+   * Throws when this turn wrote `file` too often already, and for any file
+   * after a second refusal: a model may still be offered write_file. An
+   * append is no rewrite, and is refused only then.
+   */
+  checkWrite(file: string, rewrite = true): void {
+    if (this.refusals >= 2) {
+      throw new AIOfficeError(
+        'write_file is off for the rest of this turn. Hand your task in with task_submit, or say what is wrong with task_block.'
+      );
+    }
+    if (!rewrite) return;
     const times = this.writes.get(TurnLedger.key(file)) ?? 0;
     if (times >= MAX_WRITES_PER_FILE) {
       this.refusals++;

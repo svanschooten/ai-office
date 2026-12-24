@@ -43,8 +43,11 @@ export interface ToolWrapperContext {
   terminated(): boolean;
   /** Aborted when the running turn must stop. */
   signal(): AbortSignal | undefined;
-  /** Refuse a write that rewrites a file once too often this turn. */
-  checkWrite(file: string): void;
+  /**
+   * Refuse a write that rewrites a file once too often this turn, or any
+   * write once writing is off.
+   */
+  checkWrite(file: string, rewrite: boolean): void;
   /** Remember a file a tool read or wrote, for the turn and the board. */
   noteFile(toolId: string, file: string, rewrite: boolean): Promise<void>;
   /** A tool is about to run: counted, so a model call knows it had effects. */
@@ -198,8 +201,8 @@ export function wrapTools<T extends Record<string, unknown>>(
           // Appending adds to a file; replacing it again and again loops
           const rewrite =
             toolId === 'write_file' && argument(args, 'mode') !== 'append';
-          if (rewrite && typeof file === 'string') {
-            ctx.checkWrite(file);
+          if (toolId === 'write_file' && typeof file === 'string') {
+            ctx.checkWrite(file, rewrite);
           }
           ctx.started();
           const result = await ctx.track(
