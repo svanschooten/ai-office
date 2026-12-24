@@ -46,14 +46,15 @@ describe('a project on a case-insensitive drive', () => {
       );
     const submit = async (name: string) =>
       (
-        await ceo.submitProject({
+        await ceo.projects.submitProject({
           name,
           description: 'A website',
           rootDirectory: folder(name),
         })
       ).projectId;
     // Its analysis may have failed by now, which is at rest too
-    const hold = (id: string) => ceo.pauseProject(id).catch(() => undefined);
+    const hold = (id: string) =>
+      ceo.projects.pauseProject(id).catch(() => undefined);
     return { ceo, notices, submit, hold };
   };
 
@@ -65,7 +66,9 @@ describe('a project on a case-insensitive drive', () => {
     const id = await submit('windows-drive');
     expect(await notices()).toHaveLength(1);
     await hold(id);
-    await ceo.updateProject(id, { rootDirectory: folder('windows-drive-2') });
+    await ceo.projects.updateProject(id, {
+      rootDirectory: folder('windows-drive-2'),
+    });
 
     const [notice, ...rest] = await notices();
     expect(rest).toEqual([]);
@@ -77,11 +80,13 @@ describe('a project on a case-insensitive drive', () => {
   it('is told of when it is moved there', async () => {
     const { ceo, notices, submit, hold } = await start();
     const id = await submit('linux');
-    await ceo.updateProject(id, { name: 'Renamed' });
+    await ceo.projects.updateProject(id, { name: 'Renamed' });
     expect(await notices()).toEqual([]);
 
     await hold(id);
-    await ceo.updateProject(id, { rootDirectory: folder('windows-drive') });
+    await ceo.projects.updateProject(id, {
+      rootDirectory: folder('windows-drive'),
+    });
     expect(await notices()).toHaveLength(1);
   });
 
@@ -90,7 +95,7 @@ describe('a project on a case-insensitive drive', () => {
     const id = await submit('windows-drive');
     const other = await submit('windows-drive-other');
     await hold(id);
-    await ceo.updateProject(id, { rootDirectory: folder('linux') });
+    await ceo.projects.updateProject(id, { rootDirectory: folder('linux') });
 
     const state = Object.fromEntries(
       (await notices()).map(n => [n.projectId, n.status])

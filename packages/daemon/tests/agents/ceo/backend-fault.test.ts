@@ -4,7 +4,10 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { Scheduler } from '../../../src/runtime/scheduler';
-import { createTestCEO, createTestOffice } from '../../../../../tests/helpers/office';
+import {
+  createTestCEO,
+  createTestOffice,
+} from '../../../../../tests/helpers/office';
 import { fakeBackend } from '../../../../../tests/helpers/fake-backend';
 
 describe('CEO and a failing backend', () => {
@@ -29,14 +32,14 @@ describe('CEO and a failing backend', () => {
     );
     await ceo.start();
 
-    const { projectId } = await ceo.submitProject({
+    const { projectId } = await ceo.projects.submitProject({
       description: 'A website',
       rootDirectory: root,
     });
     await eventually(() => expect(scheduler.faults.list()).toHaveLength(1));
     await ceo.waitForQueue();
 
-    expect(ceo.getProject(projectId)?.status).toBe('analyzing');
+    expect(ceo.projects.getProject(projectId)?.status).toBe('analyzing');
     expect(await ceo.getMessageQueue()).toHaveLength(1);
     expect(backend.requests).toHaveLength(1);
 

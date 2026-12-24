@@ -74,13 +74,13 @@ export function messageRoutes(deps: ApiDeps): Route[] {
   const tag = 'messages';
 
   const inboxItem = async (id: string) => {
-    const item = (await ceo.listInbox()).find(i => i.id === id);
+    const item = (await ceo.inbox.listInbox()).find(i => i.id === id);
     if (item === undefined) throw new NotFoundError('Inbox item', id);
     return item;
   };
 
   const projectOfItem = async (id: string) =>
-    (await ceo.listInbox()).find(i => i.id === id)?.projectId;
+    (await ceo.inbox.listInbox()).find(i => i.id === id)?.projectId;
 
   /**
    * The project a worker works on, by id or name; empty when no one worker is
@@ -225,7 +225,7 @@ export function messageRoutes(deps: ApiDeps): Route[] {
       response: pageOf(InboxItemResource),
       handler: async ({ query, principal }) => {
         const { projects } = principal;
-        const items = (await ceo.listInbox()).filter(
+        const items = (await ceo.inbox.listInbox()).filter(
           i => projects === undefined || projects.includes(i.projectId ?? '')
         );
         return paginate(items, query, i => i.id);
@@ -253,7 +253,7 @@ export function messageRoutes(deps: ApiDeps): Route[] {
       body: z.strictObject({ response: z.string().min(1) }),
       response: Success,
       handler: async ({ params, body }) => {
-        await ceo.respondToInbox(params.id, body.response);
+        await ceo.inbox.respondToInbox(params.id, body.response);
         return done;
       },
     }),
@@ -267,7 +267,7 @@ export function messageRoutes(deps: ApiDeps): Route[] {
       params: IdParams,
       response: Success,
       handler: async ({ params }) => {
-        await ceo.dismissInboxItem(params.id);
+        await ceo.inbox.dismissInboxItem(params.id);
         return done;
       },
     }),

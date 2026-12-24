@@ -21,7 +21,7 @@ describe('authorization', () => {
   let access: Awaited<ReturnType<typeof testAuth>>;
   let server: Server;
   let url: string;
-  let ceo: Record<string, ReturnType<typeof vi.fn>>;
+  let ceo: Record<string, Record<string, ReturnType<typeof vi.fn>>>;
   let publish: ReturnType<typeof vi.fn>;
   let emit: ReturnType<typeof vi.fn>;
 
@@ -30,31 +30,37 @@ describe('authorization', () => {
     publish = vi.fn().mockResolvedValue(undefined);
     emit = vi.fn().mockResolvedValue(undefined);
     ceo = {
-      listProjects: vi.fn(() => [project('p1'), project('p2')]),
-      getProject: vi.fn((id: string) =>
-        id === 'p1' || id === 'p2' ? project(id) : undefined
-      ),
-      updateProject: vi.fn(async (id: string) => project(id)),
-      submitProject: vi.fn(),
-      approveProjectPlan: vi.fn().mockResolvedValue(undefined),
-      changeTeamProposal: vi.fn().mockResolvedValue({
-        projectId: 'p1',
-        teamId: 'team-p1',
-        status: 'proposed',
-        project_managers: 1,
-        slots: [],
-      }),
-      listInbox: vi.fn().mockResolvedValue(
-        ['p1', 'p2', undefined].map((projectId, i) => ({
-          id: `i${i}`,
-          senderId: 's',
-          senderName: 's',
-          text: 't',
-          projectId,
-          createdAt: '2026-01-01T00:00:00.000Z',
-        }))
-      ),
-      respondToInbox: vi.fn().mockResolvedValue(undefined),
+      projects: {
+        listProjects: vi.fn(() => [project('p1'), project('p2')]),
+        getProject: vi.fn((id: string) =>
+          id === 'p1' || id === 'p2' ? project(id) : undefined
+        ),
+        updateProject: vi.fn(async (id: string) => project(id)),
+        submitProject: vi.fn(),
+        approveProjectPlan: vi.fn().mockResolvedValue(undefined),
+      },
+      proposals: {
+        changeTeamProposal: vi.fn().mockResolvedValue({
+          projectId: 'p1',
+          teamId: 'team-p1',
+          status: 'proposed',
+          project_managers: 1,
+          slots: [],
+        }),
+      },
+      inbox: {
+        listInbox: vi.fn().mockResolvedValue(
+          ['p1', 'p2', undefined].map((projectId, i) => ({
+            id: `i${i}`,
+            senderId: 's',
+            senderName: 's',
+            text: 't',
+            projectId,
+            createdAt: '2026-01-01T00:00:00.000Z',
+          }))
+        ),
+        respondToInbox: vi.fn().mockResolvedValue(undefined),
+      },
     };
     const workers = [
       { id: 'w1', config: { name: 'Ada', current_project: 'p1' } },
@@ -178,7 +184,7 @@ describe('authorization', () => {
     const approver = await as(['approve']);
     const path = '/projects/p1/team-proposal';
     expect((await approver('PATCH', path, custom)).status).toBe(403);
-    expect(ceo['changeTeamProposal']).not.toHaveBeenCalled();
+    expect(ceo['proposals']!['changeTeamProposal']).not.toHaveBeenCalled();
     const existing = change({ op: 'add_slot', template_id: 'coder' });
     expect((await approver('PATCH', path, existing)).status).toBe(200);
     const admin = await as(['approve', 'admin']);

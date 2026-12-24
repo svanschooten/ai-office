@@ -165,10 +165,10 @@ describe('the CLI against a daemon', () => {
     const asked: string[] = [];
     expect((await create(false, asked)).out).toContain('No project was');
     expect(asked[0]).toContain(`${planted} (position template)`);
-    expect(await app.ceo.listProjects()).toHaveLength(0);
+    expect(await app.ceo.projects.listProjects()).toHaveLength(0);
 
     expect((await create(true)).code).toBe(EXIT.ok);
-    expect(await app.ceo.listProjects()).toHaveLength(1);
+    expect(await app.ceo.projects.listProjects()).toHaveLength(1);
   });
 
   it('verifies and exports the audit log through the API', async () => {

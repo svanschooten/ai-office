@@ -138,7 +138,7 @@ describe('CEOWorker', () => {
     rootDirectory: string = tmpRoot
   ) {
     const projectId = `project-${Date.now()}`;
-    agent.addProject({
+    agent.projects.addProject({
       id: projectId,
       description,
       rootDirectory,
@@ -199,9 +199,9 @@ describe('CEOWorker', () => {
 
   it('should throw error if submitting project when not active', async () => {
     await expect(
-      agent.submitProject({ description: 'x', rootDirectory: tmpRoot })
+      agent.projects.submitProject({ description: 'x', rootDirectory: tmpRoot })
     ).rejects.toThrow(AIOfficeError);
-    await expect(agent.reEvaluateProject('test')).rejects.toThrow(
+    await expect(agent.projects.reEvaluateProject('test')).rejects.toThrow(
       AIOfficeError
     );
   });
@@ -209,12 +209,12 @@ describe('CEOWorker', () => {
   it('submitProject registers the project, writes project.md and queues analysis', async () => {
     await agent.start();
     const enqueue = vi.spyOn(agent, 'enqueueMessage').mockResolvedValue();
-    const { projectId, projectUrl } = await agent.submitProject({
+    const { projectId, projectUrl } = await agent.projects.submitProject({
       description: 'Build a website',
       name: 'Site',
       rootDirectory: tmpRoot,
     });
-    expect(agent.getProject(projectId)?.status).toBe('analyzing');
+    expect(agent.projects.getProject(projectId)?.status).toBe('analyzing');
     expect(projectUrl).toContain('project.md');
     expect(
       fs.readFileSync(path.join(tmpRoot, '.ai-office', 'project.md'), 'utf8')
@@ -232,7 +232,7 @@ describe('CEOWorker', () => {
     const { projectId } = await simulateSubmitProject();
     await agent.waitForQueue();
     const teamId = `team-${projectId}`;
-    await agent.approveTeam(teamId);
+    await agent.hiring.approveTeam(teamId);
 
     const status = agent.getStatus();
     expect(status.managedTeamsCount).toBe(1);
@@ -257,7 +257,7 @@ describe('CEOWorker', () => {
     // Create a team with these workers
     const teamId = `team-${projectId}`;
     // @ts-ignore - access private method for testing
-    await agent.approveTeam(teamId);
+    await agent.hiring.approveTeam(teamId);
 
     // Check published messages to workers
     const planningMessages = publishSpy.mock.calls.filter(
@@ -289,7 +289,7 @@ describe('CEOWorker', () => {
     await agent.waitForQueue();
     const publishSpy = vi.spyOn(agent.getMessageBus(), 'publish');
 
-    await agent.approveTeam(`team-${projectId}`);
+    await agent.hiring.approveTeam(`team-${projectId}`);
 
     const workers = Array.from(office.getActiveWorkers().values());
     expect(workers.map(w => w.getPosition().id).sort()).toEqual([
@@ -310,7 +310,7 @@ describe('CEOWorker', () => {
     const { projectId } = await simulateSubmitProject();
     await agent.waitForQueue();
     const teamId = `team-${projectId}`;
-    await agent.rejectTeam(teamId);
+    await agent.hiring.rejectTeam(teamId);
 
     const status = agent.getStatus();
     expect(status.managedTeamsCount).toBe(0);
@@ -320,22 +320,22 @@ describe('CEOWorker', () => {
     await agent.start();
     const { projectId } = await simulateSubmitProject();
 
-    const projects = agent.listProjects();
+    const projects = agent.projects.listProjects();
     expect(projects).toHaveLength(1);
     expect(projects[0].id).toBe(projectId);
 
-    const project = agent.getProject(projectId);
+    const project = agent.projects.getProject(projectId);
     expect(project).toBeDefined();
     expect(project?.description).toBe('Build a website');
 
-    await agent.updateProject(projectId, { description: 'Updated' });
-    expect(agent.getProject(projectId)?.description).toBe('Updated');
+    await agent.projects.updateProject(projectId, { description: 'Updated' });
+    expect(agent.projects.getProject(projectId)?.description).toBe('Updated');
 
-    await agent.pauseProject(projectId);
-    expect(agent.getProject(projectId)?.status).toBe('paused');
+    await agent.projects.pauseProject(projectId);
+    expect(agent.projects.getProject(projectId)?.status).toBe('paused');
 
-    await agent.deleteProject(projectId);
-    expect(agent.listProjects()).toHaveLength(0);
+    await agent.projects.deleteProject(projectId);
+    expect(agent.projects.listProjects()).toHaveLength(0);
   });
 
   it('should manage project teams', async () => {
@@ -343,36 +343,36 @@ describe('CEOWorker', () => {
     const { projectId } = await simulateSubmitProject();
     await agent.waitForQueue();
 
-    const team = agent.getProjectTeam(projectId);
+    const team = agent.projects.getProjectTeam(projectId);
     expect(team).toBeDefined();
     expect(team?.projectId).toBe(projectId);
 
     // A team can only move along its lifecycle
     await expect(
-      agent.updateProjectTeam(projectId, { status: 'active' })
+      agent.projects.updateProjectTeam(projectId, { status: 'active' })
     ).rejects.toBeInstanceOf(InvalidTransition);
     await expect(
-      agent.updateProjectTeam(projectId, { status: 'staffed' })
+      agent.projects.updateProjectTeam(projectId, { status: 'staffed' })
     ).rejects.toBeInstanceOf(ValidationError);
     // Approving through a patch approves and staffs the team
-    await agent.updateProjectTeam(projectId, { status: 'approved' });
-    expect(agent.getProjectTeam(projectId)?.status).toBe('active');
-    expect(agent.getProject(projectId)?.status).toBe('planning');
+    await agent.projects.updateProjectTeam(projectId, { status: 'approved' });
+    expect(agent.projects.getProjectTeam(projectId)?.status).toBe('active');
+    expect(agent.projects.getProject(projectId)?.status).toBe('planning');
     // A staffed team of a running project can't be disbanded
     await expect(
-      agent.updateProjectTeam(projectId, { status: 'disbanded' })
+      agent.projects.updateProjectTeam(projectId, { status: 'disbanded' })
     ).rejects.toBeInstanceOf(InvalidTransition);
     // nor rejected
-    await expect(agent.rejectTeam(`team-${projectId}`)).rejects.toBeInstanceOf(
-      InvalidTransition
-    );
-    expect(agent.getProject(projectId)?.status).toBe('planning');
+    await expect(
+      agent.hiring.rejectTeam(`team-${projectId}`)
+    ).rejects.toBeInstanceOf(InvalidTransition);
+    expect(agent.projects.getProject(projectId)?.status).toBe('planning');
 
     // Other fields can't be overwritten
     await expect(
-      agent.updateProjectTeam(projectId, { projectId: 'other' })
+      agent.projects.updateProjectTeam(projectId, { projectId: 'other' })
     ).rejects.toThrow("field 'projectId'");
-    expect(agent.getProjectTeam(projectId)?.projectId).toBe(projectId);
+    expect(agent.projects.getProjectTeam(projectId)?.projectId).toBe(projectId);
   });
 
   it('should list inbox items', async () => {
@@ -382,7 +382,7 @@ describe('CEOWorker', () => {
     const { projectId } = await simulateSubmitProject();
     await agent.waitForQueue();
 
-    const questions = await agent.listInbox();
+    const questions = await agent.inbox.listInbox();
 
     // Should have a question about team approval
     const approvalQuestion = questions.find(q =>
@@ -410,7 +410,7 @@ describe('CEOWorker', () => {
       receivedAt: new Date().toISOString(),
     });
 
-    const [notice] = await agent.listInbox();
+    const [notice] = await agent.inbox.listInbox();
 
     expect(notice?.text).toBe(`[notification] It failed\n\n${markdown}`);
   });
@@ -421,7 +421,7 @@ describe('CEOWorker', () => {
     // 1. Add a project without queueing analysis (a persisted ANALYZE message
     // would be picked up by the new agent and make the project "current")
     const projectId = `project-${Date.now()}`;
-    agent.addProject({
+    agent.projects.addProject({
       id: projectId,
       description: 'Test project',
       rootDirectory: tmpRoot,
@@ -448,7 +448,7 @@ describe('CEOWorker', () => {
       updatedAt: new Date().toISOString(),
     });
 
-    const items = await newAgent.listInbox();
+    const items = await newAgent.inbox.listInbox();
     const resumeItem = items.find(item => item.id === `resume-${projectId}`);
 
     expect(resumeItem).toBeDefined();
@@ -461,7 +461,7 @@ describe('CEOWorker', () => {
     // 1. Submit a project and move it to executing
     const { projectId } = await simulateSubmitProject('Test project');
 
-    const project = agent.getProject(projectId);
+    const project = agent.projects.getProject(projectId);
     if (project) {
       project.status = 'executing';
       project.teamId = 'test-team';
@@ -484,7 +484,7 @@ describe('CEOWorker', () => {
     ]);
 
     // 2. Resume the project
-    await agent.resumeProject(projectId);
+    await agent.projects.resumeProject(projectId);
 
     const status = agent.getStatus();
     expect(status.activeWorkersCount).toBe(1);
@@ -495,7 +495,7 @@ describe('CEOWorker', () => {
     await agent.start();
     const { projectId } = await simulateSubmitProject('Test project');
     await agent.waitForQueue();
-    const project = agent.getProject(projectId)!;
+    const project = agent.projects.getProject(projectId)!;
     await agent.office.lifecycle.project(project, 'approve_team', 'user');
     await agent.office.lifecycle.project(project, 'team_ready', 'user');
     await agent.office.lifecycle.project(project, 'plan_submitted', 'user');
@@ -503,9 +503,9 @@ describe('CEOWorker', () => {
     // @ts-ignore
     vi.spyOn(agent.spawner, 'recoverWorkers').mockResolvedValue([]);
 
-    await agent.pauseProject(projectId);
+    await agent.projects.pauseProject(projectId);
     expect(project.status).toBe('paused');
-    await agent.resumeProject(projectId);
+    await agent.projects.resumeProject(projectId);
 
     expect(project.status).toBe('executing');
     expect(await agent.getMessageQueue()).toEqual([]);
@@ -519,19 +519,19 @@ describe('CEOWorker', () => {
     await agent.start();
     const { projectId } = await simulateSubmitProject('Test project');
     await agent.waitForQueue();
-    const project = agent.getProject(projectId)!;
+    const project = agent.projects.getProject(projectId)!;
     project.status = 'completed';
-    await expect(agent.resumeProject(projectId)).rejects.toBeInstanceOf(
-      InvalidTransition
-    );
+    await expect(
+      agent.projects.resumeProject(projectId)
+    ).rejects.toBeInstanceOf(InvalidTransition);
   });
 
   it("saves a rejected team's project as failed", async () => {
     await agent.start();
     const { projectId } = await simulateSubmitProject('Test project');
     await agent.waitForQueue();
-    await agent.rejectTeam(`team-${projectId}`);
-    expect(agent.getProject(projectId)?.status).toBe('failed');
+    await agent.hiring.rejectTeam(`team-${projectId}`);
+    expect(agent.projects.getProject(projectId)?.status).toBe('failed');
     expect(
       (await agent.office.getDatabase().projects.get(projectId))?.status
     ).toBe('failed');
@@ -556,12 +556,12 @@ describe('CEOWorker', () => {
     await agent.handleIncomingMessage(incomingMessage as any);
 
     // Verify it's in the inbox
-    const inbox = await agent.listInbox();
+    const inbox = await agent.inbox.listInbox();
     expect(inbox.some(item => item.id === 'msg-123')).toBe(true);
 
     // 2. Respond to the message
     const publishSpy = vi.spyOn(messageBus, 'publish');
-    await agent.respondToInbox('msg-123', 'Please proceed with step 1.');
+    await agent.inbox.respondToInbox('msg-123', 'Please proceed with step 1.');
 
     // Verify response was published
     expect(publishSpy).toHaveBeenCalledWith(
@@ -574,7 +574,7 @@ describe('CEOWorker', () => {
     );
 
     // Verify it's removed/marked as completed in inbox
-    const updatedInbox = await agent.listInbox();
+    const updatedInbox = await agent.inbox.listInbox();
     expect(updatedInbox.some(item => item.id === 'msg-123')).toBe(false);
   });
 
@@ -592,7 +592,7 @@ describe('CEOWorker', () => {
     });
     // @ts-ignore
     const publish = vi.spyOn(agent.messageBus, 'publish');
-    await agent.respondToInbox('from-ceo', 'And tomorrow?');
+    await agent.inbox.respondToInbox('from-ceo', 'And tomorrow?');
     expect(publish).toHaveBeenCalledWith(
       expect.objectContaining({
         from: 'user',
@@ -603,7 +603,7 @@ describe('CEOWorker', () => {
         replyTo: 'from-ceo',
       })
     );
-    expect(await agent.listInbox()).toEqual([]);
+    expect(await agent.inbox.listInbox()).toEqual([]);
   });
 
   it('should register for project addresses when started', async () => {
@@ -652,7 +652,7 @@ describe('CEOWorker', () => {
     const registerSpy = vi.spyOn(messageBus, 'register');
     const unregisterSpy = vi.spyOn(messageBus, 'unregister');
 
-    await agent.addProject({
+    await agent.projects.addProject({
       id: 'new-project',
       name: 'New Project',
       description: 'New',
@@ -666,7 +666,7 @@ describe('CEOWorker', () => {
       expect.any(Function)
     );
 
-    await agent.pauseProject('new-project');
+    await agent.projects.pauseProject('new-project');
     expect(unregisterSpy).toHaveBeenCalledWith(
       'project:new-project',
       expect.any(Function)
@@ -771,12 +771,12 @@ describe('CEOWorker', () => {
       });
 
       await agent.start();
-      const { projectId } = await agent.submitProject({
+      const { projectId } = await agent.projects.submitProject({
         description: 'Build a website',
         rootDirectory: tmpRoot,
       });
       await agent.waitForQueue();
-      await agent.approveTeam(`team-${projectId}`);
+      await agent.hiring.approveTeam(`team-${projectId}`);
       await agent.handleIncomingMessage({
         id: 'msg-plan',
         from: 'worker:worker-1',
@@ -790,14 +790,16 @@ describe('CEOWorker', () => {
       await new ProjectDocument(tmpRoot).update(doc =>
         doc.set('Plan', '1. Build it')
       );
-      await agent.approveProjectPlan(projectId);
+      await agent.projects.approveProjectPlan(projectId);
       await office.lifecycle.project(
         office.getProject(projectId)!,
         'complete',
         'ceo'
       );
       // The team of a finished project can be disbanded
-      await agent.updateProjectTeam(projectId, { status: 'disbanded' });
+      await agent.projects.updateProjectTeam(projectId, {
+        status: 'disbanded',
+      });
       await agent.stop();
 
       const log = await database.events.list();

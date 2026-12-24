@@ -10,7 +10,10 @@ import type {
   ProposalState,
   TeamSlot,
 } from '@ai-office/core/team-proposal';
-import type { PositionCatalog, Template } from '@ai-office/core/config/positions';
+import type {
+  PositionCatalog,
+  Template,
+} from '@ai-office/core/config/positions';
 import { parseTemplate } from '@ai-office/core/config/template-validation';
 import { templateVersion } from '@ai-office/core/config/positions';
 import { canOwnPlan } from './team';

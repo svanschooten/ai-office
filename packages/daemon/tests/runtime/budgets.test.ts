@@ -372,9 +372,11 @@ describe('budgets', () => {
     await send('alice', 't1');
     await eventually(() => expect(p.status).toBe('paused'));
 
-    await expect(ceo.resumeProject('p1')).rejects.toThrow('over its budget');
-    await ceo.setProjectBudget('p1', { tokens: 10_000 });
-    await ceo.resumeProject('p1');
+    await expect(ceo.projects.resumeProject('p1')).rejects.toThrow(
+      'over its budget'
+    );
+    await ceo.projects.setProjectBudget('p1', { tokens: 10_000 });
+    await ceo.projects.resumeProject('p1');
     expect(p.status).toBe('executing');
     expect(p.pauseReason).toBeUndefined();
     office.getActiveWorkers().clear();

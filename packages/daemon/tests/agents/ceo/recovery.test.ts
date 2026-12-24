@@ -100,7 +100,7 @@ describe('office restarts', { timeout: 20_000 }, () => {
     // Beside the office's home: a project may not be inside it
     const root = `${home}-site`;
     fs.mkdirSync(root, { recursive: true });
-    const { projectId } = await app.ceo.submitProject({
+    const { projectId } = await app.ceo.projects.submitProject({
       description: 'Build a site',
       rootDirectory: root,
     });
@@ -111,14 +111,14 @@ describe('office restarts', { timeout: 20_000 }, () => {
   /** An executing project whose lead is in the middle of its turn. */
   const executing = async (app: OfficeApp) => {
     const projectId = await propose(app);
-    await app.ceo.approveTeam(`team-${projectId}`);
+    await app.ceo.hiring.approveTeam(`team-${projectId}`);
     await eventually(() => status(app, projectId, 'awaiting_plan_approval'));
     let release!: (reply: FakeReply) => void;
     hold = {
       marker: 'EXECUTION phase',
       gate: new Promise<FakeReply>(resolve => (release = resolve)),
     };
-    await app.ceo.approveProjectPlan(projectId);
+    await app.ceo.projects.approveProjectPlan(projectId);
     await eventually(() => expect(asked('EXECUTION phase')).toBeGreaterThan(0));
     return { projectId, release };
   };
@@ -140,7 +140,7 @@ describe('office restarts', { timeout: 20_000 }, () => {
     expect(second.office.getProject(projectId)?.pauseReason).toBe(
       'recovered_after_crash'
     );
-    const inbox = (await second.ceo.listInbox()).map(i => i.text);
+    const inbox = (await second.ceo.inbox.listInbox()).map(i => i.text);
     expect(inbox.join('\n')).toContain('stopped unexpectedly');
     expect(workers(second)).toEqual([]);
     // Paused before any turn could work on it
@@ -151,7 +151,7 @@ describe('office restarts', { timeout: 20_000 }, () => {
 
     hold = undefined;
     const calls = asked('EXECUTION phase');
-    await second.ceo.resumeProject(projectId);
+    await second.ceo.projects.resumeProject(projectId);
 
     status(second, projectId, 'executing');
     expect(workers(second)).toHaveLength(2);
@@ -197,7 +197,7 @@ describe('office restarts', { timeout: 20_000 }, () => {
     const { projectId, release } = await executing(app);
     const database = app.office.getDatabase();
 
-    await app.ceo.deleteProject(projectId);
+    await app.ceo.projects.deleteProject(projectId);
     release({ text: 'late' });
 
     expect(workers(app)).toEqual([]);
@@ -211,7 +211,7 @@ describe('office restarts', { timeout: 20_000 }, () => {
   it('ends workers that are not running when their project is deleted', async () => {
     const first = await boot();
     const { projectId, release } = await executing(first);
-    await first.ceo.pauseProject(projectId);
+    await first.ceo.projects.pauseProject(projectId);
     await first.stop();
     release({ text: 'late' });
     const second = await boot();
@@ -219,7 +219,7 @@ describe('office restarts', { timeout: 20_000 }, () => {
     const database = second.office.getDatabase();
     expect(await database.workers.listActive()).not.toEqual([]);
 
-    await second.ceo.deleteProject(projectId);
+    await second.ceo.projects.deleteProject(projectId);
 
     expect(await database.workers.listActive()).toEqual([]);
   });
@@ -253,7 +253,7 @@ describe('office restarts', { timeout: 20_000 }, () => {
     await first.stop();
 
     const second = await boot();
-    await second.ceo.approveTeam(`team-${projectId}`);
+    await second.ceo.hiring.approveTeam(`team-${projectId}`);
 
     await eventually(() => status(second, projectId, 'awaiting_plan_approval'));
     expect(analyses).toBe(1);
@@ -269,17 +269,17 @@ describe('office restarts', { timeout: 20_000 }, () => {
     hiring.hireWorker = async (...args: unknown[]) => {
       if (++hires === 1) return hire(...args);
       // Paused half way through hiring
-      await first.ceo.pauseProject(projectId);
+      await first.ceo.projects.pauseProject(projectId);
       throw new Error('cut short');
     };
-    await expect(first.ceo.approveTeam(`team-${projectId}`)).rejects.toThrow(
-      'cut short'
-    );
+    await expect(
+      first.ceo.hiring.approveTeam(`team-${projectId}`)
+    ).rejects.toThrow('cut short');
     status(first, projectId, 'paused');
     await first.stop();
 
     const second = await boot();
-    await second.ceo.resumeProject(projectId);
+    await second.ceo.projects.resumeProject(projectId);
 
     await eventually(() => status(second, projectId, 'awaiting_plan_approval'));
     expect(
@@ -299,12 +299,12 @@ describe('office restarts', { timeout: 20_000 }, () => {
     let hires = 0;
     hiring.hireWorker = async (...args: unknown[]) => {
       if (++hires === 1) return hire(...args);
-      await first.ceo.pauseProject(projectId);
+      await first.ceo.projects.pauseProject(projectId);
       throw new Error('cut short');
     };
-    await expect(first.ceo.approveTeam(`team-${projectId}`)).rejects.toThrow(
-      'cut short'
-    );
+    await expect(
+      first.ceo.hiring.approveTeam(`team-${projectId}`)
+    ).rejects.toThrow('cut short');
     // As stored by a version without slot ids
     const workers = first.office.getDatabase().workers;
     for (const record of await workers.list()) {
@@ -314,7 +314,7 @@ describe('office restarts', { timeout: 20_000 }, () => {
     await first.stop();
 
     const second = await boot();
-    await second.ceo.resumeProject(projectId);
+    await second.ceo.projects.resumeProject(projectId);
 
     await eventually(() => status(second, projectId, 'awaiting_plan_approval'));
     expect(
@@ -367,7 +367,7 @@ describe('office restarts', { timeout: 20_000 }, () => {
       });
     }
 
-    await app.ceo.cancelProject(projectId);
+    await app.ceo.projects.cancelProject(projectId);
     release({ text: 'late' });
 
     status(app, projectId, 'cancelled');
@@ -376,13 +376,13 @@ describe('office restarts', { timeout: 20_000 }, () => {
     expect(await app.ceo.board.list(projectId)).toMatchObject([
       { id: 'T1', status: 'cancelled', owner: coder.id },
     ]);
-    const open = (await app.ceo.listInbox()).map(i => i.id);
+    const open = (await app.ceo.inbox.listInbox()).map(i => i.id);
     expect(open).toContain('elsewhere');
     expect(open).toContain('notice-elsewhere');
     for (const id of ['question', 'escalation', 'notice', staff]) {
       expect(open).not.toContain(id);
     }
-    await expect(app.ceo.approveStaff(staff)).rejects.toThrow();
+    await expect(app.ceo.hiring.approveStaff(staff)).rejects.toThrow();
     const project = app.office.getProject(projectId)!;
     expect(app.office.getTeam(project.teamId!)?.status).toBe('disbanded');
     // Nobody lost a manager, or was asked to give out its tasks again
@@ -394,9 +394,9 @@ describe('office restarts', { timeout: 20_000 }, () => {
     expect(fs.readFileSync(document, 'utf8')).toContain('Status: cancelled');
     expect(fs.readFileSync(document, 'utf8')).toContain('| T1 | cancelled |');
     for (const change of [
-      () => app.ceo.cancelProject(projectId),
-      () => app.ceo.resumeProject(projectId),
-      () => app.ceo.reEvaluateProject(projectId),
+      () => app.ceo.projects.cancelProject(projectId),
+      () => app.ceo.projects.resumeProject(projectId),
+      () => app.ceo.projects.reEvaluateProject(projectId),
     ]) {
       await expect(change()).rejects.toThrow(InvalidTransition);
     }
@@ -405,7 +405,7 @@ describe('office restarts', { timeout: 20_000 }, () => {
     const again = await boot();
     status(again, projectId, 'cancelled');
     expect(workers(again)).toEqual([]);
-    await again.ceo.archiveProject(projectId);
+    await again.ceo.projects.archiveProject(projectId);
     status(again, projectId, 'archived');
   });
 
@@ -423,14 +423,16 @@ describe('office restarts', { timeout: 20_000 }, () => {
       (lead as any).setState = async () => {
         throw new Error('database is busy');
       };
-      await expect(app.ceo.cancelProject(projectId)).rejects.toThrow('busy');
+      await expect(app.ceo.projects.cancelProject(projectId)).rejects.toThrow(
+        'busy'
+      );
       release({ text: 'late' });
       status(app, projectId, 'cancelled');
       const left = await app.office.getDatabase().workers.listActive();
       expect(left.length).toBeGreaterThan(0);
 
-      if (how === 'cancel') await app.ceo.cancelProject(projectId);
-      if (how === 'archive') await app.ceo.archiveProject(projectId);
+      if (how === 'cancel') await app.ceo.projects.cancelProject(projectId);
+      if (how === 'archive') await app.ceo.projects.archiveProject(projectId);
       if (how === 'restart') {
         await app.stop();
         app = await boot();
@@ -445,7 +447,7 @@ describe('office restarts', { timeout: 20_000 }, () => {
       ]);
       const types = (await database.events.list()).map(e => e.type);
       expect(types.filter(t => t === 'project.cancelled')).toHaveLength(1);
-      await expect(app.ceo.cancelProject(projectId)).rejects.toThrow(
+      await expect(app.ceo.projects.cancelProject(projectId)).rejects.toThrow(
         InvalidTransition
       );
     }
@@ -454,11 +456,13 @@ describe('office restarts', { timeout: 20_000 }, () => {
   it('cancels a paused project, and one that waits for its team', async () => {
     const app = await boot();
     const projectId = await propose(app);
-    await app.ceo.pauseProject(projectId);
-    await app.ceo.cancelProject(projectId);
+    await app.ceo.projects.pauseProject(projectId);
+    await app.ceo.projects.cancelProject(projectId);
     status(app, projectId, 'cancelled');
-    expect(await app.ceo.listInbox()).toEqual([]);
-    await expect(app.ceo.approveTeam(`team-${projectId}`)).rejects.toThrow();
+    expect(await app.ceo.inbox.listInbox()).toEqual([]);
+    await expect(
+      app.ceo.hiring.approveTeam(`team-${projectId}`)
+    ).rejects.toThrow();
   });
 
   it('lets go those hired while the project is cancelled', async () => {
@@ -468,11 +472,13 @@ describe('office restarts', { timeout: 20_000 }, () => {
     const hire = hiring.hireWorker.bind(hiring);
     let cancelled: Promise<unknown> | undefined;
     hiring.hireWorker = async (...args: unknown[]) => {
-      cancelled ??= app.ceo.cancelProject(projectId);
+      cancelled ??= app.ceo.projects.cancelProject(projectId);
       await eventually(() => status(app, projectId, 'cancelled'));
       return hire(...args);
     };
-    await expect(app.ceo.approveTeam(`team-${projectId}`)).rejects.toThrow();
+    await expect(
+      app.ceo.hiring.approveTeam(`team-${projectId}`)
+    ).rejects.toThrow();
     await cancelled;
     status(app, projectId, 'cancelled');
     expect(workers(app)).toEqual([]);
@@ -482,14 +488,14 @@ describe('office restarts', { timeout: 20_000 }, () => {
   it('archives a finished project: workers go, history stays, read-only', async () => {
     const app = await boot();
     const { projectId, release } = await executing(app);
-    await expect(app.ceo.archiveProject(projectId)).rejects.toThrow(
+    await expect(app.ceo.projects.archiveProject(projectId)).rejects.toThrow(
       InvalidTransition
     );
     release({ text: 'done' });
     const project = app.office.getProject(projectId)!;
     await app.office.lifecycle.project(project, 'complete', 'test');
 
-    await app.ceo.archiveProject(projectId);
+    await app.ceo.projects.archiveProject(projectId);
 
     status(app, projectId, 'archived');
     expect(workers(app)).toEqual([]);
@@ -498,11 +504,11 @@ describe('office restarts', { timeout: 20_000 }, () => {
     expect(await database.workers.list()).toHaveLength(2);
     expect(app.office.getTeam(project.teamId!)?.status).toBe('disbanded');
     for (const change of [
-      () => app.ceo.updateProject(projectId, { name: 'x' }),
-      () => app.ceo.setProjectBudget(projectId, { tokens: 1 }),
-      () => app.ceo.resumeProject(projectId),
-      () => app.ceo.pauseProject(projectId),
-      () => app.ceo.reEvaluateProject(projectId),
+      () => app.ceo.projects.updateProject(projectId, { name: 'x' }),
+      () => app.ceo.projects.setProjectBudget(projectId, { tokens: 1 }),
+      () => app.ceo.projects.resumeProject(projectId),
+      () => app.ceo.projects.pauseProject(projectId),
+      () => app.ceo.projects.reEvaluateProject(projectId),
     ]) {
       await expect(change()).rejects.toThrow(InvalidTransition);
     }

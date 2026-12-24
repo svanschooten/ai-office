@@ -40,7 +40,7 @@ describe('authentication', () => {
         auth,
         daemon: { stop: async () => undefined },
         office: {} as never,
-        ceo: { listInbox: async () => [] } as never,
+        ceo: { inbox: { listInbox: async () => [] } } as never,
         backends: new BackendsStore({ backends: {} }),
         eventLog: database.events,
       }),
