@@ -13,6 +13,7 @@ import { eventually } from '../../../../../tests/helpers/eventually';
 import {
   FakeBackend,
   fakeBackend,
+  planFirst,
 } from '../../../../../tests/helpers/fake-backend';
 
 const ANALYSIS = {
@@ -38,7 +39,7 @@ describe("moving a project's folder", { timeout: 30_000 }, () => {
     config.server.port = 0;
     backend = await fakeBackend();
     apps = [];
-    backend.reply = request => {
+    backend.reply = planFirst(request => {
       if (request.messages.includes('Available positions you can use')) {
         return { text: JSON.stringify(ANALYSIS) };
       }
@@ -62,7 +63,7 @@ describe("moving a project's folder", { timeout: 30_000 }, () => {
         };
       }
       return { text: 'noted' };
-    };
+    });
   });
 
   afterEach(async () => {

@@ -33,6 +33,34 @@ export interface FakeBackend {
   close(): Promise<void>;
 }
 
+/**
+ * `reply`, with the plan written to the project document before it is
+ * submitted: an empty one is refused.
+ */
+export function planFirst(
+  reply: (request: FakeRequest) => FakeReply | Promise<FakeReply>
+): FakeBackend['reply'] {
+  let submission: FakeReply | undefined;
+  return async request => {
+    const latest = (JSON.parse(request.messages) as { role: string }[]).at(-1);
+    if (submission !== undefined && latest?.role === 'tool') {
+      const next = submission;
+      submission = undefined;
+      return next;
+    }
+    const next = await reply(request);
+    if (!('tool' in next) || next.tool?.name !== 'submit_plan') return next;
+    submission = next;
+    return {
+      text: '',
+      tool: {
+        name: 'manage_project_doc',
+        arguments: { action: 'update_plan', content: '1. Build the site' },
+      },
+    };
+  };
+}
+
 /** An OpenAI-compatible chat server on a loopback port. */
 export async function fakeBackend(): Promise<FakeBackend> {
   const server = http.createServer((req, res) => {

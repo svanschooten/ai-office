@@ -19,6 +19,7 @@ import {
   FakeReply,
   FakeRequest,
   fakeBackend,
+  planFirst,
 } from '../../../../../tests/helpers/fake-backend';
 
 const tool = (name: string, args: unknown): FakeReply => ({
@@ -56,7 +57,7 @@ describe('a team led by a project manager', { timeout: 20_000 }, () => {
     const config = loadOfficeConfig({ home, env: {} });
     backend = await fakeBackend();
     script = [];
-    backend.reply = request => {
+    backend.reply = planFirst(request => {
       if (request.messages.includes('Available positions you can use')) {
         return { text: JSON.stringify(ANALYSIS) };
       }
@@ -64,7 +65,7 @@ describe('a team led by a project manager', { timeout: 20_000 }, () => {
       const index = script.findIndex(([marker]) => marker.test(said));
       if (index === -1) return { text: 'noted' };
       return script.splice(index, 1)[0]![1];
-    };
+    });
     app = createOffice(
       {
         ...config,

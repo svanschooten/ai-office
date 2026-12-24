@@ -14,6 +14,11 @@ import {
   writeFileGuarded,
 } from '@ai-office/core/fs-guard';
 import { Logger } from '@ai-office/core/logger';
+import {
+  hasPlan,
+  ParsedDocument,
+  ProjectDocument,
+} from '@ai-office/core/project-document';
 import type {
   Address,
   MessageIntent,
@@ -363,6 +368,18 @@ function submitPlanTool(ctx: MessagingToolsContext) {
       Logger.info(`Worker ${ctx.config().name} is submitting plan`, {
         planSummary,
       });
+
+      // The user is asked to approve what the document says. A model may
+      // write the plan and submit it in one step, whose tools run at once
+      const document = new ProjectDocument(ctx.config().root_directory);
+      const text = (await document.readLatest()) ?? '';
+      if (!hasPlan(new ParsedDocument(text).get('Plan'))) {
+        return {
+          success: false,
+          message:
+            "Not submitted: the Plan section of the project document has no plan yet. Write the whole plan with manage_project_doc, action 'update_plan', then call submit_plan again.",
+        };
+      }
 
       await ctx.post({
         to: 'ceo',

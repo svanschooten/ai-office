@@ -3,6 +3,8 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import {
+  DEFAULT_PLAN,
+  hasPlan,
   ParsedDocument,
   ProjectDocument,
   readManifest,
@@ -44,6 +46,32 @@ describe('ParsedDocument', () => {
     expect(doc.render()).toBe(
       SAMPLE.replace('## Plan\n- a\n', '## Plan\n- b\n- c\n')
     );
+  });
+
+  it('keeps headings in the section they are written to', () => {
+    const doc = new ParsedDocument(SAMPLE);
+    doc.set(
+      'Plan',
+      '## Plan\n# All\n### Step\n###### Deep\n```sh\n## a comment\n```\n## TODO\nb'
+    );
+    const plan =
+      '#### Plan\n### All\n##### Step\n###### Deep\n```sh\n## a comment\n```\n#### TODO\nb';
+    const read = new ParsedDocument(doc.render());
+    expect(read.get('Plan')).toBe(plan);
+    expect(read.get('TODO')).toBe('- [ ] Approve team\n- [ ] Execute project');
+    expect(read.sections()).toHaveLength(3);
+
+    // Written again, it stays as it is
+    read.set('Plan', plan);
+    expect(read.get('Plan')).toBe(plan);
+  });
+
+  it('leaves headings alone that start no section', () => {
+    const doc = new ParsedDocument(SAMPLE);
+    for (const body of ['# A\n### B', '```\n## a\n```', '##no heading']) {
+      doc.set('Plan', body);
+      expect(new ParsedDocument(doc.render()).get('Plan')).toBe(body);
+    }
   });
 
   it('appends a missing section after a blank line', () => {
@@ -223,5 +251,21 @@ describe('ProjectDocument', () => {
       name: 'Y',
       created: 'first',
     });
+  });
+});
+
+describe('hasPlan', () => {
+  it('takes no plan for one that is missing, bare headings or the placeholder', () => {
+    for (const none of [
+      undefined,
+      '',
+      ' \n',
+      '### Plan\n\n### Steps',
+      DEFAULT_PLAN,
+    ]) {
+      expect(hasPlan(none)).toBe(false);
+    }
+    expect(hasPlan('### Plan\n1. Write a haiku')).toBe(true);
+    expect(hasPlan('Write a haiku')).toBe(true);
   });
 });
