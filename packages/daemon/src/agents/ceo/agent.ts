@@ -859,11 +859,6 @@ export class CEOWorker
     };
   }
 
-  /** Take over this office's sandboxes, also those a crash left running. */
-  claimSandboxes(officeId: string): void {
-    this.spawner.getExecutionService().claim(officeId);
-  }
-
   /**
    * Status of the sandbox used by execution tools
    */

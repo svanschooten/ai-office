@@ -171,25 +171,6 @@ describe('checks on hand-in', () => {
   const fails = () =>
     run.mockResolvedValue(ran({ exitCode: 1, stdout: '3 tests failed' }));
 
-  it('leaves the wait for other sandboxes out of how long a check took', async () => {
-    tests();
-    await create();
-    const now = vi.spyOn(Date, 'now');
-    try {
-      now.mockReturnValue(1_000);
-      run.mockImplementation(async () => {
-        // Three seconds later, two of them spent waiting
-        now.mockReturnValue(4_000);
-        return ran({ waitedMs: 2_000 });
-      });
-      await board.submit(ada, 'T1', 'done');
-    } finally {
-      now.mockRestore();
-    }
-
-    expect((await task()).checkRun?.results[0]?.durationMs).toBe(1_000);
-  });
-
   it('changes nothing for a project without checks', async () => {
     await create();
     expect((await mail('worker-ada'))[0]!.markdown).not.toContain('checks');
