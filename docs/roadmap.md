@@ -284,10 +284,11 @@ Each was seen to happen in a test or a measurement, unless it says otherwise.
       new one, also after a restart (seen). A folder now changes only while
       the project isn't under way, the workers move with it, and those left
       behind earlier are moved when the daemon starts (2026-12-23).
-- [ ] **An existing project around the office's folder keeps working.** New
+- [x] **An existing project around the office's folder keeps working.** New
       ones are refused and `office doctor` warns, but the workers of one that
-      exists can still read the stored keys. Suggested: pause it at start with a
-      notice, and don't resume it until it is moved; needs the item above.
+      exists can still read the stored keys. The daemon now pauses it when it
+      starts, puts a notice in the inbox, and refuses to take up its work
+      until it is moved (2026-12-23).
 - [x] **A client can choose which file names come from.** `names_file` can be
       changed through the API, with the `admin` scope, to any file the daemon
       can read, whose lines then show up as workers' names. Only the config

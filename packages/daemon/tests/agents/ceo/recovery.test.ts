@@ -72,7 +72,9 @@ describe('office restarts', { timeout: 20_000 }, () => {
   afterEach(async () => {
     for (const app of apps) await app.stop().catch(() => undefined);
     await backend.close();
-    fs.rmSync(home, { recursive: true, force: true });
+    for (const dir of [home, `${home}-site`]) {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   const boot = async () => {
@@ -94,7 +96,8 @@ describe('office restarts', { timeout: 20_000 }, () => {
     backend.requests.filter(r => r.messages.includes(marker)).length;
 
   const propose = async (app: OfficeApp) => {
-    const root = path.join(home, 'site');
+    // Beside the office's home: a project may not be inside it
+    const root = `${home}-site`;
     fs.mkdirSync(root, { recursive: true });
     const { projectId } = await app.ceo.submitProject({
       description: 'Build a site',

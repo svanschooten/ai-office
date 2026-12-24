@@ -142,6 +142,8 @@ export function createOffice(
       pid: process.pid,
     });
   };
+  // The config folder too: it may be a link to elsewhere
+  const deniedRoots = [paths.home, paths.configDir];
   const templates = config.positions;
   const playbooks = config.playbooks;
   const lessons = new LessonBook(
@@ -263,6 +265,7 @@ export function createOffice(
     execution: options.execution,
     search: webSearch,
     scheduler,
+    deniedRoots,
   });
 
   // A manager that gave up on its work can't manage: propose a replacement.
@@ -535,8 +538,7 @@ export function createOffice(
       host: server.host,
       allowedHosts: server.allowedHosts,
       workspaceRoots: server.workspaceRoots,
-      // The config folder too: it may be a link to elsewhere
-      deniedRoots: [paths.home, paths.configDir],
+      deniedRoots,
       socketPath: server.socketPath,
       trustedProxy: server.trustedProxy,
       forwardedBy: server.forwardedBy,

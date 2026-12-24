@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { validateRootDirectory } from '../../src/api/guards';
+import { dataFolderClash, validateRootDirectory } from '../../src/api/guards';
 
 describe('validateRootDirectory', () => {
   let base: string;
@@ -60,6 +60,25 @@ describe('validateRootDirectory', () => {
       validateRootDirectory(base, { roots: [base], denied: [data] })
     ).toThrow(/may not contain/);
   });
+
+  // Root looks into any folder
+  it.skipIf(process.getuid?.() === 0)(
+    'rejects a folder it cannot look at, which a project from before may have',
+    () => {
+      const locked = path.join(home, 'locked');
+      fs.mkdirSync(path.join(locked, 'project'), { recursive: true });
+      fs.chmodSync(locked, 0o000);
+      try {
+        const folder = path.join(locked, 'project');
+        expect(() => validateRootDirectory(folder, opts())).toThrow(/EACCES/);
+        // Asked of an existing one, paths are all there is to go by
+        expect(dataFolderClash(folder, [data])).toBeUndefined();
+        expect(dataFolderClash(folder, [locked])).toBe('inside');
+      } finally {
+        fs.chmodSync(locked, 0o700);
+      }
+    }
+  );
 
   it('rejects folders around a data folder that does not exist yet', () => {
     const denied = [path.join(home, 'work', 'later', '.ai-office')];
