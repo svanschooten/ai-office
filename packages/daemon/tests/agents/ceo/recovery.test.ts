@@ -13,6 +13,7 @@ import {
   FakeBackend,
   FakeReply,
   fakeBackend,
+  planFirst,
 } from '../../../../../tests/helpers/fake-backend';
 
 const ANALYSIS = {
@@ -48,7 +49,7 @@ describe('office restarts', { timeout: 20_000 }, () => {
     apps = [];
     analyses = 0;
     hold = undefined;
-    backend.reply = request => {
+    backend.reply = planFirst(request => {
       if (request.messages.includes('Available positions you can use')) {
         analyses++;
         return { text: JSON.stringify(ANALYSIS) };
@@ -66,7 +67,7 @@ describe('office restarts', { timeout: 20_000 }, () => {
         };
       }
       return { text: 'noted' };
-    };
+    });
   });
 
   afterEach(async () => {

@@ -13,6 +13,15 @@ export interface ProjectManifest {
   created: string;
 }
 
+/** What the Plan section says until a project manager writes one. */
+export const DEFAULT_PLAN = '*Plan will be generated after team approval.*';
+
+/** Whether a Plan section holds a plan: more than headings or the placeholder. */
+export function hasPlan(section: string | undefined): boolean {
+  const text = (section ?? '').replace(/^#{1,6}(\s.*)?$/gm, '').trim();
+  return text !== '' && text !== DEFAULT_PLAN;
+}
+
 interface Chunk {
   /** The `## Heading` line; absent for the preamble before the first one. */
   heading?: string;
@@ -26,6 +35,35 @@ export function sectionKey(heading: string): string {
     .replace(/\(.*?\)/g, '')
     .trim()
     .toLowerCase();
+}
+
+const FENCE = /^\s*(```|~~~)/;
+const HEADING = /^(#{1,6})(?=\s|$)/;
+
+/**
+ * A `## ` line in a section's body would start a section of its own when the
+ * document is read again. All headings of such a body go down as many levels
+ * as it takes to keep the highest one under the section's.
+ */
+function nestHeadings(body: string): string {
+  const lines = body.split('\n');
+  let inFence = false;
+  const levels = lines.map(line => {
+    if (FENCE.test(line)) inFence = !inFence;
+    return inFence ? undefined : HEADING.exec(line)?.[1]?.length;
+  });
+  if (!lines.some((line, i) => levels[i] === 2 && line.startsWith('## '))) {
+    return body;
+  }
+  const down = 3 - Math.min(...levels.filter(level => level !== undefined));
+  return lines
+    .map((line, i) => {
+      const level = levels[i];
+      return level === undefined
+        ? line
+        : '#'.repeat(Math.min(level + down, 6)) + line.slice(level);
+    })
+    .join('\n');
 }
 
 /**
@@ -49,7 +87,7 @@ export class ParsedDocument {
       this.chunks.push(current);
     };
     for (const line of lines) {
-      if (/^\s*(```|~~~)/.test(line)) inFence = !inFence;
+      if (FENCE.test(line)) inFence = !inFence;
       if (!inFence && /^## /.test(line)) {
         flush(true);
         current = { heading: line.replace(/\s+$/, ''), body: '' };
@@ -87,10 +125,13 @@ export class ParsedDocument {
     return this.find(name)?.body.trim();
   }
 
-  /** Replace a section's body, appending the section if it is missing. */
+  /**
+   * Replace a section's body, appending the section if it is missing. The
+   * body stays one section, whatever headings it has.
+   */
   set(name: string, body: string): void {
     const chunk = this.find(name);
-    const text = `${body.trim()}\n`;
+    const text = `${nestHeadings(body.trim())}\n`;
     if (chunk) {
       const last = chunk === this.chunks[this.chunks.length - 1];
       chunk.body = last ? text : `${text}\n`;
@@ -206,6 +247,11 @@ export class ProjectDocument {
         if (error.code === 'ENOENT') return undefined;
         throw error;
       });
+  }
+
+  /** Like `read`, once the changes asked for before it are written. */
+  async readLatest(): Promise<string | undefined> {
+    return withLock(this.path, () => this.read());
   }
 
   /**

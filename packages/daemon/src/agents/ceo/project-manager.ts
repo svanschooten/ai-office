@@ -3,6 +3,7 @@ import { newId } from '@ai-office/core/ids';
 import { notifyUser } from '../../runtime/user-notices';
 import * as path from 'path';
 import {
+  DEFAULT_PLAN,
   ParsedDocument,
   ProjectDocument,
   sectionKey,
@@ -28,7 +29,6 @@ import type { CallMeter } from '../base-agent';
 import { BackendUnavailableError } from '../../runtime/model-errors';
 import { InvalidOutputError } from '../../runtime/model-call';
 
-const DEFAULT_PLAN = '*Plan will be generated after team approval.*';
 const DEFAULT_WORKER_QUESTIONS =
   '*Workers can list their questions for the user here.*';
 /** Sections rebuilt from the project and its analysis on every render. */
