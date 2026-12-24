@@ -24,6 +24,8 @@ export type Backend = {
         {
           input_per_mtok: number;
           output_per_mtok: number;
+          cache_read_per_mtok?: number | undefined;
+          cache_write_per_mtok?: number | undefined;
         }
       >
     | undefined;
@@ -1549,6 +1551,8 @@ export type PostBackendsBody = {
         {
           input_per_mtok: number;
           output_per_mtok: number;
+          cache_read_per_mtok?: number | undefined;
+          cache_write_per_mtok?: number | undefined;
         }
       >
     | undefined;
@@ -1581,6 +1585,8 @@ export type PatchBackendsByIdBody = {
         {
           input_per_mtok: number;
           output_per_mtok: number;
+          cache_read_per_mtok?: number | undefined;
+          cache_write_per_mtok?: number | undefined;
         }
       >
     | null

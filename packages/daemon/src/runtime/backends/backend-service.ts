@@ -1,7 +1,7 @@
 import { BackendId, ModelInfo } from '@ai-office/core/types';
 import { BackendError, NotFoundError } from '@ai-office/core/errors';
 import type { BackendConfig } from '@ai-office/core/config/backends';
-import { DEFAULT_URLS } from '@ai-office/core/config/providers';
+import { cacheRates, DEFAULT_URLS } from '@ai-office/core/config/providers';
 import { resolveApiKey } from '@ai-office/core/config/secrets';
 import { fakeModel, FakeProvider } from './fake/model';
 import { loadFakeScript, ScriptPlayer } from './fake/script';
@@ -36,6 +36,8 @@ export interface BackendLimits {
 export interface ModelPricing {
   input_per_mtok: number;
   output_per_mtok: number;
+  cache_read_per_mtok?: number | undefined;
+  cache_write_per_mtok?: number | undefined;
 }
 
 export interface BackendTestResult {
@@ -114,7 +116,15 @@ export class BackendService {
 
   /** What a model costs on a backend, if the config says. */
   pricing(id: BackendId, modelId: string): ModelPricing | undefined {
-    return this.getBackend(id).pricing?.[modelId];
+    const backend = this.getBackend(id);
+    const price = backend.pricing?.[modelId];
+    const rates = cacheRates(backend.type, modelId);
+    if (price === undefined || rates === undefined) return price;
+    return {
+      cache_read_per_mtok: price.input_per_mtok * rates.read,
+      cache_write_per_mtok: price.input_per_mtok * rates.write,
+      ...price,
+    };
   }
 
   /** Check that a backend answers: it must list its models. */

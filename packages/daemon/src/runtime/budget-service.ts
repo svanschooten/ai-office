@@ -354,8 +354,14 @@ export class BudgetService {
   private cost(call: UsageRecord): number | undefined {
     const price = this.deps.pricing?.(call.backend, call.model);
     if (price === undefined) return undefined;
+    // The input tokens include those read from and written to the cache
+    const read = call.cachedTokens;
+    const written = call.cacheWriteTokens ?? 0;
+    const fresh = Math.max(0, call.inputTokens - read - written);
     return (
-      (call.inputTokens * price.input_per_mtok +
+      (fresh * price.input_per_mtok +
+        read * (price.cache_read_per_mtok ?? price.input_per_mtok) +
+        written * (price.cache_write_per_mtok ?? price.input_per_mtok) +
         call.outputTokens * price.output_per_mtok) /
       1_000_000
     );

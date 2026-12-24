@@ -13,6 +13,8 @@ export interface UsageRecord {
   inputTokens: number;
   outputTokens: number;
   cachedTokens: number;
+  /** Input tokens written to the cache; only for the cost, not stored. */
+  cacheWriteTokens?: number | undefined;
   durationMs: number;
   /** Estimated cost in US dollars; unset without pricing. */
   cost?: number | undefined;

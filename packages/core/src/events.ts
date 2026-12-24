@@ -137,6 +137,8 @@ export interface EventDataMap {
     outputTokens?: number | undefined;
     /** Input tokens served from the provider's prompt cache. */
     cachedTokens?: number | undefined;
+    /** Input tokens written to that cache. */
+    cacheWriteTokens?: number | undefined;
   };
   'tool.call': {
     tool: string;

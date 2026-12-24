@@ -203,7 +203,21 @@ describe('BackendService models, limits and pricing', () => {
       limits: { max_concurrent: 2, rpm: 60, tpm: 90000 },
       pricing: { 'gpt-4o': { input_per_mtok: 2.5, output_per_mtok: 10 } },
     },
-    claude: { type: 'anthropic', api_key: 'sk-ant', timeout: 30000 },
+    claude: {
+      type: 'anthropic',
+      api_key: 'sk-ant',
+      timeout: 30000,
+      pricing: {
+        'claude-haiku-5-5': { input_per_mtok: 0.1, output_per_mtok: 0.5 },
+        'claude-opus-5-5': { input_per_mtok: 4, output_per_mtok: 20 },
+        'claude-fable-5-2': { input_per_mtok: 8, output_per_mtok: 40 },
+        'claude-fable-5': {
+          input_per_mtok: 10,
+          output_per_mtok: 50,
+          cache_read_per_mtok: 3,
+        },
+      },
+    },
     vllm: {
       type: 'openai-compatible',
       url: 'http://vllm:8000/v1',
@@ -269,6 +283,19 @@ describe('BackendService models, limits and pricing', () => {
       output_per_mtok: 10,
     });
     expect(service.pricing('gpt', 'other')).toBeUndefined();
+  });
+
+  it("prices cached input at Anthropic's rates, unless the config does", () => {
+    const cache = (model: string) => {
+      const price = service.pricing('claude', model)!;
+      return [price.cache_read_per_mtok, price.cache_write_per_mtok];
+    };
+    // As on Anthropic's price list
+    const close = (n: number) => expect.closeTo(n, 6);
+    expect(cache('claude-haiku-5-5')).toEqual([close(0.01), close(0.125)]);
+    expect(cache('claude-opus-5-5')).toEqual([close(0.2), close(5)]);
+    expect(cache('claude-fable-5-2')).toEqual([close(0.2), close(10)]);
+    expect(cache('claude-fable-5')).toEqual([3, close(12.5)]);
   });
 
   it('throws for an unknown backend', () => {

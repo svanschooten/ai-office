@@ -66,7 +66,7 @@ backends:
 | `api_key` | A literal key, stored in plain text (`doctor` warns). `openai` and `anthropic` need one of the two |
 | `timeout` | Milliseconds, for listing and testing models (default 30000) |
 | `limits` | `max_concurrent`, `rpm`, `tpm`, `max_tokens_per_call` (the longest answer, reasoning included); a missing limit is no limit |
-| `pricing` | Per model: `input_per_mtok`, `output_per_mtok`, for cost estimates and cost budgets |
+| `pricing` | Per model: `input_per_mtok`, `output_per_mtok`, for cost estimates and cost budgets. Optional: `cache_read_per_mtok` and `cache_write_per_mtok`, for input read from or written to the provider's cache. Without them an `anthropic` backend uses Anthropic's rates, and others the input price |
 | `priority` | Accepted, no effect yet |
 
 A backend's `limits` hold calls back before they are made; `Retry-After` and rate-limit response headers hold further calls back too.
@@ -515,7 +515,7 @@ These settings (`context`) keep prompts small ([ADR-026](DESIGN.md#adr-026-what-
 - Summaries use `summary_backend` and `summary_model` if set, else the worker's own model, and are cut to `max_summary_chars`. Each history entry is cut to `max_entry_chars` in the prompt.
 - Each prompt carries a short note of the worker's latest work in other conversations.
 
-The system prompt, tools and history stay the same between summaries, so provider prompt caching applies. (Anthropic needs it marked, which the office does, and only caches prompts above a minimum size.) `llm.call` events record input, output and cached tokens, under the model that made the call.
+The system prompt, tools and history stay the same between summaries, so provider prompt caching applies. (Anthropic needs it marked, which the office does, and only caches prompts above a minimum size.) `llm.call` events record input, output and cached tokens, and those written to the cache, under the model that made the call.
 
 For long-term notes, list `write_note` in a position's `tools.allowed`. Each worker appends to its own `.ai-office/notes/<worker id>.md`. Everyone can read the notes and wiki search finds them, but `write_file` and sandboxed code can't change them.
 

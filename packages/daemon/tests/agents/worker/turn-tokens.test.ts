@@ -7,6 +7,7 @@ import { DefaultMessageBus } from '@ai-office/core/message-bus';
 import { OfficeDatabase } from '../../../src/store/office-database';
 import { WorkerStore } from '../../../src/store/worker-store';
 import { Scheduler } from '../../../src/runtime/scheduler';
+import type { UsageRecord } from '../../../src/store/repositories/usage';
 import { workerDeps } from '../../../../../tests/helpers/office';
 import { eventually } from '../../../../../tests/helpers/eventually';
 import {
@@ -22,10 +23,12 @@ describe("a turn's tokens on Anthropic's models", () => {
   let worker: WorkerInstance;
   let bus: DefaultMessageBus;
   let root: string;
+  let recorded: UsageRecord[];
 
   beforeEach(async () => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-tokens-'));
     fs.writeFileSync(path.join(root, 'notes.md'), 'An office hums.');
+    recorded = [];
     office = new OfficeDatabase(':memory:');
     await office.initializeSchema();
     backend = await fakeAnthropic();
@@ -34,7 +37,9 @@ describe("a turn's tokens on Anthropic's models", () => {
       budgets: {
         turnLimits: { maxTokens: 1000 },
         exhausted: async () => false,
-        record: async () => undefined,
+        record: async (call: UsageRecord) => {
+          recorded.push(call);
+        },
         blockedUntil: async () => undefined,
       } as any,
     });
@@ -107,6 +112,23 @@ describe("a turn's tokens on Anthropic's models", () => {
       output_tokens: 5,
     };
     expect(await steps()).toBe(5);
+  });
+
+  it('records what was read from and written to the cache', async () => {
+    backend.usage = {
+      input_tokens: 10,
+      cache_read_input_tokens: 60,
+      cache_creation_input_tokens: 30,
+      output_tokens: 5,
+    };
+    expect(await steps()).toBe(5);
+    expect(recorded).toHaveLength(1);
+    expect(recorded[0]).toMatchObject({
+      inputTokens: 500,
+      cachedTokens: 300,
+      cacheWriteTokens: 150,
+      outputTokens: 25,
+    });
   });
 
   it('counts what was not cached in full', async () => {
