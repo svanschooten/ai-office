@@ -512,10 +512,10 @@ task. Keep it so when the form comes.
 
 ### Cleanup
 
-- [ ] **Worker.** Split `agents/worker/instance.ts`. Candidates: moving to
-      another model, template or settings; what happens to a turn that ends with
-      nothing handed in; and the prompt's helpers. `runTurn` and `work` are the
-      core that stays.
+- [x] **Worker.** `agents/worker/instance.ts` went from 2,081 to 1,466 lines and
+      keeps its turns and its state. What changes between turns, what a turn
+      leaves undone, summaries, the prompt and the limits of a turn have their
+      own files beside it (2026-12-25).
 - [ ] **Task board.** Split `runtime/task-board.ts`: running checks and refusing
       a hand-in, and the notes that go with a task, apart from the moves of a
       task.
