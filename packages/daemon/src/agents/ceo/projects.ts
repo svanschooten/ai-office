@@ -1054,9 +1054,6 @@ function requireDirectory(folder: string): void {
   }
 }
 
-/**
- * Write the initial project.md shown while analysis is pending
- */
 /** More are only counted. */
 const MAX_LISTED_FILES = 50;
 
@@ -1082,6 +1079,9 @@ function requireNoOfficeFiles(folder: string): void {
   );
 }
 
+/**
+ * Write the initial project.md shown while analysis is pending
+ */
 async function writeInitialProjectDocument(project: Project): Promise<string> {
   const document = new ProjectDocument(project.rootDirectory!);
   await document.regenerate(
