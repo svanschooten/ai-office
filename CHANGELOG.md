@@ -4,6 +4,7 @@
 
 ### Added
 
+- Change the backend and model of a worker in the web UI: *Change model* on its card, also in the building, picks them from a list, from its next turn on. It needs the `admin` scope. *Reload* and `ai-office worker reload` now say that the model stays as it is.
 - In the web UI's settings, backends and models are picked from a list: `default_backend`, those for summaries and lessons, the CEO's, and where to move what uses a backend you remove. You can still type a model the backend doesn't list, and a saved one that isn't listed stays and says so.
 - The mail room of the building shows how far each message has come: open, done, dismissed, read. A new tab lists only the open ones, and what waits for you can be dismissed or opened there. `status` of `GET /messages` takes several, with commas between them. What you dismiss is now stored as `cancelled` instead of `completed`, and a new event, `message.closed`, tells the clients when that happens.
 - A message opens in full in the building, with its sender and project and what can be done with it: from "Waits for you", from a speech bubble, and from the note at the reception, where "… is completed" now opens the manager's summary.

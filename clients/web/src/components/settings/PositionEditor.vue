@@ -96,7 +96,7 @@ async function reloadWorkers() {
   reloaded.value =
     moved === 0
       ? 'They were up to date.'
-      : `${moved} move${moved === 1 ? 's' : ''} to this version at the next turn.`;
+      : `${moved} move${moved === 1 ? 's' : ''} to this version at the next turn. Their models stay as they are.`;
 }
 </script>
 

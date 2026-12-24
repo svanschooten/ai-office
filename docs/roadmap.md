@@ -563,14 +563,10 @@ A pull request per floor, in this order. What is in each room is under
         elevator and panels. The browser leaves fullscreen on `Esc`, which now
         closes a panel or the floor: decide what goes first. Opening the page
         can't start fullscreen by itself, so that choice is not remembered.
-- [ ] **A model picker for workers.** The web UI shows a worker's backend and
-      model but can't change them, except while a backend is being removed.
-      Only `worker update` and `PATCH /workers/{id}` can, and *Reload* takes the
-      template's prompt, tools and playbooks but not its model, which its
-      message doesn't say. Not tied to a floor either:
-      - Choose the backend and model on the worker's card and in its panel in
-        the building, with the `admin` scope, from its next turn on.
-      - *Reload* says that the model stays as it is.
+- [x] **A model picker for workers.** *Change model* on a worker's card, also in
+      its panel in the building, chooses its backend and model from its next
+      turn on, with the `admin` scope. *Reload* now says that the model stays as
+      it is, also in the CLI (2026-12-24).
 - [ ] **Every setting from the clients.** All configuration should be possible
       in the UI, and an admin may change it (decided 2026-12-23; changes
       ADR-027). Only the files can now change `server`, `workspace_roots`,

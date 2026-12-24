@@ -16,7 +16,7 @@ Workers can't write to a project's templates. Still, read them before you approv
 
 - Add a file to add a template. The folders are watched, so a valid change applies within seconds.
 - An invalid file keeps the previous version and puts the error in your inbox.
-- A worker keeps the version it was hired with until you run `ai-office worker reload <name>`.
+- A worker keeps the version it was hired with until you run `ai-office worker reload <name>`. Its backend and model stay as they are even then: change them with *Change model* on its card in the web UI or the building, or with `ai-office worker update <name> --backend <id> --model <model>` (needs `admin`).
 - Over the API, `POST /api/v1/positions` with `{ "yaml": "…" }` saves a template into your folder.
 - Offices created before templates were layered have copies of the shipped ones in `~/.ai-office/positions/`. Delete those you didn't change, to follow updates.
 
