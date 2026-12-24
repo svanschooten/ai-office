@@ -75,7 +75,7 @@ onBeforeUnmount(() => {
     </header>
     <div ref="content" class="content" tabindex="-1">
       <PersonPanel v-if="opened.kind === 'person'" :key="opened.id" :opened="opened" :project="project" />
-      <MessagePanel v-else-if="opened.kind === 'message'" :id="opened.id" :building="building" @go="emit('goto', { floor: $event })" />
+      <MessagePanel v-else-if="opened.kind === 'message'" :id="opened.id" :building="building" @go="emit('goto', $event)" />
       <template v-else-if="project">
         <ProjectMessages v-if="opened.id === 'postbox'" :project-id="project.id" />
         <DonePanel v-else-if="opened.id === 'boxes'" :project-id="project.id" />

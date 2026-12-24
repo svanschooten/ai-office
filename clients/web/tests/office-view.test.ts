@@ -928,6 +928,32 @@ describe('OfficeView', () => {
         view.unmount();
       });
 
+      it('says what became of what waited, when no message is kept of it', async () => {
+        const paused = { ...item, id: 'resume-p1', text: "Project 'Atlas' is paused." };
+        inbox.value = [paused];
+        const { view, router } = await open('/office?floor=lobby');
+        await show('mail');
+        const panel = view.findComponent({ name: 'OpenPanel' });
+        panel.vm.$emit('goto', { floor: 'lobby', message: 'resume-p1' });
+        await flushPromises();
+        expect(view.get('.opened .item').text()).toContain('is paused');
+        // Resumed: nothing is left to read
+        inbox.value = [];
+        await flushPromises();
+        expect(view.get('.opened .content').text()).toBe('This doesn’t wait for you any more.');
+        // Its plan waits now
+        office.value!.projects[0]!.status = 'awaiting_plan_approval';
+        office.value = { ...office.value! };
+        inbox.value = [paused];
+        await flushPromises();
+        expect(view.get('.opened .content').text()).toContain('waits for your decision');
+        await view.get('.opened .content button').trigger('click');
+        await flushPromises();
+        expect(router.currentRoute.value.query['floor']).toBe('project-p1');
+        expect(view.get('.opened').attributes('aria-label')).toBe('Meeting table');
+        view.unmount();
+      });
+
       it('opens from what waits, and from what someone says', async () => {
         inbox.value = [item, { ...item, id: 'other' }];
         mail.all.value = [{ ...note, id: 'said', from: 'worker:w1', to: 'worker:w2', subject: 'Port', status: 'completed' }];

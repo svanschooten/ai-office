@@ -514,9 +514,17 @@ export function createOffice(
   let stopping: Promise<void> | undefined;
   /** The next look for a backend, while none answers. */
   let recheck: NodeJS.Timeout | undefined;
+  /** Ends a look that is under way: closing the model calls waits for it. */
+  const looking = new AbortController();
   const shutDown = () =>
     runStopSteps([
-      ['stop looking for a backend', () => clearTimeout(recheck)],
+      [
+        'stop looking for a backend',
+        () => {
+          clearTimeout(recheck);
+          looking.abort();
+        },
+      ],
       ['stop looking for stalled projects', () => stalls.close()],
       ['stop watching the settings', () => reloader.close()],
       ['stop watching the positions', () => templates.close()],
@@ -634,8 +642,10 @@ export function createOffice(
     async checkBackends() {
       clearTimeout(recheck);
       const results = await Promise.all(
-        config.backends.ids().map(id => backends.test(id))
+        config.backends.ids().map(id => backends.test(id, looking.signal))
       );
+      // Cut short by the stop: the database may be closed by now
+      if (stopping !== undefined) return;
       if (results.some(r => r.ok)) {
         await closeNotices('connectProvider');
         return;
@@ -651,7 +661,6 @@ export function createOffice(
         ].join('\n'),
         metadata: { connectProvider: true },
       });
-      if (stopping !== undefined) return;
       recheck = setTimeout(
         () => void app.checkBackends(),
         options.recheckBackendsMs ?? RECHECK_BACKENDS_MS
