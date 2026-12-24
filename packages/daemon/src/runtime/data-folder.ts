@@ -32,8 +32,15 @@ export function isInside(child: string, parent: string): boolean {
  */
 function atOrBelow(child: string, parent: string): boolean {
   if (isInside(child, parent)) return true;
-  const identity = (p: string) =>
-    fs.statSync(p, { bigint: true, throwIfNoEntry: false });
+  // A folder that can't be looked at (no access, a drive that dropped out) is
+  // compared by its path alone: a project from before must not break what asks
+  const identity = (p: string) => {
+    try {
+      return fs.statSync(p, { bigint: true, throwIfNoEntry: false });
+    } catch {
+      return undefined;
+    }
+  };
   const outer = identity(parent);
   // Some file systems give no inode numbers
   if (outer === undefined || outer.ino === 0n) return false;

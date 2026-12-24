@@ -6,6 +6,7 @@ import * as path from 'path';
 import { loadOfficeConfig, OfficeConfig } from '@ai-office/core/config';
 import type { ProjectStatus } from '@ai-office/core/types';
 import { createOffice, OfficeApp } from '../../../src/composition';
+import { diagnose } from '../../../src/doctor';
 import { ExecutionService } from '../../../src/runtime/execution/service';
 import { stubEmbedder } from '../../../../../tests/helpers/office';
 
@@ -120,8 +121,7 @@ describe("a project that reaches the office's folder", () => {
     expect(status(app, 'fine')).toBe('executing');
     expect(await open(app)).toEqual(HELD);
     const [notice] = await notices(app);
-    // The inbox cuts a notice off after this much
-    expect(notice!.markdown.slice(0, 100)).toContain('ai-office office doctor');
+    expect(notice!.markdown).toContain('ai-office office doctor');
     expect(notice!.markdown).toContain('PATCH /api/v1/projects/');
 
     await app.stop();
@@ -150,6 +150,86 @@ describe("a project that reaches the office's folder", () => {
     );
     expect(status(app, 'failed')).toBe('failed');
   });
+
+  it('refuses its team before anything says it was approved', async () => {
+    const app = await withOldProjects();
+    app.office.getProject('proposed')!.teamId = 'team-proposed';
+    await app.office.saveTeam('team-proposed', {
+      projectId: 'proposed',
+      status: 'proposed',
+      analysis: { team_composition: [{ position_id: 'coder', count: 1 }] },
+    } as Parameters<typeof app.office.saveTeam>[1]);
+
+    await expect(app.ceo.approveTeam('team-proposed')).rejects.toThrow(
+      'is held back'
+    );
+    const events = await app.office.getDatabase().events.list();
+    expect(events.map(e => e.type)).not.toContain('team.approved');
+  });
+
+  /** As a folder, or a link on the way to it, changed outside the office. */
+  const movedOutside = async (app: OfficeApp, to: string) => {
+    app.office.getProject('executing')!.rootDirectory = to;
+    await app.office.saveProject('executing');
+    await app.stop();
+    return boot();
+  };
+
+  it('closes the notice of one that no longer does, and tells again', async () => {
+    const first = await withOldProjects();
+
+    const fine = await movedOutside(first, folder('elsewhere'));
+    expect(await open(fine)).not.toContain('executing');
+    expect(await open(fine)).toContain('planning');
+
+    const again = await movedOutside(fine, base);
+    expect(await open(again)).toContain('executing');
+    expect(
+      (await notices(again)).filter(m => m.projectId === 'executing')
+    ).toHaveLength(2);
+  });
+
+  it('tells doctor of workers left behind near it', async () => {
+    const app = await withOldProjects();
+    const left = path.join(base, 'office', 'left');
+    await app.office.getDatabase().workers.saveConfig({
+      id: 'worker-ada-1',
+      name: 'Ada',
+      position: 'coder',
+      current_project: 'fine',
+      root_directory: left,
+    } as Parameters<
+      ReturnType<typeof app.office.getDatabase>['workers']['saveConfig']
+    >[0]);
+
+    const found = await diagnose({
+      home: config.paths.home,
+      env: {},
+      database: app.office.getDatabase(),
+    });
+
+    const told = found.find(c => c.name === 'folder of fine')?.message;
+    expect(told).toContain(`Workers still work in ${left}`);
+    expect(told).toContain('Restart the daemon');
+  });
+
+  // Root looks into any folder
+  it.skipIf(process.getuid?.() === 0)(
+    'keeps the inbox when a project folder cannot be looked at',
+    async () => {
+      const app = await boot();
+      const locked = folder('locked');
+      await save(app, 'gone', 'executing', folder('locked/project'));
+      await app.stop();
+      const again = await boot();
+      fs.chmodSync(locked, 0o000);
+      try {
+        await expect(again.ceo.listInbox()).resolves.toBeInstanceOf(Array);
+      } finally {
+        fs.chmodSync(locked, 0o700);
+      }
+    }
+  );
 
   it('hires no staff', async () => {
     const app = await withOldProjects();

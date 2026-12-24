@@ -60,7 +60,7 @@ It exits with 1 if anything fails. With this machine's daemon not running, it ch
 
 A project can't be inside the office's home folder or contain it, such as your whole home folder `~`: its workers could read the stored keys and change the office's settings. New ones are refused. One from before is paused when the daemon starts, and you get a notice. The office doesn't resume it, analyse it again or hire for it until it is in another folder. You can still read it and delete it.
 
-- To go on with it, make a new folder, copy your own files there and [change the project's folder](#moving-a-projects-folder), then `ai-office project resume <id>`. It keeps its tasks, plan and team. From `.ai-office`, copy `project.md`, `project.json` and `notes`, after reading them; for a folder that holds the office's home, such as `~`, `.ai-office` is the office itself, so never copy, move or delete it as a whole.
+- To go on with it, make a new folder, copy your own files there and [change the project's folder](#moving-a-projects-folder), then `ai-office project resume <id>`. It keeps its tasks, plan and team. From `.ai-office`, copy `project.md`, `project.json`, `notes` and `checks.yaml` (without it the project loses its required checks), after reading them; for a project inside the office's folder also `positions` and `playbooks`, after reading them; for a folder that holds the office's home, such as `~`, `.ai-office` is the office itself, so never copy, move or delete it as a whole.
 - To end it, delete it: `ai-office project delete <id>`. This loses its tasks, plan and team. A completed, failed or cancelled project can be archived instead: `ai-office project archive <id>`.
 - Replace your keys if you don't trust what its workers may have read.
 

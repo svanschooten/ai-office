@@ -1,3 +1,4 @@
+import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import type { NextFunction, Request, Response } from 'express';
@@ -105,6 +106,9 @@ export function validateRootDirectory(
   const allowedRoots = (roots && roots.length > 0 ? roots : [os.homedir()]).map(
     realpathLoose
   );
+  // The check below makes do with paths where it can't look: a new folder
+  // is refused instead
+  fs.statSync(real, { throwIfNoEntry: false });
   const clash = dataFolderClash(real, denied);
   if (clash === 'inside') {
     throw new Error(

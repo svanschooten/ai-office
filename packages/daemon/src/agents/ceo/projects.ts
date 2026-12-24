@@ -43,6 +43,7 @@ import {
 import {
   notifyUser,
   notifyUserOnce,
+  notifyUserUnlessOpen,
   resolveNotices,
 } from '../../runtime/user-notices';
 import type { PendingTeam } from '../office';
@@ -261,24 +262,22 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
     const { messages } = office.getDatabase();
     for (const project of office.listProjects()) {
       // Archived ones have no workers and can't be run again
-      if (project.status === 'archived') continue;
-      if (!this.ctx.reachesOffice(project)) continue;
+      if (project.status === 'archived' || !this.ctx.reachesOffice(project)) {
+        // It may have reached it at an earlier start, and no more
+        await this.resolveOfficeNotice(project.id);
+        continue;
+      }
       await office.pauseBySystem(project.id, 'office_folder');
       const name = project.name ?? project.id;
-      await notifyUserOnce(
+      await notifyUserUnlessOpen(
         messages,
         {
           subject: `The folder of ${name} reaches the office's keys`,
-          // The inbox shows the first 100 characters: they must do on their own
-          markdown: [
-            'Delete or move it: its workers could read the keys. `ai-office office doctor` says how.',
-            '',
-            this.ctx.heldBack(project),
-          ].join('\n'),
+          markdown: `${this.ctx.heldBack(project)}\n\n\`ai-office office doctor\` lists every project this applies to.`,
           projectId: project.id,
           metadata: { aroundOfficeProject: project.id },
         },
-        ''
+        'aroundOfficeProject'
       );
     }
   }
