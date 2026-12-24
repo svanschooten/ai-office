@@ -17,6 +17,10 @@ import type { RetryPolicy } from './model-call';
 import type { BudgetService } from './budget-service';
 import { TurnInterrupted } from './interrupts';
 import type { TurnAgent, TurnRunner } from './turn-runner';
+import { turnSlot, type TurnSlot } from './turn-slot';
+
+/** Why a running turn stands still. */
+export type TurnWaitReason = 'sandbox' | 'capacity';
 
 /** An agent as the scheduler sees it. */
 export interface ScheduledAgent extends TurnAgent {
@@ -37,6 +41,11 @@ export interface ScheduledAgent extends TurnAgent {
   isPaused?(): Promise<boolean>;
   /** It has input but no slot (or got one, or lost the input). */
   setCapacityWait?(waiting: boolean): Promise<void>;
+  /**
+   * Its running turn stands still, for another `sandbox` of its project or
+   * for a slot (`capacity`), or works on.
+   */
+  setTurnWait?(reason: TurnWaitReason | undefined): Promise<void>;
   /** Called once it was idle for the configured time. */
   retire?(): Promise<void>;
 }
@@ -82,12 +91,23 @@ export interface EventSource {
   subscribe(listener: (event: OfficeEvent) => void): () => void;
 }
 
+/** The slot of one running turn. */
+interface SlotState {
+  /** Waits, from their start until the turn has its slot back for them. */
+  away: number;
+  /** Waits for a sandbox now. */
+  sandbox: number;
+  /** Tells the agent, one after the other; undefined if it never had to. */
+  told: Promise<void> | undefined;
+}
+
 /** A running agent's state. */
 interface Entry {
   agent: ScheduledAgent;
   runner: TurnRunner;
   /** The running turn. */
   running: Promise<void> | undefined;
+  slot: SlotState | undefined;
   /** Stops the running turn. */
   abort: AbortController | undefined;
   /** When it last had something to do. */
@@ -103,6 +123,8 @@ export interface SchedulerSnapshot {
   maxParallelTurns: number | null;
   /** Agent addresses with a turn running. */
   running: string[];
+  /** Those of them that stand still, without a slot. */
+  standing: string[];
   /** Agent addresses with input, waiting for a slot or a queued project. */
   waiting: string[];
   /** Calls in flight per backend. */
@@ -125,6 +147,8 @@ export class Scheduler {
   private readonly limiters: BackendLimiters;
   /** Backends that can't be used; their agents get no turns. */
   readonly faults: BackendFaults;
+  /** Turns that want their slot back; they go before new ones. */
+  private readonly rejoining: Array<{ slot: SlotState; go: () => void }> = [];
   private pumping: Promise<void> | undefined;
   private again = false;
   private timer: NodeJS.Timeout | undefined;
@@ -216,6 +240,7 @@ export class Scheduler {
       agent,
       runner,
       running: undefined,
+      slot: undefined,
       abort: undefined,
       activeAt: now,
       waitingForCapacity: false,
@@ -267,6 +292,7 @@ export class Scheduler {
    */
   async drain(reason: string, graceMs: number): Promise<string[]> {
     this.draining = true;
+    this.letRejoin();
     const running = Array.from(this.entries.values())
       .filter(e => e.running !== undefined)
       .map(e => this.interrupt(e.agent.address, reason));
@@ -287,6 +313,7 @@ export class Scheduler {
    */
   async quiesce(hurry?: Promise<unknown>): Promise<void> {
     this.draining = true;
+    this.letRejoin();
     let hurried = false;
     void hurry?.then(() => (hurried = true));
     for (;;) {
@@ -353,6 +380,9 @@ export class Scheduler {
       running: entries
         .filter(e => e.running !== undefined)
         .map(e => e.agent.address),
+      standing: entries
+        .filter(e => e.running !== undefined && isAway(e))
+        .map(e => e.agent.address),
       waiting: entries
         .filter(e => e.waitingForCapacity && e.running === undefined)
         .map(e => e.agent.address),
@@ -367,6 +397,7 @@ export class Scheduler {
     this.clearTimer();
     for (const unsubscribe of this.unsubscribe) unsubscribe();
     this.entries.clear();
+    this.letRejoin();
   }
 
   private async isRunnable(entry: Entry): Promise<boolean> {
@@ -436,11 +467,7 @@ export class Scheduler {
       }
     }
 
-    let running = 0;
-    for (const entry of this.entries.values()) {
-      if (entry.running !== undefined) running++;
-    }
-    const limit = this.options.maxParallelTurns ?? Infinity;
+    this.letRejoin();
     while (candidates.length > 0 && !this.closed && !this.draining) {
       const candidate = this.takeNext(candidates);
       const { entry } = candidate;
@@ -449,8 +476,9 @@ export class Scheduler {
         entry.agent.backendId === undefined
           ? undefined
           : this.limiters.for(entry.agent.backendId);
-      const permit = running < limit ? backend?.tryAcquire() : undefined;
-      if (running >= limit || (backend !== undefined && !permit)) {
+      const full = !this.hasRoom();
+      const permit = full ? undefined : backend?.tryAcquire();
+      if (full || (backend !== undefined && !permit)) {
         // A release or a finished turn wakes us; rate limits need the timer
         if (backend !== undefined && backend.readyAt() > Date.now()) {
           later(backend.readyAt());
@@ -458,7 +486,6 @@ export class Scheduler {
         await this.markWaiting(entry, true);
         continue;
       }
-      running++;
       this.served.set(candidate.project, ++this.serveCount);
       this.start(entry, permit);
     }
@@ -599,6 +626,8 @@ export class Scheduler {
     const { agent, runner } = entry;
     const abort = new AbortController();
     entry.abort = abort;
+    const slot: SlotState = { away: 0, sandbox: 0, told: undefined };
+    entry.slot = slot;
     // Checked again just before the input is claimed: the project may have
     // been paused or queued, or the turn stopped, since it was considered
     const mayClaim = () =>
@@ -611,22 +640,134 @@ export class Scheduler {
     entry.running = (async () => {
       let ran = false;
       try {
-        ran = await (agent.withPermit?.(permit, turn) ?? turn());
+        ran = await turnSlot.run(
+          this.slotFor(entry, slot, permit),
+          () => agent.withPermit?.(permit, turn) ?? turn()
+        );
       } catch (error) {
         Logger.error(`${agent.label}: turn could not run`, {
           error: message(error),
         });
       } finally {
+        // What an interrupted turn left behind tells nothing any more
+        entry.slot = undefined;
+        if (slot.told !== undefined) {
+          await slot.told;
+          await this.tellWait(agent, undefined);
+        }
         // A turn sets the agent's state itself; without one, undo the wait
         if (ran) entry.waitingForCapacity = false;
         else await this.markWaiting(entry, false);
         entry.running = undefined;
         entry.activeAt = Date.now();
         permit?.release();
+        this.letRejoin();
         // Without a turn there is nothing new to look at
         if (ran) this.wake();
       }
     })();
+  }
+
+  private hasRoom(): boolean {
+    let active = 0;
+    for (const entry of this.entries.values()) {
+      if (entry.running !== undefined && !isAway(entry)) active++;
+    }
+    return active < (this.options.maxParallelTurns ?? Infinity);
+  }
+
+  /** Give turns their slot back while there is room, or once it is over. */
+  private letRejoin(): void {
+    while (
+      this.rejoining.length > 0 &&
+      (this.closed || this.draining || this.hasRoom())
+    ) {
+      const { slot, go } = this.rejoining.shift()!;
+      slot.away--;
+      go();
+    }
+  }
+
+  /** The slot a turn holds, which it can leave to others while it waits. */
+  private slotFor(
+    entry: Entry,
+    slot: SlotState,
+    permit: Permit | undefined
+  ): TurnSlot {
+    const tell = (reason: TurnWaitReason | undefined) => {
+      slot.told = (slot.told ?? Promise.resolve()).then(() =>
+        entry.slot === slot ? this.tellWait(entry.agent, reason) : undefined
+      );
+    };
+    const takeSlot = (signal: AbortSignal | undefined) =>
+      new Promise<void>(resolve => {
+        const wanted = {
+          slot,
+          go: () => {
+            signal?.removeEventListener('abort', stop);
+            resolve();
+          },
+        };
+        const stop = () => {
+          this.rejoining.splice(this.rejoining.indexOf(wanted), 1);
+          slot.away--;
+          resolve();
+        };
+        signal?.addEventListener('abort', stop, { once: true });
+        this.rejoining.push(wanted);
+        this.letRejoin();
+      });
+
+    return {
+      waitForSandbox: () => {
+        slot.away++;
+        if (++slot.sandbox === 1) tell('sandbox');
+        permit?.suspend();
+        this.wake();
+        let waiting = true;
+        const over = () => {
+          if (!waiting) return;
+          waiting = false;
+          if (--slot.sandbox === 0) tell(undefined);
+        };
+        return {
+          over,
+          rejoin: async signal => {
+            over();
+            if (slot.away > 1 || signal?.aborted === true) {
+              // The last of its waits takes the slot; a stopped turn needs none
+              slot.away--;
+            } else {
+              if (this.rejoining.length > 0 || !this.hasRoom()) {
+                tell('capacity');
+              }
+              await takeSlot(signal);
+              // Not while another wait of the turn began meanwhile
+              if (slot.away === 0 && permit?.tryResume() === false) {
+                tell('capacity');
+                // Stopped: the turn's next call says so
+                await permit.resume(signal).catch(() => undefined);
+              }
+              tell(undefined);
+            }
+            await slot.told;
+          },
+        };
+      },
+    };
+  }
+
+  private async tellWait(
+    agent: ScheduledAgent,
+    reason: TurnWaitReason | undefined
+  ): Promise<void> {
+    try {
+      await agent.setTurnWait?.(reason);
+    } catch (error) {
+      Logger.warn(`${agent.label}: could not record the wait of its turn`, {
+        error: message(error),
+      });
+    }
   }
 
   private async markWaiting(entry: Entry, waiting: boolean): Promise<void> {
@@ -656,6 +797,11 @@ export class Scheduler {
     if (this.timer !== undefined) clearTimeout(this.timer);
     this.timer = undefined;
   }
+}
+
+/** Whether its running turn has left its slot to others. */
+function isAway({ slot }: Entry): boolean {
+  return slot !== undefined && slot.away > 0;
 }
 
 function message(error: unknown): string {

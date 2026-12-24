@@ -1,7 +1,7 @@
 import { Machine, defineMachine } from './machine';
 
 /**
- * `waiting` is a worker blocked on a reply or on a capacity slot.
+ * `waiting` is a worker blocked on a reply, a capacity slot or a sandbox.
  */
 export type WorkerState =
   'hired' | 'idle' | 'working' | 'waiting' | 'paused' | 'terminated';

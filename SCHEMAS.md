@@ -488,7 +488,7 @@ An agent runs one turn at a time: its current task plus a batch of mail (`mail_b
 - **Failures**: a message whose turn fails is retried with backoff (`backoff_base_ms`, `backoff_max_ms`). After `max_attempts` it is marked dead, with a notice in your inbox.
 - **Questions**: a worker that asks another (`ask_worker`) ends its turn and waits. The reply, or after `reply_timeout_seconds` a timeout notice, wakes it with the task it asked for.
 
-`scheduler.max_parallel_turns` caps the turns running at once, fairly across projects and by priority within one. Limits per backend are set in [`backends.yaml`](#backends). An agent with work but no free slot is `waiting` for `capacity` (see `ai-office worker list` or `ai-office status`).
+`scheduler.max_parallel_turns` caps the turns running at once, fairly across projects and by priority within one. Limits per backend are set in [`backends.yaml`](#backends). An agent with work but no free slot is `waiting` for `capacity`. Code of two workers can't always run in one project at the same time: a worker that has to wait for another's sandbox is `waiting` for `sandbox`, and gives its turn, and its place on its backend, to others until its command has run (see `ai-office worker list` or `ai-office status`).
 
 ### Budgets
 

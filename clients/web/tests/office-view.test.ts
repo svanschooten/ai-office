@@ -836,7 +836,7 @@ describe('OfficeView', () => {
     };
 
     it('lists the floors, and who came and went', async () => {
-      status.value = { isActive: true, scheduler: { running: ['w1'], waiting: [], faults: [] } } as unknown as OfficeStatus;
+      status.value = { isActive: true, scheduler: { running: ['w1'], standing: [], waiting: [], faults: [] } } as unknown as OfficeStatus;
       arrivals.value = [
         { seq: 1, ts: '2026-01-01', type: 'worker.hired', worker_id: 'w1', project_id: 'p1', data: { name: 'Ada', position: 'coder' } },
         { seq: 2, ts: '2026-01-02', type: 'worker.terminated', worker_id: 'w0', project_id: 'gone', data: { name: 'Bo' } },

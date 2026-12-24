@@ -10532,6 +10532,12 @@
                   "type": "string"
                 }
               },
+              "standing": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
               "waiting": {
                 "type": "array",
                 "items": {
@@ -10609,6 +10615,7 @@
             "required": [
               "maxParallelTurns",
               "running",
+              "standing",
               "waiting",
               "backends",
               "faults",

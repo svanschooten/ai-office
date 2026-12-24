@@ -57,7 +57,7 @@ const office = computed(() => {
   const faults = s.scheduler.faults.filter(f => f.resumedAt === undefined);
   return {
     workers: s.activeWorkersCount,
-    running: s.scheduler.running.length,
+    running: s.scheduler.running.length - s.scheduler.standing.length,
     generating: s.isGenerating,
     faults: faults.length,
   };
