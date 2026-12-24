@@ -47,10 +47,11 @@ export const thing = (id: ThingId): Thing => THINGS[id];
 export const isThing = (id: string): id is ThingId => Object.hasOwn(THINGS, id);
 
 /** What is open beside or over the floor. */
-export type Opened = { kind: 'person'; id: string; /** To write with them. */ chat?: true } | { kind: 'thing'; id: ThingId };
+export type Opened = { kind: 'person'; id: string; /** To write with them. */ chat?: true } | { kind: 'thing'; id: ThingId } | { kind: 'message'; id: string };
 
-/** A thing on a floor, to go to. */
+/** A thing on a floor to go to, or a message to read there. */
 export interface Target {
   floor: string;
   thing?: ThingId;
+  message?: string;
 }

@@ -20,6 +20,7 @@ import BoardPanel from './BoardPanel.vue';
 import DirectoryPanel from './DirectoryPanel.vue';
 import DonePanel from './DonePanel.vue';
 import MailPanel from './MailPanel.vue';
+import MessagePanel from './MessagePanel.vue';
 import PersonPanel from './PersonPanel.vue';
 import PlaquesPanel from './PlaquesPanel.vue';
 
@@ -38,6 +39,7 @@ const props = defineProps<{
 const emit = defineEmits<{ close: []; goto: [target: Target] }>();
 
 const title = computed(() => {
+  if (props.opened.kind === 'message') return 'Message';
   if (props.opened.kind === 'thing') return thing(props.opened.id).name;
   return props.person?.role === 'ceo' ? 'CEO' : (props.person?.name ?? 'Someone');
 });
@@ -62,7 +64,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section ref="root" class="opened" :class="{ aside: opened.kind === 'person', slim: opened.kind === 'thing' && thing(opened.id).narrow, left }" role="dialog" :aria-label="title">
+  <section ref="root" class="opened" :class="{ aside: opened.kind === 'person', slim: opened.kind === 'message' || (opened.kind === 'thing' && thing(opened.id).narrow), left }" role="dialog" :aria-label="title">
     <header>
       <h2>{{ title }}</h2>
       <span v-if="opened.kind === 'thing'" class="muted about">{{ thing(opened.id).about }}</span>
@@ -73,6 +75,7 @@ onBeforeUnmount(() => {
     </header>
     <div ref="content" class="content" tabindex="-1">
       <PersonPanel v-if="opened.kind === 'person'" :key="opened.id" :opened="opened" :project="project" />
+      <MessagePanel v-else-if="opened.kind === 'message'" :id="opened.id" :building="building" @go="emit('goto', { floor: $event })" />
       <template v-else-if="project">
         <ProjectMessages v-if="opened.id === 'postbox'" :project-id="project.id" />
         <DonePanel v-else-if="opened.id === 'boxes'" :project-id="project.id" />
@@ -85,7 +88,7 @@ onBeforeUnmount(() => {
       </template>
       <AwayPanel v-else-if="opened.id === 'note'" :away="away" :waiting="building.waiting" @goto="emit('goto', $event)" />
       <DirectoryPanel v-else-if="opened.id === 'directory'" :building="building" @go="emit('goto', { floor: $event })" />
-      <MailPanel v-else-if="opened.id === 'mail'" />
+      <MailPanel v-else-if="opened.id === 'mail'" @open="emit('goto', { floor: 'lobby', message: $event })" />
       <PlaquesPanel v-else-if="opened.id === 'plaques'" :projects="completed" @go="emit('goto', { floor: $event })" />
       <InboxList v-else-if="opened.id === 'tray'" inside @decide="emit('goto', { floor: projectFloorId($event), thing: 'plan' })" />
       <template v-else-if="may('interact')">

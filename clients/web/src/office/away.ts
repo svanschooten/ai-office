@@ -14,6 +14,8 @@ import type { Target } from './things';
 export interface Happened {
   kind: 'finished' | 'failed' | 'people';
   text: string;
+  /** The project whose summary tells more. */
+  completed?: string;
   /** Where to see it. */
   to?: Target;
 }
@@ -47,16 +49,16 @@ export function happenedIn(events: readonly ApiEvent[], projects: readonly Proje
   const budgets = new Set<string>();
   const out = new Map<string, string>();
   const people = { in: new Map<string, string>(), out: new Map<string, string>() };
-  let undelivered = 0;
+  const undelivered: Array<string | undefined> = [];
   for (const event of events) {
-    const data = (event.data ?? {}) as { to?: unknown; taskId?: unknown; dead?: unknown; backend?: unknown; reason?: unknown };
+    const data = (event.data ?? {}) as { to?: unknown; taskId?: unknown; dead?: unknown; backend?: unknown; reason?: unknown; messageId?: string };
     const project = event.project_id;
     const passer = passerOf(event);
     if (passer !== undefined) people[passer.way].set(passer.who, passer.name);
     else if (event.type === 'project.status_changed' && project !== undefined) ended.set(project, String(data.to));
     else if (event.type === 'task.updated' && project !== undefined) {
       tasks.set(`${project} ${String(data.taskId)}`, { project, to: data.to });
-    } else if (event.type === 'message.failed' && data.dead === true) undelivered++;
+    } else if (event.type === 'message.failed' && data.dead === true) undelivered.push(data.messageId);
     else if (event.type === 'budget.exceeded') budgets.add(project ?? '');
     else if (event.type === 'backend.unavailable') out.set(String(data.backend), String(data.reason ?? ''));
     else if (event.type === 'backend.resumed') out.delete(String(data.backend));
@@ -76,7 +78,12 @@ export function happenedIn(events: readonly ApiEvent[], projects: readonly Proje
   };
   const inState = (status: string) => [...ended].filter(([, to]) => to === status).map(([id]) => id);
   return [
-    ...inState('completed').map((id): Happened => ({ kind: 'finished', text: `${nameOf(id)} is completed`, ...floor(id, undefined) })),
+    ...inState('completed').map((id): Happened => ({
+      kind: 'finished',
+      text: `${nameOf(id)} is completed`,
+      ...(known.has(id) ? { completed: id } : {}),
+      ...floor(id, undefined),
+    })),
     ...[...done].map(
       ([id, n]): Happened => ({ kind: 'finished', text: `${nameOf(id)}: ${n} ${n === 1 ? 'task' : 'tasks'} done`, ...floor(id, 'boxes') })
     ),
@@ -85,13 +92,13 @@ export function happenedIn(events: readonly ApiEvent[], projects: readonly Proje
       (id): Happened => ({ kind: 'failed', text: id === '' ? 'A budget is used up' : `${nameOf(id)} used up its budget`, ...floor(id, undefined) })
     ),
     ...[...out].map(([backend, reason]): Happened => ({ kind: 'failed', text: `${backend} can’t be used${reason === '' ? '' : `: ${reason}`}` })),
-    ...(undelivered === 0
+    ...(undelivered.length === 0
       ? []
       : [
           {
             kind: 'failed',
-            text: undelivered === 1 ? 'A message could not be delivered' : `${undelivered} messages could not be delivered`,
-            to: { floor: 'lobby', thing: 'mail' },
+            text: undelivered.length === 1 ? 'A message could not be delivered' : `${undelivered.length} messages could not be delivered`,
+            to: { floor: 'lobby', ...(undelivered.length === 1 && undelivered[0] !== undefined ? { message: undelivered[0] } : { thing: 'mail' }) },
           } satisfies Happened,
         ]),
     ...went('in', people.in.size === 1 ? 'was hired' : 'were hired'),

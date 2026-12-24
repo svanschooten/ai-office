@@ -28,8 +28,9 @@ describe('createOffice', () => {
     fs.rmSync(home, { recursive: true, force: true });
   });
 
-  const build = () =>
+  const build = (options: { recheckBackendsMs?: number } = {}) =>
     createOffice(config, {
+      ...options,
       database: new OfficeDatabase(':memory:'),
       embeddings: stubEmbedder(),
       execution: new ExecutionService({ runner: 'disabled' } as any),
@@ -294,6 +295,42 @@ describe('createOffice', () => {
       });
       await app.checkBackends();
       expect((await notices())[0]!.status).toBe('completed');
+    } finally {
+      server.close();
+      await app.office.close();
+    }
+  });
+
+  it('closes that notice once a backend answers, without being asked', async () => {
+    config.backends.update('lmstudio', { url: 'http://127.0.0.1:9/v1' });
+    const app = build({ recheckBackendsMs: 20 });
+    await app.office.initialize();
+    const http = await import('http');
+    const server = http.createServer((_req, res) => {
+      res.setHeader('content-type', 'application/json');
+      res.end(JSON.stringify({ data: [{ id: 'm' }] }));
+    });
+    await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+    try {
+      const { messages } = app.office.getDatabase();
+      await app.checkBackends();
+      await vi.waitFor(async () =>
+        expect((await messages.mailbox('user'))[0]?.status).toBe('pending')
+      );
+      const { port } = server.address() as AddressInfo;
+      config.backends.update('lmstudio', {
+        url: `http://127.0.0.1:${port}/v1`,
+      });
+      await vi.waitFor(async () =>
+        expect((await messages.mailbox('user'))[0]?.status).toBe('completed')
+      );
+      await vi.waitFor(async () =>
+        expect(
+          (await app.office.getDatabase().events.list({ limit: 100 })).filter(
+            e => e.type === 'message.closed'
+          )
+        ).toMatchObject([{ data: { to: 'user', status: 'completed' } }])
+      );
     } finally {
       server.close();
       await app.office.close();

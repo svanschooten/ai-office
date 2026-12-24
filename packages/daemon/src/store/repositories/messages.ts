@@ -31,7 +31,8 @@ export interface MessageSearch {
   from?: string | undefined;
   to?: string | undefined;
   intent?: string | undefined;
-  status?: string | undefined;
+  /** One, or any of several. */
+  status?: string | readonly string[] | undefined;
   threadId?: string | undefined;
   template?: string | undefined;
 }
@@ -172,8 +173,9 @@ export class MessageRepository {
     for (const [key, column] of SEARCH_COLUMNS) {
       const value = filter[key];
       if (value === undefined) continue;
-      where.push(`${column} = ?`);
-      args.push(value);
+      const values = typeof value === 'string' ? [value] : value;
+      where.push(`${column} IN (${placeholders(values)})`);
+      args.push(...values);
     }
     if (filter.projectIds !== undefined) {
       where.push(`project_id IN (${placeholders(filter.projectIds)})`);
