@@ -10,6 +10,15 @@ const design = path.join(__dirname, '../../../design');
 const jpeg = Buffer.from([
   0xff, 0xd8, 0xff, 0xe0, 0, 4, 1, 2, 0xff, 0xc2, 0, 11, 8, 0x02, 0x58, 0x03,
   0x20, 1, 1, 0x11, 0,
+  // The data, and the end
+  0xff, 0xda, 0, 8, 1, 1, 0, 0, 63, 0, 1, 2, 3, 0xff, 0xd9,
+]);
+
+/** Two colours, an extension, and a picture of one block. */
+const gif = Buffer.concat([
+  Buffer.from('GIF89a\x20\x03\x58\x02\x80\0\0', 'latin1'),
+  Buffer.from([0, 0, 0, 255, 255, 255, 0x21, 0xf9, 4, 0, 0, 0, 0, 0]),
+  Buffer.from([0x2c, 0, 0, 0, 0, 0x20, 3, 0x58, 2, 0, 2, 2, 0x4c, 1, 0, 0x3b]),
 ]);
 
 function webp(kind: string, body: number[]): Buffer {
@@ -38,7 +47,6 @@ describe('readImage', () => {
 
   it('reads the size of each format', () => {
     expect(readImage(jpeg)).toMatchObject({ width: 800, height: 600 });
-    const gif = Buffer.from('GIF89a\x20\x03\x58\x02', 'latin1');
     expect(readImage(gif)).toMatchObject({ width: 800, height: 600 });
     const lossy = webp('VP8 ', [0, 0, 0, 0x9d, 1, 0x2a, 0x20, 3, 0x58, 2]);
     expect(readImage(lossy)).toMatchObject({ width: 800, height: 600 });
@@ -62,6 +70,14 @@ describe('readImage', () => {
     expect(readImage(cut)).toBeUndefined();
     expect(readImage(png.subarray(0, 10))).toBeUndefined();
     expect(readImage(jpeg.subarray(0, 12))).toBeUndefined();
+    const photo = fs.readFileSync(
+      path.join(design, 'AI_Office_design_retro.jpeg')
+    );
+    expect(readImage(photo.subarray(0, -2))).toBeUndefined();
+    // Without the end mark the first picture is whole; with less it isn't
+    expect(readImage(gif.subarray(0, -1))).toBeDefined();
+    expect(readImage(gif.subarray(0, -2))).toBeUndefined();
+    expect(readImage(gif.subarray(0, 10))).toBeUndefined();
     expect(imageType(Buffer.from('<svg xmlns="…"/>'))).toBeUndefined();
     expect(imageType(Buffer.alloc(0))).toBeUndefined();
   });
