@@ -390,6 +390,10 @@ Each was seen to happen in a test or a measurement, unless it says otherwise.
       templates count, with their tools and network. Decide whether workers may
       write any `.ai-office`, or a new project must be told what it holds
       (from reading the code).
+- [x] **A project can lie inside another.** Code of the outer one could then
+      replace the inner one's folder with a link, so that its next run read and
+      wrote elsewhere. Projects can't be nested any more: such a folder is
+      refused for a new project and when one is moved (2026-12-24).
 
 ### Cleanup
 

@@ -51,6 +51,12 @@ function atOrBelow(child: string, parent: string): boolean {
   }
 }
 
+/** Whether one of two folders lies inside the other; not when they are one. */
+export function areNested(a: string, b: string): boolean {
+  const [first, second] = [realpathLoose(a), realpathLoose(b)];
+  return atOrBelow(first, second) !== atOrBelow(second, first);
+}
+
 /**
  * Whether a project folder and a denied one overlap: a project around the
  * office's folder reaches its keys and settings as much as one inside it.

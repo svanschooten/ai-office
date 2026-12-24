@@ -306,7 +306,12 @@ describe('the project of a folder', () => {
   });
 
   it('never goes on to the outer project when a check is refused', async () => {
-    const inner = await submit(at('site', 'inner'));
+    // Nested from before that was refused
+    const inner = await submit(at('beside'));
+    claim(at('site', 'inner'), inner);
+    await app.office.updateProject(inner, {
+      rootDirectory: at('site', 'inner'),
+    });
     const limited = await token('--scopes', 'read,approve', '--projects', site);
     const deleted = await run(
       at('site', 'inner'),

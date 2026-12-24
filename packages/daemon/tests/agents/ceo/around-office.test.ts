@@ -317,7 +317,7 @@ describe("a project that reaches the office's folder", () => {
 
     // Another folder that reaches it is no way out
     await app.ceo.updateProject('executing', {
-      rootDirectory: base + path.sep,
+      rootDirectory: folder('office/another'),
     });
     expect(await open(app)).toContain('executing');
 
