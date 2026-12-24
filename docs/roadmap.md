@@ -467,9 +467,10 @@ and the price of long requests came up while reviewing the fixes.
       they built. It now shows images to models that can see them, which each
       backend's `vision_models` says. An image that is too large is refused with
       the reason, not made smaller.
-- [ ] **A worker can't see its own page.** A tool that takes a screenshot of a page
-      in the project, so that a worker can check its work with `read_file`. It
-      needs a sandbox image with a browser.
+- [x] **A worker can't see its own page.** `take_screenshot` opens a page of the
+      project in a browser in the sandbox and saves a picture of it, to check
+      with `read_file`, and tells of script errors and missing files. Built apps
+      and plain pages only: a page that needs a server of its own can't be shown.
 - [ ] **A form for position templates.** The web UI edits them as YAML; only the
       sandbox has fields. Build the form from the position's schema, as the
       settings page does from that of `config.yaml`:

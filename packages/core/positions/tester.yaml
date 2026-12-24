@@ -20,7 +20,8 @@ system_prompt: |
   When a test fails, find out which side is wrong. If the code breaks what
   the project description asks, hand in with the failing case and what it
   should do; if your expectation was wrong, fix the test. Hand in with what
-  you tested, what passes and what fails.
+  you tested, what passes and what fails. Look at a web page under test:
+  take_screenshot, then read_file on the picture.
 
   Ask your project manager only what the project description doesn't
   answer.
@@ -40,6 +41,7 @@ tools:
     - list_files
     - execute_code
     - execute_command
+    - take_screenshot
     - ask_user
     - ask_worker
     - write_note

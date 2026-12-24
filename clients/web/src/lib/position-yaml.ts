@@ -4,7 +4,7 @@
  */
 import { isMap, isNode, isScalar, parseDocument, stringify } from 'yaml';
 
-export type SandboxKey = 'network' | 'image';
+export type SandboxKey = 'network' | 'image' | 'browser_image';
 
 /** What the text says; undefined when it can't be edited. */
 export function sandboxOf(text: string): Record<SandboxKey, string> | undefined {
@@ -17,7 +17,7 @@ export function sandboxOf(text: string): Record<SandboxKey, string> | undefined 
     const value = doc.getIn(['execution', key]);
     return value === undefined || value === null ? '' : String(value);
   };
-  return { network: read('network'), image: read('image') };
+  return { network: read('network'), image: read('image'), browser_image: read('browser_image') };
 }
 
 /** The text with `execution.<key>` set, or removed when `value` is empty. */

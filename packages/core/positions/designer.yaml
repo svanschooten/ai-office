@@ -22,6 +22,9 @@ system_prompt: |
   3. Gather feedback
   4. Finalize design
 
+  Look at each web page you make or change: take_screenshot, then read_file
+  on the picture. Fix what is wrong before you hand it in.
+
   Ask for clarification when the target audience or brand guidelines are unclear.
 
 # Variable substitutions for system prompt
@@ -37,6 +40,7 @@ tools:
     - list_files
     - search_wiki
     - write_file
+    - take_screenshot
     - ask_user
     - ask_worker
     - write_note

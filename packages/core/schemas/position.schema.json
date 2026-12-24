@@ -44,6 +44,7 @@
               "web_browse",
               "execute_code",
               "execute_command",
+              "take_screenshot",
               "ask_user",
               "ask_worker",
               "read_playbook",
@@ -162,6 +163,7 @@
       "type": "object",
       "properties": {
         "image": { "type": "string", "minLength": 1 },
+        "browser_image": { "type": "string", "minLength": 1 },
         "network": { "type": "string", "enum": ["none", "egress"] }
       }
     },

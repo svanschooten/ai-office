@@ -27,7 +27,7 @@ export interface ImageViewer {
  * The largest image that is shown: 5 MB as base64, which every provider of
  * Claude takes. Beyond the most pixels a side a request is refused.
  */
-const MAX_IMAGE_BYTES = 3_750_000;
+export const MAX_IMAGE_BYTES = 3_750_000;
 const MAX_IMAGE_SIDE = 8000;
 
 /** What the model is told of an image, once it is one it can be shown. */

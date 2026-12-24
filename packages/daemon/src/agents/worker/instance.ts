@@ -1593,6 +1593,9 @@ How you work:
     return {
       runner,
       image: this.position.execution?.image,
+      browserImage:
+        this.position.execution?.browser_image ??
+        this.execution?.config.browser_image,
       network: this.position.execution?.network,
     };
   }

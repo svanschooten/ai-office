@@ -170,7 +170,7 @@ async function checkExecution(
   if (!status.available) {
     return warn(
       name,
-      `${status.reason ?? 'No runner available'}: execute_code and execute_command are unavailable to workers`
+      `${status.reason ?? 'No runner available'}: execute_code, execute_command and take_screenshot are unavailable to workers`
     );
   }
   const runner = `${status.runner ?? ''} ${status.version ?? ''}`.trim();

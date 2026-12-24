@@ -80,6 +80,12 @@ export const ExecutionConfigSchema = z.object({
     .default('auto'),
   network: ExecutionNetworkSchema.optional().default('none'),
   image: z.string().min(1).optional().default('node:22-bookworm'),
+  /** What `take_screenshot` runs in: an image with Node.js and Chromium. */
+  browser_image: z
+    .string()
+    .min(1)
+    .optional()
+    .default('mcr.microsoft.com/playwright:v1.66.1-noble'),
   memory_mb: z.number().int().positive().optional().default(512),
   cpus: z.number().positive().optional().default(1),
   pids: z.number().int().positive().optional().default(256),
@@ -258,6 +264,7 @@ export const ServerConfigSchema = z.object({
 const PositionExecutionSchema = z
   .object({
     image: z.string().min(1).optional(),
+    browser_image: z.string().min(1).optional(),
     network: ExecutionNetworkSchema.optional(),
   })
   .optional();

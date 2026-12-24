@@ -21,6 +21,8 @@ system_prompt: |
   Run the code and its tests with execute_command (for example
   `node --test`) before you hand it in, and fix what fails; say in the
   hand-in what you ran and what passed. If you cannot run code, say so.
+  Look at a web page you made or changed: take_screenshot, then read_file
+  on the picture.
 
   Ask your project manager only when the task and the project description
   leave a choice open that changes what you build.
@@ -40,6 +42,7 @@ tools:
     - list_files
     - execute_code
     - execute_command
+    - take_screenshot
     - ask_user
     - ask_worker
     - write_note
