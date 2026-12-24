@@ -478,6 +478,7 @@ export abstract class BaseAgent implements ScheduledAgent {
     this.promptFilters = appendOnly ? [] : [new LookupFilter()];
 
     const backend = options.model.backend;
+    const tools = Object.keys(options.tools ?? {});
     this.mastraAgent = new Agent({
       ...NO_PROVIDER_RETRIES,
       id: options.id,
@@ -496,9 +497,17 @@ export abstract class BaseAgent implements ScheduledAgent {
             : { modelSettings: { maxOutputTokens: max } }),
           ...(appendOnly
             ? {
-                providerOptions: clearedByAnthropic(
-                  Object.keys(options.tools ?? {})
-                ),
+                providerOptions: {
+                  anthropic: {
+                    ...clearedByAnthropic(tools).anthropic,
+                    // The API moves this marker to the end of each request,
+                    // so a step reads what the steps before it sent from
+                    // the cache. Without tools there is no next step
+                    ...(tools.length > 0
+                      ? { cacheControl: { type: 'ephemeral' as const } }
+                      : {}),
+                  },
+                },
               }
             : {}),
         };

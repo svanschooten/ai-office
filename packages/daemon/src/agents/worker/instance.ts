@@ -1128,7 +1128,7 @@ How you work:
         ? response.steps
         : [];
       stepsLeft -= Math.max(1, done.length);
-      spent += tokensOf(done);
+      spent += limitTokensOf(done);
       // Copies of the office's record and calls written as text are taken
       // out: kept, the next turn would copy them again
       const claims = checkClaims(
@@ -1425,21 +1425,21 @@ How you work:
             },
             stopWhen: async ({ steps: done }: { steps: unknown[] }) => {
               // The meter may not have heard of the last step yet
-              const spent = tokensOf(done);
+              const tokens = tokensOf(done);
+              const spent = spentBefore + limitTokensOf(done);
               outOfBudget =
                 projectId !== undefined &&
-                (await budgets?.exhausted(projectId, this.config.id, spent)) ===
-                  true;
+                (await budgets?.exhausted(
+                  projectId,
+                  this.config.id,
+                  tokens
+                )) === true;
               const stop =
-                outOfBudget ||
-                spentBefore + spent >= (limits?.maxTokens ?? Infinity);
+                outOfBudget || spent >= (limits?.maxTokens ?? Infinity);
               if (stop) {
                 Logger.warn(
                   `Worker ${this.config.name}: turn stopped at a limit`,
-                  {
-                    tokens: spentBefore + spent,
-                    projectId,
-                  }
+                  { tokens, countedForLimit: spent, projectId }
                 );
               }
               return stop;
@@ -1958,7 +1958,7 @@ function isLastStep(
   if (done.length === 0) return false;
   return (
     done.length + 1 >= left.steps ||
-    tokensOf(done) + tokensOf(done.slice(-1)) >= left.tokens
+    limitTokensOf(done) + limitTokensOf(done.slice(-1)) >= left.tokens
   );
 }
 
@@ -1970,6 +1970,21 @@ function tokensOf(steps: readonly unknown[]): number {
     total += (inputTokens ?? 0) + (outputTokens ?? 0);
   }
   return total;
+}
+
+/**
+ * What a loop's finished steps count for the turn's limit. Every step sends
+ * the whole conversation again, so what came from the provider's cache counts
+ * for a tenth, about its price; in full, a turn that read a few long files
+ * was over after some steps.
+ */
+function limitTokensOf(steps: readonly unknown[]): number {
+  let cached = 0;
+  for (const step of steps) {
+    const { inputTokens, cachedTokens } = usageOf(step);
+    cached += Math.min(cachedTokens ?? 0, inputTokens ?? 0);
+  }
+  return tokensOf(steps) - Math.floor(cached * 0.9);
 }
 
 /** The model refused the prompt as too long for its context window. */

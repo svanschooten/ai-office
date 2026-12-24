@@ -192,7 +192,7 @@ const BudgetsConfigSchema = z.object({
     .object({
       /** Most steps of a turn's agent loop. */
       max_steps: z.number().int().positive().optional(),
-      /** A turn's agent loop stops once it used this many tokens. */
+      /** A turn's agent loop stops once it used this many tokens; cached input counts for a tenth. */
       max_tokens: z.number().int().positive().optional().default(200_000),
     })
     .prefault({}),
