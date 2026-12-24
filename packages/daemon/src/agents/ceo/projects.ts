@@ -3,6 +3,7 @@
  * approved, paused, resumed, archived or deleted, and its team brought back
  * after a restart.
  */
+import { statSync } from 'fs';
 import * as path from 'path';
 import { newId } from '@ai-office/core/ids';
 import {
@@ -227,14 +228,18 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
     this.requireNotArchived(id, 'update');
     const current = this.ctx.office.getProject(id);
     const before = current?.rootDirectory;
-    if (
-      current !== undefined &&
-      update.rootDirectory !== undefined &&
-      update.rootDirectory !== before
-    ) {
-      this.requireAtRest(current);
-    }
-    const project = await this.ctx.office.updateProject(id, update);
+    const { office } = this.ctx;
+    const folder = update.rootDirectory;
+    const project =
+      current === undefined || folder === undefined || folder === before
+        ? await office.updateProject(id, update)
+        : // After the hiring under way: a worker hired meanwhile would be
+          // saved with the old folder
+          await this.ctx.serialize(() => {
+            this.requireAtRest(current);
+            requireDirectory(folder);
+            return office.updateProject(id, update);
+          });
     this.ctx.updateSubscriptions();
     if (project.rootDirectory !== before) {
       if (before !== undefined) {
@@ -716,6 +721,22 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
       project !== undefined && to === 'disbanded'
         ? `disband (project is ${project.status})`
         : `move to ${to}:`
+    );
+  }
+}
+
+/** A project moves only to a folder that is there: the office makes none. */
+function requireDirectory(folder: string): void {
+  let found = false;
+  try {
+    found = statSync(folder).isDirectory();
+  } catch {
+    // Not there, or not to be looked at
+  }
+  if (!found) {
+    throw new ValidationError(
+      'rootDirectory',
+      `${folder} is not a folder the office can open: move or copy the project's folder there first`
     );
   }
 }

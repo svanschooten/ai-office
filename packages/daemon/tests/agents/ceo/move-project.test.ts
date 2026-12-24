@@ -164,6 +164,70 @@ describe("moving a project's folder", { timeout: 30_000 }, () => {
     ).rejects.toThrow(ConflictError);
   });
 
+  it('takes along a worker hired while it moves', async () => {
+    const app = await boot();
+    const { projectId } = await staffed(app);
+    await app.ceo.pauseProject(projectId);
+    await idle(app);
+    const next = folder('new');
+    const database = app.office.getDatabase();
+    await database.staffRequests.add({
+      id: 'staff-1',
+      projectId,
+      positionId: 'coder',
+      count: 1,
+      reason: 'help',
+      requestedBy: 'ceo',
+      lead: false,
+    });
+    // Holds the hire between making the worker and saving it
+    let release!: () => void;
+    const held = new Promise<void>(resolve => (release = resolve));
+    const save = database.templateVersions.save.bind(database.templateVersions);
+    const spy = vi
+      .spyOn(database.templateVersions, 'save')
+      .mockImplementation(async (...args) => {
+        await held;
+        return save(...args);
+      });
+    const hire = app.ceo.approveStaff('staff-1');
+    await eventually(() => expect(spy).toHaveBeenCalled());
+
+    const move = app.ceo.updateProject(projectId, { rootDirectory: next });
+    // Statements run in turn: a move that didn't wait is stored after this
+    await database.workers.list();
+    release();
+    await Promise.all([hire, move]);
+
+    expect(await storedFolders(app)).toEqual(new Set([next]));
+    for (const worker of app.office.getActiveWorkers().values()) {
+      expect(worker.getConfig().root_directory).toBe(next);
+    }
+  });
+
+  it('is refused to a folder that is not there', async () => {
+    const app = await boot();
+    const { projectId, old } = await staffed(app);
+    await app.ceo.pauseProject(projectId);
+    await idle(app);
+    const file = path.join(base, 'file');
+    fs.writeFileSync(file, '');
+
+    for (const bad of [
+      path.join(base, 'typo'),
+      file,
+      path.join(file, 'below'),
+    ]) {
+      await expect(
+        app.ceo.updateProject(projectId, { rootDirectory: bad })
+      ).rejects.toThrow('move or copy');
+    }
+
+    expect(fs.existsSync(path.join(base, 'typo'))).toBe(false);
+    expect(app.office.getProject(projectId)?.rootDirectory).toBe(old);
+    expect(await storedFolders(app)).toEqual(new Set([old]));
+  });
+
   it('takes the workers along, also after a restart', async () => {
     const app = await boot();
     const { projectId, old } = await staffed(app);
@@ -172,8 +236,14 @@ describe("moving a project's folder", { timeout: 30_000 }, () => {
     await app.ceo.pauseProject(projectId);
     await idle(app);
     const next = folder('new');
+    // Or the templates and playbooks of the old folder stay watched
+    const positions = vi.spyOn(config.positions, 'release');
+    const playbooks = vi.spyOn(config.playbooks, 'release');
 
     await app.ceo.updateProject(projectId, { rootDirectory: next });
+
+    expect(positions).toHaveBeenCalledWith(old);
+    expect(playbooks).toHaveBeenCalledWith(old);
 
     expect(await storedFolders(app)).toEqual(new Set([next]));
     for (const worker of app.office.getActiveWorkers().values()) {
