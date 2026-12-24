@@ -93,6 +93,8 @@ const chosen = ref<Opened | undefined>();
 const opened = computed(() => {
   const what = chosen.value;
   if (what === undefined || floor.value === undefined) return undefined;
+  // Read wherever the user is
+  if (what.kind === 'message') return what;
   const there = what.kind === 'thing' ? thing(what.id).on === floor.value.kind : someone.value !== undefined;
   return there ? what : undefined;
 });
@@ -171,9 +173,10 @@ function go(id: string | undefined, { step = false } = {}) {
   const to = { path: '/office', query: id === undefined ? {} : { floor: id } };
   void (step ? router.replace(to) : router.push(to));
 }
-/** To a thing, on this floor or another. */
-function goTo({ floor: id, thing: what }: Target) {
-  const open: Opened | undefined = what === undefined ? undefined : { kind: 'thing', id: what };
+/** To a thing or a message, on this floor or another. */
+function goTo({ floor: id, thing: what, message }: Target) {
+  const open: Opened | undefined =
+    message !== undefined ? { kind: 'message', id: message } : what === undefined ? undefined : { kind: 'thing', id: what };
   if (floor.value?.id === id) {
     chosen.value = open;
     return;
@@ -234,7 +237,7 @@ async function start(element: HTMLElement) {
       onOpen: id => {
         if (isThing(id)) chosen.value = { kind: 'thing', id };
       },
-      onSay: (id, text) => bubbles.show(id, { kind: 'say', text }),
+      onSay: (id, text, message) => bubbles.show(id, { kind: 'say', text, message }),
       onSeats: seats => {
         const floors = building.value?.floors.map(f => f.id) ?? [];
         remember(SEATS, writeSeats(seats, floors));
@@ -383,7 +386,8 @@ const named = computed(() =>
           </template>
         </div>
         <div v-for="{ person, shown, bubble, style } in named" :key="person.id" class="over" :style="style">
-          <div v-if="bubble?.kind === 'say'" class="say">{{ bubble.text }}</div>
+          <div v-if="bubble?.kind === 'say' && bubble.message" class="say reads" @click="chosen = { kind: 'message', id: bubble.message }" @pointerenter="bubbles.hold(person.id)" @pointerleave="bubbles.release(person.id)">{{ bubble.text }}</div>
+          <div v-else-if="bubble?.kind === 'say'" class="say">{{ bubble.text }}</div>
           <div v-else-if="bubble" class="tool" :class="{ 'tone-danger': !bubble.ok }">
             <component :is="toolIcon(bubble.tool)" /><X v-if="!bubble.ok" />
           </div>
@@ -446,6 +450,8 @@ const named = computed(() =>
   max-width: 200px; padding: 4px 8px; font-size: 12px; line-height: 16px; overflow-wrap: anywhere;
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
 }
+.say.reads { pointer-events: auto; cursor: pointer; }
+.say.reads:hover { border-color: var(--accent-fg); }
 .tool { display: flex; gap: 2px; padding: 3px; }
 .tool.tone-danger { color: var(--c-fg); border-color: var(--c-fg); }
 .tool svg { width: 14px; height: 14px; }

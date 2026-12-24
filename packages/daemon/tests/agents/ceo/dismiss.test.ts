@@ -5,7 +5,10 @@ import * as path from 'path';
 import { CEOWorker } from '../../../src/agents/ceo/agent';
 import { Office } from '../../../src/agents/office';
 import { DefaultMessageBus } from '@ai-office/core/message-bus';
-import { createTestCEO, createTestOffice } from '../../../../../tests/helpers/office';
+import {
+  createTestCEO,
+  createTestOffice,
+} from '../../../../../tests/helpers/office';
 
 describe('CEOWorker Dismiss', () => {
   let office: Office;
@@ -63,9 +66,9 @@ describe('CEOWorker Dismiss', () => {
     inbox = await agent.listInbox();
     expect(inbox.find(i => i.id === msgId)).toBeUndefined();
 
-    // Verify status in DB is completed
+    // Verify status in DB says so
     const dbMsg = await office.getDatabase().messages.get(msgId);
-    expect(dbMsg?.status).toBe('completed');
+    expect(dbMsg?.status).toBe('cancelled');
   });
 
   it('should dismiss a question waiting for the user', async () => {
@@ -97,7 +100,7 @@ describe('CEOWorker Dismiss', () => {
 
     // Verify it is closed in the store
     const stored = await office.getDatabase().messages.get(qId);
-    expect(stored?.status).toBe('completed');
+    expect(stored?.status).toBe('cancelled');
   });
 
   it("shows a worker's answer to the user under its name", async () => {

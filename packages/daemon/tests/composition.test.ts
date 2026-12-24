@@ -28,8 +28,9 @@ describe('createOffice', () => {
     fs.rmSync(home, { recursive: true, force: true });
   });
 
-  const build = () =>
+  const build = (options: { recheckBackendsMs?: number } = {}) =>
     createOffice(config, {
+      ...options,
       database: new OfficeDatabase(':memory:'),
       embeddings: stubEmbedder(),
       execution: new ExecutionService({ runner: 'disabled' } as any),
@@ -297,6 +298,72 @@ describe('createOffice', () => {
     } finally {
       server.close();
       await app.office.close();
+    }
+  });
+
+  it('closes that notice once a backend answers, without being asked', async () => {
+    config.backends.update('lmstudio', { url: 'http://127.0.0.1:9/v1' });
+    const app = build({ recheckBackendsMs: 20 });
+    await app.office.initialize();
+    const http = await import('http');
+    const server = http.createServer((_req, res) => {
+      res.setHeader('content-type', 'application/json');
+      res.end(JSON.stringify({ data: [{ id: 'm' }] }));
+    });
+    await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+    try {
+      const { messages } = app.office.getDatabase();
+      await app.checkBackends();
+      await vi.waitFor(async () =>
+        expect((await messages.mailbox('user'))[0]?.status).toBe('pending')
+      );
+      const { port } = server.address() as AddressInfo;
+      config.backends.update('lmstudio', {
+        url: `http://127.0.0.1:${port}/v1`,
+      });
+      await vi.waitFor(async () =>
+        expect((await messages.mailbox('user'))[0]?.status).toBe('completed')
+      );
+      await vi.waitFor(async () =>
+        expect(
+          (await app.office.getDatabase().events.list({ limit: 100 })).filter(
+            e => e.type === 'message.closed'
+          )
+        ).toMatchObject([{ data: { to: 'user', status: 'completed' } }])
+      );
+    } finally {
+      server.close();
+      await app.office.close();
+    }
+  });
+
+  it('stops at once while a backend that never answers is tested', async () => {
+    const http = await import('http');
+    const asked = vi.fn();
+    const server = http.createServer(() => asked());
+    await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+    const { port } = server.address() as AddressInfo;
+    config.backends.update('lmstudio', { url: `http://127.0.0.1:${port}/v1` });
+    const app = build();
+    const insert = vi.spyOn(app.office.getDatabase().messages, 'insert');
+    try {
+      await app.start();
+      const check = app.checkBackends();
+      await vi.waitFor(() => expect(asked).toHaveBeenCalled());
+      const began = Date.now();
+      await app.stop();
+      await check;
+      // Its timeout is 30 seconds
+      expect(Date.now() - began).toBeLessThan(10_000);
+      // It doesn't know whether the backend answers, so it doesn't say
+      await new Promise(resolve => setTimeout(resolve, 50));
+      expect(insert.mock.calls.map(([m]) => m.subject)).not.toContain(
+        'Connect a provider'
+      );
+    } finally {
+      server.closeAllConnections();
+      server.close();
+      await app.stop();
     }
   });
 

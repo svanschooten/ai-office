@@ -117,6 +117,12 @@ describe('MessageRepository', () => {
     const filter = { projectId: 'p1', threadId: 't' };
 
     expect(ids(await repo.search(filter, 0, 2))).toEqual(['a', 'b']);
+    expect(
+      await repo.search({ ...filter, status: ['pending', 'dead'] }, 0, 2)
+    ).toHaveLength(2);
+    expect(
+      await repo.search({ ...filter, status: ['cancelled', 'dead'] }, 0, 2)
+    ).toHaveLength(0);
     expect(ids(await repo.search(filter, 0, 2, { latest: true }))).toEqual([
       'c',
       'd',

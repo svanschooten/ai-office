@@ -25,6 +25,9 @@ export const CHAT_CAP = 100;
 /** The messages the mail room shows: the latest. */
 export const MAIL_CAP = 100;
 
+/** The states of a message that still waits for someone. */
+const OPEN_MAIL = 'pending,reserved,processing,waiting,awaiting_user';
+
 /** The most of a worker's history that is shown. */
 export const HISTORY_CAP = 500;
 
@@ -186,11 +189,20 @@ export function useChat(worker: MaybeRefOrGetter<string>) {
 }
 
 /** The latest messages of the whole office, or of those only the ones that are `dead` or wait for the CEO. */
-export function useMail(which: 'all' | 'dead' | 'ceo', enabled: MaybeRefOrGetter<boolean> = true) {
-  const filter = { all: {}, dead: { status: 'dead' }, ceo: { to: 'ceo', status: 'pending' } }[which];
+export function useMail(which: 'all' | 'open' | 'dead' | 'ceo', enabled: MaybeRefOrGetter<boolean> = true) {
+  const filter = { all: {}, open: { status: OPEN_MAIL }, dead: { status: 'dead' }, ceo: { to: 'ceo', status: 'pending' } }[which];
   return useQuery({
     queryKey: [...keys.mail, which],
     queryFn: async ({ signal }) => (await api.getMessages({ ...filter, last: MAIL_CAP }, { signal })).items,
+    enabled: () => toValue(enabled),
+  });
+}
+
+/** One message. */
+export function useMessage(id: MaybeRefOrGetter<string>, enabled: MaybeRefOrGetter<boolean> = true) {
+  return useQuery({
+    queryKey: computed(() => [...keys.mail, 'message', toValue(id)]),
+    queryFn: ({ signal }) => api.getMessagesById(toValue(id), { signal }),
     enabled: () => toValue(enabled),
   });
 }

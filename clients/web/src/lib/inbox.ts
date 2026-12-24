@@ -29,3 +29,6 @@ export const canAnswer = (item: InboxItem): boolean => isMessage(item) && item.s
 
 /** Whether an item is a message. The others tell of a project, and go when that changes. */
 export const isMessage = ({ id }: Pick<InboxItem, 'id'>): boolean => !/^(q-approval|resume|staff)-/.test(id);
+
+/** Whether an item is made from how things are now, a worker's question from its state among them: no message is kept of it. */
+export const isPassing = ({ id }: Pick<InboxItem, 'id'>): boolean => /^(q|resume|staff)-/.test(id);

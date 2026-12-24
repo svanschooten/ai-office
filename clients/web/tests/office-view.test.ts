@@ -3,7 +3,7 @@ import { ApiRequestError } from '@ai-office/contract';
 import { VueQueryPlugin } from '@tanstack/vue-query';
 import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { reactive, ref } from 'vue';
+import { computed, reactive, ref } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
 import type { Sources } from '@/lib/chat';
 import type { Reaction } from '@/office/behaviour';
@@ -47,6 +47,7 @@ const api = vi.hoisted(() => ({
   postInboxByIdDismiss: vi.fn(),
   postWorkersByIdReload: vi.fn(),
   getMessagesById: vi.fn(),
+  getMessages: vi.fn(),
   getEvents: vi.fn(),
   postProjects: vi.fn(),
   postProjectsByIdCancel: vi.fn(),
@@ -66,7 +67,7 @@ const happens = async (event: Partial<ApiEvent>) => {
   await flushPromises();
 };
 const staff = ref<StaffRequest[]>([]);
-const mail = { all: ref<Message[]>([]), dead: ref<Message[]>([]), ceo: ref<Message[]>([]) };
+const mail = { all: ref<Message[]>([]), open: ref<Message[]>([]), dead: ref<Message[]>([]), ceo: ref<Message[]>([]) };
 const arrivals = ref<ApiEvent[]>([]);
 const none = () => ({ data: ref([]), error: ref(null) });
 vi.mock('@/api/queries', () => ({
@@ -89,6 +90,7 @@ vi.mock('@/api/queries', () => ({
   useProjects: () => ({ data: ref(office.value?.projects), error: ref(null) }),
   MAIL_CAP: 100,
   useMail: (which: keyof typeof mail) => ({ data: mail[which], error: ref(null) }),
+  useMessage: (id: () => string) => ({ data: computed(() => mail.all.value.find(m => m.id === id())), error: ref(null) }),
   useArrivals: () => ({ data: arrivals, error: ref(null) }),
   addressOf: (id: string) => (id === 'ceo' ? id : `worker:${id}`),
   useStatus: () => ({ data: status, error: ref(null) }),
@@ -627,7 +629,7 @@ describe('OfficeView', () => {
       expect(api.getMessagesById).not.toHaveBeenCalled();
       expect(view.find('.say').exists()).toBe(false);
       game!.options.onLabels([{ id: 'w1', x: 10, y: 10 }]);
-      game!.options.onSay('w1', 'Task 3: Move the port');
+      game!.options.onSay('w1', 'Task 3: Move the port', undefined);
       await flushPromises();
       expect(view.get('.say').text()).toBe('Task 3: Move the port');
       view.unmount();
@@ -870,7 +872,7 @@ describe('OfficeView', () => {
       expect(game!.shown).toMatchObject({ signs: { undeliverable: 1, plaques: 1, note: false } });
       expect(things(view)[2]).toMatch(/^Mail room\s*1 undeliverable$/);
       await show('mail');
-      await view.findAll('.opened [role="tab"]')[1]!.trigger('mousedown');
+      await view.findAll('.opened [role="tab"]')[2]!.trigger('mousedown');
       await flushPromises();
       expect(view.get('.opened .mail').text()).toContain('Ada → gone');
       // Looked at, the bin is empty, until something else lands in it
@@ -887,6 +889,89 @@ describe('OfficeView', () => {
       await flushPromises();
       expect(game!.shown).toMatchObject({ dark: true });
       view.unmount();
+    });
+
+    describe('its mail', () => {
+      const note = { id: 'n', seq: 2, from: 'ceo', to: 'user', intent: 'notification', subject: 'Project Completed', markdown: 'All **done**.', status: 'pending', projectId: 'p1', createdAt: '2026-01-01' } as Message;
+      const old = { ...note, id: 'o', seq: 1, subject: 'No backend', status: 'completed' } as Message;
+      const item = { id: 'n', senderId: 'ceo', senderName: 'ceo', text: '[notification] Project Completed\n\nAll done.', projectId: 'p1', createdAt: '2026-01-01' } as InboxItem;
+      afterEach(() => {
+        mail.all.value = [];
+        mail.open.value = [];
+      });
+
+      it('says how far each has come, and settles what is open', async () => {
+        mail.all.value = [old, note];
+        mail.open.value = [note];
+        inbox.value = [item];
+        const { view } = await open('/office?floor=lobby');
+        await show('mail');
+        expect(view.findAll('.mail .badge').map(b => b.text())).toEqual(['Open', 'Done']);
+        const buttons = () => view.findAll('.mail button').map(b => b.text());
+        expect(buttons()).toEqual(['Open', 'Dismiss']);
+        await view.findAll('.mail button')[1]!.trigger('click');
+        await flushPromises();
+        expect(api.postInboxByIdDismiss).toHaveBeenCalledWith('n');
+        await view.findAll('.opened [role="tab"]')[1]!.trigger('mousedown');
+        await flushPromises();
+        expect(view.findAll('.mail')).toHaveLength(1);
+        // In full, as in the tray, and as it became once it is settled
+        await view.findAll('.mail button')[0]!.trigger('click');
+        await flushPromises();
+        expect(view.get('.opened').attributes('aria-label')).toBe('Message');
+        expect(view.findAll('.opened .item')).toHaveLength(1);
+        inbox.value = [];
+        mail.all.value = [{ ...note, status: 'cancelled' }];
+        await flushPromises();
+        expect(view.get('.opened .badge').text()).toBe('Dismissed');
+        expect(view.get('.opened').text()).toContain('To the floor of Atlas');
+        view.unmount();
+      });
+
+      it('says what became of what waited, when no message is kept of it', async () => {
+        const paused = { ...item, id: 'resume-p1', text: "Project 'Atlas' is paused." };
+        inbox.value = [paused];
+        const { view, router } = await open('/office?floor=lobby');
+        await show('mail');
+        const panel = view.findComponent({ name: 'OpenPanel' });
+        panel.vm.$emit('goto', { floor: 'lobby', message: 'resume-p1' });
+        await flushPromises();
+        expect(view.get('.opened .item').text()).toContain('is paused');
+        // Resumed: nothing is left to read
+        inbox.value = [];
+        await flushPromises();
+        expect(view.get('.opened .content').text()).toBe('This doesn’t wait for you any more.');
+        // Its plan waits now
+        office.value!.projects[0]!.status = 'awaiting_plan_approval';
+        office.value = { ...office.value! };
+        inbox.value = [paused];
+        await flushPromises();
+        expect(view.get('.opened .content').text()).toContain('waits for your decision');
+        await view.get('.opened .content button').trigger('click');
+        await flushPromises();
+        expect(router.currentRoute.value.query['floor']).toBe('project-p1');
+        expect(view.get('.opened').attributes('aria-label')).toBe('Meeting table');
+        view.unmount();
+      });
+
+      it('opens from what waits, and from what someone says', async () => {
+        inbox.value = [item, { ...item, id: 'other' }];
+        mail.all.value = [{ ...note, id: 'said', from: 'worker:w1', to: 'worker:w2', subject: 'Port', status: 'completed' }];
+        const { view, router } = await open('/office?floor=project-p1');
+        await view.get('.side .target').trigger('click');
+        await flushPromises();
+        expect(router.currentRoute.value.query['floor']).toBe('project-p1');
+        expect(view.findAll('.opened .item')).toHaveLength(1);
+        const [game] = running();
+        game!.options.onSay('w1', 'Port', 'said');
+        game!.options.onLabels([{ id: 'w1', x: 1, y: 2 }]);
+        await flushPromises();
+        await view.get('.say.reads').trigger('click');
+        await flushPromises();
+        expect(view.get('.opened h3').text()).toBe('Port');
+        expect(view.get('.opened .badge').text()).toBe('Read');
+        view.unmount();
+      });
     });
 
     it('starts a project at the front door, keeps what is typed, and goes to its floor', async () => {
@@ -948,6 +1033,26 @@ describe('OfficeView', () => {
       await flushPromises();
       expect(router.currentRoute.value.query['floor']).toBe('project-p1');
       expect(view.get('.opened').attributes('aria-label')).toBe('Finished work');
+      view.unmount();
+    });
+
+    it('opens the summary of a project that is completed, or its floor without one', async () => {
+      live.seq = 9;
+      leave(3, 30);
+      api.getEvents.mockResolvedValue({ items: [{ type: 'project.status_changed', project_id: 'p1', data: { to: 'completed' } }] });
+      const { view, router } = await open('/office?floor=lobby');
+      await view.get('.away').trigger('click');
+      api.getMessages.mockResolvedValue({ items: [{ id: 's', subject: 'Project Completed' }, { id: 'x', subject: 'Budget' }] });
+      await view.get('.opened .line').trigger('click');
+      await flushPromises();
+      expect(view.get('.opened').attributes('aria-label')).toBe('Message');
+      expect(router.currentRoute.value.query['floor']).toBe('lobby');
+      running()[0]!.options.onOpen('note');
+      await flushPromises();
+      api.getMessages.mockResolvedValue({ items: [] });
+      await view.get('.opened .line').trigger('click');
+      await flushPromises();
+      expect(router.currentRoute.value.query['floor']).toBe('project-p1');
       view.unmount();
     });
 

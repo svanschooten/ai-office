@@ -111,6 +111,11 @@ export interface EventDataMap {
     /** Why it died; set when `dead`. */
     cause?: DeadMessageCause | undefined;
   };
+  /** One that waited for the user was settled. */
+  'message.closed': MessageEventData & {
+    /** `completed`: what it told of is over; `cancelled`: dismissed. */
+    status: 'completed' | 'cancelled';
+  };
 
   'turn.started': TurnEventData;
   'turn.finished': TurnEventData & {
@@ -316,6 +321,7 @@ export const EVENT_TYPES = [
   'message.sent',
   'message.delivered',
   'message.failed',
+  'message.closed',
   'turn.started',
   'turn.finished',
   'turn.unbacked_claim',

@@ -94,7 +94,7 @@ interface Trip {
   gone: number;
   /** To their place, out by the elevator, over to someone, or through the lobby. */
   to: 'place' | 'out' | 'visit' | 'pass';
-  visit?: { id: string; text: string };
+  visit?: { id: string; text: string; message: string | undefined };
   /** Before it: how long they are still in the elevator. */
   wait?: number;
   /** At the end: how long they still stay. */
@@ -497,7 +497,7 @@ export class FloorScene extends Phaser.Scene {
         body.setFlipX(look.flip).play(`idle-${look.drawn}`);
       }
       trip.stay = TALK;
-      this.state.report.onSay(id, trip.visit!.text);
+      this.state.report.onSay(id, trip.visit!.text, trip.visit!.message);
     }
   }
 
@@ -540,16 +540,16 @@ export class FloorScene extends Phaser.Scene {
     this.hide(figure, ahead.length === 0 ? 0 : Math.max(...ahead) + APART);
   }
 
-  private visit({ from, to, text }: Extract<Reaction, { kind: 'visit' }>) {
+  private visit({ from, to, text, message }: Extract<Reaction, { kind: 'visit' }>) {
     const figure = this.figures.get(from);
     const other = this.figures.get(to);
     if (figure === undefined || other === undefined) return;
     // Without walking over, it is still said
-    if (this.state.still) return this.state.report.onSay(from, text);
+    if (this.state.still) return this.state.report.onSay(from, text, message);
     const visits = [...this.figures.values()].filter(f => f.trip?.to === 'visit').length;
     const spot = this.walkable.beside(other.at);
     const busy = figure.trip !== undefined || other.trip !== undefined || visits >= VISITS;
-    if (busy || spot === undefined || !this.go(figure, spot, 'visit', { id: to, text })) {
+    if (busy || spot === undefined || !this.go(figure, spot, 'visit', { id: to, text, message })) {
       return this.letter({ kind: 'letter', from });
     }
     this.desks();

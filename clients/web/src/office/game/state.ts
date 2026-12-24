@@ -60,7 +60,7 @@ export interface Reports {
   /** An object was clicked: what it opens, as its map says. */
   onOpen: (opens: string) => void;
   /** Someone came to someone else, or said it from where they are. */
-  onSay: (id: string, text: string) => void;
+  onSay: (id: string, text: string, message: string | undefined) => void;
   /** Someone got another place: who has which on the floors visited. */
   onSeats: (seats: ReadonlyMap<string, Seating>) => void;
   /** The wheel asks for the next floor, up or down. */

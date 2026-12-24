@@ -1,4 +1,6 @@
 import { newId } from '@ai-office/core/ids';
+import type { EventInput } from '@ai-office/core/events';
+import type { Message } from '@ai-office/core/message';
 import { Logger } from '@ai-office/core/logger';
 import type { MessageRepository } from '../store/repositories/messages';
 
@@ -82,21 +84,42 @@ export async function notifyUserUnlessOpen(
   if (!same) await notifyUser(messages, notice);
 }
 
+/** The event that says a message to the user was settled. */
+export function closedMessage(
+  message: Message,
+  status: 'completed' | 'cancelled',
+  actor: string
+): EventInput<'message.closed'> {
+  const { id, from, to, intent, subject, projectId } = message;
+  return {
+    type: 'message.closed',
+    actor,
+    projectId,
+    data: { messageId: id, from, to, intent, subject, status },
+  };
+}
+
 /**
  * Mark the notices in the user's inbox with `key` in their metadata done, or
  * only those where it has `value`: what they tell is over. Never throws.
+ * Returns those it closed.
  */
 export async function resolveNotices(
   messages: Pick<MessageRepository, 'mailbox' | 'setStatus'>,
   key: string,
   value?: string
-): Promise<void> {
+): Promise<Message[]> {
+  const closed: Message[] = [];
   try {
     for (const notice of await messages.mailbox('user')) {
       const found = notice.metadata?.[key];
       if (found === undefined) continue;
       if (value !== undefined && found !== value) continue;
-      await messages.setStatus(notice.id, 'completed', ['pending', 'waiting']);
+      if (
+        await messages.setStatus(notice.id, 'completed', ['pending', 'waiting'])
+      ) {
+        closed.push(notice);
+      }
     }
   } catch (error) {
     Logger.warn('Could not resolve inbox notices', {
@@ -104,4 +127,5 @@ export async function resolveNotices(
       error: error instanceof Error ? error.message : String(error),
     });
   }
+  return closed;
 }

@@ -10,6 +10,7 @@ import { replySubject } from '@ai-office/core/message';
 import { openQuestions } from '@ai-office/core/project-questions';
 import type { InboxService } from '@ai-office/core/services';
 import type { InboxItem } from '@ai-office/core/types';
+import { closedMessage } from '../../runtime/user-notices';
 import type { CeoContext } from './context';
 
 export class OfficeInbox implements InboxService {
@@ -236,7 +237,10 @@ export class OfficeInbox implements InboxService {
     if (originalMessage) {
       Logger.info(`CEO is dismissing message ${messageId}`);
 
-      await database.updateInboxMessageStatus(messageId, 'completed');
+      await database.updateInboxMessageStatus(messageId, 'cancelled');
+      await this.ctx.events.emit(
+        closedMessage(originalMessage, 'cancelled', 'user')
+      );
 
       return;
     }

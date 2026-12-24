@@ -48,11 +48,13 @@ const waiting = computed(() => props.floor?.waiting ?? props.building.waiting);
 
 const counts = computed(() => byState(people.value));
 
-/** Where it is decided: a team or plan at its project's meeting table, the rest in the tray. */
+/** Where it is decided: a team or plan at its project's meeting table, a message where the user is, the rest in the tray. */
 const targetOf = (w: Waiting): Target =>
   (w.kind === 'team' || w.kind === 'plan') && w.projectId !== undefined
     ? { floor: projectFloorId(w.projectId), thing: 'plan' }
-    : { floor: 'penthouse', thing: 'tray' };
+    : w.kind === 'message'
+      ? { floor: props.floor?.id ?? 'penthouse', message: w.id }
+      : { floor: 'penthouse', thing: 'tray' };
 /** A worker of this floor who wrote it: they are answered here. */
 const writerOf = (w: Waiting) =>
   [...(props.floor?.people ?? []), ...(props.floor?.away ?? [])].find(p => p.id === w.from && p.role !== 'ceo')?.id;

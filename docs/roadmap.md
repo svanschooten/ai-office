@@ -500,7 +500,7 @@ and the price of long requests came up while reviewing the fixes.
       still be typed, as a backend may be off or not list them all, and a saved
       value that is no longer listed stays and says so. The position form and
       the model picker for workers use the same one.
-- [ ] **Mail of the building can't be told from what still waits.** The mail
+- [x] **Mail of the building can't be told from what still waits.** The mail
       room lists the latest 100 messages, also notices that are settled, such as
       "None of the backends answers", which the office closes itself at a start
       where a backend answers. It has left the inbox by then, so it looks like
@@ -510,13 +510,13 @@ and the price of long requests came up while reviewing the fixes.
       - An open notice to you can be dismissed there, or opened in your tray.
       - Close this notice as soon as a backend answers, not only at a start or
         when a provider is connected.
-- [ ] **Read a whole message in the building.** Some of what tells of a message
+- [x] **Read a whole message in the building.** Some of what tells of a message
       leads elsewhere or nowhere: "… is completed" in the note at the reception
       goes to the floor, not to the manager's summary, and a speech bubble can't
       be clicked. Every such line opens the message in full, in the building,
-      with its project, sender and what can be done with it. First find which
-      one fell short for "Project Completed": the mail room should already show
-      its whole text.
+      with its project, sender and what can be done with it. For
+      "Project Completed" it was the note at the reception, and "Waits for you",
+      which opened the whole tray.
 - [ ] **"Whole building" seems to do nothing.** It works from a floor, but the
       page opens with the whole building, and there the button is lit and does
       nothing, also after zooming or dragging (tried in a browser). There, let

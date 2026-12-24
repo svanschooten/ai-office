@@ -18,6 +18,7 @@ const MessageFilter = PageQuery.extend({
   from: z.string().optional(),
   to: z.string().optional(),
   intent: z.string().optional(),
+  /** One, or several with commas between them. */
   status: z.string().optional(),
   thread: z.string().optional(),
   template: z.string().optional(),
@@ -128,6 +129,7 @@ export function messageRoutes(deps: ApiDeps): Route[] {
         const rows = await deps.messages.search(
           {
             ...filter,
+            status: filter.status?.split(','),
             projectId: project,
             projectIds: principal.projects,
             threadId: thread,
