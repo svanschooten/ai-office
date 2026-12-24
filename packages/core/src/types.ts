@@ -119,6 +119,11 @@ export interface Project {
   rootDirectory: string;
   details?: string | undefined;
   questions?: string[] | undefined;
+  /** Parts of the description the analysis found unclear. */
+  ambiguities?: string[] | undefined;
+  /** The ambiguities the user doesn't care to settle. */
+  dismissed?: string[] | undefined;
+  /** By the text of the question or ambiguity. */
   answers?: Record<string, string> | undefined;
   status: ProjectStatus;
   teamId?: TeamId | undefined;

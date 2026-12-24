@@ -13,6 +13,7 @@ import {
   ValidationError,
 } from '@ai-office/core/errors';
 import {
+  ENDED_PROJECT_STATES,
   ACTIVE_PROJECT_STATES,
   InvalidTransition,
   TEAM_PROJECT_STATES,
@@ -24,6 +25,7 @@ import { Logger } from '@ai-office/core/logger';
 import { ProjectDocument } from '@ai-office/core/project-document';
 import {
   answerTo,
+  askedOf,
   renderQuestions,
   tickedIn,
 } from '@ai-office/core/project-questions';
@@ -55,7 +57,6 @@ import {
 import type { PendingTeam } from '../office';
 import {
   CRASH_PAUSED_STATES,
-  ENDED_PROJECT_STATES,
   FINAL_PROJECT_STATES,
   type CeoContext,
   type ProjectSteps,
@@ -372,7 +373,8 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
   }
 
   /**
-   * Keep the user's answer to a question of the analysis, or change it.
+   * Keep the user's answer to a question of the analysis, or to what it found
+   * unclear, or change it.
    * Before the team is there, a new analysis or the lead's kick-off brings
    * it; after that the project manager is told.
    */
@@ -381,6 +383,40 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
     question: string,
     answer: string
   ): Promise<Project> {
+    const project = this.asking(id);
+    if (!askedOf(project).some(item => item.question === question)) {
+      throw new ValidationError('question', 'is not one the project asks');
+    }
+    const before = answerTo(project, question);
+    if (before === answer) return project;
+    project.answers = { ...project.answers, [question]: answer };
+    project.dismissed = project.dismissed?.filter(text => text !== question);
+    await this.saveAnswers(project);
+    await this.tellOfAnswer(project, question, answer, before !== undefined);
+    return project;
+  }
+
+  /**
+   * Leave a part the analysis found unclear to the team. It can still be
+   * answered.
+   */
+  async dismissAmbiguity(id: ProjectId, ambiguity: string): Promise<Project> {
+    const project = this.asking(id);
+    const item = askedOf(project).find(i => i.question === ambiguity);
+    if (item?.kind !== 'ambiguity') {
+      throw new ValidationError('ambiguity', 'is not one of the project');
+    }
+    if (item.answer !== undefined) {
+      throw new ConflictError('You have answered it already');
+    }
+    if (item.dismissed) return project;
+    project.dismissed = [...(project.dismissed ?? []), ambiguity];
+    await this.saveAnswers(project);
+    return project;
+  }
+
+  /** The project, whose questions can still be answered. */
+  private asking(id: ProjectId): Project {
     this.ctx.requireRunning();
     const project = this.ctx.office.getProject(id);
     if (!project) throw new NotFoundError('Project', id);
@@ -389,24 +425,20 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
         `Project ${id} is ${project.status}: its questions can't be answered any more`
       );
     }
-    if (!(project.questions ?? []).includes(question)) {
-      throw new ValidationError('question', 'is not one the project asks');
-    }
-    const before = answerTo(project, question);
-    if (before === answer) return project;
-    project.answers = { ...project.answers, [question]: answer };
-    await this.ctx.persistProject(id);
+    return project;
+  }
+
+  private async saveAnswers(project: Project): Promise<void> {
+    await this.ctx.persistProject(project.id);
     await new ProjectDocument(project.rootDirectory).update(doc =>
       doc.set('Questions', renderQuestions(project, tickedIn(doc)))
     );
     await this.ctx.events.emit({
       type: 'project.updated',
       actor: 'user',
-      projectId: id,
+      projectId: project.id,
       data: { fields: ['answers'] },
     });
-    await this.tellOfAnswer(project, question, answer, before !== undefined);
-    return project;
   }
 
   /** Tell the lead manager of an answer, once it is there to be told. */

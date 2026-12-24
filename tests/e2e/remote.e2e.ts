@@ -235,8 +235,12 @@ describe('the CLI against a remote office', () => {
     await cli('reject', 'team', done, '--reason', 'Think again');
     await office.event('project.analyzed', { projectId: done }, 3);
     await cli('project', 'answer', '1', 'Our customers', done);
+    await cli('project', 'dismiss', '2', done);
     expect(await cli('project', 'questions', done)).toMatchObject({
-      questions: [{ question: 'Who reads the post?', answer: 'Our customers' }],
+      questions: [
+        { question: 'Who reads the post?', answer: 'Our customers' },
+        { question: 'The tone is not given', dismissed: true },
+      ],
     });
     await cli('approve', 'team', done);
     await office.status(done, 'awaiting_plan_approval');

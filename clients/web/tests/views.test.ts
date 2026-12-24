@@ -198,14 +198,6 @@ describe('the inbox', () => {
     page.unmount();
   });
 
-  it('says how to go on with a project the CEO finds unclear', () => {
-    data.inbox.value = [item('q-ceo-p1', 'Ambiguities in project p1: which?'), item('a', 'Which port?')];
-    const page = render(InboxView);
-    expect(page.findAll('.hint').map(h => h.get('code').text())).toEqual(['ai-office project re-evaluate p1']);
-    expect(page.findAll('form')).toHaveLength(1);
-    page.unmount();
-  });
-
   it('says so when nothing waits', () => {
     expect(render(InboxView).find('.empty').text()).toContain(
       'Nothing waits for you'

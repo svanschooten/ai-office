@@ -4,7 +4,7 @@ import * as path from 'path';
 import { ApiClient, allPages, Project } from '../api/client';
 import type { ProjectAnswers } from '@ai-office/contract';
 import { readManifest } from '@ai-office/core/project-document';
-import { answerTo } from '@ai-office/core/project-questions';
+import { shownQuestions } from '@ai-office/core/project-questions';
 import { ConflictError } from '@ai-office/core/errors';
 import { Runner } from '../action';
 import { budgetOf, budgetOptions, spendLines } from '../budget';
@@ -32,31 +32,45 @@ function summary(project: Project): string[] {
 
 /** Questions by the number `project answer` takes, each with its answer. */
 function questionLines(questions: ProjectAnswers['questions']): string[] {
-  return questions.flatMap(({ question, answer }, i) => [
-    `${i + 1}. ${question}`,
-    ...(answer === undefined
-      ? [chalk.yellow('   Not answered yet')]
-      : answer.split('\n').map(line => `   ${line}`)),
+  return questions.flatMap(({ question, kind, answer, dismissed }, i) => [
+    `${i + 1}. ${kind === 'ambiguity' ? 'Unclear: ' : ''}${question}`,
+    ...(answer !== undefined
+      ? answer.split('\n').map(line => `   ${line}`)
+      : dismissed
+        ? ['   Dismissed']
+        : [chalk.yellow('   Not answered yet')]),
   ]);
 }
 
+/** The question of a project that `project questions` gives a number. */
+async function numbered(
+  context: CommandContext,
+  projectId: string,
+  number: string
+): Promise<ProjectAnswers['questions'][number]> {
+  const { questions } = await context.client.getProjectsByIdAnswers(projectId);
+  const asked = /^\d+$/.test(number)
+    ? questions[Number(number) - 1]
+    : undefined;
+  if (asked === undefined) {
+    throw new UsageError(
+      questions.length === 0
+        ? 'The CEO has no questions about this project.'
+        : `Give the number of a question, from 1 to ${questions.length}: see ai-office project questions`
+    );
+  }
+  return asked;
+}
+
 function details(project: Project): string[] {
+  const questions = shownQuestions(project);
   return [
     ...(project.details === undefined
       ? []
       : ['', chalk.blue('CEO Analysis Details:'), project.details]),
-    ...(project.questions === undefined || project.questions.length === 0
+    ...(questions.length === 0
       ? []
-      : [
-          '',
-          chalk.blue('CEO Questions:'),
-          ...questionLines(
-            project.questions.map(question => ({
-              question,
-              answer: answerTo(project, question),
-            }))
-          ),
-        ]),
+      : ['', chalk.blue('CEO Questions:'), ...questionLines(questions)]),
     ...(project.teamId === undefined ? [] : ['', `Team: ${project.teamId}`]),
     ...(project.draftLessons === undefined
       ? []
@@ -276,7 +290,9 @@ export function registerProjectCommands(program: Command, run: Runner) {
 
   project
     .command('questions')
-    .description('Show what the CEO asks you about a project, and your answers')
+    .description(
+      'Show what the CEO asks or finds unclear about a project, and your answers'
+    )
     .argument('[id]', ID_ARGUMENT)
     .action(
       run.action(async (context: CommandContext, id: string | undefined) => {
@@ -312,18 +328,7 @@ export function registerProjectCommands(program: Command, run: Runner) {
           id: string | undefined
         ) => {
           const projectId = await context.requireProject(id);
-          const { questions } =
-            await context.client.getProjectsByIdAnswers(projectId);
-          const asked = /^\d+$/.test(number)
-            ? questions[Number(number) - 1]
-            : undefined;
-          if (asked === undefined) {
-            throw new UsageError(
-              questions.length === 0
-                ? 'The CEO has no questions about this project.'
-                : `Give the number of a question, from 1 to ${questions.length}: see ai-office project questions`
-            );
-          }
+          const asked = await numbered(context, projectId, number);
           const data = await context.client.postProjectsByIdAnswers(projectId, {
             question: asked.question,
             answer: await context.text(text),
@@ -336,6 +341,36 @@ export function registerProjectCommands(program: Command, run: Runner) {
           return {
             data,
             text: chalk.green(`Answered: ${asked.question}`),
+          };
+        }
+      )
+    );
+
+  project
+    .command('dismiss')
+    .description('Leave something the CEO finds unclear to the team')
+    .argument('<number>', 'Which one, as `project questions` numbers them')
+    .argument('[id]', ID_ARGUMENT)
+    .action(
+      run.action(
+        async (
+          context: CommandContext,
+          number: string,
+          id: string | undefined
+        ) => {
+          const projectId = await context.requireProject(id);
+          const { question, kind } = await numbered(context, projectId, number);
+          if (kind !== 'ambiguity') {
+            throw new UsageError(
+              'Only what the CEO finds unclear can be dismissed; answer a question, or leave it.'
+            );
+          }
+          return {
+            data: await context.client.postProjectsByIdDismissAmbiguity(
+              projectId,
+              { ambiguity: question }
+            ),
+            text: chalk.green(`Dismissed: ${question}`),
           };
         }
       )

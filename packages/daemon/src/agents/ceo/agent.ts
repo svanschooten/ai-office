@@ -1,3 +1,4 @@
+import { ENDED_PROJECT_STATES } from '@ai-office/core/lifecycle';
 /**
  * CEO Agent for AI.Office
  *
@@ -96,7 +97,6 @@ import { isProjectManager } from '@ai-office/core/roles';
 import { NotFoundError } from '@ai-office/core/errors';
 import {
   CeoContext,
-  ENDED_PROJECT_STATES,
   FINAL_PROJECT_STATES,
   type CEOConfig,
   type GlobalConfig,
@@ -1044,6 +1044,10 @@ export class CEOWorker
     answer: string
   ): Promise<Project> {
     return this.projects.answerQuestion(id, question, answer);
+  }
+
+  dismissAmbiguity(id: ProjectId, ambiguity: string): Promise<Project> {
+    return this.projects.dismissAmbiguity(id, ambiguity);
   }
 
   cancelProject(id: ProjectId): Promise<Project> {

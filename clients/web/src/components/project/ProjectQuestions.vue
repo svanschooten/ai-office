@@ -1,7 +1,7 @@
 <script setup lang="ts">
-/** What the CEO's analysis asks the user, to answer here, and what was written down elsewhere. */
-import { MessageCircleQuestion, Pencil, RefreshCw, Send } from '@lucide/vue';
-import type { Project } from '@ai-office/contract';
+/** What the CEO's analysis asks the user or finds unclear, to answer or dismiss here, and what was written down elsewhere. */
+import { MessageCircleQuestion, Pencil, RefreshCw, Send, X } from '@lucide/vue';
+import type { Project, ProjectAnswers } from '@ai-office/contract';
 import { computed, ref, watch } from 'vue';
 import { api, may } from '@/api/client';
 import { keys } from '@/api/keys';
@@ -18,7 +18,9 @@ const questions = computed(() => query.data.value?.questions ?? []);
 const notes = computed(() => query.data.value?.notes ?? '');
 const { busy, error, run } = useAction();
 
-/** Questions that are answered already, whose answer is being changed. */
+type Asked = ProjectAnswers['questions'][number];
+
+/** Questions that are answered or dismissed already, whose answer is being changed. */
 const changing = ref<string[]>([]);
 /** The question whose answer could not be kept. */
 const failed = ref<string>();
@@ -34,16 +36,16 @@ const ended = computed(() => ['completed', 'cancelled', 'archived'].includes(pro
 const mayAnswer = computed(() => may('interact') && !ended.value);
 /** A new analysis takes the answers in: until the team is approved. */
 const mayAnalyze = computed(
-  () => may('approve') && props.project.status === 'proposed' && questions.value.some(q => q.answer !== undefined)
+  () => may('approve') && props.project.status === 'proposed' && questions.value.some(q => q.answer !== undefined || q.dismissed)
 );
 
 const draftOf = (question: string) => `${props.project.id} ${question}`;
-const writes = (q: { question: string; answer?: string | undefined }) =>
-  mayAnswer.value && (q.answer === undefined || changing.value.includes(q.question));
+const settled = (q: Asked) => q.answer !== undefined || q.dismissed === true;
+const writes = (q: Asked) => mayAnswer.value && (!settled(q) || changing.value.includes(q.question));
 const stop = (question: string) => {
   changing.value = changing.value.filter(q => q !== question);
 };
-function change(question: string, answer: string) {
+function change(question: string, answer = '') {
   drafts[draftOf(question)] ??= answer;
   changing.value = [...changing.value, question];
 }
@@ -61,6 +63,13 @@ async function answer(question: string) {
   stop(question);
 }
 
+async function dismiss(ambiguity: string) {
+  const { id } = props.project;
+  failed.value = ambiguity;
+  const gone = await run(() => api.postProjectsByIdDismissAmbiguity(id, { ambiguity }), [keys.project(id)]);
+  if (gone) delete drafts[draftOf(ambiguity)];
+}
+
 function analyze() {
   failed.value = undefined;
   return run(() => api.postProjectsByIdReEvaluate(props.project.id), [keys.project(props.project.id), keys.projects, keys.inbox]);
@@ -75,7 +84,9 @@ function analyze() {
     </header>
     <ErrorNote :error="query.error.value" />
     <div v-for="(q, i) in questions" :key="q.question" class="stack">
-      <b :id="`question-${i}`">{{ q.question }}</b>
+      <p :id="`question-${i}`">
+        <span v-if="q.kind === 'ambiguity'" class="label">Unclear</span> <b>{{ q.question }}</b>
+      </p>
       <form v-if="writes(q)" class="stack" @submit.prevent="answer(q.question)">
         <textarea v-model="drafts[draftOf(q.question)]" class="textarea" rows="2" placeholder="Your answer" :aria-labelledby="`question-${i}`" />
         <ErrorNote v-if="failed === q.question" :error="error" />
@@ -83,8 +94,11 @@ function analyze() {
           <button class="button primary small" type="submit" :disabled="busy || !(drafts[draftOf(q.question)] ?? '').trim()">
             <Send aria-hidden="true" />Answer
           </button>
-          <button v-if="q.answer !== undefined" class="button ghost small" type="button" :disabled="busy" @click="stop(q.question)">
-            Keep the old one
+          <button v-if="settled(q)" class="button ghost small" type="button" :disabled="busy" @click="stop(q.question)">
+            {{ q.dismissed ? 'Leave it dismissed' : 'Keep the old one' }}
+          </button>
+          <button v-else-if="q.kind === 'ambiguity'" class="button ghost small" type="button" :disabled="busy" @click="dismiss(q.question)">
+            <X aria-hidden="true" />Dismiss
           </button>
         </div>
       </form>
@@ -92,6 +106,12 @@ function analyze() {
         <p>{{ q.answer }}</p>
         <button v-if="mayAnswer" class="button ghost small" type="button" @click="change(q.question, q.answer)">
           <Pencil aria-hidden="true" />Change
+        </button>
+      </div>
+      <div v-else-if="q.dismissed" class="answer">
+        <p class="muted">Dismissed: the team decides</p>
+        <button v-if="mayAnswer" class="button ghost small" type="button" @click="change(q.question)">
+          <Pencil aria-hidden="true" />Answer it
         </button>
       </div>
       <p v-else class="muted">{{ ended ? 'Not answered' : 'Not answered yet' }}</p>

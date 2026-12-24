@@ -13,9 +13,9 @@ export class ProjectRepository {
     const updatedAt = project.updatedAt ?? createdAt;
     await this.db.execute({
       sql: `INSERT INTO projects (id, name, description, status, root_directory,
-              team_id, details, questions, answers, analysis, paused_from, budget,
+              team_id, details, questions, ambiguities, dismissed, answers, analysis, paused_from, budget,
               pause_reason, draft_lessons, created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(id) DO UPDATE SET
               name = excluded.name,
               description = excluded.description,
@@ -24,6 +24,8 @@ export class ProjectRepository {
               team_id = excluded.team_id,
               details = excluded.details,
               questions = excluded.questions,
+              ambiguities = excluded.ambiguities,
+              dismissed = excluded.dismissed,
               answers = excluded.answers,
               analysis = COALESCE(excluded.analysis, projects.analysis),
               paused_from = excluded.paused_from,
@@ -40,6 +42,8 @@ export class ProjectRepository {
         project.teamId ?? null,
         project.details ?? null,
         toJson(project.questions),
+        toJson(project.ambiguities),
+        toJson(project.dismissed),
         toJson(project.answers),
         toJson(analysis),
         project.pausedFrom ?? null,
@@ -123,6 +127,8 @@ function toProject(row: Row): Project {
     teamId: optStr(row, 'team_id'),
     details: optStr(row, 'details'),
     questions: json<string[]>(row, 'questions'),
+    ambiguities: json<string[]>(row, 'ambiguities'),
+    dismissed: json<string[]>(row, 'dismissed'),
     answers: json<Record<string, string>>(row, 'answers'),
     pausedFrom: optStr(row, 'paused_from') as Project['pausedFrom'],
     budget: json<Project['budget']>(row, 'budget'),

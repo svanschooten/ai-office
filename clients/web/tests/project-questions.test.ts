@@ -5,7 +5,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { ref } from 'vue';
 
 const data = ref<Pick<ProjectAnswers, 'questions' | 'notes'>>();
-const api = vi.hoisted(() => ({ postProjectsByIdAnswers: vi.fn(), postProjectsByIdReEvaluate: vi.fn() }));
+const api = vi.hoisted(() => ({ postProjectsByIdAnswers: vi.fn(), postProjectsByIdReEvaluate: vi.fn(), postProjectsByIdDismissAmbiguity: vi.fn() }));
 vi.mock('@/api/queries', () => ({ useAnswers: () => ({ data, error: ref(null) }) }));
 vi.mock('@/api/client', () => ({ may: () => true, describeError: String, api }));
 
@@ -19,7 +19,7 @@ const button = (view: ReturnType<typeof show>, name: string) => view.findAll('bu
 beforeEach(() => {
   forgetDrafts();
   Object.values(api).forEach(f => f.mockReset().mockResolvedValue({}));
-  data.value = { questions: [{ question: 'Which colour?', answer: 'Blue' }, { question: 'How fast?' }], notes: 'Lea: use **ports**' };
+  data.value = { questions: [{ question: 'Which colour?', kind: 'question', answer: 'Blue' }, { question: 'How fast?', kind: 'question' }], notes: 'Lea: use **ports**' };
 });
 
 it('answers an open question, and shows what is written down elsewhere', async () => {
@@ -57,4 +57,19 @@ it('offers a new analysis before the team is approved, and nothing once it has e
   const ended = show('cancelled');
   expect(ended.findAll('button')).toHaveLength(0);
   expect(ended.text()).toContain('Not answered');
+});
+
+it('dismisses only what is unclear, which can still be answered', async () => {
+  data.value = { questions: [{ question: 'How fast?', kind: 'question' }, { question: 'The tone', kind: 'ambiguity' }], notes: '' };
+  const view = show('executing');
+  expect(view.findAll('button').filter(b => b.text() === 'Dismiss')).toHaveLength(1);
+  await button(view, 'Dismiss')!.trigger('click');
+  await flushPromises();
+  expect(api.postProjectsByIdDismissAmbiguity).toHaveBeenCalledWith('p1', { ambiguity: 'The tone' });
+  data.value = { questions: [{ question: 'The tone', kind: 'ambiguity', dismissed: true }], notes: '' };
+  await flushPromises();
+  expect(view.text()).toContain('Dismissed');
+  expect(view.findAll('textarea')).toHaveLength(0);
+  await button(view, 'Answer it')!.trigger('click');
+  expect(view.findAll('textarea')).toHaveLength(1);
 });
