@@ -1186,7 +1186,7 @@ How you work:
       if (note === undefined) return { response: answer, urgent };
       input = [
         ...input,
-        ...(answer.text === ''
+        ...(answer.text.trim() === ''
           ? []
           : [{ role: 'assistant', content: answer.text }]),
         { role: 'user', content: note },

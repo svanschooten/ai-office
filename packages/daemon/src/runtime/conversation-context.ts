@@ -242,6 +242,10 @@ export function actionRecord(actions: readonly string[]): string | undefined {
   return `[Office record] In your previous turn you called: ${listActions(actions)}. These ran; don't repeat them unless something changed.`;
 }
 
+/** Stands for a turn without text or actions to list; lookups aren't listed. */
+const NO_ANSWER =
+  '[Office record] Your previous turn ended without a written answer.';
+
 /** The first actions, and how many more there were. */
 function listActions(actions: readonly string[]): string {
   const listed = actions.slice(0, MAX_ACTIONS);
@@ -251,7 +255,9 @@ function listActions(actions: readonly string[]): string {
 
 /**
  * Summary first, then the recent messages, then a note of other work, then
- * the new input. The history never starts with the model's turn.
+ * the new input. The history never starts with the model's turn. An answer
+ * without text is left out, as Anthropic's API refuses an empty message; the
+ * office's record stands for it.
  */
 export function buildContext(
   summary: string | undefined,
@@ -278,6 +284,10 @@ export function buildContext(
     record === undefined ? content : `${record}\n\n${content}`;
   for (const entry of entries) {
     const assistant = entry.role === 'assistant';
+    if (assistant && entry.content.trim() === '') {
+      record = actionRecord(actionsOf(entry.metadata)) ?? NO_ANSWER;
+      continue;
+    }
     messages.push({
       role: assistant ? 'assistant' : 'user',
       content: assistant

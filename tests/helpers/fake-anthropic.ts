@@ -18,6 +18,8 @@ export interface FakeAnthropic {
   refused: string[];
   /** The tool calls to answer with, in turn; then it answers with text. */
   calls: { name: string; input: unknown }[];
+  /** The text it answers with; '' for a turn that ends without any. */
+  answer: string;
   /** Runs before the nth request is answered, counted from 1. */
   onRequest?: ((n: number) => Promise<void>) | undefined;
   /** For `ANTHROPIC_BASE_URL`: a backend with a `url` speaks OpenAI's API. */
@@ -53,7 +55,7 @@ function signature(request: AnthropicRequest, before: Message[]): string {
 /**
  * Anthropic's Messages API on a loopback port, with the check of its models
  * since Claude Haiku 5.5: a thinking block is refused once the system prompt,
- * the tools or a message before it changed.
+ * the tools or a message before it changed. Empty text is refused as well.
  */
 export async function fakeAnthropic(): Promise<FakeAnthropic> {
   const server = http.createServer((req, res) => {
@@ -68,6 +70,21 @@ export async function fakeAnthropic(): Promise<FakeAnthropic> {
         res.end(JSON.stringify(answer));
       };
       for (const [i, message] of request.messages.entries()) {
+        const texts =
+          typeof message.content === 'string'
+            ? [message.content]
+            : message.content
+                .filter(b => b.type === 'text')
+                .map(b => String(b['text']));
+        if (texts.some(text => text.trim() === '')) {
+          const why = `messages.${i}: text content blocks must be non-empty`;
+          backend.refused.push(why);
+          send(400, {
+            type: 'error',
+            error: { type: 'invalid_request_error', message: why },
+          });
+          return;
+        }
         if (typeof message.content === 'string') continue;
         const thinking = message.content.find(b => b.type === 'thinking');
         if (
@@ -97,13 +114,17 @@ export async function fakeAnthropic(): Promise<FakeAnthropic> {
             thinking: '',
             signature: signature(request, request.messages),
           },
-          call === undefined
-            ? { type: 'text', text: 'Done.' }
-            : {
-                type: 'tool_use',
-                id: `toolu_${backend.requests.length}`,
-                ...call,
-              },
+          ...(call !== undefined
+            ? [
+                {
+                  type: 'tool_use',
+                  id: `toolu_${backend.requests.length}`,
+                  ...call,
+                },
+              ]
+            : backend.answer === ''
+              ? []
+              : [{ type: 'text', text: backend.answer }]),
         ],
         stop_reason: call === undefined ? 'end_turn' : 'tool_use',
         stop_sequence: null,
@@ -117,6 +138,7 @@ export async function fakeAnthropic(): Promise<FakeAnthropic> {
     requests: [],
     refused: [],
     calls: [],
+    answer: 'Done.',
     url: `http://127.0.0.1:${port}/v1`,
     moved: false,
     models: (_backend, id) => ({
