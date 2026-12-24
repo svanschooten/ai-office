@@ -81,6 +81,23 @@ describe('take_screenshot', () => {
     });
   });
 
+  it("keeps workers' pictures apart, as they share the folder", async () => {
+    const { run, runner } = answering(JSON.stringify(report));
+    const saved = async (worker: string) => {
+      const result = await createScreenshotTool(
+        { runner, workspace: root, timeoutMs: 60_000 },
+        {},
+        seeing,
+        worker
+      ).execute({ page: 'index.html' });
+      return (result as { saved: string }).saved;
+    };
+    expect(await saved('worker-1')).toBe('screenshots/worker-1.png');
+    expect(await saved('worker-2')).toBe('screenshots/worker-2.png');
+    expect(await saved('../x')).toBe('screenshots/___x.png');
+    expect(run).toHaveBeenCalledTimes(3);
+  });
+
   it('says so to a model that sees no images', async () => {
     const { runner } = answering(JSON.stringify(report));
     const result = await toolOn(runner, {

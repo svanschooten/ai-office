@@ -54,6 +54,22 @@ export interface ContainerRunnerOptions {
  * - no network unless egress is configured
  * - memory (without swap), CPU and pids limits
  */
+/** Wait for `work`, but no longer once `signal` aborts; the work goes on. */
+async function unlessAborted(
+  work: Promise<void>,
+  signal: AbortSignal | undefined
+): Promise<void> {
+  if (signal === undefined) return work;
+  let stop = () => {};
+  const aborted = new Promise<void>(resolve => (stop = resolve));
+  signal.addEventListener('abort', stop, { once: true });
+  try {
+    await Promise.race([work, aborted]);
+  } finally {
+    signal.removeEventListener('abort', stop);
+  }
+}
+
 export class ContainerRunner implements ExecutionRunner {
   private readonly binary: string;
   private readonly uid: number | undefined;
@@ -182,7 +198,10 @@ export class ContainerRunner implements ExecutionRunner {
           const args = await this.buildArgs(request, name, paths);
           // Cancelled while the files were looked through: don't pull for it
           request.signal?.throwIfAborted();
-          await this.ensureImage(this.image(request));
+          await unlessAborted(
+            this.ensureImage(this.image(request)),
+            request.signal
+          );
           request.signal?.throwIfAborted();
           return spawnBounded(this.binary, args, {
             env: hostToolEnv(),

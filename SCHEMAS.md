@@ -607,7 +607,7 @@ When the daemon starts, it removes the containers of this office that are still 
 
 #### Screenshots
 
-`take_screenshot` opens a page of the project in Chromium in the sandbox, with the same limits and network as the position's other code, and saves a PNG in the project: `screenshots/page.png`, unless the worker names another file. It serves the project's files on the sandbox's own loopback, so an app that needs building must be built first, and a page that needs a server of its own can't be shown. The worker is also told of script errors and missing files, which helps a model that can't see images too.
+`take_screenshot` opens a page of the project in Chromium in the sandbox, with the same limits and network as the position's other code, and saves a PNG in the project: `screenshots/<worker id>.png`, unless the worker names another file. It serves the project's files on the sandbox's own loopback, so an app that needs building must be built first, and a page that needs a server of its own can't be shown. The worker is also told of script errors and missing files, which helps a model that can't see images too.
 
 It runs in `execution.browser_image`, which needs Node.js and Chromium: a Playwright image, or one with `chromium` on its path. The default is over 2 GB, pulled at the first screenshot, which waits for it. With bwrap, both have to be installed under `/usr` on this machine; a browser from a snap doesn't work.
 

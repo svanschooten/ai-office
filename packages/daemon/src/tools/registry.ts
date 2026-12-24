@@ -63,6 +63,8 @@ export const EXECUTION_TOOL_IDS: readonly ToolId[] = TOOL_CATALOG.filter(
 ).map(tool => tool.id);
 
 export interface ToolContext {
+  /** The worker's id, for what it makes in the folder it shares. */
+  workerId?: string | undefined;
   rootDirectory: string;
   fsPolicy: FsPolicy;
   /** Sandbox for execution tools. Without it they can't be built. */
@@ -140,7 +142,8 @@ export const TOOL_FACTORIES: Record<ToolId, ToolFactory> = {
         image: ctx.execution?.browserImage,
       },
       ctx.fsPolicy,
-      ctx.images
+      ctx.images,
+      ctx.workerId
     ),
   ask_user: ctx => ctx.workerTools.ask_user(),
   ask_worker: ctx => ctx.workerTools.ask_worker(),

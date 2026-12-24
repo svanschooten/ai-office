@@ -36,13 +36,16 @@ const ReportSchema = z.union([
  * and saves a picture of it in the project, for `read_file` to show.
  * @param options The sandbox, with an image that has Node.js and a Chromium
  * @param images Whether the worker can look at the picture itself
+ * @param worker Names its pictures: workers share the project's folder
  */
 export const createScreenshotTool = (
   options: ExecutionToolOptions,
   policy: FsPolicy,
-  images?: ImageViewer
+  images?: ImageViewer,
+  worker = 'page'
 ) => {
   const root = options.workspace;
+  const usual = `screenshots/${worker.replace(/[^\w-]/g, '_')}.png`;
   const inputSchema = z.object({
     page: z
       .string()
@@ -60,7 +63,7 @@ export const createScreenshotTool = (
       .regex(/\.png$/i, 'must end in .png')
       .optional()
       .describe(
-        'Where to save it, from the project root; `screenshots/page.png` by default. An existing file is replaced.'
+        `Where to save it, from the project root; \`${usual}\` by default. An existing file is replaced.`
       ),
     width: z
       .number()
@@ -100,7 +103,7 @@ export const createScreenshotTool = (
       {
         page,
         folder = '.',
-        save_as: save = 'screenshots/page.png',
+        save_as: save = usual,
         width = 1280,
         height = 800,
         full_page: full = false,
