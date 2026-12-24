@@ -228,6 +228,33 @@ describe("moving a project's folder", { timeout: 30_000 }, () => {
     expect(await storedFolders(app)).toEqual(new Set([old]));
   });
 
+  it('is refused into or around another project, as a new one is', async () => {
+    const app = await boot();
+    const { projectId, old } = await staffed(app);
+    const inner = folder('old/packages/site');
+    const submit = (rootDirectory: string) =>
+      app.ceo.submitProject({ description: 'Another', rootDirectory });
+
+    await expect(submit(inner)).rejects.toThrow("can't be nested");
+    await expect(submit(folder('.'))).rejects.toThrow(projectId);
+    // Beside it, also where the name begins the same
+    const beside = await submit(folder('old-site'));
+
+    await app.ceo.pauseProject(beside.projectId);
+    await idle(app);
+    const move = (id: string, rootDirectory: string) =>
+      app.ceo.updateProject(id, { rootDirectory });
+    await expect(move(beside.projectId, inner)).rejects.toThrow(
+      "can't be nested"
+    );
+
+    // Its own folder doesn't count against a project
+    await app.ceo.pauseProject(projectId);
+    await idle(app);
+    await move(projectId, inner);
+    await move(projectId, old);
+  });
+
   it('takes the workers along, also after a restart', async () => {
     const app = await boot();
     const { projectId, old } = await staffed(app);

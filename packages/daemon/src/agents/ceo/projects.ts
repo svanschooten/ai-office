@@ -40,6 +40,7 @@ import {
   CASE_INSENSITIVE_RISK,
   isCaseInsensitive,
 } from '../../runtime/folder-case';
+import { areNested } from '../../runtime/data-folder';
 import {
   notifyUser,
   notifyUserOnce,
@@ -71,6 +72,7 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
     params: SubmitProjectParams
   ): Promise<{ projectId: ProjectId; projectUrl: string }> {
     this.ctx.requireRunning();
+    this.requireNotNested(params.rootDirectory);
 
     const projectId = newId();
     const now = new Date().toISOString();
@@ -239,6 +241,7 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
           await this.ctx.serialize(() => {
             this.requireAtRest(current);
             requireDirectory(folder);
+            this.requireNotNested(folder, id);
             return office.updateProject(id, update);
           });
     this.ctx.updateSubscriptions();
@@ -286,6 +289,27 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
   private async resolveOfficeNotice(id: ProjectId): Promise<void> {
     const { messages } = this.ctx.office.getDatabase();
     await resolveNotices(messages, 'aroundOfficeProject', id);
+  }
+
+  /**
+   * No project inside another: code of the outer one could change the inner
+   * one's checks, or replace its folder with a link to elsewhere.
+   */
+  private requireNotNested(folder: string, id?: ProjectId): void {
+    const other = this.ctx.office.listProjects().find(
+      project =>
+        project.id !== id &&
+        project.status !== 'archived' &&
+        project.rootDirectory !== '' &&
+        // One around the office's folder, such as `~`, is held back already
+        !this.ctx.reachesOffice(project) &&
+        areNested(folder, project.rootDirectory)
+    );
+    if (other === undefined) return;
+    throw new ValidationError(
+      'rootDirectory',
+      `${folder} and ${other.rootDirectory}, the folder of project ${other.id}, lie one inside the other, and projects can't be nested: choose another folder, or archive or delete that project first`
+    );
   }
 
   /** A folder changes only while no worker runs a turn in the old one. */
