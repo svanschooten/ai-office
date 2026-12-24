@@ -1,3 +1,4 @@
+import type { UsageRecord } from '../../src/store/repositories/usage';
 import { eventually } from '../../../../tests/helpers/eventually';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import * as fs from 'fs';
@@ -192,6 +193,52 @@ describe('budgets', () => {
     ).toBeCloseTo(735);
     // Without prices for the cache, all input at the input price
     expect(await cost()).toBeCloseTo(1200);
+  });
+
+  it('prices each request by its own size', async () => {
+    await setUp({}, undefined, true, {
+      long_prompt: {
+        over_tokens: 1000,
+        input_per_mtok: 5,
+        output_per_mtok: 10,
+      },
+    });
+    const cost = async (call: Partial<UsageRecord>) => {
+      const before = (await budgets.report({})).totals.cost;
+      await budgets.record({
+        backend: 'claude',
+        model: 'm1',
+        steps: 1,
+        inputTokens: 0,
+        outputTokens: 0,
+        cachedTokens: 0,
+        durationMs: 1,
+        ok: true,
+        ...call,
+      });
+      const after = (await budgets.report({})).totals.cost;
+      return (after - before) * 1_000_000;
+    };
+    const request = (inputTokens: number, cachedTokens = 0) => ({
+      inputTokens,
+      outputTokens: 10,
+      cachedTokens,
+    });
+    // Two short ones, together over the limit
+    const short = [request(1000), request(900)];
+    expect(
+      await cost({ ...request(1900), outputTokens: 20, requests: short })
+    ).toBeCloseTo(1900 + 2 * 20);
+    // One long one among them, most of it from the cache
+    const mixed = [request(1000), request(1001, 900)];
+    expect(
+      await cost({ ...request(2001, 900), outputTokens: 20, requests: mixed })
+    ).toBeCloseTo(1000 + 20 + 5 * 1001 + 100);
+    // What no request told of still counts, and a call without any is one
+    expect(
+      await cost({ ...request(1500), requests: [request(1000)] })
+    ).toBeCloseTo(1500 + 20);
+    expect(await cost(request(2000))).toBeCloseTo(5 * 2000 + 100);
   });
 
   it('adds up to what the backend reported', async () => {

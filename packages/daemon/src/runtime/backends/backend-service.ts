@@ -3,6 +3,7 @@ import { BackendError, NotFoundError } from '@ai-office/core/errors';
 import type { BackendConfig } from '@ai-office/core/config/backends';
 import {
   cacheRates,
+  longPromptRates,
   DEFAULT_URLS,
   seesImages,
 } from '@ai-office/core/config/providers';
@@ -48,11 +49,16 @@ export interface BackendLimits {
 }
 
 /** Price of a model in US dollars per million tokens. */
-export interface ModelPricing {
+export interface Price {
   input_per_mtok: number;
   output_per_mtok: number;
   cache_read_per_mtok?: number | undefined;
   cache_write_per_mtok?: number | undefined;
+}
+
+export interface ModelPricing extends Price {
+  /** For a request with more input than `over_tokens`, cached ones included. */
+  long_prompt?: (Price & { over_tokens: number }) | undefined;
 }
 
 export interface BackendTestResult {
@@ -137,12 +143,33 @@ export class BackendService {
   pricing(id: BackendId, modelId: string): ModelPricing | undefined {
     const backend = this.getBackend(id);
     const price = backend.pricing?.[modelId];
+    if (price === undefined) return undefined;
     const rates = cacheRates(backend.type, modelId);
-    if (price === undefined || rates === undefined) return price;
+    const cached = <T extends Price>(p: T): T =>
+      rates === undefined
+        ? p
+        : {
+            cache_read_per_mtok: p.input_per_mtok * rates.read,
+            cache_write_per_mtok: p.input_per_mtok * rates.write,
+            ...p,
+          };
+    const usual = cached(price);
+    if (price.long_prompt !== undefined) {
+      return { ...usual, long_prompt: cached(price.long_prompt) };
+    }
+    const long = longPromptRates(backend.type, modelId);
+    if (long === undefined) return usual;
+    const times = (n: number | undefined) =>
+      n === undefined ? undefined : n * long.factor;
     return {
-      cache_read_per_mtok: price.input_per_mtok * rates.read,
-      cache_write_per_mtok: price.input_per_mtok * rates.write,
-      ...price,
+      ...usual,
+      long_prompt: {
+        over_tokens: long.overTokens,
+        input_per_mtok: usual.input_per_mtok * long.factor,
+        output_per_mtok: usual.output_per_mtok * long.factor,
+        cache_read_per_mtok: times(usual.cache_read_per_mtok),
+        cache_write_per_mtok: times(usual.cache_write_per_mtok),
+      },
     };
   }
 

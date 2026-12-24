@@ -24,13 +24,20 @@ const BackendLimitsSchema = z.object({
 });
 
 /** Price of a model in US dollars per million tokens. */
-const ModelPricingSchema = z.object({
+const PriceSchema = z.object({
   input_per_mtok: z.number().min(0),
   output_per_mtok: z.number().min(0),
   /** Input read from the provider's prompt cache. Default: Anthropic's rate on `anthropic`, else the input price. */
   cache_read_per_mtok: z.number().min(0).optional(),
   /** Input written to the cache, where that is charged apart. Same default. */
   cache_write_per_mtok: z.number().min(0).optional(),
+});
+
+const ModelPricingSchema = PriceSchema.extend({
+  /** What a request costs whose input, cached tokens included, is longer than `over_tokens`. Default: Anthropic's prices for Claude Haiku 5.5 on `anthropic`, else the same as any other. */
+  long_prompt: PriceSchema.extend({
+    over_tokens: z.number().int().min(1),
+  }).optional(),
 });
 
 // Backend configuration schema

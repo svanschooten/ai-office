@@ -40,12 +40,9 @@ function versionOf() {
 
 /**
  * The project and its plan, shown; refused unless it awaits an answer.
- * Returns the project's version.
+ * Returns the versions of both, which the answer applies to.
  */
-async function showPlan(
-  context: CommandContext,
-  projectId: string
-): Promise<string | undefined> {
+async function showPlan(context: CommandContext, projectId: string) {
   const { client } = context;
   const version = versionOf();
   const project = await client.getProjectsById(projectId, {
@@ -56,13 +53,13 @@ async function showPlan(
       `Project ${projectId} is "${project.status}": no plan awaits an answer`
     );
   }
-  const { plan } = await client.getProjectsByIdPlan(projectId);
+  const shown = await client.getProjectsByIdPlan(projectId);
   context.print(
     chalk.bold(`Plan of project ${project.name ?? 'Unnamed'} (${projectId})`)
   );
-  context.print(plan === '' ? '(project.md has no Plan section)' : plan);
+  context.print(shown.empty ? '(the plan in project.md is empty)' : shown.plan);
   context.print();
-  return version.seen.etag;
+  return { etag: version.seen.etag, plan: shown.version, empty: shown.empty };
 }
 
 async function showStaff(context: CommandContext, id: string) {
@@ -96,12 +93,17 @@ function registerApprove(program: Command, run: Runner) {
         const projectId = await context.requireProject(id);
         const budget = budgetOf(options, 'budget');
         const shown = await showPlan(context, projectId);
+        if (shown.empty) {
+          throw new ConflictError(
+            `The plan is empty, so there is nothing to approve. Have it written: ai-office reject plan ${projectId} --reason "The plan is empty"`
+          );
+        }
         return context.ifConfirmed('approve this plan', async () => {
           // One request: the budget is set only if the plan is approved
           const data = await context.client.postProjectsByIdApprovePlan(
             projectId,
-            { budget },
-            { ifMatch: shown }
+            { budget, plan: shown.plan },
+            { ifMatch: shown.etag }
           );
           return {
             data,
@@ -189,8 +191,8 @@ function registerReject(program: Command, run: Runner) {
           return context.ifConfirmed('reject this plan', async () => ({
             data: await context.client.postProjectsByIdRejectPlan(
               projectId,
-              { reason: options.reason },
-              { ifMatch: shown }
+              { reason: options.reason, plan: shown.plan },
+              { ifMatch: shown.etag }
             ),
             text: chalk.green(
               `Plan of project ${projectId} rejected; it is being revised.`

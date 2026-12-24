@@ -1,3 +1,4 @@
+import { createHash } from 'crypto';
 import { constants, promises as fs } from 'fs';
 import * as path from 'path';
 import { newId } from './ids';
@@ -20,6 +21,14 @@ export const DEFAULT_PLAN = '*Plan will be generated after team approval.*';
 export function hasPlan(section: string | undefined): boolean {
   const text = (section ?? '').replace(/^#{1,6}(\s.*)?$/gm, '').trim();
   return text !== '' && text !== DEFAULT_PLAN;
+}
+
+/** Names what a Plan section says, so that an answer can say which it is to. */
+export function planVersion(section: string | undefined): string {
+  return createHash('sha256')
+    .update((section ?? '').trim())
+    .digest('base64url')
+    .slice(0, 27);
 }
 
 interface Chunk {

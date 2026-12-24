@@ -166,25 +166,32 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
   /**
    * Approve a plan for a project
    * @param projectId Project ID to approve plan for
+   * @param plan Version of the plan the user was shown
    */
   async approveProjectPlan(
     projectId: ProjectId,
-    budget?: ProjectBudget
+    budget?: ProjectBudget,
+    plan?: string
   ): Promise<void> {
     // The budget comes with the approval: set only if the plan is approved
     await this.manager.approveProjectPlan(
       projectId,
       budget === undefined
         ? undefined
-        : project => this.setProjectBudget(project.id, budget).then(() => {})
+        : project => this.setProjectBudget(project.id, budget).then(() => {}),
+      plan
     );
     // Tasks planned beforehand go out now
     await this.ctx.board.dispatch(projectId);
   }
 
   /** Have the lead manager revise the plan the user turned down. */
-  async rejectProjectPlan(projectId: ProjectId, reason: string): Promise<void> {
-    await this.manager.rejectProjectPlan(projectId, reason);
+  async rejectProjectPlan(
+    projectId: ProjectId,
+    reason: string,
+    plan?: string
+  ): Promise<void> {
+    await this.manager.rejectProjectPlan(projectId, reason, plan);
   }
 
   /**

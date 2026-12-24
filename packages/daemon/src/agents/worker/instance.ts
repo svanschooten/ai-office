@@ -491,6 +491,7 @@ export class WorkerInstance extends BaseAgent {
       ? granted
       : granted.filter(id => !EXECUTION_TOOL_IDS.includes(id));
     const rawTools = buildTools(builtIds, {
+      workerId: this.config.id,
       rootDirectory: this.config.root_directory,
       fsPolicy,
       execution,

@@ -83,7 +83,7 @@ ai-office board show
 3. **Team Approval** → Review the proposal, adjust it if you like and approve it with `ai-office approve team`.
 4. **Team Assembly** → CEO spawns workers in the project root sandbox.
 5. **Plan Creation** → The lead project manager writes the execution plan in `project.md`, with input from the team.
-6. **Plan Approval** → User reviews the plan and runs `ai-office approve plan`, or sends it back with `ai-office reject plan --reason "…"`.
+6. **Plan Approval** → User reviews the plan and runs `ai-office approve plan`, or sends it back with `ai-office reject plan --reason "…"`. The answer counts only for the plan that was shown: if it changed meanwhile, it is refused.
 7. **Execution** → Team works, strictly sandboxed to the project root.
 8. **Completion** → When every task on the board is done or cancelled (and at least one is done), the lead project manager declares the project complete; you review, workers rest.
 

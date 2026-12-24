@@ -66,7 +66,7 @@ backends:
 | `api_key` | A literal key, stored in plain text (`doctor` warns). `openai` and `anthropic` need one of the two |
 | `timeout` | Milliseconds, for listing and testing models (default 30000) |
 | `limits` | `max_concurrent`, `rpm`, `tpm`, `max_tokens_per_call` (the longest answer, reasoning included); a missing limit is no limit |
-| `pricing` | Per model: `input_per_mtok`, `output_per_mtok`, for cost estimates and cost budgets. Optional: `cache_read_per_mtok` and `cache_write_per_mtok`, for input read from or written to the provider's cache. Without them an `anthropic` backend uses Anthropic's rates, and others the input price |
+| `pricing` | Per model: `input_per_mtok`, `output_per_mtok`, for cost estimates and cost budgets. Optional: `cache_read_per_mtok` and `cache_write_per_mtok`, for input read from or written to the provider's cache. Without them an `anthropic` backend uses Anthropic's rates, and others the input price. Also optional: `long_prompt`, with the same prices for a request with more input than its `over_tokens`, cached input included; for Claude Haiku 5.5 an `anthropic` backend fills in Anthropic's: five times as much over 100,000 |
 | `vision_models` | The models that can see images, by id; `"*"` is all, `[]` none. By default all on Anthropic's and OpenAI's own servers, and none on another, as most local models can't. See [Images](#images) |
 | `priority` | Accepted, no effect yet |
 
@@ -607,7 +607,7 @@ When the daemon starts, it removes the containers of this office that are still 
 
 #### Screenshots
 
-`take_screenshot` opens a page of the project in Chromium in the sandbox, with the same limits and network as the position's other code, and saves a PNG in the project: `screenshots/page.png`, unless the worker names another file. It serves the project's files on the sandbox's own loopback, so an app that needs building must be built first, and a page that needs a server of its own can't be shown. The worker is also told of script errors and missing files, which helps a model that can't see images too.
+`take_screenshot` opens a page of the project in Chromium in the sandbox, with the same limits and network as the position's other code, and saves a PNG in the project: `screenshots/<worker id>.png`, unless the worker names another file. It serves the project's files on the sandbox's own loopback, so an app that needs building must be built first, and a page that needs a server of its own can't be shown. The worker is also told of script errors and missing files, which helps a model that can't see images too.
 
 It runs in `execution.browser_image`, which needs Node.js and Chromium: a Playwright image, or one with `chromium` on its path. The default is over 2 GB, pulled at the first screenshot, which waits for it. With bwrap, both have to be installed under `/usr` on this machine; a browser from a snap doesn't work.
 

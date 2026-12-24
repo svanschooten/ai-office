@@ -1,3 +1,4 @@
+import { ProjectDocument } from '@ai-office/core/project-document';
 import { InvalidTransition } from '@ai-office/core/lifecycle';
 import {
   describe,
@@ -786,6 +787,9 @@ describe('CEOWorker', () => {
         metadata: { projectId },
         createdAt: new Date().toISOString(),
       } as any);
+      await new ProjectDocument(tmpRoot).update(doc =>
+        doc.set('Plan', '1. Build it')
+      );
       await agent.approveProjectPlan(projectId);
       await office.lifecycle.project(
         office.getProject(projectId)!,
