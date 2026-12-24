@@ -57,7 +57,7 @@ ai-office web-search connect tavily --api-key -
 
 Or do it in the web UI, under Settings → Tools.
 
-Give the office a project, in its folder. Keep it on a case-sensitive drive (in WSL the Linux side, not `/mnt/c`): elsewhere the [sandbox can't protect](docs/operations.md#a-project-on-a-case-insensitive-drive) `.env` or `.git` from code that agents run.
+Give the office a project, in its folder. Keep it on a case-sensitive drive (in WSL the Linux side, not `/mnt/c`): elsewhere the [sandbox can't protect](docs/operations.md#a-project-on-a-case-insensitive-drive) `.env` or `.git` from code that agents run. Run `git init` there first if it isn't a git repository yet ([why](SCHEMAS.md#execution-sandbox)).
 
 ```bash
 mkdir my-blog && cd my-blog
