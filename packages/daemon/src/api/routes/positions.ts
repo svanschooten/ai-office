@@ -2,7 +2,11 @@ import * as fs from 'fs';
 import { z } from 'zod';
 import type { Template } from '@ai-office/core/config/positions';
 import { parseTemplate } from '@ai-office/core/config/template-validation';
-import { NotFoundError, ValidationError } from '@ai-office/core/errors';
+import {
+  ConfigurationError,
+  NotFoundError,
+  ValidationError,
+} from '@ai-office/core/errors';
 import { roleOf } from '@ai-office/core/roles';
 import { PageQuery, pageOf, paginate } from '../pagination';
 import { Route, route, Versioned } from '../route';
@@ -31,6 +35,16 @@ function summary(template: Template) {
     file,
     warnings,
   };
+}
+
+/** The id a template gives; refused, with what is wrong, if it is invalid. */
+function idOf(source: string): string {
+  try {
+    return parseTemplate(source).config.id;
+  } catch (error) {
+    if (!(error instanceof ConfigurationError)) throw error;
+    throw new ValidationError('yaml', error.message, error.details);
+  }
 }
 
 export function positionRoutes(deps: ApiDeps): Route[] {
@@ -121,8 +135,9 @@ export function positionRoutes(deps: ApiDeps): Route[] {
         if (templates().find(params.id) === undefined) {
           throw new NotFoundError('Position', params.id);
         }
-        if (parseTemplate(body.yaml).config.id !== params.id) {
-          throw new ValidationError('yaml', `its id must be "${params.id}"`);
+        if (idOf(body.yaml) !== params.id) {
+          const message = `its id must be "${params.id}"`;
+          throw new ValidationError('yaml', message, [{ path: 'id', message }]);
         }
         templates().save(body.yaml, { overwrite: true });
         return detail(params.id, undefined);

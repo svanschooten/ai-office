@@ -464,16 +464,16 @@ and the price of long requests came up while reviewing the fixes.
       project in a browser in the sandbox and saves a picture of it, to check
       with `read_file`, and tells of script errors and missing files. Built apps
       and plain pages only: a page that needs a server of its own can't be shown.
-- [ ] **A form for position templates.** The web UI edits them as YAML; only the
-      sandbox has fields. Build the form from the position's schema, as the
-      settings page does from that of `config.yaml`:
+- [x] **A form for position templates.** The web UI edited them as YAML; only the
+      sandbox had fields. Its form is now built from the position's schema,
+      which the API serves (`PositionTemplate` in `openapi.json`):
       - Tools, playbooks and role are picked from what exists, with what each
         tool does; the prompt is a large text field; limits are numbers; checks
-        are rows to add and remove.
-      - Backend and model are picked as below.
-      - Errors show at their field. Comments and the rest of the file stay, as
-        the sandbox fields do now, and the YAML can still be opened.
-      - The API has to serve the position's schema, as it does for the settings.
+        and variables are rows to add and remove; backend and model are picked
+        as below.
+      - Errors show at their field. An edit changes only its own lines, so
+        comments stay, and the YAML can still be opened. A position's own
+        message templates are edited there.
       - Message templates stay text, with their fields to insert and a preview.
 - [x] **Pick backends and models from a list.** `default_backend`,
       `context.summary_*` and `lessons.*` in the settings, the CEO's model, and

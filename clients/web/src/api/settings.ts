@@ -72,8 +72,8 @@ export function useSettings() {
 }
 
 /**
- * The shape of `config.yaml` as the running daemon describes it, from its
- * own `openapi.json`: the form follows the daemon it talks to.
+ * The shape of `config.yaml` and of a position template as the running daemon
+ * describes them, from its own `openapi.json`: the forms follow the daemon it talks to.
  */
 export function useSettingsSchema() {
   return useQuery({
@@ -85,10 +85,19 @@ export function useSettingsSchema() {
       const schemas = doc.components?.schemas ?? {};
       return {
         settings: schemas['Settings']?.properties?.['settings'] ?? { type: 'object' },
+        /** A position template; a daemon before 0.3.0 doesn't describe it. */
+        position: schemas['PositionTemplate'],
         definitions: schemas,
       };
     },
     staleTime: Infinity,
+  });
+}
+
+export function usePlaybooks() {
+  return useQuery({
+    queryKey: keys.playbooks,
+    queryFn: ({ signal }) => allPages(query => api.getPlaybooks(query, { signal })),
   });
 }
 

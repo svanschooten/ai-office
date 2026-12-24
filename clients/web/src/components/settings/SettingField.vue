@@ -6,9 +6,13 @@
 import { computed, inject, nextTick, onUnmounted, ref, watch } from 'vue';
 import BackendSelect from '@/components/BackendSelect.vue';
 import ModelSelect from '@/components/ModelSelect.vue';
+import OptionsField from './OptionsField.vue';
+import PlaybooksField from './PlaybooksField.vue';
+import { Plus, Trash2 } from '@lucide/vue';
 import {
   fieldKind,
   humanize,
+  shownFields,
   TEXT_ERRORS,
   under,
   type JsonSchema,
@@ -78,6 +82,45 @@ watch(
   { immediate: true }
 );
 
+/** Unset, it is what its default says. */
+const ticked = computed({
+  get: () => (value.value ?? props.schema.default) === true,
+  set: v => (value.value = v),
+});
+/** The description, with its `code` apart. */
+const described = computed(() => (props.schema.description ?? '').split('`'));
+const long = computed({
+  get: () => String(value.value ?? ''),
+  set: v => (value.value = v),
+});
+const hintId = computed(() => (props.schema.description ? `${id.value}-hint` : undefined));
+
+// A list of objects: rows to add and take out
+const rows = computed(() => {
+  const current = props.holder[props.name];
+  return Array.isArray(current) ? (current as Record<string, unknown>[]) : [];
+});
+function addRow() {
+  value.value = [...rows.value, {}];
+}
+function removeRow(index: number) {
+  const left = rows.value.filter((_, i) => i !== index);
+  value.value = left.length === 0 ? undefined : left;
+}
+
+// Picked from a list; none is as if it weren't there
+const chosen = computed({
+  get: () => (Array.isArray(value.value) ? value.value.map(String) : []),
+  set: v => (value.value = v.length === 0 ? undefined : v),
+});
+
+/** Needs the whole width, below its name. */
+const wide = computed(() => ['long', 'options', 'playbooks', 'rows'].includes(kind.value.kind));
+/** Its rows show what is wrong with them, so here only the rest. */
+const shownProblem = computed(() =>
+  kind.value.kind === 'rows' ? Object.entries(props.problems).find(([p]) => p === props.path) : problem.value
+);
+
 // Lists and JSON are text while edited
 const text = ref('');
 const textError = ref<string | undefined>(undefined);
@@ -90,14 +133,19 @@ watch(textError, error => {
 });
 onUnmounted(() => textErrors?.delete(props.path));
 
+/** How a list's text shows an empty item, as an empty line is none. */
+const EMPTY = '""';
+
 /** What the text says, as a value; undefined when it doesn't parse. */
 function parsed(input: string): { value: unknown } | undefined {
   if (kind.value.kind === 'list') {
     const lines = input
       .split('\n')
       .map(line => line.trim())
-      .filter(line => line !== '');
-    return { value: lines };
+      .filter(line => line !== '')
+      .map(line => (line === EMPTY ? '' : line));
+    // None is as if it weren't there: an empty list may allow nothing at all
+    return { value: lines.length === 0 ? undefined : lines };
   }
   if (input.trim() === '') return { value: undefined };
   try {
@@ -119,7 +167,7 @@ watch(
     if (typed !== undefined && JSON.stringify(typed.value) === current) return;
     textError.value = undefined;
     if (kind.value.kind === 'list') {
-      text.value = Array.isArray(v) ? v.join('\n') : '';
+      text.value = Array.isArray(v) ? v.map(item => (item === '' ? EMPTY : item)).join('\n') : '';
     } else {
       text.value = v === undefined ? '' : JSON.stringify(v, null, 2);
     }
@@ -188,7 +236,7 @@ const defaultText = computed(() => {
       <span v-if="restart" class="badge tone-warn" title="Applies after a restart">restart</span>
     </legend>
     <SettingField
-      v-for="(child, key) in kind.fields"
+      v-for="(child, key) in shownFields(kind.fields)"
       :key="key"
       :name="String(key)"
       :path="`${path}.${key}`"
@@ -201,14 +249,14 @@ const defaultText = computed(() => {
       :locked="readOnly"
     />
   </fieldset>
-  <div v-else class="setting" :class="{ invalid: problem }">
-    <label :for="id" class="name">
+  <div v-else class="setting" :class="{ invalid: shownProblem, wide }">
+    <component :is="wide && kind.kind !== 'long' ? 'span' : 'label'" :id="`${id}-label`" :for="wide && kind.kind !== 'long' ? undefined : id" class="name">
       {{ humanize(name) }}
       <span v-if="readOnly && !locked" class="badge tone-muted" title="Only config.yaml can change it">file only</span>
       <span v-if="restart" class="badge tone-warn" title="Applies after a restart">restart</span>
-    </label>
+    </component>
     <div class="control">
-      <input v-if="kind.kind === 'boolean'" :id="id" v-model="value" type="checkbox" :disabled="readOnly" />
+      <input v-if="kind.kind === 'boolean'" :id="id" v-model="ticked" :aria-describedby="hintId" type="checkbox" :disabled="readOnly" />
       <input
         v-else-if="kind.kind === 'number'"
         :id="id"
@@ -217,17 +265,17 @@ const defaultText = computed(() => {
         type="number"
         :step="kind.integer ? 1 : 'any'"
         :min="kind.min"
+        :max="kind.max"
         :placeholder="defaultText"
         :disabled="readOnly"
       />
-      <select v-else-if="kind.kind === 'choice'" :id="id" v-model="value" class="select" :disabled="readOnly">
+      <select v-else-if="kind.kind === 'choice'" :id="id" v-model="value" class="select" :aria-describedby="hintId" :disabled="readOnly">
         <option :value="undefined">{{ defaultText ? `Default (${defaultText})` : 'Not set' }}</option>
         <option v-for="o in kind.options" :key="o" :value="o">{{ o }}</option>
       </select>
       <template v-else-if="pick === 'backend' || pick === 'model'">
         <BackendSelect v-if="pick === 'backend'" :id="id" v-model="named" none="Not set" :disabled="readOnly" />
         <ModelSelect v-else :id="id" v-model="named" :backend="backendBeside" none="Not set" :disabled="readOnly" />
-        <span class="hint muted">{{ schema.description }}</span>
       </template>
       <template v-else-if="kind.kind === 'text' && suggested.length">
         <select :id="id" v-model="choice" class="select" :aria-describedby="`${id}-hint`" :disabled="readOnly">
@@ -244,16 +292,53 @@ const defaultText = computed(() => {
           placeholder="owner/name"
           :disabled="readOnly"
         />
-        <span :id="`${id}-hint`" class="hint muted">{{ schema.description }}</span>
       </template>
       <input
         v-else-if="kind.kind === 'text'"
         :id="id"
         v-model="value"
         class="input mono"
+        :aria-describedby="hintId"
         :placeholder="defaultText"
         :disabled="readOnly"
       />
+      <textarea
+        v-else-if="kind.kind === 'long'"
+        :id="id"
+        v-model="long"
+        class="textarea mono long"
+        :aria-describedby="hintId"
+        spellcheck="false"
+        :disabled="readOnly"
+      />
+      <OptionsField v-else-if="kind.kind === 'options'" :id="id" v-model="chosen" :options="kind.options" :disabled="readOnly" />
+      <PlaybooksField v-else-if="kind.kind === 'playbooks'" :id="id" v-model="chosen" :disabled="readOnly" />
+      <template v-else-if="kind.kind === 'rows'">
+        <fieldset v-for="(row, index) in rows" :key="index" class="group row-fields" :disabled="readOnly">
+          <legend>
+            {{ index + 1 }}
+            <button class="button small ghost" type="button" @click="removeRow(index)">
+              <Trash2 aria-hidden="true" />Remove<span class="sr-only"> {{ humanize(name) }} {{ index + 1 }}</span>
+            </button>
+          </legend>
+          <SettingField
+            v-for="(child, key) in shownFields(kind.fields)"
+            :key="key"
+            :name="String(key)"
+            :path="`${path}.${index}.${key}`"
+            :schema="child"
+            :definitions="definitions"
+            :holder="row"
+            :file-only="fileOnly"
+            :restart-only="restartOnly"
+            :problems="problems"
+            :locked="readOnly"
+          />
+        </fieldset>
+        <button class="button small add" type="button" :disabled="readOnly" @click="addRow">
+          <Plus aria-hidden="true" />Add<span class="sr-only"> to {{ humanize(name) }}</span>
+        </button>
+      </template>
       <textarea
         v-else
         :id="id"
@@ -264,8 +349,11 @@ const defaultText = computed(() => {
         :rows="kind.kind === 'list' ? 3 : 4"
         @input="fromText(($event.target as HTMLTextAreaElement).value)"
       />
+      <span v-if="schema.description" :id="`${id}-hint`" class="hint muted">
+        <template v-for="(part, i) in described" :key="i"><code v-if="i % 2">{{ part }}</code><template v-else>{{ part }}</template></template>
+      </span>
       <span v-if="textError" class="hint warn">{{ textError }}</span>
-      <span v-if="problem" class="hint danger" role="alert">{{ problem[1] }}</span>
+      <span v-if="shownProblem" class="hint danger" role="alert">{{ shownProblem[1] }}</span>
     </div>
   </div>
 </template>
@@ -274,6 +362,9 @@ const defaultText = computed(() => {
 .group { border: 1px solid var(--border); border-radius: var(--radius); padding: var(--space-2) var(--space-3) var(--space-3); margin: 0; display: grid; gap: var(--space-2); min-width: 0; }
 .group legend { font-weight: 600; padding: 0 4px; display: inline-flex; gap: 6px; align-items: center; }
 .setting { display: grid; grid-template-columns: minmax(160px, 240px) minmax(0, 1fr); gap: var(--space-3); align-items: start; }
+.setting.wide { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.long { min-height: 320px; line-height: 18px; }
+.add { justify-self: start; }
 .name { padding-top: 6px; display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .control { display: grid; gap: 4px; }
 .control input[type='checkbox'] { justify-self: start; margin-top: 9px; }
