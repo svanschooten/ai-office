@@ -32,6 +32,7 @@
 
 ### Fixed
 
+- A worker could write position templates, playbooks and checks in a subfolder (`sub/.ai-office/`), and they counted, with their tools and network, once that folder was made a project. Its file tools now refuse that. A folder that already holds such files, also from a repository you cloned, becomes a project's only after you agree: the web UI and `ai-office project create` list them and ask, and the API answers `confirmation_required` until you send `acceptOfficeFiles`.
 - "Whole building" in the elevator did nothing while the building was shown. It now fits the building to the view again after zooming or dragging, and looks like the place you are at.
 - "Connect a provider" was asked only once ever: after that notice was closed or dismissed, a later start where no backend answers said nothing in the inbox. It is now asked again at each start, unless it is still open.
 - The estimated cost priced input from the provider's cache in full, so on Anthropic it was too high and cost budgets ran out early. Cache reads and writes now have their own prices: Anthropic's published rates by default, or `cache_read_per_mtok` and `cache_write_per_mtok` in a backend's `pricing`, also for other providers. Costs already recorded stay as they are.

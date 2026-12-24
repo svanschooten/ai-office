@@ -90,6 +90,7 @@ export type ErrorBody = {
       | 'forbidden'
       | 'not_found'
       | 'conflict'
+      | 'confirmation_required'
       | 'invalid_transition'
       | 'limit_exceeded'
       | 'precondition_failed'
@@ -1113,6 +1114,7 @@ export type PostProjectsBody = {
   description: string;
   name?: string | undefined;
   rootDirectory: string;
+  acceptOfficeFiles?: boolean | undefined;
 };
 
 export type PostProjectsResponse = {
@@ -1126,6 +1128,7 @@ export type PatchProjectsByIdBody = {
   name?: string | undefined;
   description?: string | undefined;
   rootDirectory?: string | undefined;
+  acceptOfficeFiles?: boolean | undefined;
   draftLessons?: boolean | null | undefined;
 };
 

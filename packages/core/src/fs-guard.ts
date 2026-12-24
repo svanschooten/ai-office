@@ -8,15 +8,7 @@ import * as path from 'path';
  * links) or that the workspace policy forbids.
  */
 
-/**
- * Always forbidden for the generic file tools. `.ai-office/project.md` is only
- * reachable through `manage_project_doc`; other `.ai-office` markdown (wiki
- * pages) stays writable.
- */
-export const DEFAULT_FORBIDDEN_PATHS = [
-  '.git/',
-  '.env',
-  '.env.*',
+const OFFICE_FORBIDDEN_PATHS = [
   '.ai-office/*.db*',
   '.ai-office/lancedb/',
   '.ai-office/project.md',
@@ -30,11 +22,27 @@ export const DEFAULT_FORBIDDEN_PATHS = [
   '.ai-office/checks.yaml',
 ];
 
+/** Also in a subfolder, which may become a project of its own. */
+const atAnyDepth = (patterns: string[]) =>
+  patterns.flatMap(pattern => [pattern, `**/${pattern}`]);
+
+/**
+ * Always forbidden for the generic file tools. `.ai-office/project.md` is only
+ * reachable through `manage_project_doc`; other `.ai-office` markdown (wiki
+ * pages) stays writable.
+ */
+export const DEFAULT_FORBIDDEN_PATHS = [
+  '.git/',
+  '.env',
+  '.env.*',
+  ...atAnyDepth(OFFICE_FORBIDDEN_PATHS),
+];
+
 /**
  * Readable, but written only by the office's own tools: each worker's notes
  * (`.ai-office/notes/<worker>.md`) only grow, through its `write_note`.
  */
-export const OFFICE_WRITTEN_PATHS = ['.ai-office/notes/'];
+export const OFFICE_WRITTEN_PATHS = atAnyDepth(['.ai-office/notes/']);
 
 const DEFAULT_MAX_FILE_BYTES = 10 * 1024 * 1024;
 

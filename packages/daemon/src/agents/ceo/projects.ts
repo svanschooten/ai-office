@@ -7,6 +7,7 @@ import { statSync } from 'fs';
 import * as path from 'path';
 import { newId } from '@ai-office/core/ids';
 import {
+  ConfirmationRequiredError,
   ConflictError,
   LimitExceededError,
   NotFoundError,
@@ -22,6 +23,7 @@ import {
   nextProjectState,
 } from '@ai-office/core/lifecycle';
 import { Logger } from '@ai-office/core/logger';
+import { trustedOfficeFiles } from '@ai-office/core/config/office-files';
 import { ProjectDocument } from '@ai-office/core/project-document';
 import {
   answerTo,
@@ -79,6 +81,9 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
   ): Promise<{ projectId: ProjectId; projectUrl: string }> {
     this.ctx.requireRunning();
     this.requireNotNested(params.rootDirectory);
+    if (params.acceptOfficeFiles !== true) {
+      requireNoOfficeFiles(params.rootDirectory);
+    }
 
     const projectId = newId();
     const now = new Date().toISOString();
@@ -232,7 +237,8 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
    */
   async updateProject(
     id: ProjectId,
-    update: Partial<Project>
+    update: Partial<Project>,
+    options: { acceptOfficeFiles?: boolean | undefined } = {}
   ): Promise<Project> {
     this.requireNotArchived(id, 'update');
     const current = this.ctx.office.getProject(id);
@@ -248,6 +254,9 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
             this.requireAtRest(current);
             requireDirectory(folder);
             this.requireNotNested(folder, id);
+            if (options.acceptOfficeFiles !== true) {
+              requireNoOfficeFiles(folder);
+            }
             return office.updateProject(id, update);
           });
     this.ctx.updateSubscriptions();
@@ -1041,6 +1050,31 @@ function requireDirectory(folder: string): void {
 /**
  * Write the initial project.md shown while analysis is pending
  */
+/** More are only counted. */
+const MAX_LISTED_FILES = 50;
+
+/**
+ * What the folder holds counts once it is a project's: templates grant tools
+ * and the network. A worker of another project may have written it, or it came
+ * with a repository, so the user is to see it first.
+ */
+function requireNoOfficeFiles(folder: string): void {
+  const files = trustedOfficeFiles(folder);
+  if (files.length === 0) return;
+  const more = files.length - MAX_LISTED_FILES;
+  throw new ConfirmationRequiredError(
+    `${folder} already holds files that the office will follow: position templates, which can give workers tools and the network, playbooks or checks. Look at them first: agents may have written them. Then accept them (acceptOfficeFiles), or remove those you don't want.`,
+    [
+      ...files
+        .slice(0, MAX_LISTED_FILES)
+        .map(({ path: file, kind }) => ({ path: file, message: kind })),
+      ...(more > 0
+        ? [{ path: '.ai-office', message: `and ${more} more` }]
+        : []),
+    ]
+  );
+}
+
 async function writeInitialProjectDocument(project: Project): Promise<string> {
   const document = new ProjectDocument(project.rootDirectory!);
   await document.regenerate(

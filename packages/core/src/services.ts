@@ -14,6 +14,8 @@ export interface SubmitProjectParams {
   description: string;
   name?: string | undefined;
   rootDirectory: string;
+  /** The user has seen which office files the folder already holds. */
+  acceptOfficeFiles?: boolean | undefined;
 }
 
 /** The team fields `updateProjectTeam` may change. */
@@ -25,7 +27,11 @@ export interface ProjectService {
   ): Promise<{ projectId: ProjectId; projectUrl: string }>;
   listProjects(): Project[];
   getProject(id: ProjectId): Project | undefined;
-  updateProject(id: ProjectId, update: Partial<Project>): Promise<Project>;
+  updateProject(
+    id: ProjectId,
+    update: Partial<Project>,
+    options?: { acceptOfficeFiles?: boolean | undefined }
+  ): Promise<Project>;
   pauseProject(id: ProjectId): Promise<Project>;
   cancelProject(id: ProjectId): Promise<Project>;
   archiveProject(id: ProjectId): Promise<Project>;

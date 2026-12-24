@@ -387,12 +387,13 @@ Each was seen to happen in a test or a measurement, unless it says otherwise.
 - [x] **Code could take the bwrap sandbox's protection apart.** It could make a
       user namespace of its own, detach the mounts and then move `.env`, `.git`
       or `.ai-office`. The sandbox no longer allows that (2026-12-23).
-- [ ] **A worker can write positions for a project that isn't one yet.** Only a
-      project's own `.ai-office` is protected, so a worker can write
-      `sub/.ai-office/positions/`. Once `sub` is made a project, those
-      templates count, with their tools and network. Decide whether workers may
-      write any `.ai-office`, or a new project must be told what it holds
-      (from reading the code).
+- [x] **A worker can write positions for a project that isn't one yet.** Only a
+      project's own `.ai-office` was protected, so a worker could write
+      `sub/.ai-office/positions/`, which counted, with its tools and network,
+      once `sub` was made a project. The file tools now refuse that at any
+      depth, and the sandbox can't change one that exists. Code can still make
+      a missing one, so a folder that holds positions, playbooks or checks
+      becomes a project's only once you have seen them (2026-12-24).
 - [x] **A project can lie inside another.** Code of the outer one could then
       replace the inner one's folder with a link, so that its next run read and
       wrote elsewhere. Projects can't be nested any more: such a folder is

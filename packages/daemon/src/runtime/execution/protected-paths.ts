@@ -61,7 +61,10 @@ function isOfficeFolder(name: string): boolean {
 
 function isReadOnlyPattern(pattern: string): boolean {
   return READ_ONLY_PATTERNS.has(
-    pattern.replace(/\\/g, '/').replace(/\/+$/, '')
+    pattern
+      .replace(/\\/g, '/')
+      .replace(/^\*\*\/(?=\.ai-office\/)/, '')
+      .replace(/\/+$/, '')
   );
 }
 
@@ -145,7 +148,8 @@ export async function findProtectedPaths(
     // next run's mounts. Not in the office folder: nothing moves in there,
     // and a mount onto itself would be writable.
     const parts = rel.split('/');
-    for (let i = 1; i < parts.length && !isOfficeFolder(parts[0]!); i++) {
+    for (let i = 1; i < parts.length; i++) {
+      if (isOfficeFolder(parts[i - 1]!)) break;
       const above = parts.slice(0, i).join('/');
       if (!locked.has(above)) {
         locked.add(above);
@@ -198,8 +202,10 @@ export async function findProtectedPaths(
       // Hidden wins when a path matches both kinds of pattern.
       const hidden = hit.some(p => !isReadOnlyPattern(p));
       // Without case, as the patterns: a drive may not tell the names apart
-      const officeItself = relDir === '' && isOfficeFolder(entry.name);
-      const inOffice = relDir !== '' && isOfficeFolder(relDir.split('/')[0]!);
+      const inOffice = relDir.split('/').some(isOfficeFolder);
+      // Also in a subfolder, which may become a project of its own
+      const officeItself =
+        isDirectory && !inOffice && isOfficeFolder(entry.name);
       // What is only read-only in the office folder is that by the folder
       const readonly =
         !hidden && (officeItself || (hit.length > 0 && !inOffice));

@@ -417,7 +417,9 @@ export class TestOffice {
       '--name',
       name,
       '--dir',
-      root
+      root,
+      // The office files in the seed are ours
+      '--yes'
     );
     await this.event('project.analyzed', { projectId }, 1, projectId);
     return { id: projectId, root };

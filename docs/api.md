@@ -56,9 +56,9 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 | Route | What | Scope | Takes |
 |---|---|---|---|
 | `GET /projects` | List projects | `read` | `?cursor?` `?limit?` |
-| `POST /projects` | Submit a new project | `approve` | `description` `name?` `rootDirectory` |
+| `POST /projects` | Submit a new project | `approve` | `description` `name?` `rootDirectory` `acceptOfficeFiles?` |
 | `GET /projects/{id}` | A project | `read` |  |
-| `PATCH /projects/{id}` | Change a project's name, description or folder (not while it is under way: pause it first), or whether lessons are drafted from it | `approve` | `name?` `description?` `rootDirectory?` `draftLessons?` |
+| `PATCH /projects/{id}` | Change a project's name, description or folder (not while it is under way: pause it first), or whether lessons are drafted from it | `approve` | `name?` `description?` `rootDirectory?` `acceptOfficeFiles?` `draftLessons?` |
 | `DELETE /projects/{id}` | Delete a project | `approve` |  |
 | `PUT /projects/{id}/budget` | Change what a project may spend | `approve` | `tokens?` `cost?` `workerTokens?` |
 | `POST /projects/{id}/pause` | Pause a project | `approve` |  |

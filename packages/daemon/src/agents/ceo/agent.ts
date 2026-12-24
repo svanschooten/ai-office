@@ -1026,8 +1026,12 @@ export class CEOWorker
     return this.projects.getProject(id);
   }
 
-  updateProject(id: ProjectId, update: Partial<Project>): Promise<Project> {
-    return this.projects.updateProject(id, update);
+  updateProject(
+    id: ProjectId,
+    update: Partial<Project>,
+    options?: { acceptOfficeFiles?: boolean | undefined }
+  ): Promise<Project> {
+    return this.projects.updateProject(id, update, options);
   }
 
   pauseProject(id: ProjectId): Promise<Project> {
