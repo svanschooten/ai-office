@@ -5,6 +5,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { loadOfficeConfig } from '@ai-office/core/config';
 import { ConflictError, ValidationError } from '@ai-office/core/errors';
+import { ProjectDocument, planVersion } from '@ai-office/core/project-document';
 import { createOffice, OfficeApp } from '../../../src/composition';
 import { OfficeDatabase } from '../../../src/store/office-database';
 import { ExecutionService } from '../../../src/runtime/execution/service';
@@ -180,6 +181,40 @@ describe('questions of the analysis', { timeout: 20_000 }, () => {
     await eventually(() =>
       expect(heard('Change the plan or the tasks').length).toBeGreaterThan(0)
     );
+  });
+
+  it('answers only the plan that was shown, and approves no empty one', async () => {
+    const id = await submit();
+    await app.ceo.approveTeam(`team-${id}`);
+    await reaches(id, 'awaiting_plan_approval');
+    const write = (plan: string) =>
+      new ProjectDocument(root).update(doc => doc.set('Plan', plan));
+    await write('1. Build the site');
+    const shown = planVersion('1. Build the site');
+
+    // The manager writes it again while the user reads
+    await write('1. Build a shop');
+    const budget = { tokens: 500 };
+    await expect(app.ceo.approveProjectPlan(id, budget, shown)).rejects.toThrow(
+      /plan has changed/
+    );
+    await expect(
+      app.ceo.rejectProjectPlan(id, 'Smaller', shown)
+    ).rejects.toThrow(ConflictError);
+    expect(project(id).status).toBe('awaiting_plan_approval');
+    expect(project(id).budget?.tokens).not.toBe(500);
+
+    await write('### Plan');
+    await expect(app.ceo.approveProjectPlan(id)).rejects.toThrow(/empty/);
+
+    await write('1. Build a shop');
+    await app.ceo.approveProjectPlan(
+      id,
+      budget,
+      planVersion('1. Build a shop')
+    );
+    await reaches(id, 'executing');
+    expect(project(id).budget).toMatchObject(budget);
   });
 
   it('tells the lead though project.md fails, which the same answer mends', async () => {

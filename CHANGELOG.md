@@ -33,6 +33,8 @@
 
 ### Fixed
 
+- You could approve another plan than the one you read, as the project manager can still write it while it waits for you. Your answer now counts only for the plan you were shown, in the web UI, the building and `ai-office approve plan` and `reject plan`; the page also says when the plan changed. In the API, `GET /projects/{id}/plan` has a `version` to send as `plan` with `approve-plan` or `reject-plan`; without it, whatever the plan says is answered.
+- An empty plan that waits for approval says so, with *Reject* as the way on, and can no longer be approved.
 - "Whole building" in the elevator did nothing while the building was shown. It now fits the building to the view again after zooming or dragging, and looks like the place you are at.
 - "Connect a provider" was asked only once ever: after that notice was closed or dismissed, a later start where no backend answers said nothing in the inbox. It is now asked again at each start, unless it is still open.
 - The estimated cost priced input from the provider's cache in full, so on Anthropic it was too high and cost budgets ran out early. Cache reads and writes now have their own prices: Anthropic's published rates by default, or `cache_read_per_mtok` and `cache_write_per_mtok` in a backend's `pricing`, also for other providers. Costs already recorded stay as they are.

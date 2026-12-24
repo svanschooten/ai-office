@@ -1074,12 +1074,20 @@ export class CEOWorker
     return this.projects.reEvaluateProject(id, description, rejection);
   }
 
-  approveProjectPlan(id: ProjectId, budget?: ProjectBudget): Promise<void> {
-    return this.projects.approveProjectPlan(id, budget);
+  approveProjectPlan(
+    id: ProjectId,
+    budget?: ProjectBudget,
+    plan?: string
+  ): Promise<void> {
+    return this.projects.approveProjectPlan(id, budget, plan);
   }
 
-  rejectProjectPlan(id: ProjectId, reason: string): Promise<void> {
-    return this.projects.rejectProjectPlan(id, reason);
+  rejectProjectPlan(
+    id: ProjectId,
+    reason: string,
+    plan?: string
+  ): Promise<void> {
+    return this.projects.rejectProjectPlan(id, reason, plan);
   }
 
   getProjectTeam(id: ProjectId): PendingTeam | undefined {
