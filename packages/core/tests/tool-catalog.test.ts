@@ -14,6 +14,12 @@ describe('tool sources', () => {
     }
   });
 
+  it('says what each tool does', () => {
+    for (const tool of TOOL_CATALOG as readonly ToolMeta[]) {
+      expect(tool.description, tool.id).toMatch(/^[A-Z].*[^.]$/);
+    }
+  });
+
   it('marks the tools that return outside text as external', () => {
     const external = (TOOL_CATALOG as readonly ToolMeta[])
       .filter(tool => externalSource(tool.id) !== undefined)

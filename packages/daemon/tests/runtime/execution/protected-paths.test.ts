@@ -135,6 +135,32 @@ describe('findProtectedPaths', () => {
     }
   });
 
+  it('protects the office folder of a subfolder as a whole', async () => {
+    const project = tempDir('protected-nested');
+    try {
+      for (const rel of ['positions/a.yaml', 'w.db', 'project.json']) {
+        const file = path.join(project, 'a/sub/.ai-office', rel);
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        fs.writeFileSync(file, 'x');
+      }
+
+      const found = await findProtectedPaths(project);
+
+      expect(
+        found
+          .map(p => `${p.rel} ${p.mode}`)
+          .filter(p => !p.startsWith('.ai-office'))
+      ).toEqual([
+        'a locked',
+        'a/sub locked',
+        'a/sub/.ai-office readonly',
+        'a/sub/.ai-office/w.db hidden',
+      ]);
+    } finally {
+      fs.rmSync(project, { recursive: true, force: true });
+    }
+  });
+
   it.skipIf(noPermissions)(
     'says why the office folder could not be made, and where',
     async () => {

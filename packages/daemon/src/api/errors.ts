@@ -1,6 +1,7 @@
 /** How errors become API responses: `{ error: { code, message, details? } }`. */
 import { z } from 'zod';
 import {
+  ConfirmationRequiredError,
   ConflictError,
   LimitExceededError,
   NotFoundError,
@@ -21,6 +22,7 @@ export const ERROR_CODES = {
   forbidden: 403,
   not_found: 404,
   conflict: 409,
+  confirmation_required: 409,
   invalid_transition: 409,
   limit_exceeded: 409,
   precondition_failed: 412,
@@ -92,8 +94,17 @@ const DOMAIN_ERRORS = [
 /** The API's answer to anything thrown while handling a request. */
 export function toApiError(error: unknown): ApiError {
   if (error instanceof ApiError) return error;
+  if (error instanceof ConfirmationRequiredError) {
+    return new ApiError('confirmation_required', error.message, error.details);
+  }
   for (const [type, code] of DOMAIN_ERRORS) {
-    if (error instanceof type) return new ApiError(code, error.message);
+    if (error instanceof type) {
+      return new ApiError(
+        code,
+        error.message,
+        error instanceof ValidationError ? error.details : undefined
+      );
+    }
   }
   const status = (error as { status?: unknown } | null)?.status;
   // body-parser: too large or malformed

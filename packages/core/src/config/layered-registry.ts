@@ -12,7 +12,7 @@ import { createHash } from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
 import { Logger } from '../logger';
-import { ConflictError, ValidationError } from '../errors';
+import { ConfigurationError, ConflictError, ValidationError } from '../errors';
 import { newId } from '../ids';
 import { watchFolder } from './watch';
 
@@ -205,7 +205,8 @@ export class LayeredRegistry<T> {
     } catch (error) {
       throw new ValidationError(
         this.kind.field,
-        error instanceof Error ? error.message : String(error)
+        error instanceof Error ? error.message : String(error),
+        error instanceof ConfigurationError ? error.details : undefined
       );
     }
     this.kind.checkSave?.(parsed.config);

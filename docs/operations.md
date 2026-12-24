@@ -89,7 +89,7 @@ curl -X PATCH http://127.0.0.1:5300/api/v1/projects/<id> \
   -d '{"rootDirectory": "/new/folder"}'
 ```
 
-Use your own port if `server.port` differs, and `AI_OFFICE_HOME` in place of `~/.ai-office` if you set it. The new folder has to be one a new project could have ([project folders](../SCHEMAS.md#project-folders)). The workers it has hired move with it. Resume with `ai-office project resume <id>`.
+Use your own port if `server.port` differs, and `AI_OFFICE_HOME` in place of `~/.ai-office` if you set it. The new folder has to be one a new project could have ([project folders](../SCHEMAS.md#project-folders)). If it holds position templates, playbooks or checks, as a moved project's folder may, the answer lists them (`confirmation_required`): look at them, then send `"acceptOfficeFiles": true` as well. The workers it has hired move with it. Resume with `ai-office project resume <id>`.
 
 ## As a service
 

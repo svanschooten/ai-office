@@ -342,6 +342,36 @@ describe("moving a project's folder", { timeout: 30_000 }, () => {
     await written(good, 'held.txt');
   });
 
+  it('tells what office files a folder holds before it takes it', async () => {
+    const app = await boot();
+    const { projectId } = await staffed(app);
+    await app.ceo.pauseProject(projectId);
+    await idle(app);
+    const next = folder('new');
+    fs.mkdirSync(path.join(next, '.ai-office/positions'), { recursive: true });
+    fs.writeFileSync(path.join(next, '.ai-office/positions/coder.yaml'), 'x');
+    fs.writeFileSync(path.join(next, '.ai-office/checks.yaml'), '');
+    const details = [
+      { path: '.ai-office/positions/coder.yaml', message: 'position template' },
+      { path: '.ai-office/checks.yaml', message: 'checks' },
+    ];
+
+    await expect(
+      app.ceo.submitProject({ description: 'x', rootDirectory: next })
+    ).rejects.toMatchObject({ code: 'CONFIRMATION_REQUIRED', details });
+    await expect(
+      app.ceo.updateProject(projectId, { rootDirectory: next })
+    ).rejects.toMatchObject({ code: 'CONFIRMATION_REQUIRED', details });
+    expect(app.ceo.listProjects()).toHaveLength(1);
+
+    const moved = await app.ceo.updateProject(
+      projectId,
+      { rootDirectory: next },
+      { acceptOfficeFiles: true }
+    );
+    expect(moved.rootDirectory).toBe(next);
+  });
+
   it('brings along at start workers an earlier move left behind', async () => {
     const app = await boot();
     const { projectId } = await staffed(app);

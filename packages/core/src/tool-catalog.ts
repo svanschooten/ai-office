@@ -27,6 +27,8 @@ export type ToolSource = 'office' | ExternalSource;
 
 export interface ToolMeta {
   id: string;
+  /** What a worker does with it, for you; the model reads the tool's own. */
+  description: string;
   category: ToolCategory;
   risk: ToolRisk;
   /** Where the result comes from; external results are marked as data. */
@@ -40,6 +42,7 @@ export interface ToolMeta {
 export const TOOL_CATALOG = [
   {
     id: 'read_file',
+    description: 'Read a file of the project, or look at an image',
     category: 'filesystem',
     risk: 'low',
     source: 'file',
@@ -47,6 +50,7 @@ export const TOOL_CATALOG = [
   },
   {
     id: 'write_file',
+    description: 'Write a file in the project',
     category: 'filesystem',
     risk: 'medium',
     source: 'office',
@@ -54,6 +58,7 @@ export const TOOL_CATALOG = [
   },
   {
     id: 'list_files',
+    description: 'List the files of a folder in the project',
     category: 'filesystem',
     risk: 'low',
     source: 'file',
@@ -61,6 +66,7 @@ export const TOOL_CATALOG = [
   },
   {
     id: 'search_wiki',
+    description: "Search the project's Markdown files",
     category: 'knowledge',
     risk: 'low',
     source: 'wiki',
@@ -68,6 +74,7 @@ export const TOOL_CATALOG = [
   },
   {
     id: 'manage_project_doc',
+    description: 'Read the project document and change its sections',
     category: 'project',
     risk: 'medium',
     // The office's own: the plan, the workers' questions and the user's answers
@@ -76,6 +83,8 @@ export const TOOL_CATALOG = [
   },
   {
     id: 'web_search',
+    description:
+      'Search the web, with the service set up under Settings, Tools',
     category: 'web',
     risk: 'low',
     source: 'web',
@@ -83,6 +92,7 @@ export const TOOL_CATALOG = [
   },
   {
     id: 'web_browse',
+    description: 'Read a public web page',
     category: 'web',
     risk: 'medium',
     source: 'web',
@@ -90,6 +100,7 @@ export const TOOL_CATALOG = [
   },
   {
     id: 'execute_code',
+    description: 'Run a piece of code in the sandbox',
     category: 'execution',
     risk: 'high',
     source: 'sandbox',
@@ -97,6 +108,7 @@ export const TOOL_CATALOG = [
   },
   {
     id: 'execute_command',
+    description: 'Run a command in the project folder, in the sandbox',
     category: 'execution',
     risk: 'high',
     source: 'sandbox',
@@ -105,6 +117,8 @@ export const TOOL_CATALOG = [
   // Runs the scripts of a page in the project
   {
     id: 'take_screenshot',
+    description:
+      'Take a picture of a page in the project, to check how it looks',
     category: 'execution',
     risk: 'medium',
     source: 'sandbox',
@@ -112,6 +126,7 @@ export const TOOL_CATALOG = [
   },
   {
     id: 'ask_user',
+    description: 'Ask you a question',
     category: 'communication',
     risk: 'low',
     source: 'office',
@@ -119,6 +134,7 @@ export const TOOL_CATALOG = [
   },
   {
     id: 'ask_worker',
+    description: 'Ask someone else on the team a question',
     category: 'communication',
     risk: 'low',
     source: 'office',
@@ -127,6 +143,7 @@ export const TOOL_CATALOG = [
   // Granted to a position that lists playbooks (ADR-023)
   {
     id: 'read_playbook',
+    description: "Read one of the position's playbooks",
     category: 'knowledge',
     risk: 'low',
     source: 'office',
@@ -134,6 +151,7 @@ export const TOOL_CATALOG = [
   },
   {
     id: 'submit_plan',
+    description: "Hand in the project's plan for your approval",
     category: 'project',
     risk: 'low',
     source: 'office',
@@ -141,6 +159,7 @@ export const TOOL_CATALOG = [
   },
   {
     id: 'notify_worker',
+    description: 'Send someone on the team a message that needs no answer',
     category: 'communication',
     risk: 'low',
     source: 'office',
@@ -148,6 +167,7 @@ export const TOOL_CATALOG = [
   },
   {
     id: 'respond',
+    description: 'Answer a message',
     category: 'communication',
     risk: 'low',
     source: 'office',
@@ -155,6 +175,7 @@ export const TOOL_CATALOG = [
   },
   {
     id: 'mark_handled',
+    description: 'Close a message that needs no answer',
     category: 'communication',
     risk: 'low',
     source: 'office',
@@ -163,6 +184,7 @@ export const TOOL_CATALOG = [
   // Opt-in: a position lists it in tools.allowed
   {
     id: 'write_note',
+    description: "Keep a note in the project's long-term memory",
     category: 'project',
     risk: 'low',
     source: 'office',
@@ -170,6 +192,7 @@ export const TOOL_CATALOG = [
   },
   {
     id: 'report_status',
+    description: 'Report to the CEO',
     category: 'communication',
     risk: 'low',
     source: 'office',
@@ -178,6 +201,7 @@ export const TOOL_CATALOG = [
   },
   {
     id: 'escalate',
+    description: 'Put a decision to the CEO or you',
     category: 'communication',
     risk: 'low',
     source: 'office',
@@ -186,6 +210,7 @@ export const TOOL_CATALOG = [
   },
   {
     id: 'request_staff',
+    description: 'Ask for more people on the team',
     category: 'project',
     risk: 'low',
     source: 'office',
@@ -194,6 +219,7 @@ export const TOOL_CATALOG = [
   },
   {
     id: 'project_complete',
+    description: 'Report that the project is done',
     category: 'project',
     risk: 'low',
     source: 'office',
@@ -202,6 +228,7 @@ export const TOOL_CATALOG = [
   },
   {
     id: 'task_create',
+    description: 'Put a task on the board',
     category: 'project',
     risk: 'low',
     source: 'office',
@@ -210,6 +237,7 @@ export const TOOL_CATALOG = [
   },
   {
     id: 'task_assign',
+    description: 'Give a task to someone',
     category: 'project',
     risk: 'low',
     source: 'office',
@@ -218,6 +246,7 @@ export const TOOL_CATALOG = [
   },
   {
     id: 'task_update',
+    description: 'Accept a task, send it back or change it',
     category: 'project',
     risk: 'low',
     source: 'office',
@@ -226,6 +255,7 @@ export const TOOL_CATALOG = [
   },
   {
     id: 'task_list',
+    description: "See the project's tasks",
     category: 'project',
     risk: 'low',
     source: 'office',
@@ -234,6 +264,7 @@ export const TOOL_CATALOG = [
   },
   {
     id: 'task_list_mine',
+    description: 'See their own tasks',
     category: 'project',
     risk: 'low',
     source: 'office',
@@ -242,6 +273,7 @@ export const TOOL_CATALOG = [
   },
   {
     id: 'task_start',
+    description: 'Start a task',
     category: 'project',
     risk: 'low',
     source: 'office',
@@ -250,6 +282,7 @@ export const TOOL_CATALOG = [
   },
   {
     id: 'task_block',
+    description: 'Say that a task is blocked, and why',
     category: 'project',
     risk: 'low',
     source: 'office',
@@ -258,6 +291,7 @@ export const TOOL_CATALOG = [
   },
   {
     id: 'task_submit',
+    description: 'Hand in a task for review',
     category: 'project',
     risk: 'low',
     source: 'office',

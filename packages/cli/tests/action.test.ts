@@ -142,6 +142,35 @@ describe('the CLI against a daemon', () => {
     expect(again.err).toContain('already holds project');
   });
 
+  it('asks before it takes a folder that holds office files', async () => {
+    const root = path.join(sites, 'planted');
+    const planted = '.ai-office/positions/coder.yaml';
+    fs.mkdirSync(path.join(root, '.ai-office/positions'), { recursive: true });
+    fs.writeFileSync(path.join(root, planted), 'id: coder');
+    const args = ['project', 'create', 'A site', '--dir', root];
+    const create = (answer: boolean, asked: string[] = []) =>
+      runCli(args, {
+        home,
+        ask: async question => {
+          asked.push(question);
+          return answer;
+        },
+      });
+
+    const unasked = await cli([...args, '--json']);
+    expect(unasked.code).toBe(EXIT.usage);
+    expect(unasked.err).toContain('--yes');
+    expect(unasked.err).toContain(planted);
+
+    const asked: string[] = [];
+    expect((await create(false, asked)).out).toContain('No project was');
+    expect(asked[0]).toContain(`${planted} (position template)`);
+    expect(await app.ceo.listProjects()).toHaveLength(0);
+
+    expect((await create(true)).code).toBe(EXIT.ok);
+    expect(await app.ceo.listProjects()).toHaveLength(1);
+  });
+
   it('verifies and exports the audit log through the API', async () => {
     await app.office.getDatabase().events.append({
       type: 'project.resumed',

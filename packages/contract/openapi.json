@@ -1611,6 +1611,9 @@
                   "rootDirectory": {
                     "type": "string",
                     "minLength": 1
+                  },
+                  "acceptOfficeFiles": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -1772,6 +1775,9 @@
                   "rootDirectory": {
                     "type": "string",
                     "minLength": 1
+                  },
+                  "acceptOfficeFiles": {
+                    "type": "boolean"
                   },
                   "draftLessons": {
                     "type": [
@@ -9742,6 +9748,7 @@
                   "forbidden",
                   "not_found",
                   "conflict",
+                  "confirmation_required",
                   "invalid_transition",
                   "limit_exceeded",
                   "precondition_failed",
@@ -10849,11 +10856,7 @@
             }
           },
           "config": {
-            "type": "object",
-            "propertyNames": {
-              "type": "string"
-            },
-            "additionalProperties": {}
+            "$ref": "#/components/schemas/PositionTemplate"
           },
           "yaml": {
             "type": "string"
@@ -10869,6 +10872,543 @@
           "warnings",
           "config",
           "yaml"
+        ],
+        "additionalProperties": false
+      },
+      "PositionTemplate": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 50
+          },
+          "description": {
+            "description": "What it does, for the CEO, who picks the team, and for you",
+            "type": "string",
+            "maxLength": 200
+          },
+          "icon": {
+            "description": "An emoji",
+            "type": "string"
+          },
+          "role": {
+            "description": "Which kind of team slot the template fills (default `worker`). Only `project_manager` templates can manage a team.",
+            "type": "string",
+            "enum": [
+              "worker",
+              "project_manager"
+            ]
+          },
+          "default_backend": {
+            "description": "What its workers run on; the CEO's when unset. A team proposal can change it.",
+            "x-pick": "backend",
+            "type": "string"
+          },
+          "default_model": {
+            "description": "The model on it; the CEO's when unset",
+            "x-pick": "model",
+            "x-backend": "default_backend",
+            "type": "string"
+          },
+          "default_brave_mode": {
+            "default": false,
+            "x-hidden": true,
+            "type": "boolean"
+          },
+          "system_prompt": {
+            "type": "string",
+            "minLength": 50,
+            "description": "Who its workers are and how they work, at least 50 characters. {{name}}, {{id}}, {{team}}, {{project}} and the variables below are filled in.",
+            "x-multiline": true
+          },
+          "variables": {
+            "description": "What the prompt can fill in",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]*$",
+                  "description": "The prompt shows its value where it says {{name}}"
+                },
+                "default": {
+                  "description": "Its value",
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "tools": {
+            "type": "object",
+            "properties": {
+              "allowed": {
+                "description": "What its workers may use",
+                "x-options": [
+                  {
+                    "value": "read_file",
+                    "description": "Read a file of the project, or look at an image",
+                    "group": "filesystem"
+                  },
+                  {
+                    "value": "write_file",
+                    "description": "Write a file in the project",
+                    "group": "filesystem"
+                  },
+                  {
+                    "value": "list_files",
+                    "description": "List the files of a folder in the project",
+                    "group": "filesystem"
+                  },
+                  {
+                    "value": "search_wiki",
+                    "description": "Search the project's Markdown files",
+                    "group": "knowledge"
+                  },
+                  {
+                    "value": "manage_project_doc",
+                    "description": "Read the project document and change its sections",
+                    "group": "project"
+                  },
+                  {
+                    "value": "web_search",
+                    "description": "Search the web, with the service set up under Settings, Tools",
+                    "group": "web"
+                  },
+                  {
+                    "value": "web_browse",
+                    "description": "Read a public web page",
+                    "group": "web"
+                  },
+                  {
+                    "value": "execute_code",
+                    "description": "Run a piece of code in the sandbox",
+                    "group": "execution"
+                  },
+                  {
+                    "value": "execute_command",
+                    "description": "Run a command in the project folder, in the sandbox",
+                    "group": "execution"
+                  },
+                  {
+                    "value": "take_screenshot",
+                    "description": "Take a picture of a page in the project, to check how it looks",
+                    "group": "execution"
+                  },
+                  {
+                    "value": "ask_user",
+                    "description": "Ask you a question",
+                    "group": "communication"
+                  },
+                  {
+                    "value": "ask_worker",
+                    "description": "Ask someone else on the team a question",
+                    "group": "communication"
+                  },
+                  {
+                    "value": "read_playbook",
+                    "description": "Read one of the position's playbooks",
+                    "group": "knowledge",
+                    "granted": "playbooks"
+                  },
+                  {
+                    "value": "submit_plan",
+                    "description": "Hand in the project's plan for your approval",
+                    "group": "project"
+                  },
+                  {
+                    "value": "notify_worker",
+                    "description": "Send someone on the team a message that needs no answer",
+                    "group": "communication",
+                    "granted": "always"
+                  },
+                  {
+                    "value": "respond",
+                    "description": "Answer a message",
+                    "group": "communication",
+                    "granted": "always"
+                  },
+                  {
+                    "value": "mark_handled",
+                    "description": "Close a message that needs no answer",
+                    "group": "communication",
+                    "granted": "always"
+                  },
+                  {
+                    "value": "write_note",
+                    "description": "Keep a note in the project's long-term memory",
+                    "group": "project"
+                  },
+                  {
+                    "value": "report_status",
+                    "description": "Report to the CEO",
+                    "group": "communication",
+                    "granted": "project_manager"
+                  },
+                  {
+                    "value": "escalate",
+                    "description": "Put a decision to the CEO or you",
+                    "group": "communication",
+                    "granted": "project_manager"
+                  },
+                  {
+                    "value": "request_staff",
+                    "description": "Ask for more people on the team",
+                    "group": "project",
+                    "granted": "project_manager"
+                  },
+                  {
+                    "value": "project_complete",
+                    "description": "Report that the project is done",
+                    "group": "project",
+                    "granted": "project_manager"
+                  },
+                  {
+                    "value": "task_create",
+                    "description": "Put a task on the board",
+                    "group": "project",
+                    "granted": "project_manager"
+                  },
+                  {
+                    "value": "task_assign",
+                    "description": "Give a task to someone",
+                    "group": "project",
+                    "granted": "project_manager"
+                  },
+                  {
+                    "value": "task_update",
+                    "description": "Accept a task, send it back or change it",
+                    "group": "project",
+                    "granted": "project_manager"
+                  },
+                  {
+                    "value": "task_list",
+                    "description": "See the project's tasks",
+                    "group": "project",
+                    "granted": "project_manager"
+                  },
+                  {
+                    "value": "task_list_mine",
+                    "description": "See their own tasks",
+                    "group": "project",
+                    "granted": "worker"
+                  },
+                  {
+                    "value": "task_start",
+                    "description": "Start a task",
+                    "group": "project",
+                    "granted": "worker"
+                  },
+                  {
+                    "value": "task_block",
+                    "description": "Say that a task is blocked, and why",
+                    "group": "project",
+                    "granted": "worker"
+                  },
+                  {
+                    "value": "task_submit",
+                    "description": "Hand in a task for review",
+                    "group": "project",
+                    "granted": "worker"
+                  }
+                ],
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "read_file",
+                    "write_file",
+                    "list_files",
+                    "search_wiki",
+                    "manage_project_doc",
+                    "web_search",
+                    "web_browse",
+                    "execute_code",
+                    "execute_command",
+                    "take_screenshot",
+                    "ask_user",
+                    "ask_worker",
+                    "read_playbook",
+                    "submit_plan",
+                    "notify_worker",
+                    "respond",
+                    "mark_handled",
+                    "write_note",
+                    "report_status",
+                    "escalate",
+                    "request_staff",
+                    "project_complete",
+                    "task_create",
+                    "task_assign",
+                    "task_update",
+                    "task_list",
+                    "task_list_mine",
+                    "task_start",
+                    "task_block",
+                    "task_submit"
+                  ]
+                }
+              },
+              "execute_code": {
+                "type": "object",
+                "properties": {
+                  "languages": {
+                    "minItems": 1,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "javascript",
+                        "python",
+                        "bash"
+                      ]
+                    }
+                  },
+                  "timeout": {
+                    "default": 60000,
+                    "description": "In milliseconds",
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "timeout"
+                ],
+                "additionalProperties": false
+              },
+              "execute_command": {
+                "type": "object",
+                "properties": {
+                  "allowed_commands": {
+                    "description": "The programs it may start. Policy, not protection: the sandbox is the boundary.",
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "timeout": {
+                    "default": 60000,
+                    "description": "In milliseconds",
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "timeout"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "additionalProperties": false
+          },
+          "workspace": {
+            "type": "object",
+            "properties": {
+              "sandbox_path": {
+                "default": "./workspace",
+                "x-hidden": true,
+                "type": "string"
+              },
+              "max_size_mb": {
+                "default": 100,
+                "description": "Maximum total workspace size, not counting .git, node_modules and .ai-office.",
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "allowed_extensions": {
+                "description": "File extensions the file tools may read and write. Use \"\" for files without an extension.",
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "forbidden_paths": {
+                "description": "Paths and patterns the file tools refuse, besides those they always do, e.g. `secrets/` or `*.pem`",
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "sandbox_path",
+              "max_size_mb"
+            ],
+            "additionalProperties": false
+          },
+          "limits": {
+            "type": "object",
+            "properties": {
+              "max_concurrent_projects": {
+                "default": 1,
+                "x-hidden": true,
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 1
+              },
+              "max_context_messages": {
+                "default": 50,
+                "description": "Messages kept in full before older ones are summarised",
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "max_task_steps": {
+                "default": 20,
+                "description": "Most model steps in a turn on a task; the office's `budgets.turn.max_steps` caps it",
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100
+              },
+              "max_message_steps": {
+                "default": 8,
+                "description": "Most model steps in a turn that only answers messages; the office's `budgets.turn.max_steps` caps it",
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100
+              },
+              "token_budget_per_project": {
+                "description": "Most tokens one of its workers may use on a project",
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "max_concurrent_projects",
+              "max_context_messages",
+              "max_task_steps",
+              "max_message_steps"
+            ],
+            "additionalProperties": false
+          },
+          "execution": {
+            "type": "object",
+            "properties": {
+              "network": {
+                "description": "egress lets the code its workers run reach the internet, your local network and, with bwrap, services on this machine, and so send project files there. When unset, what config.yaml says: none, unless you set it.",
+                "type": "string",
+                "enum": [
+                  "none",
+                  "egress"
+                ]
+              },
+              "image": {
+                "description": "The container image their code and commands run in; the office's when unset",
+                "type": "string",
+                "minLength": 1
+              },
+              "browser_image": {
+                "description": "What take_screenshot runs in, an image with Node.js and Chromium; the office's when unset",
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "additionalProperties": false
+          },
+          "checks": {
+            "description": "Run when a worker of this position hands in a task, besides the project's own; the project's win where an id is the same",
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "maxLength": 40,
+                  "pattern": "^[a-z][a-z0-9-]*$"
+                },
+                "command": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2000,
+                  "description": "Run with `sh -c` in the project folder, in the sandbox"
+                },
+                "timeout_seconds": {
+                  "default": 120,
+                  "description": "Stopped, and failed, after this long",
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 900
+                },
+                "required": {
+                  "default": true,
+                  "description": "Whether a task that fails it goes back to its owner",
+                  "type": "boolean"
+                },
+                "image": {
+                  "description": "Container image, instead of the position's or the office's",
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "id",
+                "command",
+                "timeout_seconds",
+                "required"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "playbooks": {
+            "description": "Playbooks this position's workers may read with read_playbook; their prompt lists each one's `when` line",
+            "x-pick": "playbook",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 64,
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+            }
+          },
+          "messages": {
+            "description": "The position's own message templates, e.g. `status_report`, over the office's",
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*$"
+            },
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "fields": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "template": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "template"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "default_brave_mode",
+          "system_prompt"
         ],
         "additionalProperties": false
       },
