@@ -48,6 +48,7 @@ What a background daemon prints before it can log, such as a crash while startin
 | api key | A literal key is in `backends.yaml`; move it to `secrets.yaml` with `backend update <id> --api-key -` |
 | web search | No search service or no key for it, so `web_search` finds nothing. The key is not tried, as a search counts towards your plan |
 | execution runner | No sandbox is available, so execution tools are off |
+| position network | A project's positions can't be read. It also lists where code that agents run has the network: by `config.yaml`, a [position](positions.md#the-sandbox) or a hired worker |
 | network, certificate | Others could reach the daemon unsafely, or a certificate expires |
 | permissions | A file with secrets (`secrets.yaml`, the credentials, TLS keys) can be read by others |
 | folder | A project's workers reach the office's home or config folder, or work on a case-insensitive drive (see below) |
@@ -58,12 +59,11 @@ It exits with 1 if anything fails. With this machine's daemon not running, it ch
 
 ### A project that reaches the office's folder
 
-A project can't be inside the office's home folder or contain it, such as your whole home folder `~`: its workers could read the stored keys and change the office's settings. New ones are refused, but one from before keeps working until you act.
+A project can't be inside the office's home folder or contain it, such as your whole home folder `~`: its workers could read the stored keys and change the office's settings. New ones are refused. One from before is paused when the daemon starts, and you get a notice. The office doesn't resume it, analyse it again or hire for it until it is in another folder. You can still read it and delete it.
 
-- Stop its workers. `ai-office project pause <id>` stops those of an active project at once and loses nothing. Don't resume it. A completed, failed or cancelled project can be archived instead: `ai-office project archive <id>`.
-- To go on elsewhere, delete it (`ai-office project delete <id>`) and create it again in another folder. This loses its tasks, plan and team. Copy your own files over, but not `.ai-office`.
-- For a project on a folder that holds the office's home, such as `~`, never delete `.ai-office`: that is the office itself.
-- Replace your keys if you don't trust what those workers may have read.
+- To go on with it, make a new folder, copy your own files there and [change the project's folder](#moving-a-projects-folder), then `ai-office project resume <id>`. It keeps its tasks, plan and team. From `.ai-office`, copy `project.md`, `project.json`, `notes` and `checks.yaml` (without it the project loses its required checks), after reading them; for a project inside the office's folder also `positions` and `playbooks`, after reading them; for a folder that holds the office's home, such as `~`, `.ai-office` is the office itself, so never copy, move or delete it as a whole.
+- To end it, delete it: `ai-office project delete <id>`. This loses its tasks, plan and team. A completed, failed or cancelled project can be archived instead: `ai-office project archive <id>`.
+- Replace your keys if you don't trust what its workers may have read.
 
 Before 0.3.0, a project moved to another folder left its workers in the old one, so that is warned of as well; the daemon moves them to the project's folder when it starts.
 

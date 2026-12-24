@@ -11,6 +11,7 @@ import { useSnapshot } from '@/api/queries';
 import { usePositionDetail } from '@/api/settings';
 import ErrorNote from '@/components/ErrorNote.vue';
 import { useAction } from '@/lib/action';
+import { sandboxOf, setSandbox, type SandboxKey } from '@/lib/position-yaml';
 
 const props = defineProps<{ id?: string | undefined }>();
 const emit = defineEmits<{ created: [id: string] }>();
@@ -42,6 +43,13 @@ watch(
   },
   { immediate: true }
 );
+
+/** The sandbox as the text says; undefined while it can't be read. */
+const sandbox = computed(() => sandboxOf(text.value));
+const set = (key: SandboxKey, event: Event) => {
+  const value = (event.target as HTMLInputElement).value;
+  text.value = setSandbox(text.value, key, value);
+};
 
 const changed = computed(() => text.value !== loaded.value);
 const hired = computed(
@@ -114,6 +122,45 @@ async function reloadWorkers() {
       <li v-for="w in detail.data.value.position.warnings" :key="w">{{ w }}</li>
     </ul>
     <ErrorNote :error="detail.error.value" />
+    <fieldset class="sandbox" :disabled="!sandbox" aria-describedby="sandbox-help">
+      <legend>Sandbox</legend>
+      <label for="sandbox-network">Network</label>
+      <select
+        id="sandbox-network"
+        class="select"
+        aria-describedby="sandbox-help"
+        :value="sandbox?.network ?? ''"
+        @change="set('network', $event)"
+      >
+        <option value="">Office default (config.yaml)</option>
+        <option value="none">none</option>
+        <option value="egress">egress</option>
+      </select>
+      <label for="sandbox-image">Image</label>
+      <input
+        id="sandbox-image"
+        class="input mono"
+        aria-describedby="sandbox-help"
+        placeholder="Office default"
+        :value="sandbox?.image ?? ''"
+        @input="set('image', $event)"
+      />
+      <p id="sandbox-help" class="muted small">
+        Where code and commands of this position's workers run.
+        <code>egress</code> lets that code reach the internet, your local network
+        and, with bwrap, services on this machine, and so send project files
+        there. The image, like a check's <code>image</code>, chooses what it runs
+        in. Office default is what <code>config.yaml</code> says: no network,
+        unless you set it. Saving needs an <code>admin</code> token.
+        <span v-if="!sandbox"><br />Fix the YAML below to use these.</span>
+      </p>
+    </fieldset>
+    <p v-if="sandbox?.network === 'egress'" class="note tone-warn small" role="status">
+      <span>
+        This position opens the network: code its workers run can reach the
+        internet, your local network and, with bwrap, services on this machine.
+      </span>
+    </p>
     <textarea
       v-model="text"
       class="textarea mono source"
@@ -141,5 +188,9 @@ async function reloadWorkers() {
 <style scoped>
 .source { min-height: 420px; font-size: var(--size-code); line-height: 18px; }
 .small { font-size: 12px; }
+.sandbox { border: 1px solid var(--border); border-radius: var(--radius); padding: var(--space-2) var(--space-3) var(--space-3); margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-2) var(--space-3); align-items: center; min-width: 0; }
+.sandbox legend { font-weight: 600; padding: 0 4px; }
+.sandbox p { grid-column: 1 / -1; margin: 0; }
+.note { margin: 0; }
 .warnings { margin: 0; padding-left: 28px; display: block; }
 </style>

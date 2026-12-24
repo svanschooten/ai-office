@@ -127,6 +127,27 @@ describe('TemplateRegistry', () => {
     expect(registry.get('evil', project)).toBeUndefined();
   });
 
+  // Root looks into any folder
+  for (const [what, locked] of [
+    ['the project', []],
+    ['its templates', ['.ai-office', 'positions']],
+  ] as const) {
+    it.skipIf(process.getuid?.() === 0)(
+      `keeps the others when ${what} cannot be looked at`,
+      () => {
+        write(projectDir(), 'coder.yaml', template('coder', 'Ours'));
+        open();
+        const dir = path.join(project, ...locked);
+        fs.chmodSync(dir, 0o000);
+        try {
+          expect(registry.find('coder', project)?.level).toBe('builtin');
+        } finally {
+          fs.chmodSync(dir, 0o700);
+        }
+      }
+    );
+  }
+
   it('saves a valid custom template, once unless told to overwrite', () => {
     open();
     const saved = registry.save(template('poet'));

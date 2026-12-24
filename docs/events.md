@@ -173,7 +173,7 @@ A token limited to projects receives only their events; `project=` with another 
 
 | Type | When | `data` |
 |---|---|---|
-| `position.updated` | A position template changed (admin) | `positionId`, `level`, `version?` (unset when removed) |
+| `position.updated` | A position template changed (admin) | `positionId`, `level`, `version?` (unset when removed), `network?` (`egress`), `images?` |
 
 ### Lessons
 

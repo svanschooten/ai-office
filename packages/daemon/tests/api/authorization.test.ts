@@ -225,6 +225,10 @@ describe('authorization', () => {
     ] as const) {
       expect([route, await status(method, route)]).toEqual([route, 403]);
     }
+    // A position can open the sandbox's network
+    const position = { yaml: 'id: x' };
+    expect(await status('POST', '/positions', position)).toBe(403);
+    expect(await status('PUT', '/positions/coder', position)).toBe(403);
     const submit = { description: 'd', rootDirectory: '/tmp' };
     expect(await status('POST', '/projects', submit)).toBe(403);
     expect(

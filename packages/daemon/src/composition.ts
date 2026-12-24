@@ -3,6 +3,8 @@
  * Every dependency is created here and passed in; nothing is looked up
  * globally.
  */
+import { opensNetwork, sandboxOf } from '@ai-office/core/config/positions';
+import type { TemplateChange } from '@ai-office/core/config/template-registry';
 import { diagnose } from './doctor';
 import { fenced } from '@ai-office/core/checks';
 import { saveCEOModel, type OfficeConfig } from '@ai-office/core/config';
@@ -143,6 +145,8 @@ export function createOffice(
       pid: process.pid,
     });
   };
+  // The config folder too: it may be a link to elsewhere
+  const deniedRoots = [paths.home, paths.configDir];
   const templates = config.positions;
   const playbooks = config.playbooks;
   const lessons = new LessonBook(
@@ -264,6 +268,7 @@ export function createOffice(
     execution: options.execution,
     search: webSearch,
     scheduler,
+    deniedRoots,
   });
 
   // A manager that gave up on its work can't manage: propose a replacement.
@@ -360,22 +365,45 @@ export function createOffice(
     },
   });
 
+  /** What the saved template opens of the sandbox, for the event log. */
+  const sandboxOfChange = (change: TemplateChange) => {
+    const found = templates.find(change.id, change.projectRoot);
+    return found !== undefined && found.version === change.version
+      ? sandboxOf(found.config)
+      : {};
+  };
+
   /** Reload templates and config as their files change. */
   const watchFiles = () => {
     templates.onChange(change => {
-      // A project's own template silently replacing a shared one could
-      // grant its workers other tools: say so
-      const shared =
-        change.level === 'project' && change.version !== undefined
-          ? templates.find(change.id)
+      // A project's own template can grant other tools, or the network,
+      // without anyone having looked at it, as in a cloned repository: say so
+      const own =
+        change.level === 'project' &&
+        change.version !== undefined &&
+        change.projectRoot !== undefined
+          ? templates.find(change.id, change.projectRoot)?.config
           : undefined;
-      if (shared !== undefined && change.projectRoot !== undefined) {
+      const shared = own === undefined ? undefined : templates.find(change.id);
+      const online = own !== undefined && opensNetwork(own);
+      if (own !== undefined && (shared !== undefined || online)) {
+        const root = change.projectRoot!;
+        const network = online
+          ? ', which **opens the network**: code its workers run can reach the internet, your local network and, with bwrap, services on this machine'
+          : '';
+        const replaces =
+          shared === undefined
+            ? ''
+            : ` It replaces the ${shared.level} one for that project.`;
         notifyOnce({
-          subject: 'Project template overrides a position',
-          markdown: `The project at \`${change.projectRoot}\` has its own \`${change.id}\` template, which replaces the ${shared.level} one for that project (tools: ${(templates.find(change.id, change.projectRoot)?.config.tools?.allowed ?? []).join(', ') || 'none'}). Check \`${projectTemplatesDir(change.projectRoot)}\` if you did not put it there.`,
+          subject:
+            shared === undefined
+              ? 'Project template opens the network'
+              : 'Project template overrides a position',
+          markdown: `The project at \`${root}\` has its own \`${change.id}\` template${network}.${replaces} Its tools: ${(own.tools?.allowed ?? []).join(', ') || 'none'}. Check \`${projectTemplatesDir(root)}\` if you did not put it there.`,
           metadata: {
             templateOverride: change.id,
-            projectRoot: change.projectRoot,
+            projectRoot: root,
             version: change.version,
           },
         });
@@ -387,6 +415,7 @@ export function createOffice(
           positionId: change.id,
           level: change.level,
           version: change.version,
+          ...sandboxOfChange(change),
         },
       });
     });
@@ -536,8 +565,7 @@ export function createOffice(
       host: server.host,
       allowedHosts: server.allowedHosts,
       workspaceRoots: server.workspaceRoots,
-      // The config folder too: it may be a link to elsewhere
-      deniedRoots: [paths.home, paths.configDir],
+      deniedRoots,
       socketPath: server.socketPath,
       trustedProxy: server.trustedProxy,
       forwardedBy: server.forwardedBy,

@@ -16,7 +16,10 @@ import { buildCli } from '@ai-office/cli/program';
 import { stubEmbedder } from '../../../../../tests/helpers/office';
 import { officeHeaders } from '../../../../../tests/helpers/auth';
 import { eventually } from '../../../../../tests/helpers/eventually';
-import { FakeBackend, fakeBackend } from '../../../../../tests/helpers/fake-backend';
+import {
+  FakeBackend,
+  fakeBackend,
+} from '../../../../../tests/helpers/fake-backend';
 
 const ANALYSIS = {
   formal_name: 'Site',
@@ -80,7 +83,8 @@ describe('team proposals', { timeout: 20_000 }, () => {
       port,
       credentialsFile: path.join(home, 'credentials'),
     });
-    root = path.join(home, 'site');
+    // Beside the office's home: a project may not be inside it
+    root = `${home}-site`;
     fs.mkdirSync(root);
     ({ projectId } = await app.ceo.submitProject({
       description: 'Build a site',
@@ -94,7 +98,9 @@ describe('team proposals', { timeout: 20_000 }, () => {
   afterEach(async () => {
     await app.stop();
     await backend.close();
-    fs.rmSync(home, { recursive: true, force: true });
+    for (const dir of [home, root]) {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   const patch = (operations: unknown[]) =>

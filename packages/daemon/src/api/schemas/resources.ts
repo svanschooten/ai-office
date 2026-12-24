@@ -52,7 +52,12 @@ export const ProjectResource = z
     teamId: z.string().optional(),
     pausedFrom: z.enum(PROJECT_STATES).optional(),
     pauseReason: z
-      .enum(['budget', 'project_manager', 'recovered_after_crash'])
+      .enum([
+        'budget',
+        'project_manager',
+        'recovered_after_crash',
+        'office_folder',
+      ])
       .optional(),
     budget: Budget.optional(),
     /** Whether lessons are drafted from it; the office's setting if unset. */
@@ -72,6 +77,8 @@ const TeamSlot = z
     backend: z.string(),
     model: z.string(),
     reason: z.string(),
+    /** Set in a proposal when the position opens the sandbox's network. */
+    network: z.literal('egress').optional(),
   })
   .meta({ id: 'TeamSlot' });
 

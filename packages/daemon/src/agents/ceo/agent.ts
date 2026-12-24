@@ -126,6 +126,8 @@ export interface CEODeps {
   search?: WebSearcher | undefined;
   /** Gives the CEO and its workers their turns; its own when omitted. */
   scheduler?: Scheduler | undefined;
+  /** The office's own folders, which no project may reach. */
+  deniedRoots?: readonly string[] | undefined;
 }
 
 const StatusReportSchema = z.object({
@@ -249,6 +251,7 @@ export class CEOWorker
       events: deps.events,
       messageTemplates,
       scheduler,
+      deniedRoots: deps.deniedRoots ?? [],
       board: this.board,
       oversight: this.oversight,
       spawner: this.spawner,
@@ -345,6 +348,7 @@ export class CEOWorker
     const crashed = (await database.state.get(RUNNING_KEY)) === '1';
     await database.state.set(RUNNING_KEY, '1');
     // Before any turn runs, so none works on a project about to pause
+    await this.projects.pauseAroundOffice();
     if (crashed) await this.projects.pauseAfterCrash();
     await this.projects.endOrphans();
     await this.projects.moveStrayWorkers();

@@ -50,6 +50,7 @@ const PAUSE_REASONS: Record<string, string> = {
   budget: 'its budget ran out',
   project_manager: 'its project manager was lost',
   recovered_after_crash: 'the daemon restarted while it ran',
+  office_folder: "its folder reached the office's own",
 };
 
 const { busy, error, run } = useAction();
