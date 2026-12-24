@@ -388,10 +388,15 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
       throw new ValidationError('question', 'is not one the project asks');
     }
     const before = answerTo(project, question);
-    if (before === answer) return project;
-    project.answers = { ...project.answers, [question]: answer };
-    project.dismissed = project.dismissed?.filter(text => text !== question);
-    await this.saveAnswers(project);
+    if (before === answer) {
+      // Given again: the document may have missed it
+      await this.showAnswers(project);
+      return project;
+    }
+    await this.saveAnswers(project, {
+      answers: { ...project.answers, [question]: answer },
+      dismissed: project.dismissed?.filter(text => text !== question),
+    });
     await this.tellOfAnswer(project, question, answer, before !== undefined);
     return project;
   }
@@ -409,9 +414,14 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
     if (item.answer !== undefined) {
       throw new ConflictError('You have answered it already');
     }
-    if (item.dismissed) return project;
-    project.dismissed = [...(project.dismissed ?? []), ambiguity];
-    await this.saveAnswers(project);
+    if (item.dismissed) {
+      await this.showAnswers(project);
+      return project;
+    }
+    await this.saveAnswers(project, {
+      answers: project.answers,
+      dismissed: [...(project.dismissed ?? []), ambiguity],
+    });
     return project;
   }
 
@@ -428,17 +438,44 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
     return project;
   }
 
-  private async saveAnswers(project: Project): Promise<void> {
-    await this.ctx.persistProject(project.id);
-    await new ProjectDocument(project.rootDirectory).update(doc =>
-      doc.set('Questions', renderQuestions(project, tickedIn(doc)))
-    );
+  /** Keep what the user answered or dismissed. */
+  private async saveAnswers(
+    project: Project,
+    change: Pick<Project, 'answers' | 'dismissed'>
+  ): Promise<void> {
+    const { answers, dismissed } = project;
+    Object.assign(project, change);
+    try {
+      await this.ctx.persistProject(project.id);
+    } catch (error) {
+      // Not kept, so giving it again is not a repeat
+      Object.assign(project, { answers, dismissed });
+      throw error;
+    }
+    await this.showAnswers(project);
     await this.ctx.events.emit({
       type: 'project.updated',
       actor: 'user',
       projectId: project.id,
       data: { fields: ['answers'] },
     });
+  }
+
+  /**
+   * Show the answers in `project.md`. The database keeps them, so a document
+   * that can't be written doesn't stop the project manager from being told.
+   */
+  private async showAnswers(project: Project): Promise<void> {
+    try {
+      await new ProjectDocument(project.rootDirectory).update(doc =>
+        doc.set('Questions', renderQuestions(project, tickedIn(doc)))
+      );
+    } catch (error) {
+      Logger.warn('Could not show the answers in project.md', {
+        projectId: project.id,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
   }
 
   /** Tell the lead manager of an answer, once it is there to be told. */
@@ -458,6 +495,11 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
     ) {
       return;
     }
+    // The user may be reading the plan, and would approve another than it read
+    const next =
+      status === 'awaiting_plan_approval'
+        ? 'The user is deciding on your plan, so leave the Plan section and the tasks as they are now. If this calls for another plan, tell the user what would change with escalate; they can send the plan back to you. Otherwise keep it in mind for when the plan is approved.'
+        : 'Change the plan or the tasks if this calls for it, and tell the workers it matters to.';
     try {
       await this.ctx.messageBus.publish({
         id: newId(),
@@ -465,13 +507,13 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
         to: `pm:${project.id}`,
         intent: 'inform',
         subject: `${changed ? 'Changed answer' : 'Answer'}: ${question.replace(/\s+/g, ' ').slice(0, 80)}`,
-        markdown: `The user ${changed ? 'changed the answer to' : 'answered'} a question about the project.\n\nQuestion: ${question}\n\nAnswer: ${answer}\n\nChange the plan or the tasks if this calls for it, and tell the workers it matters to.`,
+        markdown: `The user ${changed ? 'changed the answer to' : 'answered'} a question about the project.\n\nQuestion: ${question}\n\nAnswer: ${answer}\n\n${next}`,
         projectId: project.id,
         metadata: { projectId: project.id },
         createdAt: new Date().toISOString(),
       });
     } catch (error) {
-      // project.md has it, which a new manager reads
+      // project.md shows it, which a new manager reads
       Logger.warn('Could not tell the project manager of an answer', {
         projectId: project.id,
         error: error instanceof Error ? error.message : String(error),

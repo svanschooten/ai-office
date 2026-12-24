@@ -163,6 +163,68 @@ describe('questions of the analysis', { timeout: 20_000 }, () => {
     expect(document()).toContain('- [x] The tone is not given\n  > Cheerful');
   });
 
+  it('has the lead leave a plan alone that waits for approval', async () => {
+    const id = await submit();
+    await app.ceo.approveTeam(`team-${id}`);
+    await reaches(id, 'awaiting_plan_approval');
+    await app.ceo.answerQuestion(id, 'How fast?', 'Within a second');
+    await eventually(() =>
+      expect(heard('Answer: Within a second').length).toBeGreaterThan(0)
+    );
+    expect(heard('leave the Plan section').length).toBeGreaterThan(0);
+    expect(heard('Change the plan or the tasks')).toHaveLength(0);
+
+    await app.ceo.approveProjectPlan(id);
+    await reaches(id, 'executing');
+    await app.ceo.answerQuestion(id, 'Which colour?', 'Deep blue');
+    await eventually(() =>
+      expect(heard('Change the plan or the tasks').length).toBeGreaterThan(0)
+    );
+  });
+
+  it('tells the lead though project.md fails, which the same answer mends', async () => {
+    const id = await submit();
+    await app.ceo.approveTeam(`team-${id}`);
+    await reaches(id, 'awaiting_plan_approval');
+    // Its last write, which would undo the link
+    await eventually(() =>
+      expect(document()).toContain('Status: awaiting_plan_approval')
+    );
+    // The office refuses to write a hard-linked document
+    const link = path.join(root, 'link.md');
+    fs.linkSync(path.join(root, '.ai-office', 'project.md'), link);
+    await app.ceo.answerQuestion(id, 'How fast?', 'Within a second');
+    fs.rmSync(link);
+    await eventually(() =>
+      expect(heard('Answer: Within a second').length).toBeGreaterThan(0)
+    );
+    expect(document()).not.toContain('Within a second');
+
+    await app.ceo.answerQuestion(id, 'How fast?', 'Within a second');
+    expect(document()).toContain('- [x] How fast?\n  > Within a second');
+  });
+
+  it('takes an answer again that could not be kept', async () => {
+    const id = await submit();
+    const database = app.office.getDatabase();
+    const save = database.projects.save.bind(database.projects);
+    database.projects.save = async () => {
+      throw new Error('database is busy');
+    };
+    await expect(
+      app.ceo.answerQuestion(id, 'How fast?', 'Fast')
+    ).rejects.toThrow('busy');
+    await expect(app.ceo.dismissAmbiguity(id, 'No size')).rejects.toThrow(
+      'busy'
+    );
+    expect(project(id).dismissed).toBeUndefined();
+    database.projects.save = save;
+    await app.ceo.answerQuestion(id, 'How fast?', 'Fast');
+    expect((await database.projects.get(id))?.answers).toEqual({
+      'How fast?': 'Fast',
+    });
+  });
+
   it('refuses what is not asked, and a project that has ended', async () => {
     const id = await submit();
     await expect(app.ceo.answerQuestion(id, 'Why?', 'So')).rejects.toThrow(

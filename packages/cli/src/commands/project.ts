@@ -338,6 +338,11 @@ export function registerProjectCommands(program: Command, run: Runner) {
               'The project manager gets it once you approve the team. If it changes who is needed, have the project analyzed again first: ai-office project re-evaluate'
             );
           }
+          if (data.status === 'awaiting_plan_approval') {
+            context.info(
+              'The project manager is told, but leaves the plan you are asked to approve as it is. If your answer changes it, reject it: ai-office reject plan --reason "<what to change>"'
+            );
+          }
           return {
             data,
             text: chalk.green(`Answered: ${asked.question}`),
