@@ -1,7 +1,5 @@
 import { describe, it, expect } from 'vitest';
 import * as fs from 'node:fs';
-import { spawnSync } from 'node:child_process';
-import { randomUUID } from 'node:crypto';
 import * as path from 'node:path';
 import {
   DETECTION_RETRY_MS,
@@ -9,12 +7,8 @@ import {
   detectRunner,
 } from '../../../src/runtime/execution/service';
 import { ContainerRunner } from '../../../src/runtime/execution/container-runner';
-import { officeId } from '../../../src/runtime/execution/office-id';
 import {
-  TEST_IMAGE,
-  WARM_UP_TIMEOUT_MS,
   bwrapWorks,
-  dockerWithImage,
   engineCalls,
   execConfig,
   fakeEngine,
@@ -151,111 +145,4 @@ describe('ExecutionService', () => {
       fs.rmSync(dir, { recursive: true, force: true });
     }
   });
-});
-
-describe.skipIf(process.platform === 'win32')('leftover containers', () => {
-  it("removes this office's containers before the first run", async () => {
-    const dir = tempDir('leftovers');
-    try {
-      fs.writeFileSync(`${dir}/leftovers`, 'abc\ndef\n');
-      const service = new ExecutionService(execConfig({ runner: 'docker' }), {
-        docker: fakeEngine(dir),
-      });
-      service.claim('office-a');
-
-      const runner = await service.runner();
-
-      expect(engineCalls(dir).filter(c => /^(ps|rm) /.test(c))).toEqual([
-        'ps --all --quiet --filter label=ai-office.execution=office-a',
-        'rm --force abc def',
-      ]);
-      const args = await (runner as ContainerRunner).buildArgs(
-        { cmd: 'true', workspace: dir, timeoutMs: 1000 },
-        'n'
-      );
-      expect(args[args.indexOf('--label') + 1]).toBe(
-        'ai-office.execution=office-a'
-      );
-    } finally {
-      fs.rmSync(dir, { recursive: true, force: true });
-    }
-  });
-
-  it('removes nothing where no office claimed the sandbox', async () => {
-    const dir = tempDir('leftovers-unclaimed');
-    try {
-      fs.writeFileSync(`${dir}/leftovers`, 'abc\n');
-      const service = new ExecutionService(execConfig({ runner: 'docker' }), {
-        docker: fakeEngine(dir),
-      });
-
-      await service.runner();
-
-      expect(engineCalls(dir).filter(c => /^(ps|rm) /.test(c))).toEqual([]);
-    } finally {
-      fs.rmSync(dir, { recursive: true, force: true });
-    }
-  });
-});
-
-describe('officeId', () => {
-  it('stays the same for an office, and differs for a copy of it', async () => {
-    const saved = new Map<string, string>();
-    const state = {
-      get: async (key: string) => saved.get(key),
-      set: async (key: string, value: string) => void saved.set(key, value),
-    };
-    const home = tempDir('office-home');
-    const copy = tempDir('office-copy');
-    try {
-      const id = await officeId(state, home);
-
-      expect(await officeId(state, home)).toBe(id);
-      expect(await officeId(state, copy)).not.toBe(id);
-    } finally {
-      fs.rmSync(home, { recursive: true, force: true });
-      fs.rmSync(copy, { recursive: true, force: true });
-    }
-  });
-});
-
-describe.skipIf(!dockerWithImage())('leftover containers with docker', () => {
-  it(
-    'removes its own and leaves those of others',
-    async () => {
-      const mine = `test-${randomUUID()}`;
-      const docker = (...args: string[]) =>
-        spawnSync('docker', args, { encoding: 'utf8', timeout: 60_000 });
-      const start = (label: string) =>
-        docker(
-          'run',
-          '--detach',
-          '--network',
-          'none',
-          '--label',
-          label,
-          TEST_IMAGE,
-          'sleep',
-          '120'
-        ).stdout.trim();
-      const containers = [
-        start(`ai-office.execution=${mine}`),
-        start(`ai-office.execution=${mine}-other`),
-        start('ai-office.execution=1'),
-      ];
-      try {
-        const service = new ExecutionService(
-          execConfig({ runner: 'docker', image: TEST_IMAGE })
-        );
-        service.claim(mine);
-        await service.runner();
-
-        const left = containers.map(id => docker('inspect', id).status === 0);
-        expect(left).toEqual([false, true, true]);
-      } finally {
-        docker('rm', '--force', ...containers);
-      }
-    },
-    WARM_UP_TIMEOUT_MS
-  );
 });

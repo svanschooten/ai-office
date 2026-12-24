@@ -52,8 +52,6 @@ export interface RunResult {
   truncated: boolean;
   /** True when the process was killed at its timeout. */
   timedOut: boolean;
-  /** How long it waited for other runs in the project, before it started. */
-  waitedMs?: number;
   /** Nothing ran: a file in the project can't be kept from the program. */
   unprotectable?: boolean;
 }

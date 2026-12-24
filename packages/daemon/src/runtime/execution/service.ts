@@ -41,7 +41,6 @@ export type RunnerBinaries = Partial<Record<RunnerKind, string>>;
 export class ExecutionService {
   private detection: Promise<ExecutionDetection> | undefined;
   private failedAt: number | undefined;
-  private officeId: string | undefined;
 
   constructor(
     readonly config: ExecutionConfig,
@@ -49,37 +48,13 @@ export class ExecutionService {
     private readonly now: () => number = Date.now
   ) {}
 
-  /**
-   * Say which office runs the sandboxes, so that what it left running when it
-   * last stopped is removed before anything runs. Only for the one daemon on a
-   * home folder: another process of the same office would lose its runs.
-   */
-  claim(officeId: string): void {
-    this.officeId = officeId;
-    this.detection = undefined;
-    void this.detect();
-  }
-
   detect(): Promise<ExecutionDetection> {
     const retry =
       this.failedAt !== undefined &&
       this.now() - this.failedAt >= DETECTION_RETRY_MS;
     if (this.detection === undefined || retry) {
       this.failedAt = undefined;
-      const detection = detectRunner(
-        this.config,
-        this.binaries,
-        this.officeId
-      ).then(async result => {
-        // Before anything runs beside what was left behind
-        if (
-          this.officeId !== undefined &&
-          result.runner instanceof ContainerRunner
-        ) {
-          await result.runner.removeLeftovers();
-        }
-        return result;
-      });
+      const detection = detectRunner(this.config, this.binaries);
       this.detection = detection;
       void detection.then(result => {
         if (this.detection !== detection) {
@@ -113,8 +88,7 @@ export class ExecutionService {
 
 export async function detectRunner(
   config: ExecutionConfig,
-  binaries: RunnerBinaries = {},
-  officeId?: string
+  binaries: RunnerBinaries = {}
 ): Promise<ExecutionDetection> {
   const configured = config.runner;
   if (configured === 'disabled') {
@@ -137,7 +111,6 @@ export async function detectRunner(
           : new ContainerRunner(kind, config, {
               binary,
               rootless: probe.rootless === true,
-              officeId,
             });
       const status: ExecutionStatus = {
         configured,
