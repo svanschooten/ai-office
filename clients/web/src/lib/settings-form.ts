@@ -17,6 +17,8 @@ export interface JsonSchema {
   $ref?: string | undefined;
   default?: unknown;
   description?: string | undefined;
+  /** Offered as choices of a text, besides your own. */
+  examples?: unknown[] | undefined;
   minimum?: number | undefined;
   exclusiveMinimum?: number | undefined;
   maximum?: number | undefined;
