@@ -5,10 +5,11 @@
  */
 import { ApiRequestError, type ApiErrorDetail, type Backend } from '@ai-office/contract';
 import { computed, ref, watch } from 'vue';
-import { api, describeError } from '@/api/client';
+import { api } from '@/api/client';
 import { keys } from '@/api/keys';
-import { useModels } from '@/api/settings';
+import BackendSelect from '@/components/BackendSelect.vue';
 import ErrorNote from '@/components/ErrorNote.vue';
+import ModelSelect from '@/components/ModelSelect.vue';
 import { useAction } from '@/lib/action';
 import SettingsDialog from './SettingsDialog.vue';
 
@@ -27,8 +28,6 @@ watch(open, isOpen => {
   target.value = props.others[0]?.id;
   model.value = '';
 });
-
-const models = useModels(target, () => uses.value.length > 0);
 
 /** The users that can be moved from here. */
 const movable = computed(() =>
@@ -113,24 +112,10 @@ async function moveThem() {
       </p>
       <form v-if="movable.length" class="stack" @submit.prevent="moveThem">
         <span class="label">Move the CEO and workers above to</span>
-        <div class="row">
-          <select v-model="target" class="select grow" required>
-            <option v-for="b in others" :key="b.id" :value="b.id">{{ b.id }}</option>
-          </select>
-          <input
-            v-model="model"
-            class="input mono grow"
-            list="remove-models"
-            placeholder="Model"
-            required
-          />
-          <datalist id="remove-models">
-            <option v-for="m in models.data.value ?? []" :key="m.id" :value="m.id" />
-          </datalist>
+        <div class="row move">
+          <BackendSelect v-model="target" class="grow" label="Backend" :except="backend.id" />
+          <ModelSelect v-model="model" class="grow" label="Model" :backend="target" />
         </div>
-        <p v-if="models.error.value" class="hint muted">
-          Its models could not be listed: {{ describeError(models.error.value) }}
-        </p>
         <p v-if="!others.length" class="note tone-warn">Add another backend first.</p>
         <div class="actions">
           <button
@@ -154,6 +139,6 @@ async function moveThem() {
 </template>
 
 <style scoped>
+.move { align-items: flex-start; }
 .uses { margin: 0; padding-left: 18px; display: grid; gap: 4px; overflow-wrap: anywhere; }
-.hint { font-size: 11px; }
 </style>

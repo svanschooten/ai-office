@@ -57,6 +57,13 @@ export class BuildingScene extends Phaser.Scene {
     this.refresh();
   }
 
+  /** Show all of it again, after looking around. */
+  overview() {
+    this.looked = false;
+    this.fit();
+    this.labels();
+  }
+
   /** Draw what the state says now. */
   refresh() {
     const { view } = this.state;

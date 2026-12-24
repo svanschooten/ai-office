@@ -6,6 +6,8 @@ import {
   DEFAULT_PLAN,
   ParsedDocument,
   ProjectDocument,
+  hasPlan,
+  planVersion,
   sectionKey,
 } from '@ai-office/core/project-document';
 import { Logger } from '@ai-office/core/logger';
@@ -20,7 +22,11 @@ import { builtinMessageTemplates } from '@ai-office/core/config/message-template
 import { ProjectAnalysis, ProjectAnalysisSchema } from './types';
 import { answerByTool, answersByTool } from '../answer-tool';
 import { analysisIn, SUBMIT_ANALYSIS } from './submit-analysis';
-import { AIOfficeError, NotFoundError } from '@ai-office/core/errors';
+import {
+  AIOfficeError,
+  ConflictError,
+  NotFoundError,
+} from '@ai-office/core/errors';
 import { renderTemplate } from '@ai-office/core/template-renderer';
 import type { PositionCatalog } from '@ai-office/core/config/positions';
 import { Agent } from '@mastra/core/agent';
@@ -530,12 +536,32 @@ ${
     return project;
   }
 
+  /**
+   * The Plan section, which must still be the version the user was shown: the
+   * manager can write it while the plan waits.
+   */
+  private async planShown(
+    project: Project,
+    shown: string | undefined
+  ): Promise<string | undefined> {
+    const text = await new ProjectDocument(project.rootDirectory).readLatest();
+    const plan = new ParsedDocument(text ?? '').get('Plan');
+    if (shown !== undefined && shown !== planVersion(plan)) {
+      throw new ConflictError(
+        'The plan has changed since you were shown it. Read it again, then decide.'
+      );
+    }
+    return plan;
+  }
+
   /** Send the plan back to the lead manager with what to change. */
   public async rejectProjectPlan(
     projectId: ProjectId,
-    reason: string
+    reason: string,
+    shown?: string
   ): Promise<void> {
     const project = this.awaitingPlan(projectId);
+    await this.planShown(project, shown);
     // Recorded once it has happened: a refused transition records nothing
     await this.office.lifecycle.project(project, 'reject_plan', 'user');
     await this.events.emit({
@@ -574,13 +600,20 @@ ${
 
   /**
    * Start the plan the user approved. `beforeStart` runs once the project is
-   * known to await the answer, before anything starts: a budget, say.
+   * known to await the answer, before anything starts: a budget, say. With
+   * `shown`, only that version of the plan is approved.
    */
   public async approveProjectPlan(
     projectId: ProjectId,
-    beforeStart?: (project: Project) => Promise<void>
+    beforeStart?: (project: Project) => Promise<void>,
+    shown?: string
   ): Promise<void> {
     const project = this.awaitingPlan(projectId);
+    if (!hasPlan(await this.planShown(project, shown))) {
+      throw new ConflictError(
+        'The plan is empty, so there is nothing to approve. Reject it to have it written.'
+      );
+    }
 
     Logger.info('Approving project plan', { projectId });
 

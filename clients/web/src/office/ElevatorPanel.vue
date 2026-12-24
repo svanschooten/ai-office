@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** The building's floors as elevator buttons: who is on each, and where something waits. */
-import { ArrowUpRight, Lock, Users, ZoomOut } from '@lucide/vue';
+import { ArrowUpRight, Building2, Lock, Maximize, Users } from '@lucide/vue';
 import { computed, nextTick, ref, watch } from 'vue';
 import { goesTo, type Building, type Floor, type Part } from './model';
 
@@ -73,12 +73,15 @@ watch(
     <div class="foot">
       <button
         type="button"
-        class="button"
-        :class="{ primary: here === undefined }"
-        :aria-pressed="here === undefined"
+        class="floor"
+        :class="{ here: here === undefined }"
+        :aria-current="here === undefined ? 'location' : undefined"
+        :title="here === undefined ? 'You are here. Click to fit the building to the view again' : 'Out to the whole building'"
         @click="emit('go', undefined)"
       >
-        <ZoomOut aria-hidden="true" />Whole building
+        <span class="no"><Building2 aria-hidden="true" /></span>
+        <span class="name">Whole building</span>
+        <span class="facts" aria-hidden="true"><Maximize v-if="here === undefined" /></span>
       </button>
       <span class="muted keys"><kbd>PgUp</kbd> <kbd>PgDn</kbd> change floor</span>
     </div>
@@ -106,6 +109,7 @@ ul + ul { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--border)
   font: 700 11px/20px var(--font-mono); text-align: center; color: var(--text-muted); background: var(--sunken);
   border: 1px solid var(--border-strong); border-radius: var(--radius-badge);
 }
+.no svg { width: 12px; height: 12px; vertical-align: -2px; }
 [data-style='retro'] .no { border-radius: 50%; }
 .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .facts { display: inline-flex; align-items: center; gap: 5px; font: 400 11px/1 var(--font-mono); color: var(--text-muted); }

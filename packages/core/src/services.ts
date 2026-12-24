@@ -33,8 +33,17 @@ export interface ProjectService {
   deleteProject(id: ProjectId): Promise<void>;
   resumeProject(id: ProjectId): Promise<void>;
   reEvaluateProject(id: ProjectId, description?: string): Promise<void>;
-  approveProjectPlan(id: ProjectId, budget?: ProjectBudget): Promise<void>;
-  rejectProjectPlan(id: ProjectId, reason: string): Promise<void>;
+  /** `plan` is the version the user was shown: another one is refused. */
+  approveProjectPlan(
+    id: ProjectId,
+    budget?: ProjectBudget,
+    plan?: string
+  ): Promise<void>;
+  rejectProjectPlan(
+    id: ProjectId,
+    reason: string,
+    plan?: string
+  ): Promise<void>;
   /** Keep the user's answer to a question or ambiguity of the analysis. */
   answerQuestion(
     id: ProjectId,

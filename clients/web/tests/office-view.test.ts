@@ -24,12 +24,13 @@ interface FakeGame {
   options: GameOptions;
   shown: View;
   reactions: Reaction[];
+  overview: ReturnType<typeof vi.fn>;
   destroy: ReturnType<typeof vi.fn>;
 }
 const games: FakeGame[] = [];
 vi.mock('@/office/game', () => ({
   startGame: (parent: HTMLElement, options: GameOptions) => {
-    const game: FakeGame = { parent, options, shown: options.view, reactions: [], destroy: vi.fn() };
+    const game: FakeGame = { parent, options, shown: options.view, reactions: [], overview: vi.fn(), destroy: vi.fn() };
     games.push(game);
     return { ...game, show: (view: View) => (game.shown = view), react: (r: Reaction) => game.reactions.push(r), setTheme: vi.fn(), setStill: vi.fn() };
   },
@@ -238,6 +239,21 @@ describe('OfficeView', () => {
     await flushPromises();
     expect(at()).toBe('penthouse');
     expect(game!.shown).toMatchObject({ kind: 'floor', map: 'penthouse' });
+    view.unmount();
+  });
+
+  it('has "Whole building" go out to it, and fit it to the view once there', async () => {
+    const { view, router } = await open('/office?floor=project-p1');
+    const [game] = running();
+    const button = view.findAll('button').find(b => b.text() === 'Whole building')!;
+    expect(button.attributes('aria-current')).toBeUndefined();
+    await button.trigger('click');
+    await flushPromises();
+    expect(router.currentRoute.value.query['floor']).toBeUndefined();
+    expect(button.attributes('aria-current')).toBe('location');
+    expect(game!.overview).not.toHaveBeenCalled();
+    await button.trigger('click');
+    expect(game!.overview).toHaveBeenCalledOnce();
     view.unmount();
   });
 

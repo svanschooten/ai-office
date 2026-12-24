@@ -13,7 +13,11 @@
     },
     "data_directory": { "default": "~/.ai-office", "type": "string" },
     "log_directory": { "default": "~/.ai-office/log", "type": "string" },
-    "default_backend": { "type": "string" },
+    "default_backend": {
+      "description": "Used when neither a hire nor its position names a backend.",
+      "x-pick": "backend",
+      "type": "string"
+    },
     "embedding_model": {
       "default": "Xenova/all-MiniLM-L6-v2",
       "description": "Finds documents for wiki search. The daemon downloads the model from Hugging Face and loads it outside the sandbox, so only choose one you trust. hash needs no model and matches words only. A folder on the daemon's machine can only be set in config.yaml. After the restart all documents are indexed again, and until then search finds less.",
@@ -282,8 +286,17 @@
       "type": "object",
       "properties": {
         "enabled": { "default": false, "type": "boolean" },
-        "backend": { "type": "string" },
-        "model": { "type": "string" },
+        "backend": {
+          "description": "What drafts them; the backend of the project's lead manager when unset.",
+          "x-pick": "backend",
+          "type": "string"
+        },
+        "model": {
+          "description": "The model on it; the lead manager's when unset.",
+          "x-pick": "model",
+          "x-backend": "backend",
+          "type": "string"
+        },
         "max_per_position": {
           "default": 10,
           "type": "integer",
@@ -376,8 +389,17 @@
       "default": {},
       "type": "object",
       "properties": {
-        "summary_backend": { "type": "string" },
-        "summary_model": { "type": "string" },
+        "summary_backend": {
+          "description": "A cheaper backend for summarising old conversation; the worker's own when unset.",
+          "x-pick": "backend",
+          "type": "string"
+        },
+        "summary_model": {
+          "description": "The model on it; the worker's when unset.",
+          "x-pick": "model",
+          "x-backend": "summary_backend",
+          "type": "string"
+        },
         "max_summary_chars": {
           "default": 4000,
           "type": "integer",
