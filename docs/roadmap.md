@@ -505,11 +505,10 @@ and the price of long requests came up while reviewing the fixes.
       with its project, sender and what can be done with it. For
       "Project Completed" it was the note at the reception, and "Waits for you",
       which opened the whole tray.
-- [ ] **"Whole building" seems to do nothing.** It works from a floor, but the
-      page opens with the whole building, and there the button is lit and does
-      nothing, also after zooming or dragging (tried in a browser). There, let
-      it fit the building to the view again, and look like where you are rather
-      than like something to press.
+- [x] **"Whole building" seems to do nothing.** It works from a floor, but the
+      page opens with the whole building, and there the button was lit and did
+      nothing. It now looks like the other places in the elevator, and there it
+      fits the building to the view again after zooming or dragging.
 
 What worked well: a changed template doesn't reach a worker in the middle of a
 task. Keep it so when the form comes.
