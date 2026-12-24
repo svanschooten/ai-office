@@ -1,6 +1,6 @@
 /** The worker thread that computes embeddings; see `EmbeddingService`. */
 import { parentPort, workerData } from 'worker_threads';
-import { LocalEmbeddingModel } from './embedding-model';
+import { LocalEmbeddingModel, ModelLoadError } from './embedding-model';
 
 const port = parentPort!;
 const model = new LocalEmbeddingModel(
@@ -14,6 +14,7 @@ port.on('message', (request: { id: number; text: string; model?: string }) => {
       port.postMessage({
         id: request.id,
         error: error instanceof Error ? error.message : String(error),
+        unloadable: error instanceof ModelLoadError,
       })
   );
 });

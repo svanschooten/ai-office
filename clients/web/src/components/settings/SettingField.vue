@@ -3,7 +3,7 @@
  * One setting of config.yaml, edited as its schema says; a group of them
  * nests. Edits go into `holder[name]`, the draft the page sends as a patch.
  */
-import { computed, inject, onUnmounted, ref, watch } from 'vue';
+import { computed, inject, nextTick, onUnmounted, ref, watch } from 'vue';
 import {
   fieldKind,
   humanize,
@@ -27,6 +27,9 @@ const props = defineProps<{
   /** Already read-only from above. */
   locked?: boolean;
 }>();
+
+/** The select's entry for a value of your own. */
+const OWN = '';
 
 const kind = computed(() => fieldKind(props.schema, props.definitions));
 const readOnly = computed(
@@ -132,6 +135,26 @@ function fromText(input: string) {
   value.value = result.value;
 }
 
+// A text with known values: pick one, or type your own
+const suggested = computed(() => (props.schema.examples ?? []).map(String));
+const own = ref(false);
+watch(
+  () => props.holder,
+  () => (own.value = false)
+);
+const choice = computed({
+  get: () => {
+    const current = String(value.value ?? '');
+    return own.value || !suggested.value.includes(current) ? OWN : current;
+  },
+  set: (v: string) => {
+    own.value = v === OWN;
+    value.value = v;
+    if (v === OWN) void nextTick(() => ownInput.value?.focus());
+  },
+});
+const ownInput = ref<HTMLInputElement>();
+
 const number = computed({
   get: () => (typeof value.value === 'number' ? value.value : ''),
   set: (v: number | string) => (value.value = v === '' ? undefined : Number(v)),
@@ -186,6 +209,23 @@ const defaultText = computed(() => {
         <option :value="undefined">{{ defaultText ? `Default (${defaultText})` : 'Not set' }}</option>
         <option v-for="o in kind.options" :key="o" :value="o">{{ o }}</option>
       </select>
+      <template v-else-if="kind.kind === 'text' && suggested.length">
+        <select :id="id" v-model="choice" class="select" :aria-describedby="`${id}-hint`" :disabled="readOnly">
+          <option v-for="o in suggested" :key="o" :value="o">{{ o }}</option>
+          <option value="">Another…</option>
+        </select>
+        <input
+          v-if="choice === ''"
+          ref="ownInput"
+          v-model="value"
+          class="input mono"
+          :aria-label="`${humanize(name)}, your own`"
+          :aria-describedby="`${id}-hint`"
+          placeholder="owner/name"
+          :disabled="readOnly"
+        />
+        <span :id="`${id}-hint`" class="hint muted">{{ schema.description }}</span>
+      </template>
       <input
         v-else-if="kind.kind === 'text'"
         :id="id"

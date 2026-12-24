@@ -1,5 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { LocalEmbeddingModel } from '../../src/runtime/embedding-model';
+import * as path from 'path';
+import { pathToFileURL } from 'url';
+import { isClientEmbeddingModel } from '@ai-office/core/config/settings';
+import {
+  LocalEmbeddingModel,
+  ModelLoadError,
+} from '../../src/runtime/embedding-model';
 
 // Mock transformers
 vi.mock('@huggingface/transformers', () => ({
@@ -66,5 +72,34 @@ describe('LocalEmbeddingModel', () => {
     // Clean up
     delete process.env.AI_OFFICE_OFFLINE;
     delete process.env.AI_OFFICE_MODELS_PATH;
+  });
+});
+
+describe('a model that can not be loaded', () => {
+  it('is told apart from a text that can not be embedded', async () => {
+    const { pipeline } = await import('@huggingface/transformers');
+    vi.mocked(pipeline).mockRejectedValueOnce(new Error('not found'));
+
+    await expect(new LocalEmbeddingModel('a/b').embed('x')).rejects.toThrow(
+      ModelLoadError
+    );
+  });
+});
+
+describe('the model names a client may set', () => {
+  // Transformers.js looks for anything else under the daemon's working folder
+  it('are all names to it, not paths', async () => {
+    const file = path.resolve(
+      __dirname,
+      '../../../../node_modules/@huggingface/transformers/src/utils/hub/utils.js'
+    );
+    const { isValidHfModelId } = await import(pathToFileURL(file).href);
+    const names = ['a/b', 'a.b/c_d-1', 'a/..', 'a..b/c', 'a--b/c', 'a/b.git'];
+    names.push('a/b.ipynb', '.a/b', 'a/b.', '-a/b', 'a b/c', 'a/b\n');
+
+    const taken = names.filter(isClientEmbeddingModel);
+
+    expect(taken).toEqual(['a/b', 'a.b/c_d-1']);
+    for (const name of taken) expect(isValidHfModelId(name)).toBe(true);
   });
 });
