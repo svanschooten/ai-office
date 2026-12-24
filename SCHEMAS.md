@@ -489,6 +489,8 @@ Every model call is metered: tokens, duration and, with `pricing` on a backend, 
 | Day (UTC) | `budgets.daily` | All turns stop until the next day |
 | Turn | `budgets.turn` (`max_steps`, `max_tokens`) | That turn ends |
 
+Every step of a turn sends the conversation again. For `budgets.turn.max_tokens`, input that the provider read from its cache counts for a tenth; the other budgets count every token in full.
+
 At `warn_at` you get a notice.
 
 ### Failed model calls
