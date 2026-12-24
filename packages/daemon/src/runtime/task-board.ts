@@ -740,6 +740,35 @@ export class TaskBoardService implements TaskBoard {
     await this.saveCounts(task);
   }
 
+  /**
+   * A message to a worker failed for good. If it was to work on a task, no
+   * other message would wake its owner for it: the task is blocked, so that
+   * the manager hears of it.
+   */
+  async ownerGaveUp(workerId: string, messageId: string): Promise<void> {
+    const message = await this.deps.database.messages.get(messageId);
+    const taskId = message?.metadata?.['taskId'];
+    const projectId = message?.projectId;
+    if (typeof taskId !== 'string' || projectId === undefined) return;
+    const task = (await this.tasksOf(projectId)).find(
+      t => t.id === taskId && t.owner === workerId
+    );
+    if (task?.status !== 'in_progress' && task?.status !== 'ready') return;
+    // Handed out again since: that message will wake the owner
+    if (
+      (await this.queued(task.messageId)) ||
+      (await this.queued(this.carryOns.get(`${projectId}/${taskId}`)))
+    ) {
+      return;
+    }
+    const error = shortened(message?.lastError ?? 'unknown');
+    await this.block(
+      { workerId, projectId },
+      taskId,
+      `The office blocked it: its owner's turns on it failed, and it won't be tried again (attempts: ${message?.attempts ?? 0}). Last error: ${error}`
+    );
+  }
+
   async noteWrite(actor: TaskActor, file: string): Promise<void> {
     const open = (await this.mine(actor)).filter(t =>
       WORKED_ON.includes(t.status)
@@ -1393,6 +1422,16 @@ function failures(task: Task): string {
 }
 
 /** Text as the lines of a markdown quote, after its first `> `. */
+/** Most of an error that a task's note keeps; the user's notice has it all. */
+const MAX_NOTED_ERROR = 500;
+
+function shortened(error: string): string {
+  const text = error.trim();
+  return text.length <= MAX_NOTED_ERROR
+    ? text
+    : `${text.slice(0, MAX_NOTED_ERROR - 1)}…`;
+}
+
 function quoted(text: string): string {
   return text.trim().replace(/\n/g, '\n> ');
 }
