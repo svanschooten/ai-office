@@ -24,6 +24,23 @@ export const FILE_ONLY_SETTINGS = [
   'log_directory',
 ] as const;
 
+/**
+ * Whether a client may name this as `embedding_model`: `hash` or a Hugging
+ * Face `owner/name`, never a folder, which workers can write. The pattern is
+ * the one Transformers.js takes for a name; anything else it would read as a
+ * path from the daemon's working folder.
+ */
+export function isClientEmbeddingModel(model: string): boolean {
+  return (
+    model === 'hash' ||
+    (/^\b[\w\-.]+\b\/\b[\w\-.]{1,96}\b$/.test(model) &&
+      !model.includes('..') &&
+      !model.includes('--') &&
+      !model.endsWith('.git') &&
+      !model.endsWith('.ipynb'))
+  );
+}
+
 /** Shown in place of a value a client may not read. */
 export const HIDDEN = '[hidden]';
 

@@ -66,7 +66,7 @@ A project can't be inside the office's home folder or contain it, such as your w
 - For a project on a folder that holds the office's home, such as `~`, never delete `.ai-office`: that is the office itself.
 - Replace your keys if you don't trust what those workers may have read.
 
-A project moved to another folder through the API leaves the workers it had in the old one, so it is warned of as well.
+Before 0.3.0, a project moved to another folder left its workers in the old one, so that is warned of as well; the daemon moves them to the project's folder when it starts.
 
 ### A project on a case-insensitive drive
 
@@ -75,9 +75,22 @@ On a Windows drive (such as `/mnt/c` in WSL), and usually on a Mac's disk, `.env
 - Keep projects on a case-sensitive drive: in WSL the Linux side, such as your home folder. On a Mac, add a volume with the format APFS (Case-sensitive) in Disk Utility, and list its folder in `workspace_roots`, with your home folder if you keep projects there too.
 - Keep no secrets in a project that stays, and replace any that agents could have read.
 - Before you move one, look in `.git/hooks`, `.git/config` and `.ai-office` (`positions`, `playbooks`, `notes`, `checks.yaml`) for anything you didn't put there, or clone the repository afresh: a copy takes along what code may have planted.
-- To move one, copy its folder and change its `rootDirectory` through the API (see [project folders](../SCHEMAS.md#project-folders)). Workers it already has stay in the old folder, and are warned of; to avoid that, delete the project and create it again, which loses its tasks, plan and team.
+- To move one, copy its folder and [change the project's folder](#moving-a-projects-folder).
 
 The office tells by asking for a file in the folder under another spelling, so a Linux folder that ignores case counts too, and a case-sensitive one on `/mnt/c` doesn't. Folders inside a project that differ from it in this are not looked at, and on some network drives the office can't tell and says nothing.
+
+### Moving a project's folder
+
+Only the API can do it. Move or copy the folder yourself first, `.ai-office` included: the office moves no files, and in a folder without `.ai-office` it has no project document or notes. If the project is under way, pause it (`ai-office project pause <id>`), then, on the daemon's machine:
+
+```bash
+curl -X PATCH http://127.0.0.1:5300/api/v1/projects/<id> \
+  -H "Authorization: Bearer $(cat ~/.ai-office/credentials)" \
+  -H "Content-Type: application/json" \
+  -d '{"rootDirectory": "/new/folder"}'
+```
+
+Use your own port if `server.port` differs, and `AI_OFFICE_HOME` in place of `~/.ai-office` if you set it. The new folder has to be one a new project could have ([project folders](../SCHEMAS.md#project-folders)). The workers it has hired move with it. Resume with `ai-office project resume <id>`.
 
 ## As a service
 

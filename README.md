@@ -145,7 +145,7 @@ The other groups:
 
 Name it with `--project <id>`, or an id as argument. Without one, a command that needs a project (and `status`, which shows it) takes it from `.ai-office/project.json` in the current folder or above; other commands don't look there. Workers can write such a file in a subfolder, so with a daemon on this machine it only counts in the folder the office has for that project; this takes a token with the `read` scope. A remote daemon's folders can't be compared with yours: the nearest file counts, and stderr says which project and folder.
 
-After moving a project's folder, send `PATCH /api/v1/projects/<id>` with `{"rootDirectory": "/new/folder"}` ([API](docs/api.md)); there is no command for it.
+After moving a project's folder, pause the project if it is under way and send `PATCH /api/v1/projects/<id>` with `{"rootDirectory": "/new/folder"}` ([how](docs/operations.md#moving-a-projects-folder)); there is no command for it.
 
 ## Web UI
 

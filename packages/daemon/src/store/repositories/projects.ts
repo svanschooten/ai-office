@@ -98,6 +98,13 @@ export class ProjectRepository {
     });
   }
 
+  async setRootDirectory(id: ProjectId, rootDirectory: string): Promise<void> {
+    await this.db.execute({
+      sql: 'UPDATE projects SET root_directory = ? WHERE id = ?',
+      args: [rootDirectory, id],
+    });
+  }
+
   async delete(id: ProjectId): Promise<void> {
     await this.db.execute({
       sql: 'DELETE FROM projects WHERE id = ?',

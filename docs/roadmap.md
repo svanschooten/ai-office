@@ -277,12 +277,13 @@ Each was seen to happen in a test or a measurement, unless it says otherwise.
       100 characters, in `inbox show`, the web UI and the API, so errors and
       commands to run are lost. The inbox now gives every notice whole, under
       its subject (2026-12-23).
-- [ ] **Moving a project leaves its workers behind.** `PATCH /projects/<id>`
+- [x] **Moving a project leaves its workers behind.** `PATCH /projects/<id>`
       with a new `rootDirectory` (only the API can do it) doesn't change the
       folder of workers already hired: their file tools, notes and project
       document stay in the old folder, while the checks and the office use the
-      new one, also after a restart (seen). Suggested: only while the project is
-      paused; change the workers' folder and rebuild their tools.
+      new one, also after a restart (seen). A folder now changes only while
+      the project isn't under way, the workers move with it, and those left
+      behind earlier are moved when the daemon starts (2026-12-23).
 - [ ] **An existing project around the office's folder keeps working.** New
       ones are refused and `office doctor` warns, but the workers of one that
       exists can still read the stored keys. Suggested: pause it at start with a
@@ -302,11 +303,13 @@ Each was seen to happen in a test or a measurement, unless it says otherwise.
       it, `office doctor` lists the positions and hired workers that open the
       network, and a project's template or a proposed slot that does says so
       (2026-12-23).
-- [ ] **A client can choose which model the daemon loads for wiki search.**
+- [x] **A client can choose which model the daemon loads for wiki search.**
       `embedding_model` takes any public model on Hugging Face, or a folder on
       the daemon's machine, also one that workers wrote. It is loaded outside
-      the sandbox. Only the config file should set it, or the API should take
-      only the models we know.
+      the sandbox. Decided: the `admin` scope may choose the model, as
+      everything should be configurable in the web UI. Built: the API takes a
+      Hugging Face name or `hash`, never a folder; the web UI offers them and
+      warns, and the inbox says when a model can't be loaded (2026-12-23).
 - [x] **A turn that could not be saved counted as a good one.** After three
       failed tries `turn.finished` still said `ok: true`, and its messages
       waited for the lease to end. They did so too when the questions a turn
@@ -371,6 +374,12 @@ Each was seen to happen in a test or a measurement, unless it says otherwise.
       30,000 files named `.env.N`, bwrap's limit of 9000 arguments is passed
       and Docker fails with `spawn E2BIG`, so checks count as not run instead
       of failed. Make too many protected paths an `UnprotectablePathError`.
+- [x] **Agents can drive your terminal.** The CLI and the daemon's console
+      output printed what agents wrote as it was, so escape sequences in it
+      could clear the screen, set the clipboard or hide text. Such characters
+      are now shown as `?` (in JSON as escapes), save a few colours that can't
+      hide text; log files, and a `worker export` or `events export` that isn't
+      to a terminal, are left as written (2026-12-23).
 - [x] **Code could take the bwrap sandbox's protection apart.** It could make a
       user namespace of its own, detach the mounts and then move `.env`, `.git`
       or `.ai-office`. The sandbox no longer allows that (2026-12-23).

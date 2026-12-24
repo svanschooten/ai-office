@@ -21,6 +21,8 @@ import { Logger } from '@ai-office/core/logger';
 import type { Embedder } from '../runtime/embedding-service';
 import { SyncEngine } from '../runtime/sync-engine';
 import type { TeamRecord } from '../store/repositories/teams';
+import { ProjectRepository } from '../store/repositories/projects';
+import { WorkerRepository } from '../store/repositories/workers';
 import { EventSink, NO_EVENTS } from '@ai-office/core/events';
 import { LifecycleService } from '../store/lifecycle-service';
 
@@ -287,6 +289,10 @@ export class Office {
     }
 
     const oldPath = project.rootDirectory;
+    const { rootDirectory = oldPath } = update;
+    if (rootDirectory !== oldPath) {
+      await this.moveFolder(project, rootDirectory);
+    }
     Object.assign(project, update);
     project.updatedAt = new Date().toISOString();
 
@@ -310,6 +316,32 @@ export class Office {
     }
 
     return project;
+  }
+
+  /**
+   * Record `folder` as a project's, and as the one its workers work in: all
+   * at once, so none is left in another. Returns the folders workers were in.
+   */
+  public async moveFolder(project: Project, folder: string): Promise<string[]> {
+    const left = await this.database.db.transaction(async tx => {
+      await new ProjectRepository(tx).setRootDirectory(project.id, folder);
+      const workers = new WorkerRepository(tx);
+      const folders = new Set<string>();
+      for (const { config } of await workers.listActive()) {
+        if (config.current_project !== project.id) continue;
+        if (config.root_directory === folder) continue;
+        folders.add(config.root_directory);
+        await workers.saveConfig({ ...config, root_directory: folder });
+      }
+      return [...folders];
+    });
+    project.rootDirectory = folder;
+    for (const worker of this.activeWorkers.values()) {
+      if (worker.getConfig().current_project === project.id) {
+        worker.useFolder(folder);
+      }
+    }
+    return left;
   }
 
   /**
