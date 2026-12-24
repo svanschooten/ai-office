@@ -37,6 +37,14 @@ describe('a turn ledger', () => {
     expect(second).not.toContain('You can still write other files.');
   });
 
+  it('refuses an append only once write_file is off', () => {
+    const ledger = full('a.md');
+    refusal(ledger, 'a.md');
+    expect(() => ledger.checkWrite('a.md', false)).not.toThrow();
+    refusal(ledger, 'a.md');
+    expect(() => ledger.checkWrite('a.md', false)).toThrow('write_file is off');
+  });
+
   it('pauses write_file for one step after one refusal', () => {
     const ledger = full('a.md');
     expect(ledger.takeWritePause()).toBe(false);

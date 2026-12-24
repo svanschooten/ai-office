@@ -67,6 +67,13 @@ export class LookupFilter implements Processor<'lookup-filter'> {
 }
 
 /**
+ * How many of the latest tool uses Anthropic's API keeps. It counts single
+ * calls, not steps, and may clear a result the model hasn't read yet: this
+ * must be well above the calls a model makes in one step.
+ */
+const KEEP_TOOL_USES = 20;
+
+/**
  * The same for Anthropic's own API, which clears the results itself. Its
  * models tie each thinking block to all that was sent before it, and refuse
  * the block once the office changed any of that. Clearing breaks the prompt
@@ -80,7 +87,7 @@ export function clearedByAnthropic(tools: readonly string[]) {
           {
             type: 'clear_tool_uses_20250919' as const,
             trigger: { type: 'input_tokens' as const, value: 30_000 },
-            keep: { type: 'tool_uses' as const, value: 3 },
+            keep: { type: 'tool_uses' as const, value: KEEP_TOOL_USES },
             clearAtLeast: { type: 'input_tokens' as const, value: 5_000 },
             excludeTools: tools.filter(name => !LOOKUP_TOOLS.includes(name)),
           },

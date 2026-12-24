@@ -108,11 +108,31 @@ describe("a turn on Anthropic's models", () => {
 
   it('offers the same tools after a refused rewrite, and refuses the write', async () => {
     const a = write('a.md');
-    await run([a, a, a, a, a, write('b.md')]);
+    const append = {
+      name: 'write_file',
+      input: { path: 'c.md', content: 'More.', mode: 'append' },
+    };
+    await run([a, a, a, a, a, write('b.md'), append]);
     for (const request of backend.requests) {
       expect(request.tools!.map(t => t.name)).toContain('write_file');
     }
     expect(fs.existsSync(path.join(root, 'b.md'))).toBe(false);
+    expect(fs.existsSync(path.join(root, 'c.md'))).toBe(false);
+  });
+
+  it('offers the same tools when its backend changes during the turn', async () => {
+    const a = write('a.md');
+    backend.onRequest = async n => {
+      // From now on over OpenAI's API, as with a `url` of its own
+      if (n === 2) {
+        backend.moved = true;
+        worker.refreshModel();
+      }
+    };
+    await run([a, a, a, a, a]);
+    for (const request of backend.requests) {
+      expect(request.tools!.map(t => t.name)).toContain('write_file');
+    }
   });
 
   it('only adds an urgent message that arrives during the turn', async () => {

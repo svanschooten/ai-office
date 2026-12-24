@@ -22,6 +22,8 @@ export interface FakeAnthropic {
   onRequest?: ((n: number) => Promise<void>) | undefined;
   /** For `ANTHROPIC_BASE_URL`: a backend with a `url` speaks OpenAI's API. */
   url: string;
+  /** Whether the backend was given a `url` of its own since. */
+  moved: boolean;
   models: ModelResolver;
   close(): Promise<void>;
 }
@@ -116,8 +118,13 @@ export async function fakeAnthropic(): Promise<FakeAnthropic> {
     refused: [],
     calls: [],
     url: `http://127.0.0.1:${port}/v1`,
+    moved: false,
     models: (_backend, id) => ({
-      modelConfig: { id: `anthropic/${id}`, apiKey: 'test' },
+      modelConfig: {
+        id: `anthropic/${id}`,
+        apiKey: 'test',
+        ...(backend.moved ? { url: backend.url } : {}),
+      },
       type: 'anthropic',
     }),
     close: () =>

@@ -412,7 +412,8 @@ export class WorkerInstance extends BaseAgent {
       marks: this.marks,
       terminated: () => this.terminated,
       signal: () => this.turnSignal,
-      checkWrite: file => this.turnLedger().checkWrite(file),
+      checkWrite: (file, rewrite) =>
+        this.turnLedger().checkWrite(file, rewrite),
       noteFile: (toolId, file, rewrite) => this.noteFile(toolId, file, rewrite),
       started: () => {
         this.toolRuns++;
@@ -1383,6 +1384,8 @@ How you work:
     const response = await this.callModel(
       (feedback, meter) => {
         const turnNotes = new TurnNotes();
+        // As this loop's agent was set up: the backend may change meanwhile
+        const appendOnly = this.appendOnly;
         return this.mastraAgent!.generate(
           feedback === undefined
             ? messages
@@ -1404,7 +1407,7 @@ How you work:
               // tools must stay the same, only the ledger refuses it
               const paused = this.turnLedger().takeWritePause();
               const activeTools =
-                paused && !this.appendOnly
+                paused && !appendOnly
                   ? (phase ?? this.toolNames).filter(
                       name => name !== 'write_file'
                     )
