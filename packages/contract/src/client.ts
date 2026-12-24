@@ -126,6 +126,7 @@ export type ApiEvent = {
     | 'project.plan_rejected'
     | 'project.checks'
     | 'project.completed'
+    | 'project.cancelled'
     | 'project.archived'
     | 'project.status_reported'
     | 'project.manager_lost'
@@ -263,6 +264,7 @@ export type LogEntry = {
     | 'project.plan_rejected'
     | 'project.checks'
     | 'project.completed'
+    | 'project.cancelled'
     | 'project.archived'
     | 'project.status_reported'
     | 'project.manager_lost'
@@ -1106,6 +1108,8 @@ export type PutProjectsByIdBudgetBody = {
 export type PutProjectsByIdBudgetResponse = Project;
 
 export type PostProjectsByIdPauseResponse = Project;
+
+export type PostProjectsByIdCancelResponse = Project;
 
 export type PostProjectsByIdArchiveResponse = Project;
 
@@ -2137,6 +2141,17 @@ export abstract class ApiClient extends ApiTransport {
     return this.request('POST', `/projects/${encodeURIComponent(id)}/pause`, {
       ...options,
       route: '/projects/{id}/pause',
+    });
+  }
+
+  /** Call off a project for good: its workers leave, its files and history stay */
+  postProjectsByIdCancel(
+    id: string,
+    options: RequestOptions = {}
+  ): Promise<PostProjectsByIdCancelResponse> {
+    return this.request('POST', `/projects/${encodeURIComponent(id)}/cancel`, {
+      ...options,
+      route: '/projects/{id}/cancel',
     });
   }
 

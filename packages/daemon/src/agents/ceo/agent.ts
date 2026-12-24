@@ -351,6 +351,7 @@ export class CEOWorker
     await this.projects.pauseAroundOffice();
     if (crashed) await this.projects.pauseAfterCrash();
     await this.projects.endOrphans();
+    await this.projects.finishCancelled();
     await this.projects.moveStrayWorkers();
     this.scheduler.accept();
 
@@ -1026,6 +1027,10 @@ export class CEOWorker
 
   resumeProject(id: ProjectId): Promise<void> {
     return this.projects.resumeProject(id);
+  }
+
+  cancelProject(id: ProjectId): Promise<Project> {
+    return this.projects.cancelProject(id);
   }
 
   archiveProject(id: ProjectId): Promise<Project> {

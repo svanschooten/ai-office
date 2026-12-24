@@ -233,6 +233,22 @@ export function projectRoutes(deps: ApiDeps): Route[] {
     }),
     route({
       method: 'post',
+      path: '/projects/:id/cancel',
+      summary:
+        'Call off a project for good: its workers leave, its files and history stay',
+      tag,
+      access: 'approve',
+      forProjects: ({ params }) => params.id,
+      params: IdParams,
+      response: ProjectResource,
+      version: project,
+      handler: ({ params }) => {
+        requireProject(deps, params.id);
+        return ceo.cancelProject(params.id);
+      },
+    }),
+    route({
+      method: 'post',
       path: '/projects/:id/archive',
       summary: 'Archive a project that has ended; it becomes read-only',
       tag,

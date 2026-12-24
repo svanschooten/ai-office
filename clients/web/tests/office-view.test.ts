@@ -49,6 +49,7 @@ const api = vi.hoisted(() => ({
   getMessagesById: vi.fn(),
   getEvents: vi.fn(),
   postProjects: vi.fn(),
+  postProjectsByIdCancel: vi.fn(),
 }));
 const stream = vi.hoisted(() => ({ heard: new Set<(event: unknown) => void>(), recentEvents: { value: [] as unknown[] } }));
 const live = reactive<{ known: boolean; status: string; seq?: number }>({ known: true, status: 'live' });
@@ -192,6 +193,25 @@ describe('OfficeView', () => {
     office.value = snapshot();
     await flushPromises();
     expect(running()[0]!.shown).toMatchObject({ kind: 'building' });
+    view.unmount();
+  });
+
+  it("cancels a project from its floor, once that is confirmed", async () => {
+    const { view } = await open('/office?floor=project-p1');
+    const button = () => view.findAll('.side button').find(b => b.text() === 'Cancel project');
+    await button()!.trigger('click');
+    await flushPromises();
+    const dialog = document.querySelector('.dialog')!;
+    expect(dialog.textContent).toContain('Cancel Atlas?');
+    expect(dialog.textContent).toContain('Keep it');
+    expect(api.postProjectsByIdCancel).not.toHaveBeenCalled();
+    dialog.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+    await flushPromises();
+    expect(api.postProjectsByIdCancel).toHaveBeenCalledWith('p1');
+
+    office.value = { ...snapshot(), projects: [{ ...snapshot().projects[0]!, status: 'cancelled' }] };
+    await flushPromises();
+    expect(button()).toBeUndefined();
     view.unmount();
   });
 

@@ -8,7 +8,7 @@ export const SCOPE_DESCRIPTIONS: Record<Scope, string> = {
   read: 'status, projects, workers, boards, inbox, usage and events',
   interact: 'send messages to agents, answer questions',
   approve:
-    'submit, approve, reject, pause, resume and archive projects; set budgets; control workers',
+    'submit, approve, reject, pause, resume, cancel and archive projects; set budgets; control workers',
   admin:
     'backends, positions, tokens (of any scope, so in effect all of them), stopping the daemon',
 };

@@ -178,6 +178,20 @@ describe('the project of a folder', () => {
     expect(moved.err).toBe('');
   });
 
+  it('cancels a project once that is confirmed', async () => {
+    const unconfirmed = await run(at('site'), ['project', 'cancel']);
+    expect(unconfirmed.code).toBe(EXIT.usage);
+    expect(unconfirmed.err).toContain('--yes');
+    expect(app.office.getProject(site)!.status).toBe('proposed');
+
+    const done = await run(at('site'), ['project', 'cancel', '--yes']);
+    expect(done.code).toBe(EXIT.ok);
+    expect(done.out).toContain(`Project ${site} cancelled.`);
+    expect(app.office.getProject(site)!.status).toBe('cancelled');
+    const again = await run(at('site'), ['project', 'cancel', '--yes']);
+    expect(again.code).toBe(EXIT.conflict);
+  });
+
   it('believes an archived project, and a folder reached by a link', async () => {
     fs.symlinkSync(at('site'), at('link'));
     await app.ceo.pauseProject(site);

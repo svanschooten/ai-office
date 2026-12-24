@@ -119,6 +119,14 @@ export const AWAITS_USER: readonly ProjectStatus[] = [
   'awaiting_plan_approval',
 ];
 
+/** States a project can be called off in: it has not ended. */
+export const CANCELLABLE: readonly string[] = [
+  'draft', 'analyzing', 'proposed', 'staffing', 'planning', 'awaiting_plan_approval', 'executing', 'paused',
+];
+
+/** States a project can be archived in. */
+export const ENDED: readonly string[] = ['completed', 'failed', 'cancelled'];
+
 /** Statuses in which a project may have a plan to show. */
 export const PLANNED: readonly ProjectStatus[] = [
   'awaiting_plan_approval',
