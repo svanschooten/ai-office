@@ -8137,6 +8137,17 @@
                               }
                             ]
                           },
+                          "browser_image": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "memory_mb": {
                             "anyOf": [
                               {
@@ -11213,6 +11224,11 @@
                     "type": "string",
                     "minLength": 1
                   },
+                  "browser_image": {
+                    "default": "mcr.microsoft.com/playwright:v1.66.1-noble",
+                    "type": "string",
+                    "minLength": 1
+                  },
                   "memory_mb": {
                     "default": 512,
                     "type": "integer",
@@ -11252,6 +11268,7 @@
                   "runner",
                   "network",
                   "image",
+                  "browser_image",
                   "memory_mb",
                   "cpus",
                   "pids",

@@ -18,6 +18,7 @@ import {
   createExecuteCodeTool,
 } from './builtin/codeTools';
 import { createExecuteCommandTool } from './builtin/shellTools';
+import { createScreenshotTool } from './builtin/screenshotTool';
 
 import type { Embedder } from '../runtime/embedding-service';
 import type { DocSearch } from './builtin/wikiTools';
@@ -51,7 +52,10 @@ export type WorkerBoundToolId =
 export type ExecutionContext = Pick<
   ExecutionToolOptions,
   'runner' | 'image' | 'network'
->;
+> & {
+  /** The image for `take_screenshot`, which has a browser. */
+  browserImage?: string | undefined;
+};
 
 /** Tools that run code and need a sandbox runner. */
 export const EXECUTION_TOOL_IDS: readonly ToolId[] = TOOL_CATALOG.filter(
@@ -59,6 +63,8 @@ export const EXECUTION_TOOL_IDS: readonly ToolId[] = TOOL_CATALOG.filter(
 ).map(tool => tool.id);
 
 export interface ToolContext {
+  /** The worker's id, for what it makes in the folder it shares. */
+  workerId?: string | undefined;
   rootDirectory: string;
   fsPolicy: FsPolicy;
   /** Sandbox for execution tools. Without it they can't be built. */
@@ -89,8 +95,11 @@ function executionOptions(
   if (ctx.execution === undefined) {
     throw new Error(`${toolId} needs a sandbox runner`);
   }
+  const { runner, image, network } = ctx.execution;
   return {
-    ...ctx.execution,
+    runner,
+    image,
+    network,
     workspace: ctx.rootDirectory,
     timeoutMs: timeout ?? DEFAULT_EXECUTION_TIMEOUT_MS,
     forbiddenPaths: ctx.fsPolicy.forbiddenPaths,
@@ -125,6 +134,16 @@ export const TOOL_FACTORIES: Record<ToolId, ToolFactory> = {
         ctx.settings.execute_command?.timeout
       ),
       ctx.settings.execute_command?.allowed_commands
+    ),
+  take_screenshot: ctx =>
+    createScreenshotTool(
+      {
+        ...executionOptions(ctx, 'take_screenshot', undefined),
+        image: ctx.execution?.browserImage,
+      },
+      ctx.fsPolicy,
+      ctx.images,
+      ctx.workerId
     ),
   ask_user: ctx => ctx.workerTools.ask_user(),
   ask_worker: ctx => ctx.workerTools.ask_worker(),

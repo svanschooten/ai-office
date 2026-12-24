@@ -491,6 +491,7 @@ export class WorkerInstance extends BaseAgent {
       ? granted
       : granted.filter(id => !EXECUTION_TOOL_IDS.includes(id));
     const rawTools = buildTools(builtIds, {
+      workerId: this.config.id,
       rootDirectory: this.config.root_directory,
       fsPolicy,
       execution,
@@ -1593,6 +1594,9 @@ How you work:
     return {
       runner,
       image: this.position.execution?.image,
+      browserImage:
+        this.position.execution?.browser_image ??
+        this.execution?.config.browser_image,
       network: this.position.execution?.network,
     };
   }
