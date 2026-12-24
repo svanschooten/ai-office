@@ -66,6 +66,30 @@ export class LookupFilter implements Processor<'lookup-filter'> {
   }
 }
 
+/**
+ * The same for Anthropic's own API, which clears the results itself. Its
+ * models tie each thinking block to all that was sent before it, and refuse
+ * the block once the office changed any of that. Clearing breaks the prompt
+ * cache, so it waits until there is enough to clear.
+ */
+export function clearedByAnthropic(tools: readonly string[]) {
+  return {
+    anthropic: {
+      contextManagement: {
+        edits: [
+          {
+            type: 'clear_tool_uses_20250919' as const,
+            trigger: { type: 'input_tokens' as const, value: 30_000 },
+            keep: { type: 'tool_uses' as const, value: 3 },
+            clearAtLeast: { type: 'input_tokens' as const, value: 5_000 },
+            excludeTools: tools.filter(name => !LOOKUP_TOOLS.includes(name)),
+          },
+        ],
+      },
+    },
+  };
+}
+
 /** The calls whose results are cleared from this prompt. */
 function clearable(prompt: Prompt): Set<string> {
   // Steps that looked something up, in order: an assistant message each

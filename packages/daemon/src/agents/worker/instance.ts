@@ -67,6 +67,7 @@ import { checkClaims, claimNote, claimsTooMuch } from './claims';
 import { createManagerTools } from './manager-tools';
 import { createTaskTools } from './task-tools';
 import { phaseTools } from './phase-tools';
+import { TurnNotes } from '../turn-notes';
 import type { MessageRenderer } from '@ai-office/core/message-templates';
 import { builtinMessageTemplates } from '@ai-office/core/config/message-templates';
 import type { TaskBoard } from '@ai-office/core/tasks';
@@ -1380,8 +1381,9 @@ How you work:
     // the prompt's front does too, where a backend can cache it
     const phase = await this.toolsForPhase(projectId);
     const response = await this.callModel(
-      (feedback, meter) =>
-        this.mastraAgent!.generate(
+      (feedback, meter) => {
+        const turnNotes = new TurnNotes();
+        return this.mastraAgent!.generate(
           feedback === undefined
             ? messages
             : [
@@ -1392,17 +1394,21 @@ How you work:
                 },
               ],
           {
+            inputProcessors: [...this.promptFilters, turnNotes],
             maxSteps,
             onStepFinish: meter.onStepFinish,
             abortSignal: meter.signal,
             prepareStep: async args => {
               await this.beforeStep(args);
-              // A refused rewrite isn't tried again right away
-              const activeTools = this.turnLedger().takeWritePause()
-                ? (phase ?? this.toolNames).filter(
-                    name => name !== 'write_file'
-                  )
-                : phase;
+              // A refused rewrite isn't tried again right away. Where the
+              // tools must stay the same, only the ledger refuses it
+              const paused = this.turnLedger().takeWritePause();
+              const activeTools =
+                paused && !this.appendOnly
+                  ? (phase ?? this.toolNames).filter(
+                      name => name !== 'write_file'
+                    )
+                  : phase;
               const last = isLastStep(args.steps, {
                 steps: maxSteps,
                 tokens: (limits?.maxTokens ?? Infinity) - spentBefore,
@@ -1411,19 +1417,8 @@ How you work:
                 await urgent(),
                 last ? await this.beforeCutOff() : undefined,
               ].filter(text => text !== undefined);
-              const note = notes.length === 0 ? undefined : notes.join('\n\n');
-              if (note !== undefined) {
-                args.messageList.add({ role: 'user', content: note }, 'input');
-              }
-              if (note === undefined && activeTools === undefined) {
-                return undefined;
-              }
-              return {
-                ...(note === undefined
-                  ? {}
-                  : { messageList: args.messageList }),
-                ...(activeTools === undefined ? {} : { activeTools }),
-              };
+              if (notes.length > 0) turnNotes.add(notes.join('\n\n'));
+              return activeTools === undefined ? undefined : { activeTools };
             },
             stopWhen: async ({ steps: done }: { steps: unknown[] }) => {
               // The meter may not have heard of the last step yet
@@ -1447,7 +1442,8 @@ How you work:
               return stop;
             },
           }
-        ),
+        );
+      },
       { mayRetry: () => this.toolRuns === toolRuns, projectId }
     );
     // Cut short by the budget, not finished: the turn waits for more budget

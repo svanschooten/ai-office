@@ -1,7 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Address } from '@ai-office/core/message';
 import { Agent } from '@mastra/core/agent';
-import { LookupFilter } from './lookup-filter';
+import { clearedByAnthropic, LookupFilter } from './lookup-filter';
 
 type JSONValue =
   null | string | number | boolean | JSONValue[] | { [key: string]: JSONValue };
@@ -107,6 +107,13 @@ export const NO_PROVIDER_RETRIES = {
 export abstract class BaseAgent implements ScheduledAgent {
   protected mastraAgent: Agent | null = null;
   protected backendType: string | null = null;
+  /**
+   * Whether a turn may only add to what it sent: Anthropic's models refuse
+   * their own earlier thinking once the tools or a message before it changed.
+   */
+  protected appendOnly = false;
+  /** What changes a prompt before it is sent; a call's own replace these. */
+  protected promptFilters: LookupFilter[] = [];
   private model: { backend: string; id: string } | null = null;
   private runner: TurnRunner | null = null;
   /** Turns running now, at most one. */
@@ -464,6 +471,11 @@ export abstract class BaseAgent implements ScheduledAgent {
 
     this.backendType = type;
     this.model = { ...options.model };
+    // With a URL of its own it is reached over OpenAI's API, without thinking
+    const appendOnly = type === 'anthropic' && !modelConfig?.url;
+    this.appendOnly = appendOnly;
+    // Old lookups leave the prompt of later steps: each step sends it all
+    this.promptFilters = appendOnly ? [] : [new LookupFilter()];
 
     const backend = options.model.backend;
     this.mastraAgent = new Agent({
@@ -473,15 +485,23 @@ export abstract class BaseAgent implements ScheduledAgent {
       instructions: cacheable(options.instructions, type),
       model: modelConfig,
       tools: looseSchemas(options.tools, type, modelConfig?.url),
-      // Old lookups leave the prompt of later steps: each step sends it all
-      inputProcessors: [new LookupFilter()],
+      inputProcessors: this.promptFilters,
       // The backend's max_tokens_per_call, as it is now: a model that
       // generates without end stops there, not at the call's timeout
       defaultOptions: () => {
         const max = this.scheduler.backends.for(backend).maxTokensPerCall;
-        return max === undefined
-          ? {}
-          : { modelSettings: { maxOutputTokens: max } };
+        return {
+          ...(max === undefined
+            ? {}
+            : { modelSettings: { maxOutputTokens: max } }),
+          ...(appendOnly
+            ? {
+                providerOptions: clearedByAnthropic(
+                  Object.keys(options.tools ?? {})
+                ),
+              }
+            : {}),
+        };
       },
     });
   }
