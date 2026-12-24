@@ -284,6 +284,8 @@ Commands:
   pause [id]                      Pause a project
   resume [id]                     Resume a paused project
   re-evaluate [id]                Ask the CEO to analyse the project again
+  cancel [id]                     Call off a project for good: work stops, workers leave,
+                                  files and history stay
   archive [id]                    Archive a project that has ended: workers are
                                   terminated, history kept
   delete [id]                     Delete a project
@@ -412,6 +414,23 @@ Options:
 
 Examples:
   $ ai-office project re-evaluate
+```
+
+## ai-office project cancel
+
+```text
+Usage: ai-office project cancel [options] [id]
+
+Call off a project for good: work stops, workers leave, files and history stay
+
+Arguments:
+  id          Project ID (default: --project or the current folder)
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office project cancel <id> --yes
 ```
 
 ## ai-office project archive

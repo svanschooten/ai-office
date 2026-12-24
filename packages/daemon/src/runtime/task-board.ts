@@ -335,6 +335,29 @@ export class TaskBoardService implements TaskBoard {
     });
   }
 
+  /**
+   * The user called off the project: its open tasks are cancelled. Works on
+   * a project that has ended, which `change` refuses, and tells no manager.
+   */
+  cancelOpen(projectId: ProjectId): Promise<void> {
+    const run = this.queue.then(async () => {
+      const project = this.deps.project(projectId);
+      if (project === undefined) return;
+      const tasks = await this.tasksOf(projectId);
+      const open = tasks.filter(t => !CLOSED_TASK_STATUSES.includes(t.status));
+      if (open.length === 0) return;
+      for (const task of open) {
+        await this.withdraw(task);
+        const from = task.status;
+        task.status = 'cancelled';
+        await this.touch('user', task, from);
+      }
+      await this.render(project, tasks);
+    });
+    this.queue = run.catch(() => undefined);
+    return run;
+  }
+
   async list(projectId: ProjectId): Promise<Task[]> {
     return (await this.tasksOf(projectId)).map(publicTask);
   }

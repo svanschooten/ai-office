@@ -422,7 +422,7 @@ this order: what loses work or can't be undone first.
       task with the reason, which tells the manager, who can give it to someone
       else. Not when the backend or model failed: that has its own pause. Show
       it on the board and in the project too.
-- [ ] **A project can't be stopped.** The states know `cancel`, but nothing uses
+- [x] **A project can't be stopped.** The states know `cancel`, but nothing uses
       it: there is only *Pause*, and `project delete` in the CLI, which also
       removes its history. The web UI shows *Archive* on a running project, but
       the office refuses it.

@@ -1028,6 +1028,10 @@ export class CEOWorker
     return this.projects.resumeProject(id);
   }
 
+  cancelProject(id: ProjectId): Promise<Project> {
+    return this.projects.cancelProject(id);
+  }
+
   archiveProject(id: ProjectId): Promise<Project> {
     return this.projects.archiveProject(id);
   }

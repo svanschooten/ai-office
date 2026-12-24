@@ -53,6 +53,7 @@ describe('the command set', () => {
         'pause',
         'resume',
         're-evaluate',
+        'cancel',
         'archive',
         'delete',
         'lessons',

@@ -22,13 +22,14 @@ import RelTime from '@/components/RelTime.vue';
 import StaffRequestCard from '@/components/StaffRequestCard.vue';
 import StateBadge from '@/components/StateBadge.vue';
 import WorkerCard from '@/components/WorkerCard.vue';
+import CancelProject from '@/components/project/CancelProject.vue';
 import PlanPanel from '@/components/project/PlanPanel.vue';
 import ProjectMessages from '@/components/project/ProjectMessages.vue';
 import TaskBoard from '@/components/project/TaskBoard.vue';
 import TeamProposalPanel from '@/components/project/TeamProposalPanel.vue';
 import { useAction } from '@/lib/action';
 import { cost, tokens } from '@/lib/format';
-import { PLANNED, projectLook } from '@/lib/states';
+import { ENDED, PLANNED, projectLook } from '@/lib/states';
 
 const props = defineProps<{ id: string }>();
 
@@ -92,7 +93,7 @@ const canPause = computed(
             <Pause aria-hidden="true" />Pause
           </button>
           <ActionDialog
-            v-if="project.status !== 'archived'"
+            v-if="ENDED.includes(project.status)"
             label="Archive"
             :title="`Archive ${project.name ?? project.id}?`"
             description="Its team is let go and it leaves the list. Its files stay where they are."
@@ -102,6 +103,7 @@ const canPause = computed(
             <template #icon><Archive aria-hidden="true" /></template>
           </ActionDialog>
         </template>
+        <CancelProject :project="project" />
       </div>
       <ErrorNote :error="error" />
       <div v-if="project.status === 'paused' && project.pauseReason" class="note tone-paused">

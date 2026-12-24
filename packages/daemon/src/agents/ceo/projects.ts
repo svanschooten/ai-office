@@ -1,6 +1,6 @@
 /**
  * A project's life in the office: submitted, analysed again, its plan
- * approved, paused, resumed, archived or deleted, and its team brought back
+ * approved, paused, resumed, cancelled, archived or deleted, and its team brought back
  * after a restart.
  */
 import { statSync } from 'fs';
@@ -367,6 +367,78 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
   }
 
   /**
+   * Call off a project for good, also a paused one: its turns stop, its
+   * workers leave and what is open in it is closed. Its files and history
+   * stay, and it can be archived.
+   */
+  async cancelProject(id: ProjectId): Promise<Project> {
+    this.ctx.requireRunning();
+    const { office } = this.ctx;
+    const project = office.getProject(id);
+    if (!project) throw new NotFoundError('Project', id);
+    // First, so that nothing new starts in it: no turn, hire or task
+    await office.lifecycle.project(project, 'cancel', 'user');
+    this.ctx.leaving.add(id);
+    try {
+      // After a team that is being hired: those hired meanwhile leave too
+      await this.ctx.serialize(async () => {
+        await this.endWorkers(id);
+        await this.ctx.board.cancelOpen(id);
+        await this.closeRequests(id);
+        await this.closeQuestions(id);
+        await this.disbandTeam(project);
+      });
+    } finally {
+      this.ctx.leaving.delete(id);
+    }
+    if (this.ctx.currentProjectId === id) this.ctx.currentProjectId = null;
+    await this.ctx.events.emit({
+      type: 'project.cancelled',
+      actor: 'user',
+      projectId: id,
+      data: {},
+    });
+    await new ProjectDocument(project.rootDirectory).update(doc =>
+      doc.setStatus(project.status)
+    );
+    await office.stopProjectEngine(id);
+    this.ctx.updateSubscriptions();
+    return project;
+  }
+
+  /** Turn down the staff still proposed for a project. */
+  private async closeRequests(id: ProjectId): Promise<void> {
+    const { staffRequests } = this.ctx.office.getDatabase();
+    for (const request of await this.ctx.oversight.openRequests(id)) {
+      await staffRequests.setStatus(request.id, 'proposed', 'rejected');
+    }
+  }
+
+  /** Nobody is left to read the answer to a question of the project. */
+  private async closeQuestions(id: ProjectId): Promise<void> {
+    const database = this.ctx.office.getDatabase();
+    for (const message of await database.getInbox()) {
+      if (message.projectId !== id) continue;
+      if (
+        message.status === 'awaiting_user' ||
+        message.intent === 'escalation'
+      ) {
+        await database.messages.setStatus(message.id, 'cancelled', [
+          'awaiting_user',
+          'pending',
+        ]);
+      }
+    }
+  }
+
+  private async disbandTeam({ teamId }: Project): Promise<void> {
+    if (teamId === undefined) return;
+    const team = this.ctx.office.getTeam(teamId);
+    if (team === undefined || team.status === 'disbanded') return;
+    await this.ctx.office.lifecycle.team(teamId, team, 'disband', 'user');
+  }
+
+  /**
    * Archive a project that has ended: its workers are terminated, its
    * history is kept and it becomes read-only.
    */
@@ -378,20 +450,9 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
     // Refused before anything is touched
     nextProjectState(project.status, 'archive');
 
-    const database = office.getDatabase();
     await this.endWorkers(id);
-    for (const request of await this.ctx.oversight.openRequests(id)) {
-      await database.staffRequests.setStatus(
-        request.id,
-        'proposed',
-        'rejected'
-      );
-    }
-    const team =
-      project.teamId === undefined ? undefined : office.getTeam(project.teamId);
-    if (team !== undefined && team.status !== 'disbanded') {
-      await office.lifecycle.team(project.teamId!, team, 'disband', 'user');
-    }
+    await this.closeRequests(id);
+    await this.disbandTeam(project);
     await office.lifecycle.project(project, 'archive', 'user');
     await this.ctx.events.emit({
       type: 'project.archived',
