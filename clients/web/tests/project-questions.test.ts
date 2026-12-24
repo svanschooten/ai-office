@@ -12,7 +12,7 @@ vi.mock('@/api/client', () => ({ may: () => true, describeError: String, api }))
 const { default: ProjectQuestions } = await import('@/components/project/ProjectQuestions.vue');
 const { forgetDrafts } = await import('@/lib/drafts');
 
-const show = (status: 'proposed' | 'executing' | 'cancelled') =>
+const show = (status: 'proposed' | 'awaiting_plan_approval' | 'executing' | 'cancelled') =>
   mount(ProjectQuestions, { props: { project: { id: 'p1', status } }, global: { plugins: [VueQueryPlugin] } });
 const button = (view: ReturnType<typeof show>, name: string) => view.findAll('button').find(b => b.text() === name);
 
@@ -48,6 +48,11 @@ it('changes an answer, and keeps the draft of one that fails', async () => {
   await view.findAll('form')[0]!.trigger('submit');
   await flushPromises();
   expect(view.findAll('textarea')).toHaveLength(1);
+});
+
+it('says that the plan stays as it is while it waits for approval', () => {
+  expect(show('awaiting_plan_approval').text()).toContain('reject the plan');
+  expect(show('executing').text()).not.toContain('reject the plan');
 });
 
 it('offers a new analysis before the team is approved, and nothing once it has ended', async () => {

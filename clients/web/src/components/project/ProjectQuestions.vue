@@ -100,6 +100,9 @@ function analyze() {
       <h3 class="label">Also written down in project.md</h3>
       <MarkdownText :source="notes" />
     </div>
+    <p v-if="mayAnswer && project.status === 'awaiting_plan_approval'" class="muted">
+      The project manager is told of your answers, but leaves the plan you are asked to approve as it is. If they change it, reject the plan and say so.
+    </p>
     <div v-if="mayAnalyze" class="stack">
       <p class="muted">Your answers go to the project manager once you approve the team. If they change who is needed, have the project analyzed again first.</p>
       <ErrorNote v-if="failed === undefined" :error="error" />
