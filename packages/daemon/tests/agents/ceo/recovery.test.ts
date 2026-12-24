@@ -349,7 +349,9 @@ describe('office restarts', { timeout: 20_000 }, () => {
     for (const [id, intent, status, project] of [
       ['question', 'request', 'awaiting_user', projectId],
       ['escalation', 'escalation', 'pending', projectId],
+      ['notice', 'notification', 'pending', projectId],
       ['elsewhere', 'escalation', 'pending', undefined],
+      ['notice-elsewhere', 'notification', 'pending', undefined],
     ] as const) {
       await database.addToInbox({
         id,
@@ -376,7 +378,8 @@ describe('office restarts', { timeout: 20_000 }, () => {
     ]);
     const open = (await app.ceo.listInbox()).map(i => i.id);
     expect(open).toContain('elsewhere');
-    for (const id of ['question', 'escalation', staff]) {
+    expect(open).toContain('notice-elsewhere');
+    for (const id of ['question', 'escalation', 'notice', staff]) {
       expect(open).not.toContain(id);
     }
     await expect(app.ceo.approveStaff(staff)).rejects.toThrow();
@@ -405,6 +408,48 @@ describe('office restarts', { timeout: 20_000 }, () => {
     await again.ceo.archiveProject(projectId);
     status(again, projectId, 'archived');
   });
+
+  it.each(['cancel', 'archive', 'restart'] as const)(
+    'finishes a cancellation that failed part way: %s',
+    async how => {
+      let app = await boot();
+      const { projectId, release } = await executing(app);
+      const lead = workers(app).find(w => w.getConfig().lead === true)!;
+      await app.ceo.board.create(
+        { workerId: lead.getConfig().id, projectId },
+        { title: 'page', description: 'd', definitionOfDone: 'there' }
+      );
+      // Fails after the worker has marked itself terminated
+      (lead as any).setState = async () => {
+        throw new Error('database is busy');
+      };
+      await expect(app.ceo.cancelProject(projectId)).rejects.toThrow('busy');
+      release({ text: 'late' });
+      status(app, projectId, 'cancelled');
+      const left = await app.office.getDatabase().workers.listActive();
+      expect(left.length).toBeGreaterThan(0);
+
+      if (how === 'cancel') await app.ceo.cancelProject(projectId);
+      if (how === 'archive') await app.ceo.archiveProject(projectId);
+      if (how === 'restart') {
+        await app.stop();
+        app = await boot();
+      }
+
+      status(app, projectId, how === 'archive' ? 'archived' : 'cancelled');
+      expect(workers(app)).toEqual([]);
+      const database = app.office.getDatabase();
+      expect(await database.workers.listActive()).toEqual([]);
+      expect(await app.ceo.board.list(projectId)).toMatchObject([
+        { status: 'cancelled' },
+      ]);
+      const types = (await database.events.list()).map(e => e.type);
+      expect(types.filter(t => t === 'project.cancelled')).toHaveLength(1);
+      await expect(app.ceo.cancelProject(projectId)).rejects.toThrow(
+        InvalidTransition
+      );
+    }
+  );
 
   it('cancels a paused project, and one that waits for its team', async () => {
     const app = await boot();

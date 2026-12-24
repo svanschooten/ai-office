@@ -369,23 +369,63 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
   /**
    * Call off a project for good, also a paused one: its turns stop, its
    * workers leave and what is open in it is closed. Its files and history
-   * stay, and it can be archived.
+   * stay, and it can be archived. Cancelling it again finishes a cancellation
+   * that was cut short, and is refused otherwise.
    */
   async cancelProject(id: ProjectId): Promise<Project> {
     this.ctx.requireRunning();
     const { office } = this.ctx;
     const project = office.getProject(id);
     if (!project) throw new NotFoundError('Project', id);
+    const again = this.isHalfCancelled(project);
     // First, so that nothing new starts in it: no turn, hire or task
-    await office.lifecycle.project(project, 'cancel', 'user');
+    if (!again) await office.lifecycle.project(project, 'cancel', 'user');
+    await this.callOff(project, again);
+    return project;
+  }
+
+  /**
+   * Finish cancellations that a crash or an error cut short. For the start,
+   * before any turn runs.
+   */
+  async finishCancelled(): Promise<void> {
+    for (const project of this.ctx.office.listProjects()) {
+      if (!this.isHalfCancelled(project)) continue;
+      try {
+        await this.callOff(project, true);
+        Logger.info(`Finished cancelling project ${project.id}`);
+      } catch (error) {
+        Logger.error(`Could not finish cancelling project ${project.id}`, {
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+    }
+  }
+
+  /**
+   * Whether a cancelled project still has things open, and nothing is
+   * closing them now. Its team is disbanded last, so that tells.
+   */
+  private isHalfCancelled({ id, status, teamId }: Project): boolean {
+    if (status !== 'cancelled' || teamId === undefined) return false;
+    if (this.ctx.leaving.has(id)) return false;
+    const team = this.ctx.office.getTeam(teamId);
+    return team !== undefined && team.status !== 'disbanded';
+  }
+
+  /** Close what is open in a cancelled project, `again` after a failure. */
+  private async callOff(project: Project, again: boolean): Promise<void> {
+    const { office } = this.ctx;
+    const { id } = project;
     this.ctx.leaving.add(id);
     try {
       // After a team that is being hired: those hired meanwhile leave too
       await this.ctx.serialize(async () => {
-        await this.endWorkers(id);
+        await this.endWorkers(id, again);
         await this.ctx.board.cancelOpen(id);
         await this.closeRequests(id);
-        await this.closeQuestions(id);
+        await this.closeInbox(id);
+        // Last: until then the cancellation can be finished later
         await this.disbandTeam(project);
       });
     } finally {
@@ -403,7 +443,6 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
     );
     await office.stopProjectEngine(id);
     this.ctx.updateSubscriptions();
-    return project;
   }
 
   /** Turn down the staff still proposed for a project. */
@@ -414,8 +453,11 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
     }
   }
 
-  /** Nobody is left to read the answer to a question of the project. */
-  private async closeQuestions(id: ProjectId): Promise<void> {
+  /**
+   * Nobody is left to read the answer to a question of the project, and its
+   * notices ask for what can't be done any more, such as to resume it.
+   */
+  private async closeInbox(id: ProjectId): Promise<void> {
     const database = this.ctx.office.getDatabase();
     for (const message of await database.getInbox()) {
       if (message.projectId !== id) continue;
@@ -427,6 +469,12 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
           'awaiting_user',
           'pending',
         ]);
+      } else if (
+        message.intent === 'notification' &&
+        // Holds until the project is moved, archived or deleted
+        message.metadata?.['aroundOfficeProject'] === undefined
+      ) {
+        await database.messages.setStatus(message.id, 'completed', ['pending']);
       }
     }
   }
@@ -449,6 +497,7 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
     if (!project) throw new NotFoundError('Project', id);
     // Refused before anything is touched
     nextProjectState(project.status, 'archive');
+    if (this.isHalfCancelled(project)) await this.callOff(project, true);
 
     await this.endWorkers(id);
     await this.closeRequests(id);
@@ -501,15 +550,24 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
     }
   }
 
-  /** Terminate a project's workers, running or not. */
-  private async endWorkers(id: ProjectId): Promise<void> {
+  /**
+   * Terminate a project's workers, running or not; `again` when an earlier
+   * try failed.
+   */
+  private async endWorkers(id: ProjectId, again = false): Promise<void> {
     const { office } = this.ctx;
-    for (const record of await office.getDatabase().workers.listActive()) {
+    const { workers } = office.getDatabase();
+    for (const record of await workers.listActive()) {
       if (record.config.current_project !== id) continue;
       const active = office.getActiveWorkers().get(record.id);
       if (active !== undefined) await active.terminate();
-      else {
+      // One that failed part way does nothing when it is terminated again
+      const left =
+        active === undefined ||
+        (again && (await workers.get(record.id))?.status !== 'terminated');
+      if (left) {
         await office.lifecycle.worker(record.id, 'terminate', 'user');
+        office.removeWorker(record.id);
       }
     }
   }
