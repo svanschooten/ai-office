@@ -64,6 +64,7 @@ Code and commands of a position's workers run in the [sandbox](../SCHEMAS.md#exe
 execution:
   network: egress          # none | egress
   image: "python:3.13-slim"
+  browser_image: "my-browser:1"   # what take_screenshot runs in
 ```
 
 `egress` lets code these workers run reach the internet, your local network and, with bwrap, services on this machine, and so send project files there. A check can name its own `image` too.

@@ -57,6 +57,7 @@ describe('interrupting a worker', () => {
 
   /** A sandbox whose programs run until they are interrupted. */
   const sandbox = {
+    config: {},
     runner: async () => ({
       kind: 'docker' as const,
       run: (request: RunRequest) => {

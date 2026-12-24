@@ -281,6 +281,7 @@ describe('Configuration Schemas', () => {
         runner: 'auto',
         network: 'none',
         image: 'node:22-bookworm',
+        browser_image: 'mcr.microsoft.com/playwright:v1.66.1-noble',
         memory_mb: 512,
         cpus: 1,
         pids: 256,

@@ -611,6 +611,7 @@ export type Settings = {
       runner: 'auto' | 'docker' | 'podman' | 'bwrap' | 'disabled';
       network: 'none' | 'egress';
       image: string;
+      browser_image: string;
       memory_mb: number;
       cpus: number;
       pids: number;
@@ -1713,6 +1714,7 @@ export type PatchSettingsBody = {
           | undefined;
         network?: 'none' | 'egress' | null | undefined;
         image?: string | null | undefined;
+        browser_image?: string | null | undefined;
         memory_mb?: number | null | undefined;
         cpus?: number | null | undefined;
         pids?: number | null | undefined;

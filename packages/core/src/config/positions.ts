@@ -41,6 +41,7 @@ export function sandboxOf(config: PositionConfig): {
 } {
   const named = [
     config.execution?.image,
+    config.execution?.browser_image,
     ...(config.checks ?? []).map(check => check.image),
   ].filter(image => image !== undefined);
   return {
