@@ -101,14 +101,14 @@ function mountsOf(workspace: string, paths: ProtectedPath[]): string {
     paths
       .filter(p => !p.rel.toLowerCase().startsWith('.ai-office/'))
       .map(({ rel, mode }) => {
-        if (mode === 'hidden') return [rel, mode];
-        // Its source too: a program outside may have replaced it, and a
-        // running sandbox then holds the old one
+        // Which one it is: a program outside may have replaced it, and a
+        // running sandbox then holds the old one. The number of a removed one
+        // is used again, its time of making is not
         const now = fs.lstatSync(path.join(workspace, rel), {
           bigint: true,
           throwIfNoEntry: false,
         });
-        return [rel, mode, String(now?.ino)];
+        return [rel, mode, `${now?.dev} ${now?.ino} ${now?.birthtimeNs}`];
       })
   );
 }

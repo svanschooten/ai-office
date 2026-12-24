@@ -363,6 +363,9 @@ Each was seen to happen in a test or a measurement, unless it says otherwise.
       Sandboxes of a project run side by side only while they mount the same,
       as a link put in a folder's place would lead a mount out of the project
       (2026-12-23).
+- [ ] **A worker waiting for another sandbox isn't shown.** While its command
+      waits, the clients show it as working, and it keeps one of the 8 turns,
+      so a few of them in one project can hold up the office.
 - [ ] **A project without `.git` lets code make one.** Only what exists is made
       read-only, so in a folder that isn't a repository yet, code in the
       sandbox can make `.git` with hooks of its own. They run on your machine

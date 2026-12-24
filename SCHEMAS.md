@@ -570,7 +570,7 @@ Each folder above a protected path is mounted onto itself in the sandbox. It sta
 
 Sandboxes of a project run side by side only while they protect the same files. Code in one could otherwise put a link where another is about to mount a folder or a read-only file, which would lead that mount out of the project. A run therefore waits for the others when:
 
-- a protected file or folder appeared or disappeared while they ran, or a locked or read-only one was replaced by a new one (files in `.ai-office` don't count);
+- a protected file or folder appeared or disappeared while they ran, or one was replaced by a new one, as many editors do on save (files in `.ai-office` don't count);
 - their positions' `forbidden_paths` make them protect different files;
 - one of them runs in a project folder inside the other's.
 

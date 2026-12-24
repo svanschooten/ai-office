@@ -129,6 +129,25 @@ describe('withProtectedPaths', () => {
     ['hides more', () => undefined, MORE],
     ['finds a new protected file', () => write('project/b/.env'), []],
     ['finds a new git folder', () => write('project/.git/HEAD'), []],
+    [
+      'finds a protected folder removed and made again',
+      () => {
+        fs.rmSync(path.join(project, 'api'), { recursive: true });
+        write('project/api/.env');
+      },
+      [],
+    ],
+    [
+      'finds a hidden file replaced',
+      () => {
+        write('project/new');
+        fs.renameSync(
+          path.join(project, 'new'),
+          path.join(project, 'api/.env')
+        );
+      },
+      [],
+    ],
     ['finds one gone', () => fs.rmSync(path.join(project, 'api/.env')), []],
     [
       'finds a locked folder replaced by another',
@@ -140,19 +159,15 @@ describe('withProtectedPaths', () => {
       [],
     ],
   ] as const)('waits for a run when it %s', async (_, change, patterns) => {
-    // Kept open by a handle, as a mount would: its number isn't used again
-    const held = fs.openSync(path.join(project, 'api'), 'r');
-    try {
-      const one = await outcome(() => start());
-      change();
-      const two = await outcome(() => start(project, [...patterns]));
+    const one = await outcome(() => start());
+    // Longer than the steps of the clock that a file's time of making has
+    await new Promise(resolve => setTimeout(resolve, 20));
+    change();
+    const two = await outcome(() => start(project, [...patterns]));
 
-      expect(two.first).toBe('waiting');
-      expect(two.state.started).toBe(false);
-      await finish(one, two);
-    } finally {
-      fs.closeSync(held);
-    }
+    expect(two.first).toBe('waiting');
+    expect(two.state.started).toBe(false);
+    await finish(one, two);
   });
 
   it('keeps a project inside another one apart from it', async () => {
