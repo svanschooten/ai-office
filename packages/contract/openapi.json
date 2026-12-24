@@ -6803,6 +6803,14 @@
                         "output_per_mtok": {
                           "type": "number",
                           "minimum": 0
+                        },
+                        "cache_read_per_mtok": {
+                          "type": "number",
+                          "minimum": 0
+                        },
+                        "cache_write_per_mtok": {
+                          "type": "number",
+                          "minimum": 0
                         }
                       },
                       "required": [
@@ -7062,6 +7070,14 @@
                               "minimum": 0
                             },
                             "output_per_mtok": {
+                              "type": "number",
+                              "minimum": 0
+                            },
+                            "cache_read_per_mtok": {
+                              "type": "number",
+                              "minimum": 0
+                            },
+                            "cache_write_per_mtok": {
                               "type": "number",
                               "minimum": 0
                             }
@@ -9085,6 +9101,12 @@
                   "type": "number"
                 },
                 "output_per_mtok": {
+                  "type": "number"
+                },
+                "cache_read_per_mtok": {
+                  "type": "number"
+                },
+                "cache_write_per_mtok": {
                   "type": "number"
                 }
               },

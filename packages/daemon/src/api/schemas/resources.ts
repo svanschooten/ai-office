@@ -493,6 +493,8 @@ export const BackendResource = z
         z.object({
           input_per_mtok: z.number(),
           output_per_mtok: z.number(),
+          cache_read_per_mtok: z.number().optional(),
+          cache_write_per_mtok: z.number().optional(),
         })
       )
       .optional(),

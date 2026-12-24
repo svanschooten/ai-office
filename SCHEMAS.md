@@ -66,7 +66,7 @@ backends:
 | `api_key` | A literal key, stored in plain text (`doctor` warns). `openai` and `anthropic` need one of the two |
 | `timeout` | Milliseconds, for listing and testing models (default 30000) |
 | `limits` | `max_concurrent`, `rpm`, `tpm`, `max_tokens_per_call` (the longest answer, reasoning included); a missing limit is no limit |
-| `pricing` | Per model: `input_per_mtok`, `output_per_mtok`, for cost estimates and cost budgets |
+| `pricing` | Per model: `input_per_mtok`, `output_per_mtok`, for cost estimates and cost budgets. Optional: `cache_read_per_mtok` and `cache_write_per_mtok`, for input read from or written to the provider's cache. Without them an `anthropic` backend uses Anthropic's rates, and others the input price |
 | `priority` | Accepted, no effect yet |
 
 A backend's `limits` hold calls back before they are made; `Retry-After` and rate-limit response headers hold further calls back too.

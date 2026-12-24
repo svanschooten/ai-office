@@ -14,8 +14,15 @@ import {
   BudgetSettings,
 } from '../../src/runtime/budget-service';
 import { Scheduler } from '../../src/runtime/scheduler';
-import { createTestCEO, createTestOffice, workerDeps } from '../../../../tests/helpers/office';
-import { FakeBackend, fakeBackend } from '../../../../tests/helpers/fake-backend';
+import {
+  createTestCEO,
+  createTestOffice,
+  workerDeps,
+} from '../../../../tests/helpers/office';
+import {
+  FakeBackend,
+  fakeBackend,
+} from '../../../../tests/helpers/fake-backend';
 
 /** Each fake call: 7 input and 3 output tokens. */
 const PER_CALL = 10;
@@ -33,7 +40,8 @@ describe('budgets', () => {
   const setUp = async (
     settings: BudgetSettings = {},
     workerLimit?: number,
-    priced = true
+    priced = true,
+    cachePrices: object = {}
   ) => {
     budgets = new BudgetService({
       usage: database.usage,
@@ -44,7 +52,9 @@ describe('budgets', () => {
         pauseForBudget: id => office.pauseForBudget(id),
       },
       pricing: () =>
-        priced ? { input_per_mtok: 1, output_per_mtok: 2 } : undefined,
+        priced
+          ? { input_per_mtok: 1, output_per_mtok: 2, ...cachePrices }
+          : undefined,
       workerLimit: async () => workerLimit,
       settings,
     });
@@ -156,6 +166,32 @@ describe('budgets', () => {
     const { totals } = await budgets.report({ projectId: 'p1' });
     expect(totals.requests).toBe(calls);
     expect(totals.calls).toBeLessThan(calls);
+  });
+
+  it('prices what came from the cache, or went into it, apart', async () => {
+    const cost = async (cachePrices?: object) => {
+      await setUp({}, undefined, true, cachePrices);
+      const before = (await budgets.report({})).totals.cost;
+      await budgets.record({
+        backend: 'claude',
+        model: 'm1',
+        steps: 2,
+        inputTokens: 1000,
+        outputTokens: 100,
+        cachedTokens: 600,
+        cacheWriteTokens: 300,
+        durationMs: 1,
+        ok: true,
+      });
+      const after = (await budgets.report({})).totals.cost;
+      return (after - before) * 1_000_000;
+    };
+    // 100 at 1, 600 at 0.1, 300 at 1.25 and 100 of output at 2
+    expect(
+      await cost({ cache_read_per_mtok: 0.1, cache_write_per_mtok: 1.25 })
+    ).toBeCloseTo(735);
+    // Without prices for the cache, all input at the input price
+    expect(await cost()).toBeCloseTo(1200);
   });
 
   it('adds up to what the backend reported', async () => {
