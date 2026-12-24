@@ -274,6 +274,43 @@ describe('a team led by a project manager', { timeout: 20_000 }, () => {
     expect(text).toContain(`| T1 | done | Write the page | ${coder.name} |`);
   });
 
+  it('tells the manager when a worker gives up on its task', async () => {
+    const projectId = await submit();
+    script.push([
+      /Plan the project now/,
+      tool('submit_plan', { planSummary: 'One page' }),
+    ]);
+    await app.ceo.approveTeam(`team-${projectId}`);
+    await eventually(() => status(projectId, 'awaiting_plan_approval'));
+    script.push(
+      [
+        /EXECUTION phase/,
+        tool('task_create', {
+          title: 'Write the page',
+          description: 'index.html',
+          definition_of_done: 'The page exists',
+          owner: byPosition('coder').getConfig().name,
+        }),
+      ],
+      [/You are assigned task T1/, tool('task_start', { task_id: 'T1' })],
+      // Refused for good, with no fault of the backend that pauses the worker
+      [/T1 \[in_progress\]/, { status: 400, error: 'cannot read this' }],
+      [
+        /Task T1 is blocked.*cannot read this/,
+        tool('task_update', { task_id: 'T1', status: 'cancelled' }),
+      ]
+    );
+
+    await app.ceo.approveProjectPlan(projectId);
+    await eventually(async () =>
+      expect(await app.ceo.board.list(projectId)).toMatchObject([
+        { id: 'T1', status: 'cancelled' },
+      ])
+    );
+    expect(script).toEqual([]);
+    status(projectId, 'executing');
+  });
+
   it('has the manager read what a task wrote before accepting it', async () => {
     const projectId = await submit();
     script.push([

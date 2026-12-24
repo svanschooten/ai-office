@@ -5,6 +5,7 @@ import * as path from 'path';
 import { TaskBoardDeps, TaskBoardService } from '../../src/runtime/task-board';
 import { StallMonitor } from '../../src/runtime/stall-monitor';
 import { TaskRepository } from '../../src/store/repositories/tasks';
+import { MessageLeases } from '../../src/store/repositories/message-leases';
 import { OfficeDatabase } from '../../src/store/office-database';
 import { MessageService } from '../../src/runtime/message-service';
 import { ProjectDocument } from '@ai-office/core/project-document';
@@ -102,6 +103,90 @@ describe('task board', () => {
       m => m.status !== 'cancelled'
     );
   const subjects = async (id: string) => (await mail(id)).map(m => m.subject);
+
+  describe('when the owner gives up on a task', () => {
+    /** The owner's message about its task fails for good. */
+    const giveUp = async (error = 'boom') => {
+      const [message] = await mail('worker-ada');
+      const leases = new MessageLeases(database.db);
+      const at = new Date(Date.now() + 60_000);
+      await leases.claim(
+        'worker:worker-ada',
+        [message!.id],
+        'turn-1',
+        at,
+        new Date()
+      );
+      await leases.fail('turn-1', [message!.id], error, 0, () => at);
+      return message!.id;
+    };
+    const statusOf = async (id: string) =>
+      (await board.list('p1')).find(t => t.id === id);
+
+    it('blocks a started task and tells the manager why', async () => {
+      await create('poem', { owner: 'Ada' });
+      const id = await giveUp();
+      await board.start(ada, 'T1');
+      await board.ownerGaveUp('worker-ada', id);
+
+      expect(await statusOf('T1')).toMatchObject({
+        status: 'blocked',
+        note: expect.stringContaining('Last error: boom'),
+      });
+      const [told] = await mail('worker-lead');
+      expect(told).toMatchObject({ subject: 'Task T1 blocked: poem' });
+      expect(told!.markdown).toContain('Last error: boom');
+
+      // Someone else can take it over
+      await board.assign(lead, 'T1', 'Bob');
+      expect(await subjects('worker-bob')).toEqual(['Task T1: poem']);
+    });
+
+    it('blocks a task that was never started, with a long error cut', async () => {
+      await create('poem', { owner: 'Ada' });
+      await board.ownerGaveUp('worker-ada', await giveUp('x'.repeat(5000)));
+      const task = await statusOf('T1');
+      expect(task?.status).toBe('blocked');
+      expect(task!.note!.length).toBeLessThan(800);
+    });
+
+    it('leaves a task that is handed in, or with someone else', async () => {
+      await create('poem', { owner: 'Ada' });
+      const id = await giveUp();
+      await board.submit(ada, 'T1', 'Done');
+      await board.ownerGaveUp('worker-ada', id);
+      expect((await statusOf('T1'))?.status).toBe('review');
+
+      await board.assign(lead, 'T1', 'Bob');
+      await board.ownerGaveUp('worker-ada', id);
+      expect((await statusOf('T1'))?.status).toBe('ready');
+    });
+
+    it('leaves a task its owner has another message for', async () => {
+      await create('poem', { owner: 'Ada' });
+      const id = await giveUp();
+      await board.block(ada, 'T1', 'stuck');
+      await board.update(lead, 'T1', { status: 'ready' });
+      await board.ownerGaveUp('worker-ada', id);
+      expect((await statusOf('T1'))?.status).toBe('ready');
+    });
+
+    it('ignores a message that is about no task', async () => {
+      await create('poem', { owner: 'Ada' });
+      await messages.publish({
+        id: 'hello',
+        from: 'user',
+        to: 'worker:worker-ada',
+        intent: 'inform',
+        subject: 'Hi',
+        markdown: 'Hi',
+        projectId: 'p1',
+        createdAt: new Date().toISOString(),
+      });
+      await board.ownerGaveUp('worker-ada', 'hello');
+      expect((await statusOf('T1'))?.status).toBe('ready');
+    });
+  });
 
   it("brings the lessons for its owner's position with a task", async () => {
     await create('poem', { owner: 'Ada' });
