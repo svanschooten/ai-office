@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
+import { Logger } from '@ai-office/core/logger';
 import {
   spawnBounded,
   hostToolEnv,
@@ -167,6 +168,28 @@ describe('spawnBounded with a signal', () => {
     expect(cleanup).toHaveBeenCalledOnce();
   });
 
+  it('reports the end only when the cleanup is done', async () => {
+    let done: () => void = () => undefined;
+    let ended = false;
+    const running = spawnBounded(process.execPath, ['-e', ''], {
+      env: {},
+      timeoutMs: 60_000,
+      maxOutputBytes: 1000,
+      signal: AbortSignal.abort(),
+      onTimeout: () =>
+        new Promise<undefined>(resolve => (done = () => resolve(undefined))),
+    }).then(result => {
+      ended = true;
+      return result;
+    });
+    // Long enough for the killed process to be gone several times over
+    await new Promise(resolve => setTimeout(resolve, 500));
+    expect(ended).toBe(false);
+
+    done();
+    expect((await running).stderr).toContain('Killed: interrupted');
+  });
+
   it('kills at once when already aborted', async () => {
     const result = await spawnBounded(
       process.execPath,
@@ -180,4 +203,45 @@ describe('spawnBounded with a signal', () => {
     );
     expect(result.stderr).toContain('Killed: interrupted');
   });
+});
+
+describe('spawnBounded with a guard', () => {
+  const run = (
+    script: string,
+    ended: number | undefined,
+    signal?: AbortSignal
+  ) =>
+    spawnBounded(process.execPath, ['-e', script], {
+      env: {},
+      timeoutMs: 60_000,
+      maxOutputBytes: 1000,
+      signal,
+      guard: () => ({
+        stop: () => undefined,
+        ended: () => Promise.resolve(ended),
+      }),
+    });
+
+  it('does not count a run as ended while something of it may run', async () => {
+    const log = vi.spyOn(Logger, 'error').mockImplementation(() => undefined);
+    try {
+      const result = await run('', 4321);
+      expect(result.exitCode).toBeNull();
+      expect(result.stderr).toContain('Not ended: process 4321');
+      expect(log).toHaveBeenCalledOnce();
+    } finally {
+      log.mockRestore();
+    }
+  });
+
+  it('kills the process after all when the guard cannot stop it', async () => {
+    const result = await run(
+      'setTimeout(() => {}, 60000)',
+      undefined,
+      AbortSignal.abort()
+    );
+    expect(result.exitCode).toBeNull();
+    // The guard saw nothing left, but the process had to be given up on
+    expect(result.stderr).toContain('Not ended');
+  }, 30_000);
 });

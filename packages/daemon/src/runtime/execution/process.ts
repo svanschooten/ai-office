@@ -1,5 +1,6 @@
-import { spawn } from 'node:child_process';
+import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { StringDecoder } from 'node:string_decoder';
+import { Logger } from '@ai-office/core/logger';
 import { UnprotectablePathError, type RunResult } from './types';
 
 /** Grace period for a killed process to report its exit before we give up. */
@@ -65,6 +66,16 @@ class BoundedOutput {
   }
 }
 
+/**
+ * For a runner whose process is not all that it runs: stops the run in place
+ * of killing the process, and tells when all of it has ended.
+ */
+export interface ProcessGuard {
+  stop(): void;
+  /** Waits for all of the run to end; the pid of what did not, if any. */
+  ended(): Promise<number | undefined>;
+}
+
 export interface SpawnBoundedOptions {
   /** Complete environment for the child. Nothing else is inherited. */
   env: Record<string, string>;
@@ -76,8 +87,14 @@ export interface SpawnBoundedOptions {
   keep?: 'start' | 'end' | undefined;
   /** Aborting it kills the process. */
   signal?: AbortSignal | undefined;
-  /** Extra cleanup when the process is killed, e.g. removing a container. */
-  onTimeout?: () => Promise<void>;
+  /**
+   * Extra cleanup when the process is killed, e.g. removing a container. The
+   * result waits for it: until then the program may still run. Resolves to a
+   * line for the result when it could not do its work.
+   */
+  onTimeout?: () => Promise<string | undefined>;
+  /** Gets the process, with two more pipes, on fd 3 and 4. */
+  guard?: (child: ChildProcessWithoutNullStreams) => ProcessGuard;
 }
 
 /**
@@ -98,14 +115,18 @@ export function spawnBounded(
     let settled = false;
     let spawnError: string | undefined;
     let killTimer: NodeJS.Timeout | undefined;
+    let cleanup: Promise<string | undefined> | undefined;
 
     const child = spawn(file, args, {
       shell: false,
       env: options.env,
-      stdio: ['pipe', 'pipe', 'pipe'],
-    });
+      stdio: options.guard
+        ? ['pipe', 'pipe', 'pipe', 'pipe', 'pipe']
+        : ['pipe', 'pipe', 'pipe'],
+    }) as ChildProcessWithoutNullStreams;
+    const guard = options.guard?.(child);
 
-    const finish = (exitCode: number | null) => {
+    const finish = async (exitCode: number | null, gaveUp = false) => {
       if (settled) {
         return;
       }
@@ -113,6 +134,9 @@ export function spawnBounded(
       clearTimeout(timer);
       clearTimeout(killTimer);
       options.signal?.removeEventListener('abort', abort);
+      const note = await cleanup;
+      // Having given up on the process, we don't know that all of it ended
+      const left = (await guard?.ended()) ?? (gaveUp ? child.pid : undefined);
       let err = stderr.toString();
       if (timedOut) {
         err += `\nKilled after timeout of ${options.timeoutMs}ms`;
@@ -123,22 +147,35 @@ export function spawnBounded(
       if (spawnError !== undefined) {
         err += spawnError;
       }
+      if (note !== undefined) {
+        err += `\n${note}`;
+      }
+      if (left !== undefined) {
+        err += `\nNot ended: process ${left} may still be running`;
+        Logger.error('A run did not end and may still be running', {
+          command: file,
+          pid: left,
+        });
+      }
       const out = stdout.toString();
       resolve({
         stdout: out,
         stderr: err,
-        exitCode: timedOut || aborted ? null : exitCode,
+        exitCode: timedOut || aborted || left !== undefined ? null : exitCode,
         truncated: stdout.truncated || stderr.truncated,
         timedOut,
       });
     };
 
     const kill = () => {
-      child.kill('SIGKILL');
-      if (options.onTimeout) {
-        options.onTimeout().catch(() => undefined);
-      }
-      killTimer ??= setTimeout(() => finish(null), KILL_GRACE_MS);
+      if (guard) guard.stop();
+      else child.kill('SIGKILL');
+      cleanup ??= options.onTimeout?.().catch(() => undefined);
+      killTimer ??= setTimeout(() => {
+        // Where a guard could not stop it, the process is killed after all
+        child.kill('SIGKILL');
+        void finish(null, true);
+      }, KILL_GRACE_MS);
     };
     const timer = setTimeout(() => {
       timedOut = true;
@@ -153,9 +190,9 @@ export function spawnBounded(
     child.stderr.on('data', (chunk: Buffer) => stderr.push(chunk));
     child.on('error', error => {
       spawnError = `Failed to start ${file}: ${error.message}`;
-      finish(127);
+      void finish(127);
     });
-    child.on('close', code => finish(code));
+    child.on('close', code => void finish(code));
     if (options.signal?.aborted === true) abort();
     else options.signal?.addEventListener('abort', abort, { once: true });
 

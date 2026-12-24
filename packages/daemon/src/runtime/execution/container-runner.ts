@@ -238,18 +238,25 @@ export class ContainerRunner implements ExecutionRunner {
   /**
    * Force-remove the container, whether it is running or only created.
    * Repeated, because a create or start request sent just before the
-   * client was killed can still complete after the first attempt.
+   * client was killed can still complete after the first attempt, so the
+   * last one tells whether it is gone.
    */
-  private async remove(name: string): Promise<void> {
+  private async remove(name: string): Promise<string | undefined> {
+    let removed = false;
     for (let attempt = 0; attempt < CLEANUP_ATTEMPTS; attempt++) {
       if (attempt > 0) {
         await new Promise(resolve => setTimeout(resolve, CLEANUP_INTERVAL_MS));
       }
-      await spawnBounded(this.binary, ['rm', '--force', name], {
+      const result = await spawnBounded(this.binary, ['rm', '--force', name], {
         env: hostToolEnv(),
         timeoutMs: 10_000,
         maxOutputBytes: 4096,
       });
+      removed =
+        result.exitCode === 0 || /no such container/i.test(result.stderr);
     }
+    return removed
+      ? undefined
+      : `Could not remove container ${name}, which may still be running: remove it by hand`;
   }
 }

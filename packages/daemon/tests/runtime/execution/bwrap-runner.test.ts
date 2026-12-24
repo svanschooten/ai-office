@@ -1,7 +1,23 @@
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import {
+  describe,
+  it,
+  expect,
+  beforeAll,
+  beforeEach,
+  afterAll,
+  afterEach,
+  vi,
+} from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
+import { once } from 'node:events';
+import { setTimeout as delay } from 'node:timers/promises';
 import { BwrapRunner } from '../../../src/runtime/execution/bwrap-runner';
+import {
+  GUARD_ARGS,
+  guardSandbox,
+} from '../../../src/runtime/execution/bwrap-sandbox';
 import {
   bwrapWorks,
   engineCalls,
@@ -239,3 +255,212 @@ describe.skipIf(!bwrapWorks())('BwrapRunner on this host', () => {
     expect(result.timedOut).toBe(true);
   });
 });
+
+describe.skipIf(!bwrapWorks())('BwrapRunner stopped while it starts', () => {
+  // Setting up a sandbox takes seconds on a busy computer
+  vi.setConfig({ testTimeout: 90_000 });
+
+  let dir: string;
+  const holding: number[] = [];
+
+  beforeEach(() => {
+    dir = tempDir('bwrap-stop');
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    // Only there when a test failed: they are held for good
+    for (const pid of holding.splice(0)) {
+      if (alive(pid)) process.kill(pid, 'SIGKILL');
+    }
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  /**
+   * A bwrap whose sandbox never gets set up: it waits for something to read
+   * from a pipe that stays empty, so it has not yet tied itself to bwrap.
+   * That is the moment the race is about, made as long as we like.
+   */
+  function heldBwrap(before = ''): string {
+    const binary = path.join(dir, 'bwrap');
+    fs.writeFileSync(
+      binary,
+      `#!/bin/sh
+echo $$ > '${dir}/pid'
+${before}
+mkfifo '${dir}/hold'
+# In place of the pipe the daemon releases the sandbox with
+exec 4<>'${dir}/hold'
+exec bwrap "$@"
+`,
+      { mode: 0o755 }
+    );
+    return binary;
+  }
+
+  /** The process inside the sandbox of the held bwrap, once there is one. */
+  async function sandbox(): Promise<number> {
+    const outer = await until(() => Number(read(`${dir}/pid`)) || undefined);
+    // The wrapper has children of its own until it becomes bwrap
+    await until(
+      () => read(`/proc/${outer}/cmdline`).startsWith('bwrap\0') || undefined
+    );
+    const inner = await until(
+      () => Number(read(`/proc/${outer}/task/${outer}/children`)) || undefined
+    );
+    holding.push(inner);
+    // It waits there once its own root is in place. Killing bwrap before that
+    // sometimes takes it along, which is not the case these tests are about
+    await until(() => {
+      const points = read(`/proc/${inner}/mountinfo`)
+        .split('\n')
+        .map(line => line.split(' ')[4] ?? '');
+      return (
+        (points.includes('/workspace') &&
+          !points.some(point => /^\/(new|old)root/.test(point)) &&
+          read(`/proc/${inner}/stat`).includes(') S ')) ||
+        undefined
+      );
+    });
+    return inner;
+  }
+
+  const run = (binary: string, signal?: AbortSignal, timeoutMs = 60_000) =>
+    new BwrapRunner(execConfig(), { binary }).run({
+      cmd: 'touch',
+      args: ['ran'],
+      workspace: dir,
+      timeoutMs,
+      signal,
+    });
+
+  it('ends the sandbox too', async () => {
+    const abort = new AbortController();
+    const running = run(heldBwrap(), abort.signal);
+    const inner = await sandbox();
+    abort.abort();
+
+    const result = await running;
+    expect(result.stderr).toMatch(/interrupted/);
+    // Gone by the time the run is reported as ended
+    expect(alive(inner)).toBe(false);
+  });
+
+  it('ends the sandbox at a timeout', async () => {
+    // The time limit passes when we say so, not before the sandbox is there
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const running = run(heldBwrap());
+    const inner = await sandbox();
+    vi.advanceTimersByTime(60_000);
+    vi.useRealTimers();
+
+    expect((await running).timedOut).toBe(true);
+    expect(alive(inner)).toBe(false);
+  });
+
+  it('ends the sandbox when bwrap is killed by someone else', async () => {
+    const running = run(heldBwrap());
+    const inner = await sandbox();
+    process.kill(Number(read(`${dir}/pid`)), 'SIGKILL');
+
+    expect((await running).exitCode).toBeNull();
+    expect(alive(inner)).toBe(false);
+  });
+
+  it('returns only when what the command left behind has ended', async () => {
+    // Without --die-with-parent the sandbox outlives bwrap for as long as
+    // anything runs in it, as it briefly does with it
+    const binary = path.join(dir, 'bwrap');
+    fs.writeFileSync(
+      binary,
+      `#!/bin/sh
+for a; do shift; [ "$a" = --die-with-parent ] || set -- "$@" "$a"; done
+exec bwrap "$@"
+`,
+      { mode: 0o755 }
+    );
+    // Longer than the test may take, so only ending it gets the test done
+    const tag = `120.${process.pid}`;
+
+    const result = await new BwrapRunner(execConfig(), { binary }).run({
+      cmd: 'sh',
+      args: ['-c', `sleep ${tag} >/dev/null 2>&1 </dev/null &`],
+      workspace: dir,
+      timeoutMs: 60_000,
+    });
+
+    const left = fs
+      .readdirSync('/proc')
+      .filter(pid => /^\d+$/.test(pid))
+      .filter(pid => read(`/proc/${pid}/cmdline`).split('\0').includes(tag))
+      .map(Number)
+      .filter(alive);
+    holding.push(...left);
+    expect(result.exitCode).toBe(0);
+    expect(left).toEqual([]);
+  });
+
+  it('ends a sandbox that still runs before it says it has ended', async () => {
+    const args = await new BwrapRunner(execConfig()).buildArgs({
+      cmd: 'sh',
+      args: ['-c', 'echo up; exec sleep 120'],
+      workspace: dir,
+      timeoutMs: 1000,
+    });
+    const bwrap = spawn('bwrap', [...GUARD_ARGS, ...args], {
+      stdio: ['pipe', 'pipe', 'pipe', 'pipe', 'pipe'],
+    }) as ChildProcessWithoutNullStreams;
+    const guard = guardSandbox(bwrap);
+    await once(bwrap.stdout, 'data');
+    const inner = Number(read(`/proc/${bwrap.pid}/task/${bwrap.pid}/children`));
+    holding.push(inner);
+
+    expect(await guard.ended()).toBeUndefined();
+    expect(alive(inner)).toBe(false);
+  });
+
+  it('waits for the sandbox to be reported before it stops bwrap', async () => {
+    const abort = new AbortController();
+    const running = run(
+      heldBwrap(
+        `n=0; while [ ! -e '${dir}/go' ] && [ $n -lt 200 ]; do sleep 0.05; n=$((n+1)); done; touch '${dir}/went-on'`
+      ),
+      abort.signal
+    );
+    const outer = await until(() => Number(read(`${dir}/pid`)) || undefined);
+    abort.abort();
+    fs.writeFileSync(`${dir}/go`, '');
+
+    expect((await running).stderr).toMatch(/interrupted/);
+    expect(alive(outer)).toBe(false);
+    // Not killed while it had yet to report the sandbox
+    expect(fs.existsSync(`${dir}/went-on`)).toBe(true);
+    // The command was never let go
+    expect(fs.existsSync(`${dir}/ran`)).toBe(false);
+  });
+});
+
+function read(file: string): string {
+  try {
+    return fs.readFileSync(file, 'utf8');
+  } catch {
+    return '';
+  }
+}
+
+/** Whether a process is there and has not ended. */
+function alive(pid: number): boolean {
+  const stat = read(`/proc/${pid}/stat`);
+  return stat !== '' && !/\) [ZX] /.test(stat);
+}
+
+/** The first value other than undefined, within 30 seconds. */
+async function until<T>(look: () => T | undefined): Promise<T> {
+  for (let i = 0; i < 1500; i++) {
+    const value = look();
+    if (value !== undefined) return value;
+    // Not faked along with the timers of a run
+    await delay(20);
+  }
+  throw new Error('Nothing to see after 30 seconds');
+}

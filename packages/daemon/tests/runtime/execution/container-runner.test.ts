@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -275,8 +275,7 @@ describe.skipIf(process.platform === 'win32')(
           timeoutMs: 300,
         });
         expect(result.timedOut).toBe(true);
-        // Removal is retried in the background, a second apart
-        await new Promise(resolve => setTimeout(resolve, 2500));
+        // Removal is retried a second apart, and done before the result is in
         const calls = engineCalls(dir);
         const name = calls
           .find(c => c.startsWith('run '))!
@@ -286,6 +285,53 @@ describe.skipIf(process.platform === 'win32')(
         fs.rmSync(dir, { recursive: true, force: true });
       }
     }, 10_000);
+
+    it.each([
+      ['fails', 'cannot connect to the engine', true],
+      ['finds no container', 'Error: No such container: x', false],
+    ])(
+      'says whether it is gone when removal %s',
+      async (_, error, left) => {
+        const dir = tempDir('fake-engine-rm');
+        try {
+          const binary = path.join(dir, 'docker');
+          fs.writeFileSync(
+            binary,
+            `#!/bin/sh
+echo "$*" >> '${dir}/calls.log'
+case "$1" in
+  run) exec sleep 30 ;;
+  rm) echo '${error}' >&2; exit 1 ;;
+esac
+exit 0
+`,
+            { mode: 0o755 }
+          );
+          const abort = new AbortController();
+          const running = new ContainerRunner('docker', execConfig(), {
+            binary,
+          }).run({
+            cmd: 'node',
+            workspace: dir,
+            timeoutMs: 60_000,
+            signal: abort.signal,
+          });
+          await vi.waitFor(
+            () => expect(engineCalls(dir).join()).toContain('run '),
+            { timeout: 15_000 }
+          );
+          abort.abort();
+
+          const result = await running;
+          expect(
+            result.stderr.includes('Could not remove container ai-office-exec-')
+          ).toBe(left);
+        } finally {
+          fs.rmSync(dir, { recursive: true, force: true });
+        }
+      },
+      30_000
+    );
   }
 );
 
