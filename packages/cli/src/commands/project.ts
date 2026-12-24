@@ -2,11 +2,11 @@ import { Command } from 'commander';
 import chalk from 'chalk';
 import * as path from 'path';
 import { ApiClient, allPages, Project } from '../api/client';
-import type { ProjectAnswers } from '@ai-office/contract';
+import { ApiRequestError, type ProjectAnswers } from '@ai-office/contract';
 import { readManifest } from '@ai-office/core/project-document';
 import { shownQuestions } from '@ai-office/core/project-questions';
 import { ConflictError } from '@ai-office/core/errors';
-import { Runner } from '../action';
+import { Outcome, Runner } from '../action';
 import { budgetOf, budgetOptions, spendLines } from '../budget';
 import { CommandContext } from '../context';
 import { UsageError } from '../errors';
@@ -76,6 +76,53 @@ function details(project: Project): string[] {
       ? []
       : ['', `Drafts lessons: ${project.draftLessons ? 'yes' : 'no'}`]),
   ];
+}
+
+/**
+ * Submit it; when its folder holds files the office will follow, only once
+ * the user has seen which and agrees.
+ */
+async function submit(
+  context: CommandContext,
+  body: Parameters<ApiClient['postProjects']>[0]
+): Promise<Outcome> {
+  let created: Awaited<ReturnType<ApiClient['postProjects']>>;
+  try {
+    created = await context.client.postProjects(body);
+  } catch (error) {
+    if (
+      !(error instanceof ApiRequestError) ||
+      error.code !== 'confirmation_required'
+    ) {
+      throw error;
+    }
+    const files = error.details.map(
+      ({ path: file, message }) => `${printable(file)} (${printable(message)})`
+    );
+    context.info(
+      `The folder already holds files the office will follow, which agents may have written. A position template can give workers tools and the network.`
+    );
+    const agreed = await context.confirm(
+      `use the office files in ${printable(body.rootDirectory)}: ${files.join(', ')}`
+    );
+    if (!agreed) {
+      return { data: { cancelled: true }, text: 'No project was created.' };
+    }
+    created = await context.client.postProjects({
+      ...body,
+      acceptOfficeFiles: true,
+    });
+  }
+  context.info(
+    'The CEO is analyzing your project and proposing a team. Follow it with: ai-office project status'
+  );
+  return {
+    data: created,
+    text: [
+      chalk.green(`Project created: ${created.projectId}`),
+      chalk.blue(`Project document: ${created.projectUrl}`),
+    ],
+  };
 }
 
 /** `project <verb> [id]` that does one thing to the project. */
@@ -160,21 +207,11 @@ export function registerProjectCommands(program: Command, run: Runner) {
           );
         }
       }
-      const created = await context.client.postProjects({
+      return submit(context, {
         description,
         name: options.name,
         rootDirectory,
       });
-      context.info(
-        'The CEO is analyzing your project and proposing a team. Follow it with: ai-office project status'
-      );
-      return {
-        data: created,
-        text: [
-          chalk.green(`Project created: ${created.projectId}`),
-          chalk.blue(`Project document: ${created.projectUrl}`),
-        ],
-      };
     }
   );
   // `init` is the former name, kept for one release

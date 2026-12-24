@@ -170,6 +170,10 @@ describe('fs-guard', () => {
         '.ai-office/positions/coder.yaml',
         '.ai-office/playbooks/write-tests.md',
         '.ai-office/playbooks',
+        // A subfolder may become a project of its own
+        'sub/.ai-office/positions/coder.yaml',
+        'a/b/.AI-Office/checks.yaml',
+        'sub/.ai-office/project.json',
       ]) {
         expect(() => resolveInside(root, p, { policy })).toThrow(FsGuardError);
       }
@@ -181,6 +185,9 @@ describe('fs-guard', () => {
       ).not.toThrow();
       expect(() =>
         resolveInside(root, '.ai-office/wiki/notes.md', { policy })
+      ).not.toThrow();
+      expect(() =>
+        resolveInside(root, 'sub/x.ai-office/positions/a.yaml', { policy })
       ).not.toThrow();
       expect(() =>
         resolveInside(root, 'src/.environment.md', { policy })

@@ -81,6 +81,7 @@ export function workerLook(status: string | undefined): StateLook {
 const WAITS: Record<string, string> = {
   reply: 'for a reply',
   capacity: 'for a free turn slot',
+  sandbox: 'for another sandbox in its project',
   backend: 'until its backend answers',
   user: 'by you',
 };

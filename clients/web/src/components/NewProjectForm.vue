@@ -1,5 +1,8 @@
 <script setup lang="ts">
 /** Describes a project and starts it. What is typed stays until it is sent (lib/drafts.ts). */
+import { ApiRequestError } from '@ai-office/contract';
+import { TriangleAlert } from '@lucide/vue';
+import { computed, ref } from 'vue';
 import { api } from '@/api/client';
 import { keys } from '@/api/keys';
 import { useAction } from '@/lib/action';
@@ -9,13 +12,29 @@ import ErrorNote from './ErrorNote.vue';
 const emit = defineEmits<{ created: [id: string] }>();
 const { busy, error, run } = useAction();
 
+/** The folder the last refusal was about. */
+const refused = ref('');
+
+/** What that folder already holds that the office will follow, to agree to. */
+const held = computed(() =>
+  error.value instanceof ApiRequestError &&
+  error.value.code === 'confirmation_required' &&
+  refused.value === form.rootDirectory.trim()
+    ? error.value.details
+    : []
+);
+
 async function create() {
+  // The button says so once they are listed
+  const acceptOfficeFiles = held.value.length > 0;
+  refused.value = form.rootDirectory.trim();
   let id: string | undefined;
   const ok = await run(async () => {
     const created = await api.postProjects({
       description: form.description.trim(),
       rootDirectory: form.rootDirectory.trim(),
       ...(form.name.trim() === '' ? {} : { name: form.name.trim() }),
+      ...(acceptOfficeFiles ? { acceptOfficeFiles } : {}),
     });
     id = created.projectId;
   }, [keys.projects, keys.snapshot]);
@@ -43,7 +62,20 @@ async function create() {
         must be inside a workspace root the daemon allows.
       </span>
     </label>
-    <ErrorNote :error="error" />
+    <div v-if="held.length > 0" class="note tone-warn" role="alert">
+      <TriangleAlert aria-hidden="true" />
+      <div>
+        This folder already holds files the office will follow. A position
+        template can give workers tools and the network. Agents may have written
+        them, so look at them first, and remove what you don't want.
+        <ul class="held">
+          <li v-for="file in held" :key="file.path + file.message">
+            <span class="mono">{{ file.path }}</span> ({{ file.message }})
+          </li>
+        </ul>
+      </div>
+    </div>
+    <ErrorNote v-else :error="error" />
     <div class="actions">
       <slot />
       <button
@@ -51,8 +83,13 @@ async function create() {
         type="submit"
         :disabled="busy || !form.description.trim() || !form.rootDirectory.trim()"
       >
-        Create project
+        {{ held.length > 0 ? 'Use these files and create' : 'Create project' }}
       </button>
     </div>
   </form>
 </template>
+
+<style scoped>
+.held { margin: var(--space-2) 0 0; padding-left: var(--space-4); }
+.held li { overflow-wrap: anywhere; }
+</style>

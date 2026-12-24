@@ -22,11 +22,21 @@ export class AIOfficeError extends Error {
   }
 }
 
+/** What is wrong with one field, named by its dotted path. */
+export interface FieldProblem {
+  path: string;
+  message: string;
+}
+
 /**
  * Error thrown when configuration is invalid
  */
 export class ConfigurationError extends AIOfficeError {
-  constructor(message: string) {
+  constructor(
+    message: string,
+    /** The fields that are wrong, where that is known. */
+    readonly details?: FieldProblem[]
+  ) {
     super(message, 'CONFIGURATION_ERROR');
   }
 }
@@ -53,7 +63,12 @@ export class PermissionError extends AIOfficeError {
  * Error thrown when a validation fails
  */
 export class ValidationError extends AIOfficeError {
-  constructor(field: string, message: string) {
+  constructor(
+    field: string,
+    message: string,
+    /** What is wrong within the field, where that is known. */
+    readonly details?: FieldProblem[]
+  ) {
     super(
       `Validation failed for field '${field}': ${message}`,
       'VALIDATION_ERROR'
@@ -114,6 +129,19 @@ export class PreconditionFailedError extends AIOfficeError {
 export class ConflictError extends AIOfficeError {
   constructor(message: string) {
     super(message, 'CONFLICT');
+  }
+}
+
+/**
+ * Something the user has to agree to first, having seen the `details`. The
+ * API answers 409.
+ */
+export class ConfirmationRequiredError extends AIOfficeError {
+  constructor(
+    message: string,
+    readonly details: { path: string; message: string }[]
+  ) {
+    super(message, 'CONFIRMATION_REQUIRED');
   }
 }
 

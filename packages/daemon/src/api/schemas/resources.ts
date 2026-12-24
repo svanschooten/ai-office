@@ -6,7 +6,10 @@ import { SEARCH_SERVICE_IDS } from '@ai-office/core/config/web-search';
 import { z } from 'zod';
 import { SCOPES } from '@ai-office/core/auth';
 import { CHECK_OUTCOMES } from '@ai-office/core/checks';
-import { GlobalConfigSchema } from '@ai-office/core/config/schemas';
+import {
+  GlobalConfigSchema,
+  PositionSchema,
+} from '@ai-office/core/config/schemas';
 import { CHECK_STATUSES } from '@ai-office/core/diagnosis';
 import { EVENT_TYPES } from '@ai-office/core/events';
 import { TEAM_STATES } from '@ai-office/core/lifecycle';
@@ -240,7 +243,10 @@ export const WorkerResource = z
     backend: z.string(),
     model: z.string(),
     status: z.string().optional(),
-    /** Why it is `waiting`: for a `reply` or for `capacity`. */
+    /**
+     * Why it is `waiting`: for a `reply`, for a free turn (`capacity`), or
+     * for another `sandbox` of its project.
+     */
     waitReason: z.string().nullable(),
   })
   .meta({ id: 'Worker' });
@@ -386,7 +392,12 @@ export const PositionResource = z
   .meta({ id: 'Position' });
 
 export const PositionDetailResource = z
-  .object({ ...positionFields, config: Fields, yaml: z.string() })
+  .object({
+    ...positionFields,
+    /** The template as read; a form can be built from this schema. */
+    config: PositionSchema.meta({ id: 'PositionTemplate' }),
+    yaml: z.string(),
+  })
   .meta({ id: 'PositionDetail' });
 
 export const InvalidTemplateResource = z
@@ -745,6 +756,8 @@ export const OfficeStatusResource = z
     scheduler: z.object({
       maxParallelTurns: z.number().nullable(),
       running: z.array(z.string()),
+      /** Those of them that wait for a sandbox or a slot, and hold no slot. */
+      standing: z.array(z.string()),
       waiting: z.array(z.string()),
       backends: z.record(z.string(), z.number()),
       faults: z.array(

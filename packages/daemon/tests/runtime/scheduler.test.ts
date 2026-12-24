@@ -7,8 +7,10 @@ import {
   ScheduledAgent,
   Scheduler,
   SchedulerOptions,
+  type TurnWaitReason,
 } from '../../src/runtime/scheduler';
 import { Turn, TurnRunner } from '../../src/runtime/turn-runner';
+import { turnSlot } from '../../src/runtime/turn-slot';
 import { EventBus } from '../../src/runtime/event-bus';
 import { WaitRepository } from '../../src/store/repositories/waits';
 
@@ -18,6 +20,7 @@ class FakeAgent implements ScheduledAgent {
   readonly label: string;
   paused = false;
   capacity: boolean[] = [];
+  waits: Array<TurnWaitReason | undefined> = [];
   retired = 0;
   private permit: Permit | undefined;
   onTurn: (turn: Turn) => Promise<void> = async () => undefined;
@@ -50,6 +53,9 @@ class FakeAgent implements ScheduledAgent {
   }
   async setCapacityWait(waiting: boolean) {
     this.capacity.push(waiting);
+  }
+  async setTurnWait(reason: TurnWaitReason | undefined) {
+    this.waits.push(reason);
   }
   async retire() {
     this.retired++;
@@ -189,6 +195,109 @@ describe('Scheduler', () => {
     hold.release();
     await vi.waitFor(async () => expect(await openOf(agent)).toBe(0));
     expect(s.snapshot().waiting).toEqual([]);
+  });
+
+  describe('a turn that stands still', () => {
+    /** Turns that go on when told, noting when each works. */
+    const setUp = async (s: Scheduler, ids: string[]) => {
+      const log: string[] = [];
+      const go: Record<string, () => void> = {};
+      const until = (id: string) =>
+        new Promise<void>(resolve => (go[id] = resolve));
+      const agents = ids.map(id => new FakeAgent(id, id));
+      return { log, go, until, agents };
+    };
+
+    it('takes its slot back before new turns, once one is free', async () => {
+      const s = scheduler({ maxParallelTurns: 1, limiters: limited(1) });
+      const { log, go, until, agents } = await setUp(s, ['a', 'b', 'c']);
+      const [a, b, c] = agents as [FakeAgent, FakeAgent, FakeAgent];
+      a.onTurn = async () => {
+        const wait = turnSlot.getStore()!.waitForSandbox();
+        await until('a');
+        wait.over();
+        await wait.rejoin(undefined);
+        log.push('a');
+      };
+      b.onTurn = async () => {
+        log.push('b');
+        await until('b');
+      };
+      c.onTurn = async () => {
+        log.push('c');
+      };
+      await send(a);
+      await s.add(a, runner);
+      await vi.waitFor(() =>
+        expect(s.snapshot().standing).toEqual([a.address])
+      );
+      await send(b);
+      await s.add(b, runner);
+      await vi.waitFor(() => expect(log).toEqual(['b']));
+      await send(c);
+      await s.add(c, runner);
+
+      go.a!();
+      await vi.waitFor(() =>
+        expect(a.waits).toEqual(['sandbox', undefined, 'capacity'])
+      );
+      expect(log).toEqual(['b']);
+      go.b!();
+      await vi.waitFor(() => expect(log).toEqual(['b', 'a', 'c']));
+      await vi.waitFor(() => expect(s.snapshot().running).toEqual([]));
+      expect(a.waits.at(-1)).toBeUndefined();
+      expect(s.snapshot().backends).toEqual({ fake: 0 });
+    });
+
+    it('has its slot back once the last of its waits is over', async () => {
+      const s = scheduler({ maxParallelTurns: 1, limiters: limited(1) });
+      const agent = new FakeAgent('a');
+      const standing: number[] = [];
+      agent.onTurn = async () => {
+        const slot = turnSlot.getStore()!;
+        const waits = [slot.waitForSandbox(), slot.waitForSandbox()];
+        for (const wait of waits) {
+          await wait.rejoin(undefined);
+          standing.push(s.snapshot().standing.length);
+        }
+      };
+      await send(agent);
+      await s.add(agent, runner);
+      await vi.waitFor(() => expect(standing).toEqual([1, 0]));
+      await vi.waitFor(() =>
+        expect(s.snapshot().backends).toEqual({ fake: 0 })
+      );
+    });
+
+    it('waits for no slot when it is stopped', async () => {
+      const s = scheduler({ maxParallelTurns: 1, limiters: limited(1) });
+      const { go, until, agents } = await setUp(s, ['a', 'b']);
+      const [a, b] = agents as [FakeAgent, FakeAgent];
+      a.onTurn = async turn => {
+        const wait = turnSlot.getStore()!.waitForSandbox();
+        await until('a');
+        await wait.rejoin(turn.signal);
+        turn.signal!.throwIfAborted();
+      };
+      b.onTurn = () => until('b');
+      await send(a);
+      await s.add(a, runner);
+      await vi.waitFor(() => expect(go.a).toBeDefined());
+      await send(b);
+      await s.add(b, runner);
+      await vi.waitFor(() => expect(go.b).toBeDefined());
+      go.a!();
+      await vi.waitFor(() => expect(a.waits).toContain('capacity'));
+
+      a.paused = true;
+      await s.interrupt(a.address, 'stopped');
+      expect(s.snapshot().running).toEqual([b.address]);
+      expect(s.snapshot().backends).toEqual({ fake: 1 });
+      go.b!();
+      await vi.waitFor(() =>
+        expect(s.snapshot().backends).toEqual({ fake: 0 })
+      );
+    });
   });
 
   it('runs no more turns at once than max_parallel_turns', async () => {

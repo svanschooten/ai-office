@@ -85,6 +85,10 @@ function rebucket(
 /** One of a backend's concurrent slots. */
 export class Permit {
   private released = false;
+  /** Its slot is lent to others. */
+  private suspended = false;
+  /** The wait to get it back: one, or the second would wait for the first. */
+  private resuming: Promise<void> | undefined;
   /** Requests of the running call after its first, already counted. */
   private extraRequests = 0;
   /** Stops the running call. */
@@ -139,10 +143,42 @@ export class Permit {
     this.extraRequests++;
   }
 
+  /** Let others use the slot, while no call runs in it. */
+  suspend(): void {
+    if (this.released || this.suspended) return;
+    this.suspended = true;
+    this.limiter.releaseSlot();
+  }
+
+  /** Take a slot again if one is free now. Returns whether it has one. */
+  tryResume(): boolean {
+    // Released: it needs no slot any more
+    if (!this.suspended || this.released) return true;
+    if (!this.limiter.takeSlot()) return false;
+    this.suspended = false;
+    return true;
+  }
+
+  /** Wait for a slot again, before the next request. */
+  resume(signal?: AbortSignal): Promise<void> {
+    if (this.tryResume()) return Promise.resolve();
+    this.resuming ??= this.waitToResume(signal).finally(() => {
+      this.resuming = undefined;
+    });
+    return this.resuming;
+  }
+
+  private async waitToResume(signal?: AbortSignal): Promise<void> {
+    const slot = await this.limiter.acquire(signal);
+    // Released meanwhile, or resumed by `tryResume`: not needed
+    if (this.released || !this.suspended) slot.release();
+    else this.suspended = false;
+  }
+
   release(): void {
     if (this.released) return;
     this.released = true;
-    this.limiter.releaseSlot();
+    if (!this.suspended) this.limiter.releaseSlot();
   }
 }
 
@@ -213,11 +249,17 @@ export class BackendLimiter {
     return new Permit(this, this.backendId);
   }
 
+  /** Take a slot, if one is free and nobody waits for it. */
+  takeSlot(): boolean {
+    if (this.waiters.length > 0 || !this.hasSlot()) return false;
+    this.active++;
+    return true;
+  }
+
   /** Wait for a slot, first come first served. */
   acquire(signal?: AbortSignal): Promise<Permit> {
     signal?.throwIfAborted();
-    if (this.waiters.length === 0 && this.hasSlot()) {
-      this.active++;
+    if (this.takeSlot()) {
       return Promise.resolve(new Permit(this, this.backendId));
     }
     return new Promise((resolve, reject) => {

@@ -1,17 +1,22 @@
 <script setup lang="ts">
 /**
- * A position template as YAML. Saving a shipped one makes your own copy in
- * ~/.ai-office/positions; workers already hired move to it with a reload.
+ * A position template as a form, built from the daemon's own schema, or as
+ * the YAML it is. The text is what is saved: the form changes the lines it
+ * has to. Saving a shipped one makes your own copy in ~/.ai-office/positions;
+ * workers already hired move to it with a reload.
  */
+import { ApiRequestError } from '@ai-office/contract';
 import { RotateCcw } from '@lucide/vue';
-import { computed, ref, watch } from 'vue';
+import { computed, provide, reactive, ref, watch } from 'vue';
 import { api } from '@/api/client';
 import { keys } from '@/api/keys';
 import { useSnapshot } from '@/api/queries';
-import { usePositionDetail } from '@/api/settings';
+import { usePositionDetail, useSettingsSchema } from '@/api/settings';
 import ErrorNote from '@/components/ErrorNote.vue';
 import { useAction } from '@/lib/action';
-import { sandboxOf, setSandbox, type SandboxKey } from '@/lib/position-yaml';
+import { bare, editsOf, editTemplate, readTemplate, same, type Fields } from '@/lib/position-yaml';
+import { fieldKind, shownFields, TEXT_ERRORS } from '@/lib/settings-form';
+import SettingField from './SettingField.vue';
 
 const props = defineProps<{ id?: string | undefined }>();
 const emit = defineEmits<{ created: [id: string] }>();
@@ -44,12 +49,59 @@ watch(
   { immediate: true }
 );
 
-/** The sandbox as the text says; undefined while it can't be read. */
-const sandbox = computed(() => sandboxOf(text.value));
-const set = (key: SandboxKey, event: Event) => {
-  const value = (event.target as HTMLInputElement).value;
-  text.value = setSandbox(text.value, key, value);
+const schema = useSettingsSchema();
+const definitions = computed(() => schema.data.value?.definitions ?? {});
+/** Its short fields first, then each of the others by itself. */
+const sections = computed(() => {
+  const fields = shownFields(schema.data.value?.position?.properties ?? {});
+  // Mustache in YAML, with fields of its own: that stays text
+  const entries = Object.entries(fields).filter(([key]) => key !== 'messages');
+  const short = (e: (typeof entries)[number]) =>
+    ['text', 'number', 'boolean', 'choice'].includes(fieldKind(e[1], definitions.value).kind);
+  return { short: entries.filter(short), rest: entries.filter(e => !short(e)) };
+});
+
+const asYaml = ref(false);
+/** What the text says; undefined while it can't be read. */
+const template = computed(() => readTemplate(text.value));
+const formReady = computed(() => template.value !== undefined && sections.value.short.length > 0);
+const messages = computed(() => Object.keys((template.value?.['messages'] as Fields | null) ?? {}));
+const opensNetwork = computed(
+  () => (template.value?.['execution'] as Fields | null | undefined)?.['network'] === 'egress'
+);
+
+// The form edits this copy; what changes in it changes in the text, and
+// the other way around
+const draft = ref<Fields>({});
+const uneditable = ref(false);
+const takeOver = () => {
+  if (template.value !== undefined) {
+    draft.value = JSON.parse(JSON.stringify(template.value)) as Fields;
+  }
 };
+watch(
+  template,
+  now => {
+    if (now !== undefined && !same(bare(now), bare(draft.value))) takeOver();
+  },
+  { immediate: true }
+);
+watch(
+  draft,
+  now => {
+    if (template.value === undefined) return;
+    const edits = editsOf(bare(template.value), bare(now));
+    if (edits.length === 0) return;
+    const edited = editTemplate(text.value, edits);
+    uneditable.value = edited === undefined;
+    if (edited === undefined) takeOver();
+    else text.value = edited;
+  },
+  { deep: true }
+);
+
+const textErrors = reactive(new Set<string>());
+provide(TEXT_ERRORS, textErrors);
 
 const changed = computed(() => text.value !== loaded.value);
 const hired = computed(
@@ -62,12 +114,31 @@ const hired = computed(
 const { busy, error, run } = useAction();
 const reloaded = ref<string | undefined>(undefined);
 
+/** What the daemon finds wrong, by field. */
+const problems = ref<Record<string, string>>({});
+async function checked<T>(send: () => Promise<T>): Promise<T> {
+  problems.value = {};
+  try {
+    return await send();
+  } catch (e) {
+    if (e instanceof ApiRequestError) {
+      problems.value = Object.fromEntries(e.details.map(d => [d.path, d.message]));
+    }
+    throw e;
+  }
+}
+function discard() {
+  problems.value = {};
+  uneditable.value = false;
+  text.value = loaded.value;
+}
+
 async function save() {
   reloaded.value = undefined;
   if (props.id === undefined) {
     let created = '';
     const ok = await run(async () => {
-      created = (await api.postPositions({ yaml: text.value })).id;
+      created = (await checked(() => api.postPositions({ yaml: text.value }))).id;
     }, [keys.positions]);
     if (ok) emit('created', created);
     return;
@@ -75,10 +146,12 @@ async function save() {
   const id = props.id;
   const ok = await run(
     () =>
-      api.putPositionsById(
-        id,
-        { yaml: text.value },
-        { ifMatch: detail.data.value?.etag }
+      checked(() =>
+        api.putPositionsById(
+          id,
+          { yaml: text.value },
+          { ifMatch: detail.data.value?.etag }
+        )
       ),
     [keys.positions, keys.positionDetail(id)]
   );
@@ -122,61 +195,64 @@ async function reloadWorkers() {
       <li v-for="w in detail.data.value.position.warnings" :key="w">{{ w }}</li>
     </ul>
     <ErrorNote :error="detail.error.value" />
-    <fieldset class="sandbox" :disabled="!sandbox" aria-describedby="sandbox-help">
-      <legend>Sandbox</legend>
-      <label for="sandbox-network">Network</label>
-      <select
-        id="sandbox-network"
-        class="select"
-        aria-describedby="sandbox-help"
-        :value="sandbox?.network ?? ''"
-        @change="set('network', $event)"
-      >
-        <option value="">Office default (config.yaml)</option>
-        <option value="none">none</option>
-        <option value="egress">egress</option>
-      </select>
-      <label for="sandbox-image">Image</label>
-      <input
-        id="sandbox-image"
-        class="input mono"
-        aria-describedby="sandbox-help"
-        placeholder="Office default"
-        :value="sandbox?.image ?? ''"
-        @input="set('image', $event)"
-      />
-      <label for="sandbox-browser-image">Browser image</label>
-      <input
-        id="sandbox-browser-image"
-        class="input mono"
-        aria-describedby="sandbox-help"
-        placeholder="Office default"
-        :value="sandbox?.browser_image ?? ''"
-        @input="set('browser_image', $event)"
-      />
-      <p id="sandbox-help" class="muted small">
-        Where code and commands of this position's workers run.
-        <code>egress</code> lets that code reach the internet, your local network
-        and, with bwrap, services on this machine, and so send project files
-        there. The image, like a check's <code>image</code>, chooses what it runs
-        in; <code>take_screenshot</code> runs in the browser image, which has
-        Node.js and Chromium. Office default is what <code>config.yaml</code> says: no network,
-        unless you set it. Saving needs an <code>admin</code> token.
-        <span v-if="!sandbox"><br />Fix the YAML below to use these.</span>
-      </p>
-    </fieldset>
-    <p v-if="sandbox?.network === 'egress'" class="note tone-warn small" role="status">
+    <ErrorNote :error="schema.error.value" />
+    <div class="segmented as" role="group" aria-label="Edit as">
+      <button type="button" :aria-pressed="!asYaml" @click="asYaml = false">Form</button>
+      <button type="button" :aria-pressed="asYaml" @click="asYaml = true">YAML</button>
+    </div>
+    <p v-if="opensNetwork" class="note tone-warn small" role="status">
       <span>
         This position opens the network: code its workers run can reach the
         internet, your local network and, with bwrap, services on this machine.
       </span>
     </p>
+    <p v-if="uneditable" class="note tone-warn small" role="status">
+      <span>The form can't make that change in this file. Make it in the YAML.</span>
+    </p>
     <textarea
+      v-if="asYaml"
       v-model="text"
       class="textarea mono source"
       spellcheck="false"
       aria-label="Template YAML"
     />
+    <div v-else-if="formReady" class="stack-3 form">
+      <div class="stack">
+        <SettingField
+          v-for="[key, s] in sections.short"
+          :key="key"
+          :name="key"
+          :path="key"
+          :schema="s"
+          :definitions="definitions"
+          :holder="draft"
+          :file-only="[]"
+          :restart-only="[]"
+          :problems="problems"
+          :locked="key === 'id' && id !== undefined"
+        />
+      </div>
+      <SettingField
+        v-for="[key, s] in sections.rest"
+        :key="key"
+        :name="key"
+        :path="key"
+        :schema="s"
+        :definitions="definitions"
+        :holder="draft"
+        :file-only="[]"
+        :restart-only="[]"
+        :problems="problems"
+      />
+      <p v-if="messages.length" class="muted small">
+        It has message templates of its own ({{ messages.join(', ') }}): change them in the YAML.
+      </p>
+    </div>
+    <p v-else-if="schema.isLoading.value || (detail.isLoading.value && id !== undefined)" class="muted">Loading…</p>
+    <p v-else-if="template === undefined" class="note tone-warn">
+      <span>This can't be read as a template, so there is no form for it. Mend it in the YAML.</span>
+    </p>
+    <p v-else-if="!schema.error.value" class="muted">This daemon has no form for templates. Edit the YAML.</p>
     <ErrorNote :error="error" />
     <div class="row">
       <span v-if="hired.length && id !== undefined" class="muted small grow">
@@ -187,8 +263,8 @@ async function reloadWorkers() {
         <span v-if="reloaded">{{ reloaded }}</span>
       </span>
       <span v-else class="grow" />
-      <button class="button ghost" type="button" :disabled="!changed" @click="text = loaded">Discard</button>
-      <button class="button primary" type="button" :disabled="!changed || busy" @click="save">
+      <button class="button ghost" type="button" :disabled="!changed" @click="discard">Discard</button>
+      <button class="button primary" type="button" :disabled="!changed || busy || textErrors.size > 0" @click="save">
         {{ id === undefined ? 'Create' : 'Save' }}
       </button>
     </div>
@@ -198,9 +274,8 @@ async function reloadWorkers() {
 <style scoped>
 .source { min-height: 420px; font-size: var(--size-code); line-height: 18px; }
 .small { font-size: 12px; }
-.sandbox { border: 1px solid var(--border); border-radius: var(--radius); padding: var(--space-2) var(--space-3) var(--space-3); margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-2) var(--space-3); align-items: center; min-width: 0; }
-.sandbox legend { font-weight: 600; padding: 0 4px; }
-.sandbox p { grid-column: 1 / -1; margin: 0; }
+.as { align-self: flex-start; justify-self: start; }
+.form :deep(.setting.wide > .name) { font-weight: 600; }
 .note { margin: 0; }
 .warnings { margin: 0; padding-left: 28px; display: block; }
 </style>

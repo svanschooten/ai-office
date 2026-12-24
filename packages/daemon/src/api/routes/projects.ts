@@ -27,16 +27,24 @@ import {
 import { BudgetBody, IdParams, done, requireProject } from './common';
 import type { ApiDeps } from './deps';
 
+/**
+ * Without it, a folder that holds positions, playbooks or checks is refused
+ * with `confirmation_required`, and `details` lists them.
+ */
+const AcceptOfficeFiles = z.boolean().optional();
+
 const SubmitBody = z.strictObject({
   description: z.string().min(1),
   name: z.string().optional(),
   rootDirectory: z.string().min(1),
+  acceptOfficeFiles: AcceptOfficeFiles,
 });
 
 const ProjectPatchBody = z.strictObject({
   name: z.string().optional(),
   description: z.string().optional(),
   rootDirectory: z.string().min(1).optional(),
+  acceptOfficeFiles: AcceptOfficeFiles,
   /** Draft lessons from its reviews; null follows `lessons.enabled`. */
   draftLessons: z.boolean().nullable().optional(),
 });
@@ -167,6 +175,7 @@ export function projectRoutes(deps: ApiDeps): Route[] {
           description: body.description,
           name: body.name,
           rootDirectory: safeRoot(body.rootDirectory),
+          acceptOfficeFiles: body.acceptOfficeFiles,
         }),
     }),
     route({
@@ -206,12 +215,13 @@ export function projectRoutes(deps: ApiDeps): Route[] {
           );
         }
         // Fields the body leaves out are absent, not undefined
-        const update = { ...body } as Partial<Project>;
+        const { acceptOfficeFiles, ...fields } = body;
+        const update = { ...fields } as Partial<Project>;
         if (body.draftLessons === null) update.draftLessons = undefined;
         if (body.rootDirectory !== undefined) {
           update.rootDirectory = safeRoot(body.rootDirectory);
         }
-        return ceo.updateProject(params.id, update);
+        return ceo.updateProject(params.id, update, { acceptOfficeFiles });
       },
     }),
     route({

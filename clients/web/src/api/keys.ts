@@ -48,6 +48,7 @@ export const keys = {
   // alters, and it is large
   settingsSchema: ['settings-schema'] as const,
   positionDetail: (id: string) => ['config', 'positions', id] as const,
+  playbooks: ['config', 'playbooks'] as const,
   messageTemplates: ['config', 'messages'] as const,
   messageTemplate: (id: string) => ['config', 'messages', id] as const,
 };

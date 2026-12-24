@@ -334,8 +334,14 @@ async function restart(
 
 /** What the scheduler runs and what waits for capacity. */
 function schedulerLines({ scheduler }: OfficeStatus): string[] {
+  // A daemon before 0.3.0 doesn't tell which turns stand still
+  const standing = scheduler.standing?.length ?? 0;
   return [
-    `Turns running: ${scheduler.running.length}, waiting for capacity: ${scheduler.waiting.length}`,
+    `Turns running: ${scheduler.running.length - standing}, waiting for capacity: ${scheduler.waiting.length}${
+      standing === 0
+        ? ''
+        : `, waiting part way for a sandbox or a slot: ${standing}`
+    }`,
     ...scheduler.faults.map(fault =>
       chalk.red(
         `Backend ${fault.backend} can't be used (${fault.failure.reason}). Fix it, then: ai-office backend resume ${fault.backend}`

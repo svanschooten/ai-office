@@ -15,6 +15,16 @@ import { checkMessageTemplate } from './message-templates';
 /** Variables every worker prompt gets from the office. */
 export const BUILTIN_VARIABLES = ['name', 'id', 'team', 'project'] as const;
 
+/** Runs a check of one field, and says which one if it fails. */
+function at<T>(path: string, check: () => T): T {
+  try {
+    return check();
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    throw new ConfigurationError(message, [{ path, message }]);
+  }
+}
+
 /**
  * Parse and validate a template: the schema, the tool allowlist and tool
  * settings, and a prompt that is a valid Mustache template.
@@ -33,22 +43,29 @@ export function parseTemplate(source: string): {
   }
   const result = PositionSchema.safeParse(parsed);
   if (!result.success) {
+    const details = result.error.issues.map(i => ({
+      path: i.path.join('.') || 'template',
+      message: i.message,
+    }));
     throw new ConfigurationError(
-      result.error.issues
-        .map(i => `${i.path.join('.') || 'template'}: ${i.message}`)
-        .join('; ')
+      details.map(d => `${d.path}: ${d.message}`).join('; '),
+      details
     );
   }
   const config = result.data;
-  validatePositionTools(config.tools, roleOf(config));
+  at('tools.allowed', () =>
+    validatePositionTools(config.tools, roleOf(config))
+  );
   const known = new Set<string>([
     ...BUILTIN_VARIABLES,
     ...(config.variables ?? []).map(v => v.name),
   ]);
   for (const [name, message] of Object.entries(config.messages ?? {})) {
-    checkMessageTemplate(name, message);
+    at(`messages.${name}`, () => checkMessageTemplate(name, message));
   }
-  const warnings = templateVariables(config.system_prompt)
+  const warnings = at('system_prompt', () =>
+    templateVariables(config.system_prompt)
+  )
     .filter(name => !known.has(name))
     .map(
       name =>
