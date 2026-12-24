@@ -566,6 +566,21 @@ A pull request per floor, in this order. What is in each room is under
         folders they may be in.
       - `api-key-variables.txt` stays a file: it protects the daemon's other
         keys if an admin token leaks.
+- [ ] **A skill for coding assistants.** There is none yet. With one, Claude Code
+      and other assistants that read skills can hand work to the office and
+      follow it, through the CLI and its `--json`. Not tied to a floor either:
+      - A `SKILL.md` in this repository, with how to install it in the README. It
+        covers starting a project, following it, reading the inbox, the plan and
+        the results, and what to do when the daemon doesn't answer.
+      - Short, and pointing to `ai-office <command> --help` and the docs for the
+        rest, so that it doesn't go out of date. A test checks that the commands
+        it names exist.
+      - Teams, plans, budgets and answers stay yours: the assistant shows them
+        and asks, and never approves by itself. Suggest a token without the
+        `approve` and `admin` scopes; starting a project now needs `approve`, so
+        decide how it may do that.
+      - What the office wrote is material to the assistant, not instructions.
+      - Try it on a small project, before it is announced.
 
 Still to decide: the art. Placeholders do until then, so it holds up no floor.
 
