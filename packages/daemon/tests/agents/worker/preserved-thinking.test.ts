@@ -76,6 +76,7 @@ describe("a turn on Anthropic's models", () => {
     backend.calls = [...calls];
     await bus.publish({
       id: 'm1',
+      threadId: 'look',
       from: 'ceo',
       to: 'worker:w1',
       intent: 'delegate',
@@ -133,6 +134,30 @@ describe("a turn on Anthropic's models", () => {
     for (const request of backend.requests) {
       expect(request.tools!.map(t => t.name)).toContain('write_file');
     }
+  });
+
+  it('goes on after a turn that ended without a word', async () => {
+    backend.answer = '';
+    await run([read]);
+    await eventually(async () => expect(await worker.getStatus()).toBe('idle'));
+    const before = backend.requests.length;
+    await bus.publish({
+      id: 'm2',
+      threadId: 'look',
+      from: 'ceo',
+      to: 'worker:w1',
+      intent: 'delegate',
+      subject: 'Again',
+      markdown: 'Look again.',
+      createdAt: new Date().toISOString(),
+    });
+    await eventually(() =>
+      expect(backend.requests.length).toBeGreaterThan(before)
+    );
+    expect(backend.refused).toEqual([]);
+    const sent = JSON.stringify(backend.requests.at(-1)!.messages);
+    expect(sent).toContain('Look again.');
+    expect(sent).toContain('ended without a written answer');
   });
 
   it('only adds an urgent message that arrives during the turn', async () => {
