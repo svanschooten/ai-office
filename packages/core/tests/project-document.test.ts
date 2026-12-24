@@ -5,6 +5,7 @@ import * as path from 'path';
 import {
   DEFAULT_PLAN,
   hasPlan,
+  planVersion,
   ParsedDocument,
   ProjectDocument,
   readManifest,
@@ -251,6 +252,14 @@ describe('ProjectDocument', () => {
       name: 'Y',
       created: 'first',
     });
+  });
+});
+
+describe('planVersion', () => {
+  it('is that of the text, whatever is around it', () => {
+    expect(planVersion(' 1. Build\n')).toBe(planVersion('1. Build'));
+    expect(planVersion('1. Build')).not.toBe(planVersion('1. Test'));
+    expect(planVersion(undefined)).toBe(planVersion(''));
   });
 });
 

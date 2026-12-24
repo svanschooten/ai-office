@@ -423,6 +423,8 @@ export type Plan = {
     | 'failed'
     | 'cancelled';
   plan: string;
+  version: string;
+  empty: boolean;
 };
 
 export type Playbook = {
@@ -1154,6 +1156,7 @@ export type PostProjectsByIdApprovePlanBody = {
         workerTokens?: number | undefined;
       }
     | undefined;
+  plan?: string | undefined;
 };
 
 export type PostProjectsByIdApprovePlanResponse = Success;
@@ -1177,6 +1180,7 @@ export type PostProjectsByIdDismissAmbiguityResponse = ProjectAnswers;
 
 export type PostProjectsByIdRejectPlanBody = {
   reason: string;
+  plan?: string | undefined;
 };
 
 export type PostProjectsByIdRejectPlanResponse = Success;

@@ -171,6 +171,10 @@ export const PlanResource = z
     status: z.enum(PROJECT_STATES),
     /** The Plan section of project.md, as markdown; empty without one. */
     plan: z.string(),
+    /** Names this plan, to approve or reject it and no other. */
+    version: z.string(),
+    /** Whether there is no plan in it yet: nothing, or only headings. */
+    empty: z.boolean(),
   })
   .meta({ id: 'Plan' });
 

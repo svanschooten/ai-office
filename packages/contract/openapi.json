@@ -2447,6 +2447,10 @@
                       }
                     },
                     "additionalProperties": false
+                  },
+                  "plan": {
+                    "type": "string",
+                    "minLength": 1
                   }
                 },
                 "additionalProperties": false
@@ -2793,6 +2797,10 @@
                 "type": "object",
                 "properties": {
                   "reason": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "plan": {
                     "type": "string",
                     "minLength": 1
                   }
@@ -10549,12 +10557,20 @@
           },
           "plan": {
             "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "empty": {
+            "type": "boolean"
           }
         },
         "required": [
           "projectId",
           "status",
-          "plan"
+          "plan",
+          "version",
+          "empty"
         ],
         "additionalProperties": false
       },
