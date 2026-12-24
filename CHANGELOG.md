@@ -26,6 +26,7 @@
 
 ### Fixed
 
+- "Connect a provider" was asked only once ever: after that notice was closed or dismissed, a later start where no backend answers said nothing in the inbox. It is now asked again at each start, unless it is still open.
 - The estimated cost priced input from the provider's cache in full, so on Anthropic it was too high and cost budgets ran out early. Cache reads and writes now have their own prices: Anthropic's published rates by default, or `cache_read_per_mtok` and `cache_write_per_mtok` in a backend's `pricing`, also for other providers. Costs already recorded stay as they are.
 - When a worker gave up on a task, because its turns kept failing, only you got a notice. The task stayed as it was, and its project manager took it as being worked on. The task is now blocked with the reason, so the manager hears of it and can give it to someone else.
 - On Anthropic, a worker that read a few long files was cut off after 6 to 9 steps at the turn's limit of 200,000 tokens (`budgets.turn.max_tokens`), often before it wrote anything, and then started reading again. Each step sends the whole conversation again, and all of it counted in full. The conversation is now cached as the turn goes on, which also makes turns cheaper, and input read from the cache counts for a tenth towards this limit, with every provider that reports it. Project, worker and daily budgets still count every token.
