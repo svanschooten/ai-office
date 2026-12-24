@@ -4,6 +4,8 @@
  * nests. Edits go into `holder[name]`, the draft the page sends as a patch.
  */
 import { computed, inject, nextTick, onUnmounted, ref, watch } from 'vue';
+import BackendSelect from '@/components/BackendSelect.vue';
+import ModelSelect from '@/components/ModelSelect.vue';
 import {
   fieldKind,
   humanize,
@@ -155,6 +157,19 @@ const choice = computed({
 });
 const ownInput = ref<HTMLInputElement>();
 
+// A text that names a backend, or a model of the backend beside it
+const pick = computed(() =>
+  kind.value.kind === 'text' ? props.schema['x-pick'] : undefined
+);
+const named = computed({
+  get: () => (typeof value.value === 'string' ? value.value : undefined),
+  set: v => (value.value = v),
+});
+const backendBeside = computed(() => {
+  const beside = props.holder[props.schema['x-backend'] ?? ''];
+  return typeof beside === 'string' ? beside : undefined;
+});
+
 const number = computed({
   get: () => (typeof value.value === 'number' ? value.value : ''),
   set: (v: number | string) => (value.value = v === '' ? undefined : Number(v)),
@@ -209,6 +224,11 @@ const defaultText = computed(() => {
         <option :value="undefined">{{ defaultText ? `Default (${defaultText})` : 'Not set' }}</option>
         <option v-for="o in kind.options" :key="o" :value="o">{{ o }}</option>
       </select>
+      <template v-else-if="pick === 'backend' || pick === 'model'">
+        <BackendSelect v-if="pick === 'backend'" :id="id" v-model="named" none="Not set" :disabled="readOnly" />
+        <ModelSelect v-else :id="id" v-model="named" :backend="backendBeside" none="Not set" :disabled="readOnly" />
+        <span class="hint muted">{{ schema.description }}</span>
+      </template>
       <template v-else-if="kind.kind === 'text' && suggested.length">
         <select :id="id" v-model="choice" class="select" :aria-describedby="`${id}-hint`" :disabled="readOnly">
           <option v-for="o in suggested" :key="o" :value="o">{{ o }}</option>

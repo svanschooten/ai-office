@@ -19,6 +19,10 @@ export interface JsonSchema {
   description?: string | undefined;
   /** Offered as choices of a text, besides your own. */
   examples?: unknown[] | undefined;
+  /** A text that names a backend, or a model of the one in `x-backend`. */
+  'x-pick'?: string | undefined;
+  /** The field beside it that holds the backend. */
+  'x-backend'?: string | undefined;
   minimum?: number | undefined;
   exclusiveMinimum?: number | undefined;
   maximum?: number | undefined;

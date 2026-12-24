@@ -475,13 +475,13 @@ and the price of long requests came up while reviewing the fixes.
         the sandbox fields do now, and the YAML can still be opened.
       - The API has to serve the position's schema, as it does for the settings.
       - Message templates stay text, with their fields to insert and a preview.
-- [ ] **Pick backends and models from a list.** `default_backend`,
-      `context.summary_*` and `lessons.*` in the settings are text fields, and
-      the CEO's model is one with suggestions. One picker for all of them: the
-      backends that are set up, then the models that backend lists. A model can
-      still be typed, as a backend may be off or not list them all, and a saved
-      value that is no longer listed stays and says so. The position form and
-      the model picker for workers use the same one.
+- [x] **Pick backends and models from a list.** `default_backend`,
+      `context.summary_*` and `lessons.*` in the settings, the CEO's model, and
+      where the users of a removed backend go now share one picker: the backends
+      that are set up, then the models that backend lists. A model can still be
+      typed, as a backend may be off or not list them all, and a saved value
+      that is no longer listed stays and says so. The position form and the
+      model picker for workers are to use the same one.
 - [x] **Mail of the building can't be told from what still waits.** The mail
       room lists the latest 100 messages, also notices that are settled, such as
       "None of the backends answers", which the office closes itself at a start
@@ -499,11 +499,10 @@ and the price of long requests came up while reviewing the fixes.
       with its project, sender and what can be done with it. For
       "Project Completed" it was the note at the reception, and "Waits for you",
       which opened the whole tray.
-- [ ] **"Whole building" seems to do nothing.** It works from a floor, but the
-      page opens with the whole building, and there the button is lit and does
-      nothing, also after zooming or dragging (tried in a browser). There, let
-      it fit the building to the view again, and look like where you are rather
-      than like something to press.
+- [x] **"Whole building" seems to do nothing.** It works from a floor, but the
+      page opens with the whole building, and there the button was lit and did
+      nothing. It now looks like the other places in the elevator, and there it
+      fits the building to the view again after zooming or dragging.
 
 What worked well: a changed template doesn't reach a worker in the middle of a
 task. Keep it so when the form comes.

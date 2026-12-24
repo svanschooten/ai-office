@@ -28,6 +28,8 @@ export interface GameOptions extends Reports {
 export interface OfficeGame {
   /** Show the building, or a floor; the same one again is brought up to date. */
   show(view: View): void;
+  /** Fit the whole building to the view again; nothing on a floor. */
+  overview(): void;
   /** Show what just happened on the floor shown. */
   react(reaction: Reaction): void;
   setTheme(theme: ThemeName): void;
@@ -101,6 +103,9 @@ export function startGame(parent: HTMLElement, options: GameOptions): OfficeGame
     show: view => {
       state.view = view;
       if (ready) show();
+    },
+    overview: () => {
+      if (ready && building.sys.isActive()) building.overview();
     },
     react: reaction => {
       if (ready && floor.sys.isActive()) floor.react(reaction);

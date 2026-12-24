@@ -165,6 +165,11 @@ let next: Opened | undefined;
 /** To a floor, or out to the whole building. Stepping along leaves no trail in the history. */
 function go(id: string | undefined, { step = false } = {}) {
   next = undefined;
+  // There already: back to all of it, after looking around
+  if (id === undefined && floor.value === undefined) {
+    game?.overview();
+    if (route.query['floor'] === undefined) return;
+  }
   const page = building.value === undefined ? undefined : floorById(building.value, id)?.page;
   if (page !== undefined) {
     void router.push(page);

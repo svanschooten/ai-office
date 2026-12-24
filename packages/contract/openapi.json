@@ -11156,6 +11156,8 @@
                 "type": "string"
               },
               "default_backend": {
+                "description": "Used when neither a hire nor its position names a backend.",
+                "x-pick": "backend",
                 "type": "string"
               },
               "embedding_model": {
@@ -11568,9 +11570,14 @@
                     "type": "boolean"
                   },
                   "backend": {
+                    "description": "What drafts them; the backend of the project's lead manager when unset.",
+                    "x-pick": "backend",
                     "type": "string"
                   },
                   "model": {
+                    "description": "The model on it; the lead manager's when unset.",
+                    "x-pick": "model",
+                    "x-backend": "backend",
                     "type": "string"
                   },
                   "max_per_position": {
@@ -11691,9 +11698,14 @@
                 "type": "object",
                 "properties": {
                   "summary_backend": {
+                    "description": "A cheaper backend for summarising old conversation; the worker's own when unset.",
+                    "x-pick": "backend",
                     "type": "string"
                   },
                   "summary_model": {
+                    "description": "The model on it; the worker's when unset.",
+                    "x-pick": "model",
+                    "x-backend": "summary_backend",
                     "type": "string"
                   },
                   "max_summary_chars": {
