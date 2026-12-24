@@ -465,3 +465,11 @@ Still to decide: the art. Placeholders do until then, so it holds up no floor.
       the changelog, and go through the README and the docs.
 - [ ] Tag it and create the GitHub release, which starts the publication to npm.
       Yours to do or to approve.
+
+## Optional, for later
+
+Not planned; picked up only when there is a wish for it.
+
+- **Moving a project from the clients.** Changing a project's folder needs the
+  API ([how](operations.md#moving-a-projects-folder)); the CLI and the web UI
+  could offer it, while the project is paused.
