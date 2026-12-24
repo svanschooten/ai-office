@@ -42,6 +42,13 @@ describe('hot reload', () => {
   };
   const inbox = async () =>
     (await app.office.getDatabase().getInbox()).map(m => m.subject);
+  /** The error in a notice stands as it came, in a block of its own. */
+  const quoted = async (subject: string) =>
+    expect(
+      (await app.office.getDatabase().getInbox()).find(
+        m => m.subject === subject
+      )?.markdown
+    ).toMatch(/\n\n```text\n[^]+\n```$/);
   const api = async (url: string, init?: RequestInit) => {
     const server = (app.api as any).server;
     if (!server.listening) {
@@ -85,6 +92,7 @@ describe('hot reload', () => {
     await soon(async () =>
       expect(await inbox()).toContain('Invalid backends.yaml')
     );
+    await quoted('Invalid backends.yaml');
     expect(config.backends.ids()).toEqual(before);
   });
 
@@ -122,7 +130,26 @@ describe('hot reload', () => {
     await soon(async () =>
       expect(await inbox()).toContain('Invalid position template')
     );
+    await quoted('Invalid position template');
     expect((await list()).map(p => p.id)).toContain('poet');
+  });
+
+  it('reports a broken playbook and message template', async () => {
+    fs.writeFileSync(
+      path.join(config.paths.playbooksDir, 'broken.md'),
+      'No frontmatter\n'
+    );
+    const messages = path.join(home, 'templates', 'messages');
+    fs.mkdirSync(messages, { recursive: true });
+    fs.writeFileSync(path.join(messages, 'escalation.md'), '{{#broken}}');
+
+    await soon(async () =>
+      expect(await inbox()).toEqual(
+        expect.arrayContaining(['Invalid playbook', 'Invalid message template'])
+      )
+    );
+    await quoted('Invalid playbook');
+    await quoted('Invalid message template');
   });
 
   it("tells the user when a project's template replaces a shared one", async () => {

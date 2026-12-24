@@ -48,9 +48,13 @@ describe('the project of a folder', () => {
     fs.mkdirSync(folder, { recursive: true });
     const made = await run(folder, ['project', 'create', 'A site', '--json']);
     const id = JSON.parse(made.out).projectId as string;
-    await eventually(() =>
-      expect(app.office.getProject(id)!.status).toBe('proposed')
-    );
+    // The document comes last: written after a test moved the folder, it would
+    // make the old one again
+    const document = path.join(folder, '.ai-office', 'project.md');
+    await eventually(() => {
+      expect(app.office.getProject(id)!.status).toBe('proposed');
+      expect(fs.readFileSync(document, 'utf8')).toContain(ANALYSIS.details);
+    });
     return id;
   };
   const shown = (out: string) => JSON.parse(out).id as string;

@@ -50,7 +50,7 @@ export class OfficeInbox implements InboxService {
           id: msg.id,
           senderId: msg.from,
           senderName: (msg.metadata?.workerName as string) || msg.from,
-          text: `[${msg.intent}] ${msg.subject}: ${msg.markdown.substring(0, 100)}${msg.markdown.length > 100 ? '...' : ''}`,
+          text: `[${msg.intent}] ${msg.subject}\n\n${msg.markdown}`,
           projectId: msg.projectId,
           action:
             msg.metadata?.['connectProvider'] !== undefined
