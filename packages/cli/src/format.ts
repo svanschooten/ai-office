@@ -1,11 +1,13 @@
-/** Rows as aligned columns, with a header. */
+/** Rows as aligned columns, with a header; a cell stays on its row. */
 export function table(
   rows: readonly Record<string, unknown>[]
 ): readonly string[] {
   const columns = Array.from(new Set(rows.flatMap(row => Object.keys(row))));
   const cells = [
     columns,
-    ...rows.map(row => columns.map(c => String(row[c] ?? ''))),
+    ...rows.map(row =>
+      columns.map(c => String(row[c] ?? '').replace(/\r?\n/g, ' '))
+    ),
   ];
   const widths = columns.map((_, i) =>
     Math.max(...cells.map(line => line[i]!.length))

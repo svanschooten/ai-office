@@ -9,6 +9,9 @@ type Extractor = (
 
 export const DEFAULT_EMBEDDING_MODEL = 'Xenova/all-MiniLM-L6-v2';
 
+/** The model itself can't be loaded, so no text can be embedded. */
+export class ModelLoadError extends Error {}
+
 /**
  * Local embeddings with Transformers.js, on the calling thread. Computing one
  * blocks the thread, so the office runs this in a worker thread.
@@ -61,11 +64,18 @@ export class LocalEmbeddingModel {
   }
 
   private async load(model: string): Promise<Extractor> {
-    const extractor = await pipeline(
-      'feature-extraction',
-      model,
-      this.pipelineOptions
-    );
+    let extractor;
+    try {
+      extractor = await pipeline(
+        'feature-extraction',
+        model,
+        this.pipelineOptions
+      );
+    } catch (error) {
+      throw new ModelLoadError(
+        error instanceof Error ? error.message : String(error)
+      );
+    }
     return extractor as unknown as Extractor;
   }
 

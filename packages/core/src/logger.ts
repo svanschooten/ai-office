@@ -8,6 +8,7 @@
 import { AsyncLocalStorage } from 'async_hooks';
 import chalk from 'chalk';
 import { pino, type Logger as PinoLogger } from 'pino';
+import { escapeJson, terminalSafe } from './terminal';
 
 /**
  * Log levels supported by the system
@@ -346,17 +347,19 @@ export class Logger {
     if (!this.console || json) return;
 
     const timestamp = new Date().toISOString();
-    const contextStr = this.formatContext(
-      child ? { ...child.bindings(), ...context } : context
+    // For the console only: much of it is what agents wrote
+    const text = terminalSafe(message);
+    const contextStr = escapeJson(
+      this.formatContext(child ? { ...child.bindings(), ...context } : context)
     );
     if (useLevelColor) {
       const colorize = this.getColorizer(level);
       return console.log(
-        `${chalk.gray(`[${timestamp}]`)} ${colorize(level.toUpperCase().padEnd(5))} ${message}${contextStr}`
+        `${chalk.gray(`[${timestamp}]`)} ${colorize(level.toUpperCase().padEnd(5))} ${text}${contextStr}`
       );
     }
     return console.log(
-      `[${timestamp}] ${level.toUpperCase().padEnd(5)} ${message}${contextStr}`
+      `[${timestamp}] ${level.toUpperCase().padEnd(5)} ${text}${contextStr}`
     );
   }
 
@@ -380,7 +383,7 @@ export class Logger {
         process.stderr.write(`Can't write the log: ${String(error)}\n`);
       }
     }
-    if (this.console && this.format === 'json') console.log(line);
+    if (this.console && this.format === 'json') console.log(escapeJson(line));
   }
 
   /**
