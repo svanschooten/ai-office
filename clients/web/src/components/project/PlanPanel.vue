@@ -26,7 +26,8 @@ const client = useQueryClient();
 /** The plan was written again while it waited: what was read may be gone. */
 const changed = ref(false);
 watch(plan.data, (now, before) => {
-  if (now?.status !== 'awaiting_plan_approval') changed.value = false;
+  // Another project's plan, seen before, is no change of this one
+  if (now?.status !== 'awaiting_plan_approval' || before?.projectId !== now.projectId) changed.value = false;
   else if (before?.status === now.status && before.version !== now.version) changed.value = true;
 });
 

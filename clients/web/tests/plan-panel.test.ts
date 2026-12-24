@@ -65,6 +65,17 @@ it('says that the plan changed while it waits, not that a new one came in', asyn
   expect(view.text()).toContain('Build a shop');
 });
 
+it("doesn't take the plan of another project for a change", async () => {
+  const view = show();
+  data.value = plan('Build a shop');
+  await nextTick();
+  expect(view.text()).toContain('has changed');
+  data.value = { ...plan('Paint a wall'), projectId: 'p2' };
+  await nextTick();
+  expect(view.text()).toContain('Paint a wall');
+  expect(view.text()).not.toContain('has changed');
+});
+
 it('says that a plan is empty, and only lets you reject it', () => {
   data.value = plan('');
   const view = show();
