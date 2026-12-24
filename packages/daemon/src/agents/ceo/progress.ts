@@ -1,6 +1,8 @@
 import { checkLine } from '@ai-office/core/checks';
 import { CLOSED_TASK_STATUSES, type Task } from '@ai-office/core/tasks';
+import { openQuestions } from '@ai-office/core/project-questions';
 import type { Project, ProjectStatus } from '@ai-office/core/types';
+import { ENDED_PROJECT_STATES } from './context';
 
 /** Most tasks of a project the CEO is shown; open ones come first. */
 const MAX_TASKS = 40;
@@ -111,6 +113,20 @@ export function projectProgress(
       ...(hidden === 0 ? [] : [`- and ${plural(hidden, 'more task')}`]),
     ].join('\n'),
   ].join('\n\n');
+}
+
+/**
+ * What the user still has to answer: the CEO can't keep an answer it is
+ * given in a chat, so it says where to give it.
+ */
+export function questionsNote(project: Project): string[] {
+  const open = openQuestions(project);
+  if (open.length === 0 || ENDED_PROJECT_STATES.includes(project.status)) {
+    return [];
+  }
+  return [
+    `Questions you asked the user about it, which are not answered yet:\n${open.map(q => `- ${oneLine(q)}`).join('\n')}\nYou can't keep an answer given to you here. If the user answers one, say that it isn't kept, and that they can answer under "Questions" on the project's page, or with \`ai-office project answer\`.`,
+  ];
 }
 
 /** Projects, oldest first, in a line each; of too many, the newest. */

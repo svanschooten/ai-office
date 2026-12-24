@@ -90,6 +90,14 @@ export function usePlan(
   });
 }
 
+/** What the analysis asks the user, and the answers so far. */
+export function useAnswers(id: MaybeRefOrGetter<string>) {
+  return useQuery({
+    queryKey: computed(() => keys.answers(toValue(id))),
+    queryFn: ({ signal }) => api.getProjectsByIdAnswers(toValue(id), { signal }),
+  });
+}
+
 /** The team proposal and its version, while there is one to answer. */
 export function useProposal(
   id: MaybeRefOrGetter<string>,

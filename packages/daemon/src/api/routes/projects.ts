@@ -4,6 +4,7 @@ import {
   ParsedDocument,
   ProjectDocument,
 } from '@ai-office/core/project-document';
+import { answerTo } from '@ai-office/core/project-questions';
 import { ProposalPatchSchema } from '@ai-office/core/team-proposal';
 import type { Project, ProjectId } from '@ai-office/core/types';
 import { ApiError } from '../errors';
@@ -11,6 +12,7 @@ import { validateRootDirectory } from '../guards';
 import { PageQuery, byAge, pageOf, paginate } from '../pagination';
 import { Route, route, Versioned } from '../route';
 import {
+  AnswersResource,
   PlanResource,
   ProjectResource,
   ReportResource,
@@ -45,6 +47,25 @@ const RejectBody = z.strictObject({
   /** What to change; with it, the CEO makes a new proposal. */
   reason: z.string().trim().min(1).optional(),
 });
+
+const AnswerBody = z.strictObject({
+  /** The question, as the project has it. */
+  question: z.string().min(1),
+  answer: z.string().trim().min(1),
+});
+
+async function answersOf(project: Project) {
+  const text = await new ProjectDocument(project.rootDirectory).read();
+  return {
+    projectId: project.id,
+    status: project.status,
+    questions: (project.questions ?? []).map(question => ({
+      question,
+      answer: answerTo(project, question),
+    })),
+    notes: new ParsedDocument(text ?? '').get('Answers') ?? '',
+  };
+}
 
 type IdOnly = z.output<typeof IdParams>;
 
@@ -285,6 +306,34 @@ export function projectRoutes(deps: ApiDeps): Route[] {
           status: found.status,
           plan: new ParsedDocument(text ?? '').get('Plan') ?? '',
         };
+      },
+    }),
+    route({
+      method: 'get',
+      path: '/projects/:id/answers',
+      summary: 'What the analysis asks you, and the answers so far',
+      tag,
+      access: 'read',
+      forProjects: ({ params }) => params.id,
+      params: IdParams,
+      response: AnswersResource,
+      handler: ({ params }) => answersOf(requireProject(deps, params.id)),
+    }),
+    route({
+      method: 'post',
+      path: '/projects/:id/answers',
+      summary: 'Answer a question of the analysis, or change the answer',
+      tag,
+      access: 'interact',
+      forProjects: ({ params }) => params.id,
+      params: IdParams,
+      body: AnswerBody,
+      response: AnswersResource,
+      handler: async ({ params, body }) => {
+        requireProject(deps, params.id);
+        return answersOf(
+          await ceo.answerQuestion(params.id, body.question, body.answer)
+        );
       },
     }),
     route({

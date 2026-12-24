@@ -287,6 +287,9 @@ Commands:
   archive [id]                    Archive a project that has ended: workers are
                                   terminated, history kept
   delete [id]                     Delete a project
+  questions [id]                  Show what the CEO asks you about a project, and your
+                                  answers
+  answer <number> [text] [id]     Answer a question about a project, or change the answer
   lessons <choice> [id]           Say whether lessons are drafted from its reviews
   budget [options] [id]           Change what a project may spend
 
@@ -446,6 +449,43 @@ Options:
 
 Examples:
   $ ai-office project delete <id> --yes
+```
+
+## ai-office project questions
+
+```text
+Usage: ai-office project questions [options] [id]
+
+Show what the CEO asks you about a project, and your answers
+
+Arguments:
+  id          Project ID (default: --project or the current folder)
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office project questions
+```
+
+## ai-office project answer
+
+```text
+Usage: ai-office project answer [options] <number> [text] [id]
+
+Answer a question about a project, or change the answer
+
+Arguments:
+  number      Which one, as `project questions` numbers them
+  text        The answer, or - to read it from stdin
+  id          Project ID (default: --project or the current folder)
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office project answer 1 "English and Dutch"
+  $ ai-office project answer 2 - < answer.md
 ```
 
 ## ai-office project lessons

@@ -34,6 +34,7 @@ describe('ProjectManager project document', () => {
     project = {
       id: 'p1',
       description: 'Build it',
+      questions: analysis.questions,
       rootDirectory: root,
       status: 'awaiting_team_approval',
       createdAt: '2026-01-01T00:00:00.000Z',

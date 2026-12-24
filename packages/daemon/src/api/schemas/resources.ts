@@ -170,6 +170,22 @@ export const PlanResource = z
   })
   .meta({ id: 'Plan' });
 
+export const AnswersResource = z
+  .object({
+    projectId: z.string(),
+    status: z.enum(PROJECT_STATES),
+    /** What the CEO's analysis asks; without `answer`, still open. */
+    questions: z.array(
+      z.object({ question: z.string(), answer: z.string().optional() })
+    ),
+    /**
+     * The Answers section of project.md, as markdown: what a project manager
+     * wrote down, or someone by hand. Empty without one.
+     */
+    notes: z.string(),
+  })
+  .meta({ id: 'ProjectAnswers' });
+
 export const StaffRequestResource = z
   .object({
     id: z.string(),

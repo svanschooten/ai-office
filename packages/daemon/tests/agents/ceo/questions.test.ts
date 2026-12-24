@@ -1,0 +1,160 @@
+/** The questions of the CEO's analysis, answered by the user. */
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
+import { loadOfficeConfig } from '@ai-office/core/config';
+import { ConflictError, ValidationError } from '@ai-office/core/errors';
+import { createOffice, OfficeApp } from '../../../src/composition';
+import { OfficeDatabase } from '../../../src/store/office-database';
+import { ExecutionService } from '../../../src/runtime/execution/service';
+import { stubEmbedder } from '../../../../../tests/helpers/office';
+import { eventually } from '../../../../../tests/helpers/eventually';
+import {
+  FakeBackend,
+  fakeBackend,
+  planFirst,
+} from '../../../../../tests/helpers/fake-backend';
+
+describe('questions of the analysis', { timeout: 20_000 }, () => {
+  let home: string;
+  let root: string;
+  let backend: FakeBackend;
+  let app: OfficeApp;
+  let questions: string[];
+
+  beforeEach(async () => {
+    home = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-questions-'));
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-site-'));
+    const config = loadOfficeConfig({ home, env: {} });
+    questions = ['Which colour?', 'How fast?'];
+    backend = await fakeBackend();
+    backend.reply = planFirst(request => {
+      if (request.messages.includes('Available positions you can use')) {
+        const analysis = {
+          formal_name: 'Site',
+          details: 'A small site',
+          subprojects: [],
+          team_composition: [
+            { position_id: 'coder', count: 1, reason: 'code' },
+          ],
+          complexity_estimate: 'low',
+          questions,
+        };
+        return { text: JSON.stringify(analysis) };
+      }
+      const latest = JSON.stringify(
+        (JSON.parse(request.messages) as unknown[]).at(-1)
+      );
+      return latest.includes('Plan the project now')
+        ? {
+            text: '',
+            tool: { name: 'submit_plan', arguments: { planSummary: 'plan' } },
+          }
+        : { text: 'noted' };
+    });
+    app = createOffice(
+      { ...config, server: { ...config.server, port: 0 } },
+      {
+        database: new OfficeDatabase(':memory:'),
+        embeddings: stubEmbedder(),
+        execution: new ExecutionService({ runner: 'disabled' } as any),
+        models: backend.models,
+      }
+    );
+    await app.start();
+  });
+
+  afterEach(async () => {
+    await app.stop();
+    await backend.close();
+    for (const dir of [home, root]) {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  const project = (id: string) => app.office.getProject(id)!;
+  const reaches = (id: string, status: string) =>
+    eventually(() => expect(project(id).status).toBe(status));
+  const document = () =>
+    fs.readFileSync(path.join(root, '.ai-office', 'project.md'), 'utf8');
+  const submit = async () => {
+    const { projectId } = await app.ceo.submitProject({
+      description: 'Build a site',
+      rootDirectory: root,
+    });
+    await reaches(projectId, 'proposed');
+    await eventually(() => expect(document()).toContain('How fast?'));
+    return projectId;
+  };
+  const heard = (text: string) =>
+    backend.requests.filter(r => r.messages.includes(text));
+
+  it('keeps an answer, also through a new analysis', async () => {
+    const id = await submit();
+    await app.ceo.answerQuestion(id, 'Which colour?', 'Deep blue');
+    expect(document()).toContain('- [x] Which colour?\n  > Deep blue');
+    expect(document()).toContain('- [ ] How fast?');
+    const stored = await app.office.getDatabase().projects.get(id);
+    expect(stored?.answers).toEqual({ 'Which colour?': 'Deep blue' });
+
+    questions = ['For whom?'];
+    await app.ceo.reEvaluateProject(id);
+    await eventually(() => expect(document()).toContain('For whom?'));
+    expect(heard('Deep blue')).toHaveLength(1);
+    expect(project(id).questions).toEqual(['Which colour?', 'For whom?']);
+    expect(document()).toContain('  > Deep blue');
+  });
+
+  it('gives the lead the answers from before, and tells it of later ones', async () => {
+    const id = await submit();
+    await app.ceo.answerQuestion(id, 'Which colour?', 'Deep blue');
+    await app.ceo.approveTeam(`team-${id}`);
+    await reaches(id, 'awaiting_plan_approval');
+    const [kickoff] = heard('Plan the project now');
+    expect(kickoff!.messages).toContain('Deep blue');
+
+    await app.ceo.answerQuestion(id, 'How fast?', 'Within a second');
+    await eventually(() =>
+      expect(heard('Answer: Within a second').length).toBeGreaterThan(0)
+    );
+    await app.ceo.answerQuestion(id, 'How fast?', 'Within two');
+    await eventually(() =>
+      expect(heard('changed the answer to').length).toBeGreaterThan(0)
+    );
+  });
+
+  it('refuses what is not asked, and a project that has ended', async () => {
+    const id = await submit();
+    await expect(app.ceo.answerQuestion(id, 'Why?', 'So')).rejects.toThrow(
+      ValidationError
+    );
+    await app.office.lifecycle.project(project(id), 'cancel', 'test');
+    await expect(
+      app.ceo.answerQuestion(id, 'How fast?', 'Fast')
+    ).rejects.toThrow(ConflictError);
+    expect(project(id).answers).toBeUndefined();
+  });
+
+  it('has the CEO say where to answer', async () => {
+    const id = await submit();
+    await app.ceo.answerQuestion(id, 'Which colour?', 'Deep blue');
+    await app.ceo.getMessageBus().publish({
+      id: 'chat',
+      from: 'user',
+      to: 'ceo',
+      intent: 'request',
+      subject: 'Speed',
+      markdown: 'It must be fast',
+      projectId: id,
+      createdAt: new Date().toISOString(),
+    });
+    await eventually(() =>
+      expect(heard('It must be fast').length).toBeGreaterThan(0)
+    );
+    const [asked] = heard('It must be fast');
+    expect(asked!.messages).toContain('- How fast?');
+    expect(asked!.messages).not.toContain('- Which colour?');
+    expect(asked!.messages).toContain('ai-office project answer');
+  });
+});

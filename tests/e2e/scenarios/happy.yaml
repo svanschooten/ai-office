@@ -17,6 +17,7 @@ rules:
             count: 1
             reason: Writes the post.
         complexity_estimate: low
+        questions: [Who reads the post?]
 
   - name: plan
     agent: lead Project Manager

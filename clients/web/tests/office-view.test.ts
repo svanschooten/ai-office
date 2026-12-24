@@ -93,6 +93,7 @@ vi.mock('@/api/queries', () => ({
   useStatus: () => ({ data: status, error: ref(null) }),
   useTasks: () => ({ data: tasks, error: ref(null) }),
   useProject: () => ({ data: ref({ project: office.value?.projects[0], etag: '1' }), error: ref(null) }),
+  useAnswers: () => ({ data: ref({ questions: [{ question: 'Which port?' }], notes: '' }), error: ref(null) }),
   usePlan: () => ({ data: ref({ plan: 'First the port.' }), error: ref(null) }),
   useThreads: () => ({ data: threads, error: ref(null) }),
   useThread: none,

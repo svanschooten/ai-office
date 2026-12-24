@@ -12,6 +12,7 @@ export const keys = {
   projects: ['projects'] as const,
   project: (id: string) => ['projects', id] as const,
   plan: (id: string) => ['projects', id, 'plan'] as const,
+  answers: (id: string) => ['projects', id, 'answers'] as const,
   team: (id: string) => ['projects', id, 'team'] as const,
   proposal: (id: string) => ['projects', id, 'proposal'] as const,
   tasks: (id: string) => ['projects', id, 'tasks'] as const,

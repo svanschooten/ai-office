@@ -1,0 +1,118 @@
+<script setup lang="ts">
+/** What the CEO's analysis asks the user, to answer here, and what was written down elsewhere. */
+import { MessageCircleQuestion, Pencil, RefreshCw, Send } from '@lucide/vue';
+import type { Project } from '@ai-office/contract';
+import { computed, ref, watch } from 'vue';
+import { api, may } from '@/api/client';
+import { keys } from '@/api/keys';
+import { useAnswers } from '@/api/queries';
+import { useAction } from '@/lib/action';
+import { answers as drafts } from '@/lib/drafts';
+import ErrorNote from '../ErrorNote.vue';
+import MarkdownText from '../MarkdownText.vue';
+
+const props = defineProps<{ project: Pick<Project, 'id' | 'status'> }>();
+
+const query = useAnswers(() => props.project.id);
+const questions = computed(() => query.data.value?.questions ?? []);
+const notes = computed(() => query.data.value?.notes ?? '');
+const { busy, error, run } = useAction();
+
+/** Questions that are answered already, whose answer is being changed. */
+const changing = ref<string[]>([]);
+/** The question whose answer could not be kept. */
+const failed = ref<string>();
+watch(
+  () => props.project.id,
+  () => {
+    changing.value = [];
+    failed.value = undefined;
+  }
+);
+
+const ended = computed(() => ['completed', 'cancelled', 'archived'].includes(props.project.status));
+const mayAnswer = computed(() => may('interact') && !ended.value);
+/** A new analysis takes the answers in: until the team is approved. */
+const mayAnalyze = computed(
+  () => may('approve') && props.project.status === 'proposed' && questions.value.some(q => q.answer !== undefined)
+);
+
+const draftOf = (question: string) => `${props.project.id} ${question}`;
+const writes = (q: { question: string; answer?: string | undefined }) =>
+  mayAnswer.value && (q.answer === undefined || changing.value.includes(q.question));
+const stop = (question: string) => {
+  changing.value = changing.value.filter(q => q !== question);
+};
+function change(question: string, answer: string) {
+  drafts[draftOf(question)] ??= answer;
+  changing.value = [...changing.value, question];
+}
+
+async function answer(question: string) {
+  const { id } = props.project;
+  const draft = draftOf(question);
+  failed.value = question;
+  const kept = await run(
+    () => api.postProjectsByIdAnswers(id, { question, answer: (drafts[draft] ?? '').trim() }),
+    [keys.project(id)]
+  );
+  if (!kept) return;
+  delete drafts[draft];
+  stop(question);
+}
+
+function analyze() {
+  failed.value = undefined;
+  return run(() => api.postProjectsByIdReEvaluate(props.project.id), [keys.project(props.project.id), keys.projects, keys.inbox]);
+}
+</script>
+
+<template>
+  <section v-if="questions.length || notes || query.error.value" class="panel stack-3">
+    <header>
+      <MessageCircleQuestion aria-hidden="true" class="icon" />
+      <h2 class="grow">Questions</h2>
+    </header>
+    <ErrorNote :error="query.error.value" />
+    <div v-for="(q, i) in questions" :key="q.question" class="stack">
+      <b :id="`question-${i}`">{{ q.question }}</b>
+      <form v-if="writes(q)" class="stack" @submit.prevent="answer(q.question)">
+        <textarea v-model="drafts[draftOf(q.question)]" class="textarea" rows="2" placeholder="Your answer" :aria-labelledby="`question-${i}`" />
+        <ErrorNote v-if="failed === q.question" :error="error" />
+        <div class="row">
+          <button class="button primary small" type="submit" :disabled="busy || !(drafts[draftOf(q.question)] ?? '').trim()">
+            <Send aria-hidden="true" />Answer
+          </button>
+          <button v-if="q.answer !== undefined" class="button ghost small" type="button" :disabled="busy" @click="stop(q.question)">
+            Keep the old one
+          </button>
+        </div>
+      </form>
+      <div v-else-if="q.answer !== undefined" class="answer">
+        <p>{{ q.answer }}</p>
+        <button v-if="mayAnswer" class="button ghost small" type="button" @click="change(q.question, q.answer)">
+          <Pencil aria-hidden="true" />Change
+        </button>
+      </div>
+      <p v-else class="muted">{{ ended ? 'Not answered' : 'Not answered yet' }}</p>
+    </div>
+    <div v-if="notes" class="stack">
+      <h3 class="label">Also written down in project.md</h3>
+      <MarkdownText :source="notes" />
+    </div>
+    <div v-if="mayAnalyze" class="stack">
+      <p class="muted">Your answers go to the project manager once you approve the team. If they change who is needed, have the project analyzed again first.</p>
+      <ErrorNote v-if="failed === undefined" :error="error" />
+      <div class="row">
+        <button class="button small" type="button" :disabled="busy" @click="analyze"><RefreshCw aria-hidden="true" />Analyze again</button>
+      </div>
+    </div>
+  </section>
+</template>
+
+<style scoped>
+.icon { width: 18px; height: 18px; color: var(--accent-fg); }
+p { margin: 0; }
+.answer { display: flex; align-items: flex-start; gap: var(--space-2); }
+.answer p { flex: 1; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+</style>
