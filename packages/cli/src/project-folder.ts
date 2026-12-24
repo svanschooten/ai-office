@@ -1,6 +1,10 @@
 import { stat } from 'fs/promises';
 import * as path from 'path';
 import {
+  ACTIVE_PROJECT_STATES,
+  type ProjectState,
+} from '@ai-office/core/lifecycle';
+import {
   ProjectManifest,
   readManifest,
 } from '@ai-office/core/project-document';
@@ -63,8 +67,8 @@ export async function compareFolder(
 }
 
 /** How a user tells the office that a project's folder has moved. */
-export const moveHint = (id: string, folder: string) =>
-  `send PATCH /api/v1/projects/${id} with {"rootDirectory": ${JSON.stringify(printable(folder))}} (the CLI has no command for it)`;
+export const moveHint = (id: string, status: ProjectState, folder: string) =>
+  `${(ACTIVE_PROJECT_STATES as readonly string[]).includes(status) ? `pause it (ai-office project pause ${id}), then ` : ''}send PATCH /api/v1/projects/${id} with {"rootDirectory": ${JSON.stringify(printable(folder))}} (the CLI has no command for it)`;
 
 export interface FolderProject {
   found?: ProjectFolder | undefined;
@@ -130,7 +134,7 @@ export async function findProject(
     // or a file that was planted
     const moved =
       compared === 'missing'
-        ? `. If that folder was moved here, ${moveHint(claim.id, claim.root)}`
+        ? `. If that folder was moved here, ${moveHint(claim.id, project.status, claim.root)}`
         : '';
     skip(
       `it names project ${claim.id}, whose folder is ${printable(folder ?? 'not set')}${moved}`

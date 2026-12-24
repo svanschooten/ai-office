@@ -3,6 +3,7 @@ import chalk from 'chalk';
 import { Command } from 'commander';
 import { CliEnvironment, CommandContext, GlobalOptions } from './context';
 import { errorShape, EXIT, ExitCode, exitCodeOf } from './errors';
+import { escapeJson, terminalSafe } from '@ai-office/core/terminal';
 
 export interface Outcome {
   /** What `--json` prints; its shape is part of the CLI's contract. */
@@ -53,7 +54,8 @@ export function createRunner(environment: CliEnvironment): Runner {
           context.release();
           if (outcome === undefined) return;
           if (context.json) {
-            io.out(`${JSON.stringify(outcome.data ?? null, null, 2)}\n`);
+            const json = JSON.stringify(outcome.data ?? null, null, 2);
+            io.out(`${escapeJson(json)}\n`);
           } else {
             const { text = [] } = outcome;
             for (const line of typeof text === 'string' ? [text] : text) {
@@ -66,8 +68,8 @@ export function createRunner(environment: CliEnvironment): Runner {
           const shape = errorShape(error);
           io.err(
             context.json
-              ? `${JSON.stringify(shape)}\n`
-              : `${chalk.red(`Error: ${shape.error.message}`)}\n`
+              ? `${escapeJson(JSON.stringify(shape))}\n`
+              : `${terminalSafe(chalk.red(`Error: ${shape.error.message}`))}\n`
           );
         }
       };

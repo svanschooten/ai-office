@@ -340,7 +340,7 @@ names_file: "~/.ai-office/config/names.txt"
 name_collision_strategy: numerical_suffix   # or random_suffix
 data_directory: "~/.ai-office"
 log_directory: "~/.ai-office/log"
-embedding_model: "Xenova/all-MiniLM-L6-v2"  # or `hash`: offline, matches words only
+embedding_model: "Xenova/all-MiniLM-L6-v2"  # or another model, or `hash` (see Wiki search)
 default_backend: lmstudio                   # no default
 default_position_variables:                 # no default
   coder: { specialization: "frontend" }
@@ -461,9 +461,9 @@ By default the daemon listens on loopback only. Any other `host` needs `tls` (a 
 
 ### Project folders
 
-A project's `rootDirectory` must be inside one of `workspace_roots`. The default is your home folder. A project can't be inside the office's home folder (`~/.ai-office`, or `AI_OFFICE_HOME`) or its `config` folder, wherever that links to, nor contain either: its workers could read the stored keys and change the office's settings. So your whole home folder is refused; choose a folder of its own, on a case-sensitive drive: in WSL the Linux side, not `/mnt/c` ([why](docs/operations.md#a-project-on-a-case-insensitive-drive)). A project that has such a folder from before stays open, and `ai-office office doctor` warns of it ([what to do](docs/operations.md#a-project-that-reaches-the-offices-folder)). If you set `workspace_roots`, list at least one folder. `PATCH /api/v1/projects/:id` only accepts `name`, `description` and `rootDirectory`, and checks `rootDirectory` the same way.
+A project's `rootDirectory` must be inside one of `workspace_roots`. The default is your home folder. A project can't be inside the office's home folder (`~/.ai-office`, or `AI_OFFICE_HOME`) or its `config` folder, wherever that links to, nor contain either: its workers could read the stored keys and change the office's settings. So your whole home folder is refused; choose a folder of its own, on a case-sensitive drive: in WSL the Linux side, not `/mnt/c` ([why](docs/operations.md#a-project-on-a-case-insensitive-drive)). A project that has such a folder from before stays open, and `ai-office office doctor` warns of it ([what to do](docs/operations.md#a-project-that-reaches-the-offices-folder)). If you set `workspace_roots`, list at least one folder. `PATCH /api/v1/projects/:id` only accepts `name`, `description`, `rootDirectory` and `draftLessons`, and checks `rootDirectory` the same way. The new folder has to exist already. It changes `rootDirectory` only while the project isn't under way (pause it first; HTTP 409 otherwise, also while a worker is still finishing a turn), and the hired workers move with it. No files are moved.
 
-The office writes `.ai-office/project.json` (`id`, `name`, `created`) into a project's folder, and the CLI finds the project of the current folder by it: the nearest one upwards. With a daemon on the same machine it only counts if that project's `rootDirectory` is that folder, however it is spelled or reached; one that doesn't fit is passed over with a message. With a remote daemon the nearest one counts, and the CLI says which it used. After moving a project's folder, change its `rootDirectory` with the `PATCH` above.
+The office writes `.ai-office/project.json` (`id`, `name`, `created`) into a project's folder, and the CLI finds the project of the current folder by it: the nearest one upwards. With a daemon on the same machine it only counts if that project's `rootDirectory` is that folder, however it is spelled or reached; one that doesn't fit is passed over with a message. With a remote daemon the nearest one counts, and the CLI says which it used. After moving a project's folder, [change its `rootDirectory`](docs/operations.md#moving-a-projects-folder) with the `PATCH` above.
 
 ### Turns
 
@@ -535,6 +535,7 @@ For long-term notes, list `write_note` in a position's `tools.allowed`. Each wor
 `search_wiki` finds the relevant section of the project's markdown: `.ai-office/` (wiki pages, notes, `project.md`) and the project's own documents.
 
 - Files are indexed by heading within seconds of being written. Only changed sections are embedded again, in a worker thread, with the local `embedding_model`.
+- `embedding_model` is a Hugging Face model (`owner/name`), `hash` (no model, matches words only) or, in `config.yaml` only, a folder on the daemon's machine. A client with an `admin` token can set the first two, in the web UI under Settings or through `PATCH /settings`. The daemon downloads the model and loads it outside the sandbox: only choose one you trust, and don't name a folder that workers can write. It applies after a restart. Then all documents are indexed again, and until that is done search finds less. If it can't be loaded, the office still starts, wiki search fails, and your inbox says so; the notice closes when a later search can load it.
 - Left out: other dot files and folders, `node_modules`, `dist`, `build`, `coverage`, `vendor`, `target`, symbolic links, files over 1 MB, and anything past 2000 files or 8 folders deep.
 - A position's `workspace.forbidden_paths` are not shown to it.
 - Only active or paused projects are indexed and watched. A completed project is no longer indexed; indexing starts again when it is resumed or re-evaluated.

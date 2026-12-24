@@ -299,6 +299,56 @@ describe('hot reload', () => {
       expect(shown.restart.keys).toEqual(['embedding_model']);
     });
 
+    it('takes a model name or hash as the embedding model', async () => {
+      for (const model of ['hash', 'Xenova/bge-small-en-v1.5', 'a.b/c_d-1']) {
+        const response = await patch({ embedding_model: model });
+
+        expect(response.status).toBe(200);
+        expect((await response.json()).settings.embedding_model).toBe(model);
+      }
+      expect((await patch({ embedding_model: null })).status).toBe(200);
+    });
+
+    it.each([
+      '/srv/model',
+      './model',
+      '../model',
+      'a/b/c',
+      'models\\mine',
+      'mine',
+      'owner/..',
+      'a..b/c',
+      'a--b/c',
+      '.hidden/model',
+      'owner/model.git',
+    ])('takes no folder as the embedding model: %s', async model => {
+      const before = fs.readFileSync(config.paths.configFile, 'utf8');
+
+      const response = await patch({ embedding_model: model });
+
+      expect(response.status).toBe(400);
+      expect(JSON.stringify(await response.json())).toContain(
+        'embedding_model'
+      );
+      expect(fs.readFileSync(config.paths.configFile, 'utf8')).toBe(before);
+    });
+
+    it('lets a folder the file names be sent back', async () => {
+      edit(config.paths.configFile, d => {
+        d.embedding_model = '/srv/model';
+      });
+
+      const response = await patch({
+        embedding_model: '/srv/model',
+        max_total_workers: 4,
+      });
+
+      expect(response.status).toBe(200);
+      expect((await response.json()).settings.embedding_model).toBe(
+        '/srv/model'
+      );
+    });
+
     it('refuses unknown, invalid and file-only settings, and writes nothing', async () => {
       const before = fs.readFileSync(config.paths.configFile, 'utf8');
 

@@ -113,7 +113,7 @@ export function registerProjectCommands(program: Command, run: Runner) {
               : await compareFolder(folder, rootDirectory);
           const moved =
             compared === 'missing'
-              ? ` If the project's folder was moved here, ${moveHint(known.id, rootDirectory)}.`
+              ? ` If the project's folder was moved here, ${moveHint(known.id, known.status, rootDirectory)}.`
               : '';
           // Never say to archive or delete a project of another folder
           throw new ConflictError(
