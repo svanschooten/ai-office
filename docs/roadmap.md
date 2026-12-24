@@ -35,9 +35,9 @@ the others.
 - **Decided:** the web UI and the daemon are hosted separately; the daemon
   is for local development.
 - **Still large:** `agents/worker/instance.ts` (2,044 lines),
-  `runtime/task-board.ts` (1,474), `ceo/agent.ts` (1,168), `ceo/projects.ts`
-  (1,020) and `runtime/turn-runner.ts` (922), as of 2026-12-24. Phase 7 splits
-  the first three.
+  `ceo/agent.ts` (1,168), `ceo/projects.ts` (1,020) and
+  `runtime/turn-runner.ts` (922), as of 2026-12-24. Phase 7 splits the first
+  two.
 
 ## Ideas taken from ECC
 
@@ -516,9 +516,9 @@ task. Keep it so when the form comes.
       another model, template or settings; what happens to a turn that ends with
       nothing handed in; and the prompt's helpers. `runTurn` and `work` are the
       core that stays.
-- [ ] **Task board.** Split `runtime/task-board.ts`: running checks and refusing
-      a hand-in, and the notes that go with a task, apart from the moves of a
-      task.
+- [x] **Task board.** `runtime/task-board.ts` went from 1,474 to 730 lines: it
+      keeps the moves of a task. Its rules, counts, team, checks, reviews and
+      messages are in `runtime/tasks/` (2026-12-25).
 - [x] **CEO.** `ceo/agent.ts` went from 1,180 to 780 lines. Answering workers is
       in `requests.ts` and reloading one in `reload-worker.ts`. The 29 methods
       that only passed a call on are gone: the API uses the CEO's `projects`,

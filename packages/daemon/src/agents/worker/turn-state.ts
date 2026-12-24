@@ -3,7 +3,7 @@
  * in it that waits for a manager's decision.
  */
 import type { StoredMessage } from '@ai-office/core/message';
-import { INSTEAD_OF_HAND_BACK } from '../../runtime/task-board';
+import { INSTEAD_OF_HAND_BACK } from '../../runtime/tasks/reviews';
 import { isAsleep } from '../../store/repositories/message-leases';
 import type { AskedQuestion, AsleepInput } from '../../runtime/turn-runner';
 import type { UserNotice } from '../../runtime/user-notices';
