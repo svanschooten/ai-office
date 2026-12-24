@@ -585,6 +585,8 @@ Keep secrets outside the project where you can, as hiding a file has limits:
 - A position's own `forbidden_paths` are kept from its own workers. Code that another position runs can read, change and move them.
 - One office can only keep its own sandboxes apart. Don't have two offices run code in the same folder.
 
+Only a `.git` that exists is read-only. In a project that isn't a git repository yet, code can make one with hooks and settings of its own, which run on your machine once you use git there. So run `git init` before agents start. Code can also make one in a subfolder, which counts when you use git in there, or have added that subfolder with `git add`: `find . -name .git` lists them all.
+
 When the daemon starts, it removes the containers of this office that are still there, such as one that was running when the daemon crashed. The image is pulled before the first run, outside the tool's timeout. Output is capped, and processes are killed at their timeout; a timed-out container is force-removed. If no runner is available, the execution tools are disabled and `ai-office office doctor` explains why. A failed detection is retried after 30 seconds, so starting Docker later enables execution for new workers. With rootless Docker, containers run as container root, which is the host user.
 
 ## Templating

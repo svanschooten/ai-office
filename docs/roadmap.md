@@ -366,11 +366,13 @@ Each was seen to happen in a test or a measurement, unless it says otherwise.
 - [ ] **A worker waiting for another sandbox isn't shown.** While its command
       waits, the clients show it as working, and it keeps one of the 8 turns,
       so a few of them in one project can hold up the office.
-- [ ] **A project without `.git` lets code make one.** Only what exists is made
+- [x] **A project without `.git` lets code make one.** Only what exists is made
       read-only, so in a folder that isn't a repository yet, code in the
       sandbox can make `.git` with hooks of its own. They run on your machine
-      once you use git there, also after your own `git init` (from reading the
-      code).
+      once you use git there, also after your own `git init`. Decided: not
+      prevented, as covering the missing `.git` breaks `go build` and
+      `npm version` on your machine during a run. SCHEMAS.md says to run
+      `git init` before agents start (2026-12-24).
 - [x] **Very many files to protect keep the sandbox from starting.** With
       30,000 files named `.env.N`, bwrap's limit of 9000 arguments is passed
       and Docker fails with `spawn E2BIG`, so checks count as not run instead
