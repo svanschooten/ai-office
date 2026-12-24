@@ -243,7 +243,10 @@ export const WorkerResource = z
     backend: z.string(),
     model: z.string(),
     status: z.string().optional(),
-    /** Why it is `waiting`: for a `reply` or for `capacity`. */
+    /**
+     * Why it is `waiting`: for a `reply`, for a free turn (`capacity`), or
+     * for another `sandbox` of its project.
+     */
     waitReason: z.string().nullable(),
   })
   .meta({ id: 'Worker' });
@@ -753,6 +756,8 @@ export const OfficeStatusResource = z
     scheduler: z.object({
       maxParallelTurns: z.number().nullable(),
       running: z.array(z.string()),
+      /** Those of them that wait for a sandbox or a slot, and hold no slot. */
+      standing: z.array(z.string()),
       waiting: z.array(z.string()),
       backends: z.record(z.string(), z.number()),
       faults: z.array(

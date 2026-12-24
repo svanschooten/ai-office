@@ -52,6 +52,7 @@ describe('HttpServer', () => {
     scheduler: {
       maxParallelTurns: 8,
       running: [],
+      standing: [],
       waiting: [],
       backends: {},
       faults: [],

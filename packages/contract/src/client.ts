@@ -397,6 +397,7 @@ export type OfficeStatus = {
   scheduler: {
     maxParallelTurns: number | null;
     running: Array<string>;
+    standing: Array<string>;
     waiting: Array<string>;
     backends: Record<string, number>;
     faults: Array<{

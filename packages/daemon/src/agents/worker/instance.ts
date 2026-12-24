@@ -38,7 +38,7 @@ import {
   TurnResult,
   TurnRunner,
 } from '../../runtime/turn-runner';
-import type { Scheduler } from '../../runtime/scheduler';
+import type { Scheduler, TurnWaitReason } from '../../runtime/scheduler';
 import type { MessageIntent } from '@ai-office/core/message';
 import {
   mailDigest,
@@ -1236,6 +1236,26 @@ How you work:
     }
     const state = await this.db.getState(this.config.id);
     if (state?.waitReason === 'capacity') await this.rest();
+  }
+
+  /** Shown as `waiting` while its running turn stands still. */
+  async setTurnWait(reason: TurnWaitReason | undefined): Promise<void> {
+    if (this.terminated) return;
+    const state = await this.db.getState(this.config.id);
+    const standing =
+      state?.status === 'waiting' &&
+      (state.waitReason === 'sandbox' || state.waitReason === 'capacity');
+    if (reason !== undefined) {
+      // Paused meanwhile: that is what it waits for
+      if (!standing && state?.status !== 'working') return;
+      // Before the state, whose event has clients look again
+      await this.db.updateState(this.config.id, { waitReason: reason });
+      await this.setState('wait');
+    } else if (standing) {
+      if (this.currentTurn === null) return this.rest();
+      await this.db.updateState(this.config.id, { waitReason: null });
+      await this.setState('wake');
+    }
   }
 
   /**

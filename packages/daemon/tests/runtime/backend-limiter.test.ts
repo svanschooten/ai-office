@@ -50,6 +50,25 @@ describe('BackendLimiter', () => {
     expect(limiter.inFlight).toBe(0);
   });
 
+  it('lends its slot to others, and holds one at most', async () => {
+    const limiter = new BackendLimiter('b', { max_concurrent: 1 });
+    const first = limiter.tryAcquire()!;
+    first.suspend();
+    first.suspend();
+    const second = limiter.tryAcquire()!;
+    expect(first.tryResume()).toBe(false);
+    const resumed = Promise.all([first.resume(), first.resume()]);
+    second.release();
+    await resumed;
+    expect(limiter.inFlight).toBe(1);
+
+    first.suspend();
+    first.release();
+    // Too late: nothing would give the slot back
+    await first.resume();
+    expect(limiter.inFlight).toBe(0);
+  });
+
   it('stops waiting for a slot when aborted', async () => {
     const limiter = new BackendLimiter('b', { max_concurrent: 1 });
     const first = limiter.tryAcquire()!;

@@ -2,6 +2,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { Logger } from '@ai-office/core/logger';
 import { findProtectedPaths, type ProtectedPath } from './protected-paths';
+import { turnSlot, type TurnWait } from '../turn-slot';
 import type { RunResult } from './types';
 
 /*
@@ -126,6 +127,10 @@ export async function withProtectedPaths(
 ): Promise<RunResult> {
   const turn: Turn = { workspace, mounts: '', alone: false };
   let waitedSince: number | undefined;
+  /** The office's turn lets others work while this waits. */
+  let away: TurnWait | undefined;
+  let result: RunResult;
+  let waitedMs = 0;
 
   const search = async () => {
     const paths = await findProtectedPaths(workspace, extraPatterns, signal);
@@ -139,6 +144,7 @@ export async function withProtectedPaths(
     if (!blocked(turn)) return;
     if (waitedSince === undefined) {
       waitedSince = Date.now();
+      away = turnSlot.getStore()?.waitForSandbox();
       Logger.info('Sandbox: waiting for other runs in the project', {
         workspace,
       });
@@ -176,17 +182,21 @@ export async function withProtectedPaths(
       }
     }
 
-    let waitedMs = 0;
     if (waitedSince !== undefined) {
+      away?.over();
       waitedMs = Date.now() - waitedSince;
       Logger.info('Sandbox: done waiting', { workspace, waitedMs });
     }
-    const result = await use(paths);
+    result = await use(paths);
     if (result.timedOut && paths.length >= MANY_MOUNTS) {
       result.stderr += `\nThe sandbox had ${paths.length} protected paths to mount first, and that counts against the timeout`;
     }
-    return waitedMs > 0 ? { ...result, waitedMs } : result;
   } finally {
     leave(turn);
+    // After the command: the next one needn't wait for this turn's slot
+    const since = Date.now();
+    await away?.rejoin(signal);
+    waitedMs += Date.now() - since;
   }
+  return waitedMs > 0 ? { ...result, waitedMs } : result;
 }
