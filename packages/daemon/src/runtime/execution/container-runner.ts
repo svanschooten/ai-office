@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { failure, hostToolEnv, spawnBounded } from './process';
-import { findProtectedPaths } from './protected-paths';
+import { Logger } from '@ai-office/core/logger';
+import { findProtectedPaths, type ProtectedPath } from './protected-paths';
+import { withProtectedPaths } from './sandbox-turns';
 import {
   ExecutionConfig,
   ExecutionRunner,
@@ -39,6 +41,8 @@ export interface ContainerRunnerOptions {
    * host user, so the container runs as root to own the workspace.
    */
   rootless?: boolean;
+  /** Marks this office's containers, so that it finds what it left behind. */
+  officeId?: string | undefined;
 }
 
 /**
@@ -55,6 +59,8 @@ export class ContainerRunner implements ExecutionRunner {
   private readonly uid: number | undefined;
   private readonly gid: number | undefined;
   private readonly rootless: boolean;
+  /** The label on every container. */
+  private readonly label: string;
   /** Images that are present locally, or being pulled. */
   private readonly images = new Map<string, Promise<void>>();
 
@@ -67,10 +73,15 @@ export class ContainerRunner implements ExecutionRunner {
     this.uid = options.uid ?? process.getuid?.();
     this.gid = options.gid ?? process.getgid?.();
     this.rootless = options.rootless ?? false;
+    this.label = `ai-office.execution=${options.officeId ?? '1'}`;
   }
 
   /** Arguments for `<binary> run`, exposed for tests. */
-  async buildArgs(request: RunRequest, name: string): Promise<string[]> {
+  async buildArgs(
+    request: RunRequest,
+    name: string,
+    found?: ProtectedPath[]
+  ): Promise<string[]> {
     const workspace = resolveWorkspace(request.workspace);
     const network = request.network ?? this.config.network;
     const env = sandboxEnv(this.config.env, request.env);
@@ -82,7 +93,7 @@ export class ContainerRunner implements ExecutionRunner {
       '--name',
       name,
       '--label',
-      'ai-office.execution=1',
+      this.label,
       // The image is pulled beforehand by ensureImage, outside the timeout.
       '--pull',
       'never',
@@ -115,14 +126,21 @@ export class ContainerRunner implements ExecutionRunner {
       '--mount',
       `type=bind,source=${workspace},target=${SANDBOX_WORKSPACE}`
     );
-    const protectedPaths = await findProtectedPaths(
-      workspace,
-      request.forbiddenPaths,
-      request.signal
-    );
+    const protectedPaths =
+      found ??
+      (await findProtectedPaths(
+        workspace,
+        request.forbiddenPaths,
+        request.signal
+      ));
     for (const entry of protectedPaths) {
       const target = `${SANDBOX_WORKSPACE}/${entry.rel}`;
-      if (entry.mode === 'readonly') {
+      if (entry.mode === 'locked') {
+        args.push(
+          '--mount',
+          `type=bind,source=${workspace}/${entry.rel},target=${target}`
+        );
+      } else if (entry.mode === 'readonly') {
         args.push(
           '--mount',
           `type=bind,source=${workspace}/${entry.rel},target=${target},readonly`
@@ -154,31 +172,76 @@ export class ContainerRunner implements ExecutionRunner {
 
   async run(request: RunRequest): Promise<RunResult> {
     const name = `ai-office-exec-${randomUUID()}`;
-    let args: string[];
+    let result: RunResult;
     try {
-      args = await this.buildArgs(request, name);
-      // Cancelled while the files were looked through: don't pull for it
-      request.signal?.throwIfAborted();
-      await this.ensureImage(this.image(request));
-      request.signal?.throwIfAborted();
+      result = await withProtectedPaths(
+        resolveWorkspace(request.workspace),
+        request.forbiddenPaths,
+        request.signal,
+        async (paths, until) => {
+          const args = await this.buildArgs(request, name, paths);
+          // Cancelled while the files were looked through: don't pull for it
+          request.signal?.throwIfAborted();
+          await this.ensureImage(this.image(request));
+          request.signal?.throwIfAborted();
+          return spawnBounded(this.binary, args, {
+            env: hostToolEnv(),
+            stdin: request.stdin,
+            timeoutMs: request.timeoutMs,
+            signal: request.signal,
+            keep: request.keep,
+            maxOutputBytes: this.config.max_output_bytes,
+            onTimeout: () => {
+              const removed = this.remove(name);
+              // The container may still run until then
+              until(removed);
+              return removed;
+            },
+          });
+        }
+      );
     } catch (error) {
       return failure(error);
     }
-
-    const result = await spawnBounded(this.binary, args, {
-      env: hostToolEnv(),
-      stdin: request.stdin,
-      timeoutMs: request.timeoutMs,
-      signal: request.signal,
-      keep: request.keep,
-      maxOutputBytes: this.config.max_output_bytes,
-      onTimeout: () => this.remove(name),
-    });
 
     if (!result.timedOut && result.exitCode === EXIT_KILLED) {
       result.stderr += `\nKilled (exit ${EXIT_KILLED}); the memory limit of ${this.config.memory_mb} MB may have been exceeded`;
     }
     return result;
+  }
+
+  /**
+   * Remove the containers this office left behind: one that was running when
+   * the daemon crashed goes on, with the project writable and no time limit.
+   */
+  async removeLeftovers(): Promise<void> {
+    const found = await this.engine([
+      'ps',
+      '--all',
+      '--quiet',
+      '--filter',
+      `label=${this.label}`,
+    ]);
+    const ids = found.stdout.split('\n').filter(id => id !== '');
+    const removed =
+      ids.length === 0 ? found : await this.engine(['rm', '--force', ...ids]);
+    if (removed.exitCode !== 0) {
+      Logger.warn('Could not remove containers left by an earlier run', {
+        error: removed.stderr.trim(),
+      });
+    } else if (ids.length > 0) {
+      Logger.warn('Removed containers left by an earlier run', {
+        containers: ids.length,
+      });
+    }
+  }
+
+  private engine(args: string[]): Promise<RunResult> {
+    return spawnBounded(this.binary, args, {
+      env: hostToolEnv(),
+      timeoutMs: 30_000,
+      maxOutputBytes: 64 * 1024,
+    });
   }
 
   /**

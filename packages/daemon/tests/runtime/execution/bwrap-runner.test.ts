@@ -7,6 +7,9 @@ import {
   engineCalls,
   execConfig,
   fakeEngine,
+  moveProtectedFolders,
+  runTwoBesideEachOther,
+  runWhileMountsDiffer,
   tempDir,
   writeAfterReplace,
 } from './helpers';
@@ -238,4 +241,44 @@ describe.skipIf(!bwrapWorks())('BwrapRunner on this host', () => {
     const result = await sh('while :; do :; done', 500);
     expect(result.timedOut).toBe(true);
   });
+
+  it('cannot move a folder with a protected path in it', async () => {
+    const project = tempDir('bwrap-move');
+    try {
+      const { first, second } = await moveProtectedFolders(runner, project);
+
+      expect(first.stdout).toBe(
+        'writable\nconfig/secrets\npackages/api\nsub/.git\n'
+      );
+      expect(second.stdout).toBe('done\n');
+      expect(
+        fs.readFileSync(path.join(project, 'packages/api/.env'), 'utf8')
+      ).toBe('secret-env');
+    } finally {
+      fs.rmSync(project, { recursive: true, force: true });
+    }
+  });
+
+  it('waits for a run that mounts something else', async () => {
+    const project = tempDir('bwrap-waits');
+    try {
+      const second = await runWhileMountsDiffer(runner, project);
+
+      expect(second.stdout).toBe('after\n');
+    } finally {
+      fs.rmSync(project, { recursive: true, force: true });
+    }
+  }, 40_000);
+
+  it('runs beside a run that mounts the same', async () => {
+    const project = tempDir('bwrap-beside');
+    try {
+      expect(await runTwoBesideEachOther(runner, project)).toEqual([
+        'met',
+        'met',
+      ]);
+    } finally {
+      fs.rmSync(project, { recursive: true, force: true });
+    }
+  }, 40_000);
 });
