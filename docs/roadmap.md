@@ -1,6 +1,6 @@
 # Roadmap
 
-As of 2026-12-22, with release 0.2.1. Phases 0 to 6 are done: checks,
+As of 2026-12-24, with release 0.2.1. Phases 0 to 6 are done: checks,
 playbooks, lessons and settings from clients are on `master`, not released yet.
 Next, in this order: a review and cleanup of the code, the other floors of the
 office building, and then release 0.3.0. Every item below ships as its own pull
@@ -397,6 +397,101 @@ Each was seen to happen in a test or a measurement, unless it says otherwise.
       replace the inner one's folder with a link, so that its next run read and
       wrote elsewhere. Projects can't be nested any more: such a folder is
       refused for a new project and when one is moved (2026-12-24).
+
+### Found by running a project
+
+From a small test project (a haiku) in the web UI and the building view, on
+2026-12-24. The causes are from reading the code, unless it says otherwise. In
+this order: what loses work or can't be undone first.
+
+- [ ] **A submitted plan can be lost.** You are asked to approve it, but the
+      page says "There is no plan yet", as does the building. A `## ` line in
+      what the manager writes starts a new section of `project.md`, so a plan
+      that begins with one leaves the Plan section empty (reproduced;
+      whether it was the cause in the test project is not known). Questions and
+      answers written with the same tool have the fault too. `submit_plan`
+      doesn't look at the section either, so it also takes the placeholder:
+      - Headings in what is written stay inside their section.
+      - `submit_plan` refuses an empty plan or the placeholder, and says why.
+      - A plan to approve that is empty all the same says so, with *Reject* as
+        the way on, not that there is none yet.
+- [ ] **The project manager doesn't hear that a worker gave up.** When a task's
+      message fails for good, only you get a notice ("Undeliverable"). The task
+      stays as it was, so the manager sees it as being worked on, until the
+      office asks about a stalled project after `stall.minutes` (30). Block the
+      task with the reason, which tells the manager, who can give it to someone
+      else. Not when the backend or model failed: that has its own pause. Show
+      it on the board and in the project too.
+- [ ] **A project can't be stopped.** The states know `cancel`, but nothing uses
+      it: there is only *Pause*, and `project delete` in the CLI, which also
+      removes its history. The web UI shows *Archive* on a running project, but
+      the office refuses it.
+      - `POST /projects/{id}/cancel` and `project cancel`, also for a paused
+        project: turns stop, workers leave, open tasks, questions and staff
+        requests are closed. Files and history stay, and it can be archived.
+      - *Cancel project* in the web UI and on the project's floor, which asks to
+        confirm. *Archive* only shows once a project has ended.
+- [ ] **Questions of the analysis can't be answered.** The project page lists
+      them as "Not answered yet" for good: it reads `answers`, which nothing
+      ever writes. An answer given to the project manager ends up in
+      `project.md` at best, and one given to the CEO nowhere.
+      - Answer each question on the project page and in the building's plan
+        panel, through an API route and the CLI, with the `interact` scope.
+      - One place holds the answers. Decide which: the database, with the
+        Answers section made from it, or the section, which the page then reads.
+        Answers a manager writes down have to show up as well.
+      - Answers given before the team is approved go into a new analysis if you
+        want one; later ones go to the lead project manager.
+      - The CEO passes on an answer it gets in its chat, or says where to give
+        it.
+- [ ] **"Ambiguities" stay in the inbox for ever.** The item is made from the
+      stored analysis each time, whatever became of the project, so it can't be
+      dismissed. It only points to `project re-evaluate`, which is refused once
+      the team is approved. Show them with the questions above, to answer or
+      dismiss, and drop them when the project has ended.
+- [ ] **A form for position templates.** The web UI edits them as YAML; only the
+      sandbox has fields. Build the form from the position's schema, as the
+      settings page does from that of `config.yaml`:
+      - Tools, playbooks and role are picked from what exists, with what each
+        tool does; the prompt is a large text field; limits are numbers; checks
+        are rows to add and remove.
+      - Backend and model are picked as below.
+      - Errors show at their field. Comments and the rest of the file stay, as
+        the sandbox fields do now, and the YAML can still be opened.
+      - The API has to serve the position's schema, as it does for the settings.
+      - Message templates stay text, with their fields to insert and a preview.
+- [ ] **Pick backends and models from a list.** `default_backend`,
+      `context.summary_*` and `lessons.*` in the settings are text fields, and
+      the CEO's model is one with suggestions. One picker for all of them: the
+      backends that are set up, then the models that backend lists. A model can
+      still be typed, as a backend may be off or not list them all, and a saved
+      value that is no longer listed stays and says so. The position form and
+      the model picker for workers use the same one.
+- [ ] **Mail of the building can't be told from what still waits.** The mail
+      room lists the latest 100 messages, also notices that are settled, such as
+      "None of the backends answers", which the office closes itself at a start
+      where a backend answers. It has left the inbox by then, so it looks like
+      an open problem you can't find or clear.
+      - Show whether a message is open, done or dismissed, and let the list show
+        only the open ones.
+      - An open notice to you can be dismissed there, or opened in your tray.
+      - Close this notice as soon as a backend answers, not only at a start or
+        when a provider is connected.
+- [ ] **Read a whole message in the building.** Some of what tells of a message
+      leads elsewhere or nowhere: "… is completed" in the note at the reception
+      goes to the floor, not to the manager's summary, and a speech bubble can't
+      be clicked. Every such line opens the message in full, in the building,
+      with its project, sender and what can be done with it. First find which
+      one fell short for "Project Completed": the mail room should already show
+      its whole text.
+- [ ] **"Whole building" seems to do nothing.** It works from a floor, but the
+      page opens with the whole building, and there the button is lit and does
+      nothing, also after zooming or dragging (tried in a browser). There, let
+      it fit the building to the view again, and look like where you are rather
+      than like something to press.
+
+What worked well: a changed template doesn't reach a worker in the middle of a
+task. Keep it so when the form comes.
 
 ### Cleanup
 
