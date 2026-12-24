@@ -277,12 +277,13 @@ Each was seen to happen in a test or a measurement, unless it says otherwise.
       100 characters, in `inbox show`, the web UI and the API, so errors and
       commands to run are lost. The inbox now gives every notice whole, under
       its subject (2026-12-23).
-- [ ] **Moving a project leaves its workers behind.** `PATCH /projects/<id>`
+- [x] **Moving a project leaves its workers behind.** `PATCH /projects/<id>`
       with a new `rootDirectory` (only the API can do it) doesn't change the
       folder of workers already hired: their file tools, notes and project
       document stay in the old folder, while the checks and the office use the
-      new one, also after a restart (seen). Suggested: only while the project is
-      paused; change the workers' folder and rebuild their tools.
+      new one, also after a restart (seen). A folder now changes only while
+      the project isn't under way, the workers move with it, and those left
+      behind earlier are moved when the daemon starts (2026-12-23).
 - [ ] **An existing project around the office's folder keeps working.** New
       ones are refused and `office doctor` warns, but the workers of one that
       exists can still read the stored keys. Suggested: pause it at start with a

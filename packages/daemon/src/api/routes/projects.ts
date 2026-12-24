@@ -155,7 +155,7 @@ export function projectRoutes(deps: ApiDeps): Route[] {
       method: 'patch',
       path: '/projects/:id',
       summary:
-        "Change a project's name, description or folder, or whether lessons are drafted from it",
+        "Change a project's name, description or folder (not while it is under way: pause it first), or whether lessons are drafted from it",
       tag,
       access: 'approve',
       forProjects: ({ params }) => params.id,

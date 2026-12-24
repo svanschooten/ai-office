@@ -347,6 +347,7 @@ export class CEOWorker
     // Before any turn runs, so none works on a project about to pause
     if (crashed) await this.projects.pauseAfterCrash();
     await this.projects.endOrphans();
+    await this.projects.moveStrayWorkers();
     this.scheduler.accept();
 
     // Put back what a previous run was working on, then start taking turns

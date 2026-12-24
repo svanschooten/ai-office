@@ -435,8 +435,8 @@ function howToStop({ id, status }: Project): string {
 }
 
 /**
- * Also the folders workers were left in by a move: that is where their code
- * runs.
+ * Also the folders workers were left in by a move before 0.3.0: that is where
+ * their code runs until a start of the daemon moves them.
  */
 async function checkFolderCase(
   database: OfficeDatabase | undefined
@@ -458,7 +458,7 @@ async function checkFolderCase(
       checks.push(
         warn(
           `folder of ${project.name ?? project.id}`,
-          `${own ? '' : 'Workers still work in '}${folder}${own ? '' : ', which'} ${CASE_INSENSITIVE_RISK}. See "A project on a case-insensitive drive" in docs/operations.md`
+          `${own ? '' : 'Workers still work in '}${folder}${own ? '' : ', which'} ${CASE_INSENSITIVE_RISK}. ${own ? '' : "Restart the daemon: it moves them to the project's folder. "}See "A project on a case-insensitive drive" in docs/operations.md`
         )
       );
     }
@@ -468,8 +468,8 @@ async function checkFolderCase(
 
 /**
  * No project's workers may reach the data folder. The API refuses such a
- * folder, but a project may have it from before, and moving a project leaves
- * its workers in the folder they were hired in.
+ * folder, but a project may have it from before, and a move before 0.3.0 left
+ * its workers behind until a start of the daemon moves them.
  */
 async function checkProjectFolders(
   home: string,
@@ -495,7 +495,7 @@ async function checkProjectFolders(
     checks.push(
       warn(
         `folder of ${project.name ?? project.id}`,
-        `${own ? '' : 'Workers still work in '}${folder}${own ? '' : ', which'} reaches the office's data folder (${home}): they can read the stored keys and change the settings. ${howToStop(project)}. See "A project that reaches the office's folder" in docs/operations.md`
+        `${own ? '' : 'Workers still work in '}${folder}${own ? '' : ', which'} reaches the office's data folder (${home}): they can read the stored keys and change the settings. ${own ? howToStop(project) : "Restart the daemon: it moves them to the project's folder"}. See "A project that reaches the office's folder" in docs/operations.md`
       )
     );
   }
