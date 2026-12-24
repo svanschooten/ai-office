@@ -107,6 +107,17 @@ describe('PositionEditor', () => {
     );
   });
 
+  it('keeps files without an extension in the list, and takes out an emptied one', async () => {
+    const { field, text } = await open(`${YAML}workspace:\n  allowed_extensions: [.md, ""]\n`);
+    const extensions = () => field('workspace-allowed_extensions');
+    expect(extensions().element).toHaveProperty('value', '.md\n""');
+    await extensions().setValue('.md\n""\n.ts');
+    expect(await text()).toBe(`${YAML}workspace:\n  allowed_extensions: [.md, "", .ts]\n`);
+    // An empty list would refuse every file
+    await extensions().setValue('');
+    expect(await text()).toBe(YAML);
+  });
+
   it('adds checks as rows and takes them out', async () => {
     const { view, field, text } = await open();
     await view.findAll('button.add').find(b => b.text().includes('Checks'))!.trigger('click');

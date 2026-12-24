@@ -133,14 +133,19 @@ watch(textError, error => {
 });
 onUnmounted(() => textErrors?.delete(props.path));
 
+/** How a list's text shows an empty item, as an empty line is none. */
+const EMPTY = '""';
+
 /** What the text says, as a value; undefined when it doesn't parse. */
 function parsed(input: string): { value: unknown } | undefined {
   if (kind.value.kind === 'list') {
     const lines = input
       .split('\n')
       .map(line => line.trim())
-      .filter(line => line !== '');
-    return { value: lines };
+      .filter(line => line !== '')
+      .map(line => (line === EMPTY ? '' : line));
+    // None is as if it weren't there: an empty list may allow nothing at all
+    return { value: lines.length === 0 ? undefined : lines };
   }
   if (input.trim() === '') return { value: undefined };
   try {
@@ -162,7 +167,7 @@ watch(
     if (typed !== undefined && JSON.stringify(typed.value) === current) return;
     textError.value = undefined;
     if (kind.value.kind === 'list') {
-      text.value = Array.isArray(v) ? v.join('\n') : '';
+      text.value = Array.isArray(v) ? v.map(item => (item === '' ? EMPTY : item)).join('\n') : '';
     } else {
       text.value = v === undefined ? '' : JSON.stringify(v, null, 2);
     }
