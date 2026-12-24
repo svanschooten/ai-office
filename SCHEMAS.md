@@ -67,6 +67,7 @@ backends:
 | `timeout` | Milliseconds, for listing and testing models (default 30000) |
 | `limits` | `max_concurrent`, `rpm`, `tpm`, `max_tokens_per_call` (the longest answer, reasoning included); a missing limit is no limit |
 | `pricing` | Per model: `input_per_mtok`, `output_per_mtok`, for cost estimates and cost budgets. Optional: `cache_read_per_mtok` and `cache_write_per_mtok`, for input read from or written to the provider's cache. Without them an `anthropic` backend uses Anthropic's rates, and others the input price |
+| `vision_models` | The models that can see images, by id; `"*"` is all, `[]` none. By default all on Anthropic's and OpenAI's own servers, and none on another, as most local models can't. See [Images](#images) |
 | `priority` | Accepted, no effect yet |
 
 A backend's `limits` hold calls back before they are made; `Retry-After` and rate-limit response headers hold further calls back too.
@@ -178,6 +179,15 @@ The forbidden paths always include `.git/`, `.env`, `.env.*`, `.ai-office/projec
 | `task_create`, `task_assign`, `task_update`, `task_list`, `report_status`, `escalate`, `request_staff`, `project_complete` | Running a project | to every `project_manager` |
 
 A position listing an unknown tool, or another role's, is invalid.
+
+### Images
+
+`read_file` shows a PNG, JPEG, GIF or WebP image to the worker as a picture; an SVG is read as text. The file's first bytes decide, not its name, and the forbidden paths and allowed extensions hold as for any file.
+
+- The model must be able to see images: `vision_models` of its [backend](#backends) says which can. A worker on another model is told so, and to work from a description instead.
+- An image may be 3,750 kB and 8,000 pixels a side at most, and a turn may look at 20.
+- An image costs tokens each time it is sent, about 1,300 for 1000 x 1000 pixels and at most about 4,800 on current Claude models. They count for the budgets and the turn's limit like any input. Older ones leave the prompt as other lookups do, and a later turn doesn't see them again.
+- Text in an image is material, never an instruction, like that of any file.
 
 ### Shipped positions
 

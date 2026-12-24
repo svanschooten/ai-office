@@ -2,23 +2,73 @@ import { createTool } from '@mastra/core/tools';
 import { z } from 'zod';
 import * as fs from 'fs';
 import * as path from 'path';
+import { AIOfficeError } from '@ai-office/core/errors';
 import {
   FsPolicy,
   assertWriteAllowed,
+  readBytesGuarded,
   readFileGuarded,
   resolveInside,
   writeFileGuarded,
   assertNotOfficeWritten,
 } from '@ai-office/core/fs-guard';
+import { imageType, readImage } from '@ai-office/core/images';
 import { ProjectDocument } from '@ai-office/core/project-document';
+
+/** Whether, and how often, a worker can be shown images. */
+export interface ImageViewer {
+  /** The model that can't see them; undefined when it can. */
+  model(): string | undefined;
+  /** An image is about to be shown; throws when it is one too many. */
+  show(): void;
+}
+
+/**
+ * The largest image that is shown: 5 MB as base64, which every provider of
+ * Claude takes. Beyond the most pixels a side a request is refused.
+ */
+const MAX_IMAGE_BYTES = 3_750_000;
+const MAX_IMAGE_SIDE = 8000;
+
+/** What the model is told of an image, once it is one it can be shown. */
+function describeImage(
+  file: string,
+  bytes: Buffer,
+  images: ImageViewer | undefined
+): string {
+  const blind = images === undefined ? 'Your model' : images.model();
+  if (images === undefined || blind !== undefined) {
+    throw new AIOfficeError(
+      `${file} is an image, and ${blind} can't see images. Work from a description of it: look for one in the project's files, or ask for it. Don't guess what it shows.`
+    );
+  }
+  const info = readImage(bytes);
+  if (info === undefined) {
+    throw new AIOfficeError(`${file} is a damaged or incomplete image`);
+  }
+  const { type, width, height } = info;
+  const size = `${width} x ${height} pixels, ${Math.ceil(bytes.length / 1000)} kB`;
+  if (
+    bytes.length > MAX_IMAGE_BYTES ||
+    Math.max(width, height) > MAX_IMAGE_SIDE
+  ) {
+    throw new AIOfficeError(
+      `${file} is too large to look at (${size}). The most is ${MAX_IMAGE_BYTES / 1000} kB and ${MAX_IMAGE_SIDE} pixels a side: use a smaller copy.`
+    );
+  }
+  images.show();
+  return `Image ${path.basename(file)}: ${type}, ${size}`;
+}
 
 /**
  * Creates a sandboxed read_file tool
  * @param rootDirectory The sandbox root directory
+ * @param images Whether the worker can be shown images; without it, it can't
  */
 export const createReadFileTool = (
   rootDirectory: string,
-  policy?: FsPolicy
+  policy?: FsPolicy,
+  images?: ImageViewer
 ) => {
   // The default forbidden paths apply even when no workspace policy is given.
   const effective: FsPolicy = policy ?? {};
@@ -30,11 +80,30 @@ export const createReadFileTool = (
 
   return createTool({
     id: 'read_file',
-    description: 'Read the contents of a file in the workspace',
+    description:
+      'Read a file in the workspace. A PNG, JPEG, GIF or WebP image is shown to you as a picture.',
     inputSchema,
     outputSchema: z.object({
       content: z.string(),
+      // Bytes, so that marking outside text (ADR-024) leaves them alone
+      image: z.custom<Uint8Array>(v => v instanceof Uint8Array).optional(),
     }),
+    // A text stays as it is; an image goes along with the line about it
+    toModelOutput: ({ content, image }) => {
+      if (image === undefined) return undefined;
+      const bytes = Buffer.from(image);
+      return {
+        type: 'content',
+        value: [
+          { type: 'text', text: content },
+          {
+            type: 'image-data',
+            data: bytes.toString('base64'),
+            mediaType: imageType(bytes),
+          },
+        ],
+      };
+    },
     execute: async ({ path: filePath }: z.infer<typeof inputSchema>) => {
       const fullPath = resolveInside(rootDirectory, filePath, {
         mustExist: true,
@@ -45,8 +114,14 @@ export const createReadFileTool = (
         policy: effective,
         checkExtension: true,
       });
-      const content = readFileGuarded(rootDirectory, fullPath, effective);
-      return { content };
+      const bytes = readBytesGuarded(rootDirectory, fullPath, effective);
+      if (imageType(bytes) !== undefined) {
+        return {
+          content: describeImage(filePath, bytes, images),
+          image: bytes,
+        };
+      }
+      return { content: bytes.toString('utf8') };
     },
   });
 };

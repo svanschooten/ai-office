@@ -151,6 +151,7 @@ describe('the CLI against a remote office', () => {
     await cli('backend', 'add', 'spare', '--type', 'ollama');
     await cli('backend', 'update', 'spare', '--url', 'http://127.0.0.1:9');
     await cli('backend', 'limits', 'spare', '--max-concurrent', '2');
+    await cli('backend', 'vision', 'spare', 'some-vl');
     await cli('backend', 'resume', 'spare');
     await cli('backend', 'remove', 'spare');
     // A pasted key goes to secrets.yaml alone, even when the test fails;

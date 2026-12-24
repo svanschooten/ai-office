@@ -20,6 +20,7 @@
 - The web UI has a Lessons page: approve a draft, with your own text or in the place of another lesson, or reject it, and add, edit, merge and remove lessons. The library floor of the building opens it.
 - The engine room of the office building opens the settings.
 - `web_search` asks a search service with your key, [Tavily](https://app.tavily.com) or [Brave Search](https://api-dashboard.search.brave.com). Set it up in the web UI under Settings → Tools, with `ai-office web-search connect`, `show` and `disconnect`, or through `/web-search` in the API. The key is kept in `secrets.yaml` or read from a variable. When searching can't work, the worker is told to go on without, you get a notice, and `office doctor` says why. See [Web access](SCHEMAS.md#web-access).
+- Workers can look at images: `read_file` shows a PNG, JPEG, GIF or WebP file to the model as a picture, up to 3,750 kB and 8,000 pixels a side, and 20 in a turn. Before, it came as unreadable text. A backend's `vision_models` says which of its models can see images; set it in the web UI, with `ai-office backend vision`, or through the API. By default all on Anthropic's and OpenAI's own servers can, and none elsewhere. A worker on another model is told that it can't look. See [Images](SCHEMAS.md#images).
 
 ### Changed
 

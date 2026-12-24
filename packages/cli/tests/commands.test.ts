@@ -100,6 +100,7 @@ describe('the command set', () => {
         'resume',
         'remove',
         'limits',
+        'vision',
         'usage',
         'add',
         'update',
@@ -565,6 +566,22 @@ describe('working with a project', () => {
       rpm: 30,
     });
     expect(await json('backend', 'limits', id, '--clear')).toEqual({});
+  });
+
+  it('says which models of a backend can see images', async () => {
+    const [{ id }] = await json('backend', 'list');
+    const vision = (...args: string[]) =>
+      json('backend', 'vision', id, ...args);
+    expect(await vision()).toEqual({ vision_models: null });
+    expect(await vision('a-vl', 'b-vl')).toEqual({
+      vision_models: ['a-vl', 'b-vl'],
+    });
+    expect(await vision()).toEqual({ vision_models: ['a-vl', 'b-vl'] });
+    expect(await vision('--all')).toEqual({ vision_models: ['*'] });
+    expect(await vision('--none')).toEqual({ vision_models: [] });
+    expect(await vision('--default')).toEqual({ vision_models: null });
+    const both = await cli('backend', 'vision', id, 'a-vl', '--none');
+    expect(both.code).not.toBe(0);
   });
 
   it('removes a backend nothing uses, and refuses one in use', async () => {

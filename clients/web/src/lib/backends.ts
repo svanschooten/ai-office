@@ -53,6 +53,11 @@ export function faultOf(status: OfficeStatus | undefined, id: string) {
   );
 }
 
+/** Model ids as typed, with commas or on lines of their own. */
+export function modelList(text: string): string[] {
+  return [...new Set(text.split(/[,\n]/).map(id => id.trim()).filter(Boolean))];
+}
+
 /** "2 at once, 60 rpm". */
 export function limitsText(backend: Backend): string {
   const l = backend.limits ?? {};

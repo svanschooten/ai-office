@@ -167,9 +167,9 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 | Route | What | Scope | Takes |
 |---|---|---|---|
 | `GET /backends` | Configured backends | `admin` | `?cursor?` `?limit?` |
-| `POST /backends` | Add a backend | `admin` | `type` `url?` `api_key?` `api_key_env?` `priority?` `timeout?` `limits?` `pricing?` `id` |
+| `POST /backends` | Add a backend | `admin` | `type` `url?` `api_key?` `api_key_env?` `priority?` `timeout?` `limits?` `pricing?` `vision_models?` `id` |
 | `GET /backends/{id}` | A backend | `admin` |  |
-| `PATCH /backends/{id}` | Change a backend | `admin` | `type?` `url?` `api_key?` `api_key_env?` `priority?` `timeout?` `limits?` `pricing?` |
+| `PATCH /backends/{id}` | Change a backend | `admin` | `type?` `url?` `api_key?` `api_key_env?` `priority?` `timeout?` `limits?` `pricing?` `vision_models?` |
 | `DELETE /backends/{id}` | Remove a backend; refused while anything uses it | `admin` |  |
 | `GET /backends/{id}/models` | The models a backend offers | `admin` | `?cursor?` `?limit?` |
 | `POST /backends/{id}/test` | Check that a backend answers | `admin` |  |

@@ -526,6 +526,8 @@ export const BackendResource = z
         })
       )
       .optional(),
+    /** The models that can see images; `*` for all. */
+    vision_models: z.array(z.string()).optional(),
     has_api_key: z.boolean(),
     /** `secret`: kept in secrets.yaml, readable by the office's user alone. */
     api_key_source: z.enum(['env', 'secret', 'literal', 'none']),

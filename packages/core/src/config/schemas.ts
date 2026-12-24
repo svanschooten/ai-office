@@ -61,6 +61,8 @@ export const BackendSchema = z.object({
   limits: BackendLimitsSchema.optional(),
   /** Optional price per model id, for cost tracking. */
   pricing: z.record(z.string(), ModelPricingSchema).optional(),
+  /** The models that can see images; `*` for all. Default: all on Anthropic's and OpenAI's own servers, else none. */
+  vision_models: z.array(z.string().min(1)).optional(),
 });
 
 export const BackendsConfigSchema = z.object({

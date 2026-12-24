@@ -42,6 +42,7 @@ const PatchBody = z.strictObject({
   timeout: z.number().int().nullable().optional(),
   limits: fields.limits.unwrap().nullable().optional(),
   pricing: fields.pricing.unwrap().nullable().optional(),
+  vision_models: fields.vision_models.unwrap().nullable().optional(),
 });
 
 export function backendRoutes(deps: ApiDeps): Route[] {
