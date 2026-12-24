@@ -10,8 +10,14 @@ import {
 } from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
+import { once } from 'node:events';
 import { setTimeout as delay } from 'node:timers/promises';
 import { BwrapRunner } from '../../../src/runtime/execution/bwrap-runner';
+import {
+  GUARD_ARGS,
+  guardSandbox,
+} from '../../../src/runtime/execution/bwrap-sandbox';
 import {
   bwrapWorks,
   engineCalls,
@@ -373,7 +379,8 @@ exec bwrap "$@"
 `,
       { mode: 0o755 }
     );
-    const tag = `30.${process.pid}`;
+    // Longer than the test may take, so only ending it gets the test done
+    const tag = `120.${process.pid}`;
 
     const result = await new BwrapRunner(execConfig(), { binary }).run({
       cmd: 'sh',
@@ -391,6 +398,25 @@ exec bwrap "$@"
     holding.push(...left);
     expect(result.exitCode).toBe(0);
     expect(left).toEqual([]);
+  });
+
+  it('ends a sandbox that still runs before it says it has ended', async () => {
+    const args = await new BwrapRunner(execConfig()).buildArgs({
+      cmd: 'sh',
+      args: ['-c', 'echo up; exec sleep 120'],
+      workspace: dir,
+      timeoutMs: 1000,
+    });
+    const bwrap = spawn('bwrap', [...GUARD_ARGS, ...args], {
+      stdio: ['pipe', 'pipe', 'pipe', 'pipe', 'pipe'],
+    }) as ChildProcessWithoutNullStreams;
+    const guard = guardSandbox(bwrap);
+    await once(bwrap.stdout, 'data');
+    const inner = Number(read(`/proc/${bwrap.pid}/task/${bwrap.pid}/children`));
+    holding.push(inner);
+
+    expect(await guard.ended()).toBeUndefined();
+    expect(alive(inner)).toBe(false);
   });
 
   it('waits for the sandbox to be reported before it stops bwrap', async () => {

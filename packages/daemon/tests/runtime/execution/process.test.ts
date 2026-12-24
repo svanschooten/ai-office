@@ -176,7 +176,8 @@ describe('spawnBounded with a signal', () => {
       timeoutMs: 60_000,
       maxOutputBytes: 1000,
       signal: AbortSignal.abort(),
-      onTimeout: () => new Promise<void>(resolve => (done = resolve)),
+      onTimeout: () =>
+        new Promise<undefined>(resolve => (done = () => resolve(undefined))),
     }).then(result => {
       ended = true;
       return result;
@@ -240,6 +241,7 @@ describe('spawnBounded with a guard', () => {
       AbortSignal.abort()
     );
     expect(result.exitCode).toBeNull();
-    expect(result.stderr).not.toContain('Not ended');
+    // The guard saw nothing left, but the process had to be given up on
+    expect(result.stderr).toContain('Not ended');
   }, 30_000);
 });

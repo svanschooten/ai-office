@@ -89,9 +89,10 @@ export interface SpawnBoundedOptions {
   signal?: AbortSignal | undefined;
   /**
    * Extra cleanup when the process is killed, e.g. removing a container. The
-   * result waits for it: until then the program may still run.
+   * result waits for it: until then the program may still run. Resolves to a
+   * line for the result when it could not do its work.
    */
-  onTimeout?: () => Promise<void>;
+  onTimeout?: () => Promise<string | undefined>;
   /** Gets the process, with two more pipes, on fd 3 and 4. */
   guard?: (child: ChildProcessWithoutNullStreams) => ProcessGuard;
 }
@@ -114,7 +115,7 @@ export function spawnBounded(
     let settled = false;
     let spawnError: string | undefined;
     let killTimer: NodeJS.Timeout | undefined;
-    let cleanup: Promise<void> | undefined;
+    let cleanup: Promise<string | undefined> | undefined;
 
     const child = spawn(file, args, {
       shell: false,
@@ -133,9 +134,9 @@ export function spawnBounded(
       clearTimeout(timer);
       clearTimeout(killTimer);
       options.signal?.removeEventListener('abort', abort);
-      await cleanup;
-      // Without a guard, giving up on the process is all we know of its end
-      const left = guard ? await guard.ended() : gaveUp ? child.pid : undefined;
+      const note = await cleanup;
+      // Having given up on the process, we don't know that all of it ended
+      const left = (await guard?.ended()) ?? (gaveUp ? child.pid : undefined);
       let err = stderr.toString();
       if (timedOut) {
         err += `\nKilled after timeout of ${options.timeoutMs}ms`;
@@ -145,6 +146,9 @@ export function spawnBounded(
       }
       if (spawnError !== undefined) {
         err += spawnError;
+      }
+      if (note !== undefined) {
+        err += `\n${note}`;
       }
       if (left !== undefined) {
         err += `\nNot ended: process ${left} may still be running`;

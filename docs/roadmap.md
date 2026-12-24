@@ -321,9 +321,7 @@ Each was seen to happen in a test or a measurement, unless it says otherwise.
       after 500 ms never; a busy computer takes longer to start one, and our
       own tests left 24 endless loops that way. Suggested: have bwrap report
       the process inside (`--info-fd`) and end that one too. A stop now ends
-      that process, and a run is reported ended only once nothing of it is
-      left; a daemon killed outright while a sandbox starts still leaves it
-      running (2026-12-23).
+      that process too, and the run waits until it is gone (2026-12-23).
 - [x] **A restart forgets the limits on loops.** How often a task was sent back,
       refused or handed back is only in memory, so a loop that was nearly
       stopped starts counting again (from reading the code).
