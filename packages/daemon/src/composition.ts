@@ -271,6 +271,21 @@ export function createOffice(
     deniedRoots,
   });
 
+  // A worker that gave up on a task: its manager must hear of it, whatever
+  // the cause. A backend that can't be used puts messages aside instead, and
+  // they go on once it works again.
+  events.subscribe(async event => {
+    if (
+      event.type !== 'message.failed' ||
+      event.data.dead !== true ||
+      !event.data.to.startsWith('worker:')
+    ) {
+      return;
+    }
+    const workerId = event.data.to.slice('worker:'.length);
+    await ceo.board.ownerGaveUp(workerId, event.data.messageId);
+  });
+
   // A manager that gave up on its work can't manage: propose a replacement.
   // Not when its model or backend failed: that is no fault of the manager's,
   // and the backend's own notice and pause deal with it. Nor when its turn

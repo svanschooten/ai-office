@@ -147,7 +147,7 @@ A token limited to projects receives only their events; `project=` with another 
 
 | Type | When | `data` |
 |---|---|---|
-| `llm.call` | A model was called | `backend`, `model`, `durationMs`, `ok`, `error?`, `inputTokens?`, `outputTokens?`, `cachedTokens?` |
+| `llm.call` | A model was called | `backend`, `model`, `durationMs`, `ok`, `error?`, `inputTokens?`, `outputTokens?`, `cachedTokens?`, `cacheWriteTokens?` |
 
 ### Tools
 

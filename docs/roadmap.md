@@ -415,13 +415,12 @@ this order: what loses work or can't be undone first.
       - `submit_plan` refuses an empty plan or the placeholder, and says why.
       - A plan to approve that is empty all the same says so, with *Reject* as
         the way on, not that there is none yet.
-- [ ] **The project manager doesn't hear that a worker gave up.** When a task's
+- [x] **The project manager doesn't hear that a worker gave up.** When a task's
       message fails for good, only you get a notice ("Undeliverable"). The task
       stays as it was, so the manager sees it as being worked on, until the
-      office asks about a stalled project after `stall.minutes` (30). Block the
-      task with the reason, which tells the manager, who can give it to someone
-      else. Not when the backend or model failed: that has its own pause. Show
-      it on the board and in the project too.
+      office asks about a stalled project after `stall.minutes` (30). The office
+      now blocks the task with the reason, which tells the manager and shows on
+      the board. A backend that can't be used still only pauses its workers.
 - [ ] **A project can't be stopped.** The states know `cancel`, but nothing uses
       it: there is only *Pause*, and `project delete` in the CLI, which also
       removes its history. The web UI shows *Archive* on a running project, but
