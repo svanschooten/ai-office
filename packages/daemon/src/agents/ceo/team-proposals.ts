@@ -3,6 +3,7 @@
  * and keeping the template versions it shows, so the team is hired from what
  * the user reviewed.
  */
+import { opensNetwork } from '@ai-office/core/config/positions';
 import { AIOfficeError, NotFoundError } from '@ai-office/core/errors';
 import { InvalidTransition, nextProjectState } from '@ai-office/core/lifecycle';
 import { Logger } from '@ai-office/core/logger';
@@ -36,12 +37,38 @@ export class TeamProposals implements ProposalService, ProposalSteps {
 
   async getTeamProposal(projectId: ProjectId): Promise<TeamProposal> {
     const { project, teamId, team } = this.teamFor(projectId);
-    return describeProposal(
-      projectId,
-      teamId,
-      team.status,
-      this.proposalOf(project, team)
+    return this.showNetwork(
+      project,
+      describeProposal(
+        projectId,
+        teamId,
+        team.status,
+        this.proposalOf(project, team)
+      )
     );
+  }
+
+  /**
+   * The proposal as shown, saying which slots' positions open the network.
+   * `custom` are templates it would save, not on disk yet.
+   */
+  private async showNetwork(
+    project: Project,
+    proposal: TeamProposal,
+    custom: readonly string[] = []
+  ): Promise<TeamProposal> {
+    const given = custom.map(source => parseTemplate(source).config);
+    const slots = await Promise.all(
+      proposal.slots.map(async slot => {
+        const config =
+          given.find(c => c.id === slot.template_id) ??
+          (await this.slotTemplate(slot, project.rootDirectory))?.config;
+        return config !== undefined && opensNetwork(config)
+          ? { ...slot, network: 'egress' as const }
+          : slot;
+      })
+    );
+    return { ...proposal, slots };
   }
 
   changeTeamProposal(
@@ -157,7 +184,7 @@ export class TeamProposals implements ProposalService, ProposalSteps {
       this.proposalContext(project)
     );
     const result = describeProposal(projectId, teamId, team.status, state);
-    if (dryRun) return result;
+    if (dryRun) return this.showNetwork(project, result, templates);
 
     for (const source of templates) {
       this.saveProjectTemplate(source, project);
@@ -181,7 +208,7 @@ export class TeamProposals implements ProposalService, ProposalSteps {
           .join('\n')
       )
     );
-    return result;
+    return this.showNetwork(project, result, templates);
   }
 
   /** Save a custom template in the project, unless it is there already. */

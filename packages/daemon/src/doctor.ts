@@ -3,6 +3,8 @@
  * each time, so that a change the running daemon refused shows, and a daemon
  * that can't start can still be examined.
  */
+import { opensNetwork } from '@ai-office/core/config/positions';
+import { projectTemplatesDir } from '@ai-office/core/config/template-registry';
 import {
   findSearchKey,
   SEARCH_SERVICES,
@@ -399,6 +401,78 @@ function checkPlaybooks({ positions, playbooks }: OfficeConfig): Check[] {
     : [ok(name, `${playbooks.list().length} valid`)];
 }
 
+/**
+ * Where the sandbox has the network: by config.yaml for every position, by
+ * positions of their own, and by workers hired from a version that did.
+ */
+async function checkPositionNetwork(
+  { global, positions }: OfficeConfig,
+  database: OfficeDatabase | undefined
+): Promise<Check> {
+  const found = positions
+    .templates()
+    .filter(t => opensNetwork(t.config))
+    .map(t => t.config.id);
+  const unreadable: string[] = [];
+  // An office still on an old database has no projects or workers to read
+  const projects = await database?.projects.list().catch(() => []);
+  for (const project of projects ?? []) {
+    const root = project.rootDirectory;
+    if (project.status === 'archived' || root === '') continue;
+    const name = project.name ?? project.id;
+    try {
+      // Read here too: the running daemon remembers a folder it could not
+      // read as empty
+      listIfThere(projectTemplatesDir(root));
+      for (const template of positions.templates(root)) {
+        if (template.level === 'project' && opensNetwork(template.config)) {
+          found.push(`${template.config.id} (project ${name})`);
+        }
+      }
+    } catch (error) {
+      unreadable.push(`${name} (${message(error)})`);
+    }
+  }
+  const workers = await database?.workers.listActive().catch(() => []);
+  for (const { config } of workers ?? []) {
+    if (config.template_version === undefined) continue;
+    const pinned = await database?.templateVersions
+      .get(config.template_version)
+      .catch(() => undefined);
+    if (pinned !== undefined && opensNetwork(pinned)) {
+      found.push(`worker ${config.name} (${config.position})`);
+    }
+  }
+
+  const lines = [
+    ...(global.execution.network === 'egress'
+      ? [
+          'config.yaml opens the network for every position that does not set `network: none`',
+        ]
+      : []),
+    ...(found.length === 0
+      ? []
+      : [`Code of these can reach the network: ${found.join(', ')}`]),
+    ...(unreadable.length === 0
+      ? []
+      : [`Could not read the positions of ${unreadable.join(', ')}`]),
+  ];
+  const text = lines.join('. ') || 'No position opens the network';
+  return unreadable.length === 0
+    ? ok('position network', text)
+    : warn('position network', text);
+}
+
+/** The names in a folder, if there is one; throws if it can't be read. */
+function listIfThere(folder: string): string[] {
+  try {
+    return fs.readdirSync(folder);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
+    throw error;
+  }
+}
+
 /** The checks of every project that isn't over can be read. */
 async function checkProjectChecks(
   database: OfficeDatabase | undefined
@@ -546,6 +620,9 @@ export async function diagnose(options: DiagnoseOptions): Promise<Check[]> {
         database,
         config?.paths.oldDb ?? path.join(home, 'ceo.db')
       ),
+      ...(config === undefined
+        ? []
+        : [await checkPositionNetwork(config, database)]),
       ...(await checkProjectChecks(database).catch(() => [])),
       ...(await checkProjectFolders(home, database).catch(() => [])),
       ...(await checkFolderCase(database).catch(() => []))

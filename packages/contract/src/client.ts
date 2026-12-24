@@ -815,6 +815,7 @@ export type TeamSlot = {
   backend: string;
   model: string;
   reason: string;
+  network?: 'egress' | undefined;
 };
 
 export type Thread = {

@@ -77,6 +77,8 @@ const TeamSlot = z
     backend: z.string(),
     model: z.string(),
     reason: z.string(),
+    /** Set in a proposal when the position opens the sandbox's network. */
+    network: z.literal('egress').optional(),
   })
   .meta({ id: 'TeamSlot' });
 
