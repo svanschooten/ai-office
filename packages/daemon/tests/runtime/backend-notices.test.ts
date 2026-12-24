@@ -40,6 +40,17 @@ describe('backend notices', () => {
     expect(await notices(db)).toHaveLength(1);
   });
 
+  it('shows the error as it came', async () => {
+    const db = await setUp();
+    const message = 'bad <token>\nsend another';
+    faults(db).report('fake', 'm1', { ...failure, message });
+    await vi.waitFor(async () => expect(await notices(db)).toHaveLength(1));
+
+    expect((await notices(db))[0]!.markdown).toContain(
+      `\n\n\`\`\`text\n${message}\n\`\`\`\n\n`
+    );
+  });
+
   it('tells again when the fault returns after a resume', async () => {
     const db = await setUp();
     const known = faults(db);

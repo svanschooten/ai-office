@@ -8,6 +8,7 @@
 import { createHash } from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
+import { fenced } from '@ai-office/core/checks';
 import {
   loadBackendsConfig,
   loadGlobalConfig,
@@ -19,6 +20,7 @@ import { GlobalConfigSchema } from '@ai-office/core/config/schemas';
 import {
   FILE_ONLY_SETTINGS,
   fileOnlyChanges,
+  isClientEmbeddingModel,
   redactSettings,
   unknownSettings,
   withoutHidden,
@@ -185,6 +187,14 @@ export class ConfigReloader {
     if (fileOnly !== undefined) {
       throw new ValidationError(fileOnly, `can only be changed in ${name}`);
     }
+    const model = result.data.embedding_model;
+    // A folder the file already names may be sent back
+    if (model !== was.embedding_model && !isClientEmbeddingModel(model)) {
+      throw new ValidationError(
+        'embedding_model',
+        `must be a Hugging Face model (owner/name) or hash; set a folder in ${name}`
+      );
+    }
     checkSearchKeyVariable(
       was.web.search,
       result.data.web.search,
@@ -278,7 +288,7 @@ export class ConfigReloader {
       });
       this.deps.notify({
         subject: `Invalid ${path.basename(file)}`,
-        markdown: `The change to \`${file}\` was not applied; the previous settings stay in force.\n\n${message}`,
+        markdown: `The change to \`${file}\` was not applied; the previous settings stay in force.\n\n${fenced(message)}`,
         metadata: { configFile: file, hash: hashOf(readOr(file, message)) },
       });
     }

@@ -137,11 +137,11 @@ const TOOL_MARKUP = /<\/?tool_call>/;
 const SAME_TURN_MS = 2000;
 
 /**
- * The subject of the stall monitor's notice to the user, which goes to the
- * inbox and not the event log (runtime/stall-monitor.ts). An unread notice's
- * text starts with its subject; the manager's is "The project stalled".
+ * How the inbox lists the stall monitor's notice to the user, which goes there
+ * and not to the event log (runtime/stall-monitor.ts): an unread notice's text
+ * starts with its intent and subject. The manager's is "The project stalled".
  */
-const ESCALATED = 'Project stalled';
+const ESCALATED = '[notification] Project stalled';
 
 type Data = Record<string, unknown>;
 const data = (event: OfficeEvent) => event.data as Data;
@@ -251,7 +251,8 @@ export function metrics(
         e =>
           e.type === 'message.sent' && data(e).subject === 'The project stalled'
       ).length,
-      escalated: inbox.filter(notice => notice.text.includes(ESCALATED)).length,
+      escalated: inbox.filter(notice => notice.text.startsWith(ESCALATED))
+        .length,
     },
     tokens,
     tokensByPosition,

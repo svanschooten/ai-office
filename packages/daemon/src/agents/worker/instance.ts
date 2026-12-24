@@ -1,3 +1,4 @@
+import { fenced } from '@ai-office/core/checks';
 import { newId, shortId } from '@ai-office/core/ids';
 import { InvalidTransition, WorkerEvent } from '@ai-office/core/lifecycle';
 import { ValidationError } from '@ai-office/core/errors';
@@ -244,6 +245,8 @@ export class WorkerInstance extends BaseAgent {
     version: string;
     playbooks?: Record<string, string> | undefined;
   } | null = null;
+  /** The folder changed and the tools are not built for it yet. */
+  private folderMoved = false;
   /** Office settings to follow from the next turn. */
   private nextSettings: LiveSettings | null = null;
   /** The web policy or prompt variables changed and the agent is not built with them yet. */
@@ -687,6 +690,20 @@ How you work:
     return loaded;
   }
 
+  /** Work in another folder from the next turn on. */
+  useFolder(folder: string): void {
+    if (folder === this.config.root_directory) return;
+    this.config = { ...this.config, root_directory: folder };
+    this.folderMoved = true;
+  }
+
+  /** No fallback: the tools as built would still write to the old folder. */
+  private async applyFolderMove(): Promise<void> {
+    if (!this.folderMoved || this.built === undefined) return;
+    await this.buildAgent(this.built.toolIds);
+    this.folderMoved = false;
+  }
+
   /**
    * Work from another version of the template from the next turn on. Its
    * role and the worker's backend and model stay as they are. With
@@ -772,7 +789,7 @@ How you work:
       to: 'user',
       intent: 'notification',
       subject: `Reload of ${this.config.name} failed`,
-      markdown: `${this.config.name} could not move to version ${failed} of template \`${position.id}\` and keeps working from version ${version}.\n\n${reason}`,
+      markdown: `${this.config.name} could not move to version ${failed} of template \`${position.id}\` and keeps working from version ${version}.\n\n${fenced(reason)}`,
     }).catch(() => undefined);
   }
 
@@ -873,6 +890,7 @@ How you work:
    */
   async runTurn(turn: Turn): Promise<TurnResult> {
     await this.applyModelMove();
+    await this.applyFolderMove();
     await this.applyNextTemplate();
     await this.applyNextSettings();
     await this.applyMessageTemplates();

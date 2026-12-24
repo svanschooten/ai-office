@@ -42,6 +42,13 @@ describe('hot reload', () => {
   };
   const inbox = async () =>
     (await app.office.getDatabase().getInbox()).map(m => m.subject);
+  /** The error in a notice stands as it came, in a block of its own. */
+  const quoted = async (subject: string) =>
+    expect(
+      (await app.office.getDatabase().getInbox()).find(
+        m => m.subject === subject
+      )?.markdown
+    ).toMatch(/\n\n```text\n[^]+\n```$/);
   const api = async (url: string, init?: RequestInit) => {
     const server = (app.api as any).server;
     if (!server.listening) {
@@ -85,6 +92,7 @@ describe('hot reload', () => {
     await soon(async () =>
       expect(await inbox()).toContain('Invalid backends.yaml')
     );
+    await quoted('Invalid backends.yaml');
     expect(config.backends.ids()).toEqual(before);
   });
 
@@ -122,7 +130,26 @@ describe('hot reload', () => {
     await soon(async () =>
       expect(await inbox()).toContain('Invalid position template')
     );
+    await quoted('Invalid position template');
     expect((await list()).map(p => p.id)).toContain('poet');
+  });
+
+  it('reports a broken playbook and message template', async () => {
+    fs.writeFileSync(
+      path.join(config.paths.playbooksDir, 'broken.md'),
+      'No frontmatter\n'
+    );
+    const messages = path.join(home, 'templates', 'messages');
+    fs.mkdirSync(messages, { recursive: true });
+    fs.writeFileSync(path.join(messages, 'escalation.md'), '{{#broken}}');
+
+    await soon(async () =>
+      expect(await inbox()).toEqual(
+        expect.arrayContaining(['Invalid playbook', 'Invalid message template'])
+      )
+    );
+    await quoted('Invalid playbook');
+    await quoted('Invalid message template');
   });
 
   it("tells the user when a project's template replaces a shared one", async () => {
@@ -270,6 +297,56 @@ describe('hot reload', () => {
       await soon(async () => expect(await inbox()).toContain('Restart needed'));
       const shown = await (await api('/api/v1/settings')).json();
       expect(shown.restart.keys).toEqual(['embedding_model']);
+    });
+
+    it('takes a model name or hash as the embedding model', async () => {
+      for (const model of ['hash', 'Xenova/bge-small-en-v1.5', 'a.b/c_d-1']) {
+        const response = await patch({ embedding_model: model });
+
+        expect(response.status).toBe(200);
+        expect((await response.json()).settings.embedding_model).toBe(model);
+      }
+      expect((await patch({ embedding_model: null })).status).toBe(200);
+    });
+
+    it.each([
+      '/srv/model',
+      './model',
+      '../model',
+      'a/b/c',
+      'models\\mine',
+      'mine',
+      'owner/..',
+      'a..b/c',
+      'a--b/c',
+      '.hidden/model',
+      'owner/model.git',
+    ])('takes no folder as the embedding model: %s', async model => {
+      const before = fs.readFileSync(config.paths.configFile, 'utf8');
+
+      const response = await patch({ embedding_model: model });
+
+      expect(response.status).toBe(400);
+      expect(JSON.stringify(await response.json())).toContain(
+        'embedding_model'
+      );
+      expect(fs.readFileSync(config.paths.configFile, 'utf8')).toBe(before);
+    });
+
+    it('lets a folder the file names be sent back', async () => {
+      edit(config.paths.configFile, d => {
+        d.embedding_model = '/srv/model';
+      });
+
+      const response = await patch({
+        embedding_model: '/srv/model',
+        max_total_workers: 4,
+      });
+
+      expect(response.status).toBe(200);
+      expect((await response.json()).settings.embedding_model).toBe(
+        '/srv/model'
+      );
     });
 
     it('refuses unknown, invalid and file-only settings, and writes nothing', async () => {

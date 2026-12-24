@@ -238,6 +238,32 @@ describe('embedding worker thread', () => {
     expect(fast[2]).toBe('test/model'.length);
   });
 
+  it('says once that the model can not be loaded, and when it is', async () => {
+    const told: string[] = [];
+    service = new EmbeddingService(
+      'm',
+      script(
+        `parentPort.postMessage(m.text === 'good'
+           ? { id: m.id, vector: [1] }
+           : { id: m.id, error: m.text, unloadable: m.text !== 'bad text' });`
+      ),
+      {
+        onUnloadable: error => told.push(error),
+        onWorking: () => told.push('working'),
+      }
+    );
+
+    for (const text of ['bad text', 'no model', 'still none']) {
+      await expect(service.embed(text)).rejects.toThrow(text);
+    }
+
+    expect(told).toEqual(['no model']);
+
+    await service.embed('good');
+    await service.embed('good');
+    expect(told).toEqual(['no model', 'working']);
+  });
+
   it('reports errors, and starts a new thread after a crash', async () => {
     service = new EmbeddingService(
       'm',

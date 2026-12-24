@@ -21,6 +21,8 @@ export async function runCli(
     /** The lines end with Ctrl+C rather than running out. */
     linesInterrupted?: boolean;
     interrupted?: AbortSignal;
+    /** The output is a terminal. */
+    interactive?: boolean;
     /** Hears what is printed while the command still runs. */
     onOutput?: (out: string) => void;
   }
@@ -39,6 +41,7 @@ export async function runCli(
       err: text => (err += text),
       ask: options.ask,
       read: options.read,
+      interactive: options.interactive,
       lines:
         options.lines === undefined
           ? undefined

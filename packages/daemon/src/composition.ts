@@ -4,11 +4,13 @@
  * globally.
  */
 import { diagnose } from './doctor';
+import { fenced } from '@ai-office/core/checks';
 import { saveCEOModel, type OfficeConfig } from '@ai-office/core/config';
 import { OfficeDatabase } from './store/office-database';
 import type { MessageBus } from '@ai-office/core/message-bus';
 import { MessageService } from './runtime/message-service';
 import { EmbeddingService, Embedder } from './runtime/embedding-service';
+import { DEFAULT_EMBEDDING_MODEL } from './runtime/embedding-model';
 import { HashEmbedder, HASH_EMBEDDING_MODEL } from './runtime/hash-embedder';
 import {
   BackendService,
@@ -154,11 +156,32 @@ export function createOffice(
       workers: database.workers,
       events,
     });
+  // In order: a model that works again closes the notice after it is there
+  let modelNotice = Promise.resolve();
   const embeddings: Embedder =
     options.embeddings ??
     (global.embedding_model === HASH_EMBEDDING_MODEL
       ? new HashEmbedder()
-      : new EmbeddingService(global.embedding_model));
+      : new EmbeddingService(global.embedding_model, undefined, {
+          onUnloadable: error => {
+            modelNotice = modelNotice.then(() =>
+              notifyUserUnlessOpen(
+                database.messages,
+                {
+                  subject: 'Wiki search has no model',
+                  markdown: `The embedding model \`${global.embedding_model}\` could not be loaded, so wiki search does not work.\n\nIf this machine had no internet, nothing needs changing: the next search tries again, and documents that were missed are indexed after a restart or when they change. Otherwise choose another model in the web UI under Settings, Office, "Embedding model" (or \`embedding_model\` in config.yaml), then restart the office.\n\n${fenced(error)}`,
+                  metadata: { embeddingModel: global.embedding_model },
+                },
+                'embeddingModel'
+              )
+            );
+          },
+          onWorking: () => {
+            modelNotice = modelNotice.then(() =>
+              resolveNotices(database.messages, 'embeddingModel')
+            );
+          },
+        }));
   const backends = new BackendService(config.backends);
   const models = options.models ?? backends.resolver();
 
@@ -370,7 +393,7 @@ export function createOffice(
     templates.onInvalid(invalid => {
       notifyOnce({
         subject: 'Invalid position template',
-        markdown: `\`${invalid.file}\` is not valid; a previous version of it, if the office had one, stays in use.\n\n${invalid.error}`,
+        markdown: `\`${invalid.file}\` is not valid; a previous version of it, if the office had one, stays in use.\n\n${fenced(invalid.error)}`,
         metadata: { templateFile: invalid.file, hash: invalid.hash },
       });
     });
@@ -399,14 +422,14 @@ export function createOffice(
     playbooks.onInvalid(invalid => {
       notifyOnce({
         subject: 'Invalid playbook',
-        markdown: `\`${invalid.file}\` is not valid; a previous version of it, if the office had one, stays in use.\n\n${invalid.error}`,
+        markdown: `\`${invalid.file}\` is not valid; a previous version of it, if the office had one, stays in use.\n\n${fenced(invalid.error)}`,
         metadata: { playbookFile: invalid.file, hash: invalid.hash },
       });
     });
     messageTemplates.onInvalid(invalid => {
       notifyOnce({
         subject: 'Invalid message template',
-        markdown: `\`${invalid.file}\` is not valid; a previous version of it, if the office had one, or the built-in stays in use.\n\n${invalid.error}`,
+        markdown: `\`${invalid.file}\` is not valid; a previous version of it, if the office had one, or the built-in stays in use.\n\n${fenced(invalid.error)}`,
         metadata: { templateFile: invalid.file, hash: invalid.hash },
       });
     });
@@ -419,6 +442,15 @@ export function createOffice(
     playbooks.watch();
     reloader.watch();
     stalls.start();
+    // A model of the user's own is tried at once, so they hear that it can't
+    // be loaded now rather than at the first search
+    if (
+      options.embeddings === undefined &&
+      global.embedding_model !== HASH_EMBEDDING_MODEL &&
+      global.embedding_model !== DEFAULT_EMBEDDING_MODEL
+    ) {
+      void embeddings.embed('ready').catch(() => undefined);
+    }
   };
 
   let started = false;
@@ -525,6 +557,8 @@ export function createOffice(
       await assertSafeBinding(server, () => auth.tokens.hasClientToken());
       // Before the CEO starts workers that run code
       ceo.claimSandboxes(await officeId(database.state, paths.home));
+      // Before anything embeds: what still fails is told again
+      await resolveNotices(database.messages, 'embeddingModel');
       await ceo.start();
       started = true;
       // What runs now is what is saved: a pending restart is done

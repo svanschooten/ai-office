@@ -84,9 +84,9 @@ export function registerTokenCommands(program: Command, run: Runner) {
                 : expiryOf(options.expires),
           });
           // Only the token on stdout, so it can be piped into a file
-          if (!context.json && context.options.quiet !== true) {
-            context.environment.io.err(
-              `Token ${created.name} (${created.id}). Keep it safe: it is not shown again.\n`
+          if (!context.json) {
+            context.notice(
+              `Token ${created.name} (${created.id}). Keep it safe: it is not shown again.`
             );
           }
           return { data: created, text: created.token };

@@ -155,9 +155,8 @@ export function registerEventCommands(program: Command, run: Runner) {
               text: `Wrote ${found.length} events to ${file}`,
             };
           }
-          // As is, so that it can be piped: no line is added
           if (!context.json) {
-            context.environment.io.out(formatEvents(found, format));
+            context.write(formatEvents(found, format));
             return undefined;
           }
           return { data: found };

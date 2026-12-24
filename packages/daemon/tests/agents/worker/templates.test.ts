@@ -181,7 +181,11 @@ describe('worker templates', () => {
 
   it('keeps working from its version when a reload can not be applied', async () => {
     const notices: string[] = [];
-    bus.register('user', async m => void notices.push(m.subject));
+    const texts: string[] = [];
+    bus.register('user', async m => {
+      notices.push(m.subject);
+      texts.push(m.markdown);
+    });
     const worker = await hire(position(PROMPT));
     const hired = worker.getConfig().template_version!;
     const changed = position(PROMPT.replace('poet who', 'bard who'));
@@ -197,6 +201,7 @@ describe('worker templates', () => {
     const record = await database.workers.get(worker.getConfig().id);
     expect(record?.config.template_version).toBe(hired);
     expect(notices).toContain('Reload of Ada failed');
+    expect(texts.join()).toContain('```text\nno model\n```');
   });
 
   it('builds its tools again when the message templates change', async () => {
