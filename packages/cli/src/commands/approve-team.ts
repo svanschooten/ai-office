@@ -40,7 +40,8 @@ function describeSlot(slot: TeamSlot): string {
   const variables = Object.entries(slot.variables)
     .map(([k, v]) => `${k}=${v}`)
     .join(', ');
-  return `${slot.slot_id}  ${slot.template_id}  ${slot.backend}/${slot.model}${variables === '' ? '' : `  {${variables}}`}`;
+  const network = slot.network === undefined ? '' : '  [opens the network]';
+  return `${slot.slot_id}  ${slot.template_id}  ${slot.backend}/${slot.model}${variables === '' ? '' : `  {${variables}}`}${network}`;
 }
 
 export function proposalLines(proposal: TeamProposal): string[] {

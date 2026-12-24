@@ -104,9 +104,10 @@ export interface AgentMessage<T = any> extends Partial<Message> {
 /**
  * `project_manager`: it lost one, and waits for a replacement.
  * `recovered_after_crash`: the office stopped uncleanly while it was at work.
+ * `office_folder`: its folder reached the office's own.
  */
 export type PauseReason =
-  'budget' | 'project_manager' | 'recovered_after_crash';
+  'budget' | 'project_manager' | 'recovered_after_crash' | 'office_folder';
 
 /**
  * Represents a project in the system

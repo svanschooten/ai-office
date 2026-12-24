@@ -119,7 +119,7 @@ tools:
     allowed_commands: [ls, git, npm]  # policy; the sandbox is the boundary
     timeout: 60000
 
-execution:                        # overrides of the office's sandbox
+execution:                        # overrides of the office's sandbox; see below
   image: "node:22-bookworm"
   network: none                   # none | egress
 
@@ -156,6 +156,8 @@ messages:                         # this position's own message templates
 | `checks` | no | [Checks](#checks) for the tasks of its workers, as in a project's `checks.yaml` |
 | `playbooks` | no | Ids of the [playbooks](#playbooks) its workers may read, e.g. `[write-tests]` |
 | `default_brave_mode`, `workspace.sandbox_path`, `limits.max_concurrent_projects` | no | Accepted, no effect yet |
+
+`execution` goes before `config.yaml` for this position's workers. `network: egress` lets code they run reach the internet, your local network and, with bwrap, services on this machine, and so send project files there; `image`, as a check's `image`, chooses what it runs in. The file sets these, and so can a client with an `admin` token (`POST` and `PUT /positions`, the web UI's position editor, or a custom template in a team proposal). Workers can't write to a project's `.ai-office/positions`, but can write one in a subfolder, which counts once that folder is made a project. `ai-office office doctor` lists the positions and hired workers that open the network.
 
 `limits.max_task_steps` (default 20) and `limits.max_message_steps` (default 8) end a worker's turn after that many model steps: the first for a turn on a task, the second for a turn that only answers messages. Each takes 1 to 100, and the office's `budgets.turn.max_steps` caps both.
 
@@ -461,7 +463,7 @@ By default the daemon listens on loopback only. Any other `host` needs `tls` (a 
 
 ### Project folders
 
-A project's `rootDirectory` must be inside one of `workspace_roots`. The default is your home folder. A project can't be inside the office's home folder (`~/.ai-office`, or `AI_OFFICE_HOME`) or its `config` folder, wherever that links to, nor contain either: its workers could read the stored keys and change the office's settings. So your whole home folder is refused; choose a folder of its own, on a case-sensitive drive: in WSL the Linux side, not `/mnt/c` ([why](docs/operations.md#a-project-on-a-case-insensitive-drive)). A project that has such a folder from before stays open, and `ai-office office doctor` warns of it ([what to do](docs/operations.md#a-project-that-reaches-the-offices-folder)). If you set `workspace_roots`, list at least one folder. `PATCH /api/v1/projects/:id` only accepts `name`, `description`, `rootDirectory` and `draftLessons`, and checks `rootDirectory` the same way. The new folder has to exist already. It changes `rootDirectory` only while the project isn't under way (pause it first; HTTP 409 otherwise, also while a worker is still finishing a turn), and the hired workers move with it. No files are moved.
+A project's `rootDirectory` must be inside one of `workspace_roots`. The default is your home folder. A project can't be inside the office's home folder (`~/.ai-office`, or `AI_OFFICE_HOME`) or its `config` folder, wherever that links to, nor contain either: its workers could read the stored keys and change the office's settings. So your whole home folder is refused; choose a folder of its own, on a case-sensitive drive: in WSL the Linux side, not `/mnt/c` ([why](docs/operations.md#a-project-on-a-case-insensitive-drive)). A project that has such a folder from before is paused when the daemon starts (pause reason `office_folder`), is not resumed until it is moved, and `ai-office office doctor` warns of it ([what to do](docs/operations.md#a-project-that-reaches-the-offices-folder)). If you set `workspace_roots`, list at least one folder. `PATCH /api/v1/projects/:id` only accepts `name`, `description`, `rootDirectory` and `draftLessons`, and checks `rootDirectory` the same way. The new folder has to exist already. It changes `rootDirectory` only while the project isn't under way (pause it first; HTTP 409 otherwise, also while a worker is still finishing a turn), and the hired workers move with it. No files are moved.
 
 The office writes `.ai-office/project.json` (`id`, `name`, `created`) into a project's folder, and the CLI finds the project of the current folder by it: the nearest one upwards. With a daemon on the same machine it only counts if that project's `rootDirectory` is that folder, however it is spelled or reached; one that doesn't fit is passed over with a message. With a remote daemon the nearest one counts, and the CLI says which it used. After moving a project's folder, [change its `rootDirectory`](docs/operations.md#moving-a-projects-folder) with the `PATCH` above.
 

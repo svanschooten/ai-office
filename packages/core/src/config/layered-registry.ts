@@ -215,7 +215,10 @@ export class LayeredRegistry<T> {
         ? this.shared[1]!
         : this.project(options.projectRoot);
     if (!isPlainPath(folder)) {
-      throw new ValidationError(this.kind.field, `${folder.dir} is a symlink`);
+      throw new ValidationError(
+        this.kind.field,
+        `${folder.dir} is a symlink or out of reach`
+      );
     }
     this.load(folder);
     const existing = folder.byId(c => this.kind.idOf(c)).get(id);
@@ -386,7 +389,7 @@ export class LayeredRegistry<T> {
   private files(folder: Folder<T>): string[] {
     if (!isPlainPath(folder)) {
       Logger.warn(
-        `Ignoring ${this.kind.name} files behind a symlink: ${folder.dir}`
+        `Ignoring ${this.kind.name} files behind a symlink or out of reach: ${folder.dir}`
       );
       return [];
     }
@@ -397,7 +400,12 @@ export class LayeredRegistry<T> {
         .sort();
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
-      throw error;
+      // One project's folder out of reach must not stop the office
+      if (folder.level !== 'project') throw error;
+      Logger.warn(`Could not read ${folder.dir}`, {
+        error: error instanceof Error ? error.message : String(error),
+      });
+      return [];
     }
   }
 }
@@ -411,10 +419,18 @@ function isPlainPath(folder: {
   projectRoot?: string | undefined;
 }): boolean {
   if (folder.projectRoot === undefined) return true;
-  return [path.dirname(folder.dir), folder.dir].every(
-    dir =>
-      !(fs.lstatSync(dir, { throwIfNoEntry: false })?.isSymbolicLink() ?? false)
-  );
+  try {
+    return [path.dirname(folder.dir), folder.dir].every(
+      dir =>
+        !(
+          fs.lstatSync(dir, { throwIfNoEntry: false })?.isSymbolicLink() ??
+          false
+        )
+    );
+  } catch {
+    // No access, or a drive that dropped out: it can't be told to be plain
+    return false;
+  }
 }
 
 function readLayered(

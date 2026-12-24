@@ -54,7 +54,14 @@ const reject = (reason: string) =>
           <tbody>
             <tr v-for="slot in proposal.data.value.proposal.slots" :key="slot.slot_id">
               <td><RoleBadge :role="slot.role" :position="slot.template_id" /></td>
-              <td class="mono">{{ slot.template_id }}</td>
+              <td class="mono">
+                {{ slot.template_id }}
+                <span
+                  v-if="slot.network"
+                  class="badge tone-warn"
+                  title="Code its workers run can reach the internet, your local network and, with bwrap, services on this machine"
+                >opens the network</span>
+              </td>
               <td class="mono">{{ slot.backend }} / {{ slot.model }}</td>
               <td>{{ slot.reason }}</td>
             </tr>

@@ -498,7 +498,11 @@ export type Project = {
     | 'cancelled'
     | undefined;
   pauseReason?:
-    'budget' | 'project_manager' | 'recovered_after_crash' | undefined;
+    | 'budget'
+    | 'project_manager'
+    | 'recovered_after_crash'
+    | 'office_folder'
+    | undefined;
   budget?: ProjectBudget | undefined;
   draftLessons?: boolean | undefined;
   createdAt: string;
@@ -811,6 +815,7 @@ export type TeamSlot = {
   backend: string;
   model: string;
   reason: string;
+  network?: 'egress' | undefined;
 };
 
 export type Thread = {

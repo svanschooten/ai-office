@@ -118,12 +118,16 @@ describe("moving a project's folder", { timeout: 30_000 }, () => {
     return { projectId, old };
   };
 
-  const write = async (app: OfficeApp, id: string, file: string) => {
-    const worker = coders(app)[0]!;
+  const write = async (
+    app: OfficeApp,
+    id: string,
+    file: string,
+    to = coders(app)[0]!.address
+  ) => {
     await app.ceo.getMessageBus().publish({
       id: `write-${file}`,
       from: 'user',
-      to: worker.address,
+      to,
       intent: 'request',
       subject: 'write',
       markdown: `WRITE ${file}`,
@@ -283,6 +287,31 @@ describe("moving a project's folder", { timeout: 30_000 }, () => {
     for (const worker of app.office.getActiveWorkers().values()) {
       expect(worker.getConfig().root_directory).toBe(old);
     }
+  });
+
+  it('keeps workers of one that came to reach the office from working', async () => {
+    const app = await boot();
+    const { projectId } = await staffed(app);
+    const good = folder('good');
+    const coder = coders(app)[0]!.address;
+    // As a project from before: nothing new can be given such a folder
+    app.office.getProject(projectId)!.rootDirectory = fs.realpathSync(base);
+    await app.office.saveProject(projectId);
+    await app.stop();
+
+    const again = await boot();
+    // Sent to a worker that isn't brought back, so it waits
+    await write(again, projectId, 'held.txt', coder);
+    await idle(again);
+    expect(fs.existsSync(path.join(base, 'held.txt'))).toBe(false);
+    await expect(again.ceo.resumeProject(projectId)).rejects.toThrow(
+      'is held back'
+    );
+
+    await again.ceo.updateProject(projectId, { rootDirectory: good });
+    await again.ceo.resumeProject(projectId);
+    // The message that waited is answered, in the new folder
+    await written(good, 'held.txt');
   });
 
   it('brings along at start workers an earlier move left behind', async () => {

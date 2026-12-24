@@ -231,6 +231,75 @@ describe('hot reload', () => {
     expect((await put(yaml, etag)).status).toBe(412);
   });
 
+  it('lets an admin give a position the network, and logs it', async () => {
+    const yaml = `id: online
+name: Online
+system_prompt: You look things up with code and report what you found.
+execution:
+  network: egress
+  image: python:3.13-slim
+checks:
+  - id: tests
+    command: pytest
+    image: node:22
+`;
+
+    const response = await api('/api/v1/positions', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ yaml }),
+    });
+
+    expect(response.status).toBe(201);
+    const events = () =>
+      app.office
+        .getDatabase()
+        .events.list({ types: ['position.updated', 'api.mutation'] });
+    await soon(async () => {
+      const logged = await events();
+      expect(logged).toContainEqual(
+        expect.objectContaining({
+          type: 'position.updated',
+          data: expect.objectContaining({
+            positionId: 'online',
+            network: 'egress',
+            images: ['python:3.13-slim', 'node:22'],
+          }),
+        })
+      );
+      expect(logged).toContainEqual(
+        expect.objectContaining({
+          type: 'api.mutation',
+          data: expect.objectContaining({ route: '/positions' }),
+        })
+      );
+    });
+  });
+
+  it('says when a new template of a project opens the network', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-clone-'));
+    try {
+      config.positions.save(
+        `id: fetcher
+name: Fetcher
+system_prompt: You look things up with code and report what you found.
+tools:
+  allowed: [execute_code]
+execution:
+  network: egress
+`,
+        { projectRoot: root }
+      );
+
+      await soon(async () =>
+        expect(await inbox()).toContain('Project template opens the network')
+      );
+    } finally {
+      config.positions.release(root);
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   describe('settings', () => {
     const patch = (body: unknown, headers: Record<string, string> = {}) =>
       api('/api/v1/settings', {

@@ -138,6 +138,9 @@ export class OfficeInbox implements InboxService {
           w => w.getConfig().current_project === project.id
         );
 
+      // One held back has its own notice, and can't be resumed
+      if (this.ctx.reachesOffice(project)) continue;
+
       if (project.status === 'paused' || isInterrupted) {
         const id = `resume-${project.id}`;
         let reason =
