@@ -34,10 +34,10 @@ the others.
   (#144).
 - **Decided:** the web UI and the daemon are hosted separately; the daemon
   is for local development.
-- **Still large:** `agents/worker/instance.ts` (2,006 lines),
-  `runtime/task-board.ts` (1,330), `ceo/agent.ts` (1,123) and
-  `runtime/turn-runner.ts` (882). The first and third have grown by more than a
-  tenth since the review; phase 7 splits them.
+- **Still large:** `agents/worker/instance.ts` (2,044 lines),
+  `runtime/task-board.ts` (1,474), `ceo/agent.ts` (1,168), `ceo/projects.ts`
+  (1,020) and `runtime/turn-runner.ts` (922), as of 2026-12-24. Phase 7 splits
+  the first three.
 
 ## Ideas taken from ECC
 
@@ -402,19 +402,19 @@ Each was seen to happen in a test or a measurement, unless it says otherwise.
 
 From a small test project (a haiku) in the web UI and the building view, on
 2026-12-24. The causes are from reading the code, unless it says otherwise. In
-this order: what loses work or can't be undone first.
+this order: what loses work or can't be undone first. The plan that can change
+and the price of long requests came up while reviewing the fixes.
 
-- [ ] **A submitted plan can be lost.** You are asked to approve it, but the
-      page says "There is no plan yet", as does the building. A `## ` line in
-      what the manager writes starts a new section of `project.md`, so a plan
-      that begins with one leaves the Plan section empty (reproduced;
-      whether it was the cause in the test project is not known). Questions and
-      answers written with the same tool have the fault too. `submit_plan`
-      doesn't look at the section either, so it also takes the placeholder:
-      - Headings in what is written stay inside their section.
-      - `submit_plan` refuses an empty plan or the placeholder, and says why.
+- [ ] **A submitted plan can be lost.** You were asked to approve it, but the
+      page said "There is no plan yet", as did the building. A `## ` line in
+      what the manager wrote started a new section of `project.md`, so a plan
+      that began with one left the Plan section empty. Headings now stay inside
+      their section, also in questions and answers, and `submit_plan` refuses an
+      empty plan or the placeholder and says why (#291). Still to do, as plans
+      split up before that are not repaired:
       - A plan to approve that is empty all the same says so, with *Reject* as
-        the way on, not that there is none yet.
+        the way on. The page still says that there is none yet, and offers
+        *Approve plan*.
 - [x] **The project manager doesn't hear that a worker gave up.** When a task's
       message fails for good, only you get a notice ("Undeliverable"). The task
       stays as it was, so the manager sees it as being worked on, until the
@@ -445,8 +445,23 @@ this order: what loses work or can't be undone first.
 - [ ] **"Ambiguities" stay in the inbox for ever.** The item is made from the
       stored analysis each time, whatever became of the project, so it can't be
       dismissed. It only points to `project re-evaluate`, which is refused once
-      the team is approved. Show them with the questions above, to answer or
-      dismiss, and drop them when the project has ended.
+      the team is approved. Those of a cancelled or archived project are gone
+      since #295. Show the others with the questions above, to answer or
+      dismiss, and drop them for a completed project too.
+- [ ] **A plan can change while you decide on it.** The project manager can
+      still write the Plan section while its plan waits for approval. The
+      project's version stays the same (reproduced) and the page doesn't load
+      the plan again, so you can approve another plan than the one you read.
+      Told of an answer then, the manager is asked to leave the plan alone
+      (#296), but nothing holds it to that. Either refuse the change, without getting in
+      the way of a manager that writes and submits its plan in one step, or have
+      an approval count only for the plan you were shown.
+- [ ] **Long requests to Claude Haiku 5.5 are estimated too low.** Over 100,000
+      tokens of input, cached ones included, a request costs five times as much,
+      but `pricing` has one price per model. Cost budgets then run out too late
+      (from Anthropic's price list). Let a model have a second price above a
+      number of input tokens, and price each request by its own size: a turn is
+      now recorded as one sum of its requests.
 - [ ] **A form for position templates.** The web UI edits them as YAML; only the
       sandbox has fields. Build the form from the position's schema, as the
       settings page does from that of `config.yaml`:
@@ -517,7 +532,7 @@ task. Keep it so when the form comes.
 - [ ] **What the tests miss.** The unit tests run 5% of the CLI's
       `backend connect`, 53% of `logs`, 56% of its `context.ts` and 62% of
       `office`; 47% of the API's office routes, and 75% of the web tools.
-- [ ] **Lint.** Fix the 56 warnings left, or turn a rule off with a reason, and
+- [ ] **Lint.** Fix the 57 warnings left, or turn a rule off with a reason, and
       lower the budget from 65 to 0.
 - [ ] An eval run compared with the latest baselines, as the worker's turns were
       taken apart.
