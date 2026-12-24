@@ -421,7 +421,7 @@ this order: what loses work or can't be undone first.
       office asks about a stalled project after `stall.minutes` (30). The office
       now blocks the task with the reason, which tells the manager and shows on
       the board. A backend that can't be used still only pauses its workers.
-- [ ] **A project can't be stopped.** The states know `cancel`, but nothing uses
+- [x] **A project can't be stopped.** The states know `cancel`, but nothing uses
       it: there is only *Pause*, and `project delete` in the CLI, which also
       removes its history. The web UI shows *Archive* on a running project, but
       the office refuses it.

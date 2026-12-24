@@ -324,6 +324,161 @@ describe('office restarts', { timeout: 20_000 }, () => {
     ).toEqual(['project-manager', 'coder']);
   });
 
+  it('cancels a project at work: turns stop, workers go, all is closed', async () => {
+    const app = await boot();
+    const { projectId, release } = await executing(app);
+    const database = app.office.getDatabase();
+    const lead = workers(app).find(w => w.getConfig().lead === true)!;
+    const leadId = lead.getConfig().id;
+    const coder = workers(app)
+      .find(w => w !== lead)!
+      .getConfig();
+    await app.ceo.board.create(
+      { workerId: leadId, projectId },
+      {
+        title: 'page',
+        description: 'd',
+        definitionOfDone: 'there',
+        owner: coder.name,
+      }
+    );
+    const staff = await app.ceo.oversight.requestStaff(
+      { workerId: leadId, name: 'Lead', projectId },
+      { positionId: 'tester', count: 1, reason: 'tests' }
+    );
+    for (const [id, intent, status, project] of [
+      ['question', 'request', 'awaiting_user', projectId],
+      ['escalation', 'escalation', 'pending', projectId],
+      ['notice', 'notification', 'pending', projectId],
+      ['elsewhere', 'escalation', 'pending', undefined],
+      ['notice-elsewhere', 'notification', 'pending', undefined],
+    ] as const) {
+      await database.addToInbox({
+        id,
+        from: `worker:${leadId}`,
+        to: 'user',
+        intent,
+        subject: id,
+        markdown: id,
+        projectId: project,
+        createdAt: new Date().toISOString(),
+        receivedAt: new Date().toISOString(),
+        status,
+      });
+    }
+
+    await app.ceo.cancelProject(projectId);
+    release({ text: 'late' });
+
+    status(app, projectId, 'cancelled');
+    expect(workers(app)).toEqual([]);
+    expect(await database.workers.listActive()).toEqual([]);
+    expect(await app.ceo.board.list(projectId)).toMatchObject([
+      { id: 'T1', status: 'cancelled', owner: coder.id },
+    ]);
+    const open = (await app.ceo.listInbox()).map(i => i.id);
+    expect(open).toContain('elsewhere');
+    expect(open).toContain('notice-elsewhere');
+    for (const id of ['question', 'escalation', 'notice', staff]) {
+      expect(open).not.toContain(id);
+    }
+    await expect(app.ceo.approveStaff(staff)).rejects.toThrow();
+    const project = app.office.getProject(projectId)!;
+    expect(app.office.getTeam(project.teamId!)?.status).toBe('disbanded');
+    // Nobody lost a manager, or was asked to give out its tasks again
+    const types = (await database.events.list()).map(e => e.type);
+    expect(types).toContain('project.cancelled');
+    expect(types).not.toContain('project.manager_lost');
+    // Files and history stay
+    const document = path.join(`${home}-site`, '.ai-office', 'project.md');
+    expect(fs.readFileSync(document, 'utf8')).toContain('Status: cancelled');
+    expect(fs.readFileSync(document, 'utf8')).toContain('| T1 | cancelled |');
+    for (const change of [
+      () => app.ceo.cancelProject(projectId),
+      () => app.ceo.resumeProject(projectId),
+      () => app.ceo.reEvaluateProject(projectId),
+    ]) {
+      await expect(change()).rejects.toThrow(InvalidTransition);
+    }
+
+    await app.stop();
+    const again = await boot();
+    status(again, projectId, 'cancelled');
+    expect(workers(again)).toEqual([]);
+    await again.ceo.archiveProject(projectId);
+    status(again, projectId, 'archived');
+  });
+
+  it.each(['cancel', 'archive', 'restart'] as const)(
+    'finishes a cancellation that failed part way: %s',
+    async how => {
+      let app = await boot();
+      const { projectId, release } = await executing(app);
+      const lead = workers(app).find(w => w.getConfig().lead === true)!;
+      await app.ceo.board.create(
+        { workerId: lead.getConfig().id, projectId },
+        { title: 'page', description: 'd', definitionOfDone: 'there' }
+      );
+      // Fails after the worker has marked itself terminated
+      (lead as any).setState = async () => {
+        throw new Error('database is busy');
+      };
+      await expect(app.ceo.cancelProject(projectId)).rejects.toThrow('busy');
+      release({ text: 'late' });
+      status(app, projectId, 'cancelled');
+      const left = await app.office.getDatabase().workers.listActive();
+      expect(left.length).toBeGreaterThan(0);
+
+      if (how === 'cancel') await app.ceo.cancelProject(projectId);
+      if (how === 'archive') await app.ceo.archiveProject(projectId);
+      if (how === 'restart') {
+        await app.stop();
+        app = await boot();
+      }
+
+      status(app, projectId, how === 'archive' ? 'archived' : 'cancelled');
+      expect(workers(app)).toEqual([]);
+      const database = app.office.getDatabase();
+      expect(await database.workers.listActive()).toEqual([]);
+      expect(await app.ceo.board.list(projectId)).toMatchObject([
+        { status: 'cancelled' },
+      ]);
+      const types = (await database.events.list()).map(e => e.type);
+      expect(types.filter(t => t === 'project.cancelled')).toHaveLength(1);
+      await expect(app.ceo.cancelProject(projectId)).rejects.toThrow(
+        InvalidTransition
+      );
+    }
+  );
+
+  it('cancels a paused project, and one that waits for its team', async () => {
+    const app = await boot();
+    const projectId = await propose(app);
+    await app.ceo.pauseProject(projectId);
+    await app.ceo.cancelProject(projectId);
+    status(app, projectId, 'cancelled');
+    expect(await app.ceo.listInbox()).toEqual([]);
+    await expect(app.ceo.approveTeam(`team-${projectId}`)).rejects.toThrow();
+  });
+
+  it('lets go those hired while the project is cancelled', async () => {
+    const app = await boot();
+    const projectId = await propose(app);
+    const hiring = (app.ceo as any).hiring;
+    const hire = hiring.hireWorker.bind(hiring);
+    let cancelled: Promise<unknown> | undefined;
+    hiring.hireWorker = async (...args: unknown[]) => {
+      cancelled ??= app.ceo.cancelProject(projectId);
+      await eventually(() => status(app, projectId, 'cancelled'));
+      return hire(...args);
+    };
+    await expect(app.ceo.approveTeam(`team-${projectId}`)).rejects.toThrow();
+    await cancelled;
+    status(app, projectId, 'cancelled');
+    expect(workers(app)).toEqual([]);
+    expect(await app.office.getDatabase().workers.listActive()).toEqual([]);
+  });
+
   it('archives a finished project: workers go, history stays, read-only', async () => {
     const app = await boot();
     const { projectId, release } = await executing(app);

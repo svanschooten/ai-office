@@ -134,7 +134,7 @@ The other groups:
 
 | Group | For |
 |---|---|
-| `project` | Answer its questions, pause, resume, budget, archive and delete projects |
+| `project` | Answer its questions, pause, resume, budget, cancel, archive and delete projects |
 | `worker`, `message` | Pause, terminate and reload workers; send and read messages |
 | `task`, `position` | Look at tasks; manage position templates |
 | `backend`, `model` | Add and test model backends; token usage |
@@ -165,7 +165,7 @@ The daemon serves a REST API under `/api/v1`; the CLI uses nothing else. The [AP
 | Resource | Routes |
 |---|---|
 | Office | `/health`, `/office/status`, `/office/execution`, `/office/ceo/queue`, `/office/logs`, `/office/doctor`, `/office/stop`, `/office/restart`, `/ceo` (its backend and model, `admin`) |
-| Projects | `/projects`, `…/:id`, `…/:id/{pause,resume,archive,re-evaluate,answers,plan,approve-plan,reject-plan,budget,team,tasks,messages}`, `…/:id/tasks/:taskId/cancel`, `…/:id/team-proposal`, `/staff-requests/:id`, `…/:id/{approve,reject}` |
+| Projects | `/projects`, `…/:id`, `…/:id/{pause,resume,cancel,archive,re-evaluate,answers,plan,approve-plan,reject-plan,budget,team,tasks,messages}`, `…/:id/tasks/:taskId/cancel`, `…/:id/team-proposal`, `/staff-requests/:id`, `…/:id/{approve,reject}` |
 | Workers | `/workers`, `…/:id` (`PATCH` moves it to another backend or model), `…/:id/{queue,reload,pause,resume,terminate}` |
 | Messages | `/messages` (list with filters; `POST` sends as you), `/messages/board`, `/messages/:id` |
 | Inbox | `/inbox`, `…/:id`, `…/:id/{respond,dismiss}` |
@@ -209,7 +209,7 @@ A token only does what its scopes allow. They don't include one another, so give
 |---|---|---|
 | `read` | status, projects, workers, boards, inbox, usage and events | dashboards, a game view |
 | `interact` | send messages to agents, answer and dismiss inbox items | a chat client |
-| `approve` | submit, change, approve, reject, pause, resume, archive and delete projects; set budgets; control workers | you |
+| `approve` | submit, change, approve, reject, pause, resume, cancel, archive and delete projects; set budgets; control workers | you |
 | `admin` | backends, positions (also a custom template in a team proposal), tokens, stopping the daemon | the CLI on the host |
 
 `admin` amounts to every scope: it can create a token with any scopes, and its positions decide which tools workers get. Keep it to the CLI on the host (its bootstrap token) and give other clients the scopes they need instead.

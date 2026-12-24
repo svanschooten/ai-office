@@ -24,6 +24,8 @@ export type Backend = {
         {
           input_per_mtok: number;
           output_per_mtok: number;
+          cache_read_per_mtok?: number | undefined;
+          cache_write_per_mtok?: number | undefined;
         }
       >
     | undefined;
@@ -124,6 +126,7 @@ export type ApiEvent = {
     | 'project.plan_rejected'
     | 'project.checks'
     | 'project.completed'
+    | 'project.cancelled'
     | 'project.archived'
     | 'project.status_reported'
     | 'project.manager_lost'
@@ -261,6 +264,7 @@ export type LogEntry = {
     | 'project.plan_rejected'
     | 'project.checks'
     | 'project.completed'
+    | 'project.cancelled'
     | 'project.archived'
     | 'project.status_reported'
     | 'project.manager_lost'
@@ -1127,6 +1131,8 @@ export type PutProjectsByIdBudgetResponse = Project;
 
 export type PostProjectsByIdPauseResponse = Project;
 
+export type PostProjectsByIdCancelResponse = Project;
+
 export type PostProjectsByIdArchiveResponse = Project;
 
 export type PostProjectsByIdResumeResponse = Success;
@@ -1580,6 +1586,8 @@ export type PostBackendsBody = {
         {
           input_per_mtok: number;
           output_per_mtok: number;
+          cache_read_per_mtok?: number | undefined;
+          cache_write_per_mtok?: number | undefined;
         }
       >
     | undefined;
@@ -1612,6 +1620,8 @@ export type PatchBackendsByIdBody = {
         {
           input_per_mtok: number;
           output_per_mtok: number;
+          cache_read_per_mtok?: number | undefined;
+          cache_write_per_mtok?: number | undefined;
         }
       >
     | null
@@ -2162,6 +2172,17 @@ export abstract class ApiClient extends ApiTransport {
     return this.request('POST', `/projects/${encodeURIComponent(id)}/pause`, {
       ...options,
       route: '/projects/{id}/pause',
+    });
+  }
+
+  /** Call off a project for good: its workers leave, its files and history stay */
+  postProjectsByIdCancel(
+    id: string,
+    options: RequestOptions = {}
+  ): Promise<PostProjectsByIdCancelResponse> {
+    return this.request('POST', `/projects/${encodeURIComponent(id)}/cancel`, {
+      ...options,
+      route: '/projects/{id}/cancel',
     });
   }
 

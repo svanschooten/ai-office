@@ -5,6 +5,7 @@ import { may } from '@/api/client';
 import { computed } from 'vue';
 import RoleBadge from '@/components/RoleBadge.vue';
 import StateBadge from '@/components/StateBadge.vue';
+import CancelProject from '@/components/project/CancelProject.vue';
 import { projectLook, waitLabel, workerLook } from '@/lib/states';
 import { byState, projectFloorId, type Building, type Floor, type Person, type RoomKind, type Waiting } from './model';
 import { THINGS, thing, type Opened, type Target, type ThingId } from './things';
@@ -73,9 +74,12 @@ const nameOf = (p: Person) => (p.role === 'ceo' ? 'CEO' : p.name);
       <StateBadge v-if="floor?.project" :look="projectLook(floor.project.status)" />
     </header>
     <p v-if="floor && ABOUT[floor.kind]" class="muted">{{ ABOUT[floor.kind] }}</p>
-    <RouterLink v-if="floor?.project" :to="`/projects/${floor.project.id}`" class="button small open">
-      Project page<ArrowRight aria-hidden="true" />
-    </RouterLink>
+    <div v-if="floor?.project" class="row">
+      <RouterLink :to="`/projects/${floor.project.id}`" class="button small">
+        Project page<ArrowRight aria-hidden="true" />
+      </RouterLink>
+      <CancelProject :key="floor.project.id" :project="floor.project" small />
+    </div>
 
     <div v-if="!floor && counts.length" class="row">
       <span v-for="{ status, count } in counts" :key="status" class="badge" :class="`tone-${workerLook(status).tone}`">
@@ -149,7 +153,6 @@ const nameOf = (p: Person) => (p.role === 'ceo' ? 'CEO' : p.name);
 }
 header { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
 h2 { flex: 1; overflow-wrap: anywhere; }
-.open { justify-self: start; align-self: flex-start; }
 section { display: grid; gap: 6px; }
 .things { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 /* Below the drawing (OfficeView.vue): wide and low */

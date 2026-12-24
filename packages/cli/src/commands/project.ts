@@ -85,6 +85,12 @@ const ACTIONS = [
     (c: ApiClient, id: string) => c.postProjectsByIdReEvaluate(id),
   ],
   [
+    'cancel',
+    'Call off a project for good: work stops, workers leave, files and history stay',
+    'cancelled',
+    (c: ApiClient, id: string) => c.postProjectsByIdCancel(id),
+  ],
+  [
     'archive',
     'Archive a project that has ended: workers are terminated, history kept',
     'archived',
@@ -257,11 +263,11 @@ export function registerProjectCommands(program: Command, run: Runner) {
             data: await act(context.client, projectId),
             text: chalk.green(`Project ${projectId} ${done}.`),
           });
-          if (verb !== 'delete') return perform();
+          if (verb !== 'delete' && verb !== 'cancel') return perform();
           const { name, status } =
             await context.client.getProjectsById(projectId);
           return context.ifConfirmed(
-            `delete project ${name ?? projectId} (${status})`,
+            `${verb} project ${name ?? projectId} (${status})`,
             perform
           );
         })

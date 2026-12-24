@@ -2081,6 +2081,85 @@
         }
       }
     },
+    "/projects/{id}/cancel": {
+      "post": {
+        "operationId": "postProjectsByIdCancel",
+        "summary": "Call off a project for good: its workers leave, its files and history stay",
+        "tags": [
+          "projects"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "approve"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "approve"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Project"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "The resource has changed since it was read",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/projects/{id}/archive": {
       "post": {
         "operationId": "postProjectsByIdArchive",
@@ -6934,6 +7013,14 @@
                         "output_per_mtok": {
                           "type": "number",
                           "minimum": 0
+                        },
+                        "cache_read_per_mtok": {
+                          "type": "number",
+                          "minimum": 0
+                        },
+                        "cache_write_per_mtok": {
+                          "type": "number",
+                          "minimum": 0
                         }
                       },
                       "required": [
@@ -7193,6 +7280,14 @@
                               "minimum": 0
                             },
                             "output_per_mtok": {
+                              "type": "number",
+                              "minimum": 0
+                            },
+                            "cache_read_per_mtok": {
+                              "type": "number",
+                              "minimum": 0
+                            },
+                            "cache_write_per_mtok": {
                               "type": "number",
                               "minimum": 0
                             }
@@ -9217,6 +9312,12 @@
                 },
                 "output_per_mtok": {
                   "type": "number"
+                },
+                "cache_read_per_mtok": {
+                  "type": "number"
+                },
+                "cache_write_per_mtok": {
+                  "type": "number"
                 }
               },
               "required": [
@@ -9505,6 +9606,7 @@
               "project.plan_rejected",
               "project.checks",
               "project.completed",
+              "project.cancelled",
               "project.archived",
               "project.status_reported",
               "project.manager_lost",
@@ -9866,6 +9968,7 @@
               "project.plan_rejected",
               "project.checks",
               "project.completed",
+              "project.cancelled",
               "project.archived",
               "project.status_reported",
               "project.manager_lost",

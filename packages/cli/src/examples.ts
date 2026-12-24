@@ -43,6 +43,7 @@ export const EXAMPLES: Record<string, readonly string[]> = {
   'project pause': ['ai-office project pause <id>'],
   'project resume': ['ai-office project resume'],
   'project re-evaluate': ['ai-office project re-evaluate'],
+  'project cancel': ['ai-office project cancel <id> --yes'],
   'project archive': ['ai-office project archive <id>'],
   'project delete': ['ai-office project delete <id> --yes'],
   'project questions': ['ai-office project questions'],

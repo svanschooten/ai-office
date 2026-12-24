@@ -89,6 +89,8 @@ export class OfficeInbox implements InboxService {
 
     // 2. CEO ambiguities
     for (const [projectId, analysis] of office.listAnalyses()) {
+      const status = office.getProject(projectId)?.status;
+      if (status === 'cancelled' || status === 'archived') continue;
       if (analysis.ambiguities && analysis.ambiguities.length > 0) {
         const id = `q-ceo-${projectId}`;
         questionsMap.set(id, {

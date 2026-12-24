@@ -147,6 +147,23 @@ export function isEmbeddingModel(id: string): boolean {
   return /embed|(^|\/)(bge|gte|e5|all-minilm)-/i.test(id);
 }
 
+/**
+ * What cached input costs, as a share of a model's input price: Anthropic's
+ * published rates (writes that last 5 minutes, as the office asks for).
+ * Undefined for other providers, whose rates differ per model: there it is
+ * the full price, unless the backend's `pricing` says otherwise.
+ */
+export function cacheRates(
+  type: string,
+  model: string
+): { read: number; write: number } | undefined {
+  if (type !== 'anthropic') return undefined;
+  let read = 0.1;
+  if (/(fable|mythos)-5-[12]\b/.test(model)) read = 0.025;
+  else if (/(opus|sonnet)-5-[56]\b/.test(model)) read = 0.05;
+  return { read, write: 1.25 };
+}
+
 /** Known prices of a provider's models, as a backend's `pricing`. */
 export function providerPricing(
   provider: Provider

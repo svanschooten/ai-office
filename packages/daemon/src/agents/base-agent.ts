@@ -44,6 +44,7 @@ export class CallMeter {
   private input = 0;
   private output = 0;
   private cached = 0;
+  private cacheWritten = 0;
 
   /** Pass to the model call as `onStepFinish`. */
   readonly onStepFinish = (step: unknown): void => {
@@ -52,6 +53,7 @@ export class CallMeter {
     this.input += usage.inputTokens ?? 0;
     this.output += usage.outputTokens ?? 0;
     this.cached += usage.cachedTokens ?? 0;
+    this.cacheWritten += usage.cacheWriteTokens ?? 0;
   };
 
   get tokens(): number {
@@ -63,6 +65,7 @@ export class CallMeter {
       inputTokens: this.input,
       outputTokens: this.output,
       cachedTokens: this.cached,
+      cacheWriteTokens: this.cacheWritten,
     };
   }
 }
@@ -433,6 +436,7 @@ export abstract class BaseAgent implements ScheduledAgent {
             inputTokens: usage.inputTokens ?? 0,
             outputTokens: usage.outputTokens ?? 0,
             cachedTokens: usage.cachedTokens ?? 0,
+            cacheWriteTokens: usage.cacheWriteTokens,
             durationMs,
             ok,
           },
@@ -588,6 +592,7 @@ export function usageOf(result: unknown): {
   inputTokens?: number;
   outputTokens?: number;
   cachedTokens?: number;
+  cacheWriteTokens?: number;
 } {
   if (typeof result !== 'object' || result === null) return {};
   const r = result as { usage?: unknown; totalUsage?: unknown };
@@ -596,6 +601,7 @@ export function usageOf(result: unknown): {
         inputTokens?: unknown;
         outputTokens?: unknown;
         cachedInputTokens?: unknown;
+        cacheCreationInputTokens?: unknown;
       }
     | undefined;
   if (typeof usage !== 'object' || usage === null) return {};
@@ -604,13 +610,16 @@ export function usageOf(result: unknown): {
     inputTokens?: number;
     outputTokens?: number;
     cachedTokens?: number;
+    cacheWriteTokens?: number;
   } = {};
   const input = num(usage.inputTokens);
   const output = num(usage.outputTokens);
   const cached = num(usage.cachedInputTokens);
+  const written = num(usage.cacheCreationInputTokens);
   if (input !== undefined) out.inputTokens = input;
   if (output !== undefined) out.outputTokens = output;
   if (cached !== undefined) out.cachedTokens = cached;
+  if (written !== undefined) out.cacheWriteTokens = written;
   return out;
 }
 

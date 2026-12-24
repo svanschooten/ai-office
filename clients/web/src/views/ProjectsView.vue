@@ -49,7 +49,7 @@ async function created(id: string) {
         <p class="sub">Each project gets a team, a plan and a board.</p>
       </div>
       <label v-if="hidden || showClosed" class="row muted">
-        <input v-model="showClosed" type="checkbox" /> Show archived
+        <input v-model="showClosed" type="checkbox" /> Show cancelled and archived
         <span v-if="hidden" class="mono">({{ hidden }})</span>
       </label>
       <DialogRoot v-if="may('interact')" v-model:open="open">

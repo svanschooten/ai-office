@@ -27,6 +27,10 @@ const BackendLimitsSchema = z.object({
 const ModelPricingSchema = z.object({
   input_per_mtok: z.number().min(0),
   output_per_mtok: z.number().min(0),
+  /** Input read from the provider's prompt cache. Default: Anthropic's rate on `anthropic`, else the input price. */
+  cache_read_per_mtok: z.number().min(0).optional(),
+  /** Input written to the cache, where that is charged apart. Same default. */
+  cache_write_per_mtok: z.number().min(0).optional(),
 });
 
 // Backend configuration schema

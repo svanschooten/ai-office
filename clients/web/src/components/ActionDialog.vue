@@ -22,6 +22,8 @@ const props = withDefaults(
     title: string;
     description?: string | undefined;
     confirm?: string | undefined;
+    /** What the button that does nothing says. */
+    dismiss?: string;
     /** The trigger's and the confirm button's look. */
     variant?: 'primary' | 'ok' | 'danger' | 'plain';
     small?: boolean;
@@ -33,6 +35,7 @@ const props = withDefaults(
   {
     description: undefined,
     confirm: undefined,
+    dismiss: 'Cancel',
     variant: 'plain',
     small: false,
     reason: 'none',
@@ -97,7 +100,7 @@ async function run() {
           </label>
           <ErrorNote :error="error" />
           <div class="actions">
-            <DialogClose class="button ghost" type="button">Cancel</DialogClose>
+            <DialogClose class="button ghost" type="button">{{ dismiss }}</DialogClose>
             <button
               class="button"
               :class="variant === 'plain' ? 'primary' : variant"

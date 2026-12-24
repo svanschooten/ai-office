@@ -86,6 +86,7 @@ A token limited to projects receives only their events; `project=` with another 
 | `project.plan_rejected` | You sent the plan back to be revised | `reason` |
 | `project.checks` | The required [checks](../SCHEMAS.md#checks) ran on the result, before the project is completed | `passed` (whether none failed), `results` (each with `id`, `outcome`, `required`, `exitCode?`, `durationMs?`) |
 | `project.completed` | The lead declared the project done | none |
+| `project.cancelled` | You called a project off | none |
 | `project.archived` | A project was archived | none |
 | `project.status_reported` | A project manager reported | `status`, `done`, `next`, `blockers`, `risks` |
 | `project.manager_lost` | A project lost a manager | `workerId`, `reason` |
@@ -147,7 +148,7 @@ A token limited to projects receives only their events; `project=` with another 
 
 | Type | When | `data` |
 |---|---|---|
-| `llm.call` | A model was called | `backend`, `model`, `durationMs`, `ok`, `error?`, `inputTokens?`, `outputTokens?`, `cachedTokens?` |
+| `llm.call` | A model was called | `backend`, `model`, `durationMs`, `ok`, `error?`, `inputTokens?`, `outputTokens?`, `cachedTokens?`, `cacheWriteTokens?` |
 
 ### Tools
 

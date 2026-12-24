@@ -29,6 +29,7 @@ export interface EventDataMap {
   /** The required checks ran on the result, before completing the project. */
   'project.checks': ProjectChecksEventData;
   'project.completed': Record<string, never>;
+  'project.cancelled': Record<string, never>;
   'project.archived': Record<string, never>;
   'project.status_reported': StatusReport;
   'project.manager_lost': { workerId: string; reason: string };
@@ -137,6 +138,8 @@ export interface EventDataMap {
     outputTokens?: number | undefined;
     /** Input tokens served from the provider's prompt cache. */
     cachedTokens?: number | undefined;
+    /** Input tokens written to that cache. */
+    cacheWriteTokens?: number | undefined;
   };
   'tool.call': {
     tool: string;
@@ -284,6 +287,7 @@ export const EVENT_TYPES = [
   'project.plan_rejected',
   'project.checks',
   'project.completed',
+  'project.cancelled',
   'project.archived',
   'project.status_reported',
   'project.manager_lost',

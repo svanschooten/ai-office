@@ -351,6 +351,9 @@ describe('context helpers', () => {
         usage: { inputTokens: 100, outputTokens: 5, cachedInputTokens: 80 },
       })
     ).toEqual({ inputTokens: 100, outputTokens: 5, cachedTokens: 80 });
+    expect(
+      usageOf({ usage: { inputTokens: 100, cacheCreationInputTokens: 15 } })
+    ).toEqual({ inputTokens: 100, cacheWriteTokens: 15 });
     expect(usageOf({ text: 'x' })).toEqual({});
     expect(usageOf(null)).toEqual({});
   });
