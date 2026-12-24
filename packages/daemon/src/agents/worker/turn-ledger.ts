@@ -9,9 +9,16 @@ import { AIOfficeError } from '@ai-office/core/errors';
 /** How often a turn may write the same file. */
 export const MAX_WRITES_PER_FILE = 3;
 
+/**
+ * How many images a turn may look at. Each stays in the prompt for a while,
+ * and Anthropic takes only smaller ones in a request with more than 20.
+ */
+export const MAX_IMAGES = 20;
+
 export class TurnLedger {
   private readonly writes = new Map<string, number>();
   private readonly reads = new Set<string>();
+  private images = 0;
   private refusals = 0;
   private pauseNext = false;
 
@@ -68,6 +75,16 @@ export class TurnLedger {
     this.writes.clear();
     this.refusals = 0;
     this.pauseNext = false;
+  }
+
+  /** Counts an image about to be shown; throws past the most of a turn. */
+  showImage(): void {
+    if (this.images >= MAX_IMAGES) {
+      throw new AIOfficeError(
+        `You looked at ${MAX_IMAGES} images in this turn, which is the most. Go on with what you saw, or finish the task and look at others in a later one.`
+      );
+    }
+    this.images++;
   }
 
   wrote(file: string): void {

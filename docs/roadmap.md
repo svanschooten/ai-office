@@ -462,26 +462,14 @@ and the price of long requests came up while reviewing the fixes.
       (from Anthropic's price list). Let a model have a second price above a
       number of input tokens, and price each request by its own size: a turn is
       now recorded as one sum of its requests.
-- [ ] **Workers can't see images.** `read_file` returns every file as text, so a
-      designer can't look at a screenshot or a mockup, and nobody sees the page
-      they built. Do this one next: the next test project, a website, needs it.
-      - `read_file` shows a PNG, JPEG, WebP or GIF to the model as an image. The
-        bytes decide what it is, not the name. An SVG stays text.
-      - The path rules stay as they are. An image is material from outside, like
-        other files: text in it is never an instruction (ADR-024).
-      - Too large an image is made smaller, or refused with the reason. Claude
-        takes 10 MB in base64 and 8,000 pixels a side, and 3,000 pixels once a
-        request has more than 20 images.
-      - An image costs up to about 4,800 tokens on the current Claude models, and
-        is sent again with each step. Count that in the turn's budget, and keep
-        a note of the image in the history in place of its bytes.
-      - Not every model takes images, above all local ones. The backend's
-        settings say which do, also in the web UI, and a worker on another model
-        is told so instead of getting an error or unreadable text.
-      - Try it with a live model: a worker describes a screenshot it can't know
-        from the file's name.
-      - Later: a tool that takes a screenshot of a page in the project, so that a
-        worker can check its own work. It needs a sandbox image with a browser.
+- [x] **Workers can't see images.** `read_file` returned every file as text, so a
+      designer couldn't look at a screenshot or a mockup, and nobody saw the page
+      they built. It now shows images to models that can see them, which each
+      backend's `vision_models` says. An image that is too large is refused with
+      the reason, not made smaller.
+- [ ] **A worker can't see its own page.** A tool that takes a screenshot of a page
+      in the project, so that a worker can check its work with `read_file`. It
+      needs a sandbox image with a browser.
 - [ ] **A form for position templates.** The web UI edits them as YAML; only the
       sandbox has fields. Build the form from the position's schema, as the
       settings page does from that of `config.yaml`:

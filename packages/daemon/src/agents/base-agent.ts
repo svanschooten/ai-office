@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Address } from '@ai-office/core/message';
 import { Agent } from '@mastra/core/agent';
+import { ImageMessages } from './image-messages';
 import { clearedByAnthropic, LookupFilter } from './lookup-filter';
 
 type JSONValue =
@@ -117,6 +118,8 @@ export abstract class BaseAgent implements ScheduledAgent {
   protected appendOnly = false;
   /** What changes a prompt before it is sent; a call's own replace these. */
   protected promptFilters: LookupFilter[] = [];
+  /** Moves images out of tool results, where the backend needs that. */
+  protected imageMessages: ImageMessages[] = [];
   private model: { backend: string; id: string } | null = null;
   private runner: TurnRunner | null = null;
   /** Turns running now, at most one. */
@@ -481,6 +484,13 @@ export abstract class BaseAgent implements ScheduledAgent {
     // Old lookups leave the prompt of later steps: each step sends it all
     this.promptFilters = appendOnly ? [] : [new LookupFilter()];
 
+    // Last of all: a chat API takes images only outside a tool's result
+    const chatApi =
+      type === 'anthropic'
+        ? !appendOnly
+        : takesPlainSchemas(type, modelConfig?.url);
+    this.imageMessages = chatApi ? [new ImageMessages()] : [];
+
     const backend = options.model.backend;
     const tools = Object.keys(options.tools ?? {});
     this.mastraAgent = new Agent({
@@ -490,7 +500,7 @@ export abstract class BaseAgent implements ScheduledAgent {
       instructions: cacheable(options.instructions, type),
       model: modelConfig,
       tools: looseSchemas(options.tools, type, modelConfig?.url),
-      inputProcessors: this.promptFilters,
+      inputProcessors: [...this.promptFilters, ...this.imageMessages],
       // The backend's max_tokens_per_call, as it is now: a model that
       // generates without end stops there, not at the call's timeout
       defaultOptions: () => {

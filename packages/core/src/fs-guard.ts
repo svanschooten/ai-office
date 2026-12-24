@@ -352,12 +352,21 @@ function assertSafeDescriptor(fd: number, root: string): fs.Stats {
   return stat;
 }
 
-/** Read a file inside `root` without following a final symlink. */
+/** Read a text file inside `root` without following a final symlink. */
 export function readFileGuarded(
   root: string,
   target: string,
   policy: FsPolicy | undefined
 ): string {
+  return readBytesGuarded(root, target, policy).toString('utf8');
+}
+
+/** The same, for a file that may not be text. */
+export function readBytesGuarded(
+  root: string,
+  target: string,
+  policy: FsPolicy | undefined
+): Buffer {
   const fd = fs.openSync(target, fs.constants.O_RDONLY | NOFOLLOW | NONBLOCK);
   try {
     const stat = assertSafeDescriptor(fd, root);
@@ -365,7 +374,7 @@ export function readFileGuarded(
     if (stat.size > maxFile) {
       throw new FsGuardError(`File exceeds the ${maxFile} byte limit`);
     }
-    return fs.readFileSync(fd, 'utf8');
+    return fs.readFileSync(fd);
   } finally {
     fs.closeSync(fd);
   }

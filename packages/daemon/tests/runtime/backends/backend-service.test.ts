@@ -233,6 +233,7 @@ describe('BackendService models, limits and pricing', () => {
   it('builds a provider/model config for every backend type', () => {
     expect(service.getModel('local', 'llama3:8b')).toEqual({
       type: 'ollama',
+      seesImages: false,
       modelConfig: {
         id: 'openai/llama3:8b',
         url: 'http://gpu:11434/v1',

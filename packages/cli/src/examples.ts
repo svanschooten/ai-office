@@ -163,6 +163,10 @@ export const EXAMPLES: Record<string, readonly string[]> = {
     'ai-office backend limits lmstudio',
     'ai-office backend limits lmstudio --max-concurrent 2',
   ],
+  'backend vision': [
+    'ai-office backend vision lmstudio',
+    'ai-office backend vision lmstudio qwen3-vl-8b',
+  ],
   'backend usage': ['ai-office backend usage --since 2026-01-01'],
   'backend resume': ['ai-office backend resume openai'],
   'backend remove': ['ai-office backend remove old-openai'],

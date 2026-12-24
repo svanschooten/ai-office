@@ -1,7 +1,11 @@
 import { BackendId, ModelInfo } from '@ai-office/core/types';
 import { BackendError, NotFoundError } from '@ai-office/core/errors';
 import type { BackendConfig } from '@ai-office/core/config/backends';
-import { cacheRates, DEFAULT_URLS } from '@ai-office/core/config/providers';
+import {
+  cacheRates,
+  DEFAULT_URLS,
+  seesImages,
+} from '@ai-office/core/config/providers';
 import { resolveApiKey } from '@ai-office/core/config/secrets';
 import { fakeModel, FakeProvider } from './fake/model';
 import { loadFakeScript, ScriptPlayer } from './fake/script';
@@ -10,6 +14,8 @@ import { loadFakeScript, ScriptPlayer } from './fake/script';
 export interface ResolvedModel {
   modelConfig: any;
   type: string;
+  /** Whether the model can be shown images; not when left out. */
+  seesImages?: boolean | undefined;
 }
 
 /** Turns a backend and model id into a Mastra model config. */
@@ -84,7 +90,11 @@ export class BackendService {
       config.type === 'fake'
         ? fakeModel(this.fake(backendId, config), modelId)
         : modelConfigFor(config, modelId);
-    return { modelConfig, type: config.type };
+    return {
+      modelConfig,
+      type: config.type,
+      seesImages: seesImages(config, modelId),
+    };
   }
 
   private fake(id: BackendId, config: BackendConfig): FakeProvider {

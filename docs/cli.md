@@ -1519,22 +1519,26 @@ Usage: ai-office backend [options] [command]
 Manage backends
 
 Options:
-  -h, --help                    display help for command
+  -h, --help                         display help for command
 
 Commands:
-  connect [options] <provider>  Connect Anthropic or OpenAI with an API key, or a local LM
-                                Studio, Ollama or OpenAI-compatible server by its address:
-                                set up the backend, test it and list its models
-  list                          List configured backends
-  test <id>                     Check that a backend answers
-  resume <id>                   Resume the agents paused because a backend could not be
-                                used
-  remove <id>                   Remove a backend; refused while a worker, the CEO, a team
-                                proposal, a template or a setting uses it
-  limits [options] <id>         Show or change a backend's limits
-  usage [options]               Show token usage and estimated cost (--project for one)
-  add [options] <id>            Add a new backend
-  update [options] <id>         Update a backend
+  connect [options] <provider>       Connect Anthropic or OpenAI with an API key, or a
+                                     local LM Studio, Ollama or OpenAI-compatible server
+                                     by its address: set up the backend, test it and list
+                                     its models
+  list                               List configured backends
+  test <id>                          Check that a backend answers
+  resume <id>                        Resume the agents paused because a backend could not
+                                     be used
+  remove <id>                        Remove a backend; refused while a worker, the CEO, a
+                                     team proposal, a template or a setting uses it
+  limits [options] <id>              Show or change a backend's limits
+  vision [options] <id> [models...]  Show or change which models of a backend can see
+                                     images
+  usage [options]                    Show token usage and estimated cost (--project for
+                                     one)
+  add [options] <id>                 Add a new backend
+  update [options] <id>              Update a backend
 
 Examples:
   $ ai-office backend list
@@ -1652,6 +1656,25 @@ Options:
 Examples:
   $ ai-office backend limits lmstudio
   $ ai-office backend limits lmstudio --max-concurrent 2
+```
+
+## ai-office backend vision
+
+```text
+Usage: ai-office backend vision [options] <id> [models...]
+
+Show or change which models of a backend can see images
+
+Options:
+  --all       All of its models
+  --none      None of them
+  --default   Leave it to the office: all on Anthropic's and OpenAI's own servers, else
+              none
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office backend vision lmstudio
+  $ ai-office backend vision lmstudio qwen3-vl-8b
 ```
 
 ## ai-office backend usage

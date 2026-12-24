@@ -29,6 +29,7 @@ export type Backend = {
         }
       >
     | undefined;
+  vision_models?: Array<string> | undefined;
   has_api_key: boolean;
   api_key_source: 'env' | 'secret' | 'literal' | 'none';
   literal_api_key_stored: boolean;
@@ -1591,6 +1592,7 @@ export type PostBackendsBody = {
         }
       >
     | undefined;
+  vision_models?: Array<string> | undefined;
   id: string;
 };
 
@@ -1626,6 +1628,7 @@ export type PatchBackendsByIdBody = {
       >
     | null
     | undefined;
+  vision_models?: Array<string> | null | undefined;
 };
 
 export type PatchBackendsByIdResponse = Backend;

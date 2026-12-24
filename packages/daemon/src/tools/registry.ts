@@ -8,6 +8,7 @@ import {
   createListFilesTool,
   createProjectDocTool,
   createReadFileTool,
+  type ImageViewer,
   createWriteFileTool,
 } from './builtin/fileTools';
 import { createSearchWikiTool } from './builtin/wikiTools';
@@ -62,6 +63,8 @@ export interface ToolContext {
   fsPolicy: FsPolicy;
   /** Sandbox for execution tools. Without it they can't be built. */
   execution?: ExecutionContext | undefined;
+  /** Whether the worker can be shown images; without it, it can't. */
+  images?: ImageViewer | undefined;
   /** Web access policy; defaults to public internet only. */
   web?: WebPolicy | undefined;
   /** What `web_search` asks; without it the tool says it isn't set up. */
@@ -95,7 +98,8 @@ function executionOptions(
 }
 
 export const TOOL_FACTORIES: Record<ToolId, ToolFactory> = {
-  read_file: ctx => createReadFileTool(ctx.rootDirectory, ctx.fsPolicy),
+  read_file: ctx =>
+    createReadFileTool(ctx.rootDirectory, ctx.fsPolicy, ctx.images),
   write_file: ctx => createWriteFileTool(ctx.rootDirectory, ctx.fsPolicy),
   list_files: ctx => createListFilesTool(ctx.rootDirectory, ctx.fsPolicy),
   search_wiki: ctx =>

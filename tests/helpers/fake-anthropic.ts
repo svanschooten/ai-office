@@ -152,6 +152,7 @@ export async function fakeAnthropic(): Promise<FakeAnthropic> {
         ...(backend.moved ? { url: backend.url } : {}),
       },
       type: 'anthropic',
+      seesImages: true,
     }),
     close: () =>
       new Promise(resolve => {

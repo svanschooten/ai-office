@@ -48,6 +48,17 @@ const describe = (b: Backend) => ({
   Key: b.api_key_source === 'env' ? `$${b.api_key_env}` : b.api_key_source,
 });
 
+/** Which models can see images, in words. */
+function describeVision(models: readonly string[] | undefined): string {
+  if (models === undefined) {
+    return "by default, all its models can see images on Anthropic's and OpenAI's own servers, and none elsewhere.";
+  }
+  if (models.includes('*')) return 'all its models can see images.';
+  return models.length === 0
+    ? 'none of its models can see images.'
+    : `these models can see images: ${models.join(', ')}`;
+}
+
 export function registerBackendCommands(program: Command, run: Runner) {
   const backend = program.command('backend').description('Manage backends');
   registerConnectCommand(backend, run);
@@ -165,6 +176,48 @@ export function registerBackendCommands(program: Command, run: Runner) {
       }
     )
   );
+
+  backend
+    .command('vision <id> [models...]')
+    .description('Show or change which models of a backend can see images')
+    .option('--all', 'All of its models')
+    .option('--none', 'None of them')
+    .option(
+      '--default',
+      "Leave it to the office: all on Anthropic's and OpenAI's own servers, else none"
+    )
+    .action(
+      run.action(
+        async (
+          context: CommandContext,
+          id: string,
+          models: string[],
+          options: { all?: boolean; none?: boolean; default?: boolean }
+        ) => {
+          const asked = [
+            ...(models.length > 0 ? [models] : []),
+            ...(options.all === true ? [['*']] : []),
+            ...(options.none === true ? [[]] : []),
+            ...(options.default === true ? [null] : []),
+          ];
+          if (asked.length > 1) {
+            throw new UsageError(
+              'Give either models, --all, --none or --default'
+            );
+          }
+          const { client } = context;
+          const [wanted] = asked;
+          const { vision_models: named } =
+            wanted === undefined
+              ? await client.getBackendsById(id)
+              : await client.patchBackendsById(id, { vision_models: wanted });
+          return {
+            data: { vision_models: named ?? null },
+            text: `${id}: ${describeVision(named)}`,
+          };
+        }
+      )
+    );
 
   backend
     .command('usage')

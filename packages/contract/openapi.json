@@ -7029,6 +7029,13 @@
                       ]
                     }
                   },
+                  "vision_models": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
                   "id": {
                     "type": "string",
                     "minLength": 1,
@@ -7296,6 +7303,20 @@
                             "input_per_mtok",
                             "output_per_mtok"
                           ]
+                        }
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "vision_models": {
+                    "anyOf": [
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1
                         }
                       },
                       {
@@ -9325,6 +9346,12 @@
                 "output_per_mtok"
               ],
               "additionalProperties": false
+            }
+          },
+          "vision_models": {
+            "type": "array",
+            "items": {
+              "type": "string"
             }
           },
           "has_api_key": {
