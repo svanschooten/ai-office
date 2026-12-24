@@ -41,6 +41,12 @@ const BATCH_CHARS = 100_000;
  */
 const KEEP_LOOKUPS = 20;
 
+/**
+ * Or when the later lookups come to this many characters, about 75,000
+ * tokens: twenty whole files can be more than a model has room for.
+ */
+const MAX_KEPT_CHARS = 300_000;
+
 /** What an image counts for: its tokens, not the letters it is sent as. */
 const IMAGE_CHARS = 8_000;
 
@@ -150,12 +156,16 @@ function clearable(prompt: Prompt): Set<string> {
 
 /**
  * The calls whose results are cleared in whole batches, oldest first. Where a
- * batch ends depends only on what came before it, so a longer prompt clears
- * the same calls as a shorter one did, and now and then a batch more.
+ * batch ends depends only on what came before it, and once enough follows it
+ * more only adds to that: a longer prompt clears the same calls as a shorter
+ * one did, and now and then a batch more. The results of the latest step
+ * stay, as the model hasn't read them yet.
  */
 function clearableBatches(prompt: Prompt): Set<string> {
   const lookups: { id: string; chars: number }[] = [];
+  let read = 0;
   for (const message of prompt) {
+    if (message.role === 'assistant') read = lookups.length;
     if (message.role !== 'tool') continue;
     for (const part of message.content) {
       if (part.type !== 'tool-result') continue;
@@ -166,10 +176,14 @@ function clearableBatches(prompt: Prompt): Set<string> {
   const cleared = new Set<string>();
   let batch: string[] = [];
   let chars = 0;
-  for (const lookup of lookups.slice(0, -KEEP_LOOKUPS)) {
+  let after = lookups.reduce((sum, lookup) => sum + lookup.chars, 0);
+  for (const [index, lookup] of lookups.slice(0, read).entries()) {
     if (lookup.chars >= MIN_CLEARED_CHARS) batch.push(lookup.id);
     chars += lookup.chars;
+    after -= lookup.chars;
     if (chars < BATCH_CHARS) continue;
+    const later = lookups.length - index - 1;
+    if (later < KEEP_LOOKUPS && after < MAX_KEPT_CHARS) break;
     for (const id of batch) cleared.add(id);
     batch = [];
     chars = 0;

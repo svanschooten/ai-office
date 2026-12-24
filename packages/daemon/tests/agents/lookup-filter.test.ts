@@ -97,18 +97,43 @@ describe('LookupFilter in batches', () => {
     );
   });
 
-  it('changes what was sent before only when a batch goes', () => {
-    const all = reads(60, 10_000);
-    let changes = 0;
-    let before: any[] = [];
-    for (let messages = 2; messages <= all.length; messages += 2) {
-      const sent = runBatches(all.slice(0, messages));
-      const start = JSON.stringify(sent.slice(0, before.length));
-      if (start !== JSON.stringify(before)) changes++;
-      before = sent;
-    }
-    expect(changes).toBe(4);
+  it('keeps less than twenty when they are long', () => {
+    // Two reads fill a batch, and five more are the most that stay
+    expect(clearedIn(reads(6, 60_000))).toEqual([]);
+    expect(clearedIn(reads(7, 60_000))).toEqual(['r0', 'r1']);
+    expect(clearedIn(reads(20, 60_000))).toHaveLength(14);
   });
+
+  it('keeps what the latest step looked up, however much it is', () => {
+    const calls = reads(40, 60_000);
+    const atOnce = [
+      ...step('old', 'read_file', 'x'.repeat(100_000)),
+      ...calls.filter(m => m.role === 'assistant'),
+      ...calls.filter(m => m.role === 'tool'),
+    ];
+    expect(clearedIn(atOnce)).toEqual(['old']);
+    const next = [...atOnce, ...step('next', 'read_file', 'short')];
+    expect(clearedIn(next)).toContain('r0');
+  });
+
+  it.each([
+    [10_000, 4],
+    [60_000, 27],
+  ])(
+    'changes what was sent before only when a batch goes',
+    (chars, batches) => {
+      const all = reads(60, chars);
+      let changes = 0;
+      let before: any[] = [];
+      for (let messages = 2; messages <= all.length; messages += 2) {
+        const sent = runBatches(all.slice(0, messages));
+        const start = JSON.stringify(sent.slice(0, before.length));
+        if (start !== JSON.stringify(before)) changes++;
+        before = sent;
+      }
+      expect(changes).toBe(batches);
+    }
+  );
 
   it('counts an image for its tokens, not for its data', () => {
     const image = (id: string): any[] => {
