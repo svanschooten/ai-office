@@ -10,6 +10,7 @@ import ActionDialog from './ActionDialog.vue';
 import ErrorNote from './ErrorNote.vue';
 import RoleBadge from './RoleBadge.vue';
 import StateBadge from './StateBadge.vue';
+import WorkerModel from './WorkerModel.vue';
 
 const props = defineProps<{
   worker: SnapshotWorker;
@@ -36,13 +37,13 @@ const pause = () => run(() => api.postWorkersByIdPause(props.worker.id), stale);
 const resume = () => run(() => api.postWorkersByIdResume(props.worker.id), stale);
 const terminate = () => api.postWorkersByIdTerminate(props.worker.id);
 
-/** What came of a reload. */
-const reloaded = ref<string | undefined>();
+/** What came of a reload, or of another model. */
+const outcome = ref<string | undefined>();
 async function reload() {
-  reloaded.value = undefined;
+  outcome.value = undefined;
   const { moved } = await api.postWorkersByIdReload(props.worker.id);
-  reloaded.value = moved
-    ? 'It works from the latest version of its template and playbooks from its next turn on.'
+  outcome.value = moved
+    ? `It works from the latest version of its template and playbooks from its next turn on. Its model stays ${props.worker.model}.`
     : 'It already has the latest version of its template and playbooks.';
 }
 </script>
@@ -83,7 +84,7 @@ async function reload() {
       </template>
     </dl>
     <ErrorNote :error="error" />
-    <p v-if="reloaded" class="muted" role="status">{{ reloaded }}</p>
+    <p v-if="outcome" class="muted" role="status">{{ outcome }}</p>
     <div v-if="may('approve') && worker.status !== 'terminated'" class="row">
       <button
         v-if="worker.status === 'paused'"
@@ -97,10 +98,11 @@ async function reload() {
       <button v-else class="button small" type="button" :disabled="busy" @click="pause">
         <Pause aria-hidden="true" />Pause
       </button>
+      <WorkerModel v-if="may('admin')" :worker="worker" @moved="outcome = $event" />
       <ActionDialog
         label="Reload"
         :title="`Reload ${worker.name}?`"
-        description="It moves to the latest version of its position's template from its next turn on. It keeps its work and its history."
+        description="It moves to the latest version of its position's template from its next turn on. It keeps its work, its history and its model, also if the template names another."
         small
         :action="reload"
       >
