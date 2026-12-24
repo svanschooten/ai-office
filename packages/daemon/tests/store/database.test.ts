@@ -4,6 +4,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { Database } from '../../src/store/database';
 import { MIGRATIONS, Migration } from '../../src/store/migrations';
+import { ProjectRepository } from '../../src/store/repositories/projects';
 
 describe('Database migrations', () => {
   const dirs: string[] = [];
@@ -135,6 +136,36 @@ describe('Database migrations', () => {
     });
     expect(ran).toBe(true);
     expect(await db.version()).toBe(MIGRATIONS.at(-1)?.version);
+    await db.close();
+  });
+
+  it('takes ambiguities from the analyses stored before', async () => {
+    const db = await Database.open(
+      tmpFile(),
+      MIGRATIONS.filter(m => m.version < 22)
+    );
+    for (const [id, analysis] of [
+      ['some', JSON.stringify({ ambiguities: ['The "tone"', 'Size'] })],
+      ['empty', '{"ambiguities":[]}'],
+      ['without', '{}'],
+      ['none', null],
+    ] as const) {
+      await db.execute({
+        sql: `INSERT INTO projects (id, description, status, root_directory, analysis, created_at, updated_at)
+          VALUES (?, 'd', 'proposed', '/x', ?, 'now', 'now')`,
+        args: [id, analysis],
+      });
+    }
+    await db.migrate();
+    const projects = await new ProjectRepository(db).list();
+    expect(new Map(projects.map(p => [p.id, p.ambiguities]))).toEqual(
+      new Map<string, string[] | undefined>([
+        ['some', ['The "tone"', 'Size']],
+        ['empty', undefined],
+        ['without', undefined],
+        ['none', undefined],
+      ])
+    );
     await db.close();
   });
 

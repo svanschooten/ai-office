@@ -13,6 +13,7 @@ import {
   ValidationError,
 } from '@ai-office/core/errors';
 import {
+  ENDED_PROJECT_STATES,
   ACTIVE_PROJECT_STATES,
   InvalidTransition,
   TEAM_PROJECT_STATES,
@@ -24,6 +25,7 @@ import { Logger } from '@ai-office/core/logger';
 import { ProjectDocument } from '@ai-office/core/project-document';
 import {
   answerTo,
+  askedOf,
   renderQuestions,
   tickedIn,
 } from '@ai-office/core/project-questions';
@@ -55,7 +57,6 @@ import {
 import type { PendingTeam } from '../office';
 import {
   CRASH_PAUSED_STATES,
-  ENDED_PROJECT_STATES,
   FINAL_PROJECT_STATES,
   type CeoContext,
   type ProjectSteps,
@@ -372,7 +373,8 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
   }
 
   /**
-   * Keep the user's answer to a question of the analysis, or change it.
+   * Keep the user's answer to a question of the analysis, or to what it found
+   * unclear, or change it.
    * Before the team is there, a new analysis or the lead's kick-off brings
    * it; after that the project manager is told.
    */
@@ -381,15 +383,8 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
     question: string,
     answer: string
   ): Promise<Project> {
-    this.ctx.requireRunning();
-    const project = this.ctx.office.getProject(id);
-    if (!project) throw new NotFoundError('Project', id);
-    if (ENDED_PROJECT_STATES.includes(project.status)) {
-      throw new ConflictError(
-        `Project ${id} is ${project.status}: its questions can't be answered any more`
-      );
-    }
-    if (!(project.questions ?? []).includes(question)) {
+    const project = this.asking(id);
+    if (!askedOf(project).some(item => item.question === question)) {
       throw new ValidationError('question', 'is not one the project asks');
     }
     const before = answerTo(project, question);
@@ -398,24 +393,72 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
       await this.showAnswers(project);
       return project;
     }
-    const { answers } = project;
-    project.answers = { ...answers, [question]: answer };
+    await this.saveAnswers(project, {
+      answers: { ...project.answers, [question]: answer },
+      dismissed: project.dismissed?.filter(text => text !== question),
+    });
+    await this.tellOfAnswer(project, question, answer, before !== undefined);
+    return project;
+  }
+
+  /**
+   * Leave a part the analysis found unclear to the team. It can still be
+   * answered.
+   */
+  async dismissAmbiguity(id: ProjectId, ambiguity: string): Promise<Project> {
+    const project = this.asking(id);
+    const item = askedOf(project).find(i => i.question === ambiguity);
+    if (item?.kind !== 'ambiguity') {
+      throw new ValidationError('ambiguity', 'is not one of the project');
+    }
+    if (item.answer !== undefined) {
+      throw new ConflictError('You have answered it already');
+    }
+    if (item.dismissed) {
+      await this.showAnswers(project);
+      return project;
+    }
+    await this.saveAnswers(project, {
+      answers: project.answers,
+      dismissed: [...(project.dismissed ?? []), ambiguity],
+    });
+    return project;
+  }
+
+  /** The project, whose questions can still be answered. */
+  private asking(id: ProjectId): Project {
+    this.ctx.requireRunning();
+    const project = this.ctx.office.getProject(id);
+    if (!project) throw new NotFoundError('Project', id);
+    if (ENDED_PROJECT_STATES.includes(project.status)) {
+      throw new ConflictError(
+        `Project ${id} is ${project.status}: its questions can't be answered any more`
+      );
+    }
+    return project;
+  }
+
+  /** Keep what the user answered or dismissed. */
+  private async saveAnswers(
+    project: Project,
+    change: Pick<Project, 'answers' | 'dismissed'>
+  ): Promise<void> {
+    const { answers, dismissed } = project;
+    Object.assign(project, change);
     try {
-      await this.ctx.persistProject(id);
+      await this.ctx.persistProject(project.id);
     } catch (error) {
       // Not kept, so giving it again is not a repeat
-      project.answers = answers;
+      Object.assign(project, { answers, dismissed });
       throw error;
     }
     await this.showAnswers(project);
     await this.ctx.events.emit({
       type: 'project.updated',
       actor: 'user',
-      projectId: id,
+      projectId: project.id,
       data: { fields: ['answers'] },
     });
-    await this.tellOfAnswer(project, question, answer, before !== undefined);
-    return project;
   }
 
   /**

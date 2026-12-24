@@ -442,7 +442,7 @@ and the price of long requests came up while reviewing the fixes.
       - Answers given before the team is approved go into a new analysis if you
         want one; later ones go to the lead project manager.
       - The CEO says where to give an answer it gets in its chat.
-- [ ] **"Ambiguities" stay in the inbox for ever.** The item is made from the
+- [x] **"Ambiguities" stay in the inbox for ever.** The item is made from the
       stored analysis each time, whatever became of the project, so it can't be
       dismissed. It only points to `project re-evaluate`, which is refused once
       the team is approved. Those of a cancelled or archived project are gone
@@ -462,26 +462,14 @@ and the price of long requests came up while reviewing the fixes.
       (from Anthropic's price list). Let a model have a second price above a
       number of input tokens, and price each request by its own size: a turn is
       now recorded as one sum of its requests.
-- [ ] **Workers can't see images.** `read_file` returns every file as text, so a
-      designer can't look at a screenshot or a mockup, and nobody sees the page
-      they built. Do this one next: the next test project, a website, needs it.
-      - `read_file` shows a PNG, JPEG, WebP or GIF to the model as an image. The
-        bytes decide what it is, not the name. An SVG stays text.
-      - The path rules stay as they are. An image is material from outside, like
-        other files: text in it is never an instruction (ADR-024).
-      - Too large an image is made smaller, or refused with the reason. Claude
-        takes 10 MB in base64 and 8,000 pixels a side, and 3,000 pixels once a
-        request has more than 20 images.
-      - An image costs up to about 4,800 tokens on the current Claude models, and
-        is sent again with each step. Count that in the turn's budget, and keep
-        a note of the image in the history in place of its bytes.
-      - Not every model takes images, above all local ones. The backend's
-        settings say which do, also in the web UI, and a worker on another model
-        is told so instead of getting an error or unreadable text.
-      - Try it with a live model: a worker describes a screenshot it can't know
-        from the file's name.
-      - Later: a tool that takes a screenshot of a page in the project, so that a
-        worker can check its own work. It needs a sandbox image with a browser.
+- [x] **Workers can't see images.** `read_file` returned every file as text, so a
+      designer couldn't look at a screenshot or a mockup, and nobody saw the page
+      they built. It now shows images to models that can see them, which each
+      backend's `vision_models` says. An image that is too large is refused with
+      the reason, not made smaller.
+- [ ] **A worker can't see its own page.** A tool that takes a screenshot of a page
+      in the project, so that a worker can check its work with `read_file`. It
+      needs a sandbox image with a browser.
 - [ ] **A form for position templates.** The web UI edits them as YAML; only the
       sandbox has fields. Build the form from the position's schema, as the
       settings page does from that of `config.yaml`:
@@ -500,7 +488,7 @@ and the price of long requests came up while reviewing the fixes.
       still be typed, as a backend may be off or not list them all, and a saved
       value that is no longer listed stays and says so. The position form and
       the model picker for workers use the same one.
-- [ ] **Mail of the building can't be told from what still waits.** The mail
+- [x] **Mail of the building can't be told from what still waits.** The mail
       room lists the latest 100 messages, also notices that are settled, such as
       "None of the backends answers", which the office closes itself at a start
       where a backend answers. It has left the inbox by then, so it looks like
@@ -510,13 +498,13 @@ and the price of long requests came up while reviewing the fixes.
       - An open notice to you can be dismissed there, or opened in your tray.
       - Close this notice as soon as a backend answers, not only at a start or
         when a provider is connected.
-- [ ] **Read a whole message in the building.** Some of what tells of a message
+- [x] **Read a whole message in the building.** Some of what tells of a message
       leads elsewhere or nowhere: "… is completed" in the note at the reception
       goes to the floor, not to the manager's summary, and a speech bubble can't
       be clicked. Every such line opens the message in full, in the building,
-      with its project, sender and what can be done with it. First find which
-      one fell short for "Project Completed": the mail room should already show
-      its whole text.
+      with its project, sender and what can be done with it. For
+      "Project Completed" it was the note at the reception, and "Waits for you",
+      which opened the whole tray.
 - [ ] **"Whole building" seems to do nothing.** It works from a floor, but the
       page opens with the whole building, and there the button is lit and does
       nothing, also after zooming or dragging (tried in a browser). There, let

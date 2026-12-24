@@ -14,11 +14,11 @@ import StaffRequestCard from '@/components/StaffRequestCard.vue';
 import StateBadge from '@/components/StateBadge.vue';
 import { useAction } from '@/lib/action';
 import { answers } from '@/lib/drafts';
-import { canAnswer, isMessage, reEvaluates, senderOf, withoutDecisions } from '@/lib/inbox';
+import { canAnswer, isMessage, senderOf, withoutDecisions } from '@/lib/inbox';
 import { AWAITS_USER, projectLook } from '@/lib/states';
 
 /** `inside` the building: a decision is made on its project's floor, so it emits that instead of leaving for the page. */
-defineProps<{ inside?: boolean }>();
+const props = defineProps<{ inside?: boolean; /** Just this item, by its id. */ only?: string }>();
 const emit = defineEmits<{ decide: [projectId: string] }>();
 
 const inbox = useInbox();
@@ -32,12 +32,14 @@ const projectName = (id: string | undefined) =>
   projects.data.value?.find(p => p.id === id)?.name ?? id;
 
 /** Less what is among the decisions already. */
-const messages = computed(() => withoutDecisions(inbox.data.value ?? [], decisions.value, staff.data.value ?? []));
+const messages = computed(() =>
+  withoutDecisions(inbox.data.value ?? [], decisions.value, staff.data.value ?? []).filter(i => props.only === undefined || i.id === props.only)
+);
 
 const { busy, error, run } = useAction();
 const failed = reactive<{ id?: string }>({});
 /** The inbox, and the chat with the worker who wrote it. */
-const staleBy = (item: InboxItem) => [keys.inbox, ...chatsOf({ from: item.senderId }).map(keys.chat)];
+const staleBy = (item: InboxItem) => [keys.inbox, keys.mail, ...chatsOf({ from: item.senderId }).map(keys.chat)];
 
 async function reply(item: InboxItem) {
   failed.id = item.id;
@@ -55,6 +57,7 @@ async function dismiss(item: InboxItem) {
 
 const empty = computed(
   () =>
+    props.only === undefined &&
     inbox.data.value !== undefined &&
     messages.value.length === 0 &&
     decisions.value.length === 0 &&
@@ -67,7 +70,7 @@ const empty = computed(
 
   <p v-if="empty" class="empty">Nothing waits for you. The office is on it.</p>
 
-  <section v-if="decisions.length || staff.data.value?.length" class="stack-3">
+  <section v-if="only === undefined && (decisions.length || staff.data.value?.length)" class="stack-3">
     <h2>Decisions</h2>
     <component
       :is="inside ? 'button' : RouterLink"
@@ -99,8 +102,8 @@ const empty = computed(
   </section>
 
   <section v-if="messages.length" class="stack-3">
-    <h2>Messages</h2>
-    <p v-if="inbox.data.value?.length === LIST_CAP" class="muted">
+    <h2 v-if="only === undefined">Messages</h2>
+    <p v-if="only === undefined && inbox.data.value?.length === LIST_CAP" class="muted">
       Showing the oldest {{ LIST_CAP }}: answer or dismiss some to see the rest.
     </p>
     <article v-for="item in messages" :key="item.id" class="panel stack item">
@@ -114,9 +117,6 @@ const empty = computed(
         <RelTime :at="item.createdAt" />
       </header>
       <MarkdownText :source="item.text" />
-      <p v-if="reEvaluates(item)" class="muted hint">
-        To have the project analyzed again, run <code>ai-office project re-evaluate {{ reEvaluates(item) }}</code>.
-      </p>
       <div v-if="item.action && may('admin')" class="row">
         <RouterLink
           v-if="item.action === 'connect_provider'"

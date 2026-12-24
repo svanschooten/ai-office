@@ -1,7 +1,11 @@
 import { BackendId, ModelInfo } from '@ai-office/core/types';
 import { BackendError, NotFoundError } from '@ai-office/core/errors';
 import type { BackendConfig } from '@ai-office/core/config/backends';
-import { cacheRates, DEFAULT_URLS } from '@ai-office/core/config/providers';
+import {
+  cacheRates,
+  DEFAULT_URLS,
+  seesImages,
+} from '@ai-office/core/config/providers';
 import { resolveApiKey } from '@ai-office/core/config/secrets';
 import { fakeModel, FakeProvider } from './fake/model';
 import { loadFakeScript, ScriptPlayer } from './fake/script';
@@ -10,6 +14,17 @@ import { loadFakeScript, ScriptPlayer } from './fake/script';
 export interface ResolvedModel {
   modelConfig: any;
   type: string;
+  /** Whether the model can be shown images; not when left out. */
+  seesImages?: boolean | undefined;
+}
+
+/** Ends a request at the backend's timeout, or when the caller gives up. */
+function requestSignal(
+  config: BackendConfig,
+  signal: AbortSignal | undefined
+): AbortSignal {
+  const timeout = AbortSignal.timeout(config.timeout || 30000);
+  return signal === undefined ? timeout : AbortSignal.any([timeout, signal]);
 }
 
 /** Turns a backend and model id into a Mastra model config. */
@@ -84,7 +99,11 @@ export class BackendService {
       config.type === 'fake'
         ? fakeModel(this.fake(backendId, config), modelId)
         : modelConfigFor(config, modelId);
-    return { modelConfig, type: config.type };
+    return {
+      modelConfig,
+      type: config.type,
+      seesImages: seesImages(config, modelId),
+    };
   }
 
   private fake(id: BackendId, config: BackendConfig): FakeProvider {
@@ -128,10 +147,14 @@ export class BackendService {
   }
 
   /** Check that a backend answers: it must list its models. */
-  async test(id: BackendId): Promise<BackendTestResult> {
+  async test(
+    id: BackendId,
+    /** Gives up on it early, as when the office stops. */
+    signal?: AbortSignal
+  ): Promise<BackendTestResult> {
     const started = Date.now();
     try {
-      const models = await this.listModels(id);
+      const models = await this.listModels(id, signal);
       return {
         ok: true,
         latencyMs: Date.now() - started,
@@ -149,18 +172,19 @@ export class BackendService {
   /**
    * List the models a backend offers
    * @param id Backend identifier
+   * @param signal Ends the request before its timeout
    */
-  async listModels(id: BackendId): Promise<ModelInfo[]> {
+  async listModels(id: BackendId, signal?: AbortSignal): Promise<ModelInfo[]> {
     const config = this.getBackend(id);
 
     switch (config.type) {
       case 'ollama':
-        return this.listOllamaModels(id, config);
+        return this.listOllamaModels(id, config, signal);
       case 'openai':
       case 'openai-compatible':
-        return this.listOpenAICompatibleModels(id, config);
+        return this.listOpenAICompatibleModels(id, config, signal);
       case 'anthropic':
-        return this.listAnthropicModels(id, config);
+        return this.listAnthropicModels(id, config, signal);
       case 'fake':
         // Fails like any backend if its script can't be used
         this.fake(id, config);
@@ -175,12 +199,13 @@ export class BackendService {
 
   private async listOllamaModels(
     id: BackendId,
-    config: BackendConfig
+    config: BackendConfig,
+    signal: AbortSignal | undefined
   ): Promise<ModelInfo[]> {
     const url = nonEmpty(config.url) ? config.url : DEFAULT_URLS.ollama;
     try {
       const response = await fetch(`${url}/api/tags`, {
-        signal: AbortSignal.timeout(config.timeout || 30000),
+        signal: requestSignal(config, signal),
       });
 
       if (!response.ok) {
@@ -211,7 +236,8 @@ export class BackendService {
 
   private async listOpenAICompatibleModels(
     id: BackendId,
-    config: BackendConfig
+    config: BackendConfig,
+    signal: AbortSignal | undefined
   ): Promise<ModelInfo[]> {
     const url = nonEmpty(config.url) ? config.url : DEFAULT_URLS.openai;
     const apiKey = resolveApiKey(config);
@@ -223,7 +249,7 @@ export class BackendService {
     try {
       const response = await fetch(`${url}/models`, {
         headers: nonEmpty(apiKey) ? { Authorization: `Bearer ${apiKey}` } : {},
-        signal: AbortSignal.timeout(config.timeout || 30000),
+        signal: requestSignal(config, signal),
       });
 
       if (!response.ok) {
@@ -250,7 +276,8 @@ export class BackendService {
 
   private async listAnthropicModels(
     id: BackendId,
-    config: BackendConfig
+    config: BackendConfig,
+    signal: AbortSignal | undefined
   ): Promise<ModelInfo[]> {
     // The same base the model calls use; a proxy can stand in for the API
     const base = nonEmpty(config.url)
@@ -270,7 +297,7 @@ export class BackendService {
           'x-api-key': apiKey,
           'anthropic-version': '2023-06-01',
         },
-        signal: AbortSignal.timeout(config.timeout || 30000),
+        signal: requestSignal(config, signal),
       });
 
       if (!response.ok) {

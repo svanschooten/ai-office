@@ -28,7 +28,7 @@ export const senderOf = ({ senderId, senderName }: InboxItem): string => (sender
 export const canAnswer = (item: InboxItem): boolean => isMessage(item) && item.senderId !== 'ceo';
 
 /** Whether an item is a message. The others tell of a project, and go when that changes. */
-export const isMessage = ({ id }: Pick<InboxItem, 'id'>): boolean => !/^(q-approval|q-ceo|resume|staff)-/.test(id);
+export const isMessage = ({ id }: Pick<InboxItem, 'id'>): boolean => !/^(q-approval|resume|staff)-/.test(id);
 
-/** The project whose description the CEO found unclear, if an item says that. Its other prompts name their command themselves. */
-export const reEvaluates = ({ id }: Pick<InboxItem, 'id'>): string | undefined => /^q-ceo-(.+)$/.exec(id)?.[1];
+/** Whether an item is made from how things are now, a worker's question from its state among them: no message is kept of it. */
+export const isPassing = ({ id }: Pick<InboxItem, 'id'>): boolean => /^(q|resume|staff)-/.test(id);

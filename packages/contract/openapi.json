@@ -2545,7 +2545,7 @@
     "/projects/{id}/answers": {
       "get": {
         "operationId": "getProjectsByIdAnswers",
-        "summary": "What the analysis asks you, and the answers so far",
+        "summary": "What the analysis asks you or finds unclear, and the answers so far",
         "tags": [
           "projects"
         ],
@@ -2597,7 +2597,7 @@
       },
       "post": {
         "operationId": "postProjectsByIdAnswers",
-        "summary": "Answer a question of the analysis, or change the answer",
+        "summary": "Answer a question or ambiguity of the analysis, or change the answer",
         "tags": [
           "projects"
         ],
@@ -2643,6 +2643,80 @@
                 "required": [
                   "question",
                   "answer"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectAnswers"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{id}/dismiss-ambiguity": {
+      "post": {
+        "operationId": "postProjectsByIdDismissAmbiguity",
+        "summary": "Leave what the analysis finds unclear to the team",
+        "tags": [
+          "projects"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "interact"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "interact"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ambiguity": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "ambiguity"
                 ],
                 "additionalProperties": false
               }
@@ -7029,6 +7103,13 @@
                       ]
                     }
                   },
+                  "vision_models": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
                   "id": {
                     "type": "string",
                     "minLength": 1,
@@ -7296,6 +7377,20 @@
                             "input_per_mtok",
                             "output_per_mtok"
                           ]
+                        }
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "vision_models": {
+                    "anyOf": [
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1
                         }
                       },
                       {
@@ -9327,6 +9422,12 @@
               "additionalProperties": false
             }
           },
+          "vision_models": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "has_api_key": {
             "type": "boolean"
           },
@@ -9635,6 +9736,7 @@
               "message.sent",
               "message.delivered",
               "message.failed",
+              "message.closed",
               "turn.started",
               "turn.finished",
               "turn.unbacked_claim",
@@ -9997,6 +10099,7 @@
               "message.sent",
               "message.delivered",
               "message.failed",
+              "message.closed",
               "turn.started",
               "turn.finished",
               "turn.unbacked_claim",
@@ -10671,6 +10774,18 @@
               "type": "string"
             }
           },
+          "ambiguities": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "dismissed": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "answers": {
             "type": "object",
             "propertyNames": {
@@ -10780,12 +10895,24 @@
                 "question": {
                   "type": "string"
                 },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "question",
+                    "ambiguity"
+                  ]
+                },
                 "answer": {
                   "type": "string"
+                },
+                "dismissed": {
+                  "type": "boolean",
+                  "const": true
                 }
               },
               "required": [
-                "question"
+                "question",
+                "kind"
               ],
               "additionalProperties": false
             }

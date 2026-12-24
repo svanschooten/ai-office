@@ -2,6 +2,7 @@
 /** The note at the reception: what happened while the user was away, and what waits now. */
 import { ArrowRight, CircleCheck, TriangleAlert, Users } from '@lucide/vue';
 import { computed } from 'vue';
+import { api } from '@/api/client';
 import RelTime from '@/components/RelTime.vue';
 import type { Away, Happened } from '../away';
 import type { Waiting } from '../model';
@@ -18,6 +19,18 @@ const PARTS = [
 const parts = computed(() =>
   PARTS.map(p => ({ ...p, lines: props.away?.happened.filter((h: Happened) => h.kind === p.kind) ?? [] })).filter(p => p.lines.length > 0)
 );
+
+/** What the manager wrote when the project was completed; else the project's floor. */
+async function open(line: Happened) {
+  if (line.completed !== undefined) {
+    const summary = await api
+      .getMessages({ project: line.completed, from: 'ceo', to: 'user', intent: 'notification', last: 50 })
+      // The subject the office gives it (oversight.ts)
+      .then(page => page.items.filter(m => m.subject === 'Project Completed').at(-1), () => undefined);
+    if (summary !== undefined) return emit('goto', { floor: 'lobby', message: summary.id });
+  }
+  if (line.to !== undefined) emit('goto', line.to);
+}
 </script>
 
 <template>
@@ -26,7 +39,7 @@ const parts = computed(() =>
   <section v-for="{ kind, title, icon, tone, lines } in parts" :key="kind" class="stack">
     <h3 class="label" :class="`tone-${tone}`"><component :is="icon" aria-hidden="true" />{{ title }}</h3>
     <template v-for="line in lines" :key="line.text">
-      <button v-if="line.to" type="button" class="line" @click="emit('goto', line.to)">
+      <button v-if="line.to || line.completed" type="button" class="line" @click="open(line)">
         <span>{{ line.text }}</span><ArrowRight aria-hidden="true" />
       </button>
       <p v-else class="line">{{ line.text }}</p>

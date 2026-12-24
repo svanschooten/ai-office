@@ -107,6 +107,44 @@ describe("a turn on Anthropic's models", () => {
     expect(edit!['exclude_tools']).not.toContain('read_file');
   });
 
+  it('shows an image, and sends it the same way at each step', async () => {
+    const lobby = path.join(
+      __dirname,
+      '../../../../../design/building/lobby.png'
+    );
+    fs.copyFileSync(lobby, path.join(root, 'lobby.png'));
+    await run([
+      { name: 'read_file', input: { path: 'lobby.png' } },
+      write('a.md'),
+      read,
+    ]);
+    const results = (n: number) =>
+      backend.requests[n]!.messages.flatMap(m =>
+        typeof m.content === 'string' ? [] : m.content
+      ).filter(b => b.type === 'tool_result');
+    const [shown] = results(1);
+    expect(shown!['content']).toEqual([
+      {
+        type: 'text',
+        text: expect.stringMatching(
+          /^<external id="\w+" source="file" ref="lobby.png">Image lobby\.png: image\/png, 1400 x 820 pixels/
+        ),
+      },
+      {
+        type: 'image',
+        source: {
+          type: 'base64',
+          media_type: 'image/png',
+          data: fs.readFileSync(lobby).toString('base64'),
+        },
+      },
+    ]);
+    expect(results(3)[0]!['content']).toEqual(shown!['content']);
+    // The worker's own memory holds no picture
+    const entries = await office.conversations.list('w1', 'look');
+    expect(JSON.stringify(entries).length).toBeLessThan(5000);
+  });
+
   it('offers the same tools after a refused rewrite, and refuses the write', async () => {
     const a = write('a.md');
     const append = {

@@ -18,6 +18,7 @@ rules:
             reason: Writes the post.
         complexity_estimate: low
         questions: [Who reads the post?]
+        ambiguities: [The tone is not given]
 
   - name: plan
     agent: lead Project Manager

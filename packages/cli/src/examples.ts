@@ -51,6 +51,7 @@ export const EXAMPLES: Record<string, readonly string[]> = {
     'ai-office project answer 1 "English and Dutch"',
     'ai-office project answer 2 - < answer.md',
   ],
+  'project dismiss': ['ai-office project dismiss 3'],
   'project lessons': ['ai-office project lessons on'],
   'project budget': ['ai-office project budget --tokens 2000000 --cost 5'],
   approve: ['ai-office approve team', 'ai-office approve plan'],
@@ -162,6 +163,10 @@ export const EXAMPLES: Record<string, readonly string[]> = {
   'backend limits': [
     'ai-office backend limits lmstudio',
     'ai-office backend limits lmstudio --max-concurrent 2',
+  ],
+  'backend vision': [
+    'ai-office backend vision lmstudio',
+    'ai-office backend vision lmstudio qwen3-vl-8b',
   ],
   'backend usage': ['ai-office backend usage --since 2026-01-01'],
   'backend resume': ['ai-office backend resume openai'],

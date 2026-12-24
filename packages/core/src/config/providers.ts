@@ -164,6 +164,29 @@ export function cacheRates(
   return { read, write: 1.25 };
 }
 
+/**
+ * Whether a model can see images: as the backend's `vision_models` says, else
+ * those on Anthropic's and OpenAI's own servers can. Another server doesn't
+ * tell, and most local models can't.
+ */
+export function seesImages(
+  backend: {
+    type: string;
+    url?: string | undefined;
+    vision_models?: readonly string[] | undefined;
+  },
+  model: string
+): boolean {
+  const { type, url, vision_models: named } = backend;
+  if (named !== undefined) return named.includes('*') || named.includes(model);
+  if (type !== 'anthropic' && type !== 'openai') return false;
+  if (url === undefined || url === '') return true;
+  return (
+    URL.canParse(url) &&
+    new URL(url).origin === new URL(DEFAULT_URLS[type]).origin
+  );
+}
+
 /** Known prices of a provider's models, as a backend's `pricing`. */
 export function providerPricing(
   provider: Provider

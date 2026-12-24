@@ -3,6 +3,7 @@
  * CEO's running state, and the queue that team changes take one at a time.
  * The CEO creates one and hands it to each of its services.
  */
+import { ENDED_PROJECT_STATES } from '@ai-office/core/lifecycle';
 import { ConflictError, UnavailableError } from '@ai-office/core/errors';
 import { dataFolderClash } from '../../runtime/data-folder';
 import type { MessageBus } from '@ai-office/core/message-bus';
@@ -43,13 +44,6 @@ export const CRASH_PAUSED_STATES: readonly ProjectStatus[] = [
   'staffing',
   'planning',
   'executing',
-];
-
-/** States a project is done in; a failed one can still be re-evaluated. */
-export const ENDED_PROJECT_STATES: readonly ProjectStatus[] = [
-  'completed',
-  'cancelled',
-  'archived',
 ];
 
 export const FINAL_PROJECT_STATES: readonly ProjectStatus[] = [

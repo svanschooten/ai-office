@@ -35,6 +35,7 @@ import { StallMonitor } from './runtime/stall-monitor';
 import {
   notifyUserOnce,
   notifyUserUnlessOpen,
+  closedMessage,
   resolveNotices,
 } from './runtime/user-notices';
 import { findSearchKey } from '@ai-office/core/config/web-search';
@@ -55,7 +56,12 @@ import { EventBus, emitSafely } from './runtime/event-bus';
 import type { DaemonInterface } from './api/types';
 import { ModelCallLimits, ModelCallTimeout } from './runtime/model-http';
 
+/** The test only lists the models, so it costs nothing. */
+const RECHECK_BACKENDS_MS = 30_000;
+
 export interface CreateOfficeOptions {
+  /** How long until backends are tested again while none answers. */
+  recheckBackendsMs?: number | undefined;
   /** Called by `POST /office/stop`; defaults to the returned `stop`. */
   daemon?: DaemonInterface;
   /** Overrides, mainly for tests. */
@@ -99,7 +105,8 @@ export interface OfficeApp {
   quiesce(hurry?: Promise<unknown>): Promise<void>;
   /**
    * Test every backend. When none answers, ask the user in the inbox to
-   * connect a provider; once one does, that notice is resolved.
+   * connect a provider and look again every now and then; once one does,
+   * that notice is resolved.
    */
   checkBackends(): Promise<void>;
   /** Give out turns again after `quiesce`, when a restart is called off. */
@@ -123,6 +130,12 @@ export function createOffice(
     options.database ??
     new OfficeDatabase(paths.officeDb, { oldDb: paths.oldDb });
   const events = new EventBus(database.events);
+  /** Close the notices whose trouble is over, and have the clients show it. */
+  const closeNotices = async (key: string) => {
+    for (const notice of await resolveNotices(database.messages, key)) {
+      emitSafely(events, closedMessage(notice, 'completed', 'system'));
+    }
+  };
   const auth = new Authenticator(new TokenService(database.apiTokens));
   /** Start listening, and tell the CLI of this machine where. */
   const serve = async () => {
@@ -182,7 +195,7 @@ export function createOffice(
           },
           onWorking: () => {
             modelNotice = modelNotice.then(() =>
-              resolveNotices(database.messages, 'embeddingModel')
+              closeNotices('embeddingModel')
             );
           },
         }));
@@ -250,7 +263,7 @@ export function createOffice(
         },
         'webSearch'
       ),
-    onWorking: () => resolveNotices(database.messages, 'webSearch'),
+    onWorking: () => closeNotices('webSearch'),
   });
   const ceo = new CEOWorker({
     office,
@@ -508,8 +521,19 @@ export function createOffice(
 
   let started = false;
   let stopping: Promise<void> | undefined;
+  /** The next look for a backend, while none answers. */
+  let recheck: NodeJS.Timeout | undefined;
+  /** Ends a look that is under way: closing the model calls waits for it. */
+  const looking = new AbortController();
   const shutDown = () =>
     runStopSteps([
+      [
+        'stop looking for a backend',
+        () => {
+          clearTimeout(recheck);
+          looking.abort();
+        },
+      ],
       ['stop looking for stalled projects', () => stalls.close()],
       ['stop watching the settings', () => reloader.close()],
       ['stop watching the positions', () => templates.close()],
@@ -535,8 +559,7 @@ export function createOffice(
       ceo,
       backends: config.backends,
       backendService: backends,
-      providerConnected: () =>
-        resolveNotices(database.messages, 'connectProvider'),
+      providerConnected: () => closeNotices('connectProvider'),
       // Saved first: a CEO moved to a model it can't keep across a restart
       // would be worse than one not moved
       moveCeo: change => {
@@ -610,11 +633,11 @@ export function createOffice(
       // Before the CEO starts workers that run code
       ceo.claimSandboxes(await officeId(database.state, paths.home));
       // Before anything embeds: what still fails is told again
-      await resolveNotices(database.messages, 'embeddingModel');
+      await closeNotices('embeddingModel');
       await ceo.start();
       started = true;
       // What runs now is what is saved: a pending restart is done
-      await resolveNotices(database.messages, 'restartSettings');
+      await closeNotices('restartSettings');
       // The CLI's token is there before anything can call
       await auth.tokens.bootstrap(credentialsFile(paths.home));
       watchFiles();
@@ -626,11 +649,14 @@ export function createOffice(
     },
     quiesce: hurry => scheduler.quiesce(hurry),
     async checkBackends() {
+      clearTimeout(recheck);
       const results = await Promise.all(
-        config.backends.ids().map(id => backends.test(id))
+        config.backends.ids().map(id => backends.test(id, looking.signal))
       );
+      // Cut short by the stop: the database may be closed by now
+      if (stopping !== undefined) return;
       if (results.some(r => r.ok)) {
-        await resolveNotices(database.messages, 'connectProvider');
+        await closeNotices('connectProvider');
         return;
       }
       await askForProvider({
@@ -644,6 +670,11 @@ export function createOffice(
         ].join('\n'),
         metadata: { connectProvider: true },
       });
+      recheck = setTimeout(
+        () => void app.checkBackends(),
+        options.recheckBackendsMs ?? RECHECK_BACKENDS_MS
+      );
+      recheck.unref();
     },
     accept: () => scheduler.accept(),
   };

@@ -47,6 +47,10 @@ export const ProjectResource = z
     rootDirectory: z.string(),
     details: z.string().optional(),
     questions: z.array(z.string()).optional(),
+    ambiguities: z.array(z.string()).optional(),
+    /** The ambiguities the user dismissed. */
+    dismissed: z.array(z.string()).optional(),
+    /** By the text of the question or ambiguity. */
     answers: z.record(z.string(), z.string()).optional(),
     status: z.enum(PROJECT_STATES),
     teamId: z.string().optional(),
@@ -174,9 +178,17 @@ export const AnswersResource = z
   .object({
     projectId: z.string(),
     status: z.enum(PROJECT_STATES),
-    /** What the CEO's analysis asks; without `answer`, still open. */
+    /**
+     * What the CEO's analysis asks, then what it found unclear; still open
+     * without `answer` or `dismissed`.
+     */
     questions: z.array(
-      z.object({ question: z.string(), answer: z.string().optional() })
+      z.object({
+        question: z.string(),
+        kind: z.enum(['question', 'ambiguity']),
+        answer: z.string().optional(),
+        dismissed: z.literal(true).optional(),
+      })
     ),
     /**
      * The Answers section of project.md, as markdown: what a project manager
@@ -514,6 +526,8 @@ export const BackendResource = z
         })
       )
       .optional(),
+    /** The models that can see images; `*` for all. */
+    vision_models: z.array(z.string()).optional(),
     has_api_key: z.boolean(),
     /** `secret`: kept in secrets.yaml, readable by the office's user alone. */
     api_key_source: z.enum(['env', 'secret', 'literal', 'none']),

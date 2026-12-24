@@ -53,4 +53,33 @@ describe('BackendForm', () => {
       { url: 'https://other.example/v1', api_key: null },
     ]);
   });
+
+  it('says which models can see images, and leaves the default alone', async () => {
+    const view = form();
+    await view.get('form').trigger('submit');
+    await flushPromises();
+    expect(patch.mock.lastCall?.[1].vision_models).toBeUndefined();
+
+    await view.get('select[name=vision]').setValue('some');
+    await view.get('input[name=vision-models]').setValue('a-vl, b-vl,');
+    await view.get('form').trigger('submit');
+    await flushPromises();
+    expect(patch.mock.lastCall?.[1].vision_models).toEqual(['a-vl', 'b-vl']);
+  });
+
+  it('shows the models set before, and can go back to the default', async () => {
+    const view = mount(BackendForm, {
+      props: { open: true, backend: { ...own, vision_models: ['a-vl'] } },
+      global: {
+        plugins: [[VueQueryPlugin, { queryClient: new QueryClient() }]],
+        stubs: { SettingsDialog: { template: '<div><slot /></div>' } },
+      },
+    });
+    const ids = view.get<HTMLInputElement>('input[name=vision-models]');
+    expect(ids.element.value).toBe('a-vl');
+    await view.get('select[name=vision]').setValue('default');
+    await view.get('form').trigger('submit');
+    await flushPromises();
+    expect(patch.mock.lastCall?.[1].vision_models).toBeNull();
+  });
 });

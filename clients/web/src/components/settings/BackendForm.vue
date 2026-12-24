@@ -9,7 +9,7 @@ import { api } from '@/api/client';
 import { keys } from '@/api/keys';
 import ErrorNote from '@/components/ErrorNote.vue';
 import { useAction } from '@/lib/action';
-import { BACKEND_TYPES, needsKeyAgain, type ProviderType } from '@/lib/backends';
+import { BACKEND_TYPES, modelList, needsKeyAgain, type ProviderType } from '@/lib/backends';
 import SettingsDialog from './SettingsDialog.vue';
 
 const props = defineProps<{ backend?: Backend | undefined }>();
@@ -23,7 +23,18 @@ const LIMITS = [
 ] as const;
 type LimitKey = (typeof LIMITS)[number][0];
 
+/** Which models can see images: `default` leaves it to the office. */
+type Vision = 'default' | 'all' | 'some' | 'none';
+
+function visionOf(models: readonly string[] | undefined): Vision {
+  if (models === undefined) return 'default';
+  if (models.includes('*')) return 'all';
+  return models.length === 0 ? 'none' : 'some';
+}
+
 const form = reactive({
+  vision: 'default' as Vision,
+  visionModels: '',
   id: '',
   type: 'openai-compatible' as ProviderType,
   url: '',
@@ -47,6 +58,9 @@ watch(
     form.keyEnv = backend?.api_key_env ?? '';
     form.timeout = backend?.timeout?.toString() ?? '';
     form.priority = backend?.priority?.toString() ?? '';
+    form.vision = visionOf(backend?.vision_models);
+    form.visionModels =
+      form.vision === 'some' ? (backend?.vision_models ?? []).join(', ') : '';
     for (const [key] of LIMITS) {
       form.limits[key] = backend?.limits?.[key]?.toString() ?? '';
     }
@@ -74,6 +88,20 @@ function limits() {
   return Object.keys(set).length === 0 ? undefined : set;
 }
 
+/** The models that can see images, as chosen; undefined for the default. */
+function visionModels(): string[] | undefined {
+  switch (form.vision) {
+    case 'all':
+      return ['*'];
+    case 'none':
+      return [];
+    case 'some':
+      return modelList(form.visionModels);
+    default:
+      return undefined;
+  }
+}
+
 async function save() {
   const done = await run(async () => {
     if (props.backend === undefined) {
@@ -86,6 +114,7 @@ async function save() {
         timeout: number(form.timeout),
         priority: number(form.priority),
         limits: limits(),
+        vision_models: visionModels(),
       });
       return;
     }
@@ -99,6 +128,7 @@ async function save() {
       return now === was ? undefined : (now ?? null);
     };
     const nextLimits = limits();
+    const nextVision = visionModels();
     await api.patchBackendsById(before.id, {
       url: text(form.url, before.url),
       api_key: form.clearKey ? null : form.key.trim() || undefined,
@@ -109,6 +139,10 @@ async function save() {
         JSON.stringify(nextLimits ?? null) === JSON.stringify(before.limits ?? null)
           ? undefined
           : (nextLimits ?? null),
+      vision_models:
+        JSON.stringify(nextVision) === JSON.stringify(before.vision_models)
+          ? undefined
+          : (nextVision ?? null),
     });
   }, [keys.backends, keys.providers, keys.status]);
   if (done) open.value = false;
@@ -201,6 +235,32 @@ async function save() {
           <input v-model="form.limits[key]" class="input" type="number" min="1" step="1" />
         </label>
       </fieldset>
+      <div class="two">
+        <label class="field">
+          <span class="label">Models that can see images</span>
+          <select v-model="form.vision" class="select" name="vision">
+            <option value="default">Default</option>
+            <option value="all">All of them</option>
+            <option value="some">Only these</option>
+            <option value="none">None</option>
+          </select>
+          <span class="hint">
+            By default all on Anthropic's and OpenAI's own servers, and none
+            elsewhere. A worker on another model is told it can't look at an image.
+          </span>
+        </label>
+        <label v-if="form.vision === 'some'" class="field">
+          <span class="label">Model ids</span>
+          <input
+            v-model="form.visionModels"
+            class="input mono"
+            name="vision-models"
+            required
+            placeholder="qwen3-vl-8b, gemma-3-12b"
+          />
+          <span class="hint">As the backend lists them, with commas in between.</span>
+        </label>
+      </div>
       <div class="two">
         <label class="field">
           <span class="label">Timeout (ms)</span>

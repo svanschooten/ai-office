@@ -25,7 +25,7 @@ describe('what happened while the user was away', () => {
     const to = (id: string, state: string) => event('project.status_changed', id, { to: state });
     const happened = happenedIn([to('p1', 'failed'), to('p1', 'executing'), to('p2', 'completed'), to('p3', 'failed'), to('p9', 'completed')], projects);
     expect(happened).toEqual([
-      { kind: 'finished', text: 'Blog is completed', to: { floor: 'project-p2' } },
+      { kind: 'finished', text: 'Blog is completed', completed: 'p2', to: { floor: 'project-p2' } },
       { kind: 'finished', text: 'A project that is gone is completed' },
       { kind: 'failed', text: 'Old failed' },
     ]);
@@ -42,6 +42,12 @@ describe('what happened while the user was away', () => {
         event('backend.resumed', undefined, { backend: 'b' })
       )
     ).toEqual(['failed: Atlas used up its budget', 'failed: a can’t be used: no credit', 'failed: A message could not be delivered']);
+  });
+
+  it('leads to the one message that could not be delivered, or to all of them', () => {
+    const lost = (messageId: string) => event('message.failed', 'p1', { dead: true, messageId });
+    expect(happenedIn([lost('a')], projects)[0]!.to).toEqual({ floor: 'lobby', message: 'a' });
+    expect(happenedIn([lost('a'), lost('b')], projects)[0]!.to).toEqual({ floor: 'lobby', thing: 'mail' });
   });
 
   it('names who came and went, a few of them', () => {
