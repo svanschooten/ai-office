@@ -301,6 +301,37 @@ describe('createOffice', () => {
     }
   });
 
+  it('asks to connect a provider again at a later start, once', async () => {
+    config.backends.update('lmstudio', { url: 'http://127.0.0.1:9/v1' });
+    const database = new OfficeDatabase(':memory:');
+    await database.initializeSchema();
+    const start = () =>
+      createOffice(config, {
+        database,
+        embeddings: stubEmbedder(),
+        execution: new ExecutionService({ runner: 'disabled' } as any),
+      });
+    const statuses = async () =>
+      (await database.messages.mailbox('user'))
+        .filter(m => m.metadata?.['connectProvider'] !== undefined)
+        .map(m => m.status);
+
+    const first = start();
+    await first.checkBackends();
+    // Still open: a start doesn't add another
+    await start().checkBackends();
+    expect(await statuses()).toEqual(['pending']);
+
+    // Settled: this office leaves it at that, the next one asks again
+    const [notice] = await database.messages.mailbox('user');
+    await database.messages.setStatus(notice!.id, 'completed');
+    await first.checkBackends();
+    expect(await statuses()).toEqual(['completed']);
+    await start().checkBackends();
+    expect(await statuses()).toEqual(['pending', 'completed']);
+    await database.close();
+  });
+
   it('closes that notice once a backend answers, without being asked', async () => {
     config.backends.update('lmstudio', { url: 'http://127.0.0.1:9/v1' });
     const app = build({ recheckBackendsMs: 20 });

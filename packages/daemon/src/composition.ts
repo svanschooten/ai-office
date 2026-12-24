@@ -361,6 +361,15 @@ export function createOffice(
     projectId?: string | undefined;
     metadata: Record<string, unknown>;
   }) => void notifyUserOnce(database.messages, notice, '');
+  let askedForProvider = false;
+  /** Once per start: a dismissed notice comes back with the next, not before. */
+  const askForProvider = async (
+    notice: Parameters<typeof notifyUserUnlessOpen>[1]
+  ) => {
+    if (askedForProvider) return;
+    askedForProvider = true;
+    await notifyUserUnlessOpen(database.messages, notice, 'connectProvider');
+  };
   const reloader = new ConfigReloader({
     configFile: config.paths.configFile,
     backendsFile: config.paths.backendsFile,
@@ -650,7 +659,7 @@ export function createOffice(
         await closeNotices('connectProvider');
         return;
       }
-      notifyOnce({
+      await askForProvider({
         subject: 'Connect a provider',
         markdown: [
           config.backends.ids().length === 0
