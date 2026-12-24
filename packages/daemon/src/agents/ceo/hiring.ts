@@ -14,6 +14,7 @@ import { InvalidTransition, nextProjectState } from '@ai-office/core/lifecycle';
 import { Logger } from '@ai-office/core/logger';
 import type { Address } from '@ai-office/core/message-bus';
 import { ProjectDocument } from '@ai-office/core/project-document';
+import { answersBrief } from '@ai-office/core/project-questions';
 import { roleOf } from '@ai-office/core/roles';
 import type { HiringService } from '@ai-office/core/services';
 import type { TeamSlot } from '@ai-office/core/team-proposal';
@@ -274,7 +275,9 @@ export class TeamHiring implements HiringService, HiringSteps {
         {
           teamId,
           projectTitle: project.name || project.id,
-          description: project.description,
+          description: [project.description, answersBrief(project)]
+            .filter(part => part !== '')
+            .join('\n\n'),
           members,
         },
         this.ctx.messageTemplates,

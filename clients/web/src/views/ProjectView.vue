@@ -25,6 +25,7 @@ import WorkerCard from '@/components/WorkerCard.vue';
 import CancelProject from '@/components/project/CancelProject.vue';
 import PlanPanel from '@/components/project/PlanPanel.vue';
 import ProjectMessages from '@/components/project/ProjectMessages.vue';
+import ProjectQuestions from '@/components/project/ProjectQuestions.vue';
 import TaskBoard from '@/components/project/TaskBoard.vue';
 import TeamProposalPanel from '@/components/project/TeamProposalPanel.vue';
 import { useAction } from '@/lib/action';
@@ -137,17 +138,7 @@ const canPause = computed(
                 <MarkdownText :source="project.description" />
                 <MarkdownText v-if="project.details" :source="project.details" />
               </section>
-              <section v-if="project.questions?.length" class="panel stack">
-                <h2>Questions</h2>
-                <dl class="qa">
-                  <template v-for="question in project.questions" :key="question">
-                    <dt>{{ question }}</dt>
-                    <dd :class="{ muted: !project.answers?.[question] }">
-                      {{ project.answers?.[question] ?? 'Not answered yet' }}
-                    </dd>
-                  </template>
-                </dl>
-              </section>
+              <ProjectQuestions :project="project" />
             </div>
             <aside class="stack-3">
               <section class="panel stack">
@@ -204,7 +195,4 @@ const canPause = computed(
 .facts { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; }
 .facts dt { color: var(--text-muted); }
 .facts dd { margin: 0; text-align: right; }
-.qa { margin: 0; display: grid; gap: 4px; }
-.qa dt { font-weight: 600; }
-.qa dd { margin: 0 0 8px; }
 </style>

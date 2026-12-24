@@ -7,6 +7,7 @@ import { useProject } from '@/api/queries';
 import ErrorNote from '@/components/ErrorNote.vue';
 import MarkdownText from '@/components/MarkdownText.vue';
 import PlanPanel from '@/components/project/PlanPanel.vue';
+import ProjectQuestions from '@/components/project/ProjectQuestions.vue';
 import TaskBoard from '@/components/project/TaskBoard.vue';
 import TeamProposalPanel from '@/components/project/TeamProposalPanel.vue';
 import { PLANNED } from '@/lib/states';
@@ -25,7 +26,7 @@ const project = computed(() => query.data.value?.project);
       <TabsTrigger value="brief" class="tab"><FileText aria-hidden="true" />Brief</TabsTrigger>
     </TabsList>
     <TabsContent value="tasks" class="tab-panel"><TaskBoard :project-id="projectId" /></TabsContent>
-    <TabsContent value="plan" class="tab-panel">
+    <TabsContent value="plan" class="tab-panel stack-3">
       <ErrorNote :error="query.error.value" />
       <template v-if="project">
         <TeamProposalPanel v-if="project.status === 'proposed'" :project-id="projectId" />
@@ -36,6 +37,7 @@ const project = computed(() => query.data.value?.project);
           :etag="query.data.value?.etag"
         />
         <p v-else class="empty">There is no plan yet. The project manager makes one once the team is hired.</p>
+        <ProjectQuestions :project="project" />
       </template>
     </TabsContent>
     <TabsContent value="brief" class="tab-panel stack">

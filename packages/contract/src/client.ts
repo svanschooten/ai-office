@@ -513,6 +513,28 @@ export type Project = {
   updatedAt: string;
 };
 
+export type ProjectAnswers = {
+  projectId: string;
+  status:
+    | 'draft'
+    | 'analyzing'
+    | 'proposed'
+    | 'staffing'
+    | 'planning'
+    | 'awaiting_plan_approval'
+    | 'executing'
+    | 'completed'
+    | 'archived'
+    | 'paused'
+    | 'failed'
+    | 'cancelled';
+  questions: Array<{
+    question: string;
+    answer?: string | undefined;
+  }>;
+  notes: string;
+};
+
 export type ProjectBudget = {
   tokens?: number | undefined;
   cost?: number | undefined;
@@ -1130,6 +1152,15 @@ export type PostProjectsByIdApprovePlanBody = {
 export type PostProjectsByIdApprovePlanResponse = Success;
 
 export type GetProjectsByIdPlanResponse = Plan;
+
+export type GetProjectsByIdAnswersResponse = ProjectAnswers;
+
+export type PostProjectsByIdAnswersBody = {
+  question: string;
+  answer: string;
+};
+
+export type PostProjectsByIdAnswersResponse = ProjectAnswers;
 
 export type PostProjectsByIdRejectPlanBody = {
   reason: string;
@@ -2210,6 +2241,30 @@ export abstract class ApiClient extends ApiTransport {
     return this.request('GET', `/projects/${encodeURIComponent(id)}/plan`, {
       ...options,
       route: '/projects/{id}/plan',
+    });
+  }
+
+  /** What the analysis asks you, and the answers so far */
+  getProjectsByIdAnswers(
+    id: string,
+    options: RequestOptions = {}
+  ): Promise<GetProjectsByIdAnswersResponse> {
+    return this.request('GET', `/projects/${encodeURIComponent(id)}/answers`, {
+      ...options,
+      route: '/projects/{id}/answers',
+    });
+  }
+
+  /** Answer a question of the analysis, or change the answer */
+  postProjectsByIdAnswers(
+    id: string,
+    body: PostProjectsByIdAnswersBody,
+    options: RequestOptions = {}
+  ): Promise<PostProjectsByIdAnswersResponse> {
+    return this.request('POST', `/projects/${encodeURIComponent(id)}/answers`, {
+      body,
+      ...options,
+      route: '/projects/{id}/answers',
     });
   }
 

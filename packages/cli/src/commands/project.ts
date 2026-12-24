@@ -2,7 +2,9 @@ import { Command } from 'commander';
 import chalk from 'chalk';
 import * as path from 'path';
 import { ApiClient, allPages, Project } from '../api/client';
+import type { ProjectAnswers } from '@ai-office/contract';
 import { readManifest } from '@ai-office/core/project-document';
+import { answerTo } from '@ai-office/core/project-questions';
 import { ConflictError } from '@ai-office/core/errors';
 import { Runner } from '../action';
 import { budgetOf, budgetOptions, spendLines } from '../budget';
@@ -28,6 +30,16 @@ function summary(project: Project): string[] {
   ];
 }
 
+/** Questions by the number `project answer` takes, each with its answer. */
+function questionLines(questions: ProjectAnswers['questions']): string[] {
+  return questions.flatMap(({ question, answer }, i) => [
+    `${i + 1}. ${question}`,
+    ...(answer === undefined
+      ? [chalk.yellow('   Not answered yet')]
+      : answer.split('\n').map(line => `   ${line}`)),
+  ]);
+}
+
 function details(project: Project): string[] {
   return [
     ...(project.details === undefined
@@ -38,7 +50,12 @@ function details(project: Project): string[] {
       : [
           '',
           chalk.blue('CEO Questions:'),
-          ...project.questions.map((q, i) => `${i + 1}. ${q}`),
+          ...questionLines(
+            project.questions.map(question => ({
+              question,
+              answer: answerTo(project, question),
+            }))
+          ),
         ]),
     ...(project.teamId === undefined ? [] : ['', `Team: ${project.teamId}`]),
     ...(project.draftLessons === undefined
@@ -256,6 +273,78 @@ export function registerProjectCommands(program: Command, run: Runner) {
         })
       );
   }
+
+  project
+    .command('questions')
+    .description('Show what the CEO asks you about a project, and your answers')
+    .argument('[id]', ID_ARGUMENT)
+    .action(
+      run.action(async (context: CommandContext, id: string | undefined) => {
+        const data = await context.client.getProjectsByIdAnswers(
+          await context.requireProject(id)
+        );
+        return {
+          data,
+          text: [
+            ...(data.questions.length === 0
+              ? ['The CEO has no questions.']
+              : questionLines(data.questions)),
+            ...(data.notes === ''
+              ? []
+              : ['', chalk.blue('Written down in project.md:'), data.notes]),
+          ],
+        };
+      })
+    );
+
+  project
+    .command('answer')
+    .description('Answer a question about a project, or change the answer')
+    .argument('<number>', 'Which one, as `project questions` numbers them')
+    .argument('[text]', 'The answer, or - to read it from stdin')
+    .argument('[id]', ID_ARGUMENT)
+    .action(
+      run.action(
+        async (
+          context: CommandContext,
+          number: string,
+          text: string | undefined,
+          id: string | undefined
+        ) => {
+          const projectId = await context.requireProject(id);
+          const { questions } =
+            await context.client.getProjectsByIdAnswers(projectId);
+          const asked = /^\d+$/.test(number)
+            ? questions[Number(number) - 1]
+            : undefined;
+          if (asked === undefined) {
+            throw new UsageError(
+              questions.length === 0
+                ? 'The CEO has no questions about this project.'
+                : `Give the number of a question, from 1 to ${questions.length}: see ai-office project questions`
+            );
+          }
+          const data = await context.client.postProjectsByIdAnswers(projectId, {
+            question: asked.question,
+            answer: await context.text(text),
+          });
+          if (data.status === 'proposed') {
+            context.info(
+              'The project manager gets it once you approve the team. If it changes who is needed, have the project analyzed again first: ai-office project re-evaluate'
+            );
+          }
+          if (data.status === 'awaiting_plan_approval') {
+            context.info(
+              'The project manager is told, but leaves the plan you are asked to approve as it is. If your answer changes it, reject it: ai-office reject plan --reason "<what to change>"'
+            );
+          }
+          return {
+            data,
+            text: chalk.green(`Answered: ${asked.question}`),
+          };
+        }
+      )
+    );
 
   project
     .command('lessons')

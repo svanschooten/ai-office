@@ -22,6 +22,11 @@ import {
 } from '@ai-office/core/lifecycle';
 import { Logger } from '@ai-office/core/logger';
 import { ProjectDocument } from '@ai-office/core/project-document';
+import {
+  answerTo,
+  renderQuestions,
+  tickedIn,
+} from '@ai-office/core/project-questions';
 import { isProjectManager } from '@ai-office/core/roles';
 import {
   PATCHABLE_TEAM_FIELDS,
@@ -364,6 +369,113 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
       },
       ''
     );
+  }
+
+  /**
+   * Keep the user's answer to a question of the analysis, or change it.
+   * Before the team is there, a new analysis or the lead's kick-off brings
+   * it; after that the project manager is told.
+   */
+  async answerQuestion(
+    id: ProjectId,
+    question: string,
+    answer: string
+  ): Promise<Project> {
+    this.ctx.requireRunning();
+    const project = this.ctx.office.getProject(id);
+    if (!project) throw new NotFoundError('Project', id);
+    if (ENDED_PROJECT_STATES.includes(project.status)) {
+      throw new ConflictError(
+        `Project ${id} is ${project.status}: its questions can't be answered any more`
+      );
+    }
+    if (!(project.questions ?? []).includes(question)) {
+      throw new ValidationError('question', 'is not one the project asks');
+    }
+    const before = answerTo(project, question);
+    if (before === answer) {
+      // Given again: the document may have missed it
+      await this.showAnswers(project);
+      return project;
+    }
+    const { answers } = project;
+    project.answers = { ...answers, [question]: answer };
+    try {
+      await this.ctx.persistProject(id);
+    } catch (error) {
+      // Not kept, so giving it again is not a repeat
+      project.answers = answers;
+      throw error;
+    }
+    await this.showAnswers(project);
+    await this.ctx.events.emit({
+      type: 'project.updated',
+      actor: 'user',
+      projectId: id,
+      data: { fields: ['answers'] },
+    });
+    await this.tellOfAnswer(project, question, answer, before !== undefined);
+    return project;
+  }
+
+  /**
+   * Show the answers in `project.md`. The database keeps them, so a document
+   * that can't be written doesn't stop the project manager from being told.
+   */
+  private async showAnswers(project: Project): Promise<void> {
+    try {
+      await new ProjectDocument(project.rootDirectory).update(doc =>
+        doc.set('Questions', renderQuestions(project, tickedIn(doc)))
+      );
+    } catch (error) {
+      Logger.warn('Could not show the answers in project.md', {
+        projectId: project.id,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+
+  /** Tell the lead manager of an answer, once it is there to be told. */
+  private async tellOfAnswer(
+    project: Project,
+    question: string,
+    answer: string,
+    changed: boolean
+  ): Promise<void> {
+    const status =
+      project.status === 'paused' ? project.pausedFrom : project.status;
+    // The kick-off after staffing brings the answers
+    if (
+      status === undefined ||
+      status === 'staffing' ||
+      !TEAM_PROJECT_STATES.includes(status)
+    ) {
+      return;
+    }
+    // The user may be reading the plan, and would approve another than it read
+    const next =
+      status === 'awaiting_plan_approval'
+        ? 'The user is deciding on your plan, so leave the Plan section and the tasks as they are now. If this calls for another plan, tell the user what would change with escalate; they can send the plan back to you. Otherwise keep it in mind for when the plan is approved.'
+        : 'Change the plan or the tasks if this calls for it, and tell the workers it matters to.';
+    try {
+      await this.ctx.messageBus.publish({
+        id: newId(),
+        from: 'user',
+        to: `pm:${project.id}`,
+        intent: 'inform',
+        subject: `${changed ? 'Changed answer' : 'Answer'}: ${question.replace(/\s+/g, ' ').slice(0, 80)}`,
+        markdown: `The user ${changed ? 'changed the answer to' : 'answered'} a question about the project.\n\nQuestion: ${question}\n\nAnswer: ${answer}\n\n${next}`,
+        projectId: project.id,
+        metadata: { projectId: project.id },
+        createdAt: new Date().toISOString(),
+      });
+    } catch (error) {
+      // project.md shows it, which a new manager reads
+      Logger.warn('Could not tell the project manager of an answer', {
+        projectId: project.id,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
   }
 
   /**

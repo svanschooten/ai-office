@@ -134,7 +134,7 @@ The other groups:
 
 | Group | For |
 |---|---|
-| `project` | Pause, resume, budget, cancel, archive and delete projects |
+| `project` | Answer its questions, pause, resume, budget, cancel, archive and delete projects |
 | `worker`, `message` | Pause, terminate and reload workers; send and read messages |
 | `task`, `position` | Look at tasks; manage position templates |
 | `backend`, `model` | Add and test model backends; token usage |
@@ -165,7 +165,7 @@ The daemon serves a REST API under `/api/v1`; the CLI uses nothing else. The [AP
 | Resource | Routes |
 |---|---|
 | Office | `/health`, `/office/status`, `/office/execution`, `/office/ceo/queue`, `/office/logs`, `/office/doctor`, `/office/stop`, `/office/restart`, `/ceo` (its backend and model, `admin`) |
-| Projects | `/projects`, `…/:id`, `…/:id/{pause,resume,cancel,archive,re-evaluate,plan,approve-plan,reject-plan,budget,team,tasks,messages}`, `…/:id/tasks/:taskId/cancel`, `…/:id/team-proposal`, `/staff-requests/:id`, `…/:id/{approve,reject}` |
+| Projects | `/projects`, `…/:id`, `…/:id/{pause,resume,cancel,archive,re-evaluate,answers,plan,approve-plan,reject-plan,budget,team,tasks,messages}`, `…/:id/tasks/:taskId/cancel`, `…/:id/team-proposal`, `/staff-requests/:id`, `…/:id/{approve,reject}` |
 | Workers | `/workers`, `…/:id` (`PATCH` moves it to another backend or model), `…/:id/{queue,reload,pause,resume,terminate}` |
 | Messages | `/messages` (list with filters; `POST` sends as you), `/messages/board`, `/messages/:id` |
 | Inbox | `/inbox`, `…/:id`, `…/:id/{respond,dismiss}` |

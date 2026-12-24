@@ -430,19 +430,18 @@ this order: what loses work or can't be undone first.
         requests are closed. Files and history stay, and it can be archived.
       - *Cancel project* in the web UI and on the project's floor, which asks to
         confirm. *Archive* only shows once a project has ended.
-- [ ] **Questions of the analysis can't be answered.** The project page lists
+- [x] **Questions of the analysis can't be answered.** The project page lists
       them as "Not answered yet" for good: it reads `answers`, which nothing
       ever writes. An answer given to the project manager ends up in
       `project.md` at best, and one given to the CEO nowhere.
       - Answer each question on the project page and in the building's plan
         panel, through an API route and the CLI, with the `interact` scope.
-      - One place holds the answers. Decide which: the database, with the
-        Answers section made from it, or the section, which the page then reads.
-        Answers a manager writes down have to show up as well.
+      - The database holds the answers, and `project.md` shows them under each
+        question. The Answers section stays free text, for what a manager writes
+        down; it is shown beside them.
       - Answers given before the team is approved go into a new analysis if you
         want one; later ones go to the lead project manager.
-      - The CEO passes on an answer it gets in its chat, or says where to give
-        it.
+      - The CEO says where to give an answer it gets in its chat.
 - [ ] **"Ambiguities" stay in the inbox for ever.** The item is made from the
       stored analysis each time, whatever became of the project, so it can't be
       dismissed. It only points to `project re-evaluate`, which is refused once

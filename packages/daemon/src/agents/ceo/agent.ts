@@ -49,7 +49,12 @@ import { ProjectDocument } from '@ai-office/core/project-document';
 import { ProjectManager } from './project-manager';
 import { answerByTool, answersByTool } from '../answer-tool';
 import { SEND_REPLY } from './send-reply';
-import { PROGRESS_RULES, officeProgress, projectProgress } from './progress';
+import {
+  PROGRESS_RULES,
+  questionsNote,
+  officeProgress,
+  projectProgress,
+} from './progress';
 import type { PositionCatalog } from '@ai-office/core/config/positions';
 import {
   pinPlaybooks,
@@ -677,7 +682,11 @@ export class CEOWorker
         this.office.getDatabase().workers.list(),
       ]);
       const names = new Map(workers.map(w => [w.id, w.config.name]));
-      return `${projectProgress(project, tasks, id => names.get(id) ?? id)}\n\n${PROGRESS_RULES}`;
+      return [
+        projectProgress(project, tasks, id => names.get(id) ?? id),
+        ...(byUser ? questionsNote(project) : []),
+        PROGRESS_RULES,
+      ].join('\n\n');
     }
     // Workers hear of their own project only
     if (!byUser) return 'No project is linked to this request.';
@@ -1027,6 +1036,14 @@ export class CEOWorker
 
   resumeProject(id: ProjectId): Promise<void> {
     return this.projects.resumeProject(id);
+  }
+
+  answerQuestion(
+    id: ProjectId,
+    question: string,
+    answer: string
+  ): Promise<Project> {
+    return this.projects.answerQuestion(id, question, answer);
   }
 
   cancelProject(id: ProjectId): Promise<Project> {
