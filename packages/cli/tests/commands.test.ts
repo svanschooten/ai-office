@@ -176,10 +176,10 @@ describe('working with a project', () => {
   };
   const project = () => app.office.getProject(projectId)!;
   const workers = () => Array.from(app.office.getActiveWorkers().values());
+  const writePlan = (plan: string) =>
+    new ProjectDocument(root).update(doc => doc.set('Plan', plan));
   const submitPlan = async () => {
-    await new ProjectDocument(root).update(doc =>
-      doc.set('Plan', '1. Build the page')
-    );
+    await writePlan('1. Build the page');
     await app.office.lifecycle.project(project(), 'plan_submitted', 'ceo');
   };
 
@@ -298,6 +298,26 @@ describe('working with a project', () => {
     expect(changed.code).toBe(EXIT.conflict);
     expect(project().status).toBe('awaiting_plan_approval');
     expect(project().budget?.tokens).toBeUndefined();
+
+    // Nor is another plan than the one shown
+    const rewritten = await runCli(['approve', 'plan'], {
+      home,
+      cwd: root,
+      ask: async () => {
+        await writePlan('1. Build a shop');
+        return true;
+      },
+    });
+    expect(rewritten.code).toBe(EXIT.conflict);
+    expect(rewritten.err).toContain('plan has changed');
+
+    // There is nothing to approve in an empty one
+    await writePlan('');
+    const empty = await cli('approve', 'plan');
+    expect(empty.code).toBe(EXIT.conflict);
+    expect(empty.err).toContain('ai-office reject plan');
+    expect(project().status).toBe('awaiting_plan_approval');
+    await writePlan('1. Build the page');
 
     const approved = await cli('approve', 'plan', '--budget-tokens', '500');
     expect(asked.at(-1)).toBe('Approve this plan?');

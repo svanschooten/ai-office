@@ -285,6 +285,53 @@ describe.skipIf(process.platform === 'win32')(
       }
     });
 
+    it('stops waiting for an image when cancelled, and keeps pulling it', async () => {
+      const dir = tempDir('fake-engine-slow-pull');
+      try {
+        const binary = path.join(dir, 'docker');
+        fs.writeFileSync(
+          binary,
+          `#!/bin/sh
+echo "$*" >> '${dir}/calls.log'
+case "$1" in
+  image) exit 1 ;;
+  pull) while [ ! -e '${dir}/go' ]; do sleep 0.05; done ;;
+esac
+exit 0
+`,
+          { mode: 0o755 }
+        );
+        const runner = new ContainerRunner('docker', execConfig(), {
+          binary,
+          uid: 1000,
+        });
+        const stop = new AbortController();
+        const running = runner.run({
+          cmd: 'node',
+          image: 'img:1',
+          workspace: dir,
+          timeoutMs: 5000,
+          signal: stop.signal,
+        });
+        await vi.waitFor(() =>
+          expect(engineCalls(dir)).toContain('pull img:1')
+        );
+        stop.abort();
+        // The pull hasn't ended yet
+        await running;
+        expect(engineCalls(dir).some(c => c.startsWith('run '))).toBe(false);
+
+        fs.writeFileSync(path.join(dir, 'go'), '');
+        await runner.ensureImage('img:1');
+        expect(engineCalls(dir).filter(c => c === 'pull img:1')).toHaveLength(
+          1
+        );
+      } finally {
+        fs.writeFileSync(path.join(dir, 'go'), '');
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    }, 10_000);
+
     it('force-removes the container repeatedly after a timeout', async () => {
       const dir = tempDir('fake-engine-timeout');
       try {

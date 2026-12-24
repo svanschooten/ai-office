@@ -1,6 +1,14 @@
 import type { Executor } from '../database';
 import { now, optStr, str } from './rows';
 
+/** The tokens of one request to a model; the input includes cached ones. */
+export interface RequestTokens {
+  inputTokens: number;
+  outputTokens: number;
+  cachedTokens: number;
+  cacheWriteTokens?: number | undefined;
+}
+
 /** One model call. */
 export interface UsageRecord {
   backend: string;
@@ -15,6 +23,8 @@ export interface UsageRecord {
   cachedTokens: number;
   /** Input tokens written to the cache; only for the cost, not stored. */
   cacheWriteTokens?: number | undefined;
+  /** What each of its requests used; only for the cost, not stored. */
+  requests?: readonly RequestTokens[] | undefined;
   durationMs: number;
   /** Estimated cost in US dollars; unset without pricing. */
   cost?: number | undefined;

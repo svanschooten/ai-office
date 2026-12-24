@@ -24,13 +24,20 @@ const BackendLimitsSchema = z.object({
 });
 
 /** Price of a model in US dollars per million tokens. */
-const ModelPricingSchema = z.object({
+const PriceSchema = z.object({
   input_per_mtok: z.number().min(0),
   output_per_mtok: z.number().min(0),
   /** Input read from the provider's prompt cache. Default: Anthropic's rate on `anthropic`, else the input price. */
   cache_read_per_mtok: z.number().min(0).optional(),
   /** Input written to the cache, where that is charged apart. Same default. */
   cache_write_per_mtok: z.number().min(0).optional(),
+});
+
+const ModelPricingSchema = PriceSchema.extend({
+  /** What a request costs whose input, cached tokens included, is longer than `over_tokens`. Default: Anthropic's prices for Claude Haiku 5.5 on `anthropic`, else the same as any other. */
+  long_prompt: PriceSchema.extend({
+    over_tokens: z.number().int().min(1),
+  }).optional(),
 });
 
 // Backend configuration schema
@@ -80,6 +87,12 @@ export const ExecutionConfigSchema = z.object({
     .default('auto'),
   network: ExecutionNetworkSchema.optional().default('none'),
   image: z.string().min(1).optional().default('node:22-bookworm'),
+  /** What `take_screenshot` runs in: an image with Node.js and Chromium. */
+  browser_image: z
+    .string()
+    .min(1)
+    .optional()
+    .default('mcr.microsoft.com/playwright:v1.66.1-noble'),
   memory_mb: z.number().int().positive().optional().default(512),
   cpus: z.number().positive().optional().default(1),
   pids: z.number().int().positive().optional().default(256),
@@ -291,6 +304,7 @@ export const ServerConfigSchema = z.object({
 const PositionExecutionSchema = z
   .object({
     image: z.string().min(1).optional(),
+    browser_image: z.string().min(1).optional(),
     network: ExecutionNetworkSchema.optional(),
   })
   .optional();

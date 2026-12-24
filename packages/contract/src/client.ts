@@ -26,6 +26,15 @@ export type Backend = {
           output_per_mtok: number;
           cache_read_per_mtok?: number | undefined;
           cache_write_per_mtok?: number | undefined;
+          long_prompt?:
+            | {
+                over_tokens: number;
+                input_per_mtok: number;
+                output_per_mtok: number;
+                cache_read_per_mtok?: number | undefined;
+                cache_write_per_mtok?: number | undefined;
+              }
+            | undefined;
         }
       >
     | undefined;
@@ -424,6 +433,8 @@ export type Plan = {
     | 'failed'
     | 'cancelled';
   plan: string;
+  version: string;
+  empty: boolean;
 };
 
 export type Playbook = {
@@ -612,6 +623,7 @@ export type Settings = {
       runner: 'auto' | 'docker' | 'podman' | 'bwrap' | 'disabled';
       network: 'none' | 'egress';
       image: string;
+      browser_image: string;
       memory_mb: number;
       cpus: number;
       pids: number;
@@ -1162,6 +1174,7 @@ export type PostProjectsByIdApprovePlanBody = {
         workerTokens?: number | undefined;
       }
     | undefined;
+  plan?: string | undefined;
 };
 
 export type PostProjectsByIdApprovePlanResponse = Success;
@@ -1185,6 +1198,7 @@ export type PostProjectsByIdDismissAmbiguityResponse = ProjectAnswers;
 
 export type PostProjectsByIdRejectPlanBody = {
   reason: string;
+  plan?: string | undefined;
 };
 
 export type PostProjectsByIdRejectPlanResponse = Success;
@@ -1609,6 +1623,15 @@ export type PostBackendsBody = {
           output_per_mtok: number;
           cache_read_per_mtok?: number | undefined;
           cache_write_per_mtok?: number | undefined;
+          long_prompt?:
+            | {
+                input_per_mtok: number;
+                output_per_mtok: number;
+                cache_read_per_mtok?: number | undefined;
+                cache_write_per_mtok?: number | undefined;
+                over_tokens: number;
+              }
+            | undefined;
         }
       >
     | undefined;
@@ -1644,6 +1667,15 @@ export type PatchBackendsByIdBody = {
           output_per_mtok: number;
           cache_read_per_mtok?: number | undefined;
           cache_write_per_mtok?: number | undefined;
+          long_prompt?:
+            | {
+                input_per_mtok: number;
+                output_per_mtok: number;
+                cache_read_per_mtok?: number | undefined;
+                cache_write_per_mtok?: number | undefined;
+                over_tokens: number;
+              }
+            | undefined;
         }
       >
     | null
@@ -1716,6 +1748,7 @@ export type PatchSettingsBody = {
           | undefined;
         network?: 'none' | 'egress' | null | undefined;
         image?: string | null | undefined;
+        browser_image?: string | null | undefined;
         memory_mb?: number | null | undefined;
         cpus?: number | null | undefined;
         pids?: number | null | undefined;

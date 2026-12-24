@@ -3,6 +3,8 @@ import { NotFoundError, ValidationError } from '@ai-office/core/errors';
 import {
   ParsedDocument,
   ProjectDocument,
+  hasPlan,
+  planVersion,
 } from '@ai-office/core/project-document';
 import { shownQuestions } from '@ai-office/core/project-questions';
 import { ProposalPatchSchema } from '@ai-office/core/team-proposal';
@@ -50,6 +52,16 @@ const ProjectPatchBody = z.strictObject({
 const TeamPatchBody = z.strictObject({ status: z.string().min(1) });
 
 const ApproveBody = z.strictObject({ budget: BudgetBody.optional() });
+
+/** The `version` of the plan the user was shown; refused if it changed. */
+const PlanShown = z.string().min(1).optional();
+
+const ApprovePlanBody = ApproveBody.extend({ plan: PlanShown });
+
+const RejectPlanBody = z.strictObject({
+  reason: z.string().trim().min(1),
+  plan: PlanShown,
+});
 
 const RejectBody = z.strictObject({
   /** What to change; with it, the CEO makes a new proposal. */
@@ -302,12 +314,12 @@ export function projectRoutes(deps: ApiDeps): Route[] {
       access: 'approve',
       forProjects: ({ params }) => params.id,
       params: IdParams,
-      body: ApproveBody,
+      body: ApprovePlanBody,
       response: Success,
       version: project,
       handler: async ({ params, body }) => {
         requireProject(deps, params.id);
-        await ceo.approveProjectPlan(params.id, body.budget);
+        await ceo.approveProjectPlan(params.id, body.budget, body.plan);
         return done;
       },
     }),
@@ -323,11 +335,16 @@ export function projectRoutes(deps: ApiDeps): Route[] {
       response: PlanResource,
       handler: async ({ params }) => {
         const found = requireProject(deps, params.id);
-        const text = await new ProjectDocument(found.rootDirectory).read();
+        const text = await new ProjectDocument(
+          found.rootDirectory
+        ).readLatest();
+        const plan = new ParsedDocument(text ?? '').get('Plan') ?? '';
         return {
           projectId: found.id,
           status: found.status,
-          plan: new ParsedDocument(text ?? '').get('Plan') ?? '',
+          plan,
+          version: planVersion(plan),
+          empty: !hasPlan(plan),
         };
       },
     }),
@@ -387,12 +404,12 @@ export function projectRoutes(deps: ApiDeps): Route[] {
       access: 'approve',
       forProjects: ({ params }) => params.id,
       params: IdParams,
-      body: z.strictObject({ reason: z.string().trim().min(1) }),
+      body: RejectPlanBody,
       response: Success,
       version: project,
       handler: async ({ params, body }) => {
         requireProject(deps, params.id);
-        await ceo.rejectProjectPlan(params.id, body.reason);
+        await ceo.rejectProjectPlan(params.id, body.reason, body.plan);
         return done;
       },
     }),

@@ -129,6 +129,15 @@ describe("a turn's tokens on Anthropic's models", () => {
       cacheWriteTokens: 150,
       outputTokens: 25,
     });
+    // Each request by itself, whose size may decide its price
+    expect(recorded[0]!.requests).toEqual(
+      Array(5).fill({
+        inputTokens: 100,
+        cachedTokens: 60,
+        cacheWriteTokens: 30,
+        outputTokens: 5,
+      })
+    );
   });
 
   it('counts what was not cached in full', async () => {

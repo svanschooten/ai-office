@@ -41,6 +41,8 @@ describe('PositionEditor', () => {
     await network.setValue('');
     await image.setValue('');
     expect(text()).toBe(YAML);
+    await view.get('#sandbox-browser-image').setValue('browser:1');
+    expect(text()).toBe(`${YAML}execution:\n  browser_image: browser:1\n`);
 
     await source.setValue(`${YAML}execution:\n  image: node:22\n  network: none\n`);
     expect((network.element as HTMLSelectElement).value).toBe('none');

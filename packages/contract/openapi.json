@@ -2453,6 +2453,10 @@
                       }
                     },
                     "additionalProperties": false
+                  },
+                  "plan": {
+                    "type": "string",
+                    "minLength": 1
                   }
                 },
                 "additionalProperties": false
@@ -2799,6 +2803,10 @@
                 "type": "object",
                 "properties": {
                   "reason": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "plan": {
                     "type": "string",
                     "minLength": 1
                   }
@@ -7101,6 +7109,37 @@
                         "cache_write_per_mtok": {
                           "type": "number",
                           "minimum": 0
+                        },
+                        "long_prompt": {
+                          "type": "object",
+                          "properties": {
+                            "input_per_mtok": {
+                              "type": "number",
+                              "minimum": 0
+                            },
+                            "output_per_mtok": {
+                              "type": "number",
+                              "minimum": 0
+                            },
+                            "cache_read_per_mtok": {
+                              "type": "number",
+                              "minimum": 0
+                            },
+                            "cache_write_per_mtok": {
+                              "type": "number",
+                              "minimum": 0
+                            },
+                            "over_tokens": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "input_per_mtok",
+                            "output_per_mtok",
+                            "over_tokens"
+                          ]
                         }
                       },
                       "required": [
@@ -7377,6 +7416,37 @@
                             "cache_write_per_mtok": {
                               "type": "number",
                               "minimum": 0
+                            },
+                            "long_prompt": {
+                              "type": "object",
+                              "properties": {
+                                "input_per_mtok": {
+                                  "type": "number",
+                                  "minimum": 0
+                                },
+                                "output_per_mtok": {
+                                  "type": "number",
+                                  "minimum": 0
+                                },
+                                "cache_read_per_mtok": {
+                                  "type": "number",
+                                  "minimum": 0
+                                },
+                                "cache_write_per_mtok": {
+                                  "type": "number",
+                                  "minimum": 0
+                                },
+                                "over_tokens": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": [
+                                "input_per_mtok",
+                                "output_per_mtok",
+                                "over_tokens"
+                              ]
                             }
                           },
                           "required": [
@@ -8133,6 +8203,17 @@
                             ]
                           },
                           "image": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "browser_image": {
                             "anyOf": [
                               {
                                 "type": "string",
@@ -9419,6 +9500,32 @@
                 },
                 "cache_write_per_mtok": {
                   "type": "number"
+                },
+                "long_prompt": {
+                  "type": "object",
+                  "properties": {
+                    "over_tokens": {
+                      "type": "number"
+                    },
+                    "input_per_mtok": {
+                      "type": "number"
+                    },
+                    "output_per_mtok": {
+                      "type": "number"
+                    },
+                    "cache_read_per_mtok": {
+                      "type": "number"
+                    },
+                    "cache_write_per_mtok": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "over_tokens",
+                    "input_per_mtok",
+                    "output_per_mtok"
+                  ],
+                  "additionalProperties": false
                 }
               },
               "required": [
@@ -10556,12 +10663,20 @@
           },
           "plan": {
             "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "empty": {
+            "type": "boolean"
           }
         },
         "required": [
           "projectId",
           "status",
-          "plan"
+          "plan",
+          "version",
+          "empty"
         ],
         "additionalProperties": false
       },
@@ -11220,6 +11335,11 @@
                     "type": "string",
                     "minLength": 1
                   },
+                  "browser_image": {
+                    "default": "mcr.microsoft.com/playwright:v1.66.1-noble",
+                    "type": "string",
+                    "minLength": 1
+                  },
                   "memory_mb": {
                     "default": 512,
                     "type": "integer",
@@ -11259,6 +11379,7 @@
                   "runner",
                   "network",
                   "image",
+                  "browser_image",
                   "memory_mb",
                   "cpus",
                   "pids",

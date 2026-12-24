@@ -71,7 +71,26 @@
                 "input_per_mtok": { "type": "number", "minimum": 0 },
                 "output_per_mtok": { "type": "number", "minimum": 0 },
                 "cache_read_per_mtok": { "type": "number", "minimum": 0 },
-                "cache_write_per_mtok": { "type": "number", "minimum": 0 }
+                "cache_write_per_mtok": { "type": "number", "minimum": 0 },
+                "long_prompt": {
+                  "type": "object",
+                  "properties": {
+                    "input_per_mtok": { "type": "number", "minimum": 0 },
+                    "output_per_mtok": { "type": "number", "minimum": 0 },
+                    "cache_read_per_mtok": { "type": "number", "minimum": 0 },
+                    "cache_write_per_mtok": { "type": "number", "minimum": 0 },
+                    "over_tokens": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "input_per_mtok",
+                    "output_per_mtok",
+                    "over_tokens"
+                  ]
+                }
               },
               "required": ["input_per_mtok", "output_per_mtok"]
             }

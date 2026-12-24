@@ -145,12 +145,22 @@ async function reloadWorkers() {
         :value="sandbox?.image ?? ''"
         @input="set('image', $event)"
       />
+      <label for="sandbox-browser-image">Browser image</label>
+      <input
+        id="sandbox-browser-image"
+        class="input mono"
+        aria-describedby="sandbox-help"
+        placeholder="Office default"
+        :value="sandbox?.browser_image ?? ''"
+        @input="set('browser_image', $event)"
+      />
       <p id="sandbox-help" class="muted small">
         Where code and commands of this position's workers run.
         <code>egress</code> lets that code reach the internet, your local network
         and, with bwrap, services on this machine, and so send project files
         there. The image, like a check's <code>image</code>, chooses what it runs
-        in. Office default is what <code>config.yaml</code> says: no network,
+        in; <code>take_screenshot</code> runs in the browser image, which has
+        Node.js and Chromium. Office default is what <code>config.yaml</code> says: no network,
         unless you set it. Saving needs an <code>admin</code> token.
         <span v-if="!sandbox"><br />Fix the YAML below to use these.</span>
       </p>

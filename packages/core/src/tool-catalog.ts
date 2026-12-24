@@ -102,6 +102,14 @@ export const TOOL_CATALOG = [
     source: 'sandbox',
     alwaysGranted: false,
   },
+  // Runs the scripts of a page in the project
+  {
+    id: 'take_screenshot',
+    category: 'execution',
+    risk: 'medium',
+    source: 'sandbox',
+    alwaysGranted: false,
+  },
   {
     id: 'ask_user',
     category: 'communication',

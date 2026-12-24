@@ -44,7 +44,7 @@ export const DEFAULT_FORBIDDEN_PATHS = [
  */
 export const OFFICE_WRITTEN_PATHS = atAnyDepth(['.ai-office/notes/']);
 
-const DEFAULT_MAX_FILE_BYTES = 10 * 1024 * 1024;
+export const DEFAULT_MAX_FILE_BYTES = 10 * 1024 * 1024;
 
 /** Folders that never count toward the workspace size limit. */
 const SIZE_EXCLUDED_DIRS = new Set(['.git', 'node_modules', '.ai-office']);

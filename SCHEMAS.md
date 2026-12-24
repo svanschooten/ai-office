@@ -66,7 +66,7 @@ backends:
 | `api_key` | A literal key, stored in plain text (`doctor` warns). `openai` and `anthropic` need one of the two |
 | `timeout` | Milliseconds, for listing and testing models (default 30000) |
 | `limits` | `max_concurrent`, `rpm`, `tpm`, `max_tokens_per_call` (the longest answer, reasoning included); a missing limit is no limit |
-| `pricing` | Per model: `input_per_mtok`, `output_per_mtok`, for cost estimates and cost budgets. Optional: `cache_read_per_mtok` and `cache_write_per_mtok`, for input read from or written to the provider's cache. Without them an `anthropic` backend uses Anthropic's rates, and others the input price |
+| `pricing` | Per model: `input_per_mtok`, `output_per_mtok`, for cost estimates and cost budgets. Optional: `cache_read_per_mtok` and `cache_write_per_mtok`, for input read from or written to the provider's cache. Without them an `anthropic` backend uses Anthropic's rates, and others the input price. Also optional: `long_prompt`, with the same prices for a request with more input than its `over_tokens`, cached input included; for Claude Haiku 5.5 an `anthropic` backend fills in Anthropic's: five times as much over 100,000 |
 | `vision_models` | The models that can see images, by id; `"*"` is all, `[]` none. By default all on Anthropic's and OpenAI's own servers, and none on another, as most local models can't. See [Images](#images) |
 | `priority` | Accepted, no effect yet |
 
@@ -158,7 +158,7 @@ messages:                         # this position's own message templates
 | `playbooks` | no | Ids of the [playbooks](#playbooks) its workers may read, e.g. `[write-tests]` |
 | `default_brave_mode`, `workspace.sandbox_path`, `limits.max_concurrent_projects` | no | Accepted, no effect yet |
 
-`execution` goes before `config.yaml` for this position's workers. `network: egress` lets code they run reach the internet, your local network and, with bwrap, services on this machine, and so send project files there; `image`, as a check's `image`, chooses what it runs in. The file sets these, and so can a client with an `admin` token (`POST` and `PUT /positions`, the web UI's position editor, or a custom template in a team proposal). Workers can't write to a project's `.ai-office/positions` ([subfolders](#positions-of-a-new-project) too). `ai-office office doctor` lists the positions and hired workers that open the network.
+`execution` goes before `config.yaml` for this position's workers. `network: egress` lets code they run reach the internet, your local network and, with bwrap, services on this machine, and so send project files there; `image`, as a check's `image`, chooses what it runs in, and `browser_image` what `take_screenshot` does. The file sets these, and so can a client with an `admin` token (`POST` and `PUT /positions`, the web UI's position editor, or a custom template in a team proposal). Workers can't write to a project's `.ai-office/positions` ([subfolders](#positions-of-a-new-project) too). `ai-office office doctor` lists the positions and hired workers that open the network.
 
 `limits.max_task_steps` (default 20) and `limits.max_message_steps` (default 8) end a worker's turn after that many model steps: the first for a turn on a task, the second for a turn that only answers messages. Each takes 1 to 100, and the office's `budgets.turn.max_steps` caps both.
 
@@ -174,6 +174,7 @@ The forbidden paths always include `.git/`, `.env`, `.env.*`, `.ai-office/projec
 | `search_wiki` | Search the project's markdown | when listed |
 | `web_search`, `web_browse` | The public web | when listed |
 | `execute_code`, `execute_command` | Code and commands in the [sandbox](#execution-sandbox) | when listed, and a runner is available |
+| `take_screenshot` | A picture of a web page in the project, saved as a PNG for `read_file`, and what went wrong on the page, in the [sandbox](#screenshots) | when listed, and a runner is available |
 | `manage_project_doc`, `submit_plan` | The project document and the plan | when listed; a manager must list both |
 | `ask_user`, `ask_worker`, `write_note` | Questions and long-term notes | when listed |
 | `notify_worker`, `respond`, `mark_handled` | Messaging | always |
@@ -390,6 +391,7 @@ execution:
   runner: auto                    # auto (docker, then podman) | docker | podman | bwrap | disabled
   network: none                   # none | egress
   image: "node:22-bookworm"
+  browser_image: "mcr.microsoft.com/playwright:v1.66.1-noble"   # for take_screenshot
   memory_mb: 512
   cpus: 1
   pids: 256
@@ -566,7 +568,7 @@ A client with an `admin` token can change `config.yaml` through the API as well:
 
 ### Execution sandbox
 
-`execute_code` and `execute_command` never run on the host. Each call runs in a fresh, disposable sandbox:
+`execute_code`, `execute_command` and `take_screenshot` never run on the host. Each call runs in a fresh, disposable sandbox:
 
 - **Container runner** (Docker or Podman): only the project folder is mounted, read-write at `/workspace`. The process runs as a non-root user, with all capabilities dropped, a read-only root filesystem, no network (unless `network: egress`), and memory, CPU and pids limits.
 - **bwrap runner** (Linux, opt-in): bubblewrap namespaces with only `/usr` (read-only) and the project folder visible. It needs bubblewrap 0.8.0 or newer, and one that isn't installed setuid. It has no memory, CPU or pids limits, so prefer a container runner. If the daemon is killed outright (`kill -9`) while a sandbox is starting, the code in it keeps running, without a time limit: end it by hand (`pgrep -a bwrap`).
@@ -604,6 +606,12 @@ Keep secrets outside the project where you can, as hiding a file has limits:
 Only a `.git` that exists is read-only. In a project that isn't a git repository yet, code can make one with hooks and settings of its own, which run on your machine once you use git there. So run `git init` before agents start. Code can also make one in a subfolder, which counts when you use git in there, or have added that subfolder with `git add`: `find . -name .git` lists them all.
 
 When the daemon starts, it removes the containers of this office that are still there, such as one that was running when the daemon crashed. The image is pulled before the first run, outside the tool's timeout. Output is capped, and processes are killed at their timeout; a timed-out container is force-removed. If no runner is available, the execution tools are disabled and `ai-office office doctor` explains why. A failed detection is retried after 30 seconds, so starting Docker later enables execution for new workers. With rootless Docker, containers run as container root, which is the host user.
+
+#### Screenshots
+
+`take_screenshot` opens a page of the project in Chromium in the sandbox, with the same limits and network as the position's other code, and saves a PNG in the project: `screenshots/<worker id>.png`, unless the worker names another file. It serves the project's files on the sandbox's own loopback, so an app that needs building must be built first, and a page that needs a server of its own can't be shown. The worker is also told of script errors and missing files, which helps a model that can't see images too.
+
+It runs in `execution.browser_image`, which needs Node.js and Chromium: a Playwright image, or one with `chromium` on its path. The default is over 2 GB, pulled at the first screenshot, which waits for it. With bwrap, both have to be installed under `/usr` on this machine; a browser from a snap doesn't work.
 
 ## Templating
 

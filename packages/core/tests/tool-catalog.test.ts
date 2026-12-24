@@ -26,6 +26,7 @@ describe('tool sources', () => {
       web_browse: 'web',
       execute_code: 'sandbox',
       execute_command: 'sandbox',
+      take_screenshot: 'sandbox',
     });
   });
 

@@ -406,16 +406,14 @@ From a small test project (a haiku) in the web UI and the building view, on
 this order: what loses work or can't be undone first. The plan that can change
 and the price of long requests came up while reviewing the fixes.
 
-- [ ] **A submitted plan can be lost.** You were asked to approve it, but the
+- [x] **A submitted plan can be lost.** You were asked to approve it, but the
       page said "There is no plan yet", as did the building. A `## ` line in
       what the manager wrote started a new section of `project.md`, so a plan
       that began with one left the Plan section empty. Headings now stay inside
       their section, also in questions and answers, and `submit_plan` refuses an
-      empty plan or the placeholder and says why (#291). Still to do, as plans
-      split up before that are not repaired:
-      - A plan to approve that is empty all the same says so, with *Reject* as
-        the way on. The page still says that there is none yet, and offers
-        *Approve plan*.
+      empty plan or the placeholder and says why (#291). Plans split up before
+      that are not repaired: an empty one that waits for approval says so, and
+      can only be rejected.
 - [x] **The project manager doesn't hear that a worker gave up.** When a task's
       message fails for good, only you get a notice ("Undeliverable"). The task
       stays as it was, so the manager sees it as being worked on, until the
@@ -449,28 +447,24 @@ and the price of long requests came up while reviewing the fixes.
       the team is approved. Those of a cancelled or archived project are gone
       since #295. Show the others with the questions above, to answer or
       dismiss, and drop them for a completed project too.
-- [ ] **A plan can change while you decide on it.** The project manager can
-      still write the Plan section while its plan waits for approval. The
-      project's version stays the same (reproduced) and the page doesn't load
-      the plan again, so you can approve another plan than the one you read.
-      Told of an answer then, the manager is asked to leave the plan alone
-      (#296), but nothing holds it to that. Either refuse the change, without getting in
-      the way of a manager that writes and submits its plan in one step, or have
-      an approval count only for the plan you were shown.
-- [ ] **Long requests to Claude Haiku 5.5 are estimated too low.** Over 100,000
+- [x] **A plan can change while you decide on it.** The project manager can
+      still write the Plan section while its plan waits for approval, so you
+      could approve another plan than the one you read. An answer now counts
+      only for the plan you were shown, and the page says when it changed.
+- [x] **Long requests to Claude Haiku 5.5 are estimated too low.** Over 100,000
       tokens of input, cached ones included, a request costs five times as much,
-      but `pricing` has one price per model. Cost budgets then run out too late
-      (from Anthropic's price list). Let a model have a second price above a
-      number of input tokens, and price each request by its own size: a turn is
-      now recorded as one sum of its requests.
+      but `pricing` had one price per model, so cost budgets ran out too late.
+      Each request is now priced by its own size, with a second price that can
+      also be set for other models (`long_prompt`).
 - [x] **Workers can't see images.** `read_file` returned every file as text, so a
       designer couldn't look at a screenshot or a mockup, and nobody saw the page
       they built. It now shows images to models that can see them, which each
       backend's `vision_models` says. An image that is too large is refused with
       the reason, not made smaller.
-- [ ] **A worker can't see its own page.** A tool that takes a screenshot of a page
-      in the project, so that a worker can check its work with `read_file`. It
-      needs a sandbox image with a browser.
+- [x] **A worker can't see its own page.** `take_screenshot` opens a page of the
+      project in a browser in the sandbox and saves a picture of it, to check
+      with `read_file`, and tells of script errors and missing files. Built apps
+      and plain pages only: a page that needs a server of its own can't be shown.
 - [ ] **A form for position templates.** The web UI edits them as YAML; only the
       sandbox has fields. Build the form from the position's schema, as the
       settings page does from that of `config.yaml`:

@@ -171,6 +171,10 @@ export const PlanResource = z
     status: z.enum(PROJECT_STATES),
     /** The Plan section of project.md, as markdown; empty without one. */
     plan: z.string(),
+    /** Names this plan, to approve or reject it and no other. */
+    version: z.string(),
+    /** Whether there is no plan in it yet: nothing, or only headings. */
+    empty: z.boolean(),
   })
   .meta({ id: 'Plan' });
 
@@ -523,6 +527,16 @@ export const BackendResource = z
           output_per_mtok: z.number(),
           cache_read_per_mtok: z.number().optional(),
           cache_write_per_mtok: z.number().optional(),
+          /** For requests with more input than `over_tokens`. */
+          long_prompt: z
+            .object({
+              over_tokens: z.number(),
+              input_per_mtok: z.number(),
+              output_per_mtok: z.number(),
+              cache_read_per_mtok: z.number().optional(),
+              cache_write_per_mtok: z.number().optional(),
+            })
+            .optional(),
         })
       )
       .optional(),

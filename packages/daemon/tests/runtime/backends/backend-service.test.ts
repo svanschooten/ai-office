@@ -299,6 +299,35 @@ describe('BackendService models, limits and pricing', () => {
     expect(cache('claude-fable-5')).toEqual([3, close(12.5)]);
   });
 
+  it('knows what long requests to Claude Haiku 5.5 cost', () => {
+    const close = (n: number) => expect.closeTo(n, 6);
+    expect(service.pricing('claude', 'claude-haiku-5-5')!.long_prompt).toEqual({
+      over_tokens: 100_000,
+      input_per_mtok: close(0.5),
+      output_per_mtok: close(2.5),
+      cache_read_per_mtok: close(0.05),
+      cache_write_per_mtok: close(0.625),
+    });
+    expect(
+      service.pricing('claude', 'claude-opus-5-5')!.long_prompt
+    ).toBeUndefined();
+
+    // The config's own goes before it
+    const own = { over_tokens: 10, input_per_mtok: 1, output_per_mtok: 2 };
+    configured['claude'].pricing['claude-haiku-5-5-own'] = {
+      input_per_mtok: 0.1,
+      output_per_mtok: 0.5,
+      long_prompt: own,
+    };
+    expect(
+      service.pricing('claude', 'claude-haiku-5-5-own')!.long_prompt
+    ).toEqual({
+      ...own,
+      cache_read_per_mtok: close(0.1),
+      cache_write_per_mtok: close(1.25),
+    });
+  });
+
   it('throws for an unknown backend', () => {
     expect(() => service.getModel('nope', 'm')).toThrow(NotFoundError);
     expect(() => service.limits('nope')).toThrow(NotFoundError);

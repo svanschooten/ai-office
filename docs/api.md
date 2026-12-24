@@ -66,12 +66,12 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 | `POST /projects/{id}/archive` | Archive a project that has ended; it becomes read-only | `approve` |  |
 | `POST /projects/{id}/resume` | Resume a project | `approve` |  |
 | `POST /projects/{id}/re-evaluate` | Analyse a project again | `approve` |  |
-| `POST /projects/{id}/approve-plan` | Approve the execution plan, with the budget to run it on | `approve` | `budget?` |
+| `POST /projects/{id}/approve-plan` | Approve the execution plan, with the budget to run it on | `approve` | `budget?` `plan?` |
 | `GET /projects/{id}/plan` | The execution plan in project.md | `read` |  |
 | `GET /projects/{id}/answers` | What the analysis asks you or finds unclear, and the answers so far | `read` |  |
 | `POST /projects/{id}/answers` | Answer a question or ambiguity of the analysis, or change the answer | `interact` | `question` `answer` |
 | `POST /projects/{id}/dismiss-ambiguity` | Leave what the analysis finds unclear to the team | `interact` | `ambiguity` |
-| `POST /projects/{id}/reject-plan` | Send the plan back to be revised | `approve` | `reason` |
+| `POST /projects/{id}/reject-plan` | Send the plan back to be revised | `approve` | `reason` `plan?` |
 | `POST /projects/{id}/tasks/{taskId}/cancel` | Call off a task | `approve` |  |
 | `GET /projects/{id}/team` | A project's team | `read` |  |
 | `PATCH /projects/{id}/team` | Change a team's status | `approve` | `status` |

@@ -84,6 +84,7 @@ const ACTION_TOOLS = [
   'request_staff',
   'respond',
   'submit_plan',
+  'take_screenshot',
   'task_assign',
   'task_block',
   'task_create',
