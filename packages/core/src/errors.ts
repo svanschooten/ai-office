@@ -132,6 +132,19 @@ export class ConflictError extends AIOfficeError {
   }
 }
 
+/**
+ * Something the user has to agree to first, having seen the `details`. The
+ * API answers 409.
+ */
+export class ConfirmationRequiredError extends AIOfficeError {
+  constructor(
+    message: string,
+    readonly details: { path: string; message: string }[]
+  ) {
+    super(message, 'CONFIRMATION_REQUIRED');
+  }
+}
+
 /** Thrown when an office limit would be passed. The API answers 409. */
 export class LimitExceededError extends AIOfficeError {
   constructor(message: string) {

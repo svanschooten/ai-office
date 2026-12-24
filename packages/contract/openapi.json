@@ -1611,6 +1611,9 @@
                   "rootDirectory": {
                     "type": "string",
                     "minLength": 1
+                  },
+                  "acceptOfficeFiles": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -1772,6 +1775,9 @@
                   "rootDirectory": {
                     "type": "string",
                     "minLength": 1
+                  },
+                  "acceptOfficeFiles": {
+                    "type": "boolean"
                   },
                   "draftLessons": {
                     "type": [
@@ -9742,6 +9748,7 @@
                   "forbidden",
                   "not_found",
                   "conflict",
+                  "confirmation_required",
                   "invalid_transition",
                   "limit_exceeded",
                   "precondition_failed",

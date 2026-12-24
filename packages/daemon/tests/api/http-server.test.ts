@@ -653,10 +653,11 @@ describe('HttpServer', () => {
         body: JSON.stringify({ name: 'n', rootDirectory: '/tmp/x' }),
       });
       expect(ok.status).toBe(200);
-      expect(mockCEOWorker.updateProject).toHaveBeenCalledWith('p1', {
-        name: 'n',
-        rootDirectory: expect.stringMatching(/\/x$/),
-      });
+      expect(mockCEOWorker.updateProject).toHaveBeenCalledWith(
+        'p1',
+        { name: 'n', rootDirectory: expect.stringMatching(/\/x$/) },
+        { acceptOfficeFiles: undefined }
+      );
     });
 
     it('accepts configured extra host names', async () => {

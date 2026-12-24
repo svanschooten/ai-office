@@ -34,6 +34,7 @@
 
 ### Fixed
 
+- A worker could write position templates, playbooks and checks in a subfolder (`sub/.ai-office/`), and they counted, with their tools and network, once that folder was made a project. Its file tools now refuse that. A folder that already holds such files, also from a repository you cloned, becomes a project's only after you agree: the web UI and `ai-office project create` list them and ask, and the API answers `confirmation_required` until you send `acceptOfficeFiles`.
 - `PUT /positions/{id}` with an invalid template says what is wrong, field by field, as `POST /positions` now does too, instead of answering with an internal error.
 - Requests to Claude Haiku 5.5 with over 100,000 tokens of input cost five times as much, which the estimated cost left out, so cost budgets ran out too late. Each request is now priced by its own size, also on a backend that is already connected. For other models, `long_prompt` in a backend's `pricing` says what long requests cost. Costs recorded before stay as they are.
 - You could approve another plan than the one you read, as the project manager can still write it while it waits for you. Your answer now counts only for the plan you were shown, in the web UI, the building and `ai-office approve plan` and `reject plan`; the page also says when the plan changed. In the API, `GET /projects/{id}/plan` has a `version` to send as `plan` with `approve-plan` or `reject-plan`; without it, whatever the plan says is answered.
