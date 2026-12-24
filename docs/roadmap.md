@@ -35,9 +35,9 @@ the others.
 - **Decided:** the web UI and the daemon are hosted separately; the daemon
   is for local development.
 - **Still large:** `agents/worker/instance.ts` (2,044 lines),
-  `runtime/task-board.ts` (1,474), `ceo/agent.ts` (1,168), `ceo/projects.ts`
-  (1,020) and `runtime/turn-runner.ts` (922), as of 2026-12-24. Phase 7 splits
-  the first three.
+  `ceo/agent.ts` (1,168), `ceo/projects.ts` (1,020) and
+  `runtime/turn-runner.ts` (922), as of 2026-12-24. Phase 7 splits the first
+  two.
 
 ## Ideas taken from ECC
 
@@ -516,9 +516,9 @@ task. Keep it so when the form comes.
       another model, template or settings; what happens to a turn that ends with
       nothing handed in; and the prompt's helpers. `runTurn` and `work` are the
       core that stays.
-- [ ] **Task board.** Split `runtime/task-board.ts`: running checks and refusing
-      a hand-in, and the notes that go with a task, apart from the moves of a
-      task.
+- [x] **Task board.** `runtime/task-board.ts` went from 1,474 to 730 lines: it
+      keeps the moves of a task. Its rules, counts, team, checks, reviews and
+      messages are in `runtime/tasks/` (2026-12-25).
 - [ ] **CEO.** Split `ceo/agent.ts`: answering workers apart from starting and
       stopping. Some 30 methods only pass a call on to projects, hiring or the
       inbox; let callers use those directly where they can.
@@ -566,14 +566,10 @@ A pull request per floor, in this order. What is in each room is under
         elevator and panels. The browser leaves fullscreen on `Esc`, which now
         closes a panel or the floor: decide what goes first. Opening the page
         can't start fullscreen by itself, so that choice is not remembered.
-- [ ] **A model picker for workers.** The web UI shows a worker's backend and
-      model but can't change them, except while a backend is being removed.
-      Only `worker update` and `PATCH /workers/{id}` can, and *Reload* takes the
-      template's prompt, tools and playbooks but not its model, which its
-      message doesn't say. Not tied to a floor either:
-      - Choose the backend and model on the worker's card and in its panel in
-        the building, with the `admin` scope, from its next turn on.
-      - *Reload* says that the model stays as it is.
+- [x] **A model picker for workers.** *Change model* on a worker's card, also in
+      its panel in the building, chooses its backend and model from its next
+      turn on, with the `admin` scope. *Reload* now says that the model stays as
+      it is, also in the CLI (2026-12-24).
 - [ ] **Every setting from the clients.** All configuration should be possible
       in the UI, and an admin may change it (decided 2026-12-23; changes
       ADR-027). Only the files can now change `server`, `workspace_roots`,
