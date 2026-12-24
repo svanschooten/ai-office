@@ -374,7 +374,7 @@ export function createOffice(
             shared === undefined
               ? 'Project template opens the network'
               : 'Project template overrides a position',
-          markdown: `The project at \`${root}\` has its own \`${change.id}\` template${network}.${replaces} Its tools: ${own.tools?.allowed?.join(', ') || 'none'}. Check \`${projectTemplatesDir(root)}\` if you did not put it there.`,
+          markdown: `The project at \`${root}\` has its own \`${change.id}\` template${network}.${replaces} Its tools: ${(own.tools?.allowed ?? []).join(', ') || 'none'}. Check \`${projectTemplatesDir(root)}\` if you did not put it there.`,
           metadata: {
             templateOverride: change.id,
             projectRoot: root,

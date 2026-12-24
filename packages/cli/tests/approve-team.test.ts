@@ -1,3 +1,6 @@
+import { describe, expect, it } from 'vitest';
+import { proposalLines } from '../src/commands/approve-team';
+
 describe('a proposal shown', () => {
   it('marks a slot whose position opens the network', () => {
     const slot = {

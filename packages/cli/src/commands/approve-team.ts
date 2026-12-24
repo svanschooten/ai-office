@@ -56,7 +56,10 @@ export function proposalLines(proposal: TeamProposal): string[] {
 }
 
 /** What differs between two versions of a proposal. */
-function changeLines(before: TeamProposal, after: TeamProposal): string[] {
+function changeLines(
+  before: TeamProposal,
+  after: TeamProposal
+): string[] {
   const old = new Map(before.slots.map(s => [s.slot_id, describeSlot(s)]));
   const lines: string[] = [];
   for (const slot of after.slots) {
