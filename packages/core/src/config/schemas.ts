@@ -144,6 +144,18 @@ const StallConfigSchema = z.object({
   minutes: z.number().min(0).optional().default(30),
 });
 
+/** Lets a form offer the backends that are set up. */
+const picksBackend = (description: string) => ({
+  description,
+  'x-pick': 'backend',
+});
+/** Lets a form offer the models of the backend in the field `of` beside it. */
+const picksModel = (of: string, description: string) => ({
+  description,
+  'x-pick': 'model',
+  'x-backend': of,
+});
+
 // What earlier reviews taught (see config/lessons.ts)
 const LessonsConfigSchema = z.object({
   /**
@@ -151,10 +163,20 @@ const LessonsConfigSchema = z.object({
    * approve. A project can choose for itself.
    */
   enabled: z.boolean().optional().default(false),
-  /** What drafts them; the backend of the project's lead manager when unset. */
-  backend: z.string().optional(),
-  /** The model on it; the lead manager's when unset. */
-  model: z.string().optional(),
+  backend: z
+    .string()
+    .optional()
+    .meta(
+      picksBackend(
+        "What drafts them; the backend of the project's lead manager when unset."
+      )
+    ),
+  model: z
+    .string()
+    .optional()
+    .meta(
+      picksModel('backend', "The model on it; the lead manager's when unset.")
+    ),
   /** Most lessons a position gets, the office's and a project's together. */
   max_per_position: z.number().int().min(1).max(50).optional().default(10),
 });
@@ -206,9 +228,20 @@ const BudgetsConfigSchema = z.object({
 
 // Prompt context (see src/runtime/conversation-context.ts)
 const ContextConfigSchema = z.object({
-  /** A cheaper backend and model for summarising old conversation. */
-  summary_backend: z.string().optional(),
-  summary_model: z.string().optional(),
+  summary_backend: z
+    .string()
+    .optional()
+    .meta(
+      picksBackend(
+        "A cheaper backend for summarising old conversation; the worker's own when unset."
+      )
+    ),
+  summary_model: z
+    .string()
+    .optional()
+    .meta(
+      picksModel('summary_backend', "The model on it; the worker's when unset.")
+    ),
   /** A thread summary is cut to this length. */
   max_summary_chars: z.number().int().positive().optional().default(4000),
   /** A history entry is cut to this length in a prompt (the store keeps all). */
@@ -550,7 +583,12 @@ export const GlobalConfigSchema = z.object({
     .default('numerical_suffix'),
   data_directory: z.string().optional().default('~/.ai-office'),
   log_directory: z.string().optional().default('~/.ai-office/log'),
-  default_backend: z.string().optional(),
+  default_backend: z
+    .string()
+    .optional()
+    .meta(
+      picksBackend('Used when neither a hire nor its position names a backend.')
+    ),
   embedding_model: z
     .string()
     .optional()

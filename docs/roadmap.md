@@ -481,13 +481,13 @@ and the price of long requests came up while reviewing the fixes.
         the sandbox fields do now, and the YAML can still be opened.
       - The API has to serve the position's schema, as it does for the settings.
       - Message templates stay text, with their fields to insert and a preview.
-- [ ] **Pick backends and models from a list.** `default_backend`,
-      `context.summary_*` and `lessons.*` in the settings are text fields, and
-      the CEO's model is one with suggestions. One picker for all of them: the
-      backends that are set up, then the models that backend lists. A model can
-      still be typed, as a backend may be off or not list them all, and a saved
-      value that is no longer listed stays and says so. The position form and
-      the model picker for workers use the same one.
+- [x] **Pick backends and models from a list.** `default_backend`,
+      `context.summary_*` and `lessons.*` in the settings, the CEO's model, and
+      where the users of a removed backend go now share one picker: the backends
+      that are set up, then the models that backend lists. A model can still be
+      typed, as a backend may be off or not list them all, and a saved value
+      that is no longer listed stays and says so. The position form and the
+      model picker for workers are to use the same one.
 - [x] **Mail of the building can't be told from what still waits.** The mail
       room lists the latest 100 messages, also notices that are settled, such as
       "None of the backends answers", which the office closes itself at a start

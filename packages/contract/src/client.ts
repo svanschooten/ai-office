@@ -598,6 +598,7 @@ export type Settings = {
     name_collision_strategy: 'numerical_suffix' | 'random_suffix';
     data_directory: string;
     log_directory: string;
+    /** Used when neither a hire nor its position names a backend. */
     default_backend?: string | undefined;
     /** Finds documents for wiki search. The daemon downloads the model from Hugging Face and loads it outside the sandbox, so only choose one you trust. hash needs no model and matches words only. A folder on the daemon's machine can only be set in config.yaml. After the restart all documents are indexed again, and until then search finds less. */
     embedding_model: string;
@@ -667,7 +668,9 @@ export type Settings = {
     };
     lessons: {
       enabled: boolean;
+      /** What drafts them; the backend of the project's lead manager when unset. */
       backend?: string | undefined;
+      /** The model on it; the lead manager's when unset. */
       model?: string | undefined;
       max_per_position: number;
     };
@@ -697,7 +700,9 @@ export type Settings = {
       };
     };
     context: {
+      /** A cheaper backend for summarising old conversation; the worker's own when unset. */
       summary_backend?: string | undefined;
+      /** The model on it; the worker's when unset. */
       summary_model?: string | undefined;
       max_summary_chars: number;
       max_entry_chars: number;

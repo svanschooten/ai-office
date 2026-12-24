@@ -7,7 +7,9 @@ import { api, describeError } from '@/api/client';
 import { keys } from '@/api/keys';
 import { useStatus } from '@/api/queries';
 import { useBackends, useCeoModel, useModels } from '@/api/settings';
+import BackendSelect from '@/components/BackendSelect.vue';
 import ErrorNote from '@/components/ErrorNote.vue';
+import ModelSelect from '@/components/ModelSelect.vue';
 import { useAction } from '@/lib/action';
 import { faultOf, keyLabel, limitsText } from '@/lib/backends';
 import BackendForm from './BackendForm.vue';
@@ -90,14 +92,6 @@ watch(
     ceoForm.model = current?.model ?? '';
   },
   { immediate: true }
-);
-// Listing models calls the provider: only once the model field is used
-const ceoModelsWanted = ref(false);
-const ceoModels = useModels(
-  () => (ceoForm.backend === '' ? undefined : ceoForm.backend),
-  () =>
-    ceoModelsWanted.value &&
-    (backends.data.value?.some(b => b.id === ceoForm.backend) ?? false)
 );
 const ceoChanged = computed(
   () =>
@@ -207,21 +201,9 @@ function moveCeo() {
         Saved in <code>ceo.yaml</code>; applies from the CEO's next turn.
       </p>
       <ErrorNote :error="ceo.error.value" />
-      <form class="row" @submit.prevent="moveCeo">
-        <select v-model="ceoForm.backend" class="select narrow" aria-label="Backend">
-          <option v-for="b in backends.data.value ?? []" :key="b.id" :value="b.id">{{ b.id }}</option>
-        </select>
-        <input
-          v-model="ceoForm.model"
-          class="input mono grow"
-          list="ceo-models"
-          aria-label="Model"
-          required
-          @focus="ceoModelsWanted = true"
-        />
-        <datalist id="ceo-models">
-          <option v-for="m in ceoModels.data.value ?? []" :key="m.id" :value="m.id" />
-        </datalist>
+      <form class="row ceo" @submit.prevent="moveCeo">
+        <BackendSelect v-model="ceoForm.backend" class="narrow" label="Backend" />
+        <ModelSelect v-model="ceoForm.model" class="grow" label="Model" :backend="ceoForm.backend || undefined" />
         <button class="button primary" type="submit" :disabled="!ceoChanged || ceoAction.busy.value">
           Save
         </button>
@@ -247,6 +229,7 @@ function moveCeo() {
 <style scoped>
 .small { font-size: 12px; }
 .nowrap { flex-wrap: nowrap; gap: 2px; justify-content: flex-end; }
+.ceo { align-items: flex-start; }
 .narrow { width: auto; min-width: 160px; }
 .error { max-width: 260px; overflow-wrap: anywhere; }
 .models { margin: 0; padding-left: 18px; max-height: 50vh; overflow: auto; display: grid; gap: 2px; }

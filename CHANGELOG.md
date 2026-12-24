@@ -4,6 +4,7 @@
 
 ### Added
 
+- In the web UI's settings, backends and models are picked from a list: `default_backend`, those for summaries and lessons, the CEO's, and where to move what uses a backend you remove. You can still type a model the backend doesn't list, and a saved one that isn't listed stays and says so.
 - The mail room of the building shows how far each message has come: open, done, dismissed, read. A new tab lists only the open ones, and what waits for you can be dismissed or opened there. `status` of `GET /messages` takes several, with commas between them. What you dismiss is now stored as `cancelled` instead of `completed`, and a new event, `message.closed`, tells the clients when that happens.
 - A message opens in full in the building, with its sender and project and what can be done with it: from "Waits for you", from a speech bubble, and from the note at the reception, where "… is completed" now opens the manager's summary.
 - "Connect a provider" closes by itself soon after a backend answers: while none does, the office looks again every 30 seconds. Before, that took a restart or connecting a provider.
