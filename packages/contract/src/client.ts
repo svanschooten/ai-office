@@ -26,6 +26,15 @@ export type Backend = {
           output_per_mtok: number;
           cache_read_per_mtok?: number | undefined;
           cache_write_per_mtok?: number | undefined;
+          long_prompt?:
+            | {
+                over_tokens: number;
+                input_per_mtok: number;
+                output_per_mtok: number;
+                cache_read_per_mtok?: number | undefined;
+                cache_write_per_mtok?: number | undefined;
+              }
+            | undefined;
         }
       >
     | undefined;
@@ -1601,6 +1610,15 @@ export type PostBackendsBody = {
           output_per_mtok: number;
           cache_read_per_mtok?: number | undefined;
           cache_write_per_mtok?: number | undefined;
+          long_prompt?:
+            | {
+                input_per_mtok: number;
+                output_per_mtok: number;
+                cache_read_per_mtok?: number | undefined;
+                cache_write_per_mtok?: number | undefined;
+                over_tokens: number;
+              }
+            | undefined;
         }
       >
     | undefined;
@@ -1636,6 +1654,15 @@ export type PatchBackendsByIdBody = {
           output_per_mtok: number;
           cache_read_per_mtok?: number | undefined;
           cache_write_per_mtok?: number | undefined;
+          long_prompt?:
+            | {
+                input_per_mtok: number;
+                output_per_mtok: number;
+                cache_read_per_mtok?: number | undefined;
+                cache_write_per_mtok?: number | undefined;
+                over_tokens: number;
+              }
+            | undefined;
         }
       >
     | null

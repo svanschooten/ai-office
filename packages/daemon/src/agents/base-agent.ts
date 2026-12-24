@@ -7,6 +7,7 @@ import { clearedByAnthropic, LookupFilter } from './lookup-filter';
 type JSONValue =
   null | string | number | boolean | JSONValue[] | { [key: string]: JSONValue };
 import type { ModelResolver } from '../runtime/backends/backend-service';
+import type { RequestTokens } from '../store/repositories/usage';
 import { emitSafely } from '../runtime/event-bus';
 import { EventSink, NO_EVENTS } from '@ai-office/core/events';
 import {
@@ -41,33 +42,39 @@ export class CallMeter {
   /** Pass to the model call as `abortSignal`. */
   constructor(readonly signal?: AbortSignal) {}
 
-  steps = 0;
-  private input = 0;
-  private output = 0;
-  private cached = 0;
-  private cacheWritten = 0;
+  /** What each request used: one with much input may cost more. */
+  readonly requests: Record<keyof RequestTokens, number>[] = [];
 
   /** Pass to the model call as `onStepFinish`. */
   readonly onStepFinish = (step: unknown): void => {
     const usage = usageOf(step);
-    this.steps++;
-    this.input += usage.inputTokens ?? 0;
-    this.output += usage.outputTokens ?? 0;
-    this.cached += usage.cachedTokens ?? 0;
-    this.cacheWritten += usage.cacheWriteTokens ?? 0;
+    this.requests.push({
+      inputTokens: usage.inputTokens ?? 0,
+      outputTokens: usage.outputTokens ?? 0,
+      cachedTokens: usage.cachedTokens ?? 0,
+      cacheWriteTokens: usage.cacheWriteTokens ?? 0,
+    });
   };
 
+  get steps(): number {
+    return this.requests.length;
+  }
+
   get tokens(): number {
-    return this.input + this.output;
+    return this.sum('inputTokens') + this.sum('outputTokens');
   }
 
   get usage() {
     return {
-      inputTokens: this.input,
-      outputTokens: this.output,
-      cachedTokens: this.cached,
-      cacheWriteTokens: this.cacheWritten,
+      inputTokens: this.sum('inputTokens'),
+      outputTokens: this.sum('outputTokens'),
+      cachedTokens: this.sum('cachedTokens'),
+      cacheWriteTokens: this.sum('cacheWriteTokens'),
     };
+  }
+
+  private sum(what: keyof RequestTokens): number {
+    return this.requests.reduce((all, request) => all + request[what], 0);
   }
 }
 
@@ -440,6 +447,7 @@ export abstract class BaseAgent implements ScheduledAgent {
             outputTokens: usage.outputTokens ?? 0,
             cachedTokens: usage.cachedTokens ?? 0,
             cacheWriteTokens: usage.cacheWriteTokens,
+            requests: meter.requests,
             durationMs,
             ok,
           },

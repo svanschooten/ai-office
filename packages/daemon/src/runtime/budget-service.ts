@@ -11,6 +11,7 @@ import type { MessageRepository } from '../store/repositories/messages';
 import type {
   UsageFilter,
   UsageGroup,
+  RequestTokens,
   UsageRecord,
   UsageRepository,
   UsageTotals,
@@ -354,16 +355,19 @@ export class BudgetService {
   private cost(call: UsageRecord): number | undefined {
     const price = this.deps.pricing?.(call.backend, call.model);
     if (price === undefined) return undefined;
-    // The input tokens include those read from and written to the cache
-    const read = call.cachedTokens;
-    const written = call.cacheWriteTokens ?? 0;
-    const fresh = Math.max(0, call.inputTokens - read - written);
-    return (
-      (fresh * price.input_per_mtok +
-        read * (price.cache_read_per_mtok ?? price.input_per_mtok) +
-        written * (price.cache_write_per_mtok ?? price.input_per_mtok) +
-        call.outputTokens * price.output_per_mtok) /
-      1_000_000
+    const requests = call.requests ?? [];
+    // What the call reports beyond its requests, as when they said nothing
+    const rest = (of: (tokens: RequestTokens) => number) =>
+      Math.max(0, of(call) - requests.reduce((sum, r) => sum + of(r), 0));
+    const others: RequestTokens = {
+      inputTokens: rest(t => t.inputTokens),
+      outputTokens: rest(t => t.outputTokens),
+      cachedTokens: rest(t => t.cachedTokens),
+      cacheWriteTokens: rest(t => t.cacheWriteTokens ?? 0),
+    };
+    return [...requests, others].reduce(
+      (sum, tokens) => sum + costOf(tokens, price),
+      0
     );
   }
 
@@ -384,6 +388,26 @@ export class BudgetService {
   private now(): Date {
     return this.deps.now?.() ?? new Date();
   }
+}
+
+/** What one request costs, by its own size. */
+function costOf(tokens: RequestTokens, pricing: ModelPricing): number {
+  const long = pricing.long_prompt;
+  const price =
+    long !== undefined && tokens.inputTokens > long.over_tokens
+      ? long
+      : pricing;
+  // The input tokens include those read from and written to the cache
+  const read = tokens.cachedTokens;
+  const written = tokens.cacheWriteTokens ?? 0;
+  const fresh = Math.max(0, tokens.inputTokens - read - written);
+  return (
+    (fresh * price.input_per_mtok +
+      read * (price.cache_read_per_mtok ?? price.input_per_mtok) +
+      written * (price.cache_write_per_mtok ?? price.input_per_mtok) +
+      tokens.outputTokens * price.output_per_mtok) /
+    1_000_000
+  );
 }
 
 /** What `totals` use of each limit that is set. */
