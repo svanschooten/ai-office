@@ -2,7 +2,7 @@ import { checkLine } from '@ai-office/core/checks';
 import { CLOSED_TASK_STATUSES, type Task } from '@ai-office/core/tasks';
 import { openQuestions } from '@ai-office/core/project-questions';
 import type { Project, ProjectStatus } from '@ai-office/core/types';
-import { ENDED_PROJECT_STATES } from './context';
+import { ENDED_PROJECT_STATES } from '@ai-office/core/lifecycle';
 
 /** Most tasks of a project the CEO is shown; open ones come first. */
 const MAX_TASKS = 40;
@@ -125,7 +125,7 @@ export function questionsNote(project: Project): string[] {
     return [];
   }
   return [
-    `Questions you asked the user about it, which are not answered yet:\n${open.map(q => `- ${oneLine(q)}`).join('\n')}\nYou can't keep an answer given to you here. If the user answers one, say that it isn't kept, and that they can answer under "Questions" on the project's page, or with \`ai-office project answer\`.`,
+    `What you asked the user about it or found unclear, which is not answered yet:\n${open.map(q => `- ${oneLine(q)}`).join('\n')}\nYou can't keep an answer given to you here. If the user answers one, say that it isn't kept, and that they can answer under "Questions" on the project's page, or with \`ai-office project answer\`.`,
   ];
 }
 

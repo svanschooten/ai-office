@@ -7,6 +7,7 @@ import { ConflictError, NotFoundError } from '@ai-office/core/errors';
 import { TEAM_PROJECT_STATES } from '@ai-office/core/lifecycle';
 import { Logger } from '@ai-office/core/logger';
 import { replySubject } from '@ai-office/core/message';
+import { openQuestions } from '@ai-office/core/project-questions';
 import type { InboxService } from '@ai-office/core/services';
 import type { InboxItem } from '@ai-office/core/types';
 import type { CeoContext } from './context';
@@ -87,32 +88,17 @@ export class OfficeInbox implements InboxService {
       }
     }
 
-    // 2. CEO ambiguities
-    for (const [projectId, analysis] of office.listAnalyses()) {
-      const status = office.getProject(projectId)?.status;
-      if (status === 'cancelled' || status === 'archived') continue;
-      if (analysis.ambiguities && analysis.ambiguities.length > 0) {
-        const id = `q-ceo-${projectId}`;
-        questionsMap.set(id, {
-          id,
-          senderId: 'ceo',
-          senderName: 'CEO',
-          text: `Ambiguities in project ${projectId}: ${analysis.ambiguities.join(', ')}`,
-          projectId,
-          createdAt: new Date().toISOString(),
-        });
-      }
-    }
-
     // 3. Team proposals awaiting approval
     for (const [teamId, teamInfo] of office.listTeams()) {
       if (teamInfo.status === 'proposed') {
         const id = `q-approval-${teamId}`;
+        const project = office.getProject(teamInfo.projectId);
+        const open = project === undefined ? 0 : openQuestions(project).length;
         questionsMap.set(id, {
           id,
           senderId: 'ceo',
           senderName: 'CEO',
-          text: `Team proposal ${teamId} for project ${teamInfo.projectId} requires approval`,
+          text: `Team proposal ${teamId} for project ${teamInfo.projectId} requires approval${open === 0 ? '' : `. It has ${open} open question${open === 1 ? '' : 's'}: see 'ai-office project questions ${teamInfo.projectId}'`}`,
           projectId: teamInfo.projectId,
           createdAt: new Date().toISOString(),
         });
@@ -232,12 +218,6 @@ export class OfficeInbox implements InboxService {
       );
     }
 
-    if (messageId.startsWith('q-ceo-')) {
-      throw new ConflictError(
-        `This is a CEO ambiguity prompt. Please use 'ai-office project re-evaluate ${messageId.replace('q-ceo-', '')}' instead.`
-      );
-    }
-
     throw new NotFoundError('Inbox item', messageId);
   }
 
@@ -277,12 +257,6 @@ export class OfficeInbox implements InboxService {
     if (messageId.startsWith('resume-')) {
       throw new ConflictError(
         `This is a project resumption prompt. Use 'ai-office project resume' to continue.`
-      );
-    }
-
-    if (messageId.startsWith('q-ceo-')) {
-      throw new ConflictError(
-        `This is a CEO ambiguity prompt. Use 'ai-office project re-evaluate' to resolve.`
       );
     }
 

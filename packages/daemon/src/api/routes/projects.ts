@@ -4,7 +4,7 @@ import {
   ParsedDocument,
   ProjectDocument,
 } from '@ai-office/core/project-document';
-import { answerTo } from '@ai-office/core/project-questions';
+import { shownQuestions } from '@ai-office/core/project-questions';
 import { ProposalPatchSchema } from '@ai-office/core/team-proposal';
 import type { Project, ProjectId } from '@ai-office/core/types';
 import { ApiError } from '../errors';
@@ -49,7 +49,7 @@ const RejectBody = z.strictObject({
 });
 
 const AnswerBody = z.strictObject({
-  /** The question, as the project has it. */
+  /** The question or ambiguity, as the project has it. */
   question: z.string().min(1),
   answer: z.string().trim().min(1),
 });
@@ -59,10 +59,7 @@ async function answersOf(project: Project) {
   return {
     projectId: project.id,
     status: project.status,
-    questions: (project.questions ?? []).map(question => ({
-      question,
-      answer: answerTo(project, question),
-    })),
+    questions: shownQuestions(project),
     notes: new ParsedDocument(text ?? '').get('Answers') ?? '',
   };
 }
@@ -327,7 +324,8 @@ export function projectRoutes(deps: ApiDeps): Route[] {
     route({
       method: 'get',
       path: '/projects/:id/answers',
-      summary: 'What the analysis asks you, and the answers so far',
+      summary:
+        'What the analysis asks you or finds unclear, and the answers so far',
       tag,
       access: 'read',
       forProjects: ({ params }) => params.id,
@@ -338,7 +336,8 @@ export function projectRoutes(deps: ApiDeps): Route[] {
     route({
       method: 'post',
       path: '/projects/:id/answers',
-      summary: 'Answer a question of the analysis, or change the answer',
+      summary:
+        'Answer a question or ambiguity of the analysis, or change the answer',
       tag,
       access: 'interact',
       forProjects: ({ params }) => params.id,
@@ -350,6 +349,24 @@ export function projectRoutes(deps: ApiDeps): Route[] {
         return answersOf(
           await ceo.answerQuestion(params.id, body.question, body.answer)
         );
+      },
+    }),
+    route({
+      method: 'post',
+      path: '/projects/:id/dismiss-ambiguity',
+      summary: 'Leave what the analysis finds unclear to the team',
+      tag,
+      access: 'interact',
+      forProjects: ({ params }) => params.id,
+      params: IdParams,
+      body: z.strictObject({
+        /** The ambiguity, as the project has it. */
+        ambiguity: z.string().min(1),
+      }),
+      response: AnswersResource,
+      handler: async ({ params, body }) => {
+        requireProject(deps, params.id);
+        return answersOf(await ceo.dismissAmbiguity(params.id, body.ambiguity));
       },
     }),
     route({

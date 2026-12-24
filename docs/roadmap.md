@@ -442,7 +442,7 @@ and the price of long requests came up while reviewing the fixes.
       - Answers given before the team is approved go into a new analysis if you
         want one; later ones go to the lead project manager.
       - The CEO says where to give an answer it gets in its chat.
-- [ ] **"Ambiguities" stay in the inbox for ever.** The item is made from the
+- [x] **"Ambiguities" stay in the inbox for ever.** The item is made from the
       stored analysis each time, whatever became of the project, so it can't be
       dismissed. It only points to `project re-evaluate`, which is refused once
       the team is approved. Those of a cancelled or archived project are gone

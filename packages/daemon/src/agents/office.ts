@@ -475,10 +475,6 @@ export class Office {
     return this.pendingAnalyses.get(projectId);
   }
 
-  public listAnalyses(): ReadonlyMap<ProjectId, ProjectAnalysis> {
-    return this.pendingAnalyses;
-  }
-
   public async saveAnalysis(
     projectId: ProjectId,
     analysis: ProjectAnalysis
