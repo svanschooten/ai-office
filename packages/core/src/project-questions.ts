@@ -77,7 +77,8 @@ export function shownQuestions(
 
 /**
  * Take over what a new analysis asks: what the user answered or dismissed
- * stays, and what is new comes after it.
+ * stays, and what is new comes after it. What was dismissed stays so, also
+ * when it is now asked as a question.
  */
 export function takeQuestions(
   project: Asked,
@@ -89,7 +90,11 @@ export function takeQuestions(
     const all = [...new Set([...kept, ...more])];
     return all.length === 0 ? undefined : all;
   };
-  project.questions = after('question', asked.questions);
+  const dismissed = settled.filter(i => i.dismissed).map(i => i.question);
+  project.questions = after(
+    'question',
+    asked.questions?.filter(text => !dismissed.includes(text))
+  );
   project.ambiguities = after('ambiguity', asked.ambiguities);
 }
 

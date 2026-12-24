@@ -1,4 +1,3 @@
-import { ENDED_PROJECT_STATES } from '@ai-office/core/lifecycle';
 /**
  * CEO Agent for AI.Office
  *
@@ -10,6 +9,7 @@ import { ENDED_PROJECT_STATES } from '@ai-office/core/lifecycle';
 
 import { newId } from '@ai-office/core/ids';
 import { ConflictError, UnavailableError } from '@ai-office/core/errors';
+import { ENDED_PROJECT_STATES } from '@ai-office/core/lifecycle';
 import {
   ProjectId,
   TeamId,

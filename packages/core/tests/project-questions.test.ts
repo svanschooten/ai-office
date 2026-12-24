@@ -39,6 +39,23 @@ describe('the questions of an analysis', () => {
     expect(none.questions).toBeUndefined();
   });
 
+  it('does not ask again as a question what was dismissed', () => {
+    const before: Pick<
+      Project,
+      'questions' | 'ambiguities' | 'dismissed' | 'answers'
+    > = {
+      ambiguities: ['The tone', 'The size'],
+      dismissed: ['The tone'],
+      answers: { 'The size': 'Small' },
+    };
+    takeQuestions(before, { questions: ['The tone', 'The size', 'Why?'] });
+    expect(askedOf(before)).toEqual([
+      { question: 'The size', kind: 'question', answer: 'Small' },
+      { question: 'Why?', kind: 'question' },
+      { question: 'The tone', kind: 'ambiguity', dismissed: true },
+    ]);
+  });
+
   it('asks once what is a question and an ambiguity', () => {
     expect(
       askedOf({ questions: ['Why?'], ambiguities: ['Why?', 'Who'] })
