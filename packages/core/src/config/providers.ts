@@ -165,6 +165,20 @@ export function cacheRates(
 }
 
 /**
+ * From how much input a request costs more, and how many times as much:
+ * Anthropic's published prices for Claude Haiku 5.5. All its prices go up
+ * alike. Undefined where there is one price, or it isn't known.
+ */
+export function longPromptRates(
+  type: string,
+  model: string
+): { overTokens: number; factor: number } | undefined {
+  return type === 'anthropic' && /haiku-5-5\b/.test(model)
+    ? { overTokens: 100_000, factor: 5 }
+    : undefined;
+}
+
+/**
  * Whether a model can see images: as the backend's `vision_models` says, else
  * those on Anthropic's and OpenAI's own servers can. Another server doesn't
  * tell, and most local models can't.

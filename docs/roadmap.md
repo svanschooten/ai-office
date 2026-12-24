@@ -450,12 +450,11 @@ and the price of long requests came up while reviewing the fixes.
       still write the Plan section while its plan waits for approval, so you
       could approve another plan than the one you read. An answer now counts
       only for the plan you were shown, and the page says when it changed.
-- [ ] **Long requests to Claude Haiku 5.5 are estimated too low.** Over 100,000
+- [x] **Long requests to Claude Haiku 5.5 are estimated too low.** Over 100,000
       tokens of input, cached ones included, a request costs five times as much,
-      but `pricing` has one price per model. Cost budgets then run out too late
-      (from Anthropic's price list). Let a model have a second price above a
-      number of input tokens, and price each request by its own size: a turn is
-      now recorded as one sum of its requests.
+      but `pricing` had one price per model, so cost budgets ran out too late.
+      Each request is now priced by its own size, with a second price that can
+      also be set for other models (`long_prompt`).
 - [x] **Workers can't see images.** `read_file` returned every file as text, so a
       designer couldn't look at a screenshot or a mockup, and nobody saw the page
       they built. It now shows images to models that can see them, which each
