@@ -36,9 +36,22 @@ const report = text => {
   const line = String(text).replace(/\s+/g, ' ').trim().slice(0, 300);
   if (line !== '' && problems.length < 20 && !problems.includes(line)) problems.push(line);
 };
+let browser;
+let profile;
+let finished = false;
 const finish = result => {
+  if (finished) return;
+  finished = true;
   fs.writeSync(1, '\n' + JSON.stringify(result) + '\n');
-  process.exit(0);
+  const end = () => {
+    // Its other processes may write for a moment longer
+    try { if (profile) fs.rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }); } catch {}
+    process.exit(0);
+  };
+  if (!browser || browser.pid === undefined || browser.exitCode !== null || browser.signalCode !== null) return end();
+  browser.once('exit', end);
+  browser.kill('SIGKILL');
+  setTimeout(end, 2000);
 };
 const fail = error => finish({ error: String((error && error.message) || error).slice(0, 500), problems });
 process.on('uncaughtException', fail);
@@ -102,8 +115,8 @@ const server = http.createServer((req, res) => {
 });
 
 async function main() {
-  const profile = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'browser-'));
-  const browser = spawn(findBrowser(), [
+  profile = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'browser-'));
+  browser = spawn(findBrowser(), [
     '--headless', '--no-sandbox', '--remote-debugging-pipe', '--user-data-dir=' + profile, '--disable-gpu',
     '--enable-unsafe-swiftshader', '--disable-dev-shm-usage', '--hide-scrollbars', '--mute-audio', '--no-first-run',
     '--disable-background-networking', '--disable-component-update', '--disable-extensions', 'about:blank',
