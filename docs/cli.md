@@ -787,7 +787,7 @@ Commands:
   update [options] <name>  Move a worker to another backend or model, from its next turn
                            on
   reload <name>            Move a worker to the latest version of its template at its next
-                           turn
+                           turn; its model stays
   pause <name>             Stop a worker, now, until it is resumed (name or id)
   resume <name>            Let a paused worker work again (name or id)
   terminate <name>         Stop a worker for good (name or id)
@@ -877,7 +877,7 @@ Examples:
 ```text
 Usage: ai-office worker reload [options] <name>
 
-Move a worker to the latest version of its template at its next turn
+Move a worker to the latest version of its template at its next turn; its model stays
 
 Options:
   -h, --help  display help for command

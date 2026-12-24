@@ -214,22 +214,23 @@ export function registerWorkerCommands(program: Command, run: Runner) {
   worker
     .command('reload <name>')
     .description(
-      'Move a worker to the latest version of its template at its next turn'
+      'Move a worker to the latest version of its template at its next turn; its model stays'
     )
     .action(
       run.action(async (context: CommandContext, name: string) => {
         const data = await context.client.postWorkersByIdReload(name);
         const { id, from, to, moved } = data;
+        const model = `Its model stays as it is: ai-office worker update ${name} changes it.`;
         return {
           data,
           text: !moved
             ? chalk.yellow(`Worker ${name} (${id}) is up to date (${to}).`)
             : from === to
               ? chalk.green(
-                  `Worker ${name} (${id}) moves to the latest versions of its playbooks at its next turn.`
+                  `Worker ${name} (${id}) moves to the latest versions of its playbooks at its next turn. ${model}`
                 )
               : chalk.green(
-                  `Worker ${name} (${id}) moves to version ${to} at its next turn.`
+                  `Worker ${name} (${id}) moves to version ${to} at its next turn. ${model}`
                 ),
         };
       })
