@@ -214,6 +214,32 @@ describe("a project that reaches the office's folder", () => {
   });
 
   // Root looks into any folder
+  for (const [what, part] of [
+    ['it', ''],
+    ['its .ai-office', '.ai-office'],
+    ['its templates', path.join('.ai-office', 'positions')],
+  ] as const) {
+    it.skipIf(process.getuid?.() === 0)(
+      `starts when ${what} cannot be looked at`,
+      async () => {
+        const first = await boot();
+        const root = folder('locked/project');
+        await save(first, 'gone', 'executing', root);
+        await first.stop();
+        fs.mkdirSync(path.join(root, part), { recursive: true });
+        const locked = part === '' ? folder('locked') : path.join(root, part);
+        fs.chmodSync(locked, 0o000);
+        try {
+          const app = await boot();
+          expect(status(app, 'gone')).toBe('executing');
+        } finally {
+          fs.chmodSync(locked, 0o700);
+        }
+      }
+    );
+  }
+
+  // Root looks into any folder
   it.skipIf(process.getuid?.() === 0)(
     'keeps the inbox when a project folder cannot be looked at',
     async () => {
