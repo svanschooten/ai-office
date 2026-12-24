@@ -111,3 +111,10 @@ export function nextProjectState(
   }
   return transition(PROJECT_MACHINE, from, event);
 }
+
+/** States a project is done in; a failed one can still be re-evaluated. */
+export const ENDED_PROJECT_STATES: readonly ProjectState[] = [
+  'completed',
+  'cancelled',
+  'archived',
+];

@@ -29,8 +29,9 @@ import type { CallMeter } from '../base-agent';
 import { BackendUnavailableError } from '../../runtime/model-errors';
 import {
   answersBrief,
-  questionsAfter,
+  askedOf,
   renderQuestions,
+  takeQuestions,
   tickedIn,
 } from '@ai-office/core/project-questions';
 import { InvalidOutputError } from '../../runtime/model-call';
@@ -134,7 +135,7 @@ Status: {{status}}
         project.name = analysis.formal_name;
       }
       project.details = analysis.details;
-      project.questions = questionsAfter(project, analysis.questions);
+      takeQuestions(project, analysis);
 
       const teamId = `team-${projectId}`;
       project.teamId = teamId;
@@ -227,7 +228,7 @@ Status: {{status}}
 
       const prompt = `
 Re-evaluate the following project based on the current state of the project document.
-Pay special attention to what the user answered: under the questions in the "Questions" section, and in the "Answers" section. Don't ask again what is answered there.
+Pay special attention to what the user answered: under the questions in the "Questions" section, and in the "Answers" section. Don't ask again what is answered or dismissed there, nor call it ambiguous.
 
 Project Document:
 \`\`\`markdown
@@ -243,7 +244,7 @@ ${
 
       project.name = analysis.formal_name || project.name;
       project.details = analysis.details;
-      project.questions = questionsAfter(project, analysis.questions);
+      takeQuestions(project, analysis);
 
       await this.office.saveAnalysis(projectId, analysis);
       const teamId = `team-${projectId}`;
@@ -496,7 +497,7 @@ ${
         status: project.status,
         description: project.description,
         details: analysis.details,
-        hasQuestions: (project.questions?.length ?? 0) > 0,
+        hasQuestions: askedOf(project).length > 0,
         questions: renderQuestions(project, tickedIn(existing)),
         ...kept,
         team_composition: analysis.team_composition.map(pos => ({

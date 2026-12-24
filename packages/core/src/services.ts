@@ -35,12 +35,14 @@ export interface ProjectService {
   reEvaluateProject(id: ProjectId, description?: string): Promise<void>;
   approveProjectPlan(id: ProjectId, budget?: ProjectBudget): Promise<void>;
   rejectProjectPlan(id: ProjectId, reason: string): Promise<void>;
-  /** Keep the user's answer to a question of the analysis. */
+  /** Keep the user's answer to a question or ambiguity of the analysis. */
   answerQuestion(
     id: ProjectId,
     question: string,
     answer: string
   ): Promise<Project>;
+  /** Leave what the analysis found unclear to the team. */
+  dismissAmbiguity(id: ProjectId, ambiguity: string): Promise<Project>;
   getProjectTeam(id: ProjectId): unknown;
   updateProjectTeam(
     id: ProjectId,

@@ -289,9 +289,10 @@ Commands:
   archive [id]                    Archive a project that has ended: workers are
                                   terminated, history kept
   delete [id]                     Delete a project
-  questions [id]                  Show what the CEO asks you about a project, and your
-                                  answers
+  questions [id]                  Show what the CEO asks or finds unclear about a project,
+                                  and your answers
   answer <number> [text] [id]     Answer a question about a project, or change the answer
+  dismiss <number> [id]           Leave something the CEO finds unclear to the team
   lessons <choice> [id]           Say whether lessons are drafted from its reviews
   budget [options] [id]           Change what a project may spend
 
@@ -475,7 +476,7 @@ Examples:
 ```text
 Usage: ai-office project questions [options] [id]
 
-Show what the CEO asks you about a project, and your answers
+Show what the CEO asks or finds unclear about a project, and your answers
 
 Arguments:
   id          Project ID (default: --project or the current folder)
@@ -505,6 +506,24 @@ Options:
 Examples:
   $ ai-office project answer 1 "English and Dutch"
   $ ai-office project answer 2 - < answer.md
+```
+
+## ai-office project dismiss
+
+```text
+Usage: ai-office project dismiss [options] <number> [id]
+
+Leave something the CEO finds unclear to the team
+
+Arguments:
+  number      Which one, as `project questions` numbers them
+  id          Project ID (default: --project or the current folder)
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office project dismiss 3
 ```
 
 ## ai-office project lessons

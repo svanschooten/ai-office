@@ -40,6 +40,7 @@ describe('questions of the analysis', { timeout: 20_000 }, () => {
           ],
           complexity_estimate: 'low',
           questions,
+          ambiguities: ['The tone is not given', 'No size'],
         };
         return { text: JSON.stringify(analysis) };
       }
@@ -124,6 +125,44 @@ describe('questions of the analysis', { timeout: 20_000 }, () => {
     );
   });
 
+  it('lets the user answer or dismiss what is unclear, outside the inbox', async () => {
+    const id = await submit();
+    const inbox = async () => (await app.ceo.listInbox()).map(i => i.text);
+    expect(await inbox()).toEqual([
+      expect.stringContaining('It has 4 open questions'),
+    ]);
+    await app.ceo.dismissAmbiguity(id, 'The tone is not given');
+    await app.ceo.answerQuestion(id, 'No size', 'Small');
+    expect(await inbox()).toEqual([
+      expect.stringContaining('It has 2 open questions'),
+    ]);
+    expect(document()).toContain(
+      '- [x] The tone is not given\n  > Dismissed by the user'
+    );
+    const stored = await app.office.getDatabase().projects.get(id);
+    expect(stored).toMatchObject({
+      ambiguities: ['The tone is not given', 'No size'],
+      dismissed: ['The tone is not given'],
+      answers: { 'No size': 'Small' },
+    });
+    await expect(app.ceo.dismissAmbiguity(id, 'No size')).rejects.toThrow(
+      ConflictError
+    );
+    await expect(app.ceo.dismissAmbiguity(id, 'Which colour?')).rejects.toThrow(
+      ValidationError
+    );
+
+    await app.ceo.approveTeam(`team-${id}`);
+    await reaches(id, 'awaiting_plan_approval');
+    const [kickoff] = heard('Plan the project now');
+    expect(kickoff!.messages).toContain('leaves these to you');
+
+    // Answered after all
+    await app.ceo.answerQuestion(id, 'The tone is not given', 'Cheerful');
+    expect(project(id).dismissed).toEqual([]);
+    expect(document()).toContain('- [x] The tone is not given\n  > Cheerful');
+  });
+
   it('has the lead leave a plan alone that waits for approval', async () => {
     const id = await submit();
     await app.ceo.approveTeam(`team-${id}`);
@@ -175,6 +214,10 @@ describe('questions of the analysis', { timeout: 20_000 }, () => {
     await expect(
       app.ceo.answerQuestion(id, 'How fast?', 'Fast')
     ).rejects.toThrow('busy');
+    await expect(app.ceo.dismissAmbiguity(id, 'No size')).rejects.toThrow(
+      'busy'
+    );
+    expect(project(id).dismissed).toBeUndefined();
     database.projects.save = save;
     await app.ceo.answerQuestion(id, 'How fast?', 'Fast');
     expect((await database.projects.get(id))?.answers).toEqual({

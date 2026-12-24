@@ -14,7 +14,7 @@ import StaffRequestCard from '@/components/StaffRequestCard.vue';
 import StateBadge from '@/components/StateBadge.vue';
 import { useAction } from '@/lib/action';
 import { answers } from '@/lib/drafts';
-import { canAnswer, isMessage, reEvaluates, senderOf, withoutDecisions } from '@/lib/inbox';
+import { canAnswer, isMessage, senderOf, withoutDecisions } from '@/lib/inbox';
 import { AWAITS_USER, projectLook } from '@/lib/states';
 
 /** `inside` the building: a decision is made on its project's floor, so it emits that instead of leaving for the page. */
@@ -117,9 +117,6 @@ const empty = computed(
         <RelTime :at="item.createdAt" />
       </header>
       <MarkdownText :source="item.text" />
-      <p v-if="reEvaluates(item)" class="muted hint">
-        To have the project analyzed again, run <code>ai-office project re-evaluate {{ reEvaluates(item) }}</code>.
-      </p>
       <div v-if="item.action && may('admin')" class="row">
         <RouterLink
           v-if="item.action === 'connect_provider'"

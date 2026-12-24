@@ -474,6 +474,8 @@ export type Project = {
   rootDirectory: string;
   details?: string | undefined;
   questions?: Array<string> | undefined;
+  ambiguities?: Array<string> | undefined;
+  dismissed?: Array<string> | undefined;
   answers?: Record<string, string> | undefined;
   status:
     | 'draft'
@@ -532,7 +534,9 @@ export type ProjectAnswers = {
     | 'cancelled';
   questions: Array<{
     question: string;
+    kind: 'question' | 'ambiguity';
     answer?: string | undefined;
+    dismissed?: true | undefined;
   }>;
   notes: string;
 };
@@ -1163,6 +1167,12 @@ export type PostProjectsByIdAnswersBody = {
 };
 
 export type PostProjectsByIdAnswersResponse = ProjectAnswers;
+
+export type PostProjectsByIdDismissAmbiguityBody = {
+  ambiguity: string;
+};
+
+export type PostProjectsByIdDismissAmbiguityResponse = ProjectAnswers;
 
 export type PostProjectsByIdRejectPlanBody = {
   reason: string;
@@ -2246,7 +2256,7 @@ export abstract class ApiClient extends ApiTransport {
     });
   }
 
-  /** What the analysis asks you, and the answers so far */
+  /** What the analysis asks you or finds unclear, and the answers so far */
   getProjectsByIdAnswers(
     id: string,
     options: RequestOptions = {}
@@ -2257,7 +2267,7 @@ export abstract class ApiClient extends ApiTransport {
     });
   }
 
-  /** Answer a question of the analysis, or change the answer */
+  /** Answer a question or ambiguity of the analysis, or change the answer */
   postProjectsByIdAnswers(
     id: string,
     body: PostProjectsByIdAnswersBody,
@@ -2268,6 +2278,19 @@ export abstract class ApiClient extends ApiTransport {
       ...options,
       route: '/projects/{id}/answers',
     });
+  }
+
+  /** Leave what the analysis finds unclear to the team */
+  postProjectsByIdDismissAmbiguity(
+    id: string,
+    body: PostProjectsByIdDismissAmbiguityBody,
+    options: RequestOptions = {}
+  ): Promise<PostProjectsByIdDismissAmbiguityResponse> {
+    return this.request(
+      'POST',
+      `/projects/${encodeURIComponent(id)}/dismiss-ambiguity`,
+      { body, ...options, route: '/projects/{id}/dismiss-ambiguity' }
+    );
   }
 
   /** Send the plan back to be revised */
