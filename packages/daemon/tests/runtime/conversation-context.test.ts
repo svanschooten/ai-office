@@ -238,9 +238,24 @@ describe('context helpers', () => {
           'user',
           "[Office record] In your previous turn you called: task_update with task_id T1, status done. These ran; don't repeat them unless something changed.\n\nT2 is ready for review.",
         ],
-        ['assistant', ''],
-        ['user', 'T3 is ready for review.'],
+        [
+          'user',
+          '[Office record] Your previous turn ended without a written answer.\n\nT3 is ready for review.',
+        ],
       ]);
+    });
+
+    it('marks the last message that has text for the cache', () => {
+      const messages = buildContext(
+        undefined,
+        [entry(1, 'user', 'Test it.'), entry(2, 'assistant', ' \n', did)],
+        'Go on.',
+        { cacheHistory: true }
+      );
+      expect(messages.map(m => m.role)).toEqual(['user', 'user']);
+      expect(messages[0]!.content).toBe('Test it.');
+      expect(messages[0]!.providerOptions).toBeDefined();
+      expect(messages[1]!.content).toContain('you called: task_update');
     });
 
     it('opens the new input after the last answer', () => {
