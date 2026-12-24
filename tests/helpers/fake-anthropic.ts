@@ -9,6 +9,7 @@ export interface AnthropicRequest {
   system?: unknown;
   tools?: { name: string }[];
   messages: Message[];
+  cache_control?: { type: string };
   context_management?: { edits: Record<string, unknown>[] };
 }
 
@@ -20,6 +21,8 @@ export interface FakeAnthropic {
   calls: { name: string; input: unknown }[];
   /** The text it answers with; '' for a turn that ends without any. */
   answer: string;
+  /** The tokens it reports for each request. */
+  usage: Record<string, number>;
   /** Runs before the nth request is answered, counted from 1. */
   onRequest?: ((n: number) => Promise<void>) | undefined;
   /** For `ANTHROPIC_BASE_URL`: a backend with a `url` speaks OpenAI's API. */
@@ -128,7 +131,7 @@ export async function fakeAnthropic(): Promise<FakeAnthropic> {
         ],
         stop_reason: call === undefined ? 'end_turn' : 'tool_use',
         stop_sequence: null,
-        usage: { input_tokens: 7, output_tokens: 3 },
+        usage: backend.usage,
       });
     });
   });
@@ -139,6 +142,7 @@ export async function fakeAnthropic(): Promise<FakeAnthropic> {
     refused: [],
     calls: [],
     answer: 'Done.',
+    usage: { input_tokens: 7, output_tokens: 3 },
     url: `http://127.0.0.1:${port}/v1`,
     moved: false,
     models: (_backend, id) => ({
