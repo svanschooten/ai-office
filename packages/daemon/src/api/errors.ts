@@ -93,7 +93,13 @@ const DOMAIN_ERRORS = [
 export function toApiError(error: unknown): ApiError {
   if (error instanceof ApiError) return error;
   for (const [type, code] of DOMAIN_ERRORS) {
-    if (error instanceof type) return new ApiError(code, error.message);
+    if (error instanceof type) {
+      return new ApiError(
+        code,
+        error.message,
+        error instanceof ValidationError ? error.details : undefined
+      );
+    }
   }
   const status = (error as { status?: unknown } | null)?.status;
   // body-parser: too large or malformed

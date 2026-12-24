@@ -4,6 +4,7 @@
 
 ### Added
 
+- The web UI edits position templates in a form: tools with what each does, playbooks, backend and model are picked, checks and variables are rows, and errors show at their field. Comments in the file stay, and you can still edit the YAML. Message templates get buttons that insert a field and a preview.
 - In the web UI's settings, backends and models are picked from a list: `default_backend`, those for summaries and lessons, the CEO's, and where to move what uses a backend you remove. You can still type a model the backend doesn't list, and a saved one that isn't listed stays and says so.
 - The mail room of the building shows how far each message has come: open, done, dismissed, read. A new tab lists only the open ones, and what waits for you can be dismissed or opened there. `status` of `GET /messages` takes several, with commas between them. What you dismiss is now stored as `cancelled` instead of `completed`, and a new event, `message.closed`, tells the clients when that happens.
 - A message opens in full in the building, with its sender and project and what can be done with it: from "Waits for you", from a speech bubble, and from the note at the reception, where "… is completed" now opens the manager's summary.
@@ -33,6 +34,7 @@
 
 ### Fixed
 
+- `PUT /positions/{id}` with an invalid template says what is wrong, field by field, as `POST /positions` now does too, instead of answering with an internal error.
 - "Connect a provider" was asked only once ever: after that notice was closed or dismissed, a later start where no backend answers said nothing in the inbox. It is now asked again at each start, unless it is still open.
 - The estimated cost priced input from the provider's cache in full, so on Anthropic it was too high and cost budgets ran out early. Cache reads and writes now have their own prices: Anthropic's published rates by default, or `cache_read_per_mtok` and `cache_write_per_mtok` in a backend's `pricing`, also for other providers. Costs already recorded stay as they are.
 - When a worker gave up on a task, because its turns kept failing, only you got a notice. The task stayed as it was, and its project manager took it as being worked on. The task is now blocked with the reason, so the manager hears of it and can give it to someone else.

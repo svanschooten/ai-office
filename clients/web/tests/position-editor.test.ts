@@ -1,85 +1,172 @@
+import { ApiRequestError } from '@ai-office/contract';
 import { flushPromises, mount } from '@vue/test-utils';
-import { describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ref } from 'vue';
 
+const query = (data: unknown) => ({ data: ref(data), error: ref(null), isLoading: ref(false) });
 const detail = ref<unknown>();
-vi.mock('@/api/settings', () => ({ usePositionDetail: () => ({ data: detail, error: ref(null) }) }));
+const spec = JSON.parse(
+  readFileSync(join(__dirname, '../../../packages/contract/openapi.json'), 'utf8')
+) as { components: { schemas: Record<string, object> } };
+const schema = ref<unknown>();
+vi.mock('@/api/settings', () => ({
+  usePositionDetail: () => ({ data: detail, error: ref(null), isLoading: ref(false) }),
+  useSettingsSchema: () => ({ data: schema, error: ref(null), isLoading: ref(false) }),
+  useBackends: () => query([{ id: 'claude' }, { id: 'lmstudio' }]),
+  useModels: () => query([{ id: 'opus', name: 'opus' }]),
+  usePlaybooks: () =>
+    query([
+      { id: 'write-tests', when: 'Before you write tests' },
+      { id: 'small-commits', when: 'Before you commit' },
+    ]),
+}));
 vi.mock('@/api/queries', () => ({ useSnapshot: () => ({ data: ref(undefined) }) }));
-vi.mock('@/api/client', () => ({ api: {} }));
-vi.mock('@/lib/action', () => ({ useAction: () => ({ busy: ref(false), error: ref(null), run: vi.fn() }) }));
+const putPositionsById = vi.fn();
+vi.mock('@/api/client', () => ({
+  api: { putPositionsById },
+  describeError: (e: unknown) => (e as Error).message,
+}));
+vi.mock('@tanstack/vue-query', () => ({ useQueryClient: () => ({ invalidateQueries: vi.fn() }) }));
 
 const { default: PositionEditor } = await import('@/components/settings/PositionEditor.vue');
-const { setSandbox } = await import('@/lib/position-yaml');
 
 const YAML = `# Mine
 id: online   # keep
 name: Online
 system_prompt: |
   Look things up.
+tools:
+  allowed: [web_search, old_tool]
 `;
 
 const position = (yaml: string) => ({
   position: { name: 'Online', level: 'user', version: 'abcdefgh', file: 'f', warnings: [], yaml },
 });
 
+async function open(yaml = YAML) {
+  detail.value = position(yaml);
+  const view = mount(PositionEditor, { props: { id: 'online' } });
+  await flushPromises();
+  const button = (text: string) => view.findAll('button').find(b => b.text().startsWith(text))!;
+  const source = () => view.get<HTMLTextAreaElement>('textarea[aria-label="Template YAML"]');
+  /** The text as it stands, looked up in the YAML. */
+  const text = async () => {
+    await button('YAML').trigger('click');
+    const value = source().element.value;
+    await button('Form').trigger('click');
+    return value;
+  };
+  const field = (path: string) => view.get(`#setting-${path}`);
+  const tick = (value: string) => view.get<HTMLInputElement>(`input[value="${value}"]`);
+  return { view, button, source, text, field, tick };
+}
+
 describe('PositionEditor', () => {
-  it('edits the sandbox in the text, and follows the text', async () => {
-    detail.value = position(YAML);
-    const view = mount(PositionEditor, { props: { id: 'online' } });
-    await flushPromises();
-    const source = view.get('textarea[aria-label="Template YAML"]');
-    const text = () => (source.element as HTMLTextAreaElement).value;
-    const network = view.get('#sandbox-network');
-    const image = view.get('#sandbox-image');
-    expect(view.text()).not.toContain('This position opens the network');
-
-    await network.setValue('egress');
-    await image.setValue('python:3.13-slim');
-    expect(text()).toBe(`${YAML}execution:\n  network: egress\n  image: python:3.13-slim\n`);
-    expect(view.text()).toContain('This position opens the network');
-
-    await network.setValue('');
-    await image.setValue('');
-    expect(text()).toBe(YAML);
-    await view.get('#sandbox-browser-image').setValue('browser:1');
-    expect(text()).toBe(`${YAML}execution:\n  browser_image: browser:1\n`);
-
-    await source.setValue(`${YAML}execution:\n  image: node:22\n  network: none\n`);
-    expect((network.element as HTMLSelectElement).value).toBe('none');
-    expect((image.element as HTMLInputElement).value).toBe('node:22');
-
-    await source.setValue('id: [');
-    expect(view.get('fieldset').attributes('disabled')).toBeDefined();
+  beforeEach(() => {
+    schema.value = {
+      settings: {},
+      position: spec.components.schemas['PositionTemplate'],
+      definitions: spec.components.schemas,
+    };
+    putPositionsById.mockReset().mockResolvedValue({});
   });
-});
 
-describe('setSandbox', () => {
-  const block = `a: 1  # one
-execution:   # mine
-    # why
-    image: node:22   # pinned
-limits: {}
-`;
+  it('shows a template as a form, and changes nothing by that', async () => {
+    const { view, field, text, button } = await open();
+    expect(field('name').element).toHaveProperty('value', 'Online');
+    expect(field('system_prompt').element).toHaveProperty('value', 'Look things up.\n');
+    // Its id names it
+    expect(field('id').attributes('disabled')).toBeDefined();
+    // Without effect, or text of its own
+    expect(view.text()).not.toContain('Default brave mode');
+    expect(view.text()).not.toContain('Sandbox path');
+    expect(view.find('#setting-messages').exists()).toBe(false);
+    expect(await text()).toBe(YAML);
+    expect(button('Save').attributes('disabled')).toBeDefined();
+  });
 
-  it('changes only the lines concerned', () => {
-    expect(setSandbox(block, 'image', 'node:24')).toBe(block.replace('node:22', 'node:24'));
-    expect(setSandbox(block, 'network', 'egress')).toBe(
-      block.replace('# pinned\n', '# pinned\n    network: egress\n')
+  it('picks the backend, tools and playbooks, with what each is for', async () => {
+    const { view, field, tick, text } = await open();
+    await field('default_backend').setValue('claude');
+    await field('default_model').setValue('opus');
+    await field('role').setValue('worker');
+    expect(view.text()).toContain('Read a public web page');
+    expect(view.text()).toContain('Before you write tests');
+    // One that is gone can be taken out; those that come by themselves are named
+    expect(view.text()).toContain('There is none by this name');
+    expect(view.text()).toContain('Always notify_worker, respond, mark_handled');
+    expect(view.find('input[value="respond"]').exists()).toBe(false);
+    await tick('old_tool').setValue(false);
+    await tick('read_file').setValue(true);
+    await tick('write-tests').setValue(true);
+    expect(await text()).toBe(
+      YAML.replace('[web_search, old_tool]', '[web_search, read_file]') +
+        'default_backend: claude\ndefault_model: opus\nrole: worker\nplaybooks:\n  - write-tests\n'
     );
-    expect(setSandbox(block, 'image', '')).toBe(`a: 1  # one
-# mine
-    # why
-    # pinned
-limits: {}
-`);
-    expect(setSandbox(block, 'network', '')).toBe(block);
   });
 
-  it('writes a layout it can not edit anew', () => {
-    const flow = 'a: 1 # one\nexecution: { image: x }\n';
-    const result = setSandbox(flow, 'network', 'none');
-    expect(result).toContain('network: none');
-    expect(result).toContain('image: x');
-    expect(result).toContain('# one');
+  it('adds checks as rows and takes them out', async () => {
+    const { view, field, text } = await open();
+    await view.findAll('button.add').find(b => b.text().includes('Checks'))!.trigger('click');
+    await flushPromises();
+    await field('checks-0-id').setValue('tests');
+    await field('checks-0-command').setValue('npm test');
+    // On unless it says otherwise
+    expect(field('checks-0-required').element).toHaveProperty('checked', true);
+    await field('checks-0-timeout_seconds').setValue('60');
+    expect(await text()).toBe(
+      `${YAML}checks:\n  - id: tests\n    command: npm test\n    timeout_seconds: 60\n`
+    );
+    await view.findAll('button').find(b => b.text().includes('Remove'))!.trigger('click');
+    await flushPromises();
+    expect(await text()).toBe(YAML);
+  });
+
+  it('edits the sandbox, warns of an open network, and follows the text', async () => {
+    const { view, field, text, button, source } = await open();
+    const warning = 'This position opens the network';
+    expect(view.text()).not.toContain(warning);
+    await field('execution-network').setValue('egress');
+    await field('execution-image').setValue('python:3.13-slim');
+    expect(view.text()).toContain(warning);
+    expect(await text()).toBe(`${YAML}execution:\n  network: egress\n  image: python:3.13-slim\n`);
+    await button('Discard').trigger('click');
+    expect(await text()).toBe(YAML);
+
+    await button('YAML').trigger('click');
+    await source().setValue(`${YAML}execution:\n  image: node:22\n  network: none\n`);
+    await button('Form').trigger('click');
+    expect(field('execution-network').element).toHaveProperty('value', 'none');
+    expect(field('execution-image').element).toHaveProperty('value', 'node:22');
+
+    await button('YAML').trigger('click');
+    await source().setValue('id: [');
+    await button('Form').trigger('click');
+    expect(view.text()).toContain("can't be read as a template");
+  });
+
+  it('shows what the daemon finds wrong at its field', async () => {
+    putPositionsById.mockRejectedValue(
+      new ApiRequestError('invalid', 400, 'validation_error', [
+        { path: 'name', message: 'Too long' },
+        { path: 'tools.allowed.1', message: 'Not a tool' },
+      ])
+    );
+    const { view, field, button } = await open();
+    await field('name').setValue('Another');
+    await button('Save').trigger('click');
+    await flushPromises();
+    expect(putPositionsById.mock.lastCall?.[1]).toEqual({ yaml: YAML.replace('Online', 'Another') });
+    const wrong = view.findAll('.setting.invalid').map(s => s.get('.hint.danger').text());
+    expect(wrong).toEqual(['Too long', 'Not a tool']);
+  });
+
+  it('leaves the YAML with a daemon that does not describe templates', async () => {
+    schema.value = { settings: {}, definitions: {} };
+    const { view, text } = await open();
+    expect(view.text()).toContain('Edit the YAML');
+    expect(await text()).toBe(YAML);
   });
 });

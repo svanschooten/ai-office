@@ -13,7 +13,7 @@ The office in a browser: what waits for you, your projects and their teams, and 
 | Activity | The office's events as they happen |
 | Usage | Tokens and cost by project and model, and budgets |
 | Audit | The hash-chained event log and its verification |
-| Settings (admin) | Backends (add, change, test, models, remove, connect Anthropic or OpenAI), the CEO's model, position and message templates, the search service behind `web_search`, and `config.yaml` as a form with a safe restart |
+| Settings (admin) | Backends (add, change, test, models, remove, connect Anthropic or OpenAI), the CEO's model, position templates as a form or as YAML, message templates with a preview, the search service behind `web_search`, and `config.yaml` as a form with a safe restart |
 
 The theme switch in the top bar picks **Cyber** or **Retro**, and light, dark or the system's mode; the browser remembers it.
 

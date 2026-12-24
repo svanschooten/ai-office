@@ -7,7 +7,7 @@
 import { z } from 'zod';
 import { PlaybookIdSchema } from './playbooks';
 import { NO_CHECKS } from '../checks';
-import { TOOL_IDS } from '../tool-catalog';
+import { TOOL_CATALOG, TOOL_IDS, type ToolMeta } from '../tool-catalog';
 import { POSITION_ROLES } from '../roles';
 import { SEARCH_SERVICE_IDS } from './web-search';
 
@@ -296,9 +296,23 @@ export const ServerConfigSchema = z.object({
 
 const PositionExecutionSchema = z
   .object({
-    image: z.string().min(1).optional(),
-    browser_image: z.string().min(1).optional(),
-    network: ExecutionNetworkSchema.optional(),
+    network: ExecutionNetworkSchema.optional().describe(
+      'egress lets the code its workers run reach the internet, your local network and, with bwrap, services on this machine, and so send project files there. When unset, what config.yaml says: none, unless you set it.'
+    ),
+    image: z
+      .string()
+      .min(1)
+      .optional()
+      .describe(
+        "The container image their code and commands run in; the office's when unset"
+      ),
+    browser_image: z
+      .string()
+      .min(1)
+      .optional()
+      .describe(
+        "What take_screenshot runs in, an image with Node.js and Chromium; the office's when unset"
+      ),
   })
   .optional();
 
@@ -348,26 +362,67 @@ export const ChecksFileSchema = z.strictObject({
   checks: ChecksSchema.nullish(),
 });
 
-// Position template schema
+// Position template schema. The web UI builds its form from it: what a field
+// is for is its description, and `x-` keys say how to edit it.
+
+/** Accepted, but nothing reads it: a form leaves it out. */
+const NO_EFFECT = { 'x-hidden': true };
+
 const PositionVariableSchema = z.object({
-  name: z.string().regex(/^[a-z][a-z0-9_]*$/),
-  default: z.string().optional(),
+  name: z
+    .string()
+    .regex(/^[a-z][a-z0-9_]*$/)
+    .describe('The prompt shows its value where it says {{name}}'),
+  default: z.string().optional().describe('Its value'),
   description: z.string().optional(),
 });
 
+/** The tools a position can list, with what each does. */
+const toolOptions = (TOOL_CATALOG as readonly ToolMeta[]).map(tool => ({
+  value: tool.id,
+  description: tool.description,
+  group: tool.category,
+  // These come without being listed
+  ...(tool.alwaysGranted
+    ? { granted: 'always' }
+    : tool.role !== undefined
+      ? { granted: tool.role }
+      : tool.id === 'read_playbook'
+        ? { granted: 'playbooks' }
+        : {}),
+}));
+
 const PositionToolsSchema = z
   .object({
-    allowed: z.array(z.enum(TOOL_IDS)).optional(),
+    allowed: z.array(z.enum(TOOL_IDS)).optional().meta({
+      description: 'What its workers may use',
+      'x-options': toolOptions,
+    }),
     execute_code: z
       .object({
         languages: z.array(ExecutionLanguageSchema).min(1).optional(),
-        timeout: z.number().int().optional().default(60000),
+        timeout: z
+          .number()
+          .int()
+          .optional()
+          .default(60000)
+          .describe('In milliseconds'),
       })
       .optional(),
     execute_command: z
       .object({
-        allowed_commands: z.array(z.string()).optional(),
-        timeout: z.number().int().optional().default(60000),
+        allowed_commands: z
+          .array(z.string())
+          .optional()
+          .describe(
+            'The programs it may start. Policy, not protection: the sandbox is the boundary.'
+          ),
+        timeout: z
+          .number()
+          .int()
+          .optional()
+          .default(60000)
+          .describe('In milliseconds'),
       })
       .optional(),
   })
@@ -382,7 +437,7 @@ const MessageTemplateSchema = z.object({
 
 const PositionWorkspaceSchema = z
   .object({
-    sandbox_path: z.string().optional().default('./workspace'),
+    sandbox_path: z.string().optional().default('./workspace').meta(NO_EFFECT),
     max_size_mb: z
       .number()
       .int()
@@ -397,7 +452,12 @@ const PositionWorkspaceSchema = z
       .describe(
         'File extensions the file tools may read and write. Use "" for files without an extension.'
       ),
-    forbidden_paths: z.array(z.string()).optional(),
+    forbidden_paths: z
+      .array(z.string())
+      .optional()
+      .describe(
+        'Paths and patterns the file tools refuse, besides those they always do, e.g. `secrets/` or `*.pem`'
+      ),
   })
   .optional();
 
@@ -408,8 +468,19 @@ export const DEFAULT_MESSAGE_STEPS = 8;
 
 const PositionLimitsSchema = z
   .object({
-    max_concurrent_projects: z.number().int().max(1).optional().default(1),
-    max_context_messages: z.number().int().optional().default(50),
+    max_concurrent_projects: z
+      .number()
+      .int()
+      .max(1)
+      .optional()
+      .default(1)
+      .meta(NO_EFFECT),
+    max_context_messages: z
+      .number()
+      .int()
+      .optional()
+      .default(50)
+      .describe('Messages kept in full before older ones are summarised'),
     max_task_steps: z
       .number()
       .int()
@@ -430,26 +501,53 @@ const PositionLimitsSchema = z
       .describe(
         "Most model steps in a turn that only answers messages; the office's `budgets.turn.max_steps` caps it"
       ),
-    token_budget_per_project: z.number().int().optional(),
+    token_budget_per_project: z
+      .number()
+      .int()
+      .optional()
+      .describe('Most tokens one of its workers may use on a project'),
   })
   .optional();
 
 export const PositionSchema = z.object({
   id: z.string().regex(/^[a-z][a-z0-9-]*$/),
   name: z.string().min(1).max(50),
-  description: z.string().max(200).optional(),
-  icon: z.string().optional(),
+  description: z
+    .string()
+    .max(200)
+    .optional()
+    .describe('What it does, for the CEO, who picks the team, and for you'),
+  icon: z.string().optional().describe('An emoji'),
   role: z
     .enum(POSITION_ROLES)
     .optional()
     .describe(
       'Which kind of team slot the template fills (default `worker`). Only `project_manager` templates can manage a team.'
     ),
-  default_backend: z.string().optional(),
-  default_model: z.string().optional(),
-  default_brave_mode: z.boolean().optional().default(false),
-  system_prompt: z.string().min(50),
-  variables: z.array(PositionVariableSchema).optional(),
+  default_backend: z
+    .string()
+    .optional()
+    .meta(
+      picksBackend(
+        "What its workers run on; the CEO's when unset. A team proposal can change it."
+      )
+    ),
+  default_model: z
+    .string()
+    .optional()
+    .meta(
+      picksModel('default_backend', "The model on it; the CEO's when unset")
+    ),
+  default_brave_mode: z.boolean().optional().default(false).meta(NO_EFFECT),
+  system_prompt: z.string().min(50).meta({
+    description:
+      'Who its workers are and how they work, at least 50 characters. {{name}}, {{id}}, {{team}}, {{project}} and the variables below are filled in.',
+    'x-multiline': true,
+  }),
+  variables: z
+    .array(PositionVariableSchema)
+    .optional()
+    .describe('What the prompt can fill in'),
   tools: PositionToolsSchema,
   workspace: PositionWorkspaceSchema,
   limits: PositionLimitsSchema,
@@ -457,12 +555,11 @@ export const PositionSchema = z.object({
   checks: ChecksSchema.optional().describe(
     "Run when a worker of this position hands in a task, besides the project's own; the project's win where an id is the same"
   ),
-  playbooks: z
-    .array(PlaybookIdSchema)
-    .optional()
-    .describe(
-      "Playbooks this position's workers may read with read_playbook; their prompt lists each one's `when` line"
-    ),
+  playbooks: z.array(PlaybookIdSchema).optional().meta({
+    description:
+      "Playbooks this position's workers may read with read_playbook; their prompt lists each one's `when` line",
+    'x-pick': 'playbook',
+  }),
   messages: z
     .record(z.string().regex(/^[a-z][a-z0-9_]*$/), MessageTemplateSchema)
     .optional()

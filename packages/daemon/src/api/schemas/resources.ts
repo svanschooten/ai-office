@@ -6,7 +6,10 @@ import { SEARCH_SERVICE_IDS } from '@ai-office/core/config/web-search';
 import { z } from 'zod';
 import { SCOPES } from '@ai-office/core/auth';
 import { CHECK_OUTCOMES } from '@ai-office/core/checks';
-import { GlobalConfigSchema } from '@ai-office/core/config/schemas';
+import {
+  GlobalConfigSchema,
+  PositionSchema,
+} from '@ai-office/core/config/schemas';
 import { CHECK_STATUSES } from '@ai-office/core/diagnosis';
 import { EVENT_TYPES } from '@ai-office/core/events';
 import { TEAM_STATES } from '@ai-office/core/lifecycle';
@@ -382,7 +385,12 @@ export const PositionResource = z
   .meta({ id: 'Position' });
 
 export const PositionDetailResource = z
-  .object({ ...positionFields, config: Fields, yaml: z.string() })
+  .object({
+    ...positionFields,
+    /** The template as read; a form can be built from this schema. */
+    config: PositionSchema.meta({ id: 'PositionTemplate' }),
+    yaml: z.string(),
+  })
   .meta({ id: 'PositionDetail' });
 
 export const InvalidTemplateResource = z

@@ -19,7 +19,16 @@ export interface JsonSchema {
   description?: string | undefined;
   /** Offered as choices of a text, besides your own. */
   examples?: unknown[] | undefined;
-  /** A text that names a backend, or a model of the one in `x-backend`. */
+  /** What a list can hold, with more to say about each than an `enum` has. */
+  'x-options'?: Option[] | undefined;
+  /** A text of many lines. */
+  'x-multiline'?: boolean | undefined;
+  /** Not worth a field. */
+  'x-hidden'?: boolean | undefined;
+  /**
+   * A text that names a backend, or a model of the one in `x-backend`; or a
+   * list of playbooks.
+   */
   'x-pick'?: string | undefined;
   /** The field beside it that holds the backend. */
   'x-backend'?: string | undefined;
@@ -28,14 +37,29 @@ export interface JsonSchema {
   maximum?: number | undefined;
 }
 
+/** Something a list can hold. */
+export interface Option {
+  value: string;
+  description?: string | undefined;
+  group?: string | undefined;
+  /** When it comes without being listed, such as `always`. */
+  granted?: string | undefined;
+}
+
 export type FieldKind =
   | { kind: 'group'; fields: Record<string, JsonSchema> }
   | { kind: 'boolean' }
-  | { kind: 'number'; integer: boolean; min?: number | undefined }
+  | { kind: 'number'; integer: boolean; min?: number | undefined; max?: number | undefined }
   | { kind: 'choice'; options: string[] }
   | { kind: 'text' }
+  | { kind: 'long' }
   | { kind: 'list' }
-  /** A map or list of objects: edited as JSON. */
+  /** A list of known values. */
+  | { kind: 'options'; options: Option[] }
+  | { kind: 'playbooks' }
+  /** A list of objects. */
+  | { kind: 'rows'; fields: Record<string, JsonSchema> }
+  /** A map: edited as JSON. */
   | { kind: 'json' };
 
 /** The schema with `$ref`s and "or null" taken away. */
@@ -93,11 +117,18 @@ export function fieldKind(
             : s.minimum !== undefined && s.minimum > -1e15
               ? s.minimum
               : undefined,
+        max: s.maximum !== undefined && s.maximum < 1e15 ? s.maximum : undefined,
       };
     case 'string':
-      return { kind: 'text' };
+      return { kind: s['x-multiline'] === true ? 'long' : 'text' };
     case 'array': {
+      if (s['x-pick'] === 'playbook') return { kind: 'playbooks' };
       const items = resolve(s.items ?? {}, definitions);
+      const options = s['x-options'] ?? items.enum?.map(v => ({ value: String(v) }));
+      if (options !== undefined) return { kind: 'options', options };
+      if (items.type === 'object' && items.properties !== undefined) {
+        return { kind: 'rows', fields: items.properties };
+      }
       return items.type === 'string' ? { kind: 'list' } : { kind: 'json' };
     }
     case 'object':
@@ -108,6 +139,11 @@ export function fieldKind(
     default:
       return { kind: 'json' };
   }
+}
+
+/** The fields a form shows. */
+export function shownFields(fields: Record<string, JsonSchema>): Record<string, JsonSchema> {
+  return Object.fromEntries(Object.entries(fields).filter(([, s]) => s['x-hidden'] !== true));
 }
 
 /** `max_total_workers` → "Max total workers". */
