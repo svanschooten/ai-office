@@ -1,11 +1,11 @@
 import { Command } from 'commander';
 import chalk from 'chalk';
 import { ApiClient, SnapshotWorker, Task } from '../api/client';
+import { listTasks } from '../api/lists';
 import { renderBoard } from '@ai-office/core/tasks';
 import { Runner } from '../action';
 import { CommandContext } from '../context';
 import { showOnChange } from '../watch';
-import { listTasks } from './task';
 
 /** What may change the board or a worker's queue. */
 const BOARD_EVENTS = 'task.*,worker.*,message.*,turn.*,project.status_changed';

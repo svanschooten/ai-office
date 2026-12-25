@@ -9,13 +9,11 @@ import {
   HistoryEntry,
   Worker,
 } from '../api/client';
+import { listWorkers } from '../api/lists';
 import { Runner } from '../action';
 import { CommandContext } from '../context';
 import { UsageError } from '../errors';
 import { registerChatCommand } from './chat';
-
-export const listWorkers = (client: ApiClient) =>
-  allPages(query => client.getWorkers(query));
 
 const COMMANDS = [
   [
