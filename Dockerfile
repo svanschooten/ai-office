@@ -35,6 +35,7 @@ COPY packages/core/package.json packages/core/
 COPY packages/contract/package.json packages/contract/
 COPY packages/daemon/package.json packages/daemon/
 COPY packages/cli/package.json packages/cli/
+COPY packages/core/benchmarks ./packages/core/benchmarks
 COPY packages/core/config ./packages/core/config
 COPY packages/core/positions ./packages/core/positions
 COPY packages/core/playbooks ./packages/core/playbooks

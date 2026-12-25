@@ -1,0 +1,60 @@
+{
+  "id": "earlier-qwen3.5-9b-projects",
+  "version": 0,
+  "startedAt": "2026-12-21T23:11:45.779Z",
+  "office": {
+    "version": "0.2.0"
+  },
+  "model": "qwen/qwen3.5-9b",
+  "runs": "local",
+  "server": "LM Studio",
+  "note": "Eval runs of 21 December 2026, the code library only, stopped after 40 minutes",
+  "settings": {
+    "answerTokens": 4096,
+    "contextTokens": 65536
+  },
+  "results": [
+    {
+      "test": "library",
+      "round": 1,
+      "ended": "out_of_time",
+      "checks": {
+        "passed": 10,
+        "total": 10,
+        "failed": []
+      },
+      "seconds": 2537,
+      "tokens": {
+        "input": 421944,
+        "cached": 0,
+        "output": 24541
+      },
+      "toolCalls": {
+        "total": 76,
+        "failed": 1
+      },
+      "sentBack": 0
+    },
+    {
+      "test": "library",
+      "round": 2,
+      "ended": "out_of_time",
+      "checks": {
+        "passed": 10,
+        "total": 10,
+        "failed": []
+      },
+      "seconds": 2683,
+      "tokens": {
+        "input": 729773,
+        "cached": 0,
+        "output": 31285
+      },
+      "toolCalls": {
+        "total": 161,
+        "failed": 10
+      },
+      "sentBack": 0
+    }
+  ]
+}
