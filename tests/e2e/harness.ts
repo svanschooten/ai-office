@@ -53,6 +53,8 @@ export interface OfficeOptions {
   timeoutMs?: number;
   /** Merged over the test's `config.yaml`. */
   config?: Record<string, unknown>;
+  /** More variables for the office, where it needs some of this machine. */
+  env?: NodeJS.ProcessEnv;
 }
 
 export class TestOffice {
@@ -86,8 +88,14 @@ export class TestOffice {
     if (!fs.existsSync(CLI)) throw new Error('Run `npm run build` first');
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-e2e-'));
     const office = new TestOffice(dir, await freePort(), options.timeoutMs);
-    office.configure(options);
-    await office.start();
+    Object.assign(office.env, options.env);
+    try {
+      office.configure(options);
+      await office.start();
+    } catch (error) {
+      await office.destroy();
+      throw error;
+    }
     return office;
   }
 

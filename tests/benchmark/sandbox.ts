@@ -4,9 +4,11 @@
  */
 import { execFile } from 'child_process';
 import * as fs from 'fs';
+import * as os from 'os';
 import * as path from 'path';
 import { promisify } from 'util';
 import { ExecutionConfigSchema } from '@ai-office/core/config/schemas';
+import { hostToolEnv } from '@ai-office/daemon/runtime/execution/process';
 import { detectRunner } from '@ai-office/daemon/runtime/execution/service';
 import {
   SCREENSHOT_SCRIPT,
@@ -40,6 +42,23 @@ export async function containers(): Promise<'docker' | 'podman' | undefined> {
   return undefined;
 }
 
+/**
+ * What an office with a temporary home needs to find the container program
+ * the way we do. Without it the team could run no code, and the model would
+ * get the blame.
+ */
+export function containerEnv(runner: string): NodeJS.ProcessEnv {
+  if (runner === 'disabled') return {};
+  const { HOME: home = os.homedir(), ...env } = hostToolEnv();
+  return {
+    ...env,
+    // Podman without root keeps its images there; Docker its contexts
+    ...(runner === 'podman'
+      ? { HOME: home }
+      : { DOCKER_CONFIG: env.DOCKER_CONFIG ?? path.join(home, '.docker') }),
+  };
+}
+
 /** Download the browser's image, unless it is here. */
 export async function fetchBrowser(
   program: 'docker' | 'podman',
@@ -56,7 +75,7 @@ export async function fetchBrowser(
 
 /** Without a container program, whatever needs one fails. */
 export async function sandbox(
-  program: 'docker' | 'podman' | undefined
+  program?: 'docker' | 'podman'
 ): Promise<SandboxRun> {
   if (program === undefined) {
     const nothing = () => Promise.resolve({ ok: false, out: '' });

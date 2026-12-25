@@ -20,11 +20,11 @@ import {
   getBenchmarksDir,
 } from '@ai-office/core/benchmarks';
 import { PROVIDERS, findProvider } from '@ai-office/core/config/providers';
-import { type RealModel, TestOffice } from '../e2e/harness';
+import type { RealModel } from '../e2e/harness';
 import { commit } from '../eval/measure';
 import { duration, TEST_NAMES } from './format';
 import { runReport } from './report';
-import { runProject, stopOffices } from './run-project';
+import { runProject, stopOffices, withOffice } from './run-project';
 import { containers, fetchBrowser, sandbox } from './sandbox';
 import { BENCHMARK } from './tests';
 
@@ -207,8 +207,7 @@ function backendOf(options: Options): {
 
 /** Fail now, and not after an hour, when the model can't be reached. */
 async function reach(model: RealModel): Promise<void> {
-  const office = await TestOffice.create({ model });
-  try {
+  await withOffice({ model }, false, async office => {
     const { code, out } = await office.runCli([
       'model',
       'list',
@@ -232,10 +231,10 @@ async function reach(model: RealModel): Promise<void> {
         `The server has no model "${model.model}". It has: ${ids.slice(0, 30).join(', ')}`
       );
     }
-  } finally {
-    await office.destroy();
-  }
+  });
 }
+
+let stopping = false;
 
 async function main(options: Options): Promise<void> {
   const { model, local, priced, server } = backendOf(options);
@@ -283,6 +282,15 @@ async function main(options: Options): Promise<void> {
     );
   }
 
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) {
+    process.on(signal, () => {
+      if (stopping) return;
+      stopping = true;
+      say('Stopping the office. Results so far are saved.');
+      void stopOffices(options.keep === true).finally(() => process.exit(130));
+    });
+  }
+
   await reach(model);
   if (projects.some(project => project.browser))
     await fetchBrowser(program!, say);
@@ -313,16 +321,6 @@ async function main(options: Options): Promise<void> {
     );
   };
 
-  let stopping = false;
-  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) {
-    process.on(signal, () => {
-      if (stopping) return;
-      stopping = true;
-      say('Stopping the office. Results so far are saved.');
-      void stopOffices().finally(() => process.exit(130));
-    });
-  }
-
   rounds: for (let round = 1; round <= options.rounds; round++) {
     for (const project of projects) {
       const left = maxCost === undefined ? undefined : maxCost - spent();
@@ -344,6 +342,8 @@ async function main(options: Options): Promise<void> {
         keep: options.keep === true,
         say,
       });
+      // What the office got to while it was stopped is no result
+      if (stopping) return;
       if (outcome.run.tokens.input + outcome.run.tokens.output === 0) {
         // Says something of the server, nothing of the model
         throw new Refused(
@@ -403,6 +403,8 @@ function head(): { commit?: string } {
 
 program.parse();
 main(program.opts<Options>()).catch((error: unknown) => {
+  // The office went away under it
+  if (stopping) return;
   process.stderr.write(
     `${error instanceof Refused ? error.message : error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`
   );

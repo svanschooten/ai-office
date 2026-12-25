@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { runProject } from '../benchmark/run-project';
+import { runProject, stopOffices, withOffice } from '../benchmark/run-project';
 import { BENCHMARK } from '../benchmark/tests';
 
 const nothing = () => Promise.resolve({ ok: false, out: '' });
@@ -59,5 +59,24 @@ describe('a project of the benchmark', () => {
       checks: { passed: 0, total: 5 },
     });
     expect(result).not.toHaveProperty('text');
+  });
+
+  it('stops an office that is still starting', async () => {
+    let home = '';
+    const working = withOffice(
+      { scenario: ['idle-manager.yaml'] },
+      false,
+      async office => {
+        home = office.home;
+        for (;;) await office.events();
+      }
+    );
+    const ended = expect(working).rejects.toThrow();
+
+    await stopOffices(false);
+
+    await ended;
+    expect(home).not.toBe('');
+    expect(fs.existsSync(home)).toBe(false);
   });
 });
