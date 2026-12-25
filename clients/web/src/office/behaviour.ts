@@ -20,7 +20,9 @@ interface Office {
 }
 
 /** Whether someone takes their break on the roof this day, and not in the lounge: one in three, others each day. By other bits than their outfit, or they would all dress alike. */
-export const takesAir = (id: string, now: Date): boolean => ((hashOf(id) >>> 4) + now.getDate()) % 3 === 0;
+export const takesAir = (id: string, now: Date): boolean => ((hashOf(id) >>> 4) + dayOf(now)) % 3 === 0;
+/** Days counted on, by the user's calendar: those of the month start over, so that two in a row can be alike. */
+const dayOf = (now: Date) => Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86_400_000;
 
 /** Who has been idle long enough for a break. */
 export class Breaks {

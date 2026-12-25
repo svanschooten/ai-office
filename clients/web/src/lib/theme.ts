@@ -41,6 +41,8 @@ const state = reactive({
   mode: systemMode(),
 });
 
+/** A timer stands still while the computer sleeps, so look at the clock at least this often. */
+const LOOK = 60_000;
 let timer: ReturnType<typeof setTimeout> | undefined;
 
 function apply() {
@@ -48,7 +50,7 @@ function apply() {
   if (state.chosen === 'cycle') {
     const now = new Date();
     state.mode = modeAt(now);
-    timer = setTimeout(apply, nextChange(now).getTime() - now.getTime());
+    timer = setTimeout(apply, Math.min(LOOK, nextChange(now).getTime() - now.getTime()));
   } else state.mode = state.chosen ?? systemMode();
   const html = document.documentElement;
   html.dataset['style'] = state.style;
@@ -56,7 +58,7 @@ function apply() {
 }
 
 system.addEventListener('change', apply);
-// A timer stands still while the computer sleeps
+// In the background timers are slow
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) apply();
 });

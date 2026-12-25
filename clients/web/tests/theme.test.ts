@@ -36,5 +36,9 @@ describe('the mode by the clock', () => {
     vi.setSystemTime(new Date(2026, 5, 1, 9, 0));
     document.dispatchEvent(new Event('visibilitychange'));
     expect(theme.mode).toBe('light');
+    // With the page in view all along
+    vi.setSystemTime(new Date(2026, 5, 1, 21, 0));
+    vi.advanceTimersByTime(60_000);
+    expect(theme.mode).toBe('dark');
   });
 });
