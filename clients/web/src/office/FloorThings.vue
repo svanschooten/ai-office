@@ -2,11 +2,11 @@
 /** The things on the floor shown, as buttons beside it. */
 import { computed } from 'vue';
 import { may } from '@/api/client';
-import type { RoomKind } from './model';
+import type { Floor } from './model';
 import { THINGS, thing, type ThingId } from './things';
 
 const props = defineProps<{
-  on: RoomKind;
+  on: Floor['kind'];
   /** The one that is open. */
   opened: ThingId | undefined;
   /** How much waits at each. */
