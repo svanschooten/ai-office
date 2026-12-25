@@ -6,6 +6,10 @@ import { describe, it, expect, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
+import {
+  ParsedDocument,
+  ProjectDocument,
+} from '@ai-office/core/project-document';
 import { BackendLimiters } from '@ai-office/daemon/runtime/backend-limiter';
 import { Scheduler } from '../../../src/runtime/scheduler';
 import {
@@ -75,7 +79,11 @@ describe("the CEO's project analysis", () => {
       rootDirectory: root,
     });
     await ceo.waitForQueue();
-    return { backend, project: ceo.projects.getProject(projectId) };
+    return {
+      backend,
+      ceo,
+      project: ceo.projects.getProject(projectId),
+    };
   };
 
   const submit = (analysis: unknown): FakeReply => ({
@@ -157,6 +165,48 @@ describe("the CEO's project analysis", () => {
     const { project } = await analyse('openai-compatible', { text: 'Sure!' });
 
     expect(project?.status).toBe('failed');
+  });
+
+  it('gives a project its team when only the second analysis works', async () => {
+    const { backend, ceo, project } = await analyse('openai-compatible', {
+      text: 'Sure!',
+    });
+    expect(ceo.projects.getProjectTeam(project!.id)).toBeUndefined();
+
+    backend.reply = () => submit(ANALYSIS);
+    await ceo.projects.reEvaluateProject(project!.id);
+    await ceo.waitForQueue();
+
+    expect(project?.status).toBe('proposed');
+    expect(project?.name).toBe('Website');
+    expect(ceo.projects.getProjectTeam(project!.id)?.status).toBe('proposed');
+  });
+
+  it('keeps the plan and names the project anew when analysed again', async () => {
+    const { backend, ceo, project } = await analyse(
+      'openai-compatible',
+      submit(ANALYSIS)
+    );
+    const document = new ProjectDocument(root);
+    await document.update(doc => doc.set('Plan', '1. Start small'));
+
+    backend.reply = () =>
+      submit({ ...ANALYSIS, formal_name: 'Web shop', details: 'With a till' });
+    await ceo.projects.reEvaluateProject(
+      project!.id,
+      undefined,
+      'Add someone who tests'
+    );
+    await ceo.waitForQueue();
+
+    expect(backend.requests.at(-1)!.messages).toContain(
+      'Add someone who tests'
+    );
+    expect(project?.name).toBe('Web shop');
+    expect(project?.details).toBe('With a till');
+    const doc = new ParsedDocument((await document.read())!);
+    expect(doc.get('Details')).toBe('With a till');
+    expect(doc.get('Plan')).toBe('1. Start small');
   });
 
   it('takes null in JSON as text for a field that is left out', async () => {
