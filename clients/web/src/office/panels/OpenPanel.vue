@@ -129,13 +129,13 @@ onBeforeUnmount(() => {
       </template>
       <PlaquesPanel v-else-if="opened.id === 'plaques'" :projects="completed" @go="emit('goto', { floor: $event })" />
       <InboxList v-else-if="opened.id === 'tray'" inside @decide="emit('goto', { floor: projectFloorId($event), thing: 'plan' })" />
-      <template v-else-if="may('interact')">
+      <template v-else-if="may('approve')">
         <p class="muted intro">
           Tell the CEO what you want done. It analyzes the project, may ask you questions, and proposes a team for you to approve.
         </p>
         <NewProjectForm @created="emit('goto', { floor: projectFloorId($event) })" />
       </template>
-      <p v-else class="empty">Your token may look, but not start a project.</p>
+      <p v-else class="empty">Starting a project takes a token with the <code>approve</code> scope.</p>
     </div>
   </section>
 </template>

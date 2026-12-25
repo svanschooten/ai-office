@@ -55,7 +55,7 @@ A floor your token may not use shows a locked elevator button.
 | **Roof terrace** | Plants, benches, a parasol, the city | Worker | The same worker panel: one in three takes their break here, others each day | |
 | **Penthouse** | CEO at the desk, its lamp on while it thinks | CEO | Chat; its queue | `interact` |
 | | Your tray, filling with paper | Tray | Inbox: team, plan and staff decisions | `approve` |
-| | Blank blueprint on a drafting table | Blueprint | New project | `interact` |
+| | Blank blueprint on a drafting table | Blueprint | New project | `approve` |
 | **Accounting** | A meter per project on the wall, a calculator, the ledger | Meter | That project's usage and budget | `read`, `approve` to change |
 | | | Ledger | All usage and cost | `read` |
 | **HR** | Filing drawers, one per position; a pinboard of open requests | Drawer | The position template and who holds it | `admin` |
@@ -73,7 +73,7 @@ A floor your token may not use shows a locked elevator button.
 | | A board with how models compare | Benchmark board | The benchmarks page | `read` |
 | **Lounge** | Coffee machine, arcade cabinet, sofas | Worker | The same worker panel | |
 | **Lobby** | Reception with a directory board of all floors | Directory | Office status, counts per floor | `read` |
-| | Front door where hires arrive | Door | New project | `interact` |
+| | Front door where hires arrive | Door | New project | `approve` |
 | | Mail room in a corner; a red bin for undeliverable mail | Mail room | All messages; dead letters | `read` |
 | | A plaque per completed project | Plaque | That project, read-only | `read` |
 | **Archive** | Filing cabinets and boxes | Cabinet | Audit log and its verification | `admin` |

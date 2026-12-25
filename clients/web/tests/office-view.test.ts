@@ -1814,6 +1814,21 @@ describe('OfficeView', () => {
     });
   });
 
+  it.each([['lobby', 'door', 'Front door'], ['penthouse', 'blueprint', 'Blueprint']])('starts a project from the %s only with the approve scope', async (floor, opens, name) => {
+    const show = async () => {
+      const { view } = await open(`/office?floor=${floor}`);
+      running()[0]!.options.onOpen(opens);
+      await flushPromises();
+      const seen = { listed: view.get('.things').text().includes(name), form: view.find('.opened form').exists(), text: view.get('.opened').text() };
+      view.unmount();
+      return seen;
+    };
+    expect(await show()).toMatchObject({ listed: true, form: true });
+    lacks.add('approve');
+    expect(await show()).toMatchObject({ listed: false, form: false, text: expect.stringContaining('approve') });
+    lacks.clear();
+  });
+
   describe('the penthouse', () => {
     const ceo = (status: string) => ({ name: 'Chief', backend: 'b', model: 'm', status, queueDepth: 0 });
 
