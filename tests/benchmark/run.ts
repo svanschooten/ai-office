@@ -24,7 +24,7 @@ import { type RealModel, TestOffice } from '../e2e/harness';
 import { commit } from '../eval/measure';
 import { duration, TEST_NAMES } from './format';
 import { runReport } from './report';
-import { runProject } from './run-project';
+import { runProject, stopOffices } from './run-project';
 import { containers, fetchBrowser, sandbox } from './sandbox';
 import { BENCHMARK } from './tests';
 
@@ -312,6 +312,16 @@ async function main(options: Options): Promise<void> {
       runReport(result, { pictures, missing })
     );
   };
+
+  let stopping = false;
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) {
+    process.on(signal, () => {
+      if (stopping) return;
+      stopping = true;
+      say('Stopping the office. Results so far are saved.');
+      void stopOffices().finally(() => process.exit(130));
+    });
+  }
 
   rounds: for (let round = 1; round <= options.rounds; round++) {
     for (const project of projects) {

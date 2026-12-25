@@ -10,6 +10,13 @@ import { type BenchmarkProject, OFFICE } from './tests';
 /** Well above what a project takes: it only ends one that never would. */
 const TOKENS = 20_000_000;
 
+const running = new Set<TestOffice>();
+
+/** Stop the offices at work: left alone they go on, and go on costing money. */
+export async function stopOffices(): Promise<void> {
+  await Promise.all([...running].map(office => office.destroy()));
+}
+
 export interface ProjectOptions {
   round: number;
   /** The model, or a scenario in a test of the benchmark itself. */
@@ -57,6 +64,7 @@ export async function runProject(
     timeoutMs: minutes * 60_000,
     config: { ...OFFICE, ...project.config, execution },
   });
+  running.add(office);
   let error: unknown;
   const answering = answerQuestions(office, project.answer, say);
   try {
@@ -103,6 +111,7 @@ export async function runProject(
     };
   } finally {
     await office.destroy(options.keep);
+    running.delete(office);
   }
 }
 
