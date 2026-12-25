@@ -22,7 +22,7 @@ export interface BuildingView {
 export interface FloorView {
   kind: 'floor';
   id: string;
-  map: 'project' | 'lounge' | 'lobby' | 'penthouse' | 'accounting' | 'hr';
+  map: 'project' | 'lounge' | 'lobby' | 'penthouse' | 'accounting' | 'hr' | 'archive';
   people: readonly Person[];
   /** Who works here and is elsewhere: their desks stay theirs. */
   away: readonly Person[];

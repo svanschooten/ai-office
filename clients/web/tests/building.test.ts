@@ -16,7 +16,7 @@ import {
   type Place,
 } from '@/office/seats';
 import { Wheel } from '@/office/wheel';
-import { DRAWER_FRAMES, drawersOf, framesOf, hungOn, METER_FRAMES, metersOf, ROWS } from '@/office/signs';
+import { archivedOf, cratesOf, DRAWER_FRAMES, drawersOf, framesOf, hungOn, METER_FRAMES, metersOf, ROWS } from '@/office/signs';
 import { THINGS } from '@/office/things';
 import { STOREY, WINDOWS, stack, storeyOf } from '@/office/stack';
 
@@ -100,9 +100,9 @@ describe('the building', () => {
   it('locks the admin floors for other tokens', () => {
     const access = (admin: boolean) =>
       Object.fromEntries(build({}, admin).floors.map(f => [f.kind, f.access]));
-    expect(access(false)).toMatchObject({ hr: 'locked', archive: 'locked', engine: 'locked', lobby: 'open' });
+    expect(access(false)).toMatchObject({ hr: 'locked', archive: 'open', engine: 'locked', lobby: 'open' });
     expect(access(true)).toMatchObject({ library: 'page', lab: 'page', engine: 'page' });
-    expect(access(true)).toMatchObject({ hr: 'open', archive: 'soon', lobby: 'open' });
+    expect(access(true)).toMatchObject({ hr: 'open', archive: 'open', lobby: 'open' });
   });
 });
 
@@ -121,7 +121,8 @@ describe('the elevator', () => {
 
   it('stops at the ends, and starts in the lobby', () => {
     expect(next('penthouse', true)).toBeUndefined();
-    expect(next('lobby', false)).toBeUndefined();
+    expect(next('lobby', false)).toBe('archive');
+    expect(next('archive', false)).toBeUndefined();
     expect(next(undefined, true)).toBe('lobby');
   });
 });
@@ -297,6 +298,26 @@ describe('the meters', () => {
   });
 });
 
+describe('the boxes in the archive', () => {
+  const at = (n: number, status: Project['status'] = 'archived') => ({
+    ...project(`p${n}`, 1, status),
+    name: `Project ${n}`,
+    updatedAt: new Date(Date.UTC(2026, 0, n + 1)).toISOString(),
+  });
+
+  it('are one per archived project, the last one first', () => {
+    const projects = [at(1), at(3), at(2), at(4, 'completed')];
+    expect(archivedOf(projects).map(p => p.id)).toEqual(['p3', 'p2', 'p1']);
+    expect(cratesOf(projects)[0]).toEqual({ opens: 'crates:p3', name: 'Project 3', frame: 'crate' });
+  });
+
+  it('are the last ones archived when not all fit', () => {
+    const crates = cratesOf(Array.from({ length: 25 }, (_, n) => at(n)));
+    expect(crates).toHaveLength(ROWS.crates.most);
+    expect(crates.at(-1)).toMatchObject({ opens: 'crates:p7' });
+  });
+});
+
 describe('the drawers', () => {
   const position = (id: string, name: string) => ({ id, name }) as Position;
   const person = (id: string, more: Partial<Person>) => ({ id, name: id, role: 'worker', status: 'idle', ...more }) as Person;
@@ -359,7 +380,7 @@ describe('the art', () => {
   });
 
   it('opens only what there is a panel for', () => {
-    for (const floor of ['project', 'lobby', 'penthouse', 'accounting', 'hr']) {
+    for (const floor of ['project', 'lobby', 'penthouse', 'accounting', 'hr', 'archive']) {
       const opens = objects(floor).flatMap(o => o.properties.filter(p => p.name === 'opens').map(p => p.value));
       const things = Object.entries(THINGS).filter(([, t]) => t.on === floor);
       expect([...new Set(opens)].sort()).toEqual(things.map(([id]) => id).sort());
@@ -375,7 +396,7 @@ describe('the art', () => {
     for (const [name, look] of looks) expect(frames[look]?.footprint).toEqual(frames[name]!.footprint);
     expect(new Set(looks.map(([, look]) => look)).size).toBe(17);
     expect(framesOf(undefined)).toEqual(framesOf({ tray: 0, thinking: false, note: false, undeliverable: 0, plaques: 0 }));
-    expect(Object.keys(frames)).toEqual(expect.arrayContaining(['plaque', ...METER_FRAMES, ...DRAWER_FRAMES]));
+    expect(Object.keys(frames)).toEqual(expect.arrayContaining(['plaque', 'crate', ...METER_FRAMES, ...DRAWER_FRAMES]));
   });
 
   it('has every pose, marker and part that a state asks for', () => {

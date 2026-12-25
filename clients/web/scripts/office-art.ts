@@ -10,7 +10,7 @@
  *   chars/worker.png + .json           Aseprite export (hash, frame tags)
  *   maps/*.tmj                         a project floor with 10, 16 or 22 desks,
  *                                      the lounge, the lobby, the penthouse,
- *                                      accounting and HR, as Tiled saves them
+ *                                      accounting, HR and the archive, as Tiled saves them
  *
  * Run from clients/web:  node --experimental-strip-types scripts/office-art.ts
  */
@@ -594,6 +594,43 @@ const FURNITURE: Piece[] = [
       },
     })
   ),
+  {
+    // Three shelves on the back-right wall, for the boxes of the archive
+    name: 'shelves',
+    footprint: { w: 1.05, d: 0.5 },
+    draw: (img, P) => {
+      for (const x of [0.06, 0.95]) box(img, P, x, 0, 0, 0.06, 0.04, 74, { top: 'metal' });
+      for (const z of [3, 27, 51]) box(img, P, 0, 0, z, 1.05, 0.5, 2, { top: 'wood', edge: true });
+    },
+  },
+  {
+    // An archived project's; placed as the shelves are, at the height of one
+    name: 'crate',
+    footprint: { w: 1.05, d: 0.5 },
+    draw: (img, P) => {
+      box(img, P, 0.16, 0.06, 0, 0.72, 0.38, 9, { top: 'deskTop' });
+      box(img, P, 0.14, 0.04, 9, 0.76, 0.42, 3, { top: 'deskTop', edge: true });
+      const f = (t: number, z: number) => P(t, 0.44, z);
+      poly(img, [f(0.34, 2), f(0.7, 2), f(0.7, 7), f(0.34, 7)], M('paper', 3));
+      line(img, f(0.4, 4), f(0.62, 4), INK);
+    },
+  },
+  {
+    // For the audit log, against the back-left wall
+    name: 'files',
+    footprint: { w: 0.55, d: 0.95 },
+    draw: (img, P) => {
+      box(img, P, 0, 0, 0, 0.55, 0.95, 62, { top: 'metal', edge: true });
+      const f = (t: number, z: number) => P(0.55, t, z);
+      for (let k = 0; k < 4; k++) {
+        const z = 3 + k * 15;
+        poly(img, [f(0.07, z), f(0.88, z), f(0.88, z + 13), f(0.07, z + 13)], M('metal', 2));
+        line(img, f(0.07, z + 13), f(0.88, z + 13), M('metal', 3));
+        poly(img, [f(0.3, z + 7), f(0.65, z + 7), f(0.65, z + 11), f(0.3, z + 11)], M('paper', 2));
+        poly(img, [f(0.37, z + 3), f(0.58, z + 3), f(0.58, z + 5), f(0.37, z + 5)], INK);
+      }
+    },
+  },
   // Staff requests, on the back-left wall
   ...[0, 1, 2, 3, 4, 5, 6].map(
     (cards): Piece => ({
@@ -1342,6 +1379,25 @@ const PLANS: Plan[] = [
       point('plant', 'furniture', 0.2, 6.8, [prop('sprite', 'plant')]),
       point('plant', 'furniture', 11.1, 0.2, [prop('sprite', 'plant')]),
       point('plant', 'furniture', 11.1, 8.1, [prop('sprite', 'plant')]),
+      ...ELEVATOR,
+    ],
+  },
+  {
+    file: 'maps/archive.tmj',
+    rows: 9,
+    rug: carpet(3, 4, 8, 7),
+    aisle: () => false,
+    // In the basement
+    windows: { right: [], left: [] },
+    objects: () => [
+      ...Array.from({ length: 6 }, (_, i) =>
+        point(`shelves ${i + 1}`, 'furniture', 0.9 + i * 1.05, 0, [prop('sprite', 'shelves'), prop('opens', 'crates')])
+      ),
+      point('boxes', 'crates', 0.9, 0, [prop('opens', 'crates')]),
+      ...[1.6, 2.55, 3.5, 4.45].map((y, i) => point(`cabinet ${i + 1}`, 'furniture', 0, y, [prop('sprite', 'files'), prop('opens', 'cabinets')])),
+      point('desk', 'furniture', 4.6, 4.6, [prop('sprite', 'desk')]),
+      point('seat', 'seat', 4.6 + SEAT.x, 4.6 + SEAT.y, [prop('sprite', 'chair'), prop('facing', 'ne')]),
+      point('plant', 'furniture', 11.1, 0.2, [prop('sprite', 'plant')]),
       ...ELEVATOR,
     ],
   },

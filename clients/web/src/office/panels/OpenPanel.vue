@@ -9,6 +9,7 @@ import ProjectMessages from '@/components/project/ProjectMessages.vue';
 import StateBadge from '@/components/StateBadge.vue';
 import { workerLook } from '@/lib/states';
 import type { Project } from '@ai-office/contract';
+import AuditLog from '@/components/AuditLog.vue';
 import InboxList from '@/components/InboxList.vue';
 import NewProjectForm from '@/components/NewProjectForm.vue';
 import UsageLedger from '@/components/UsageLedger.vue';
@@ -18,6 +19,7 @@ import { projectFloorId, type Building, type Person } from '../model';
 import { thing, type Opened, type Target } from '../things';
 import AwayPanel from './AwayPanel.vue';
 import BoardPanel from './BoardPanel.vue';
+import CratesPanel from './CratesPanel.vue';
 import DirectoryPanel from './DirectoryPanel.vue';
 import DrawersPanel from './DrawersPanel.vue';
 import DonePanel from './DonePanel.vue';
@@ -35,6 +37,8 @@ const props = defineProps<{
   away: Away | undefined;
   /** Who is open, if someone is. */
   person: Person | undefined;
+  /** Those in the archive. */
+  archived: readonly Project[];
   /** The floor's project, or the one they work on. */
   project: Project | undefined;
   /** On the left, for someone who is on the right. */
@@ -97,6 +101,11 @@ onBeforeUnmount(() => {
       <UsageLedger v-else-if="opened.id === 'ledger'" />
       <DrawersPanel v-else-if="opened.id === 'drawers'" :building="building" :first="opened.which" @goto="emit('goto', $event)" />
       <PinboardPanel v-else-if="opened.id === 'pinboard'" />
+      <CratesPanel v-else-if="opened.id === 'crates'" :projects="archived" :first="opened.which" />
+      <template v-else-if="opened.id === 'cabinets'">
+        <AuditLog v-if="may('admin')" />
+        <p v-else class="empty">The audit log takes a token with the <code>admin</code> scope.</p>
+      </template>
       <PlaquesPanel v-else-if="opened.id === 'plaques'" :projects="completed" @go="emit('goto', { floor: $event })" />
       <InboxList v-else-if="opened.id === 'tray'" inside @decide="emit('goto', { floor: projectFloorId($event), thing: 'plan' })" />
       <template v-else-if="may('interact')">

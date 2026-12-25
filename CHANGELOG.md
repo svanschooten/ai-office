@@ -4,6 +4,7 @@
 
 ### Added
 
+- The archive floor of the building: a box per archived project opens what it was, how much of it was done and what it cost, and the cabinets hold the audit log and its verification, for the `admin` scope. **Verify again** also refreshes the events, there and on the Audit page.
 - The HR floor of the building, for the `admin` scope: a drawer per position opens its template to edit and shows who holds it, and is ajar while someone does. The pinboard has a card per staff request, to approve or reject there.
 - A position template you are editing in the web UI is kept when you leave it for another page or close its drawer, until you save or discard it, reload the page or sign out. When its file changed meanwhile, the form says so and asks before it saves yours over it.
 - The accounting floor of the building: a meter per project on the wall shows how much of its budget is used, amber when it runs low and red when it is gone. A click opens what the project used and lets you change its budget, and resume it when that ran out. The ledger shows all usage and cost.

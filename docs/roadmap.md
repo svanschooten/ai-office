@@ -552,7 +552,8 @@ A pull request per floor, in this order. What is in each room is under
       page (2026-12-25).
 - [x] **HR:** a drawer per position, with its template and who holds it, and a
       pinboard with the staff requests (2026-12-25).
-- [ ] **Archive:** the audit log and its verification, and archived projects.
+- [x] **Archive:** a box per archived project, and the audit log with its
+      verification in the cabinets (2026-12-25).
 - [ ] **Engine room:** a rack per backend, and the control panel, which open the
       pages of phase 6. Until then the floor opens the settings. The tools that
       need setting up, for now `web_search`, get a place there too.

@@ -88,6 +88,8 @@ In accounting ten meters fit on the wall; with more projects, those near or past
 
 HR has 24 drawers, by name; with more positions, those someone holds stay, and the panel lists them all. The pinboard shows up to six cards. Staff requests also stay in the tray, as HR takes the `admin` scope and deciding on them only `approve`.
 
+The archive has room for 18 boxes, those of the projects archived last; the panel lists them all. Its floor is open to whoever may read; only the cabinets take the `admin` scope.
+
 A tool that needs something of the user, such as a key, is set up in the settings under Tools, and a notice about it in the tray leads there.
 
 ### Waves

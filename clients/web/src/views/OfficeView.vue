@@ -26,7 +26,7 @@ import { buildingOf, floorById, goesTo, nextFloor, personById, projectName, work
 import { themeName } from '@/office/palette';
 import OpenPanel from '@/office/panels/OpenPanel.vue';
 import { readSeats, writeSeats } from '@/office/seats';
-import { drawersOf, metersOf, type Signs } from '@/office/signs';
+import { archivedOf, cratesOf, drawersOf, metersOf, type Signs } from '@/office/signs';
 import { storeyOf } from '@/office/stack';
 import { isThing, thing, type Opened, type Target } from '@/office/things';
 
@@ -134,8 +134,11 @@ const positions = usePositions(() => floor.value?.kind === 'hr');
 const drawers = computed(() =>
   floor.value?.kind === 'hr' ? drawersOf(positions.data.value?.values() ?? [], building.value!.people) : []
 );
+/** They have no floor any more. */
+const archived = computed(() => archivedOf(snapshot.data.value?.projects ?? []));
+const crates = computed(() => (floor.value?.kind === 'archive' ? cratesOf(archived.value) : []));
 /** The floors whose things show something of the office. */
-const SHOWS: readonly RoomKind[] = ['lobby', 'penthouse', 'accounting', 'hr'];
+const SHOWS: readonly RoomKind[] = ['lobby', 'penthouse', 'accounting', 'hr', 'archive'];
 const signs = computed<Signs | undefined>(() => {
   const here = floor.value?.kind;
   if (building.value === undefined || here === undefined || !SHOWS.includes(here)) return undefined;
@@ -147,6 +150,7 @@ const signs = computed<Signs | undefined>(() => {
     plaques: building.value.floors.filter(f => f.project?.status === 'completed').length,
     meters: meters.value,
     drawers: drawers.value,
+    crates: crates.value,
     requests: building.value.waiting.filter(w => w.kind === 'staff').length,
   };
 });
@@ -155,7 +159,7 @@ const dark = computed(() =>
   floor.value?.kind === 'lobby' ? live.status === 'offline' : floor.value?.kind === 'penthouse' && floor.value.people.length === 0
 );
 /** Each kind of floor that can be visited has its map. */
-const MAPS = { project: 'project', lounge: 'lounge', lobby: 'lobby', penthouse: 'penthouse', accounting: 'accounting', hr: 'hr' } as const;
+const MAPS = { project: 'project', lounge: 'lounge', lobby: 'lobby', penthouse: 'penthouse', accounting: 'accounting', hr: 'hr', archive: 'archive' } as const;
 const mapFor = (kind: RoomKind) => (kind in MAPS ? MAPS[kind as keyof typeof MAPS] : 'lobby');
 
 const storeys = computed(() => building.value?.floors.map(storeyOf) ?? []);
@@ -368,7 +372,7 @@ const passers = computed(() =>
 /** The name of what hangs on the wall, over the one pointed at. */
 const plates = computed(() =>
   labels.value.flatMap(({ id, x, y }) => {
-    const hung = id === pointed.value ? [...meters.value, ...drawers.value].find(h => h.opens === id) : undefined;
+    const hung = id === pointed.value ? [...meters.value, ...drawers.value, ...crates.value].find(h => h.opens === id) : undefined;
     return hung === undefined ? [] : [{ ...hung, style: { left: `${x}px`, top: `${y}px` } }];
   })
 );
@@ -439,7 +443,7 @@ const named = computed(() =>
         <span><Move aria-hidden="true" />Drag to look around</span>
         <span><Mouse aria-hidden="true" />{{ floor ? 'Wheel: next floor, with Ctrl: zoom' : 'Ctrl + wheel: zoom' }}</span>
       </footer>
-      <OpenPanel v-if="opened && floor" :key="`${opened.kind} ${opened.id}`" :opened="opened" :building="building" :away="away" :person="someone?.person" :project="opened.kind === 'person' ? someone?.project : floor.project" :left="onRight" @goto="goTo" @close="chosen = undefined" />
+      <OpenPanel v-if="opened && floor" :key="`${opened.kind} ${opened.id}`" :opened="opened" :building="building" :away="away" :person="someone?.person" :archived="archived" :project="opened.kind === 'person' ? someone?.project : floor.project" :left="onRight" @goto="goTo" @close="chosen = undefined" />
     </div>
     <FloorPanel :building="building" :floor="floor" :opened="opened" :note="unread" :undeliverable="undeliverable" @open="chosen = $event" @goto="goTo" @point="pointed = $event" />
   </div>

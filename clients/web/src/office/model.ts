@@ -117,7 +117,7 @@ const ROOMS: readonly Room[] = [
   { kind: 'lab', part: 'bottom', name: 'Test lab', page: '/benchmarks' },
   { kind: 'lounge', part: 'bottom', name: 'Lounge' },
   { kind: 'lobby', part: 'bottom', name: 'Lobby' },
-  { kind: 'archive', part: 'basement', name: 'Archive', soon: true, admin: true },
+  { kind: 'archive', part: 'basement', name: 'Archive' },
   { kind: 'engine', part: 'basement', name: 'Engine room', page: '/settings', admin: true },
 ];
 
