@@ -12,6 +12,7 @@ import { CommandContext } from '../context';
 import { UsageError } from '../errors';
 import { printable, table } from '../format';
 import { compareFolder, moveHint } from '../project-folder';
+import { proposalLines } from './approve-team';
 
 const listProjects = (client: ApiClient) =>
   allPages(query => client.getProjects(query));
@@ -324,6 +325,33 @@ export function registerProjectCommands(program: Command, run: Runner) {
         })
       );
   }
+
+  // To look only: `approve` shows them too, and then asks
+  project
+    .command('team')
+    .description('Show the team proposed for a project, or the one it has')
+    .argument('[id]', ID_ARGUMENT)
+    .action(
+      run.action(async (context: CommandContext, id: string | undefined) => {
+        const data = await context.client.getProjectsByIdTeamProposal(
+          await context.requireProject(id)
+        );
+        return { data, text: proposalLines(data) };
+      })
+    );
+
+  project
+    .command('plan')
+    .description('Show the plan of a project')
+    .argument('[id]', ID_ARGUMENT)
+    .action(
+      run.action(async (context: CommandContext, id: string | undefined) => {
+        const data = await context.client.getProjectsByIdPlan(
+          await context.requireProject(id)
+        );
+        return { data, text: data.empty ? 'There is no plan yet.' : data.plan };
+      })
+    );
 
   project
     .command('questions')

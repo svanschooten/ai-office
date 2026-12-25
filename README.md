@@ -129,7 +129,7 @@ The ones you use most:
 | Follow what happens | `ai-office office watch` |
 | Hand in a project | `ai-office project create "…"` |
 | Answer the office | `ai-office inbox`, `approve team`, `approve plan`, `reject plan --reason "…"` |
-| See the work | `ai-office board show`, `worker list`, `project show` |
+| See the work | `ai-office board show`, `worker list`, `project show`, `project team`, `project plan` |
 | Talk to a worker | `ai-office worker chat <name>` |
 
 The other groups:
@@ -159,6 +159,17 @@ npm run start:web   # http://127.0.0.1:5310, passing the API to the daemon on :5
 ```
 
 Sign in with a token: `ai-office token create --name web --scopes read,interact,approve,admin`. See [its README](clients/web/README.md) for development and options.
+
+## Coding Assistants
+
+Claude Code, and other assistants that read skills, can hand work to the office and follow it for you: install the [skill](skills/ai-office/SKILL.md) and ask for it in your own words. Teams, plans and budgets stay your decision.
+
+```bash
+mkdir -p ~/.claude/skills
+cp -r skills/ai-office ~/.claude/skills/
+```
+
+[Working with a coding assistant](docs/assistants.md) also has the token to give it.
 
 ## API
 
@@ -285,6 +296,7 @@ tools:
 - [Your first AI.Office project](docs/tutorial.md)
 - [Positions, workers and teams](docs/positions.md)
 - [SCHEMAS.md](SCHEMAS.md): configuration files
+- [Working with a coding assistant](docs/assistants.md): the skill, and a token for it
 - [CLI reference](docs/cli.md), [API reference](docs/api.md), [event catalogue](docs/events.md)
 - [Running the daemon](docs/operations.md) and [on another machine](docs/deployment.md)
 - [ARCHITECTURE.md](ARCHITECTURE.md) and [DESIGN.md](DESIGN.md): how it is built, and why

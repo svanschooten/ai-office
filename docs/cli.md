@@ -289,6 +289,8 @@ Commands:
   archive [id]                    Archive a project that has ended: workers are
                                   terminated, history kept
   delete [id]                     Delete a project
+  team [id]                       Show the team proposed for a project, or the one it has
+  plan [id]                       Show the plan of a project
   questions [id]                  Show what the CEO asks or finds unclear about a project,
                                   and your answers
   answer <number> [text] [id]     Answer a question about a project, or change the answer
@@ -469,6 +471,41 @@ Options:
 
 Examples:
   $ ai-office project delete <id> --yes
+```
+
+## ai-office project team
+
+```text
+Usage: ai-office project team [options] [id]
+
+Show the team proposed for a project, or the one it has
+
+Arguments:
+  id          Project ID (default: --project or the current folder)
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office project team
+```
+
+## ai-office project plan
+
+```text
+Usage: ai-office project plan [options] [id]
+
+Show the plan of a project
+
+Arguments:
+  id          Project ID (default: --project or the current folder)
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office project plan
+  $ ai-office project plan <id> --json
 ```
 
 ## ai-office project questions
