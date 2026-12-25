@@ -1,0 +1,188 @@
+@font-face {
+  font-family: "Space Grotesk";
+  src: url("assets/fonts/space-grotesk-latin-700-normal.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Inter;
+  src: url("assets/fonts/inter-latin-400-normal.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("assets/fonts/jetbrains-mono-latin-700-normal.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light dark;
+  --surface: #fffcf3;
+  --sunken: #eee6d8;
+  --edge: #6b5b44;
+  --rule: var(--ink);
+  --frame: var(--ink);
+  --print-shadow: var(--ink);
+  --radius: 3px;
+  background-color: var(--paper);
+}
+
+:root[data-mode="light"] { color-scheme: light; }
+:root[data-mode="dark"] { color-scheme: dark; }
+
+/* The light side retains the approved handbook; dark borrows the product's
+   Bakelite, paper tan and executive navy. Text and action fills are separate. */
+@supports (color: light-dark(white, black)) {
+  :root {
+    --paper: light-dark(#fff9eb, #14100c);
+    --surface: light-dark(#fffcf3, #1c1712);
+    --sunken: light-dark(#eee6d8, #0e0b08);
+    --ink: light-dark(#262519, #e9dcc9);
+    --accent: light-dark(#a43419, #aebfe2);
+    --on-accent: light-dark(#fff, #14100c);
+    --focus: light-dark(#085daa, #aebfe2);
+    --edge: light-dark(#6b5b44, #968165);
+    --rule: light-dark(var(--ink), #9b8065);
+    --frame: var(--rule);
+    --print-shadow: light-dark(var(--ink), #382e22);
+  }
+}
+
+:root[data-style="cyber"] {
+  --heading: "Space Grotesk", system-ui, sans-serif;
+  --body: Inter, system-ui, sans-serif;
+  --label: "JetBrains Mono", monospace;
+  --radius: 6px;
+  --paper: #f3f6fa;
+  --surface: #fff;
+  --sunken: #e6ecf3;
+  --ink: #0f172a;
+  --accent: #0369a1;
+  --on-accent: #fff;
+  --focus: var(--accent);
+  --edge: #64748b;
+  --rule: #9aa9bd;
+  --frame: var(--edge);
+  --grid: #0f172a0d;
+  --panel-shadow: none;
+  background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+@supports (color: light-dark(white, black)) {
+  :root[data-style="cyber"] {
+    --paper: light-dark(#f3f6fa, #0b0f19);
+    --surface: light-dark(#fff, #121826);
+    --sunken: light-dark(#e6ecf3, #080b12);
+    --ink: light-dark(#0f172a, #f1f5f9);
+    --accent: light-dark(#0369a1, #00f0ff);
+    --on-accent: light-dark(#fff, #0b0f19);
+    --edge: light-dark(#64748b, #687890);
+    --rule: light-dark(#9aa9bd, #41536b);
+    --grid: light-dark(#0f172a0d, #94a3b810);
+    --panel-shadow: 0 0 12px light-dark(transparent, #00f0ff14);
+  }
+}
+
+body { background: transparent; }
+.floor-room, .floor-option label { background: var(--surface); }
+.setup-commands { background: var(--sunken); }
+[data-style="cyber"] .setup-commands { font-family: var(--label); }
+
+.site-header, .building-heading, .tour-heading, .handbook-section h2,
+.tour-figure, .workflow-steps li, .controls-list li { border-color: var(--rule); }
+.workflow-steps .workflow-decision { border-color: var(--accent); }
+
+.button, .hero-preview img, .floor-room, .floor-note, .tour-figure img { border-color: var(--frame); }
+.button, .floor-room, .tour-figure img { box-shadow: 4px 4px var(--print-shadow); }
+.hero-preview img { box-shadow: 5px 5px var(--print-shadow); }
+
+[data-style="cyber"] .site-header,
+[data-style="cyber"] :is(.building-heading, .tour-heading, .handbook-section h2) { border-bottom: 1px solid var(--rule); }
+[data-style="cyber"] :is(.button, .hero-preview img, .floor-room, .floor-option label, .tour-figure img, .setup-commands) {
+  border-radius: var(--radius);
+}
+[data-style="cyber"] :is(.button, .hero-preview img, .floor-room, .tour-figure img) {
+  border-width: 1px;
+  box-shadow: var(--panel-shadow);
+}
+[data-style="cyber"] .floor-room { overflow: clip; }
+
+/* Pictures stay structural so alt text works even without JavaScript. */
+.floor-room picture, .tour-figure picture { display: block; }
+.tour-figure picture { min-width: 0; }
+
+.appearance:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: end;
+  gap: 6px 12px;
+  margin-top: 4px;
+}
+
+.appearance fieldset {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.appearance legend {
+  padding: 0;
+  font: 700 .75rem/1.3 var(--label);
+}
+
+.appearance-options { display: flex; }
+
+.appearance label { position: relative; }
+.appearance input {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  inline-size: 1px;
+  block-size: 1px;
+  opacity: 0;
+  margin: 0;
+}
+
+.appearance label span {
+  display: grid;
+  place-items: center;
+  min-block-size: 44px;
+  padding-inline: .45rem;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--edge);
+  font: 700 .8125rem/1.2 var(--label);
+  cursor: pointer;
+}
+
+.appearance label:not(:first-child) { margin-inline-start: -1px; }
+.appearance label:first-child span { border-start-start-radius: var(--radius); border-end-start-radius: var(--radius); }
+.appearance label:last-child span { border-start-end-radius: var(--radius); border-end-end-radius: var(--radius); }
+.appearance input:checked + span {
+  background: var(--accent);
+  color: var(--on-accent);
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+.appearance label:hover span { text-decoration: underline; }
+.appearance label:focus-within { z-index: 1; }
+.appearance input:focus-visible + span { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+@media (max-width: 760px) {
+  .appearance:not([hidden]) { justify-content: center; margin-top: 8px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { scroll-behavior: auto; }
+}
+
+@media (forced-colors: active) {
+  .appearance input:checked + span { border-color: Highlight; outline: 1px solid Highlight; outline-offset: -3px; }
+  .appearance input:focus-visible + span { outline: 3px solid Highlight; outline-offset: 2px; }
+}

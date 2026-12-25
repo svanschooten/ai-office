@@ -1,0 +1,86 @@
+.handbook-section {
+  margin: clamp(54px, 7vw, 92px) auto;
+}
+
+.handbook-section h2 {
+  padding-bottom: 12px;
+  border-bottom: 4px double var(--ink);
+  font-size: clamp(32px, 4.8vw, 56px);
+}
+
+.handbook-section h3 { font-size: clamp(22px, 3vw, 28px); }
+.handbook-section p { max-width: 68ch; }
+.handbook-section li p, .controls-note p { margin: 8px 0 0; }
+
+.workflow-steps {
+  max-width: 80ch;
+  margin: 16px 0 0;
+  padding-inline-start: 2.5rem;
+}
+
+.workflow-steps li {
+  padding: 16px clamp(12px, 3vw, 24px);
+  border-bottom: 1px solid var(--ink);
+}
+
+.workflow-steps li::marker { font: 700 18px var(--label); }
+
+.workflow-steps .workflow-decision {
+  border: 2px solid var(--accent);
+  margin-block: 8px;
+}
+
+.workflow-decision h3, .workflow-decision::marker { color: var(--accent); }
+
+.controls-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px clamp(20px, 4vw, 52px);
+  list-style: none;
+  margin: 24px 0;
+  padding: 0;
+}
+
+.controls-list li { padding-top: 16px; border-top: 1px solid var(--ink); }
+
+.controls-note {
+  padding: 16px 20px;
+  border-inline-start: 4px solid var(--accent);
+}
+
+@media (max-width: 640px) {
+  .workflow-steps { padding-inline-start: 1.5rem; }
+  .controls-list { grid-template-columns: minmax(0, 1fr); }
+}
+
+.handbook-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .25rem 1.5rem;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.handbook-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.setup-commands {
+  max-width: 80ch;
+  padding: 12px clamp(12px, 3vw, 24px);
+  border: 1px solid var(--ink);
+  border-inline-start: 4px solid var(--accent);
+  font: 1rem/1.55 ui-monospace, monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.setup-commands code { font: inherit; }
+
+.github-metadata {
+  margin: .35rem 0 0;
+  overflow-wrap: anywhere;
+}

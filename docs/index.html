@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src https://api.github.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="ai.office organizes AI agents into a team to work on your project. You approve the team and its plan before work begins.">
+  <title>ai.office — Office handbook</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="building.css">
+  <link rel="stylesheet" href="tour.css">
+  <link rel="stylesheet" href="handbook.css">
+  <link rel="stylesheet" href="appearance.css">
+  <script src="appearance.js" defer></script>
+  <script src="github.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <header class="site-header" id="top" tabindex="-1">
+    <nav aria-label="Main navigation">
+      <a class="brand" href="#top">
+        <svg viewBox="0 0 32 32" width="33" height="33" aria-hidden="true" focusable="false">
+          <path fill="currentColor" d="M16 1 32 9 16 17 0 9ZM0 13l16 8 16-8v4l-16 8-16-8zm0 8 16 8 16-8v4l-16 8L0 25Z"/>
+        </svg>
+        ai.office
+      </a>
+      <ul class="nav-links">
+        <li><a href="#building">Building</a></li>
+        <li><a href="#tour">Tour</a></li>
+        <li><a href="#workflow">Workflow</a></li>
+        <li><a href="#team">Team</a></li>
+        <li><a href="#controls">Controls</a></li>
+        <li><a href="#open-source">Open source</a></li>
+        <li><a href="#get-started">Get started</a></li>
+        <li><a href="#contact">Contact</a></li>
+      </ul>
+    </nav>
+    <div class="appearance" hidden>
+      <fieldset>
+        <legend>Style</legend>
+        <div class="appearance-options">
+          <label><input type="radio" name="site-style" value="retro" checked><span>Retro</span></label>
+          <label><input type="radio" name="site-style" value="cyber"><span>Cyber</span></label>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Color scheme</legend>
+        <div class="appearance-options">
+          <label><input type="radio" name="site-mode" value="system" checked><span>System</span></label>
+          <label><input type="radio" name="site-mode" value="light"><span>Light</span></label>
+          <label><input type="radio" name="site-mode" value="dark"><span>Dark</span></label>
+        </div>
+      </fieldset>
+    </div>
+  </header>
+  <main id="main-content" tabindex="-1">
+    <header class="hero">
+      <p class="eyebrow">Free &amp; open source</p>
+      <h1>You lead. <em>AI agents work.</em></h1>
+      <p class="hero-intro">ai.office organizes AI agents into a team to work on your project. You review and approve the team and its plan before work begins.</p>
+      <a class="button" href="#get-started">Get started</a>
+      <figure class="hero-preview">
+        <picture data-theme-image>
+          <source media="(max-width: 760px) and (prefers-color-scheme: dark)" srcset="assets/ui/hero-floor-room-retro-dark.webp" width="720" height="476">
+          <source media="(max-width: 760px)" srcset="assets/ui/hero-floor-room-retro-light.webp" width="720" height="476">
+          <source media="(prefers-color-scheme: dark)" srcset="assets/ui/hero-floor-retro-dark.webp" width="1240" height="660">
+          <img src="assets/ui/hero-floor-retro-light.webp" width="1240" height="660" fetchpriority="high" alt="On the Corner Bakery project floor, workers sit at computers and the project manager stands by a wall board.">
+        </picture>
+        <figcaption>Building preview · Floor 3: Corner Bakery</figcaption>
+      </figure>
+    </header>
+
+    <section id="building" class="building" aria-labelledby="building-title" tabindex="-1">
+      <header class="building-heading">
+        <h2 id="building-title">Explore the office building</h2>
+        <p class="eyebrow">Desktop preview</p>
+      </header>
+      <p class="building-intro">See your office as a building, with a place for the CEO, your projects and the people working on them. The building view is a preview for wider screens; on a phone, use the regular web pages.</p>
+      <fieldset class="floor-chooser">
+        <legend>Choose a floor</legend>
+        <div class="floor-layout">
+          <div class="floor-controls">
+            <div class="floor-option">
+              <input type="radio" name="office-floor" id="floor-penthouse" aria-controls="room-penthouse">
+              <label for="floor-penthouse"><span class="floor-number">9</span> CEO penthouse</label>
+            </div>
+            <div class="floor-option">
+              <input type="radio" name="office-floor" id="floor-floor" aria-controls="room-floor" checked>
+              <label for="floor-floor"><span class="floor-number">3</span> Project floor</label>
+            </div>
+            <div class="floor-option">
+              <input type="radio" name="office-floor" id="floor-lounge" aria-controls="room-lounge">
+              <label for="floor-lounge"><span class="floor-number">1</span> Lounge</label>
+            </div>
+            <div class="floor-option">
+              <input type="radio" name="office-floor" id="floor-lobby" aria-controls="room-lobby">
+              <label for="floor-lobby"><span class="floor-number">G</span> Lobby</label>
+            </div>
+          </div>
+          <div class="floor-rooms">
+            <article class="floor-room" id="room-penthouse">
+              <picture data-theme-image>
+                <source media="(prefers-color-scheme: dark)" srcset="assets/building/penthouse-retro-dark.webp">
+                <img src="assets/building/penthouse-retro-light.webp" width="704" height="466" loading="lazy" decoding="async" alt="The CEO sits between the inbox tray and the drafting table.">
+              </picture>
+              <div class="floor-note">
+                <p class="eyebrow">Available in preview</p>
+                <h3>CEO penthouse</h3>
+                <p class="floor-description">Meet the CEO, start a project at the drafting table and open the tray to see decisions waiting for you.</p>
+              </div>
+            </article>
+            <article class="floor-room" id="room-floor">
+              <picture data-theme-image>
+                <source media="(prefers-color-scheme: dark)" srcset="assets/building/floor-retro-dark.webp">
+                <img src="assets/building/floor-retro-light.webp" width="704" height="466" loading="lazy" decoding="async" alt="The Corner Bakery team works at desks beside a wall board and a post box.">
+              </picture>
+              <div class="floor-note">
+                <p class="eyebrow">Available in preview</p>
+                <h3>Floor 3: Corner Bakery</h3>
+                <p class="floor-description">Each project has its own floor. See the team at work, open the whiteboard for the plan and tasks, or visit the post box for messages.</p>
+              </div>
+            </article>
+            <article class="floor-room" id="room-lounge">
+              <picture data-theme-image>
+                <source media="(prefers-color-scheme: dark)" srcset="assets/building/lounge-retro-dark.webp">
+                <img src="assets/building/lounge-retro-light.webp" width="704" height="466" loading="lazy" decoding="async" alt="Workers relax on sofas near two arcade machines and a coffee bar.">
+              </picture>
+              <div class="floor-note">
+                <p class="eyebrow">Available in preview</p>
+                <h3>Lounge</h3>
+                <p class="floor-description">When workers have no task, they can take a break here. They return when there is work to do.</p>
+              </div>
+            </article>
+            <article class="floor-room" id="room-lobby">
+              <picture data-theme-image>
+                <source media="(prefers-color-scheme: dark)" srcset="assets/building/lobby-retro-dark.webp">
+                <img src="assets/building/lobby-retro-light.webp" width="704" height="466" loading="lazy" decoding="async" alt="The lobby has a reception desk, a directory on the wall and a bank of post boxes.">
+              </picture>
+              <div class="floor-note">
+                <p class="eyebrow">Available in preview</p>
+                <h3>Lobby</h3>
+                <p class="floor-description">See people arrive, check the office directory and catch up on what happened while you were away.</p>
+              </div>
+            </article>
+          </div>
+        </div>
+      </fieldset>
+      <p class="building-status"><strong>Coming soon:</strong> Roof terrace, Accounting, HR, Test lab and Archive.</p>
+      <p class="building-status"><strong>Pages only:</strong> Library and Engine room open as pages, not rooms you can explore.</p>
+    </section>
+
+    <section id="tour" class="tour" aria-labelledby="tour-title" tabindex="-1">
+      <header class="tour-heading">
+        <p class="eyebrow">Web interface</p>
+        <h2 id="tour-title">Take a look around the web UI</h2>
+      </header>
+      <p class="tour-intro">The web UI brings your projects and decisions together in one place.</p>
+      <figure class="tour-figure">
+        <figcaption>
+          <h3>Inbox</h3>
+          <p>Find questions and decisions waiting for you, including team and plan approvals.</p>
+          <a data-theme-link href="assets/ui/tour-inbox-retro-light.webp">View inbox screenshot <span aria-hidden="true">↗</span></a>
+        </figcaption>
+        <picture data-theme-image>
+          <source media="(prefers-color-scheme: dark)" srcset="assets/ui/tour-inbox-retro-dark.webp">
+          <img src="assets/ui/tour-inbox-retro-light.webp" width="520" height="296" loading="lazy" decoding="async" alt="The inbox lists a plan to approve for Recipe book and a proposed team for Museum guide.">
+        </picture>
+      </figure>
+      <figure class="tour-figure">
+        <figcaption>
+          <h3>Team proposal</h3>
+          <p>Review the CEO’s proposed positions and the reason for each. Approve or reject the team.</p>
+          <a data-theme-link href="assets/ui/tour-approve-team-retro-light.webp">View team proposal screenshot <span aria-hidden="true">↗</span></a>
+        </figcaption>
+        <picture data-theme-image>
+          <source media="(prefers-color-scheme: dark)" srcset="assets/ui/tour-approve-team-retro-dark.webp">
+          <img src="assets/ui/tour-approve-team-retro-light.webp" width="780" height="464" loading="lazy" decoding="async" alt="A table lists proposed roles, including writer and researcher, with reasons for hiring each. Approve team and Reject buttons are below.">
+        </picture>
+      </figure>
+      <figure class="tour-figure">
+        <figcaption>
+          <h3>Plan</h3>
+          <p>Review the proposed plan and approve it or send it back.</p>
+          <a data-theme-link href="assets/ui/tour-approve-plan-retro-light.webp">View plan screenshot <span aria-hidden="true">↗</span></a>
+        </figcaption>
+        <picture data-theme-image>
+          <source media="(prefers-color-scheme: dark)" srcset="assets/ui/tour-approve-plan-retro-dark.webp">
+          <img src="assets/ui/tour-approve-plan-retro-light.webp" width="780" height="274" loading="lazy" decoding="async" alt="A sample plan lists a goal and steps for copy, design, build and testing. Approve plan and Reject buttons are below.">
+        </picture>
+      </figure>
+      <figure class="tour-figure">
+        <figcaption>
+          <h3>Task board</h3>
+          <p>Track tasks by status: to do, ready, in progress, blocked, review or done.</p>
+          <a data-theme-link href="assets/ui/tour-board-retro-light.webp">View task board screenshot <span aria-hidden="true">↗</span></a>
+        </figcaption>
+        <picture data-theme-image>
+          <source media="(prefers-color-scheme: dark)" srcset="assets/ui/tour-board-retro-dark.webp">
+          <img src="assets/ui/tour-board-retro-light.webp" width="1184" height="220" loading="lazy" decoding="async" alt="The Corner Bakery board shows Build the page under To Do, Make the menu file under In Progress, and Write the texts under Done.">
+        </picture>
+      </figure>
+      <figure class="tour-figure">
+        <figcaption>
+          <h3>Workers</h3>
+          <p>See workers, their positions and whether they’re active or idle.</p>
+          <a data-theme-link href="assets/ui/tour-workers-retro-light.webp">View workers screenshot <span aria-hidden="true">↗</span></a>
+        </figcaption>
+        <picture data-theme-image>
+          <source media="(prefers-color-scheme: dark)" srcset="assets/ui/tour-workers-retro-dark.webp">
+          <img src="assets/ui/tour-workers-retro-light.webp" width="792" height="417" loading="lazy" decoding="async" alt="Worker cards show Bailey, an active designer, and Alex, an idle project manager, alongside the CEO and a coder.">
+        </picture>
+      </figure>
+      <figure class="tour-figure">
+        <figcaption>
+          <h3>Usage and cost</h3>
+          <p>Check token usage and cost by project.</p>
+          <a data-theme-link href="assets/ui/tour-usage-retro-light.webp">View usage and cost screenshot <span aria-hidden="true">↗</span></a>
+        </figcaption>
+        <picture data-theme-image>
+          <source media="(prefers-color-scheme: dark)" srcset="assets/ui/tour-usage-retro-dark.webp">
+          <img src="assets/ui/tour-usage-retro-light.webp" width="1188" height="394" loading="lazy" decoding="async" alt="The Usage page shows total cost and tokens, with a table breaking them down for three example projects.">
+        </picture>
+      </figure>
+    </section>
+
+    <section id="workflow" class="handbook-section" aria-labelledby="workflow-title" tabindex="-1">
+      <h2 id="workflow-title">From your request to the result</h2>
+      <ol class="workflow-steps">
+        <li>
+          <h3>Describe your project</h3>
+          <p>The CEO reviews your request and proposes a team.</p>
+        </li>
+        <li class="workflow-decision">
+          <h3>Your decision 1: approve the team</h3>
+          <p>Review the proposal and change it if you wish before approving the hires.</p>
+        </li>
+        <li>
+          <h3>Review the plan</h3>
+          <p>The project manager works with the team to make a plan. Answer questions as they arise.</p>
+        </li>
+        <li class="workflow-decision">
+          <h3>Your decision 2: approve the plan</h3>
+          <p>Approve it before work begins, or send it back for changes.</p>
+        </li>
+        <li>
+          <h3>Follow the work and collect the result</h3>
+          <p>The team works through its tasks. The project manager declares the project complete, and you review the result in your project folder.</p>
+        </li>
+      </ol>
+    </section>
+
+    <section id="team" class="handbook-section" aria-labelledby="team-title" tabindex="-1">
+      <h2 id="team-title">A team with different skills</h2>
+      <p>A position is a job description: it defines what a worker does and which tools it can use. Your project might need a project manager to plan and coordinate, a writer to draft, a coder to build, or a proofreader to review text.</p>
+      <p>You can also write your own positions and adjust a proposed team before approving it.</p>
+    </section>
+
+    <section id="controls" class="handbook-section" aria-labelledby="controls-title" tabindex="-1">
+      <h2 id="controls-title">You stay in control</h2>
+      <ul class="controls-list" role="list">
+        <li>
+          <h3>Approvals</h3>
+          <p>You decide on the team and plan, and approve requests for extra staff.</p>
+        </li>
+        <li>
+          <h3>Sandbox</h3>
+          <p>Code and commands run in a disposable container limited to the project folder, without network access by default. Docker or Podman is needed for workers that run code.</p>
+        </li>
+        <li>
+          <h3>Budgets</h3>
+          <p>Set spending limits; a project pauses if it uses up its budget. You can also pause and resume work yourself.</p>
+        </li>
+        <li>
+          <h3>Checks</h3>
+          <p>Add your own checks, such as tests, to run when work is handed in. A failed check sends the task back to the worker.</p>
+        </li>
+      </ul>
+      <aside class="controls-note" aria-labelledby="controls-note-title">
+        <h3 id="controls-note-title">Know the limits</h3>
+        <p>Use a case-sensitive drive for your project. On a case-insensitive drive, code run by agents can access files the sandbox is meant to protect. What you allow workers to read is sent to the model backend you choose.</p>
+      </aside>
+    </section>
+
+    <section id="open-source" class="handbook-section" aria-labelledby="open-source-title" tabindex="-1">
+      <h2 id="open-source-title">Free and open source</h2>
+      <p>ai.office is free and open source under the MIT License. Explore the code, follow releases or contribute on GitHub.</p>
+      <ul class="handbook-links" role="list">
+        <li><a href="https://github.com/svanschooten/ai-office">View the repository</a></li>
+        <li><a href="https://github.com/svanschooten/ai-office/releases">See releases</a></li>
+      </ul>
+      <p id="github-stars" class="github-metadata" hidden></p>
+      <p id="github-release" class="github-metadata" hidden></p>
+    </section>
+
+    <section id="get-started" class="handbook-section" aria-labelledby="get-started-title" tabindex="-1">
+      <h2 id="get-started-title">Get started</h2>
+      <p>You’ll need Node.js 22.22 or later in the 22.x series, a model backend, and Docker or Podman if workers will run code. Install ai.office from source:</p>
+      <pre class="setup-commands"><code>git clone https://github.com/svanschooten/ai-office.git
+cd ai-office
+npm ci
+npm run build
+npm install -g ./packages/cli</code></pre>
+      <p>Start the office:</p>
+      <pre class="setup-commands"><code>ai-office start</code></pre>
+      <p>Choose and configure your models before real use. The default is a lightweight local starting point, not a recommendation; the full guide explains how to set up a backend and choose models. To check your setup:</p>
+      <pre class="setup-commands"><code>ai-office office doctor</code></pre>
+      <p>Create a project in a case-sensitive folder inside your home directory, and initialize Git if it is not already a repository:</p>
+      <pre class="setup-commands"><code>mkdir -p ~/my-blog
+cd ~/my-blog
+git init
+ai-office project create "Build a personal blog with markdown support" --name MyBlog
+ai-office office watch</code></pre>
+      <p>Stop watching with Ctrl+C. When a proposal is ready, review it in your inbox. Approve the team first; once the plan is ready, review and approve that too:</p>
+      <pre class="setup-commands"><code>ai-office inbox
+ai-office approve team
+ai-office approve plan
+ai-office board show</code></pre>
+      <ul class="handbook-links" role="list">
+        <li><a href="https://github.com/svanschooten/ai-office/blob/HEAD/docs/tutorial.md">Read the full first-project guide</a></li>
+        <li><a href="https://github.com/svanschooten/ai-office#quick-start">Read the setup instructions</a></li>
+        <li><a href="https://github.com/svanschooten/ai-office/blob/HEAD/docs/positions.md">Explore positions</a></li>
+      </ul>
+    </section>
+
+    <section id="contact" class="handbook-section" aria-labelledby="contact-title" tabindex="-1">
+      <h2 id="contact-title">Contact</h2>
+      <p>Have a question or found a problem? <a href="https://github.com/svanschooten/ai-office/issues">Open an issue on GitHub</a>.</p>
+    </section>
+  </main>
+</body>
+</html>

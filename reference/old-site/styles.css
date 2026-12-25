@@ -1,0 +1,696 @@
+/*
+  ai.office website styles.
+  Tokens come from design/spec.md, section 2 (taken from DESIGN.md, Cyber theme).
+  Change token values here only. Dark values sit in the prefers-color-scheme block.
+  Breakpoints are mobile first (min-width): 600px, 900px, 1200px.
+*/
+
+/* ---------- Tokens ---------- */
+:root {
+  /* Colour (spec 2.1). Text that is a colour uses the text-safe "accent" value,
+     never the fill. The fill is only a button background with dark ink. */
+  --color-bg: #F3F6FA;
+  --color-surface: #FFFFFF;
+  --color-sunken: #E6ECF3;
+  --color-text: #0F172A;
+  --color-text-muted: #475569;
+  --color-accent: #0369A1;
+  --color-accent-fill: #0284C7;
+  --color-on-accent: #0B0F19;
+  --color-focus: #0369A1;
+  --color-border: #CBD5E1;        /* decorative edges and dividers only */
+  --color-border-strong: #64748B; /* button edges, form controls (3:1) */
+  --color-warn: #B45309;
+
+  /* Typography (spec 2.2). Fonts are optional; the fallback stacks are used
+     until the WOFF2 files are copied into /fonts/. */
+  --font-display: "Space Grotesk", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-sans: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --text-hero: clamp(2.25rem, 1.5rem + 3vw, 3.5rem);
+  --text-2xl: clamp(1.5rem, 1.25rem + 1vw, 2rem);
+  --text-xl: 1.5rem;
+  --text-lg: 1.25rem;
+  --text-base: 1rem;
+  --text-sm: 0.875rem;
+  --text-code: 0.875rem;
+
+  /* Spacing on the 8px grid (spec 2.3). */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 16px;
+  --space-4: 24px;
+  --space-5: 32px;
+  --space-6: 48px;
+  --space-7: 64px;
+
+  /* Shape, elevation and layout (spec 2.4). */
+  --radius: 6px;
+  --panel-border: 1px solid var(--color-border);
+  --panel-shadow: none;           /* light theme: no shadow */
+  --content-max: 1120px;
+  --measure: 70ch;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-bg: #0B0F19;
+    --color-surface: #121826;
+    --color-sunken: #080B12;
+    --color-text: #F1F5F9;
+    --color-text-muted: #94A3B8;
+    --color-accent: #00F0FF;
+    --color-accent-fill: #00F0FF;
+    --color-on-accent: #0B0F19;
+    --color-focus: #00F0FF;
+    --color-border: #1E2938;
+    --color-border-strong: #5B6B82;
+    --color-warn: #FFB800;
+
+    /* Cyber dark: 1px edge plus a faint cyan glow. */
+    --panel-shadow: 0 0 0 1px var(--color-border), 0 0 12px rgb(0 240 255 / 0.08);
+  }
+}
+
+/* ---------- Base ---------- */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  scroll-padding-top: 5rem; /* keeps anchor targets clear of the sticky header */
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  font-weight: 400;
+  line-height: 1.5;
+  color: var(--color-text);
+  background: var(--color-bg);
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  margin: 0 0 var(--space-3);
+}
+
+h1 {
+  font-size: var(--text-hero);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+h2 {
+  font-size: var(--text-2xl);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+h3 {
+  font-size: var(--text-lg);
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+p {
+  margin: 0 0 var(--space-3);
+  max-width: var(--measure);
+}
+
+/* Links in running text are always underlined (spec 6), so colour is not the only cue. */
+a {
+  color: var(--color-accent);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+a:hover {
+  text-decoration-thickness: 2px;
+}
+
+/* Focus ring: 2px, offset 2px, checked against the page background (spec 2.5, 3.2). */
+:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* Main is focused by the skip link; it needs no ring of its own. */
+main:focus {
+  outline: none;
+}
+
+.container {
+  width: 100%;
+  max-width: var(--content-max);
+  margin: 0 auto;
+  padding: 0 var(--space-3);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Skip link: hidden until it receives keyboard focus. */
+.skip-link {
+  position: absolute;
+  top: var(--space-2);
+  left: var(--space-2);
+  z-index: 100;
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-surface);
+  color: var(--color-text);
+  border: var(--panel-border);
+  border-radius: var(--radius);
+  transform: translateY(-200%);
+}
+
+.skip-link:focus {
+  transform: translateY(0);
+}
+
+/* ---------- Header and navigation ---------- */
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  background: var(--color-surface);
+  border-bottom: var(--panel-border);
+}
+
+.header-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 56px;
+  gap: var(--space-2) var(--space-3);
+  padding-top: var(--space-2);
+  padding-bottom: var(--space-2);
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-weight: 700;
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.brand:hover {
+  text-decoration: underline;
+}
+
+/* Menu button (spec 6: secondary style). Shown only when script.js enables the collapsible menu. */
+.menu-toggle {
+  display: none;
+  align-items: center;
+  min-height: 44px;
+  min-width: 44px;
+  padding: var(--space-2) var(--space-3);
+  font: inherit;
+  font-weight: 600;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.menu-toggle:hover {
+  text-decoration: underline;
+}
+
+.nav-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.nav-list a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--color-text);
+}
+
+/* Without JavaScript the links simply wrap in the header. */
+.js-enabled .menu-toggle {
+  display: inline-flex;
+}
+
+.js-enabled .site-nav {
+  display: none;
+  width: 100%;
+}
+
+.js-enabled .site-nav.is-open {
+  display: block;
+}
+
+.js-enabled .nav-list {
+  flex-direction: column;
+  gap: 0;
+  padding-bottom: var(--space-2);
+}
+
+/* ---------- Shared text styles ---------- */
+/* Label: UI face, 600, uppercase, tracking 0.06em (spec 2.2). */
+.eyebrow {
+  margin-bottom: var(--space-3);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--color-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.lead {
+  max-width: 60ch;
+  font-size: var(--text-lg);
+  line-height: 1.5;
+  color: var(--color-text);
+}
+
+.intro {
+  max-width: var(--measure);
+  font-size: var(--text-lg);
+  line-height: 1.5;
+  color: var(--color-text-muted);
+}
+
+.note {
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  color: var(--color-text-muted);
+}
+
+code,
+.code-block {
+  font-family: var(--font-mono);
+  font-size: var(--text-code);
+  line-height: 1.5;
+}
+
+/* Inline code sits on the sunken tone so it reads as code. */
+:not(pre) > code {
+  padding: 0 var(--space-1);
+  background: var(--color-sunken);
+  border-radius: var(--radius);
+}
+
+/* Code blocks: text only, horizontal scroll, keyboard reachable (spec 5.7). */
+.code-block {
+  margin: 0 0 var(--space-3);
+  padding: var(--space-3);
+  max-width: 100%;
+  overflow-x: auto;
+  color: var(--color-text);
+  background: var(--color-sunken);
+  border: var(--panel-border);
+  border-radius: var(--radius);
+  white-space: pre;
+}
+
+/* ---------- Buttons (spec 6) ---------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  font: inherit;
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.btn:hover {
+  text-decoration: underline;
+}
+
+/* Primary: cyan fill with dark ink (L10 4.7:1, D9 13.6:1). Do not lighten without re-checking spec 3.1. */
+.btn-primary {
+  color: var(--color-on-accent);
+  background: var(--color-accent-fill);
+  border-color: var(--color-accent-fill);
+}
+
+/* Secondary: surface with a strong edge (L13/L14, D11/D12). */
+.btn-secondary {
+  color: var(--color-text);
+  background: var(--color-surface);
+  border-color: var(--color-border-strong);
+}
+
+.link-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.link-row-center {
+  align-items: center;
+}
+
+/* ---------- Hero ---------- */
+.hero {
+  padding: var(--space-6) 0;
+}
+
+.hero h1 {
+  max-width: 60ch;
+}
+
+.hero-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.hero-actions .btn {
+  width: 100%;
+}
+
+/* ---------- Sections ---------- */
+.section {
+  padding: var(--space-6) 0;
+}
+
+.section-alt {
+  background: var(--color-surface);
+  border-top: var(--panel-border);
+  border-bottom: var(--panel-border);
+}
+
+.text-center {
+  text-align: center;
+}
+
+.text-center p {
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.plain-list {
+  margin: 0 0 var(--space-3);
+  padding-left: var(--space-4);
+}
+
+.plain-list li {
+  margin-bottom: var(--space-1);
+}
+
+/* Two-column layouts (single column on phones). */
+.split {
+  display: grid;
+  gap: var(--space-4);
+}
+
+/* Concept terms: a definition list beside the text on wide screens. */
+.concept-terms {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+}
+
+/* Panels and cards: surface, 1px edge, 6px radius, shadow from the theme (spec 2.4, 5.4). */
+.concept-terms > div,
+.card,
+.stat-tile {
+  padding: var(--space-3);
+  background: var(--color-surface);
+  border: var(--panel-border);
+  border-radius: var(--radius);
+  box-shadow: var(--panel-shadow);
+}
+
+.concept-terms dt {
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-weight: 500;
+}
+
+.concept-terms dd {
+  margin: 0;
+}
+
+.card h3 {
+  margin-top: 0;
+}
+
+.card p:last-child {
+  margin-bottom: 0;
+}
+
+/* Pricing panel: a single centred block, max 640px (spec 5.6). */
+.panel {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: var(--space-4);
+  background: var(--color-surface);
+  border: var(--panel-border);
+  border-radius: var(--radius);
+  box-shadow: var(--panel-shadow);
+  text-align: center;
+}
+
+.panel p {
+  margin-left: auto;
+  margin-right: auto;
+}
+
+/* ---------- Flow ---------- */
+/* Four numbered steps. The number is text, so it does not rely on colour alone (spec 5.5). */
+.flow-steps {
+  display: grid;
+  gap: var(--space-4);
+  margin: var(--space-5) 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: flow;
+}
+
+.flow-steps li {
+  position: relative;
+  padding-left: calc(32px + var(--space-3));
+}
+
+.flow-steps li::before {
+  content: counter(flow, decimal);
+  counter-increment: flow;
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  font-weight: 700;
+  color: var(--color-accent);
+  background: var(--color-surface);
+  border: 1px solid var(--color-accent);
+  border-radius: 50%;
+}
+
+.flow-steps h3 {
+  margin-bottom: var(--space-1);
+}
+
+/* Get started steps: numbered text, single column, max 70ch (spec 5.7). */
+.steps {
+  display: grid;
+  gap: var(--space-3);
+  max-width: var(--measure);
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+
+.steps li {
+  position: relative;
+  padding-left: var(--space-5);
+}
+
+.steps li::before {
+  content: counter(step) ".";
+  counter-increment: step;
+  position: absolute;
+  top: 0;
+  left: 0;
+  font-weight: 700;
+}
+
+/* ---------- Stats ---------- */
+.stats {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-5);
+}
+
+.stat-tile {
+  margin: 0;
+}
+
+.stat-tile dt {
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.stat-tile dd {
+  margin: var(--space-1) 0 0;
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* Failure message: warn colour plus the words "Live figures are unavailable" (spec 5.8). */
+#stats-fallback {
+  color: var(--color-warn);
+}
+
+/* ---------- Footer ---------- */
+.site-footer {
+  padding: var(--space-5) 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+  border-top: var(--panel-border);
+}
+
+.footer-inner p {
+  margin-bottom: var(--space-2);
+}
+
+/* ---------- Breakpoints (min-width, mobile first) ---------- */
+
+/* 600px: gutter 32px, two-column cards, inline navigation, side-by-side buttons */
+@media (min-width: 600px) {
+  .container {
+    padding: 0 var(--space-5);
+  }
+
+  .hero-actions,
+  .link-row {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  .hero-actions {
+    gap: var(--space-3);
+  }
+
+  .hero-actions .btn {
+    width: auto;
+  }
+
+  .js-enabled .menu-toggle {
+    display: none;
+  }
+
+  .js-enabled .site-nav {
+    display: block;
+    width: auto;
+  }
+
+  .js-enabled .nav-list {
+    flex-direction: row;
+    gap: var(--space-1) var(--space-3);
+    padding-bottom: 0;
+  }
+
+  .concept-terms,
+  .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .flow-steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* 900px: concept and flow side by side, section padding 64px */
+@media (min-width: 900px) {
+  .hero,
+  .section {
+    padding: var(--space-7) 0;
+  }
+
+  .split {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+    gap: var(--space-6);
+  }
+
+  .concept-terms {
+    grid-template-columns: 1fr;
+  }
+
+  .flow-steps {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--space-5);
+  }
+
+  .flow-steps li {
+    padding-left: 0;
+    padding-top: calc(32px + var(--space-3));
+  }
+
+  /* Connector line between steps: decorative, so it is hidden from assistive tech by its absence of text. */
+  .flow-steps li:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    top: 16px;
+    left: 48px;
+    right: -24px;
+    height: 1px;
+    background: var(--color-border-strong);
+  }
+}
+
+/* 1200px: container capped at 1120px and centred */
+@media (min-width: 1200px) {
+  .container {
+    padding: 0 var(--space-5);
+  }
+}
+
+/* ---------- Reduced motion (spec 7) ---------- */
+/* The site has no animation or transition. These rules keep any future addition safe. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
+}

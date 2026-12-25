@@ -1,0 +1,46 @@
+.tour {
+  margin: clamp(54px, 7vw, 92px) auto;
+}
+
+.tour-heading {
+  padding-bottom: 12px;
+  border-bottom: 4px double var(--ink);
+}
+
+.tour-heading h2 {
+  margin-top: 4px;
+  font-size: clamp(32px, 4.8vw, 56px);
+}
+
+.tour-intro { max-width: 68ch; margin: 16px 0 24px; }
+
+.tour-figure {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  align-items: center;
+  gap: clamp(20px, 4vw, 52px);
+  margin: 0;
+  padding: clamp(20px, 3vw, 36px) 4px clamp(24px, 3vw, 40px) 0;
+  border-top: 1px solid var(--ink);
+}
+
+.tour-figure figcaption p { margin: 8px 0 0; }
+
+.tour-figure figcaption a {
+  display: inline-flex;
+  align-items: center;
+  gap: .4em;
+  min-height: 44px;
+  color: var(--accent);
+  font: 700 16px/1.4 var(--label);
+}
+
+.tour-figure img {
+  justify-self: start;
+  border: 2px solid var(--ink);
+  box-shadow: 4px 4px var(--ink);
+}
+
+@media (max-width: 760px) {
+  .tour-figure { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+}

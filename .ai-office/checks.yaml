@@ -1,0 +1,19 @@
+# Workers can't change this file. Each command runs in the sandbox when a task
+# is handed in, and the required ones once more before the project completes.
+checks:
+  # The design checkpoint. Only the user opens it, by changing `exit 1` to
+  # `exit 0` once a direction in mockups/ is approved.
+  - id: design-approved
+    command: echo "The user approved direction B with the floor chooser of A."; exit 0
+
+  # The two directions, in a real browser
+  - id: mockups
+    command: check-site mockups/a mockups/b
+    image: ai-office-site-check:1
+    timeout_seconds: 300
+
+  # The finished site, in a real browser
+  - id: site
+    command: check-site docs
+    image: ai-office-site-check:1
+    timeout_seconds: 300

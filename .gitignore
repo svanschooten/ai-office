@@ -1,0 +1,7 @@
+screenshots/
+node_modules/
+.ai-office/project.json
+# The office's own working files; its checks and positions are kept
+.ai-office/project.md
+.ai-office/notes/
+.ai-office/playbooks/

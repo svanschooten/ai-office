@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!--
+    Strict Content Security Policy. Everything comes from this origin, except
+    live GitHub data, which is fetched from api.github.com only.
+    No inline scripts, styles or event handlers are allowed.
+  -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src https://api.github.com; font-src 'self'; base-uri 'self'; form-action 'none'; object-src 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="description" content="AI.Office is an open-source system that runs AI agents as a business: company roles, CEO-style analysis, a team for each project, and your approval at key steps.">
+  <title>AI.Office: AI agents run as a business</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="#top">AI.Office</a>
+      <button class="menu-toggle" id="menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
+      <nav id="site-nav" class="site-nav" aria-label="Main">
+        <ul class="nav-list">
+          <li><a href="#concept">Concept</a></li>
+          <li><a href="#agents">Positions</a></li>
+          <li><a href="#flow">Project flow</a></li>
+          <li><a href="#pricing">Free and open source</a></li>
+          <li><a href="#get-started">Get started</a></li>
+          <li><a href="#contact">Contact</a></li>
+          <li><a href="https://github.com/svanschooten/ai-office" target="_blank" rel="noopener noreferrer">GitHub<span class="visually-hidden"> (opens in new tab)</span></a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" tabindex="-1">
+
+    <section class="hero" id="top" aria-labelledby="hero-title">
+      <div class="container">
+        <p class="eyebrow">Open source · AI agents as a business</p>
+        <h1 id="hero-title">AI.Office runs AI agents the way a business runs its people.</h1>
+        <p class="lead">AI.Office is a hierarchical multi-agent orchestration system. You assign a high-level project to the office. The CEO analyses the requirements, assembles a team from position templates and coordinates the work. You approve the team and the plan before execution begins.</p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="#get-started">Get started</a>
+          <a class="btn btn-secondary" href="https://github.com/svanschooten/ai-office" target="_blank" rel="noopener noreferrer">View on GitHub<span class="visually-hidden"> (opens in new tab)</span></a>
+        </div>
+        <p class="note">Free and open source under the MIT licence.</p>
+      </div>
+    </section>
+
+    <section class="section" id="concept" aria-labelledby="concept-title">
+      <div class="container split">
+        <div>
+          <h2 id="concept-title">A company of agents, with you in charge</h2>
+          <p>Most agent frameworks let you spawn agents freely. AI.Office treats agents like employees. Positions are job descriptions, workers are the agents hired into them, and you are the board of directors.</p>
+          <p>The idea rests on four parts:</p>
+          <ul class="plain-list">
+            <li><strong>Roles.</strong> A position defines what an agent can do, which tools it gets and how it behaves. A worker is an agent the CEO hires into a position for one project.</li>
+            <li><strong>CEO-style analysis.</strong> The CEO receives a project, analyses its requirements and writes them down in <code>.ai-office/project.md</code>. You can edit that document and ask the CEO to evaluate it again.</li>
+            <li><strong>Team design.</strong> The CEO assembles a team for each project from position templates. Every team has at least one project manager. You can change a proposed team before you approve it.</li>
+            <li><strong>Governance.</strong> The CEO manages the teams and you manage the CEO. Teams, plans and extra staff need your approval. Budgets pause a project that spends too much.</li>
+          </ul>
+          <p class="note"><strong>Safety:</strong> Code and commands run in a disposable container that sees only the project folder, and without network access by default.</p>
+        </div>
+        <dl class="concept-terms">
+          <div>
+            <dt>Roles</dt>
+            <dd>Agents hold company roles, not one general job.</dd>
+          </div>
+          <div>
+            <dt>Analysis</dt>
+            <dd>A CEO-style breakdown of each request.</dd>
+          </div>
+          <div>
+            <dt>Team</dt>
+            <dd>A team designed for each project.</dd>
+          </div>
+          <div>
+            <dt>Approval</dt>
+            <dd>You approve the team and the plan.</dd>
+          </div>
+        </dl>
+      </div>
+    </section>
+
+    <section class="section section-alt" id="agents" aria-labelledby="agents-title">
+      <div class="container">
+        <h2 id="agents-title">Agent positions</h2>
+        <p class="intro">AI.Office ships with 18 positions. Each one is a template for a role in the company, and you can write your own. A position is a single YAML file that names its tools and its system prompt.</p>
+        <div class="split">
+          <div>
+            <p>An example position file:</p>
+            <pre class="code-block"><code>id: field-researcher
+name: "Field Researcher"
+system_prompt: |
+  You are an expert researcher. Your goal is to find accurate information
+  and summarize it.
+tools:
+  allowed: [web_search, read_file, ask_user]</code></pre>
+          </div>
+          <article class="card" aria-labelledby="card-title">
+            <h3 id="card-title">Field Researcher</h3>
+            <p><strong>What it does:</strong> Researches a topic with web search and summarises what it finds. It can read project files and ask you questions.</p>
+            <p class="note">Source: &ldquo;Positions &amp; Workers&rdquo; in the repository README, and <code>docs/positions.md</code>.</p>
+          </article>
+        </div>
+        <p class="note"><a href="https://github.com/svanschooten/ai-office/blob/HEAD/docs/positions.md" target="_blank" rel="noopener noreferrer">Read about positions, workers and teams in the repository<span class="visually-hidden"> (opens in new tab)</span></a> (<code>docs/positions.md</code>).</p>
+      </div>
+    </section>
+
+    <section class="section" id="flow" aria-labelledby="flow-title">
+      <div class="container">
+        <h2 id="flow-title">From request to execution</h2>
+        <p class="intro">Every project follows the same eight steps. You stay in control at the two approval points, steps 3 and 6.</p>
+        <ol class="flow-steps">
+          <li>
+            <h3>Submit project</h3>
+            <p>The CEO receives your project, analyses it and creates <code>.ai-office/project.md</code>.</p>
+          </li>
+          <li>
+            <h3>Refine (optional)</h3>
+            <p>You edit <code>project.md</code> and run <code>ai-office project re-evaluate</code>.</p>
+          </li>
+          <li>
+            <h3>Team approval</h3>
+            <p>You review the team proposal, adjust it if you like and approve it with <code>ai-office approve team</code>.</p>
+          </li>
+          <li>
+            <h3>Team assembly</h3>
+            <p>The CEO spawns the workers in the project root sandbox.</p>
+          </li>
+          <li>
+            <h3>Plan creation</h3>
+            <p>The lead project manager writes the execution plan in <code>project.md</code>, with input from the team.</p>
+          </li>
+          <li>
+            <h3>Plan approval</h3>
+            <p>You review the plan and run <code>ai-office approve plan</code>, or send it back with <code>ai-office reject plan --reason "…"</code>.</p>
+          </li>
+          <li>
+            <h3>Execution</h3>
+            <p>The team works, strictly sandboxed to the project root.</p>
+          </li>
+          <li>
+            <h3>Completion</h3>
+            <p>When every task on the board is done or cancelled, and at least one is done, the lead project manager declares the project complete. You review the result.</p>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="section section-alt" id="pricing" aria-labelledby="pricing-title">
+      <div class="container">
+        <div class="panel">
+          <h2 id="pricing-title">Free and open source</h2>
+          <p>AI.Office is free and open source under the MIT licence. You can read the code, run it yourself, change it and contribute.</p>
+          <p class="note">Licensed under the MIT License. Copyright (c) 2026 Stijn van Schooten.</p>
+          <p><strong>Model backends:</strong> AI.Office runs on a local model by default in LM Studio. You can also connect a hosted provider, Anthropic or OpenAI, with your own API key.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="get-started" aria-labelledby="get-started-title">
+      <div class="container">
+        <h2 id="get-started-title">Get started</h2>
+        <p class="intro">Set up AI.Office on your own machine. You need:</p>
+        <ul class="plain-list">
+          <li>Node.js 22.22 or later (22.x)</li>
+          <li>A model backend. <a href="https://lmstudio.ai" target="_blank" rel="noopener noreferrer">LM Studio<span class="visually-hidden"> (opens in new tab)</span></a> is set up by default.</li>
+          <li>For workers that run code: Docker or Podman.</li>
+        </ul>
+        <ol class="steps">
+          <li>
+            <p>Clone the repository and go into it:</p>
+            <pre class="code-block"><code>git clone https://github.com/svanschooten/ai-office.git
+cd ai-office</code></pre>
+          </li>
+          <li>
+            <p>Install and build from the source:</p>
+            <pre class="code-block"><code>npm ci
+npm run build
+npm install -g ./packages/cli</code></pre>
+          </li>
+          <li>
+            <p>Start the office. This creates <code>~/.ai-office/</code> with its configuration:</p>
+            <pre class="code-block"><code>ai-office start</code></pre>
+          </li>
+          <li>
+            <p>Give the office a project, in its own folder. Run <code>git init</code> there first if the folder is not yet a git repository. Then approve the team and the plan:</p>
+            <pre class="code-block"><code>mkdir my-blog &amp;&amp; cd my-blog
+git init
+ai-office project create "Build a personal blog with markdown support" --name MyBlog
+ai-office office watch
+ai-office inbox
+ai-office approve team
+ai-office approve plan</code></pre>
+          </li>
+        </ol>
+        <h3>Notes</h3>
+        <ul class="plain-list">
+          <li>The shipped model setup is a lightweight starting point, not a recommendation. Change it before real use. It uses the small local model <code>qwen3.5-4b</code> in LM Studio, and the model needs a context length of at least 16k tokens.</li>
+          <li>Keep the project on a case-sensitive drive. On WSL, use the Linux side, not <code>/mnt/c</code>.</li>
+        </ul>
+        <h3>Web UI (optional)</h3>
+        <pre class="code-block"><code>npm run build:web
+npm run start:web</code></pre>
+        <p>Then open <code>http://127.0.0.1:5310</code>.</p>
+        <div class="link-row">
+          <a class="btn btn-secondary" href="https://github.com/svanschooten/ai-office" target="_blank" rel="noopener noreferrer">Read the full setup guide on GitHub<span class="visually-hidden"> (opens in new tab)</span></a>
+        </div>
+        <p class="note">The Quick Start is in the README; the full walkthrough is in <code>docs/tutorial.md</code>.</p>
+      </div>
+    </section>
+
+    <section class="section section-alt" id="stats" aria-labelledby="stats-title">
+      <div class="container">
+        <h2 id="stats-title">Project status</h2>
+        <p class="intro">These figures are read from GitHub when this page loads.</p>
+        <div class="stats" role="status" aria-live="polite">
+          <dl class="stat-tile">
+            <dt>GitHub stars</dt>
+            <dd id="stars-value">Loading…</dd>
+          </dl>
+          <dl class="stat-tile">
+            <dt>Latest release</dt>
+            <dd id="release-value">Loading…</dd>
+          </dl>
+        </div>
+        <p class="note">Version 0.2.0 is the first complete release: the daemon, the CLI, the API and the web UI, which runs from the source.</p>
+        <p class="note" id="stats-fallback" hidden>Live figures are unavailable right now. <a href="https://github.com/svanschooten/ai-office" target="_blank" rel="noopener noreferrer">See the repository on GitHub<span class="visually-hidden"> (opens in new tab)</span></a>.</p>
+      </div>
+    </section>
+
+    <section class="section" id="github" aria-labelledby="github-title">
+      <div class="container">
+        <h2 id="github-title">Open source on GitHub</h2>
+        <p class="intro">The code, the documentation and the licence live in the repository.</p>
+        <ul class="plain-list">
+          <li>Repository: <a href="https://github.com/svanschooten/ai-office" target="_blank" rel="noopener noreferrer">svanschooten/ai-office<span class="visually-hidden"> (opens in new tab)</span></a></li>
+          <li>Licence (MIT): <a href="https://github.com/svanschooten/ai-office/blob/HEAD/LICENSE" target="_blank" rel="noopener noreferrer">the LICENSE file<span class="visually-hidden"> (opens in new tab)</span></a> in the repository</li>
+          <li>Design language: <a href="https://github.com/svanschooten/ai-office/blob/HEAD/design/DESIGN.md" target="_blank" rel="noopener noreferrer"><code>design/DESIGN.md</code><span class="visually-hidden"> (opens in new tab)</span></a> in the repository</li>
+          <li>Documentation: <a href="https://github.com/svanschooten/ai-office/blob/HEAD/README.md" target="_blank" rel="noopener noreferrer">the README<span class="visually-hidden"> (opens in new tab)</span></a> links to the tutorial, the CLI reference and the API reference</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="section" id="contact" aria-labelledby="contact-title">
+      <div class="container text-center">
+        <h2 id="contact-title">Feedback and questions</h2>
+        <p class="intro">The best way to reach the project is on GitHub. Use the repository for questions, bug reports and ideas.</p>
+        <div class="link-row link-row-center">
+          <a class="btn btn-primary" href="https://github.com/svanschooten/ai-office" target="_blank" rel="noopener noreferrer">Open the repository on GitHub<span class="visually-hidden"> (opens in new tab)</span></a>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p>AI.Office is an open-source project released under the MIT licence.</p>
+      <p>
+        <a href="https://github.com/svanschooten/ai-office" target="_blank" rel="noopener noreferrer">View the repository on GitHub<span class="visually-hidden"> (opens in new tab)</span></a>
+        · <a href="#top">Back to top</a>
+      </p>
+    </div>
+  </footer>
+</body>
+</html>
