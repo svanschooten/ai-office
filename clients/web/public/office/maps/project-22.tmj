@@ -11,7 +11,7 @@
  "type": "map",
  "version": "1.10",
  "nextlayerid": 4,
- "nextobjectid": 53,
+ "nextobjectid": 54,
  "layers": [
   {
    "id": 1,
@@ -483,6 +483,30 @@
     },
     {
      "id": 2,
+     "name": "floor sign",
+     "type": "furniture",
+     "x": 227.2,
+     "y": 0,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true,
+     "point": true,
+     "properties": [
+      {
+       "name": "sprite",
+       "type": "string",
+       "value": "sign-go-none"
+      },
+      {
+       "name": "opens",
+       "type": "string",
+       "value": "sign"
+      }
+     ]
+    },
+    {
+     "id": 3,
      "name": "post box",
      "type": "furniture",
      "x": 6.4,
@@ -506,7 +530,7 @@
      ]
     },
     {
-     "id": 3,
+     "id": 4,
      "name": "plant",
      "type": "furniture",
      "x": 6.4,
@@ -525,7 +549,7 @@
      ]
     },
     {
-     "id": 4,
+     "id": 5,
      "name": "plant",
      "type": "furniture",
      "x": 355.2,
@@ -544,7 +568,7 @@
      ]
     },
     {
-     "id": 5,
+     "id": 6,
      "name": "finished work",
      "type": "furniture",
      "x": 6.4,
@@ -568,7 +592,7 @@
      ]
     },
     {
-     "id": 6,
+     "id": 7,
      "name": "meeting table",
      "type": "furniture",
      "x": 272,
@@ -592,7 +616,7 @@
      ]
     },
     {
-     "id": 7,
+     "id": 8,
      "name": "manager",
      "type": "place",
      "x": 124.8,
@@ -611,7 +635,7 @@
      ]
     },
     {
-     "id": 8,
+     "id": 9,
      "name": "manager",
      "type": "place",
      "x": 172.8,
@@ -630,7 +654,7 @@
      ]
     },
     {
-     "id": 9,
+     "id": 10,
      "name": "manager",
      "type": "place",
      "x": 230.4,
@@ -649,7 +673,7 @@
      ]
     },
     {
-     "id": 10,
+     "id": 11,
      "name": "desk 1",
      "type": "furniture",
      "x": 64,
@@ -668,7 +692,7 @@
      ]
     },
     {
-     "id": 11,
+     "id": 12,
      "name": "seat 1",
      "type": "seat",
      "x": 72,
@@ -692,7 +716,7 @@
      ]
     },
     {
-     "id": 12,
+     "id": 13,
      "name": "seat 2",
      "type": "seat",
      "x": 100.8,
@@ -716,7 +740,7 @@
      ]
     },
     {
-     "id": 13,
+     "id": 14,
      "name": "desk 2",
      "type": "furniture",
      "x": 144,
@@ -735,7 +759,7 @@
      ]
     },
     {
-     "id": 14,
+     "id": 15,
      "name": "seat 3",
      "type": "seat",
      "x": 152,
@@ -759,7 +783,7 @@
      ]
     },
     {
-     "id": 15,
+     "id": 16,
      "name": "seat 4",
      "type": "seat",
      "x": 180.8,
@@ -783,7 +807,7 @@
      ]
     },
     {
-     "id": 16,
+     "id": 17,
      "name": "desk 3",
      "type": "furniture",
      "x": 272,
@@ -802,7 +826,7 @@
      ]
     },
     {
-     "id": 17,
+     "id": 18,
      "name": "seat 5",
      "type": "seat",
      "x": 280,
@@ -826,7 +850,7 @@
      ]
     },
     {
-     "id": 18,
+     "id": 19,
      "name": "seat 6",
      "type": "seat",
      "x": 308.8,
@@ -850,7 +874,7 @@
      ]
     },
     {
-     "id": 19,
+     "id": 20,
      "name": "desk 4",
      "type": "furniture",
      "x": 64,
@@ -869,7 +893,7 @@
      ]
     },
     {
-     "id": 20,
+     "id": 21,
      "name": "seat 7",
      "type": "seat",
      "x": 72,
@@ -893,7 +917,7 @@
      ]
     },
     {
-     "id": 21,
+     "id": 22,
      "name": "seat 8",
      "type": "seat",
      "x": 100.8,
@@ -917,7 +941,7 @@
      ]
     },
     {
-     "id": 22,
+     "id": 23,
      "name": "desk 5",
      "type": "furniture",
      "x": 144,
@@ -936,7 +960,7 @@
      ]
     },
     {
-     "id": 23,
+     "id": 24,
      "name": "seat 9",
      "type": "seat",
      "x": 152,
@@ -960,7 +984,7 @@
      ]
     },
     {
-     "id": 24,
+     "id": 25,
      "name": "seat 10",
      "type": "seat",
      "x": 180.8,
@@ -984,7 +1008,7 @@
      ]
     },
     {
-     "id": 25,
+     "id": 26,
      "name": "desk 6",
      "type": "furniture",
      "x": 64,
@@ -1003,7 +1027,7 @@
      ]
     },
     {
-     "id": 26,
+     "id": 27,
      "name": "seat 11",
      "type": "seat",
      "x": 72,
@@ -1027,7 +1051,7 @@
      ]
     },
     {
-     "id": 27,
+     "id": 28,
      "name": "seat 12",
      "type": "seat",
      "x": 100.8,
@@ -1051,7 +1075,7 @@
      ]
     },
     {
-     "id": 28,
+     "id": 29,
      "name": "desk 7",
      "type": "furniture",
      "x": 144,
@@ -1070,7 +1094,7 @@
      ]
     },
     {
-     "id": 29,
+     "id": 30,
      "name": "seat 13",
      "type": "seat",
      "x": 152,
@@ -1094,7 +1118,7 @@
      ]
     },
     {
-     "id": 30,
+     "id": 31,
      "name": "seat 14",
      "type": "seat",
      "x": 180.8,
@@ -1118,7 +1142,7 @@
      ]
     },
     {
-     "id": 31,
+     "id": 32,
      "name": "desk 8",
      "type": "furniture",
      "x": 272,
@@ -1137,7 +1161,7 @@
      ]
     },
     {
-     "id": 32,
+     "id": 33,
      "name": "seat 15",
      "type": "seat",
      "x": 280,
@@ -1161,7 +1185,7 @@
      ]
     },
     {
-     "id": 33,
+     "id": 34,
      "name": "seat 16",
      "type": "seat",
      "x": 308.8,
@@ -1185,7 +1209,7 @@
      ]
     },
     {
-     "id": 34,
+     "id": 35,
      "name": "desk 9",
      "type": "furniture",
      "x": 64,
@@ -1204,7 +1228,7 @@
      ]
     },
     {
-     "id": 35,
+     "id": 36,
      "name": "seat 17",
      "type": "seat",
      "x": 72,
@@ -1228,7 +1252,7 @@
      ]
     },
     {
-     "id": 36,
+     "id": 37,
      "name": "seat 18",
      "type": "seat",
      "x": 100.8,
@@ -1252,7 +1276,7 @@
      ]
     },
     {
-     "id": 37,
+     "id": 38,
      "name": "desk 10",
      "type": "furniture",
      "x": 144,
@@ -1271,7 +1295,7 @@
      ]
     },
     {
-     "id": 38,
+     "id": 39,
      "name": "seat 19",
      "type": "seat",
      "x": 152,
@@ -1295,7 +1319,7 @@
      ]
     },
     {
-     "id": 39,
+     "id": 40,
      "name": "seat 20",
      "type": "seat",
      "x": 180.8,
@@ -1319,7 +1343,7 @@
      ]
     },
     {
-     "id": 40,
+     "id": 41,
      "name": "desk 11",
      "type": "furniture",
      "x": 272,
@@ -1338,7 +1362,7 @@
      ]
     },
     {
-     "id": 41,
+     "id": 42,
      "name": "seat 21",
      "type": "seat",
      "x": 280,
@@ -1362,7 +1386,7 @@
      ]
     },
     {
-     "id": 42,
+     "id": 43,
      "name": "seat 22",
      "type": "seat",
      "x": 308.8,
@@ -1386,7 +1410,7 @@
      ]
     },
     {
-     "id": 43,
+     "id": 44,
      "name": "elevator",
      "type": "furniture",
      "x": 265.6,
@@ -1405,7 +1429,7 @@
      ]
     },
     {
-     "id": 44,
+     "id": 45,
      "name": "elevator door",
      "type": "door",
      "x": 288,
@@ -1418,7 +1442,7 @@
      "properties": []
     },
     {
-     "id": 45,
+     "id": 46,
      "name": "at the table 1",
      "type": "meeting",
      "x": 275.2,
@@ -1437,7 +1461,7 @@
      ]
     },
     {
-     "id": 46,
+     "id": 47,
      "name": "at the table 2",
      "type": "meeting",
      "x": 259.2,
@@ -1456,7 +1480,7 @@
      ]
     },
     {
-     "id": 47,
+     "id": 48,
      "name": "at the table 3",
      "type": "meeting",
      "x": 348.8,
@@ -1475,7 +1499,7 @@
      ]
     },
     {
-     "id": 48,
+     "id": 49,
      "name": "at the table 4",
      "type": "meeting",
      "x": 300.8,
@@ -1494,7 +1518,7 @@
      ]
     },
     {
-     "id": 49,
+     "id": 50,
      "name": "at the table 5",
      "type": "meeting",
      "x": 304,
@@ -1513,7 +1537,7 @@
      ]
     },
     {
-     "id": 50,
+     "id": 51,
      "name": "at the table 6",
      "type": "meeting",
      "x": 259.2,
@@ -1532,7 +1556,7 @@
      ]
     },
     {
-     "id": 51,
+     "id": 52,
      "name": "at the table 7",
      "type": "meeting",
      "x": 348.8,
@@ -1551,7 +1575,7 @@
      ]
     },
     {
-     "id": 52,
+     "id": 53,
      "name": "at the table 8",
      "type": "meeting",
      "x": 326.4,

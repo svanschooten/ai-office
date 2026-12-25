@@ -125,6 +125,16 @@ export const CANCELLABLE: readonly string[] = [
   'draft', 'analyzing', 'proposed', 'staffing', 'planning', 'awaiting_plan_approval', 'executing', 'paused',
 ];
 
+const PAUSE_REASONS: Record<string, string> = {
+  budget: 'its budget ran out',
+  project_manager: 'its project manager was lost',
+  recovered_after_crash: 'the daemon restarted while it ran',
+  office_folder: "its folder reached the office's own",
+};
+/** Why a project is paused, after "because"; nothing for one that isn't, or that someone paused. */
+export const pausedBecause = ({ status, pauseReason: why }: Pick<Project, 'status' | 'pauseReason'>): string | undefined =>
+  status === 'paused' && why ? (PAUSE_REASONS[why] ?? why) : undefined;
+
 /** States a project can be archived in. */
 export const ENDED: readonly string[] = ['completed', 'failed', 'cancelled'];
 

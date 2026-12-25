@@ -208,7 +208,7 @@ describe('the way across a floor', () => {
       y: o.y / map.tileheight,
       ...frames[o.properties.find(p => p.name === 'sprite')?.value ?? '']?.footprint,
     }));
-    const onWall = ['whiteboard', 'elevator', 'directory', 'front door'];
+    const onWall = ['whiteboard', 'elevator', 'directory', 'front door', 'floor sign'];
     const floor = new Walkable(map.width, map.height, objects.filter(o => 'w' in o && !onWall.includes(o.name)) as never);
     const door = objects.find(o => o.type === 'door')!;
     const places = objects.filter(o => ['place', 'seat', 'meeting', 'entrance'].includes(o.type));

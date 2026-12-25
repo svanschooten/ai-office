@@ -29,7 +29,7 @@ import { leaveFullscreen, room, shell, showBuilding } from '@/office/view-option
 import { themeName } from '@/office/palette';
 import OpenPanel from '@/office/panels/OpenPanel.vue';
 import { readSeats, writeSeats } from '@/office/seats';
-import { archivedOf, benchesOf, bindersOf, booksOf, cratesOf, drawersOf, metersOf, racksOf, type Signs } from '@/office/signs';
+import { archivedOf, benchesOf, bindersOf, booksOf, cratesOf, drawersOf, metersOf, racksOf, signOf, type Signs } from '@/office/signs';
 import { storeyOf } from '@/office/stack';
 import { isThing, thing, type Opened, type Target } from '@/office/things';
 
@@ -134,7 +134,9 @@ watch(() => opened.value?.id, id => {
 const { fresh: undeliverable } = useBin(() => floor.value?.kind === 'lobby');
 /** For the meters: asked for only where they hang. */
 const metered = computed(() => (floor.value?.kind === 'accounting' ? projectsOf(building.value!) : []));
-const usages = useUsages(() => metered.value.map(p => p.id));
+/** And for the sign of a project's floor. */
+const here = computed(() => floor.value?.project);
+const usages = useUsages(() => (here.value === undefined ? metered.value.map(p => p.id) : [here.value.id]));
 const meters = computed(() => metersOf(metered.value, usages.value));
 /** Likewise, for the benches. */
 const tested = computed(() => (floor.value?.kind === 'lab' ? projectsOf(building.value!) : []));
@@ -165,10 +167,10 @@ const webSearch = useWebSearch(inEngine);
 const canSearch = ({ service, key_source }: WebSearch) => service !== null && key_source !== 'none';
 const racks = computed(() => (inEngine.value ? racksOf(backends.data.value ?? [], status.data.value) : []));
 /** The floors whose things show something of the office. */
-const SHOWS: readonly RoomKind[] = ['lobby', 'penthouse', 'accounting', 'hr', 'archive', 'engine', 'lab', 'library'];
+const SHOWS: readonly RoomKind[] = ['project', 'lobby', 'penthouse', 'accounting', 'hr', 'archive', 'engine', 'lab', 'library'];
 const signs = computed<Signs | undefined>(() => {
-  const here = floor.value?.kind;
-  if (building.value === undefined || here === undefined || !SHOWS.includes(here)) return undefined;
+  const kind = floor.value?.kind;
+  if (building.value === undefined || kind === undefined || !SHOWS.includes(kind)) return undefined;
   return {
     tray: building.value.waiting.length,
     thinking: floor.value?.people.some(p => p.role === 'ceo' && p.status === 'working') === true,
@@ -176,6 +178,7 @@ const signs = computed<Signs | undefined>(() => {
     undeliverable: undeliverable.value,
     plaques: building.value.floors.filter(f => f.project?.status === 'completed').length,
     meters: meters.value,
+    ...(here.value === undefined ? {} : { sign: signOf(here.value, usages.value.get(here.value.id)) }),
     drawers: drawers.value,
     crates: crates.value,
     racks: racks.value,

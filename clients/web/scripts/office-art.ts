@@ -640,6 +640,28 @@ const FURNITURE: Piece[] = [
       },
     })
   ),
+  // On the wall by a project's elevator: a play sign while it goes on, two bars
+  // while it is paused and a square once it has ended, over how much of its
+  // budget is gone
+  ...(['go', 'paused', 'off'] as const).flatMap(state =>
+    ([['none', 0, 'metal', 0], ['ok', 0.4, 'lamp', 0], ['near', 0.8, 'lamp', 1], ['full', 1, 'alert', 2]] as const).map(
+      ([level, share, material, shade]): Piece => ({
+        name: `sign-${state}-${level}`,
+        footprint: { w: 1.1, d: 0.1 },
+        draw: (img, P) => {
+          const w = (t: number, z: number) => P(t, 0.02, z);
+          const panel = (a: number, b: number, z0: number, z1: number, c: Rgb) => poly(img, [w(a, z0), w(b, z0), w(b, z1), w(a, z1)], c);
+          panel(0, 1.1, 40, 80, M('metal', 2));
+          panel(0.06, 1.04, 43, 77, INK);
+          if (state === 'go') poly(img, [w(0.38, 55), w(0.38, 74), w(0.8, 64.5)], M('lamp', 0));
+          else if (state === 'paused') for (const t of [0.34, 0.62]) panel(t, t + 0.15, 55, 74, M('lamp', 1));
+          else panel(0.38, 0.72, 57, 72, M('metal', 1));
+          panel(0.14, 0.96, 46, 51, M('metal', 0));
+          if (share > 0) panel(0.14, 0.14 + 0.82 * share, 46, 51, M(material, shade));
+        },
+      })
+    )
+  ),
   {
     // A desk with the open ledger, and an adding machine with its paper
     name: 'ledger',
@@ -1594,6 +1616,7 @@ const PLANS: Plan[] = [
       aisle: (x, y) => (y > 0 && y % 4 === 0) || x === 7,
       objects: () => [
         point('whiteboard', 'furniture', 3, 0, [prop('sprite', 'whiteboard'), prop('opens', 'whiteboard')]),
+        point('floor sign', 'furniture', 7.1, 0, [prop('sprite', 'sign-go-none'), prop('opens', 'sign')]),
         point('post box', 'furniture', 0.2, 4.2, [prop('sprite', 'postbox'), prop('opens', 'postbox')]),
         point('plant', 'furniture', 0.2, 0.3, [prop('sprite', 'plant')]),
         point('plant', 'furniture', 11.1, 0.2, [prop('sprite', 'plant')]),

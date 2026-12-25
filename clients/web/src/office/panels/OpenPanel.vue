@@ -37,6 +37,7 @@ import PersonPanel from './PersonPanel.vue';
 import PinboardPanel from './PinboardPanel.vue';
 import PlaquesPanel from './PlaquesPanel.vue';
 import PlaybooksPanel from './PlaybooksPanel.vue';
+import SignPanel from './SignPanel.vue';
 
 const props = defineProps<{
   opened: Opened;
@@ -98,6 +99,7 @@ onBeforeUnmount(() => {
       <template v-else-if="project">
         <ProjectMessages v-if="opened.id === 'postbox'" :project-id="project.id" />
         <DonePanel v-else-if="opened.id === 'boxes'" :project-id="project.id" />
+        <SignPanel v-else-if="opened.id === 'sign'" :key="project.id" :building="building" :project="project" />
         <BoardPanel
           v-else
           :key="opened.id"
@@ -127,13 +129,13 @@ onBeforeUnmount(() => {
       </template>
       <PlaquesPanel v-else-if="opened.id === 'plaques'" :projects="completed" @go="emit('goto', { floor: $event })" />
       <InboxList v-else-if="opened.id === 'tray'" inside @decide="emit('goto', { floor: projectFloorId($event), thing: 'plan' })" />
-      <template v-else-if="may('interact')">
+      <template v-else-if="may('approve')">
         <p class="muted intro">
           Tell the CEO what you want done. It analyzes the project, may ask you questions, and proposes a team for you to approve.
         </p>
         <NewProjectForm @created="emit('goto', { floor: projectFloorId($event) })" />
       </template>
-      <p v-else class="empty">Your token may look, but not start a project.</p>
+      <p v-else class="empty">Starting a project takes a token with the <code>approve</code> scope.</p>
     </div>
   </section>
 </template>
