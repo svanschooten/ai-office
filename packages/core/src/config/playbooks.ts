@@ -25,8 +25,6 @@ import { z } from 'zod';
 import { NotFoundError, errorMessage } from '../errors';
 import { canonicalJson } from '../events';
 import {
-  InvalidFile,
-  LayeredChange,
   LayeredEntry,
   LayeredFolders,
   LayeredKind,
@@ -47,7 +45,7 @@ export const RETIRED_PLAYBOOKS: ReadonlySet<string> = new Set([
 export const MAX_PLAYBOOK_BYTES = 8 * 1024;
 
 /** Longest `when` line: it is in every prompt that lists the playbook. */
-export const MAX_WHEN_CHARS = 200;
+const MAX_WHEN_CHARS = 200;
 
 export const PlaybookIdSchema = z
   .string()
@@ -80,8 +78,6 @@ export interface Playbook {
 }
 
 export type PlaybookEntry = LayeredEntry<Playbook>;
-export type PlaybookChange = LayeredChange;
-export type InvalidPlaybook = InvalidFile;
 
 /** Parse and check a playbook file; throws with what is wrong. */
 export function parsePlaybook(source: string): {

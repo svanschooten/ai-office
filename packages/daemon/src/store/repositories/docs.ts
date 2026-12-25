@@ -25,7 +25,7 @@ const OVERSAMPLE = 10;
  * A scope with at most this many chunks is compared one by one: exact, and
  * fast enough. The vector index, which is approximate, serves larger ones.
  */
-export const EXACT_SEARCH_LIMIT = 5000;
+const EXACT_SEARCH_LIMIT = 5000;
 
 /**
  * Indexed project documents: a hash per file and its embedded sections. The

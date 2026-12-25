@@ -3,16 +3,6 @@
 export const SCOPES = ['read', 'interact', 'approve', 'admin'] as const;
 export type Scope = (typeof SCOPES)[number];
 
-/** What each scope allows. They don't include one another. */
-export const SCOPE_DESCRIPTIONS: Record<Scope, string> = {
-  read: 'status, projects, workers, boards, inbox, usage and events',
-  interact: 'send messages to agents, answer questions',
-  approve:
-    'submit, approve, reject, pause, resume, cancel and archive projects; set budgets; control workers',
-  admin:
-    'backends, positions, tokens (of any scope, so in effect all of them), stopping the daemon',
-};
-
 /** The authenticated caller of a request. */
 export interface Principal {
   /** The token it authenticated with; `local-socket` over the Unix socket. */

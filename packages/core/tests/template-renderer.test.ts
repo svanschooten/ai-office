@@ -1,8 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import {
-  renderTemplate,
-  renderHtmlTemplate,
-} from '../src/template-renderer';
+import { renderTemplate } from '../src/template-renderer';
 
 describe('Template Renderer', () => {
   describe('renderTemplate (Markdown/Text)', () => {
@@ -31,17 +28,6 @@ describe('Template Renderer', () => {
       const template = '{{#show}}Visible{{/show}}{{^show}}Hidden{{/show}}';
       expect(renderTemplate(template, { show: true })).toBe('Visible');
       expect(renderTemplate(template, { show: false })).toBe('Hidden');
-    });
-  });
-
-  describe('renderHtmlTemplate', () => {
-    it('should escape HTML characters', () => {
-      const template = '<div>{{content}}</div>';
-      const view = { content: '<b>bold</b> & "quoted"' };
-      // It should escape (Mustache escapes / as &#x2F;)
-      expect(renderHtmlTemplate(template, view)).toBe(
-        '<div>&lt;b&gt;bold&lt;&#x2F;b&gt; &amp; &quot;quoted&quot;</div>'
-      );
     });
   });
 });

@@ -25,7 +25,7 @@ export function eventView(event: OfficeEvent): EventView {
 }
 
 /** About what only `admin` manages: tokens, backends and templates. */
-export const ADMIN_EVENTS: readonly EventType[] = [
+const ADMIN_EVENTS: readonly EventType[] = [
   'api.mutation',
   'config.updated',
   'position.updated',

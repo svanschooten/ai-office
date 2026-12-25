@@ -26,7 +26,7 @@ export function expiryOf(duration: string, now: number = Date.now()): string {
 }
 
 /** One line per token. */
-export function describeToken(token: Token, now = Date.now()): string {
+function describeToken(token: Token, now = Date.now()): string {
   const state =
     token.revokedAt !== undefined
       ? chalk.red('revoked')

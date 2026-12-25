@@ -9,7 +9,7 @@ import { hashSecret, type TokenService } from './tokens';
 
 export const SESSION_COOKIE = 'aio_session';
 /** A header another site can't make a browser send without permission. */
-export const CSRF_HEADER = 'x-requested-with';
+const CSRF_HEADER = 'x-requested-with';
 
 /** What authentication looks at. */
 export interface Credentials {

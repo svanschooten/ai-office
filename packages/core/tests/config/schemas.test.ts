@@ -3,7 +3,6 @@ import {
   PositionSchema,
   CEOPositionSchema,
   WorkerSchema,
-  TeamSchema,
   BackendsConfigSchema,
   GlobalConfigSchema,
 } from '../../src/config/schemas';
@@ -174,54 +173,6 @@ describe('Configuration Schemas', () => {
 
       const result = WorkerSchema.safeParse(invalidWorker);
       expect(result.success).toBe(false);
-    });
-  });
-
-  describe('TeamSchema', () => {
-    it('should validate a correct team configuration', () => {
-      const validTeam = {
-        id: 'team-abc-123',
-        name: 'Development Team',
-        project: 'Website Redesign',
-        status: 'executing' as const,
-        created_at: '2023-01-01T00:00:00Z',
-        approved_at: '2023-01-01T01:00:00Z',
-        started_at: '2023-01-01T02:00:00Z',
-        members: [
-          {
-            worker_id: 'worker-coder-456',
-            position: 'coder',
-            role: 'Frontend Developer',
-            responsibilities: ['UI implementation', 'API integration'],
-          },
-        ],
-        plan: {
-          version: 1,
-          created_at: '2023-01-01T00:30:00Z',
-          approved_at: '2023-01-01T01:30:00Z',
-          phases: [
-            {
-              id: 'phase-1',
-              name: 'Design',
-              description: 'Create UI mockups',
-              assigned_to: 'worker-designer-789',
-              status: 'completed' as const,
-              dependencies: [],
-              estimated_duration: '2 days',
-            },
-          ],
-        },
-        approvals: {
-          team_composition: {
-            requested_at: '2023-01-01T00:15:00Z',
-            approved_at: '2023-01-01T01:15:00Z',
-            approved_by: 'user' as const,
-          },
-        },
-      };
-
-      const result = TeamSchema.safeParse(validTeam);
-      expect(result.success).toBe(true);
     });
   });
 

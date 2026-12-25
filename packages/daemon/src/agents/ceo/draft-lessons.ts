@@ -404,7 +404,7 @@ export class LessonDrafter {
 }
 
 /** The review log, with what is known already, for the model. */
-export function draftPrompt(
+function draftPrompt(
   project: Project,
   { reviews, lessons }: Known,
   { waiting, turnedDown }: Earlier
@@ -441,7 +441,7 @@ export function draftPrompt(
 }
 
 /** The entries that ask for a lesson and name an entry of the log. */
-export function takeDrafts(
+function takeDrafts(
   projectId: ProjectId,
   { lessons }: Drafted,
   known: Known

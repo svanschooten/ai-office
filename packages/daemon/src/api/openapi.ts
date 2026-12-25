@@ -125,7 +125,7 @@ function operation(spec: Route, components: Json): Json {
           spec.socket === undefined
             ? 'Success'
             : 'Switching protocols; each message is an event',
-        ...(spec.version !== undefined && spec.response === spec.version.schema
+        ...(spec.response === spec.version?.schema
           ? { headers: { ETag: { schema: { type: 'string' } } } }
           : {}),
         content: {

@@ -555,8 +555,9 @@ task. Keep it so when the form comes.
       `office`; 47% of the API's office routes, and 75% of the web tools. In the
       web UI, 89% as a whole, they run 8% of `RemoveBackend.vue`, 9% of
       `api/client.ts`, 34% of `api/settings.ts` and 65% of `api/live.ts`.
-- [ ] **Lint.** Fix the 58 warnings left, or turn a rule off with a reason, and
-      lower the budget from 65 to 0.
+- [x] **Lint.** The 58 warnings left are fixed and the budget is 0. One rule is
+      off in one file: `no-console` in `logger.ts`, which prints to the console
+      as its job.
 - [ ] An eval run compared with the latest baselines, as the worker's turns were
       taken apart.
 

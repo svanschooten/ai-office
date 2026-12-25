@@ -33,6 +33,7 @@ import {
   tickedIn,
 } from '@ai-office/core/project-questions';
 import { isProjectManager } from '@ai-office/core/roles';
+import { nonEmpty } from '@ai-office/core/text';
 import {
   PATCHABLE_TEAM_FIELDS,
   type ProjectService,
@@ -146,7 +147,7 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
       this.ctx.requireAwayFromOffice(project);
     }
 
-    if (description) {
+    if (description !== undefined && description !== '') {
       project.description = description;
     }
     // A project taken up again is searchable again
@@ -854,11 +855,8 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
    * Get the team for a project
    */
   getProjectTeam(projectId: ProjectId): PendingTeam | undefined {
-    const project = this.ctx.office.getProject(projectId);
-    if (!project?.teamId) {
-      return undefined;
-    }
-    return this.ctx.office.getTeam(project.teamId);
+    const teamId = nonEmpty(this.ctx.office.getProject(projectId)?.teamId);
+    return teamId === undefined ? undefined : this.ctx.office.getTeam(teamId);
   }
 
   /**
@@ -871,7 +869,7 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
   ): Promise<PendingTeam> {
     const project = this.ctx.office.getProject(projectId);
     const team = this.getProjectTeam(projectId);
-    if (!team || !project?.teamId) {
+    if (!team || project?.teamId === undefined) {
       throw new NotFoundError('Team', projectId);
     }
     for (const [field, value] of Object.entries(update)) {

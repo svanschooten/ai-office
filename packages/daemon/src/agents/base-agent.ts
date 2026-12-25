@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Address } from '@ai-office/core/message';
-import { Agent } from '@mastra/core/agent';
+import { Agent, type ToolsInput } from '@mastra/core/agent';
 import { ImageMessages } from './image-messages';
 import { clearedByAnthropic, LookupFilter } from './lookup-filter';
 
@@ -21,6 +21,7 @@ import { Scheduler, ScheduledAgent } from '../runtime/scheduler';
 import type { CallReport, Permit } from '../runtime/backend-limiter';
 import { DEFAULT_CALL_TIMEOUT_MS, runModelCall } from '../runtime/model-call';
 import { Logger } from '@ai-office/core/logger';
+import { nonEmpty } from '@ai-office/core/text';
 import {
   BackendError,
   UnprocessableError,
@@ -38,7 +39,7 @@ export interface AgentSetup {
     backend: string;
     id: string;
   };
-  tools?: any;
+  tools?: ToolsInput;
 }
 
 /** Counts what the steps of one agent loop used, as they finish. */
@@ -485,18 +486,18 @@ export abstract class BaseAgent implements ScheduledAgent {
       options.model.id
     );
 
+    const url = 'url' in modelConfig ? modelConfig.url : undefined;
+
     this.backendType = type;
     this.model = { ...options.model };
     // With a URL of its own it is reached over OpenAI's API, without thinking
-    const appendOnly = type === 'anthropic' && !modelConfig?.url;
+    const appendOnly = type === 'anthropic' && nonEmpty(url) === undefined;
     this.appendOnly = appendOnly;
-    this.promptFilters = lookupFilters(type, modelConfig?.url);
+    this.promptFilters = lookupFilters(type, url);
 
     // Last of all: a chat API takes images only outside a tool's result
     const chatApi =
-      type === 'anthropic'
-        ? !appendOnly
-        : takesPlainSchemas(type, modelConfig?.url);
+      type === 'anthropic' ? !appendOnly : takesPlainSchemas(type, url);
     this.imageMessages = chatApi ? [new ImageMessages()] : [];
 
     const backend = options.model.backend;
@@ -507,7 +508,7 @@ export abstract class BaseAgent implements ScheduledAgent {
       name: options.name,
       instructions: cacheable(options.instructions, type),
       model: modelConfig,
-      tools: looseSchemas(options.tools, type, modelConfig?.url),
+      tools: looseSchemas(options.tools ?? {}, type, url),
       inputProcessors: [...this.promptFilters, ...this.imageMessages],
       // The backend's max_tokens_per_call, as it is now: a model that
       // generates without end stops there, not at the call's timeout
@@ -547,7 +548,7 @@ export function lookupFilters(
   backendType: string,
   url?: string
 ): LookupFilter[] {
-  if (backendType === 'anthropic' && !url) return [];
+  if (backendType === 'anthropic' && nonEmpty(url) === undefined) return [];
   return [
     new LookupFilter(
       backendType === 'openai' && !takesPlainSchemas(backendType, url)
@@ -730,7 +731,7 @@ class CallDeadline {
 }
 
 /** A model call that outlasted `model_calls.timeout_seconds`. */
-export class ModelCallTimeoutError extends Error {
+class ModelCallTimeoutError extends Error {
   constructor(ms: number, cause?: unknown) {
     super(
       `The model call took longer than ${Math.round(ms / 1000)} s (model_calls.timeout_seconds)`,

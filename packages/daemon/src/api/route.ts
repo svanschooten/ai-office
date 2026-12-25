@@ -133,7 +133,7 @@ export function route<
   return spec as unknown as Route;
 }
 
-export const NoQuery = z.strictObject({});
+const NoQuery = z.strictObject({});
 
 /** Marks the express handlers made from a route declaration. */
 export const DECLARED = Symbol('declared-route');
@@ -148,7 +148,7 @@ export function pathParams(path: string): string[] {
   return Array.from(path.matchAll(/:(\w+)/g), m => m[1]!);
 }
 
-export function etagOf(representation: unknown): string {
+function etagOf(representation: unknown): string {
   const hash = createHash('sha256').update(canonicalJson(representation));
   return `"${hash.digest('base64url').slice(0, 27)}"`;
 }
@@ -302,7 +302,7 @@ function handlerFor(
     }
     requireScope(spec.access, principal);
     // A body that isn't JSON would otherwise be ignored without a word
-    if (hasBody(req) && !req.is('application/json')) {
+    if (hasBody(req) && typeof req.is('application/json') !== 'string') {
       throw new ApiError(
         'unsupported_media_type',
         'Request bodies must be application/json'
@@ -355,7 +355,7 @@ function handlerFor(
         seen.projectId ??= made.projectId;
       }
       // Only an answer that is the resource itself carries its version
-      if (version !== undefined && spec.response === version.schema) {
+      if (spec.response === version?.schema) {
         res.setHeader('ETag', etagOf(shown));
       }
       res.status(status).json(shown);

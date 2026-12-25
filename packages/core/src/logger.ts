@@ -43,7 +43,7 @@ const MAX_LOGGED_CONTEXT = 16_000;
  * so `api_key`, `apiKey` and `X-Api-Key` all match. Token counts
  * (`tokens`, `max_tokens`, `inputTokens`) are not secrets and do not match.
  */
-export function isSensitiveKey(key: string): boolean {
+function isSensitiveKey(key: string): boolean {
   const k = key.toLowerCase().replace(/[_-]/g, '');
   return (
     k.endsWith('apikey') ||

@@ -2,12 +2,12 @@
 import { Command } from 'commander';
 import chalk from 'chalk';
 import { ApiEvent, ApiRequestError, Message, Worker } from '../api/client';
+import { listTasks } from '../api/lists';
 import { Runner } from '../action';
 import { CommandContext } from '../context';
 import { UsageError } from '../errors';
 import { followEvents } from '../follow';
 import { excerpt } from '../format';
-import { listTasks } from './task';
 
 /** How long to wait for answers once there is nothing more to send. */
 const REPLY_TIMEOUT_MS = 5 * 60_000;

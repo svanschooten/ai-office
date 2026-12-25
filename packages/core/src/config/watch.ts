@@ -3,7 +3,7 @@ import * as path from 'path';
 import { Logger } from '../logger';
 import { errorMessage } from '../errors';
 
-export const WATCH_DEBOUNCE_MS = 200;
+const WATCH_DEBOUNCE_MS = 200;
 
 /**
  * Watch the files directly in a folder (the folder itself, not a glob) and

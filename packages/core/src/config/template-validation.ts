@@ -13,7 +13,7 @@ import { templateVariables } from '../template-renderer';
 import { checkMessageTemplate } from './message-templates';
 
 /** Variables every worker prompt gets from the office. */
-export const BUILTIN_VARIABLES = ['name', 'id', 'team', 'project'] as const;
+const BUILTIN_VARIABLES = ['name', 'id', 'team', 'project'] as const;
 
 /** Runs a check of one field, and says which one if it fails. */
 function at<T>(path: string, check: () => T): T {

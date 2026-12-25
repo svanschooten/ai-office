@@ -10,6 +10,7 @@ import { replySubject } from '@ai-office/core/message';
 import { openQuestions } from '@ai-office/core/project-questions';
 import type { InboxService } from '@ai-office/core/services';
 import type { InboxMessage } from '@ai-office/core/message-bus';
+import { nonEmpty } from '@ai-office/core/text';
 import type { InboxItem, Project } from '@ai-office/core/types';
 import { closedMessage } from '../../runtime/user-notices';
 import type { CeoContext } from './context';
@@ -51,9 +52,11 @@ export class OfficeInbox implements InboxService {
         id: `q-worker-status-${workerId}`,
         senderId: workerId,
         senderName: name,
-        text: question || 'Awaiting input...',
+        text: nonEmpty(question) ?? 'Awaiting input...',
         createdAt: new Date().toISOString(),
-        ...(current_project ? { projectId: current_project } : {}),
+        ...(nonEmpty(current_project) === undefined
+          ? {}
+          : { projectId: current_project }),
       });
     }
     return items;
@@ -104,7 +107,7 @@ export class OfficeInbox implements InboxService {
         .map(project => ({
           id: `resume-${project.id}`,
           ...FROM_CEO,
-          text: `Project '${project.name || project.id}' ${howToGoOn(project)}`,
+          text: `Project '${nonEmpty(project.name) ?? project.id}' ${howToGoOn(project)}`,
           projectId: project.id,
           createdAt: project.updatedAt,
         }))
