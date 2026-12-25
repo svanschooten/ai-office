@@ -15,8 +15,11 @@ import {
   Pin,
   Presentation,
   ScrollText,
+  Server,
   ShieldCheck,
+  SlidersHorizontal,
   SquareMenu,
+  Wrench,
   type LucideIcon,
 } from '@lucide/vue';
 import type { Scope } from '@/api/client';
@@ -52,6 +55,9 @@ export const THINGS = {
   pinboard: { name: 'Pinboard', about: 'The staff asked for', icon: Pin, on: 'hr', narrow: true },
   crates: { name: 'Boxes', about: 'The archived projects', icon: Archive, on: 'archive' },
   cabinets: { name: 'Audit log', about: 'Every event the office recorded, newest first', icon: ShieldCheck, on: 'archive', needs: 'admin' },
+  racks: { name: 'Racks', about: 'The backends: where the models run', icon: Server, on: 'engine' },
+  control: { name: 'Control panel', about: 'The office’s settings, health and log', icon: SlidersHorizontal, on: 'engine' },
+  tools: { name: 'Workbench', about: 'The tools that need setting up', icon: Wrench, on: 'engine' },
 } as const satisfies Record<string, Thing>;
 export type ThingId = keyof typeof THINGS;
 
@@ -59,7 +65,7 @@ export const thing = (id: ThingId): Thing => THINGS[id];
 export const isThing = (id: string): id is ThingId => Object.hasOwn(THINGS, id);
 
 /** What is open beside or over the floor. */
-export type Opened = { kind: 'person'; id: string; /** To write with them. */ chat?: true } | { kind: 'thing'; id: ThingId; /** Which of them: a project's meter or box, a position's drawer. */ which?: string } | { kind: 'message'; id: string };
+export type Opened = { kind: 'person'; id: string; /** To write with them. */ chat?: true } | { kind: 'thing'; id: ThingId; /** Which of them: a project's meter or box, a position's drawer, a backend's rack. */ which?: string } | { kind: 'message'; id: string };
 
 /** A thing or someone on a floor to go to, or a message to read there. */
 export interface Target {

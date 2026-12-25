@@ -6,13 +6,13 @@
  */
 import { ApiRequestError } from '@ai-office/contract';
 import { RotateCw, Save, Undo2 } from '@lucide/vue';
-import { computed, provide, reactive, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onUnmounted, provide, ref, watch } from 'vue';
 import { api } from '@/api/client';
 import { keys } from '@/api/keys';
-import { live, restartAsked } from '@/api/live';
 import { useSettings, useSettingsSchema } from '@/api/settings';
 import ErrorNote from '@/components/ErrorNote.vue';
 import { useAction } from '@/lib/action';
+import { settingsDraft } from '@/lib/drafts';
 import {
   applyMergePatch,
   changedPaths,
@@ -23,13 +23,14 @@ import {
   TEXT_ERRORS,
   type JsonSchema,
 } from '@/lib/settings-form';
+import RestartButtons from './RestartButtons.vue';
 import SettingField from './SettingField.vue';
 
 const settings = useSettings();
 const schema = useSettingsSchema();
 
-const draft = ref<Record<string, unknown>>({});
-const saved = ref<Record<string, unknown>>({});
+// What is typed outlasts the form, which goes with its page or panel
+const { draft, saved, texts: textErrors } = settingsDraft;
 
 const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 
@@ -46,8 +47,10 @@ watch(
     // The draft is never kept as it was: saving it would put back the
     // values that changed elsewhere, past If-Match
     const mine = patch.value;
-    if (mine !== undefined && JSON.stringify(prune(next)) !== JSON.stringify(prune(saved.value))) {
-      rebased.value = true;
+    if (JSON.stringify(prune(next)) !== JSON.stringify(prune(saved.value))) {
+      if (mine !== undefined) rebased.value = true;
+      // It was typed over what is no longer there
+      textErrors.clear();
     }
     draft.value = (
       mine === undefined ? clone(next) : applyMergePatch(clone(next), clone(mine))
@@ -57,8 +60,11 @@ watch(
   { immediate: true }
 );
 
-const textErrors = reactive(new Set<string>());
 provide(TEXT_ERRORS, textErrors);
+// Each field takes its own out as it goes, as a removed row must; here all go
+let unfinished: [string, string][] = [];
+onBeforeUnmount(() => (unfinished = [...textErrors]));
+onUnmounted(() => unfinished.forEach(([path, text]) => textErrors.set(path, text)));
 const changes = computed(() => changedPaths(patch.value));
 
 const view = computed(() => settings.data.value?.view);
@@ -104,14 +110,6 @@ function discard() {
   rebased.value = false;
   draft.value = clone(saved.value);
 }
-
-const restarting = useAction();
-function restart(when: 'quiet' | 'now') {
-  void restarting.run(async () => {
-    await api.postOfficeRestart({ when });
-    restartAsked(when);
-  });
-}
 </script>
 
 <template>
@@ -126,17 +124,8 @@ function restart(when: 'quiet' | 'now') {
         {{ view.restart.keys.map(humanize).join(', ') }}. These are read when the
         office starts.
       </div>
-      <template v-if="!live.restarting">
-        <button class="button small" type="button" :disabled="restarting.busy.value" @click="restart('quiet')">
-          Restart when idle
-        </button>
-        <button class="button small danger" type="button" :disabled="restarting.busy.value" @click="restart('now')">
-          Restart now
-        </button>
-      </template>
-      <span v-else class="muted">Restarting…</span>
+      <RestartButtons />
     </div>
-    <ErrorNote :error="restarting.error.value" />
 
     <p class="muted">
       Saved to <code>~/.ai-office/config/config.yaml</code>, comments kept. Most
@@ -187,11 +176,11 @@ function restart(when: 'quiet' | 'now') {
             <br />The settings changed elsewhere meanwhile; your changes are kept on top.
           </template>
           <template v-if="textErrors.size">
-            <br /><span class="tone-danger">Not valid yet: {{ [...textErrors].join(', ') }}.</span>
+            <br /><span class="tone-danger">Not valid yet: {{ [...textErrors.keys()].join(', ') }}.</span>
           </template>
         </span>
         <ErrorNote :error="error" />
-        <button class="button ghost" type="button" :disabled="!changes.length" @click="discard">
+        <button class="button ghost" type="button" :disabled="!changes.length && textErrors.size === 0" @click="discard">
           <Undo2 aria-hidden="true" />Discard
         </button>
         <button class="button primary" type="submit" :disabled="!changes.length || busy || textErrors.size > 0">

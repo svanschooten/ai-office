@@ -43,6 +43,10 @@ export const router = createRouter({
           component: () => import('./components/settings/ToolsPanel.vue'),
         },
         {
+          path: 'health',
+          component: () => import('./components/settings/HealthPanel.vue'),
+        },
+        {
           path: 'office',
           component: () => import('./components/settings/OfficePanel.vue'),
         },

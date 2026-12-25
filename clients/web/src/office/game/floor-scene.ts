@@ -66,7 +66,7 @@ const SORT = 80;
 /** Between those who come out of the elevator together, in milliseconds. */
 const APART = 800;
 /** Furniture that hangs on a wall or is in it. */
-const ON_WALL: ReadonlySet<string> = new Set(['whiteboard', 'elevator', 'entrance', 'directory', 'cabinet', 'pinboard', 'shelves']);
+const ON_WALL: ReadonlySet<string> = new Set(['whiteboard', 'elevator', 'entrance', 'directory', 'cabinet', 'pinboard', 'shelves', 'plinth']);
 /** How near to the elevator its doors open, in tiles. */
 const DOORS = 1.3;
 

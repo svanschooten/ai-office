@@ -1,9 +1,9 @@
-import type { ApiEvent, InboxItem, Message, OfficeStatus, Position, Snapshot, StaffRequest, Task, Thread, Usage } from '@ai-office/contract';
+import type { ApiEvent, Backend, InboxItem, Message, OfficeStatus, Position, Snapshot, StaffRequest, Task, Thread, Usage, WebSearch } from '@ai-office/contract';
 import { ApiRequestError } from '@ai-office/contract';
 import { VueQueryPlugin } from '@tanstack/vue-query';
 import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { computed, reactive, ref } from 'vue';
+import { computed, reactive, ref, toValue } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
 import type { Sources } from '@/lib/chat';
 import type { Reaction } from '@/office/behaviour';
@@ -56,12 +56,17 @@ const api = vi.hoisted(() => ({
   putProjectsByIdBudget: vi.fn(),
   getEventsVerify: vi.fn(),
   getEventsLog: vi.fn(),
+  getOfficeDoctor: vi.fn(),
+  getOfficeLogs: vi.fn(),
+  postOfficeRestart: vi.fn(),
+  patchSettings: vi.fn(),
 }));
 const stream = vi.hoisted(() => ({ heard: new Set<(event: unknown) => void>(), recentEvents: { value: [] as unknown[] } }));
 const live = reactive<{ known: boolean; status: string; seq?: number }>({ known: true, status: 'live' });
 vi.mock('@/api/live', () => ({
   live,
   recentEvents: stream.recentEvents,
+  restartAsked: vi.fn(),
   onEvent: (f: (event: unknown) => void) => {
     stream.heard.add(f);
     return () => stream.heard.delete(f);
@@ -74,6 +79,10 @@ const happens = async (event: Partial<ApiEvent>) => {
 const staff = ref<StaffRequest[]>([]);
 const positions = ref(new Map<string, Position>());
 const usages = ref(new Map<string, Usage>());
+const backends = ref<Backend[]>([]);
+const webSearch = ref<WebSearch | undefined>();
+const settings = ref<{ view: unknown; etag: string } | undefined>();
+const settingsSchema = ref<unknown>();
 const mail = { all: ref<Message[]>([]), open: ref<Message[]>([]), dead: ref<Message[]>([]), ceo: ref<Message[]>([]) };
 const arrivals = ref<ApiEvent[]>([]);
 const none = () => ({ data: ref([]), error: ref(null) });
@@ -124,7 +133,14 @@ vi.mock('@/api/settings', async original => ({
     error: ref(null),
     isLoading: ref(false),
   }),
-  useSettingsSchema: () => ({ data: ref(undefined), error: ref(null), isLoading: ref(false) }),
+  useSettingsSchema: () => ({ data: settingsSchema, error: ref(null), isLoading: ref(false) }),
+  useSettings: () => ({ data: settings, error: ref(null), isLoading: ref(false) }),
+  // Only when it is asked for
+  useBackends: (enabled: () => boolean = () => true) => ({ data: computed(() => (toValue(enabled) ? backends.value : undefined)), error: ref(null), isLoading: ref(false) }),
+  useWebSearch: (enabled: () => boolean = () => true) => ({ data: computed(() => (toValue(enabled) ? webSearch.value : undefined)), error: ref(null) }),
+  useCeoModel: () => ({ data: ref(undefined), error: ref(null) }),
+  useModels: () => ({ data: ref(undefined), error: ref(null), isLoading: ref(false) }),
+  useProviders: () => ({ data: ref([]), error: ref(null) }),
 }));
 
 const { default: OfficeView } = await import('@/views/OfficeView.vue');
@@ -784,10 +800,7 @@ describe('OfficeView', () => {
     view.unmount();
   });
 
-  it.each([
-    ['the lessons', 'Library', '/lessons'],
-    ['the settings', 'Engine room', '/settings'],
-  ])('opens %s from the floor %s, which has no room', async (_what, name, page) => {
+  it.each([['the lessons', 'Library', '/lessons']])('opens %s from the floor %s, which has no room', async (_what, name, page) => {
     const { view, router } = await open();
     const button = view.findAll('button.floor').find(b => b.text().includes(name))!;
     expect(button.attributes('disabled')).toBeUndefined();
@@ -1237,6 +1250,117 @@ describe('OfficeView', () => {
       await flushPromises();
       expect(view.get('.opened h2').text()).toBe('Pinboard');
       expect(view.get('.opened').text()).toContain('Nobody tests');
+      view.unmount();
+    });
+  });
+
+  describe('the engine room', () => {
+    const search = (service: 'brave' | null, key_source = 'none') => ({ service, key_source, services: [] }) as unknown as WebSearch;
+    beforeEach(() => {
+      backends.value = [{ id: 'claude', type: 'anthropic' }, { id: 'local', type: 'ollama' }] as Backend[];
+      webSearch.value = search(null);
+      status.value = {
+        scheduler: { running: [], standing: [], backends: { claude: 1 }, faults: [{ backend: 'local', failure: { reason: 'does not answer', message: 'refused' }, since: '2026-01-01' }] },
+      } as unknown as OfficeStatus;
+      settings.value = { view: { settings: { language: 'en' }, fileOnly: [], restartOnly: [], restart: { needed: false, keys: [] } }, etag: '1' };
+      settingsSchema.value = { settings: { type: 'object', properties: { language: { type: 'string' } } }, definitions: {} };
+    });
+    afterEach(() => {
+      backends.value = [];
+      webSearch.value = undefined;
+      status.value = undefined;
+      settings.value = settingsSchema.value = undefined;
+      forgetDrafts();
+    });
+
+    it('has a rack per backend, which opens it among the others', async () => {
+      const { view } = await open('/office?floor=engine');
+      const game = running()[0]!;
+      expect(game.shown).toMatchObject({ map: 'engine', signs: { unready: true, racks: [{ frame: 'rack-busy' }, { frame: 'rack-down' }] } });
+      game.options.onLabels([{ id: 'racks:local', x: 10, y: 10 }]);
+      game.options.onPoint('racks:local');
+      await flushPromises();
+      expect(view.get('.labels').text()).toBe('local: does not answer');
+      game.options.onOpen('racks:local');
+      await flushPromises();
+      expect(view.get('.opened tr[aria-current]').text()).toContain('local');
+      expect(view.get('.opened tr[aria-current]').text()).toContain('Resume');
+      // Its key is missing
+      webSearch.value = search('brave');
+      await flushPromises();
+      expect(game.shown).toMatchObject({ signs: { unready: true } });
+      webSearch.value = search('brave', 'secret');
+      await flushPromises();
+      expect(game.shown).toMatchObject({ signs: { unready: false } });
+      view.unmount();
+    });
+
+    it('keeps settings being edited when the control panel is closed, on top of what changed elsewhere', async () => {
+      const { view } = await open('/office?floor=engine');
+      const language = async () => {
+        running()[0]!.options.onOpen('control');
+        await flushPromises();
+        return view.get<HTMLInputElement>('.opened form input');
+      };
+      await (await language()).setValue('nl');
+      await view.get('.opened .close').trigger('click');
+      settings.value = { view: { ...(settings.value!.view as object), settings: { language: 'en', other: 1 } }, etag: '2' };
+      expect((await language()).element.value).toBe('nl');
+      api.patchSettings.mockReset().mockResolvedValue({});
+      await view.get('.opened form').trigger('submit');
+      await flushPromises();
+      expect(api.patchSettings).toHaveBeenCalledWith({ language: 'nl' }, { ifMatch: '2' });
+      view.unmount();
+    });
+
+    it('keeps text that does not parse yet, until you discard it or sign out', async () => {
+      settings.value = { view: { ...(settings.value!.view as object), settings: { extra: { a: 1 } } }, etag: '1' };
+      settingsSchema.value = { settings: { type: 'object', properties: { extra: { type: 'array', items: { type: 'array' } } } }, definitions: {} };
+      const { view } = await open('/office?floor=engine');
+      const reopened = async () => {
+        if (view.find('.opened').exists()) await view.get('.opened .close').trigger('click');
+        running()[0]!.options.onOpen('control');
+        await flushPromises();
+        return view.get<HTMLTextAreaElement>('.opened form textarea');
+      };
+      await (await reopened()).setValue('{"a":');
+      expect((await reopened()).element.value).toBe('{"a":');
+      expect(view.get('.opened form').text()).toContain('Not valid yet: extra');
+      expect(view.get('.opened form [type=submit]').attributes('disabled')).toBeDefined();
+      await view.findAll('.opened form button').find(b => b.text() === 'Discard')!.trigger('click');
+      expect(JSON.parse((await reopened()).element.value)).toEqual({ a: 1 });
+      await view.get('.opened form textarea').setValue('{"a":');
+      forgetDrafts();
+      expect(JSON.parse((await reopened()).element.value)).toEqual({ a: 1 });
+      view.unmount();
+    });
+
+    it('checks the office when asked, shows its log and restarts it', async () => {
+      api.getOfficeDoctor.mockReset().mockResolvedValue({ checks: [{ name: 'sandbox', status: 'warn', message: 'No runner' }] });
+      api.getOfficeLogs.mockReset().mockResolvedValue({ lines: ['one', 'two'], cursor: 'c' });
+      api.postOfficeRestart.mockReset().mockResolvedValue({});
+      const { view } = await open('/office?floor=engine');
+      running()[0]!.options.onOpen('control');
+      await flushPromises();
+      const press = async (name: string) => {
+        await view.findAll('.opened button').find(b => b.text() === name)!.trigger('click');
+        await flushPromises();
+      };
+      await press('Health and log');
+      expect(view.get('.opened .log').text()).toBe('one\ntwo');
+      expect(api.getOfficeDoctor).not.toHaveBeenCalled();
+      await press('Check the office');
+      expect(view.get('.opened .checks').text()).toContain('Warningsandbox: No runner');
+      await press('Restart when idle');
+      expect(api.postOfficeRestart).toHaveBeenCalledWith({ when: 'quiet' });
+      // This one breaks work off, so it asks
+      await press('Restart now');
+      expect(api.postOfficeRestart).toHaveBeenCalledTimes(1);
+      const dialog = document.querySelector('.dialog')!;
+      expect(dialog.textContent).toContain('Restart the office now?');
+      dialog.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+      await flushPromises();
+      expect(api.postOfficeRestart).toHaveBeenLastCalledWith({ when: 'now' });
       view.unmount();
     });
   });

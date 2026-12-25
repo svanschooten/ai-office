@@ -48,6 +48,9 @@ export const keys = {
   ceo: ['config', 'ceo'] as const,
   settings: ['config', 'settings'] as const,
   webSearch: ['config', 'web-search'] as const,
+  // Not under config: no event tells of them
+  doctor: ['doctor'] as const,
+  log: ['daemon-log'] as const,
   // Not under config: it is the daemon's code, which no settings change
   // alters, and it is large
   settingsSchema: ['settings-schema'] as const,

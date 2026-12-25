@@ -82,7 +82,7 @@ A floor your token may not use shows a locked elevator button. A floor that is d
 
 The lobby's lights go out when the daemon can't be reached, and come back on with the stream.
 
-The engine room opens the backend, template and settings pages proposed in [SETTINGS.md](SETTINGS.md). Those pages come first as ordinary admin pages; the room is a way into them. Until it is there, the floor itself opens the settings.
+The engine room opens the backends, tools, settings and health of the settings page (see [SETTINGS.md](SETTINGS.md)); position templates are in HR, and the message templates stay on that page. Six racks fit, with those that aren't used first; one shows its backend's name while you point at it, and why it isn't used. Workers' tools that need a key are on the workbench, with a card on it while one isn't set up.
 
 In accounting ten meters fit on the wall; with more projects, those near or past their budget stay. A meter goes by the limit that runs out first, with more lamps lit the more is used, so color isn't all that tells them apart. Its project's name shows while you point at it. The panel lists every project.
 

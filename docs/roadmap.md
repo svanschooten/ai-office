@@ -554,9 +554,9 @@ A pull request per floor, in this order. What is in each room is under
       pinboard with the staff requests (2026-12-25).
 - [x] **Archive:** a box per archived project, and the audit log with its
       verification in the cabinets (2026-12-25).
-- [ ] **Engine room:** a rack per backend, and the control panel, which open the
-      pages of phase 6. Until then the floor opens the settings. The tools that
-      need setting up, for now `web_search`, get a place there too.
+- [x] **Engine room:** a rack per backend, the control panel with the settings,
+      the check-up and the daemon's log, and a workbench for the tools that need
+      setting up, for now `web_search` (2026-12-25).
 - [ ] **Test lab:** the benches with check results of phase 2, and a board with
       the benchmark results. Until then the floor opens the benchmarks page.
 - [ ] **Library:** shelves of playbooks and project notes, and the lessons shelf.

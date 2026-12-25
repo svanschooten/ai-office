@@ -11,10 +11,11 @@ import { api } from './client';
 import { keys } from './keys';
 import type { JsonSchema } from '@/lib/settings-form';
 
-export function useBackends() {
+export function useBackends(enabled: MaybeRefOrGetter<boolean> = true) {
   return useQuery({
     queryKey: keys.backends,
     queryFn: ({ signal }) => allPages(query => api.getBackends(query, { signal })),
+    enabled: () => toValue(enabled),
   });
 }
 
@@ -42,10 +43,35 @@ export function useProviders() {
   });
 }
 
-export function useWebSearch() {
+export function useWebSearch(enabled: MaybeRefOrGetter<boolean> = true) {
   return useQuery({
     queryKey: keys.webSearch,
     queryFn: ({ signal }) => api.getWebSearch({ signal }),
+    enabled: () => toValue(enabled),
+  });
+}
+
+/** What the daemon finds of its own installation; only once asked for, as it tries every backend. */
+export function useDoctor() {
+  return useQuery({
+    queryKey: keys.doctor,
+    // Each backend may take as long as its own timeout
+    queryFn: async ({ signal }) => (await api.getOfficeDoctor({ signal, timeoutMs: 5 * 60_000 })).checks,
+    enabled: false,
+    retry: false,
+    staleTime: Infinity,
+  });
+}
+
+export const LOG_LINES = 200;
+
+/** The end of the daemon's log, read again while it is looked at. */
+export function useDaemonLog() {
+  return useQuery({
+    queryKey: keys.log,
+    queryFn: async ({ signal }) => (await api.getOfficeLogs({ lines: LOG_LINES }, { signal })).lines,
+    staleTime: 0,
+    refetchInterval: 5000,
   });
 }
 

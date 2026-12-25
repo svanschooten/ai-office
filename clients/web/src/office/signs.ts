@@ -2,7 +2,8 @@
  * What the things on the floors without a team show of the office: how full
  * the tray is, whether a lamp is on. Pure.
  */
-import type { Position, Project, Usage } from '@ai-office/contract';
+import type { Backend, OfficeStatus, Position, Project, Usage } from '@ai-office/contract';
+import { faultOf } from '@/lib/backends';
 import { projectLevel, shareOf, tightest, type Level } from '@/lib/budget';
 import { projectName, type Person } from './model';
 
@@ -23,6 +24,10 @@ export interface Signs {
   drawers?: readonly Hung[];
   /** One per archived project, on the shelves of the archive. */
   crates?: readonly Hung[];
+  /** One per backend, in the engine room. */
+  racks?: readonly Hung[];
+  /** A tool still needs setting up: a card on the workbench. */
+  unready?: boolean;
   /** Open staff requests: cards on the pinboard. */
   requests?: number;
 }
@@ -50,6 +55,7 @@ export const ROWS = {
   drawers: { across: 6, apart: 1.05, high: 70, drop: 17, most: 24 },
   // Three shelves of six
   crates: { across: 6, apart: 1.05, high: 53, drop: 24, most: 18 },
+  racks: { across: 6, apart: 1.15, high: 3, drop: 0, most: 6 },
 } as const;
 export type Row = keyof typeof ROWS;
 
@@ -110,15 +116,32 @@ export const cratesOf = (projects: readonly Project[]): Hung[] =>
     .slice(0, ROWS.crates.most)
     .map(project => ({ opens: `crates:${project.id}`, name: projectName(project), frame: 'crate' }));
 
+export const RACK_FRAMES = ['rack', 'rack-busy', 'rack-down'];
+
+/** The racks: red for a backend that isn't used now, and why. When not all fit, those stay. */
+export function racksOf(backends: readonly Backend[], status: OfficeStatus | undefined): Hung[] {
+  const racks = backends.map(({ id }): Hung => {
+    const fault = faultOf(status, id);
+    const busy = (status?.scheduler.backends[id] ?? 0) > 0;
+    return {
+      opens: `racks:${id}`,
+      name: fault === undefined ? id : `${id}: ${fault.failure.reason}`,
+      frame: fault !== undefined ? 'rack-down' : busy ? 'rack-busy' : 'rack',
+    };
+  });
+  return fitting('racks', racks, r => r.frame === 'rack-down');
+}
+
 /** A card per request, as far as they fit on the board. */
 const CARDS = 6;
 
 /** The frame of each thing that changes, by the frame its map names. */
 export function framesOf(signs: Signs | undefined): ReadonlyMap<string, string> {
-  const { tray = 0, thinking = false, note = false, undeliverable = 0, requests = 0 } = signs ?? {};
+  const { tray = 0, thinking = false, note = false, undeliverable = 0, requests = 0, unready = false } = signs ?? {};
   return new Map([
     ['tray', tray === 0 ? 'tray' : `tray-${tray === 1 ? 1 : tray < 5 ? 2 : 3}`],
     ['pinboard', requests === 0 ? 'pinboard' : `pinboard-${Math.min(requests, CARDS)}`],
+    ['bench', unready ? 'bench-note' : 'bench'],
     ['lamp', thinking ? 'lamp-on' : 'lamp'],
     ['reception', note ? 'reception-note' : 'reception'],
     ['bin', undeliverable > 0 ? 'bin-full' : 'bin'],

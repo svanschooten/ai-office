@@ -190,10 +190,10 @@ export function applyMergePatch(target: unknown, patch: unknown): unknown {
 }
 
 /**
- * The fields whose text (a list or JSON) doesn't parse yet, by path: the
- * draft still holds their last valid value, so the page won't save.
+ * The text (a list or JSON) that doesn't parse yet, by the path of its field:
+ * the draft still holds the last valid value, so the page won't save.
  */
-export const TEXT_ERRORS: InjectionKey<Set<string>> = Symbol('settings text errors');
+export const TEXT_ERRORS: InjectionKey<Map<string, string>> = Symbol('settings text errors');
 
 /** The dotted paths a patch changes, e.g. `turns.max_attempts`. */
 export function changedPaths(patch: unknown, prefix = ''): string[] {
