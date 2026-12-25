@@ -7,8 +7,8 @@ describe('a setting edited as text', () => {
   let unmount: (() => void) | undefined;
   afterEach(() => unmount?.());
 
-  const mount = (holder: Record<string, unknown>) => {
-    const errors = reactive(new Set<string>());
+  const mount = (holder: Record<string, unknown>, unfinished: [string, string][] = []) => {
+    const errors = reactive(new Map(unfinished));
     const state = reactive({ holder });
     const root = document.createElement('div');
     const app = createApp({
@@ -48,6 +48,15 @@ describe('a setting edited as text', () => {
     expect(holder['pricing']).toEqual({ a: 1, b: 2 });
     // Not reformatted under your cursor
     expect(field.area.value).toBe('{"a": 1, "b": 2}');
+  });
+
+  it('takes up text that did not parse when its form was closed', async () => {
+    const field = mount({ pricing: { a: 1 } }, [['pricing', '{"a": 1, "b":']]);
+    await nextTick();
+    expect(field.area.value).toBe('{"a": 1, "b":');
+    expect(field.errors.has('pricing')).toBe(true);
+    await field.type('{"a": 2}');
+    expect(field.errors.has('pricing')).toBe(false);
   });
 
   it('shows the value again when the draft is replaced', async () => {

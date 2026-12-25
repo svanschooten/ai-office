@@ -129,7 +129,6 @@ const textError = ref<string | undefined>(undefined);
 const textErrors = inject(TEXT_ERRORS, undefined);
 watch(textError, error => {
   if (error === undefined) textErrors?.delete(props.path);
-  else textErrors?.add(props.path);
 });
 onUnmounted(() => textErrors?.delete(props.path));
 
@@ -179,11 +178,15 @@ function fromText(input: string) {
   const result = parsed(input);
   if (result === undefined) {
     textError.value = 'Not valid JSON yet';
+    textErrors?.set(props.path, input);
     return;
   }
   textError.value = undefined;
   value.value = result.value;
 }
+// Left like this when the form was closed
+const unfinished = textErrors?.get(props.path);
+if (unfinished !== undefined) fromText(unfinished);
 
 // A text with known values: pick one, or type your own
 const suggested = computed(() => (props.schema.examples ?? []).map(String));
