@@ -336,6 +336,19 @@ describe('Daemon', () => {
         });
       });
 
+      it('goes back at a start when the data folder cannot be made', async () => {
+        saveConfig('{}\n');
+        saveLastSettings(home, loadOfficeConfig({ home }).global);
+        // Under a file, so it can't be a folder
+        const data = path.join(getConfigDir(home), 'config.yaml', 'data');
+        saveConfig(`data_directory: ${data}\n`);
+        await new Daemon(loadOfficeConfig({ home })).start();
+        expect(
+          vi.mocked(createOffice).mock.lastCall![1]!.refused
+        ).toMatchObject({ keys: ['data_directory'] });
+        expect(exitSpy).not.toHaveBeenCalled();
+      });
+
       it('exits when the settings are not the cause', async () => {
         saveConfig('{}\n');
         const daemon = new Daemon(loadOfficeConfig({ home }));

@@ -38,6 +38,12 @@ describe('the settings the office last ran with', () => {
     expect(previous.refused).toEqual({ keys: [], error: 'bad yaml' });
   });
 
+  it('come with an error that quotes nothing of config.yaml', () => {
+    save('execution: { env: { KEY: "sk-SECRET" oops } }\n');
+    expect(() => loadOfficeConfig({ home })).toThrow(/config\.yaml: .*line 1/);
+    expect(() => loadOfficeConfig({ home })).not.toThrow(/SECRET/);
+  });
+
   it('do not help when another file is the one that is wrong', () => {
     fs.writeFileSync(path.join(getConfigDir(home), 'backends.yaml'), '[');
     expect(previousConfig(home, new Error('bad backends'))).toBeUndefined();

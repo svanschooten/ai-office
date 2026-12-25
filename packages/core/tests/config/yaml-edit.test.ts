@@ -9,6 +9,7 @@ import {
   parseYamlDocument,
   replaceInDocument,
   writeFileAtomic,
+  yamlProblem,
 } from '../../src/config/yaml-edit';
 import {
   fileOnlyChanges,
@@ -81,6 +82,20 @@ describe('mergeIntoDocument', () => {
     expect(() => parseYamlDocument('a: [broken', 'config.yaml')).toThrow(
       /config.yaml: it is not valid YAML/
     );
+  });
+
+  it.each([
+    ['env:\n  KEY: "sk-SECRET" oops\n', /line 2, column 20$/],
+    ['env:\n  KEY: *sk-SECRET\n', /starts with \*/],
+  ])('says what is wrong without quoting the file: %j', (source, says) => {
+    let problem = '';
+    try {
+      yaml.parse(source);
+    } catch (error) {
+      problem = yamlProblem(error);
+    }
+    expect(problem).toMatch(says);
+    expect(problem).not.toContain('SECRET');
   });
 });
 

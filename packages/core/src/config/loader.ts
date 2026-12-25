@@ -27,6 +27,7 @@ import {
   readYamlSource,
   replaceInDocument,
   writeFileAtomic,
+  yamlProblem,
 } from './yaml-edit';
 
 /**
@@ -104,7 +105,7 @@ export function loadConfig<T extends z.ZodTypeAny>(
     }
 
     throw new ConfigurationError(
-      `Failed to load configuration from ${filePath}: ${error instanceof Error ? error.message : String(error)}`
+      `Failed to load configuration from ${filePath}: ${yamlProblem(error)}`
     );
   }
 }

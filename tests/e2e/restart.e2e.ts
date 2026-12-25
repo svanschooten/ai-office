@@ -31,6 +31,7 @@ describe('a restart', () => {
     ['server', { server: { host: '192.0.2.1', tls: 'self-signed' } }],
     ['server', { server: { tls: { cert: 'no.pem', key: 'no.key' } } }],
     ['names_file', { names_file: 'gone.txt' }],
+    ['data_directory', { data_directory: '~/.ai-office/office.db/data' }],
     ['log_directory', { log_directory: '~/.ai-office/office.db/logs' }],
   ])('goes back when it cannot start with a new %s', async (key, change) => {
     save(change);
@@ -66,9 +67,11 @@ describe('a restart', () => {
 
   it('starts with a file that does not load, and says so', async () => {
     await office.cli('office', 'stop');
-    fs.writeFileSync(file, 'server: [');
+    fs.writeFileSync(file, 'names_file: "private" oops\n');
     const started = await office.cli<{ warning: string }>('office', 'start');
     expect(started.warning).toContain('config.yaml');
+    // The line may hold a secret, and the inbox shows this
+    expect(started.warning).not.toContain('private');
     expect(await open()).toHaveLength(1);
     // Still in the folder it last logged to
     expect(

@@ -25,7 +25,6 @@ export class Daemon implements DaemonInterface {
   private pidFile: string;
   private readonly lockFile: string;
   private lock: HomeLock | undefined;
-  private dataDir: string;
   private readonly home: string;
   /**
    * Set while a restart runs. `hurry` stops waiting for turns: to go now,
@@ -50,7 +49,6 @@ export class Daemon implements DaemonInterface {
   ) {
     this.pidFile = config.paths.pidFile;
     this.lockFile = config.paths.lockFile;
-    this.dataDir = config.paths.dataDir;
     this.home = config.paths.home;
     this.config = config;
     this.app = this.createOrGoBack(config, options.refused);
@@ -63,6 +61,7 @@ export class Daemon implements DaemonInterface {
     this.config = config;
     this.refused = refused;
     const { openLog, ...options } = this.options;
+    fs.mkdirSync(config.paths.dataDir, { recursive: true });
     openLog?.(config);
     return createOffice(config, {
       ...options,
@@ -125,7 +124,6 @@ export class Daemon implements DaemonInterface {
    */
   public async start() {
     this.lock = await this.takeLock();
-    fs.mkdirSync(this.dataDir, { recursive: true });
     fs.writeFileSync(this.pidFile, process.pid.toString());
 
     try {

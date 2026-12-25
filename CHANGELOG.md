@@ -53,6 +53,7 @@
 ### Fixed
 
 - `log_directory` applies after `ai-office office restart`; before, the restart said it did while the log went on in the old folder. `logging.retention_days` applies as you save it.
+- When a settings file isn't valid YAML, the notice and the log say what is wrong and on which line, but no longer quote that line: it could hold a secret, and the inbox shows notices to every token with the `read` scope.
 - The usage page showed a cost budget as a number of tokens; it now shows dollars.
 - On OpenAI's own models a worker that opened files one at a time forgot the first ones while it read the rest, so it read them again and again until its turn ended, without handing anything in. What it looks up now stays for 20 more lookups, or about 75,000 tokens of them if that is less, and is then cleared in batches of about 25,000 tokens. Between two batches the prompt only grows, so more of it is read from OpenAI's cache, which costs less. Local models keep the last two steps, as before.
 - A worker whose command had to wait for another sandbox of the project was shown as working and kept one of the office's 8 turns (`scheduler.max_parallel_turns`), so a few of them could hold up every project. It is now shown as waiting for a sandbox, and others get its turn, and its place on its backend, until its command has run.

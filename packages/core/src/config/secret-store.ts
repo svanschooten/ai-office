@@ -12,7 +12,7 @@ import * as yaml from 'yaml';
 import { z } from 'zod';
 import { ConfigurationError } from '../errors';
 import { Logger } from '../logger';
-import { parseYamlDocument, writeFileAtomic } from './yaml-edit';
+import { parseYamlDocument, writeFileAtomic, yamlProblem } from './yaml-edit';
 
 const KeysSchema = z
   .record(z.string(), z.object({ api_key: z.string().min(1) }).strict())
@@ -157,7 +157,7 @@ export class SecretStore {
       Logger.error(
         `Could not read ${this.filePath}; keeping the keys read before`,
         {
-          error: error instanceof Error ? error.message : String(error),
+          error: yamlProblem(error),
         }
       );
     }
