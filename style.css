@@ -82,8 +82,7 @@ a { color: var(--accent); text-underline-offset: 0.2em; }
 .intro .badge { margin-left: 0.4rem; color: var(--muted); }
 .explorer { margin-top: 2rem; scroll-margin-top: 4.5rem; }
 .lift-hint { display: none; }
-.lift a, .lift .off { display: flex; align-items: center; gap: 0.75rem; }
-.lift .off { display: none; }
+.lift a { display: flex; align-items: center; gap: 0.75rem; }
 .lift a { text-decoration: none; color: var(--text); font-weight: 600; }
 .lift b { font: 500 1rem/1 var(--mono); display: grid; place-items: center; flex: none; width: 2.75rem; height: 2.75rem; border: 1px solid var(--strong); border-radius: 50%; background: var(--surface); }
 [data-style="retro"] .lift b { font-weight: 700; }
@@ -175,6 +174,9 @@ a { color: var(--accent); text-underline-offset: 0.2em; }
 #pin-lamp { --px: 451; --py: 404; }
 #pin-tray { --px: 258; --py: 392; }
 #pin-blueprint { --px: 470; --py: 536; }
+#pin-garden { --px: 214; --py: 400; }
+#pin-telescope { --px: 529; --py: 386; }
+#pin-parasol { --px: 450; --py: 440; }
 #pin-meters { --px: 425; --py: 268; }
 #pin-ledger { --px: 346; --py: 430; }
 #pin-drawers { --px: 432; --py: 286; }
@@ -196,7 +198,7 @@ a { color: var(--accent); text-underline-offset: 0.2em; }
 .approve-team-shot { --iw: 800; --x: 0; --y: 0; --w: 800; --h: 474; }
 .approve-plan-shot { --iw: 800; --x: 0; --y: 0; --w: 500; --h: 276; }
 .board-shot { --iw: 1192; --x: 0; --y: 0; --w: 1192; --h: 230; }
-.workers-shot { --iw: 792; --x: 0; --y: 0; --w: 397; --h: 420; }
+.workers-shot { --iw: 912; --x: 0; --y: 0; --w: 457; --h: 420; }
 .usage-shot { --iw: 1192; --x: 0; --y: 0; --w: 1192; --h: 324; }
 
 #pin-in-team { --px: 140; --py: 247; }
@@ -213,10 +215,11 @@ a { color: var(--accent); text-underline-offset: 0.2em; }
 [data-style="retro"] #pin-task-who { --py: 198; } /* Retro cards are taller */
 #pin-task-where { --px: 445; --py: 23; }
 #pin-w-name { --px: 93; --py: 240; }
-#pin-w-position { --px: 185; --py: 62; }
-#pin-w-state { --px: 340; --py: 34; }
+#pin-w-position { --px: 56; --py: 97; }
+#pin-w-state { --px: 400; --py: 34; }
 #pin-w-pause { --px: 62; --py: 395; }
-#pin-w-end { --px: 234; --py: 395; }
+#pin-w-model { --px: 163; --py: 395; }
+#pin-w-end { --px: 349; --py: 395; }
 #pin-u-cost { --px: 70; --py: 28; }
 #pin-u-tokens { --px: 256; --py: 28; }
 #pin-u-project { --px: 78; --py: 288; }
@@ -253,7 +256,7 @@ footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; g
 @media (min-width: 48rem) {
   .pin { --size: 2.1rem; font-size: 1rem; }
   .inbox-shot, .approve-plan-shot { --w: 800; }
-  .workers-shot { --w: 792; }
+  .workers-shot { --w: 912; }
   .notes { grid-template-columns: 1fr 1fr; }
   .hero-text { padding-top: 3.5rem; }
   .hero-scene { width: 100%; margin-left: 0; }
@@ -262,16 +265,17 @@ footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; g
   .door { display: block; position: absolute; left: 57.1%; height: 3.6%; border: 2px solid var(--accent); border-radius: var(--radius); }
   .door::after { content: ""; position: absolute; inset: -5px 0; }
   .door:hover { background: color-mix(in srgb, var(--accent) 22%, transparent); }
-  .door-9 { top: 20.2%; width: 27.2%; }
-  .door-8 { top: 25.6%; width: 15.4%; }
-  .door-7 { top: 31.1%; width: 18%; }
-  .door-6 { top: 36.5%; width: 12.4%; }
-  .door-3 { top: 52.8%; width: 30.3%; }
-  .door-2 { top: 58.3%; width: 12.8%; }
-  .door-1 { top: 63.7%; width: 12.4%; }
-  .door-g { top: 69.1%; width: 11.7%; }
-  .door-b1 { top: 74.6%; width: 12.7%; }
-  .door-b2 { top: 80%; width: 16.2%; }
+  .door-r { top: 14.8%; width: 19.8%; }
+  .door-9 { top: 20.1%; width: 27.8%; }
+  .door-8 { top: 25.6%; width: 15.6%; }
+  .door-7 { top: 31.1%; width: 18.5%; }
+  .door-6 { top: 36.5%; width: 12.1%; }
+  .door-3 { top: 52.9%; width: 31.1%; }
+  .door-2 { top: 58.2%; width: 12.7%; }
+  .door-1 { top: 63.8%; width: 16%; }
+  .door-g { top: 69.2%; width: 11.4%; }
+  .door-b1 { top: 74.5%; width: 12.6%; }
+  .door-b2 { top: 80.0%; width: 16.3%; }
 }
 
 @media (min-width: 62rem) {
@@ -285,10 +289,6 @@ footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; g
   .js .lift-hint { display: block; font-weight: 600; margin-bottom: 0.8rem; }
   .lift ul { display: block; }
   .lift ul a { flex-direction: row; font-size: 1.0625rem; text-align: left; gap: 0.75rem; padding: 0.25rem 0; }
-  .lift .off { display: flex; color: var(--muted); font-size: 0.9375rem; padding: 0.15rem 0; }
-  .lift .off b { width: 2rem; height: 2rem; margin: 0 0.375rem; font-size: 0.8125rem; border-style: dashed; background: none; }
-  .lift i { font-style: normal; }
-  .lift i::before { content: "("; } .lift i::after { content: ")"; }
 
   .floor { display: grid; grid-template-columns: minmax(0, 2.1fr) minmax(16rem, 1fr); gap: 1.5rem; align-items: center; padding: 0; }
   .floor-text { padding: 0; }

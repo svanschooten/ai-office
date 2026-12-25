@@ -69,8 +69,9 @@
     <div class="hero-scene">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="img/building-cyber-dark.webp">
-        <img data-pic="building" src="img/building-cyber-light.webp" width="760" height="809" fetchpriority="high" alt="A pixel-art office tower in a city, with its floors labeled. Some floors are marked &quot;for you&quot;, and the roof terrace &quot;soon&quot;.">
+        <img data-pic="building" src="img/building-cyber-light.webp" width="760" height="809" fetchpriority="high" alt="A pixel-art office tower in a city, with its floors labeled. Three people stand on its roof, and some floors are marked &quot;for you&quot;.">
       </picture>
+      <a class="door door-r" href="#floor-roof" aria-label="Go to the Roof terrace"></a>
       <a class="door door-9" href="#floor-penthouse" aria-label="Go to the Penthouse"></a>
       <a class="door door-8" href="#floor-accounting" aria-label="Go to Accounting"></a>
       <a class="door door-7" href="#floor-hr" aria-label="Go to HR"></a>
@@ -84,7 +85,7 @@
     </div>
   </section>
 
-  <p class="street"><span>The office building, a preview feature of the web interface. The roof terrace is coming soon.</span></p>
+  <p class="street"><span>The office building, a preview feature of the web interface. Choose a floor to look inside.</span></p>
 
   <section class="building" id="building" aria-labelledby="building-title">
     <div class="wrap">
@@ -97,7 +98,7 @@
         <nav class="lift" aria-label="Floors">
           <p class="lift-hint">Choose a floor.</p>
           <ul>
-            <li class="off"><b>R</b><span>Roof terrace <i>Soon</i></span></li>
+            <li><a href="#floor-roof" data-floor><b>R</b><span>Roof terrace</span></a></li>
             <li><a href="#floor-penthouse" data-floor><b>9</b><span>Penthouse</span></a></li>
             <li><a href="#floor-accounting" data-floor><b>8</b><span>Accounting</span></a></li>
             <li><a href="#floor-hr" data-floor><b>7</b><span>HR</span></a></li>
@@ -112,6 +113,22 @@
         </nav>
 
         <div class="floors">
+          <article class="floor" id="floor-roof">
+            <div class="shot room-shot">
+              <div class="clip"><picture>
+                <source media="(prefers-color-scheme: dark)" srcset="img/roof-cyber-dark.webp">
+                <img data-pic="roof" src="img/roof-cyber-light.webp" width="760" height="809" loading="lazy" alt="Three workers on benches behind a railing, with a telescope, a parasol and the city around them.">
+              </picture></div>
+              <span class="pin" id="pin-garden" aria-hidden="true">1</span>
+              <span class="pin" id="pin-telescope" aria-hidden="true">2</span>
+              <span class="pin" id="pin-parasol" aria-hidden="true">3</span>
+            </div>
+            <div class="floor-text">
+              <div><h3>Roof terrace</h3><p class="stands">Fresh air between tasks</p></div>
+              <p>About one in three workers who have nothing to do comes up here instead of to the lounge. They sit on <a class="t" href="#pin-garden">a <span class="n">bench<b aria-hidden="true">1</b></span></a>, look out over the city by <a class="t" href="#pin-telescope">the <span class="n">telescope<b aria-hidden="true">2</b></span></a> or stand around <a class="t" href="#pin-parasol">the <span class="n">parasol<b aria-hidden="true">3</b></span></a>. New work calls them straight back.</p>
+            </div>
+          </article>
+
           <article class="floor" id="floor-penthouse">
             <div class="shot room-shot">
               <div class="clip"><picture>
@@ -275,7 +292,7 @@
       <p class="sr" id="say" aria-live="polite"></p>
 
       <div class="notes">
-        <p><strong>Soon.</strong> The roof terrace is planned but not built yet.</p>
+        <p><strong>As large as you like.</strong> Fold the menu away or fill the whole screen with the building. With a theme that follows the clock, night falls over the office at seven.</p>
         <p><strong>Preview.</strong> The building is a preview. Inside ai.office it needs a screen at least 1024 pixels wide and a mouse; on a phone you use the regular pages.</p>
       </div>
     </div>
@@ -329,7 +346,7 @@
         <div class="stop-text">
           <p><span class="badge you">You decide</span></p>
           <h3>You approve the plan</h3>
-          <p>The lead project manager writes <a class="t" href="#pin-plan">the <span class="n">plan<b aria-hidden="true">1</b></span></a>. Work starts only after <a class="t" href="#pin-approve">you approve <span class="n">it<b aria-hidden="true">2</b></span></a>. Not quite right? <a class="t" href="#pin-reject">Send it <span class="n">back<b aria-hidden="true">3</b></span></a> and say why.</p>
+          <p>The lead project manager writes <a class="t" href="#pin-plan">the <span class="n">plan<b aria-hidden="true">1</b></span></a>. Work starts only after <a class="t" href="#pin-approve">you approve <span class="n">it<b aria-hidden="true">2</b></span></a>. Answer the open questions that come with it. Not quite right? <a class="t" href="#pin-reject">Send it <span class="n">back<b aria-hidden="true">3</b></span></a> and say why.</p>
         </div>
         <div class="stop-pic">
           <div class="shot ui-shot approve-plan-shot">
@@ -366,19 +383,20 @@
       <article class="stop flip">
         <div class="stop-text">
           <h3>Know your team by name</h3>
-          <p>Every worker has <a class="t" href="#pin-w-name">a <span class="n">name<b aria-hidden="true">1</b></span></a>, <a class="t" href="#pin-w-position">a <span class="n">position<b aria-hidden="true">2</b></span></a> and <a class="t" href="#pin-w-state">a current <span class="n">state<b aria-hidden="true">3</b></span></a>. You can <a class="t" href="#pin-w-pause">pause a <span class="n">worker<b aria-hidden="true">4</b></span></a> or <a class="t" href="#pin-w-end">end their <span class="n">job<b aria-hidden="true">5</b></span></a> at any time.</p>
+          <p>Every worker has <a class="t" href="#pin-w-name">a <span class="n">name<b aria-hidden="true">1</b></span></a>, <a class="t" href="#pin-w-position">a <span class="n">position<b aria-hidden="true">2</b></span></a> and <a class="t" href="#pin-w-state">a current <span class="n">state<b aria-hidden="true">3</b></span></a>. You can <a class="t" href="#pin-w-pause">pause a <span class="n">worker<b aria-hidden="true">4</b></span></a> or <a class="t" href="#pin-w-end">end their <span class="n">job<b aria-hidden="true">5</b></span></a> at any time, or <a class="t" href="#pin-w-model">change the <span class="n">model<b aria-hidden="true">6</b></span></a> a worker runs on.</p>
         </div>
         <div class="stop-pic">
           <div class="shot ui-shot workers-shot">
             <div class="clip"><picture>
               <source media="(prefers-color-scheme: dark)" srcset="img/ui-workers-cyber-dark.webp">
-              <img data-pic="ui-workers" src="img/ui-workers-cyber-light.webp" width="792" height="420" loading="lazy" alt="Cards for the CEO and the workers, showing each one's position, state and project.">
+              <img data-pic="ui-workers" src="img/ui-workers-cyber-light.webp" width="912" height="420" loading="lazy" alt="Cards for the CEO and the workers, showing each one's position, state and project.">
             </picture></div>
             <span class="pin" id="pin-w-name" aria-hidden="true">1</span>
             <span class="pin up" id="pin-w-position" aria-hidden="true">2</span>
             <span class="pin" id="pin-w-state" aria-hidden="true">3</span>
             <span class="pin up" id="pin-w-pause" aria-hidden="true">4</span>
             <span class="pin up" id="pin-w-end" aria-hidden="true">5</span>
+            <span class="pin up" id="pin-w-model" aria-hidden="true">6</span>
           </div>
         </div>
       </article>
@@ -459,6 +477,7 @@
           <ul class="positions">
             <li><strong>Project manager</strong><p>Plans the work and hands it out. Every team has at least one.</p></li>
             <li><strong>Architect</strong><p>Designs how a system fits together and chooses the technology.</p></li>
+            <li><strong>Designer</strong><p>Designs screens, and looks at pictures and at the web pages the team makes.</p></li>
             <li><strong>Coder</strong><p>Writes code, then runs and tests it before handing it in.</p></li>
             <li><strong>Writer</strong><p>Writes texts and documentation for the readers you have in mind.</p></li>
             <li><strong>Proofreader</strong><p>Corrects spelling, grammar and consistency without changing the meaning.</p></li>
@@ -466,7 +485,7 @@
         </div>
         <div>
           <h3>Write your own</h3>
-          <p>Missing a role? Describe it in a short text file, and the CEO can hire it within seconds.</p>
+          <p>Missing a role? Fill in a form in the web interface or describe it in a short text file, and the CEO can hire it within seconds.</p>
           <div class="code">
             <div class="code-head"><span class="code-label" id="code-1">A complete position, saved as <code>field-researcher.yaml</code> in <code>~/.ai-office/positions/</code></span></div>
             <pre role="group" aria-label="Code: A complete position"><code>id: field-researcher
@@ -559,6 +578,7 @@ npm install -g ./packages/cli</code></pre>
             <div class="code-head"><span class="code-label" id="code-4">Test the connection</span></div>
             <pre role="group" aria-label="Code: Test the connection"><code>ai-office backend test lmstudio</code></pre>
           </div>
+          <p>For another service, such as Anthropic or OpenAI, choose <strong>Connect a provider</strong> in the settings of the web interface.</p>
           <p>The small default model is only a starting point. Choose larger models for real work.</p>
           </div>
           <div>
