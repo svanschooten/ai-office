@@ -34,10 +34,9 @@ the others.
   (#144).
 - **Decided:** the web UI and the daemon are hosted separately; the daemon
   is for local development.
-- **Still large:** `agents/worker/instance.ts` (2,044 lines),
-  `ceo/agent.ts` (1,168), `ceo/projects.ts` (1,020) and
-  `runtime/turn-runner.ts` (922), as of 2026-12-24. Phase 7 splits the first
-  two.
+- **Still large:** `agents/worker/instance.ts` (1,466 lines),
+  `ceo/projects.ts` (1,104) and `runtime/turn-runner.ts` (922), as of
+  2026-12-25. Phase 7 split the first, and `ceo/agent.ts` (now 772).
 
 ## Ideas taken from ECC
 
