@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Monitor, Moon, Sun } from '@lucide/vue';
+import { Monitor, Moon, Sun, SunMoon } from '@lucide/vue';
 import { setMode, setStyle, theme } from '@/lib/theme';
 </script>
 
@@ -45,6 +45,14 @@ import { setMode, setStyle, theme } from '@/lib/theme';
         @click="setMode(undefined)"
       >
         <Monitor aria-hidden="true" /><span class="sr-only">System</span>
+      </button>
+      <button
+        type="button"
+        title="By the clock: light from 7:00 to 19:00"
+        :aria-pressed="theme.chosen === 'cycle'"
+        @click="setMode('cycle')"
+      >
+        <SunMoon aria-hidden="true" /><span class="sr-only">By the clock</span>
       </button>
     </div>
   </div>

@@ -11,7 +11,8 @@
  *   maps/*.tmj                         a project floor with 10, 16 or 22 desks,
  *                                      the lounge, the lobby, the penthouse,
  *                                      accounting, HR, the archive, the engine room,
- *                                      the test lab and the library, as Tiled saves them
+ *                                      the test lab, the library and the roof
+ *                                      terrace, as Tiled saves them
  *
  * Run from clients/web:  node --experimental-strip-types scripts/office-art.ts
  */
@@ -244,20 +245,50 @@ function wallFace(img: Img, P: ReturnType<typeof iso>, side: 'right' | 'left', w
   line(img, at(0.5, z0), at(0.5, z1), M('metal', 2));
 }
 
+/** The edge of the roof: a railing, and the city behind it; the sky is what is behind the map. */
+function railing(img: Img, P: ReturnType<typeof iso>, side: 'right' | 'left', seed: number) {
+  const at = (t: number, z: number) => (side === 'right' ? P(t, 0, z) : P(0, t, z));
+  const r = random(seed);
+  // Those far away first
+  for (const [shade, low, high] of [[3, 34, 40], [2, 16, 26]] as const) {
+    for (let k = 0; k < 4; k++) {
+      const [t, top] = [k / 4, low + r() * high];
+      poly(img, [at(t, 0), at(t + 0.25, 0), at(t + 0.25, top), at(t, top)], M('glass', shade));
+      for (let n = 0; n < 5; n++) {
+        if (r() < 0.6) {
+          const [x, y] = at(t + 0.04 + r() * 0.17, 8 + r() * (top - 12));
+          set(img, x, y, M('city', Math.floor(r() * 4)));
+        }
+      }
+    }
+  }
+  poly(img, [at(0, 0), at(1, 0), at(1, 5), at(0, 5)], M('trim', 1));
+  line(img, at(0, 3), at(1, 3), M('trim', 2));
+  for (const t of [0.02, 0.5]) for (const d of [0, 0.03]) line(img, at(t + d, 5), at(t + d, 25), M('metal', 2));
+  for (const z of [12, 18]) line(img, at(0, z), at(1, z), M('metal', 1));
+  for (const z of [24, 25, 26]) line(img, at(0, z), at(1, z), M('metal', 3));
+}
+
 function wallTiles() {
-  const kinds: Array<{ right?: boolean; left?: boolean; win?: boolean }> = [
+  const kinds: Array<{ right?: boolean; left?: boolean; win?: boolean; open?: boolean }> = [
     { right: true },
     { right: true, win: true },
     { left: true },
     { left: true, win: true },
     { right: true, left: true },
+    // Outside
+    { right: true, open: true },
+    { right: true, open: true },
+    { left: true, open: true },
+    { left: true, open: true },
+    { right: true, left: true, open: true },
   ];
   const img = image(TW * kinds.length, WALL_TILE_H);
   kinds.forEach((k, i) => {
     const tile = image(TW, WALL_TILE_H);
     const P = iso(TW / 2, WALL_TILE_H - TH);
-    if (k.left) wallFace(tile, P, 'left', k.win === true, 31 + i);
-    if (k.right) wallFace(tile, P, 'right', k.win === true, 17 + i);
+    if (k.left) k.open ? railing(tile, P, 'left', 31 + i) : wallFace(tile, P, 'left', k.win === true, 31 + i);
+    if (k.right) k.open ? railing(tile, P, 'right', 17 + i) : wallFace(tile, P, 'right', k.win === true, 17 + i);
     blit(img, tile, i * TW, 0);
   });
   save('tiles/walls.png', png(img));
@@ -342,6 +373,78 @@ const FURNITURE: Piece[] = [
         const shade = y < cy - 6 ? 3 : y < cy + 2 ? 2 : y < cy + 9 ? 1 : 0;
         set(img, x, y, M('leaf', Math.max(0, Math.min(3, shade + (r() < 0.2 ? -1 : 0)))));
       }
+    },
+  },
+  // On the roof
+  {
+    name: 'garden-bench-sw',
+    footprint: { w: 2, d: 0.8 },
+    draw: (img, P) => {
+      for (const [x, y] of [[0.1, 0.1], [1.8, 0.1], [0.1, 0.65], [1.8, 0.65]] as const) box(img, P, x, y, 0, 0.1, 0.1, 8, { top: 'metal' });
+      for (const z of [13, 19]) box(img, P, 0, 0, z, 2, 0.08, 4, { top: 'wood', edge: true });
+      for (const y of [0.12, 0.35, 0.58]) box(img, P, 0, y, 8, 2, 0.19, 2, { top: 'wood', edge: true });
+    },
+  },
+  {
+    name: 'garden-bench-se',
+    footprint: { w: 0.8, d: 2 },
+    draw: (img, P) => {
+      for (const [x, y] of [[0.1, 0.1], [0.1, 1.8], [0.65, 0.1], [0.65, 1.8]] as const) box(img, P, x, y, 0, 0.1, 0.1, 8, { top: 'metal' });
+      for (const z of [13, 19]) box(img, P, 0, 0, z, 0.08, 2, 4, { top: 'wood', edge: true });
+      for (const x of [0.12, 0.35, 0.58]) box(img, P, x, 0, 8, 0.19, 2, 2, { top: 'wood', edge: true });
+    },
+  },
+  {
+    name: 'planter',
+    footprint: { w: 2.4, d: 0.6 },
+    draw: (img, P) => {
+      box(img, P, 0, 0, 0, 2.4, 0.6, 11, { top: 'pot', edge: true });
+      for (const [k, size] of [7, 9, 8, 7].entries()) bush(img, P(0.35 + k * 0.57, 0.3, 17), size);
+      const r = random(12);
+      for (let k = 0; k < 9; k++) {
+        const [x, y] = P(0.2 + r() * 2, 0.3, 16 + r() * 8);
+        rect(img, x, y, 2, 2, M('note', k % 4));
+      }
+    },
+  },
+  {
+    name: 'parasol',
+    footprint: { w: 1.2, d: 1.2 },
+    draw: (img, P) => {
+      box(img, P, 0.4, 0.4, 0, 0.4, 0.4, 2, { top: 'metal' });
+      box(img, P, 0.55, 0.55, 2, 0.1, 0.1, 58, { top: 'metal' });
+      box(img, P, 0.1, 0.1, 17, 1, 1, 2, { top: 'deskTop', edge: true });
+      for (const [x, y] of [[0.25, 0.75], [0.8, 0.3]] as const) box(img, P, x, y, 19, 0.13, 0.13, 4, { top: 'paper' });
+      // Its cloth hangs down from the pole, in eight parts
+      const top = P(0.6, 0.6, 76);
+      const rim = Array.from({ length: 8 }, (_, k) => {
+        const a = ((k + 0.5) / 8) * Math.PI * 2;
+        return P(0.6 + Math.cos(a) * 1.05, 0.6 + Math.sin(a) * 1.05, 58);
+      });
+      // The far ones first
+      for (const k of [4, 5, 3, 6, 2, 7, 1, 0]) poly(img, [top, rim[k]!, rim[(k + 1) % 8]!], k % 2 === 0 ? M('alert', 2) : M('trim', 3));
+    },
+  },
+  {
+    name: 'telescope',
+    footprint: { w: 0.6, d: 0.6 },
+    draw: (img, P) => {
+      for (const [x, y] of [[0.05, 0.5], [0.55, 0.5], [0.3, 0]] as const) for (const d of [0, 0.05]) line(img, P(x + d, y, 0), P(0.3 + d, 0.3, 26), M('metal', 1));
+      const [a, b] = [P(0.3, 0.75, 25), P(0.3, -0.35, 41)];
+      for (let up = 0; up < 5; up++) line(img, [a[0], a[1] - up], [b[0], b[1] - up], M('metal', up < 2 ? 1 : 3));
+      rect(img, b[0] - 1, b[1] - 6, 3, 8, M('trim', 2));
+    },
+  },
+  {
+    name: 'lantern',
+    footprint: { w: 0.3, d: 0.3 },
+    draw: (img, P) => {
+      box(img, P, 0.05, 0.05, 0, 0.2, 0.2, 3, { top: 'metal' });
+      box(img, P, 0.12, 0.12, 3, 0.06, 0.06, 47, { top: 'metal' });
+      const [x, y] = P(0.15, 0.15, 50);
+      rect(img, x - 4, y - 9, 9, 10, M('metal', 0));
+      rect(img, x - 3, y - 8, 7, 8, M('lamp', 1));
+      rect(img, x - 3, y - 11, 7, 2, M('metal', 1));
     },
   },
   {
@@ -1190,14 +1293,15 @@ const BUILDING: Piece[] = [
     },
   },
   {
-    name: 'scaffold',
-    footprint: { w: FRONT, d: SIDE },
+    // Someone on a break; on the roof, placed by where they stand
+    name: 'roof-person',
+    footprint: { w: 1, d: 1 },
     draw: (img, P) => {
-      const c = M('lamp', 1);
-      const at = (k: number, z: number) => P(k, SIDE + 0.2, z);
-      for (let k = 0; k <= FRONT; k++) line(img, at(k, 0), at(k, STOREY), c);
-      line(img, at(0, STOREY / 2), at(FRONT, STOREY / 2), c);
-      for (let k = 0; k < FRONT; k++) line(img, at(k, k % 2 ? 0 : 11), at(k + 1, k % 2 ? 11 : 0), c);
+      const [x, y] = P(0, 0, 2);
+      rect(img, x - 2, y - 7, 5, 8, INK);
+      rect(img, x - 1, y - 10, 3, 4, INK);
+      rect(img, x - 1, y - 6, 3, 6, M('lamp', 3));
+      rect(img, x, y - 9, 1, 2, M('lamp', 1));
     },
   },
   { name: 'outline', footprint: { w: FRONT, d: SIDE }, draw: (img, P) => outline(img, P, M('post', 2)) },
@@ -1423,6 +1527,8 @@ interface Plan {
   aisle: (x: number, y: number) => boolean;
   /** Which wall tiles have a window: along x, and along y. */
   windows?: { right: readonly number[]; left: readonly number[] };
+  /** On the roof: a railing for walls, but where the elevator comes up. */
+  outside?: true;
   objects: () => MapObject[];
 }
 type MapProp = { name: string; type: string; value: string };
@@ -1664,6 +1770,44 @@ const PLANS: Plan[] = [
     ],
   },
   {
+    file: 'maps/roof.tmj',
+    rows: 9,
+    rug: carpet(1, 2, 5, 6),
+    aisle: (x, y) => (x + y) % 2 === 0,
+    outside: true,
+    objects: () => [
+      point('planter', 'furniture', 3.1, 0.2, [prop('sprite', 'planter')]),
+      point('telescope', 'furniture', 6.5, 0.5, [prop('sprite', 'telescope')]),
+      point('bench', 'furniture', 2.8, 2.6, [prop('sprite', 'garden-bench-sw')]),
+      point('bench', 'furniture', 1.4, 3.8, [prop('sprite', 'garden-bench-se')]),
+      point('parasol', 'furniture', 7.9, 4.2, [prop('sprite', 'parasol')]),
+      point('planter', 'furniture', 3.4, 8.2, [prop('sprite', 'planter')]),
+      point('lantern', 'furniture', 1.6, 2.7, [prop('sprite', 'lantern')]),
+      point('lantern', 'furniture', 10.8, 6.4, [prop('sprite', 'lantern')]),
+      point('plant', 'furniture', 0.2, 0.3, [prop('sprite', 'plant')]),
+      point('plant', 'furniture', 11.1, 0.2, [prop('sprite', 'plant')]),
+      point('plant', 'furniture', 0.2, 8.1, [prop('sprite', 'plant')]),
+      point('plant', 'furniture', 11.1, 8.1, [prop('sprite', 'plant')]),
+      // The best places first
+      place('worker', 3.3, 3.1, 'sw', 'sit'),
+      place('worker', 1.9, 4.4, 'se', 'sit'),
+      place('worker', 6.8, 1.6, 'ne'),
+      place('worker', 7.6, 5.7, 'se', 'mug'),
+      place('worker', 4.2, 3.1, 'sw', 'sit'),
+      place('worker', 1.9, 5.3, 'se', 'sit'),
+      place('worker', 9.5, 5.2, 'sw', 'mug'),
+      place('worker', 2.2, 0.6, 'ne'),
+      place('worker', 0.6, 6.8, 'nw'),
+      ...[
+        [5.6, 6.9],
+        [10.2, 3.2],
+        [9.4, 7.4],
+        [7.2, 7.8],
+      ].map(([x, y], i) => place('worker', x!, y!, i % 2 === 0 ? 'se' : 'sw', 'mug')),
+      ...ELEVATOR,
+    ],
+  },
+  {
     file: 'maps/lounge.tmj',
     rows: 9,
     rug: carpet(1, 3, 8, 6),
@@ -1724,6 +1868,11 @@ function map(plan: Plan, floorCount: number, wallCount: number) {
   for (let x = 1; x < W; x++) walls[x] = WALLS + (right.includes(x) ? 1 : 0);
   for (let y = 1; y < H; y++) walls[y * W] = WALLS + 2 + (left.includes(y) ? 1 : 0);
   walls[0] = WALLS + 4;
+  if (plan.outside) {
+    for (let x = 1; x < W; x++) walls[x] = x === 8 || x === 9 ? WALLS : WALLS + 5 + (x % 2);
+    for (let y = 1; y < H; y++) walls[y * W] = WALLS + 7 + (y % 2);
+    walls[0] = WALLS + 9;
+  }
 
   const objects = plan.objects().map((o, i) => ({ id: i + 1, ...o }));
 

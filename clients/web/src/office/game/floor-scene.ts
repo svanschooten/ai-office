@@ -359,7 +359,7 @@ export class FloorScene extends Phaser.Scene {
 
   private seat({ id: floor, people, away, meeting }: FloorView, were?: Carried['at']) {
     const before = this.state.seats.get(floor);
-    // Who is in the lounge keeps their desk
+    // Who is on a break keeps their desk
     const team = [...people, ...away];
     const placed = placePeople(team, this.places, before);
     this.state.seats.set(floor, placed);

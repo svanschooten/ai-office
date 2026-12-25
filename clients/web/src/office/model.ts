@@ -24,10 +24,9 @@ export type RoomKind =
 export type Part = 'top' | 'projects' | 'bottom' | 'basement';
 
 /**
- * `open`: it can be visited. `soon`: designed but not built yet, so under
- * scaffolding. `locked`: the token lacks the scope it needs.
+ * `open`: it can be visited. `locked`: the token lacks the scope it needs.
  */
-export type Access = 'open' | 'soon' | 'locked';
+export type Access = 'open' | 'locked';
 
 /** Someone in the building: a worker, or the CEO. */
 export interface Person {
@@ -68,7 +67,7 @@ export interface Floor {
   project: Project | undefined;
   /** Who is here. */
   people: readonly Person[];
-  /** Who works here and is in the lounge now. */
+  /** Who works here and is on a break now, in the lounge or on the roof. */
   away: readonly Person[];
   waiting: readonly Waiting[];
 }
@@ -90,21 +89,21 @@ export interface OfficeData {
   staff?: readonly StaffRequest[] | undefined;
   /** Who has been idle long enough for a break (behaviour.ts). */
   resting?: ReadonlySet<string> | undefined;
+  /** Those of them who go to the roof, not to the lounge. */
+  outside?: ReadonlySet<string> | undefined;
 }
 
 interface Room {
   kind: RoomKind;
   part: Part;
   name: string;
-  /** Not built yet. */
-  soon?: boolean;
   /** Its use needs the `admin` scope. */
   admin?: boolean;
 }
 
 /** The floors that are always there, from the roof down; the projects go between. */
 const ROOMS: readonly Room[] = [
-  { kind: 'roof', part: 'top', name: 'Roof terrace', soon: true },
+  { kind: 'roof', part: 'top', name: 'Roof terrace' },
   { kind: 'penthouse', part: 'top', name: 'Penthouse' },
   { kind: 'accounting', part: 'top', name: 'Accounting' },
   { kind: 'hr', part: 'top', name: 'HR', admin: true },
@@ -201,6 +200,7 @@ export function buildingOf(data: OfficeData, { admin }: { admin: boolean }): Bui
     projects.map(p => [p.id, { here: [], away: [] }])
   );
   const lounge: Person[] = [];
+  const roof: Person[] = [];
   for (const worker of data.workers) {
     if (worker.status === 'terminated') continue;
     const person = personOf(worker);
@@ -211,7 +211,7 @@ export function buildingOf(data: OfficeData, { admin }: { admin: boolean }): Bui
       person.status === 'idle' &&
       data.resting?.has(person.id) === true &&
       !meeting.has(worker.projectId ?? '');
-    if (team === undefined || rests) lounge.push(person);
+    if (team === undefined || rests) (rests && data.outside?.has(person.id) ? roof : lounge).push(person);
     if (team !== undefined) (rests ? team.away : team.here).push(person);
   }
 
@@ -220,10 +220,9 @@ export function buildingOf(data: OfficeData, { admin }: { admin: boolean }): Bui
     kind: room.kind,
     part: room.part,
     name: room.name,
-    access:
-      room.admin === true && !admin ? 'locked' : room.soon === true ? 'soon' : 'open',
+    access: room.admin === true && !admin ? 'locked' : 'open',
     project: undefined,
-    people: room.kind === 'penthouse' ? ceo : room.kind === 'lounge' ? lounge : [],
+    people: room.kind === 'penthouse' ? ceo : room.kind === 'lounge' ? lounge : room.kind === 'roof' ? roof : [],
     away: [],
     // Your tray stands in the penthouse; staff requests also hang in HR
     waiting: room.kind === 'penthouse' ? waiting : room.kind === 'hr' && admin ? waiting.filter(w => w.kind === 'staff') : [],

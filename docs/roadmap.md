@@ -562,7 +562,8 @@ A pull request per floor, in this order. What is in each room is under
 - [x] **Library:** shelves with a book per playbook and a binder per project with
       the notes of its workers, which have an API route now, and the lessons
       shelf (2026-12-25).
-- [ ] **Roof terrace,** and the day and night cycle.
+- [x] **Roof terrace,** where one in three takes their break, and the day and night
+      cycle, as a fourth choice of the theme switch (2026-12-25).
 - [ ] **Floor sign** on a project's floor: pause, resume and budget.
 - [ ] **View options** for the building, chosen from buttons on the view and
       remembered per browser. Not tied to a floor, so it can come at any time:

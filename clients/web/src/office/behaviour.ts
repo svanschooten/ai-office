@@ -5,8 +5,9 @@
  */
 import type { ApiEvent, Project } from '@ai-office/contract';
 import { writersOf } from '@/api/keys';
+import { hashOf } from './seats';
 
-/** How long someone is idle before they go to the lounge: workers are, for a moment, between turns. */
+/** How long someone is idle before they go to the lounge or the roof: workers are, for a moment, between turns. */
 export const REST_AFTER = 60_000;
 
 /** Whether a project's team is at the meeting table: its plan is being made, or waits for the user. */
@@ -17,6 +18,9 @@ interface Office {
   workers: ReadonlyArray<{ id: string; status?: string | undefined; projectId?: string | undefined }>;
   projects: ReadonlyArray<Pick<Project, 'id' | 'status'>>;
 }
+
+/** Whether someone takes their break on the roof this day, and not in the lounge: one in three, others each day. By other bits than their outfit, or they would all dress alike. */
+export const takesAir = (id: string, now: Date): boolean => ((hashOf(id) >>> 4) + now.getDate()) % 3 === 0;
 
 /** Who has been idle long enough for a break. */
 export class Breaks {

@@ -22,7 +22,6 @@ const parts = computed(() =>
 
 function says(floor: Floor): string {
   if (floor.access === 'locked') return 'Needs an admin token';
-  if (floor.access === 'soon') return 'Not built yet';
   const people = `${floor.people.length} ${floor.people.length === 1 ? 'person' : 'people'}`;
   return floor.waiting.length === 0 ? people : `${people}, ${floor.waiting.length} waiting for you`;
 }
@@ -59,7 +58,6 @@ watch(
             <span class="name">{{ floor.name }}</span>
             <span class="facts" aria-hidden="true">
               <Lock v-if="floor.access === 'locked'" />
-              <template v-else-if="floor.access === 'soon'">soon</template>
               <template v-else-if="floor.people.length"><Users />{{ floor.people.length }}</template>
               <span v-if="floor.access === 'open' && floor.waiting.length" class="mark tone-highlight" />
             </span>
@@ -101,7 +99,6 @@ ul + ul { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--border)
   font: 600 13px/20px var(--font-ui); text-align: left; cursor: pointer;
 }
 .floor:disabled { cursor: default; color: var(--text-muted); }
-.floor.soon { opacity: 0.65; }
 .floor.hovered, .floor:not(:disabled):hover { border-color: var(--border-strong); }
 .no {
   font: 700 11px/20px var(--font-mono); text-align: center; color: var(--text-muted); background: var(--sunken);

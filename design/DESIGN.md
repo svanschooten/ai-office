@@ -24,7 +24,7 @@ The root element carries both axes:
 <html data-style="cyber" data-mode="dark">
 ```
 
-`data-style` is `cyber` or `retro`. `data-mode` is `light` or `dark`; it follows the system (`prefers-color-scheme`) until the user picks one. Both choices are remembered per browser.
+`data-style` is `cyber` or `retro`. `data-mode` is `light` or `dark`; it follows the system (`prefers-color-scheme`) until the user picks one, or picks the clock: light from 7:00 to 19:00, dark otherwise. Both choices are remembered per browser.
 
 ## Color
 

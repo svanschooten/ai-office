@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/api/client', () => ({ api: {} }));
 const { CatchUp } = await import('@/api/live');
-import { Breaks, REST_AFTER, isBare, reactionTo } from '@/office/behaviour';
+import { Breaks, REST_AFTER, isBare, reactionTo, takesAir } from '@/office/behaviour';
 import { toolIcon } from '@/office/bubbles';
 import { buildingOf, floorById, moves, personById } from '@/office/model';
 import { Walkable } from '@/office/path';
@@ -63,7 +63,7 @@ describe('a break', () => {
     expect(at(new Breaks(), 'executing', 0, [{ ...left, project_id: 'q' }])).toBe(1);
   });
 
-  const office = (status: Project['status'], more: Partial<SnapshotWorker> = {}) =>
+  const office = (status: Project['status'], more: Partial<SnapshotWorker> = {}, outside: string[] = []) =>
     buildingOf(
       {
         projects: [{ id: 'p', name: 'P', status, createdAt: '2026-01-01' } as Project],
@@ -72,6 +72,7 @@ describe('a break', () => {
           { id: 'm', name: 'M', role: 'project_manager', status: 'idle', projectId: 'p' },
         ] as SnapshotWorker[],
         resting: new Set(['w', 'm']),
+        outside: new Set(outside),
       },
       { admin: true }
     );
@@ -86,6 +87,19 @@ describe('a break', () => {
     expect(ids(building, 'lounge')).toEqual({ people: ['w'], away: [] });
     expect(building.people).toHaveLength(2);
     expect(personById(building, 'w')?.project?.id).toBe('p');
+  });
+
+  it('is on the roof for one in three, others each day', () => {
+    const day = (n: number) => new Date(2026, 0, n);
+    const out = (n: number) => Array.from({ length: 90 }, (_, i) => `worker-${i}`).filter(id => takesAir(id, day(n)));
+    for (const n of [1, 2, 3]) expect(out(n).length).toBeGreaterThan(15);
+    expect(new Set([...out(1), ...out(2), ...out(3)]).size).toBe(90);
+
+    const building = office('executing', {}, ['w', 'm']);
+    expect(ids(building, 'roof').people).toEqual(['w']);
+    expect(ids(building, 'lounge').people).toEqual([]);
+    expect(ids(building, 'project-p')).toEqual({ people: ['m'], away: ['w'] });
+    expect(ids(office('executing', { status: 'working' }, ['w']), 'roof').people).toEqual([]);
   });
 
   it('ends with work, and waits while the team is at the meeting table', () => {
@@ -177,7 +191,7 @@ describe('the way across a floor', () => {
 
   const read = (file: string) =>
     JSON.parse(fs.readFileSync(path.join(import.meta.dirname, '../public/office', file), 'utf8'));
-  it.each(['project', 'project-16', 'project-22', 'lobby', 'penthouse', 'lounge'])('leads from the elevator to every place: %s', name => {
+  it.each(['project', 'project-16', 'project-22', 'lobby', 'penthouse', 'lounge', 'roof'])('leads from the elevator to every place: %s', name => {
     const { frames } = read('sprites/furniture.json');
     const map = read(`maps/${name}.tmj`);
     const objects = (

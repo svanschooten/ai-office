@@ -1,6 +1,6 @@
 /**
  * The whole building from outside: its floors stacked, a window lit for
- * each person, scaffolding where a floor is not built yet. Labels are the
+ * each person, and who takes the air on the roof. Labels are the
  * page's own HTML; this says where they go.
  */
 import Phaser from 'phaser';
@@ -15,6 +15,8 @@ import type { GameState } from './state';
 const LABELS = 130;
 /** The skyline's width in the art, and how many stand side by side. */
 const SKYLINE = 252;
+/** Where people stand on the roof, in its tiles. */
+const ON_ROOF = [[4.4, 1.6], [2.4, 1.8], [5.2, 3], [3.6, 1.1], [6.3, 1.4], [2.8, 3.4]] as const;
 
 export class BuildingScene extends Phaser.Scene {
   private parts: Phaser.GameObjects.Image[] = [];
@@ -100,7 +102,10 @@ export class BuildingScene extends Phaser.Scene {
     });
     body.on('pointerover', () => this.state.report.onHover(storey.id));
     body.on('pointerout', () => this.state.report.onHover(undefined));
-    // The roof has no windows, and the lobby's are its front
+    if (storey.look === 'roof') {
+      ON_ROOF.slice(0, storey.lights.length).forEach(([x, d]) => this.part((x - d) * 16, y + (x + d) * 8, 'roof-person'));
+    }
+    // The lobby's windows are its front
     if (storey.look === 'storey') {
       storey.lights.forEach((light, k) => {
         // The front from the left, then the side
@@ -108,7 +113,6 @@ export class BuildingScene extends Phaser.Scene {
         else this.part((k - FRONT) * -16, y + (k - FRONT) * 8, `window-side-${light}`);
       });
     }
-    if (storey.access === 'soon' && storey.look !== 'roof') this.part(0, y, 'scaffold');
   }
 
   private part(x: number, y: number, frame: string) {

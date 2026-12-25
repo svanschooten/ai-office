@@ -480,12 +480,12 @@
    "firstgid": 5,
    "name": "walls",
    "image": "../tiles/walls.png",
-   "imagewidth": 320,
+   "imagewidth": 640,
    "imageheight": 128,
    "tilewidth": 64,
    "tileheight": 128,
-   "tilecount": 5,
-   "columns": 5,
+   "tilecount": 10,
+   "columns": 10,
    "margin": 0,
    "spacing": 0
   }

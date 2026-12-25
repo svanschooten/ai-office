@@ -46,13 +46,13 @@ One floor is on screen at a time. An elevator panel at the side lists the floors
 └──────────────────────────────┘
 ```
 
-A floor your token may not use shows a locked elevator button. A floor that is designed but not built yet is under scaffolding, and its button is dimmed.
+A floor your token may not use shows a locked elevator button.
 
 ### Floors
 
 | Floor | In the room | Click | Opens | Needs |
 |---|---|---|---|---|
-| **Roof terrace** | Plants, a bench, the city | | Nothing: idle workers sometimes take a break here | |
+| **Roof terrace** | Plants, benches, a parasol, the city | Worker | The same worker panel: one in three takes their break here, others each day | |
 | **Penthouse** | CEO at the desk, its lamp on while it thinks | CEO | Chat; its queue | `interact` |
 | | Your tray, filling with paper | Tray | Inbox: team, plan and staff decisions | `approve` |
 | | Blank blueprint on a drafting table | Blueprint | New project | `interact` |
@@ -115,7 +115,7 @@ A tool that needs something of the user, such as a key, is set up in the setting
 | `working` | Types at its desk, screen lit | Pulsing ring or blinking lamp |
 | `waiting` | At the desk, hand raised | `?` for `reply`, hourglass for `capacity` |
 | `paused` | Chair turned away | Pause bar |
-| `idle` | After a minute, takes the elevator to the lounge or the roof | Steady ring |
+| `idle` | After a minute, takes the elevator to the lounge, or one in three to the roof | Steady ring |
 | `terminated` | Walks out through the lobby; the desk stays empty | none |
 
 The delay on `idle` matters: workers flip between idle and working between turns, and without it they would bounce between floors. A worker with new work leaves the lounge at once. Labels and colors are those of [DESIGN.md](DESIGN.md#worker-states).
@@ -167,16 +167,16 @@ Labels, badges, bubbles and panels are HTML in the app's own fonts and component
 
 ### Day and night
 
-Light mode is day and dark mode is night: windows, sky and lighting follow `data-mode`. The theme switch gains a fourth choice, for the whole app:
+Light mode is day and dark mode is night: windows, sky and lighting follow `data-mode`. The theme switch has four choices, for the whole app:
 
 | Choice | Mode |
 |---|---|
 | Light | Day |
 | Dark | Night |
 | System | Follows `prefers-color-scheme`, as today |
-| Cycle | Day from 07:00 to 19:00 by your clock, night otherwise |
+| By the clock | Day from 07:00 to 19:00 by your clock, night otherwise |
 
-Cycle is wave 3; the first three exist already. Dusk and dawn transitions could come later.
+Dusk and dawn transitions could come later.
 
 ### One sprite set, four themes
 
@@ -294,7 +294,7 @@ After step 5, use it for a week before adding more.
 
 ![The penthouse, with the CEO thinking about a question](building/penthouse.png)
 
-- **Floors:** one per project, newest on top, until it is archived (every ended project can be). The others are under scaffolding, or locked without the `admin` scope; the elevator passes them.
+- **Floors:** one per project, newest on top, until it is archived (every ended project can be). Some are locked without the `admin` scope; the elevator passes them.
 - **People:** a project's workers are on its floor, except on a break; the CEO is in the penthouse, and the lounge also has workers without a project.
 - **Desks:** a project's workers sit at desks, managers stand by the whiteboard. A workstream sits together, the next one in another row. Nobody moves when someone else comes or goes, also not when the team outgrows its floor and the next map takes over, which keeps the view too; each browser remembers who sits where (`aio.office.seats`). Past 22 desks, the list beside the floor still has everyone.
 - **States** show in pose and marker, as under [Workers](#workers): typing with the screen on, a hand raised with `?` or an hourglass, the chair turned away, or sitting before a dark screen. A manager at work writes on the board. Under `prefers-reduced-motion` nothing types or blinks.

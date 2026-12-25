@@ -16,6 +16,8 @@
           mode = localStorage.getItem('aio.mode');
         } catch (e) {}
         html.dataset.style = style === 'retro' ? 'retro' : 'cyber';
+        var hour = new Date().getHours();
+        if (mode === 'cycle') mode = hour >= 7 && hour < 19 ? 'light' : 'dark';
         html.dataset.mode =
           mode === 'light' || mode === 'dark'
             ? mode

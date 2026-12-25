@@ -19,7 +19,7 @@ import { remember, remembered } from '@/lib/storage';
 import { theme } from '@/lib/theme';
 import { useAway } from '@/office/away';
 import { useBin } from '@/office/bin';
-import { Breaks, isBare, meets, passerOf, reactionTo, type Reaction } from '@/office/behaviour';
+import { Breaks, takesAir, isBare, meets, passerOf, reactionTo, type Reaction } from '@/office/behaviour';
 import { toolIcon, useBubbles } from '@/office/bubbles';
 import ElevatorPanel from '@/office/ElevatorPanel.vue';
 import FloorPanel from '@/office/FloorPanel.vue';
@@ -49,12 +49,17 @@ let game: OfficeGame | undefined;
 /** Who is on a break: idle for a while, so it changes by the clock too. */
 const breaks = new Breaks();
 const resting = ref<ReadonlySet<string>>(new Set());
+/** Those of them who take it on the roof. */
+const outside = ref<ReadonlySet<string>>(new Set());
+const same = (a: ReadonlySet<string>, b: ReadonlySet<string>) => a.size === b.size && [...a].every(id => b.has(id));
 function rest() {
   const office = snapshot.data.value;
   if (office === undefined) return;
   const now = breaks.update(office, Date.now(), live.known ? recentEvents.value : undefined);
   // The same ones: nothing to draw again
-  if (now.size !== resting.value.size || [...now].some(id => !resting.value.has(id))) resting.value = now;
+  if (!same(now, resting.value)) resting.value = now;
+  const out = new Set([...now].filter(id => takesAir(id, new Date())));
+  if (!same(out, outside.value)) outside.value = out;
 }
 watch([() => snapshot.data.value, () => live.known], rest, { immediate: true, flush: 'sync' });
 let clock: ReturnType<typeof setInterval> | undefined;
@@ -73,6 +78,7 @@ const building = computed(() => {
       inbox: inbox.data.value,
       staff: staff.data.value,
       resting: resting.value,
+      outside: outside.value,
     },
     { admin: may('admin') }
   );
@@ -185,7 +191,7 @@ const dark = computed(() =>
   floor.value?.kind === 'lobby' ? live.status === 'offline' : floor.value?.kind === 'penthouse' && floor.value.people.length === 0
 );
 /** Each kind of floor that can be visited has its map. */
-const MAPS = { project: 'project', lounge: 'lounge', lobby: 'lobby', penthouse: 'penthouse', accounting: 'accounting', hr: 'hr', archive: 'archive', engine: 'engine', lab: 'lab', library: 'library' } as const;
+const MAPS = { project: 'project', lounge: 'lounge', lobby: 'lobby', penthouse: 'penthouse', accounting: 'accounting', hr: 'hr', archive: 'archive', engine: 'engine', lab: 'lab', library: 'library', roof: 'roof' } as const;
 const mapFor = (kind: RoomKind) => (kind in MAPS ? MAPS[kind as keyof typeof MAPS] : 'lobby');
 
 const storeys = computed(() => building.value?.floors.map(storeyOf) ?? []);
@@ -432,8 +438,7 @@ const named = computed(() =>
         >
           <span class="no">{{ f.no }}</span>
           <b>{{ f.name }}</b>
-          <span v-if="f.access === 'soon'" class="muted">soon</span>
-          <span v-else-if="f.access === 'locked'" class="muted">admin</span>
+          <span v-if="f.access === 'locked'" class="muted">admin</span>
           <template v-else>
             <span v-if="f.people.length" class="muted count-of"><Users />{{ f.people.length }}</span>
             <span v-if="f.waiting.length" class="badge tone-highlight">{{ f.waiting.length }} for you</span>
@@ -490,7 +495,6 @@ const named = computed(() =>
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
 }
 .tag.open { cursor: pointer; }
-.tag.soon { opacity: 0.7; }
 .tag.hovered { border-color: var(--accent-fg); }
 .tag b { max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
 .tag .no {
