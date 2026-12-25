@@ -67,34 +67,29 @@ function verse(text: string): string[] {
 }
 
 const MATH =
-  /math|algebra|equation|number|sum|calcul|fraction|theorem|geometr|divi[ds]|multipl|\bpi\b|\bx\b|integer|digit|count|root|proof|formula|zero|\d/i;
+  /math|algebra|equation|number|sum|calcul|fraction|theorem|geometr|divi[ds]|multipl|\bpi\b|\bx\b|integer|digit|count|root|proof|formula|zero|plus|minus|times|tall(y|ies)|add(s|ed|ing)?\b|\b(one|two|three|four|five|six|seven|eight|nine|ten)\b|\d/i;
 
-/** The files that hold a text about a dragon, those with three lines first. */
-function haikus(root: string): { file: string; lines: string[] }[] {
-  return written(root, /\.(md|txt)$/i)
-    .map(file => ({
-      file,
-      lines: verse(fs.readFileSync(path.join(root, file), 'utf8')),
-    }))
-    .filter(({ lines }) => /dragon|wyrm|scale|wing|fire/i.test(lines.join()))
-    .sort(
-      (a, b) => Number(b.lines.length === 3) - Number(a.lines.length === 3)
-    );
+function haiku(root: string): string[] {
+  const file = path.join(root, 'haiku.md');
+  return fs.existsSync(file) ? verse(fs.readFileSync(file, 'utf8')) : [];
 }
 
 const HAIKU: BenchmarkProject = {
   test: 'haiku',
   name: 'Haiku',
-  description: 'Write me a haiku about a dragon being perplexed by math.',
+  description:
+    'Write haiku.md: one haiku about a dragon being perplexed by math, and nothing else.',
   answer: ANSWER,
   minutes: 45,
   config: {},
   check: async root => {
-    const found = haikus(root);
-    const lines = found[0]?.lines ?? [];
+    const lines = haiku(root);
     return [
-      { name: 'a haiku was delivered', ok: lines.length > 0 },
-      { name: 'in one file, without drafts', ok: found.length === 1 },
+      { name: 'haiku.md was delivered', ok: lines.length > 0 },
+      {
+        name: 'no other files',
+        ok: lines.length > 0 && written(root, /./).length === 1,
+      },
       { name: 'three lines', ok: lines.length === 3 },
       {
         name: 'short lines',
@@ -105,7 +100,7 @@ const HAIKU: BenchmarkProject = {
       { name: 'about math', ok: MATH.test(lines.join(' ')) },
     ];
   },
-  text: root => haikus(root)[0]?.lines.join('\n').slice(0, 600),
+  text: root => haiku(root).join('\n').slice(0, 600) || undefined,
 };
 
 /** The projects of the evals, by their key there. */
@@ -181,6 +176,8 @@ One task per step and worker. Only tasks that hand in the page name the check \`
   minutes: 180,
   browser: true,
   config: {
+    // One more than an office allows by itself
+    max_workers_per_team: 6,
     budgets: { turn: { max_steps: 25, max_tokens: 200_000 } },
     context: { max_entry_chars: 8000, max_summary_chars: 2000 },
     execution: { image: BROWSER_IMAGE, memory_mb: 1024 },

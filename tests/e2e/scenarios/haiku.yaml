@@ -14,9 +14,9 @@ rules:
     reply:
       tools:
         - name: manage_project_doc
-          args: { action: update_plan, content: '1. Write post.md' }
+          args: { action: update_plan, content: '1. Write haiku.md' }
         - name: submit_plan
-          args: { planSummary: One writer writes post.md. }
+          args: { planSummary: One writer writes haiku.md. }
   - name: write
     agent: content writer
     after_tool: task_start
@@ -24,5 +24,12 @@ rules:
       tools:
         - name: write_file
           args:
-            path: post.md
+            path: haiku.md
             content: "# Haiku\n\nThe dragon counts gold\nseven plus eight makes his smoke\ncurl in a question\n"
+  - name: review
+    agent: lead Project Manager
+    match: is ready for review
+    reply:
+      tools:
+        - name: read_file
+          args: { path: haiku.md }

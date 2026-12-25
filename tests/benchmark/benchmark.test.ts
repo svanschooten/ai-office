@@ -1,7 +1,11 @@
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import type { BenchmarkResult } from '@ai-office/core/benchmarks';
+import type {
+  BenchmarkResult,
+  BenchmarkTest,
+} from '@ai-office/core/benchmarks';
+import { comparisonChart } from './chart';
 import { comparisonPage } from './report';
 import { answerQuestions } from './run-project';
 import { BENCHMARK } from './tests';
@@ -44,19 +48,27 @@ describe('the checks of the benchmark', () => {
   });
 
   it('counts drafts, and a poem that is no haiku', async () => {
-    write('draft-1.md', HAIKU);
-    write('draft-2.md', HAIKU);
-    expect(await failed('haiku')).toEqual(['in one file, without drafts']);
+    write('draft.md', HAIKU);
+    write('haiku.md', HAIKU);
+    expect(await failed('haiku')).toEqual(['no other files']);
 
-    fs.rmSync(path.join(root, 'draft-1.md'));
-    write('draft-2.md', 'The dragon sleeps\nall day');
+    fs.rmSync(path.join(root, 'draft.md'));
+    write('haiku.md', 'The dragon sleeps\nall day');
     expect(await failed('haiku')).toEqual(['three lines', 'about math']);
   });
 
+  it.each([
+    'The dragon tallies\nSeven plus seven, now stuck\nSmoke curls from its brow',
+    "Dragon squints at sums\nFractions curl like smoke, then drift\nFire can't count to ten",
+  ])('sees the math in what models write', async haiku => {
+    write('haiku.md', haiku);
+    expect(await failed('haiku')).toEqual([]);
+  });
+
   it('passes nothing where nothing was made', async () => {
-    for (const { key, check } of BENCHMARK) {
+    for (const { test, check } of BENCHMARK) {
       const checks = await check(root, { node: nothing, script: nothing });
-      expect([key, checks.filter(({ ok }) => ok)]).toEqual([key, []]);
+      expect([test, checks.filter(({ ok }) => ok)]).toEqual([test, []]);
     }
   });
 
@@ -150,6 +162,47 @@ it('keeps what people typed from breaking the page', () => {
 
   const page = comparisonPage([result]);
 
-  expect(page).not.toMatch(/<img|\[click\]/);
-  expect(page).toContain('| 1 of 1 | 5 of 5 | 2 min | 2k (0) | 20 |');
+  expect(page).not.toMatch(/<img src=x|\[click\]/);
+  expect(comparisonChart([result], 'light')).not.toContain('<img');
+  expect(page).toContain('| 1 of 1 | 5 of 5 | – | 2 min | – | 2k (0) | 20 |');
+});
+
+it('stacks a bar per model, the best first, and says what is not known', () => {
+  const run = (test: BenchmarkTest, passed: number, cost?: number) => ({
+    test,
+    round: 1,
+    ended: 'completed' as const,
+    checks: { passed, total: 4, failed: [] },
+    seconds: 60,
+    tokens: { input: 1, cached: 0, output: 1 },
+    toolCalls: { total: 1, failed: 0 },
+    ...(cost === undefined ? {} : { cost }),
+  });
+  const result = (
+    model: string,
+    results: BenchmarkResult['results']
+  ): BenchmarkResult => ({
+    id: model,
+    version: 1,
+    startedAt: '2026-12-25T10:00:00.000Z',
+    office: { version: '0.3.0' },
+    model,
+    runs: 'local',
+    settings: {},
+    results,
+  });
+
+  const chart = comparisonChart(
+    [
+      result('worse', [run('haiku', 3), run('hours', 0)]),
+      result('better', [run('haiku', 4, 0.25), run('hours', 3, 0.5)]),
+    ],
+    'dark'
+  );
+
+  expect(chart.indexOf('better')).toBeLessThan(chart.indexOf('worse'));
+  expect(chart).toContain('>1.75 of 2<');
+  expect(chart).toContain('>0.75 of 2<');
+  expect(chart).toContain('>$0.75<');
+  expect(chart.match(/no price/g)).toHaveLength(1);
 });

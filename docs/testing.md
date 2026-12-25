@@ -167,7 +167,7 @@ The benchmark compares models: each does the same six tests, with the same setti
 
 | Test | What the team makes | Checked by |
 |---|---|---|
-| `haiku` | A haiku about a dragon and math | One file, three short lines, about math; whether it is any good is for people to say |
+| `haiku` | A haiku about a dragon and math | Only that file, three short lines, about math; whether it is any good is for people to say |
 | `library` | A small JavaScript library with its own tests, by a coder and a tester | Its tests and ours run on it |
 | `announcement` | A text for colleagues about an office move, by a writer and a proofreader | Its length, and that no fact is missing |
 | `hours` | A script that adds up hours, and a report on what it says | The totals in both |

@@ -22,7 +22,8 @@ import {
 import { PROVIDERS, findProvider } from '@ai-office/core/config/providers';
 import { type RealModel, TestOffice } from '../e2e/harness';
 import { commit } from '../eval/measure';
-import { duration, runReport, TEST_NAMES } from './report';
+import { duration, TEST_NAMES } from './format';
+import { runReport } from './report';
 import { runProject } from './run-project';
 import { containers, fetchBrowser, sandbox } from './sandbox';
 import { BENCHMARK } from './tests';
