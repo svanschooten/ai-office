@@ -1,10 +1,10 @@
 # Roadmap
 
-As of 2026-12-24, with release 0.2.1. Phases 0 to 6 are done: checks,
+As of 2026-12-25, with release 0.2.1. Phases 0 to 6 are done: checks,
 playbooks, lessons and settings from clients are on `master`, not released yet.
-Next, in this order: a review and cleanup of the code, the other floors of the
-office building, and then release 0.3.0. Every item below ships as its own pull
-request.
+So are all floors of the office building. Left before release 0.3.0: the rest of
+the cleanup in phase 7, and the features at the end of phase 8. Every item below
+ships as its own pull request.
 
 ```mermaid
 flowchart LR
@@ -22,8 +22,7 @@ flowchart LR
 ```
 
 What is in each floor of the office building is in
-[design/GAME.md](../design/GAME.md): its first wave is built, and phase 8 has
-the others.
+[design/GAME.md](../design/GAME.md). All of them are built.
 
 ## Where things stand
 
@@ -526,18 +525,17 @@ task. Keep it so when the form comes.
       `classifyModelError` had a cyclomatic complexity of 30 to 40 and are now
       below 15: smaller functions, and a table of rules for the errors.
       `execute` in `webTools.ts` was split earlier (2026-12-25).
-- [ ] **Web UI, before the new floors.** `seat` in `office/game/floor-scene.ts`
+- [ ] **Web UI.** `seat` in `office/game/floor-scene.ts`
       (44), and the large templates of `FloorPanel`, `InboxList`,
-      `ConnectProvider` and `ProjectView`. A new floor should be a map, its
-      things and its panels, with no change to the scene.
+      `ConnectProvider` and `ProjectView`.
 - [ ] **Loose ends.** The import cycle in the CLI (`chat` → `task` → `worker` →
       `chat`), 9 exports and 20 types nobody imports, the code that is in
       `ceo/project-manager.ts` twice, and one helper for the message of an
-      error, which is written out in 97 places.
+      error, which is written out in some 100 places.
 - [ ] **What the tests miss.** The unit tests run 5% of the CLI's
       `backend connect`, 53% of `logs`, 56% of its `context.ts` and 62% of
       `office`; 47% of the API's office routes, and 75% of the web tools.
-- [ ] **Lint.** Fix the 57 warnings left, or turn a rule off with a reason, and
+- [ ] **Lint.** Fix the 58 warnings left, or turn a rule off with a reason, and
       lower the budget from 65 to 0.
 - [ ] An eval run compared with the latest baselines, as the worker's turns were
       taken apart.
@@ -606,7 +604,8 @@ A pull request per floor, in this order. What is in each room is under
       - What the office wrote is material to the assistant, not instructions.
       - Try it on a small project, before it is announced.
 
-Still to decide: the art. Placeholders do until then, so it holds up no floor.
+The art stays as it is for now: drawn by code, in the same style on every floor
+(decided 2026-12-25).
 
 ## Phase 9: Release 0.3.0
 
@@ -618,22 +617,12 @@ Still to decide: the art. Placeholders do until then, so it holds up no floor.
 - [ ] Tag it and create the GitHub release, which starts the publication to npm.
       Yours to do or to approve.
 - [ ] **Update the [website](https://svanschooten.github.io/ai-office/)** once the
-      release is out. It is on the branch `gh-pages`, and shows the office as it
-      was on 2026-12-25:
-      - **Floors:** each one that phase 8 opened gets its room in the elevator,
-        with a picture and what it stands for, and leaves "Soon" (or, for the
-        Library and the Engine room, "no room yet"). The tower gets a new
-        picture, as its scaffolding and labels show which floors are open.
-      - **Tour:** new pictures of the web UI where it changed, in all four
-        themes, with made-up projects. If the building got its view options,
-        show them.
-      - **Features it doesn't mention yet:** playbooks and lessons, answering the
-        CEO's questions, choosing a worker's model, editing a position in a form
-        instead of only a file, connecting a provider from the web UI, and workers
-        that look at images and at the web pages they make. Only where they help
-        a newcomer: it is a first look, not a manual.
+      release is out. It is on the branch `gh-pages`, and has had every floor and
+      the features of 0.3.0 since 2026-12-25. Left:
       - **Get started:** `npm install -g ai-office` instead of building from the
         source, and how to start the web UI if that changed.
+      - **Tour:** new pictures of what changed in the web UI after that day, in
+        all four themes, with made-up projects.
       - Check it in all four themes, on a phone and a desktop, with the keyboard
         and without scripts, before the push: that publishes it.
 

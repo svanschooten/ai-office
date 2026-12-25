@@ -240,7 +240,7 @@ One hand-designed map per kind of floor, and one for project floors. Each has an
 
 ### Where it comes from
 
-To be chosen later; placeholders do until then. It must be isometric (top-down packs don't fit), have sitting and typing poses, and be recolorable. Checked 2026-12-10, from the store pages; read the license file before buying.
+The art drawn by code stays for now (decided 2026-12-25). Should bought art replace it later, it must be isometric (top-down packs don't fit), have sitting and typing poses, and be recolorable. Checked 2026-12-10, from the store pages; read the license file before buying.
 
 | Pack | Has | Lacks | License on the page |
 |---|---|---|---|
