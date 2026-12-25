@@ -141,6 +141,11 @@ export default tseslint.config(
     files: ["packages/cli/src/**/*.ts", "scripts/**/*.ts", "tests/bench/**/*.ts"],
     rules: { "no-console": "off" }
   },
+  {
+    // The logger's console output is what it is for.
+    files: ["packages/core/src/logger.ts"],
+    rules: { "no-console": "off" }
+  },
   ...layerRules,
   {
     ignores: ["dist/**", "node_modules/**", "coverage/**"]

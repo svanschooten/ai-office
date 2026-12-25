@@ -1,6 +1,7 @@
 import type { StoredMessage } from '@ai-office/core/message';
 import { shortId } from '@ai-office/core/ids';
 import { wrapExternal } from '@ai-office/core/external-content';
+import { nonEmpty } from '@ai-office/core/text';
 import { isAsleep } from '../store/repositories/message-leases';
 import { INTERRUPTED } from './interrupts';
 
@@ -174,12 +175,13 @@ export function mailDigest(
 ): string {
   const entries = mail.map(m => {
     const question = m.replyTo === undefined ? undefined : questions[m.replyTo];
+    const replyTo = nonEmpty(m.replyTo);
     return [
       `### ${m.subject || '(no subject)'}`,
       `- Message ID: ${shortId(m.id)}`,
       ...(taskOf(m) === undefined ? [] : [`- Task: ${taskOf(m)}`]),
       `- From: ${m.from}`,
-      `- Intent: ${m.intent}${m.replyTo ? ` (reply to ${shortId(m.replyTo)})` : ''}`,
+      `- Intent: ${m.intent}${replyTo === undefined ? '' : ` (reply to ${shortId(replyTo)})`}`,
       ...retryNote(m),
       ...(question === undefined
         ? []

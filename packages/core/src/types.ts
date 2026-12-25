@@ -92,7 +92,7 @@ export enum AgentMessageType {
 /**
  * Represents a message in an agent's internal queue
  */
-export interface AgentMessage<T = any> extends Partial<Message> {
+export interface AgentMessage<T = unknown> extends Partial<Message> {
   id: string;
   type: AgentMessageType | string;
   sender: string;

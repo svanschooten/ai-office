@@ -28,6 +28,7 @@ import {
   NotFoundError,
 } from '@ai-office/core/errors';
 import { renderTemplate } from '@ai-office/core/template-renderer';
+import { nonEmpty } from '@ai-office/core/text';
 import type { PositionCatalog } from '@ai-office/core/config/positions';
 import { Agent } from '@mastra/core/agent';
 import { EventSink, NO_EVENTS } from '@ai-office/core/events';
@@ -137,9 +138,7 @@ Status: {{status}}
       );
       if (!this.stillAnalyzing(project)) return;
 
-      if (!project.name) {
-        project.name = analysis.formal_name;
-      }
+      project.name = nonEmpty(project.name) ?? analysis.formal_name;
       project.details = analysis.details;
       takeQuestions(project, analysis);
 
@@ -429,8 +428,7 @@ ${
       .filter(p => roleOf(p) === 'worker');
     return positions
       .map(p => {
-        const tools =
-          (p as any).tools?.allowed?.join(', ') ?? 'No special tools';
+        const tools = p.tools?.allowed?.join(', ') ?? 'No special tools';
         return `- ID: ${p.id}\n  Name: ${p.name}\n  Description: ${p.description ?? 'No description'}\n  Capabilities (Tools): ${tools}`;
       })
       .join('\n');
