@@ -28,6 +28,14 @@ export function notesPath(workerId: string): string {
   return `${FOLDER}/${nameOf(workerId)}.md`;
 }
 
+/** What `write_note` adds: the note under the time it was written. */
+export function noteEntry(note: string): string {
+  return `\n## ${new Date().toISOString()}\n\n${note.trim()}\n`;
+}
+
+/** Where such a note starts; a note may have headings of its own. */
+const NOTE_START = /\n## \d{4}-\d\d-\d\dT[\d:.]+Z\n/;
+
 /** The worker of these whose notes they are. */
 export function writerOf<W extends { id: string }>(
   notes: Pick<NotesFile, 'id'>,
@@ -73,6 +81,6 @@ export function readNotes(
   );
   if (text.length <= MAX_TEXT) return { markdown: text, truncated: false };
   const end = text.slice(-MAX_TEXT);
-  const start = end.indexOf('\n## ');
+  const start = end.search(NOTE_START);
   return { markdown: start === -1 ? end : end.slice(start), truncated: true };
 }

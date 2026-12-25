@@ -135,12 +135,20 @@ export const BOOK_FRAMES = ['book-0', 'book-1', 'book-2', 'binder'];
 export const booksOf = (playbooks: readonly Playbook[]): Hung[] =>
   playbooks.slice(0, ROWS.playbooks.most).map(({ id, title }, i) => ({ opens: `playbooks:${id}`, name: title, frame: `book-${i % 3}` }));
 
-/** A binder per project with notes, as far as they fit. */
-export const bindersOf = (projects: readonly Project[], notes: ReadonlyMap<string, readonly Notes[]>): Hung[] =>
+/** A binder per project with notes, or whose notes can't be read, as far as they fit. */
+export const bindersOf = (
+  projects: readonly Project[],
+  notes: ReadonlyMap<string, readonly Notes[]>,
+  errors: ReadonlyMap<string, unknown> = new Map()
+): Hung[] =>
   projects
-    .filter(p => (notes.get(p.id) ?? []).length > 0)
+    .filter(p => errors.has(p.id) || (notes.get(p.id) ?? []).length > 0)
     .slice(0, ROWS.notes.most)
-    .map(project => ({ opens: `notes:${project.id}`, name: projectName(project), frame: 'binder' }));
+    .map(project => ({
+      opens: `notes:${project.id}`,
+      name: errors.has(project.id) ? `${projectName(project)}: its notes can't be loaded` : projectName(project),
+      frame: 'binder',
+    }));
 
 export type Verdict = 'none' | 'passed' | 'unsure' | 'failed';
 export const BENCH_FRAMES = ['test-none', 'test-passed', 'test-unsure', 'test-failed'];

@@ -17,7 +17,7 @@ const chosen = ref(props.first);
 watch(() => props.first, id => (chosen.value = id));
 
 const projects = computed(() => projectsOf(props.building));
-const shelf = useNotesOf(() => projects.value.map(p => p.id));
+const { notes: shelf, errors } = useNotesOf(() => projects.value.map(p => p.id));
 const notesOf = (project: string) => shelf.value.get(project) ?? [];
 
 /** Whose notes are open; of a project with one writer, those. */
@@ -37,6 +37,7 @@ const dated = (markdown: string) =>
   markdown.replace(/^## (\d{4}-\d\d-\d\dT[\d:.]+Z)$/gm, (_, at: string) => `## ${dateTime(at)}`);
 
 function countOf(project: string): string {
+  if (errors.value.has(project)) return "Can't be loaded";
   const notes = shelf.value.get(project);
   if (notes === undefined) return '…';
   return notes.length === 0 ? 'No notes' : `Notes of ${notes.length} ${notes.length === 1 ? 'worker' : 'workers'}`;
@@ -48,9 +49,10 @@ function countOf(project: string): string {
   <ProjectLines v-else v-model="chosen" :projects="projects">
     <template #line="{ project }">
       <StateBadge :look="projectLook(project.status)" />
-      <span class="kept" :class="{ muted: notesOf(project.id).length === 0 }">{{ countOf(project.id) }}</span>
+      <span class="kept" :class="errors.has(project.id) ? ['badge', 'tone-warn'] : { muted: notesOf(project.id).length === 0 }">{{ countOf(project.id) }}</span>
     </template>
     <template #default="{ project }">
+      <ErrorNote :error="errors.get(project.id)" />
       <p v-if="shelf.has(project.id) && notesOf(project.id).length === 0" class="muted text">
         Nobody on this project wrote anything down. Workers can when the template of their position has the tool
         <code>write_note</code>.

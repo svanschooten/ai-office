@@ -99,25 +99,34 @@ describe('queries', () => {
   );
 });
 
-it('tells the tasks it has from those that cannot be read', async () => {
+it.each([
+  ['tasks', keys.tasks, () => {
+    const { tasks: found, errors } = queries.useTasksOf(['a', 'b', 'c']);
+    return { found, errors };
+  }],
+  ['notes', keys.notes, () => {
+    const { notes: found, errors } = queries.useNotesOf(['a', 'b', 'c']);
+    return { found, errors };
+  }],
+] as const)('tells the %s it has from those that cannot be read', async (_what, keyOf, use) => {
   const queryClient = new QueryClient();
-  let read!: ReturnType<typeof queries.useTasksOf>;
+  let read!: ReturnType<typeof use>;
   const view = defineComponent({
     setup() {
-      read = queries.useTasksOf(['a', 'b', 'c']);
+      read = use();
       return () => h('div');
     },
   });
   const wrapper = mount(view, { global: { plugins: [[VueQueryPlugin, { queryClient }]] } });
   const fail = (id: string) =>
-    queryClient.getQueryCache().find({ queryKey: keys.tasks(id) })!.setState({ status: 'error', error: new Error('down') });
+    queryClient.getQueryCache().find({ queryKey: keyOf(id) })!.setState({ status: 'error', error: new Error('down') });
 
-  queryClient.setQueryData(keys.tasks('a'), []);
+  queryClient.setQueryData(keyOf('a'), []);
   // Read before: what it had is better than nothing
   fail('a');
   fail('b');
 
   await vi.waitFor(() => expect([...read.errors.value.keys()]).toEqual(['b']));
-  expect([...read.tasks.value.keys()]).toEqual(['a']);
+  expect([...read.found.value.keys()]).toEqual(['a']);
   wrapper.unmount();
 });

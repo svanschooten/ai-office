@@ -39,7 +39,7 @@ vi.mock('@/office/game', () => ({
 const office = ref<Snapshot | undefined>();
 const status = ref<OfficeStatus | undefined>();
 const tasks = ref<Task[] | undefined>([]);
-/** Why no tasks can be read, if they can't. */
+/** Why no tasks or notes can be read, if they can't. */
 const unread = ref<string | undefined>();
 const threads = ref<Thread[] | undefined>([]);
 const inbox = ref<InboxItem[]>([]);
@@ -123,7 +123,10 @@ vi.mock('@/api/queries', () => ({
     errors: computed(() => new Map(unread.value ? ids().map(id => [id, unread.value]) : [])),
   }),
   useBenchmarks: () => ({ data: ref({ results: [], invalid: [], currentVersion: 1 }), error: ref(null) }),
-  useNotesOf: (ids: () => string[]) => computed(() => new Map(ids().map(id => [id, notes.value.filter(() => id === 'p1')]))),
+  useNotesOf: (ids: () => string[]) => ({
+    notes: computed(() => new Map(unread.value ? [] : ids().map(id => [id, notes.value.filter(() => id === 'p1')]))),
+    errors: computed(() => new Map(unread.value ? ids().map(id => [id, unread.value]) : [])),
+  }),
   useNotes: (_project: () => string | undefined, id: { value: string | undefined }) => ({
     data: computed(() => (id.value === undefined ? undefined : { ...notes.value.find(n => n.id === id.value), markdown: '## 2026-01-02T10:00:00.000Z\n\nThe port is 8080.', truncated: false })),
     error: ref(null),
@@ -1271,7 +1274,20 @@ describe('OfficeView', () => {
     afterEach(() => {
       notes.value = [];
       drafts.value = [];
+      unread.value = undefined;
       lacks.clear();
+    });
+
+    it("says when a project's notes can't be loaded", async () => {
+      unread.value = 'The office is down';
+      const { view } = await open('/office?floor=library');
+      expect(running()[0]!.shown).toMatchObject({ signs: { notes: expect.arrayContaining([expect.objectContaining({ opens: 'notes:p1' })]) } });
+      running()[0]!.options.onOpen('notes:p1');
+      await flushPromises();
+      expect(view.get('.opened [aria-expanded="true"]').text()).toContain("Can't be loaded");
+      expect(view.get('.opened [role=alert]').text()).toBe('The office is down');
+      expect(view.get('.opened').text()).not.toContain('Nobody on this project');
+      view.unmount();
     });
 
     it('has a book per playbook, a binder with what workers wrote down, and the lessons', async () => {

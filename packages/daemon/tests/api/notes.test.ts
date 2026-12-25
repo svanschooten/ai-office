@@ -92,14 +92,15 @@ describe('/api/v1/projects/:id/notes', () => {
   });
 
   it('gives the last whole notes of a file that is too long', async () => {
-    const note = (n: number) => `\n## Note ${n}\n\n${'x'.repeat(1000)}\n`;
+    const note = (n: number) =>
+      `\n## ${new Date(n).toISOString()}\n\n${'## Its own heading\n'.repeat(60)}\n`;
     write(
       '.ai-office/notes/zed.md',
       Array.from({ length: 300 }, (_, n) => note(n)).join('')
     );
     const { body } = await get('p1/notes/zed');
     expect(body.truncated).toBe(true);
-    expect(body.markdown).toMatch(/^\n## Note \d+\n/);
+    expect(body.markdown).toMatch(/^\n## 1970-01-01T00:00:00\.\d+Z\n/);
     expect(body.markdown.endsWith(note(299))).toBe(true);
     expect(body.markdown.length).toBeLessThanOrEqual(200_000);
   });

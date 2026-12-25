@@ -89,7 +89,7 @@ In accounting ten meters fit on the wall; with more projects, those near or past
 
 HR has 24 drawers, by name; with more positions, those someone holds stay, and the panel lists them all. The pinboard shows up to six cards. Staff requests also stay in the tray, as HR takes the `admin` scope and deciding on them only `approve`.
 
-The library has room for 27 playbooks and 27 binders; the panels list them all. A project without notes has no binder. The tray on the lessons shelf has paper in it while a draft waits for you.
+The library has room for 27 playbooks and 27 binders; the panels list them all. A project without notes has no binder; one whose notes can't be loaded does, and the panel says why. The tray on the lessons shelf has paper in it while a draft waits for you.
 
 The test lab has 12 benches, one per project. A bench's screen has a cross while a task that isn't done fails a check it must pass; else it goes by the last task that was checked: a check mark, or an exclamation mark when some of its checks failed or didn't run, or the project's tasks can't be loaded. With more projects, those with something that fails stay, then those with checks.
 

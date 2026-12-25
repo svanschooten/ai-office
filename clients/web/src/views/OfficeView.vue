@@ -138,8 +138,8 @@ const inLibrary = computed(() => floor.value?.kind === 'library');
 const playbooks = usePlaybooks(() => inLibrary.value && may('admin'));
 const books = computed(() => (inLibrary.value ? booksOf(playbooks.data.value ?? []) : []));
 const noted = computed(() => (inLibrary.value ? projectsOf(building.value!) : []));
-const notes = useNotesOf(() => noted.value.map(p => p.id));
-const binders = computed(() => bindersOf(noted.value, notes.value));
+const { notes, errors: notesErrors } = useNotesOf(() => noted.value.map(p => p.id));
+const binders = computed(() => bindersOf(noted.value, notes.value, notesErrors.value));
 const drafts = useLessonProposals(inLibrary);
 const proposals = computed(() => (inLibrary.value ? (drafts.data.value?.length ?? 0) : 0));
 /** Asked for only where they are filed, which takes the `admin` scope. */

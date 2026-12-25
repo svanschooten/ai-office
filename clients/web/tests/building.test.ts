@@ -365,6 +365,9 @@ describe('the shelves of the library', () => {
     const projects = [project('a', 1), project('b', 1), project('c', 1)];
     const notes = new Map([['a', []], ['b', [{ id: 'w1' } as Notes]]]);
     expect(bindersOf(projects, notes).map(b => b.opens)).toEqual(['notes:b']);
+    // Not the same as no notes
+    const binders = bindersOf(projects, notes, new Map([['c', new Error('down')]]));
+    expect(binders).toMatchObject([{ opens: 'notes:b' }, { opens: 'notes:c', name: expect.stringContaining("can't be loaded") }]);
   });
 });
 
