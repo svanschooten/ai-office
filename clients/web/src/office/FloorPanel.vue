@@ -27,6 +27,7 @@ const emit = defineEmits<{ open: [what: Opened | undefined]; goto: [target: Targ
 
 const ABOUT: Partial<Record<RoomKind, string>> = {
   penthouse: 'The CEO works here. What waits for you lands in your tray.',
+  roof: 'Out in the air: some workers take their break here, and leave when there is work.',
   lounge: 'Workers come here when they have had nothing to do for a minute, and leave when there is work.',
   hr: 'A drawer per position holds its template; it is ajar while someone holds the position. Teams ask for more staff on the pinboard.',
   archive: 'A box per archived project, and the cabinets with everything the office recorded.',
@@ -38,6 +39,7 @@ const ABOUT: Partial<Record<RoomKind, string>> = {
 };
 const NOBODY: Partial<Record<RoomKind, string>> = {
   project: 'Nobody is here now.',
+  roof: 'Nobody takes the air now.',
   lobby: 'Nobody stays here: people only come and go.',
   hr: 'Nobody works here: you hire, on what the CEO and the teams propose.',
   archive: 'Nobody works here: what comes in stays as it is.',
@@ -74,14 +76,18 @@ const targetOf = (w: Waiting): Target =>
 /** A worker of this floor who wrote it: they are answered here. */
 const writerOf = (w: Waiting) =>
   [...(props.floor?.people ?? []), ...(props.floor?.away ?? [])].find(p => p.id === w.from && p.role !== 'ceo')?.id;
-/** Who is on the floor, and who of it is in the lounge. */
+const onRoof = computed(() => new Set(props.building.floors.find(f => f.kind === 'roof')?.people.map(p => p.id)));
+/** Who is on the floor, and who of it is on a break elsewhere. */
 const groups = computed(() => [
   { title: 'On this floor', who: people.value, none: NOBODY[props.floor?.kind ?? 'lobby'] ?? 'Nobody is here.' },
-  ...(props.floor?.away.length ? [{ title: 'In the lounge', who: props.floor.away, none: '' }] : []),
+  ...[
+    { title: 'In the lounge', who: props.floor?.away.filter(p => !onRoof.value.has(p.id)) ?? [], none: '' },
+    { title: 'On the roof', who: props.floor?.away.filter(p => onRoof.value.has(p.id)) ?? [], none: '' },
+  ].filter(g => g.who.length > 0),
 ]);
-/** In the lounge, where they come from. */
+/** On a break, where they come from. */
 const projectOf = (p: Person) =>
-  props.floor?.kind === 'lounge' ? props.building.floors.find(f => f.project?.id === p.projectId && f.project)?.name : undefined;
+  props.floor?.kind === 'lounge' || props.floor?.kind === 'roof' ? props.building.floors.find(f => f.project?.id === p.projectId && f.project)?.name : undefined;
 const nameOf = (p: Person) => (p.role === 'ceo' ? 'CEO' : p.name);
 </script>
 

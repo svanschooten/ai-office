@@ -119,7 +119,8 @@ describe('the elevator', () => {
   });
 
   it('stops at the ends, and starts in the lobby', () => {
-    expect(next('penthouse', true)).toBeUndefined();
+    expect(next('penthouse', true)).toBe('roof');
+    expect(next('roof', true)).toBeUndefined();
     expect(next('lobby', false)).toBe('archive');
     expect(next('archive', false)).toBe('engine');
     expect(next('engine', false)).toBeUndefined();
@@ -421,7 +422,7 @@ describe('the art', () => {
   it('has every part the building is drawn from', () => {
     const { frames } = read('sprites/building.json') as { frames: Record<string, unknown> };
     const lit = ['front', 'side'].flatMap(f => ['working', 'waiting', 'paused', 'idle'].map(s => `window-${f}-${s}`));
-    const parts = ['storey', 'lobby', 'basement', 'roof', 'scaffold', 'outline', 'ground', 'skyline', ...lit];
+    const parts = ['storey', 'lobby', 'basement', 'roof', 'roof-person', 'outline', 'ground', 'skyline', ...lit];
     expect(Object.keys(frames)).toEqual(expect.arrayContaining(parts));
   });
 

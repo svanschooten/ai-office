@@ -736,7 +736,7 @@ describe('OfficeView', () => {
       view.unmount();
     });
 
-    it('lets who is idle for a minute go to the lounge, with their panel still open', async () => {
+    it('lets who is idle for a minute go on a break, with their panel still open', async () => {
       const idle = (ts: string) => [{ type: 'turn.finished', worker_id: 'w1', ts }];
       const ada = { ...snapshot().workers[0]!, status: 'idle' };
       office.value = { ...snapshot(), workers: [ada] };
@@ -750,7 +750,7 @@ describe('OfficeView', () => {
       vi.advanceTimersByTime(5000);
       await flushPromises();
       expect(game!.shown).toMatchObject({ people: [], away: [{ id: 'w1' }] });
-      expect(view.get('.side').text()).toContain('In the lounge');
+      expect(view.get('.side').text()).toMatch(/In the lounge|On the roof/);
       expect(view.get('.opened').attributes('aria-label')).toBe('Ada');
       // Work brings them back at once
       office.value = snapshot();
@@ -813,7 +813,7 @@ describe('OfficeView', () => {
   });
 
   it('shows the building for a floor that is gone or not built', async () => {
-    for (const id of ['project-gone', 'roof']) {
+    for (const id of ['project-gone', 'cellar']) {
       const { view } = await open(`/office?floor=${id}`);
       expect(running()[0]!.shown.kind).toBe('building');
       view.unmount();

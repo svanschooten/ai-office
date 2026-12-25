@@ -12,7 +12,7 @@ export interface Place extends Point {
   facing: Facing;
   /** On a chair at a desk; its middle is the place. */
   seated: boolean;
-  /** What someone idle does here, in the lounge. */
+  /** What someone idle does here, in the lounge or on the roof. */
   rest?: 'sit' | 'mug' | 'play' | undefined;
 }
 
@@ -116,9 +116,12 @@ export function writeSeats(seats: ReadonlyMap<string, Seating>, floors: readonly
   return JSON.stringify(Object.fromEntries(kept.map(([floor, placed]) => [floor, Object.fromEntries(placed)])));
 }
 
-/** One of `count` outfits for someone, the same one every time. */
-export function outfitOf(id: string, count: number): number {
+/** A number for someone, the same one every time. */
+export function hashOf(id: string): number {
   let hash = 0;
   for (const char of id) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
-  return hash % count;
+  return hash;
 }
+
+/** One of `count` outfits for someone. */
+export const outfitOf = (id: string, count: number): number => hashOf(id) % count;
