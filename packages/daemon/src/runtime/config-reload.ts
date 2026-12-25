@@ -68,6 +68,8 @@ export interface ConfigReloadDeps {
   keyVariablesFile: string;
   /** The running config, changed in place. */
   global: GlobalConfig;
+  /** `config.yaml` as saved, when the office could not start with it. */
+  saved?: GlobalConfig | undefined;
   backends: BackendsStore;
   /** Push the changed config into what copied it. */
   apply: (global: GlobalConfig) => void;
@@ -89,8 +91,8 @@ export class ConfigReloader {
   private saved: GlobalConfig;
 
   constructor(private readonly deps: ConfigReloadDeps) {
-    this.restartSettings = restartSettingsOf(deps.global);
-    this.saved = structuredClone(deps.global);
+    this.saved = structuredClone(deps.saved ?? deps.global);
+    this.restartSettings = restartSettingsOf(this.saved);
   }
 
   watch(): void {

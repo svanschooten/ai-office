@@ -1,11 +1,12 @@
 <script setup lang="ts">
 /**
  * While the office restarts: it stops answering for a moment. A restart
- * that waits for turns can be called off from here.
+ * that waits for turns can be called off from here. And after it, when the
+ * office could not start with what was saved.
  */
 import { RotateCw, X } from '@lucide/vue';
 import { api, may } from '@/api/client';
-import { live, restartAsked } from '@/api/live';
+import { dismissRefused, live, restartAsked } from '@/api/live';
 import ErrorNote from '@/components/ErrorNote.vue';
 import { useAction } from '@/lib/action';
 
@@ -36,6 +37,16 @@ async function callOff() {
       @click="callOff"
     >
       <X aria-hidden="true" />Call it off
+    </button>
+  </div>
+  <div v-else-if="live.refused" class="restarting note tone-warn row" role="alert">
+    <span class="grow">
+      The office can't start with the new
+      {{ live.refused.settings.join(', ') }} settings, so it went back to the
+      previous ones: {{ live.refused.error }}
+    </span>
+    <button class="button small ghost" type="button" @click="dismissRefused">
+      <X aria-hidden="true" />Dismiss
     </button>
   </div>
   <ErrorNote v-if="live.restarting" :error="error" class="restarting" />

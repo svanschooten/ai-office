@@ -1,4 +1,7 @@
+import * as fs from 'fs';
+import type { LoggingSettings } from './composition';
 import { Daemon } from './daemon';
+import { previousConfig, type RefusedSettings } from './runtime/last-settings';
 import { loadOfficeConfig, OfficeConfig } from '@ai-office/core/config';
 import { diagnose } from './doctor';
 import { writeLogLocation } from '@ai-office/core/endpoint';
@@ -7,23 +10,45 @@ import { LogWriter } from '@ai-office/core/log-files';
 import { Logger } from '@ai-office/core/logger';
 import { getAIOfficeHome } from '@ai-office/core/paths';
 
+let writer: LogWriter | undefined;
+
+const retentionDays = (settings: LoggingSettings) =>
+  settings?.retention_days ?? 30;
+
 /**
  * Write the log to files. Started in the background, the files are the only
  * place: what is left on stderr is for a daemon that fails to start.
  */
 function logToFiles(config: OfficeConfig) {
   const { paths, global } = config;
-  const writer = new LogWriter(
-    paths.logsDir,
-    global.logging?.retention_days ?? 30
-  );
+  // Said when it starts, not at each line: the setting may be wrong
+  fs.mkdirSync(paths.logsDir, { recursive: true, mode: 0o700 });
+  fs.accessSync(paths.logsDir, fs.constants.W_OK);
+  writer?.close();
+  writer = new LogWriter(paths.logsDir, retentionDays(global.logging));
   Logger.writeTo(writer, {
     console: process.env['AI_OFFICE_DETACHED'] !== '1',
   });
   writeLogLocation(paths.home, paths.logsDir);
-  process.on('uncaughtExceptionMonitor', error => {
-    Logger.error('Daemon: uncaught exception', { error });
-  });
+}
+
+function configureLogging(settings: LoggingSettings) {
+  Logger.configure(settings);
+  writer?.retain(retentionDays(settings));
+}
+
+/** The settings as saved or, when `config.yaml` doesn't load, as last run. */
+function loadConfig(): {
+  config: OfficeConfig;
+  refused?: RefusedSettings | undefined;
+} {
+  try {
+    return { config: loadOfficeConfig() };
+  } catch (error) {
+    const previous = previousConfig(getAIOfficeHome(), error);
+    if (previous === undefined) throw error;
+    return previous;
+  }
 }
 
 /**
@@ -38,9 +63,21 @@ async function main() {
     return;
   }
   try {
-    const config = loadOfficeConfig();
-    logToFiles(config);
-    const daemon = new Daemon(config);
+    process.on('uncaughtExceptionMonitor', error => {
+      Logger.error('Daemon: uncaught exception', { error });
+    });
+    const { config, refused } = loadConfig();
+    const daemon = new Daemon(config, {
+      refused,
+      openLog: logToFiles,
+      configureLogging,
+    });
+    if (refused !== undefined) {
+      Logger.error(
+        'Daemon: The saved settings do not load; starting with the previous ones',
+        { error: refused.error }
+      );
+    }
     await daemon.start();
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);

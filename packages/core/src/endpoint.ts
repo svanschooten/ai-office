@@ -10,6 +10,8 @@ export interface Endpoint {
   /** SHA-256 fingerprint of its TLS certificate, to pin. */
   fingerprint?: string | undefined;
   pid: number;
+  /** Why it runs with other settings than the saved ones, if it does. */
+  warning?: string | undefined;
 }
 
 export function endpointFile(home: string): string {

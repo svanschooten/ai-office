@@ -182,8 +182,20 @@ Restarting in the same process (built: an earlier version of this design
 exited and relied on systemd, a re-run of `office start` or the container's
 restart policy) works the same however the daemon was started, keeps its
 PID, and needs no supervisor. The office already starts and stops cleanly
-many times in one process in the tests. If the new office fails to start,
-the daemon exits with code 1, as a failed start does; a service with
+many times in one process in the tests.
+
+**When it can't start with the saved settings** (a port that is taken, a
+certificate that is gone, a log folder it can't write), it goes back to the
+ones it last ran with. The daemon keeps those in `last-settings.json` in the
+home folder, `0600`, written once the office has started and on each change
+that applies live. Only the settings read at startup go back. `config.yaml`
+is left as saved, so nothing the user typed is lost and `restart.keys` still
+names what isn't running. `office.restarted` then carries `refused` (the
+settings) and `error`, `office restart` exits with 1, the web UI shows both,
+and the inbox has a notice until a start works. A start of the daemon does
+the same, also when `config.yaml` doesn't load at all: then the previous
+settings are used whole. If they don't work either, or no setting that is
+read at startup changed, the daemon exits with code 1; a service with
 `Restart=on-failure` then starts it again.
 
 `ai-office office restart [--now] [--no-wait]` calls the same route and waits

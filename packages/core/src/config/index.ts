@@ -90,6 +90,8 @@ export interface OfficeConfig {
 }
 
 export interface LoadOptions {
+  /** Use these settings and leave `config.yaml` unread. */
+  global?: GlobalConfig;
   /** The home folder; defaults to `AI_OFFICE_HOME` or `~/.ai-office`. */
   home?: string;
   env?: NodeJS.ProcessEnv;
@@ -183,7 +185,7 @@ export function loadOfficeConfig(options: LoadOptions = {}): OfficeConfig {
   if (options.initialize !== false) ensureHome(home);
 
   const base = officePaths(home);
-  const global = loadGlobalConfig(base.configFile);
+  const global = options.global ?? loadGlobalConfig(base.configFile);
   const paths = officePaths(home, global);
   const server = global.server ?? ServerConfigSchema.parse({});
 

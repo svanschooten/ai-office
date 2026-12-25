@@ -16,6 +16,14 @@ The next start brings back the workers of active projects, each with the templat
 
 After a crash, projects that were staffing, planning or executing are paused, with a notice in your inbox. Check their files, then run `ai-office project resume`. Nothing is analysed again.
 
+### When the office can't start with your settings
+
+A change to a setting that is read at startup can be wrong in a way that only shows then: a port that is taken, a certificate that isn't there, a log folder the office can't write. The office then goes back to the settings it last ran with and tells you why, in your inbox, in the web UI, and as the answer to `ai-office office restart` or `start`. What you saved stays in `config.yaml`: correct it or change it back, and restart.
+
+- The daemon keeps the settings it runs with in `~/.ai-office/last-settings.json`, readable by you alone. Without that file, as at the very first start, there is nothing to go back to and the daemon exits with the error.
+- Only `config.yaml` is covered. If `backends.yaml` or the CEO's position doesn't load, the daemon doesn't start.
+- The previous settings may be less strict than the new ones, for instance without TLS. Look at the notice after you tightened something.
+
 ## Logs
 
 The daemon writes one file per day, `office-<date>.log`, in `log_directory` (default `~/.ai-office/log`).

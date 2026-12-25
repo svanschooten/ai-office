@@ -32,8 +32,10 @@ import { ConfigReloader } from './runtime/config-reload';
 import { projectTemplatesDir } from '@ai-office/core/config/template-registry';
 import { LessonBook, LESSONS_PLAYBOOK } from '@ai-office/core/config/lessons';
 import { projectPlaybooksDir } from '@ai-office/core/config/playbooks';
+import type { RefusedSettings } from './runtime/last-settings';
 import { StallMonitor } from './runtime/stall-monitor';
 import {
+  notifyUser,
   notifyUserOnce,
   notifyUserUnlessOpen,
   closedMessage,
@@ -82,6 +84,10 @@ export interface CreateOfficeOptions {
    * default the process's fetch, put back when the office stops.
    */
   modelCalls?: (timeoutMs: number) => ModelCallLimits;
+  /** Called with the settings the office runs with: once started, and on each change. */
+  running?: (global: OfficeConfig['global']) => void;
+  /** Set when `config` isn't what is saved, as the office can't start with that. */
+  refused?: RefusedSettings | undefined;
 }
 
 /** `logging` in config.yaml. */
@@ -157,6 +163,7 @@ export function createOffice(
       url: localUrl(server.host, port, tls !== undefined),
       fingerprint: tls?.fingerprint,
       pid: process.pid,
+      warning: options.refused?.error,
     });
   };
   // The config folder too: it may be a link to elsewhere
@@ -376,10 +383,12 @@ export function createOffice(
     backendsFile: config.paths.backendsFile,
     keyVariablesFile: config.paths.keyVariablesFile,
     global,
+    saved: options.refused?.saved,
     backends: config.backends,
     events,
     notify: notifyOnce,
     apply: next => {
+      options.running?.(next);
       configureLogging(next.logging);
       office.setMaxConcurrentTeams(next.max_concurrent_teams);
       budgets.configure(budgetSettings(next));
@@ -641,10 +650,18 @@ export function createOffice(
       started = true;
       // What runs now is what is saved: a pending restart is done
       await closeNotices('restartSettings');
+      await closeNotices('refusedSettings');
       // The CLI's token is there before anything can call
       await auth.tokens.bootstrap(credentialsFile(paths.home));
       watchFiles();
       await serve();
+      options.running?.(global);
+      if (options.refused !== undefined) {
+        await notifyUser(
+          database.messages,
+          refusedNotice(options.refused, paths.configFile)
+        );
+      }
     },
     stop() {
       stopping ??= shutDown();
@@ -683,6 +700,19 @@ export function createOffice(
   };
 
   return app;
+}
+
+/** Tells the user which settings are not in use, and what to do. */
+function refusedNotice({ keys, error }: RefusedSettings, file: string) {
+  const what =
+    keys.length === 0
+      ? `\`${file}\` can't be loaded`
+      : `The office can't start with what you saved for ${keys.map(k => `\`${k}\``).join(', ')}`;
+  return {
+    subject: 'New settings not in use',
+    markdown: `${what}, so it runs with the settings it had before:\n\n${fenced(error)}\n\nYour change is still saved in \`${file}\`. Correct it or change it back, then restart the office.`,
+    metadata: { refusedSettings: true },
+  };
 }
 
 const isWildcard = (host: string) => hostHeaderName(host) === undefined;

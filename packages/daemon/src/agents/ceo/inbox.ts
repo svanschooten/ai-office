@@ -262,6 +262,7 @@ const ACTIONS: readonly (readonly [string, InboxItem['action']])[] = [
   ['connectProvider', 'connect_provider'],
   ['webSearch', 'connect_search'],
   ['restartSettings', 'restart'],
+  ['refusedSettings', 'restart'],
 ];
 
 /** Why a project stands still, and the command that sets it going. */
