@@ -7,7 +7,8 @@ import type {
 } from '@ai-office/core/benchmarks';
 import { comparisonChart } from './chart';
 import { comparisonPage } from './report';
-import { answerQuestions } from './run-project';
+import { answerQuestions, checksOf } from './run-project';
+import { containerEnv } from './sandbox';
 import { BENCHMARK } from './tests';
 
 const project = (test: string) => BENCHMARK.find(p => p.test === test)!;
@@ -70,6 +71,19 @@ describe('the checks of the benchmark', () => {
       const checks = await check(root, { node: nothing, script: nothing });
       expect([test, checks.filter(({ ok }) => ok)]).toEqual([test, []]);
     }
+  });
+
+  it('fails all checks where the team left a folder for a file', async () => {
+    fs.mkdirSync(path.join(root, 'haiku.md'));
+
+    const { checks, error } = await checksOf(project('haiku'), root, {
+      node: nothing,
+      script: nothing,
+    });
+
+    expect(String(error)).toContain('EISDIR');
+    expect(checks).toHaveLength(5);
+    expect(checks.filter(({ ok }) => ok)).toEqual([]);
   });
 
   it('judges a website by what the browser saw', async () => {
@@ -135,6 +149,35 @@ it('answers questions and staff requests, not notices', async () => {
     ['approve', 'staff', 'staff-1'],
     ['inbox', 'reply', 'm3', 'You decide'],
   ]);
+});
+
+describe('the container program of an office', () => {
+  beforeEach(() => {
+    vi.stubEnv('HOME', '/home/me');
+    vi.stubEnv('DOCKER_CONFIG', undefined);
+    vi.stubEnv('DOCKER_HOST', 'unix:///run/user/1000/docker.sock');
+    vi.stubEnv('OPENAI_API_KEY', 'secret');
+  });
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('is found where ours is, without the rest of the environment', () => {
+    const docker = containerEnv('docker');
+    expect(docker).toMatchObject({
+      DOCKER_HOST: 'unix:///run/user/1000/docker.sock',
+      DOCKER_CONFIG: '/home/me/.docker',
+    });
+    expect(docker).not.toHaveProperty('HOME');
+    expect(docker).not.toHaveProperty('OPENAI_API_KEY');
+    expect(containerEnv('podman')).toMatchObject({ HOME: '/home/me' });
+    expect(containerEnv('disabled')).toEqual({});
+  });
+
+  it('keeps the Docker settings you chose', () => {
+    vi.stubEnv('DOCKER_CONFIG', '/elsewhere');
+    expect(containerEnv('docker')).toMatchObject({
+      DOCKER_CONFIG: '/elsewhere',
+    });
+  });
 });
 
 it('keeps what people typed from breaking the page', () => {
@@ -203,6 +246,8 @@ it('stacks a bar per model, the best first, and says what is not known', () => {
   expect(chart.indexOf('better')).toBeLessThan(chart.indexOf('worse'));
   expect(chart).toContain('>1.75 of 2<');
   expect(chart).toContain('>0.75 of 2<');
-  expect(chart).toContain('>$0.75<');
+  // Of two of the six tests
+  expect(chart).toContain('>$0.75 *<');
+  expect(chart).toContain('>2 min *<');
   expect(chart.match(/no price/g)).toHaveLength(1);
 });

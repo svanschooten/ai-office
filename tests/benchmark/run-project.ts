@@ -1,20 +1,49 @@
 /** One project of the benchmark, in an office of its own, start to end. */
+import * as fs from 'fs';
+import * as os from 'os';
 import * as path from 'path';
 import type { BenchmarkRun } from '@ai-office/core/benchmarks';
 import type { OfficeEvent } from '@ai-office/core/events';
 import { type OfficeOptions, TestOffice } from '../e2e/harness';
 import { measure } from '../eval/measure';
-import { pictures, type SandboxRun } from './sandbox';
+import type { Check } from '../eval/projects';
+import { containerEnv, pictures, sandbox, type SandboxRun } from './sandbox';
 import { type BenchmarkProject, OFFICE } from './tests';
 
 /** Well above what a project takes: it only ends one that never would. */
 const TOKENS = 20_000_000;
 
-const running = new Set<TestOffice>();
+/** Also those still starting. */
+const running = new Set<Promise<TestOffice>>();
 
-/** Stop the offices at work: left alone they go on, and go on costing money. */
-export async function stopOffices(): Promise<void> {
-  await Promise.all([...running].map(office => office.destroy()));
+/** Call `use` with an office that `stopOffices` can stop, and end it after. */
+export async function withOffice<T>(
+  options: OfficeOptions,
+  keep: boolean,
+  use: (office: TestOffice) => Promise<T>
+): Promise<T> {
+  const starting = TestOffice.create(options);
+  running.add(starting);
+  try {
+    const office = await starting;
+    try {
+      return await use(office);
+    } finally {
+      await office.destroy(keep);
+    }
+  } finally {
+    running.delete(starting);
+  }
+}
+
+/**
+ * Stop the offices at work: left alone they go on, and go on costing money.
+ * With `keep`, leave their files.
+ */
+export async function stopOffices(keep: boolean): Promise<void> {
+  await Promise.allSettled(
+    [...running].map(async starting => (await starting).destroy(keep))
+  );
 }
 
 export interface ProjectOptions {
@@ -49,22 +78,56 @@ export interface ProjectOutcome {
 
 class OutOfTime extends Error {}
 
-export async function runProject(
+export function runProject(
   project: BenchmarkProject,
   options: ProjectOptions
 ): Promise<ProjectOutcome> {
-  const { round, say } = options;
   const minutes = options.minutes ?? project.minutes;
   const execution = {
     ...(project.config.execution as object | undefined),
     runner: options.runner,
   };
-  const office = await TestOffice.create({
-    ...options.office,
-    timeoutMs: minutes * 60_000,
-    config: { ...OFFICE, ...project.config, execution },
-  });
-  running.add(office);
+  return withOffice(
+    {
+      ...options.office,
+      timeoutMs: minutes * 60_000,
+      config: { ...OFFICE, ...project.config, execution },
+      env: containerEnv(options.runner),
+    },
+    options.keep === true,
+    office => runIn(office, project, options, minutes)
+  );
+}
+
+/**
+ * The project's checks. Where the team left something they can't get through,
+ * such as a folder in the place of a file, all of them fail, as where nothing
+ * was made.
+ */
+export async function checksOf(
+  project: BenchmarkProject,
+  root: string,
+  run: SandboxRun
+): Promise<{ checks: Check[]; error?: unknown }> {
+  try {
+    return { checks: await project.check(root, run) };
+  } catch (error) {
+    const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-eval-'));
+    try {
+      return { checks: await project.check(empty, await sandbox()), error };
+    } finally {
+      fs.rmSync(empty, { recursive: true, force: true });
+    }
+  }
+}
+
+async function runIn(
+  office: TestOffice,
+  project: BenchmarkProject,
+  options: ProjectOptions,
+  minutes: number
+): Promise<ProjectOutcome> {
+  const { round, say } = options;
   let error: unknown;
   const answering = answerQuestions(office, project.answer, say);
   try {
@@ -73,46 +136,47 @@ export async function runProject(
     // Stuck, or out of time or money: what it got to is the result
     error = thrown;
   }
-  try {
-    await answering.stop();
-    const root = office.projectRoot(project.name);
-    const { events, metrics } = await measure(office);
-    const checks = await project.check(root, options.run);
-    const failed = checks.filter(check => !check.ok);
-    const text = project.text?.(root);
-    const cost = options.priced ? await costOf(office) : undefined;
-    return {
-      run: {
-        test: project.test,
-        round,
-        ended: metrics.completed ? 'completed' : endOf(error),
-        checks: {
-          passed: checks.length - failed.length,
-          total: checks.length,
-          failed: failed.map(check => check.name),
-        },
-        seconds: metrics.seconds,
-        tokens: metrics.tokens,
-        modelSeconds: modelSeconds(events),
-        toolCalls: metrics.toolCalls,
-        sentBack: metrics.tasks.sentBack + metrics.checkRuns.sentBack,
-        ...(cost === undefined ? {} : { cost }),
-        ...(text === undefined ? {} : { text }),
+  await answering.stop();
+  const root = office.projectRoot(project.name);
+  const { events, metrics } = await measure(office);
+  const { checks, error: unchecked } = await checksOf(
+    project,
+    root,
+    options.run
+  );
+  const failed = checks.filter(check => !check.ok);
+  const text = unchecked === undefined ? project.text?.(root) : undefined;
+  const cost = options.priced ? await costOf(office) : undefined;
+  const errors = [error, unchecked].filter(e => e !== undefined);
+  return {
+    run: {
+      test: project.test,
+      round,
+      ended: metrics.completed ? 'completed' : endOf(error),
+      checks: {
+        passed: checks.length - failed.length,
+        total: checks.length,
+        failed: failed.map(check => check.name),
       },
-      ...(error === undefined ? {} : { error: messageOf(error) }),
-      pictures: project.browser
+      seconds: metrics.seconds,
+      tokens: metrics.tokens,
+      modelSeconds: modelSeconds(events),
+      toolCalls: metrics.toolCalls,
+      sentBack: metrics.tasks.sentBack + metrics.checkRuns.sentBack,
+      ...(cost === undefined ? {} : { cost }),
+      ...(text === undefined ? {} : { text }),
+    },
+    ...(errors.length === 0 ? {} : { error: errors.map(messageOf).join('\n') }),
+    pictures:
+      project.browser && unchecked === undefined
         ? await pictures(
             root,
             options.run,
             path.join(options.folder, `${project.test}-${round}`)
           )
         : [],
-      ...(options.keep ? { office: path.dirname(office.home) } : {}),
-    };
-  } finally {
-    await office.destroy(options.keep);
-    running.delete(office);
-  }
+    ...(options.keep ? { office: path.dirname(office.home) } : {}),
+  };
 }
 
 /** Submit the project and approve what is proposed, until it is completed. */

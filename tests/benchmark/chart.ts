@@ -63,6 +63,8 @@ const PANELS: {
   title: string;
   about: string;
   parts: (tests: BenchmarkSummary[]) => Part[] | undefined;
+  /** A total of fewer tests is less, not better: it gets a star. */
+  star?: true;
   label: (total: number, tests: number) => string;
   most?: number;
 }[] = [
@@ -80,6 +82,7 @@ const PANELS: {
     about: 'of one round',
     parts: tests => tests.map(s => ({ test: s.test, value: s.seconds })),
     label: total => duration(total),
+    star: true,
   },
   {
     title: 'Cost',
@@ -89,6 +92,7 @@ const PANELS: {
         ? tests.map(s => ({ test: s.test, value: s.cost! }))
         : undefined,
     label: total => money(total),
+    star: true,
   },
 ];
 
@@ -137,10 +141,15 @@ export function comparisonChart(
     const parts = rows.map(row => panel.parts(row.tests));
     const totals = parts.map(p => sum((p ?? []).map(part => part.value)));
     const most = panel.most ?? Math.max(...totals, Number.MIN_VALUE);
+    const starred = (tests: BenchmarkSummary[]) =>
+      panel.star === true && tests.length < BENCHMARK_TESTS.length;
+    const about = rows.some(row => starred(row.tests))
+      ? `${panel.about}; * not every test`
+      : panel.about;
     const scale = (PANEL - LABEL) / most;
     return [
       text(left, 62, panel.title, { size: 13, bold: true }),
-      text(left, 78, panel.about, { size: 11, muted: true }),
+      text(left, 78, about, { size: 11, muted: true }),
       `<path d="M${left.toFixed(1)} ${HEAD - 6}V${height - 8}" stroke="${ink.grid}"/>`,
       ...rows.flatMap(({ tests }, n) => {
         const y = HEAD + n * ROW + 8;
@@ -160,7 +169,11 @@ export function comparisonChart(
             x += width;
             return `<path d="${path}" fill="${COLORS[mode][BENCHMARK_TESTS.indexOf(part.test)]}"/>`;
           }),
-          text(x + 6, y + 12, panel.label(totals[n]!, tests.length)),
+          text(
+            x + 6,
+            y + 12,
+            `${panel.label(totals[n]!, tests.length)}${starred(tests) ? ' *' : ''}`
+          ),
         ];
       }),
     ];
