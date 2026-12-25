@@ -45,6 +45,8 @@ const state = reactive<LiveState>({
 /** The restart whose refused settings the user has read about. */
 const READ_REFUSED = 'ai-office.read-refused';
 
+const isStart = ({ type }: ApiEvent) => type === 'office.started' || type === 'office.restarted';
+
 /** Note what a restart event says about the office. */
 function restartState(event: ApiEvent) {
   if (event.type === 'office.restarting') {
@@ -52,12 +54,12 @@ function restartState(event: ApiEvent) {
     state.restarting = when === 'now' ? 'now' : 'quiet';
     state.refused = undefined;
   } else if (
-    event.type === 'office.restarted' ||
+    isStart(event) ||
     event.type === 'office.restart_cancelled'
   ) {
     state.restarting = undefined;
     const data = event.data as { refused?: string[]; error?: string } | undefined;
-    if (event.type === 'office.restarted') {
+    if (isStart(event)) {
       const read = remembered(READ_REFUSED) === String(event.seq);
       state.refused =
         data?.error === undefined || read
@@ -170,8 +172,8 @@ async function follow(client: QueryClient, signal: AbortSignal) {
         recentEvents.value = [];
         keep(items);
         // A restart signs the user out: it is over when they are back
-        const restarted = items.filter(e => e.type === 'office.restarted').at(-1);
-        if (restarted !== undefined) restartState(restarted);
+        const started = items.filter(isStart).at(-1);
+        if (started !== undefined) restartState(started);
         state.known = true;
         since = snapshot.seq;
         state.seq = since;

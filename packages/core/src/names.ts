@@ -58,6 +58,11 @@ export class NameAllocator {
     }
   }
 
+  /** Don't hand out these: workers from before the daemon started have them. */
+  reserve(names: Iterable<string>): void {
+    for (const name of names) this.allocatedNames.add(name);
+  }
+
   /** Draw from these names from now on; names in use are skipped. */
   replace(names: readonly string[]): void {
     this.names = [...names];

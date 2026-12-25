@@ -111,7 +111,7 @@ PATCH /api/v1/settings          ← partial settings; null removes a key
   client out; a client shows it read-only. The path in `names_file` isn't
   either: `GET` and `PUT /settings/names` edit the names themselves.
 - **What gives agents more reach needs a yes.** The sandbox's network, images,
-  `bwrap` runner and variables, `web.allow_private`, and `workspace_roots`
+  `bwrap` runner and variables, turning it on again, `web.allow_private`, and `workspace_roots`
   outside the ones there were: without `?confirm=` naming each, the daemon
   answers `409 confirmation_required`, and `details` says what each does. It
   decides, not the client, so every client asks. `config.updated` records

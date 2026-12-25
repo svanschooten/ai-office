@@ -565,7 +565,7 @@ Hired workers follow changes to `turns`, `context`, `web` and `default_position_
 
 A client with an `admin` token can change `config.yaml` through the API as well: `GET /api/v1/settings` shows the saved settings and which of them wait for a restart, and `PATCH /api/v1/settings` takes the settings to change, as in the file (an object merges, `null` removes a key). The change is checked first, unknown keys included, and written with the file's comments kept. The values of `execution.env` are never shown.
 
-- What gives workers more reach is only saved once you agree: `execution.network: egress`, another sandbox image, the `bwrap` runner, a variable in `execution.env`, `web.allow_private`, and `workspace_roots` outside the ones you had. The answer is `409` with `confirmation_required`, and its `details` say what each does; send the change again with `?confirm=` and those names. The web UI asks you.
+- What gives workers more reach is only saved once you agree: `execution.network: egress`, another sandbox image, the `bwrap` runner, any runner when it was `disabled`, a variable in `execution.env`, `web.allow_private`, and `workspace_roots` outside the ones you had. The answer is `409` with `confirmation_required`, and its `details` say what each does; send the change again with `?confirm=` and those names. The web UI asks you.
 - A folder in `workspace_roots` must exist and not be in the office's own.
 - `log_directory` must be new, empty, or have only the office's logs, and not be in a project. The daemon makes it as you save.
 - `server` can only be changed in the file, and so can the path in `names_file`. The names themselves are `GET` and `PUT /api/v1/settings/names`, and apply to the next hire.

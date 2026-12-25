@@ -926,6 +926,9 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
 
   /** Rebuild the workers of the projects that are at work. */
   async restoreTeams(): Promise<void> {
+    // Those of paused projects too, which come back later
+    const hired = await this.ctx.office.getDatabase().workers.listActive();
+    this.ctx.nameAllocator.reserve(hired.map(w => w.config.name));
     for (const project of this.ctx.office.listProjects()) {
       if (!TEAM_PROJECT_STATES.includes(project.status)) continue;
       try {

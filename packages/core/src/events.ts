@@ -174,6 +174,14 @@ export interface EventDataMap {
     images?: string[] | undefined;
   };
   /**
+   * The daemon started. With `error` it could not use the saved settings, and
+   * runs with the previous value of `refused`, or all of them when it is empty.
+   */
+  'office.started': {
+    refused?: string[] | undefined;
+    error?: string | undefined;
+  };
+  /**
    * No new turns start; the office restarts once they are done (`quiet`) or
    * after the shutdown grace (`now`).
    */
@@ -340,6 +348,7 @@ export const EVENT_TYPES = [
   'budget.exceeded',
   'budget.warning',
   'position.updated',
+  'office.started',
   'office.restarting',
   'office.restarted',
   'office.restart_cancelled',

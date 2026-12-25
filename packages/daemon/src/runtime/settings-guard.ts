@@ -42,10 +42,18 @@ export function risksOf(
       'Code that workers run can reach the internet and your local network, and so send project files there.'
     );
   }
-  if (is.runner === 'bwrap' && was.runner !== 'bwrap') {
+  const turnedOn = was.runner === 'disabled' && is.runner !== 'disabled';
+  if (turnedOn || (is.runner === 'bwrap' && was.runner !== 'bwrap')) {
+    const runs =
+      'Workers can run code and commands on this machine, in a sandbox.';
+    const unlimited =
+      'bwrap has no memory, processor or process limits, so code that workers run can slow down or fill this machine.';
     add(
       'execution.runner',
-      'bwrap has no memory, processor or process limits, so code that workers run can slow down or fill this machine.'
+      [
+        ...(turnedOn ? [runs] : []),
+        ...(is.runner === 'bwrap' ? [unlimited] : []),
+      ].join(' ')
     );
   }
   for (const key of ['image', 'browser_image'] as const) {

@@ -151,6 +151,13 @@ describe('office restarts', { timeout: 20_000 }, () => {
 
     hold = undefined;
     const calls = asked('EXECUTION phase');
+    // Their names are not given to others meanwhile
+    const { nameAllocator } = (second.ceo as any).context;
+    for (const { config } of await second.office
+      .getDatabase()
+      .workers.listActive()) {
+      expect(nameAllocator.isAllocated(config.name)).toBe(true);
+    }
     await second.ceo.projects.resumeProject(projectId);
 
     status(second, projectId, 'executing');

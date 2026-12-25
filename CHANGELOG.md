@@ -52,7 +52,7 @@
 ### Changed
 
 - `data_directory` is gone: it only made an empty folder. A `config.yaml` that still has it keeps working.
-- A new project can't be in or around the folder of the office's log, also when that is outside `~/.ai-office`.
+- A new project can't be in or around the folder of the office's log, also when that is outside `~/.ai-office` or waits for a restart.
 - **Breaking:** the databases of 0.1.0 are no longer imported. To upgrade from 0.1.0, start 0.2.1 once first; the daemon doesn't start on such an office until then, and says so.
 - **Breaking:** `web_search` no longer reads the result pages of DuckDuckGo, Bing and Google, which had stopped giving results. Until you connect a search service it doesn't work, and says so.
 - `model_calls.timeout_seconds` no longer counts the time a worker's tools take.
@@ -60,6 +60,7 @@
 
 ### Fixed
 
+- After a restart of the office a new worker could get the name of one you already had.
 - A sandbox image that starts with `-`, in the settings, a position or a check, is refused: Docker and Podman would have taken it for an option, such as a folder to mount.
 - After a restart that went back to the previous settings, the web UI says so once you have signed in again.
 - `log_directory` applies after `ai-office office restart`; before, the restart said it did while the log went on in the old folder. `logging.retention_days` applies as you save it.
