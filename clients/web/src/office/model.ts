@@ -114,7 +114,7 @@ const ROOMS: readonly Room[] = [
   { kind: 'accounting', part: 'top', name: 'Accounting' },
   { kind: 'hr', part: 'top', name: 'HR', admin: true },
   { kind: 'library', part: 'top', name: 'Library', page: '/lessons' },
-  { kind: 'lab', part: 'bottom', name: 'Test lab', page: '/benchmarks' },
+  { kind: 'lab', part: 'bottom', name: 'Test lab' },
   { kind: 'lounge', part: 'bottom', name: 'Lounge' },
   { kind: 'lobby', part: 'bottom', name: 'Lobby' },
   { kind: 'archive', part: 'basement', name: 'Archive' },
@@ -270,6 +270,10 @@ export function byState(people: readonly Person[]): Array<{ status: string; coun
   return [...by].sort(([a], [b]) => rank(a) - rank(b)).map(([status, count]) => ({ status, count }));
 }
 const STATES: readonly string[] = ['working', 'waiting', 'paused', 'idle', 'hired'];
+
+/** The projects that have a floor, from the top down. */
+export const projectsOf = (building: Building): Project[] =>
+  building.floors.flatMap(f => (f.project === undefined ? [] : [f.project]));
 
 /** Someone in the building, and the project they work on. */
 export function personById(building: Building, id: string): { person: Person; project: Project | undefined } | undefined {

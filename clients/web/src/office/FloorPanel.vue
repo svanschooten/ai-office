@@ -29,6 +29,7 @@ const ABOUT: Partial<Record<RoomKind, string>> = {
   hr: 'A drawer per position holds its template; it is ajar while someone holds the position. Teams ask for more staff on the pinboard.',
   archive: 'A box per archived project, and the cabinets with everything the office recorded.',
   engine: 'A rack per backend: its lights are on while it works, and red when it is not used. A card on the workbench means that a tool needs setting up.',
+  lab: 'A bench per project: work that is handed in is checked here, if the project has checks. The board compares models.',
   accounting: 'A meter per project shows how much of its budget is used.',
   lobby: 'Whoever is hired comes in here, and whoever leaves goes out.',
 };
@@ -38,6 +39,7 @@ const NOBODY: Partial<Record<RoomKind, string>> = {
   hr: 'Nobody works here: you hire, on what the CEO and the teams propose.',
   archive: 'Nobody works here: what comes in stays as it is.',
   engine: 'Nobody works here: the machines do.',
+  lab: 'Nobody works here: the checks run by themselves.',
   accounting: 'Nobody works here: the office keeps its own books.',
   penthouse: "Your token doesn't show the CEO.",
 };

@@ -1,9 +1,11 @@
 /** The things on a floor that open a panel, by the `opens` of its map. */
 import {
   Archive,
+  ChartNoAxesColumn,
   DoorOpen,
   BookOpenText,
   DraftingCompass,
+  FlaskConical,
   FileUser,
   Gauge,
   Inbox,
@@ -53,6 +55,8 @@ export const THINGS = {
   ledger: { name: 'Ledger', about: 'All usage and cost', icon: BookOpenText, on: 'accounting' },
   drawers: { name: 'Drawers', about: 'The positions: their templates and who holds them', icon: FileUser, on: 'hr' },
   pinboard: { name: 'Pinboard', about: 'The staff asked for', icon: Pin, on: 'hr', narrow: true },
+  benches: { name: 'Benches', about: 'How the checks on handed-in work went', icon: FlaskConical, on: 'lab' },
+  scoreboard: { name: 'Benchmarks', about: 'How models compare on the same six tests', icon: ChartNoAxesColumn, on: 'lab' },
   crates: { name: 'Boxes', about: 'The archived projects', icon: Archive, on: 'archive' },
   cabinets: { name: 'Audit log', about: 'Every event the office recorded, newest first', icon: ShieldCheck, on: 'archive', needs: 'admin' },
   racks: { name: 'Racks', about: 'The backends: where the models run', icon: Server, on: 'engine' },
@@ -65,7 +69,7 @@ export const thing = (id: ThingId): Thing => THINGS[id];
 export const isThing = (id: string): id is ThingId => Object.hasOwn(THINGS, id);
 
 /** What is open beside or over the floor. */
-export type Opened = { kind: 'person'; id: string; /** To write with them. */ chat?: true } | { kind: 'thing'; id: ThingId; /** Which of them: a project's meter or box, a position's drawer, a backend's rack. */ which?: string } | { kind: 'message'; id: string };
+export type Opened = { kind: 'person'; id: string; /** To write with them. */ chat?: true } | { kind: 'thing'; id: ThingId; /** Which of them: a project's meter, bench or box, a position's drawer, a backend's rack. */ which?: string } | { kind: 'message'; id: string };
 
 /** A thing or someone on a floor to go to, or a message to read there. */
 export interface Target {

@@ -10,8 +10,8 @@
  *   chars/worker.png + .json           Aseprite export (hash, frame tags)
  *   maps/*.tmj                         a project floor with 10, 16 or 22 desks,
  *                                      the lounge, the lobby, the penthouse,
- *                                      accounting, HR, the archive and the engine
- *                                      room, as Tiled saves them
+ *                                      accounting, HR, the archive, the engine room
+ *                                      and the test lab, as Tiled saves them
  *
  * Run from clients/web:  node --experimental-strip-types scripts/office-art.ts
  */
@@ -664,8 +664,8 @@ const FURNITURE: Piece[] = [
         }
         if (name !== 'rack-down') return;
         panel(0.24, 0.81, 28, 56, M('alert', 2));
-        panel(0.48, 0.57, 38, 52, M('paper', 3));
-        panel(0.48, 0.57, 32, 35, M('paper', 3));
+        panel(0.48, 0.57, 38, 52, INK);
+        panel(0.48, 0.57, 32, 35, INK);
       },
     })
   ),
@@ -730,6 +730,70 @@ const FURNITURE: Piece[] = [
       },
     })
   ),
+  // One per project, for the checks on its work: a screen that says how they
+  // went, by a sign as well as a color
+  ...(['none', 'passed', 'unsure', 'failed'] as const).map(
+    (verdict): Piece => ({
+      name: `test-${verdict}`,
+      footprint: { w: 1.7, d: 0.9 },
+      draw: (img, P) => {
+        for (const [x, y] of [[0.05, 0.05], [1.55, 0.05], [0.05, 0.75], [1.55, 0.75]] as const) box(img, P, x, y, 0, 0.1, 0.1, 15, { top: 'metal' });
+        box(img, P, 0, 0, 15, 1.7, 0.9, 3, { top: 'deskTop', left: 'metal', right: 'metal', edge: true });
+        box(img, P, 0.1, 0.1, 18, 0.85, 0.3, 24, { top: 'metal', edge: true });
+        const f = (t: number, z: number) => P(0.1 + t, 0.4, 18 + z);
+        const panel = (a: number, b: number, z0: number, z1: number, c: Rgb) => poly(img, [f(a, z0), f(b, z0), f(b, z1), f(a, z1)], c);
+        panel(0.06, 0.79, 3, 21, INK);
+        const ground = { none: M('screen', 0), passed: M('leaf', 2), unsure: M('lamp', 1), failed: M('alert', 2) }[verdict];
+        panel(0.1, 0.75, 4, 20, ground);
+        const stroke = (t0: number, z0: number, t1: number, z1: number, c: Rgb) => {
+          for (const up of [0, 1, 2]) line(img, f(t0, z0 + up), f(t1, z1 + up), c);
+        };
+        if (verdict === 'none') stroke(0.25, 11, 0.6, 11, M('screen', 1));
+        if (verdict === 'passed') {
+          stroke(0.22, 10, 0.36, 6, INK);
+          stroke(0.36, 6, 0.63, 15, INK);
+        }
+        if (verdict === 'failed') {
+          stroke(0.24, 6, 0.61, 15, INK);
+          stroke(0.24, 15, 0.61, 6, INK);
+        }
+        if (verdict === 'unsure') {
+          panel(0.38, 0.48, 10, 18, INK);
+          panel(0.38, 0.48, 6, 8, INK);
+        }
+        // Flasks before the wall of the bench, on a mat
+        poly(img, [P(1.05, 0.2, 18), P(1.62, 0.2, 18), P(1.62, 0.75, 18), P(1.05, 0.75, 18)], M('metal', 1));
+        for (const [x, y, m] of [[1.2, 0.42, 'note'], [1.46, 0.5, 'leaf']] as const) {
+          const [cx, cy] = P(x, y, 18);
+          for (let k = 0; k < 9; k++) {
+            const half = k < 5 ? 5 - k : 1;
+            rect(img, cx - half, cy - k - 1, half * 2, 1, k < 4 ? M(m, 2) : M('glass', 3));
+          }
+        }
+      },
+    })
+  ),
+  {
+    // How models compare, on the back-left wall
+    name: 'scoreboard',
+    footprint: { w: 0.1, d: 3 },
+    draw: (img, P) => {
+      const w = (t: number, z: number) => P(0.02, t, z);
+      const panel = (a: number, b: number, z0: number, z1: number, c: Rgb) => poly(img, [w(a, z0), w(b, z0), w(b, z1), w(a, z1)], c);
+      panel(0, 3, 28, 82, M('metal', 1));
+      panel(0.08, 2.92, 31, 79, M('screen', 0));
+      const colors = [M('screen', 3), M('lamp', 1), M('note', 1)];
+      for (const [k, long] of [2.3, 1.7, 1.1].entries()) {
+        const z = 66 - k * 14;
+        // Read from the left, which is the far end of this wall
+        let t = 2.75;
+        for (const [i, part] of [0.45, 0.35, 0.2].entries()) {
+          panel(t - long * part, t, z, z + 8, colors[i]!);
+          t -= long * part;
+        }
+      }
+    },
+  },
   // Staff requests, on the back-left wall
   ...[0, 1, 2, 3, 4, 5, 6].map(
     (cards): Piece => ({
@@ -1514,6 +1578,20 @@ const PLANS: Plan[] = [
       point('racks', 'racks', 0.9, 0, [prop('opens', 'racks')]),
       point('console', 'furniture', 4.4, 4.2, [prop('sprite', 'console'), prop('opens', 'control')]),
       point('workbench', 'furniture', 0, 3.4, [prop('sprite', 'bench'), prop('opens', 'tools')]),
+      ...ELEVATOR,
+    ],
+  },
+  {
+    file: 'maps/lab.tmj',
+    rows: 9,
+    rug: () => ({ on: false, edge: false }),
+    aisle: () => false,
+    windows: { right: [1, 3, 5, 7, 10], left: [1, 7] },
+    objects: () => [
+      point('benches', 'benches', 1.2, 1, [prop('opens', 'benches')]),
+      point('scoreboard', 'furniture', 0, 2.8, [prop('sprite', 'scoreboard'), prop('opens', 'scoreboard')]),
+      point('plant', 'furniture', 11.1, 0.2, [prop('sprite', 'plant')]),
+      point('plant', 'furniture', 11.1, 8.1, [prop('sprite', 'plant')]),
       ...ELEVATOR,
     ],
   },

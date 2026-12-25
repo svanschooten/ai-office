@@ -120,18 +120,21 @@ export function useProposal(
   });
 }
 
-export function useTasks(
-  id: MaybeRefOrGetter<string>,
-  enabled: MaybeRefOrGetter<boolean> = true
-) {
-  return useQuery({
-    enabled: () => toValue(enabled),
-    queryKey: computed(() => keys.tasks(toValue(id))),
-    queryFn: ({ signal }) =>
-      capped(query =>
-        api.getProjectsByIdTasks(toValue(id), query, { signal })
-      ),
-  });
+const tasksOf = (project: string) => ({
+  queryKey: keys.tasks(project),
+  queryFn: ({ signal }: { signal: AbortSignal }) => capped(query => api.getProjectsByIdTasks(project, query, { signal })),
+});
+
+export function useTasks(id: MaybeRefOrGetter<string>, enabled: MaybeRefOrGetter<boolean> = true) {
+  return useQuery(computed(() => ({ ...tasksOf(toValue(id)), enabled: toValue(enabled) })));
+}
+
+/** The tasks of several projects, by project; those not read yet are left out. */
+export function useTasksOf(projects: MaybeRefOrGetter<readonly string[]>) {
+  const queries = useQueries({ queries: computed(() => toValue(projects).map(tasksOf)) });
+  return computed(
+    () => new Map(toValue(projects).flatMap((id, i) => (queries.value[i]?.data ? [[id, queries.value[i].data] as const] : [])))
+  );
 }
 
 export function useThreads(id: MaybeRefOrGetter<string>) {

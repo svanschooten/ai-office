@@ -2,7 +2,7 @@
  * What the things on the floors without a team show of the office: how full
  * the tray is, whether a lamp is on. Pure.
  */
-import type { Backend, OfficeStatus, Position, Project, Usage } from '@ai-office/contract';
+import type { Backend, OfficeStatus, Position, Project, Task, Usage } from '@ai-office/contract';
 import { faultOf } from '@/lib/backends';
 import { projectLevel, shareOf, tightest, type Level } from '@/lib/budget';
 import { projectName, type Person } from './model';
@@ -24,6 +24,8 @@ export interface Signs {
   drawers?: readonly Hung[];
   /** One per archived project, on the shelves of the archive. */
   crates?: readonly Hung[];
+  /** One per project, in the test lab. */
+  benches?: readonly Hung[];
   /** One per backend, in the engine room. */
   racks?: readonly Hung[];
   /** A tool still needs setting up: a card on the workbench. */
@@ -47,8 +49,8 @@ export interface Meter extends Hung {
   level: Level;
 }
 
-/** What hangs on a wall in rows: distances in tiles along it, and in pixels up and down. */
-export const ROWS = {
+/** What hangs on a wall or stands in rows: distances in tiles along the wall and from it, and in pixels up and down. */
+export const ROWS: Record<'plaques' | 'meters' | 'drawers' | 'crates' | 'racks' | 'benches', { across: number; apart: number; high: number; drop: number; deep?: number; most: number }> = {
   plaques: { across: 5, apart: 0.72, high: 74, drop: 24, most: 10 },
   meters: { across: 5, apart: 1.35, high: 82, drop: 38, most: 10 },
   // Six cabinets of four
@@ -56,7 +58,9 @@ export const ROWS = {
   // Three shelves of six
   crates: { across: 6, apart: 1.05, high: 53, drop: 24, most: 18 },
   racks: { across: 6, apart: 1.15, high: 3, drop: 0, most: 6 },
-} as const;
+  // Three rows of four, on the floor
+  benches: { across: 4, apart: 1.95, high: 0, drop: 0, deep: 2.9, most: 12 },
+};
 export type Row = keyof typeof ROWS;
 
 /** The things in such rows, and what each opens, if not what the wall does. */
@@ -66,8 +70,8 @@ export const hungOn = (row: Row, signs: Signs | undefined): ReadonlyArray<{ fram
     : (signs?.[row] ?? []).map(({ frame, opens }) => ({ frame, opens }));
 
 /** As many as fit, in their order; when not all do, those that matter most stay. */
-function fitting<T extends Hung>(row: Row, all: readonly T[], matters: (one: T) => boolean): T[] {
-  const kept = new Set([...all.filter(matters), ...all.filter(one => !matters(one))].slice(0, ROWS[row].most));
+function fitting<T extends Hung>(row: Row, all: readonly T[], matters: (one: T) => boolean | number): T[] {
+  const kept = new Set([...all].sort((a, b) => Number(matters(b)) - Number(matters(a))).slice(0, ROWS[row].most));
   return all.filter(one => kept.has(one));
 }
 
@@ -115,6 +119,39 @@ export const cratesOf = (projects: readonly Project[]): Hung[] =>
   archivedOf(projects)
     .slice(0, ROWS.crates.most)
     .map(project => ({ opens: `crates:${project.id}`, name: projectName(project), frame: 'crate' }));
+
+export type Verdict = 'none' | 'passed' | 'unsure' | 'failed';
+export const BENCH_FRAMES = ['test-none', 'test-passed', 'test-unsure', 'test-failed'];
+
+export type Checked = Task & { checkRun: NonNullable<Task['checkRun']> };
+
+/** The tasks whose checks ran, the last ones first. */
+export const checkedOf = (tasks: readonly Task[]): Checked[] =>
+  tasks
+    .filter((t): t is Checked => t.checkRun !== undefined && t.status !== 'cancelled')
+    .sort((a, b) => b.checkRun.at.localeCompare(a.checkRun.at));
+
+/** Those not done yet that a check they must pass failed. */
+export const failingOf = (tasks: readonly Task[]): Checked[] =>
+  checkedOf(tasks).filter(t => t.status !== 'done' && t.checkRun.results.some(r => r.required && r.outcome === 'failed'));
+
+/** How a project's checks go: something fails, or else how the last ones went. */
+export function verdictOf(tasks: readonly Task[]): Verdict {
+  if (failingOf(tasks).length > 0) return 'failed';
+  const last = checkedOf(tasks)[0];
+  if (last === undefined) return 'none';
+  return last.checkRun.results.every(r => r.outcome === 'passed') ? 'passed' : 'unsure';
+}
+
+/** The benches: one per project. When not all fit, those with something that fails stay, then those with checks. */
+export function benchesOf(projects: readonly Project[], tasks: ReadonlyMap<string, readonly Task[]>): Hung[] {
+  const benches = projects.map((project): Hung => ({
+    opens: `benches:${project.id}`,
+    name: projectName(project),
+    frame: `test-${verdictOf(tasks.get(project.id) ?? [])}`,
+  }));
+  return fitting('benches', benches, b => (b.frame === 'test-failed' ? 2 : b.frame === 'test-none' ? 0 : 1));
+}
 
 export const RACK_FRAMES = ['rack', 'rack-busy', 'rack-down'];
 

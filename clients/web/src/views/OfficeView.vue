@@ -9,7 +9,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { api, may } from '@/api/client';
 import { live, onEvent, recentEvents } from '@/api/live';
-import { useInbox, usePendingStaff, usePositions, useSnapshot, useStatus, useTasks, useUsages } from '@/api/queries';
+import { useInbox, usePendingStaff, usePositions, useSnapshot, useStatus, useTasks, useTasksOf, useUsages } from '@/api/queries';
 import { useBackends, useWebSearch } from '@/api/settings';
 import ErrorNote from '@/components/ErrorNote.vue';
 import { subjectOf } from '@/lib/chat';
@@ -23,11 +23,11 @@ import { toolIcon, useBubbles } from '@/office/bubbles';
 import ElevatorPanel from '@/office/ElevatorPanel.vue';
 import FloorPanel from '@/office/FloorPanel.vue';
 import type { LabelPlace, OfficeGame, View } from '@/office/game';
-import { buildingOf, floorById, goesTo, nextFloor, personById, projectName, workOf, type RoomKind } from '@/office/model';
+import { buildingOf, floorById, goesTo, nextFloor, personById, projectName, projectsOf, workOf, type RoomKind } from '@/office/model';
 import { themeName } from '@/office/palette';
 import OpenPanel from '@/office/panels/OpenPanel.vue';
 import { readSeats, writeSeats } from '@/office/seats';
-import { archivedOf, cratesOf, drawersOf, metersOf, racksOf, type Signs } from '@/office/signs';
+import { archivedOf, benchesOf, cratesOf, drawersOf, metersOf, racksOf, type Signs } from '@/office/signs';
 import { storeyOf } from '@/office/stack';
 import { isThing, thing, type Opened, type Target } from '@/office/things';
 
@@ -125,11 +125,13 @@ watch(() => opened.value?.id, id => {
 });
 const { fresh: undeliverable } = useBin(() => floor.value?.kind === 'lobby');
 /** For the meters: asked for only where they hang. */
-const metered = computed(() =>
-  floor.value?.kind === 'accounting' ? building.value!.floors.flatMap(f => (f.project === undefined ? [] : [f.project])) : []
-);
+const metered = computed(() => (floor.value?.kind === 'accounting' ? projectsOf(building.value!) : []));
 const usages = useUsages(() => metered.value.map(p => p.id));
 const meters = computed(() => metersOf(metered.value, usages.value));
+/** Likewise, for the benches. */
+const tested = computed(() => (floor.value?.kind === 'lab' ? projectsOf(building.value!) : []));
+const boards = useTasksOf(() => tested.value.map(p => p.id));
+const benches = computed(() => benchesOf(tested.value, boards.value));
 /** Asked for only where they are filed, which takes the `admin` scope. */
 const positions = usePositions(() => floor.value?.kind === 'hr');
 const drawers = computed(() =>
@@ -144,7 +146,7 @@ const backends = useBackends(inEngine);
 const webSearch = useWebSearch(inEngine);
 const racks = computed(() => (inEngine.value ? racksOf(backends.data.value ?? [], status.data.value) : []));
 /** The floors whose things show something of the office. */
-const SHOWS: readonly RoomKind[] = ['lobby', 'penthouse', 'accounting', 'hr', 'archive', 'engine'];
+const SHOWS: readonly RoomKind[] = ['lobby', 'penthouse', 'accounting', 'hr', 'archive', 'engine', 'lab'];
 const signs = computed<Signs | undefined>(() => {
   const here = floor.value?.kind;
   if (building.value === undefined || here === undefined || !SHOWS.includes(here)) return undefined;
@@ -158,6 +160,7 @@ const signs = computed<Signs | undefined>(() => {
     drawers: drawers.value,
     crates: crates.value,
     racks: racks.value,
+    benches: benches.value,
     unready: inEngine.value && webSearch.data.value !== undefined && webSearch.data.value.service === null,
     requests: building.value.waiting.filter(w => w.kind === 'staff').length,
   };
@@ -167,7 +170,7 @@ const dark = computed(() =>
   floor.value?.kind === 'lobby' ? live.status === 'offline' : floor.value?.kind === 'penthouse' && floor.value.people.length === 0
 );
 /** Each kind of floor that can be visited has its map. */
-const MAPS = { project: 'project', lounge: 'lounge', lobby: 'lobby', penthouse: 'penthouse', accounting: 'accounting', hr: 'hr', archive: 'archive', engine: 'engine' } as const;
+const MAPS = { project: 'project', lounge: 'lounge', lobby: 'lobby', penthouse: 'penthouse', accounting: 'accounting', hr: 'hr', archive: 'archive', engine: 'engine', lab: 'lab' } as const;
 const mapFor = (kind: RoomKind) => (kind in MAPS ? MAPS[kind as keyof typeof MAPS] : 'lobby');
 
 const storeys = computed(() => building.value?.floors.map(storeyOf) ?? []);
@@ -380,7 +383,7 @@ const passers = computed(() =>
 /** The name of what hangs on the wall, over the one pointed at. */
 const plates = computed(() =>
   labels.value.flatMap(({ id, x, y }) => {
-    const hung = id === pointed.value ? [...meters.value, ...drawers.value, ...crates.value, ...racks.value].find(h => h.opens === id) : undefined;
+    const hung = id === pointed.value ? [...meters.value, ...drawers.value, ...crates.value, ...racks.value, ...benches.value].find(h => h.opens === id) : undefined;
     return hung === undefined ? [] : [{ ...hung, style: { left: `${x}px`, top: `${y}px` } }];
   })
 );

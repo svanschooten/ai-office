@@ -68,8 +68,8 @@ A floor your token may not use shows a locked elevator button. A floor that is d
 | | Meeting room: the team gathers there while the plan is made or waits for you | Table | The plan | `read` |
 | | Stack of boxes, one per finished task | Boxes | Done tasks | `read` |
 | | Floor sign | Sign | Pause, resume, budget | `approve` |
-| **Test lab** | Benches where handed-in work is checked | Bench | Check results | `read`; roadmap phase 2 |
-| | A board with how models compare | Benchmark board | The benchmarks page | `read`; until the room is there, the floor itself opens it |
+| **Test lab** | Benches where handed-in work is checked | Bench | Check results | `read` |
+| | A board with how models compare | Benchmark board | The benchmarks page | `read` |
 | **Lounge** | Coffee machine, arcade cabinet, sofas | Worker | The same worker panel | |
 | **Lobby** | Reception with a directory board of all floors | Directory | Office status, counts per floor | `read` |
 | | Front door where hires arrive | Door | New project | `interact` |
@@ -87,6 +87,8 @@ The engine room opens the backends, tools, settings and health of the settings p
 In accounting ten meters fit on the wall; with more projects, those near or past their budget stay. A meter goes by the limit that runs out first, with more lamps lit the more is used, so color isn't all that tells them apart. Its project's name shows while you point at it. The panel lists every project.
 
 HR has 24 drawers, by name; with more positions, those someone holds stay, and the panel lists them all. The pinboard shows up to six cards. Staff requests also stay in the tray, as HR takes the `admin` scope and deciding on them only `approve`.
+
+The test lab has 12 benches, one per project. A bench's screen has a cross while a task that isn't done fails a check it must pass; else it goes by the last task that was checked: a check mark, or an exclamation mark when some of its checks failed or didn't run. With more projects, those with something that fails stay, then those with checks.
 
 The archive has room for 18 boxes, those of the projects archived last; the panel lists them all. Its floor is open to whoever may read; only the cabinets take the `admin` scope.
 

@@ -3,7 +3,7 @@ import Phaser from 'phaser';
 import { OUTFITS, outfitColors, recolor, sceneColors, type ColorMap, type ThemeName } from '../palette';
 import { PROJECT_MAPS } from '../seats';
 
-export const MAPS = [...PROJECT_MAPS.map(m => m.map), 'lounge', 'lobby', 'penthouse', 'accounting', 'hr', 'archive', 'engine'] as const;
+export const MAPS = [...PROJECT_MAPS.map(m => m.map), 'lounge', 'lobby', 'penthouse', 'accounting', 'hr', 'archive', 'engine', 'lab'] as const;
 
 /** Key-colored art, and the themed textures made of it. */
 const THEMED = ['floor', 'walls', 'furniture', 'building'] as const;

@@ -66,7 +66,7 @@ const SORT = 80;
 /** Between those who come out of the elevator together, in milliseconds. */
 const APART = 800;
 /** Furniture that hangs on a wall or is in it. */
-const ON_WALL: ReadonlySet<string> = new Set(['whiteboard', 'elevator', 'entrance', 'directory', 'cabinet', 'pinboard', 'shelves', 'plinth']);
+const ON_WALL: ReadonlySet<string> = new Set(['whiteboard', 'elevator', 'entrance', 'directory', 'cabinet', 'pinboard', 'shelves', 'plinth', 'scoreboard']);
 /** How near to the elevator its doors open, in tiles. */
 const DOORS = 1.3;
 
@@ -673,9 +673,9 @@ export class FloorScene extends Phaser.Scene {
     if (hanging === this.hanging) return;
     this.hanging = hanging;
     for (const thing of this.hung) thing.destroy();
-    const { across, apart, high, drop } = ROWS[wall.row];
+    const { across, apart, high, drop, deep = 0 } = ROWS[wall.row];
     this.hung = things.map(({ frame, opens = wall.opens }, i) => {
-      const at = toScreen(this.grid, wall.at.x + (i % across) * apart, wall.at.y);
+      const at = toScreen(this.grid, wall.at.x + (i % across) * apart, wall.at.y + Math.floor(i / across) * deep);
       const thing = this.add.image(Math.round(at.x), Math.round(at.y) - high + Math.floor(i / across) * drop, 'furniture', frame);
       thing.on('pointerover', () => this.state.report.onPoint(opens));
       thing.on('pointerout', () => this.state.report.onPoint(undefined));

@@ -4,6 +4,7 @@
 
 ### Added
 
+- The test lab of the building: a bench per project whose screen says how the checks on its handed-in work went, which opens the results per task, and a board with the benchmarks.
 - The engine room of the building, for the `admin` scope: a rack per backend, lit while it works and red when it is not used, opens the backends; the control panel has the office's settings, health and log; and the workbench has the tools that need setting up, with a card on it while one does.
 - **Settings > Health** in the web UI: what `office doctor` finds, when you ask for it, the end of the daemon's log, and restarting the office, also when no setting waits for it.
 - Office settings you are editing in the web UI are kept when you leave the form, until you save or discard them, reload the page or sign out.
