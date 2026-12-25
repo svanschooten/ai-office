@@ -210,6 +210,7 @@ clients/web/src/office/
   stack.ts        the building from outside: floors, lit windows  (pure)
   wheel.ts        turns of the wheel → steps                      (pure)
   seats.ts        who sits where, remembered per browser          (pure)
+  whereabouts.ts  where each belongs, and how they get there       (pure)
   poses.ts        someone's state → pose and marker               (pure)
   things.ts       the objects that open a panel
   signs.ts        what the tray, the lamp, the meters… show       (pure)

@@ -525,9 +525,17 @@ task. Keep it so when the form comes.
       `classifyModelError` had a cyclomatic complexity of 30 to 40 and are now
       below 15: smaller functions, and a table of rules for the errors.
       `execute` in `webTools.ts` was split earlier (2026-12-25).
-- [ ] **Web UI.** `seat` in `office/game/floor-scene.ts`
-      (44), and the large templates of `FloorPanel`, `InboxList`,
-      `ConnectProvider` and `ProjectView`.
+- [ ] **Web UI.** Each in its own pull request:
+      - Done: the drawn floor. `seat` in `office/game/floor-scene.ts` had a
+        complexity of 45. Who sits, walks or waits is now decided in
+        `office/whereabouts.ts`, with tests, and `create` is split into its
+        steps (2026-12-25).
+      - The building page: `OfficeView.vue` has a script of 423 lines, and what
+        a kind of floor is, is described in three places.
+      - The lists: the templates of `FloorPanel` and `InboxList`.
+      - The project page: `ProjectView` has no tests.
+      - The provider forms: `ConnectProvider` and `BackendForm`. After "Every
+        setting from the clients", which changes the settings too.
 - [ ] **Loose ends.** The import cycle in the CLI (`chat` → `task` → `worker` →
       `chat`), 9 exports and 20 types nobody imports, the code that is in
       `ceo/project-manager.ts` twice, and one helper for the message of an
