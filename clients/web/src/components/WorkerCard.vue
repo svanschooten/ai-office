@@ -67,7 +67,7 @@ async function reload() {
         {{ worker.queueDepth }} queued
       </span>
     </div>
-    <dl class="facts">
+    <dl class="fact-list">
       <template v-if="worker.projectId">
         <dt>Project</dt>
         <dd>
@@ -134,7 +134,4 @@ async function reload() {
 [data-style='retro'] .avatar { border-radius: var(--radius); }
 .who b { font-size: 15px; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .id { font-size: 10px; line-height: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 10px; margin: 0; font-size: 12px; }
-.facts dt { color: var(--text-muted); }
-.facts dd { margin: 0; overflow-wrap: anywhere; }
 </style>

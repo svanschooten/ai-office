@@ -1,12 +1,12 @@
 <script setup lang="ts">
 /** The boxes of the archive: a project each, the last one archived first. */
 import type { Project } from '@ai-office/contract';
-import { ArrowRight } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import { useTasks, useUsages } from '@/api/queries';
 import { cost, dateTime, tokens } from '@/lib/format';
 import RelTime from '@/components/RelTime.vue';
 import { workOf } from '../model';
+import ProjectLink from './ProjectLink.vue';
 import ProjectLines from './ProjectLines.vue';
 
 const props = defineProps<{ projects: readonly Project[]; /** The project whose box was clicked. */ first?: string | undefined }>();
@@ -41,11 +41,11 @@ const facts = computed(() => {
     <template #line="{ project }"><span class="muted when">Archived <RelTime :at="project.updatedAt" /></span></template>
     <template #default="{ project }">
       <p class="description">{{ project.description }}</p>
-      <dl class="facts">
+      <dl class="fact-tiles">
         <div v-for="[label, value] in facts" :key="label"><dt class="label">{{ label }}</dt><dd class="mono">{{ value }}</dd></div>
       </dl>
       <div class="row">
-        <RouterLink :to="`/projects/${project.id}`" class="button small">Project page<ArrowRight aria-hidden="true" /></RouterLink>
+        <ProjectLink :id="project.id" />
       </div>
     </template>
   </ProjectLines>
@@ -54,6 +54,4 @@ const facts = computed(() => {
 <style scoped>
 .when { margin-left: auto; white-space: nowrap; }
 .description { margin: 0; max-height: 12em; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
-.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: var(--space-3); margin: 0; }
-.facts dd { margin: 0; }
 </style>

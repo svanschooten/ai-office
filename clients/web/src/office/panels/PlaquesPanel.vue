@@ -1,9 +1,9 @@
 <script setup lang="ts">
 /** A plaque per completed project, the latest first. An archived one has none: its floor is gone too. */
 import type { Project } from '@ai-office/contract';
-import { ArrowRight } from '@lucide/vue';
 import RelTime from '@/components/RelTime.vue';
 import { projectFloorId, projectName } from '../model';
+import ProjectLink from './ProjectLink.vue';
 
 defineProps<{ projects: readonly Project[] }>();
 const emit = defineEmits<{ go: [floor: string] }>();
@@ -17,7 +17,7 @@ const emit = defineEmits<{ go: [floor: string] }>();
     <div class="row muted">
       <span class="grow">Last changed <RelTime :at="project.updatedAt" /></span>
       <button type="button" class="button small" @click="emit('go', projectFloorId(project.id))">To its floor</button>
-      <RouterLink :to="`/projects/${project.id}`" class="button small">Project page<ArrowRight aria-hidden="true" /></RouterLink>
+      <ProjectLink :id="project.id" />
     </div>
   </article>
 </template>
