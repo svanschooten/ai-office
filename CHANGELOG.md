@@ -1,6 +1,31 @@
 # Changelog
 
-## 0.3.0 (unreleased)
+## 0.3.0 (2026-12-25)
+
+An office that checks its work and learns from it, and that you can run from the browser.
+
+- **Better work:** your own [checks](SCHEMAS.md#checks) run when a task is handed in, [playbooks](SCHEMAS.md#playbooks) say how a kind of work is done, and lessons keep a mistake from coming back. Workers can look at images and at the pages they build, and search the web with your key.
+- **More from the browser:** all floors of the office building are open. An admin can change nearly every setting, edit positions in a form, and change a worker's model. You can answer the CEO's questions, set budgets and cancel a project.
+- **Safer:** text from outside is marked as data, and many ways around the sandbox, the project folder and the stored keys are closed.
+- **Hosted models:** long turns on Anthropic and OpenAI no longer get stuck or read the same files again and again, and their cost is estimated by what they really charge.
+- **For your own tools:** a skill lets Claude Code and other coding assistants hand work to the office, and a benchmark compares models.
+
+The web UI still runs from the source; it is not on npm.
+
+### Upgrading from 0.2.1
+
+1. Stop the office, and copy `~/.ai-office`. Its database is changed at the first start, and 0.2.1 can't open it after that.
+2. Install 0.3.0 and start it. Projects, workers, tokens and settings stay, and projects that are under way go on.
+3. Run `ai-office office doctor`: it names what needs your attention, such as projects in a folder that can't be protected.
+
+Then, where it applies to you:
+
+- **Web search** needs a key of Tavily or Brave Search: `ai-office web-search connect`. Until then `web_search` finds nothing.
+- **Positions you saved in your home** stay as they are. To give their workers what is new, add `playbooks:`, and `take_screenshot` to `tools.allowed`.
+- **With the `bwrap` sandbox** you need bubblewrap 0.8.0 or newer.
+- **A variable of your own that holds an API key** must be in `config/api-key-variables.txt` before you name it from the CLI, the web UI or the API. What is already in your files keeps working.
+- **API clients:** what you dismiss is now `cancelled` instead of `completed`; making a project in a folder that already holds office files needs `acceptOfficeFiles`; and a token without the `read` scope needs `--project` in a project folder.
+- **From 0.1.0,** start 0.2.1 once first.
 
 ### Added
 
@@ -43,8 +68,7 @@
 - `ai-office playbook list`, `show` and `validate`, and `GET /playbooks` and `/playbooks/{id}` in the API. `validate` and `office doctor` also report a position that names a playbook the office doesn't have.
 - Lessons: one-line advice for a position, such as "sort a copy of an array, not the caller's", that comes with each task its workers get. `ai-office lesson add`, `list`, `edit`, `merge` and `remove` manage them, for the office or with `--project` for one project, and so do `/lessons` in the API. They are kept in a `lessons` playbook. A position gets ten at most (`lessons.max_per_position`). You write them yourself.
 - The office can draft lessons from what was sent back in a completed project. Off by default: turn it on with `lessons.enabled`, or for one project with `ai-office project lessons on`. `lessons.backend` and `lessons.model` say what drafts them, else the lead manager's model does. Drafts are proposals: your inbox names them, `ai-office lesson proposals` and `GET /lessons/proposals` show them, and no worker gets one. `ai-office lesson approve` writes one, with your own text if you like, for its own project or with `--every-project` for the whole office, and `lesson reject` turns it down; the API has the same. A draft much like a lesson you turned down or removed is not proposed again.
-- The web UI has a Lessons page: approve a draft, with your own text or in the place of another lesson, or reject it, and add, edit, merge and remove lessons. The library floor of the building opens it.
-- The engine room of the office building opens the settings.
+- The web UI has a Lessons page: approve a draft, with your own text or in the place of another lesson, or reject it, and add, edit, merge and remove lessons.
 - `web_search` asks a search service with your key, [Tavily](https://app.tavily.com) or [Brave Search](https://api-dashboard.search.brave.com). Set it up in the web UI under Settings → Tools, with `ai-office web-search connect`, `show` and `disconnect`, or through `/web-search` in the API. The key is kept in `secrets.yaml` or read from a variable. When searching can't work, the worker is told to go on without, you get a notice, and `office doctor` says why. See [Web access](SCHEMAS.md#web-access).
 - Workers can look at images: `read_file` shows a PNG, JPEG, GIF or WebP file to the model as a picture, up to 3,750 kB and 8,000 pixels a side, and 20 in a turn. Before, it came as unreadable text. A backend's `vision_models` says which of its models can see images; set it in the web UI, with `ai-office backend vision`, or through the API. By default all on Anthropic's and OpenAI's own servers can, and none elsewhere. A worker on another model is told that it can't look. See [Images](SCHEMAS.md#images).
 - Workers can look at the web pages they make: `take_screenshot` opens a page of the project in a browser in the sandbox and saves a picture for `read_file`, of a window of any size or the whole page. It also tells them of script errors and missing files. The shipped coder, tester and designer have it; add it to `tools.allowed` of positions saved in your home. The browser's image, over 2 GB, is pulled at the first screenshot; `execution.browser_image` in `config.yaml`, or a position's, sets another.
@@ -58,7 +82,7 @@
 - **Breaking:** the databases of 0.1.0 are no longer imported. To upgrade from 0.1.0, start 0.2.1 once first; the daemon doesn't start on such an office until then, and says so.
 - **Breaking:** `web_search` no longer reads the result pages of DuckDuckGo, Bing and Google, which had stopped giving results. Until you connect a search service it doesn't work, and says so.
 - `model_calls.timeout_seconds` no longer counts the time a worker's tools take.
-- The project manager's prompt no longer carries the review guidance; each hand-in brings it, in the `task_submission` message template. A copy of that template in your home stays as it is. The `review-submission` playbook is gone: a position or a team proposed before this release that names it is still hired, without it.
+- The project manager's prompt no longer carries the review guidance; each hand-in brings it, in the `task_submission` message template. A copy of that template in your home stays as it is.
 
 ### Fixed
 
@@ -66,7 +90,6 @@
 - When the first analysis of a project failed and a later one worked, the project did not know its team: `GET /projects/{id}/team` answered that there was none, and cancelling the project left the proposed team open.
 - After a restart of the office a new worker could get the name of one you already had.
 - A sandbox image that starts with `-`, in the settings, a position or a check, is refused: Docker and Podman would have taken it for an option, such as a folder to mount.
-- After a restart that went back to the previous settings, the web UI says so once you have signed in again.
 - `log_directory` applies after `ai-office office restart`; before, the restart said it did while the log went on in the old folder. `logging.retention_days` applies as you save it.
 - When a settings file isn't valid YAML, the notice and the log say what is wrong and on which line, but no longer quote that line: it could hold a secret, and the inbox shows notices to every token with the `read` scope.
 - *New project* and, for a project, *Pause*, *Resume* and *Archive* no longer show in the web UI for a token without the `approve` scope, which the API refused them.
@@ -98,7 +121,7 @@
 - Deleting a project left its workers, and a message to one of them could still make it work in the project's folder. They are now ended with the project, and those already left behind are ended when the office starts.
 - A web page made for it, or just a broken one, could hold up the whole office: `web_browse` took 12 seconds to clean 200 KB of `<`, in which the daemon did nothing else, and far longer for a larger page. The time now grows only with the page's size.
 - A client with an `admin` token could point `names_file` at any file the daemon could read, whose lines then became workers' names; with `log_directory` it could read and delete `office-<date>.log` files in any folder, and with `data_directory` keep the office from starting. A client can no longer change `names_file`, and `log_directory` only to a new or empty folder or one with nothing but the office's logs, outside any project. If a client ever had such a token, check them in the file.
-- A client with an `admin` token could set `embedding_model` to a folder on the daemon's machine, also one that workers wrote, which the daemon then loaded outside the sandbox. The API now takes only a Hugging Face model (`owner/name`) or `hash`; a folder can still be set in `config.yaml`. The web UI offers these choices and says what choosing a model means, and your inbox says when the model can't be loaded.
+- A client with an `admin` token could set `embedding_model` to a folder on the daemon's machine, also one that workers wrote, which the daemon then loaded outside the sandbox. The API now takes only a Hugging Face model (`owner/name`), `hash` or a folder in `~/.ai-office/models/`; any other folder can still be set in `config.yaml`. The web UI offers these choices and says what choosing a model means, and your inbox says when the model can't be loaded.
 - Before each run in the sandbox the daemon stood still while it looked through the whole project for files to protect, for 0.2 seconds or more in a project of 20,000 files. The API and other workers now go on in the meantime. Files in `node_modules` are, as before, not hidden or protected, which `SCHEMAS.md` now says.
 - With the bwrap runner, stopping a run while its sandbox was still starting, as when a worker was paused just then or a short time limit ran out on a busy computer, left the code running with the project writable and without a time limit. A run was also reported ended while processes it left behind still wrote for a moment. A stop now ends the whole sandbox, and a run is reported ended once it is gone; a daemon killed outright while a sandbox starts still leaves it running. If you use bwrap, look for processes left from before (`pgrep -a bwrap`) and end them. With Docker or Podman a stopped run was reported ended while its container could still be running; it now waits for the removal, and names the container when that fails, so you can remove it.
 - A project without an `.ai-office` folder, such as after a `git clean` or a move to a new folder, was not protected in the sandbox: code could make the folder with position templates, playbooks and checks of its own, which the office then trusted. The folder is now made before each run where it is missing. Where `.ai-office` is a link or a file, nothing runs, and a task with checks fails them until you make it a folder.

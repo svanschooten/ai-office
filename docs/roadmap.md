@@ -1,10 +1,9 @@
 # Roadmap
 
-As of 2026-12-25, with release 0.2.1. Phases 0 to 6 are done: checks,
-playbooks, lessons and settings from clients are on `master`, not released yet.
-So are all floors of the office building and the features of phase 8. Left before
-release 0.3.0: the rest of the cleanup in phase 7. Every item below ships as its
-own pull request.
+As of 2026-12-25. Phases 0 to 8 are done, but for one eval run in phase 7.
+`master` is ready for release 0.3.0: what is left is that run, which can be the
+one of phase 9, and the release itself. Every item below ships as its own pull
+request.
 
 ```mermaid
 flowchart LR
@@ -624,22 +623,20 @@ The art stays as it is for now: drawn by code, in the same style on every floor
 
 ## Phase 9: Release 0.3.0
 
-- [ ] Try the upgrade: an office of 0.2.1 starts with its projects, workers and
-      settings, and one of 0.1.0 is refused with word of what to do.
+- [x] Try the upgrade (2026-12-25): an office of 0.2.1 started with its projects,
+      workers, token and settings, and finished a project it had begun before.
+      That one of 0.1.0 is refused with word of what to do is covered by tests.
 - [ ] Run all evals once more on the code to be released.
-- [ ] Set the version of every package to 0.3.0 (`master` still says 0.2.0), date
-      the changelog, and go through the README and the docs.
+- [x] Set the version of every package to 0.3.0, date the changelog, and go
+      through the README and the docs (2026-12-25).
+- [ ] Before the first publication to npm: an account that owns the `ai-office`
+      name and the `@ai-office` scope, and its token as the repository secret
+      `NPM_TOKEN`. Yours to do.
 - [ ] Tag it and create the GitHub release, which starts the publication to npm.
       Yours to do or to approve.
 - [ ] **Update the [website](https://svanschooten.github.io/ai-office/)** once the
-      release is out. It is on the branch `gh-pages`, and has had every floor and
-      the features of 0.3.0 since 2026-12-25. Left:
-      - **Get started:** `npm install -g ai-office` instead of building from the
-        source, and how to start the web UI if that changed.
-      - **Tour:** new pictures of what changed in the web UI after that day, in
-        all four themes, with made-up projects.
-      - Check it in all four themes, on a phone and a desktop, with the keyboard
-        and without scripts, before the push: that publishes it.
+      release is out: merge #356, which publishes it. It installs from npm,
+      says how to open the web UI, and shows the sign on a project's floor.
 
 ## Optional, for later
 

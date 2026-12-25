@@ -11,7 +11,9 @@ const commands = shellCommands(
   path.resolve(__dirname, '../../docs/tutorial.md')
 )
   .map(line => line.trim())
-  .filter(line => line.startsWith('ai-office '));
+  .filter(line => line.startsWith('ai-office '))
+  // Needs a key of a hosted provider
+  .filter(line => !line.startsWith('ai-office backend connect anthropic'));
 
 describe('the tutorial', () => {
   let office: TestOffice;
@@ -32,7 +34,7 @@ describe('the tutorial', () => {
 
     /** What the office does before the reader gets to a command. */
     const before: Record<string, () => Promise<unknown>> = {
-      'approve team': () => office.event('project.analyzed'),
+      'project questions': () => office.event('project.analyzed'),
       'inbox show': async () => {
         question = (await office.inboxItem('Which tone')).id;
       },
@@ -49,7 +51,12 @@ describe('the tutorial', () => {
       await before[`${noun} ${verb}`]?.();
       const args = words(command)
         .slice(1)
-        .map(word => word.replace('<id>', question).replace('<name>', worker));
+        .map(word =>
+          word
+            .replace('<id>', question)
+            .replace('<name>', worker)
+            .replace('<model>', 'larger-model')
+        );
       // As the reader sees it, not as JSON
       const result = await office.asWritten(args, folder);
       expect(result.code, `${command}\n${result.err}${result.out}`).toBe(0);
