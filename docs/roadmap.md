@@ -615,6 +615,25 @@ Still to decide: the art. Placeholders do until then, so it holds up no floor.
       the changelog, and go through the README and the docs.
 - [ ] Tag it and create the GitHub release, which starts the publication to npm.
       Yours to do or to approve.
+- [ ] **Update the [website](https://svanschooten.github.io/ai-office/)** once the
+      release is out. It is on the branch `gh-pages`, and shows the office as it
+      was on 2026-12-25:
+      - **Floors:** each one that phase 8 opened gets its room in the elevator,
+        with a picture and what it stands for, and leaves "Soon" (or, for the
+        Library and the Engine room, "no room yet"). The tower gets a new
+        picture, as its scaffolding and labels show which floors are open.
+      - **Tour:** new pictures of the web UI where it changed, in all four
+        themes, with made-up projects. If the building got its view options,
+        show them.
+      - **Features it doesn't mention yet:** playbooks and lessons, answering the
+        CEO's questions, choosing a worker's model, editing a position in a form
+        instead of only a file, connecting a provider from the web UI, and workers
+        that look at images and at the web pages they make. Only where they help
+        a newcomer: it is a first look, not a manual.
+      - **Get started:** `npm install -g ai-office` instead of building from the
+        source, and how to start the web UI if that changed.
+      - Check it in all four themes, on a phone and a desktop, with the keyboard
+        and without scripts, before the push: that publishes it.
 
 ## Optional, for later
 

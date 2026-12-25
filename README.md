@@ -2,6 +2,8 @@
 
 A hierarchical multi-agent orchestration system that manages AI workers through a CEO-driven governance model. Users assign high-level projects to the office; the CEO analyzes requirements, assembles optimal teams from position templates, and coordinates execution with human-in-the-loop approval at critical decision points.
 
+**[See the website](https://svanschooten.github.io/ai-office/)** for a look inside the office and a tour of the web UI.
+
 ## Philosophy
 
 Most agent frameworks let you spawn agents freely, leading to chaos. AI.Office treats agents like employees:
