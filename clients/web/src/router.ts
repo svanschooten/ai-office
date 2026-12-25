@@ -23,6 +23,7 @@ export const router = createRouter({
     { path: '/office', component: () => import('./views/OfficeView.vue') },
     { path: '/activity', component: () => import('./views/ActivityView.vue') },
     { path: '/usage', component: () => import('./views/UsageView.vue') },
+    { path: '/benchmarks', component: () => import('./views/BenchmarksView.vue') },
     { path: '/audit', component: () => import('./views/AuditView.vue') },
     {
       path: '/settings',

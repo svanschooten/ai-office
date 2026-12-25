@@ -22,6 +22,7 @@
     }
   },
   "files": [
+    "benchmarks/",
     "dist/",
     "!dist/scripts/",
     "config/",

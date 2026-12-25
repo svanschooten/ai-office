@@ -69,6 +69,7 @@ A floor your token may not use shows a locked elevator button. A floor that is d
 | | Stack of boxes, one per finished task | Boxes | Done tasks | `read` |
 | | Floor sign | Sign | Pause, resume, budget | `approve` |
 | **Test lab** | Benches where handed-in work is checked | Bench | Check results | `read`; roadmap phase 2 |
+| | A board with how models compare | Benchmark board | The benchmarks page | `read`; until the room is there, the floor itself opens it |
 | **Lounge** | Coffee machine, arcade cabinet, sofas | Worker | The same worker panel | |
 | **Lobby** | Reception with a directory board of all floors | Directory | Office status, counts per floor | `read` |
 | | Front door where hires arrive | Door | New project | `interact` |

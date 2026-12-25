@@ -1,0 +1,22 @@
+name: Benchmark result
+description: Share what `npm run benchmark` measured of a model
+title: 'Benchmark: '
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you! It gets added to [the comparison](https://github.com/svanschooten/ai-office/blob/master/docs/benchmarks.md).
+        How to run it is in [the documentation](https://github.com/svanschooten/ai-office/blob/master/docs/testing.md#benchmark).
+  - type: textarea
+    id: result
+    attributes:
+      label: The result file
+      description: The whole of `~/.ai-office/benchmarks/<id>.json`. This is public, so read it first.
+      render: json
+    validations:
+      required: true
+  - type: textarea
+    id: remarks
+    attributes:
+      label: Anything else
+      description: How the model was set up, or what you noticed.

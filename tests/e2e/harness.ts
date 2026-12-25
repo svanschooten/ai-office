@@ -32,6 +32,7 @@ export interface RealModel {
     url?: string;
     api_key_env?: string;
     limits?: Record<string, number>;
+    pricing?: Record<string, Record<string, number>>;
   };
 }
 
@@ -52,6 +53,8 @@ export interface OfficeOptions {
   timeoutMs?: number;
   /** Merged over the test's `config.yaml`. */
   config?: Record<string, unknown>;
+  /** More variables for the office, where it needs some of this machine. */
+  env?: NodeJS.ProcessEnv;
 }
 
 export class TestOffice {
@@ -85,8 +88,14 @@ export class TestOffice {
     if (!fs.existsSync(CLI)) throw new Error('Run `npm run build` first');
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-e2e-'));
     const office = new TestOffice(dir, await freePort(), options.timeoutMs);
-    office.configure(options);
-    await office.start();
+    Object.assign(office.env, options.env);
+    try {
+      office.configure(options);
+      await office.start();
+    } catch (error) {
+      await office.destroy();
+      throw error;
+    }
     return office;
   }
 
@@ -402,7 +411,7 @@ export class TestOffice {
     name = 'Blog',
     description = 'Write a short blog post about offices',
     /** Files in the project folder before the office sees the project. */
-    seed: Record<string, string> = {}
+    seed: Record<string, string | Uint8Array> = {}
   ): Promise<{ id: string; root: string }> {
     const root = this.projectRoot(name);
     fs.mkdirSync(root);

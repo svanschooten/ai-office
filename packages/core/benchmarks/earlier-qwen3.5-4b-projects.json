@@ -1,0 +1,655 @@
+{
+  "id": "earlier-qwen3.5-4b-projects",
+  "version": 0,
+  "startedAt": "2026-12-22T16:59:26.690Z",
+  "office": {
+    "version": "0.2.0"
+  },
+  "model": "qwen3.5-4b",
+  "runs": "local",
+  "server": "LM Studio",
+  "note": "Eval runs of 10 to 22 December 2026, on several versions of the office, stopped after 20 minutes",
+  "settings": {
+    "answerTokens": 4096,
+    "contextTokens": 65536
+  },
+  "results": [
+    {
+      "test": "library",
+      "round": 1,
+      "ended": "completed",
+      "checks": {
+        "passed": 9,
+        "total": 10,
+        "failed": ["merge leaves its input"]
+      },
+      "seconds": 465,
+      "tokens": {
+        "input": 441954,
+        "cached": 0,
+        "output": 21461
+      },
+      "toolCalls": {
+        "total": 80,
+        "failed": 8
+      },
+      "sentBack": 0
+    },
+    {
+      "test": "announcement",
+      "round": 1,
+      "ended": "completed",
+      "checks": {
+        "passed": 12,
+        "total": 12,
+        "failed": []
+      },
+      "seconds": 247,
+      "tokens": {
+        "input": 210361,
+        "cached": 0,
+        "output": 10080
+      },
+      "toolCalls": {
+        "total": 33,
+        "failed": 2
+      },
+      "sentBack": 0
+    },
+    {
+      "test": "hours",
+      "round": 1,
+      "ended": "completed",
+      "checks": {
+        "passed": 5,
+        "total": 5,
+        "failed": []
+      },
+      "seconds": 181,
+      "tokens": {
+        "input": 167314,
+        "cached": 0,
+        "output": 7404
+      },
+      "toolCalls": {
+        "total": 29,
+        "failed": 0
+      },
+      "sentBack": 0
+    },
+    {
+      "test": "library",
+      "round": 2,
+      "ended": "completed",
+      "checks": {
+        "passed": 9,
+        "total": 10,
+        "failed": ["merge leaves its input"]
+      },
+      "seconds": 627,
+      "tokens": {
+        "input": 469594,
+        "cached": 0,
+        "output": 26099
+      },
+      "toolCalls": {
+        "total": 84,
+        "failed": 3
+      },
+      "sentBack": 0
+    },
+    {
+      "test": "announcement",
+      "round": 2,
+      "ended": "completed",
+      "checks": {
+        "passed": 12,
+        "total": 12,
+        "failed": []
+      },
+      "seconds": 179,
+      "tokens": {
+        "input": 138794,
+        "cached": 0,
+        "output": 7584
+      },
+      "toolCalls": {
+        "total": 26,
+        "failed": 0
+      },
+      "sentBack": 0
+    },
+    {
+      "test": "hours",
+      "round": 2,
+      "ended": "completed",
+      "checks": {
+        "passed": 5,
+        "total": 5,
+        "failed": []
+      },
+      "seconds": 123,
+      "tokens": {
+        "input": 130656,
+        "cached": 0,
+        "output": 5574
+      },
+      "toolCalls": {
+        "total": 26,
+        "failed": 1
+      },
+      "sentBack": 0
+    },
+    {
+      "test": "library",
+      "round": 3,
+      "ended": "out_of_time",
+      "checks": {
+        "passed": 9,
+        "total": 10,
+        "failed": ["own tests pass"]
+      },
+      "seconds": 1253,
+      "tokens": {
+        "input": 1408930,
+        "cached": 0,
+        "output": 49025
+      },
+      "toolCalls": {
+        "total": 218,
+        "failed": 6
+      },
+      "sentBack": 0
+    },
+    {
+      "test": "announcement",
+      "round": 3,
+      "ended": "completed",
+      "checks": {
+        "passed": 12,
+        "total": 12,
+        "failed": []
+      },
+      "seconds": 163,
+      "tokens": {
+        "input": 134864,
+        "cached": 0,
+        "output": 6283
+      },
+      "toolCalls": {
+        "total": 26,
+        "failed": 0
+      },
+      "sentBack": 0
+    },
+    {
+      "test": "hours",
+      "round": 3,
+      "ended": "completed",
+      "checks": {
+        "passed": 5,
+        "total": 5,
+        "failed": []
+      },
+      "seconds": 943,
+      "tokens": {
+        "input": 456314,
+        "cached": 0,
+        "output": 18200
+      },
+      "toolCalls": {
+        "total": 87,
+        "failed": 6
+      },
+      "sentBack": 1
+    },
+    {
+      "test": "release-notes",
+      "round": 1,
+      "ended": "completed",
+      "checks": {
+        "passed": 6,
+        "total": 6,
+        "failed": []
+      },
+      "seconds": 178,
+      "tokens": {
+        "input": 167390,
+        "cached": 0,
+        "output": 7325
+      },
+      "toolCalls": {
+        "total": 36,
+        "failed": 5
+      },
+      "sentBack": 1
+    },
+    {
+      "test": "library",
+      "round": 4,
+      "ended": "out_of_time",
+      "checks": {
+        "passed": 8,
+        "total": 10,
+        "failed": ["own tests pass", "merge leaves its input"]
+      },
+      "seconds": 1199,
+      "tokens": {
+        "input": 1369968,
+        "cached": 0,
+        "output": 48185
+      },
+      "toolCalls": {
+        "total": 178,
+        "failed": 9
+      },
+      "sentBack": 0
+    },
+    {
+      "test": "announcement",
+      "round": 4,
+      "ended": "completed",
+      "checks": {
+        "passed": 12,
+        "total": 12,
+        "failed": []
+      },
+      "seconds": 159,
+      "tokens": {
+        "input": 123685,
+        "cached": 0,
+        "output": 6069
+      },
+      "toolCalls": {
+        "total": 25,
+        "failed": 1
+      },
+      "sentBack": 0
+    },
+    {
+      "test": "hours",
+      "round": 4,
+      "ended": "completed",
+      "checks": {
+        "passed": 5,
+        "total": 5,
+        "failed": []
+      },
+      "seconds": 177,
+      "tokens": {
+        "input": 162826,
+        "cached": 0,
+        "output": 7507
+      },
+      "toolCalls": {
+        "total": 33,
+        "failed": 1
+      },
+      "sentBack": 0
+    },
+    {
+      "test": "release-notes",
+      "round": 2,
+      "ended": "completed",
+      "checks": {
+        "passed": 6,
+        "total": 6,
+        "failed": []
+      },
+      "seconds": 253,
+      "tokens": {
+        "input": 248251,
+        "cached": 0,
+        "output": 9912
+      },
+      "toolCalls": {
+        "total": 59,
+        "failed": 7
+      },
+      "sentBack": 0
+    },
+    {
+      "test": "library",
+      "round": 5,
+      "ended": "out_of_time",
+      "checks": {
+        "passed": 4,
+        "total": 10,
+        "failed": [
+          "own tests pass",
+          "merge of overlapping",
+          "merge sorts",
+          "merge of touching",
+          "merge of contained",
+          "merge leaves its input"
+        ]
+      },
+      "seconds": 936,
+      "tokens": {
+        "input": 1469921,
+        "cached": 0,
+        "output": 38144
+      },
+      "toolCalls": {
+        "total": 206,
+        "failed": 5
+      },
+      "sentBack": 0
+    },
+    {
+      "test": "library",
+      "round": 6,
+      "ended": "completed",
+      "checks": {
+        "passed": 9,
+        "total": 10,
+        "failed": ["merge leaves its input"]
+      },
+      "seconds": 260,
+      "tokens": {
+        "input": 206495,
+        "cached": 0,
+        "output": 10555
+      },
+      "toolCalls": {
+        "total": 37,
+        "failed": 3
+      },
+      "sentBack": 0
+    },
+    {
+      "test": "library",
+      "round": 7,
+      "ended": "out_of_time",
+      "checks": {
+        "passed": 8,
+        "total": 10,
+        "failed": ["own tests pass", "merge leaves its input"]
+      },
+      "seconds": 1152,
+      "tokens": {
+        "input": 1192465,
+        "cached": 0,
+        "output": 42763
+      },
+      "toolCalls": {
+        "total": 158,
+        "failed": 5
+      },
+      "sentBack": 0
+    },
+    {
+      "test": "library",
+      "round": 8,
+      "ended": "completed",
+      "checks": {
+        "passed": 9,
+        "total": 10,
+        "failed": ["merge leaves its input"]
+      },
+      "seconds": 439,
+      "tokens": {
+        "input": 306442,
+        "cached": 0,
+        "output": 19627
+      },
+      "toolCalls": {
+        "total": 53,
+        "failed": 2
+      },
+      "sentBack": 0
+    },
+    {
+      "test": "library",
+      "round": 9,
+      "ended": "completed",
+      "checks": {
+        "passed": 9,
+        "total": 10,
+        "failed": ["merge leaves its input"]
+      },
+      "seconds": 856,
+      "tokens": {
+        "input": 813907,
+        "cached": 0,
+        "output": 32253
+      },
+      "toolCalls": {
+        "total": 131,
+        "failed": 4
+      },
+      "sentBack": 0
+    },
+    {
+      "test": "library",
+      "round": 10,
+      "ended": "out_of_time",
+      "checks": {
+        "passed": 9,
+        "total": 10,
+        "failed": ["merge leaves its input"]
+      },
+      "seconds": 1253,
+      "tokens": {
+        "input": 1039599,
+        "cached": 0,
+        "output": 46030
+      },
+      "toolCalls": {
+        "total": 175,
+        "failed": 12
+      },
+      "sentBack": 2
+    },
+    {
+      "test": "announcement",
+      "round": 5,
+      "ended": "completed",
+      "checks": {
+        "passed": 12,
+        "total": 12,
+        "failed": []
+      },
+      "seconds": 191,
+      "tokens": {
+        "input": 155896,
+        "cached": 0,
+        "output": 7025
+      },
+      "toolCalls": {
+        "total": 31,
+        "failed": 3
+      },
+      "sentBack": 0
+    },
+    {
+      "test": "hours",
+      "round": 5,
+      "ended": "completed",
+      "checks": {
+        "passed": 5,
+        "total": 5,
+        "failed": []
+      },
+      "seconds": 133,
+      "tokens": {
+        "input": 123109,
+        "cached": 0,
+        "output": 5341
+      },
+      "toolCalls": {
+        "total": 23,
+        "failed": 0
+      },
+      "sentBack": 0
+    },
+    {
+      "test": "release-notes",
+      "round": 3,
+      "ended": "completed",
+      "checks": {
+        "passed": 6,
+        "total": 6,
+        "failed": []
+      },
+      "seconds": 485,
+      "tokens": {
+        "input": 435133,
+        "cached": 0,
+        "output": 17941
+      },
+      "toolCalls": {
+        "total": 100,
+        "failed": 23
+      },
+      "sentBack": 0
+    },
+    {
+      "test": "library",
+      "round": 11,
+      "ended": "out_of_time",
+      "checks": {
+        "passed": 9,
+        "total": 10,
+        "failed": ["merge leaves its input"]
+      },
+      "seconds": 1245,
+      "tokens": {
+        "input": 1213403,
+        "cached": 0,
+        "output": 47797
+      },
+      "toolCalls": {
+        "total": 189,
+        "failed": 5
+      },
+      "sentBack": 0
+    },
+    {
+      "test": "library",
+      "round": 12,
+      "ended": "out_of_time",
+      "checks": {
+        "passed": 8,
+        "total": 10,
+        "failed": ["own tests pass", "merge leaves its input"]
+      },
+      "seconds": 1236,
+      "tokens": {
+        "input": 1173678,
+        "cached": 0,
+        "output": 45805
+      },
+      "toolCalls": {
+        "total": 170,
+        "failed": 7
+      },
+      "sentBack": 0
+    },
+    {
+      "test": "library",
+      "round": 13,
+      "ended": "completed",
+      "checks": {
+        "passed": 9,
+        "total": 10,
+        "failed": ["merge leaves its input"]
+      },
+      "seconds": 474,
+      "tokens": {
+        "input": 379671,
+        "cached": 0,
+        "output": 19174
+      },
+      "toolCalls": {
+        "total": 64,
+        "failed": 2
+      },
+      "sentBack": 0
+    },
+    {
+      "test": "library",
+      "round": 14,
+      "ended": "completed",
+      "checks": {
+        "passed": 9,
+        "total": 10,
+        "failed": ["merge leaves its input"]
+      },
+      "seconds": 1049,
+      "tokens": {
+        "input": 1001953,
+        "cached": 0,
+        "output": 40262
+      },
+      "toolCalls": {
+        "total": 155,
+        "failed": 5
+      },
+      "sentBack": 0
+    },
+    {
+      "test": "library",
+      "round": 15,
+      "ended": "completed",
+      "checks": {
+        "passed": 9,
+        "total": 10,
+        "failed": ["merge leaves its input"]
+      },
+      "seconds": 1104,
+      "tokens": {
+        "input": 1017246,
+        "cached": 0,
+        "output": 38201
+      },
+      "toolCalls": {
+        "total": 157,
+        "failed": 12
+      },
+      "sentBack": 0
+    },
+    {
+      "test": "hours",
+      "round": 6,
+      "ended": "completed",
+      "checks": {
+        "passed": 5,
+        "total": 5,
+        "failed": []
+      },
+      "seconds": 165,
+      "tokens": {
+        "input": 163497,
+        "cached": 0,
+        "output": 6569
+      },
+      "toolCalls": {
+        "total": 33,
+        "failed": 3
+      },
+      "sentBack": 0
+    },
+    {
+      "test": "release-notes",
+      "round": 4,
+      "ended": "completed",
+      "checks": {
+        "passed": 6,
+        "total": 6,
+        "failed": []
+      },
+      "seconds": 298,
+      "tokens": {
+        "input": 327250,
+        "cached": 0,
+        "output": 12729
+      },
+      "toolCalls": {
+        "total": 65,
+        "failed": 12
+      },
+      "sentBack": 2
+    }
+  ]
+}

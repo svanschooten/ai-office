@@ -1,0 +1,38 @@
+{
+  "id": "earlier-gpt-6-luna-website",
+  "version": 0,
+  "startedAt": "2026-12-24T22:27:37.053Z",
+  "office": {
+    "version": "0.2.0"
+  },
+  "model": "gpt-6-luna",
+  "runs": "hosted",
+  "server": "OpenAI",
+  "note": "An earlier version of the assignment, with one check: the page in a real browser",
+  "settings": {},
+  "results": [
+    {
+      "test": "website",
+      "round": 1,
+      "ended": "completed",
+      "checks": {
+        "passed": 1,
+        "total": 1,
+        "failed": []
+      },
+      "seconds": 256,
+      "tokens": {
+        "input": 696577,
+        "cached": 557374,
+        "output": 17305
+      },
+      "modelSeconds": 281.2,
+      "toolCalls": {
+        "total": 121,
+        "failed": 1
+      },
+      "sentBack": 0,
+      "cost": 0.0316
+    }
+  ]
+}

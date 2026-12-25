@@ -153,6 +153,12 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 | `PATCH /lessons/{id}` | Change the text of a lesson, which gives it another id | `approve` | `?project?` `text` |
 | `DELETE /lessons/{id}` | Remove a lesson | `approve` | `?project?` |
 
+## benchmarks
+
+| Route | What | Scope | Takes |
+|---|---|---|---|
+| `GET /benchmarks` | Benchmark results: the published ones and the office's own, and the files that are invalid | `read` | `?cursor?` `?limit?` |
+
 ## message-templates
 
 | Route | What | Scope | Takes |
