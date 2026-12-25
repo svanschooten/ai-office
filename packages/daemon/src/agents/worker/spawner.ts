@@ -11,7 +11,11 @@ import {
   PositionSchema,
   WorkerSchema,
 } from '@ai-office/core/config/schemas';
-import { AIOfficeError, NotFoundError } from '@ai-office/core/errors';
+import {
+  AIOfficeError,
+  NotFoundError,
+  errorMessage,
+} from '@ai-office/core/errors';
 import { templateVersion } from '@ai-office/core/config/positions';
 import type { PositionCatalog } from '@ai-office/core/config/positions';
 import { pinPlaybooks, type PlaybookCatalog } from './playbook-pins';
@@ -311,7 +315,7 @@ export class WorkerSpawner {
         Logger.info(`Recovered worker ${record.config.name} (${record.id})`);
       } catch (error) {
         Logger.error(`Failed to recover worker ${record.id}`, {
-          error: error instanceof Error ? error.message : String(error),
+          error: errorMessage(error),
         });
       }
     }

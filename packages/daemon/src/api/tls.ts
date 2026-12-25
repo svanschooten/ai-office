@@ -6,7 +6,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { createSecureContext } from 'tls';
 import { generate } from 'selfsigned';
-import { ConfigurationError } from '@ai-office/core/errors';
+import { ConfigurationError, errorMessage } from '@ai-office/core/errors';
 import { Logger } from '@ai-office/core/logger';
 
 export type TlsSettings = 'self-signed' | { cert: string; key: string };
@@ -44,7 +44,7 @@ export function loadCertificate(files: {
     };
   } catch (error) {
     throw new ConfigurationError(
-      `Can not use the TLS certificate ${files.cert} with key ${files.key}: ${error instanceof Error ? error.message : String(error)}`
+      `Can not use the TLS certificate ${files.cert} with key ${files.key}: ${errorMessage(error)}`
     );
   }
 }

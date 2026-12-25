@@ -33,6 +33,7 @@ import {
 } from './runtime/folder-case';
 import { MIGRATIONS } from './store/migrations';
 import { cannotImport, OfficeDatabase } from './store/office-database';
+import { errorMessage } from '@ai-office/core/errors';
 
 export interface DiagnoseOptions {
   home: string;
@@ -41,9 +42,6 @@ export interface DiagnoseOptions {
   execution?: { getExecutionStatus(): Promise<ExecutionStatus> } | undefined;
   database?: OfficeDatabase | undefined;
 }
-
-const message = (error: unknown) =>
-  error instanceof Error ? error.message : String(error);
 
 const ok = (name: string, text: string): Check => ({
   name,
@@ -97,7 +95,7 @@ async function checkBackend(
   try {
     listed = new Set((await service.listModels(id)).map(m => m.id));
   } catch (error) {
-    return fail(name, `Does not answer: ${message(error)}`);
+    return fail(name, `Does not answer: ${errorMessage(error)}`);
   }
   const missing = Array.from(models).filter(m => !offers(listed, m));
   return missing.length > 0
@@ -194,7 +192,7 @@ function checkCertificate(file: string): Check {
       ? warn(name, `${file} expires in ${days} days`)
       : ok(name, `Valid for ${days} days`);
   } catch (error) {
-    return fail(name, `Can't read ${file}: ${message(error)}`);
+    return fail(name, `Can't read ${file}: ${errorMessage(error)}`);
   }
 }
 
@@ -308,7 +306,7 @@ function freeSpace(home: string): Check {
     const { bavail, bsize } = fs.statfsSync(home);
     return checkDisk(bavail * bsize);
   } catch (error) {
-    return warn('disk space', `Unknown: ${message(error)}`);
+    return warn('disk space', `Unknown: ${errorMessage(error)}`);
   }
 }
 
@@ -343,7 +341,7 @@ async function checkMigrations(
         )
       : ok(name, `Schema version ${version}`);
   } catch (error) {
-    return fail(name, `Can't be read: ${message(error)}`);
+    return fail(name, `Can't be read: ${errorMessage(error)}`);
   }
 }
 
@@ -432,7 +430,7 @@ async function checkPositionNetwork(
         }
       }
     } catch (error) {
-      unreadable.push(`${name} (${message(error)})`);
+      unreadable.push(`${name} (${errorMessage(error)})`);
     }
   }
   const workers = await database?.workers.listActive().catch(() => []);
@@ -490,7 +488,7 @@ async function checkProjectChecks(
       defined += loadProjectChecks(project.rootDirectory).length;
     } catch (error) {
       checks.push(
-        fail(`checks of ${project.name ?? project.id}`, message(error))
+        fail(`checks of ${project.name ?? project.id}`, errorMessage(error))
       );
     }
   }
@@ -595,7 +593,7 @@ export async function diagnose(options: DiagnoseOptions): Promise<Check[]> {
     config = loadOfficeConfig({ home, env, initialize: false });
     checks.push(ok('configuration', 'Valid'));
   } catch (error) {
-    checks.push(fail('configuration', message(error)));
+    checks.push(fail('configuration', errorMessage(error)));
   }
 
   const file = config?.paths.officeDb ?? path.join(home, 'office.db');

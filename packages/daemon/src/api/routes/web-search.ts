@@ -5,7 +5,7 @@ import {
   SEARCH_SERVICE_IDS,
   SEARCH_SERVICES,
 } from '@ai-office/core/config/web-search';
-import { ValidationError } from '@ai-office/core/errors';
+import { ValidationError, errorMessage } from '@ai-office/core/errors';
 import { Route, route } from '../route';
 import { WebSearchResource } from '../schemas/resources';
 import type { ApiDeps } from './deps';
@@ -127,7 +127,7 @@ export function webSearchRoutes(deps: ApiDeps): Route[] {
           results => ({ ok: true, results: results.length }),
           (error: unknown) => ({
             ok: false,
-            error: error instanceof Error ? error.message : String(error),
+            error: errorMessage(error),
           })
         );
         return { web_search: current(), test };

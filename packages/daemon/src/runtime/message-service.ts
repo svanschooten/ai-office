@@ -5,7 +5,7 @@ import type { Address, Message, StoredMessage } from '@ai-office/core/message';
 import type { MessageBus, MessageEndpoint } from '@ai-office/core/message-bus';
 import { defaultLane } from '@ai-office/core/message';
 import { EventSink, NO_EVENTS } from '@ai-office/core/events';
-import { UnknownAddressError } from '@ai-office/core/errors';
+import { UnknownAddressError, errorMessage } from '@ai-office/core/errors';
 import { newId } from '@ai-office/core/ids';
 import { isProjectManager } from '@ai-office/core/roles';
 import { Logger } from '@ai-office/core/logger';
@@ -56,7 +56,7 @@ export class MessageService implements MessageBus {
         projectId: message.projectId,
         data: {
           ...eventData(message),
-          reason: error instanceof Error ? error.message : String(error),
+          reason: errorMessage(error),
         },
       });
       throw error;
@@ -269,7 +269,7 @@ export class MessageService implements MessageBus {
         });
         return;
       }
-      const reason = error instanceof Error ? error.message : String(error);
+      const reason = errorMessage(error);
       Logger.error(`MessageService: error delivering message to ${row.to}`, {
         messageId: row.id,
         error: reason,
@@ -285,8 +285,7 @@ export class MessageService implements MessageBus {
       // The store is closed or failing: the row stays undelivered
       Logger.error('MessageService: could not record delivery', {
         messageId: row.id,
-        error:
-          storeError instanceof Error ? storeError.message : String(storeError),
+        error: errorMessage(storeError),
       });
     }
   }

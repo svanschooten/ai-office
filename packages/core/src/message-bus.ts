@@ -9,6 +9,7 @@ export type {
   MessageIntent,
   MessageStatus,
 } from './message';
+import { errorMessage } from './errors';
 
 /**
  * Callback for receiving messages
@@ -87,7 +88,7 @@ export class DefaultMessageBus implements MessageBus {
 
     this.record(message, { type: 'message.sent', actor: message.from, data });
     const onError = (error: unknown): void => {
-      const reason = error instanceof Error ? error.message : String(error);
+      const reason = errorMessage(error);
       Logger.error(`MessageBus: Error delivering message to ${message.to}`, {
         messageId: message.id,
         error: reason,
@@ -125,7 +126,7 @@ export class DefaultMessageBus implements MessageBus {
     this.events.emit({ ...event, projectId } as EventInput).catch(error => {
       Logger.error('MessageBus: failed to record event', {
         type: event.type,
-        error: error instanceof Error ? error.message : String(error),
+        error: errorMessage(error),
       });
     });
   }

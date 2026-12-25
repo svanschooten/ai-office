@@ -3,6 +3,7 @@
  * remembered, so nothing is missed or shown twice.
  */
 import { ApiClient, ApiEvent, ApiRequestError } from './api/client';
+import { errorMessage } from '@ai-office/core/errors';
 
 export interface FollowQuery {
   project?: string | undefined;
@@ -103,7 +104,7 @@ export async function followEvents(
       }
       if (!connected || isFinal(error)) throw error;
       if (!lost) {
-        const reason = error instanceof Error ? error.message : String(error);
+        const reason = errorMessage(error);
         onNotice?.(`${reason}; reconnecting…`);
       }
       lost = true;

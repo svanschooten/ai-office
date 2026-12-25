@@ -9,7 +9,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as yaml from 'yaml';
 import { Logger } from '../logger';
-import { ConfigurationError } from '../errors';
+import { ConfigurationError, errorMessage } from '../errors';
 import { renderTemplate, templateVariables } from '../template-renderer';
 import {
   MESSAGE_KINDS,
@@ -335,7 +335,7 @@ export class MessageTemplates implements MessageRenderer {
   }
 
   private report(file: string, source: string, error: unknown): void {
-    const message = error instanceof Error ? error.message : String(error);
+    const message = errorMessage(error);
     const hash = createHash('sha256')
       .update(source || message)
       .digest('hex')

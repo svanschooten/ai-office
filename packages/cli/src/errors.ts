@@ -1,6 +1,10 @@
 /** What a failed command exits with, and how it says why. */
 import { ApiRequestError, UnreachableError } from './api/client';
-import { ConflictError, NotFoundError } from '@ai-office/core/errors';
+import {
+  ConflictError,
+  NotFoundError,
+  errorMessage,
+} from '@ai-office/core/errors';
 
 export const EXIT = {
   ok: 0,
@@ -46,7 +50,7 @@ export function exitCodeOf(error: unknown): ExitCode {
 export function errorShape(error: unknown): {
   error: { code: string; message: string; status?: number | undefined };
 } {
-  const message = error instanceof Error ? error.message : String(error);
+  const message = errorMessage(error);
   if (error instanceof ApiRequestError) {
     return {
       error: {

@@ -15,6 +15,7 @@ import { writeFileAtomic } from '@ai-office/core/config/yaml-edit';
 import { canonicalJson } from '@ai-office/core/events';
 import { Logger } from '@ai-office/core/logger';
 import { RESTART_SETTINGS } from './config-reload';
+import { errorMessage } from '@ai-office/core/errors';
 
 /** Saved settings the office could not start with. */
 export interface RefusedSettings {
@@ -66,7 +67,7 @@ export function previousConfig(
 ): { config: OfficeConfig; refused: RefusedSettings } | undefined {
   const last = readLastSettings(home);
   if (last === undefined) return undefined;
-  const message = error instanceof Error ? error.message : String(error);
+  const message = errorMessage(error);
   try {
     if (tried === undefined) {
       return {

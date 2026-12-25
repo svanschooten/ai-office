@@ -5,7 +5,7 @@ import {
   serverSettings,
   type OfficeConfig,
 } from '@ai-office/core/config';
-import { ConflictError } from '@ai-office/core/errors';
+import { ConflictError, errorMessage } from '@ai-office/core/errors';
 import type { EventDataMap } from '@ai-office/core/events';
 import { createOffice, CreateOfficeOptions, OfficeApp } from './composition';
 import type { DaemonInterface } from './api/types';
@@ -220,7 +220,7 @@ export class Daemon implements DaemonInterface {
       // It doesn't load: the restart then takes the last settings instead.
       // The proposal stays, so once the file loads it is a trial again
       Logger.warn('Daemon: Could not put the server settings back', {
-        error: error instanceof Error ? error.message : String(error),
+        error: errorMessage(error),
       });
     }
     this.emitTrial({ state: 'undone', reason });
@@ -269,7 +269,7 @@ export class Daemon implements DaemonInterface {
       Logger.info('Daemon: office started');
       this.checkBackends();
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
+      const message = errorMessage(error);
       Logger.error('Daemon: Failed to start the office', { error: message });
       // In full, for `ai-office start` to show: the log shortens long values,
       // and may only go to files
@@ -367,7 +367,7 @@ export class Daemon implements DaemonInterface {
         }
         await this.callOff(old, {
           reason: 'invalid_settings',
-          error: error instanceof Error ? error.message : String(error),
+          error: errorMessage(error),
         });
         return;
       }
@@ -375,7 +375,7 @@ export class Daemon implements DaemonInterface {
     } catch (error) {
       // Nothing stopped yet: the office goes on as it was
       Logger.error('Daemon: Could not restart; going on as before', {
-        error: error instanceof Error ? error.message : String(error),
+        error: errorMessage(error),
       });
       old.accept();
       this.restarting = undefined;
@@ -417,7 +417,7 @@ export class Daemon implements DaemonInterface {
       // Half stopped or half started, nothing serves: exit so a service
       // manager, or the user, starts it again
       Logger.error('Daemon: Failed to restart', {
-        error: error instanceof Error ? error.message : String(error),
+        error: errorMessage(error),
       });
       this.cleanup();
       process.exit(1);
@@ -458,7 +458,7 @@ export class Daemon implements DaemonInterface {
   private checkBackends(): void {
     void this.app.checkBackends().catch((error: unknown) => {
       Logger.warn('Daemon: Could not check the backends', {
-        error: error instanceof Error ? error.message : String(error),
+        error: errorMessage(error),
       });
     });
   }
@@ -481,7 +481,7 @@ export class Daemon implements DaemonInterface {
     } catch (error) {
       exitCode = 1;
       Logger.error('Daemon: Failed to stop cleanly', {
-        error: error instanceof Error ? error.message : String(error),
+        error: errorMessage(error),
       });
     }
     this.cleanup();
@@ -498,7 +498,7 @@ export class Daemon implements DaemonInterface {
       const pid = this.recordedPid();
       message = `Another instance is already running${pid === undefined ? '' : ` (PID: ${pid})`}.`;
     } catch (error) {
-      message = error instanceof Error ? error.message : String(error);
+      message = errorMessage(error);
     }
     Logger.error(`Daemon: ${message}`);
     // The log may only go to files

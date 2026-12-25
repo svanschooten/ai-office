@@ -26,6 +26,7 @@ import {
   AIOfficeError,
   ConflictError,
   NotFoundError,
+  errorMessage,
 } from '@ai-office/core/errors';
 import { renderTemplate } from '@ai-office/core/template-renderer';
 import { nonEmpty } from '@ai-office/core/text';
@@ -224,7 +225,7 @@ Status: {{status}}
     await notifyUser(this.office.getDatabase().messages, {
       subject: `Analysis failed: ${project.name ?? project.id}`,
       markdown: `The CEO could not analyse the project:\n\n${fenced(
-        error instanceof Error ? error.message : String(error)
+        errorMessage(error)
       )}\n\nFix the cause, then try again with \`ai-office project resume ${project.id}\`.`,
       projectId: project.id,
       metadata: { projectId: project.id, notice: 'analysis_failed' },
@@ -677,7 +678,7 @@ ${
     } catch (error) {
       Logger.warn(`Could not mark project ${project.id} as failed`, {
         status: project.status,
-        error: error instanceof Error ? error.message : String(error),
+        error: errorMessage(error),
       });
     }
   }

@@ -7,6 +7,7 @@ import type { DocRepository, StoredChunk } from '../store/repositories/docs';
 import { Logger } from '@ai-office/core/logger';
 import { readFileGuarded } from '@ai-office/core/fs-guard';
 import { chunkMarkdown } from './doc-chunker';
+import { errorMessage } from '@ai-office/core/errors';
 
 /** Where the engine keeps file hashes and sections. */
 export type DocIndex = Pick<
@@ -134,7 +135,7 @@ export class SyncEngine {
       })
       .on('error', error => {
         Logger.warn(`SyncEngine: watching ${this.projectRoot} failed`, {
-          error: error instanceof Error ? error.message : String(error),
+          error: errorMessage(error),
         });
       });
     return new Promise(resolve => {
@@ -211,7 +212,7 @@ export class SyncEngine {
       await this.indexFileIfNeeded(file);
     } catch (error) {
       Logger.warn(`SyncEngine: could not index ${file}`, {
-        error: error instanceof Error ? error.message : String(error),
+        error: errorMessage(error),
       });
     }
   }

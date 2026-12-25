@@ -5,7 +5,7 @@
  */
 
 import * as fs from 'fs';
-import { ConfigurationError } from './errors';
+import { ConfigurationError, errorMessage } from './errors';
 
 /**
  * Name allocation strategy
@@ -26,7 +26,7 @@ export function readNames(filePath: string): string[] {
   } catch (error) {
     if (error instanceof ConfigurationError) throw error;
     throw new ConfigurationError(
-      `Failed to load names from ${filePath}: ${error instanceof Error ? error.message : String(error)}`
+      `Failed to load names from ${filePath}: ${errorMessage(error)}`
     );
   }
 }

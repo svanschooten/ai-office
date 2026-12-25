@@ -6,6 +6,7 @@ import { ContainerRunner } from './container-runner';
 import { hostToolEnv, spawnBounded } from './process';
 import type { ExecutionConfig, ExecutionRunner, RunnerKind } from './types';
 import { Logger } from '@ai-office/core/logger';
+import { errorMessage } from '@ai-office/core/errors';
 
 const PROBE_TIMEOUT_MS = 10_000;
 
@@ -93,7 +94,7 @@ export class ExecutionService {
             .ensureImage(this.config.image)
             .catch(error =>
               Logger.warn(
-                `Execution image ${this.config.image} is not available: ${error instanceof Error ? error.message : String(error)}`
+                `Execution image ${this.config.image} is not available: ${errorMessage(error)}`
               )
             );
         }

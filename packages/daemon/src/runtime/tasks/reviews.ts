@@ -12,6 +12,7 @@ import type { TaskRecord } from '../../store/repositories/tasks';
 import { notifyUser } from '../user-notices';
 import { MAX_HAND_BACKS, TaskCounts } from './counts';
 import type { TaskTeam } from './team';
+import { errorMessage } from '@ai-office/core/errors';
 
 /** What a manager can do with a blocked task that can't go back again. */
 export const INSTEAD_OF_HAND_BACK =
@@ -138,7 +139,7 @@ export class TaskReviews {
     } catch (error) {
       // The review is worth more than what is learned from it
       Logger.warn(`Could not keep what was wrong with ${task.id}`, {
-        error: error instanceof Error ? error.message : String(error),
+        error: errorMessage(error),
       });
     }
   }

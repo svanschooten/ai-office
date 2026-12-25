@@ -13,6 +13,7 @@ import {
   refOf,
   unmarkExternal,
 } from '@ai-office/core/external-content';
+import { errorMessage } from '@ai-office/core/errors';
 
 /** How many marks a worker remembers, to take them out of its arguments. */
 const MAX_MARKS = 1000;
@@ -229,9 +230,7 @@ export function wrapTools<T extends Record<string, unknown>>(
             tool: toolId,
             durationMs: Date.now() - started,
             ok: false,
-            error: excerpt(
-              error instanceof Error ? error.message : String(error)
-            ),
+            error: excerpt(errorMessage(error)),
           });
           Logger.error(`Worker ${name} tool ${toolId} failed`, {
             error: errorDetails(error),
