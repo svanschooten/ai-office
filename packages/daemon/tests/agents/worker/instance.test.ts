@@ -575,10 +575,12 @@ describe('WorkerInstance', () => {
       },
     };
     // A turn on a question, with no task of its own
-    await (coder as any).carryOn(undefined, { asked: [] });
+    await (coder as any).unfinished.carryOn(undefined, { asked: [] });
     expect(carried).toEqual(['T1']);
     // A turn that waits for an answer is woken by it
-    await (coder as any).carryOn(undefined, { asked: [{ requestId: 'q' }] });
+    await (coder as any).unfinished.carryOn(undefined, {
+      asked: [{ requestId: 'q' }],
+    });
     expect(carried).toEqual(['T1']);
   });
 
@@ -595,7 +597,7 @@ describe('WorkerInstance', () => {
         carried.push(taskId);
       },
     };
-    await (coder as any).carryOn(undefined, { asked: [] });
+    await (coder as any).unfinished.carryOn(undefined, { asked: [] });
     expect(carried).toEqual(['T2']);
   });
 
@@ -661,7 +663,7 @@ describe('WorkerInstance', () => {
   it('stops a turn that keeps rewriting the same file', async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-rewrite-'));
     const writer = create({ ...mockConfig, root_directory: root }, {});
-    (writer as any).position = {
+    (writer as any).now.position = {
       ...mockPosition,
       tools: { allowed: ['read_file', 'write_file'] },
     };
