@@ -85,9 +85,7 @@ export const PROJECT_MACHINE: Machine<ProjectState, ProjectEvent> =
   });
 
 /** Where a paused project goes on `resume`: the state it was paused from. */
-export function resumeTarget(
-  pausedFrom: ProjectState | undefined
-): ProjectState {
+function resumeTarget(pausedFrom: ProjectState | undefined): ProjectState {
   return pausedFrom !== undefined &&
     (ACTIVE_PROJECT_STATES as readonly string[]).includes(pausedFrom)
     ? pausedFrom

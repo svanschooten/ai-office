@@ -27,7 +27,7 @@ export const BENCHMARK_TESTS = [
 export type BenchmarkTest = (typeof BENCHMARK_TESTS)[number];
 
 /** How a project ended: `stopped` when it failed, or the office gave up. */
-export const BENCHMARK_ENDS = [
+const BENCHMARK_ENDS = [
   'completed',
   'out_of_time',
   'out_of_budget',

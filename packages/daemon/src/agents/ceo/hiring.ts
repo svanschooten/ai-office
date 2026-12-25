@@ -18,6 +18,7 @@ import { answersBrief } from '@ai-office/core/project-questions';
 import { roleOf } from '@ai-office/core/roles';
 import type { HiringService } from '@ai-office/core/services';
 import type { TeamSlot } from '@ai-office/core/team-proposal';
+import { nonEmpty } from '@ai-office/core/text';
 import {
   MessagePriority,
   type Project,
@@ -274,7 +275,7 @@ export class TeamHiring implements HiringService, HiringSteps {
       markdown: renderPlanningKickoff(
         {
           teamId,
-          projectTitle: project.name || project.id,
+          projectTitle: nonEmpty(project.name) ?? project.id,
           description: [project.description, answersBrief(project)]
             .filter(part => part !== '')
             .join('\n\n'),
@@ -560,7 +561,7 @@ export class TeamHiring implements HiringService, HiringSteps {
       to: `worker:${manager.getConfig().id}` as Address,
       intent: 'delegate',
       subject: 'Take over the project',
-      markdown: `You replace a project manager of project "${project.name || project.id}". The project is ${project.status}.\n\nThe project objective is: ${project.description}\n\nYour team:\n${list}\n\nRead the project document (manage_project_doc), find where the work stands and carry on from there.`,
+      markdown: `You replace a project manager of project "${nonEmpty(project.name) ?? project.id}". The project is ${project.status}.\n\nThe project objective is: ${project.description}\n\nYour team:\n${list}\n\nRead the project document (manage_project_doc), find where the work stands and carry on from there.`,
       projectId: project.id,
       metadata: { projectId: project.id, teamMembers: members },
       priority: MessagePriority.HIGH,

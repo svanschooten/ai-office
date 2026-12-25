@@ -81,7 +81,6 @@ const ScriptSchema = z.strictObject({
 
 export type FakeReply = z.infer<typeof ReplySchema>;
 export type FakeScript = z.infer<typeof ScriptSchema>;
-export type FakeScriptInput = z.input<typeof ScriptSchema>;
 
 /** What a call looks like to the script. */
 export interface FakePrompt {

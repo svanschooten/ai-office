@@ -5,7 +5,6 @@
  */
 
 import * as fs from 'fs';
-import * as path from 'path';
 import * as yaml from 'yaml';
 import { z } from 'zod';
 import {
@@ -13,8 +12,6 @@ import {
   BackendsConfigSchema,
   PositionSchema,
   CEOPositionSchema,
-  WorkerSchema,
-  TeamSchema,
   GlobalConfigSchema,
   formatZodErrors,
 } from './schemas';
@@ -178,35 +175,6 @@ export function loadPositionConfig(filePath: string) {
  */
 export function loadCEOConfig(filePath: string) {
   return loadConfig(filePath, CEOPositionSchema);
-}
-
-/**
- * Ensure the CEO configuration is present and valid
- * @param positionsDir Directory where position YAML files are stored
- * @returns Validated CEO position configuration
- * @throws ConfigurationError if CEO config is missing or invalid
- */
-export function ensureCEOConfig(positionsDir: string) {
-  const ceoPath = path.join(positionsDir, 'ceo.yaml');
-  return loadCEOConfig(ceoPath);
-}
-
-/**
- * Load worker instance configuration
- * @param filePath Path to worker config.yaml
- * @returns Validated worker configuration
- */
-export function loadWorkerConfig(filePath: string) {
-  return loadConfig(filePath, WorkerSchema);
-}
-
-/**
- * Load team configuration
- * @param filePath Path to team YAML file
- * @returns Validated team configuration
- */
-export function loadTeamConfig(filePath: string) {
-  return loadConfig(filePath, TeamSchema);
 }
 
 /**

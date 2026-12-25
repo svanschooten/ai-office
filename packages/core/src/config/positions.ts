@@ -4,12 +4,9 @@ import type { PositionSchema } from './schemas';
 import { NotFoundError } from '../errors';
 import { canonicalJson } from '../events';
 import { TOOL_CATALOG } from '../tool-catalog';
-import type { LayerLevel, LayeredEntry } from './layered-registry';
+import type { LayeredEntry } from './layered-registry';
 
 export type PositionConfig = z.infer<typeof PositionSchema>;
-
-/** Where a template comes from; a later level overrides an earlier one. */
-export type TemplateLevel = LayerLevel;
 
 /** A valid position template, as it is now. */
 export type Template = LayeredEntry<PositionConfig>;

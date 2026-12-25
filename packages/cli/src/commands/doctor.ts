@@ -14,7 +14,7 @@ const MARKS = {
   fail: () => chalk.red('FAIL'),
 };
 
-export const checkLine = (check: Check) =>
+const checkLine = (check: Check) =>
   `${MARKS[check.status]()} ${check.name}: ${check.message}`;
 
 /** Have this machine's daemon program examine itself, without running. */

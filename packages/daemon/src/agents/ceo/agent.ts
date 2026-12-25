@@ -309,7 +309,7 @@ export class CEOWorker extends BaseAgent {
       id: 'ceo',
       name: this.config.name,
       instructions: renderTemplate(this.config.system_prompt, {
-        user_prompt_extension: this.config.user_prompt_extension || '',
+        user_prompt_extension: this.config.user_prompt_extension ?? '',
       }),
       model: {
         backend: this.config.backend,
@@ -514,22 +514,24 @@ export class CEOWorker extends BaseAgent {
   private async handleMessage(message: AgentMessage): Promise<void> {
     switch (message.type) {
       case AgentMessageType.ANALYZE_PROJECT: {
-        const projectId = message.payload.projectId;
+        const { projectId } = message.payload as { projectId: ProjectId };
         this.context.currentProjectId = projectId;
         await this.projectManager.handleAnalyzeProject(projectId);
         return;
       }
       case AgentMessageType.REEVALUATE_PROJECT: {
-        const projectId = message.payload.projectId;
+        const { projectId, rejection } = message.payload as {
+          projectId: ProjectId;
+          rejection?: string;
+        };
         this.context.currentProjectId = projectId;
-        await this.projectManager.handleReEvaluateProject(
-          projectId,
-          (message.payload as { rejection?: string }).rejection
-        );
+        await this.projectManager.handleReEvaluateProject(projectId, rejection);
         return;
       }
       case AgentMessageType.DRAFT_LESSONS:
-        await this.lessonDrafter.draft(message.payload.projectId);
+        await this.lessonDrafter.draft(
+          (message.payload as { projectId: ProjectId }).projectId
+        );
         return;
       case AgentMessageType.PEER_MESSAGE:
         // Progress reports and notifications from workers

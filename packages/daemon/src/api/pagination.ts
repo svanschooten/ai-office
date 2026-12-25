@@ -2,8 +2,8 @@
 import { z } from 'zod';
 import { ApiError } from './errors';
 
-export const DEFAULT_LIMIT = 50;
-export const MAX_LIMIT = 200;
+const DEFAULT_LIMIT = 50;
+const MAX_LIMIT = 200;
 
 export const PageQuery = z.strictObject({
   cursor: z.string().min(1).max(500).optional(),
@@ -25,11 +25,11 @@ export interface Page<T> {
   nextCursor?: string | undefined;
 }
 
-export function encodeCursor(key: string): string {
+function encodeCursor(key: string): string {
   return Buffer.from(key, 'utf8').toString('base64url');
 }
 
-export function decodeCursor(cursor: string): string {
+function decodeCursor(cursor: string): string {
   const key = Buffer.from(cursor, 'base64url').toString('utf8');
   if (key === '' || encodeCursor(key) !== cursor) {
     throw new ApiError('validation_error', 'Invalid cursor');

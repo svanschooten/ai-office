@@ -8,12 +8,13 @@ import {
   seesImages,
 } from '@ai-office/core/config/providers';
 import { resolveApiKey } from '@ai-office/core/config/secrets';
+import { nonEmpty } from '@ai-office/core/text';
 import { fakeModel, FakeProvider } from './fake/model';
 import { loadFakeScript, ScriptPlayer } from './fake/script';
 
 /** A Mastra model config and the backend type it came from. */
 export interface ResolvedModel {
-  modelConfig: any;
+  modelConfig: ReturnType<typeof modelConfigFor | typeof fakeModel>;
   type: string;
   /** Whether the model can be shown images; not when left out. */
   seesImages?: boolean | undefined;
@@ -219,7 +220,7 @@ export class BackendService {
       default:
         throw new BackendError(
           id,
-          `Unsupported backend type: ${(config as any).type}`
+          `Unsupported backend type: ${String(config.type)}`
         );
     }
   }
@@ -229,7 +230,7 @@ export class BackendService {
     config: BackendConfig,
     signal: AbortSignal | undefined
   ): Promise<ModelInfo[]> {
-    const url = nonEmpty(config.url) ? config.url : DEFAULT_URLS.ollama;
+    const url = nonEmpty(config.url) ?? DEFAULT_URLS.ollama;
     try {
       const response = await fetch(`${url}/api/tags`, {
         signal: requestSignal(config, signal),
@@ -250,8 +251,9 @@ export class BackendService {
           provider: 'ollama',
         };
 
-        if (nonEmpty(m.details?.parameter_size)) {
-          modelInfo.description = `Size: ${m.details.parameter_size}`;
+        const size = nonEmpty(m.details?.parameter_size);
+        if (size !== undefined) {
+          modelInfo.description = `Size: ${size}`;
         }
 
         return modelInfo;
@@ -266,16 +268,17 @@ export class BackendService {
     config: BackendConfig,
     signal: AbortSignal | undefined
   ): Promise<ModelInfo[]> {
-    const url = nonEmpty(config.url) ? config.url : DEFAULT_URLS.openai;
-    const apiKey = resolveApiKey(config);
+    const url = nonEmpty(config.url) ?? DEFAULT_URLS.openai;
+    const apiKey = nonEmpty(resolveApiKey(config));
 
-    if (config.type === 'openai' && !nonEmpty(apiKey)) {
+    if (config.type === 'openai' && apiKey === undefined) {
       throw new BackendError(id, 'API key is required for OpenAI backend');
     }
 
     try {
       const response = await fetch(`${url}/models`, {
-        headers: nonEmpty(apiKey) ? { Authorization: `Bearer ${apiKey}` } : {},
+        headers:
+          apiKey === undefined ? {} : { Authorization: `Bearer ${apiKey}` },
         signal: requestSignal(config, signal),
       });
 
@@ -307,14 +310,13 @@ export class BackendService {
     signal: AbortSignal | undefined
   ): Promise<ModelInfo[]> {
     // The same base the model calls use; a proxy can stand in for the API
-    const base = nonEmpty(config.url)
-      ? config.url.replace(/\/$/, '')
-      : DEFAULT_URLS.anthropic;
+    const base =
+      nonEmpty(config.url)?.replace(/\/$/, '') ?? DEFAULT_URLS.anthropic;
     // One page holds them all: there are far fewer than the limit
     const url = `${base}/models?limit=1000`;
-    const apiKey = resolveApiKey(config);
+    const apiKey = nonEmpty(resolveApiKey(config));
 
-    if (!nonEmpty(apiKey)) {
+    if (apiKey === undefined) {
       throw new BackendError(id, 'API key is required for Anthropic backend');
     }
 
@@ -354,7 +356,11 @@ export class BackendService {
   /**
    * Format a fetch error into a user-friendly message
    */
-  private formatFetchError(error: any, url: string, provider: string): string {
+  private formatFetchError(
+    error: unknown,
+    url: string,
+    provider: string
+  ): string {
     if (error instanceof BackendError) {
       return error.message;
     }
@@ -362,8 +368,8 @@ export class BackendService {
     const message = error instanceof Error ? error.message : String(error);
 
     // Check for common connection errors
-    const cause = error?.cause;
-    const code = cause?.code || error?.code;
+    const cause = error instanceof Error ? error.cause : undefined;
+    const code = codeOf(cause) ?? codeOf(error);
 
     if (code === 'ECONNREFUSED') {
       return `Could not connect to ${provider} at ${url}. Please ensure the service is running and accessible.`;
@@ -374,14 +380,14 @@ export class BackendService {
     }
 
     if (
-      error.name === 'TimeoutError' ||
+      (error instanceof Error && error.name === 'TimeoutError') ||
       message.includes('timeout') ||
       message.includes('timed out')
     ) {
       return `Request to ${provider} timed out. The service might be overloaded or slow.`;
     }
 
-    if (message === 'fetch failed' && !cause) {
+    if (message === 'fetch failed' && cause === undefined) {
       return `Failed to connect to ${provider} at ${url}.`;
     }
 
@@ -389,31 +395,36 @@ export class BackendService {
   }
 }
 
-/** A string that is set and not empty. */
-function nonEmpty(value: string | undefined): value is string {
-  return value !== undefined && value !== '';
+/** What Node calls a failed connection, such as `ECONNREFUSED`. */
+function codeOf(error: unknown): string | undefined {
+  const code = (error as { code?: unknown } | null | undefined)?.code;
+  return typeof code === 'string' ? nonEmpty(code) : undefined;
 }
 
 function modelConfigFor(config: BackendConfig, modelId: string) {
+  const { url } = config;
+  const apiKey = resolveApiKey(config);
+  const reached = {
+    ...(url === undefined ? {} : { url }),
+    ...(apiKey === undefined ? {} : { apiKey }),
+  };
   switch (config.type) {
     case 'ollama':
       return {
-        id: `openai/${modelId}`,
+        id: `openai/${modelId}` as const,
         url: `${config.url ?? DEFAULT_URLS.ollama}/v1`,
         // Ollama ignores the key, but the OpenAI client wants one
         apiKey: 'ollama',
       };
     case 'openai-compatible':
       return {
-        id: `openai-compatible/${modelId}`,
-        url: config.url,
-        apiKey: resolveApiKey(config),
+        id: `openai-compatible/${modelId}` as const,
+        ...reached,
       };
     default:
       return {
-        id: `${config.type}/${modelId}`,
-        url: config.url,
-        apiKey: resolveApiKey(config),
+        id: `${config.type}/${modelId}` as const,
+        ...reached,
       };
   }
 }

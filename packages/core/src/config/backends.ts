@@ -7,6 +7,7 @@ import { redactBackend } from './secrets';
 import type { SecretStore } from './secret-store';
 import { ConflictError, NotFoundError, ValidationError } from '../errors';
 import { canonicalJson } from '../events';
+import { nonEmpty } from '../text';
 
 export type BackendConfig = z.infer<typeof BackendSchema>;
 export type BackendsConfig = z.infer<typeof BackendsConfigSchema>;
@@ -16,7 +17,7 @@ function parseBackend(value: unknown): BackendConfig {
   if (!result.success) {
     const issue = result.error.issues[0];
     throw new ValidationError(
-      issue?.path.join('.') || 'backend',
+      nonEmpty(issue?.path.join('.')) ?? 'backend',
       result.error.issues.map(i => i.message).join('; ')
     );
   }

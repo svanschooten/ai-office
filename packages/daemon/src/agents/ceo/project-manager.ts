@@ -28,6 +28,7 @@ import {
   NotFoundError,
 } from '@ai-office/core/errors';
 import { renderTemplate } from '@ai-office/core/template-renderer';
+import { nonEmpty } from '@ai-office/core/text';
 import type { PositionCatalog } from '@ai-office/core/config/positions';
 import { Agent } from '@mastra/core/agent';
 import { EventSink, NO_EVENTS } from '@ai-office/core/events';
@@ -52,9 +53,7 @@ const DEFAULT_TASKS = '*No tasks yet.*';
 
 /** The user's name for the project, else the analysis' formal name. */
 function projectName(project: Project, analysis: ProjectAnalysis): string {
-  return project.name !== undefined && project.name !== ''
-    ? project.name
-    : analysis.formal_name;
+  return nonEmpty(project.name) ?? analysis.formal_name;
 }
 
 export class ProjectManager {
@@ -418,8 +417,7 @@ ${
       .filter(p => roleOf(p) === 'worker');
     return positions
       .map(p => {
-        const tools =
-          (p as any).tools?.allowed?.join(', ') ?? 'No special tools';
+        const tools = p.tools?.allowed?.join(', ') ?? 'No special tools';
         return `- ID: ${p.id}\n  Name: ${p.name}\n  Description: ${p.description ?? 'No description'}\n  Capabilities (Tools): ${tools}`;
       })
       .join('\n');

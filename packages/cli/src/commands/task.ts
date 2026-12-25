@@ -1,15 +1,12 @@
 import { Command } from 'commander';
 import chalk from 'chalk';
-import { allPages, ApiClient, Task } from '../api/client';
+import { ApiClient, Task } from '../api/client';
+import { listTasks, listWorkers } from '../api/lists';
 import { checkLine } from '@ai-office/core/checks';
 import { NotFoundError } from '@ai-office/core/errors';
 import { Runner } from '../action';
 import { CommandContext } from '../context';
 import { excerpt, table } from '../format';
-import { listWorkers } from './worker';
-
-export const listTasks = (client: ApiClient, projectId: string) =>
-  allPages(query => client.getProjectsByIdTasks(projectId, query));
 
 /** Names of the active workers, by id. */
 async function workerNames(client: ApiClient): Promise<(id: string) => string> {

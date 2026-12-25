@@ -1,5 +1,6 @@
 /** The client of the daemon's API, and how the environment configures it. */
 import { getAIOfficeHome } from '@ai-office/core/paths';
+import { nonEmpty } from '@ai-office/core/text';
 import type { DaemonClientOptions } from './target';
 
 export { DaemonApiClient as ApiClient } from './transport';
@@ -11,9 +12,6 @@ export {
   type RequestOptions,
 } from '@ai-office/contract';
 export type { DaemonClientOptions } from './target';
-
-const nonEmpty = (value: string | undefined) =>
-  value !== '' ? value : undefined;
 
 /**
  * The daemon the environment names: `AI_OFFICE_URL` (or `AI_OFFICE_HOST` and

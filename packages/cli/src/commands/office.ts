@@ -268,7 +268,7 @@ export type RestartOutcome =
  * `office.restart_cancelled`. The daemon doesn't answer for a moment in
  * between; that is expected.
  */
-export async function restartDaemon(
+async function restartDaemon(
   client: Pick<ApiClient, 'postOfficeRestart' | 'getEvents'>,
   options: { now: boolean; waitMs: number; pollMs?: number }
 ): Promise<RestartOutcome> {

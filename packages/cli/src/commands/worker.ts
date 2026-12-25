@@ -9,13 +9,11 @@ import {
   HistoryEntry,
   Worker,
 } from '../api/client';
+import { listWorkers } from '../api/lists';
 import { Runner } from '../action';
 import { CommandContext } from '../context';
 import { UsageError } from '../errors';
 import { registerChatCommand } from './chat';
-
-export const listWorkers = (client: ApiClient) =>
-  allPages(query => client.getWorkers(query));
 
 const COMMANDS = [
   [
@@ -55,7 +53,7 @@ const ROLES: Record<string, string> = {
 };
 
 /** A worker's history as markdown: one section per thread, oldest first. */
-export function formatHistory(
+function formatHistory(
   worker: HistoryWorker,
   entries: readonly HistoryEntry[]
 ): string {

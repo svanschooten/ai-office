@@ -310,7 +310,7 @@ export const createProjectDocTool = (rootDirectory: string) => {
         };
       }
 
-      if (!content) {
+      if (content === undefined || content === '') {
         throw new Error(`Content is required for action: ${action}`);
       }
 
