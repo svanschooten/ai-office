@@ -28,12 +28,7 @@ export function notesPath(workerId: string): string {
   return `${FOLDER}/${nameOf(workerId)}.md`;
 }
 
-/** What `write_note` adds: the note under the time it was written. */
-export function noteEntry(note: string): string {
-  return `\n## ${new Date().toISOString()}\n\n${note.trim()}\n`;
-}
-
-/** Where such a note starts; a note may have headings of its own. */
+/** Where a note starts, under the time that `write_note` puts over it; it may have headings of its own. */
 const NOTE_START = /\n## \d{4}-\d\d-\d\dT[\d:.]+Z\n/;
 
 /** The worker of these whose notes they are. */

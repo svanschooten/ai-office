@@ -25,7 +25,7 @@ import type {
   StoredMessage,
 } from '@ai-office/core/message';
 import type { AskedQuestion } from '../../runtime/turn-runner';
-import { noteEntry, notesPath } from '../../runtime/worker-notes';
+import { notesPath } from '../../runtime/worker-notes';
 import {
   decideNote,
   howToDecide,
@@ -296,7 +296,7 @@ function writeNoteTool(ctx: MessagingToolsContext) {
       // Code in the sandbox can't write here, but the folder may predate
       // that: never follow a link out of the project
       const file = resolveInside(root, rel);
-      const entry = noteEntry(note);
+      const entry = `\n## ${new Date().toISOString()}\n\n${note.trim()}\n`;
       assertWriteAllowed(
         root,
         file,
