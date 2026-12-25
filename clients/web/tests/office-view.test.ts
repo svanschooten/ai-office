@@ -1302,6 +1302,23 @@ describe('OfficeView', () => {
       view.unmount();
     });
 
+    it('says which limit a worker has from its template', async () => {
+      const worker = (workerId: string, limit: number) => ({ scope: 'worker tokens', workerId, limit, used: 1 });
+      const hint = async (...spent: object[]) => {
+        usages.value = new Map([['p1', { ...used(1), budget: { limit: {}, spent } } as unknown as Usage]]);
+        const { view } = await open('/office?floor=accounting');
+        running()[0]!.options.onOpen('meters:p1');
+        await flushPromises();
+        const [, tokens, each] = view.findAll('.budget-form input').map(i => i.attributes('placeholder'));
+        view.unmount();
+        expect(tokens).toBe('No limit');
+        return each;
+      };
+      expect(await hint()).toBe('By template, if any');
+      expect(await hint(worker('w1', 50000), worker('w2', 50000))).toBe('50000 by template');
+      expect(await hint(worker('w1', 50000), worker('w2', 9000))).toBe('9000 to 50000 by template');
+    });
+
     it('opens the ledger, and asks for no usage on other floors', async () => {
       const { view, router } = await open('/office?floor=accounting');
       running()[0]!.options.onOpen('ledger');
