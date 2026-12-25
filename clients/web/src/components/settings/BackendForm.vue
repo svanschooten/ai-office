@@ -9,63 +9,19 @@ import { api } from '@/api/client';
 import { keys } from '@/api/keys';
 import ErrorNote from '@/components/ErrorNote.vue';
 import { useAction } from '@/lib/action';
-import { BACKEND_TYPES, modelList, needsKeyAgain, type ProviderType } from '@/lib/backends';
+import { changesTo, fieldsOf, LIMITS, newBackend } from '@/lib/backend-form';
+import { BACKEND_TYPES, needsKeyAgain } from '@/lib/backends';
 import SettingsDialog from './SettingsDialog.vue';
 
 const props = defineProps<{ backend?: Backend | undefined }>();
 const open = defineModel<boolean>('open', { required: true });
 
-const LIMITS = [
-  ['max_concurrent', 'Calls at once'],
-  ['rpm', 'Requests per minute'],
-  ['tpm', 'Tokens per minute'],
-  ['max_tokens_per_call', 'Tokens per answer'],
-] as const;
-type LimitKey = (typeof LIMITS)[number][0];
-
-/** Which models can see images: `default` leaves it to the office. */
-type Vision = 'default' | 'all' | 'some' | 'none';
-
-function visionOf(models: readonly string[] | undefined): Vision {
-  if (models === undefined) return 'default';
-  if (models.includes('*')) return 'all';
-  return models.length === 0 ? 'none' : 'some';
-}
-
-const form = reactive({
-  vision: 'default' as Vision,
-  visionModels: '',
-  id: '',
-  type: 'openai-compatible' as ProviderType,
-  url: '',
-  key: '',
-  clearKey: false,
-  keyEnv: '',
-  timeout: '',
-  priority: '',
-  limits: {} as Record<LimitKey, string>,
-});
-
+const form = reactive(fieldsOf(props.backend));
 watch(
   () => [open.value, props.backend] as const,
   ([isOpen, backend]) => {
-    if (!isOpen) return;
-    form.id = backend?.id ?? '';
-    form.type = (backend?.type ?? 'openai-compatible') as ProviderType;
-    form.url = backend?.url ?? '';
-    form.key = '';
-    form.clearKey = false;
-    form.keyEnv = backend?.api_key_env ?? '';
-    form.timeout = backend?.timeout?.toString() ?? '';
-    form.priority = backend?.priority?.toString() ?? '';
-    form.vision = visionOf(backend?.vision_models);
-    form.visionModels =
-      form.vision === 'some' ? (backend?.vision_models ?? []).join(', ') : '';
-    for (const [key] of LIMITS) {
-      form.limits[key] = backend?.limits?.[key]?.toString() ?? '';
-    }
-  },
-  { immediate: true }
+    if (isOpen) Object.assign(form, fieldsOf(backend));
+  }
 );
 
 const editing = computed(() => props.backend !== undefined);
@@ -73,78 +29,12 @@ const { busy, error, run } = useAction();
 /** The stored key doesn't go along to another server. */
 const keyAgain = computed(() => needsKeyAgain(props.backend, form.url));
 
-/** A number field's value: Vue gives numbers, an emptied field ''. */
-const number = (value: string | number | undefined) =>
-  value === undefined || String(value).trim() === '' ? undefined : Number(value);
-
-/** The limits as typed; undefined when none is set. */
-function limits() {
-  const set = Object.fromEntries(
-    LIMITS.flatMap(([key]) => {
-      const n = number(form.limits[key] ?? '');
-      return n === undefined ? [] : [[key, n]];
-    })
-  );
-  return Object.keys(set).length === 0 ? undefined : set;
-}
-
-/** The models that can see images, as chosen; undefined for the default. */
-function visionModels(): string[] | undefined {
-  switch (form.vision) {
-    case 'all':
-      return ['*'];
-    case 'none':
-      return [];
-    case 'some':
-      return modelList(form.visionModels);
-    default:
-      return undefined;
-  }
-}
-
 async function save() {
-  const done = await run(async () => {
-    if (props.backend === undefined) {
-      await api.postBackends({
-        id: form.id.trim(),
-        type: form.type,
-        url: form.url.trim() || undefined,
-        api_key: form.key.trim() || undefined,
-        api_key_env: form.keyEnv.trim() || undefined,
-        timeout: number(form.timeout),
-        priority: number(form.priority),
-        limits: limits(),
-        vision_models: visionModels(),
-      });
-      return;
-    }
-    const before = props.backend;
-    const text = (value: string, was: string | undefined) => {
-      const now = value.trim();
-      return now === (was ?? '') ? undefined : now === '' ? null : now;
-    };
-    const numeric = (value: string, was: number | undefined) => {
-      const now = number(value);
-      return now === was ? undefined : (now ?? null);
-    };
-    const nextLimits = limits();
-    const nextVision = visionModels();
-    await api.patchBackendsById(before.id, {
-      url: text(form.url, before.url),
-      api_key: form.clearKey ? null : form.key.trim() || undefined,
-      api_key_env: text(form.keyEnv, before.api_key_env),
-      timeout: numeric(form.timeout, before.timeout),
-      priority: numeric(form.priority, before.priority),
-      limits:
-        JSON.stringify(nextLimits ?? null) === JSON.stringify(before.limits ?? null)
-          ? undefined
-          : (nextLimits ?? null),
-      vision_models:
-        JSON.stringify(nextVision) === JSON.stringify(before.vision_models)
-          ? undefined
-          : (nextVision ?? null),
-    });
-  }, [keys.backends, keys.providers, keys.status]);
+  const { backend } = props;
+  const done = await run(
+    () => (backend === undefined ? api.postBackends(newBackend(form)) : api.patchBackendsById(backend.id, changesTo(backend, form))),
+    [keys.backends, keys.providers, keys.status]
+  );
   if (done) open.value = false;
 }
 </script>
