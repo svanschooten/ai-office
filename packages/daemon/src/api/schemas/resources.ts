@@ -2,6 +2,7 @@
  * What the API shows of each resource. A field that isn't named here never
  * leaves the office, whatever the internal object holds.
  */
+import { BENCHMARK_TESTS } from '@ai-office/core/benchmarks';
 import { SEARCH_SERVICE_IDS } from '@ai-office/core/config/web-search';
 import { z } from 'zod';
 import { SCOPES } from '@ai-office/core/auth';
@@ -448,6 +449,54 @@ export const LessonProposalResource = z
     updatedAt: z.string(),
   })
   .meta({ id: 'LessonProposal' });
+
+const BenchmarkTestResource = z
+  .object({
+    test: z.enum(BENCHMARK_TESTS),
+    rounds: z.number(),
+    /** Projects completed, of all that ran. */
+    completed: z.number(),
+    checksPassed: z.number(),
+    checksTotal: z.number(),
+    /** The checks that didn't pass, and how often. */
+    failedChecks: z.array(z.object({ name: z.string(), times: z.number() })),
+    /** Of one round, as are the tokens and the cost: the median of its rounds. */
+    seconds: z.number(),
+    inputTokens: z.number(),
+    cachedTokens: z.number(),
+    outputTokens: z.number(),
+    /** Estimated, in US dollars; absent for a model without a price. */
+    cost: z.number().optional(),
+    /** Output tokens per second of the model's own time. */
+    tokensPerSecond: z.number().optional(),
+    toolCalls: z.number(),
+    toolCallsFailed: z.number(),
+    /** Times work was handed back to be done again. */
+    sentBack: z.number().optional(),
+    /** What the model wrote, for people to judge: the haiku of each round. */
+    texts: z.array(z.string()),
+  })
+  .meta({ id: 'BenchmarkTest' });
+
+export const BenchmarkResource = z
+  .object({
+    id: z.string(),
+    /** `own` for a run saved in the office's home, which nobody else sees. */
+    source: z.enum(['published', 'own']),
+    /** Of the tests: only results of one version compare; 0 is from before the benchmark. */
+    version: z.number(),
+    startedAt: z.string(),
+    officeVersion: z.string(),
+    model: z.string(),
+    /** On someone's own hardware, or at a provider. */
+    runs: z.enum(['local', 'hosted']),
+    server: z.string().optional(),
+    hardware: z.string().optional(),
+    by: z.string().optional(),
+    note: z.string().optional(),
+    tests: z.array(BenchmarkTestResource),
+  })
+  .meta({ id: 'Benchmark' });
 
 export const LessonResource = z
   .object({

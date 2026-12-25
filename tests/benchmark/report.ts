@@ -209,7 +209,7 @@ export function comparisonPage(results: BenchmarkResult[]): string {
     '',
     '# Benchmark results',
     '',
-    'How well a team of AI workers does with one model, on the same six tests: [run the benchmark](testing.md#benchmark) on yours, and [share the result](testing.md#share-a-result).',
+    'How well a team of AI workers does with one model, on the same six tests: [run the benchmark](testing.md#benchmark) on yours, and [share the result](testing.md#share-a-result). Your own results also show in the web UI, next to these.',
     '',
     ...(current.length === 0
       ? ['No results yet. Yours can be the first.', '']

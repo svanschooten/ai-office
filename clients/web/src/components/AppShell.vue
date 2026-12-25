@@ -4,6 +4,7 @@ import {
   Bot,
   Building2,
   ChartColumn,
+  FlaskConical,
   FolderKanban,
   Inbox,
   Lightbulb,
@@ -47,6 +48,7 @@ const nav = computed(() => [
   { to: '/office', label: 'Building', icon: Building2, preview: true },
   { to: '/activity', label: 'Activity', icon: Activity },
   { to: '/usage', label: 'Usage', icon: ChartColumn },
+  { to: '/benchmarks', label: 'Benchmarks', icon: FlaskConical },
   { to: '/audit', label: 'Audit', icon: ShieldCheck },
   ...(may('admin') ? [{ to: '/settings', label: 'Settings', icon: Settings }] : []),
 ]);

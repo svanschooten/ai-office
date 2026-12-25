@@ -2,7 +2,7 @@
 
 # Benchmark results
 
-How well a team of AI workers does with one model, on the same six tests: [run the benchmark](testing.md#benchmark) on yours, and [share the result](testing.md#share-a-result).
+How well a team of AI workers does with one model, on the same six tests: [run the benchmark](testing.md#benchmark) on yours, and [share the result](testing.md#share-a-result). Your own results also show in the web UI, next to these.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/benchmarks-dark.svg">

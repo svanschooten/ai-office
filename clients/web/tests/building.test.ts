@@ -101,7 +101,7 @@ describe('the building', () => {
     const access = (admin: boolean) =>
       Object.fromEntries(build({}, admin).floors.map(f => [f.kind, f.access]));
     expect(access(false)).toMatchObject({ hr: 'locked', archive: 'locked', engine: 'locked', lobby: 'open' });
-    expect(access(true)).toMatchObject({ library: 'page', engine: 'page' });
+    expect(access(true)).toMatchObject({ library: 'page', lab: 'page', engine: 'page' });
     expect(access(true)).toMatchObject({ hr: 'open', archive: 'soon', lobby: 'open' });
   });
 });

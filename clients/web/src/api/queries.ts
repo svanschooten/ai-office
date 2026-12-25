@@ -306,3 +306,23 @@ export function useUsages(projects: MaybeRefOrGetter<readonly string[]>) {
     () => new Map(toValue(projects).flatMap((id, i) => (queries.value[i]?.data ? [[id, queries.value[i].data] as const] : [])))
   );
 }
+
+/** Benchmark results, newest first, with the version of the tests now. */
+export function useBenchmarks() {
+  return useQuery({
+    queryKey: keys.benchmarks,
+    queryFn: async ({ signal }) => {
+      let currentVersion = 0;
+      let invalid: readonly { file: string; error: string }[] = [];
+      const results = await capped(async query => {
+        const page = await api.getBenchmarks(query, { signal });
+        ({ currentVersion, invalid } = page);
+        return page;
+      });
+      results.sort((a, b) => b.startedAt.localeCompare(a.startedAt));
+      return { results, currentVersion, invalid };
+    },
+    // A run adds its results while the page is open, and in no event
+    refetchInterval: 60_000,
+  });
+}
