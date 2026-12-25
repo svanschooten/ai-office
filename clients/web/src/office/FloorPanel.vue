@@ -27,6 +27,7 @@ const ABOUT: Partial<Record<RoomKind, string>> = {
   penthouse: 'The CEO works here. What waits for you lands in your tray.',
   lounge: 'Workers come here when they have had nothing to do for a minute, and leave when there is work.',
   hr: 'A drawer per position holds its template; it is ajar while someone holds the position. Teams ask for more staff on the pinboard.',
+  archive: 'A box per archived project, and the cabinets with everything the office recorded.',
   accounting: 'A meter per project shows how much of its budget is used.',
   lobby: 'Whoever is hired comes in here, and whoever leaves goes out.',
 };
@@ -34,6 +35,7 @@ const NOBODY: Partial<Record<RoomKind, string>> = {
   project: 'Nobody is here now.',
   lobby: 'Nobody stays here: people only come and go.',
   hr: 'Nobody works here: you hire, on what the CEO and the teams propose.',
+  archive: 'Nobody works here: what comes in stays as it is.',
   accounting: 'Nobody works here: the office keeps its own books.',
   penthouse: "Your token doesn't show the CEO.",
 };

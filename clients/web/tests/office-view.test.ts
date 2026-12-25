@@ -54,6 +54,8 @@ const api = vi.hoisted(() => ({
   postProjectsByIdCancel: vi.fn(),
   postProjectsByIdResume: vi.fn(),
   putProjectsByIdBudget: vi.fn(),
+  getEventsVerify: vi.fn(),
+  getEventsLog: vi.fn(),
 }));
 const stream = vi.hoisted(() => ({ heard: new Set<(event: unknown) => void>(), recentEvents: { value: [] as unknown[] } }));
 const live = reactive<{ known: boolean; status: string; seq?: number }>({ known: true, status: 'live' });
@@ -110,7 +112,8 @@ vi.mock('@/api/queries', () => ({
   // Only what is asked for
   useUsages: (ids: () => string[]) => computed(() => new Map([...usages.value].filter(([id]) => ids().includes(id)))),
 }));
-vi.mock('@/api/client', () => ({ may: () => true, describeError: String, api }));
+const lacks = vi.hoisted(() => new Set<string>());
+vi.mock('@/api/client', () => ({ may: (scope: string) => !lacks.has(scope), describeError: String, api }));
 vi.mock('@/api/settings', async original => ({
   ...(await original<object>()),
   usePositionDetail: (id: () => string | undefined) => ({
@@ -1234,6 +1237,69 @@ describe('OfficeView', () => {
       await flushPromises();
       expect(view.get('.opened h2').text()).toBe('Pinboard');
       expect(view.get('.opened').text()).toContain('Nobody tests');
+      view.unmount();
+    });
+  });
+
+  describe('the archive', () => {
+    beforeEach(() => {
+      office.value = {
+        ...snapshot(),
+        projects: [
+          { id: 'p1', name: 'Atlas', status: 'executing', createdAt: '2026-01-02' },
+          { id: 'old', name: 'Beacon', description: 'Light it', status: 'archived', createdAt: '2026-01-01', updatedAt: '2026-01-03' },
+          { id: 'older', name: 'Comet', description: 'Chase it', status: 'archived', createdAt: '2026-01-01', updatedAt: '2026-01-02' },
+        ],
+      } as unknown as Snapshot;
+      api.getEventsVerify.mockReset().mockResolvedValue({ ok: true, count: 7, head: 'abcdef0123456789' });
+      api.getEventsLog.mockReset().mockResolvedValue({
+        items: [{ seq: 7, ts: '2026-01-03T00:00:00Z', type: 'project.archived', actor: 'user', projectId: 'old', data: {}, hash: 'abcdef0123456789' }],
+      });
+    });
+    afterEach(() => lacks.clear());
+
+    it('has a box per archived project, which opens what is kept of it', async () => {
+      const { view } = await open('/office?floor=archive');
+      const game = running()[0]!;
+      expect(game.shown).toMatchObject({ map: 'archive', signs: { crates: [{ opens: 'crates:old' }, { opens: 'crates:older' }] } });
+      game.options.onLabels([{ id: 'crates:older', x: 10, y: 10 }]);
+      game.options.onPoint('crates:older');
+      await flushPromises();
+      expect(view.get('.labels').text()).toBe('Comet');
+      game.options.onOpen('crates:older');
+      await flushPromises();
+      expect(view.get('.opened [aria-expanded="true"]').text()).toContain('Comet');
+      expect(view.get('.opened').text()).toContain('Chase it');
+      expect(view.get('.opened a').attributes('href')).toBe('/projects/older');
+      game.options.onOpen('crates:old');
+      await flushPromises();
+      expect(view.get('.opened').text()).toContain('Light it');
+      expect(view.get('.opened').text()).not.toContain('Chase it');
+      view.unmount();
+    });
+
+    it('has the audit log in its cabinets, and checks it again with its events', async () => {
+      const { view } = await open('/office?floor=archive');
+      running()[0]!.options.onOpen('cabinets');
+      await flushPromises();
+      expect(view.get('.opened').text()).toContain('The chain holds: 7 events');
+      expect(view.findAll('.opened tbody tr')).toHaveLength(1);
+      api.getEventsVerify.mockResolvedValue({ ok: false, count: 7, seq: 3, reason: 'its hash is another' });
+      await view.findAll('.opened button').find(b => b.text() === 'Verify again')!.trigger('click');
+      await flushPromises();
+      expect(view.get('.opened').text()).toContain('The chain is broken at event #3');
+      expect(api.getEventsLog).toHaveBeenCalledTimes(2);
+      view.unmount();
+    });
+
+    it('keeps the audit log from a token without the admin scope, not the boxes', async () => {
+      lacks.add('admin');
+      const { view } = await open('/office?floor=archive');
+      expect(view.get('.things').text()).toBe('Boxes');
+      running()[0]!.options.onOpen('cabinets');
+      await flushPromises();
+      expect(view.get('.opened').text()).toContain('takes a token with the admin scope');
+      expect(api.getEventsVerify).not.toHaveBeenCalled();
       view.unmount();
     });
   });

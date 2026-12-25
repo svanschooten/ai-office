@@ -21,6 +21,8 @@ export interface Signs {
   meters?: readonly Meter[];
   /** One per position, in the cabinets of HR. */
   drawers?: readonly Hung[];
+  /** One per archived project, on the shelves of the archive. */
+  crates?: readonly Hung[];
   /** Open staff requests: cards on the pinboard. */
   requests?: number;
 }
@@ -46,6 +48,8 @@ export const ROWS = {
   meters: { across: 5, apart: 1.35, high: 82, drop: 38, most: 10 },
   // Six cabinets of four
   drawers: { across: 6, apart: 1.05, high: 70, drop: 17, most: 24 },
+  // Three shelves of six
+  crates: { across: 6, apart: 1.05, high: 53, drop: 24, most: 18 },
 } as const;
 export type Row = keyof typeof ROWS;
 
@@ -95,6 +99,16 @@ export function drawersOf(positions: Iterable<Position>, people: readonly Person
   }));
   return fitting('drawers', drawers, d => d.frame === 'drawer-held');
 }
+
+/** What is in the archive: the projects last archived first. */
+export const archivedOf = (projects: readonly Project[]): Project[] =>
+  projects.filter(p => p.status === 'archived').sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+
+/** Their boxes: when not all fit, the last ones archived. */
+export const cratesOf = (projects: readonly Project[]): Hung[] =>
+  archivedOf(projects)
+    .slice(0, ROWS.crates.most)
+    .map(project => ({ opens: `crates:${project.id}`, name: projectName(project), frame: 'crate' }));
 
 /** A card per request, as far as they fit on the board. */
 const CARDS = 6;
