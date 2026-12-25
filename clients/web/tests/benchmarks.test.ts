@@ -16,10 +16,9 @@ const result = (id: string, more: Partial<Benchmark> = {}): Benchmark => ({
       test: 'haiku',
       rounds: 3,
       completed: 2,
-      projects: 3,
       checksPassed: 13,
       checksTotal: 15,
-      failedChecks: [{ project: 'haiku', name: 'three lines', times: 2 }],
+      failedChecks: [{ name: 'three lines', times: 2 }],
       seconds: 7500,
       inputTokens: 1000,
       cachedTokens: 0,
@@ -92,5 +91,27 @@ describe('the benchmarks page', () => {
     expect(view.text()).toContain('Earlier numbers');
     expect(view.text()).toContain("don't compare these");
     expect(view.text()).toContain('x.json is not a valid result: broken');
+  });
+
+  it('stacks each result by test in the graph, the best first', async () => {
+    const haiku = result('a').tests[0]!;
+    results = [
+      result('worse', { tests: [{ ...haiku, checksPassed: 5 }] }),
+      result('better', {
+        tests: [
+          { ...haiku, checksPassed: 15, cost: 0.25 },
+          { ...haiku, test: 'website', checksPassed: 9, checksTotal: 12, cost: 0.5 },
+        ],
+      }),
+      result('old', { version: 0 }),
+    ];
+    const view = await open();
+
+    const bars = view.findAll('.chart [role=img]').map(bar => bar.attributes('aria-label'));
+    expect(bars).toHaveLength(6);
+    expect(bars[0]).toBe('Checks passed: 1.75 of 2, Haiku 15 of 15 checks, Website 9 of 12 checks');
+    expect(bars[2]).toMatch(/^Cost: \$0\.75/);
+    expect(bars[3]).toBe('Checks passed: 0.33 of 1, Haiku 5 of 15 checks');
+    expect(bars[5]).toBe('Cost: no price');
   });
 });

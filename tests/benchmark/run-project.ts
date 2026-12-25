@@ -76,7 +76,6 @@ export async function runProject(
     return {
       run: {
         test: project.test,
-        project: project.key,
         round,
         ended: metrics.completed ? 'completed' : endOf(error),
         checks: {
@@ -97,7 +96,7 @@ export async function runProject(
         ? await pictures(
             root,
             options.run,
-            path.join(options.folder, `${project.key}-${round}`)
+            path.join(options.folder, `${project.test}-${round}`)
           )
         : [],
       ...(options.keep ? { office: path.dirname(office.home) } : {}),

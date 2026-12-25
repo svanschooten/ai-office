@@ -8,15 +8,14 @@
   "model": "qwen/qwen3.5-9b",
   "runs": "local",
   "server": "LM Studio",
-  "note": "Eval runs of 21 December 2026, the first project only, stopped after 40 minutes",
+  "note": "Eval runs of 21 December 2026, the code library only, stopped after 40 minutes",
   "settings": {
     "answerTokens": 4096,
     "contextTokens": 65536
   },
   "results": [
     {
-      "test": "everything",
-      "project": "library",
+      "test": "library",
       "round": 1,
       "ended": "out_of_time",
       "checks": {
@@ -37,8 +36,7 @@
       "sentBack": 0
     },
     {
-      "test": "everything",
-      "project": "library",
+      "test": "library",
       "round": 2,
       "ended": "out_of_time",
       "checks": {

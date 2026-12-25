@@ -1,5 +1,5 @@
 /**
- * The benchmark: a model does the same three tests as every other, and the
+ * The benchmark: a model does the same tests as every other, and the
  * result is saved, to keep or to share.
  *
  *   npm run benchmark -- --model qwen3.5-4b --hardware "RTX 3060, 12 GB"
@@ -22,7 +22,8 @@ import {
 import { PROVIDERS, findProvider } from '@ai-office/core/config/providers';
 import { type RealModel, TestOffice } from '../e2e/harness';
 import { commit } from '../eval/measure';
-import { duration, runReport } from './report';
+import { duration, TEST_NAMES } from './format';
+import { runReport } from './report';
 import { runProject } from './run-project';
 import { containers, fetchBrowser, sandbox } from './sandbox';
 import { BENCHMARK } from './tests';
@@ -98,7 +99,7 @@ interface Options {
 const program = new Command()
   .name('npm run benchmark --')
   .description(
-    'Let a model do the three tests, each in a temporary office, and save the result'
+    'Let a model do the tests, each in a temporary office, and save the result'
   )
   .requiredOption('--model <id>', 'The model, as its server names it')
   .addOption(
@@ -292,7 +293,7 @@ async function main(options: Options): Promise<void> {
   if (fs.existsSync(file)) throw new Refused(`${file} is already there`);
   fs.mkdirSync(folder, { recursive: true });
   say(
-    `${options.model}: ${projects.length} projects, ${options.rounds} time${options.rounds === 1 ? '' : 's'}${maxCost === undefined ? '' : `, for $${maxCost} at most`}. This can take hours; each project's result is saved as it ends.`
+    `${options.model}: ${projects.length} test${projects.length === 1 ? '' : 's'}, ${options.rounds} time${options.rounds === 1 ? '' : 's'}${maxCost === undefined ? '' : `, for $${maxCost} at most`}. This can take hours; each project's result is saved as it ends.`
   );
 
   const pictures: Record<string, string[]> = {};
@@ -320,7 +321,7 @@ async function main(options: Options): Promise<void> {
         say(missing);
         break rounds;
       }
-      say(`${project.name} (${project.test}), round ${round} …`);
+      say(`${TEST_NAMES[project.test]}, round ${round} …`);
       const outcome = await runProject(project, {
         round,
         office: { model },
@@ -341,12 +342,12 @@ async function main(options: Options): Promise<void> {
       }
       result.results.push(outcome.run);
       if (outcome.pictures.length > 0) {
-        pictures[`${project.key}-${round}`] = outcome.pictures;
+        pictures[`${project.test}-${round}`] = outcome.pictures;
       }
       if (outcome.error !== undefined) {
         fs.appendFileSync(
           path.join(folder, 'log.txt'),
-          `${project.key}, round ${round}: ${outcome.error}\n\n`
+          `${project.test}, round ${round}: ${outcome.error}\n\n`
         );
       }
       save();

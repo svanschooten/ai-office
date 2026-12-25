@@ -24,7 +24,7 @@ import { moves, type Person } from '../model';
 import { OUTFITS, PALETTES, hexToRgb } from '../palette';
 import { Walkable } from '../path';
 import { poseOf, type Pose } from '../poses';
-import { framesOf, PLAQUES, type Signs } from '../signs';
+import { framesOf, hungOn, ROWS, type Row, type Signs } from '../signs';
 import { outfitOf, placePeople, projectMap, type Place } from '../seats';
 import { outfitTexture, type FurnitureJson } from './art';
 import { controls, onResize, type Controls } from './controls';
@@ -66,7 +66,7 @@ const SORT = 80;
 /** Between those who come out of the elevator together, in milliseconds. */
 const APART = 800;
 /** Furniture that hangs on a wall or is in it. */
-const ON_WALL: ReadonlySet<string> = new Set(['whiteboard', 'elevator', 'entrance', 'directory']);
+const ON_WALL: ReadonlySet<string> = new Set(['whiteboard', 'elevator', 'entrance', 'directory', 'cabinet', 'pinboard']);
 /** How near to the elevator its doors open, in tiles. */
 const DOORS = 1.3;
 
@@ -143,8 +143,11 @@ export class FloorScene extends Phaser.Scene {
   private entrance: Point | undefined;
   /** Things that show something of the office, by the frame their map names. */
   private changing = new Map<string, Phaser.GameObjects.Image>();
-  private wall: { at: Point; opens: string } | undefined;
-  private plaques: Phaser.GameObjects.Image[] = [];
+  /** Where things hang in rows. */
+  private wall: { at: Point; opens: string; row: Row } | undefined;
+  private hung: Phaser.GameObjects.Image[] = [];
+  /** What hangs there, to tell whether that changed. */
+  private hanging = '';
   private night!: Phaser.GameObjects.Graphics;
   /** Letters on their way. */
   private letters = 0;
@@ -203,7 +206,8 @@ export class FloorScene extends Phaser.Scene {
     this.entrance = undefined;
     this.changing = new Map();
     this.wall = undefined;
-    this.plaques = [];
+    this.hung = [];
+    this.hanging = '';
     this.letters = 0;
     this.begun = carried !== undefined;
     this.figures = new Map();
@@ -244,7 +248,7 @@ export class FloorScene extends Phaser.Scene {
       if (o.type === 'furniture') this.put(o, at.x, at.y);
       else if (o.type === 'door') this.door = at;
       else if (o.type === 'entrance') this.entrance = at;
-      else if (o.type === 'plaques') this.wall = { at, opens: String(prop(o, 'opens')) };
+      else if (Object.hasOwn(ROWS, o.type)) this.wall = { at, opens: String(prop(o, 'opens')), row: o.type as Row };
       else if (o.type === 'meeting') this.meeting.push({ ...at, kind: 'worker', facing, seated: false });
       else if (o.type === 'place') {
         const rest = prop(o, 'rest') as Place['rest'];
@@ -659,18 +663,23 @@ export class FloorScene extends Phaser.Scene {
     }
   }
 
-  /** What the things in the lobby and the penthouse show. */
+  /** What the things of the floor show. */
   private signs(signs: Signs | undefined) {
     for (const [name, frame] of framesOf(signs)) this.changing.get(name)?.setFrame(frame);
     const { wall } = this;
-    const count = Math.min(signs?.plaques ?? 0, PLAQUES);
-    if (wall === undefined || count === this.plaques.length) return;
-    for (const plaque of this.plaques) plaque.destroy();
-    this.plaques = Array.from({ length: count }, (_, i) => {
-      const row = PLAQUES / 2;
-      const at = toScreen(this.grid, wall.at.x + (i % row) * 0.72, wall.at.y);
-      const plaque = this.add.image(Math.round(at.x), Math.round(at.y) - 74 + Math.floor(i / row) * 24, 'furniture', 'plaque');
-      return this.opens(plaque.setDepth(2), wall.opens);
+    if (wall === undefined) return;
+    const things = hungOn(wall.row, signs);
+    const hanging = JSON.stringify(things);
+    if (hanging === this.hanging) return;
+    this.hanging = hanging;
+    for (const thing of this.hung) thing.destroy();
+    const { across, apart, high, drop } = ROWS[wall.row];
+    this.hung = things.map(({ frame, opens = wall.opens }, i) => {
+      const at = toScreen(this.grid, wall.at.x + (i % across) * apart, wall.at.y);
+      const thing = this.add.image(Math.round(at.x), Math.round(at.y) - high + Math.floor(i / across) * drop, 'furniture', frame);
+      thing.on('pointerover', () => this.state.report.onPoint(opens));
+      thing.on('pointerout', () => this.state.report.onPoint(undefined));
+      return this.opens(thing.setDepth(2).setName(opens), opens);
     });
   }
 
@@ -700,16 +709,21 @@ export class FloorScene extends Phaser.Scene {
     return frames[frame]?.footprint ?? { w: 1, d: 1 };
   }
 
-  /** Where each person's name goes, in pixels on the stage. */
+  /** Where the name of each person goes, and of each thing on the wall, in pixels on the stage. */
   private labels() {
     const { width, height, zoom, scrollX, scrollY } = this.cameras.main;
-    this.state.report.onLabels(
-      [...this.figures].filter(([, { body }]) => body.visible).map(([id, { marker }]) => ({
-        id,
-        x: Math.round((marker.x - scrollX - width / 2) * zoom + width / 2),
-        y: Math.round((marker.y - 15 - scrollY - height / 2) * zoom + height / 2),
-      }))
-    );
+    const place = (id: string, x: number, y: number) => ({
+      id,
+      x: Math.round((x - scrollX - width / 2) * zoom + width / 2),
+      y: Math.round((y - scrollY - height / 2) * zoom + height / 2),
+    });
+    this.state.report.onLabels([
+      ...[...this.figures].filter(([, { body }]) => body.visible).map(([id, { marker }]) => place(id, marker.x, marker.y - 15)),
+      ...this.hung.map(thing => {
+        const { centerX, top } = thing.getBounds();
+        return place(thing.name, centerX, top);
+      }),
+    ]);
   }
 
   /** A ring on the floor under whoever is marked. */

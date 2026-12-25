@@ -1,9 +1,13 @@
 /** Benchmark results as the page shows them: by version of the tests, then by test. */
 import type { Benchmark, BenchmarkTest } from '@ai-office/contract';
+import { cost } from './format';
 
 export const TESTS: readonly { id: BenchmarkTest['test']; name: string; what: string }[] = [
   { id: 'haiku', name: 'Haiku', what: 'A haiku about a dragon and math.' },
-  { id: 'everything', name: 'Everything', what: 'Four small projects, with code, documents and a report.' },
+  { id: 'library', name: 'Code library', what: 'A small JavaScript library, with its own tests.' },
+  { id: 'announcement', name: 'Announcement', what: 'A short text for colleagues about an office move.' },
+  { id: 'hours', name: 'Script and report', what: 'A script that adds up hours, and a report on what it says.' },
+  { id: 'release-notes', name: 'Release notes', what: 'A text that has to pass a check of the project.' },
   { id: 'website', name: 'Website', what: 'A one-page website, made by a team of six.' },
 ];
 
@@ -15,6 +19,7 @@ export interface Row {
 
 export interface VersionGroup {
   version: number;
+  results: Benchmark[];
   tests: { id: BenchmarkTest['test']; name: string; what: string; rows: Row[] }[];
 }
 
@@ -23,6 +28,7 @@ export function byVersion(results: readonly Benchmark[]): VersionGroup[] {
   const versions = [...new Set(results.map(r => r.version))].sort((a, b) => b - a);
   return versions.map(version => ({
     version,
+    results: results.filter(r => r.version === version),
     tests: TESTS.map(test => ({
       ...test,
       rows: results
@@ -46,4 +52,64 @@ export function duration(seconds: number): string {
 export function ranOn({ runs, server, hardware }: Benchmark): string {
   if (runs === 'hosted') return server ?? 'A provider';
   return [server, hardware ?? 'hardware not given'].filter(part => part !== undefined).join(', ');
+}
+
+/** One bar of the graph, stacked by test. */
+export interface Bar {
+  title: string;
+  about: string;
+  /** What the whole bar comes to. */
+  total: string;
+  /** Its length, as a part of the longest there can be. */
+  length: number;
+  parts: { test: BenchmarkTest['test']; name: string; value: number; label: string }[];
+}
+
+const sum = (values: readonly number[]) => values.reduce((a, b) => a + b, 0);
+const share = (t: BenchmarkTest) => (t.checksTotal === 0 ? 0 : t.checksPassed / t.checksTotal);
+const passed = (result: Benchmark) => sum(result.tests.map(share));
+
+/** What the graph shows of each result, the best first. */
+export function chartOf(results: readonly Benchmark[]): { result: Benchmark; bars: Bar[] }[] {
+  const time = (r: Benchmark) => sum(r.tests.map(t => t.seconds));
+  const spent = (r: Benchmark) =>
+    r.tests.every(t => t.cost !== undefined) ? sum(r.tests.map(t => t.cost!)) : undefined;
+  const longest = Math.max(1, ...results.map(time));
+  const dearest = Math.max(...results.map(r => spent(r) ?? 0)) || 1;
+  return [...results]
+    .sort((a, b) => passed(b) - passed(a))
+    .map(result => {
+      const parts = (value: (t: BenchmarkTest) => number, label: (t: BenchmarkTest) => string) =>
+        TESTS.flatMap(({ id, name }) =>
+          result.tests.filter(t => t.test === id).map(t => ({ test: id, name, value: value(t), label: label(t) }))
+        );
+      const total = spent(result);
+      return {
+        result,
+        bars: [
+          {
+            title: 'Checks passed',
+            about: 'each test counts for 1',
+            // Rounding up would hide a check that failed
+            total: `${Math.floor(passed(result) * 100 + 1e-6) / 100} of ${result.tests.length}`,
+            length: passed(result) / TESTS.length,
+            parts: parts(share, t => `${t.checksPassed} of ${t.checksTotal} checks`),
+          },
+          {
+            title: 'Time',
+            about: 'of one round',
+            total: duration(time(result)),
+            length: time(result) / longest,
+            parts: parts(t => t.seconds, t => duration(t.seconds)),
+          },
+          {
+            title: 'Cost',
+            about: 'of one round',
+            total: total === undefined ? 'no price' : cost(total),
+            length: (total ?? 0) / dearest,
+            parts: total === undefined ? [] : parts(t => t.cost!, t => cost(t.cost)),
+          },
+        ],
+      };
+    });
 }

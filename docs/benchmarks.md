@@ -2,15 +2,7 @@
 
 # Benchmark results
 
-How well a team of AI workers does with one model, on the same three tests: [run the benchmark](testing.md#benchmark) on yours, and [share the result](testing.md#share-a-result). Your own results also show in the web UI, next to these.
-
-- **Haiku**: a haiku about a dragon and math, the smallest project there is.
-- **Everything**: four small projects, with code, documents and a report.
-- **Website**: a one-page website, made by a team of six.
-
-There is no single score. A round is every project of a test once; time, tokens and cost are of one round, the median when there were more. Speed is the tokens the model wrote per second of its own time. Cost is estimated from the prices when it ran. Results come from whoever ran them and are not checked. A model does not do the same twice, so a small difference over a few rounds says little.
-
-## Version 1 of the tests
+How well a team of AI workers does with one model, on the same six tests: [run the benchmark](testing.md#benchmark) on yours, and [share the result](testing.md#share-a-result). Your own results also show in the web UI, next to these.
 
 No results yet. Yours can be the first.
 
@@ -18,28 +10,65 @@ No results yet. Yours can be the first.
 
 From before the benchmark, with other versions of the office and of the tests. They give an idea; don't compare them with the results above.
 
-### Haiku
-
-| Model | Ran on | Rounds | Completed | Checks | Time | Tokens in (cached) | Tokens out | Speed | Failed tool calls | Sent back | Cost | When and by whom |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| qwen3.5-4b | LM Studio, hardware not given | 1 | 1 of 1 | 4 of 5 | 46 min | 2.23M (0) | 66k | 26/s | 30 of 256 | 4 | – | 2026-12-24, not named |
-
-### Everything
-
-| Model | Ran on | Rounds | Completed | Checks | Time | Tokens in (cached) | Tokens out | Speed | Failed tool calls | Sent back | Cost | When and by whom |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| qwen3.5-4b | LM Studio, hardware not given | 15 | 23 of 30 | 241 of 264 | 28 min | 1.61M (0) | 64k | – | 152 of 2687 | 6 | – | 2026-12-22, not named |
-| qwen/qwen3.5-9b | LM Studio, hardware not given | 2 | 0 of 2 | 20 of 20 | 44 min | 576k (0) | 28k | – | 11 of 237 | 0 | – | 2026-12-21, not named |
-
-### Website
-
-| Model | Ran on | Rounds | Completed | Checks | Time | Tokens in (cached) | Tokens out | Speed | Failed tool calls | Sent back | Cost | When and by whom |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| gpt-6-luna | OpenAI | 1 | 1 of 1 | 1 of 1 | 4 min | 697k (557k) | 17k | 62/s | 1 of 121 | 0 | $0.032 | 2026-12-24, not named |
+| Model | Ran on | Haiku | Code library | Announcement | Script and report | Release notes | Website | Completed | When and by whom |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| qwen3.5-4b | LM Studio, hardware not given | – | 84% | 100% | 100% | 100% | – | 23 of 30 | 2026-12-22, not named |
+| gpt-6-luna | OpenAI | – | – | – | – | – | 100% | 1 of 1 | 2026-12-24, not named |
+| qwen/qwen3.5-9b | LM Studio, hardware not given | – | 100% | – | – | – | – | 0 of 2 | 2026-12-21, not named |
+| qwen3.5-4b | LM Studio, hardware not given | 80% | – | – | – | – | – | 1 of 1 | 2026-12-24, not named |
 
 Notes:
 
 - gpt-6-luna, 2026-12-24: An earlier version of the assignment, with one check: the page in a real browser
 - qwen3.5-4b, 2026-12-24: In an office with its usual settings
 - qwen3.5-4b, 2026-12-22: Eval runs of 10 to 22 December 2026, on several versions of the office, stopped after 20 minutes
-- qwen/qwen3.5-9b, 2026-12-21: Eval runs of 21 December 2026, the first project only, stopped after 40 minutes
+- qwen/qwen3.5-9b, 2026-12-21: Eval runs of 21 December 2026, the code library only, stopped after 40 minutes
+
+### Haiku
+
+The team makes a haiku about a dragon and math, the smallest project there is.
+
+| Model | Ran on | Completed | Checks | Not passed | Time | Cost | Tokens in (cached) | Tokens out | Speed | Sent back |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| qwen3.5-4b | LM Studio, hardware not given | 1 of 1 | 4 of 5 | in one file, without drafts | 46 min | – | 2.23M (0) | 66k | 26/s | 4 |
+
+### Code library
+
+The team makes a small JavaScript library, with its own tests.
+
+| Model | Ran on | Completed | Checks | Not passed | Time | Cost | Tokens in (cached) | Tokens out | Speed | Sent back |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| qwen3.5-4b | LM Studio, hardware not given | 8 of 15 | 127 of 150 | merge leaves its input (14×); own tests pass (5×); merge of overlapping; merge sorts; merge of touching; merge of contained | 17 min | – | 1.02M (0) | 38k | – | 2 |
+| qwen/qwen3.5-9b | LM Studio, hardware not given | 0 of 2 | 20 of 20 | – | 44 min | – | 576k (0) | 28k | – | 0 |
+
+### Announcement
+
+The team makes a short text for colleagues about an office move.
+
+| Model | Ran on | Completed | Checks | Not passed | Time | Cost | Tokens in (cached) | Tokens out | Speed | Sent back |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| qwen3.5-4b | LM Studio, hardware not given | 5 of 5 | 60 of 60 | – | 3 min | – | 139k (0) | 7k | – | 0 |
+
+### Script and report
+
+The team makes a script that adds up hours, and a report on what it says.
+
+| Model | Ran on | Completed | Checks | Not passed | Time | Cost | Tokens in (cached) | Tokens out | Speed | Sent back |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| qwen3.5-4b | LM Studio, hardware not given | 6 of 6 | 30 of 30 | – | 3 min | – | 163k (0) | 7k | – | 1 |
+
+### Release notes
+
+The team makes a text that has to pass a check of the project.
+
+| Model | Ran on | Completed | Checks | Not passed | Time | Cost | Tokens in (cached) | Tokens out | Speed | Sent back |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| qwen3.5-4b | LM Studio, hardware not given | 4 of 4 | 24 of 24 | – | 5 min | – | 288k (0) | 11k | – | 3 |
+
+### Website
+
+The team makes a one-page website, made by a team of six.
+
+| Model | Ran on | Completed | Checks | Not passed | Time | Cost | Tokens in (cached) | Tokens out | Speed | Sent back |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| gpt-6-luna | OpenAI | 1 of 1 | 1 of 1 | – | 4 min | $0.032 | 697k (557k) | 17k | 62/s | 0 |

@@ -30,6 +30,7 @@ vi.mock('@/api/client', () => ({
 }));
 vi.mock('@tanstack/vue-query', () => ({ useQueryClient: () => ({ invalidateQueries: vi.fn() }) }));
 
+const { forgetDrafts } = await import('@/lib/drafts');
 const { default: PositionEditor } = await import('@/components/settings/PositionEditor.vue');
 
 const YAML = `# Mine
@@ -65,6 +66,7 @@ async function open(yaml = YAML) {
 
 describe('PositionEditor', () => {
   beforeEach(() => {
+    forgetDrafts();
     schema.value = {
       settings: {},
       position: spec.components.schemas['PositionTemplate'],
@@ -172,6 +174,68 @@ describe('PositionEditor', () => {
     expect(putPositionsById.mock.lastCall?.[1]).toEqual({ yaml: YAML.replace('Online', 'Another') });
     const wrong = view.findAll('.setting.invalid').map(s => s.get('.hint.danger').text());
     expect(wrong).toEqual(['Too long', 'Not a tool']);
+  });
+
+  it('does not save a kept edit over a file that changed meanwhile', async () => {
+    const first = await open();
+    await first.field('name').setValue('Mine');
+    first.view.unmount();
+
+    const other = YAML.replace('Look things up.', 'Changed elsewhere.');
+    const mine = YAML.replace('Online', 'Mine');
+    const { view, button, text } = await open(other);
+    expect(view.text()).toContain('changed elsewhere after you began');
+    expect(await text()).toBe(mine);
+    expect(button('Save').attributes('disabled')).toBeDefined();
+    // Yours after all
+    await button('Keep mine').trigger('click');
+    expect(view.text()).not.toContain('changed elsewhere after you began');
+    await button('Save').trigger('click');
+    await flushPromises();
+    expect(putPositionsById.mock.lastCall?.[1]).toEqual({ yaml: mine });
+  });
+
+  it('discards to the file as it is now', async () => {
+    const { view, field, button, text } = await open();
+    await field('name').setValue('Mine');
+    const other = YAML.replace('Look things up.', 'Changed elsewhere.');
+    detail.value = position(other);
+    await flushPromises();
+    expect(view.text()).toContain('changed elsewhere after you began');
+    await button('Discard').trigger('click');
+    expect(await text()).toBe(other);
+    expect(button('Save').attributes('disabled')).toBeDefined();
+  });
+
+  it('has nothing left to save when closed while it saved', async () => {
+    let answer!: (value: unknown) => void;
+    putPositionsById.mockReturnValue(new Promise(resolve => (answer = resolve)));
+    const first = await open();
+    await first.field('name').setValue('Mine');
+    await first.button('Save').trigger('click');
+    first.view.unmount();
+    answer({});
+    await flushPromises();
+
+    const mine = YAML.replace('Online', 'Mine');
+    const { view, button, text } = await open(mine);
+    expect(await text()).toBe(mine);
+    expect(button('Save').attributes('disabled')).toBeDefined();
+    expect(view.text()).not.toContain('changed elsewhere after you began');
+  });
+
+  it('still has to save what was typed while it saved', async () => {
+    let answer!: (value: unknown) => void;
+    putPositionsById.mockReturnValue(new Promise(resolve => (answer = resolve)));
+    const { field, button, text } = await open();
+    await field('name').setValue('Mine');
+    await button('Save').trigger('click');
+    await field('name').setValue('Mine too');
+    detail.value = position(YAML.replace('Online', 'Mine'));
+    answer({});
+    await flushPromises();
+    expect(await text()).toBe(YAML.replace('Online', 'Mine too'));
+    expect(button('Save').attributes('disabled')).toBeUndefined();
   });
 
   it('leaves the YAML with a daemon that does not describe templates', async () => {

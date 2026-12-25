@@ -7,13 +7,14 @@
  */
 import { ApiRequestError } from '@ai-office/contract';
 import { RotateCcw } from '@lucide/vue';
-import { computed, provide, reactive, ref, watch } from 'vue';
+import { computed, provide, reactive, ref, toRef, watch } from 'vue';
 import { api } from '@/api/client';
 import { keys } from '@/api/keys';
 import { useSnapshot } from '@/api/queries';
 import { usePositionDetail, useSettingsSchema } from '@/api/settings';
 import ErrorNote from '@/components/ErrorNote.vue';
 import { useAction } from '@/lib/action';
+import { forgetTemplate, templateOf } from '@/lib/drafts';
 import { bare, editsOf, editTemplate, readTemplate, same, type Fields } from '@/lib/position-yaml';
 import { fieldKind, shownFields, TEXT_ERRORS } from '@/lib/settings-form';
 import SettingField from './SettingField.vue';
@@ -23,8 +24,10 @@ const emit = defineEmits<{ created: [id: string] }>();
 
 const detail = usePositionDetail(() => props.id);
 const snapshot = useSnapshot();
-const text = ref('');
-const loaded = ref('');
+// What is typed outlasts the form, which goes with its page or panel
+const own = templateOf(props.id);
+const text = toRef(own, 'text');
+const loaded = toRef(own, 'loaded');
 
 const STARTER = `id: reviewer
 name: Reviewer
@@ -36,13 +39,15 @@ tools:
   allowed: [read_file, list_files, write_note, ask_worker]
 `;
 
+if (props.id === undefined && loaded.value === '') text.value = loaded.value = STARTER;
+
+/** The file as it is now. */
+const current = computed(() => detail.data.value?.position.yaml);
 watch(
-  () => detail.data.value?.position.yaml,
+  current,
   yaml => {
-    if (props.id === undefined) {
-      text.value = loaded.value = STARTER;
-    } else if (yaml !== undefined && (text.value === loaded.value || text.value === '')) {
-      // Taken over unless you are editing: the file changed elsewhere
+    // Taken over unless you are editing: the file changed elsewhere
+    if (yaml !== undefined && (text.value === loaded.value || text.value === yaml)) {
       text.value = loaded.value = yaml;
     }
   },
@@ -100,10 +105,17 @@ watch(
   { deep: true }
 );
 
+const { busy, error, run } = useAction();
 const textErrors = reactive(new Set<string>());
 provide(TEXT_ERRORS, textErrors);
 
 const changed = computed(() => text.value !== loaded.value);
+/** The file is no longer what you changed: saving would undo what was done to it. */
+const overtaken = computed(
+  () => changed.value && !busy.value && current.value !== undefined && current.value !== loaded.value
+);
+/** Save yours over it after all. */
+const keepMine = () => (loaded.value = current.value ?? loaded.value);
 const hired = computed(
   () =>
     snapshot.data.value?.workers.filter(
@@ -111,7 +123,6 @@ const hired = computed(
     ) ?? []
 );
 
-const { busy, error, run } = useAction();
 const reloaded = ref<string | undefined>(undefined);
 
 /** What the daemon finds wrong, by field. */
@@ -130,7 +141,7 @@ async function checked<T>(send: () => Promise<T>): Promise<T> {
 function discard() {
   problems.value = {};
   uneditable.value = false;
-  text.value = loaded.value;
+  text.value = loaded.value = current.value ?? loaded.value;
 }
 
 async function save() {
@@ -140,22 +151,19 @@ async function save() {
     const ok = await run(async () => {
       created = (await checked(() => api.postPositions({ yaml: text.value }))).id;
     }, [keys.positions]);
-    if (ok) emit('created', created);
+    if (ok) {
+      forgetTemplate();
+      emit('created', created);
+    }
     return;
   }
   const id = props.id;
-  const ok = await run(
-    () =>
-      checked(() =>
-        api.putPositionsById(
-          id,
-          { yaml: text.value },
-          { ifMatch: detail.data.value?.etag }
-        )
-      ),
-    [keys.positions, keys.positionDetail(id)]
-  );
-  if (ok) loaded.value = text.value;
+  const sent = text.value;
+  await run(async () => {
+    await checked(() => api.putPositionsById(id, { yaml: sent }, { ifMatch: detail.data.value?.etag }));
+    // Also when the form was closed meanwhile; what was typed since is still to save
+    loaded.value = sent;
+  }, [keys.positions, keys.positionDetail(id)]);
 }
 
 async function reloadWorkers() {
@@ -209,6 +217,13 @@ async function reloadWorkers() {
     <p v-if="uneditable" class="note tone-warn small" role="status">
       <span>The form can't make that change in this file. Make it in the YAML.</span>
     </p>
+    <div v-if="overtaken" class="note tone-warn small" role="status">
+      <span class="grow">
+        This template changed elsewhere after you began editing. Discard your
+        changes to get that version, or keep yours to save them over it.
+      </span>
+      <button class="button small" type="button" @click="keepMine">Keep mine</button>
+    </div>
     <textarea
       v-if="asYaml"
       v-model="text"
@@ -264,7 +279,7 @@ async function reloadWorkers() {
       </span>
       <span v-else class="grow" />
       <button class="button ghost" type="button" :disabled="!changed" @click="discard">Discard</button>
-      <button class="button primary" type="button" :disabled="!changed || busy || textErrors.size > 0" @click="save">
+      <button class="button primary" type="button" :disabled="!changed || overtaken || busy || textErrors.size > 0" @click="save">
         {{ id === undefined ? 'Create' : 'Save' }}
       </button>
     </div>

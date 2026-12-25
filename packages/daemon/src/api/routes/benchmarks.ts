@@ -13,19 +13,13 @@ import type { ApiDeps } from './deps';
 
 /** Each check that didn't pass in these runs, the most frequent first. */
 function failedChecks(runs: BenchmarkRun[]) {
-  const found = new Map<
-    string,
-    { project: string; name: string; times: number }
-  >();
-  for (const { project, checks } of runs) {
-    for (const name of checks.failed) {
-      const key = JSON.stringify([project, name]);
-      const known = found.get(key) ?? { project, name, times: 0 };
-      known.times++;
-      found.set(key, known);
-    }
+  const times = new Map<string, number>();
+  for (const name of runs.flatMap(run => run.checks.failed)) {
+    times.set(name, (times.get(name) ?? 0) + 1);
   }
-  return [...found.values()].sort((a, b) => b.times - a.times);
+  return [...times]
+    .map(([name, n]) => ({ name, times: n }))
+    .sort((a, b) => b.times - a.times);
 }
 
 function resource({ result, source }: BenchmarkEntry) {

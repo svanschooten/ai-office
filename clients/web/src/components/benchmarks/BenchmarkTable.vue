@@ -47,7 +47,7 @@ function toggle(id: string) {
               <span v-if="result.source === 'own'" class="badge tone-accent">Yours</span>
             </td>
             <td>{{ ranOn(result) }}</td>
-            <td class="num">{{ test.completed }}/{{ test.projects }}</td>
+            <td class="num">{{ test.completed }}/{{ test.rounds }}</td>
             <td class="num">{{ test.checksPassed }}/{{ test.checksTotal }}</td>
             <td class="num">{{ duration(test.seconds) }}</td>
             <td class="num">{{ tokens(test.inputTokens) }}</td>
@@ -71,8 +71,8 @@ function toggle(id: string) {
                 <div v-if="test.failedChecks.length">
                   <h4>Checks that didn't pass</h4>
                   <ul>
-                    <li v-for="check in test.failedChecks" :key="`${check.project} ${check.name}`">
-                      <template v-if="check.project !== test.test">{{ check.project }}: </template>{{ check.name }}<template v-if="test.rounds > 1"> ({{ check.times }}×)</template>
+                    <li v-for="check in test.failedChecks" :key="check.name">
+                      {{ check.name }}<template v-if="test.rounds > 1"> ({{ check.times }}×)</template>
                     </li>
                   </ul>
                 </div>

@@ -67,14 +67,18 @@ export type Benchmark = {
 };
 
 export type BenchmarkTest = {
-  test: 'haiku' | 'everything' | 'website';
+  test:
+    | 'haiku'
+    | 'library'
+    | 'announcement'
+    | 'hours'
+    | 'release-notes'
+    | 'website';
   rounds: number;
   completed: number;
-  projects: number;
   checksPassed: number;
   checksTotal: number;
   failedChecks: Array<{
-    project: string;
     name: string;
     times: number;
   }>;

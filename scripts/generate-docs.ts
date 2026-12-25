@@ -1,13 +1,15 @@
 /**
- * Writes `docs/cli.md`, `docs/api.md` and `docs/benchmarks.md`. With `--check` it only fails if a
+ * Writes `docs/cli.md`, `docs/api.md` and `docs/benchmarks.md` with its graph. With `--check` it only fails if a
  * committed file is out of date.
  */
 import * as fs from 'fs';
 import * as path from 'path';
 import {
+  BENCHMARK_VERSION,
   PUBLISHED_BENCHMARKS_DIR,
   readBenchmarks,
 } from '@ai-office/core/benchmarks';
+import { comparisonChart } from '../tests/benchmark/chart';
 import { comparisonPage } from '../tests/benchmark/report';
 import { apiReference, cliReference } from './reference-docs';
 
@@ -19,10 +21,13 @@ if (invalid.length > 0) {
   process.exit(1);
 }
 
+const current = results.filter(r => r.version === BENCHMARK_VERSION);
 const files = {
   'docs/cli.md': cliReference(),
   'docs/api.md': apiReference(),
   'docs/benchmarks.md': comparisonPage(results),
+  'docs/images/benchmarks-light.svg': comparisonChart(current, 'light'),
+  'docs/images/benchmarks-dark.svg': comparisonChart(current, 'dark'),
 };
 
 const check = process.argv.includes('--check');

@@ -456,13 +456,10 @@ const BenchmarkTestResource = z
     rounds: z.number(),
     /** Projects completed, of all that ran. */
     completed: z.number(),
-    projects: z.number(),
     checksPassed: z.number(),
     checksTotal: z.number(),
     /** The checks that didn't pass, and how often. */
-    failedChecks: z.array(
-      z.object({ project: z.string(), name: z.string(), times: z.number() })
-    ),
+    failedChecks: z.array(z.object({ name: z.string(), times: z.number() })),
     /** Of one round, as are the tokens and the cost: the median of its rounds. */
     seconds: z.number(),
     inputTokens: z.number(),

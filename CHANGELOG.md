@@ -4,6 +4,10 @@
 
 ### Added
 
+- The HR floor of the building, for the `admin` scope: a drawer per position opens its template to edit and shows who holds it, and is ajar while someone does. The pinboard has a card per staff request, to approve or reject there.
+- A position template you are editing in the web UI is kept when you leave it for another page or close its drawer, until you save or discard it, reload the page or sign out. When its file changed meanwhile, the form says so and asks before it saves yours over it.
+- The accounting floor of the building: a meter per project on the wall shows how much of its budget is used, amber when it runs low and red when it is gone. A click opens what the project used and lets you change its budget, and resume it when that ran out. The ledger shows all usage and cost.
+- Change a project's budget in the web UI, on its page and in the building, with the `approve` scope. Before, that took `ai-office project budget` or the API. A limit can be changed, but not taken away.
 - Change the backend and model of a worker in the web UI: *Change model* on its card, also in the building, picks them from a list, from its next turn on. It needs the `admin` scope. *Reload* and `ai-office worker reload` now say that the model stays as it is.
 - The web UI edits position templates in a form: tools with what each does, playbooks, backend and model are picked, checks and variables are rows, and errors show at their field. Comments in the file stay, and you can still edit the YAML. Message templates get buttons that insert a field and a preview.
 - In the web UI's settings, backends and models are picked from a list: `default_backend`, those for summaries and lessons, the CEO's, and where to move what uses a backend you remove. You can still type a model the backend doesn't list, and a saved one that isn't listed stays and says so.
@@ -37,6 +41,7 @@
 
 ### Fixed
 
+- The usage page showed a cost budget as a number of tokens; it now shows dollars.
 - On OpenAI's own models a worker that opened files one at a time forgot the first ones while it read the rest, so it read them again and again until its turn ended, without handing anything in. What it looks up now stays for 20 more lookups, or about 75,000 tokens of them if that is less, and is then cleared in batches of about 25,000 tokens. Between two batches the prompt only grows, so more of it is read from OpenAI's cache, which costs less. Local models keep the last two steps, as before.
 - A worker whose command had to wait for another sandbox of the project was shown as working and kept one of the office's 8 turns (`scheduler.max_parallel_turns`), so a few of them could hold up every project. It is now shown as waiting for a sandbox, and others get its turn, and its place on its backend, until its command has run.
 - A worker could write position templates, playbooks and checks in a subfolder (`sub/.ai-office/`), and they counted, with their tools and network, once that folder was made a project. Its file tools now refuse that. A folder that already holds such files, also from a repository you cloned, becomes a project's only after you agree: the web UI and `ai-office project create` list them and ask, and the API answers `confirmation_required` until you send `acceptOfficeFiles`.

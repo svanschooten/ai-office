@@ -13,7 +13,6 @@
   "results": [
     {
       "test": "website",
-      "project": "website",
       "round": 1,
       "ended": "completed",
       "checks": {

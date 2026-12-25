@@ -9,7 +9,6 @@ import { HttpServer } from '../../src/api/http-server';
 
 const run = {
   test: 'haiku',
-  project: 'haiku',
   round: 1,
   ended: 'completed',
   checks: { passed: 4, total: 5, failed: ['three lines'] },
@@ -94,7 +93,7 @@ describe('/api/v1/benchmarks', () => {
             rounds: 2,
             checksPassed: 8,
             checksTotal: 10,
-            failedChecks: [{ project: 'haiku', name: 'three lines', times: 2 }],
+            failedChecks: [{ name: 'three lines', times: 2 }],
             texts: ['A dragon counts', 'A dragon counts'],
           }),
         ],

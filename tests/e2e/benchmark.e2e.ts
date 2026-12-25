@@ -7,7 +7,7 @@ import { BENCHMARK } from '../benchmark/tests';
 const nothing = () => Promise.resolve({ ok: false, out: '' });
 
 describe('a project of the benchmark', () => {
-  const haiku = BENCHMARK.find(project => project.key === 'haiku')!;
+  const haiku = BENCHMARK.find(project => project.test === 'haiku')!;
   let folder: string;
   beforeEach(() => {
     folder = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-benchmark-'));
@@ -38,7 +38,6 @@ describe('a project of the benchmark', () => {
     expect(error).toBeUndefined();
     expect(result).toMatchObject({
       test: 'haiku',
-      project: 'haiku',
       round: 1,
       ended: 'completed',
       checks: { passed: 5, total: 5, failed: [] },

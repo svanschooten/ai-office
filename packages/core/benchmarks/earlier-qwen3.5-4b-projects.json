@@ -15,8 +15,7 @@
   },
   "results": [
     {
-      "test": "everything",
-      "project": "library",
+      "test": "library",
       "round": 1,
       "ended": "completed",
       "checks": {
@@ -37,8 +36,7 @@
       "sentBack": 0
     },
     {
-      "test": "everything",
-      "project": "document",
+      "test": "announcement",
       "round": 1,
       "ended": "completed",
       "checks": {
@@ -59,8 +57,7 @@
       "sentBack": 0
     },
     {
-      "test": "everything",
-      "project": "mixed",
+      "test": "hours",
       "round": 1,
       "ended": "completed",
       "checks": {
@@ -81,8 +78,7 @@
       "sentBack": 0
     },
     {
-      "test": "everything",
-      "project": "library",
+      "test": "library",
       "round": 2,
       "ended": "completed",
       "checks": {
@@ -103,8 +99,7 @@
       "sentBack": 0
     },
     {
-      "test": "everything",
-      "project": "document",
+      "test": "announcement",
       "round": 2,
       "ended": "completed",
       "checks": {
@@ -125,8 +120,7 @@
       "sentBack": 0
     },
     {
-      "test": "everything",
-      "project": "mixed",
+      "test": "hours",
       "round": 2,
       "ended": "completed",
       "checks": {
@@ -147,8 +141,7 @@
       "sentBack": 0
     },
     {
-      "test": "everything",
-      "project": "library",
+      "test": "library",
       "round": 3,
       "ended": "out_of_time",
       "checks": {
@@ -169,8 +162,7 @@
       "sentBack": 0
     },
     {
-      "test": "everything",
-      "project": "document",
+      "test": "announcement",
       "round": 3,
       "ended": "completed",
       "checks": {
@@ -191,8 +183,7 @@
       "sentBack": 0
     },
     {
-      "test": "everything",
-      "project": "mixed",
+      "test": "hours",
       "round": 3,
       "ended": "completed",
       "checks": {
@@ -213,8 +204,7 @@
       "sentBack": 1
     },
     {
-      "test": "everything",
-      "project": "checked",
+      "test": "release-notes",
       "round": 1,
       "ended": "completed",
       "checks": {
@@ -235,8 +225,7 @@
       "sentBack": 1
     },
     {
-      "test": "everything",
-      "project": "library",
+      "test": "library",
       "round": 4,
       "ended": "out_of_time",
       "checks": {
@@ -257,8 +246,7 @@
       "sentBack": 0
     },
     {
-      "test": "everything",
-      "project": "document",
+      "test": "announcement",
       "round": 4,
       "ended": "completed",
       "checks": {
@@ -279,8 +267,7 @@
       "sentBack": 0
     },
     {
-      "test": "everything",
-      "project": "mixed",
+      "test": "hours",
       "round": 4,
       "ended": "completed",
       "checks": {
@@ -301,8 +288,7 @@
       "sentBack": 0
     },
     {
-      "test": "everything",
-      "project": "checked",
+      "test": "release-notes",
       "round": 2,
       "ended": "completed",
       "checks": {
@@ -323,8 +309,7 @@
       "sentBack": 0
     },
     {
-      "test": "everything",
-      "project": "library",
+      "test": "library",
       "round": 5,
       "ended": "out_of_time",
       "checks": {
@@ -352,8 +337,7 @@
       "sentBack": 0
     },
     {
-      "test": "everything",
-      "project": "library",
+      "test": "library",
       "round": 6,
       "ended": "completed",
       "checks": {
@@ -374,8 +358,7 @@
       "sentBack": 0
     },
     {
-      "test": "everything",
-      "project": "library",
+      "test": "library",
       "round": 7,
       "ended": "out_of_time",
       "checks": {
@@ -396,8 +379,7 @@
       "sentBack": 0
     },
     {
-      "test": "everything",
-      "project": "library",
+      "test": "library",
       "round": 8,
       "ended": "completed",
       "checks": {
@@ -418,8 +400,7 @@
       "sentBack": 0
     },
     {
-      "test": "everything",
-      "project": "library",
+      "test": "library",
       "round": 9,
       "ended": "completed",
       "checks": {
@@ -440,8 +421,7 @@
       "sentBack": 0
     },
     {
-      "test": "everything",
-      "project": "library",
+      "test": "library",
       "round": 10,
       "ended": "out_of_time",
       "checks": {
@@ -462,8 +442,7 @@
       "sentBack": 2
     },
     {
-      "test": "everything",
-      "project": "document",
+      "test": "announcement",
       "round": 5,
       "ended": "completed",
       "checks": {
@@ -484,8 +463,7 @@
       "sentBack": 0
     },
     {
-      "test": "everything",
-      "project": "mixed",
+      "test": "hours",
       "round": 5,
       "ended": "completed",
       "checks": {
@@ -506,8 +484,7 @@
       "sentBack": 0
     },
     {
-      "test": "everything",
-      "project": "checked",
+      "test": "release-notes",
       "round": 3,
       "ended": "completed",
       "checks": {
@@ -528,8 +505,7 @@
       "sentBack": 0
     },
     {
-      "test": "everything",
-      "project": "library",
+      "test": "library",
       "round": 11,
       "ended": "out_of_time",
       "checks": {
@@ -550,8 +526,7 @@
       "sentBack": 0
     },
     {
-      "test": "everything",
-      "project": "library",
+      "test": "library",
       "round": 12,
       "ended": "out_of_time",
       "checks": {
@@ -572,8 +547,7 @@
       "sentBack": 0
     },
     {
-      "test": "everything",
-      "project": "library",
+      "test": "library",
       "round": 13,
       "ended": "completed",
       "checks": {
@@ -594,8 +568,7 @@
       "sentBack": 0
     },
     {
-      "test": "everything",
-      "project": "library",
+      "test": "library",
       "round": 14,
       "ended": "completed",
       "checks": {
@@ -616,8 +589,7 @@
       "sentBack": 0
     },
     {
-      "test": "everything",
-      "project": "library",
+      "test": "library",
       "round": 15,
       "ended": "completed",
       "checks": {
@@ -638,8 +610,7 @@
       "sentBack": 0
     },
     {
-      "test": "everything",
-      "project": "mixed",
+      "test": "hours",
       "round": 6,
       "ended": "completed",
       "checks": {
@@ -660,8 +631,7 @@
       "sentBack": 0
     },
     {
-      "test": "everything",
-      "project": "checked",
+      "test": "release-notes",
       "round": 4,
       "ended": "completed",
       "checks": {

@@ -163,12 +163,15 @@ Changing a project changes what its results mean: compare only runs of the same 
 
 ## Benchmark
 
-The benchmark compares models: each does the same three tests, with the same settings, and the [results](benchmarks.md) are published. Yours is welcome, also from slow or old hardware.
+The benchmark compares models: each does the same six tests, with the same settings, and the [results](benchmarks.md) are published. Yours is welcome, also from slow or old hardware.
 
 | Test | What the team makes | Checked by |
 |---|---|---|
-| `haiku` | A haiku about a dragon and math | One file, three short lines, about math; whether it is any good is for people to say |
-| `everything` | The four projects of the [evals](#evals) | Their own checks |
+| `haiku` | A haiku about a dragon and math | Only that file, three short lines, about math; whether it is any good is for people to say |
+| `library` | A small JavaScript library with its own tests, by a coder and a tester | Its tests and ours run on it |
+| `announcement` | A text for colleagues about an office move, by a writer and a proofreader | Its length, and that no fact is missing |
+| `hours` | A script that adds up hours, and a report on what it says | The totals in both |
+| `release-notes` | A text that has to pass a check of the project, which the first version usually fails | The check, and that no change is missing |
 | `website` | A one-page website, by a team of six | 13 checks, most of them in a real browser, as wide as a phone and as a desktop |
 
 You need the source of AI.Office, built once (`npm ci`), and Docker or Podman, started: what a team makes runs in a container. The first website test downloads a browser of about 1 GB. Then, with a model in LM Studio on this machine:
@@ -177,7 +180,7 @@ You need the source of AI.Office, built once (`npm ci`), and Docker or Podman, s
 npm run benchmark -- --model qwen3.5-4b --context 32768 --hardware "RTX 3060, 12 GB"
 ```
 
-Load the model with a context of 32k tokens or more. A round takes from half an hour with a fast model to many hours with a slow one. Your own office is not used, but it does share the model's server: stop it, or its work slows the test down.
+The four tests between the haiku and the website are the projects of the [evals](#evals). Load the model with a context of 32k tokens or more. A round takes from half an hour with a fast model to many hours with a slow one. Your own office is not used, but it does share the model's server: stop it, or its work slows the test down.
 
 | Option | Meaning |
 |---|---|
@@ -189,7 +192,7 @@ Load the model with a context of 32k tokens or more. A round takes from half an 
 | `--hardware`, `--context`, `--by`, `--note` | What the model runs on, its context window, your name and anything else, as you want them in the result. None is filled in for you |
 | `--max-cost`, `--price` | The run stops before it costs more, $5 unless you say otherwise. It goes by the model's price: give that for one the office doesn't know, as dollars per million tokens, `input/cached/output` |
 | `--answer-tokens` | The longest answer: 4096 tokens for a local model, else 16384. It is in the result |
-| `--minutes` | Time for each project, instead of the usual 45 minutes for `haiku`, 60 for each of `everything` and 180 for `website` |
+| `--minutes` | Time for each project, instead of the usual 45 minutes for `haiku`, 180 for `website` and 60 for each of the others |
 | `--keep` | Leave the temporary offices, to look into |
 
 Everybody gets the same answers: the team and the plan are approved as proposed, and a question gets a fixed answer. A project that isn't completed in time still counts for what it got right. A limit on cost is checked after each call, and leaves out the CEO's first look at the project, so a run can end a little over it.

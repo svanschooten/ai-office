@@ -9763,7 +9763,10 @@
             "type": "string",
             "enum": [
               "haiku",
-              "everything",
+              "library",
+              "announcement",
+              "hours",
+              "release-notes",
               "website"
             ]
           },
@@ -9771,9 +9774,6 @@
             "type": "number"
           },
           "completed": {
-            "type": "number"
-          },
-          "projects": {
             "type": "number"
           },
           "checksPassed": {
@@ -9787,9 +9787,6 @@
             "items": {
               "type": "object",
               "properties": {
-                "project": {
-                  "type": "string"
-                },
                 "name": {
                   "type": "string"
                 },
@@ -9798,7 +9795,6 @@
                 }
               },
               "required": [
-                "project",
                 "name",
                 "times"
               ],
@@ -9843,7 +9839,6 @@
           "test",
           "rounds",
           "completed",
-          "projects",
           "checksPassed",
           "checksTotal",
           "failedChecks",
