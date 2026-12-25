@@ -26,6 +26,7 @@ import { Walkable } from '../path';
 import { poseOf, type Pose } from '../poses';
 import { framesOf, hungOn, ROWS, type Row, type Signs } from '../signs';
 import { outfitOf, placePeople, projectMap, type Place } from '../seats';
+import { APART, nextStep, placesOf, startOf, type Whereabouts } from '../whereabouts';
 import { outfitTexture, type FurnitureJson } from './art';
 import { controls, onResize, type Controls } from './controls';
 import type { FloorView, GameState } from './state';
@@ -63,8 +64,6 @@ const LETTERS = 6;
 const FLIGHT = 900;
 /** How often those who walk are sorted among what stands on the floor, in milliseconds. */
 const SORT = 80;
-/** Between those who come out of the elevator together, in milliseconds. */
-const APART = 800;
 /** Furniture that hangs on a wall or is in it. */
 const ON_WALL: ReadonlySet<string> = new Set(['whiteboard', 'elevator', 'entrance', 'directory', 'cabinet', 'pinboard', 'shelves', 'lessons', 'plinth', 'scoreboard', 'sign-go-none']);
 /** How near to the elevator its doors open, in tiles. */
@@ -76,15 +75,11 @@ interface Group {
   footprint: Footprint;
 }
 
-interface Figure {
+interface Figure extends Whereabouts {
   body: Phaser.GameObjects.Sprite;
   marker: Phaser.GameObjects.Image;
   person: Person;
-  /** Where they belong now: their own place, or one at the meeting table. */
-  place: Place;
   pose: Pose;
-  /** Where they are. */
-  at: Point;
   trip: Trip | undefined;
 }
 
@@ -196,8 +191,20 @@ export class FloorScene extends Phaser.Scene {
     const { view } = this.state;
     if (view.kind !== 'floor') return;
     const carried = this.carried?.floor === view.id ? this.carried : undefined;
+    this.reset();
+    this.begun = carried !== undefined;
+    const map = this.make.tilemap({ key: mapOf(this.state) });
+    this.build(map);
+    this.furnish(map);
+    this.mark = this.add.graphics().setDepth(5);
+    this.night = this.darkness(map);
+    this.look(carried?.look);
+    this.refresh(carried?.at);
+  }
+
+  /** The scene is used again for each floor. */
+  private reset() {
     this.carried = undefined;
-    // The scene is used again for each floor
     this.places = [];
     this.meeting = [];
     this.door = undefined;
@@ -209,7 +216,7 @@ export class FloorScene extends Phaser.Scene {
     this.hung = [];
     this.hanging = '';
     this.letters = 0;
-    this.begun = carried !== undefined;
+    this.begun = false;
     this.figures = new Map();
     this.chairs = new Map();
     this.pieces = [];
@@ -219,8 +226,10 @@ export class FloorScene extends Phaser.Scene {
     this.work = [];
     this.stacked = undefined;
     this.looked = false;
+  }
 
-    const map = this.make.tilemap({ key: mapOf(this.state) });
+  /** The floor and its walls. */
+  private build(map: Phaser.Tilemaps.Tilemap) {
     const floorSet = map.addTilesetImage('floor', 'floor');
     const wallSet = map.addTilesetImage('walls', 'walls');
     if (floorSet === null || wallSet === null) throw new Error('The map names tilesets the game does not have');
@@ -241,7 +250,10 @@ export class FloorScene extends Phaser.Scene {
       width: ((map.width + map.height) * map.tileWidth) / 2,
       height: ((map.width + map.height) * map.tileHeight) / 2 + HEADROOM,
     };
+  }
 
+  /** What stands and hangs in the room, and where people can be. */
+  private furnish(map: Phaser.Tilemaps.Tilemap) {
     for (const o of map.getObjectLayer('objects')?.objects ?? []) {
       const at = fromTiled(this.grid, o.x ?? 0, o.y ?? 0);
       const facing = (prop(o, 'facing') ?? 'se') as Facing;
@@ -263,24 +275,27 @@ export class FloorScene extends Phaser.Scene {
       ...this.pieces.map(p => p.footprint),
       ...[...this.chairs.values()].map(c => ({ ...c.corner, ...this.footprint('chair') })),
     ]);
-    this.mark = this.add.graphics().setDepth(5);
+  }
 
-    // Over the room and who is in it, under the states of those
+  /** Over the room and who is in it, under the states of those. */
+  private darkness({ width: w, height: h }: Phaser.Tilemaps.Tilemap) {
     const corner = (x: number, y: number, up = 0) => {
       const at = toScreen(this.grid, x, y);
       return new Phaser.Math.Vector2(at.x, at.y - up);
     };
-    const { width: w, height: h } = map;
     const outline = [corner(0, h), corner(w, h), corner(w, 0), corner(w, 0, WALL), corner(0, 0, WALL), corner(0, h, WALL)];
-    this.night = this.add.graphics().setDepth(9_500).fillStyle(0x000000, 0.62).fillPoints(outline, true);
+    return this.add.graphics().setDepth(9_500).fillStyle(0x000000, 0.62).fillPoints(outline, true);
+  }
 
+  /** The camera and its controls; `from`: what the user looked at before. */
+  private look(from: Carried['look']) {
     const camera = this.cameras.main;
     camera.setBackgroundColor(PALETTES[this.state.theme].background);
     this.fit();
-    if (carried?.look !== undefined) {
+    if (from !== undefined) {
       this.looked = true;
-      camera.setZoom(carried.look.zoom);
-      camera.centerOn(carried.look.x + this.grid.originX, carried.look.y + this.grid.originY);
+      camera.setZoom(from.zoom);
+      camera.centerOn(from.x + this.grid.originX, from.y + this.grid.originY);
     }
     onResize(this, () => {
       const { x, y } = camera.midPoint;
@@ -303,7 +318,6 @@ export class FloorScene extends Phaser.Scene {
         this.labels();
       },
     });
-    this.refresh(carried?.at);
   }
 
   /** Bring the people and their work up to date with the state; `were`: where they were on the map before. */
@@ -358,59 +372,68 @@ export class FloorScene extends Phaser.Scene {
   }
 
   private seat({ id: floor, people, away, meeting }: FloorView, were?: Carried['at']) {
-    const before = this.state.seats.get(floor);
     // Who is on a break keeps their desk
     const team = [...people, ...away];
+    const placed = this.assign(floor, team);
+    this.dismiss(new Set(people.filter(p => placed.has(p.id)).map(p => p.id)));
+    // Those who are new come out of the elevator one after another
+    let arriving = 0;
+    const seats = { placed, places: this.places, table: meeting ? this.meeting : [] };
+    for (const { person, place } of placesOf(people, team, seats)) {
+      const known = this.figures.get(person.id);
+      const figure = known ?? this.enter(person, place, were?.get(person.id));
+      const step = nextStep(figure, place, this.state.still);
+      Object.assign(figure, { person, place, pose: poseOf(person, place) });
+      this.showMarker(figure);
+      if (step === 'settle') {
+        this.settle(figure);
+        this.showMarker(figure);
+      } else if (step === 'walk') {
+        const arrives = known === undefined && !were?.has(person.id);
+        this.setOut(figure, figure.trip?.wait ?? (arrives ? APART * arriving++ : 0));
+      }
+    }
+    this.begun = true;
+    this.desks();
+  }
+
+  /** A place for everyone of the team, and tell when someone got another. */
+  private assign(floor: string, team: readonly Person[]) {
+    const before = this.state.seats.get(floor);
     const placed = placePeople(team, this.places, before);
     this.state.seats.set(floor, placed);
     if (placed.size !== before?.size || [...placed].some(([id, i]) => before.get(id) !== i)) {
       this.state.report.onSeats(this.state.seats);
     }
-    const here = new Set(people.map(p => p.id));
+    return placed;
+  }
+
+  /** Whoever isn't here any more leaves; those who pass through the lobby never were. */
+  private dismiss(here: ReadonlySet<string>) {
     for (const [id, figure] of this.figures) {
       if (figure.trip?.to === 'pass' && !this.state.still) continue;
-      if (!here.has(id) || !placed.has(id)) this.leave(id, figure);
+      if (!here.has(id)) this.leave(id, figure);
     }
-    // The same place at the table for the same one, whoever else is there
-    const order = team.map(p => p.id).sort((a, b) => (placed.get(a) ?? Infinity) - (placed.get(b) ?? Infinity));
-    let arriving = 0;
-    for (const person of people) {
-      const own = this.places[placed.get(person.id) ?? -1];
-      if (own === undefined) continue;
-      const free = person.status === 'idle' || person.status === 'hired';
-      const place = (meeting && free ? this.meeting[order.indexOf(person.id)] : undefined) ?? own;
-      const pose = poseOf(person, place);
-      const known = this.figures.get(person.id);
-      const was = were?.get(person.id);
-      const stays = was !== undefined && was.x === place.x && was.y === place.y;
-      const comes = this.begun && !this.state.still && this.door !== undefined ? this.door : place;
-      const figure = known ?? {
-        ...this.figure(person.id),
-        person,
-        place,
-        pose,
-        at: stays ? place : (was ?? comes),
-        trip: undefined,
-      };
-      const moved = known !== undefined && (known.place !== place || known.trip?.to === 'out');
-      Object.assign(figure, { person, place, pose });
-      this.figures.set(person.id, figure);
-      figure.marker.setVisible(pose.marker !== undefined && figure.trip?.wait === undefined);
-      if (pose.marker !== undefined) figure.marker.setFrame(`mark-${pose.marker}`);
-      if (this.state.still) {
-        this.settle(figure);
-        figure.marker.setVisible(pose.marker !== undefined);
-      }
-      // Someone on a visit comes back to where they belong by then
-      else if (figure.trip?.to === 'visit') continue;
-      else if (moved || figure.at !== place) {
-        if (!moved && figure.trip !== undefined) continue;
-        const waits = figure.trip?.wait ?? (known === undefined && was === undefined ? APART * arriving++ : 0);
-        if (this.go(figure, place, 'place') && waits > 0) this.hide(figure, waits);
-      } else this.settle(figure);
-    }
-    this.begun = true;
-    this.desks();
+  }
+
+  /** To their place, after a while in the elevator if they have to wait. */
+  private setOut(figure: Figure, waits: number) {
+    if (this.go(figure, figure.place, 'place') && waits > 0) this.hide(figure, waits);
+  }
+
+  /** Someone new on the floor: `before`, where they were on the map before. */
+  private enter(person: Person, place: Place, before: Point | undefined): Figure {
+    const door = this.begun && !this.state.still ? this.door : undefined;
+    const at = startOf(place, before, door);
+    const figure = { ...this.figure(person.id), person, place, pose: poseOf(person, place), at, trip: undefined };
+    this.figures.set(person.id, figure);
+    return figure;
+  }
+
+  /** Their state over their head, unless they are in the elevator. */
+  private showMarker({ marker, pose, trip }: Figure) {
+    marker.setVisible(pose.marker !== undefined && trip?.wait === undefined);
+    if (pose.marker !== undefined) marker.setFrame(`mark-${pose.marker}`);
   }
 
   /** The chairs and screens, for who is at them now. */

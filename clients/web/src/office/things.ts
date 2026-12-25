@@ -29,7 +29,7 @@ import {
   type LucideIcon,
 } from '@lucide/vue';
 import type { Scope } from '@/api/client';
-import type { RoomKind } from './model';
+import type { RoomKind } from './rooms';
 
 export interface Thing {
   name: string;

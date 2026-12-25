@@ -206,20 +206,27 @@ Under the web server's `script-src 'self'` policy, set `loader.imageLoadType: 'H
 
 ```text
 clients/web/src/office/
+  rooms.ts        the kinds of floor, and what each is for        (pure)
   model.ts        snapshot, inbox, staff requests → Building      (pure)
   stack.ts        the building from outside: floors, lit windows  (pure)
   wheel.ts        turns of the wheel → steps                      (pure)
   seats.ts        who sits where, remembered per browser          (pure)
+  whereabouts.ts  where each belongs, and how they get there       (pure)
   poses.ts        someone's state → pose and marker               (pure)
   things.ts       the objects that open a panel
   signs.ts        what the tray, the lamp, the meters… show       (pure)
   away.ts         what happened while the user was away
   behaviour.ts    who has a break, what an event looks like       (pure)
   path.ts         ways across a floor, around its furniture       (pure)
+  breaks.ts       who is on a break now
+  floor-signs.ts  asks for what the things of the floor shown say
+  happenings.ts   events → bubbles, walks, who passes the lobby
   bubbles.ts      what shows over people for a moment
+  keyboard.ts     PgUp, PgDn and Esc
   palette.ts      theme tokens → material ramps                   (pure)
   game/           Phaser: a scene for the building, one for a floor
   ElevatorPanel.vue, FloorPanel.vue   the floors; who is there
+  FloorLabels.vue   the names and bubbles over the drawing
   panels/         what a click opens, from the existing components
 clients/web/src/views/OfficeView.vue   queries → model → game
 clients/web/public/office/   maps (.tmj), tiles, sprite sheets
