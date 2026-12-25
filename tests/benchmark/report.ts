@@ -143,7 +143,7 @@ const WHAT: Record<BenchmarkTest, string> = {
   announcement: 'a short text for colleagues about an office move',
   hours: 'a script that adds up hours, and a report on what it says',
   'release-notes': 'a text that has to pass a check of the project',
-  website: 'a one-page website, made by a team of six',
+  website: 'a one-page website, with six workers',
 };
 
 const percent = (part: number) => `${Math.floor(part * 100)}%`;

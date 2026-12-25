@@ -197,7 +197,7 @@ The four tests between the haiku and the website are the projects of the [evals]
 
 Everybody gets the same answers: the team and the plan are approved as proposed, and a question gets a fixed answer. A project that isn't completed in time still counts for what it got right. A limit on cost is checked after each call, and leaves out the CEO's first look at the project, so a run can end a little over it.
 
-Each result is a file in `~/.ai-office/benchmarks/`, saved after every project. The folder of the same name has a report, pictures of the websites and, when something ended early, a log. The web UI shows your results beside the published ones, under *Benchmarks* and on the Test lab floor of the building.
+Each result is a file in `~/.ai-office/benchmarks/`, saved after every project. Ctrl+C stops the run and its office, and keeps what was saved. The folder of the same name has a report, pictures of the websites and, when something ended early, a log. The web UI shows your results beside the published ones, under *Benchmarks* and on the Test lab floor of the building.
 
 A change to the tests, their settings or their checks raises `BENCHMARK_VERSION` (`packages/core/src/benchmarks.ts`), as only results of one version can be compared.
 

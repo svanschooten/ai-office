@@ -4,7 +4,88 @@
 
 How well a team of AI workers does with one model, on the same six tests: [run the benchmark](testing.md#benchmark) on yours, and [share the result](testing.md#share-a-result). Your own results also show in the web UI, next to these.
 
-No results yet. Yours can be the first.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/benchmarks-dark.svg">
+  <img alt="Bars per model of the checks passed, the time and the cost, stacked by test. The tables below have the numbers." src="images/benchmarks-light.svg">
+</picture>
+
+## At a glance
+
+The share of the checks that passed in each test, over all rounds, and how many projects were completed.
+
+| Model | Ran on | Haiku | Code library | Announcement | Script and report | Release notes | Website | Completed | When and by whom |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| claude-haiku-5-5 | Anthropic | 100% | 100% | 100% | 100% | 100% | 100% | 18 of 18 | 2026-12-25, not named |
+| gpt-6-luna | OpenAI | 100% | 100% | 100% | 100% | 100% | 100% | 18 of 18 | 2026-12-25, not named |
+
+Notes:
+
+- claude-haiku-5-5, 2026-12-25: The haiku and the website ran right after the others, once these two tests were corrected
+- gpt-6-luna, 2026-12-25: The haiku and the website ran right after the others, once these two tests were corrected
+
+## How to read this
+
+- The sum of the checks is no grade: they find what is missing or broken, not whether a text reads well or a page looks good.
+- A model does not do the same twice, so a small difference over a few rounds says little.
+- Time, tokens and cost are of one round: the median, when there were more. Speed is the tokens the model wrote per second of its own time.
+- Cost is estimated from the prices when it ran. A model on your own hardware has none.
+- Results come from whoever ran them, and are not checked.
+
+## Test by test
+
+### Haiku
+
+The team makes a haiku about a dragon and math, the smallest project there is.
+
+| Model | Ran on | Completed | Checks | Not passed | Time | Cost | Tokens in (cached) | Tokens out | Speed | Sent back |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| claude-haiku-5-5 | Anthropic | 3 of 3 | 15 of 15 | – | 26 s | $0.005 | 83k (69k) | 5k | 158/s | 0 |
+| gpt-6-luna | OpenAI | 3 of 3 | 15 of 15 | – | 27 s | $0.002 | 54k (48k) | 2k | 62/s | 0 |
+
+### Code library
+
+The team makes a small JavaScript library, with its own tests.
+
+| Model | Ran on | Completed | Checks | Not passed | Time | Cost | Tokens in (cached) | Tokens out | Speed | Sent back |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| claude-haiku-5-5 | Anthropic | 3 of 3 | 30 of 30 | – | 2 min | $0.032 | 533k (417k) | 28k | 190/s | 0 |
+| gpt-6-luna | OpenAI | 3 of 3 | 30 of 30 | – | 1 min | $0.006 | 137k (117k) | 6k | 76/s | 0 |
+
+### Announcement
+
+The team makes a short text for colleagues about an office move.
+
+| Model | Ran on | Completed | Checks | Not passed | Time | Cost | Tokens in (cached) | Tokens out | Speed | Sent back |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| claude-haiku-5-5 | Anthropic | 3 of 3 | 36 of 36 | – | 1 min | $0.009 | 162k (134k) | 7k | 159/s | 0 |
+| gpt-6-luna | OpenAI | 3 of 3 | 36 of 36 | – | 1 min | $0.009 | 212k (186k) | 8k | 69/s | 2 |
+
+### Script and report
+
+The team makes a script that adds up hours, and a report on what it says.
+
+| Model | Ran on | Completed | Checks | Not passed | Time | Cost | Tokens in (cached) | Tokens out | Speed | Sent back |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| claude-haiku-5-5 | Anthropic | 3 of 3 | 15 of 15 | – | 1 min | $0.011 | 201k (168k) | 10k | 169/s | 0 |
+| gpt-6-luna | OpenAI | 3 of 3 | 15 of 15 | – | 1 min | $0.007 | 157k (134k) | 7k | 83/s | 0 |
+
+### Release notes
+
+The team makes a text that has to pass a check of the project.
+
+| Model | Ran on | Completed | Checks | Not passed | Time | Cost | Tokens in (cached) | Tokens out | Speed | Sent back |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| claude-haiku-5-5 | Anthropic | 3 of 3 | 18 of 18 | – | 1 min | $0.009 | 180k (153k) | 7k | 143/s | 4 |
+| gpt-6-luna | OpenAI | 3 of 3 | 18 of 18 | – | 1 min | $0.004 | 117k (104k) | 4k | 61/s | 3 |
+
+### Website
+
+The team makes a one-page website, with six workers.
+
+| Model | Ran on | Completed | Checks | Not passed | Time | Cost | Tokens in (cached) | Tokens out | Speed | Sent back |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| claude-haiku-5-5 | Anthropic | 3 of 3 | 39 of 39 | – | 2 min | $0.037 | 844k (721k) | 30k | 155/s | 1 |
+| gpt-6-luna | OpenAI | 3 of 3 | 39 of 39 | – | 3 min | $0.028 | 766k (657k) | 21k | 80/s | 0 |
 
 ## Earlier numbers
 
@@ -67,7 +148,7 @@ The team makes a text that has to pass a check of the project.
 
 ### Website
 
-The team makes a one-page website, made by a team of six.
+The team makes a one-page website, with six workers.
 
 | Model | Ran on | Completed | Checks | Not passed | Time | Cost | Tokens in (cached) | Tokens out | Speed | Sent back |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |

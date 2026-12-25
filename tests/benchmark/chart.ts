@@ -154,7 +154,9 @@ export function comparisonChart(
           ...shown.map((part, k) => {
             const width = part.value * scale;
             const last = k === shown.length - 1;
-            const path = piece(x, y, Math.max(width - (last ? 0 : 2), 1), last);
+            // Too short a bar would be nothing but gaps
+            const gap = last ? 0 : Math.min(2, width / 4);
+            const path = piece(x, y, width - gap, last);
             x += width;
             return `<path d="${path}" fill="${COLORS[mode][BENCHMARK_TESTS.indexOf(part.test)]}"/>`;
           }),
