@@ -53,6 +53,7 @@ const api = vi.hoisted(() => ({
   getMessages: vi.fn(),
   getEvents: vi.fn(),
   postProjects: vi.fn(),
+  postProjectsByIdPause: vi.fn(),
   postProjectsByIdCancel: vi.fn(),
   postProjectsByIdResume: vi.fn(),
   putProjectsByIdBudget: vi.fn(),
@@ -136,7 +137,7 @@ vi.mock('@/api/queries', () => ({
   useLessons: () => ({ data: ref({ lessons: [{ id: 'l1', position: 'coder', text: 'Sort a copy.', level: 'user', file: 'lessons.md', used: true }], maxPerPosition: 5 }), error: ref(null) }),
   useThreads: () => ({ data: threads, error: ref(null) }),
   useThread: none,
-  useUsage: () => ({ data: ref(undefined), error: ref(null) }),
+  useUsage: (id: () => string) => ({ data: computed(() => usages.value.get(id())), error: ref(null) }),
   usePositions: () => ({ data: positions, error: ref(null) }),
   // Only what is asked for
   useUsages: (ids: () => string[]) => computed(() => new Map([...usages.value].filter(([id]) => ids().includes(id)))),
@@ -359,6 +360,7 @@ describe('OfficeView', () => {
     ['plan', 'Meeting table', 'First the port.'],
     ['postbox', 'Post box', 'No messages yet'],
     ['boxes', 'Finished work', 'Nothing is finished yet'],
+    ['sign', 'Floor sign', 'Project page'],
   ])('opens the %s from the floor and from the list', async (opens, name, text) => {
     tasks.value = [{ id: 't', title: 'Move the port', status: 'todo', updatedAt: '2026-01-01' } as Task];
     const { view } = await open('/office?floor=project-p1');
@@ -1736,6 +1738,78 @@ describe('OfficeView', () => {
       await router.push('/office?floor=lobby');
       await flushPromises();
       expect(running()[0]!.shown).toMatchObject({ map: 'lobby', signs: { meters: [] } });
+      view.unmount();
+    });
+  });
+
+  describe('the floor sign', () => {
+    const project = (more: object) =>
+      (office.value = { ...snapshot(), projects: [{ id: 'p1', name: 'Atlas', status: 'executing', createdAt: '2026-01-01', ...more }] } as unknown as Snapshot);
+    const used = (n: number) =>
+      ({
+        totals: { calls: 1, inputTokens: n, outputTokens: 0, cost: 0 },
+        budget: { limit: { tokens: 100 }, spent: [{ scope: 'project tokens', limit: 100, used: n }] },
+      }) as unknown as Usage;
+    const show = async () => {
+      const { view } = await open('/office?floor=project-p1');
+      running()[0]!.options.onOpen('sign');
+      await flushPromises();
+      const button = (name: string) => view.findAll('.opened button').find(b => b.text() === name);
+      return { view, button };
+    };
+    beforeEach(() => (usages.value = new Map([['p1', used(85)]])));
+    afterEach(() => {
+      usages.value = new Map();
+      lacks.clear();
+    });
+
+    it('pauses and resumes the project, and changes its look', async () => {
+      project({});
+      const { view, button } = await show();
+      const game = running()[0]!;
+      expect(game.shown).toMatchObject({ map: 'project', signs: { sign: 'sign-go-near' } });
+      expect(view.find('.opened .note').exists()).toBe(false);
+      await button('Pause')!.trigger('click');
+      await flushPromises();
+      expect(api.postProjectsByIdPause).toHaveBeenCalledWith('p1');
+      usages.value = new Map([['p1', used(100)]]);
+      project({ status: 'paused', pauseReason: 'budget', budget: { tokens: 100 } });
+      await flushPromises();
+      expect(game.shown).toMatchObject({ signs: { sign: 'sign-paused-full' } });
+      expect(view.get('.opened .note').text()).toContain('Paused because its budget ran out. Raise the limit');
+      expect(view.find('.opened .budget-form').exists()).toBe(true);
+      await button('Resume')!.trigger('click');
+      await flushPromises();
+      expect(api.postProjectsByIdResume).toHaveBeenCalledWith('p1');
+      view.unmount();
+    });
+
+    it('says why it could not pause, until its status changes', async () => {
+      project({});
+      api.postProjectsByIdPause.mockRejectedValueOnce(new Error('Not now'));
+      const { view, button } = await show();
+      await button('Pause')!.trigger('click');
+      await flushPromises();
+      expect(view.get('.opened').text()).toContain('Not now');
+      project({ status: 'paused' });
+      await flushPromises();
+      expect(view.get('.opened').text()).not.toContain('Not now');
+      view.unmount();
+    });
+
+    it('only shows it to a token without the approve scope, and pauses nothing that ended', async () => {
+      project({});
+      lacks.add('approve');
+      const first = await show();
+      expect(first.button('Pause')).toBeUndefined();
+      expect(first.view.find('.opened .budget-form').exists()).toBe(false);
+      expect(first.view.get('.opened').text()).toContain('85');
+      first.view.unmount();
+      lacks.clear();
+      project({ status: 'completed' });
+      const { view, button } = await show();
+      expect(running()[0]!.shown).toMatchObject({ signs: { sign: 'sign-off-near' } });
+      expect(button('Pause') ?? button('Resume')).toBeUndefined();
       view.unmount();
     });
   });

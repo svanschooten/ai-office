@@ -37,6 +37,7 @@ import PersonPanel from './PersonPanel.vue';
 import PinboardPanel from './PinboardPanel.vue';
 import PlaquesPanel from './PlaquesPanel.vue';
 import PlaybooksPanel from './PlaybooksPanel.vue';
+import SignPanel from './SignPanel.vue';
 
 const props = defineProps<{
   opened: Opened;
@@ -98,6 +99,7 @@ onBeforeUnmount(() => {
       <template v-else-if="project">
         <ProjectMessages v-if="opened.id === 'postbox'" :project-id="project.id" />
         <DonePanel v-else-if="opened.id === 'boxes'" :project-id="project.id" />
+        <SignPanel v-else-if="opened.id === 'sign'" :key="project.id" :building="building" :project="project" />
         <BoardPanel
           v-else
           :key="opened.id"

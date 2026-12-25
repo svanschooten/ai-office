@@ -564,7 +564,7 @@ A pull request per floor, in this order. What is in each room is under
       shelf (2026-12-25).
 - [x] **Roof terrace,** where one in three takes their break, and the day and night
       cycle, as a fourth choice of the theme switch (2026-12-25).
-- [ ] **Floor sign** on a project's floor: pause, resume and budget.
+- [x] **Floor sign** on a project's floor: pause, resume and budget (2026-12-25).
 - [x] **View options** for the building, under the elevator: normal, theatre
       (the app's menu folds away; remembered per browser) and fullscreen. `Esc`
       closes a panel, then the floor, then fullscreen, where the browser allows

@@ -68,7 +68,7 @@ A floor your token may not use shows a locked elevator button.
 | | Workers at desks, in a cluster per workstream; the manager by the board | Worker | Chat, state, history, pause, resume, terminate, reload | `approve` |
 | | Meeting room: the team gathers there while the plan is made or waits for you | Table | The plan | `read` |
 | | Stack of boxes, one per finished task | Boxes | Done tasks | `read` |
-| | Floor sign | Sign | Pause, resume, budget | `approve` |
+| | Floor sign by the elevator | Sign | Pause, resume, budget | `read`, `approve` to change |
 | **Test lab** | Benches where handed-in work is checked | Bench | Check results | `read` |
 | | A board with how models compare | Benchmark board | The benchmarks page | `read` |
 | **Lounge** | Coffee machine, arcade cabinet, sofas | Worker | The same worker panel | |
@@ -312,7 +312,7 @@ After step 5, use it for a week before adding more.
 - **Meetings:** while the plan is made or waits for you, those with nothing else to do stand around the meeting table, up to eight.
 - **Events:** for a message to someone on the same floor the sender walks over and says its subject, or its first words when the subject is only "Note" or the like. A click on the bubble opens the message, and it stays while the pointer is on it. Up to three walk at a time; any other message is a letter to or from the post box. A tool shows as an icon over who used it, red when it failed. Notes slide over the whiteboard, and boxes are set down on the pallet.
 - **Nothing is acted out twice:** events sent again after a reconnect are skipped, told apart by the pace they come in, as the clocks may differ. Nor is anything while the page is in the background. Under `prefers-reduced-motion` everyone is simply where they belong, and bubbles still show.
-- **Not yet on a project floor:** the floor sign with pause, resume and budget; the project page has those.
+- **The floor sign** hangs between the window and the elevator: a play sign while the project goes on, two bars while it is paused and a square before it starts or once it has ended, over a bar that fills as its budget goes, amber when it runs low and red when it is gone. It opens why the project is paused, *Pause* or *Resume*, what it used and its limits.
 - **From outside** each person lights a window: standing at work, a raised hand when waiting, the blind half down when paused, sitting when idle. Those at work come first, up to ten per floor.
 - **What waits for you** is marked on its project's floor, and all of it on the penthouse.
 - **Below 1280 px** the list of people goes under the drawing, so that a floor still fits beside the elevator.

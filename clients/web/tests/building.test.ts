@@ -16,7 +16,7 @@ import {
   type Place,
 } from '@/office/seats';
 import { Wheel } from '@/office/wheel';
-import { archivedOf, BENCH_FRAMES, benchesOf, bindersOf, BOOK_FRAMES, booksOf, checkedOf, cratesOf, DRAWER_FRAMES, drawersOf, framesOf, hungOn, METER_FRAMES, metersOf, RACK_FRAMES, racksOf, ROWS, verdictOf } from '@/office/signs';
+import { archivedOf, BENCH_FRAMES, benchesOf, bindersOf, BOOK_FRAMES, booksOf, checkedOf, cratesOf, DRAWER_FRAMES, drawersOf, framesOf, hungOn, METER_FRAMES, metersOf, RACK_FRAMES, racksOf, ROWS, SIGN_FRAMES, signOf, verdictOf } from '@/office/signs';
 import { THINGS } from '@/office/things';
 import { STOREY, WINDOWS, stack, storeyOf } from '@/office/stack';
 
@@ -469,9 +469,24 @@ describe('the art', () => {
     ]);
     // One is drawn in the place of the other
     for (const [name, look] of looks) expect(frames[look]?.footprint).toEqual(frames[name]!.footprint);
-    expect(new Set(looks.map(([, look]) => look)).size).toBe(21);
+    expect(new Set(looks.map(([, look]) => look)).size).toBe(22);
     expect(framesOf(undefined)).toEqual(framesOf({ tray: 0, thinking: false, note: false, undeliverable: 0, plaques: 0 }));
-    expect(Object.keys(frames)).toEqual(expect.arrayContaining(['plaque', 'crate', ...METER_FRAMES, ...DRAWER_FRAMES, ...RACK_FRAMES, ...BENCH_FRAMES, ...BOOK_FRAMES]));
+    expect(Object.keys(frames)).toEqual(expect.arrayContaining(['plaque', 'crate', ...METER_FRAMES, ...DRAWER_FRAMES, ...RACK_FRAMES, ...BENCH_FRAMES, ...BOOK_FRAMES, ...SIGN_FRAMES]));
+    for (const frame of SIGN_FRAMES) expect(frames[frame]?.footprint).toEqual(frames['sign-go-none']!.footprint);
+  });
+
+  it('says on the floor sign whether the project goes on, and how much of its budget is gone', () => {
+    const used = (n: number) => ({ budget: { limit: {}, spent: [{ scope: 'project tokens', limit: 100, used: n }] } }) as unknown as Usage;
+    const sign = (status: string, usage?: Usage, warned = false) => signOf({ status, budget: { warned } } as unknown as Project, usage);
+    expect(sign('executing')).toBe('sign-go-none');
+    expect(sign('planning', used(10))).toBe('sign-go-ok');
+    // The office warned sooner than usual
+    expect(sign('executing', used(10), true)).toBe('sign-go-near');
+    expect(sign('paused', used(85))).toBe('sign-paused-near');
+    expect(sign('paused', used(102))).toBe('sign-paused-full');
+    for (const status of ['draft', 'completed', 'failed', 'cancelled', 'archived']) expect(sign(status)).toBe('sign-off-none');
+    const statuses = ['executing', 'paused', 'completed'];
+    expect(statuses.flatMap(s => [undefined, used(1), used(85), used(100)].map(u => sign(s, u)))).toEqual(SIGN_FRAMES);
   });
 
   it('has every pose, marker and part that a state asks for', () => {

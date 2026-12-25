@@ -7,13 +7,11 @@ import {
   LayoutDashboard,
   MessageSquare,
   Pause,
-  Play,
   Users,
 } from '@lucide/vue';
 import { TabsContent, TabsList, TabsRoot, TabsTrigger } from 'reka-ui';
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { api, may } from '@/api/client';
-import { keys } from '@/api/keys';
 import { usePendingStaff, useProject, useSnapshot, useUsage } from '@/api/queries';
 import ActionDialog from '@/components/ActionDialog.vue';
 import ErrorNote from '@/components/ErrorNote.vue';
@@ -25,14 +23,14 @@ import StateBadge from '@/components/StateBadge.vue';
 import WorkerCard from '@/components/WorkerCard.vue';
 import BudgetForm from '@/components/project/BudgetForm.vue';
 import CancelProject from '@/components/project/CancelProject.vue';
+import ProjectPause from '@/components/project/ProjectPause.vue';
 import PlanPanel from '@/components/project/PlanPanel.vue';
 import ProjectMessages from '@/components/project/ProjectMessages.vue';
 import ProjectQuestions from '@/components/project/ProjectQuestions.vue';
 import TaskBoard from '@/components/project/TaskBoard.vue';
 import TeamProposalPanel from '@/components/project/TeamProposalPanel.vue';
-import { useAction } from '@/lib/action';
 import { cost, tokens } from '@/lib/format';
-import { ENDED, PLANNED, projectLook } from '@/lib/states';
+import { ENDED, pausedBecause, PLANNED, projectLook } from '@/lib/states';
 
 const props = defineProps<{ id: string }>();
 
@@ -52,26 +50,8 @@ const showPlan = computed(
   () => project.value !== undefined && PLANNED.includes(project.value.status)
 );
 
-const PAUSE_REASONS: Record<string, string> = {
-  budget: 'its budget ran out',
-  project_manager: 'its project manager was lost',
-  recovered_after_crash: 'the daemon restarted while it ran',
-  office_folder: "its folder reached the office's own",
-};
-
-const { busy, error, run } = useAction();
-const stale = [keys.project(props.id), keys.projects, keys.snapshot];
-const pause = () => run(() => api.postProjectsByIdPause(props.id), stale);
-const resume = () => run(() => api.postProjectsByIdResume(props.id), stale);
+const pauseError = ref<unknown>(null);
 const archive = () => api.postProjectsByIdArchive(props.id);
-
-const canPause = computed(
-  () =>
-    project.value !== undefined &&
-    !['paused', 'archived', 'completed', 'cancelled', 'failed', 'draft'].includes(
-      project.value.status
-    )
-);
 </script>
 
 <template>
@@ -90,30 +70,23 @@ const canPause = computed(
           </p>
         </div>
         <StateBadge :look="projectLook(project.status)" :state="project.status" solid />
-        <template v-if="may('interact')">
-          <button v-if="project.status === 'paused'" class="button" type="button" :disabled="busy" @click="resume">
-            <Play aria-hidden="true" />Resume
-          </button>
-          <button v-else-if="canPause" class="button" type="button" :disabled="busy" @click="pause">
-            <Pause aria-hidden="true" />Pause
-          </button>
-          <ActionDialog
-            v-if="ENDED.includes(project.status)"
-            label="Archive"
-            :title="`Archive ${project.name ?? project.id}?`"
-            description="Its team is let go and it leaves the list. Its files stay where they are."
-            variant="danger"
-            :action="archive"
-          >
-            <template #icon><Archive aria-hidden="true" /></template>
-          </ActionDialog>
-        </template>
+        <ProjectPause :project="project" @failed="pauseError = $event" />
+        <ActionDialog
+          v-if="may('approve') && ENDED.includes(project.status)"
+          label="Archive"
+          :title="`Archive ${project.name ?? project.id}?`"
+          description="Its team is let go and it leaves the list. Its files stay where they are."
+          variant="danger"
+          :action="archive"
+        >
+          <template #icon><Archive aria-hidden="true" /></template>
+        </ActionDialog>
         <CancelProject :project="project" />
       </div>
-      <ErrorNote :error="error" />
-      <div v-if="project.status === 'paused' && project.pauseReason" class="note tone-paused">
+      <ErrorNote :error="pauseError" />
+      <div v-if="pausedBecause(project)" class="note tone-paused">
         <Pause aria-hidden="true" />
-        <span>Paused because {{ PAUSE_REASONS[project.pauseReason] ?? project.pauseReason }}.</span>
+        <span>Paused because {{ pausedBecause(project) }}.</span>
       </div>
 
       <TabsRoot default-value="overview" class="tabs">
