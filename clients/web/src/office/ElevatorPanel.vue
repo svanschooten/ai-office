@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** The building's floors as elevator buttons: who is on each, and where something waits. */
-import { ArrowUpRight, Building2, Lock, Maximize, Users } from '@lucide/vue';
+import { Building2, Lock, Maximize, Users } from '@lucide/vue';
 import { computed, nextTick, ref, watch } from 'vue';
 import { goesTo, type Building, type Floor, type Part } from './model';
 
@@ -23,7 +23,6 @@ const parts = computed(() =>
 function says(floor: Floor): string {
   if (floor.access === 'locked') return 'Needs an admin token';
   if (floor.access === 'soon') return 'Not built yet';
-  if (floor.access === 'page') return 'Opens its page';
   const people = `${floor.people.length} ${floor.people.length === 1 ? 'person' : 'people'}`;
   return floor.waiting.length === 0 ? people : `${people}, ${floor.waiting.length} waiting for you`;
 }
@@ -60,7 +59,6 @@ watch(
             <span class="name">{{ floor.name }}</span>
             <span class="facts" aria-hidden="true">
               <Lock v-if="floor.access === 'locked'" />
-              <ArrowUpRight v-else-if="floor.access === 'page'" />
               <template v-else-if="floor.access === 'soon'">soon</template>
               <template v-else-if="floor.people.length"><Users />{{ floor.people.length }}</template>
               <span v-if="floor.access === 'open' && floor.waiting.length" class="mark tone-highlight" />

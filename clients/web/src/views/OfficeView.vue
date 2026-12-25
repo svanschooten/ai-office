@@ -10,8 +10,8 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { api, may } from '@/api/client';
 import { live, onEvent, recentEvents } from '@/api/live';
-import { useInbox, usePendingStaff, usePositions, useSnapshot, useStatus, useTasks, useTasksOf, useUsages } from '@/api/queries';
-import { useBackends, useWebSearch } from '@/api/settings';
+import { useInbox, useLessonProposals, useNotesOf, usePendingStaff, usePositions, useSnapshot, useStatus, useTasks, useTasksOf, useUsages } from '@/api/queries';
+import { useBackends, usePlaybooks, useWebSearch } from '@/api/settings';
 import ErrorNote from '@/components/ErrorNote.vue';
 import { subjectOf } from '@/lib/chat';
 import { workerLook } from '@/lib/states';
@@ -28,7 +28,7 @@ import { buildingOf, floorById, goesTo, nextFloor, personById, projectName, proj
 import { themeName } from '@/office/palette';
 import OpenPanel from '@/office/panels/OpenPanel.vue';
 import { readSeats, writeSeats } from '@/office/seats';
-import { archivedOf, benchesOf, cratesOf, drawersOf, metersOf, racksOf, type Signs } from '@/office/signs';
+import { archivedOf, benchesOf, bindersOf, booksOf, cratesOf, drawersOf, metersOf, racksOf, type Signs } from '@/office/signs';
 import { storeyOf } from '@/office/stack';
 import { isThing, thing, type Opened, type Target } from '@/office/things';
 
@@ -133,6 +133,15 @@ const meters = computed(() => metersOf(metered.value, usages.value));
 const tested = computed(() => (floor.value?.kind === 'lab' ? projectsOf(building.value!) : []));
 const boards = useTasksOf(() => tested.value.map(p => p.id));
 const benches = computed(() => benchesOf(tested.value, boards.value));
+/** Likewise, for the shelves; the playbooks take the `admin` scope. */
+const inLibrary = computed(() => floor.value?.kind === 'library');
+const playbooks = usePlaybooks(() => inLibrary.value && may('admin'));
+const books = computed(() => (inLibrary.value ? booksOf(playbooks.data.value ?? []) : []));
+const noted = computed(() => (inLibrary.value ? projectsOf(building.value!) : []));
+const notes = useNotesOf(() => noted.value.map(p => p.id));
+const binders = computed(() => bindersOf(noted.value, notes.value));
+const drafts = useLessonProposals(inLibrary);
+const proposals = computed(() => (inLibrary.value ? (drafts.data.value?.length ?? 0) : 0));
 /** Asked for only where they are filed, which takes the `admin` scope. */
 const positions = usePositions(() => floor.value?.kind === 'hr');
 const drawers = computed(() =>
@@ -149,7 +158,7 @@ const webSearch = useWebSearch(inEngine);
 const canSearch = ({ service, key_source }: WebSearch) => service !== null && key_source !== 'none';
 const racks = computed(() => (inEngine.value ? racksOf(backends.data.value ?? [], status.data.value) : []));
 /** The floors whose things show something of the office. */
-const SHOWS: readonly RoomKind[] = ['lobby', 'penthouse', 'accounting', 'hr', 'archive', 'engine', 'lab'];
+const SHOWS: readonly RoomKind[] = ['lobby', 'penthouse', 'accounting', 'hr', 'archive', 'engine', 'lab', 'library'];
 const signs = computed<Signs | undefined>(() => {
   const here = floor.value?.kind;
   if (building.value === undefined || here === undefined || !SHOWS.includes(here)) return undefined;
@@ -164,6 +173,9 @@ const signs = computed<Signs | undefined>(() => {
     crates: crates.value,
     racks: racks.value,
     benches: benches.value,
+    playbooks: books.value,
+    notes: binders.value,
+    proposals: proposals.value,
     unready: inEngine.value && webSearch.data.value !== undefined && !canSearch(webSearch.data.value),
     requests: building.value.waiting.filter(w => w.kind === 'staff').length,
   };
@@ -173,7 +185,7 @@ const dark = computed(() =>
   floor.value?.kind === 'lobby' ? live.status === 'offline' : floor.value?.kind === 'penthouse' && floor.value.people.length === 0
 );
 /** Each kind of floor that can be visited has its map. */
-const MAPS = { project: 'project', lounge: 'lounge', lobby: 'lobby', penthouse: 'penthouse', accounting: 'accounting', hr: 'hr', archive: 'archive', engine: 'engine', lab: 'lab' } as const;
+const MAPS = { project: 'project', lounge: 'lounge', lobby: 'lobby', penthouse: 'penthouse', accounting: 'accounting', hr: 'hr', archive: 'archive', engine: 'engine', lab: 'lab', library: 'library' } as const;
 const mapFor = (kind: RoomKind) => (kind in MAPS ? MAPS[kind as keyof typeof MAPS] : 'lobby');
 
 const storeys = computed(() => building.value?.floors.map(storeyOf) ?? []);
@@ -203,11 +215,6 @@ function go(id: string | undefined, { step = false } = {}) {
   if (id === undefined && floor.value === undefined) {
     game?.overview();
     if (route.query['floor'] === undefined) return;
-  }
-  const page = building.value === undefined ? undefined : floorById(building.value, id)?.page;
-  if (page !== undefined) {
-    void router.push(page);
-    return;
   }
   const to = { path: '/office', query: id === undefined ? {} : { floor: id } };
   void (step ? router.replace(to) : router.push(to));
@@ -386,7 +393,7 @@ const passers = computed(() =>
 /** The name of what hangs on the wall, over the one pointed at. */
 const plates = computed(() =>
   labels.value.flatMap(({ id, x, y }) => {
-    const hung = id === pointed.value ? [...meters.value, ...drawers.value, ...crates.value, ...racks.value, ...benches.value].find(h => h.opens === id) : undefined;
+    const hung = id === pointed.value ? [...meters.value, ...drawers.value, ...crates.value, ...racks.value, ...benches.value, ...books.value, ...binders.value].find(h => h.opens === id) : undefined;
     return hung === undefined ? [] : [{ ...hung, style: { left: `${x}px`, top: `${y}px` } }];
   })
 );
@@ -427,7 +434,6 @@ const named = computed(() =>
           <b>{{ f.name }}</b>
           <span v-if="f.access === 'soon'" class="muted">soon</span>
           <span v-else-if="f.access === 'locked'" class="muted">admin</span>
-          <span v-else-if="f.access === 'page'" class="muted">page</span>
           <template v-else>
             <span v-if="f.people.length" class="muted count-of"><Users />{{ f.people.length }}</span>
             <span v-if="f.waiting.length" class="badge tone-highlight">{{ f.waiting.length }} for you</span>
@@ -459,7 +465,7 @@ const named = computed(() =>
       </footer>
       <OpenPanel v-if="opened && floor" :key="`${opened.kind} ${opened.id}`" :opened="opened" :building="building" :away="away" :person="someone?.person" :archived="archived" :project="opened.kind === 'person' ? someone?.project : floor.project" :left="onRight" @goto="goTo" @close="chosen = undefined" />
     </div>
-    <FloorPanel :building="building" :floor="floor" :opened="opened" :note="unread" :undeliverable="undeliverable" @open="chosen = $event" @goto="goTo" @point="pointed = $event" />
+    <FloorPanel :building="building" :floor="floor" :opened="opened" :note="unread" :undeliverable="undeliverable" :proposals="proposals" @open="chosen = $event" @goto="goTo" @point="pointed = $event" />
   </div>
   <div v-else class="page">
     <ErrorNote :error="snapshot.error.value" />
@@ -483,7 +489,7 @@ const named = computed(() =>
   padding: 1px 8px 1px 3px; font-size: 12px; line-height: 18px; pointer-events: auto;
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
 }
-.tag:is(.open, .page) { cursor: pointer; }
+.tag.open { cursor: pointer; }
 .tag.soon { opacity: 0.7; }
 .tag.hovered { border-color: var(--accent-fg); }
 .tag b { max-width: 180px; overflow: hidden; text-overflow: ellipsis; }

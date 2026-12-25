@@ -137,6 +137,35 @@ export function useTasksOf(projects: MaybeRefOrGetter<readonly string[]>) {
   );
 }
 
+/** The notes kept in several projects, by project, the last written first; those not read yet are left out. */
+export function useNotesOf(projects: MaybeRefOrGetter<readonly string[]>) {
+  const queries = useQueries({
+    queries: computed(() =>
+      toValue(projects).map(project => ({
+        queryKey: keys.notes(project),
+        queryFn: async ({ signal }: { signal: AbortSignal }) => {
+          const notes = await capped(query => api.getProjectsByIdNotes(project, query, { signal }));
+          return notes.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+        },
+        staleTime: 0,
+      }))
+    ),
+  });
+  return computed(
+    () => new Map(toValue(projects).flatMap((id, i) => (queries.value[i]?.data ? [[id, queries.value[i].data] as const] : [])))
+  );
+}
+
+/** One worker's notes, with their text. */
+export function useNotes(project: MaybeRefOrGetter<string | undefined>, notes: MaybeRefOrGetter<string | undefined>) {
+  return useQuery({
+    queryKey: computed(() => keys.notesText(toValue(project) ?? '', toValue(notes) ?? '')),
+    queryFn: ({ signal }) => api.getProjectsByIdNotesByNotes(toValue(project)!, toValue(notes)!, { signal }),
+    enabled: () => toValue(project) !== undefined && toValue(notes) !== undefined,
+    staleTime: 0,
+  });
+}
+
 export function useThreads(id: MaybeRefOrGetter<string>) {
   return useQuery({
     queryKey: computed(() => keys.threads(toValue(id))),
@@ -286,10 +315,11 @@ export function useLessons(project: MaybeRefOrGetter<string | undefined>) {
 }
 
 /** Lessons drafted from reviews that wait for the user, oldest first. */
-export function useLessonProposals() {
+export function useLessonProposals(enabled: MaybeRefOrGetter<boolean> = true) {
   return useQuery({
     queryKey: keys.lessonProposals,
     queryFn: ({ signal }) => capped(query => api.getLessonsProposals(query, { signal })),
+    enabled: () => toValue(enabled),
   });
 }
 

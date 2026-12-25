@@ -1,4 +1,4 @@
-import type { ApiEvent, Backend, InboxItem, Message, OfficeStatus, Position, Snapshot, StaffRequest, Task, Thread, Usage, WebSearch } from '@ai-office/contract';
+import type { ApiEvent, Backend, InboxItem, LessonProposal, Message, Notes, OfficeStatus, Position, Snapshot, StaffRequest, Task, Thread, Usage, WebSearch } from '@ai-office/contract';
 import { ApiRequestError } from '@ai-office/contract';
 import { VueQueryPlugin } from '@tanstack/vue-query';
 import { flushPromises, mount } from '@vue/test-utils';
@@ -80,6 +80,8 @@ const staff = ref<StaffRequest[]>([]);
 const positions = ref(new Map<string, Position>());
 const usages = ref(new Map<string, Usage>());
 const backends = ref<Backend[]>([]);
+const notes = ref<Notes[]>([]);
+const drafts = ref<LessonProposal[]>([]);
 const webSearch = ref<WebSearch | undefined>();
 const settings = ref<{ view: unknown; etag: string } | undefined>();
 const settingsSchema = ref<unknown>();
@@ -116,6 +118,14 @@ vi.mock('@/api/queries', () => ({
   usePlan: () => ({ data: ref({ plan: 'First the port.' }), error: ref(null) }),
   useTasksOf: (ids: () => string[]) => computed(() => new Map(ids().flatMap(id => (tasks.value ? [[id, tasks.value.filter(t => t.projectId === id)]] : [])))),
   useBenchmarks: () => ({ data: ref({ results: [], invalid: [], currentVersion: 1 }), error: ref(null) }),
+  useNotesOf: (ids: () => string[]) => computed(() => new Map(ids().map(id => [id, notes.value.filter(() => id === 'p1')]))),
+  useNotes: (_project: () => string | undefined, id: { value: string | undefined }) => ({
+    data: computed(() => (id.value === undefined ? undefined : { ...notes.value.find(n => n.id === id.value), markdown: '## 2026-01-02T10:00:00.000Z\n\nThe port is 8080.', truncated: false })),
+    error: ref(null),
+    isLoading: ref(false),
+  }),
+  useLessonProposals: (enabled: { value: boolean } = { value: true }) => ({ data: computed(() => (enabled.value ? drafts.value : undefined)), error: ref(null) }),
+  useLessons: () => ({ data: ref({ lessons: [{ id: 'l1', position: 'coder', text: 'Sort a copy.', level: 'user', file: 'lessons.md', used: true }], maxPerPosition: 5 }), error: ref(null) }),
   useThreads: () => ({ data: threads, error: ref(null) }),
   useThread: none,
   useUsage: () => ({ data: ref(undefined), error: ref(null) }),
@@ -135,6 +145,12 @@ vi.mock('@/api/settings', async original => ({
     error: ref(null),
     isLoading: ref(false),
   }),
+  usePlaybooks: (enabled: () => boolean = () => true) => ({
+    data: computed(() => (toValue(enabled) ? [{ id: 'tests', title: 'Write tests', when: 'when you write code', level: 'builtin', version: 1, file: 'tests.md' }] : undefined)),
+    error: ref(null),
+    isLoading: ref(false),
+  }),
+  usePlaybook: (id: { value: string | undefined }) => ({ data: computed(() => (id.value === undefined ? undefined : { body: 'See it **fail** first.' })), error: ref(null), isLoading: ref(false) }),
   useSettingsSchema: () => ({ data: settingsSchema, error: ref(null), isLoading: ref(false) }),
   useSettings: () => ({ data: settings, error: ref(null), isLoading: ref(false) }),
   // Only when it is asked for
@@ -789,7 +805,7 @@ describe('OfficeView', () => {
   });
 
   it('shows the building for a floor that is gone or not built', async () => {
-    for (const id of ['project-gone', 'library']) {
+    for (const id of ['project-gone', 'roof']) {
       const { view } = await open(`/office?floor=${id}`);
       expect(running()[0]!.shown.kind).toBe('building');
       view.unmount();
@@ -799,16 +815,6 @@ describe('OfficeView', () => {
     office.value = { ...snapshot(), projects: [] };
     await flushPromises();
     expect(running()[0]!.shown.kind).toBe('building');
-    view.unmount();
-  });
-
-  it.each([['the lessons', 'Library', '/lessons']])('opens %s from the floor %s, which has no room', async (_what, name, page) => {
-    const { view, router } = await open();
-    const button = view.findAll('button.floor').find(b => b.text().includes(name))!;
-    expect(button.attributes('disabled')).toBeUndefined();
-    await button.trigger('click');
-    await flushPromises();
-    expect(router.currentRoute.value.path).toBe(page);
     view.unmount();
   });
 
@@ -1252,6 +1258,58 @@ describe('OfficeView', () => {
       await flushPromises();
       expect(view.get('.opened h2').text()).toBe('Pinboard');
       expect(view.get('.opened').text()).toContain('Nobody tests');
+      view.unmount();
+    });
+  });
+
+  describe('the library', () => {
+    afterEach(() => {
+      notes.value = [];
+      drafts.value = [];
+      lacks.clear();
+    });
+
+    it('has a book per playbook, a binder with what workers wrote down, and the lessons', async () => {
+      notes.value = [{ id: 'w1', worker: { id: 'w1', name: 'Ada', position: 'coder' }, updatedAt: '2026-01-02', bytes: 9 }];
+      drafts.value = [
+        { id: 'x1', projectId: 'p1', position: 'coder', text: 'Close it.', taskId: 'T1', review: 'It stays open.', status: 'proposed', createdAt: '2026-01-02', updatedAt: '2026-01-02' },
+      ];
+      const { view } = await open('/office?floor=library');
+      const game = running()[0]!;
+      expect(game.shown).toMatchObject({
+        map: 'library',
+        signs: { playbooks: [{ opens: 'playbooks:tests', name: 'Write tests' }], notes: [{ opens: 'notes:p1', name: 'Atlas' }], proposals: 1 },
+      });
+      expect(view.findAll('.things button').map(b => b.text())).toEqual(['Playbooks', 'Project notes', 'Lessons 1 for you']);
+      const shows = async (opens: string) => {
+        game.options.onOpen(opens);
+        await flushPromises();
+        return view.get('.opened').text();
+      };
+      expect(await shows('playbooks:tests')).toContain('See it fail first.');
+      // Of one writer, so it is open at once, and the time reads as elsewhere
+      const read = await shows('notes:p1');
+      expect(read).toContain('Ada');
+      expect(read).toContain('The port is 8080.');
+      expect(read).toContain(new Date('2026-01-02T10:00:00.000Z').toLocaleString());
+      const lessons = await shows('lessons');
+      expect(lessons).toContain('It stays open.');
+      expect(lessons).toContain('Sort a copy.');
+      view.unmount();
+    });
+
+    it('says how notes come about, and keeps the playbooks for an admin', async () => {
+      lacks.add('admin');
+      const { view } = await open('/office?floor=library');
+      const game = running()[0]!;
+      expect(game.shown).toMatchObject({ signs: { playbooks: [], notes: [], proposals: 0 } });
+      expect(view.findAll('.things button').map(b => b.text())).toEqual(['Project notes', 'Lessons']);
+      game.options.onOpen('notes:p1');
+      await flushPromises();
+      expect(view.get('.opened').text()).toContain('write_note');
+      game.options.onOpen('playbooks');
+      await flushPromises();
+      expect(view.get('.opened').text()).toContain('admin');
       view.unmount();
     });
   });

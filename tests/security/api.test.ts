@@ -15,6 +15,7 @@ import { createOffice, OfficeApp } from '@ai-office/daemon/composition';
 import { loadOfficeConfig } from '@ai-office/core/config';
 import { readCredentials } from '@ai-office/core/credentials';
 import { readEndpoint } from '@ai-office/core/endpoint';
+import { notesPath } from '@ai-office/daemon/runtime/worker-notes';
 import { ExecutionService } from '@ai-office/daemon/runtime/execution/service';
 import { notifyUser } from '@ai-office/daemon/runtime/user-notices';
 import { bearer } from '../helpers/auth';
@@ -184,8 +185,12 @@ beforeAll(async () => {
     name: 'other',
     scopes: ['read'],
   });
+  const notes = path.join(root, notesPath('writer-1'));
+  fs.mkdirSync(path.dirname(notes), { recursive: true });
+  fs.writeFileSync(notes, 'The port is 8080.');
   ids = {
     project: projectId,
+    notes: path.basename(notes, '.md'),
     worker: await first('/workers'),
     token: made.id,
     backend: 'literal',

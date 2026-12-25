@@ -180,7 +180,7 @@ Off unless you turn it on, for the office or one project.
 - [x] Approve and reject proposals, in the same places. Nothing is written before
       you approve it, and no agent sees a proposal.
 - [x] A lessons page in the web UI, on the same routes. The library floor of the
-      office opens it.
+      office has them too.
 - [x] Keep lessons in a `lessons` playbook, and bring them with the tasks handed
       out.
 - [x] Write approved lessons there, each with its source project and task.
@@ -559,8 +559,9 @@ A pull request per floor, in this order. What is in each room is under
       setting up, for now `web_search` (2026-12-25).
 - [x] **Test lab:** a bench per project with the check results of phase 2, and a
       board with the benchmark results (2026-12-25).
-- [ ] **Library:** shelves of playbooks and project notes, and the lessons shelf.
-      Reading project notes needs an API route.
+- [x] **Library:** shelves with a book per playbook and a binder per project with
+      the notes of its workers, which have an API route now, and the lessons
+      shelf (2026-12-25).
 - [ ] **Roof terrace,** and the day and night cycle.
 - [ ] **Floor sign** on a project's floor: pause, resume and budget.
 - [ ] **View options** for the building, chosen from buttons on the view and
