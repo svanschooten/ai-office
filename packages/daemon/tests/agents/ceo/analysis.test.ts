@@ -209,6 +209,30 @@ describe("the CEO's project analysis", () => {
     expect(doc.get('Plan')).toBe('1. Start small');
   });
 
+  it('keeps the name the user gave, also one given later', async () => {
+    const { backend, ceo, project } = await analyse(
+      'openai-compatible',
+      submit(ANALYSIS)
+    );
+    const { id } = project!;
+    const again = async (formal_name: string) => {
+      backend.reply = () => submit({ ...ANALYSIS, formal_name });
+      await ceo.projects.reEvaluateProject(id);
+      await ceo.waitForQueue();
+      const doc = await new ProjectDocument(root).read();
+      return [project!.name, doc!.split('\n')[0]];
+    };
+
+    // The CEO's own name for it may change
+    expect(await again('Web shop')).toEqual([
+      'Web shop',
+      '# Project: Web shop',
+    ]);
+    await ceo.projects.updateProject(id, { name: 'Mine' });
+    expect(await again('Shop')).toEqual(['Mine', '# Project: Mine']);
+    expect(await again('Mine too')).toEqual(['Mine', '# Project: Mine']);
+  });
+
   it('takes null in JSON as text for a field that is left out', async () => {
     const { backend, project } = await analyse(
       'openai-compatible',

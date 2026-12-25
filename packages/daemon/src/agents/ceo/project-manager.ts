@@ -126,8 +126,6 @@ Status: {{status}}
   public async handleAnalyzeProject(projectId: ProjectId): Promise<void> {
     await this.analyse(projectId, {
       prompt: async project => project.description,
-      // The user's own name for it stays
-      name: (project, analysis) => projectName(project, analysis),
       write: (project, analysis) =>
         this.createProjectDocument(project, analysis),
     });
@@ -138,7 +136,6 @@ Status: {{status}}
     projectId: ProjectId,
     how: {
       prompt: (project: Project) => Promise<string>;
-      name: (project: Project, analysis: ProjectAnalysis) => string | undefined;
       /** Write the project document. */
       write: (project: Project, analysis: ProjectAnalysis) => Promise<unknown>;
     }
@@ -154,7 +151,9 @@ Status: {{status}}
       );
       if (!this.stillAnalyzing(project)) return;
 
-      project.name = how.name(project, analysis);
+      if (!this.namedByUser(project)) {
+        project.name = analysis.formal_name || project.name;
+      }
       project.details = analysis.details;
       takeQuestions(project, analysis);
       await this.proposeTeam(project, analysis);
@@ -169,6 +168,15 @@ Status: {{status}}
       await this.analysisFailed(project, error);
       throw error;
     }
+  }
+
+  /** A name that isn't the one of the last analysis is the user's own. */
+  private namedByUser({ id, name }: Project): boolean {
+    return (
+      name !== undefined &&
+      name !== '' &&
+      name !== this.office.getAnalysis(id)?.formal_name
+    );
   }
 
   private async proposeTeam(
@@ -243,7 +251,6 @@ Status: {{status}}
   ): Promise<void> {
     await this.analyse(projectId, {
       prompt: project => this.reEvaluationPrompt(project, rejection),
-      name: (project, analysis) => analysis.formal_name || project.name,
       write: (project, analysis) =>
         this.updateProjectDocument(project, analysis),
     });
