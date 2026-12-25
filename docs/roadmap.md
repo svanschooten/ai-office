@@ -2,9 +2,9 @@
 
 As of 2026-12-25, with release 0.2.1. Phases 0 to 6 are done: checks,
 playbooks, lessons and settings from clients are on `master`, not released yet.
-So are all floors of the office building. Left before release 0.3.0: the rest of
-the cleanup in phase 7, and the features at the end of phase 8. Every item below
-ships as its own pull request.
+So are all floors of the office building and the features of phase 8. Left before
+release 0.3.0: the rest of the cleanup in phase 7. Every item below ships as its
+own pull request.
 
 ```mermaid
 flowchart LR
@@ -525,24 +525,30 @@ task. Keep it so when the form comes.
       `classifyModelError` had a cyclomatic complexity of 30 to 40 and are now
       below 15: smaller functions, and a table of rules for the errors.
       `execute` in `webTools.ts` was split earlier (2026-12-25).
-- [ ] **Web UI.** Each in its own pull request:
-      - Done: the drawn floor. `seat` in `office/game/floor-scene.ts` had a
+- [x] **Web UI.** Each in its own pull request (2026-12-25):
+      - The drawn floor. `seat` in `office/game/floor-scene.ts` had a
         complexity of 45. Who sits, walks or waits is now decided in
         `office/whereabouts.ts`, with tests, and `create` is split into its
-        steps (2026-12-25).
-      - The building page: `OfficeView.vue` has a script of 423 lines, and what
-        a kind of floor is, is described in three places.
-      - The lists: the templates of `FloorPanel` and `InboxList`.
-      - The project page: `ProjectView` has no tests.
-      - The provider forms: `ConnectProvider` and `BackendForm`. After "Every
-        setting from the clients", which changes the settings too.
+        steps.
+      - The building page. What a kind of floor is, was described in three
+        places and is now in `office/rooms.ts`. Breaks, signs, the keyboard and
+        what just happened have their own files beside `OfficeView.vue`.
+      - The lists. The parts of `FloorPanel` and the messages of `InboxList`
+        are components of their own.
+      - The project page. `ProjectView` had no tests; it now has nine, and its
+        header and overview are components.
+      - The provider forms. The steps of `ConnectProvider` are components, and
+        what `BackendForm` sends is in `lib/backend-form.ts`. Hosted providers
+        and adding a backend had no tests, and now do.
 - [ ] **Loose ends.** The import cycle in the CLI (`chat` → `task` → `worker` →
       `chat`), 9 exports and 20 types nobody imports, the code that is in
       `ceo/project-manager.ts` twice, and one helper for the message of an
       error, which is written out in some 100 places.
 - [ ] **What the tests miss.** The unit tests run 5% of the CLI's
       `backend connect`, 53% of `logs`, 56% of its `context.ts` and 62% of
-      `office`; 47% of the API's office routes, and 75% of the web tools.
+      `office`; 47% of the API's office routes, and 75% of the web tools. In the
+      web UI, 89% as a whole, they run 8% of `RemoveBackend.vue`, 9% of
+      `api/client.ts`, 34% of `api/settings.ts` and 65% of `api/live.ts`.
 - [ ] **Lint.** Fix the 58 warnings left, or turn a rule off with a reason, and
       lower the budget from 65 to 0.
 - [ ] An eval run compared with the latest baselines, as the worker's turns were
