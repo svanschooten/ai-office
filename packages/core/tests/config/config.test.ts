@@ -47,7 +47,6 @@ describe('office config', () => {
     expect(config.paths.configFile).toBe(
       path.join(home, 'config', 'config.yaml')
     );
-    expect(config.paths.dataDir).toBe(home);
     expect(config.paths.namesFile).toBe(path.join(home, 'config', 'names.txt'));
     expect(config.ceo.id).toBe('ceo');
     expect(config.positions.get('coder')?.id).toBe('coder');

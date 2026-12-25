@@ -194,7 +194,7 @@ A token limited to projects receives only their events; `project=` with another 
 | `office.restarting` | A restart was asked for: no new turns start | `when` (`quiet` waits for running turns, `now` winds them down) |
 | `office.restarted` | The office started again with the settings as saved; with `error`, it could not and runs with the previous value of the `refused` ones | `refused?` (names of settings), `error?` |
 | `office.restart_cancelled` | A restart was called off before the office stopped; turns are given out again | `reason` (`asked`, or `invalid_settings` when the settings saved while it waited don't load), `error?` |
-| `config.updated` | Configuration changed (admin): `reload` from the file, `update` through the API | `file`, `key?` (a backend), `keys?` (the settings changed), `action` |
+| `config.updated` | Configuration changed (admin): `reload` from the file, `update` through the API | `file`, `key?` (a backend), `keys?` (the settings changed), `confirmed?` (those that give workers more reach, which you agreed to), `action` |
 
 ### API
 

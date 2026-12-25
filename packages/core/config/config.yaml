@@ -2,7 +2,6 @@
 # Global configuration for AI.Office
 names_file: "~/.ai-office/config/names.txt"
 name_collision_strategy: "numerical_suffix"
-data_directory: "~/.ai-office"
 log_directory: "~/.ai-office/log"
 default_backend: "lmstudio"
 embedding_model: "Xenova/all-MiniLM-L6-v2"

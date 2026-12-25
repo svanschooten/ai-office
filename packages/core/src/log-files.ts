@@ -7,10 +7,38 @@ import * as fs from 'fs';
 import * as path from 'path';
 
 const LOG_NAME = /^office-(\d{4}-\d\d-\d\d)\.log$/;
+/** Whether a file in a log folder is one the daemon wrote. */
+export const isDaemonLog = (name: string) =>
+  LOG_NAME.test(name) || name === 'startup.log';
+
 const fileOf = (directory: string, day: string) =>
   path.join(directory, `office-${day}.log`);
 const dayOf = (time: number) => new Date(time).toISOString().slice(0, 10);
 const DAY_MS = 86_400_000;
+
+/**
+ * Make the folder for the log and see that it can be written. One level at a
+ * time: Node's recursive `mkdir` never returns where a folder can't be made
+ * although its parent is there, as in `/proc`.
+ */
+export function makeLogFolder(directory: string): void {
+  const missing: string[] = [];
+  for (
+    let at = path.resolve(directory);
+    !fs.existsSync(at) && path.dirname(at) !== at;
+    at = path.dirname(at)
+  ) {
+    missing.unshift(at);
+  }
+  for (const folder of missing) {
+    try {
+      fs.mkdirSync(folder, { mode: 0o700 });
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+    }
+  }
+  fs.accessSync(directory, fs.constants.W_OK | fs.constants.X_OK);
+}
 
 /** The days that have a log file, oldest first. */
 function loggedDays(directory: string): string[] {
@@ -58,7 +86,7 @@ export class LogWriter {
 
   private open(day: string): void {
     this.close();
-    fs.mkdirSync(this.directory, { recursive: true, mode: 0o700 });
+    makeLogFolder(this.directory);
     // Logs name projects and files: for their owner only
     this.handle = fs.openSync(fileOf(this.directory, day), 'a', 0o600);
     this.day = day;

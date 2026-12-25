@@ -4,6 +4,9 @@
 
 ### Added
 
+- An admin can change the sandbox (`execution`), `web.allow_private`, `workspace_roots` and `log_directory` in the web UI's settings and through `PATCH /settings`. What gives workers more reach says what it does and asks you to agree first (`confirmation_required`, then `?confirm=`).
+- Edit the names of workers in the web UI, under Settings > Office, or through `/settings/names`. They apply to the next hire.
+- `~/.ai-office/models/`: put an embedding model there to choose it as `embedding_model` in the web UI.
 - When the office can't start with changed settings, such as a port that is taken or a `config.yaml` that doesn't load, it goes back to the ones it last ran with and says why: in your inbox, in the web UI, and after `ai-office office restart` or `start`. Your change stays in the file to correct. Before, the daemon stopped.
 - A sign on each project's floor of the building, by the elevator: whether the project goes on, is paused or has ended, over a bar for how much of its budget is gone. A click pauses or resumes it, shows what it used and changes its budget, with the `approve` scope.
 - View options for the building, under its elevator: *Theatre* folds the app's menu away, and *Fullscreen* shows only the building.
@@ -48,6 +51,8 @@
 
 ### Changed
 
+- `data_directory` is gone: it only made an empty folder. A `config.yaml` that still has it keeps working.
+- A new project can't be in or around the folder of the office's log, also when that is outside `~/.ai-office`.
 - **Breaking:** the databases of 0.1.0 are no longer imported. To upgrade from 0.1.0, start 0.2.1 once first; the daemon doesn't start on such an office until then, and says so.
 - **Breaking:** `web_search` no longer reads the result pages of DuckDuckGo, Bing and Google, which had stopped giving results. Until you connect a search service it doesn't work, and says so.
 - `model_calls.timeout_seconds` no longer counts the time a worker's tools take.
@@ -55,6 +60,8 @@
 
 ### Fixed
 
+- A sandbox image that starts with `-`, in the settings, a position or a check, is refused: Docker and Podman would have taken it for an option, such as a folder to mount.
+- After a restart that went back to the previous settings, the web UI says so once you have signed in again.
 - `log_directory` applies after `ai-office office restart`; before, the restart said it did while the log went on in the old folder. `logging.retention_days` applies as you save it.
 - When a settings file isn't valid YAML, the notice and the log say what is wrong and on which line, but no longer quote that line: it could hold a secret, and the inbox shows notices to every token with the `read` scope.
 - *New project* and, for a project, *Pause*, *Resume* and *Archive* no longer show in the web UI for a token without the `approve` scope, which the API refused them.
@@ -85,7 +92,7 @@
 - A project could be a folder around the office's own, such as your whole home folder, and its workers could then read the stored keys and change the office's settings. Such a folder is now refused. A project that has one already keeps working: `ai-office office doctor` warns of it and says how to stop its workers. Replace your keys if you don't trust what they may have read.
 - Deleting a project left its workers, and a message to one of them could still make it work in the project's folder. They are now ended with the project, and those already left behind are ended when the office starts.
 - A web page made for it, or just a broken one, could hold up the whole office: `web_browse` took 12 seconds to clean 200 KB of `<`, in which the daemon did nothing else, and far longer for a larger page. The time now grows only with the page's size.
-- A client with an `admin` token could point `names_file` at any file the daemon could read, whose lines then became workers' names; with `log_directory` it could read and delete `office-<date>.log` files in any folder, and with `data_directory` keep the office from starting. Only `config.yaml` changes these three now; `PATCH /settings` refuses them. If a client ever had such a token, check them in the file.
+- A client with an `admin` token could point `names_file` at any file the daemon could read, whose lines then became workers' names; with `log_directory` it could read and delete `office-<date>.log` files in any folder, and with `data_directory` keep the office from starting. A client can no longer change `names_file`, and `log_directory` only to a new or empty folder or one with nothing but the office's logs, outside any project. If a client ever had such a token, check them in the file.
 - A client with an `admin` token could set `embedding_model` to a folder on the daemon's machine, also one that workers wrote, which the daemon then loaded outside the sandbox. The API now takes only a Hugging Face model (`owner/name`) or `hash`; a folder can still be set in `config.yaml`. The web UI offers these choices and says what choosing a model means, and your inbox says when the model can't be loaded.
 - Before each run in the sandbox the daemon stood still while it looked through the whole project for files to protect, for 0.2 seconds or more in a project of 20,000 files. The API and other workers now go on in the meantime. Files in `node_modules` are, as before, not hidden or protected, which `SCHEMAS.md` now says.
 - With the bwrap runner, stopping a run while its sandbox was still starting, as when a worker was paused just then or a short time limit ran out on a busy computer, left the code running with the project writable and without a time limit. A run was also reported ended while processes it left behind still wrote for a moment. A stop now ends the whole sandbox, and a run is reported ended once it is gone; a daemon killed outright while a sandbox starts still leaves it running. If you use bwrap, look for processes left from before (`pgrep -a bwrap`) and end them. With Docker or Podman a stopped run was reported ended while its container could still be running; it now waits for the removal, and names the container when that fails, so you can remove it.

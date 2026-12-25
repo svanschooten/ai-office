@@ -37,7 +37,6 @@ export interface OfficePaths {
   positionsDir: string;
   playbooksDir: string;
   logsDir: string;
-  dataDir: string;
   configFile: string;
   backendsFile: string;
   /** Keys kept for the user, 0600; never shown through the API. */
@@ -102,7 +101,6 @@ export interface LoadOptions {
 /** The paths of an office home folder. */
 export function officePaths(home: string, global?: GlobalConfig): OfficePaths {
   const configDir = getConfigDir(home);
-  const dataDir = resolvePath(global?.data_directory ?? home, home);
   return {
     home,
     configDir,
@@ -112,7 +110,6 @@ export function officePaths(home: string, global?: GlobalConfig): OfficePaths {
       global?.log_directory === undefined
         ? getLogsDir(home)
         : resolvePath(global.log_directory, home),
-    dataDir,
     configFile: path.join(configDir, 'config.yaml'),
     backendsFile: path.join(configDir, 'backends.yaml'),
     secretsFile: path.join(configDir, 'secrets.yaml'),

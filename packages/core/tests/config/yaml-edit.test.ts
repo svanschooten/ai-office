@@ -209,14 +209,10 @@ describe('settings', () => {
     const before = GlobalConfigSchema.parse({});
     const same = GlobalConfigSchema.parse({ server: { host: '127.0.0.1' } });
     const image = GlobalConfigSchema.parse({ execution: { image: 'x' } });
-    const privateWeb = GlobalConfigSchema.parse({
-      web: { allow_private: true },
-    });
-    const denylist = GlobalConfigSchema.parse({ web: { denylist: ['a.b'] } });
+    const elsewhere = GlobalConfigSchema.parse({ server: { port: 80 } });
     expect(fileOnlyChanges(before, same)).toEqual([]);
-    expect(fileOnlyChanges(before, image)).toEqual(['execution']);
-    expect(fileOnlyChanges(before, privateWeb)).toEqual(['web.allow_private']);
-    expect(fileOnlyChanges(before, denylist)).toEqual([]);
+    expect(fileOnlyChanges(before, image)).toEqual([]);
+    expect(fileOnlyChanges(before, elsewhere)).toEqual(['server']);
   });
 
   it("hides the sandbox's environment values", () => {

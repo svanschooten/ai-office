@@ -8,6 +8,7 @@ import { opensNetwork, sandboxOf } from '@ai-office/core/config/positions';
 import type { TemplateChange } from '@ai-office/core/config/template-registry';
 import { diagnose } from './doctor';
 import { fenced } from '@ai-office/core/checks';
+import { resolvePath } from '@ai-office/core/paths';
 import { saveCEOModel, type OfficeConfig } from '@ai-office/core/config';
 import { OfficeDatabase } from './store/office-database';
 import type { MessageBus } from '@ai-office/core/message-bus';
@@ -187,7 +188,7 @@ export function createOffice(
     options.embeddings ??
     (global.embedding_model === HASH_EMBEDDING_MODEL
       ? new HashEmbedder()
-      : new EmbeddingService(global.embedding_model, undefined, {
+      : new EmbeddingService(embeddingModel(global, paths.home), undefined, {
           onUnloadable: error => {
             modelNotice = modelNotice.then(() =>
               notifyUserUnlessOpen(
@@ -382,6 +383,10 @@ export function createOffice(
     configFile: config.paths.configFile,
     backendsFile: config.paths.backendsFile,
     keyVariablesFile: config.paths.keyVariablesFile,
+    home: paths.home,
+    projectRoots: () => office.listProjects().map(p => p.rootDirectory),
+    namesFile: paths.namesFile,
+    useNames: names => ceo.useNames(names),
     global,
     saved: options.refused?.saved,
     backends: config.backends,
@@ -624,7 +629,8 @@ export function createOffice(
       host: server.host,
       allowedHosts: server.allowedHosts,
       workspaceRoots: server.workspaceRoots,
-      deniedRoots,
+      // A project around the log would have its workers read all of it
+      deniedRoots: [...deniedRoots, paths.logsDir],
       socketPath: server.socketPath,
       trustedProxy: server.trustedProxy,
       forwardedBy: server.forwardedBy,
@@ -700,6 +706,12 @@ export function createOffice(
   };
 
   return app;
+}
+
+/** A model of the user's own is a folder, which may be written with `~`. */
+function embeddingModel(global: OfficeConfig['global'], home: string): string {
+  const model = global.embedding_model;
+  return model.startsWith('~') ? resolvePath(model, home) : model;
 }
 
 /** Tells the user which settings are not in use, and what to do. */

@@ -424,10 +424,10 @@ execution:
       const unknown = await patch({ scheduler: { max_paralel_turns: 2 } });
       const invalid = await patch({ max_total_workers: 'many' });
       const server = await patch({ server: { host: '0.0.0.0' } });
-      const execution = await patch({ execution: { network: 'egress' } });
-      const web = await patch({ web: { allow_private: true } });
+      const old = await patch({ data_directory: home });
+      const image = await patch({ execution: { image: '--privileged' } });
 
-      for (const response of [unknown, invalid, server, execution, web]) {
+      for (const response of [unknown, invalid, server, old, image]) {
         expect(response.status).toBe(400);
       }
       expect(JSON.stringify(await unknown.json())).toContain(
@@ -437,30 +437,162 @@ execution:
       expect(fs.readFileSync(config.paths.configFile, 'utf8')).toBe(before);
     });
 
-    it.each(['names_file', 'data_directory', 'log_directory'])(
-      'leaves %s to the file',
-      async key => {
+    it('leaves names_file to the file', async () => {
+      const key = 'names_file';
+      const before = fs.readFileSync(config.paths.configFile, 'utf8');
+      const elsewhere = path.join(home, 'elsewhere');
+
+      const changed = await patch({ [key]: elsewhere });
+
+      expect(changed.status).toBe(400);
+      expect(JSON.stringify(await changed.json())).toContain(key);
+      expect(fs.readFileSync(config.paths.configFile, 'utf8')).toBe(before);
+      const shown = await (await api('/api/v1/settings')).json();
+      expect(shown.fileOnly).toContain(key);
+      // Sending back what is shown, or removing the default, is no change
+      expect((await patch({ [key]: shown.settings[key] })).status).toBe(200);
+      expect((await patch({ [key]: null })).status).toBe(200);
+      // Removing what the file sets is one
+      fs.writeFileSync(
+        config.paths.configFile,
+        before.replace(new RegExp(`^${key}:.*`, 'm'), `${key}: ${elsewhere}`)
+      );
+      expect((await patch({ [key]: null })).status).toBe(400);
+    });
+
+    describe('that give workers more reach', () => {
+      const confirm = (body: unknown, keys: string) =>
+        api(`/api/v1/settings?confirm=${keys}`, {
+          method: 'PATCH',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+
+      it.each([
+        ['execution.network', { execution: { network: 'egress' } }],
+        ['execution.runner', { execution: { runner: 'bwrap' } }],
+        ['execution.image', { execution: { image: 'python:3.13' } }],
+        ['execution.env', { execution: { env: { TOKEN: 'secret' } } }],
+        ['web.allow_private', { web: { allow_private: true } }],
+        ['workspace_roots', { workspace_roots: ['/'] }],
+      ])('saves %s only once you agree', async (key, body) => {
         const before = fs.readFileSync(config.paths.configFile, 'utf8');
-        const elsewhere = path.join(home, 'elsewhere');
-
-        const changed = await patch({ [key]: elsewhere });
-
-        expect(changed.status).toBe(400);
-        expect(JSON.stringify(await changed.json())).toContain(key);
+        const refused = await patch(body);
+        expect(refused.status).toBe(409);
+        const { error } = await refused.json();
+        expect(error.code).toBe('confirmation_required');
+        expect(error.details.map((d: any) => d.path)).toEqual([key]);
+        // Agreeing to something else is no agreement to this
+        expect((await confirm(body, 'execution.cpus')).status).toBe(409);
         expect(fs.readFileSync(config.paths.configFile, 'utf8')).toBe(before);
-        const shown = await (await api('/api/v1/settings')).json();
-        expect(shown.fileOnly).toContain(key);
-        // Sending back what is shown, or removing the default, is no change
-        expect((await patch({ [key]: shown.settings[key] })).status).toBe(200);
-        expect((await patch({ [key]: null })).status).toBe(200);
-        // Removing what the file sets is one
-        fs.writeFileSync(
-          config.paths.configFile,
-          before.replace(new RegExp(`^${key}:.*`, 'm'), `${key}: ${elsewhere}`)
+
+        expect((await confirm(body, key)).status).toBe(200);
+        await soon(async () =>
+          expect(await events()).toContainEqual(
+            expect.objectContaining({
+              data: expect.objectContaining({ confirmed: [key] }),
+            })
+          )
         );
-        expect((await patch({ [key]: null })).status).toBe(400);
+        expect(JSON.stringify(await events())).not.toContain('secret');
+        // Saved, it can be sent back
+        expect((await patch(body)).status).toBe(200);
+      });
+
+      it('asks nothing when they get less', async () => {
+        const body = {
+          execution: { runner: 'disabled', memory_mb: 256 },
+          workspace_roots: [os.homedir()],
+        };
+        expect((await patch(body)).status).toBe(200);
+      });
+
+      it('takes only folders that projects can be in', async () => {
+        for (const root of ['projects', path.join(home, 'x'), home]) {
+          const refused = await confirm(
+            { workspace_roots: [root] },
+            'workspace_roots'
+          );
+          expect(refused.status).toBe(400);
+        }
+      });
+    });
+
+    it('keeps the log out of projects and other folders', async () => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-logs-'));
+      const root = path.join(dir, 'project');
+      fs.mkdirSync(root);
+      vi.spyOn(app.office, 'listProjects').mockReturnValue([
+        { rootDirectory: root } as any,
+      ]);
+      fs.symlinkSync(root, path.join(dir, 'link'));
+      const status = async (log_directory: string) =>
+        (await patch({ log_directory })).status;
+      try {
+        expect(await status(dir)).toBe(400);
+        expect(await status(path.join(root, 'log'))).toBe(400);
+        expect(await status(path.join(dir, 'link', 'log'))).toBe(400);
+        expect(await status('log')).toBe(400);
+        expect(await status(config.paths.configFile)).toBe(400);
+        expect(await status(config.paths.configDir)).toBe(400);
+        const logs = path.join(dir, 'logs');
+        expect(await status(logs)).toBe(200);
+        // Made at once, so it is known to work before the restart
+        expect(fs.readdirSync(logs)).toEqual([]);
+        expect(await status('/proc/nowhere/log')).toBe(400);
+        fs.writeFileSync(path.join(logs, 'office-2026-01-01.log'), '');
+        expect(await status('~/.ai-office/log')).toBe(200);
+        expect(await status(logs)).toBe(200);
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
       }
-    );
+    });
+
+    it("offers the models in the home's own folder, and no others", async () => {
+      const model = (...at: string[]) => {
+        const folder = path.join(home, 'models', ...at);
+        fs.mkdirSync(folder, { recursive: true });
+        fs.writeFileSync(path.join(folder, 'config.json'), '{}');
+        return folder;
+      };
+      model('mine');
+      const linked = model('BAAI', 'bge-small');
+      fs.mkdirSync(path.join(home, 'models', 'empty'));
+      fs.symlinkSync(linked, path.join(home, 'models', 'link'));
+
+      const shown = await (await api('/api/v1/settings')).json();
+      expect(shown.localModels).toEqual([
+        '~/.ai-office/models/BAAI/bge-small',
+        '~/.ai-office/models/mine',
+      ]);
+      const use = async (embedding_model: string) =>
+        (await patch({ embedding_model })).status;
+      expect(await use('~/.ai-office/models/mine')).toBe(200);
+      expect(await use('~/.ai-office/models/link')).toBe(400);
+      expect(await use('~/.ai-office/models/../config')).toBe(400);
+    });
+
+    it('edits the names of workers, for the next ones hired', async () => {
+      const put = (names: unknown) =>
+        api('/api/v1/settings/names', {
+          method: 'PUT',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ names }),
+        });
+      const shown = await (await api('/api/v1/settings/names')).json();
+      expect(shown.names.length).toBeGreaterThan(1);
+      for (const wrong of [[], [''], ['Ann', 'ann'], ['A\nB'], ['A\u202eB']]) {
+        expect((await put(wrong)).status).toBe(400);
+      }
+      expect(await (await put(['Zoë', ' Ann Lee '])).json()).toEqual({
+        names: ['Zoë', 'Ann Lee'],
+      });
+      expect(fs.readFileSync(config.paths.namesFile, 'utf8')).toBe(
+        'Zoë\nAnn Lee\n'
+      );
+      const { nameAllocator } = (app.ceo as any).context;
+      expect(nameAllocator.allocate()).toBe('Zoë');
+    });
 
     it('refuses to change a file that is not valid YAML', async () => {
       fs.writeFileSync(config.paths.configFile, 'scheduler: [broken');

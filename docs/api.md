@@ -190,7 +190,9 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 | Route | What | Scope | Takes |
 |---|---|---|---|
 | `GET /settings` | The office settings in config.yaml, and which wait for a restart | `admin` |  |
-| `PATCH /settings` | Change settings in config.yaml; most apply at once | `admin` | `names_file?` `name_collision_strategy?` `data_directory?` `log_directory?` `default_backend?` `embedding_model?` `default_position_variables?` `max_concurrent_teams?` `max_workers_per_team?` `max_total_workers?` `execution?` `web?` `server?` `turns?` `scheduler?` `shutdown?` `stall?` `lessons?` `model_calls?` `budgets?` `context?` `workspace_roots?` `features?` `logging?` |
+| `PATCH /settings` | Change settings in config.yaml; most apply at once | `admin` | `?confirm?` `names_file?` `name_collision_strategy?` `log_directory?` `default_backend?` `embedding_model?` `default_position_variables?` `max_concurrent_teams?` `max_workers_per_team?` `max_total_workers?` `execution?` `web?` `server?` `turns?` `scheduler?` `shutdown?` `stall?` `lessons?` `model_calls?` `budgets?` `context?` `workspace_roots?` `features?` `logging?` |
+| `GET /settings/names` | The names new workers get, in this order | `admin` |  |
+| `PUT /settings/names` | Replace the names new workers get; workers keep theirs | `admin` | `names` |
 
 ## web-search
 

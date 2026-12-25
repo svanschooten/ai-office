@@ -20,9 +20,12 @@ import {
   humanize,
   mergePatch,
   prune,
+  shownFields,
   TEXT_ERRORS,
   type JsonSchema,
 } from '@/lib/settings-form';
+import ConfirmRisks from './ConfirmRisks.vue';
+import NamesSettings from './NamesSettings.vue';
 import RestartButtons from './RestartButtons.vue';
 import SettingField from './SettingField.vue';
 
@@ -72,7 +75,15 @@ const definitions = computed(() => schema.data.value?.definitions ?? {});
 
 /** Top-level settings: the plain ones first, as "General", then the groups. */
 const sections = computed(() => {
-  const properties = (schema.data.value?.settings.properties ?? {}) as Record<string, JsonSchema>;
+  const properties = shownFields(
+    (schema.data.value?.settings.properties ?? {}) as Record<string, JsonSchema>
+  );
+  // The daemon's own list, and what you put in its models folder
+  const own = view.value?.localModels ?? [];
+  const model = properties['embedding_model'];
+  if (model !== undefined && own.length > 0) {
+    properties['embedding_model'] = { ...model, examples: [...(model.examples ?? []), ...own] };
+  }
   const entries = Object.entries(properties);
   const isGroup = ([, s]: [string, JsonSchema]) =>
     fieldKind(s, definitions.value).kind === 'group';
@@ -85,21 +96,33 @@ const sections = computed(() => {
 const problems = ref<Record<string, string>>({});
 const { busy, error, run } = useAction();
 
-async function save() {
+/** What the change opens, to agree to before it is saved. */
+const risks = ref<{ path: string; message: string }[]>([]);
+
+async function save(agreed: string[] = []) {
+  risks.value = [];
   problems.value = {};
   const body = patch.value;
   if (body === undefined || textErrors.size > 0) return;
   const ok = await run(async () => {
     try {
-      await api.patchSettings(body as never, { ifMatch: settings.data.value?.etag });
+      await api.patchSettings(
+        body as never,
+        agreed.length === 0 ? {} : { confirm: agreed.join(',') },
+        { ifMatch: settings.data.value?.etag }
+      );
     } catch (e) {
+      if (e instanceof ApiRequestError && e.code === 'confirmation_required') {
+        risks.value = [...e.details];
+        return;
+      }
       if (e instanceof ApiRequestError) {
         problems.value = Object.fromEntries(e.details.map(d => [d.path, d.message]));
       }
       throw e;
     }
   }, [keys.settings]);
-  if (ok) {
+  if (ok && risks.value.length === 0) {
     saved.value = clone(draft.value);
     rebased.value = false;
   }
@@ -130,13 +153,12 @@ function discard() {
     <p class="muted">
       Saved to <code>~/.ai-office/config/config.yaml</code>, comments kept. Most
       settings apply at once, from the next turn on. Those marked
-      <span class="badge tone-warn">restart</span> wait for one;
-      <span class="badge tone-muted">file only</span> settings decide what the
-      office exposes, what its agents can reach and which files it uses, so only
-      the file changes them.
+      <span class="badge tone-warn">restart</span> wait for one. What gives
+      workers more reach, you confirm first. The server's address can only be
+      changed in the file, as a mistake there could lock you out.
     </p>
 
-    <form v-if="view && schema.data.value" class="stack-3" @submit.prevent="save">
+    <form v-if="view && schema.data.value" class="stack-3" @submit.prevent="save()">
       <section class="panel stack">
         <header><h2>General</h2></header>
         <SettingField
@@ -188,7 +210,13 @@ function discard() {
         </button>
       </div>
     </form>
-    <p v-else-if="settings.isLoading.value || schema.isLoading.value" class="muted">Loading…</p>
+    <ConfirmRisks
+      :risks="risks"
+      @agree="save(risks.map(r => r.path))"
+      @cancel="risks = []"
+    />
+    <NamesSettings v-if="view" />
+    <p v-if="settings.isLoading.value || schema.isLoading.value" class="muted">Loading…</p>
   </div>
 </template>
 

@@ -20,11 +20,13 @@ const BUNDLED_FOLDERS = ['config'] as const;
 /**
  * Create the home folder and copy the bundled defaults into it, for each
  * folder that doesn't exist yet. Existing files are never overwritten.
- * `positions/` is created empty.
+ * `positions/` and `models/`, for embedding models of the user's own, are
+ * created empty.
  */
 export function ensureHome(home: string, defaultsRoot = packageRoot()): void {
   fs.mkdirSync(path.join(home, 'log'), { recursive: true });
   fs.mkdirSync(path.join(home, 'positions'), { recursive: true });
+  fs.mkdirSync(path.join(home, 'models'), { recursive: true });
   fs.mkdirSync(path.join(home, 'templates', 'messages'), { recursive: true });
   for (const folder of BUNDLED_FOLDERS) {
     const target = path.join(home, folder);

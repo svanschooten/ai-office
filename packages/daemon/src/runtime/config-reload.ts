@@ -32,7 +32,14 @@ import {
   readYamlSource,
   writeFileAtomic,
 } from '@ai-office/core/config/yaml-edit';
-import { ConflictError, ValidationError } from '@ai-office/core/errors';
+import {
+  ConfirmationRequiredError,
+  ConflictError,
+  ValidationError,
+} from '@ai-office/core/errors';
+import { localModels, modelsFolder } from '@ai-office/core/config/local-models';
+import { readNames } from '@ai-office/core/names';
+import { checkFolders, prepareLogFolder, risksOf } from './settings-guard';
 import { canonicalJson, EventSink } from '@ai-office/core/events';
 import { Logger } from '@ai-office/core/logger';
 import { watchFolder } from '@ai-office/core/config/watch';
@@ -42,7 +49,6 @@ import { emitSafely } from './event-bus';
 export const RESTART_SETTINGS = [
   'server',
   'workspace_roots',
-  'data_directory',
   'log_directory',
   'names_file',
   'embedding_model',
@@ -59,11 +65,20 @@ export interface SettingsView {
   restartOnly: string[];
   /** Settings only the file can change. */
   fileOnly: string[];
+  /** Models in the home's `models/`, to choose as `embedding_model`. */
+  localModels: string[];
 }
 
 export interface ConfigReloadDeps {
   configFile: string;
   backendsFile: string;
+  /** The office's own folder. */
+  home: string;
+  /** The folders of all projects. */
+  projectRoots: () => string[];
+  /** The file with names for workers, and what draws from it. */
+  namesFile: string;
+  useNames: (names: string[]) => void;
   /** The variables a client may name for a key. */
   keyVariablesFile: string;
   /** The running config, changed in place. */
@@ -140,15 +155,38 @@ export class ConfigReloader {
       restart: { needed: keys.length > 0, keys },
       restartOnly: [...RESTART_SETTINGS],
       fileOnly: [...FILE_ONLY_SETTINGS],
+      localModels: localModels(this.deps.home),
     };
+  }
+
+  /** The names new workers get, in this order. */
+  names(): string[] {
+    return readNames(this.deps.namesFile);
+  }
+
+  /** Save the names and use them for the next workers; no restart needed. */
+  setNames(names: string[]): string[] {
+    const file = this.deps.namesFile;
+    writeFileAtomic(file, `${names.join('\n')}\n`, modeOf(file));
+    this.deps.useNames(names);
+    this.reloaded({
+      file: path.basename(file),
+      actor: 'api',
+      action: 'update',
+    });
+    return this.names();
   }
 
   /**
    * Merge a change into `config.yaml` (an object merges, `null` removes a
    * key, anything else replaces it), save it and apply it. The file keeps
-   * its comments. Nothing is written unless the result is valid.
+   * its comments. Nothing is written unless the result is valid, and
+   * `confirmed` names each setting in it that gives workers more reach.
    */
-  update(patch: Record<string, unknown>): SettingsView {
+  update(
+    patch: Record<string, unknown>,
+    confirmed: readonly string[] = []
+  ): SettingsView {
     const [unknown] = unknownSettings(patch);
     if (unknown !== undefined) {
       throw new ValidationError(unknown, 'is not a setting');
@@ -191,10 +229,14 @@ export class ConfigReloader {
     }
     const model = result.data.embedding_model;
     // A folder the file already names may be sent back
-    if (model !== was.embedding_model && !isClientEmbeddingModel(model)) {
+    if (
+      model !== was.embedding_model &&
+      !isClientEmbeddingModel(model) &&
+      !localModels(this.deps.home).includes(model)
+    ) {
       throw new ValidationError(
         'embedding_model',
-        `must be a Hugging Face model (owner/name) or hash; set a folder in ${name}`
+        `must be a Hugging Face model (owner/name), hash, or a model in ${modelsFolder(this.deps.home)}`
       );
     }
     checkSearchKeyVariable(
@@ -202,8 +244,20 @@ export class ConfigReloader {
       result.data.web.search,
       this.deps.keyVariablesFile
     );
+    checkFolders(was, result.data, {
+      home: this.deps.home,
+      projects: this.deps.projectRoots(),
+    });
+    const risks = risksOf(was, result.data, this.deps.home);
+    if (risks.some(risk => !confirmed.includes(risk.path))) {
+      throw new ConfirmationRequiredError(
+        'This gives workers more reach. Read what it does, then confirm it.',
+        risks
+      );
+    }
     const next = doc.toString();
     if (next !== source) {
+      prepareLogFolder(was, result.data, this.deps.home);
       writeFileAtomic(file, next, modeOf(file));
       this.reloadGlobal();
       this.reloaded({
@@ -211,6 +265,7 @@ export class ConfigReloader {
         actor: 'api',
         action: 'update',
         keys: Object.keys(change),
+        ...(risks.length === 0 ? {} : { confirmed: risks.map(r => r.path) }),
       });
     }
     return this.settings();
@@ -262,8 +317,9 @@ export class ConfigReloader {
     action: 'reload' | 'update';
     key?: string;
     keys?: string[];
+    confirmed?: string[];
   }): void {
-    const { file, actor, action, key, keys } = change;
+    const { file, actor, action, key, keys, confirmed } = change;
     Logger.info(`${action === 'reload' ? 'Reloaded' : 'Updated'} ${file}`, {
       ...(key === undefined ? {} : { key }),
       ...(keys === undefined ? {} : { keys }),
@@ -276,6 +332,7 @@ export class ConfigReloader {
         key,
         action,
         ...(keys === undefined ? {} : { keys }),
+        ...(confirmed === undefined ? {} : { confirmed }),
       },
     });
   }

@@ -895,8 +895,15 @@ export const SettingsResource = z
     restartOnly: z.array(z.string()),
     /** Settings only `config.yaml` can change, e.g. `execution.env`. */
     fileOnly: z.array(z.string()),
+    /** Models in `~/.ai-office/models/`, to choose as `embedding_model`. */
+    localModels: z.array(z.string()),
   })
   .meta({ id: 'Settings' });
+
+/** The names new workers get, in this order. */
+export const NamesResource = z
+  .object({ names: z.array(z.string()) })
+  .meta({ id: 'WorkerNames' });
 
 /** What the CEO calls; saved in `ceo.yaml`. */
 export const CeoModelResource = z

@@ -61,7 +61,6 @@ export class Daemon implements DaemonInterface {
     this.config = config;
     this.refused = refused;
     const { openLog, ...options } = this.options;
-    fs.mkdirSync(config.paths.dataDir, { recursive: true });
     openLog?.(config);
     return createOffice(config, {
       ...options,

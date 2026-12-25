@@ -4,6 +4,8 @@
   "properties": {
     "names_file": {
       "default": "~/.ai-office/config/names.txt",
+      "description": "The file with the names of workers, one per line.",
+      "x-hidden": true,
       "type": "string"
     },
     "name_collision_strategy": {
@@ -11,8 +13,12 @@
       "type": "string",
       "enum": ["numerical_suffix", "random_suffix"]
     },
-    "data_directory": { "default": "~/.ai-office", "type": "string" },
-    "log_directory": { "default": "~/.ai-office/log", "type": "string" },
+    "log_directory": {
+      "default": "~/.ai-office/log",
+      "description": "Where the daemon writes its log. A client can name a new or empty folder, or one with only the office's logs, and not one in a project.",
+      "type": "string",
+      "minLength": 1
+    },
     "default_backend": {
       "description": "Used when neither a hire nor its position names a backend.",
       "x-pick": "backend",
@@ -20,7 +26,7 @@
     },
     "embedding_model": {
       "default": "Xenova/all-MiniLM-L6-v2",
-      "description": "Finds documents for wiki search. The daemon downloads the model from Hugging Face and loads it outside the sandbox, so only choose one you trust. hash needs no model and matches words only. A folder on the daemon's machine can only be set in config.yaml. After the restart all documents are indexed again, and until then search finds less.",
+      "description": "Finds documents for wiki search. The daemon downloads the model from Hugging Face and loads it outside the sandbox, so only choose one you trust. hash needs no model and matches words only. To use one of your own, put its folder in `~/.ai-office/models/`. After the restart all documents are indexed again, and until then search finds less.",
       "examples": ["Xenova/all-MiniLM-L6-v2", "hash"],
       "type": "string"
     },
@@ -57,23 +63,27 @@
       "properties": {
         "runner": {
           "default": "auto",
+          "description": "What runs the code of workers: auto takes Docker, else Podman. disabled runs none.",
           "type": "string",
           "enum": ["auto", "docker", "podman", "bwrap", "disabled"]
         },
         "network": {
           "default": "none",
+          "description": "egress lets that code reach the internet and your local network. A position can say otherwise.",
           "type": "string",
           "enum": ["none", "egress"]
         },
         "image": {
           "default": "node:22-bookworm",
+          "description": "The container image it runs in.",
           "type": "string",
-          "minLength": 1
+          "pattern": "^[A-Za-z0-9][\\w.\\-/:@]*$"
         },
         "browser_image": {
           "default": "mcr.microsoft.com/playwright:v1.66.1-noble",
+          "description": "What take_screenshot runs in: an image with Node.js and Chromium.",
           "type": "string",
-          "minLength": 1
+          "pattern": "^[A-Za-z0-9][\\w.\\-/:@]*$"
         },
         "memory_mb": {
           "default": 512,
@@ -96,6 +106,7 @@
         },
         "env": {
           "default": {},
+          "description": "Variables that code gets, as JSON. The values saved are shown as [hidden]; leave those as they are to keep them.",
           "type": "object",
           "propertyNames": {
             "type": "string",
@@ -109,7 +120,11 @@
       "default": {},
       "type": "object",
       "properties": {
-        "allow_private": { "default": false, "type": "boolean" },
+        "allow_private": {
+          "default": false,
+          "description": "Lets workers open pages on this machine and your local network.",
+          "type": "boolean"
+        },
         "denylist": {
           "default": [],
           "type": "array",
@@ -420,6 +435,7 @@
       }
     },
     "workspace_roots": {
+      "description": "Folders on the daemon's machine that a new project must be in; your home folder when unset. Projects you already have stay where they are.",
       "minItems": 1,
       "type": "array",
       "items": { "type": "string", "minLength": 1 }

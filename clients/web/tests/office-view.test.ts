@@ -1530,7 +1530,7 @@ describe('OfficeView', () => {
       api.patchSettings.mockReset().mockResolvedValue({});
       await view.get('.opened form').trigger('submit');
       await flushPromises();
-      expect(api.patchSettings).toHaveBeenCalledWith({ language: 'nl' }, { ifMatch: '2' });
+      expect(api.patchSettings).toHaveBeenCalledWith({ language: 'nl' }, {}, { ifMatch: '2' });
       view.unmount();
     });
 

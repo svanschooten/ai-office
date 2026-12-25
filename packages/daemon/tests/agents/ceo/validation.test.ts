@@ -38,11 +38,8 @@ describe('CEOWorker Validation', () => {
   };
 
   // Worker databases go here; removed after the suite
-  const dataDir = fs.mkdtempSync(path.join(tmpdir(), 'ai-office-data-'));
-  afterAll(() => fs.rmSync(dataDir, { recursive: true, force: true }));
 
   const mockGlobalConfig = {
-    data_directory: dataDir,
     logging: { level: 'info', format: 'text' },
   };
 

@@ -40,7 +40,6 @@ describe('Daemon', () => {
       paths: {
         pidFile,
         lockFile: path.join(home, 'daemon.lock'),
-        dataDir: path.join(home, 'data'),
         home,
       },
     }) as any;
@@ -72,7 +71,6 @@ describe('Daemon', () => {
   it('writes the PID file and starts the office', async () => {
     await new Daemon(config()).start();
     expect(fs.readFileSync(pidFile, 'utf8')).toBe(String(process.pid));
-    expect(fs.existsSync(path.join(home, 'data'))).toBe(true);
     expect(app.start).toHaveBeenCalled();
   });
 
@@ -336,16 +334,14 @@ describe('Daemon', () => {
         });
       });
 
-      it('goes back at a start when the data folder cannot be made', async () => {
+      it('starts with a file that still has the data_directory of before', async () => {
         saveConfig('{}\n');
         saveLastSettings(home, loadOfficeConfig({ home }).global);
-        // Under a file, so it can't be a folder
-        const data = path.join(getConfigDir(home), 'config.yaml', 'data');
-        saveConfig(`data_directory: ${data}\n`);
+        saveConfig('data_directory: /nowhere\n');
         await new Daemon(loadOfficeConfig({ home })).start();
         expect(
           vi.mocked(createOffice).mock.lastCall![1]!.refused
-        ).toMatchObject({ keys: ['data_directory'] });
+        ).toBeUndefined();
         expect(exitSpy).not.toHaveBeenCalled();
       });
 

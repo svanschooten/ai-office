@@ -1438,12 +1438,13 @@ before the office does anything. The full proposal is in
 - The files stay the source of truth. The API writes the same files, through
   the same schema checks and the same apply step as the file watcher, and
   keeps comments and key order.
-- `GET` and `PATCH /settings` manage `config.yaml`. `server`,
-  `workspace_roots`, `execution` and `web.allow_private` stay file-only,
-  because they decide what the daemon exposes and what agents can reach. So do
-  `names_file`, `data_directory` and `log_directory`: a client that chose them
-  could read, write or delete files elsewhere on the machine, or keep the
-  daemon from starting.
+- `GET` and `PATCH /settings` manage `config.yaml`. `server`
+  stays file-only, as a mistake there can keep every client out. An `admin`
+  may change the rest (changed 2026-12-25): what gives agents more reach is
+  refused until the request names what the user agreed to (`?confirm=`), for
+  every client alike. Paths can't be used to reach other files: names are
+  edited as a list, a log folder must be new, empty or the office's, and an
+  embedding model folder must be in the home's `models/`.
 - A change applies between turns. A setting is reported as applied only if
   the running office follows it; the others are saved and marked as needing a
   restart.

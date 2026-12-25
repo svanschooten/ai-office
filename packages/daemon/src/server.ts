@@ -1,4 +1,3 @@
-import * as fs from 'fs';
 import type { LoggingSettings } from './composition';
 import { Daemon } from './daemon';
 import { previousConfig, type RefusedSettings } from './runtime/last-settings';
@@ -6,7 +5,7 @@ import { loadOfficeConfig, OfficeConfig } from '@ai-office/core/config';
 import { diagnose } from './doctor';
 import { writeLogLocation } from '@ai-office/core/endpoint';
 import { ConfigurationError } from '@ai-office/core/errors';
-import { LogWriter } from '@ai-office/core/log-files';
+import { LogWriter, makeLogFolder } from '@ai-office/core/log-files';
 import { Logger } from '@ai-office/core/logger';
 import { getAIOfficeHome } from '@ai-office/core/paths';
 
@@ -22,8 +21,7 @@ const retentionDays = (settings: LoggingSettings) =>
 function logToFiles(config: OfficeConfig) {
   const { paths, global } = config;
   // Said when it starts, not at each line: the setting may be wrong
-  fs.mkdirSync(paths.logsDir, { recursive: true, mode: 0o700 });
-  fs.accessSync(paths.logsDir, fs.constants.W_OK);
+  makeLogFolder(paths.logsDir);
   writer?.close();
   writer = new LogWriter(paths.logsDir, retentionDays(global.logging));
   Logger.writeTo(writer, {

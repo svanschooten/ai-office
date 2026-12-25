@@ -80,19 +80,32 @@ export const BackendsConfigSchema = z.object({
 const ExecutionNetworkSchema = z.enum(['none', 'egress']);
 const ExecutionLanguageSchema = z.enum(['javascript', 'python', 'bash']);
 
+/** Not an option of the program it is handed to, such as `--privileged`. */
+const ImageSchema = z
+  .string()
+  .regex(/^[A-Za-z0-9][\w.\-/:@]*$/, 'is not the name of a container image');
+
 export const ExecutionConfigSchema = z.object({
   runner: z
     .enum(['auto', 'docker', 'podman', 'bwrap', 'disabled'])
     .optional()
-    .default('auto'),
-  network: ExecutionNetworkSchema.optional().default('none'),
-  image: z.string().min(1).optional().default('node:22-bookworm'),
-  /** What `take_screenshot` runs in: an image with Node.js and Chromium. */
-  browser_image: z
-    .string()
-    .min(1)
-    .optional()
-    .default('mcr.microsoft.com/playwright:v1.66.1-noble'),
+    .default('auto')
+    .describe(
+      'What runs the code of workers: auto takes Docker, else Podman. disabled runs none.'
+    ),
+  network: ExecutionNetworkSchema.optional()
+    .default('none')
+    .describe(
+      'egress lets that code reach the internet and your local network. A position can say otherwise.'
+    ),
+  image: ImageSchema.optional()
+    .default('node:22-bookworm')
+    .describe('The container image it runs in.'),
+  browser_image: ImageSchema.optional()
+    .default('mcr.microsoft.com/playwright:v1.66.1-noble')
+    .describe(
+      'What take_screenshot runs in: an image with Node.js and Chromium.'
+    ),
   memory_mb: z.number().int().positive().optional().default(512),
   cpus: z.number().positive().optional().default(1),
   pids: z.number().int().positive().optional().default(256),
@@ -100,12 +113,21 @@ export const ExecutionConfigSchema = z.object({
   env: z
     .record(z.string().regex(/^[A-Za-z_][A-Za-z0-9_]*$/), z.string())
     .optional()
-    .default({}),
+    .default({})
+    .describe(
+      'Variables that code gets, as JSON. The values saved are shown as [hidden]; leave those as they are to keep them.'
+    ),
 });
 
 // Web tools (see src/tools/web-guard.ts)
 const WebConfigSchema = z.object({
-  allow_private: z.boolean().optional().default(false),
+  allow_private: z
+    .boolean()
+    .optional()
+    .default(false)
+    .describe(
+      'Lets workers open pages on this machine and your local network.'
+    ),
   denylist: z.array(z.string()).optional().default([]),
   allowlist: z.array(z.string()).optional().default([]),
   max_redirects: z.number().int().min(0).optional().default(5),
@@ -306,20 +328,12 @@ const PositionExecutionSchema = z
     network: ExecutionNetworkSchema.optional().describe(
       'egress lets the code its workers run reach the internet, your local network and, with bwrap, services on this machine, and so send project files there. When unset, what config.yaml says: none, unless you set it.'
     ),
-    image: z
-      .string()
-      .min(1)
-      .optional()
-      .describe(
-        "The container image their code and commands run in; the office's when unset"
-      ),
-    browser_image: z
-      .string()
-      .min(1)
-      .optional()
-      .describe(
-        "What take_screenshot runs in, an image with Node.js and Chromium; the office's when unset"
-      ),
+    image: ImageSchema.optional().describe(
+      "The container image their code and commands run in; the office's when unset"
+    ),
+    browser_image: ImageSchema.optional().describe(
+      "What take_screenshot runs in, an image with Node.js and Chromium; the office's when unset"
+    ),
   })
   .optional();
 
@@ -349,11 +363,9 @@ const CheckSchema = z.strictObject({
     .optional()
     .default(true)
     .describe('Whether a task that fails it goes back to its owner'),
-  image: z
-    .string()
-    .min(1)
-    .optional()
-    .describe("Container image, instead of the position's or the office's"),
+  image: ImageSchema.optional().describe(
+    "Container image, instead of the position's or the office's"
+  ),
 });
 
 const ChecksSchema = z
@@ -687,13 +699,27 @@ export const TeamSchema = z.object({
 
 // Global configuration schema
 export const GlobalConfigSchema = z.object({
-  names_file: z.string().optional().default('~/.ai-office/config/names.txt'),
+  names_file: z
+    .string()
+    .optional()
+    .default('~/.ai-office/config/names.txt')
+    .meta({
+      description: 'The file with the names of workers, one per line.',
+      // The web UI edits the names themselves
+      'x-hidden': true,
+    }),
   name_collision_strategy: z
     .enum(['numerical_suffix', 'random_suffix'])
     .optional()
     .default('numerical_suffix'),
-  data_directory: z.string().optional().default('~/.ai-office'),
-  log_directory: z.string().optional().default('~/.ai-office/log'),
+  log_directory: z
+    .string()
+    .min(1)
+    .optional()
+    .default('~/.ai-office/log')
+    .describe(
+      "Where the daemon writes its log. A client can name a new or empty folder, or one with only the office's logs, and not one in a project."
+    ),
   default_backend: z
     .string()
     .optional()
@@ -706,7 +732,7 @@ export const GlobalConfigSchema = z.object({
     .default('Xenova/all-MiniLM-L6-v2')
     .meta({
       description:
-        "Finds documents for wiki search. The daemon downloads the model from Hugging Face and loads it outside the sandbox, so only choose one you trust. hash needs no model and matches words only. A folder on the daemon's machine can only be set in config.yaml. After the restart all documents are indexed again, and until then search finds less.",
+        'Finds documents for wiki search. The daemon downloads the model from Hugging Face and loads it outside the sandbox, so only choose one you trust. hash needs no model and matches words only. To use one of your own, put its folder in `~/.ai-office/models/`. After the restart all documents are indexed again, and until then search finds less.',
       // Offered by the web UI, besides a name of your own
       examples: ['Xenova/all-MiniLM-L6-v2', 'hash'],
     }),
@@ -727,8 +753,13 @@ export const GlobalConfigSchema = z.object({
   model_calls: ModelCallsConfigSchema.prefault({}),
   budgets: BudgetsConfigSchema.prefault({}),
   context: ContextConfigSchema.prefault({}),
-  /** Folders a project's rootDirectory must be in. Default: the home folder. */
-  workspace_roots: z.array(z.string().min(1)).min(1).optional(),
+  workspace_roots: z
+    .array(z.string().min(1))
+    .min(1)
+    .optional()
+    .describe(
+      "Folders on the daemon's machine that a new project must be in; your home folder when unset. Projects you already have stay where they are."
+    ),
   features: z
     .object({
       auto_terminate_idle_workers: z.boolean().optional().default(false),

@@ -293,7 +293,10 @@ export class ContainerRunner implements ExecutionRunner {
   }
 
   private image(request: RunRequest): string {
-    return request.image ?? this.config.image;
+    const image = request.image ?? this.config.image;
+    // The engine would take it for an option, such as a folder to mount
+    if (image.startsWith('-')) throw new Error(`Not an image: ${image}`);
+    return image;
   }
 
   private runsAsRootOnHost(): boolean {

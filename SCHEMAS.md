@@ -353,7 +353,6 @@ The fields are stored with each message: `GET /api/v1/projects/:id/messages?temp
 ```yaml
 names_file: "~/.ai-office/config/names.txt"
 name_collision_strategy: numerical_suffix   # or random_suffix
-data_directory: "~/.ai-office"
 log_directory: "~/.ai-office/log"
 embedding_model: "Xenova/all-MiniLM-L6-v2"  # or another model, or `hash` (see Wiki search)
 default_backend: lmstudio                   # no default
@@ -465,7 +464,7 @@ The settings that need more than their comment are explained below.
 
 ### Names
 
-When the CEO hires a worker, it picks a name from `names_file`, one name per line. When the pool is used up, `name_collision_strategy` makes new names with a suffix.
+When the CEO hires a worker, it picks a name from `names_file`, one name per line. You can edit them in the web UI, under **Settings → Office**. When the pool is used up, `name_collision_strategy` makes new names with a suffix.
 
 ### Server
 
@@ -553,18 +552,25 @@ For long-term notes, list `write_note` in a position's `tools.allowed`. Each wor
 `search_wiki` finds the relevant section of the project's markdown: `.ai-office/` (wiki pages, notes, `project.md`) and the project's own documents.
 
 - Files are indexed by heading within seconds of being written. Only changed sections are embedded again, in a worker thread, with the local `embedding_model`.
-- `embedding_model` is a Hugging Face model (`owner/name`), `hash` (no model, matches words only) or, in `config.yaml` only, a folder on the daemon's machine. A client with an `admin` token can set the first two, in the web UI under Settings or through `PATCH /settings`. The daemon downloads the model and loads it outside the sandbox: only choose one you trust, and don't name a folder that workers can write. It applies after a restart. Then all documents are indexed again, and until that is done search finds less. If it can't be loaded, the office still starts, wiki search fails, and your inbox says so; the notice closes when a later search can load it.
+- `embedding_model` is a Hugging Face model (`owner/name`), `hash` (no model, matches words only) or a folder on the daemon's machine. To choose a model of your own in the web UI, under Settings, or through `PATCH /settings`, put it in `~/.ai-office/models/<name>/` or `<owner>/<name>/`, with its `config.json`, tokenizer files and `onnx/model_quantized.onnx`; workers can't write there, and links are left out. `config.yaml` can name any folder. The daemon downloads the model and loads it outside the sandbox: only choose one you trust, and don't name a folder that workers can write. It applies after a restart. Then all documents are indexed again, and until that is done search finds less. If it can't be loaded, the office still starts, wiki search fails, and your inbox says so; the notice closes when a later search can load it.
 - Left out: other dot files and folders, `node_modules`, `dist`, `build`, `coverage`, `vendor`, `target`, symbolic links, files over 1 MB, and anything past 2000 files or 8 folders deep.
 - A position's `workspace.forbidden_paths` are not shown to it.
 - Only active or paused projects are indexed and watched. A completed project is no longer indexed; indexing starts again when it is resumed or re-evaluated.
 
 ### Reloading
 
-`config.yaml` and `backends.yaml` apply as you save them, except the server address and its other `server` settings, `workspace_roots`, `names_file`, `data_directory`, `log_directory`, `embedding_model` and `execution`, which need a restart (your inbox says so).
+`config.yaml` and `backends.yaml` apply as you save them, except the server address and its other `server` settings, `workspace_roots`, `names_file`, `log_directory`, `embedding_model` and `execution`, which need a restart (your inbox says so).
 
 Hired workers follow changes to `turns`, `context`, `web` and `default_position_variables` from their next turn; the CEO follows `turns` at once.
 
-A client with an `admin` token can change `config.yaml` through the API as well: `GET /api/v1/settings` shows the saved settings and which of them wait for a restart, and `PATCH /api/v1/settings` takes the settings to change, as in the file (an object merges, `null` removes a key). The change is checked first, unknown keys included, and written with the file's comments kept. `server`, `workspace_roots`, `execution`, `web.allow_private`, `names_file`, `data_directory` and `log_directory` can only be changed in the file, because they decide what the office exposes, what its agents can reach and which files of the machine it uses; the values of `execution.env` are never shown. Changes to `backends.yaml` through the API keep its comments too.
+A client with an `admin` token can change `config.yaml` through the API as well: `GET /api/v1/settings` shows the saved settings and which of them wait for a restart, and `PATCH /api/v1/settings` takes the settings to change, as in the file (an object merges, `null` removes a key). The change is checked first, unknown keys included, and written with the file's comments kept. The values of `execution.env` are never shown.
+
+- What gives workers more reach is only saved once you agree: `execution.network: egress`, another sandbox image, the `bwrap` runner, a variable in `execution.env`, `web.allow_private`, and `workspace_roots` outside the ones you had. The answer is `409` with `confirmation_required`, and its `details` say what each does; send the change again with `?confirm=` and those names. The web UI asks you.
+- A folder in `workspace_roots` must exist and not be in the office's own.
+- `log_directory` must be new, empty, or have only the office's logs, and not be in a project. The daemon makes it as you save.
+- `server` can only be changed in the file, and so can the path in `names_file`. The names themselves are `GET` and `PUT /api/v1/settings/names`, and apply to the next hire.
+
+Changes to `backends.yaml` through the API keep its comments too.
 
 ### Execution sandbox
 

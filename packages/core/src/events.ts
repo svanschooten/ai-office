@@ -200,6 +200,8 @@ export interface EventDataMap {
     key?: string | undefined;
     /** The settings a client changed, by top-level key. */
     keys?: string[] | undefined;
+    /** Those that give workers more reach, which the user agreed to. */
+    confirmed?: string[] | undefined;
     action: string;
   };
   'api.mutation': ApiMutation;

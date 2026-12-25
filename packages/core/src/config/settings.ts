@@ -7,26 +7,17 @@ import { canonicalJson } from '../events';
 import { GlobalConfigSchema } from './schemas';
 
 /**
- * Settings only the file can change: they decide what the office exposes,
- * what its agents can reach (the API's address, the folders projects may be
- * in, the sandbox of agents' commands with its network, and agents' access to
- * private addresses), and which files and folders of the machine it uses: a
- * client that chose those could read, fill or delete files elsewhere, or keep
- * the office from starting.
+ * Settings only the file can change: the server, as a mistake there can keep
+ * every client out, and the path of the file with names, which a client
+ * edits as a list instead (`/settings/names`). What gives workers more reach
+ * a client can change once the user agrees (settings-guard.ts in the daemon).
  */
-export const FILE_ONLY_SETTINGS = [
-  'server',
-  'workspace_roots',
-  'execution',
-  'web.allow_private',
-  'names_file',
-  'data_directory',
-  'log_directory',
-] as const;
+export const FILE_ONLY_SETTINGS = ['server', 'names_file'] as const;
 
 /**
  * Whether a client may name this as `embedding_model`: `hash` or a Hugging
- * Face `owner/name`, never a folder, which workers can write. The pattern is
+ * Face `owner/name`. A folder is only taken from the ones in the home's
+ * `models/` (local-models.ts), as workers can write elsewhere. The pattern is
  * the one Transformers.js takes for a name; anything else it would read as a
  * path from the daemon's working folder.
  */
