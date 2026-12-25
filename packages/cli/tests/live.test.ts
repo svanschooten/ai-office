@@ -380,6 +380,14 @@ describe('log files', () => {
     expect(fs.statSync(file('2026-03-03')).mode & 0o777).toBe(0o600);
   });
 
+  it('removes what a shorter retention no longer keeps', () => {
+    writer.write('a');
+    now += 86_400_000;
+    writer.write('b');
+    writer.retain(1);
+    expect(fs.readdirSync(dir)).toEqual(['office-2026-03-02.log']);
+  });
+
   it('reads the last lines across days, then only what is new', () => {
     expect(readLog(dir, { lines: 5 })).toEqual({ lines: [], cursor: '0' });
     writer.write('a');

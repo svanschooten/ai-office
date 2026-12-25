@@ -111,6 +111,7 @@ async function startDaemon(
     data: {
       state: outcome,
       url: endpoint?.url,
+      warning: endpoint?.warning,
       fingerprint: endpoint?.fingerprint,
       context: current ?? LOCAL_CONTEXT,
       logs,
@@ -118,6 +119,13 @@ async function startDaemon(
     text: [
       chalk.green('Daemon started in background.'),
       ...(endpoint === undefined ? [] : [`Listening on ${endpoint.url}`]),
+      ...(endpoint?.warning === undefined
+        ? []
+        : [
+            chalk.yellow(
+              `It can't start with the saved settings, so it runs with the previous ones: ${endpoint.warning}`
+            ),
+          ]),
       ...(endpoint?.fingerprint === undefined
         ? []
         : [`Certificate fingerprint: ${endpoint.fingerprint}`]),
@@ -242,6 +250,8 @@ async function stop(context: CommandContext): Promise<Outcome> {
 /** How a restart the CLI waited for ended, if it did. */
 export type RestartOutcome =
   | { state: 'restarted' }
+  /** Restarted, but it could not start with the saved settings. */
+  | { state: 'went_back'; settings: string[]; error: string }
   | { state: 'cancelled'; reason: string; error?: string | undefined }
   | { state: 'waiting' };
 
@@ -265,7 +275,19 @@ export async function restartDaemon(
         since: before,
       });
       const ended = items.at(0);
-      if (ended?.type === 'office.restarted') return { state: 'restarted' };
+      if (ended?.type === 'office.restarted') {
+        const data = (ended.data ?? {}) as {
+          refused?: string[];
+          error?: string;
+        };
+        return data.error === undefined
+          ? { state: 'restarted' }
+          : {
+              state: 'went_back',
+              settings: data.refused ?? [],
+              error: data.error,
+            };
+      }
       if (ended !== undefined) {
         const data = (ended.data ?? {}) as { reason?: string; error?: string };
         return {
@@ -317,6 +339,11 @@ async function restart(
   if (outcome.state === 'waiting') {
     throw new Error(
       `The office has not restarted within ${options.timeout}s; it still will. Run it with --now to stop waiting for turns, or with --cancel to call it off.`
+    );
+  }
+  if (outcome.state === 'went_back') {
+    throw new Error(
+      `The office runs again, but with its previous settings: it can't start with what is saved for ${outcome.settings.join(', ')} (${outcome.error}). Correct that or change it back, then restart.`
     );
   }
   if (outcome.state === 'cancelled') {

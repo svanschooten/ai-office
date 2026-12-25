@@ -178,8 +178,14 @@ export interface EventDataMap {
    * after the shutdown grace (`now`).
    */
   'office.restarting': { when: 'quiet' | 'now' };
-  /** Started again in the same process, with the settings as saved. */
-  'office.restarted': Record<string, never>;
+  /**
+   * Started again in the same process, with the settings as saved. With
+   * `error` it could not, and runs with the previous value of `refused`.
+   */
+  'office.restarted': {
+    refused?: string[] | undefined;
+    error?: string | undefined;
+  };
   /**
    * Called off before the office stopped, so it gives out turns again:
    * `asked` by a client, or `invalid_settings` when the settings saved

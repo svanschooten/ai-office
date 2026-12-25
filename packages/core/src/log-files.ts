@@ -34,7 +34,7 @@ export class LogWriter {
   constructor(
     readonly directory: string,
     /** Days a file is kept, today included; 0 or less keeps all. */
-    private readonly retentionDays: number,
+    private retentionDays: number,
     private readonly now: () => number = Date.now
   ) {}
 
@@ -42,6 +42,13 @@ export class LogWriter {
     const day = dayOf(this.now());
     if (day !== this.day || this.handle === undefined) this.open(day);
     fs.writeSync(this.handle!, `${line}\n`);
+  }
+
+  /** Keep files for this many days from now on. */
+  retain(days: number): void {
+    if (days === this.retentionDays) return;
+    this.retentionDays = days;
+    this.prune();
   }
 
   close(): void {

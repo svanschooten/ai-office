@@ -4,6 +4,7 @@
 
 ### Added
 
+- When the office can't start with changed settings, such as a port that is taken or a `config.yaml` that doesn't load, it goes back to the ones it last ran with and says why: in your inbox, in the web UI, and after `ai-office office restart` or `start`. Your change stays in the file to correct. Before, the daemon stopped.
 - A sign on each project's floor of the building, by the elevator: whether the project goes on, is paused or has ended, over a bar for how much of its budget is gone. A click pauses or resumes it, shows what it used and changes its budget, with the `approve` scope.
 - View options for the building, under its elevator: *Theatre* folds the app's menu away, and *Fullscreen* shows only the building.
 - The roof terrace of the building, the last of its floors: one in three workers who have had nothing to do for a minute takes a break there, others each day. From outside you see them on the roof.
@@ -54,6 +55,8 @@
 
 ### Fixed
 
+- `log_directory` applies after `ai-office office restart`; before, the restart said it did while the log went on in the old folder. `logging.retention_days` applies as you save it.
+- When a settings file isn't valid YAML, the notice and the log say what is wrong and on which line, but no longer quote that line: it could hold a secret, and the inbox shows notices to every token with the `read` scope.
 - *New project* and, for a project, *Pause*, *Resume* and *Archive* no longer show in the web UI for a token without the `approve` scope, which the API refused them.
 - The usage page showed a cost budget as a number of tokens; it now shows dollars.
 - On OpenAI's own models a worker that opened files one at a time forgot the first ones while it read the rest, so it read them again and again until its turn ended, without handing anything in. What it looks up now stays for 20 more lookups, or about 75,000 tokens of them if that is less, and is then cleared in batches of about 25,000 tokens. Between two batches the prompt only grows, so more of it is read from OpenAI's cache, which costs less. Local models keep the last two steps, as before.

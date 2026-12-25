@@ -16,6 +16,7 @@ import { dataFolderClash, isLoopbackAddress } from './api/guards';
 import { selfSignedFiles } from './api/tls';
 import { TokenService } from './api/auth/tokens';
 import { loadOfficeConfig, OfficeConfig } from '@ai-office/core/config';
+import { lastSettingsFile } from './runtime/last-settings';
 import { credentialsFile } from '@ai-office/core/credentials';
 import { missingPlaybooks } from '@ai-office/core/config/playbooks';
 import { loadProjectChecks } from '@ai-office/core/config/checks';
@@ -256,6 +257,7 @@ function checkPermissions(
 ): Check[] {
   const files = [
     credentialsFile(home),
+    lastSettingsFile(home),
     selfSignedFiles(home).key,
     path.join(home, 'cli.yaml'),
   ];

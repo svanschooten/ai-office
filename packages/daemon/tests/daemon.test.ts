@@ -6,6 +6,8 @@ import { Daemon } from '../src/daemon';
 import { createOffice } from '../src/composition';
 import { lockHome } from '../src/home-lock';
 import { getConfigDir } from '@ai-office/core/paths';
+import { loadOfficeConfig } from '@ai-office/core/config';
+import { saveLastSettings } from '../src/runtime/last-settings';
 
 vi.mock('../src/composition', () => ({
   createOffice: vi.fn(),
@@ -275,6 +277,92 @@ describe('Daemon', () => {
       expect(() => daemon.cancelRestart()).toThrow('already restarting');
       await until(() => app.stop.mock.calls.length > 0);
       stopped();
+    });
+
+    describe('with settings it cannot start with', () => {
+      // Makes the home folder's other files
+      beforeEach(() => void loadOfficeConfig({ home }));
+
+      it('goes back to the previous settings when it cannot start with the new ones', async () => {
+        saveConfig('server: { port: 5400 }\nmax_total_workers: 5\n');
+        const openLog = vi.fn();
+        const daemon = new Daemon(loadOfficeConfig({ home }), { openLog });
+        saveLastSettings(home, loadOfficeConfig({ home }).global);
+        const failing = officeApp();
+        failing.start.mockRejectedValue(new Error('port in use'));
+        const next = officeApp();
+        vi.mocked(createOffice)
+          .mockReturnValueOnce(failing as any)
+          .mockReturnValueOnce(next as any);
+        const text = 'server: { port: 80 }\nmax_total_workers: 7\n';
+        saveConfig(text);
+
+        daemon.restart('now');
+        await until(() => next.events.emit.mock.calls.length > 0);
+        expect(failing.stop).toHaveBeenCalled();
+        expect(daemon.office).toBe(next);
+        expect(next.events.emit).toHaveBeenCalledWith(
+          expect.objectContaining({
+            type: 'office.restarted',
+            data: { refused: ['server'], error: 'port in use' },
+          })
+        );
+        // Only what is read at startup goes back, and the file is left alone
+        const [config, options] = vi.mocked(createOffice).mock.lastCall!;
+        expect(config.server.port).toBe(5400);
+        expect(config.global.max_total_workers).toBe(7);
+        expect(options!.refused!.saved!.server!.port).toBe(80);
+        expect(
+          fs.readFileSync(path.join(getConfigDir(home), 'config.yaml'), 'utf8')
+        ).toBe(text);
+        expect(openLog).toHaveBeenCalledTimes(3);
+      });
+
+      it('goes back as well when the log cannot be written', async () => {
+        saveConfig('{}\n');
+        saveLastSettings(home, loadOfficeConfig({ home }).global);
+        saveConfig('log_directory: /nowhere\n');
+        const openLog = vi.fn((config: any) => {
+          if (config.global.log_directory === '/nowhere')
+            throw new Error('EACCES');
+        });
+        const daemon = new Daemon(loadOfficeConfig({ home }), { openLog });
+        await daemon.start();
+        expect(
+          vi.mocked(createOffice).mock.lastCall![1]!.refused
+        ).toMatchObject({
+          keys: ['log_directory'],
+          error: 'EACCES',
+        });
+      });
+
+      it('goes back at a start when the data folder cannot be made', async () => {
+        saveConfig('{}\n');
+        saveLastSettings(home, loadOfficeConfig({ home }).global);
+        // Under a file, so it can't be a folder
+        const data = path.join(getConfigDir(home), 'config.yaml', 'data');
+        saveConfig(`data_directory: ${data}\n`);
+        await new Daemon(loadOfficeConfig({ home })).start();
+        expect(
+          vi.mocked(createOffice).mock.lastCall![1]!.refused
+        ).toMatchObject({ keys: ['data_directory'] });
+        expect(exitSpy).not.toHaveBeenCalled();
+      });
+
+      it('exits when the settings are not the cause', async () => {
+        saveConfig('{}\n');
+        const daemon = new Daemon(loadOfficeConfig({ home }));
+        saveLastSettings(home, loadOfficeConfig({ home }).global);
+        const failing = officeApp();
+        failing.start.mockRejectedValue(new Error('disk full'));
+        vi.mocked(createOffice).mockReturnValue(failing as any);
+        const built = vi.mocked(createOffice).mock.calls.length;
+        exitSpy.mockImplementation((() => undefined) as any);
+        daemon.restart('now');
+        await until(() => exitSpy.mock.calls.length > 0);
+        expect(exitSpy).toHaveBeenCalledWith(1);
+        expect(vi.mocked(createOffice).mock.calls.length).toBe(built + 1);
+      });
     });
   });
 });

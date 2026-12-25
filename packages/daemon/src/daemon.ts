@@ -4,7 +4,17 @@ import { loadOfficeConfig, type OfficeConfig } from '@ai-office/core/config';
 import { ConflictError } from '@ai-office/core/errors';
 import { createOffice, CreateOfficeOptions, OfficeApp } from './composition';
 import type { DaemonInterface } from './api/types';
+import {
+  previousConfig,
+  saveLastSettings,
+  type RefusedSettings,
+} from './runtime/last-settings';
 import { lockHome, type HomeLock } from './home-lock';
+
+export interface DaemonOptions extends CreateOfficeOptions {
+  /** Write the log where these settings say; called before each office is made. */
+  openLog?: ((config: OfficeConfig) => void) | undefined;
+}
 
 /**
  * The daemon process: owns the home folder's lock, the PID file and signal handling, and runs the
@@ -15,7 +25,6 @@ export class Daemon implements DaemonInterface {
   private pidFile: string;
   private readonly lockFile: string;
   private lock: HomeLock | undefined;
-  private dataDir: string;
   private readonly home: string;
   /**
    * Set while a restart runs. `hurry` stops waiting for turns: to go now,
@@ -30,15 +39,79 @@ export class Daemon implements DaemonInterface {
       }
     | undefined;
 
+  /** What `app` was made with, and the saved settings it can't start with. */
+  private config: OfficeConfig;
+  private refused: RefusedSettings | undefined;
+
   constructor(
     config: OfficeConfig,
-    private readonly options: CreateOfficeOptions = {}
+    private readonly options: DaemonOptions = {}
   ) {
     this.pidFile = config.paths.pidFile;
     this.lockFile = config.paths.lockFile;
-    this.dataDir = config.paths.dataDir;
     this.home = config.paths.home;
-    this.app = createOffice(config, { ...options, daemon: this });
+    this.config = config;
+    this.app = this.createOrGoBack(config, options.refused);
+  }
+
+  private create(
+    config: OfficeConfig,
+    refused: RefusedSettings | undefined
+  ): OfficeApp {
+    this.config = config;
+    this.refused = refused;
+    const { openLog, ...options } = this.options;
+    fs.mkdirSync(config.paths.dataDir, { recursive: true });
+    openLog?.(config);
+    return createOffice(config, {
+      ...options,
+      daemon: this,
+      refused,
+      running: global => saveLastSettings(this.home, global),
+    });
+  }
+
+  /**
+   * An office with the settings it last ran with, when `error` came of ones
+   * saved since. Undefined when nothing changed that could explain it.
+   */
+  private goBack(error: unknown): OfficeApp | undefined {
+    const previous = previousConfig(this.home, error, this.config);
+    if (previous === undefined) return undefined;
+    Logger.error(
+      'Daemon: Can not start with the saved settings; going back to the previous ones',
+      { settings: previous.refused.keys, error: previous.refused.error }
+    );
+    return this.create(previous.config, previous.refused);
+  }
+
+  /** Start the office; with its previous settings if it can't otherwise. */
+  private async startApp(): Promise<void> {
+    try {
+      await this.app.start();
+    } catch (error) {
+      // What did start would be in the way of the next one
+      await this.app.stop().catch((cause: unknown) => {
+        Logger.warn('Daemon: Failed to stop cleanly', { error: cause });
+      });
+      const previous = this.goBack(error);
+      if (previous === undefined) throw error;
+      this.app = previous;
+      await previous.start();
+    }
+  }
+
+  private createOrGoBack(
+    config: OfficeConfig,
+    refused?: RefusedSettings
+  ): OfficeApp {
+    try {
+      return this.create(config, refused);
+    } catch (error) {
+      const previous = this.goBack(error);
+      if (previous === undefined) throw error;
+      return previous;
+    }
   }
 
   /** The office running now; another one after a restart. */
@@ -51,11 +124,10 @@ export class Daemon implements DaemonInterface {
    */
   public async start() {
     this.lock = await this.takeLock();
-    fs.mkdirSync(this.dataDir, { recursive: true });
     fs.writeFileSync(this.pidFile, process.pid.toString());
 
     try {
-      await this.app.start();
+      await this.startApp();
       Logger.info('Daemon: office started');
       this.checkBackends();
     } catch (error) {
@@ -156,12 +228,15 @@ export class Daemon implements DaemonInterface {
     }
     try {
       await old.stop();
-      this.app = createOffice(config, { ...this.options, daemon: this });
-      await this.app.start();
+      this.app = this.createOrGoBack(config);
+      await this.startApp();
       await this.app.events.emit({
         type: 'office.restarted',
         actor: 'system',
-        data: {},
+        data:
+          this.refused === undefined
+            ? {}
+            : { refused: this.refused.keys, error: this.refused.error },
       });
       Logger.info('Daemon: Restarted');
       this.checkBackends();

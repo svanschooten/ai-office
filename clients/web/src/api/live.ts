@@ -28,6 +28,8 @@ interface LiveState {
   known: boolean;
   /** A restart was asked for and has not finished. */
   restarting: 'quiet' | 'now' | undefined;
+  /** The last restart could not use these saved settings. */
+  refused: { settings: string[]; error: string } | undefined;
 }
 
 const state = reactive<LiveState>({
@@ -36,6 +38,7 @@ const state = reactive<LiveState>({
   lostAt: undefined,
   known: false,
   restarting: undefined,
+  refused: undefined,
 });
 
 /** Note what a restart event says about the office. */
@@ -43,12 +46,22 @@ function restartState(event: ApiEvent) {
   if (event.type === 'office.restarting') {
     const when = (event.data as { when?: string } | undefined)?.when;
     state.restarting = when === 'now' ? 'now' : 'quiet';
+    state.refused = undefined;
   } else if (
     event.type === 'office.restarted' ||
     event.type === 'office.restart_cancelled'
   ) {
     state.restarting = undefined;
+    const data = event.data as { refused?: string[]; error?: string } | undefined;
+    if (event.type === 'office.restarted' && data?.error !== undefined) {
+      state.refused = { settings: data.refused ?? [], error: data.error };
+    }
   }
+}
+
+/** The user has read what `refused` says. */
+export function dismissRefused(): void {
+  state.refused = undefined;
 }
 
 /** A restart was just asked for, or called off, before its event arrives. */

@@ -582,7 +582,8 @@ A pull request per floor, in this order. What is in each room is under
         a server address others can reach, and wider project folders.
       - A mistake can't lock you out. The new values are tried before they are
         saved, and if the office doesn't start with them, or no client gets
-        through, the old ones come back.
+        through, the old ones come back. Going back when the office doesn't
+        start is done (2026-12-25).
       - A client can't use the paths to read, fill or delete other files, as
         was possible with `names_file` and `log_directory`: decide which
         folders they may be in.

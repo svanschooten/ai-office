@@ -20,6 +20,21 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   );
 }
 
+/**
+ * What is wrong with a YAML file and where, without the lines the parser
+ * quotes: they can hold a secret, and this goes to logs and notices.
+ */
+export function yamlProblem(error: unknown): string {
+  if (error instanceof Error && error.name === 'YAMLParseError') {
+    return error.message.split('\n', 1)[0]!.replace(/:$/, '');
+  }
+  // The rest of it is the value itself, one that starts with `*`
+  if (error instanceof ReferenceError) {
+    return 'A value that starts with * names an anchor that is not there; put it in quotes if it is text';
+  }
+  return error instanceof Error ? error.message : String(error);
+}
+
 /** The file as a document to change; a missing or empty one is `{}`. */
 export function parseYamlDocument(
   source: string,
@@ -28,7 +43,7 @@ export function parseYamlDocument(
   const doc: yaml.Document = yaml.parseDocument(source);
   if (doc.errors.length > 0) {
     throw new ConfigurationError(
-      `Cannot change ${file}: it is not valid YAML. ${doc.errors[0]?.message ?? ''}`.trim()
+      `Cannot change ${file}: it is not valid YAML. ${yamlProblem(doc.errors[0])}`
     );
   }
   if (!yaml.isMap(doc.contents)) doc.contents = doc.createNode({});
