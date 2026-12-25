@@ -550,7 +550,7 @@ task. Keep it so when the form comes.
         team from the next one, and now does.
       - `errorMessage` in `core/errors.ts` gives the text of an error, which was
         written out in over 100 places. Lint refuses the old form.
-- [ ] **What the tests miss.** The unit tests run 5% of the CLI's
+- [x] **What the tests miss.** Now 94% or more of each. They ran 5% of the CLI's
       `backend connect`, 53% of `logs`, 56% of its `context.ts` and 62% of
       `office`; 47% of the API's office routes, and 75% of the web tools. In the
       web UI, 89% as a whole, they run 8% of `RemoveBackend.vue`, 9% of
