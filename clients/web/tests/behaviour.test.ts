@@ -94,6 +94,10 @@ describe('a break', () => {
     const out = (n: number) => Array.from({ length: 90 }, (_, i) => `worker-${i}`).filter(id => takesAir(id, day(n)));
     for (const n of [1, 2, 3]) expect(out(n).length).toBeGreaterThan(15);
     expect(new Set([...out(1), ...out(2), ...out(3)]).size).toBe(90);
+    // Also into the next month
+    expect(new Set([...out(30), ...out(31), ...out(32)]).size).toBe(90);
+    // The whole day the same ones
+    expect(takesAir('w', new Date(2026, 0, 5, 0, 1))).toBe(takesAir('w', new Date(2026, 0, 5, 23, 59)));
 
     const building = office('executing', {}, ['w', 'm']);
     expect(ids(building, 'roof').people).toEqual(['w']);
