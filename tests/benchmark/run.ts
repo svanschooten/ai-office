@@ -359,7 +359,7 @@ async function main(options: Options): Promise<void> {
 Result: ${file}
 Report: ${path.join(folder, 'report.md')}
 
-To share it, read the result file first:
+The web UI shows it under Benchmarks. To share it, read the result file first:
 it is all that gets shared. Then:
   npm run benchmark:share -- ${result.id}`);
 }

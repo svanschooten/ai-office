@@ -6629,6 +6629,111 @@
         }
       }
     },
+    "/benchmarks": {
+      "get": {
+        "operationId": "getBenchmarks",
+        "summary": "Benchmark results: the published ones and the office's own, and the files that are invalid",
+        "tags": [
+          "benchmarks"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "read"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "read"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Benchmark"
+                      }
+                    },
+                    "nextCursor": {
+                      "type": "string"
+                    },
+                    "currentVersion": {
+                      "type": "number"
+                    },
+                    "invalid": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "file": {
+                            "type": "string"
+                          },
+                          "error": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "file",
+                          "error"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "currentVersion",
+                    "invalid"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/message-templates": {
       "get": {
         "operationId": "getMessageTemplates",
@@ -9585,6 +9690,170 @@
         "required": [
           "ok",
           "latencyMs"
+        ],
+        "additionalProperties": false
+      },
+      "Benchmark": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "published",
+              "own"
+            ]
+          },
+          "version": {
+            "type": "number"
+          },
+          "startedAt": {
+            "type": "string"
+          },
+          "officeVersion": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "runs": {
+            "type": "string",
+            "enum": [
+              "local",
+              "hosted"
+            ]
+          },
+          "server": {
+            "type": "string"
+          },
+          "hardware": {
+            "type": "string"
+          },
+          "by": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "tests": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BenchmarkTest"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "source",
+          "version",
+          "startedAt",
+          "officeVersion",
+          "model",
+          "runs",
+          "tests"
+        ],
+        "additionalProperties": false
+      },
+      "BenchmarkTest": {
+        "type": "object",
+        "properties": {
+          "test": {
+            "type": "string",
+            "enum": [
+              "haiku",
+              "everything",
+              "website"
+            ]
+          },
+          "rounds": {
+            "type": "number"
+          },
+          "completed": {
+            "type": "number"
+          },
+          "projects": {
+            "type": "number"
+          },
+          "checksPassed": {
+            "type": "number"
+          },
+          "checksTotal": {
+            "type": "number"
+          },
+          "failedChecks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "project": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "times": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "project",
+                "name",
+                "times"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "seconds": {
+            "type": "number"
+          },
+          "inputTokens": {
+            "type": "number"
+          },
+          "cachedTokens": {
+            "type": "number"
+          },
+          "outputTokens": {
+            "type": "number"
+          },
+          "cost": {
+            "type": "number"
+          },
+          "tokensPerSecond": {
+            "type": "number"
+          },
+          "toolCalls": {
+            "type": "number"
+          },
+          "toolCallsFailed": {
+            "type": "number"
+          },
+          "sentBack": {
+            "type": "number"
+          },
+          "texts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "test",
+          "rounds",
+          "completed",
+          "projects",
+          "checksPassed",
+          "checksTotal",
+          "failedChecks",
+          "seconds",
+          "inputTokens",
+          "cachedTokens",
+          "outputTokens",
+          "toolCalls",
+          "toolCallsFailed",
+          "texts"
         ],
         "additionalProperties": false
       },

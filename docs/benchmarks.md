@@ -2,7 +2,7 @@
 
 # Benchmark results
 
-How well a team of AI workers does with one model, on the same three tests: [run the benchmark](testing.md#benchmark) on yours, and [share the result](testing.md#share-a-result).
+How well a team of AI workers does with one model, on the same three tests: [run the benchmark](testing.md#benchmark) on yours, and [share the result](testing.md#share-a-result). Your own results also show in the web UI, next to these.
 
 - **Haiku**: a haiku about a dragon and math, the smallest project there is.
 - **Everything**: four small projects, with code, documents and a report.

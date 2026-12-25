@@ -34,6 +34,8 @@ export const keys = {
   lessonsOf: (project: string | undefined) => ['lessons', 'list', project ?? ''] as const,
   lessonProposals: ['lessons', 'proposals'] as const,
   usage: ['usage'] as const,
+  /** Files, that no event tells of. */
+  benchmarks: ['benchmarks'] as const,
   audit: ['audit'] as const,
   // What the settings pages show; `config` is the root of all of them
   backends: ['config', 'backends'] as const,

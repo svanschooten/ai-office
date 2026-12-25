@@ -114,7 +114,7 @@ const ROOMS: readonly Room[] = [
   { kind: 'accounting', part: 'top', name: 'Accounting', soon: true },
   { kind: 'hr', part: 'top', name: 'HR', soon: true, admin: true },
   { kind: 'library', part: 'top', name: 'Library', page: '/lessons' },
-  { kind: 'lab', part: 'bottom', name: 'Test lab', soon: true },
+  { kind: 'lab', part: 'bottom', name: 'Test lab', page: '/benchmarks' },
   { kind: 'lounge', part: 'bottom', name: 'Lounge' },
   { kind: 'lobby', part: 'bottom', name: 'Lobby' },
   { kind: 'archive', part: 'basement', name: 'Archive', soon: true, admin: true },

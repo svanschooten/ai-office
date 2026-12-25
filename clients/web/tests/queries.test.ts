@@ -55,6 +55,7 @@ const cases: [string, () => unknown][] = [
   ['getStaffRequests', () => queries.usePendingStaff()],
   ['getPositions', () => queries.usePositions()],
   ['getUsage', () => queries.useUsage(undefined)],
+  ['getBenchmarks', () => queries.useBenchmarks()],
 ];
 
 /** Mounts a component that runs `use`, with a fresh query client. */

@@ -43,6 +43,7 @@ export function testApiDeps(
     scheduler: unused('scheduler'),
     templates: unused('templates'),
     playbooks: unused('playbooks'),
+    benchmarks: () => ({ entries: [], invalid: [] }),
     lessons: unused('lessons'),
     lessonProposals: unused('lessonProposals'),
     messageTemplates: unused('messageTemplates'),
