@@ -1,0 +1,84 @@
+<script setup lang="ts">
+/** A message in the inbox: what it says, what helps with it, and answering or dismissing it. */
+import type { InboxItem } from '@ai-office/contract';
+import { Paperclip, PlugZap, RotateCw, Search, Send, X, type LucideIcon } from '@lucide/vue';
+import { computed } from 'vue';
+import { api, may } from '@/api/client';
+import { chatsOf, keys } from '@/api/keys';
+import ErrorNote from '@/components/ErrorNote.vue';
+import MarkdownText from '@/components/MarkdownText.vue';
+import RelTime from '@/components/RelTime.vue';
+import { useAction } from '@/lib/action';
+import { answers } from '@/lib/drafts';
+import { canAnswer, isMessage, senderOf } from '@/lib/inbox';
+
+const props = defineProps<{ item: InboxItem; /** The name of its project. */ project: string | undefined }>();
+
+/** Where what it asks for is done. */
+const HELPS: Record<NonNullable<InboxItem['action']>, { to: string; label: string; icon: LucideIcon }> = {
+  connect_provider: { to: '/settings/backends?connect=1', label: 'Connect a provider', icon: PlugZap },
+  connect_search: { to: '/settings/tools', label: 'Set up web search', icon: Search },
+  restart: { to: '/settings/office', label: 'Restart from Settings', icon: RotateCw },
+};
+/** None for one that this page doesn't know, of a newer daemon. */
+const help = computed(() => (props.item.action && may('admin') ? HELPS[props.item.action] : undefined));
+
+const { busy, error, run } = useAction();
+/** The inbox, and the chat with the worker who wrote it. */
+const stale = computed(() => [keys.inbox, keys.mail, ...chatsOf({ from: props.item.senderId }).map(keys.chat)]);
+const answer = computed(() => (answers[props.item.id] ?? '').trim());
+
+async function reply() {
+  const { id } = props.item;
+  const response = answer.value;
+  if (response === '') return;
+  if (await run(() => api.postInboxByIdRespond(id, { response }), stale.value)) delete answers[id];
+}
+
+async function dismiss() {
+  const { id } = props.item;
+  if (await run(() => api.postInboxByIdDismiss(id), stale.value)) delete answers[id];
+}
+</script>
+
+<template>
+  <article class="panel stack item">
+    <span class="clip" aria-hidden="true"><Paperclip /></span>
+    <header class="muted">
+      <b class="sender display">{{ senderOf(item) }}</b>
+      <RouterLink v-if="item.projectId" :to="`/projects/${item.projectId}`">{{ project }}</RouterLink>
+      <span class="grow" />
+      <RelTime :at="item.createdAt" />
+    </header>
+    <MarkdownText :source="item.text" />
+    <div v-if="help" class="row">
+      <RouterLink class="button primary" :to="help.to"><component :is="help.icon" aria-hidden="true" />{{ help.label }}</RouterLink>
+    </div>
+    <component
+      :is="canAnswer(item) ? 'form' : 'div'"
+      v-if="may('interact') && isMessage(item)"
+      class="stack"
+      @submit.prevent="reply"
+    >
+      <template v-if="canAnswer(item)">
+        <label class="sr-only" :for="`answer-${item.id}`">Your answer</label>
+        <textarea :id="`answer-${item.id}`" v-model="answers[item.id]" class="textarea" placeholder="Your answer" rows="2" />
+      </template>
+      <ErrorNote :error="error" />
+      <div class="row">
+        <button v-if="canAnswer(item)" class="button primary" type="submit" :disabled="busy || !answer">
+          <Send aria-hidden="true" />Answer
+        </button>
+        <button class="button ghost" type="button" :disabled="busy" @click="dismiss"><X aria-hidden="true" />Dismiss</button>
+      </div>
+    </component>
+  </article>
+</template>
+
+<style scoped>
+.sender { color: var(--text); font-size: 14px; }
+.item header { flex-wrap: wrap; }
+.clip { display: none; }
+[data-style='retro'] .clip { display: block; position: absolute; top: -12px; right: 24px; color: var(--text-muted); transform: rotate(8deg); }
+[data-style='retro'] .clip svg { width: 28px; height: 28px; }
+</style>
