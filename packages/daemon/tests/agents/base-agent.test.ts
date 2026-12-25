@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { looseSchemas } from '../../src/agents/base-agent';
+import { looseSchemas, lookupFilters } from '../../src/agents/base-agent';
+import { LookupFilter } from '../../src/agents/lookup-filter';
 
 describe('tool schemas on a backend that is not OpenAI', () => {
   const tools = { read_file: { id: 'read_file' } };
@@ -28,5 +29,21 @@ describe('tool schemas on a backend that is not OpenAI', () => {
     ]) {
       expect(looseSchemas(tools, 'openai', url)).toBe(tools);
     }
+  });
+});
+
+describe('lookups kept in the prompt', () => {
+  it("are cleared in batches on OpenAI's own server only", () => {
+    const batches = [new LookupFilter('batches')];
+    const steps = [new LookupFilter('steps')];
+    expect(lookupFilters('openai')).toEqual(batches);
+    expect(lookupFilters('openai', 'https://api.openai.com/v1')).toEqual(
+      batches
+    );
+    expect(lookupFilters('openai', 'http://localhost:1234/v1')).toEqual(steps);
+    expect(lookupFilters('openai-compatible')).toEqual(steps);
+    expect(lookupFilters('ollama')).toEqual(steps);
+    expect(lookupFilters('anthropic', 'https://proxy.example')).toEqual(steps);
+    expect(lookupFilters('anthropic')).toEqual([]);
   });
 });

@@ -224,7 +224,7 @@ describe('protections', () => {
         auth,
         daemon: { stop: async () => undefined },
         office: {} as never,
-        ceo: { listInbox: async () => [] } as never,
+        ceo: { inbox: { listInbox: async () => [] } } as never,
         backends: new BackendsStore({ backends: {} }),
       }),
       { port: 0, ...options }
@@ -364,7 +364,7 @@ describe('protections', () => {
           auth: (await testAuth()).auth,
           daemon: { stop: async () => undefined },
           office: {} as never,
-          ceo: { listInbox: async () => [] } as never,
+          ceo: { inbox: { listInbox: async () => [] } } as never,
           backends: new BackendsStore({ backends: {} }),
         }),
         { port: 0, forwardedBy }

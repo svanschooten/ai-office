@@ -107,13 +107,13 @@ describe("moving a project's folder", { timeout: 30_000 }, () => {
   /** A staffed project whose plan waits for approval. */
   const staffed = async (app: OfficeApp) => {
     const old = folder('old');
-    const { projectId } = await app.ceo.submitProject({
+    const { projectId } = await app.ceo.projects.submitProject({
       description: 'Build a site',
       rootDirectory: old,
     });
     const status = () => app.office.getProject(projectId)?.status;
     await eventually(() => expect(status()).toBe('proposed'));
-    await app.ceo.approveTeam(`team-${projectId}`);
+    await app.ceo.hiring.approveTeam(`team-${projectId}`);
     await eventually(() => expect(status()).toBe('awaiting_plan_approval'));
     await idle(app);
     return { projectId, old };
@@ -145,30 +145,37 @@ describe("moving a project's folder", { timeout: 30_000 }, () => {
     const { projectId, old } = await staffed(app);
 
     await expect(
-      app.ceo.updateProject(projectId, { rootDirectory: folder('new') })
+      app.ceo.projects.updateProject(projectId, {
+        rootDirectory: folder('new'),
+      })
     ).rejects.toThrow(`ai-office project pause ${projectId}`);
 
     expect(app.office.getProject(projectId)?.rootDirectory).toBe(old);
     expect(await storedFolders(app)).toEqual(new Set([old]));
     // What leaves the folder as it is, is not held back
-    await app.ceo.updateProject(projectId, { name: 'x', rootDirectory: old });
+    await app.ceo.projects.updateProject(projectId, {
+      name: 'x',
+      rootDirectory: old,
+    });
   });
 
   it('is refused while a worker still finishes a turn', async () => {
     const app = await boot();
     const { projectId } = await staffed(app);
-    await app.ceo.pauseProject(projectId);
+    await app.ceo.projects.pauseProject(projectId);
     vi.spyOn(coders(app)[0]!, 'isGenerating', 'get').mockReturnValue(true);
 
     await expect(
-      app.ceo.updateProject(projectId, { rootDirectory: folder('new') })
+      app.ceo.projects.updateProject(projectId, {
+        rootDirectory: folder('new'),
+      })
     ).rejects.toThrow(ConflictError);
   });
 
   it('takes along a worker hired while it moves', async () => {
     const app = await boot();
     const { projectId } = await staffed(app);
-    await app.ceo.pauseProject(projectId);
+    await app.ceo.projects.pauseProject(projectId);
     await idle(app);
     const next = folder('new');
     const database = app.office.getDatabase();
@@ -191,10 +198,12 @@ describe("moving a project's folder", { timeout: 30_000 }, () => {
         await held;
         return save(...args);
       });
-    const hire = app.ceo.approveStaff('staff-1');
+    const hire = app.ceo.hiring.approveStaff('staff-1');
     await eventually(() => expect(spy).toHaveBeenCalled());
 
-    const move = app.ceo.updateProject(projectId, { rootDirectory: next });
+    const move = app.ceo.projects.updateProject(projectId, {
+      rootDirectory: next,
+    });
     // Statements run in turn: a move that didn't wait is stored after this
     await database.workers.list();
     release();
@@ -209,7 +218,7 @@ describe("moving a project's folder", { timeout: 30_000 }, () => {
   it('is refused to a folder that is not there', async () => {
     const app = await boot();
     const { projectId, old } = await staffed(app);
-    await app.ceo.pauseProject(projectId);
+    await app.ceo.projects.pauseProject(projectId);
     await idle(app);
     const file = path.join(base, 'file');
     fs.writeFileSync(file, '');
@@ -220,7 +229,7 @@ describe("moving a project's folder", { timeout: 30_000 }, () => {
       path.join(file, 'below'),
     ]) {
       await expect(
-        app.ceo.updateProject(projectId, { rootDirectory: bad })
+        app.ceo.projects.updateProject(projectId, { rootDirectory: bad })
       ).rejects.toThrow('move or copy');
     }
 
@@ -234,23 +243,23 @@ describe("moving a project's folder", { timeout: 30_000 }, () => {
     const { projectId, old } = await staffed(app);
     const inner = folder('old/packages/site');
     const submit = (rootDirectory: string) =>
-      app.ceo.submitProject({ description: 'Another', rootDirectory });
+      app.ceo.projects.submitProject({ description: 'Another', rootDirectory });
 
     await expect(submit(inner)).rejects.toThrow("can't be nested");
     await expect(submit(folder('.'))).rejects.toThrow(projectId);
     // Beside it, also where the name begins the same
     const beside = await submit(folder('old-site'));
 
-    await app.ceo.pauseProject(beside.projectId);
+    await app.ceo.projects.pauseProject(beside.projectId);
     await idle(app);
     const move = (id: string, rootDirectory: string) =>
-      app.ceo.updateProject(id, { rootDirectory });
+      app.ceo.projects.updateProject(id, { rootDirectory });
     await expect(move(beside.projectId, inner)).rejects.toThrow(
       "can't be nested"
     );
 
     // Its own folder doesn't count against a project
-    await app.ceo.pauseProject(projectId);
+    await app.ceo.projects.pauseProject(projectId);
     await idle(app);
     await move(projectId, inner);
     await move(projectId, old);
@@ -261,14 +270,14 @@ describe("moving a project's folder", { timeout: 30_000 }, () => {
     const { projectId, old } = await staffed(app);
     await write(app, projectId, 'before.txt');
     await written(old, 'before.txt');
-    await app.ceo.pauseProject(projectId);
+    await app.ceo.projects.pauseProject(projectId);
     await idle(app);
     const next = folder('new');
     // Or the templates and playbooks of the old folder stay watched
     const positions = vi.spyOn(config.positions, 'release');
     const playbooks = vi.spyOn(config.playbooks, 'release');
 
-    await app.ceo.updateProject(projectId, { rootDirectory: next });
+    await app.ceo.projects.updateProject(projectId, { rootDirectory: next });
 
     expect(positions).toHaveBeenCalledWith(old);
     expect(playbooks).toHaveBeenCalledWith(old);
@@ -277,7 +286,7 @@ describe("moving a project's folder", { timeout: 30_000 }, () => {
     for (const worker of app.office.getActiveWorkers().values()) {
       expect(worker.getConfig().root_directory).toBe(next);
     }
-    await app.ceo.resumeProject(projectId);
+    await app.ceo.projects.resumeProject(projectId);
     // The worker that runs has its tools for the new folder
     await write(app, projectId, 'after.txt');
     await written(next, 'after.txt');
@@ -293,7 +302,7 @@ describe("moving a project's folder", { timeout: 30_000 }, () => {
   it('moves every worker or none', async () => {
     const app = await boot();
     const { projectId, old } = await staffed(app);
-    await app.ceo.pauseProject(projectId);
+    await app.ceo.projects.pauseProject(projectId);
     const save = WorkerRepository.prototype.saveConfig;
     let calls = 0;
     const spy = vi
@@ -304,7 +313,9 @@ describe("moving a project's folder", { timeout: 30_000 }, () => {
       });
 
     await expect(
-      app.ceo.updateProject(projectId, { rootDirectory: folder('new') })
+      app.ceo.projects.updateProject(projectId, {
+        rootDirectory: folder('new'),
+      })
     ).rejects.toThrow('disk full');
     spy.mockRestore();
 
@@ -332,12 +343,12 @@ describe("moving a project's folder", { timeout: 30_000 }, () => {
     await write(again, projectId, 'held.txt', coder);
     await idle(again);
     expect(fs.existsSync(path.join(base, 'held.txt'))).toBe(false);
-    await expect(again.ceo.resumeProject(projectId)).rejects.toThrow(
+    await expect(again.ceo.projects.resumeProject(projectId)).rejects.toThrow(
       'is held back'
     );
 
-    await again.ceo.updateProject(projectId, { rootDirectory: good });
-    await again.ceo.resumeProject(projectId);
+    await again.ceo.projects.updateProject(projectId, { rootDirectory: good });
+    await again.ceo.projects.resumeProject(projectId);
     // The message that waited is answered, in the new folder
     await written(good, 'held.txt');
   });
@@ -345,7 +356,7 @@ describe("moving a project's folder", { timeout: 30_000 }, () => {
   it('tells what office files a folder holds before it takes it', async () => {
     const app = await boot();
     const { projectId } = await staffed(app);
-    await app.ceo.pauseProject(projectId);
+    await app.ceo.projects.pauseProject(projectId);
     await idle(app);
     const next = folder('new');
     fs.mkdirSync(path.join(next, '.ai-office/positions'), { recursive: true });
@@ -357,14 +368,14 @@ describe("moving a project's folder", { timeout: 30_000 }, () => {
     ];
 
     await expect(
-      app.ceo.submitProject({ description: 'x', rootDirectory: next })
+      app.ceo.projects.submitProject({ description: 'x', rootDirectory: next })
     ).rejects.toMatchObject({ code: 'CONFIRMATION_REQUIRED', details });
     await expect(
-      app.ceo.updateProject(projectId, { rootDirectory: next })
+      app.ceo.projects.updateProject(projectId, { rootDirectory: next })
     ).rejects.toMatchObject({ code: 'CONFIRMATION_REQUIRED', details });
-    expect(app.ceo.listProjects()).toHaveLength(1);
+    expect(app.ceo.projects.listProjects()).toHaveLength(1);
 
-    const moved = await app.ceo.updateProject(
+    const moved = await app.ceo.projects.updateProject(
       projectId,
       { rootDirectory: next },
       { acceptOfficeFiles: true }

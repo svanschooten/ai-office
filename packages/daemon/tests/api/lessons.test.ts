@@ -59,7 +59,9 @@ describe('/api/v1/lessons', () => {
         auth,
         daemon: { stop: vi.fn() },
         office: {} as never,
-        ceo: { getProject: (id: string) => projects.get(id) } as never,
+        ceo: {
+          projects: { getProject: (id: string) => projects.get(id) },
+        } as never,
         templates: {
           get: (id: string) => (id === 'coder' ? {} : undefined),
         } as never,

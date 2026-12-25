@@ -56,14 +56,14 @@ describe('CEOWorker Dismiss', () => {
     await agent.handleIncomingMessage(message as any);
 
     // Verify it is in the inbox
-    let inbox = await agent.listInbox();
+    let inbox = await agent.inbox.listInbox();
     expect(inbox.find(i => i.id === msgId)).toBeDefined();
 
     // Dismiss it
-    await (agent as any).dismissInboxItem(msgId);
+    await agent.inbox.dismissInboxItem(msgId);
 
     // Verify it is gone from the inbox
-    inbox = await agent.listInbox();
+    inbox = await agent.inbox.listInbox();
     expect(inbox.find(i => i.id === msgId)).toBeUndefined();
 
     // Verify status in DB says so
@@ -88,14 +88,14 @@ describe('CEOWorker Dismiss', () => {
     );
 
     // Verify it is in the inbox
-    let inbox = await agent.listInbox();
+    let inbox = await agent.inbox.listInbox();
     expect(inbox.find(i => i.id === qId)).toBeDefined();
 
     // Dismiss it
-    await (agent as any).dismissInboxItem(qId);
+    await agent.inbox.dismissInboxItem(qId);
 
     // Verify it is gone from the inbox
-    inbox = await agent.listInbox();
+    inbox = await agent.inbox.listInbox();
     expect(inbox.find(i => i.id === qId)).toBeUndefined();
 
     // Verify it is closed in the store
@@ -114,7 +114,7 @@ describe('CEOWorker Dismiss', () => {
       createdAt: new Date().toISOString(),
       metadata: { workerName: 'Worker 1' },
     });
-    const item = (await agent.listInbox()).find(i => i.id === 'answer');
+    const item = (await agent.inbox.listInbox()).find(i => i.id === 'answer');
     expect(item).toMatchObject({
       senderId: 'worker:worker-1',
       senderName: 'Worker 1',
@@ -122,8 +122,8 @@ describe('CEOWorker Dismiss', () => {
   });
 
   it('should throw error for non-existent message', async () => {
-    await expect(
-      (agent as any).dismissInboxItem('non-existent')
-    ).rejects.toThrow('Inbox item not found: non-existent');
+    await expect(agent.inbox.dismissInboxItem('non-existent')).rejects.toThrow(
+      'Inbox item not found: non-existent'
+    );
   });
 });

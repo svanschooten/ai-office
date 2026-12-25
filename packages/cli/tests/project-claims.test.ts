@@ -171,8 +171,8 @@ describe('the project of a folder', () => {
     expect(gone.err).toContain(`PATCH /api/v1/projects/${other}`);
     expect(gone.err).toContain(`ai-office project pause ${other}`);
 
-    await app.ceo.pauseProject(other);
-    await app.ceo.updateProject(other, { rootDirectory: stray });
+    await app.ceo.projects.pauseProject(other);
+    await app.ceo.projects.updateProject(other, { rootDirectory: stray });
     const moved = await run(stray, ['project', 'status', '--json']);
     expect(shown(moved.out)).toBe(other);
     expect(moved.err).toBe('');
@@ -194,8 +194,8 @@ describe('the project of a folder', () => {
 
   it('believes an archived project, and a folder reached by a link', async () => {
     fs.symlinkSync(at('site'), at('link'));
-    await app.ceo.pauseProject(site);
-    await app.ceo.updateProject(site, { rootDirectory: at('link') });
+    await app.ceo.projects.pauseProject(site);
+    await app.ceo.projects.updateProject(site, { rootDirectory: at('link') });
     const linked = await run(at('site'), ['project', 'status', '--json']);
     expect(shown(linked.out)).toBe(site);
 

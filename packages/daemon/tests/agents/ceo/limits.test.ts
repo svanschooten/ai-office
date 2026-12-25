@@ -83,7 +83,9 @@ describe('office limits', () => {
     await start({ max_workers_per_team: 2 });
     const team = await propose('p1', 3);
 
-    await expect(ceo.approveTeam(team)).rejects.toThrow(LimitExceededError);
+    await expect(ceo.hiring.approveTeam(team)).rejects.toThrow(
+      LimitExceededError
+    );
 
     expect(office.getTeam(team)?.status).toBe('proposed');
     expect(office.getProject('p1')?.status).toBe('proposed');
@@ -96,8 +98,8 @@ describe('office limits', () => {
     const second = await propose('p2', 2);
 
     const results = await Promise.allSettled([
-      ceo.approveTeam(first),
-      ceo.approveTeam(second),
+      ceo.hiring.approveTeam(first),
+      ceo.hiring.approveTeam(second),
     ]);
 
     expect(results.map(r => r.status)).toEqual(['fulfilled', 'rejected']);
@@ -107,14 +109,14 @@ describe('office limits', () => {
   it('queues projects past max_concurrent_teams', async () => {
     await start({});
     office = Object.assign(office, { maxConcurrentTeams: 1 });
-    await ceo.approveTeam(await propose('p1', 1));
-    await ceo.approveTeam(await propose('p2', 1));
+    await ceo.hiring.approveTeam(await propose('p1', 1));
+    await ceo.hiring.approveTeam(await propose('p2', 1));
 
     expect(office.admission('p1')).toBe('run');
     expect(office.admission('p2')).toBe('queued');
     expect(ceo.getStatus().scheduler.queuedProjects).toEqual(['p2']);
 
-    await ceo.pauseProject('p1');
+    await ceo.projects.pauseProject('p1');
     expect(office.admission('p1')).toBe('inactive');
     expect(office.admission('p2')).toBe('run');
   });
@@ -122,8 +124,8 @@ describe('office limits', () => {
   it('lets a project waiting for plan approval give up its slot', async () => {
     await start({});
     office = Object.assign(office, { maxConcurrentTeams: 1 });
-    await ceo.approveTeam(await propose('p1', 1));
-    await ceo.approveTeam(await propose('p2', 1));
+    await ceo.hiring.approveTeam(await propose('p1', 1));
+    await ceo.hiring.approveTeam(await propose('p2', 1));
     expect(office.admission('p2')).toBe('queued');
 
     // p1 waits for the user: p2 has work and takes the slot
@@ -140,14 +142,14 @@ describe('office limits', () => {
 
   it('gives each worker its project from the start', async () => {
     await start({});
-    await ceo.approveTeam(await propose('p1', 1));
+    await ceo.hiring.approveTeam(await propose('p1', 1));
     const [record] = await office.getDatabase().workers.listActive();
     expect(record?.config.current_project).toBe('p1');
   });
 
   it('forgets a retired worker', async () => {
     await start({});
-    await ceo.approveTeam(await propose('p1', 1));
+    await ceo.hiring.approveTeam(await propose('p1', 1));
     const worker = Array.from(office.getActiveWorkers().values()).find(
       w => w.getPosition().id === 'coder'
     );

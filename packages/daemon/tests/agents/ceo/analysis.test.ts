@@ -70,12 +70,12 @@ describe("the CEO's project analysis", () => {
       () => ceo.stop()
     );
     await ceo.start();
-    const { projectId } = await ceo.submitProject({
+    const { projectId } = await ceo.projects.submitProject({
       description: 'A website',
       rootDirectory: root,
     });
     await ceo.waitForQueue();
-    return { backend, project: ceo.getProject(projectId) };
+    return { backend, project: ceo.projects.getProject(projectId) };
   };
 
   const submit = (analysis: unknown): FakeReply => ({

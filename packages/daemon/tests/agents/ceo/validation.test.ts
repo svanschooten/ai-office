@@ -117,7 +117,7 @@ describe('CEOWorker Validation', () => {
       });
 
     const projectId = 'test-project';
-    agent.addProject({
+    agent.projects.addProject({
       id: projectId,
       description: 'Test',
       rootDirectory: testDir,
@@ -138,7 +138,7 @@ describe('CEOWorker Validation', () => {
     expect(secondCallPrompt).toContain('Position ID "hacker" is not available');
 
     // Project should now be proposed with valid team
-    const project = agent.getProject(projectId);
+    const project = agent.projects.getProject(projectId);
     expect(project?.status).toBe('proposed');
   });
 
@@ -156,7 +156,7 @@ describe('CEOWorker Validation', () => {
           ],
         },
       });
-    agent.addProject({
+    agent.projects.addProject({
       id: 'empty-answer',
       description: 'Test',
       rootDirectory: testDir,
@@ -170,7 +170,7 @@ describe('CEOWorker Validation', () => {
     expect(mockMastraInstance.generate.mock.calls[1][0]).toContain(
       'Your answer had no team_composition'
     );
-    expect(agent.getProject('empty-answer')?.status).toBe('proposed');
+    expect(agent.projects.getProject('empty-answer')?.status).toBe('proposed');
   });
 
   it('should fail after max retries', async () => {
@@ -183,7 +183,7 @@ describe('CEOWorker Validation', () => {
     });
 
     const projectId = 'test-project-fail';
-    agent.addProject({
+    agent.projects.addProject({
       id: projectId,
       description: 'Test',
       rootDirectory: testDir,
@@ -200,7 +200,7 @@ describe('CEOWorker Validation', () => {
 
     expect(mockMastraInstance.generate).toHaveBeenCalledTimes(3);
 
-    const project = agent.getProject(projectId);
+    const project = agent.projects.getProject(projectId);
     expect(project?.status).toBe('failed');
 
     // The user hears of it, with how to try again
@@ -219,7 +219,7 @@ describe('CEOWorker Validation', () => {
 
   it('drops an analysis that comes after the project was paused', async () => {
     const projectId = 'test-project-paused';
-    agent.addProject({
+    agent.projects.addProject({
       id: projectId,
       description: 'Test',
       rootDirectory: testDir,
@@ -230,7 +230,7 @@ describe('CEOWorker Validation', () => {
     mockMastraInstance.generate.mockImplementation(async () => {
       // The user pauses while the model works
       await office.lifecycle.project(
-        agent.getProject(projectId)!,
+        agent.projects.getProject(projectId)!,
         'pause',
         'user'
       );
@@ -246,7 +246,7 @@ describe('CEOWorker Validation', () => {
 
     await (agent as any).projectManager.handleAnalyzeProject(projectId);
 
-    expect(agent.getProject(projectId)?.status).toBe('paused');
+    expect(agent.projects.getProject(projectId)?.status).toBe('paused');
     expect(office.getTeam(`team-${projectId}`)).toBeUndefined();
     expect(await office.getDatabase().messages.mailbox('user')).toEqual([]);
   });
@@ -260,7 +260,7 @@ describe('CEOWorker Validation', () => {
     });
 
     const projectId = 'test-project-prompt';
-    agent.addProject({
+    agent.projects.addProject({
       id: projectId,
       description: 'Test',
       rootDirectory: testDir,

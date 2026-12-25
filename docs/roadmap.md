@@ -519,9 +519,10 @@ task. Keep it so when the form comes.
 - [x] **Task board.** `runtime/task-board.ts` went from 1,474 to 730 lines: it
       keeps the moves of a task. Its rules, counts, team, checks, reviews and
       messages are in `runtime/tasks/` (2026-12-25).
-- [ ] **CEO.** Split `ceo/agent.ts`: answering workers apart from starting and
-      stopping. Some 30 methods only pass a call on to projects, hiring or the
-      inbox; let callers use those directly where they can.
+- [x] **CEO.** `ceo/agent.ts` went from 1,180 to 780 lines. Answering workers is
+      in `requests.ts` and reloading one in `reload-worker.ts`. The 29 methods
+      that only passed a call on are gone: the API uses the CEO's `projects`,
+      `hiring`, `proposals` and `inbox` (2026-12-25).
 - [ ] **Complex functions.** `execute` in `webTools.ts` (cyclomatic complexity
       42), the handler in `api/routes/providers.ts` (39), `listInbox` (38) and
       `classifyModelError` (29).

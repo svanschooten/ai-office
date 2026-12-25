@@ -81,7 +81,7 @@ describe('questions of the analysis', { timeout: 20_000 }, () => {
   const document = () =>
     fs.readFileSync(path.join(root, '.ai-office', 'project.md'), 'utf8');
   const submit = async () => {
-    const { projectId } = await app.ceo.submitProject({
+    const { projectId } = await app.ceo.projects.submitProject({
       description: 'Build a site',
       rootDirectory: root,
     });
@@ -94,14 +94,14 @@ describe('questions of the analysis', { timeout: 20_000 }, () => {
 
   it('keeps an answer, also through a new analysis', async () => {
     const id = await submit();
-    await app.ceo.answerQuestion(id, 'Which colour?', 'Deep blue');
+    await app.ceo.projects.answerQuestion(id, 'Which colour?', 'Deep blue');
     expect(document()).toContain('- [x] Which colour?\n  > Deep blue');
     expect(document()).toContain('- [ ] How fast?');
     const stored = await app.office.getDatabase().projects.get(id);
     expect(stored?.answers).toEqual({ 'Which colour?': 'Deep blue' });
 
     questions = ['For whom?'];
-    await app.ceo.reEvaluateProject(id);
+    await app.ceo.projects.reEvaluateProject(id);
     await eventually(() => expect(document()).toContain('For whom?'));
     expect(heard('Deep blue')).toHaveLength(1);
     expect(project(id).questions).toEqual(['Which colour?', 'For whom?']);
@@ -110,17 +110,17 @@ describe('questions of the analysis', { timeout: 20_000 }, () => {
 
   it('gives the lead the answers from before, and tells it of later ones', async () => {
     const id = await submit();
-    await app.ceo.answerQuestion(id, 'Which colour?', 'Deep blue');
-    await app.ceo.approveTeam(`team-${id}`);
+    await app.ceo.projects.answerQuestion(id, 'Which colour?', 'Deep blue');
+    await app.ceo.hiring.approveTeam(`team-${id}`);
     await reaches(id, 'awaiting_plan_approval');
     const [kickoff] = heard('Plan the project now');
     expect(kickoff!.messages).toContain('Deep blue');
 
-    await app.ceo.answerQuestion(id, 'How fast?', 'Within a second');
+    await app.ceo.projects.answerQuestion(id, 'How fast?', 'Within a second');
     await eventually(() =>
       expect(heard('Answer: Within a second').length).toBeGreaterThan(0)
     );
-    await app.ceo.answerQuestion(id, 'How fast?', 'Within two');
+    await app.ceo.projects.answerQuestion(id, 'How fast?', 'Within two');
     await eventually(() =>
       expect(heard('changed the answer to').length).toBeGreaterThan(0)
     );
@@ -128,12 +128,13 @@ describe('questions of the analysis', { timeout: 20_000 }, () => {
 
   it('lets the user answer or dismiss what is unclear, outside the inbox', async () => {
     const id = await submit();
-    const inbox = async () => (await app.ceo.listInbox()).map(i => i.text);
+    const inbox = async () =>
+      (await app.ceo.inbox.listInbox()).map(i => i.text);
     expect(await inbox()).toEqual([
       expect.stringContaining('It has 4 open questions'),
     ]);
-    await app.ceo.dismissAmbiguity(id, 'The tone is not given');
-    await app.ceo.answerQuestion(id, 'No size', 'Small');
+    await app.ceo.projects.dismissAmbiguity(id, 'The tone is not given');
+    await app.ceo.projects.answerQuestion(id, 'No size', 'Small');
     expect(await inbox()).toEqual([
       expect.stringContaining('It has 2 open questions'),
     ]);
@@ -146,38 +147,42 @@ describe('questions of the analysis', { timeout: 20_000 }, () => {
       dismissed: ['The tone is not given'],
       answers: { 'No size': 'Small' },
     });
-    await expect(app.ceo.dismissAmbiguity(id, 'No size')).rejects.toThrow(
-      ConflictError
-    );
-    await expect(app.ceo.dismissAmbiguity(id, 'Which colour?')).rejects.toThrow(
-      ValidationError
-    );
+    await expect(
+      app.ceo.projects.dismissAmbiguity(id, 'No size')
+    ).rejects.toThrow(ConflictError);
+    await expect(
+      app.ceo.projects.dismissAmbiguity(id, 'Which colour?')
+    ).rejects.toThrow(ValidationError);
 
-    await app.ceo.approveTeam(`team-${id}`);
+    await app.ceo.hiring.approveTeam(`team-${id}`);
     await reaches(id, 'awaiting_plan_approval');
     const [kickoff] = heard('Plan the project now');
     expect(kickoff!.messages).toContain('leaves these to you');
 
     // Answered after all
-    await app.ceo.answerQuestion(id, 'The tone is not given', 'Cheerful');
+    await app.ceo.projects.answerQuestion(
+      id,
+      'The tone is not given',
+      'Cheerful'
+    );
     expect(project(id).dismissed).toEqual([]);
     expect(document()).toContain('- [x] The tone is not given\n  > Cheerful');
   });
 
   it('has the lead leave a plan alone that waits for approval', async () => {
     const id = await submit();
-    await app.ceo.approveTeam(`team-${id}`);
+    await app.ceo.hiring.approveTeam(`team-${id}`);
     await reaches(id, 'awaiting_plan_approval');
-    await app.ceo.answerQuestion(id, 'How fast?', 'Within a second');
+    await app.ceo.projects.answerQuestion(id, 'How fast?', 'Within a second');
     await eventually(() =>
       expect(heard('Answer: Within a second').length).toBeGreaterThan(0)
     );
     expect(heard('leave the Plan section').length).toBeGreaterThan(0);
     expect(heard('Change the plan or the tasks')).toHaveLength(0);
 
-    await app.ceo.approveProjectPlan(id);
+    await app.ceo.projects.approveProjectPlan(id);
     await reaches(id, 'executing');
-    await app.ceo.answerQuestion(id, 'Which colour?', 'Deep blue');
+    await app.ceo.projects.answerQuestion(id, 'Which colour?', 'Deep blue');
     await eventually(() =>
       expect(heard('Change the plan or the tasks').length).toBeGreaterThan(0)
     );
@@ -185,7 +190,7 @@ describe('questions of the analysis', { timeout: 20_000 }, () => {
 
   it('answers only the plan that was shown, and approves no empty one', async () => {
     const id = await submit();
-    await app.ceo.approveTeam(`team-${id}`);
+    await app.ceo.hiring.approveTeam(`team-${id}`);
     await reaches(id, 'awaiting_plan_approval');
     const write = (plan: string) =>
       new ProjectDocument(root).update(doc => doc.set('Plan', plan));
@@ -195,20 +200,22 @@ describe('questions of the analysis', { timeout: 20_000 }, () => {
     // The manager writes it again while the user reads
     await write('1. Build a shop');
     const budget = { tokens: 500 };
-    await expect(app.ceo.approveProjectPlan(id, budget, shown)).rejects.toThrow(
-      /plan has changed/
-    );
     await expect(
-      app.ceo.rejectProjectPlan(id, 'Smaller', shown)
+      app.ceo.projects.approveProjectPlan(id, budget, shown)
+    ).rejects.toThrow(/plan has changed/);
+    await expect(
+      app.ceo.projects.rejectProjectPlan(id, 'Smaller', shown)
     ).rejects.toThrow(ConflictError);
     expect(project(id).status).toBe('awaiting_plan_approval');
     expect(project(id).budget?.tokens).not.toBe(500);
 
     await write('### Plan');
-    await expect(app.ceo.approveProjectPlan(id)).rejects.toThrow(/empty/);
+    await expect(app.ceo.projects.approveProjectPlan(id)).rejects.toThrow(
+      /empty/
+    );
 
     await write('1. Build a shop');
-    await app.ceo.approveProjectPlan(
+    await app.ceo.projects.approveProjectPlan(
       id,
       budget,
       planVersion('1. Build a shop')
@@ -219,7 +226,7 @@ describe('questions of the analysis', { timeout: 20_000 }, () => {
 
   it('tells the lead though project.md fails, which the same answer mends', async () => {
     const id = await submit();
-    await app.ceo.approveTeam(`team-${id}`);
+    await app.ceo.hiring.approveTeam(`team-${id}`);
     await reaches(id, 'awaiting_plan_approval');
     // Its last write, which would undo the link
     await eventually(() =>
@@ -228,14 +235,14 @@ describe('questions of the analysis', { timeout: 20_000 }, () => {
     // The office refuses to write a hard-linked document
     const link = path.join(root, 'link.md');
     fs.linkSync(path.join(root, '.ai-office', 'project.md'), link);
-    await app.ceo.answerQuestion(id, 'How fast?', 'Within a second');
+    await app.ceo.projects.answerQuestion(id, 'How fast?', 'Within a second');
     fs.rmSync(link);
     await eventually(() =>
       expect(heard('Answer: Within a second').length).toBeGreaterThan(0)
     );
     expect(document()).not.toContain('Within a second');
 
-    await app.ceo.answerQuestion(id, 'How fast?', 'Within a second');
+    await app.ceo.projects.answerQuestion(id, 'How fast?', 'Within a second');
     expect(document()).toContain('- [x] How fast?\n  > Within a second');
   });
 
@@ -247,14 +254,14 @@ describe('questions of the analysis', { timeout: 20_000 }, () => {
       throw new Error('database is busy');
     };
     await expect(
-      app.ceo.answerQuestion(id, 'How fast?', 'Fast')
+      app.ceo.projects.answerQuestion(id, 'How fast?', 'Fast')
     ).rejects.toThrow('busy');
-    await expect(app.ceo.dismissAmbiguity(id, 'No size')).rejects.toThrow(
-      'busy'
-    );
+    await expect(
+      app.ceo.projects.dismissAmbiguity(id, 'No size')
+    ).rejects.toThrow('busy');
     expect(project(id).dismissed).toBeUndefined();
     database.projects.save = save;
-    await app.ceo.answerQuestion(id, 'How fast?', 'Fast');
+    await app.ceo.projects.answerQuestion(id, 'How fast?', 'Fast');
     expect((await database.projects.get(id))?.answers).toEqual({
       'How fast?': 'Fast',
     });
@@ -262,19 +269,19 @@ describe('questions of the analysis', { timeout: 20_000 }, () => {
 
   it('refuses what is not asked, and a project that has ended', async () => {
     const id = await submit();
-    await expect(app.ceo.answerQuestion(id, 'Why?', 'So')).rejects.toThrow(
-      ValidationError
-    );
+    await expect(
+      app.ceo.projects.answerQuestion(id, 'Why?', 'So')
+    ).rejects.toThrow(ValidationError);
     await app.office.lifecycle.project(project(id), 'cancel', 'test');
     await expect(
-      app.ceo.answerQuestion(id, 'How fast?', 'Fast')
+      app.ceo.projects.answerQuestion(id, 'How fast?', 'Fast')
     ).rejects.toThrow(ConflictError);
     expect(project(id).answers).toBeUndefined();
   });
 
   it('has the CEO say where to answer', async () => {
     const id = await submit();
-    await app.ceo.answerQuestion(id, 'Which colour?', 'Deep blue');
+    await app.ceo.projects.answerQuestion(id, 'Which colour?', 'Deep blue');
     await app.ceo.getMessageBus().publish({
       id: 'chat',
       from: 'user',

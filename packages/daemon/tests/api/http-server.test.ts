@@ -97,16 +97,21 @@ describe('HttpServer', () => {
       }),
     };
     mockCEOWorker = {
-      submitProject: vi
-        .fn()
-        .mockResolvedValue({ projectId: '123', projectUrl: 'url' }),
-      approveTeam: vi.fn().mockResolvedValue(undefined),
-      getProject: vi.fn((id: string) => (id === 'p1' ? project : undefined)),
-      updateProject: vi.fn().mockResolvedValue(project),
-      getProjectTeam: vi.fn().mockReturnValue(team),
-      updateProjectTeam: vi.fn().mockResolvedValue(team),
-      approveTeamProposal: vi.fn().mockResolvedValue(undefined),
-      respondToInbox: vi.fn().mockResolvedValue(undefined),
+      projects: {
+        submitProject: vi
+          .fn()
+          .mockResolvedValue({ projectId: '123', projectUrl: 'url' }),
+        getProject: vi.fn((id: string) => (id === 'p1' ? project : undefined)),
+        listProjects: vi.fn().mockReturnValue([]),
+        updateProject: vi.fn().mockResolvedValue(project),
+        getProjectTeam: vi.fn().mockReturnValue(team),
+        updateProjectTeam: vi.fn().mockResolvedValue(team),
+      },
+      proposals: { approveTeamProposal: vi.fn().mockResolvedValue(undefined) },
+      inbox: {
+        listInbox: vi.fn().mockResolvedValue([]),
+        respondToInbox: vi.fn().mockResolvedValue(undefined),
+      },
       getStatus: vi.fn().mockReturnValue(status),
       getExecutionStatus: vi.fn().mockResolvedValue({
         configured: 'auto',
@@ -115,8 +120,6 @@ describe('HttpServer', () => {
       }),
       getMessageQueue: vi.fn().mockReturnValue([]),
       getActiveWorkers: vi.fn().mockReturnValue(new Map()),
-      listProjects: vi.fn().mockReturnValue([]),
-      listInbox: vi.fn().mockResolvedValue([]),
     };
     server = makeServer({
       workspaceRoots: ['/tmp'],
@@ -186,7 +189,7 @@ describe('HttpServer', () => {
       projectId: '123',
       projectUrl: 'url',
     });
-    expect(mockCEOWorker.submitProject).toHaveBeenCalledWith({
+    expect(mockCEOWorker.projects.submitProject).toHaveBeenCalledWith({
       description: 'test',
       name: undefined,
       rootDirectory: '/tmp',
@@ -214,17 +217,20 @@ describe('HttpServer', () => {
     expect(rejected.status).toBe(400);
     expect((await errorOf(rejected)).message).toContain('projectId');
     expect((await patch({ status: 42 })).status).toBe(400);
-    expect(mockCEOWorker.updateProjectTeam).not.toHaveBeenCalled();
+    expect(mockCEOWorker.projects.updateProjectTeam).not.toHaveBeenCalled();
 
     const ok = await patch({ status: 'approved' });
     expect(ok.status).toBe(200);
-    expect(mockCEOWorker.updateProjectTeam).toHaveBeenCalledWith('p1', {
-      status: 'approved',
-    });
+    expect(mockCEOWorker.projects.updateProjectTeam).toHaveBeenCalledWith(
+      'p1',
+      {
+        status: 'approved',
+      }
+    );
   });
 
   it('answers 409 when a lifecycle transition is not allowed', async () => {
-    mockCEOWorker.updateProjectTeam.mockRejectedValueOnce(
+    mockCEOWorker.projects.updateProjectTeam.mockRejectedValueOnce(
       new InvalidTransition('team', 'proposed', 'move to active:')
     );
     const response = await api(
@@ -239,7 +245,7 @@ describe('HttpServer', () => {
   });
 
   it('answers 400 for a team status that does not exist', async () => {
-    mockCEOWorker.updateProjectTeam.mockRejectedValueOnce(
+    mockCEOWorker.projects.updateProjectTeam.mockRejectedValueOnce(
       new ValidationError('status', 'must be one of proposed, approved')
     );
     const response = await api(
@@ -250,7 +256,7 @@ describe('HttpServer', () => {
   });
 
   it('answers 409 when an inbox answer is not a valid transition', async () => {
-    mockCEOWorker.respondToInbox.mockRejectedValue(
+    mockCEOWorker.inbox.respondToInbox.mockRejectedValue(
       new InvalidTransition('team', 'active', 'approve')
     );
     const response = await api(
@@ -278,9 +284,12 @@ describe('HttpServer', () => {
     });
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ success: true });
-    expect(mockCEOWorker.approveTeamProposal).toHaveBeenCalledWith('p1', {
-      budget: undefined,
-    });
+    expect(mockCEOWorker.proposals.approveTeamProposal).toHaveBeenCalledWith(
+      'p1',
+      {
+        budget: undefined,
+      }
+    );
   });
 
   it('refuses a body that is not JSON, rather than ignoring it', async () => {
@@ -290,7 +299,7 @@ describe('HttpServer', () => {
       body: '{"budget":{"cost":1}}',
     });
     expect(response.status).toBe(415);
-    expect(mockCEOWorker.approveTeamProposal).not.toHaveBeenCalled();
+    expect(mockCEOWorker.proposals.approveTeamProposal).not.toHaveBeenCalled();
   });
 
   it('refuses a body or a query a route does not take', async () => {
@@ -327,7 +336,7 @@ describe('HttpServer', () => {
       text: id,
       createdAt: '2026-01-01T00:00:00.000Z',
     });
-    mockCEOWorker.listInbox.mockResolvedValue(['c', 'a', 'b'].map(item));
+    mockCEOWorker.inbox.listInbox.mockResolvedValue(['c', 'a', 'b'].map(item));
 
     const first = await (await api('/inbox?limit=2')).json();
     expect(first.items.map((i: { id: string }) => i.id)).toEqual(['a', 'b']);
@@ -364,7 +373,7 @@ describe('HttpServer', () => {
     const stale = await patch('"old"');
     expect(stale.status).toBe(412);
     expect((await errorOf(stale)).code).toBe('precondition_failed');
-    expect(mockCEOWorker.updateProject).not.toHaveBeenCalled();
+    expect(mockCEOWorker.projects.updateProject).not.toHaveBeenCalled();
 
     const ok = await patch(etag);
     expect(ok.status).toBe(200);
@@ -373,8 +382,8 @@ describe('HttpServer', () => {
 
   it('lets only one of two changes from the same version through', async () => {
     let current = { ...project };
-    mockCEOWorker.getProject.mockImplementation(() => current);
-    mockCEOWorker.updateProject.mockImplementation(
+    mockCEOWorker.projects.getProject.mockImplementation(() => current);
+    mockCEOWorker.projects.updateProject.mockImplementation(
       async (_id: string, update: object) => {
         await new Promise(r => setTimeout(r, 20));
         current = { ...current, ...update };
@@ -397,7 +406,7 @@ describe('HttpServer', () => {
   it('should handle inbox request', async () => {
     const response = await api('/inbox');
     expect(response.status).toBe(200);
-    expect(mockCEOWorker.listInbox).toHaveBeenCalled();
+    expect(mockCEOWorker.inbox.listInbox).toHaveBeenCalled();
   });
 
   it('sends a message as the user', async () => {
@@ -646,7 +655,7 @@ describe('HttpServer', () => {
         });
         expect(response.status).toBe(400);
       }
-      expect(mockCEOWorker.updateProject).not.toHaveBeenCalled();
+      expect(mockCEOWorker.projects.updateProject).not.toHaveBeenCalled();
 
       const ok = await fetch(`${BASE_URL}/api/v1/projects/p1`, {
         method: 'PATCH',
@@ -654,7 +663,7 @@ describe('HttpServer', () => {
         body: JSON.stringify({ name: 'n', rootDirectory: '/tmp/x' }),
       });
       expect(ok.status).toBe(200);
-      expect(mockCEOWorker.updateProject).toHaveBeenCalledWith(
+      expect(mockCEOWorker.projects.updateProject).toHaveBeenCalledWith(
         'p1',
         { name: 'n', rootDirectory: expect.stringMatching(/\/x$/) },
         { acceptOfficeFiles: undefined }
@@ -699,7 +708,7 @@ describe('HttpServer', () => {
         }),
       });
       expect(response.status).toBe(413);
-      expect(mockCEOWorker.submitProject).not.toHaveBeenCalled();
+      expect(mockCEOWorker.projects.submitProject).not.toHaveBeenCalled();
     });
 
     it('rejects a rootDirectory outside the workspace roots', async () => {
@@ -711,7 +720,7 @@ describe('HttpServer', () => {
         });
         expect(response.status).toBe(400);
       }
-      expect(mockCEOWorker.submitProject).not.toHaveBeenCalled();
+      expect(mockCEOWorker.projects.submitProject).not.toHaveBeenCalled();
     });
 
     it('binds to loopback by default', async () => {

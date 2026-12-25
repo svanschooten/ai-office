@@ -489,8 +489,7 @@ export abstract class BaseAgent implements ScheduledAgent {
     // With a URL of its own it is reached over OpenAI's API, without thinking
     const appendOnly = type === 'anthropic' && !modelConfig?.url;
     this.appendOnly = appendOnly;
-    // Old lookups leave the prompt of later steps: each step sends it all
-    this.promptFilters = appendOnly ? [] : [new LookupFilter()];
+    this.promptFilters = lookupFilters(type, modelConfig?.url);
 
     // Last of all: a chat API takes images only outside a tool's result
     const chatApi =
@@ -536,6 +535,25 @@ export abstract class BaseAgent implements ScheduledAgent {
       },
     });
   }
+}
+
+/**
+ * What takes old lookups out of the prompt of later steps, as each step sends
+ * all of it. Anthropic's own API does it itself. OpenAI's own server has room
+ * for more, and a prompt cache that is lost from the first change on.
+ */
+export function lookupFilters(
+  backendType: string,
+  url?: string
+): LookupFilter[] {
+  if (backendType === 'anthropic' && !url) return [];
+  return [
+    new LookupFilter(
+      backendType === 'openai' && !takesPlainSchemas(backendType, url)
+        ? 'batches'
+        : 'steps'
+    ),
+  ];
 }
 
 /** Backends served by a local server, which takes plain JSON schemas. */
