@@ -198,6 +198,29 @@ describe('the inbox', () => {
     page.unmount();
   });
 
+  it('leads to where what a message asks for is done, if it knows how', () => {
+    const asks = (action: string) => ({ ...item(action, 'Help'), action }) as InboxItem;
+    data.inbox.value = ['connect_provider', 'connect_search', 'restart', 'dance'].map(asks);
+    const page = render(InboxView);
+    expect(page.findAll('article').map(a => a.findAll('a.button').map(link => link.text()))).toEqual([
+      ['Connect a provider'],
+      ['Set up web search'],
+      ['Restart from Settings'],
+      [],
+    ]);
+  });
+
+  it('says at the message itself why it could not be dismissed', async () => {
+    data.inbox.value = [item('i1', 'One'), item('i2', 'Two')];
+    const page = render(InboxView);
+    api.postInboxByIdDismiss.mockRejectedValueOnce(new Error('It is gone'));
+    const [first, second] = page.findAll('article');
+    await second!.findAll('button').find(b => b.text() === 'Dismiss')!.trigger('click');
+    await flushPromises();
+    expect(second!.text()).toContain('It is gone');
+    expect(first!.text()).not.toContain('It is gone');
+  });
+
   it('says so when nothing waits', () => {
     expect(render(InboxView).find('.empty').text()).toContain(
       'Nothing waits for you'
