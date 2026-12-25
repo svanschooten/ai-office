@@ -1,4 +1,4 @@
-import type { ApiEvent, InboxItem, Message, OfficeStatus, Snapshot, StaffRequest, Task, Thread, Usage } from '@ai-office/contract';
+import type { ApiEvent, InboxItem, Message, OfficeStatus, Position, Snapshot, StaffRequest, Task, Thread, Usage } from '@ai-office/contract';
 import { ApiRequestError } from '@ai-office/contract';
 import { VueQueryPlugin } from '@tanstack/vue-query';
 import { flushPromises, mount } from '@vue/test-utils';
@@ -70,6 +70,7 @@ const happens = async (event: Partial<ApiEvent>) => {
   await flushPromises();
 };
 const staff = ref<StaffRequest[]>([]);
+const positions = ref(new Map<string, Position>());
 const usages = ref(new Map<string, Usage>());
 const mail = { all: ref<Message[]>([]), open: ref<Message[]>([]), dead: ref<Message[]>([]), ceo: ref<Message[]>([]) };
 const arrivals = ref<ApiEvent[]>([]);
@@ -105,10 +106,23 @@ vi.mock('@/api/queries', () => ({
   useThreads: () => ({ data: threads, error: ref(null) }),
   useThread: none,
   useUsage: () => ({ data: ref(undefined), error: ref(null) }),
+  usePositions: () => ({ data: positions, error: ref(null) }),
   // Only what is asked for
   useUsages: (ids: () => string[]) => computed(() => new Map([...usages.value].filter(([id]) => ids().includes(id)))),
 }));
 vi.mock('@/api/client', () => ({ may: () => true, describeError: String, api }));
+vi.mock('@/api/settings', async original => ({
+  ...(await original<object>()),
+  usePositionDetail: (id: () => string | undefined) => ({
+    data: computed(() => {
+      const position = positions.value.get(id() ?? '');
+      return position && { position: { ...position, yaml: `id: ${position.id}\nname: ${position.name}\n` }, etag: '1' };
+    }),
+    error: ref(null),
+    isLoading: ref(false),
+  }),
+  useSettingsSchema: () => ({ data: ref(undefined), error: ref(null), isLoading: ref(false) }),
+}));
 
 const { default: OfficeView } = await import('@/views/OfficeView.vue');
 const { forgetDrafts } = await import('@/lib/drafts');
@@ -1159,6 +1173,67 @@ describe('OfficeView', () => {
       const { view } = await open();
       expect(view.find('.away').exists()).toBe(false);
       expect(mark().seq).toBe(2);
+      view.unmount();
+    });
+  });
+
+  describe('HR', () => {
+    const position = (id: string, name: string) =>
+      ({ id, name, description: `Does ${id}`, role: 'worker', level: 'builtin', version: 'abcdefgh', file: 'f', warnings: [] }) as Position;
+    beforeEach(() => {
+      positions.value = new Map([['coder', position('coder', 'Developer')], ['tester', position('tester', 'QA Engineer')]]);
+      staff.value = [
+        { id: 's1', projectId: 'p1', positionId: 'tester', count: 2, reason: 'Nobody tests', requestedBy: 'Pat', lead: false, status: 'proposed', createdAt: '2026-01-01', updatedAt: '2026-01-01' },
+      ];
+    });
+    afterEach(() => {
+      positions.value = new Map();
+      staff.value = [];
+      forgetDrafts();
+    });
+
+    it('has a drawer per position, which names who holds it and leads to them', async () => {
+      const { view, router } = await open('/office?floor=hr');
+      const game = running()[0]!;
+      expect(game.shown).toMatchObject({ map: 'hr', signs: { requests: 1, drawers: [{ frame: 'drawer-held' }, { frame: 'drawer' }] } });
+      game.options.onOpen('drawers:tester');
+      await flushPromises();
+      expect(view.get('.opened [aria-current="true"]').text()).toBe('QA Engineer');
+      expect(view.get('.file').text()).toContain('Nobody now.');
+      game.options.onOpen('drawers:coder');
+      await flushPromises();
+      await view.get('.holder').trigger('click');
+      await flushPromises();
+      expect(router.currentRoute.value.query['floor']).toBe('project-p1');
+      expect(view.get('.opened h2').text()).toBe('Ada');
+      view.unmount();
+    });
+
+    it('keeps a template being edited when its drawer is closed', async () => {
+      const { view } = await open('/office?floor=hr');
+      const game = running()[0]!;
+      const yaml = async () => {
+        game.options.onOpen('drawers:coder');
+        await flushPromises();
+        await view.findAll('.opened .segmented button').find(b => b.text() === 'YAML')!.trigger('click');
+        return view.get<HTMLTextAreaElement>('.opened textarea');
+      };
+      await (await yaml()).setValue('id: coder\nname: Hacker\n');
+      await view.get('.opened .close').trigger('click');
+      expect((await yaml()).element.value).toContain('Hacker');
+      await view.findAll('.opened button').find(b => b.text() === 'Discard')!.trigger('click');
+      await view.get('.opened .close').trigger('click');
+      expect((await yaml()).element.value).toContain('Developer');
+      view.unmount();
+    });
+
+    it('has the staff requests on the pinboard, also from what waits', async () => {
+      const { view } = await open('/office?floor=hr');
+      expect(view.get('.side').text()).toContain('On the pinboard');
+      await view.findAll('.side button.target').find(b => b.text().includes('2 × tester'))!.trigger('click');
+      await flushPromises();
+      expect(view.get('.opened h2').text()).toBe('Pinboard');
+      expect(view.get('.opened').text()).toContain('Nobody tests');
       view.unmount();
     });
   });

@@ -9,7 +9,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { api, may } from '@/api/client';
 import { live, onEvent, recentEvents } from '@/api/live';
-import { useInbox, usePendingStaff, useSnapshot, useStatus, useTasks, useUsages } from '@/api/queries';
+import { useInbox, usePendingStaff, usePositions, useSnapshot, useStatus, useTasks, useUsages } from '@/api/queries';
 import ErrorNote from '@/components/ErrorNote.vue';
 import { subjectOf } from '@/lib/chat';
 import { workerLook } from '@/lib/states';
@@ -26,7 +26,7 @@ import { buildingOf, floorById, goesTo, nextFloor, personById, projectName, work
 import { themeName } from '@/office/palette';
 import OpenPanel from '@/office/panels/OpenPanel.vue';
 import { readSeats, writeSeats } from '@/office/seats';
-import { meterId, metersOf, type Signs } from '@/office/signs';
+import { drawersOf, metersOf, type Signs } from '@/office/signs';
 import { storeyOf } from '@/office/stack';
 import { isThing, thing, type Opened, type Target } from '@/office/things';
 
@@ -86,7 +86,7 @@ const floor = computed(() => {
 
 const hovered = ref<string | undefined>();
 const labels = ref<LabelPlace[]>([]);
-/** Someone on the floor the pointer is over, there or in the list, or a meter. */
+/** Someone on the floor the pointer is over, there or in the list, or something on the wall. */
 const pointed = ref<string | undefined>();
 /** What was clicked on the floor; someone who goes to another floor stays open, until they leave the office. */
 const chosen = ref<Opened | undefined>();
@@ -129,9 +129,16 @@ const metered = computed(() =>
 );
 const usages = useUsages(() => metered.value.map(p => p.id));
 const meters = computed(() => metersOf(metered.value, usages.value));
+/** Asked for only where they are filed, which takes the `admin` scope. */
+const positions = usePositions(() => floor.value?.kind === 'hr');
+const drawers = computed(() =>
+  floor.value?.kind === 'hr' ? drawersOf(positions.data.value?.values() ?? [], building.value!.people) : []
+);
+/** The floors whose things show something of the office. */
+const SHOWS: readonly RoomKind[] = ['lobby', 'penthouse', 'accounting', 'hr'];
 const signs = computed<Signs | undefined>(() => {
   const here = floor.value?.kind;
-  if (building.value === undefined || (here !== 'lobby' && here !== 'penthouse' && here !== 'accounting')) return undefined;
+  if (building.value === undefined || here === undefined || !SHOWS.includes(here)) return undefined;
   return {
     tray: building.value.waiting.length,
     thinking: floor.value?.people.some(p => p.role === 'ceo' && p.status === 'working') === true,
@@ -139,6 +146,8 @@ const signs = computed<Signs | undefined>(() => {
     undeliverable: undeliverable.value,
     plaques: building.value.floors.filter(f => f.project?.status === 'completed').length,
     meters: meters.value,
+    drawers: drawers.value,
+    requests: building.value.waiting.filter(w => w.kind === 'staff').length,
   };
 });
 /** The lobby's lights go out when the daemon is gone, and nobody works in a penthouse the token doesn't show. */
@@ -146,7 +155,7 @@ const dark = computed(() =>
   floor.value?.kind === 'lobby' ? live.status === 'offline' : floor.value?.kind === 'penthouse' && floor.value.people.length === 0
 );
 /** Each kind of floor that can be visited has its map. */
-const MAPS = { project: 'project', lounge: 'lounge', lobby: 'lobby', penthouse: 'penthouse', accounting: 'accounting' } as const;
+const MAPS = { project: 'project', lounge: 'lounge', lobby: 'lobby', penthouse: 'penthouse', accounting: 'accounting', hr: 'hr' } as const;
 const mapFor = (kind: RoomKind) => (kind in MAPS ? MAPS[kind as keyof typeof MAPS] : 'lobby');
 
 const storeys = computed(() => building.value?.floors.map(storeyOf) ?? []);
@@ -185,10 +194,10 @@ function go(id: string | undefined, { step = false } = {}) {
   const to = { path: '/office', query: id === undefined ? {} : { floor: id } };
   void (step ? router.replace(to) : router.push(to));
 }
-/** To a thing or a message, on this floor or another. */
-function goTo({ floor: id, thing: what, message }: Target) {
+/** To a thing, someone or a message, on this floor or another. */
+function goTo({ floor: id, thing: what, message, person }: Target) {
   const open: Opened | undefined =
-    message !== undefined ? { kind: 'message', id: message } : what === undefined ? undefined : { kind: 'thing', id: what };
+    message !== undefined ? { kind: 'message', id: message } : person !== undefined ? { kind: 'person', id: person } : what === undefined ? undefined : { kind: 'thing', id: what };
   if (floor.value?.id === id) {
     chosen.value = open;
     return;
@@ -247,9 +256,9 @@ async function start(element: HTMLElement) {
       onPerson: id => (chosen.value = { kind: 'person', id }),
       onPoint: id => (pointed.value = id),
       onOpen: opens => {
-        // Its project too, for a meter
-        const [id = '', project] = opens.split(/:(.*)/, 2);
-        if (isThing(id)) chosen.value = { kind: 'thing', id, ...(project === undefined ? {} : { project }) };
+        // One of several, such as a project's meter
+        const [id = '', which] = opens.split(/:(.*)/, 2);
+        if (isThing(id)) chosen.value = { kind: 'thing', id, ...(which === undefined ? {} : { which }) };
       },
       onSay: (id, text, message) => bubbles.show(id, { kind: 'say', text, message }),
       onSeats: seats => {
@@ -356,11 +365,11 @@ const passers = computed(() =>
     return passer === undefined ? [] : [{ id, ...passer, style: { left: `${x}px`, top: `${y}px` } }];
   })
 );
-/** Whose meter it is, over the one pointed at. */
+/** The name of what hangs on the wall, over the one pointed at. */
 const plates = computed(() =>
   labels.value.flatMap(({ id, x, y }) => {
-    const meter = id === pointed.value ? meters.value.find(m => meterId(m.project) === id) : undefined;
-    return meter === undefined ? [] : [{ ...meter, style: { left: `${x}px`, top: `${y}px` } }];
+    const hung = id === pointed.value ? [...meters.value, ...drawers.value].find(h => h.opens === id) : undefined;
+    return hung === undefined ? [] : [{ ...hung, style: { left: `${x}px`, top: `${y}px` } }];
   })
 );
 /** Names over the one pointed at and the one who is open, and what people say and do. */
@@ -420,7 +429,7 @@ const named = computed(() =>
         <div v-for="{ id, name, what, style } in passers" :key="id" class="over" :style="style">
           <div class="tag name"><b>{{ name }}</b><span class="muted">{{ what }}</span></div>
         </div>
-        <div v-for="{ project, name, style } in plates" :key="project" class="over" :style="style">
+        <div v-for="{ opens, name, style } in plates" :key="opens" class="over" :style="style">
           <div class="tag name"><b>{{ name }}</b></div>
         </div>
       </div>

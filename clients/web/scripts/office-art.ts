@@ -9,8 +9,8 @@
  *                                      `anchor` is the back corner of its base
  *   chars/worker.png + .json           Aseprite export (hash, frame tags)
  *   maps/*.tmj                         a project floor with 10, 16 or 22 desks,
- *                                      the lounge, the lobby, the penthouse and
- *                                      accounting, as Tiled saves them
+ *                                      the lounge, the lobby, the penthouse,
+ *                                      accounting and HR, as Tiled saves them
  *
  * Run from clients/web:  node --experimental-strip-types scripts/office-art.ts
  */
@@ -561,6 +561,60 @@ const FURNITURE: Piece[] = [
       for (const z of [27, 30, 33]) line(img, roll(1.47, z), roll(1.62, z), INK);
     },
   },
+  {
+    // Against the back-right wall; a drawer goes over each of its four slots
+    name: 'cabinet',
+    footprint: { w: 1.05, d: 0.5 },
+    draw: (img, P) => {
+      box(img, P, 0, 0, 0, 1.05, 0.5, 73, { top: 'metal', edge: true });
+      for (let k = 0; k < 4; k++) {
+        const [z0, z1] = [4 + k * 17, 18 + k * 17];
+        poly(img, [P(0.05, 0.5, z0), P(1, 0.5, z0), P(1, 0.5, z1), P(0.05, 0.5, z1)], M('metal', 0));
+      }
+    },
+  },
+  // One per position, placed by its top left corner; ajar, with folders in
+  // it, while someone holds the position
+  ...[false, true].map(
+    (held): Piece => ({
+      name: held ? 'drawer-held' : 'drawer',
+      footprint: { w: 1.05, d: 0 },
+      draw: (img, P) => {
+        const out = held ? 0.24 : 0;
+        const f = (t: number, z: number) => P(t, out, z);
+        if (held) {
+          box(img, P, 0.05, 0, -15, 0.95, out, 13, { top: 'metal' });
+          poly(img, [P(0.1, 0, -2), P(0.95, 0, -2), P(0.95, out, -2), P(0.1, out, -2)], INK);
+          for (const [k, y] of [0.05, 0.13].entries()) poly(img, [P(0.15 + k * 0.2, y, -3), P(0.65 + k * 0.2, y, -3), P(0.65 + k * 0.2, y, 2), P(0.15 + k * 0.2, y, 2)], M('note', k));
+        }
+        poly(img, [f(0.05, -15), f(1, -15), f(1, -1), f(0.05, -1)], M('metal', 2));
+        line(img, f(0.05, -1), f(1, -1), M('metal', 3));
+        poly(img, [f(0.33, -7), f(0.72, -7), f(0.72, -3), f(0.33, -3)], M(held ? 'note' : 'paper', 1));
+        poly(img, [f(0.4, -12), f(0.65, -12), f(0.65, -10), f(0.4, -10)], INK);
+      },
+    })
+  ),
+  // Staff requests, on the back-left wall
+  ...[0, 1, 2, 3, 4, 5, 6].map(
+    (cards): Piece => ({
+      name: cards === 0 ? 'pinboard' : `pinboard-${cards}`,
+      footprint: { w: 0.1, d: 3 },
+      draw: (img, P) => {
+        const w = (t: number, z: number) => P(0.02, t, z);
+        const panel = (a: number, b: number, z0: number, z1: number, c: Rgb) => poly(img, [w(a, z0), w(b, z0), w(b, z1), w(a, z1)], c);
+        panel(0, 3, 28, 82, M('wood', 0));
+        panel(0.08, 2.92, 31, 79, M('wood', 2));
+        for (let k = 0; k < cards; k++) {
+          const [a, z] = [0.24 + (k % 3) * 0.88, k < 3 ? 57 : 34];
+          panel(a, a + 0.66, z, z + 19, M('paper', 3));
+          panel(a + 0.04, a + 0.62, z + 1, z + 18, M('note', k % 3));
+          for (const up of [5, 9, 12]) line(img, w(a + 0.12, z + up), w(a + (up === 5 ? 0.38 : 0.52), z + up), INK);
+          const [x, y] = w(a + 0.33, z + 18);
+          rect(img, x - 1, y - 1, 3, 3, M('alert', 2));
+        }
+      },
+    })
+  ),
   // With a card on it when there is something to read
   ...[false, true].map(
     (note): Piece => ({
@@ -1266,6 +1320,26 @@ const PLANS: Plan[] = [
       point('sofa', 'furniture', 0.6, 6, [prop('sprite', 'sofa-se')]),
       point('low table', 'furniture', 2.2, 6.6, [prop('sprite', 'low-table')]),
       point('plant', 'furniture', 0.2, 0.9, [prop('sprite', 'plant')]),
+      point('plant', 'furniture', 11.1, 0.2, [prop('sprite', 'plant')]),
+      point('plant', 'furniture', 11.1, 8.1, [prop('sprite', 'plant')]),
+      ...ELEVATOR,
+    ],
+  },
+  {
+    file: 'maps/hr.tmj',
+    rows: 9,
+    rug: carpet(3, 4, 8, 7),
+    aisle: () => false,
+    windows: { right: [10], left: [1, 7] },
+    objects: () => [
+      ...Array.from({ length: 6 }, (_, i) =>
+        point(`cabinet ${i + 1}`, 'furniture', 0.7 + i * 1.05, 0, [prop('sprite', 'cabinet'), prop('opens', 'drawers')])
+      ),
+      point('drawers', 'drawers', 0.7, 0.5, [prop('opens', 'drawers')]),
+      point('pinboard', 'furniture', 0, 2.8, [prop('sprite', 'pinboard'), prop('opens', 'pinboard')]),
+      point('desk', 'furniture', 4.6, 4.6, [prop('sprite', 'desk')]),
+      point('seat', 'seat', 4.6 + SEAT.x, 4.6 + SEAT.y, [prop('sprite', 'chair'), prop('facing', 'ne')]),
+      point('plant', 'furniture', 0.2, 6.8, [prop('sprite', 'plant')]),
       point('plant', 'furniture', 11.1, 0.2, [prop('sprite', 'plant')]),
       point('plant', 'furniture', 11.1, 8.1, [prop('sprite', 'plant')]),
       ...ELEVATOR,

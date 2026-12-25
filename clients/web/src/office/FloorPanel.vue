@@ -26,12 +26,14 @@ const emit = defineEmits<{ open: [what: Opened | undefined]; goto: [target: Targ
 const ABOUT: Partial<Record<RoomKind, string>> = {
   penthouse: 'The CEO works here. What waits for you lands in your tray.',
   lounge: 'Workers come here when they have had nothing to do for a minute, and leave when there is work.',
+  hr: 'A drawer per position holds its template; it is ajar while someone holds the position. Teams ask for more staff on the pinboard.',
   accounting: 'A meter per project shows how much of its budget is used.',
   lobby: 'Whoever is hired comes in here, and whoever leaves goes out.',
 };
 const NOBODY: Partial<Record<RoomKind, string>> = {
   project: 'Nobody is here now.',
   lobby: 'Nobody stays here: people only come and go.',
+  hr: 'Nobody works here: you hire, on what the CEO and the teams propose.',
   accounting: 'Nobody works here: the office keeps its own books.',
   penthouse: "Your token doesn't show the CEO.",
 };
@@ -41,7 +43,7 @@ const isOpen = (kind: Opened['kind'], id: string) => props.opened?.kind === kind
 const toggle = (what: Opened) => emit('open', isOpen(what.kind, what.id) ? undefined : what);
 const things = computed(() =>
   (Object.keys(THINGS) as ThingId[])
-    .map(id => ({ id, ...thing(id), count: id === 'mail' ? props.undeliverable : id === 'tray' ? waiting.value.length : 0 }))
+    .map(id => ({ id, ...thing(id), count: id === 'mail' ? props.undeliverable : id === 'tray' || id === 'pinboard' ? waiting.value.length : 0 }))
     .filter(t => t.on === props.floor?.kind && (t.needs === undefined || may(t.needs)))
 );
 
@@ -56,7 +58,9 @@ const targetOf = (w: Waiting): Target =>
     ? { floor: projectFloorId(w.projectId), thing: 'plan' }
     : w.kind === 'message'
       ? { floor: props.floor?.id ?? 'penthouse', message: w.id }
-      : { floor: 'penthouse', thing: 'tray' };
+      : props.floor?.kind === 'hr'
+        ? { floor: 'hr', thing: 'pinboard' }
+        : { floor: 'penthouse', thing: 'tray' };
 /** A worker of this floor who wrote it: they are answered here. */
 const writerOf = (w: Waiting) =>
   [...(props.floor?.people ?? []), ...(props.floor?.away ?? [])].find(p => p.id === w.from && p.role !== 'ceo')?.id;
@@ -96,7 +100,7 @@ const nameOf = (p: Person) => (p.role === 'ceo' ? 'CEO' : p.name);
     </button>
 
     <section v-if="waiting.length">
-      <h3 class="label">{{ floor?.kind === 'penthouse' ? 'In your tray' : 'Waits for you' }}</h3>
+      <h3 class="label">{{ floor?.kind === 'penthouse' ? 'In your tray' : floor?.kind === 'hr' ? 'On the pinboard' : 'Waits for you' }}</h3>
       <template v-for="w in waiting" :key="`${w.kind} ${w.id}`">
         <button v-if="writerOf(w)" type="button" class="item writer" @click="emit('open', { kind: 'person', id: writerOf(w)!, chat: true })">
           <span>{{ w.text }}</span><MessageSquare aria-hidden="true" />
