@@ -7,6 +7,7 @@
 | `npm run test:e2e` | The built office as real processes, driven through the CLI and API, with a scripted model backend | Node, no network |
 | `npm run test:smoke` | One small project with a real model | A model backend |
 | `npm run eval` | Four fixed projects with a real model, scored by checks, to compare models and changes by | A model backend |
+| `npm run benchmark` | [Three fixed tests](#benchmark) with a model of your choice, to compare models by; the result is saved, and can be shared | A model, and Docker or Podman |
 | `npm run bench:scheduler` | What one scheduler round costs at 10, 50 and 200 idle agents, in database queries and time, alone and while a turn keeps writing; `npm run check:bench` type-checks the benchmarks | Node |
 
 Run these from the repository root. `npx vitest --project core|contract|daemon|cli|system` runs the tests of one package (`system` is `tests/`, which spans packages); tests import `@ai-office/*` from source, so they need no build, but e2e, smoke and eval run the built output.
@@ -159,3 +160,50 @@ Each project also prints its result as an `EVAL-RESULT` line, and the run ends w
 The variables are the smoke test's, with `AI_OFFICE_EVAL_` in place of `AI_OFFICE_SMOKE_`: `_MODEL`, `_MODELS`, `_TYPE`, `_URL`, `_API_KEY_ENV`, `_TOKENS` (default 3000000, well above what a project takes so that the budget doesn't cut a run short; a project paused for its budget ends the wait for it) and `_MINUTES` (default 60: how long each stage may take, where the work from plan approval to completion is one stage). `AI_OFFICE_EVAL_PROJECTS` picks projects, e.g. `library,mixed`, `AI_OFFICE_EVAL_RUNNER` the sandbox (`auto`, `docker`, `podman`, `bwrap` or `disabled`), `AI_OFFICE_EVAL_LESSONS` gives the office lessons to start with, one `position=lesson` per line, `AI_OFFICE_EVAL_DRAFT=1` lets it draft lessons from the completed project, which the result then has as `drafted` (or, when the drafts can't be read or the CEO is still busy after 20 minutes, the reason as `draftError`), and `AI_OFFICE_EVAL_KEEP=1` keeps each temporary office, with its event log and project folder, and prints where it is. The office settings are the smoke test's, except that a project where nothing moves for 10 minutes gets its manager asked, as a real office does after 30: how a team recovers is part of the result.
 
 Changing a project changes what its results mean: compare only runs of the same projects.
+
+## Benchmark
+
+The benchmark compares models: each does the same three tests, with the same settings, and the [results](benchmarks.md) are published. Yours is welcome, also from slow or old hardware.
+
+| Test | What the team makes | Checked by |
+|---|---|---|
+| `haiku` | A haiku about a dragon and math | One file, three short lines, about math; whether it is any good is for people to say |
+| `everything` | The four projects of the [evals](#evals) | Their own checks |
+| `website` | A one-page website, by a team of six | 13 checks, most of them in a real browser, as wide as a phone and as a desktop |
+
+You need the source of AI.Office, built once (`npm ci`), and Docker or Podman, started: what a team makes runs in a container. The first website test downloads a browser of about 1 GB. Then, with a model in LM Studio on this machine:
+
+```bash
+npm run benchmark -- --model qwen3.5-4b --context 32768 --hardware "RTX 3060, 12 GB"
+```
+
+Load the model with a context of 32k tokens or more. A round takes from half an hour with a fast model to many hours with a slow one. Your own office is not used, but it does share the model's server: stop it, or its work slows the test down.
+
+| Option | Meaning |
+|---|---|
+| `--model` | The model, as its server names it |
+| `--provider`, `--url` | What serves it: `lmstudio` (the default), `ollama`, `openai-compatible`, `anthropic` or `openai`; and its address, when it isn't the usual one |
+| `--api-key-env` | The environment variable with the key; `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` by default for those two |
+| `--tests` | Only these, such as `haiku,website`. `haiku` alone needs no container |
+| `--rounds` | How often to do each: once by default, 3 to publish |
+| `--hardware`, `--context`, `--by`, `--note` | What the model runs on, its context window, your name and anything else, as you want them in the result. None is filled in for you |
+| `--max-cost`, `--price` | The run stops before it costs more, $5 unless you say otherwise. It goes by the model's price: give that for one the office doesn't know, as dollars per million tokens, `input/cached/output` |
+| `--answer-tokens` | The longest answer: 4096 tokens for a local model, else 16384. It is in the result |
+| `--minutes` | Time for each project, instead of the usual 45 minutes for `haiku`, 60 for each of `everything` and 180 for `website` |
+| `--keep` | Leave the temporary offices, to look into |
+
+Everybody gets the same answers: the team and the plan are approved as proposed, and a question gets a fixed answer. A project that isn't completed in time still counts for what it got right. A limit on cost is checked after each call, and leaves out the CEO's first look at the project, so a run can end a little over it.
+
+Each result is a file in `~/.ai-office/benchmarks/`, saved after every project. The folder of the same name has a report, pictures of the websites and, when something ended early, a log.
+
+A change to the tests, their settings or their checks raises `BENCHMARK_VERSION` (`packages/core/src/benchmarks.ts`), as only results of one version can be compared.
+
+### Share a result
+
+The file holds the model, what you typed in, the version of the office and the measurements. It has no keys, addresses, folders or computer names. Read it before you share it, above all the haiku: that is the model's own text. The report, pictures and log stay with you.
+
+```bash
+npm run benchmark:share -- <id>
+```
+
+This shows the file, copies it to `packages/core/benchmarks/`, and says which commands make a pull request of it. Without git, paste it in the [form](https://github.com/svanschooten/ai-office/issues/new?template=benchmark.yml).

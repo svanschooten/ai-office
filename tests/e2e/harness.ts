@@ -32,6 +32,7 @@ export interface RealModel {
     url?: string;
     api_key_env?: string;
     limits?: Record<string, number>;
+    pricing?: Record<string, Record<string, number>>;
   };
 }
 
@@ -402,7 +403,7 @@ export class TestOffice {
     name = 'Blog',
     description = 'Write a short blog post about offices',
     /** Files in the project folder before the office sees the project. */
-    seed: Record<string, string> = {}
+    seed: Record<string, string | Uint8Array> = {}
   ): Promise<{ id: string; root: string }> {
     const root = this.projectRoot(name);
     fs.mkdirSync(root);

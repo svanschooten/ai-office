@@ -1,0 +1,28 @@
+# With happy.yaml: the writer delivers a haiku instead of a post
+rules:
+  - name: ask first
+    agent: lead Project Manager
+    match: Plan the project now
+    times: 1
+    reply:
+      tools:
+        - name: ask_user
+          args: { question: Which season should it name? }
+  - name: plan with the answer
+    agent: lead Project Manager
+    match: Decide this yourself
+    reply:
+      tools:
+        - name: manage_project_doc
+          args: { action: update_plan, content: '1. Write post.md' }
+        - name: submit_plan
+          args: { planSummary: One writer writes post.md. }
+  - name: write
+    agent: content writer
+    after_tool: task_start
+    reply:
+      tools:
+        - name: write_file
+          args:
+            path: post.md
+            content: "# Haiku\n\nThe dragon counts gold\nseven plus eight makes his smoke\ncurl in a question\n"

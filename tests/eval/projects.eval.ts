@@ -4,12 +4,10 @@
  * result, not a failed test; only a harness that can't run fails. Each run
  * is written to `test-data/evals/`. Run by hand; see `docs/testing.md`.
  */
-import { execFileSync } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
-import type { OfficeEvent } from '@ai-office/core/events';
 import type { LessonProposal } from '@ai-office/contract';
-import { matching, TestOffice } from '../e2e/harness';
+import { TestOffice } from '../e2e/harness';
 import {
   lessons,
   list,
@@ -17,7 +15,8 @@ import {
   realModel,
   SMALL_PROJECT_CONFIG,
 } from '../e2e/real-model';
-import { type Answer, metrics, type Notice, type RunMetrics } from './metrics';
+import { commit, lastStatus, measure } from './measure';
+import type { RunMetrics } from './metrics';
 import { type Check, PROJECTS } from './projects';
 import { nodeRunner, type NodeRun } from './sandbox';
 
@@ -182,27 +181,16 @@ describe('the evals', () => {
         office.projectRoot(project.name),
         node
       );
-      const events = await office.events().catch((): OfficeEvent[] => []);
-      const inbox = await office
-        .cli<Notice[]>('inbox', 'list')
-        .catch((): Notice[] => []);
+      const measured = await measure(office);
       const result: ProjectResult = {
         project: project.key,
-        reached: lastStatus(events),
+        reached: lastStatus(measured.events),
         checks: {
           passed: checks.filter(check => check.ok).length,
           total: checks.length,
           each: checks,
         },
-        metrics: metrics(
-          events,
-          inbox,
-          // Unread answers measure nothing, not zero
-          await answers(office, events).catch((error: unknown) => {
-            console.warn('Could not read the answers', error);
-            return null;
-          })
-        ),
+        metrics: measured.metrics,
         ...(drafted === undefined ? {} : { drafted }),
         ...(draftError === undefined ? {} : { draftError }),
         ...(error === undefined ? {} : { error }),
@@ -246,59 +234,4 @@ async function drafts(office: TestOffice): Promise<Drafted[]> {
     text,
     review,
   }));
-}
-
-/** Every answer the project's workers stored, terminated workers' too. */
-async function answers(
-  office: TestOffice,
-  events: OfficeEvent[]
-): Promise<Answer[]> {
-  const api = office.api();
-  const all: Answer[] = [];
-  for (const hired of matching(events, 'worker.hired')) {
-    const workerId = hired.workerId;
-    if (workerId === undefined) continue;
-    let cursor: string | undefined;
-    do {
-      const page = await api.getWorkersByIdHistory(workerId, {
-        cursor,
-        limit: 200,
-      });
-      for (const entry of page.items) {
-        if (entry.role === 'assistant') {
-          all.push({
-            workerId,
-            content: entry.content,
-            createdAt: entry.createdAt,
-          });
-        }
-      }
-      cursor = page.nextCursor;
-    } while (cursor !== undefined);
-  }
-  return all;
-}
-
-/**
- * The commit the run was made from, to compare runs by, with `-dirty` when
- * tracked files were changed since.
- */
-function commit(): string | undefined {
-  const git = (...args: string[]) =>
-    execFileSync('git', args, { cwd: ROOT, encoding: 'utf8' }).trim();
-  try {
-    const head = git('rev-parse', '--short', 'HEAD');
-    const changed = git('status', '--porcelain', '--untracked-files=no');
-    return changed === '' ? head : `${head}-dirty`;
-  } catch {
-    return undefined;
-  }
-}
-
-/** The status the office's one project got to last. */
-function lastStatus(events: OfficeEvent[]): string | null {
-  const changes = matching(events, 'project.status_changed');
-  const last = changes.at(-1)?.data as { to: string } | undefined;
-  if (last !== undefined) return last.to;
-  return matching(events, 'project.created').length > 0 ? 'created' : null;
 }

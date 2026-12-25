@@ -1,0 +1,20 @@
+# A team is proposed, and its manager never plans
+rules:
+  - name: analysis
+    match: Available positions
+    reply:
+      object:
+        formal_name: Haiku
+        details: A haiku.
+        subprojects:
+          - id: haiku
+            title: The haiku
+            description: Write the haiku.
+            required_skills: [writing]
+        team_composition:
+          - position_id: writer
+            count: 1
+            reason: Writes it.
+        complexity_estimate: low
+        questions: []
+        ambiguities: []
