@@ -557,7 +557,8 @@ A pull request per floor, in this order. What is in each room is under
 - [ ] **Engine room:** a rack per backend, and the control panel, which open the
       pages of phase 6. Until then the floor opens the settings. The tools that
       need setting up, for now `web_search`, get a place there too.
-- [ ] **Test lab:** the benches with check results of phase 2.
+- [ ] **Test lab:** the benches with check results of phase 2, and a board with
+      the benchmark results. Until then the floor opens the benchmarks page.
 - [ ] **Library:** shelves of playbooks and project notes, and the lessons shelf.
       Reading project notes needs an API route.
 - [ ] **Roof terrace,** and the day and night cycle.

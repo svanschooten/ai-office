@@ -1,3 +1,4 @@
+import type { listBenchmarks } from '@ai-office/core/benchmarks';
 import type { Check } from '@ai-office/core/diagnosis';
 import type { BackendsStore } from '@ai-office/core/config/backends';
 import type { SecretStore } from '@ai-office/core/config/secret-store';
@@ -66,6 +67,8 @@ export interface ApiDeps {
   templates: TemplateRegistry;
   /** Behind `/playbooks`. */
   playbooks: PlaybookRegistry;
+  /** Behind `/benchmarks`: the published results and the office's own. */
+  benchmarks: () => ReturnType<typeof listBenchmarks>;
   /** Behind `/lessons`. */
   lessons: LessonBook;
   /** Behind `/lessons/proposals`. */

@@ -1,0 +1,435 @@
+{
+  "id": "20261225t0959-gpt-6-luna",
+  "version": 1,
+  "startedAt": "2026-12-25T09:59:30.085Z",
+  "office": {
+    "version": "0.2.0",
+    "commit": "a63edc5a"
+  },
+  "model": "gpt-6-luna",
+  "runs": "hosted",
+  "server": "OpenAI",
+  "note": "The haiku and the website ran right after the others, once these two tests were corrected",
+  "settings": {
+    "answerTokens": 16384
+  },
+  "results": [
+    {
+      "test": "haiku",
+      "round": 1,
+      "ended": "completed",
+      "checks": {
+        "passed": 5,
+        "total": 5,
+        "failed": []
+      },
+      "seconds": 27,
+      "tokens": {
+        "input": 56145,
+        "cached": 48468,
+        "output": 1881
+      },
+      "modelSeconds": 34.2,
+      "toolCalls": {
+        "total": 14,
+        "failed": 0
+      },
+      "sentBack": 0,
+      "cost": 0.0022,
+      "text": "Dragon counts the stars\nPuzzled by sums in the night\nSmoke curls from his brow"
+    },
+    {
+      "test": "library",
+      "round": 1,
+      "ended": "completed",
+      "checks": {
+        "passed": 10,
+        "total": 10,
+        "failed": []
+      },
+      "seconds": 63,
+      "tokens": {
+        "input": 135313,
+        "cached": 113862,
+        "output": 5687
+      },
+      "modelSeconds": 71.8,
+      "toolCalls": {
+        "total": 39,
+        "failed": 1
+      },
+      "sentBack": 0,
+      "cost": 0.0061
+    },
+    {
+      "test": "announcement",
+      "round": 1,
+      "ended": "completed",
+      "checks": {
+        "passed": 12,
+        "total": 12,
+        "failed": []
+      },
+      "seconds": 74,
+      "tokens": {
+        "input": 211788,
+        "cached": 185534,
+        "output": 8411
+      },
+      "modelSeconds": 119.5,
+      "toolCalls": {
+        "total": 61,
+        "failed": 1
+      },
+      "sentBack": 1,
+      "cost": 0.0087
+    },
+    {
+      "test": "hours",
+      "round": 1,
+      "ended": "completed",
+      "checks": {
+        "passed": 5,
+        "total": 5,
+        "failed": []
+      },
+      "seconds": 96,
+      "tokens": {
+        "input": 188561,
+        "cached": 158370,
+        "output": 9022
+      },
+      "modelSeconds": 107.9,
+      "toolCalls": {
+        "total": 52,
+        "failed": 0
+      },
+      "sentBack": 0,
+      "cost": 0.0091
+    },
+    {
+      "test": "release-notes",
+      "round": 1,
+      "ended": "completed",
+      "checks": {
+        "passed": 6,
+        "total": 6,
+        "failed": []
+      },
+      "seconds": 57,
+      "tokens": {
+        "input": 102021,
+        "cached": 87402,
+        "output": 4273
+      },
+      "modelSeconds": 64.2,
+      "toolCalls": {
+        "total": 37,
+        "failed": 2
+      },
+      "sentBack": 1,
+      "cost": 0.0045
+    },
+    {
+      "test": "website",
+      "round": 1,
+      "ended": "completed",
+      "checks": {
+        "passed": 13,
+        "total": 13,
+        "failed": []
+      },
+      "seconds": 202,
+      "tokens": {
+        "input": 699735,
+        "cached": 601685,
+        "output": 18454
+      },
+      "modelSeconds": 262.8,
+      "toolCalls": {
+        "total": 138,
+        "failed": 2
+      },
+      "sentBack": 0,
+      "cost": 0.025
+    },
+    {
+      "test": "haiku",
+      "round": 2,
+      "ended": "completed",
+      "checks": {
+        "passed": 5,
+        "total": 5,
+        "failed": []
+      },
+      "seconds": 25,
+      "tokens": {
+        "input": 53158,
+        "cached": 47227,
+        "output": 1836
+      },
+      "modelSeconds": 29,
+      "toolCalls": {
+        "total": 14,
+        "failed": 0
+      },
+      "sentBack": 0,
+      "cost": 0.002,
+      "text": "Dragon counts the stars\nYet sums twist beneath its claws\nNumbers breathe blue smoke"
+    },
+    {
+      "test": "library",
+      "round": 2,
+      "ended": "completed",
+      "checks": {
+        "passed": 10,
+        "total": 10,
+        "failed": []
+      },
+      "seconds": 68,
+      "tokens": {
+        "input": 171734,
+        "cached": 149412,
+        "output": 5668
+      },
+      "modelSeconds": 82,
+      "toolCalls": {
+        "total": 43,
+        "failed": 0
+      },
+      "sentBack": 0,
+      "cost": 0.0066
+    },
+    {
+      "test": "announcement",
+      "round": 2,
+      "ended": "completed",
+      "checks": {
+        "passed": 12,
+        "total": 12,
+        "failed": []
+      },
+      "seconds": 81,
+      "tokens": {
+        "input": 266937,
+        "cached": 240422,
+        "output": 9426
+      },
+      "modelSeconds": 137.4,
+      "toolCalls": {
+        "total": 76,
+        "failed": 5
+      },
+      "sentBack": 1,
+      "cost": 0.0098
+    },
+    {
+      "test": "hours",
+      "round": 2,
+      "ended": "completed",
+      "checks": {
+        "passed": 5,
+        "total": 5,
+        "failed": []
+      },
+      "seconds": 69,
+      "tokens": {
+        "input": 141664,
+        "cached": 121344,
+        "output": 7275
+      },
+      "modelSeconds": 84.6,
+      "toolCalls": {
+        "total": 43,
+        "failed": 2
+      },
+      "sentBack": 0,
+      "cost": 0.0069
+    },
+    {
+      "test": "release-notes",
+      "round": 2,
+      "ended": "completed",
+      "checks": {
+        "passed": 6,
+        "total": 6,
+        "failed": []
+      },
+      "seconds": 51,
+      "tokens": {
+        "input": 117026,
+        "cached": 103560,
+        "output": 4067
+      },
+      "modelSeconds": 67.2,
+      "toolCalls": {
+        "total": 37,
+        "failed": 2
+      },
+      "sentBack": 2,
+      "cost": 0.0044
+    },
+    {
+      "test": "website",
+      "round": 2,
+      "ended": "completed",
+      "checks": {
+        "passed": 13,
+        "total": 13,
+        "failed": []
+      },
+      "seconds": 180,
+      "tokens": {
+        "input": 765891,
+        "cached": 657462,
+        "output": 20542
+      },
+      "modelSeconds": 233.5,
+      "toolCalls": {
+        "total": 131,
+        "failed": 2
+      },
+      "sentBack": 0,
+      "cost": 0.0277
+    },
+    {
+      "test": "haiku",
+      "round": 3,
+      "ended": "completed",
+      "checks": {
+        "passed": 5,
+        "total": 5,
+        "failed": []
+      },
+      "seconds": 27,
+      "tokens": {
+        "input": 54127,
+        "cached": 47784,
+        "output": 2256
+      },
+      "modelSeconds": 32.8,
+      "toolCalls": {
+        "total": 14,
+        "failed": 0
+      },
+      "sentBack": 0,
+      "cost": 0.0022,
+      "text": "Dragon counts the stars\nHis sums twist through smoky haze\nHe can't solve the sums"
+    },
+    {
+      "test": "library",
+      "round": 3,
+      "ended": "completed",
+      "checks": {
+        "passed": 10,
+        "total": 10,
+        "failed": []
+      },
+      "seconds": 72,
+      "tokens": {
+        "input": 137293,
+        "cached": 116891,
+        "output": 6569
+      },
+      "modelSeconds": 82.4,
+      "toolCalls": {
+        "total": 36,
+        "failed": 0
+      },
+      "sentBack": 0,
+      "cost": 0.0065
+    },
+    {
+      "test": "announcement",
+      "round": 3,
+      "ended": "completed",
+      "checks": {
+        "passed": 12,
+        "total": 12,
+        "failed": []
+      },
+      "seconds": 39,
+      "tokens": {
+        "input": 92968,
+        "cached": 79937,
+        "output": 3605
+      },
+      "modelSeconds": 53.4,
+      "toolCalls": {
+        "total": 30,
+        "failed": 0
+      },
+      "sentBack": 0,
+      "cost": 0.0039
+    },
+    {
+      "test": "hours",
+      "round": 3,
+      "ended": "completed",
+      "checks": {
+        "passed": 5,
+        "total": 5,
+        "failed": []
+      },
+      "seconds": 75,
+      "tokens": {
+        "input": 157429,
+        "cached": 134068,
+        "output": 7142
+      },
+      "modelSeconds": 88.4,
+      "toolCalls": {
+        "total": 43,
+        "failed": 0
+      },
+      "sentBack": 0,
+      "cost": 0.0072
+    },
+    {
+      "test": "release-notes",
+      "round": 3,
+      "ended": "completed",
+      "checks": {
+        "passed": 6,
+        "total": 6,
+        "failed": []
+      },
+      "seconds": 50,
+      "tokens": {
+        "input": 120414,
+        "cached": 107914,
+        "output": 3410
+      },
+      "modelSeconds": 61.3,
+      "toolCalls": {
+        "total": 35,
+        "failed": 0
+      },
+      "sentBack": 0,
+      "cost": 0.004
+    },
+    {
+      "test": "website",
+      "round": 3,
+      "ended": "completed",
+      "checks": {
+        "passed": 13,
+        "total": 13,
+        "failed": []
+      },
+      "seconds": 218,
+      "tokens": {
+        "input": 956588,
+        "cached": 841132,
+        "output": 24418
+      },
+      "modelSeconds": 298.2,
+      "toolCalls": {
+        "total": 168,
+        "failed": 6
+      },
+      "sentBack": 0,
+      "cost": 0.0322
+    }
+  ]
+}

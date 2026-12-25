@@ -51,6 +51,49 @@ export type BackendTest = {
   error?: string | undefined;
 };
 
+export type Benchmark = {
+  id: string;
+  source: 'published' | 'own';
+  version: number;
+  startedAt: string;
+  officeVersion: string;
+  model: string;
+  runs: 'local' | 'hosted';
+  server?: string | undefined;
+  hardware?: string | undefined;
+  by?: string | undefined;
+  note?: string | undefined;
+  tests: Array<BenchmarkTest>;
+};
+
+export type BenchmarkTest = {
+  test:
+    | 'haiku'
+    | 'library'
+    | 'announcement'
+    | 'hours'
+    | 'release-notes'
+    | 'website';
+  rounds: number;
+  completed: number;
+  checksPassed: number;
+  checksTotal: number;
+  failedChecks: Array<{
+    name: string;
+    times: number;
+  }>;
+  seconds: number;
+  inputTokens: number;
+  cachedTokens: number;
+  outputTokens: number;
+  cost?: number | undefined;
+  tokensPerSecond?: number | undefined;
+  toolCalls: number;
+  toolCallsFailed: number;
+  sentBack?: number | undefined;
+  texts: Array<string>;
+};
+
 export type CeoModel = {
   name: string;
   backend: string;
@@ -1718,6 +1761,21 @@ export type DeleteLessonsByIdQuery = {
 
 export type DeleteLessonsByIdResponse = Lesson;
 
+export type GetBenchmarksQuery = {
+  cursor?: string | undefined;
+  limit?: number | undefined;
+};
+
+export type GetBenchmarksResponse = {
+  items: Array<Benchmark>;
+  nextCursor?: string | undefined;
+  currentVersion: number;
+  invalid: Array<{
+    file: string;
+    error: string;
+  }>;
+};
+
 export type GetMessageTemplatesResponse = {
   items: Array<MessageTemplate>;
   invalid: Array<InvalidMessageTemplate>;
@@ -3031,6 +3089,18 @@ export abstract class ApiClient extends ApiTransport {
       query,
       ...options,
       route: '/lessons/{id}',
+    });
+  }
+
+  /** Benchmark results: the published ones and the office's own, and the files that are invalid */
+  getBenchmarks(
+    query: GetBenchmarksQuery = {},
+    options: RequestOptions = {}
+  ): Promise<GetBenchmarksResponse> {
+    return this.request('GET', `/benchmarks`, {
+      query,
+      ...options,
+      route: '/benchmarks',
     });
   }
 

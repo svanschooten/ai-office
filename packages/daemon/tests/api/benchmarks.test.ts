@@ -1,0 +1,111 @@
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
+import type { AddressInfo } from 'net';
+import { listBenchmarks } from '@ai-office/core/benchmarks';
+import { bearer, testAuth } from '../../../../tests/helpers/auth';
+import { testApiDeps } from '../../../../tests/helpers/api-deps';
+import { HttpServer } from '../../src/api/http-server';
+
+const run = {
+  test: 'haiku',
+  round: 1,
+  ended: 'completed',
+  checks: { passed: 4, total: 5, failed: ['three lines'] },
+  seconds: 60,
+  tokens: { input: 1000, cached: 0, output: 200 },
+  toolCalls: { total: 10, failed: 1 },
+  text: 'A dragon counts',
+};
+
+describe('/api/v1/benchmarks', () => {
+  let home: string;
+  let close: () => Promise<unknown>;
+  let get: (projects?: string[]) => Promise<{ status: number; body: any }>;
+
+  beforeEach(async () => {
+    home = fs.mkdtempSync(path.join(os.tmpdir(), 'benchmarks-api-'));
+    fs.mkdirSync(path.join(home, 'benchmarks'));
+    const { auth } = await testAuth();
+    const app = new HttpServer(
+      testApiDeps({
+        auth,
+        benchmarks: () => listBenchmarks(home, path.join(home, 'published')),
+      })
+    ).getApp();
+    const server = await new Promise<ReturnType<typeof app.listen>>(resolve => {
+      const s = app.listen(0, '127.0.0.1', () => resolve(s));
+    });
+    close = () => new Promise(resolve => server.close(resolve));
+    const { port } = server.address() as AddressInfo;
+    get = async projects => {
+      const { secret } = await auth.tokens.create({
+        name: 'test',
+        scopes: ['read'],
+        ...(projects === undefined ? {} : { projects }),
+      });
+      const res = await fetch(`http://127.0.0.1:${port}/api/v1/benchmarks`, {
+        headers: bearer(secret),
+      });
+      return { status: res.status, body: await res.json() };
+    };
+  });
+  afterEach(async () => {
+    await close();
+    fs.rmSync(home, { recursive: true, force: true });
+  });
+
+  it('sums up a run as soon as it is saved, and names a file that is not one', async () => {
+    expect((await get()).body).toMatchObject({ items: [], invalid: [] });
+    const result = {
+      id: 'a',
+      version: 1,
+      startedAt: '2026-12-25T10:00:00.000Z',
+      office: { version: '0.3.0', commit: 'abc123' },
+      model: 'some-model',
+      runs: 'local',
+      settings: {},
+      results: [run, { ...run, round: 2 }],
+    };
+    const save = (name: string, value: unknown) =>
+      fs.writeFileSync(
+        path.join(home, 'benchmarks', name),
+        JSON.stringify(value)
+      );
+    save('a.json', result);
+    save('b.json', { ...result, id: 'other' });
+
+    const { status, body } = await get();
+
+    expect(status).toBe(200);
+    expect(body.items).toEqual([
+      {
+        id: 'a',
+        source: 'own',
+        version: 1,
+        startedAt: '2026-12-25T10:00:00.000Z',
+        officeVersion: '0.3.0',
+        model: 'some-model',
+        runs: 'local',
+        tests: [
+          expect.objectContaining({
+            test: 'haiku',
+            rounds: 2,
+            checksPassed: 8,
+            checksTotal: 10,
+            failedChecks: [{ name: 'three lines', times: 2 }],
+            texts: ['A dragon counts', 'A dragon counts'],
+          }),
+        ],
+      },
+    ]);
+    // The name, not where it is
+    expect(body.invalid).toEqual([
+      { file: 'b.json', error: expect.stringContaining('other') },
+    ]);
+  });
+
+  it('is not for a token limited to projects', async () => {
+    expect((await get(['p1'])).status).toBe(403);
+  });
+});

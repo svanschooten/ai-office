@@ -1,0 +1,40 @@
+{
+  "id": "earlier-qwen3.5-4b-haiku",
+  "version": 0,
+  "startedAt": "2026-12-24T10:54:32.415Z",
+  "office": {
+    "version": "0.2.0"
+  },
+  "model": "qwen3.5-4b",
+  "runs": "local",
+  "server": "LM Studio",
+  "note": "In an office with its usual settings",
+  "settings": {
+    "answerTokens": 4096
+  },
+  "results": [
+    {
+      "test": "haiku",
+      "round": 1,
+      "ended": "completed",
+      "checks": {
+        "passed": 4,
+        "total": 5,
+        "failed": ["in one file, without drafts"]
+      },
+      "seconds": 2778,
+      "tokens": {
+        "input": 2234680,
+        "cached": 0,
+        "output": 66341
+      },
+      "modelSeconds": 2542.9,
+      "toolCalls": {
+        "total": 256,
+        "failed": 30
+      },
+      "sentBack": 4,
+      "text": "Dragon sees the sum\nEquations swirl in firelight\nHe can't solve it all"
+    }
+  ]
+}

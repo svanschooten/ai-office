@@ -3,6 +3,7 @@
  * Every dependency is created here and passed in; nothing is looked up
  * globally.
  */
+import { listBenchmarks } from '@ai-office/core/benchmarks';
 import { opensNetwork, sandboxOf } from '@ai-office/core/config/positions';
 import type { TemplateChange } from '@ai-office/core/config/template-registry';
 import { diagnose } from './doctor';
@@ -589,6 +590,7 @@ export function createOffice(
       scheduler,
       templates,
       playbooks,
+      benchmarks: () => listBenchmarks(paths.home),
       lessons,
       lessonProposals: database.lessonProposals,
       messageTemplates,
