@@ -86,4 +86,4 @@ CI runs these when `clients/web`, the contract or the design tokens change.
 - `src/lib/states.ts`: how each worker, project and task state reads: label, tone and icon. A state never relies on color alone.
 - `server/serve.mjs`: the static files and the API pass-through, with no dependencies; it sets a strict Content Security Policy.
 
-Not yet: editing a team proposal's slots before approving it (`ai-office approve team` does), browsing for a project's folder, positions and backends.
+Not yet: editing a team proposal's slots before approving it (`ai-office approve team` does) and browsing for a project's folder.
