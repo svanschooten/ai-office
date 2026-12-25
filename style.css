@@ -159,23 +159,6 @@ a { color: var(--accent); text-underline-offset: 0.2em; }
 }
 .clip.spot::after { opacity: 1; }
 
-#pin-bench { --px: 214; --py: 400; }
-#pin-telescope { --px: 529; --py: 386; }
-#pin-parasol { --px: 450; --py: 440; }
-#pin-meter { --px: 425; --py: 268; }
-#pin-ledger { --px: 350; --py: 428; }
-#pin-drawer { --px: 447; --py: 294; }
-#pin-pinboard { --px: 195; --py: 297; }
-#pin-playbooks { --px: 374; --py: 260; }
-#pin-binders { --px: 467; --py: 308; }
-#pin-lessons { --px: 211; --py: 330; }
-#pin-testbench { --px: 409; --py: 340; }
-#pin-benchmarks { --px: 195; --py: 297; }
-#pin-boxes { --px: 437; --py: 297; }
-#pin-cabinets { --px: 230; --py: 304; }
-#pin-racks { --px: 441; --py: 290; }
-#pin-panel { --px: 375; --py: 414; }
-#pin-workbench { --px: 185; --py: 364; }
 #pin-door { --px: 253; --py: 272; }
 #pin-directory { --px: 414; --py: 272; }
 #pin-mail { --px: 118; --py: 388; }
@@ -191,6 +174,23 @@ a { color: var(--accent); text-underline-offset: 0.2em; }
 #pin-lamp { --px: 451; --py: 404; }
 #pin-tray { --px: 258; --py: 392; }
 #pin-blueprint { --px: 470; --py: 536; }
+#pin-garden { --px: 214; --py: 400; }
+#pin-telescope { --px: 529; --py: 386; }
+#pin-parasol { --px: 450; --py: 440; }
+#pin-meters { --px: 425; --py: 268; }
+#pin-ledger { --px: 346; --py: 430; }
+#pin-drawers { --px: 432; --py: 286; }
+#pin-pinboard { --px: 190; --py: 312; }
+#pin-books { --px: 364; --py: 292; }
+#pin-binder { --px: 462; --py: 308; }
+#pin-lessons { --px: 210; --py: 330; }
+#pin-bench { --px: 470; --py: 370; }
+#pin-scores { --px: 195; --py: 302; }
+#pin-crates { --px: 402; --py: 281; }
+#pin-cabinets { --px: 230; --py: 306; }
+#pin-racks { --px: 410; --py: 274; }
+#pin-control { --px: 362; --py: 412; }
+#pin-workbench { --px: 200; --py: 356; }
 
 /* The tour. Pins use the pixels of the cropped pictures. On a phone a picture
    shows its left part, or scrolls sideways in its own box when all of it matters. */
@@ -263,7 +263,7 @@ footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; g
 
   /* The labels in the picture are the way in. */
   .door { display: block; position: absolute; left: 57.1%; height: 3.6%; border: 2px solid var(--accent); border-radius: var(--radius); }
-  .door::after { content: ""; position: absolute; inset: -10px 0; }
+  .door::after { content: ""; position: absolute; inset: -5px 0; }
   .door:hover { background: color-mix(in srgb, var(--accent) 22%, transparent); }
   .door-r { top: 14.8%; width: 19.8%; }
   .door-9 { top: 20.1%; width: 27.8%; }
