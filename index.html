@@ -69,16 +69,22 @@
     <div class="hero-scene">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="img/building-cyber-dark.webp">
-        <img data-pic="building" src="img/building-cyber-light.webp" width="760" height="809" fetchpriority="high" alt="A pixel-art office tower in a city, with its floors labeled. Some floors are marked &quot;for you&quot; and others &quot;soon&quot;.">
+        <img data-pic="building" src="img/building-cyber-light.webp" width="760" height="809" fetchpriority="high" alt="A pixel-art office tower in a city, with its floors labeled. Some floors are marked &quot;for you&quot;, and the roof terrace &quot;soon&quot;.">
       </picture>
       <a class="door door-9" href="#floor-penthouse" aria-label="Go to the Penthouse"></a>
+      <a class="door door-8" href="#floor-accounting" aria-label="Go to Accounting"></a>
+      <a class="door door-7" href="#floor-hr" aria-label="Go to HR"></a>
+      <a class="door door-6" href="#floor-library" aria-label="Go to the Library"></a>
       <a class="door door-3" href="#floor-project" aria-label="Go to a project floor"></a>
+      <a class="door door-2" href="#floor-lab" aria-label="Go to the Test lab"></a>
       <a class="door door-1" href="#floor-lounge" aria-label="Go to the Lounge"></a>
       <a class="door door-g" href="#floor-lobby" aria-label="Go to the Lobby"></a>
+      <a class="door door-b1" href="#floor-archive" aria-label="Go to the Archive"></a>
+      <a class="door door-b2" href="#floor-engine" aria-label="Go to the Engine room"></a>
     </div>
   </section>
 
-  <p class="street"><span>The office building, a preview feature of the web interface. Floors under scaffolding are coming soon.</span></p>
+  <p class="street"><span>The office building, a preview feature of the web interface. The roof terrace is coming soon.</span></p>
 
   <section class="building" id="building" aria-labelledby="building-title">
     <div class="wrap">
@@ -93,15 +99,15 @@
           <ul>
             <li class="off"><b>R</b><span>Roof terrace <i>Soon</i></span></li>
             <li><a href="#floor-penthouse" data-floor><b>9</b><span>Penthouse</span></a></li>
-            <li class="off"><b>8</b><span>Accounting <i>Soon</i></span></li>
-            <li class="off"><b>7</b><span>HR <i>Soon</i></span></li>
-            <li class="off"><b>6</b><span>Library <i>no room yet</i></span></li>
+            <li><a href="#floor-accounting" data-floor><b>8</b><span>Accounting</span></a></li>
+            <li><a href="#floor-hr" data-floor><b>7</b><span>HR</span></a></li>
+            <li><a href="#floor-library" data-floor><b>6</b><span>Library</span></a></li>
             <li><a href="#floor-project" data-floor><b>3</b><span>Project floor</span></a></li>
-            <li class="off"><b>2</b><span>Test lab <i>Soon</i></span></li>
+            <li><a href="#floor-lab" data-floor><b>2</b><span>Test lab</span></a></li>
             <li><a href="#floor-lounge" data-floor><b>1</b><span>Lounge</span></a></li>
             <li><a href="#floor-lobby" data-floor><b>G</b><span>Lobby</span></a></li>
-            <li class="off"><b>B1</b><span>Archive <i>Soon</i></span></li>
-            <li class="off"><b>B2</b><span>Engine room <i>no room yet</i></span></li>
+            <li><a href="#floor-archive" data-floor><b>B1</b><span>Archive</span></a></li>
+            <li><a href="#floor-engine" data-floor><b>B2</b><span>Engine room</span></a></li>
           </ul>
         </nav>
 
@@ -122,6 +128,52 @@
             </div>
           </article>
 
+          <article class="floor" id="floor-accounting">
+            <div class="shot room-shot">
+              <div class="clip"><picture>
+                <source media="(prefers-color-scheme: dark)" srcset="img/accounting-cyber-dark.webp">
+                <img data-pic="accounting" src="img/accounting-cyber-light.webp" width="760" height="809" loading="lazy" alt="Three meters on the wall and a desk with an open ledger.">
+              </picture></div>
+              <span class="pin" id="pin-meters" aria-hidden="true">1</span>
+              <span class="pin" id="pin-ledger" aria-hidden="true">2</span>
+            </div>
+            <div class="floor-text">
+              <div><h3>Accounting</h3><p class="stands">What every project costs</p></div>
+              <p>Each project has a <a class="t" href="#pin-meters"><span class="n">meter<b aria-hidden="true">1</b></span></a> on the wall that shows how much of its budget is used. It turns amber when the budget runs low and red when it is gone. Click it for the details, or to change the budget. The <a class="t" href="#pin-ledger"><span class="n">ledger<b aria-hidden="true">2</b></span></a> on the desk lists all usage and cost.</p>
+            </div>
+          </article>
+
+          <article class="floor" id="floor-hr">
+            <div class="shot room-shot">
+              <div class="clip"><picture>
+                <source media="(prefers-color-scheme: dark)" srcset="img/hr-cyber-dark.webp">
+                <img data-pic="hr" src="img/hr-cyber-light.webp" width="760" height="809" loading="lazy" alt="A wall of filing drawers, some of them ajar, and a pinboard with one card.">
+              </picture></div>
+              <span class="pin" id="pin-drawers" aria-hidden="true">1</span>
+              <span class="pin" id="pin-pinboard" aria-hidden="true">2</span>
+            </div>
+            <div class="floor-text">
+              <div><h3>HR</h3><p class="stands">Jobs, and who has them</p></div>
+              <p>Every position has a <a class="t" href="#pin-drawers"><span class="n">drawer<b aria-hidden="true">1</b></span></a>, which is ajar while someone holds that job. Open it to read or edit the job description and to see who has it. When a team asks for more people, a card goes up on the <a class="t" href="#pin-pinboard"><span class="n">pinboard<b aria-hidden="true">2</b></span></a>, for you to approve or reject.</p>
+            </div>
+          </article>
+
+          <article class="floor" id="floor-library">
+            <div class="shot room-shot">
+              <div class="clip"><picture>
+                <source media="(prefers-color-scheme: dark)" srcset="img/library-cyber-dark.webp">
+                <img data-pic="library" src="img/library-cyber-light.webp" width="760" height="809" loading="lazy" alt="Shelves with three books and a binder, and a low bookcase with a tray on top.">
+              </picture></div>
+              <span class="pin up" id="pin-books" aria-hidden="true">1</span>
+              <span class="pin" id="pin-binder" aria-hidden="true">2</span>
+              <span class="pin" id="pin-lessons" aria-hidden="true">3</span>
+            </div>
+            <div class="floor-text">
+              <div><h3>Library</h3><p class="stands">What the office has learned</p></div>
+              <p>Each playbook, a guide to one kind of work such as writing tests, is a <a class="t" href="#pin-books"><span class="n">book<b aria-hidden="true">1</b></span></a>. A <a class="t" href="#pin-binder"><span class="n">binder<b aria-hidden="true">2</b></span></a> holds the notes that a project's workers saved. The <a class="t" href="#pin-lessons">lessons <span class="n">shelf<b aria-hidden="true">3</b></span></a> has short advice for each position. You write it yourself or, if you turn that on, the office drafts it from work that was sent back. No worker gets a draft until you approve it.</p>
+            </div>
+          </article>
+
           <article class="floor" id="floor-project">
             <div class="shot room-shot">
               <div class="clip"><picture>
@@ -137,6 +189,21 @@
             <div class="floor-text">
               <div><h3>Project floor</h3><p class="stands">One project and its team</p></div>
               <p>Each project has a floor. Workers type at their <a class="t" href="#pin-desks"><span class="n">desks<b aria-hidden="true">1</b></span></a> or raise a hand when they are waiting. The <a class="t" href="#pin-board"><span class="n">whiteboard<b aria-hidden="true">2</b></span></a> holds the plan and the tasks, the <a class="t" href="#pin-post">post <span class="n">box<b aria-hidden="true">3</b></span></a> holds the team's messages, and <a class="t" href="#pin-box">a <span class="n">box<b aria-hidden="true">4</b></span></a> is stacked for each finished task. While a plan is being made or waits for you, free team members gather at the <a class="t" href="#pin-table">meeting <span class="n">table<b aria-hidden="true">5</b></span></a>.</p>
+            </div>
+          </article>
+
+          <article class="floor" id="floor-lab">
+            <div class="shot room-shot">
+              <div class="clip"><picture>
+                <source media="(prefers-color-scheme: dark)" srcset="img/lab-cyber-dark.webp">
+                <img data-pic="lab" src="img/lab-cyber-light.webp" width="760" height="809" loading="lazy" alt="Three benches with a screen each, one showing a check mark, and a board with bars on the wall.">
+              </picture></div>
+              <span class="pin" id="pin-bench" aria-hidden="true">1</span>
+              <span class="pin" id="pin-scores" aria-hidden="true">2</span>
+            </div>
+            <div class="floor-text">
+              <div><h3>Test lab</h3><p class="stands">Checks on finished work</p></div>
+              <p>Each project has a <a class="t" href="#pin-bench"><span class="n">bench<b aria-hidden="true">1</b></span></a>. Its screen shows how your own checks went on the work that was handed in: a check mark, an exclamation mark or a cross. The <a class="t" href="#pin-scores"><span class="n">board<b aria-hidden="true">2</b></span></a> on the wall opens the benchmarks, which compare AI models on the same six tests.</p>
             </div>
           </article>
 
@@ -172,12 +239,43 @@
               <p>New hires walk in through the <a class="t" href="#pin-door">front <span class="n">door<b aria-hidden="true">1</b></span></a>. A <a class="t" href="#pin-directory"><span class="n">directory<b aria-hidden="true">2</b></span></a> shows who is on which floor, the <a class="t" href="#pin-mail">mail <span class="n">room<b aria-hidden="true">3</b></span></a> holds the office's messages, and each completed project gets a plaque on the wall. If something happened while you were away, a note on the <a class="t" href="#pin-reception">reception <span class="n">desk<b aria-hidden="true">4</b></span></a> tells you.</p>
             </div>
           </article>
+
+          <article class="floor" id="floor-archive">
+            <div class="shot room-shot">
+              <div class="clip"><picture>
+                <source media="(prefers-color-scheme: dark)" srcset="img/archive-cyber-dark.webp">
+                <img data-pic="archive" src="img/archive-cyber-light.webp" width="760" height="809" loading="lazy" alt="Filing cabinets, and shelves with three boxes.">
+              </picture></div>
+              <span class="pin" id="pin-crates" aria-hidden="true">1</span>
+              <span class="pin" id="pin-cabinets" aria-hidden="true">2</span>
+            </div>
+            <div class="floor-text">
+              <div><h3>Archive</h3><p class="stands">Old projects, and the record</p></div>
+              <p>Each archived project has a <a class="t" href="#pin-crates"><span class="n">box<b aria-hidden="true">1</b></span></a>, with what it was, how much of it got done and what it cost. The <a class="t" href="#pin-cabinets">filing <span class="n">cabinets<b aria-hidden="true">2</b></span></a> hold the record of every change in the office, which you can verify.</p>
+            </div>
+          </article>
+
+          <article class="floor" id="floor-engine">
+            <div class="shot room-shot">
+              <div class="clip"><picture>
+                <source media="(prefers-color-scheme: dark)" srcset="img/engine-cyber-dark.webp">
+                <img data-pic="engine" src="img/engine-cyber-light.webp" width="760" height="809" loading="lazy" alt="Three server racks, a control panel and a workbench with tools.">
+              </picture></div>
+              <span class="pin" id="pin-racks" aria-hidden="true">1</span>
+              <span class="pin" id="pin-control" aria-hidden="true">2</span>
+              <span class="pin" id="pin-workbench" aria-hidden="true">3</span>
+            </div>
+            <div class="floor-text">
+              <div><h3>Engine room</h3><p class="stands">AI models and settings</p></div>
+              <p>Each AI model service you connect has a <a class="t" href="#pin-racks"><span class="n">rack<b aria-hidden="true">1</b></span></a>. It is lit while it works and red when the office can't use it. The <a class="t" href="#pin-control">control <span class="n">panel<b aria-hidden="true">2</b></span></a> opens the settings, a health check and the log. The <a class="t" href="#pin-workbench"><span class="n">workbench<b aria-hidden="true">3</b></span></a> has the tools that need setting up, such as web search.</p>
+            </div>
+          </article>
         </div>
       </div>
       <p class="sr" id="say" aria-live="polite"></p>
 
       <div class="notes">
-        <p><strong>Soon.</strong> Roof terrace, Accounting, HR, Test lab and Archive are planned but not built yet. The Library and Engine room have no room to visit yet; inside ai.office their lift buttons open ordinary pages instead.</p>
+        <p><strong>Soon.</strong> The roof terrace is planned but not built yet.</p>
         <p><strong>Preview.</strong> The building is a preview. Inside ai.office it needs a screen at least 1024 pixels wide and a mouse; on a phone you use the regular pages.</p>
       </div>
     </div>
