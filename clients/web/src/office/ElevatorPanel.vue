@@ -2,6 +2,7 @@
 /** The building's floors as elevator buttons: who is on each, and where something waits. */
 import { Building2, Lock, Maximize, Users } from '@lucide/vue';
 import { computed, nextTick, ref, watch } from 'vue';
+import ViewOptions from './ViewOptions.vue';
 import { goesTo, type Building, type Floor, type Part } from './model';
 
 const props = defineProps<{
@@ -80,6 +81,7 @@ watch(
         <span class="facts" aria-hidden="true"><Maximize v-if="here === undefined" /></span>
       </button>
       <span class="muted keys"><kbd>PgUp</kbd> <kbd>PgDn</kbd> change floor</span>
+      <ViewOptions />
     </div>
   </nav>
 </template>

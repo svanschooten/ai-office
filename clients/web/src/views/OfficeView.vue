@@ -25,6 +25,7 @@ import ElevatorPanel from '@/office/ElevatorPanel.vue';
 import FloorPanel from '@/office/FloorPanel.vue';
 import type { LabelPlace, OfficeGame, View } from '@/office/game';
 import { buildingOf, floorById, goesTo, nextFloor, personById, projectName, projectsOf, workOf, type RoomKind } from '@/office/model';
+import { leaveFullscreen, room, shell, showBuilding } from '@/office/view-options';
 import { themeName } from '@/office/palette';
 import OpenPanel from '@/office/panels/OpenPanel.vue';
 import { readSeats, writeSeats } from '@/office/seats';
@@ -252,7 +253,9 @@ function onKey(event: KeyboardEvent) {
     const list = target?.closest('.side') ?? null;
     if (list !== null && list.scrollHeight > list.clientHeight) return;
     step(event.key === 'PageUp');
-  } else if (event.key === 'Escape' && floor.value !== undefined) {
+  } else if (event.key === 'Escape' && shell.menu) shell.menu = false;
+  else if (event.key === 'Escape' && floor.value === undefined && room.value === 'fullscreen') void leaveFullscreen();
+  else if (event.key === 'Escape' && floor.value !== undefined) {
     // One step at a time: out of a text being written, out of the panel, out of the floor
     if (target instanceof HTMLElement && target.matches('.opened :is(input, textarea)')) {
       target.closest<HTMLElement>('.opened > .content')?.focus();
@@ -360,9 +363,13 @@ onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKey, { capture: true });
   stop();
 });
+let hide: (() => void) | undefined;
+onBeforeUnmount(() => hide?.());
 // The stage comes and goes with the window's width, and the game with it
 watch(stage, element => {
   stop();
+  hide?.();
+  hide = element === null ? undefined : showBuilding();
   if (element !== null) void start(element);
 });
 watch(view, now => game?.show(now));
@@ -420,7 +427,7 @@ const named = computed(() =>
   <p v-if="!isWide" class="note tone-warn narrow">
     The building needs a screen at least 1024 pixels wide. Every page in the menu works here.
   </p>
-  <div v-else-if="building" class="office">
+  <div v-else-if="building" class="office" :class="room">
     <ElevatorPanel :building="building" :here="floor?.id" :hovered="hovered" @go="go" @hover="hovered = $event" />
     <div class="middle">
       <div ref="stage" class="stage" :aria-label="floor ? floor.name : 'The whole building'" role="img" />
@@ -479,6 +486,7 @@ const named = computed(() =>
 
 <style scoped>
 .office { display: grid; grid-template-columns: 210px minmax(0, 1fr) 270px; height: calc(100vh - 45px); overflow: hidden; }
+.office.fullscreen { height: 100vh; }
 /* Too narrow for three columns: the people go below the drawing, which needs some 640 pixels */
 @media (max-width: 1279px) {
   .office { grid-template: minmax(0, 1fr) min(210px, 30%) / 190px minmax(0, 1fr); }

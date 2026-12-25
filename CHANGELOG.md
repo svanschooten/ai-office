@@ -4,6 +4,7 @@
 
 ### Added
 
+- View options for the building, under its elevator: *Theatre* folds the app's menu away, and *Fullscreen* shows only the building.
 - The roof terrace of the building, the last of its floors: one in three workers who have had nothing to do for a minute takes a break there, others each day. From outside you see them on the roof.
 - The theme can follow the clock: light from 7:00 to 19:00, dark otherwise.
 - The library of the building: a book per playbook, for the `admin` scope, a binder per project with the notes its workers wrote down, and the lessons, with paper in the tray while a draft waits for you.

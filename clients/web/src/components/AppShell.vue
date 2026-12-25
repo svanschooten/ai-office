@@ -14,13 +14,14 @@ import {
   ShieldCheck,
   WifiOff,
 } from '@lucide/vue';
-import { computed, ref, watch } from 'vue';
+import { computed, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { may, session, signOut } from '@/api/client';
 import { live } from '@/api/live';
 import { useInbox, useLessonProposals, usePendingStaff, useProjects, useStatus } from '@/api/queries';
 import { withoutDecisions } from '@/lib/inbox';
 import { AWAITS_USER } from '@/lib/states';
+import { room, shell } from '@/office/view-options';
 import RestartBanner from './settings/RestartBanner.vue';
 import ThemeSwitch from './ThemeSwitch.vue';
 
@@ -66,10 +67,9 @@ const office = computed(() => {
   };
 });
 
-const menuOpen = ref(false);
 watch(
   () => route.fullPath,
-  () => (menuOpen.value = false)
+  () => (shell.menu = false)
 );
 
 async function leave() {
@@ -79,7 +79,7 @@ async function leave() {
 </script>
 
 <template>
-  <div class="shell" :class="{ 'menu-open': menuOpen }">
+  <div class="shell" :class="[room, { 'menu-open': shell.menu }]">
     <div class="rail">
     <nav class="nav" aria-label="Main">
       <div class="brand display">AI.Office</div>
@@ -106,7 +106,8 @@ async function leave() {
           class="button ghost small menu-button"
           type="button"
           aria-label="Menu"
-          @click="menuOpen = !menuOpen"
+          :aria-expanded="shell.menu"
+          @click="shell.menu = !shell.menu"
         >
           <Menu aria-hidden="true" />
         </button>
@@ -143,7 +144,13 @@ async function leave() {
           <LogOut aria-hidden="true" /><span class="sr-only">Sign out</span>
         </button>
       </header>
-      <RestartBanner />
+      <div class="notices">
+        <RestartBanner />
+        <!-- The top bar says so, but is not there in fullscreen -->
+        <p v-if="room === 'fullscreen' && live.status === 'offline'" class="note tone-danger offline" role="status">
+          <WifiOff aria-hidden="true" /><span>Offline: the event stream is lost; trying again.</span>
+        </p>
+      </div>
       <main id="content">
         <slot />
       </main>
@@ -182,6 +189,18 @@ async function leave() {
 .office { gap: 10px; font-size: 12px; }
 .who { font-size: 12px; }
 .menu-button { display: none; }
+
+/* The building with the menu folded away, and alone on the screen (office/view-options.ts) */
+.shell.theatre, .shell.fullscreen { grid-template-columns: minmax(0, 1fr); }
+.theatre .rail { display: contents; }
+.theatre .nav { display: none; position: fixed; z-index: 40; width: 220px; top: 45px; height: calc(100vh - 45px); box-shadow: 0 0 24px rgb(0 0 0 / 0.3); }
+.theatre.menu-open .nav { display: flex; }
+.theatre .menu-button { display: inline-flex; }
+.theatre .topbar { padding-left: var(--space-3); }
+.fullscreen .rail, .fullscreen .topbar { display: none; }
+/* Over the building, which has the whole screen, but under a dialog */
+.fullscreen .notices { position: fixed; z-index: 30; top: 0; left: 50%; transform: translateX(-50%); width: max-content; max-width: min(640px, 90vw); }
+.offline { margin: var(--space-3) var(--space-5) 0; }
 
 @media (max-width: 760px) {
   .shell { grid-template-columns: minmax(0, 1fr); }
