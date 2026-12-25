@@ -1,0 +1,524 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src https://api.github.com; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ai.office: your AI team, run like a real office</title>
+<meta name="description" content="Free, open-source software that runs AI agents like the staff of a business. An AI CEO proposes a team, a manager plans, and you approve.">
+<link rel="canonical" href="https://svanschooten.github.io/ai-office/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="ai.office">
+<meta property="og:title" content="Your AI team, run like a real office">
+<meta property="og:description" content="Free and open source. An AI CEO proposes a team, a manager plans, and you approve.">
+<meta property="og:url" content="https://svanschooten.github.io/ai-office/">
+<meta property="og:image" content="https://svanschooten.github.io/ai-office/img/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A pixel-art office tower with its floors labeled, next to the words: Your AI team, run like a real office.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<script src="theme.js"></script>
+<link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="sections.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <a class="logo" href="#main"><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M16 1 32 9 16 17 0 9ZM0 13l16 8 16-8v4l-16 8-16-8zm0 8 16 8 16-8v4l-16 8L0 25Z"/></svg>ai.office</a>
+  <button type="button" class="menu-button" id="menu-button" aria-expanded="false" aria-controls="menu" hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Menu
+  </button>
+  <div class="menu" id="menu">
+    <nav aria-label="Main">
+      <a href="#building">Building</a>
+      <a href="#tour">Tour</a>
+      <a href="#how">How it works</a>
+      <a href="#team">Team</a>
+      <a href="#control">Control</a>
+      <a href="#start">Get started</a>
+      <a href="https://github.com/svanschooten/ai-office">GitHub</a>
+    </nav>
+    <div class="switches" id="switches" hidden>
+      <div class="seg" role="group" aria-label="Style">
+        <button type="button" data-set-style="cyber">Cyber</button>
+        <button type="button" data-set-style="retro">Retro</button>
+      </div>
+      <button type="button" class="mode" id="mode" aria-label="Dark mode">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+  <section class="hero" aria-labelledby="hero-title">
+    <div class="hero-text">
+      <p class="free">Free and open source</p>
+      <h1 id="hero-title">Your AI team, run like a real office</h1>
+      <p class="lead">Give ai.office a project. An AI CEO reads it and proposes a team, a project manager plans the work, and the team gets it done. Nobody is hired and no plan starts until you say yes.</p>
+      <p class="actions">
+        <a class="btn primary" href="#start">Get started</a>
+        <a class="btn" href="#building">Look inside the building</a>
+      </p>
+      <p class="support">Runs on your own computer, with a local AI model or a hosted one.</p>
+    </div>
+    <div class="hero-scene">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="img/building-cyber-dark.webp">
+        <img data-pic="building" src="img/building-cyber-light.webp" width="760" height="809" fetchpriority="high" alt="A pixel-art office tower in a city, with its floors labeled. Some floors are marked &quot;for you&quot; and others &quot;soon&quot;.">
+      </picture>
+      <a class="door door-9" href="#floor-penthouse" aria-label="Go to the Penthouse"></a>
+      <a class="door door-3" href="#floor-project" aria-label="Go to a project floor"></a>
+      <a class="door door-1" href="#floor-lounge" aria-label="Go to the Lounge"></a>
+      <a class="door door-g" href="#floor-lobby" aria-label="Go to the Lobby"></a>
+    </div>
+  </section>
+
+  <p class="street"><span>The office building, a preview feature of the web interface. Floors under scaffolding are coming soon.</span></p>
+
+  <section class="building" id="building" aria-labelledby="building-title">
+    <div class="wrap">
+      <div class="intro">
+        <h2 id="building-title">Step inside the office <span class="badge">Preview</span></h2>
+        <p>The building shows your office at work. Each project gets its own floor, you can see who is busy or waiting, and clicking people and objects opens what is behind them. Coffee breaks are for show; who is working, and on what, is real.</p>
+      </div>
+
+      <div class="explorer">
+        <nav class="lift" aria-label="Floors">
+          <p class="lift-hint">Choose a floor.</p>
+          <ul>
+            <li class="off"><b>R</b><span>Roof terrace <i>Soon</i></span></li>
+            <li><a href="#floor-penthouse" data-floor><b>9</b><span>Penthouse</span></a></li>
+            <li class="off"><b>8</b><span>Accounting <i>Soon</i></span></li>
+            <li class="off"><b>7</b><span>HR <i>Soon</i></span></li>
+            <li class="off"><b>6</b><span>Library <i>no room yet</i></span></li>
+            <li><a href="#floor-project" data-floor><b>3</b><span>Project floor</span></a></li>
+            <li class="off"><b>2</b><span>Test lab <i>Soon</i></span></li>
+            <li><a href="#floor-lounge" data-floor><b>1</b><span>Lounge</span></a></li>
+            <li><a href="#floor-lobby" data-floor><b>G</b><span>Lobby</span></a></li>
+            <li class="off"><b>B1</b><span>Archive <i>Soon</i></span></li>
+            <li class="off"><b>B2</b><span>Engine room <i>no room yet</i></span></li>
+          </ul>
+        </nav>
+
+        <div class="floors">
+          <article class="floor" id="floor-penthouse">
+            <div class="shot room-shot">
+              <div class="clip"><picture>
+                <source media="(prefers-color-scheme: dark)" srcset="img/penthouse-cyber-dark.webp">
+                <img data-pic="penthouse" src="img/penthouse-cyber-light.webp" width="760" height="809" loading="lazy" alt="The CEO at a desk, a tray of papers for you and a drafting table.">
+              </picture></div>
+              <span class="pin" id="pin-lamp" aria-hidden="true">1</span>
+              <span class="pin" id="pin-tray" aria-hidden="true">2</span>
+              <span class="pin up" id="pin-blueprint" aria-hidden="true">3</span>
+            </div>
+            <div class="floor-text">
+              <div><h3>Penthouse</h3><p class="stands">The CEO, and your decisions</p></div>
+              <p>The CEO sits here, with a <a class="t" href="#pin-lamp">desk <span class="n">lamp<b aria-hidden="true">1</b></span></a> that lights up while it thinks. Teams, plans and requests for extra staff that need your approval pile up in <a class="t" href="#pin-tray">your <span class="n">tray<b aria-hidden="true">2</b></span></a>. The <a class="t" href="#pin-blueprint">blank <span class="n">blueprint<b aria-hidden="true">3</b></span></a> on the drafting table starts a new project.</p>
+            </div>
+          </article>
+
+          <article class="floor" id="floor-project">
+            <div class="shot room-shot">
+              <div class="clip"><picture>
+                <source media="(prefers-color-scheme: dark)" srcset="img/floor-cyber-dark.webp">
+                <img data-pic="floor" src="img/floor-cyber-light.webp" width="760" height="809" loading="lazy" alt="A team at their desks, a project manager at the whiteboard, a meeting table and a post box.">
+              </picture></div>
+              <span class="pin" id="pin-desks" aria-hidden="true">1</span>
+              <span class="pin" id="pin-board" aria-hidden="true">2</span>
+              <span class="pin" id="pin-post" aria-hidden="true">3</span>
+              <span class="pin up" id="pin-box" aria-hidden="true">4</span>
+              <span class="pin" id="pin-table" aria-hidden="true">5</span>
+            </div>
+            <div class="floor-text">
+              <div><h3>Project floor</h3><p class="stands">One project and its team</p></div>
+              <p>Each project has a floor. Workers type at their <a class="t" href="#pin-desks"><span class="n">desks<b aria-hidden="true">1</b></span></a> or raise a hand when they are waiting. The <a class="t" href="#pin-board"><span class="n">whiteboard<b aria-hidden="true">2</b></span></a> holds the plan and the tasks, the <a class="t" href="#pin-post">post <span class="n">box<b aria-hidden="true">3</b></span></a> holds the team's messages, and <a class="t" href="#pin-box">a <span class="n">box<b aria-hidden="true">4</b></span></a> is stacked for each finished task. While a plan is being made or waits for you, free team members gather at the <a class="t" href="#pin-table">meeting <span class="n">table<b aria-hidden="true">5</b></span></a>.</p>
+            </div>
+          </article>
+
+          <article class="floor" id="floor-lounge">
+            <div class="shot room-shot">
+              <div class="clip"><picture>
+                <source media="(prefers-color-scheme: dark)" srcset="img/lounge-cyber-dark.webp">
+                <img data-pic="lounge" src="img/lounge-cyber-light.webp" width="760" height="809" loading="lazy" alt="A lounge with sofas, a coffee bar and two arcade machines.">
+              </picture></div>
+              <span class="pin" id="pin-sofa" aria-hidden="true">1</span>
+              <span class="pin" id="pin-arcade" aria-hidden="true">2</span>
+              <span class="pin" id="pin-mug" aria-hidden="true">3</span>
+            </div>
+            <div class="floor-text">
+              <div><h3>Lounge</h3><p class="stands">Workers between tasks</p></div>
+              <p>A worker with nothing to do for a minute takes a break here, on a <a class="t" href="#pin-sofa"><span class="n">sofa<b aria-hidden="true">1</b></span></a>, at an <a class="t" href="#pin-arcade">arcade <span class="n">machine<b aria-hidden="true">2</b></span></a> or with a <a class="t" href="#pin-mug"><span class="n">mug<b aria-hidden="true">3</b></span></a>. When there is work again, they head straight back. Project managers stay on their floor.</p>
+            </div>
+          </article>
+
+          <article class="floor" id="floor-lobby">
+            <div class="shot room-shot">
+              <div class="clip"><picture>
+                <source media="(prefers-color-scheme: dark)" srcset="img/lobby-cyber-dark.webp">
+                <img data-pic="lobby" src="img/lobby-cyber-light.webp" width="760" height="809" loading="lazy" alt="A reception desk, a sofa, a wall of post boxes and a notice board.">
+              </picture></div>
+              <span class="pin" id="pin-door" aria-hidden="true">1</span>
+              <span class="pin" id="pin-directory" aria-hidden="true">2</span>
+              <span class="pin" id="pin-mail" aria-hidden="true">3</span>
+              <span class="pin" id="pin-reception" aria-hidden="true">4</span>
+            </div>
+            <div class="floor-text">
+              <div><h3>Lobby</h3><p class="stands">Arrivals and an overview</p></div>
+              <p>New hires walk in through the <a class="t" href="#pin-door">front <span class="n">door<b aria-hidden="true">1</b></span></a>. A <a class="t" href="#pin-directory"><span class="n">directory<b aria-hidden="true">2</b></span></a> shows who is on which floor, the <a class="t" href="#pin-mail">mail <span class="n">room<b aria-hidden="true">3</b></span></a> holds the office's messages, and each completed project gets a plaque on the wall. If something happened while you were away, a note on the <a class="t" href="#pin-reception">reception <span class="n">desk<b aria-hidden="true">4</b></span></a> tells you.</p>
+            </div>
+          </article>
+        </div>
+      </div>
+      <p class="sr" id="say" aria-live="polite"></p>
+
+      <div class="notes">
+        <p><strong>Soon.</strong> Roof terrace, Accounting, HR, Test lab and Archive are planned but not built yet. The Library and Engine room have no room to visit yet; inside ai.office their lift buttons open ordinary pages instead.</p>
+        <p><strong>Preview.</strong> The building is a preview. Inside ai.office it needs a screen at least 1024 pixels wide and a mouse; on a phone you use the regular pages.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="tour" id="tour" aria-labelledby="tour-title">
+    <div class="wrap">
+      <div class="intro">
+        <h2 id="tour-title">See what waits for you, and what your team is doing</h2>
+        <p>The web interface is where you make decisions and follow the work in your browser. The projects in these pictures are made up.</p>
+      </div>
+      <article class="stop">
+        <div class="stop-text">
+          <h3>Your decisions, in one place</h3>
+          <p><a class="t" href="#pin-in-team">Teams to <span class="n">approve<b aria-hidden="true">1</b></span></a>, <a class="t" href="#pin-in-plan">plans to <span class="n">approve<b aria-hidden="true">2</b></span></a> and questions from the office arrive in your inbox.</p>
+        </div>
+        <div class="stop-pic">
+          <div class="shot ui-shot inbox-shot">
+            <div class="clip"><picture>
+              <source media="(prefers-color-scheme: dark)" srcset="img/ui-inbox-cyber-dark.webp">
+              <img data-pic="ui-inbox" src="img/ui-inbox-cyber-light.webp" width="800" height="312" loading="lazy" alt="The inbox with two decisions: a plan to approve and a proposed team.">
+            </picture></div>
+            <span class="pin" id="pin-in-team" aria-hidden="true">1</span>
+            <span class="pin" id="pin-in-plan" aria-hidden="true">2</span>
+          </div>
+        </div>
+      </article>
+
+      <article class="stop flip scrolls">
+        <div class="stop-text">
+          <p><span class="badge you">You decide</span></p>
+          <h3>You approve who is hired</h3>
+          <p>The CEO <a class="t" href="#pin-hire-team">proposes a <span class="n">team<b aria-hidden="true">1</b></span></a> and gives <a class="t" href="#pin-hire-why">a <span class="n">reason<b aria-hidden="true">2</b></span></a> for each position. <a class="t" href="#pin-hire-yes">Approve <span class="n">it<b aria-hidden="true">3</b></span></a> or <a class="t" href="#pin-hire-no">reject <span class="n">it<b aria-hidden="true">4</b></span></a>. You can also change the team before approving, for now by typing a command.</p>
+          <p class="swipe">Scroll the picture sideways to see all of it.</p>
+        </div>
+        <div class="stop-pic" data-scroll="Picture: You approve who is hired">
+          <div class="shot ui-shot approve-team-shot">
+            <div class="clip"><picture>
+              <source media="(prefers-color-scheme: dark)" srcset="img/ui-approve-team-cyber-dark.webp">
+              <img data-pic="ui-approve-team" src="img/ui-approve-team-cyber-light.webp" width="800" height="474" loading="lazy" alt="A proposed team of five, each with a reason, above the buttons Approve team and Reject.">
+            </picture></div>
+            <span class="pin" id="pin-hire-team" aria-hidden="true">1</span>
+            <span class="pin" id="pin-hire-why" aria-hidden="true">2</span>
+            <span class="pin up" id="pin-hire-yes" aria-hidden="true">3</span>
+            <span class="pin up" id="pin-hire-no" aria-hidden="true">4</span>
+          </div>
+        </div>
+      </article>
+
+      <article class="stop">
+        <div class="stop-text">
+          <p><span class="badge you">You decide</span></p>
+          <h3>You approve the plan</h3>
+          <p>The lead project manager writes <a class="t" href="#pin-plan">the <span class="n">plan<b aria-hidden="true">1</b></span></a>. Work starts only after <a class="t" href="#pin-approve">you approve <span class="n">it<b aria-hidden="true">2</b></span></a>. Not quite right? <a class="t" href="#pin-reject">Send it <span class="n">back<b aria-hidden="true">3</b></span></a> and say why.</p>
+        </div>
+        <div class="stop-pic">
+          <div class="shot ui-shot approve-plan-shot">
+            <div class="clip"><picture>
+              <source media="(prefers-color-scheme: dark)" srcset="img/ui-approve-plan-cyber-dark.webp">
+              <img data-pic="ui-approve-plan" src="img/ui-approve-plan-cyber-light.webp" width="800" height="276" loading="lazy" alt="A proposed plan in four steps, above the buttons Approve plan and Reject.">
+            </picture></div>
+            <span class="pin" id="pin-plan" aria-hidden="true">1</span>
+            <span class="pin up" id="pin-approve" aria-hidden="true">2</span>
+            <span class="pin up" id="pin-reject" aria-hidden="true">3</span>
+          </div>
+        </div>
+      </article>
+
+      <article class="stop wide scrolls">
+        <div class="stop-text">
+          <h3>Follow every task</h3>
+          <p>The board shows <a class="t" href="#pin-task">each <span class="n">task<b aria-hidden="true">1</b></span></a>, <a class="t" href="#pin-task-who">who has <span class="n">it<b aria-hidden="true">2</b></span></a> and <a class="t" href="#pin-task-where">where it <span class="n">stands<b aria-hidden="true">3</b></span></a>: to do, ready, in progress, blocked, review or done.</p>
+          <p class="swipe">Scroll the picture sideways to see all of it.</p>
+        </div>
+        <div class="stop-pic" data-scroll="Picture: Follow every task">
+          <div class="shot ui-shot board-shot">
+            <div class="clip"><picture>
+              <source media="(prefers-color-scheme: dark)" srcset="img/ui-board-cyber-dark.webp">
+              <img data-pic="ui-board" src="img/ui-board-cyber-light.webp" width="1192" height="230" loading="lazy" alt="A task board with tasks to do, in progress and done, each with a worker's name.">
+            </picture></div>
+            <span class="pin" id="pin-task" aria-hidden="true">1</span>
+            <span class="pin up" id="pin-task-who" aria-hidden="true">2</span>
+            <span class="pin" id="pin-task-where" aria-hidden="true">3</span>
+          </div>
+        </div>
+      </article>
+
+      <article class="stop flip">
+        <div class="stop-text">
+          <h3>Know your team by name</h3>
+          <p>Every worker has <a class="t" href="#pin-w-name">a <span class="n">name<b aria-hidden="true">1</b></span></a>, <a class="t" href="#pin-w-position">a <span class="n">position<b aria-hidden="true">2</b></span></a> and <a class="t" href="#pin-w-state">a current <span class="n">state<b aria-hidden="true">3</b></span></a>. You can <a class="t" href="#pin-w-pause">pause a <span class="n">worker<b aria-hidden="true">4</b></span></a> or <a class="t" href="#pin-w-end">end their <span class="n">job<b aria-hidden="true">5</b></span></a> at any time.</p>
+        </div>
+        <div class="stop-pic">
+          <div class="shot ui-shot workers-shot">
+            <div class="clip"><picture>
+              <source media="(prefers-color-scheme: dark)" srcset="img/ui-workers-cyber-dark.webp">
+              <img data-pic="ui-workers" src="img/ui-workers-cyber-light.webp" width="792" height="420" loading="lazy" alt="Cards for the CEO and the workers, showing each one's position, state and project.">
+            </picture></div>
+            <span class="pin" id="pin-w-name" aria-hidden="true">1</span>
+            <span class="pin up" id="pin-w-position" aria-hidden="true">2</span>
+            <span class="pin" id="pin-w-state" aria-hidden="true">3</span>
+            <span class="pin up" id="pin-w-pause" aria-hidden="true">4</span>
+            <span class="pin up" id="pin-w-end" aria-hidden="true">5</span>
+          </div>
+        </div>
+      </article>
+
+      <article class="stop wide scrolls">
+        <div class="stop-text">
+          <h3>See what it costs</h3>
+          <p>Usage shows <a class="t" href="#pin-u-cost">the <span class="n">cost<b aria-hidden="true">1</b></span></a> and <a class="t" href="#pin-u-tokens">the <span class="n">tokens<b aria-hidden="true">2</b></span></a> (the pieces of text an AI model reads and writes) for <a class="t" href="#pin-u-project">each <span class="n">project<b aria-hidden="true">3</b></span></a>. Set a budget, and a project that reaches it pauses until you raise it.</p>
+          <p class="swipe">Scroll the picture sideways to see all of it.</p>
+        </div>
+        <div class="stop-pic" data-scroll="Picture: See what it costs">
+          <div class="shot ui-shot usage-shot">
+            <div class="clip"><picture>
+              <source media="(prefers-color-scheme: dark)" srcset="img/ui-usage-cyber-dark.webp">
+              <img data-pic="ui-usage" src="img/ui-usage-cyber-light.webp" width="1192" height="324" loading="lazy" alt="Totals for cost and tokens, and a table with one row per project.">
+            </picture></div>
+            <span class="pin" id="pin-u-cost" aria-hidden="true">1</span>
+            <span class="pin" id="pin-u-tokens" aria-hidden="true">2</span>
+            <span class="pin up" id="pin-u-project" aria-hidden="true">3</span>
+          </div>
+        </div>
+      </article>
+
+      <p class="version">For now, the web interface runs from the source code. <a href="https://github.com/svanschooten/ai-office/blob/HEAD/clients/web/README.md">How to start it</a></p>
+    </div>
+  </section>
+
+  <section class="more tint" id="how" aria-labelledby="how-title">
+    <div class="wrap run">
+      <div class="intro">
+        <h2 id="how-title">From request to result</h2>
+        <p>You decide twice before work begins: who does it, and how.</p>
+      </div>
+      <ol class="steps">
+          <li>
+            <h3>You describe the project</h3>
+            <p>Say what you want, in your own words.</p>
+          </li>
+          <li>
+            <h3>The CEO proposes a team</h3>
+            <p>It reads the project and picks the positions it needs.</p>
+          </li>
+          <li class="decide"><div>
+            <span class="badge you">You decide</span>
+            <h3>Approve the team</h3>
+            <p>Change it if you like. Nobody is hired until you approve.</p>
+          </div></li>
+          <li>
+            <h3>The lead project manager makes the plan</h3>
+            <p>The team gives input.</p>
+          </li>
+          <li class="decide"><div>
+            <span class="badge you">You decide</span>
+            <h3>Approve the plan</h3>
+            <p>Or send it back and say why. Work waits for your yes.</p>
+          </div></li>
+          <li>
+            <h3>The team does the work</h3>
+            <p>Follow along on the task board, and answer questions when they reach your inbox.</p>
+          </li>
+          <li>
+            <h3>You get the result</h3>
+            <p>The lead project manager declares the project complete, and the files are in your project folder.</p>
+          </li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="more" id="team" aria-labelledby="team-title">
+    <div class="wrap">
+      <div class="intro">
+        <h2 id="team-title">Hire for the job</h2>
+        <p>A position is a job description: what a worker can do, which tools it gets and how it behaves. ai.office comes with 18 of them, and the CEO picks the ones your project needs.</p>
+      </div>
+      <div class="columns">
+        <div>
+          <h3>A few of the positions</h3>
+          <ul class="positions">
+            <li><strong>Project manager</strong><p>Plans the work and hands it out. Every team has at least one.</p></li>
+            <li><strong>Architect</strong><p>Designs how a system fits together and chooses the technology.</p></li>
+            <li><strong>Coder</strong><p>Writes code, then runs and tests it before handing it in.</p></li>
+            <li><strong>Writer</strong><p>Writes texts and documentation for the readers you have in mind.</p></li>
+            <li><strong>Proofreader</strong><p>Corrects spelling, grammar and consistency without changing the meaning.</p></li>
+          </ul>
+        </div>
+        <div>
+          <h3>Write your own</h3>
+          <p>Missing a role? Describe it in a short text file, and the CEO can hire it within seconds.</p>
+          <div class="code">
+            <div class="code-head"><span class="code-label" id="code-1">A complete position, saved as <code>field-researcher.yaml</code> in <code>~/.ai-office/positions/</code></span></div>
+            <pre role="group" aria-label="Code: A complete position"><code>id: field-researcher
+name: "Field Researcher"
+system_prompt: |
+  You are an expert researcher. Your goal is to find accurate information
+  and summarize it.
+tools:
+  allowed: [web_search, read_file, ask_user]</code></pre>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="more tint" id="control" aria-labelledby="control-title">
+    <div class="wrap">
+      <div class="intro">
+        <h2 id="control-title">You stay in charge</h2>
+        <p>The office runs agents that read and write your files, so it is built to assume that an AI model may try anything.</p>
+      </div>
+      <ul class="guards">
+        <li><h3>Approvals</h3><p>Teams, plans and extra staff need your yes.</p></li>
+        <li><h3>Sandbox</h3><p>Code and commands run in a sealed, throwaway space (a container) that sees only the project folder, without network access unless you allow it. No sandbox, no running code.</p></li>
+        <li><h3>Limited tools</h3><p>A worker gets the tools its position lists, plus those for messaging and for its role.</p></li>
+        <li><h3>Budgets</h3><p>A project that spends too much pauses.</p></li>
+        <li><h3>Checks</h3><p>Your own commands, such as tests, run before a task is reviewed. If they fail, the task goes straight back to the worker.</p></li>
+        <li><h3>A record of changes</h3><p>Every change is written to a log that you can verify.</p></li>
+      </ul>
+      <p class="aside"><strong>Good to know:</strong> No safeguard covers everything. What you let workers read is sent to the AI model service you chose, and text from the web or from a project can influence a model within the limits above.</p>
+      <p class="aside"><a href="https://github.com/svanschooten/ai-office#security-model">Read the full security model</a></p>
+    </div>
+  </section>
+
+  <section class="more" id="open-source" aria-labelledby="open-title">
+    <div class="wrap">
+      <div class="intro">
+        <h2 id="open-title">Free and open source</h2>
+        <p>ai.office is released under the MIT license. Read the code, use it and change it.</p>
+      </div>
+      <div class="live">
+        <a id="stars" href="https://github.com/svanschooten/ai-office">Star it on GitHub</a>
+        <a id="release" href="https://github.com/svanschooten/ai-office/releases">See releases on GitHub</a>
+      </div>
+      <p><a class="btn" href="https://github.com/svanschooten/ai-office">View on GitHub</a></p>
+      <p class="aside">The software is free. A hosted AI model may charge you for its use.</p>
+    </div>
+  </section>
+
+  <section class="more tint" id="start" aria-labelledby="start-title">
+    <div class="wrap">
+      <div class="intro">
+        <h2 id="start-title">Open your own office</h2>
+        <p>You type these commands in a terminal.</p>
+      </div>
+      <div class="columns start-columns">
+        <div class="need">
+          <h3>You need</h3>
+          <ul>
+            <li>Node.js 22.22 or a later 22.x version</li>
+            <li>An AI model. LM Studio, which runs models on a computer of your own, is set up by default. Anthropic, OpenAI and others work too.</li>
+            <li>Git, to download the code</li>
+            <li>Docker or Podman, only if workers are to run code</li>
+          </ul>
+          <p class="aside"><strong>Windows (WSL) users:</strong> keep your project on the Linux side, not under <code>/mnt/c</code>. On a Windows drive the sandbox can't protect files such as <code>.env</code> or <code>.git</code>.</p>
+        </div>
+        <div class="do">
+          <div>
+          <h3>Step 1: Install</h3>
+          <div class="code">
+            <div class="code-head"><span class="code-label" id="code-2">Install</span></div>
+            <pre role="group" aria-label="Code: Install"><code>git clone https://github.com/svanschooten/ai-office.git
+cd ai-office
+npm ci
+npm run build
+npm install -g ./packages/cli</code></pre>
+          </div>
+          </div>
+          <div>
+          <h3>Step 2: Start the office</h3>
+          <div class="code">
+            <div class="code-head"><span class="code-label" id="code-3">Start</span></div>
+            <pre role="group" aria-label="Code: Start"><code>ai-office start</code></pre>
+          </div>
+          </div>
+          <div>
+          <h3>Step 3: Connect a model</h3>
+          <p>By default, ai.office looks for LM Studio on the same computer. Load the model <code>qwen3.5-4b</code> there with a context length of at least 16k tokens, start its server, then test the connection:</p>
+          <div class="code">
+            <div class="code-head"><span class="code-label" id="code-4">Test the connection</span></div>
+            <pre role="group" aria-label="Code: Test the connection"><code>ai-office backend test lmstudio</code></pre>
+          </div>
+          <p>The small default model is only a starting point. Choose larger models for real work.</p>
+          </div>
+          <div>
+          <h3>Step 4: Give it a project</h3>
+          <div class="code">
+            <div class="code-head"><span class="code-label" id="code-5">Create a project</span></div>
+            <pre role="group" aria-label="Code: Create a project"><code>mkdir ~/my-blog &amp;&amp; cd ~/my-blog
+git init
+ai-office project create "Build a personal blog with markdown support" --name MyBlog
+ai-office office watch</code></pre>
+          </div>
+          <p><code>watch</code> shows what is happening. Press Ctrl+C to stop watching.</p>
+          </div>
+          <div>
+          <h3>Step 5: Approve</h3>
+          <p>When the team proposal arrives, read it and approve it:</p>
+          <div class="code">
+            <div class="code-head"><span class="code-label" id="code-6">Approve the team</span></div>
+            <pre role="group" aria-label="Code: Approve the team"><code>ai-office inbox
+ai-office approve team</code></pre>
+          </div>
+          <p>When the plan arrives, do the same:</p>
+          <div class="code">
+            <div class="code-head"><span class="code-label" id="code-7">Approve the plan</span></div>
+            <pre role="group" aria-label="Code: Approve the plan"><code>ai-office inbox
+ai-office approve plan</code></pre>
+          </div>
+          </div>
+          <div class="guide">
+            <a href="https://github.com/svanschooten/ai-office/blob/HEAD/docs/tutorial.md">Full guide: your first project</a>
+            <a href="https://github.com/svanschooten/ai-office#readme">Other models and the web interface</a>
+          </div>
+        </div>
+      </div>
+      <p class="sr" id="copy-say" role="status"></p>
+    </div>
+  </section>
+
+  <section class="more" id="contact" aria-labelledby="contact-title">
+    <div class="wrap">
+      <div class="intro">
+        <h2 id="contact-title">Questions or ideas?</h2>
+        <p>Find us on GitHub. Report a problem or suggest something by opening an issue.</p>
+      </div>
+      <p><a class="btn primary" href="https://github.com/svanschooten/ai-office/issues">Open an issue on GitHub</a></p>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>ai.office · Free and open source (MIT) · <a href="https://github.com/svanschooten/ai-office">GitHub</a></p>
+    <p>The projects shown in the pictures are made up.</p>
+  </div>
+</footer>
+<script src="main.js"></script>
+<script src="office.js"></script>
+<script src="copy.js"></script>
+<script src="github.js"></script>
+</body>
+</html>
