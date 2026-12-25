@@ -4,8 +4,9 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const patch = vi.fn();
+const post = vi.fn();
 vi.mock('@/api/client', () => ({
-  api: { patchBackendsById: patch },
+  api: { patchBackendsById: patch, postBackends: post },
   describeError: (error: unknown) => String(error),
 }));
 
@@ -21,9 +22,9 @@ const own: Backend = {
   literal_api_key_stored: false,
 };
 
-const form = () =>
+const form = (backend: Backend | undefined = own) =>
   mount(BackendForm, {
-    props: { open: true, backend: own },
+    props: { open: true, backend },
     global: {
       plugins: [[VueQueryPlugin, { queryClient: new QueryClient() }]],
       stubs: { SettingsDialog: { template: '<div><slot /></div>' } },
@@ -31,7 +32,7 @@ const form = () =>
   });
 
 describe('BackendForm', () => {
-  beforeEach(() => patch.mockReset().mockResolvedValue(own));
+  beforeEach(() => [patch, post].forEach(call => call.mockReset().mockResolvedValue(own)));
 
   it('requires the key again for another server, or its removal', async () => {
     const view = form();
@@ -81,5 +82,55 @@ describe('BackendForm', () => {
     await view.get('form').trigger('submit');
     await flushPromises();
     expect(patch.mock.lastCall?.[1].vision_models).toBeNull();
+  });
+
+  const number = (view: ReturnType<typeof form>, label: string) =>
+    view.findAll('label').find(l => l.text().startsWith(label))!.get('input');
+
+  it('adds one with what was filled in alone', async () => {
+    const view = mount(BackendForm, {
+      props: { open: true },
+      global: {
+        plugins: [[VueQueryPlugin, { queryClient: new QueryClient() }]],
+        stubs: { SettingsDialog: { template: '<div><slot /></div>' } },
+      },
+    });
+    await view.get('input[placeholder=lmstudio]').setValue(' mine ');
+    await view.get('form').trigger('submit');
+    await flushPromises();
+    expect(post.mock.lastCall).toEqual([{ id: 'mine', type: 'openai-compatible' }]);
+
+    await view.get('input[type=url]').setValue('http://localhost:8080/v1');
+    await view.get('input[type=password]').setValue('secret');
+    await number(view, 'Calls at once').setValue('2');
+    await number(view, 'Timeout').setValue('5000');
+    await view.get('form').trigger('submit');
+    await flushPromises();
+    expect(post.mock.lastCall).toEqual([
+      {
+        id: 'mine',
+        type: 'openai-compatible',
+        url: 'http://localhost:8080/v1',
+        api_key: 'secret',
+        timeout: 5000,
+        limits: { max_concurrent: 2 },
+      },
+    ]);
+    expect(view.emitted('update:open')).toEqual([[false]]);
+  });
+
+  it('sends only what changed, and null for what was emptied', async () => {
+    const view = form({ ...own, api_key_env: 'KEY', priority: 3, limits: { rpm: 60 } });
+    await view.get('form').trigger('submit');
+    await flushPromises();
+    expect(patch.mock.lastCall).toEqual(['own', {}]);
+
+    await view.get('input[placeholder=OPENAI_API_KEY]').setValue('');
+    await number(view, 'Priority').setValue('');
+    await number(view, 'Requests per minute').setValue('');
+    await number(view, 'Timeout').setValue('100');
+    await view.get('form').trigger('submit');
+    await flushPromises();
+    expect(patch.mock.lastCall).toEqual(['own', { api_key_env: null, priority: null, limits: null, timeout: 100 }]);
   });
 });
