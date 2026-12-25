@@ -63,14 +63,14 @@ describe('watching and talking to the office', () => {
       models: backend.models,
     });
     await app.start();
-    ({ projectId } = await app.ceo.submitProject({
+    ({ projectId } = await app.ceo.projects.submitProject({
       description: 'A site',
       rootDirectory: root,
     }));
     await eventually(() =>
       expect(app.office.getProject(projectId)?.status).toBe('proposed')
     );
-    await app.ceo.approveTeamProposal(projectId, {});
+    await app.ceo.proposals.approveTeamProposal(projectId, {});
   });
 
   afterEach(async () => {
@@ -185,7 +185,7 @@ describe('watching and talking to the office', () => {
         projectId,
       ],
       out => out.includes('"project.paused"'),
-      () => app.ceo.pauseProject(projectId)
+      () => app.ceo.projects.pauseProject(projectId)
     );
     const events = jsonLines(result.out);
     expect(events[0].type).toBe('project.created');

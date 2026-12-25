@@ -239,7 +239,7 @@ describe('working with a project', () => {
       cwd: root,
       // The CEO changes the proposal while the user reads it
       ask: async () => {
-        await app.ceo.changeTeamProposal(
+        await app.ceo.proposals.changeTeamProposal(
           projectId,
           [{ op: 'set_pm_count', count: 2 }],
           { dryRun: false }
@@ -290,7 +290,7 @@ describe('working with a project', () => {
         home,
         cwd: root,
         ask: async () => {
-          await app.ceo.setProjectBudget(projectId, { cost: 3 });
+          await app.ceo.projects.setProjectBudget(projectId, { cost: 3 });
           return true;
         },
       }

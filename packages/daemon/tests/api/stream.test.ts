@@ -54,7 +54,7 @@ async function serve(streaming: Partial<StreamOptions> = {}) {
       getDatabase: () => ({ workers: { get: async () => undefined } }),
     } as never,
     ceo: {
-      listProjects: () => [project, { ...project, id: 'p2' }],
+      projects: { listProjects: () => [project, { ...project, id: 'p2' }] },
       getStatus: () => ({
         ceo: { name: 'CEO', backend: 'b', model: 'm', status: 'working' },
       }),

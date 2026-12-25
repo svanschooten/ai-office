@@ -1,6 +1,6 @@
 /**
- * The services the API and other layers use. The CEO implements them today;
- * callers depend on these interfaces, never on the CEO class.
+ * The services the API and other layers use. The CEO sets them up; callers
+ * depend on these interfaces, never on its classes.
  */
 import type {
   InboxItem,
