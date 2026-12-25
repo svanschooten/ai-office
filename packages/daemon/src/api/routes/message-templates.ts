@@ -1,6 +1,10 @@
 import { z } from 'zod';
 import { parseMessageFile } from '@ai-office/core/config/message-templates';
-import { NotFoundError, ValidationError } from '@ai-office/core/errors';
+import {
+  NotFoundError,
+  ValidationError,
+  errorMessage,
+} from '@ai-office/core/errors';
 import { Route, route, Versioned } from '../route';
 import {
   InvalidMessageTemplateResource,
@@ -83,10 +87,7 @@ export function messageTemplateRoutes(deps: ApiDeps): Route[] {
         try {
           parseMessageFile(params.id, body.source);
         } catch (error) {
-          throw new ValidationError(
-            'source',
-            error instanceof Error ? error.message : String(error)
-          );
+          throw new ValidationError('source', errorMessage(error));
         }
         templates().save(params.id, body.source);
         await changed(params.id, 'update');

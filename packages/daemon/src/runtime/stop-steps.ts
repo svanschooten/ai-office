@@ -3,6 +3,7 @@
  * all the same.
  */
 import { Logger } from '@ai-office/core/logger';
+import { errorMessage } from '@ai-office/core/errors';
 
 /** What it does, as in "could not …", and how. */
 export type StopStep = readonly [what: string, run: () => unknown];
@@ -18,7 +19,7 @@ export async function runStopSteps(steps: readonly StopStep[]): Promise<void> {
     try {
       await run();
     } catch (error) {
-      const why = error instanceof Error ? error.message : String(error);
+      const why = errorMessage(error);
       Logger.error(`Stopping: could not ${what}; going on`, { error: why });
       failures.push(`could not ${what}: ${why}`);
       causes.push(error);
@@ -37,7 +38,7 @@ export async function allDone(running: readonly unknown[]): Promise<void> {
   if (errors.length > 0) {
     throw new AggregateError(
       errors,
-      errors.map(e => (e instanceof Error ? e.message : String(e))).join('; ')
+      errors.map(e => errorMessage(e)).join('; ')
     );
   }
 }

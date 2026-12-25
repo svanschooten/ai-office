@@ -1,5 +1,9 @@
 import { BackendId, ModelInfo } from '@ai-office/core/types';
-import { BackendError, NotFoundError } from '@ai-office/core/errors';
+import {
+  BackendError,
+  NotFoundError,
+  errorMessage,
+} from '@ai-office/core/errors';
 import type { BackendConfig } from '@ai-office/core/config/backends';
 import {
   cacheRates,
@@ -191,7 +195,7 @@ export class BackendService {
       return {
         ok: false,
         latencyMs: Date.now() - started,
-        error: error instanceof Error ? error.message : String(error),
+        error: errorMessage(error),
       };
     }
   }
@@ -359,7 +363,7 @@ export class BackendService {
       return error.message;
     }
 
-    const message = error instanceof Error ? error.message : String(error);
+    const message = errorMessage(error);
 
     // Check for common connection errors
     const cause = error?.cause;

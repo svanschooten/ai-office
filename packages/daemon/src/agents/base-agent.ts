@@ -21,7 +21,11 @@ import { Scheduler, ScheduledAgent } from '../runtime/scheduler';
 import type { CallReport, Permit } from '../runtime/backend-limiter';
 import { DEFAULT_CALL_TIMEOUT_MS, runModelCall } from '../runtime/model-call';
 import { Logger } from '@ai-office/core/logger';
-import { BackendError, UnprocessableError } from '@ai-office/core/errors';
+import {
+  BackendError,
+  UnprocessableError,
+  errorMessage,
+} from '@ai-office/core/errors';
 
 export type { EventScope } from '../runtime/turn-runner';
 
@@ -176,7 +180,7 @@ export abstract class BaseAgent implements ScheduledAgent {
     } catch (error) {
       // A removed backend: the next call fails and says so
       Logger.warn(`${this.label}: could not set up its model again`, {
-        error: error instanceof Error ? error.message : String(error),
+        error: errorMessage(error),
       });
     }
   }
@@ -233,7 +237,7 @@ export abstract class BaseAgent implements ScheduledAgent {
         this.setup = previous;
         Logger.warn(`${this.label}: could not move to ${next.id}`, {
           backend: next.backend,
-          error: error instanceof Error ? error.message : String(error),
+          error: errorMessage(error),
         });
         return;
       }
@@ -429,7 +433,7 @@ export abstract class BaseAgent implements ScheduledAgent {
           ...(ok
             ? {}
             : {
-                error: error instanceof Error ? error.message : String(error),
+                error: errorMessage(error),
               }),
           ...usage,
         },
@@ -455,10 +459,7 @@ export abstract class BaseAgent implements ScheduledAgent {
         );
       } catch (recordError) {
         Logger.error(`${this.label}: could not record usage`, {
-          error:
-            recordError instanceof Error
-              ? recordError.message
-              : String(recordError),
+          error: errorMessage(recordError),
         });
       }
     };

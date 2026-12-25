@@ -4,6 +4,7 @@ import type {
   ThreadSummary,
 } from '../store/repositories/conversations';
 import { Logger } from '@ai-office/core/logger';
+import { errorMessage } from '@ai-office/core/errors';
 
 /** A message as the model sees it. */
 export interface ContextMessage {
@@ -144,7 +145,7 @@ export class ConversationContext {
       .catch((error: unknown) => {
         Logger.warn(`Could not summarise thread ${threadId}`, {
           workerId,
-          error: error instanceof Error ? error.message : String(error),
+          error: errorMessage(error),
         });
       })
       .finally(() => this.running.delete(key));

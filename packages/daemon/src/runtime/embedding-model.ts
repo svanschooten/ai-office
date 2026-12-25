@@ -1,5 +1,6 @@
 import { pipeline, env } from '@huggingface/transformers';
 import { Logger } from '@ai-office/core/logger';
+import { errorMessage } from '@ai-office/core/errors';
 
 /** What a feature-extraction pipeline is used as here. */
 type Extractor = (
@@ -72,9 +73,7 @@ export class LocalEmbeddingModel {
         this.pipelineOptions
       );
     } catch (error) {
-      throw new ModelLoadError(
-        error instanceof Error ? error.message : String(error)
-      );
+      throw new ModelLoadError(errorMessage(error));
     }
     return extractor as unknown as Extractor;
   }

@@ -13,7 +13,7 @@ import {
 import { allDone, runStopSteps } from '../runtime/stop-steps';
 import type { Admission } from '../runtime/scheduler';
 import { MessageBus } from '@ai-office/core/message-bus';
-import { NotFoundError } from '@ai-office/core/errors';
+import { NotFoundError, errorMessage } from '@ai-office/core/errors';
 import { WorkerInstance } from './worker/instance';
 import { ProjectAnalysis } from './ceo/types';
 import { OfficeDatabase } from '../store/office-database';
@@ -231,7 +231,7 @@ export class Office {
     if (!fs.existsSync(root)) return;
     this.initializeProjectEngine(project).catch((error: unknown) => {
       Logger.error(`Could not index project ${project.id}`, {
-        error: error instanceof Error ? error.message : String(error),
+        error: errorMessage(error),
       });
     });
   }

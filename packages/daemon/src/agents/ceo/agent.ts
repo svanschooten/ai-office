@@ -8,7 +8,11 @@
  */
 
 import { newId } from '@ai-office/core/ids';
-import { ConflictError, UnavailableError } from '@ai-office/core/errors';
+import {
+  ConflictError,
+  UnavailableError,
+  errorMessage,
+} from '@ai-office/core/errors';
 import {
   ProjectId,
   AgentMessage,
@@ -394,7 +398,7 @@ export class CEOWorker extends BaseAgent {
     await this.board.releaseOwner(workerId).catch((error: unknown) => {
       Logger.warn('Could not release the tasks of a worker', {
         workerId,
-        error: error instanceof Error ? error.message : String(error),
+        error: errorMessage(error),
       });
     });
     await this.managerLost(workerId, 'it was terminated');
@@ -411,7 +415,7 @@ export class CEOWorker extends BaseAgent {
     } catch (error) {
       Logger.error('Could not replace a project manager', {
         workerId,
-        error: error instanceof Error ? error.message : String(error),
+        error: errorMessage(error),
       });
     }
   }
@@ -463,9 +467,9 @@ export class CEOWorker extends BaseAgent {
       } catch (error) {
         Logger.error('CEO could not handle a message', {
           messageId: input.id,
-          error: error instanceof Error ? error.message : String(error),
+          error: errorMessage(error),
         });
-        const reason = error instanceof Error ? error.message : String(error);
+        const reason = errorMessage(error);
         // Nothing after this would get further; an interrupted message is
         // not at fault either
         if (error instanceof BackendUnavailableError || aborted()) {

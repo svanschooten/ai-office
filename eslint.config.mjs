@@ -143,6 +143,21 @@ export default tseslint.config(
   },
   ...layerRules,
   {
+    // errorMessage itself, in core/src/errors.ts, is the one exception
+    files: ["packages/*/src/**/*.ts"],
+    ignores: ["packages/contract/src/**", "packages/core/src/errors.ts"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector:
+            "ConditionalExpression[test.operator='instanceof'][test.right.name='Error'][consequent.property.name='message'][alternate.callee.name='String'][alternate.arguments.0.type='Identifier']",
+          message: "Use errorMessage() from @ai-office/core/errors."
+        }
+      ]
+    }
+  },
+  {
     ignores: ["dist/**", "node_modules/**", "coverage/**"]
   }
 );

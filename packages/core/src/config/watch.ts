@@ -1,6 +1,7 @@
 import * as chokidar from 'chokidar';
 import * as path from 'path';
 import { Logger } from '../logger';
+import { errorMessage } from '../errors';
 
 export const WATCH_DEBOUNCE_MS = 200;
 
@@ -25,7 +26,7 @@ export function watchFolder(
         onChange();
       } catch (error) {
         Logger.error(`Could not reload ${dir}`, {
-          error: error instanceof Error ? error.message : String(error),
+          error: errorMessage(error),
         });
       }
     }, debounceMs);
@@ -38,7 +39,7 @@ export function watchFolder(
     .on('ready', schedule)
     .on('error', error => {
       Logger.warn(`Watching ${dir} failed`, {
-        error: error instanceof Error ? error.message : String(error),
+        error: errorMessage(error),
       });
     });
   return {

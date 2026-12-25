@@ -20,6 +20,7 @@ import type { TlsMaterial } from './tls';
 import { listenOnSocket } from './unix-socket';
 import { ChangeSource, EventStreams, StreamOptions } from './stream/hub';
 import { handleUpgrades } from './stream/upgrade';
+import { errorMessage } from '@ai-office/core/errors';
 
 /** Where every route lives. */
 export const API_PREFIX = '/api/v1';
@@ -148,7 +149,7 @@ export class HttpServer {
         })
         .catch(error => {
           Logger.error('API Server: failed to record mutation', {
-            error: error instanceof Error ? error.message : String(error),
+            error: errorMessage(error),
           });
         });
     };
@@ -204,7 +205,7 @@ export class HttpServer {
           method: req.method,
           pathname: req.path,
           status: answer.status,
-          error: error instanceof Error ? error.message : String(error),
+          error: errorMessage(error),
         });
         if (res.headersSent) next(error);
         else res.status(answer.status).json(errorBody(answer));

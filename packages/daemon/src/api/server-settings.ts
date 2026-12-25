@@ -3,7 +3,7 @@
  * schema: what can't work, and what opens the office further, which the user
  * has to agree to (ADR-027).
  */
-import { ValidationError } from '@ai-office/core/errors';
+import { ValidationError, errorMessage } from '@ai-office/core/errors';
 import { resolvePath } from '@ai-office/core/paths';
 import type { ServerSettings } from '../runtime/server-trial';
 import type { Risk } from '../runtime/settings-guard';
@@ -90,10 +90,7 @@ export function checkServer(
   try {
     proxyMatcher(proxies);
   } catch (error) {
-    throw new ValidationError(
-      'server.trusted_proxy',
-      error instanceof Error ? error.message : String(error)
-    );
+    throw new ValidationError('server.trusted_proxy', errorMessage(error));
   }
   if (
     !isLoopbackAddress(is.host) &&
@@ -113,10 +110,7 @@ export function checkServer(
         key: resolvePath(is.tls.key, home),
       });
     } catch (error) {
-      throw new ValidationError(
-        'server.tls',
-        error instanceof Error ? error.message : String(error)
-      );
+      throw new ValidationError('server.tls', errorMessage(error));
     }
   }
 }

@@ -3,7 +3,7 @@
  * operations and checked before hiring.
  */
 
-import { UnprocessableError } from '@ai-office/core/errors';
+import { UnprocessableError, errorMessage } from '@ai-office/core/errors';
 import { PM_TEMPLATE_ID, PositionRole, roleOf } from '@ai-office/core/roles';
 import type {
   ProposalOperation,
@@ -216,9 +216,7 @@ export function applyOperations(
         try {
           context.checkModel(backend, model);
         } catch (error) {
-          throw new UnprocessableError(
-            error instanceof Error ? error.message : String(error)
-          );
+          throw new UnprocessableError(errorMessage(error));
         }
         Object.assign(slot, { backend, model });
         break;
@@ -282,7 +280,7 @@ function customTemplate(source: string, context: ProposalContext): Template {
     parsed = parseTemplate(source);
   } catch (error) {
     throw new UnprocessableError(
-      `The custom template is invalid: ${error instanceof Error ? error.message : String(error)}`
+      `The custom template is invalid: ${errorMessage(error)}`
     );
   }
   const version = templateVersion(parsed.config);

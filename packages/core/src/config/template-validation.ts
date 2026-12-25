@@ -5,7 +5,7 @@ import * as path from 'path';
 import * as yaml from 'yaml';
 import { PositionSchema } from './schemas';
 import type { PositionConfig } from './positions';
-import { ConfigurationError } from '../errors';
+import { ConfigurationError, errorMessage } from '../errors';
 import { loadCEOConfig } from './loader';
 import { roleOf } from '../roles';
 import { validatePositionTools } from '../position-tools';
@@ -20,7 +20,7 @@ function at<T>(path: string, check: () => T): T {
   try {
     return check();
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
+    const message = errorMessage(error);
     throw new ConfigurationError(message, [{ path, message }]);
   }
 }
@@ -37,9 +37,7 @@ export function parseTemplate(source: string): {
   try {
     parsed = yaml.parse(source);
   } catch (error) {
-    throw new ConfigurationError(
-      `Not valid YAML: ${error instanceof Error ? error.message : String(error)}`
-    );
+    throw new ConfigurationError(`Not valid YAML: ${errorMessage(error)}`);
   }
   const result = PositionSchema.safeParse(parsed);
   if (!result.success) {
@@ -102,7 +100,7 @@ export function validatePositionFiles(
       return {
         file,
         ok: false,
-        error: error instanceof Error ? error.message : String(error),
+        error: errorMessage(error),
       };
     }
   });

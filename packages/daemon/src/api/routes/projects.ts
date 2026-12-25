@@ -1,5 +1,9 @@
 import { z } from 'zod';
-import { NotFoundError, ValidationError } from '@ai-office/core/errors';
+import {
+  NotFoundError,
+  ValidationError,
+  errorMessage,
+} from '@ai-office/core/errors';
 import {
   ParsedDocument,
   ProjectDocument,
@@ -110,10 +114,7 @@ export function projectRoutes(deps: ApiDeps): Route[] {
     try {
       return validateRootDirectory(rootDirectory, deps.workspace);
     } catch (error) {
-      throw new ValidationError(
-        'rootDirectory',
-        error instanceof Error ? error.message : String(error)
-      );
+      throw new ValidationError('rootDirectory', errorMessage(error));
     }
   };
 

@@ -8,7 +8,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import type { GlobalConfig } from '@ai-office/core/config';
-import { ValidationError } from '@ai-office/core/errors';
+import { ValidationError, errorMessage } from '@ai-office/core/errors';
 import { canonicalJson } from '@ai-office/core/events';
 import { isDaemonLog, makeLogFolder } from '@ai-office/core/log-files';
 import { resolvePath } from '@ai-office/core/paths';
@@ -167,7 +167,7 @@ export function prepareLogFolder(
   } catch (error) {
     throw new ValidationError(
       'log_directory',
-      `can't be written: ${error instanceof Error ? error.message : String(error)}`
+      `can't be written: ${errorMessage(error)}`
     );
   }
 }

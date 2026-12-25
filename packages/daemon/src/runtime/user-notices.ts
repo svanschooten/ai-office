@@ -3,6 +3,7 @@ import type { EventInput } from '@ai-office/core/events';
 import type { Message } from '@ai-office/core/message';
 import { Logger } from '@ai-office/core/logger';
 import type { MessageRepository } from '../store/repositories/messages';
+import { errorMessage } from '@ai-office/core/errors';
 
 /** A notification from the office. */
 export interface UserNotice {
@@ -33,7 +34,7 @@ export async function notifyUser(
   } catch (error) {
     Logger.error('Could not put a notice in the inbox', {
       subject: notice.subject,
-      error: error instanceof Error ? error.message : String(error),
+      error: errorMessage(error),
     });
   }
 }
@@ -60,7 +61,7 @@ export async function notifyUserOnce(
   } catch (error) {
     Logger.warn('Could not check the inbox for an earlier notice', {
       subject: notice.subject,
-      error: error instanceof Error ? error.message : String(error),
+      error: errorMessage(error),
     });
   }
   await notifyUser(messages, notice);
@@ -124,7 +125,7 @@ export async function resolveNotices(
   } catch (error) {
     Logger.warn('Could not resolve inbox notices', {
       key,
-      error: error instanceof Error ? error.message : String(error),
+      error: errorMessage(error),
     });
   }
   return closed;

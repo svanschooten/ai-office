@@ -4,6 +4,7 @@ import { allPages, Model } from '../api/client';
 import { Runner } from '../action';
 import { CommandContext } from '../context';
 import { EXIT } from '../errors';
+import { errorMessage } from '@ai-office/core/errors';
 
 const describe = (model: Model) =>
   `  - ${chalk.yellow(model.id)} (${model.provider})${model.description === undefined ? '' : `: ${model.description}`}`;
@@ -43,8 +44,7 @@ export function registerModelCommands(program: Command, run: Runner) {
             } catch (error) {
               // Naming one backend, its failure is the command's
               if (options.backend !== undefined) throw error;
-              const message =
-                error instanceof Error ? error.message : String(error);
+              const message = errorMessage(error);
               failed = true;
               found.push({ backend, models: [], error: message });
               lines.push(chalk.red(`  ${message}`));

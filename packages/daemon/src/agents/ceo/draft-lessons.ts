@@ -31,6 +31,7 @@ import {
   type ModelCallOptions,
 } from '../base-agent';
 import type { GlobalConfig } from './context';
+import { errorMessage } from '@ai-office/core/errors';
 
 /** Most lessons from one project: the user reads each of them. */
 const MAX_DRAFTS = 5;
@@ -378,7 +379,7 @@ export class LessonDrafter {
     } catch (error) {
       // The user still decides, without this help
       Logger.warn('Could not compare a drafted lesson with the others', {
-        error: error instanceof Error ? error.message : String(error),
+        error: errorMessage(error),
       });
       return undefined;
     }

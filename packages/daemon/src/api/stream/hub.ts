@@ -11,6 +11,7 @@ import type {
 } from '../../store/repositories/events';
 import { ApiError } from '../errors';
 import { eventView, EventView } from './view';
+import { errorMessage } from '@ai-office/core/errors';
 
 /** Why the server ends a stream. */
 export type CloseReason = 'revoked' | 'slow' | 'shutdown';
@@ -300,7 +301,7 @@ export class EventStreams {
 
   private failed(error: unknown): void {
     Logger.error('API Server: event stream failed', {
-      error: error instanceof Error ? error.message : String(error),
+      error: errorMessage(error),
     });
   }
 }

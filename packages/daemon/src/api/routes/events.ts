@@ -18,6 +18,7 @@ import { sseSink } from '../stream/sse';
 import { socketSink } from '../stream/websocket';
 import type { ApiDeps } from './deps';
 import { describeWorker } from './workers';
+import { errorMessage } from '@ai-office/core/errors';
 
 /** `a,b` as a list of event types; `message.*` means every `message.` type. */
 const EventTypes = z.string().transform((value, context) => {
@@ -254,7 +255,7 @@ export function eventRoutes(deps: ApiDeps): Route[] {
             .catch((error: unknown) => {
               // Nothing else would hear of it, and the process must go on
               Logger.error('API Server: a WebSocket stream failed to open', {
-                error: error instanceof Error ? error.message : String(error),
+                error: errorMessage(error),
               });
               client.close(1011, 'The stream could not start');
             });

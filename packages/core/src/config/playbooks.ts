@@ -22,7 +22,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as yaml from 'yaml';
 import { z } from 'zod';
-import { NotFoundError } from '../errors';
+import { NotFoundError, errorMessage } from '../errors';
 import { canonicalJson } from '../events';
 import {
   InvalidFile,
@@ -107,7 +107,7 @@ export function parsePlaybook(source: string): {
     data = yaml.parse(frontmatter);
   } catch (error) {
     throw new Error(
-      `Its frontmatter is not valid YAML: ${error instanceof Error ? error.message : String(error)}. Put a value with ": " or " #" in quotes`,
+      `Its frontmatter is not valid YAML: ${errorMessage(error)}. Put a value with ": " or " #" in quotes`,
       { cause: error }
     );
   }
@@ -191,7 +191,7 @@ export function validatePlaybookFiles(
       return {
         file,
         ok: false as const,
-        error: error instanceof Error ? error.message : String(error),
+        error: errorMessage(error),
       };
     }
   });

@@ -12,7 +12,7 @@ import type {
   PositionSchema,
   WorkerSchema,
 } from '@ai-office/core/config/schemas';
-import { ValidationError } from '@ai-office/core/errors';
+import { ValidationError, errorMessage } from '@ai-office/core/errors';
 import { canonicalJson } from '@ai-office/core/events';
 import { Logger } from '@ai-office/core/logger';
 import type { Address, MessageIntent } from '@ai-office/core/message';
@@ -221,7 +221,7 @@ export class WorkerChanges {
     failed: string,
     error: unknown
   ): Promise<void> {
-    const reason = error instanceof Error ? error.message : String(error);
+    const reason = errorMessage(error);
     Logger.error(
       `Worker ${this.now.config.name} could not use template ${failed}`,
       {
@@ -288,7 +288,7 @@ export class WorkerChanges {
       this.built = { ...built };
       Logger.warn(`Worker ${this.now.config.name} kept its tools and prompt`, {
         workerId: this.now.config.id,
-        error: error instanceof Error ? error.message : String(error),
+        error: errorMessage(error),
       });
     }
   }
@@ -312,7 +312,7 @@ export class WorkerChanges {
       this.built = { ...built };
       Logger.warn(`Worker ${this.now.config.name} kept its message tools`, {
         workerId: this.now.config.id,
-        error: error instanceof Error ? error.message : String(error),
+        error: errorMessage(error),
       });
     }
   }

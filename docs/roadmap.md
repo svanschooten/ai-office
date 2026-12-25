@@ -540,10 +540,16 @@ task. Keep it so when the form comes.
       - The provider forms. The steps of `ConnectProvider` are components, and
         what `BackendForm` sends is in `lib/backend-form.ts`. Hosted providers
         and adding a backend had no tests, and now do.
-- [ ] **Loose ends.** The import cycle in the CLI (`chat` → `task` → `worker` →
-      `chat`), 9 exports and 20 types nobody imports, the code that is in
-      `ceo/project-manager.ts` twice, and one helper for the message of an
-      error, which is written out in some 100 places.
+- [x] **Loose ends** (2026-12-25), each in its own pull request:
+      - The import cycle in the CLI (`chat` → `task` → `worker` → `chat`) is
+        gone, and a test finds new ones in any package.
+      - Exports nobody imports are removed, or no longer exported when only
+        their own file uses them.
+      - `ceo/project-manager.ts` has one way to analyse a project, for the first
+        time and again. A project whose first analysis failed did not get its
+        team from the next one, and now does.
+      - `errorMessage` in `core/errors.ts` gives the text of an error, which was
+        written out in over 100 places. Lint refuses the old form.
 - [ ] **What the tests miss.** The unit tests run 5% of the CLI's
       `backend connect`, 53% of `logs`, 56% of its `context.ts` and 62% of
       `office`; 47% of the API's office routes, and 75% of the web tools. In the

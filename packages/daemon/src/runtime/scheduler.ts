@@ -18,6 +18,7 @@ import type { BudgetService } from './budget-service';
 import { TurnInterrupted } from './interrupts';
 import type { TurnAgent, TurnRunner } from './turn-runner';
 import { turnSlot, type TurnSlot } from './turn-slot';
+import { errorMessage } from '@ai-office/core/errors';
 
 /** Why a running turn stands still. */
 export type TurnWaitReason = 'sandbox' | 'capacity';
@@ -428,7 +429,7 @@ export class Scheduler {
         await this.dispatch();
       } while (this.again && !this.closed);
     } catch (error) {
-      Logger.error('Scheduler failed', { error: message(error) });
+      Logger.error('Scheduler failed', { error: errorMessage(error) });
     } finally {
       // In the same tick as the last check of `again`: no wake is lost
       this.pumping = undefined;
@@ -462,7 +463,7 @@ export class Scheduler {
         if (candidate !== undefined) candidates.push(candidate);
       } catch (error) {
         Logger.error(`${entry.agent.label}: could not be scheduled`, {
-          error: message(error),
+          error: errorMessage(error),
         });
       }
     }
@@ -516,7 +517,7 @@ export class Scheduler {
       }
     } catch (error) {
       Logger.warn('Scheduler: could not look up who has work', {
-        error: message(error),
+        error: errorMessage(error),
       });
       return undefined;
     }
@@ -598,7 +599,7 @@ export class Scheduler {
     later(entry.activeAt + timeout);
     retire().catch((error: unknown) => {
       Logger.error(`${entry.agent.label}: could not retire`, {
-        error: message(error),
+        error: errorMessage(error),
       });
     });
   }
@@ -646,7 +647,7 @@ export class Scheduler {
         );
       } catch (error) {
         Logger.error(`${agent.label}: turn could not run`, {
-          error: message(error),
+          error: errorMessage(error),
         });
       } finally {
         // What an interrupted turn left behind tells nothing any more
@@ -765,7 +766,7 @@ export class Scheduler {
       await agent.setTurnWait?.(reason);
     } catch (error) {
       Logger.warn(`${agent.label}: could not record the wait of its turn`, {
-        error: message(error),
+        error: errorMessage(error),
       });
     }
   }
@@ -777,7 +778,7 @@ export class Scheduler {
       await entry.agent.setCapacityWait?.(waiting);
     } catch (error) {
       Logger.warn(`${entry.agent.label}: could not record the wait`, {
-        error: message(error),
+        error: errorMessage(error),
       });
     }
   }
@@ -802,8 +803,4 @@ export class Scheduler {
 /** Whether its running turn has left its slot to others. */
 function isAway({ slot }: Entry): boolean {
   return slot !== undefined && slot.away > 0;
-}
-
-function message(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }

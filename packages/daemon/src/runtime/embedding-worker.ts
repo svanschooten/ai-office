@@ -1,6 +1,7 @@
 /** The worker thread that computes embeddings; see `EmbeddingService`. */
 import { parentPort, workerData } from 'worker_threads';
 import { LocalEmbeddingModel, ModelLoadError } from './embedding-model';
+import { errorMessage } from '@ai-office/core/errors';
 
 const port = parentPort!;
 const model = new LocalEmbeddingModel(
@@ -13,7 +14,7 @@ port.on('message', (request: { id: number; text: string; model?: string }) => {
     (error: unknown) =>
       port.postMessage({
         id: request.id,
-        error: error instanceof Error ? error.message : String(error),
+        error: errorMessage(error),
         unloadable: error instanceof ModelLoadError,
       })
   );

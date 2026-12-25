@@ -16,6 +16,7 @@ import type { WorkerRecord } from '../store/repositories/workers';
 import type { ExecutionRunner, RunResult } from './execution/types';
 import type { ExecutionService } from './execution/service';
 import { notifyUser } from './user-notices';
+import { errorMessage } from '@ai-office/core/errors';
 
 /** How much of a check's output is kept, from its end. */
 const FAILED_OUTPUT_CHARS = 4096;
@@ -213,7 +214,7 @@ export class TaskChecks {
     try {
       return { checks: loadProjectChecks(project.rootDirectory) };
     } catch (error) {
-      const invalid = error instanceof Error ? error.message : String(error);
+      const invalid = errorMessage(error);
       Logger.warn('Could not read the checks of a project', {
         projectId: project.id,
         error: invalid,

@@ -7,6 +7,7 @@ import type {
 import { Logger } from '@ai-office/core/logger';
 import type { EventRepository } from '../store/repositories/events';
 import type { Executor } from '../store/database';
+import { errorMessage } from '@ai-office/core/errors';
 
 export type EventListener = (event: OfficeEvent) => void | Promise<void>;
 
@@ -68,7 +69,7 @@ export class EventBus implements EventSink {
     Logger.error('EventBus: subscriber failed', {
       seq: event.seq,
       type: event.type,
-      error: error instanceof Error ? error.message : String(error),
+      error: errorMessage(error),
     });
   }
 }
@@ -81,7 +82,7 @@ export function emitSafely(sink: EventSink, input: EventInput): void {
   sink.emit(input).catch(error => {
     Logger.error('Failed to record event', {
       type: input.type,
-      error: error instanceof Error ? error.message : String(error),
+      error: errorMessage(error),
     });
   });
 }

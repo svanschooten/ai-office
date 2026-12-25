@@ -4,7 +4,11 @@
  * the user reviewed.
  */
 import { opensNetwork } from '@ai-office/core/config/positions';
-import { AIOfficeError, NotFoundError } from '@ai-office/core/errors';
+import {
+  AIOfficeError,
+  NotFoundError,
+  errorMessage,
+} from '@ai-office/core/errors';
 import { InvalidTransition, nextProjectState } from '@ai-office/core/lifecycle';
 import { Logger } from '@ai-office/core/logger';
 import { ProjectDocument } from '@ai-office/core/project-document';
@@ -261,7 +265,7 @@ export class TeamProposals implements ProposalService, ProposalSteps {
       .catch((error: unknown) => {
         Logger.warn('Could not keep the templates of a team proposal', {
           projectId: project.id,
-          error: error instanceof Error ? error.message : String(error),
+          error: errorMessage(error),
         });
       });
   }
