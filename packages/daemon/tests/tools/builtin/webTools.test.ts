@@ -1,7 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { createWebBrowseTool } from '../../../src/tools/builtin/webTools';
+import {
+  createWebBrowseTool,
+  createWebSearchTool,
+} from '../../../src/tools/builtin/webTools';
 import { DEFAULT_WEB_POLICY } from '../../../src/tools/web-guard';
 import { WebSlots } from '../../../src/tools/web-slots';
+import { WebSearchError } from '../../../src/tools/web-search';
 
 const deps = {
   resolver: async () => [{ address: '93.184.216.34', family: 4 as const }],
@@ -241,5 +245,51 @@ describe('interrupting web tools', () => {
     await expect(
       (create() as any).execute(input, { abortSignal: abort.signal })
     ).rejects.toThrow(/abort|stop/i);
+  });
+});
+
+describe('web_browse of a site that does not answer', () => {
+  /** A site that answers nothing until the request is given up. */
+  const silent = ((_url: string, init: RequestInit) =>
+    new Promise<Response>((_resolve, reject) => {
+      init.signal?.addEventListener('abort', () =>
+        reject(new DOMException('This operation was aborted', 'AbortError'))
+      );
+    })) as unknown as typeof fetch;
+
+  it('tries again, then says how long it waited', async () => {
+    const fetching = vi.fn(silent);
+    const tool = createWebBrowseTool(
+      { ...DEFAULT_WEB_POLICY, timeout_ms: 20 },
+      { ...deps, fetch: fetching, slots: new WebSlots(), backoffMs: 1 }
+    );
+    await expect(
+      (tool as any).execute({ url: 'https://slow.example/' }, {})
+    ).rejects.toThrow('timed out after 20ms');
+    expect(fetching).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe('web_search', () => {
+  const search = (error: Error) =>
+    (
+      createWebSearchTool({
+        search: async () => {
+          throw error;
+        },
+      }) as any
+    ).execute({ query: 'q' }, {}) as Promise<unknown>;
+
+  it('tells the worker to go on without it when it is not set up', async () => {
+    await expect(
+      search(new WebSearchError('not_set_up', 'no service'))
+    ).rejects.toThrow('is not set up in this office. Do not call it again');
+  });
+
+  it('leaves a failure that may pass as it is, to try again', async () => {
+    const passing = new WebSearchError('unavailable', 'Tavily is busy');
+    await expect(search(passing)).rejects.toBe(passing);
+    const other = new Error('reset');
+    await expect(search(other)).rejects.toBe(other);
   });
 });

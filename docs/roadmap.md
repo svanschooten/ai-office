@@ -544,7 +544,7 @@ task. Keep it so when the form comes.
       `chat`), 9 exports and 20 types nobody imports, the code that is in
       `ceo/project-manager.ts` twice, and one helper for the message of an
       error, which is written out in some 100 places.
-- [ ] **What the tests miss.** The unit tests run 5% of the CLI's
+- [x] **What the tests miss.** Now 94% or more of each. They ran 5% of the CLI's
       `backend connect`, 53% of `logs`, 56% of its `context.ts` and 62% of
       `office`; 47% of the API's office routes, and 75% of the web tools. In the
       web UI, 89% as a whole, they run 8% of `RemoveBackend.vue`, 9% of
