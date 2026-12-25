@@ -14,6 +14,7 @@ import {
   recolor,
   sceneColors,
 } from '@/office/palette';
+import { ROOMS } from '@/office/rooms';
 
 describe('palette', () => {
   it('gives every shade of every material and body part its own key color', () => {
@@ -129,6 +130,11 @@ describe('drawOrder', () => {
 
 describe('the placeholder maps', () => {
   const read = (file: string) => JSON.parse(fs.readFileSync(path.join(import.meta.dirname, '../public/office', file), 'utf8'));
+
+  it('has one for each kind of floor', () => {
+    const kinds = ['project', ...ROOMS.map(r => r.kind)];
+    expect(kinds.filter(kind => !fs.existsSync(path.join(import.meta.dirname, `../public/office/maps/${kind}.tmj`)))).toEqual([]);
+  });
 
   it.each(['project', 'project-16', 'project-22', 'lobby', 'penthouse', 'lounge', 'roof'])('have nobody standing in the furniture or off the floor: %s', name => {
     const { frames } = read('sprites/furniture.json');
