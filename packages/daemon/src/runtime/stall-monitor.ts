@@ -10,6 +10,7 @@ import type { MessageBus } from '@ai-office/core/message-bus';
 import type { Project } from '@ai-office/core/types';
 import type { OfficeDatabase } from '../store/office-database';
 import { notifyUser } from './user-notices';
+import { errorMessage } from '@ai-office/core/errors';
 
 export interface StallMonitorDeps {
   database: OfficeDatabase;
@@ -67,7 +68,7 @@ export class StallMonitor {
     this.checking ??= this.checkAll()
       .catch((error: unknown) => {
         Logger.error('Could not check for stalled projects', {
-          error: error instanceof Error ? error.message : String(error),
+          error: errorMessage(error),
         });
       })
       .finally(() => {
@@ -154,7 +155,7 @@ export class StallMonitor {
     } catch (error) {
       Logger.warn('Could not ask about a stalled project', {
         projectId: project.id,
-        error: error instanceof Error ? error.message : String(error),
+        error: errorMessage(error),
       });
     }
   }

@@ -36,6 +36,7 @@ import {
   ConfirmationRequiredError,
   ConflictError,
   ValidationError,
+  errorMessage,
 } from '@ai-office/core/errors';
 import { localModels, modelsFolder } from '@ai-office/core/config/local-models';
 import { readNames } from '@ai-office/core/names';
@@ -215,9 +216,7 @@ export class ConfigReloader {
       doc = parseYamlDocument(source, name);
     } catch (error) {
       // The file is wrong, not the request: say what to fix
-      throw new ConflictError(
-        error instanceof Error ? error.message : String(error)
-      );
+      throw new ConflictError(errorMessage(error));
     }
     const written = documentData(doc);
     const before = GlobalConfigSchema.safeParse(written);
@@ -378,7 +377,7 @@ export class ConfigReloader {
     try {
       reload();
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
+      const message = errorMessage(error);
       Logger.warn(`Keeping the running config: ${path.basename(file)}`, {
         error: message,
       });

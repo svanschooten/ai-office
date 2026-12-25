@@ -322,6 +322,18 @@ describe('guardedFetch against a real server', () => {
     );
   });
 
+  it('looks a name up by itself, and refuses one without an address', async () => {
+    // The system's own lookup finds a loopback address
+    await expect(
+      guardedFetch(`http://localhost:${port}/ok`, {}, policy())
+    ).rejects.toThrow(WebGuardError);
+    await expect(
+      guardedFetch('http://nowhere.test/', {}, policy(), {
+        resolver: async () => [],
+      })
+    ).rejects.toThrow('Could not resolve nowhere.test');
+  });
+
   it('blocks the server by default', async () => {
     await expect(
       guardedFetch(`http://127.0.0.1:${port}/ok`, {}, policy())

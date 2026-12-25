@@ -12,6 +12,7 @@ import {
   LimitExceededError,
   NotFoundError,
   ValidationError,
+  errorMessage,
 } from '@ai-office/core/errors';
 import {
   ENDED_PROJECT_STATES,
@@ -490,7 +491,7 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
     } catch (error) {
       Logger.warn('Could not show the answers in project.md', {
         projectId: project.id,
-        error: error instanceof Error ? error.message : String(error),
+        error: errorMessage(error),
       });
     }
   }
@@ -533,7 +534,7 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
       // project.md shows it, which a new manager reads
       Logger.warn('Could not tell the project manager of an answer', {
         projectId: project.id,
-        error: error instanceof Error ? error.message : String(error),
+        error: errorMessage(error),
       });
     }
   }
@@ -568,7 +569,7 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
         Logger.info(`Finished cancelling project ${project.id}`);
       } catch (error) {
         Logger.error(`Could not finish cancelling project ${project.id}`, {
-          error: error instanceof Error ? error.message : String(error),
+          error: errorMessage(error),
         });
       }
     }
@@ -934,7 +935,7 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
         await this.requireManager(project);
       } catch (error) {
         Logger.error(`Could not restore the team of project ${project.id}`, {
-          error: error instanceof Error ? error.message : String(error),
+          error: errorMessage(error),
         });
       }
     }

@@ -3,7 +3,11 @@ import {
   BackendSchema,
   PROVIDER_BACKEND_TYPES,
 } from '@ai-office/core/config/schemas';
-import { NotFoundError, UpstreamError } from '@ai-office/core/errors';
+import {
+  NotFoundError,
+  UpstreamError,
+  errorMessage,
+} from '@ai-office/core/errors';
 import { PageQuery, pageOf, paginate } from '../pagination';
 import { ApiError } from '../errors';
 import { Route, route, Versioned } from '../route';
@@ -177,9 +181,7 @@ export function backendRoutes(deps: ApiDeps): Route[] {
         try {
           models = await backendService.listModels(params.id);
         } catch (error) {
-          throw new UpstreamError(
-            error instanceof Error ? error.message : String(error)
-          );
+          throw new UpstreamError(errorMessage(error));
         }
         return paginate(models, query, m => m.id);
       },

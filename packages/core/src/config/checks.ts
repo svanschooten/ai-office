@@ -4,7 +4,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as yaml from 'yaml';
 import { readFileGuarded } from '../fs-guard';
-import { ConfigurationError } from '../errors';
+import { ConfigurationError, errorMessage } from '../errors';
 import type { CheckDefinition } from '../checks';
 import { ChecksFileSchema, formatZodErrors } from './schemas';
 
@@ -29,7 +29,7 @@ export function loadProjectChecks(projectRoot: string): CheckDefinition[] {
     return result.data.checks ?? [];
   } catch (error) {
     throw new ConfigurationError(
-      `Invalid checks in ${file}\n${error instanceof Error ? error.message : String(error)}`
+      `Invalid checks in ${file}\n${errorMessage(error)}`
     );
   }
 }

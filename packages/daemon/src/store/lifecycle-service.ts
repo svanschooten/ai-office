@@ -14,7 +14,7 @@ import {
 } from '@ai-office/core/lifecycle';
 import type { EventInput, EventSink, OfficeEvent } from '@ai-office/core/events';
 import { NO_EVENTS } from '@ai-office/core/events';
-import { NotFoundError } from '@ai-office/core/errors';
+import { NotFoundError, errorMessage } from '@ai-office/core/errors';
 import type { Project, TeamId } from '@ai-office/core/types';
 import type { Executor } from './database';
 import type { OfficeDatabase } from './office-database';
@@ -198,6 +198,6 @@ export class LifecycleService {
 function logFailure(event: EventInput, error: unknown): void {
   Logger.error('Failed to record event', {
     type: event.type,
-    error: error instanceof Error ? error.message : String(error),
+    error: errorMessage(error),
   });
 }

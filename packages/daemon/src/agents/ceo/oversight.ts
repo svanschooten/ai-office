@@ -5,7 +5,11 @@
  */
 
 import { newId } from '@ai-office/core/ids';
-import { AIOfficeError, NotFoundError } from '@ai-office/core/errors';
+import {
+  AIOfficeError,
+  NotFoundError,
+  errorMessage,
+} from '@ai-office/core/errors';
 import { Logger } from '@ai-office/core/logger';
 import { ProjectDocument } from '@ai-office/core/project-document';
 import { TEAM_PROJECT_STATES } from '@ai-office/core/lifecycle';
@@ -145,7 +149,7 @@ export class Oversight implements ProjectOversight {
     // Nobody searches its documents any more; reopening it starts again
     await office.stopProjectEngine(project.id).catch((error: unknown) => {
       Logger.warn(`Could not stop indexing project ${project.id}`, {
-        error: error instanceof Error ? error.message : String(error),
+        error: errorMessage(error),
       });
     });
     const notes = completionNotes(tasks, final);
@@ -168,7 +172,7 @@ export class Oversight implements ProjectOversight {
     // The project is completed whether or not something is learned from it
     await this.deps.completed?.(project.id).catch((error: unknown) => {
       Logger.warn(`Could not have lessons drafted from ${project.id}`, {
-        error: error instanceof Error ? error.message : String(error),
+        error: errorMessage(error),
       });
     });
   }
@@ -314,7 +318,7 @@ export class Oversight implements ProjectOversight {
       .catch(error => {
         Logger.warn('Could not answer a staff request', {
           requestId: request.id,
-          error: error instanceof Error ? error.message : String(error),
+          error: errorMessage(error),
         });
       });
   }

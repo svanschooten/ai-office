@@ -1,5 +1,5 @@
 import Mustache from 'mustache';
-import { ConfigurationError } from './errors';
+import { ConfigurationError, errorMessage } from './errors';
 
 /**
  * Utility for rendering Mustache templates.
@@ -40,7 +40,7 @@ export function templateVariables(template: string): string[] {
     walk(Mustache.parse(template) as Token[], false);
   } catch (error) {
     throw new ConfigurationError(
-      `Not a valid template: ${error instanceof Error ? error.message : String(error)}`
+      `Not a valid template: ${errorMessage(error)}`
     );
   }
   return Array.from(names);

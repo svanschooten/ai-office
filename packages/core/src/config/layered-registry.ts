@@ -12,7 +12,12 @@ import { createHash } from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
 import { Logger } from '../logger';
-import { ConfigurationError, ConflictError, ValidationError } from '../errors';
+import {
+  ConfigurationError,
+  ConflictError,
+  ValidationError,
+  errorMessage,
+} from '../errors';
 import { newId } from '../ids';
 import { watchFolder } from './watch';
 
@@ -205,7 +210,7 @@ export class LayeredRegistry<T> {
     } catch (error) {
       throw new ValidationError(
         this.kind.field,
-        error instanceof Error ? error.message : String(error),
+        errorMessage(error),
         error instanceof ConfigurationError ? error.details : undefined
       );
     }
@@ -345,7 +350,7 @@ export class LayeredRegistry<T> {
         warnings,
       });
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
+      const message = errorMessage(error);
       const hash = createHash('sha256')
         .update(source || message)
         .digest('hex')
@@ -404,7 +409,7 @@ export class LayeredRegistry<T> {
       // One project's folder out of reach must not stop the office
       if (folder.level !== 'project') throw error;
       Logger.warn(`Could not read ${folder.dir}`, {
-        error: error instanceof Error ? error.message : String(error),
+        error: errorMessage(error),
       });
       return [];
     }

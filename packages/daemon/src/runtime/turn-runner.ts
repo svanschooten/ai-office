@@ -23,6 +23,7 @@ import {
   TurnSelection,
   TurnSelectionOptions,
 } from './turn-input';
+import { errorMessage } from '@ai-office/core/errors';
 
 /** Who an agent's events are attributed to. */
 export interface EventScope {
@@ -353,7 +354,7 @@ export class TurnRunner {
         // the work of this one
         Logger.warn(`${agent.label}: could not take urgent mail`, {
           turnId,
-          error: message(error),
+          error: errorMessage(error),
         });
         return [];
       }
@@ -376,7 +377,7 @@ export class TurnRunner {
         leases.renew(turnId, this.leaseUntil()).catch((error: unknown) => {
           Logger.warn(`${agent.label}: could not renew lease`, {
             turnId,
-            error: message(error),
+            error: errorMessage(error),
           });
         });
       },
@@ -423,7 +424,7 @@ export class TurnRunner {
         await this.failTurn(
           agent,
           turn,
-          message(error),
+          errorMessage(error),
           failureCause(error),
           !isPermanent(error)
             ? undefined
@@ -433,7 +434,7 @@ export class TurnRunner {
         );
       }
       await this.after(agent, turn);
-      finished(message(error));
+      finished(errorMessage(error));
       return true;
     }
     clearInterval(renewal);
@@ -442,7 +443,7 @@ export class TurnRunner {
     try {
       await this.commitWithRetry(agent, turn, result ?? {});
     } catch (error) {
-      unsaved = `the turn could not be saved: ${message(error)}`;
+      unsaved = `the turn could not be saved: ${errorMessage(error)}`;
       await this.failTurn(agent, turn, unsaved, 'store');
     }
     await this.after(agent, turn);
@@ -456,7 +457,7 @@ export class TurnRunner {
     } catch (error) {
       Logger.warn(`${agent.label}: after-turn step failed`, {
         turnId: turn.id,
-        error: message(error),
+        error: errorMessage(error),
       });
     }
   }
@@ -599,7 +600,7 @@ export class TurnRunner {
         Logger.warn(`${agent.label}: commit failed, trying again`, {
           turnId: turn.id,
           attempt,
-          error: message(error),
+          error: errorMessage(error),
         });
         await new Promise(resolve => setTimeout(resolve, 100 * attempt));
       }
@@ -768,7 +769,7 @@ export class TurnRunner {
       // The lease runs out and the messages come back, counted as failed
       Logger.error(`${agent.label}: could not record failed turn`, {
         turnId: turn.id,
-        error: message(storeError),
+        error: errorMessage(storeError),
       });
     }
   }
@@ -782,7 +783,7 @@ export class TurnRunner {
     for (const { replyTo } of mail) {
       if (replyTo === undefined) continue;
       const question = await messages.get(replyTo).catch((error: unknown) => {
-        throw new StoreReadError(message(error), { cause: error });
+        throw new StoreReadError(errorMessage(error), { cause: error });
       });
       if (question !== undefined) turn.questions[question.id] = question;
     }
@@ -834,7 +835,7 @@ export class TurnRunner {
       // The lease runs out and the messages come back
       Logger.error(`${agent.label}: could not put a turn aside`, {
         turnId: turn.id,
-        error: message(error),
+        error: errorMessage(error),
       });
     }
   }
@@ -916,7 +917,3 @@ export class TurnRunner {
 
 /** How often a turn's commit is tried before the turn counts as failed. */
 const COMMIT_ATTEMPTS = 3;
-
-function message(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}

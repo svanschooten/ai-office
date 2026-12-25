@@ -93,6 +93,7 @@ import {
   submissionsIn,
   type TurnState,
 } from './turn-state';
+import { errorMessage } from '@ai-office/core/errors';
 
 /**
  * Type for worker configuration
@@ -459,7 +460,7 @@ export class WorkerInstance extends BaseAgent {
     } catch (error) {
       // Only a review hint depends on it
       Logger.warn(`Worker ${this.config.name}: could not note a write`, {
-        error: error instanceof Error ? error.message : String(error),
+        error: errorMessage(error),
       });
     }
   }
@@ -553,7 +554,7 @@ export class WorkerInstance extends BaseAgent {
     } catch (error) {
       Logger.warn('Could not read the project for a worker prompt', {
         projectId: id,
-        error: error instanceof Error ? error.message : String(error),
+        error: errorMessage(error),
       });
       return undefined;
     }
@@ -575,7 +576,7 @@ export class WorkerInstance extends BaseAgent {
     } catch (error) {
       // Offering every tool is safe; a lookup failure shouldn't stop the turn
       Logger.warn(`Worker ${this.config.name}: kept all tools`, {
-        error: error instanceof Error ? error.message : String(error),
+        error: errorMessage(error),
       });
       return undefined;
     }

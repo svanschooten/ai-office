@@ -5,7 +5,11 @@
  * mechanical; no model is asked.
  */
 
-import { AIOfficeError, NotFoundError } from '@ai-office/core/errors';
+import {
+  AIOfficeError,
+  NotFoundError,
+  errorMessage,
+} from '@ai-office/core/errors';
 import { InvalidTransition } from '@ai-office/core/lifecycle';
 import { newId } from '@ai-office/core/ids';
 import { wrapExternal } from '@ai-office/core/external-content';
@@ -724,7 +728,7 @@ export class TaskBoardService implements TaskBoard {
     } catch (error) {
       Logger.warn('Could not show the board in project.md', {
         projectId: project.id,
-        error: error instanceof Error ? error.message : String(error),
+        error: errorMessage(error),
       });
     }
   }

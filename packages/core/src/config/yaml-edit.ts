@@ -7,7 +7,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as yaml from 'yaml';
 import { canonicalJson } from '../events';
-import { ConfigurationError } from '../errors';
+import { ConfigurationError, errorMessage } from '../errors';
 
 type Key = string;
 
@@ -32,7 +32,7 @@ export function yamlProblem(error: unknown): string {
   if (error instanceof ReferenceError) {
     return 'A value that starts with * names an anchor that is not there; put it in quotes if it is text';
   }
-  return error instanceof Error ? error.message : String(error);
+  return errorMessage(error);
 }
 
 /** The file as a document to change; a missing or empty one is `{}`. */

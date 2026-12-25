@@ -4,6 +4,11 @@
  * Defines specific error types used throughout the application.
  */
 
+/** What went wrong, as text: anything can be thrown, not only an `Error`. */
+export function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
 /**
  * Base error class for AI.Office
  */

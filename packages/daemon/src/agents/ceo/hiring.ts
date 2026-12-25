@@ -9,6 +9,7 @@ import {
   AIOfficeError,
   LimitExceededError,
   NotFoundError,
+  errorMessage,
 } from '@ai-office/core/errors';
 import { InvalidTransition, nextProjectState } from '@ai-office/core/lifecycle';
 import { Logger } from '@ai-office/core/logger';
@@ -245,7 +246,7 @@ export class TeamHiring implements HiringService, HiringSteps {
     } catch (error) {
       Logger.error('Failed to assemble team', {
         teamId,
-        error: error instanceof Error ? error.message : String(error),
+        error: errorMessage(error),
       });
       // A pause or a stop meanwhile is not a failure
       if (!this.ctx.isStopping && project.status !== 'paused') {

@@ -18,6 +18,7 @@ import {
   type Decision,
   type TurnState,
 } from './turn-state';
+import { errorMessage } from '@ai-office/core/errors';
 
 export interface UnfinishedDeps {
   config: () => z.infer<typeof WorkerSchema>;
@@ -111,7 +112,7 @@ export class UnfinishedWork {
     } catch (error) {
       // The turn is worth more than the reminder
       Logger.warn(`Worker ${name}: could not see if its project is finished`, {
-        error: error instanceof Error ? error.message : String(error),
+        error: errorMessage(error),
       });
       return false;
     }
@@ -136,7 +137,7 @@ export class UnfinishedWork {
       Logger.warn(
         `Worker ${this.deps.config().name}: no note before the last step`,
         {
-          error: error instanceof Error ? error.message : String(error),
+          error: errorMessage(error),
         }
       );
       return undefined;
@@ -187,7 +188,7 @@ export class UnfinishedWork {
       Logger.warn(
         `Worker ${this.deps.config().name}: could not carry on ${what}`,
         {
-          error: error instanceof Error ? error.message : String(error),
+          error: errorMessage(error),
         }
       );
     let started: string[];

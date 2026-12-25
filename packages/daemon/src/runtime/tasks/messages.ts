@@ -15,6 +15,7 @@ import type { BoardChecks } from './checks';
 import type { TaskCounts } from './counts';
 import { failures } from './reviews';
 import type { TaskTeam } from './team';
+import { errorMessage } from '@ai-office/core/errors';
 
 /** What earlier reviews taught a position, in a project's folder. */
 export type LessonsFor = (position: string, projectRoot: string) => string[];
@@ -61,7 +62,7 @@ export class TaskMessages {
       // Handed out at the next change of the board
       Logger.warn(`Could not hand out task ${task.id}`, {
         projectId: task.projectId,
-        error: error instanceof Error ? error.message : String(error),
+        error: errorMessage(error),
       });
       return undefined;
     }
@@ -153,7 +154,7 @@ export class TaskMessages {
     } catch (error) {
       Logger.warn('Could not tell the project manager', {
         projectId,
-        error: error instanceof Error ? error.message : String(error),
+        error: errorMessage(error),
       });
     }
   }

@@ -4,7 +4,7 @@ import { previousConfig, type RefusedSettings } from './runtime/last-settings';
 import { loadOfficeConfig, OfficeConfig } from '@ai-office/core/config';
 import { diagnose } from './doctor';
 import { writeLogLocation } from '@ai-office/core/endpoint';
-import { ConfigurationError } from '@ai-office/core/errors';
+import { ConfigurationError, errorMessage } from '@ai-office/core/errors';
 import { LogWriter, makeLogFolder } from '@ai-office/core/log-files';
 import { Logger } from '@ai-office/core/logger';
 import { getAIOfficeHome } from '@ai-office/core/paths';
@@ -78,7 +78,7 @@ async function main() {
     }
     await daemon.start();
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
+    const message = errorMessage(error);
     Logger.error('Failed to start daemon', { error: message });
     // In full, for `ai-office start` to show: the log shortens long values
     process.stderr.write(
