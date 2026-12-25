@@ -14,6 +14,10 @@
  * AI_OFFICE_WEB_TRUSTED_PROXY (comma-separated). For a daemon over TLS with
  * its own certificate authority, set NODE_EXTRA_CA_CERTS.
  *
+ * Without --daemon it finds the daemon of this machine by the endpoint.json
+ * in its home folder (AI_OFFICE_HOME, or ~/.ai-office), also after its port
+ * changes, and checks its certificate by the fingerprint there.
+ *
  * As the daemon does, it refuses an address other machines can reach unless
  * the connection is encrypted: by its own certificate, or by a proxy in
  * front of it that terminates TLS (--trusted-proxy). Signing in sends a
@@ -24,7 +28,9 @@ import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import http from 'node:http';
 import https from 'node:https';
 import { isIP } from 'node:net';
+import { homedir } from 'node:os';
 import path from 'node:path';
+import { connect as tlsConnect } from 'node:tls';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
@@ -59,9 +65,52 @@ const list = value => value?.split(',').map(s => s.trim()).filter(Boolean) ?? []
 
 const port = Number(args.port ?? process.env.AI_OFFICE_WEB_PORT ?? 5310);
 const host = args.host ?? process.env.AI_OFFICE_WEB_HOST ?? '127.0.0.1';
-const daemon = new URL(
-  args.daemon ?? process.env.AI_OFFICE_DAEMON ?? 'http://127.0.0.1:5300'
+const fixed = args.daemon ?? (process.env.AI_OFFICE_DAEMON || undefined);
+const endpointFile = path.join(
+  process.env.AI_OFFICE_HOME || path.join(homedir(), '.ai-office'),
+  'endpoint.json'
 );
+let daemon = { url: new URL(fixed ?? 'http://127.0.0.1:5300') };
+
+/** Where the daemon is now; where it last was while it restarts. */
+function findDaemon() {
+  if (fixed !== undefined) return daemon;
+  try {
+    const { url, fingerprint } = JSON.parse(readFileSync(endpointFile, 'utf8'));
+    if (url !== daemon.url.origin || fingerprint !== daemon.fingerprint) {
+      const next = { url: new URL(url), fingerprint };
+      if (fingerprint !== undefined) next.agent = pinned(fingerprint);
+      daemon = next;
+    }
+  } catch {
+    // Not there while no daemon runs
+  }
+  return daemon;
+}
+
+/**
+ * Hands a connection over only once its certificate is the pinned one, so
+ * that nothing, a token included, reaches anyone else.
+ */
+function pinned(fingerprint) {
+  const agent = new https.Agent({ keepAlive: true, maxCachedSessions: 0 });
+  agent.createConnection = (options, callback) => {
+    // The fingerprint is checked instead of a chain of authorities
+    // nosemgrep: bypass-tls-verification
+    const socket = tlsConnect({ ...options, rejectUnauthorized: false });
+    socket.once('error', callback);
+    socket.once('secureConnect', () => {
+      socket.off('error', callback);
+      if (socket.getPeerCertificate().fingerprint256 === fingerprint) {
+        callback(null, socket);
+        return;
+      }
+      socket.destroy();
+      callback(new Error("the daemon's certificate is not the one it recorded"));
+    });
+  };
+  return agent;
+}
 const allowedHosts = new Set([
   'localhost',
   '127.0.0.1',
@@ -228,13 +277,15 @@ function proxy(req, res) {
   }
   Object.assign(headers, forwarding(req));
   // The daemon accepts its own name only
-  headers.host = daemon.host;
-  const send = daemon.protocol === 'https:' ? https.request : http.request;
+  const { url, agent } = findDaemon();
+  headers.host = url.host;
+  const send = url.protocol === 'https:' ? https.request : http.request;
   const upstream = send(
     {
-      protocol: daemon.protocol,
-      hostname: daemon.hostname,
-      port: daemon.port,
+      protocol: url.protocol,
+      hostname: url.hostname.replace(/^\[(.*)\]$/, '$1'),
+      port: url.port,
+      agent,
       method: req.method,
       path: req.url,
       headers,
@@ -262,7 +313,7 @@ function proxy(req, res) {
       JSON.stringify({
         error: {
           code: 'bad_gateway',
-          message: `The daemon at ${daemon.origin} is not reachable: ${error.message}`,
+          message: `The daemon at ${url.origin} is not reachable: ${error.message}`,
         },
       })
     );
@@ -340,7 +391,7 @@ const server =
 server.listen(port, host, () => {
   const shown = host.includes(':') ? `[${host}]` : host;
   console.log(
-    `AI.Office web on ${tls === undefined ? 'http' : 'https'}://${shown}:${port}, passing the API to ${daemon.origin}`
+    `AI.Office web on ${tls === undefined ? 'http' : 'https'}://${shown}:${port}, passing the API to ${findDaemon().url.origin}`
   );
 });
 

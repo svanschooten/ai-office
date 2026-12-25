@@ -7,12 +7,12 @@ import { canonicalJson } from '../events';
 import { GlobalConfigSchema } from './schemas';
 
 /**
- * Settings only the file can change: the server, as a mistake there can keep
- * every client out, and the path of the file with names, which a client
- * edits as a list instead (`/settings/names`). What gives workers more reach
- * a client can change once the user agrees (settings-guard.ts in the daemon).
+ * Settings only the file can change: the path of the file with names, which a
+ * client edits as a list instead (`/settings/names`). What opens the office
+ * further a client can change once the user agrees (settings-guard.ts in the
+ * daemon), and new `server` settings are on trial (server-trial.ts).
  */
-export const FILE_ONLY_SETTINGS = ['server', 'names_file'] as const;
+export const FILE_ONLY_SETTINGS = ['names_file'] as const;
 
 /**
  * Whether a client may name this as `embedding_model`: `hash` or a Hugging

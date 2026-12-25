@@ -12,6 +12,8 @@ export interface Endpoint {
   pid: number;
   /** Why it runs with other settings than the saved ones, if it does. */
   warning?: string | undefined;
+  /** It started with new `server` settings that are on trial. */
+  trial?: boolean | undefined;
 }
 
 export function endpointFile(home: string): string {

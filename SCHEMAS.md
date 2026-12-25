@@ -568,7 +568,9 @@ A client with an `admin` token can change `config.yaml` through the API as well:
 - What gives workers more reach is only saved once you agree: `execution.network: egress`, another sandbox image, the `bwrap` runner, any runner when it was `disabled`, a variable in `execution.env`, `web.allow_private`, and `workspace_roots` outside the ones you had. The answer is `409` with `confirmation_required`, and its `details` say what each does; send the change again with `?confirm=` and those names. The web UI asks you.
 - A folder in `workspace_roots` must exist and not be in the office's own.
 - `log_directory` must be new, empty, or have only the office's logs, and not be in a project. The daemon makes it as you save.
-- `server` can only be changed in the file, and so can the path in `names_file`. The names themselves are `GET` and `PUT /api/v1/settings/names`, and apply to the next hire.
+- New `server` settings are on trial: once the office has restarted with them, you have two minutes to say that they work, with **Keep** in the web UI, `ai-office office keep` or `POST /api/v1/settings/server/keep`. Otherwise the previous ones come back, also in the file. See [running the office on another machine](docs/deployment.md#changing-the-server-from-a-client).
+- What opens the server further needs your yes in the same way: a `host` other machines reach, turning `tls` off there, and additions to `trusted_proxy`, `cors_origins`, `allowed_hosts` and `socket`. A `socket` at a path of your own can only be set in the file.
+- The path in `names_file` can only be changed in the file. The names themselves are `GET` and `PUT /api/v1/settings/names`, and apply to the next hire.
 
 Changes to `backends.yaml` through the API keep its comments too.
 

@@ -525,7 +525,7 @@ function write(file: string, value: unknown): void {
   fs.writeFileSync(file, yaml.stringify(value));
 }
 
-function freePort(): Promise<number> {
+export function freePort(): Promise<number> {
   return new Promise((resolve, reject) => {
     const server = net.createServer();
     server.once('error', reject);

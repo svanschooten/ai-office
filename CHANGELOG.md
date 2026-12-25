@@ -4,6 +4,8 @@
 
 ### Added
 
+- An admin can change the server's address, port, TLS and other `server` settings in the web UI and through `PATCH /settings`. After the restart they are on trial: without **Keep** in the web UI, or `ai-office office keep`, within two minutes the previous ones come back. `office keep --undo` goes back at once.
+- The web server finds the daemon of its own machine by itself, also after its port or certificate changes, when you don't give it `--daemon`.
 - An admin can change the sandbox (`execution`), `web.allow_private`, `workspace_roots` and `log_directory` in the web UI's settings and through `PATCH /settings`. What gives workers more reach says what it does and asks you to agree first (`confirmation_required`, then `?confirm=`).
 - Edit the names of workers in the web UI, under Settings > Office, or through `/settings/names`. They apply to the next hire.
 - `~/.ai-office/models/`: put an embedding model there to choose it as `embedding_model` in the web UI.

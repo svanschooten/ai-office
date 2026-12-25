@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ConflictError } from '@ai-office/core/errors';
 import { settingsPatchSchema } from '@ai-office/core/config/settings';
 import { Route, route, Versioned } from '../route';
 import { NamesResource, SettingsResource } from '../schemas/resources';
@@ -17,7 +18,7 @@ const Confirm = z.strictObject({
     .string()
     .optional()
     .describe(
-      'What the user agreed to of the settings that give workers more reach, with commas between them, such as `execution.network,web.allow_private`. Without it such a change is refused with `confirmation_required`, whose `details` say what each one does.'
+      'What the user agreed to of the settings that open the office further, with commas between them, such as `execution.network,web.allow_private`. Without it such a change is refused with `confirmation_required`, whose `details` say what each one does.'
     ),
 });
 
@@ -40,7 +41,11 @@ const Names = z.strictObject({
     ),
 });
 
+const nothingOnTrial = () =>
+  new ConflictError('No new server settings are on trial');
+
 export function settingsRoutes(deps: ApiDeps): Route[] {
+  const { daemon } = deps;
   const tag = 'settings';
 
   const settings: Versioned<Record<string, never>> = {
@@ -82,6 +87,34 @@ export function settingsRoutes(deps: ApiDeps): Route[] {
           body,
           query.confirm?.split(',').map(key => key.trim())
         ),
+    }),
+    route({
+      method: 'post',
+      path: '/settings/server/keep',
+      summary: 'Keep the new server settings that are on trial',
+      tag,
+      access: 'admin',
+      response: SettingsResource,
+      handler: () => {
+        if (daemon.keepServer === undefined) throw nothingOnTrial();
+        daemon.keepServer();
+        return deps.settings.settings();
+      },
+    }),
+    route({
+      method: 'post',
+      path: '/settings/server/undo',
+      summary:
+        'Put the server settings back as they were before the trial, and restart with them now',
+      tag,
+      access: 'admin',
+      status: 202,
+      response: z.object({ message: z.string() }),
+      handler: () => {
+        if (daemon.undoServer === undefined) throw nothingOnTrial();
+        daemon.undoServer();
+        return { message: 'Restarting with the previous server settings' };
+      },
     }),
     route({
       method: 'get',

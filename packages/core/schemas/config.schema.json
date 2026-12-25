@@ -170,9 +170,30 @@
       "default": {},
       "type": "object",
       "properties": {
-        "host": { "default": "127.0.0.1", "type": "string", "minLength": 1 },
-        "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
+        "host": {
+          "default": "127.0.0.1",
+          "description": "The address the office listens on. 127.0.0.1 is only this machine; `0.0.0.0` is every network it is on, and needs `tls` or `trusted_proxy`, and a token for each client.",
+          "type": "string",
+          "minLength": 1
+        },
+        "port": {
+          "description": "5300 when unset. `AI_OFFICE_PORT` overrides it.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        },
         "tls": {
+          "x-choices": {
+            "options": [
+              {
+                "value": "self-signed",
+                "label": "A certificate the office makes"
+              }
+            ],
+            "own": "My own certificate",
+            "fields": { "cert": "Certificate file", "key": "Key file" }
+          },
+          "description": "Encrypts connections. The one the office makes is for clients that pin it, such as the CLI and the web server; the paths of your own are on the daemon's machine.",
           "anyOf": [
             { "type": "string", "const": "self-signed" },
             {
@@ -187,6 +208,14 @@
           ]
         },
         "trusted_proxy": {
+          "x-choices": {
+            "options": [
+              { "value": true, "label": "One on this machine" },
+              { "value": false, "label": "Believe none" }
+            ],
+            "own": "These addresses"
+          },
+          "description": "A proxy that terminates TLS in front of the office, such as `10.0.0.2` or `10.0.0.0/24`. What it says about who is calling is believed. Unset, that is also believed of this machine, for a local web server, but it does not count as a proxy with TLS.",
           "anyOf": [
             { "type": "boolean" },
             { "type": "string", "minLength": 1 },
@@ -195,30 +224,42 @@
         },
         "cors_origins": {
           "default": [],
+          "description": "Sites whose web pages may call the office, such as `https://app.example`. The web UI needs none.",
           "type": "array",
           "items": { "type": "string", "format": "uri" }
         },
         "rate_limit_per_minute": {
           "default": 600,
+          "description": "Most requests per token per minute; 0 for no limit",
           "type": "integer",
           "minimum": 0,
           "maximum": 9007199254740991
         },
         "request_timeout_seconds": {
           "default": 30,
+          "description": "How long a client may take to send a request",
           "type": "integer",
           "exclusiveMinimum": 0,
           "maximum": 9007199254740991
         },
         "allowed_hosts": {
           "default": [],
+          "description": "Names the office is reached by, besides localhost and `host`, such as `office.example`",
           "type": "array",
           "items": { "type": "string" }
         },
         "socket": {
+          "x-choices": {
+            "options": [
+              { "value": true, "label": "Yes" },
+              { "value": false, "label": "No" }
+            ]
+          },
+          "description": "Also listen on a Unix socket that only your user can open, and that needs no token: `office.sock` in the office's folder. `config.yaml` can name another path.",
           "anyOf": [{ "type": "boolean" }, { "type": "string", "minLength": 1 }]
         }
-      }
+      },
+      "description": "After the restart you have two minutes to keep new values. Otherwise the previous ones come back."
     },
     "turns": {
       "default": {},

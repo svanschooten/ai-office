@@ -224,6 +224,7 @@ export type ApiEvent = {
     | 'office.restarting'
     | 'office.restarted'
     | 'office.restart_cancelled'
+    | 'server.trial'
     | 'config.updated'
     | 'api.mutation';
   actor: string;
@@ -364,6 +365,7 @@ export type LogEntry = {
     | 'office.restarting'
     | 'office.restarted'
     | 'office.restart_cancelled'
+    | 'server.trial'
     | 'config.updated'
     | 'api.mutation';
   actor: string;
@@ -865,9 +867,13 @@ export type Settings = {
         api_key_env?: string | undefined;
       };
     };
+    /** After the restart you have two minutes to keep new values. Otherwise the previous ones come back. */
     server: {
+      /** The address the office listens on. 127.0.0.1 is only this machine; `0.0.0.0` is every network it is on, and needs `tls` or `trusted_proxy`, and a token for each client. */
       host: string;
+      /** 5300 when unset. `AI_OFFICE_PORT` overrides it. */
       port?: number | undefined;
+      /** Encrypts connections. The one the office makes is for clients that pin it, such as the CLI and the web server; the paths of your own are on the daemon's machine. */
       tls?:
         | 'self-signed'
         | {
@@ -875,11 +881,17 @@ export type Settings = {
             key: string;
           }
         | undefined;
+      /** A proxy that terminates TLS in front of the office, such as `10.0.0.2` or `10.0.0.0/24`. What it says about who is calling is believed. Unset, that is also believed of this machine, for a local web server, but it does not count as a proxy with TLS. */
       trusted_proxy?: boolean | string | Array<string> | undefined;
+      /** Sites whose web pages may call the office, such as `https://app.example`. The web UI needs none. */
       cors_origins: Array<string>;
+      /** Most requests per token per minute; 0 for no limit */
       rate_limit_per_minute: number;
+      /** How long a client may take to send a request */
       request_timeout_seconds: number;
+      /** Names the office is reached by, besides localhost and `host`, such as `office.example` */
       allowed_hosts: Array<string>;
+      /** Also listen on a Unix socket that only your user can open, and that needs no token: `office.sock` in the office's folder. `config.yaml` can name another path. */
       socket?: boolean | string | undefined;
     };
     turns: {
@@ -968,6 +980,11 @@ export type Settings = {
   restartOnly: Array<string>;
   fileOnly: Array<string>;
   localModels: Array<string>;
+  serverTrial?:
+    | {
+        until: string;
+      }
+    | undefined;
 };
 
 export type Snapshot = {
@@ -2158,11 +2175,17 @@ export type PatchSettingsBody = {
 };
 
 export type PatchSettingsQuery = {
-  /** What the user agreed to of the settings that give workers more reach, with commas between them, such as `execution.network,web.allow_private`. Without it such a change is refused with `confirmation_required`, whose `details` say what each one does. */
+  /** What the user agreed to of the settings that open the office further, with commas between them, such as `execution.network,web.allow_private`. Without it such a change is refused with `confirmation_required`, whose `details` say what each one does. */
   confirm?: string | undefined;
 };
 
 export type PatchSettingsResponse = Settings;
+
+export type PostSettingsServerKeepResponse = Settings;
+
+export type PostSettingsServerUndoResponse = {
+  message: string;
+};
 
 export type GetSettingsNamesResponse = WorkerNames;
 
@@ -3374,6 +3397,26 @@ export abstract class ApiClient extends ApiTransport {
       query,
       ...options,
       route: '/settings',
+    });
+  }
+
+  /** Keep the new server settings that are on trial */
+  postSettingsServerKeep(
+    options: RequestOptions = {}
+  ): Promise<PostSettingsServerKeepResponse> {
+    return this.request('POST', `/settings/server/keep`, {
+      ...options,
+      route: '/settings/server/keep',
+    });
+  }
+
+  /** Put the server settings back as they were before the trial, and restart with them now */
+  postSettingsServerUndo(
+    options: RequestOptions = {}
+  ): Promise<PostSettingsServerUndoResponse> {
+    return this.request('POST', `/settings/server/undo`, {
+      ...options,
+      route: '/settings/server/undo',
     });
   }
 

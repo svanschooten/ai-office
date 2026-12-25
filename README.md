@@ -155,7 +155,7 @@ A browser UI for the office: your inbox and decisions (team proposals, plans, st
 
 ```bash
 npm run build:web
-npm run start:web   # http://127.0.0.1:5310, passing the API to the daemon on :5300
+npm run start:web   # http://127.0.0.1:5310, passing the API to the daemon
 ```
 
 Sign in with a token: `ai-office token create --name web --scopes read,interact,approve,admin`. See [its README](clients/web/README.md) for development and options.

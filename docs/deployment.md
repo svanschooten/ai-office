@@ -108,6 +108,18 @@ Without `trusted_proxy`, the daemon still believes `X-Forwarded-*` from its own 
 - The daemon believes only the last hop. If the web server itself sits behind a proxy it trusts (`--trusted-proxy`), the daemon sees that proxy's address for every browser. To count each browser on its own, list both: `trusted_proxy: [loopback, <the proxy's address>]`.
 - The connection between the web server and the daemon is not encrypted: keep it on a network you trust.
 
+## Changing the server from a client
+
+With an `admin` token you can also change these settings in the web UI, under **Settings → Office → Server**. So that a mistake can't lock you out, they are on trial after the restart:
+
+1. Save, agree to what opens the office further, and restart.
+2. Within two minutes, sign in again and press **Keep**, or run `ai-office office keep`. That shows that a client gets through.
+3. If nobody does, the office puts the previous settings back, also in `config.yaml`, restarts, and tells you in your inbox. `ai-office office keep --undo` does so at once.
+
+- A web server on the same machine follows a new port and certificate by itself, unless you gave it `--daemon`. Elsewhere, point it and your CLI contexts at the new address within the two minutes.
+- With `AI_OFFICE_PORT` set, a new port has no effect, so it is refused.
+- What you edit in `config.yaml` yourself is not on trial.
+
 ## What protects the API
 
 - Every request needs a token (see [Authentication](../README.md#authentication)); failed attempts are rate limited per address.

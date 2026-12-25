@@ -146,6 +146,12 @@ function discard() {
         <b>Saved, but not running yet:</b>
         {{ view.restart.keys.map(humanize).join(', ') }}. These are read when the
         office starts.
+        <p v-if="view.restart.keys.includes('server')" class="trial-hint">
+          You then have two minutes to sign in again and keep the new server
+          settings, so have your token at hand. Otherwise the previous ones
+          come back. This page follows a new port by itself only on the same
+          machine, when its server was started without <code>--daemon</code>.
+        </p>
       </div>
       <RestartButtons />
     </div>
@@ -154,8 +160,7 @@ function discard() {
       Saved to <code>~/.ai-office/config/config.yaml</code>, comments kept. Most
       settings apply at once, from the next turn on. Those marked
       <span class="badge tone-warn">restart</span> wait for one. What gives
-      workers more reach, you confirm first. The server's address can only be
-      changed in the file, as a mistake there could lock you out.
+      workers or others more reach, you confirm first.
     </p>
 
     <form v-if="view && schema.data.value" class="stack-3" @submit.prevent="save()">
@@ -222,6 +227,7 @@ function discard() {
 
 <style scoped>
 .restart { align-items: center; }
+.trial-hint { margin: 4px 0 0; }
 .savebar { position: sticky; bottom: var(--space-3); z-index: 5; }
 .panel :deep(.group) { border: 0; padding: 0; }
 .panel > :deep(.group) > legend { font-family: var(--font-display); font-size: var(--size-h2); line-height: 26px; padding: 0 0 var(--space-2); }

@@ -172,6 +172,42 @@ export function saveCEOModel(
   return result.data;
 }
 
+/** `server` of `config.yaml` as the daemon uses it: with `env`, and full paths. */
+export function serverSettings(
+  global: GlobalConfig,
+  home: string,
+  env: NodeJS.ProcessEnv = process.env
+): ServerSettings {
+  const server = global.server ?? ServerConfigSchema.parse({});
+  return {
+    port: parsePort(env.AI_OFFICE_PORT, server.port),
+    host: server.host,
+    allowedHosts: server.allowed_hosts,
+    workspaceRoots: global.workspace_roots?.map(p => resolvePath(p, home)),
+    socketPath:
+      server.socket === true
+        ? path.join(home, 'office.sock')
+        : typeof server.socket === 'string'
+          ? resolvePath(server.socket, home)
+          : undefined,
+    tls:
+      server.tls === undefined || server.tls === 'self-signed'
+        ? server.tls
+        : {
+            cert: resolvePath(server.tls.cert, home),
+            key: resolvePath(server.tls.key, home),
+          },
+    trustedProxy: proxies(server.trusted_proxy),
+    forwardedBy:
+      server.trusted_proxy === undefined
+        ? ['loopback']
+        : proxies(server.trusted_proxy),
+    corsOrigins: server.cors_origins.map(o => new URL(o).origin),
+    rateLimitPerMinute: server.rate_limit_per_minute,
+    requestTimeoutMs: server.request_timeout_seconds * 1000,
+  };
+}
+
 /**
  * Load and validate the whole office configuration: `config.yaml`,
  * `backends.yaml`, `ceo.yaml` and the position templates.
@@ -184,7 +220,6 @@ export function loadOfficeConfig(options: LoadOptions = {}): OfficeConfig {
   const base = officePaths(home);
   const global = options.global ?? loadGlobalConfig(base.configFile);
   const paths = officePaths(home, global);
-  const server = global.server ?? ServerConfigSchema.parse({});
 
   const secrets = new SecretStore(paths.secretsFile);
 
@@ -208,33 +243,7 @@ export function loadOfficeConfig(options: LoadOptions = {}): OfficeConfig {
       user: paths.playbooksDir,
     }),
     messages: new MessageTemplates(path.join(home, 'templates', 'messages')),
-    server: {
-      port: parsePort(env.AI_OFFICE_PORT, server.port),
-      host: server.host,
-      allowedHosts: server.allowed_hosts,
-      workspaceRoots: global.workspace_roots?.map(p => resolvePath(p, home)),
-      socketPath:
-        server.socket === true
-          ? path.join(home, 'office.sock')
-          : typeof server.socket === 'string'
-            ? resolvePath(server.socket, home)
-            : undefined,
-      tls:
-        server.tls === undefined || server.tls === 'self-signed'
-          ? server.tls
-          : {
-              cert: resolvePath(server.tls.cert, home),
-              key: resolvePath(server.tls.key, home),
-            },
-      trustedProxy: proxies(server.trusted_proxy),
-      forwardedBy:
-        server.trusted_proxy === undefined
-          ? ['loopback']
-          : proxies(server.trusted_proxy),
-      corsOrigins: server.cors_origins.map(o => new URL(o).origin),
-      rateLimitPerMinute: server.rate_limit_per_minute,
-      requestTimeoutMs: server.request_timeout_seconds * 1000,
-    },
+    server: serverSettings(global, home, env),
   };
 }
 
