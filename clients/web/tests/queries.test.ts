@@ -2,6 +2,7 @@ import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query';
 import { mount } from '@vue/test-utils';
 import { describe, expect, it, vi } from 'vitest';
 import { defineComponent, h } from 'vue';
+import { keys } from '@/api/keys';
 import * as queries from '@/api/queries';
 
 /** The signals the API was given, by method. */
@@ -96,4 +97,27 @@ describe('queries', () => {
       await vi.waitFor(() => expect(signal.aborted).toBe(true));
     }
   );
+});
+
+it('tells the tasks it has from those that cannot be read', async () => {
+  const queryClient = new QueryClient();
+  let read!: ReturnType<typeof queries.useTasksOf>;
+  const view = defineComponent({
+    setup() {
+      read = queries.useTasksOf(['a', 'b', 'c']);
+      return () => h('div');
+    },
+  });
+  const wrapper = mount(view, { global: { plugins: [[VueQueryPlugin, { queryClient }]] } });
+  const fail = (id: string) =>
+    queryClient.getQueryCache().find({ queryKey: keys.tasks(id) })!.setState({ status: 'error', error: new Error('down') });
+
+  queryClient.setQueryData(keys.tasks('a'), []);
+  // Read before: what it had is better than nothing
+  fail('a');
+  fail('b');
+
+  await vi.waitFor(() => expect([...read.errors.value.keys()]).toEqual(['b']));
+  expect([...read.tasks.value.keys()]).toEqual(['a']);
+  wrapper.unmount();
 });

@@ -4,6 +4,7 @@ import type { Project } from '@ai-office/contract';
 import { ArrowRight } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import { useTasksOf } from '@/api/queries';
+import ErrorNote from '@/components/ErrorNote.vue';
 import TaskChecks from '@/components/project/TaskChecks.vue';
 import RelTime from '@/components/RelTime.vue';
 import StateBadge from '@/components/StateBadge.vue';
@@ -16,7 +17,7 @@ const props = defineProps<{ building: Building; /** The project whose bench was 
 const emit = defineEmits<{ go: [floor: string] }>();
 
 const projects = computed(() => projectsOf(props.building));
-const boards = useTasksOf(() => projects.value.map(p => p.id));
+const { tasks: boards, errors } = useTasksOf(() => projects.value.map(p => p.id));
 const chosen = ref(props.first);
 watch(() => props.first, id => (chosen.value = id));
 
@@ -26,6 +27,7 @@ const LOOKS: Record<Exclude<Verdict, 'none'>, { tone: string; label: string }> =
   failed: { tone: 'danger', label: 'failed' },
 };
 function lineOf({ id }: Project): { tone?: string; label: string } {
+  if (errors.value.has(id)) return { tone: 'warn', label: "Can't be loaded" };
   const tasks = boards.value.get(id);
   if (tasks === undefined) return { label: '…' };
   const verdict = verdictOf(tasks);
@@ -48,7 +50,8 @@ const nameOf = (owner: string) => personById(props.building, owner)?.person.name
       <span class="verdict" :class="lineOf(project).tone ? ['badge', `tone-${lineOf(project).tone}`] : 'muted'">{{ lineOf(project).label }}</span>
     </template>
     <template #default="{ project }">
-      <p v-if="boards.has(project.id) && checked(project.id).length === 0" class="muted text">
+      <ErrorNote v-if="errors.has(project.id)" :error="errors.get(project.id)" />
+      <p v-else-if="boards.has(project.id) && checked(project.id).length === 0" class="muted text">
         No task of this project was checked. Checks are commands in its <code>.ai-office/checks.yaml</code>, which run when a
         worker hands in a task.
       </p>

@@ -349,6 +349,11 @@ describe('the benches', () => {
     const passed = new Map(projects.map((p, i) => [p.id, [task(1, i === 14 ? 'failed' : 'passed')]]));
     expect(benchesOf(projects, passed).at(-1)).toMatchObject({ opens: 'benches:p14' });
   });
+
+  it("don't look unchecked when the tasks can't be loaded", () => {
+    const benches = benchesOf([project('p1', 1), project('p2', 2)], new Map(), new Map([['p1', new Error('down')]]));
+    expect(benches).toMatchObject([{ frame: 'test-unsure', name: expect.stringContaining("can't be loaded") }, { frame: 'test-none' }]);
+  });
 });
 
 describe('the shelves of the library', () => {
