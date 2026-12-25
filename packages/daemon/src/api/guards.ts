@@ -1,7 +1,11 @@
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import type { NextFunction, Request, Response } from 'express';
+import express, {
+  type NextFunction,
+  type Request,
+  type Response,
+} from 'express';
 import { ApiError, errorBody } from './errors';
 import {
   dataFolderClash,
@@ -126,4 +130,14 @@ export function validateRootDirectory(
     );
   }
   return real;
+}
+
+/** Whether an address is one of `proxies`, the way `trust proxy` reads them. Throws on one that is no address. */
+export function proxyMatcher(
+  proxies: readonly string[]
+): (address: string, hop: number) => boolean {
+  if (proxies.length === 0) return () => false;
+  return express()
+    .set('trust proxy', [...proxies])
+    .get('trust proxy fn') as (address: string, hop: number) => boolean;
 }

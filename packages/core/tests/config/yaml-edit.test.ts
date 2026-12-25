@@ -207,12 +207,11 @@ describe('settings', () => {
 
   it('finds changes to the file-only settings, defaults filled in', () => {
     const before = GlobalConfigSchema.parse({});
-    const same = GlobalConfigSchema.parse({ server: { host: '127.0.0.1' } });
     const image = GlobalConfigSchema.parse({ execution: { image: 'x' } });
-    const elsewhere = GlobalConfigSchema.parse({ server: { port: 80 } });
-    expect(fileOnlyChanges(before, same)).toEqual([]);
+    const elsewhere = GlobalConfigSchema.parse({ names_file: '/x' });
+    expect(fileOnlyChanges(before, structuredClone(before))).toEqual([]);
     expect(fileOnlyChanges(before, image)).toEqual([]);
-    expect(fileOnlyChanges(before, elsewhere)).toEqual(['server']);
+    expect(fileOnlyChanges(before, elsewhere)).toEqual(['names_file']);
   });
 
   it("hides the sandbox's environment values", () => {

@@ -112,6 +112,7 @@ async function startDaemon(
       state: outcome,
       url: endpoint?.url,
       warning: endpoint?.warning,
+      serverTrial: endpoint?.trial,
       fingerprint: endpoint?.fingerprint,
       context: current ?? LOCAL_CONTEXT,
       logs,
@@ -126,6 +127,13 @@ async function startDaemon(
               `It can't start with the saved settings, so it runs with the previous ones: ${endpoint.warning}`
             ),
           ]),
+      ...(endpoint?.trial === true
+        ? [
+            chalk.yellow(
+              'The new server settings are on trial for two minutes; then the previous ones come back. If you can reach the office, keep them: ai-office office keep'
+            ),
+          ]
+        : []),
       ...(endpoint?.fingerprint === undefined
         ? []
         : [`Certificate fingerprint: ${endpoint.fingerprint}`]),
@@ -249,7 +257,7 @@ async function stop(context: CommandContext): Promise<Outcome> {
 
 /** How a restart the CLI waited for ended, if it did. */
 export type RestartOutcome =
-  | { state: 'restarted' }
+  | { state: 'restarted'; trialUntil?: string | undefined }
   /** Restarted, but it could not start with the saved settings. */
   | { state: 'went_back'; settings: string[]; error: string }
   | { state: 'cancelled'; reason: string; error?: string | undefined }
@@ -279,9 +287,10 @@ export async function restartDaemon(
         const data = (ended.data ?? {}) as {
           refused?: string[];
           error?: string;
+          trial_until?: string;
         };
         return data.error === undefined
-          ? { state: 'restarted' }
+          ? { state: 'restarted', trialUntil: data.trial_until }
           : {
               state: 'went_back',
               settings: data.refused ?? [],
@@ -353,9 +362,42 @@ async function restart(
         : 'The restart was called off; the office goes on as it was.'
     );
   }
+  const { trialUntil } = outcome;
   return {
-    data: { state: 'restarted' },
-    text: chalk.green('Office restarted.'),
+    data: {
+      state: 'restarted',
+      ...(trialUntil === undefined ? {} : { trialUntil }),
+    },
+    text: [
+      chalk.green('Office restarted.'),
+      ...(trialUntil === undefined
+        ? []
+        : [
+            chalk.yellow(
+              `The new server settings are on trial until ${new Date(trialUntil).toLocaleTimeString()}; then the previous ones come back. If you can reach the office, keep them: ai-office office keep`
+            ),
+          ]),
+    ],
+  };
+}
+
+async function keep(
+  context: CommandContext,
+  options: { undo?: boolean }
+): Promise<Outcome> {
+  if (options.undo === true) {
+    await context.client.postSettingsServerUndo();
+    return {
+      data: { state: 'undone' },
+      text: chalk.green(
+        'The office restarts with its previous server settings.'
+      ),
+    };
+  }
+  await context.client.postSettingsServerKeep();
+  return {
+    data: { state: 'kept' },
+    text: chalk.green('The new server settings stay.'),
   };
 }
 
@@ -472,6 +514,13 @@ export function registerOfficeCommands(program: Command, run: Runner) {
       600
     )
     .action(run.action(restart));
+  office
+    .command('keep')
+    .description(
+      'Keep new server settings (address, port, TLS) that are on trial after a restart'
+    )
+    .option('--undo', 'Go back to the previous ones now')
+    .action(run.action(keep));
   registerWatchCommand(office, run);
   registerLogsCommand(office, run);
   registerServiceCommand(office, run);

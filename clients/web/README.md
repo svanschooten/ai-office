@@ -26,7 +26,7 @@ npm run build -w clients/web
 npx ai-office-web            # or: npm run start:web, from the repository root
 ```
 
-It listens on `http://127.0.0.1:5310` and passes `/api/v1` on to the daemon at `http://127.0.0.1:5300`, so the page and the API share one origin. Sign in with a token:
+It listens on `http://127.0.0.1:5310` and passes `/api/v1` on to the daemon of this machine, so the page and the API share one origin. Sign in with a token:
 
 ```bash
 ai-office token create --name web --scopes read,interact,approve,admin
@@ -38,10 +38,12 @@ The daemon turns it into an `HttpOnly` session cookie: the page never holds the 
 |---|---|---|
 | `--port` | `AI_OFFICE_WEB_PORT` | `5310` |
 | `--host` | `AI_OFFICE_WEB_HOST` | `127.0.0.1` |
-| `--daemon` | `AI_OFFICE_DAEMON` | `http://127.0.0.1:5300` |
+| `--daemon` | `AI_OFFICE_DAEMON` | the daemon of this machine, else `http://127.0.0.1:5300` |
 | `--allowed-host` (repeatable) | `AI_OFFICE_WEB_ALLOWED_HOSTS` (comma-separated) | `localhost`, `127.0.0.1`, `[::1]` and `--host` |
 | `--tls-cert`, `--tls-key` | `AI_OFFICE_WEB_TLS_CERT`, `AI_OFFICE_WEB_TLS_KEY` | none: plain HTTP |
 | `--trusted-proxy` (repeatable) | `AI_OFFICE_WEB_TRUSTED_PROXY` (comma-separated) | none |
+
+Without `--daemon` it reads where the daemon is from `endpoint.json` in the office's folder (`AI_OFFICE_HOME`, or `~/.ai-office`), so it follows a new port, and accepts only the certificate recorded there. With `--daemon` it stays at that address.
 
 The server answers only to the host names it knows (against DNS rebinding); add the name you reach it by with `--allowed-host`. For a daemon over TLS with its own certificate authority, set `NODE_EXTRA_CA_CERTS`.
 

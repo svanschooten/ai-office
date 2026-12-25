@@ -4,6 +4,7 @@
  * refuses what it should.
  */
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
+import { X509Certificate } from 'node:crypto';
 import * as fs from 'node:fs';
 import * as http from 'node:http';
 import * as https from 'node:https';
@@ -18,11 +19,16 @@ const dist = path.join(here, '..', 'dist');
 const built = fs.existsSync(path.join(dist, 'index.html'));
 const serveScript = path.join(here, '..', 'server', 'serve.mjs');
 
+/** Not the office of whoever runs the tests. */
+const home = fs.mkdtempSync(path.join(os.tmpdir(), 'aio-web-home-'));
+afterAll(() => fs.rmSync(home, { recursive: true, force: true }));
+const env = { ...process.env, AI_OFFICE_HOME: home, AI_OFFICE_DAEMON: '' };
+
 const freePort = () => 20000 + Math.floor(Math.random() * 20000);
 
 /** Start the server; resolves once it listens, rejects if it exits first. */
 function start(args: string[]): Promise<ChildProcess> {
-  const child = spawn(process.execPath, [serveScript, ...args]);
+  const child = spawn(process.execPath, [serveScript, ...args], { env });
   return new Promise((resolve, reject) => {
     child.stdout?.once('data', () => resolve(child));
     child.once('exit', code => reject(new Error(`exited with ${code}`)));
@@ -31,7 +37,7 @@ function start(args: string[]): Promise<ChildProcess> {
 
 /** Run the server to its end: how it exited and what it said. */
 function refusal(args: string[]): Promise<{ code: number | null; stderr: string }> {
-  const child = spawn(process.execPath, [serveScript, ...args]);
+  const child = spawn(process.execPath, [serveScript, ...args], { env });
   let stderr = '';
   child.stderr?.on('data', chunk => (stderr += chunk));
   return new Promise(resolve => {
@@ -158,6 +164,48 @@ describe.skipIf(!built)('serve.mjs', () => {
       expect(last['x-forwarded-proto']).toBe('https');
     } finally {
       proxied.kill();
+    }
+  });
+
+  it.skipIf(!hasOpenssl())('follows the daemon of this machine, whose certificate it checks', async () => {
+    const cert = path.join(home, 'cert.pem');
+    const key = path.join(home, 'key.pem');
+    execFileSync('openssl', [
+      'req', '-x509', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:prime256v1',
+      '-nodes', '-keyout', key, '-out', cert, '-days', '1', '-subj', '/CN=ai-office',
+    ], { stdio: 'ignore' });
+    const asked: (string | undefined)[] = [];
+    const moved = https.createServer(
+      { cert: fs.readFileSync(cert), key: fs.readFileSync(key) },
+      (req, res) => {
+        asked.push(req.headers.cookie);
+        res.end('moved');
+      }
+    );
+    await new Promise<void>(resolve => moved.listen(0, '127.0.0.1', resolve));
+    const url = `https://127.0.0.1:${(moved.address() as AddressInfo).port}`;
+    const { fingerprint256 } = new X509Certificate(fs.readFileSync(cert));
+    const at = (endpoint: object) =>
+      fs.writeFileSync(path.join(home, 'endpoint.json'), JSON.stringify(endpoint));
+    const port = freePort();
+    at({ url: daemonUrl, pid: 1 });
+    const following = await start(['--port', String(port)]);
+    const ask = () => get(`http://127.0.0.1:${port}/api/v1/x`, { cookie: 'aio_session=s' });
+    try {
+      expect((await ask()).body).toContain('/api/v1/x');
+      at({ url, pid: 1, fingerprint: fingerprint256 });
+      expect((await ask()).body).toBe('moved');
+      // Gone while it restarts: still where it was
+      fs.rmSync(path.join(home, 'endpoint.json'));
+      expect((await ask()).body).toBe('moved');
+      expect(asked).toHaveLength(2);
+      at({ url, pid: 1, fingerprint: 'AA:BB' });
+      expect((await ask()).status).toBe(502);
+      expect(asked).toHaveLength(2);
+    } finally {
+      following.kill();
+      moved.close();
+      moved.closeAllConnections();
     }
   });
 

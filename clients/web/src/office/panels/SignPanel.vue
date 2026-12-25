@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** The sign on a project's floor: whether it goes on, and what it may spend. */
 import type { Project } from '@ai-office/contract';
-import { ArrowRight, Pause } from '@lucide/vue';
+import { Pause } from '@lucide/vue';
 import { ref, watch } from 'vue';
 import { useUsage } from '@/api/queries';
 import ErrorNote from '@/components/ErrorNote.vue';
@@ -10,6 +10,7 @@ import ProjectSpend from '@/components/project/ProjectSpend.vue';
 import StateBadge from '@/components/StateBadge.vue';
 import { pausedBecause, projectLook } from '@/lib/states';
 import { personById, type Building } from '../model';
+import ProjectLink from './ProjectLink.vue';
 
 const props = defineProps<{ building: Building; project: Project }>();
 
@@ -33,6 +34,6 @@ watch(() => props.project.status, () => (error.value = null));
   <ErrorNote :error="error ?? usage.error.value" />
   <ProjectSpend :project="project" :usage="usage.data.value" :name-of="nameOf" />
   <div class="row">
-    <RouterLink :to="`/projects/${project.id}`" class="button small">Project page<ArrowRight aria-hidden="true" /></RouterLink>
+    <ProjectLink :id="project.id" />
   </div>
 </template>

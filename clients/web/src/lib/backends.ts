@@ -1,5 +1,5 @@
 /** How the settings pages describe backends. */
-import type { Backend, OfficeStatus } from '@ai-office/contract';
+import type { Backend, OfficeStatus, PostProvidersByIdConnectBody } from '@ai-office/contract';
 
 export const BACKEND_TYPES = [
   { value: 'anthropic', label: 'Anthropic' },
@@ -44,6 +44,23 @@ export function needsKeyAgain(backend: Backend | undefined, url: string): boolea
     (backend.api_key_source === 'secret' || backend.literal_api_key_stored) &&
     otherServer(url.trim(), backend.url)
   );
+}
+
+/** Where the key comes from when a provider is connected; `keep`: the one it has. */
+export type KeySource = 'paste' | 'env' | 'keep' | 'none';
+
+/** What tells the daemon about the key. */
+export function keySent(from: KeySource, { key, env }: { key: string; env: string }): PostProvidersByIdConnectBody {
+  switch (from) {
+    case 'paste':
+      return { api_key: key.trim() };
+    case 'env':
+      return { api_key_env: env.trim() };
+    case 'none':
+      return { api_key: null };
+    case 'keep':
+      return {};
+  }
 }
 
 /** A backend the scheduler stopped using, if it is. */

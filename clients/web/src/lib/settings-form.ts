@@ -32,9 +32,19 @@ export interface JsonSchema {
   'x-pick'?: string | undefined;
   /** The field beside it that holds the backend. */
   'x-backend'?: string | undefined;
+  /** One of these values, or something of your own. */
+  'x-choices'?: Choices | undefined;
   minimum?: number | undefined;
   exclusiveMinimum?: number | undefined;
   maximum?: number | undefined;
+}
+
+export interface Choices {
+  options: { value: unknown; label: string }[];
+  /** What to call a value of your own, where there can be one: a list, or `fields`. */
+  own?: string | undefined;
+  /** The parts it has, by name, and what they are. */
+  fields?: Record<string, string> | undefined;
 }
 
 /** Something a list can hold. */
@@ -57,6 +67,7 @@ export type FieldKind =
   /** A list of known values. */
   | { kind: 'options'; options: Option[] }
   | { kind: 'playbooks' }
+  | { kind: 'choices'; choices: Choices }
   /** A list of objects. */
   | { kind: 'rows'; fields: Record<string, JsonSchema> }
   /** A map: edited as JSON. */
@@ -100,6 +111,8 @@ export function fieldKind(
   definitions: Record<string, JsonSchema> = {}
 ): FieldKind {
   const s = resolve(schema, definitions);
+  const choices = schema['x-choices'] ?? s['x-choices'];
+  if (choices !== undefined) return { kind: 'choices', choices };
   if (s.enum !== undefined && s.enum.every(v => typeof v === 'string')) {
     return { kind: 'choice', options: s.enum as string[] };
   }

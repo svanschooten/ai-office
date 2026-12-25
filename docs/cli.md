@@ -107,6 +107,8 @@ Commands:
   stop               Stop the daemon
   status             Whether the daemon answers and what it runs
   restart [options]  Restart the office with the settings as saved, once no turn runs
+  keep [options]     Keep new server settings (address, port, TLS) that are on trial after
+                     a restart
   watch [options]    Follow what happens, until Ctrl+C (--project for one)
   logs [options]     Show the daemon's log
   service            Run the daemon as a service of this machine
@@ -181,6 +183,22 @@ Examples:
   $ ai-office office restart
   $ ai-office office restart --now
   $ ai-office office restart --cancel
+```
+
+## ai-office office keep
+
+```text
+Usage: ai-office office keep [options]
+
+Keep new server settings (address, port, TLS) that are on trial after a restart
+
+Options:
+  --undo      Go back to the previous ones now
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office office keep
+  $ ai-office office keep --undo
 ```
 
 ## ai-office office watch

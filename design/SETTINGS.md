@@ -107,11 +107,18 @@ PATCH /api/v1/settings          ← partial settings; null removes a key
   should move to the same approach.
 - The file watcher sees the API's own write. It compares the result with
   what is running, finds nothing changed, and does nothing.
-- `server` is not editable through the API, as a mistake there can keep every
-  client out; a client shows it read-only. The path in `names_file` isn't
-  either: `GET` and `PUT /settings/names` edit the names themselves.
-- **What gives agents more reach needs a yes.** The sandbox's network, images,
-  `bwrap` runner and variables, turning it on again, `web.allow_private`, and `workspace_roots`
+- **New `server` settings are on trial**, as a mistake there can keep every
+  client out. The API notes what the file had (`server-trial.json` in the
+  home). After the restart a client has two minutes to call
+  `POST /settings/server/keep`; `POST /settings/server/undo` goes back at once.
+  Without either the daemon puts the old settings back in the file and
+  restarts. A stop or crash during the trial starts it again. Edits of the
+  file are not on trial.
+- The path in `names_file` is not editable through the API: `GET` and
+  `PUT /settings/names` edit the names themselves.
+- **What gives agents or others more reach needs a yes.** A server address
+  others reach, more proxies, origins or names it trusts, the sandbox's
+  network, images, `bwrap` runner and variables, turning it on again, `web.allow_private`, and `workspace_roots`
   outside the ones there were: without `?confirm=` naming each, the daemon
   answers `409 confirmation_required`, and `details` says what each does. It
   decides, not the client, so every client asks. `config.updated` records
@@ -340,7 +347,7 @@ Steps 1–5 are daemon and CLI only, and each updates `docs/api.md`,
 ## Still open
 
 1. ~~Should the file-only settings ever be editable from a client?~~ Yes, by
-   an `admin`, with a confirmation (above); `server` follows, on trial.
+   an `admin`, with a confirmation (above); `server` on trial.
 2. ~~Should a pasted key go into `~/.ai-office/environment` instead of
    `backends.yaml`?~~ Neither: it goes into `secrets.yaml`, `0600`, read when
    used (see "Where keys are kept").

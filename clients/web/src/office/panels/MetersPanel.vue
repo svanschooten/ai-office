@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** The meters: how much of its budget each project used, and what one may spend. */
 import type { Project } from '@ai-office/contract';
-import { ArrowRight, Pause } from '@lucide/vue';
+import { Pause } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import { useUsages } from '@/api/queries';
 import ErrorNote from '@/components/ErrorNote.vue';
@@ -12,6 +12,7 @@ import { amount, projectLevel, shareOf, tightest, TONES } from '@/lib/budget';
 import { tokens } from '@/lib/format';
 import { projectLook } from '@/lib/states';
 import { personById, projectFloorId, projectsOf, type Building } from '../model';
+import ProjectLink from './ProjectLink.vue';
 import ProjectLines from './ProjectLines.vue';
 
 const props = defineProps<{ building: Building; /** The project whose meter was clicked. */ first?: string | undefined }>();
@@ -63,7 +64,7 @@ const ranOut = (p: Project) => p.status === 'paused' && p.pauseReason === 'budge
       <ProjectSpend :project="project" :usage="open.usage" :name-of="nameOf" />
       <div class="row">
         <button type="button" class="button small" @click="emit('go', projectFloorId(project.id))">To its floor</button>
-        <RouterLink :to="`/projects/${project.id}`" class="button small">Project page<ArrowRight aria-hidden="true" /></RouterLink>
+        <ProjectLink :id="project.id" />
       </div>
     </template>
   </ProjectLines>

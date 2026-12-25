@@ -96,7 +96,8 @@ m('015 any Host port', S, "if (!parsed || !allowed.has(parsed.hostname) || !port
 m('015 any project root', S, "  if (!allowedRoots.some(r => isInside(real, r))) {", "  if (false) {")
 m('015 office home as project', S, "  if (clash === 'inside') {", "  if (false) {")
 m('015 project around the office', S, "  if (clash === 'around') {", "  if (false) {")
-m('015 bind all by default', 'packages/core/src/config/schemas.ts', "default('127.0.0.1'),\n  /** `AI_OFFICE_PORT`", "default('0.0.0.0'),\n  /** `AI_OFFICE_PORT`")
+m('015 bind all by default', 'packages/core/src/config/schemas.ts', "default('127.0.0.1')\n      .describe(", "default('0.0.0.0')\n      .describe(")
+m('015 client chooses the socket path', 'packages/daemon/src/api/server-settings.ts', "if (typeof is.socket === 'string' && is.socket !== was.socket) {", "if (false) {")
 m('015 server default host', 'packages/daemon/src/api/http-server.ts', "this.host = options.host ?? '127.0.0.1';", "this.host = options.host ?? '0.0.0.0';")
 R='packages/daemon/src/api/route.ts'
 m('015 body limit', R, "express.json({ limit: '256kb' })", "express.json({ limit: '50mb' })")

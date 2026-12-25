@@ -1,0 +1,69 @@
+<script setup lang="ts">
+/** The first tab of a project: what waits for the user, its brief and questions, and what it used. */
+import type { Project, SnapshotWorker } from '@ai-office/contract';
+import { usePendingStaff, useUsage } from '@/api/queries';
+import ErrorNote from '@/components/ErrorNote.vue';
+import MarkdownText from '@/components/MarkdownText.vue';
+import RelTime from '@/components/RelTime.vue';
+import SpendMeters from '@/components/SpendMeters.vue';
+import StaffRequestCard from '@/components/StaffRequestCard.vue';
+import BudgetForm from '@/components/project/BudgetForm.vue';
+import PlanPanel from '@/components/project/PlanPanel.vue';
+import ProjectQuestions from '@/components/project/ProjectQuestions.vue';
+import TeamProposalPanel from '@/components/project/TeamProposalPanel.vue';
+import { cost, tokens } from '@/lib/format';
+import { PLANNED } from '@/lib/states';
+
+const props = defineProps<{
+  project: Project;
+  /** Which version of the project this is, to approve the plan as it is shown. */
+  etag: string | undefined;
+  team: readonly SnapshotWorker[];
+}>();
+
+const staff = usePendingStaff(() => props.project.id);
+const usage = useUsage(() => props.project.id);
+const nameOf = (worker: string) => props.team.find(w => w.id === worker)?.name;
+</script>
+
+<template>
+  <div class="two-col">
+    <div class="stack-3">
+      <TeamProposalPanel v-if="project.status === 'proposed'" :project-id="project.id" />
+      <StaffRequestCard v-for="request in staff.data.value ?? []" :key="request.id" :request="request" />
+      <PlanPanel
+        v-if="PLANNED.includes(project.status)"
+        :project-id="project.id"
+        :awaiting="project.status === 'awaiting_plan_approval'"
+        :etag="etag"
+      />
+      <section class="panel stack">
+        <h2>Brief</h2>
+        <MarkdownText :source="project.description" />
+        <MarkdownText v-if="project.details" :source="project.details" />
+      </section>
+      <ProjectQuestions :project="project" />
+    </div>
+    <aside class="stack-3">
+      <section class="panel stack">
+        <h2>Facts</h2>
+        <dl class="fact-list wide">
+          <dt>Created</dt><dd><RelTime :at="project.createdAt" /></dd>
+          <dt>Updated</dt><dd><RelTime :at="project.updatedAt" /></dd>
+          <dt>Workers</dt><dd class="mono">{{ team.length }}</dd>
+        </dl>
+      </section>
+      <section class="panel stack">
+        <h2>Spend</h2>
+        <dl v-if="usage.data.value" class="fact-list wide">
+          <dt>Tokens in</dt><dd class="mono">{{ tokens(usage.data.value.totals.inputTokens) }}</dd>
+          <dt>Tokens out</dt><dd class="mono">{{ tokens(usage.data.value.totals.outputTokens) }}</dd>
+          <dt>Cost</dt><dd class="mono">{{ cost(usage.data.value.totals.cost) }}</dd>
+        </dl>
+        <SpendMeters v-if="usage.data.value?.budget" :spent="usage.data.value.budget.spent" :name-of="nameOf" />
+        <BudgetForm :project="project" :limit="usage.data.value?.budget?.limit" :spent="usage.data.value?.budget?.spent" />
+        <ErrorNote :error="usage.error.value" />
+      </section>
+    </aside>
+  </div>
+</template>

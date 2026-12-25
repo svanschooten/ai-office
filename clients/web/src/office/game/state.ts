@@ -5,6 +5,7 @@
 import type { ThemeName } from '../palette';
 import type { Storey } from '../stack';
 import type { Person, Work } from '../model';
+import type { RoomKind } from '../rooms';
 import type { Seating } from '../seats';
 import type { Signs } from '../signs';
 import type { Wheel } from '../wheel';
@@ -22,7 +23,7 @@ export interface BuildingView {
 export interface FloorView {
   kind: 'floor';
   id: string;
-  map: 'project' | 'lounge' | 'lobby' | 'penthouse' | 'accounting' | 'hr' | 'archive' | 'engine' | 'lab' | 'library' | 'roof';
+  map: RoomKind;
   people: readonly Person[];
   /** Who works here and is elsewhere: their desks stay theirs. */
   away: readonly Person[];

@@ -7,7 +7,12 @@ import { createOffice } from '../src/composition';
 import { lockHome } from '../src/home-lock';
 import { getConfigDir } from '@ai-office/core/paths';
 import { loadOfficeConfig } from '@ai-office/core/config';
-import { saveLastSettings } from '../src/runtime/last-settings';
+import { ServerConfigSchema } from '@ai-office/core/config/schemas';
+import {
+  readLastSettings,
+  saveLastSettings,
+} from '../src/runtime/last-settings';
+import { proposeServer } from '../src/runtime/server-trial';
 
 vi.mock('../src/composition', () => ({
   createOffice: vi.fn(),
@@ -275,6 +280,169 @@ describe('Daemon', () => {
       expect(() => daemon.cancelRestart()).toThrow('already restarting');
       await until(() => app.stop.mock.calls.length > 0);
       stopped();
+    });
+
+    describe('with new server settings from a client', () => {
+      const file = () => path.join(getConfigDir(home), 'config.yaml');
+      const port = () => vi.mocked(createOffice).mock.lastCall![0].server.port;
+      const server = (value: object) => ServerConfigSchema.parse(value);
+
+      /** Runs on 5400, and restarts with the 5500 a client saved. */
+      const restarted = async (trialMs?: number) => {
+        loadOfficeConfig({ home });
+        saveConfig('server: { port: 5400 }\n');
+        vi.mocked(createOffice).mockImplementation(((
+          config: any,
+          options: any
+        ) => {
+          const made = officeApp();
+          made.start.mockImplementation(async () =>
+            options.running(config.global)
+          );
+          return made;
+        }) as any);
+        const daemon = new Daemon(loadOfficeConfig({ home }), { trialMs });
+        await daemon.start();
+        proposeServer(home, {
+          running: server({ port: 5400 }),
+          was: server({ port: 5400 }),
+          written: { port: 5400 },
+          next: server({ port: 5500 }),
+        });
+        saveConfig('server: { port: 5500 }\n');
+        daemon.restart('now');
+        await until(
+          () => port() === 5500 && daemon.serverTrial() !== undefined
+        );
+        return daemon;
+      };
+      const lastPort = () => readLastSettings(home)!.server.port;
+
+      it('comes back to the old ones when nobody keeps them', async () => {
+        const daemon = await restarted(60);
+        // A stop now would not make them the ones to go back to
+        expect(lastPort()).toBe(5400);
+        await until(() => port() === 5400);
+        await until(() => lastPort() === 5400);
+        expect(vi.mocked(createOffice).mock.lastCall![1]!.serverUndone).toBe(
+          true
+        );
+        expect(fs.readFileSync(file(), 'utf8')).toContain('5400');
+        expect(daemon.serverTrial()).toBeUndefined();
+      });
+
+      it('comes back also when the file does not load by then', async () => {
+        const daemon = await restarted(300);
+        saveConfig('server: { port: "private" oops\n');
+        await until(() => port() === 5400);
+        expect(
+          vi.mocked(createOffice).mock.lastCall![1]!.refused
+        ).toBeDefined();
+        expect(exitSpy).not.toHaveBeenCalled();
+        // Corrected, the new ones are tried again, not just taken
+        saveConfig('server: { port: 5500 }\n');
+        await until(() => {
+          daemon.restart('now');
+          return port() === 5500 && daemon.serverTrial() !== undefined;
+        });
+      });
+
+      it('comes back also when another file does not load by then', async () => {
+        const daemon = await restarted(300);
+        const before = daemon.office;
+        const backends = path.join(getConfigDir(home), 'backends.yaml');
+        const text = fs.readFileSync(backends, 'utf8');
+        fs.writeFileSync(backends, 'backends: "private" oops\n');
+        await until(() => port() === 5400);
+        await until(() => lastPort() === 5400);
+        expect(daemon.office).not.toBe(before);
+        expect(before.accept).not.toHaveBeenCalled();
+        const [config, options] = vi.mocked(createOffice).mock.lastCall!;
+        expect(config.global.server.port).toBe(5400);
+        expect(options!.serverUndone).toBe(true);
+        expect(fs.readFileSync(file(), 'utf8')).toContain('5400');
+        expect(daemon.serverTrial()).toBeUndefined();
+        expect(exitSpy).not.toHaveBeenCalled();
+        // It can restart again once that file is corrected
+        fs.writeFileSync(backends, text);
+        const { length } = vi.mocked(createOffice).mock.calls;
+        await until(() => {
+          daemon.restart('now');
+          return vi.mocked(createOffice).mock.calls.length > length;
+        });
+        expect(port()).toBe(5400);
+      });
+
+      it('does not say that the old ones are back when the file was edited meanwhile', async () => {
+        await restarted(300);
+        saveConfig('server: { port: 5600 }\n');
+        await until(() => port() === 5600);
+        expect(vi.mocked(createOffice).mock.lastCall![1]!.serverUndone).toBe(
+          false
+        );
+      });
+
+      it('is on trial from a cold start too, and says so', async () => {
+        loadOfficeConfig({ home });
+        proposeServer(home, {
+          running: server({ port: 5400 }),
+          was: server({ port: 5400 }),
+          written: { port: 5400 },
+          next: server({ port: 5500 }),
+        });
+        saveConfig('server: { port: 5500 }\n');
+        const daemon = new Daemon(loadOfficeConfig({ home }));
+        await daemon.start();
+        expect(vi.mocked(createOffice).mock.lastCall![1]!.serverOnTrial).toBe(
+          true
+        );
+        expect(app.events.emit).toHaveBeenCalledWith(
+          expect.objectContaining({
+            type: 'office.started',
+            data: { trial_until: daemon.serverTrial() },
+          })
+        );
+        expect(daemon.serverTrial()).toBeDefined();
+        daemon.keepServer();
+      });
+
+      it('stays once they are kept', async () => {
+        const daemon = await restarted(200);
+        daemon.keepServer();
+        expect(lastPort()).toBe(5500);
+        expect(() => daemon.undoServer()).toThrow('on trial');
+        await new Promise(resolve => setTimeout(resolve, 400));
+        expect(port()).toBe(5500);
+        // Nor is it a trial again after the next restart
+        daemon.restart('now');
+        const { length } = vi.mocked(createOffice).mock.calls;
+        await until(() => vi.mocked(createOffice).mock.calls.length > length);
+        expect(daemon.serverTrial()).toBeUndefined();
+      });
+
+      it('goes back at once when asked, also from a restart that waits', async () => {
+        const daemon = await restarted();
+        vi.mocked(daemon.office.quiesce).mockImplementation(
+          async hurry => void (await hurry)
+        );
+        daemon.restart('quiet');
+        await until(
+          () => vi.mocked(daemon.office.quiesce).mock.calls.length > 0
+        );
+        daemon.undoServer();
+        expect(() => daemon.keepServer()).toThrow('on trial');
+        expect(() => daemon.cancelRestart()).toThrow('already restarting');
+        await until(() => port() === 5400);
+      });
+
+      it('is no trial when the file was edited since', async () => {
+        const daemon = await restarted();
+        daemon.keepServer();
+        saveConfig('server: { port: 5600 }\n');
+        daemon.restart('now');
+        await until(() => port() === 5600);
+        expect(daemon.serverTrial()).toBeUndefined();
+      });
     });
 
     describe('with settings it cannot start with', () => {

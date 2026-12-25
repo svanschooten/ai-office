@@ -98,9 +98,10 @@ export function useNames() {
   });
 }
 
-export function useSettings() {
+export function useSettings(enabled: MaybeRefOrGetter<boolean> = true) {
   return useQuery({
     queryKey: keys.settings,
+    enabled: () => toValue(enabled),
     queryFn: async ({ signal }) => {
       let etag: string | undefined;
       const view = await api.getSettings({ signal, onVersion: tag => (etag = tag) });

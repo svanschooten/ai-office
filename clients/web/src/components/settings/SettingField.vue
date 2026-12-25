@@ -6,6 +6,7 @@
 import { computed, inject, nextTick, onUnmounted, ref, watch } from 'vue';
 import BackendSelect from '@/components/BackendSelect.vue';
 import ModelSelect from '@/components/ModelSelect.vue';
+import ChoiceField from './ChoiceField.vue';
 import OptionsField from './OptionsField.vue';
 import PlaybooksField from './PlaybooksField.vue';
 import { Plus, Trash2 } from '@lucide/vue';
@@ -238,6 +239,7 @@ const defaultText = computed(() => {
       <span v-if="readOnly && !locked" class="badge tone-muted" title="Only config.yaml can change it">file only</span>
       <span v-if="restart" class="badge tone-warn" title="Applies after a restart">restart</span>
     </legend>
+    <p v-if="schema.description" class="hint muted">{{ schema.description }}</p>
     <SettingField
       v-for="(child, key) in shownFields(kind.fields)"
       :key="key"
@@ -314,6 +316,7 @@ const defaultText = computed(() => {
         spellcheck="false"
         :disabled="readOnly"
       />
+      <ChoiceField v-else-if="kind.kind === 'choices'" :id="id" v-model="value" :choices="kind.choices" :disabled="readOnly" />
       <OptionsField v-else-if="kind.kind === 'options'" :id="id" v-model="chosen" :options="kind.options" :disabled="readOnly" />
       <PlaybooksField v-else-if="kind.kind === 'playbooks'" :id="id" v-model="chosen" :disabled="readOnly" />
       <template v-else-if="kind.kind === 'rows'">

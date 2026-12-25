@@ -289,39 +289,97 @@ const TlsConfigSchema = z.union([
   z.strictObject({ cert: z.string().min(1), key: z.string().min(1) }),
 ]);
 
-export const ServerConfigSchema = z.object({
-  /**
-   * Interface to bind. Loopback by default. Any other needs `tls` or
-   * `trusted_proxy`, and a token for its clients.
-   */
-  host: z.string().min(1).optional().default('127.0.0.1'),
-  /** `AI_OFFICE_PORT` overrides it. */
-  port: z.number().int().min(1).max(65535).optional(),
-  /** Serve HTTPS with this certificate, or one the daemon makes and keeps. */
-  tls: TlsConfigSchema.optional(),
-  /**
-   * Addresses of a proxy that terminates TLS (`true`: on this machine), e.g.
-   * `10.0.0.2` or `10.0.0.0/24`. Its `X-Forwarded-*` headers are believed.
-   * Unset, those of this machine are believed too (a local web server), but
-   * it doesn't count as a proxy that terminates TLS; `false` believes none.
-   */
-  trusted_proxy: z
-    .union([z.boolean(), z.string().min(1), z.array(z.string().min(1))])
-    .optional(),
-  /** Origins whose web pages may call the API, e.g. `https://app.example`. */
-  cors_origins: z.array(z.url()).optional().default([]),
-  /** Most requests per token per minute; 0 for no limit. */
-  rate_limit_per_minute: z.number().int().min(0).optional().default(600),
-  /** How long a client may take to send a request. */
-  request_timeout_seconds: z.number().int().positive().optional().default(30),
-  /** Extra Host header names to accept (besides localhost / 127.0.0.1 / [::1]). */
-  allowed_hosts: z.array(z.string()).optional().default([]),
-  /**
-   * Also listen on a Unix socket only you can open, which then needs no token:
-   * `true` for `office.sock` in the office home, or a path.
-   */
-  socket: z.union([z.boolean(), z.string().min(1)]).optional(),
-});
+export const ServerConfigSchema = z
+  .object({
+    host: z
+      .string()
+      .min(1)
+      .optional()
+      .default('127.0.0.1')
+      .describe(
+        'The address the office listens on. 127.0.0.1 is only this machine; `0.0.0.0` is every network it is on, and needs `tls` or `trusted_proxy`, and a token for each client.'
+      ),
+    port: z
+      .number()
+      .int()
+      .min(1)
+      .max(65535)
+      .optional()
+      .describe('5300 when unset. `AI_OFFICE_PORT` overrides it.'),
+    tls: TlsConfigSchema.optional()
+      .meta({
+        'x-choices': {
+          options: [
+            { value: 'self-signed', label: 'A certificate the office makes' },
+          ],
+          own: 'My own certificate',
+          fields: { cert: 'Certificate file', key: 'Key file' },
+        },
+      })
+      .describe(
+        "Encrypts connections. The one the office makes is for clients that pin it, such as the CLI and the web server; the paths of your own are on the daemon's machine."
+      ),
+    trusted_proxy: z
+      .union([z.boolean(), z.string().min(1), z.array(z.string().min(1))])
+      .optional()
+      .meta({
+        'x-choices': {
+          options: [
+            { value: true, label: 'One on this machine' },
+            { value: false, label: 'Believe none' },
+          ],
+          own: 'These addresses',
+        },
+      })
+      .describe(
+        'A proxy that terminates TLS in front of the office, such as `10.0.0.2` or `10.0.0.0/24`. What it says about who is calling is believed. Unset, that is also believed of this machine, for a local web server, but it does not count as a proxy with TLS.'
+      ),
+    cors_origins: z
+      .array(z.url())
+      .optional()
+      .default([])
+      .describe(
+        'Sites whose web pages may call the office, such as `https://app.example`. The web UI needs none.'
+      ),
+    rate_limit_per_minute: z
+      .number()
+      .int()
+      .min(0)
+      .optional()
+      .default(600)
+      .describe('Most requests per token per minute; 0 for no limit'),
+    request_timeout_seconds: z
+      .number()
+      .int()
+      .positive()
+      .optional()
+      .default(30)
+      .describe('How long a client may take to send a request'),
+    allowed_hosts: z
+      .array(z.string())
+      .optional()
+      .default([])
+      .describe(
+        'Names the office is reached by, besides localhost and `host`, such as `office.example`'
+      ),
+    socket: z
+      .union([z.boolean(), z.string().min(1)])
+      .optional()
+      .meta({
+        'x-choices': {
+          options: [
+            { value: true, label: 'Yes' },
+            { value: false, label: 'No' },
+          ],
+        },
+      })
+      .describe(
+        "Also listen on a Unix socket that only your user can open, and that needs no token: `office.sock` in the office's folder. `config.yaml` can name another path."
+      ),
+  })
+  .describe(
+    'After the restart you have two minutes to keep new values. Otherwise the previous ones come back.'
+  );
 
 const PositionExecutionSchema = z
   .object({

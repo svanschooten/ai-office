@@ -525,9 +525,17 @@ task. Keep it so when the form comes.
       `classifyModelError` had a cyclomatic complexity of 30 to 40 and are now
       below 15: smaller functions, and a table of rules for the errors.
       `execute` in `webTools.ts` was split earlier (2026-12-25).
-- [ ] **Web UI.** `seat` in `office/game/floor-scene.ts`
-      (44), and the large templates of `FloorPanel`, `InboxList`,
-      `ConnectProvider` and `ProjectView`.
+- [ ] **Web UI.** Each in its own pull request:
+      - Done: the drawn floor. `seat` in `office/game/floor-scene.ts` had a
+        complexity of 45. Who sits, walks or waits is now decided in
+        `office/whereabouts.ts`, with tests, and `create` is split into its
+        steps (2026-12-25).
+      - The building page: `OfficeView.vue` has a script of 423 lines, and what
+        a kind of floor is, is described in three places.
+      - The lists: the templates of `FloorPanel` and `InboxList`.
+      - The project page: `ProjectView` has no tests.
+      - The provider forms: `ConnectProvider` and `BackendForm`. After "Every
+        setting from the clients", which changes the settings too.
 - [ ] **Loose ends.** The import cycle in the CLI (`chat` → `task` → `worker` →
       `chat`), 9 exports and 20 types nobody imports, the code that is in
       `ceo/project-manager.ts` twice, and one helper for the message of an
@@ -571,22 +579,16 @@ A pull request per floor, in this order. What is in each room is under
       its panel in the building, chooses its backend and model from its next
       turn on, with the `admin` scope. *Reload* now says that the model stays as
       it is, also in the CLI (2026-12-24).
-- [ ] **Every setting from the clients.** All configuration should be possible
-      in the UI, and an admin may change it (decided 2026-12-23; changes
-      ADR-027). Since 2026-12-25 only `server` is left to the files; the rest is
-      in the web UI, with the names of workers and a folder for embedding
-      models of your own. Not tied to a floor either:
+- [x] **Every setting from the clients** (2026-12-25; changes ADR-027). An
+      admin can change all of `config.yaml` in the web UI, with the names of
+      workers and a folder for embedding models of your own:
       - Only with the `admin` scope, never by an agent, and in the event log.
       - What opens the office further, or lets agents reach more, says so and
-        asks to confirm: the sandbox's network and image, private addresses,
-        a server address others can reach, and wider project folders.
-      - A mistake can't lock you out. The new values are tried before they are
-        saved, and if the office doesn't start with them, or no client gets
-        through, the old ones come back. Going back when the office doesn't
-        start is done (2026-12-25).
-      - A client can't use the paths to read, fill or delete other files, as
-        was possible with `names_file` and `log_directory`: decide which
-        folders they may be in.
+        asks to confirm.
+      - A mistake can't lock you out. If the office doesn't start with new
+        settings it goes back, and new `server` settings also go back unless a
+        client keeps them within two minutes.
+      - Paths can't be used to read, fill or delete other files.
       - `api-key-variables.txt` stays a file: it protects the daemon's other
         keys if an admin token leaks.
 - [x] **A skill for coding assistants** (2026-12-25): `skills/ai-office/SKILL.md`,

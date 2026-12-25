@@ -897,6 +897,13 @@ export const SettingsResource = z
     fileOnly: z.array(z.string()),
     /** Models in `~/.ai-office/models/`, to choose as `embedding_model`. */
     localModels: z.array(z.string()),
+    /** Set while new `server` settings are on trial. */
+    serverTrial: z
+      .object({
+        /** The settings before come back then, unless a client keeps these. */
+        until: z.string(),
+      })
+      .optional(),
   })
   .meta({ id: 'Settings' });
 

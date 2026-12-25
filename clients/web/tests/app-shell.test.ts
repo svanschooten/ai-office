@@ -32,7 +32,7 @@ it.each([
     activeWorkersCount: 3,
     scheduler: { running: ['w1', 'w2'], faults: [], ...more },
   } as unknown as OfficeStatus;
-  const stubs = { RouterLink: true, RouterView: true, RestartBanner: true, ThemeSwitch: true };
+  const stubs = { RouterLink: true, RouterView: true, RestartBanner: true, TrialBanner: true, ThemeSwitch: true };
   const view = mount(AppShell, { global: { stubs } });
   expect(view.text()).toContain(shown);
 });

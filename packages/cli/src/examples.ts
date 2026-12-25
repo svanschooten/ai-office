@@ -20,6 +20,7 @@ export const EXAMPLES: Record<string, readonly string[]> = {
     'ai-office office restart --now',
     'ai-office office restart --cancel',
   ],
+  'office keep': ['ai-office office keep', 'ai-office office keep --undo'],
   'office doctor': ['ai-office office doctor'],
   'office watch': [
     'ai-office office watch --types "task.*,project.*"',

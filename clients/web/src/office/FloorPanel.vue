@@ -8,7 +8,8 @@ import { projectLook, workerLook } from '@/lib/states';
 import FloorPeople from './FloorPeople.vue';
 import FloorThings from './FloorThings.vue';
 import FloorWaiting from './FloorWaiting.vue';
-import { byState, type Building, type Floor, type Person, type RoomKind } from './model';
+import { byState, type Building, type Floor, type Person } from './model';
+import { aboutRoom } from './rooms';
 import type { Opened, Target } from './things';
 
 const props = defineProps<{
@@ -26,30 +27,8 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ open: [what: Opened | undefined]; goto: [target: Target]; point: [id: string | undefined] }>();
 
-const ABOUT: Partial<Record<RoomKind, string>> = {
-  penthouse: 'The CEO works here. What waits for you lands in your tray.',
-  roof: 'Out in the air: some workers take their break here, and leave when there is work.',
-  lounge: 'Workers come here when they have had nothing to do for a minute, and leave when there is work.',
-  hr: 'A drawer per position holds its template; it is ajar while someone holds the position. Teams ask for more staff on the pinboard.',
-  archive: 'A box per archived project, and the cabinets with everything the office recorded.',
-  engine: 'A rack per backend: its lights are on while it works, and red when it is not used. A card on the workbench means that a tool needs setting up.',
-  library: 'The playbooks, a binder per project with what its workers wrote down, and the lessons: a paper in the tray there is a draft that waits for you.',
-  lab: 'A bench per project: work that is handed in is checked here, if the project has checks. The board compares models.',
-  accounting: 'A meter per project shows how much of its budget is used.',
-  lobby: 'Whoever is hired comes in here, and whoever leaves goes out.',
-};
-const NOBODY: Partial<Record<RoomKind, string>> = {
-  project: 'Nobody is here now.',
-  roof: 'Nobody takes the air now.',
-  lobby: 'Nobody stays here: people only come and go.',
-  hr: 'Nobody works here: you hire, on what the CEO and the teams propose.',
-  archive: 'Nobody works here: what comes in stays as it is.',
-  engine: 'Nobody works here: the machines do.',
-  library: 'Nobody works here: workers get what they need to read with their work.',
-  lab: 'Nobody works here: the checks run by themselves.',
-  accounting: 'Nobody works here: the office keeps its own books.',
-  penthouse: "Your token doesn't show the CEO.",
-};
+/** What the floor shown is for. */
+const room = computed(() => (props.floor === undefined ? undefined : aboutRoom(props.floor.kind)));
 
 /** Again closes it. */
 const toggle = (what: Opened) =>
@@ -62,7 +41,7 @@ const counts = computed(() => byState(people.value));
 const onRoof = computed(() => new Set(props.building.floors.find(f => f.kind === 'roof')?.people.map(p => p.id)));
 /** Who is on the floor, and who of it is on a break elsewhere. */
 const groups = computed(() => [
-  { title: 'On this floor', who: withProject(people.value), none: NOBODY[props.floor?.kind ?? 'lobby'] ?? 'Nobody is here.' },
+  { title: 'On this floor', who: withProject(people.value), none: room.value?.nobody ?? '' },
   ...[
     { title: 'In the lounge', who: props.floor?.away.filter(p => !onRoof.value.has(p.id)) ?? [], none: '' },
     { title: 'On the roof', who: props.floor?.away.filter(p => onRoof.value.has(p.id)) ?? [], none: '' },
@@ -82,7 +61,7 @@ const withProject = (who: readonly Person[]) =>
       <h2>{{ floor?.name ?? 'The office' }}</h2>
       <StateBadge v-if="floor?.project" :look="projectLook(floor.project.status)" />
     </header>
-    <p v-if="floor && ABOUT[floor.kind]" class="muted">{{ ABOUT[floor.kind] }}</p>
+    <p v-if="room?.about" class="muted">{{ room.about }}</p>
     <div v-if="floor?.project" class="row">
       <RouterLink :to="`/projects/${floor.project.id}`" class="button small">
         Project page<ArrowRight aria-hidden="true" />

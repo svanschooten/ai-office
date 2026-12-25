@@ -40,6 +40,7 @@ describe('the command set', () => {
         'stop',
         'status',
         'restart',
+        'keep',
         'watch',
         'logs',
         'service',

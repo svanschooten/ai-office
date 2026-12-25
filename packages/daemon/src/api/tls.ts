@@ -29,7 +29,10 @@ export function selfSignedFiles(home: string): { cert: string; key: string } {
 }
 
 /** Read a certificate and its key, and check that they belong together. */
-function load(files: { cert: string; key: string }): TlsMaterial {
+export function loadCertificate(files: {
+  cert: string;
+  key: string;
+}): TlsMaterial {
   try {
     const cert = fs.readFileSync(files.cert, 'utf8');
     const key = fs.readFileSync(files.key, 'utf8');
@@ -92,7 +95,7 @@ export async function loadTls(
   home: string,
   names: readonly string[] = []
 ): Promise<TlsMaterial> {
-  if (settings !== 'self-signed') return load(settings);
+  if (settings !== 'self-signed') return loadCertificate(settings);
   const files = selfSignedFiles(home);
   if (!fs.existsSync(files.cert) || !fs.existsSync(files.key)) {
     await create(files, names);
@@ -105,5 +108,5 @@ export async function loadTls(
       await create(files, names);
     }
   }
-  return load(files);
+  return loadCertificate(files);
 }

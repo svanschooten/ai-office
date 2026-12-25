@@ -1,7 +1,12 @@
 import * as fs from 'fs';
 import { Logger } from '@ai-office/core/logger';
-import { loadOfficeConfig, type OfficeConfig } from '@ai-office/core/config';
+import {
+  loadOfficeConfig,
+  serverSettings,
+  type OfficeConfig,
+} from '@ai-office/core/config';
 import { ConflictError } from '@ai-office/core/errors';
+import type { EventDataMap } from '@ai-office/core/events';
 import { createOffice, CreateOfficeOptions, OfficeApp } from './composition';
 import type { DaemonInterface } from './api/types';
 import {
@@ -9,11 +14,21 @@ import {
   saveLastSettings,
   type RefusedSettings,
 } from './runtime/last-settings';
+import {
+  forgetProposal,
+  proposalFor,
+  restoreServer,
+  serverBefore,
+  TRIAL_MS,
+} from './runtime/server-trial';
+import { emitSafely } from './runtime/event-bus';
 import { lockHome, type HomeLock } from './home-lock';
 
 export interface DaemonOptions extends CreateOfficeOptions {
   /** Write the log where these settings say; called before each office is made. */
   openLog?: ((config: OfficeConfig) => void) | undefined;
+  /** How long new server settings are on trial; two minutes by default. */
+  trialMs?: number | undefined;
 }
 
 /**
@@ -54,19 +69,48 @@ export class Daemon implements DaemonInterface {
     this.app = this.createOrGoBack(config, options.refused);
   }
 
+  /** The `server` settings on trial, and the timer once the office runs. */
+  private trial:
+    | {
+        proposal: NonNullable<ReturnType<typeof proposalFor>>;
+        until?: string;
+        timer?: NodeJS.Timeout;
+      }
+    | undefined;
+  /** Set while it restarts to undo a trial: why. */
+  private undoing: 'asked' | 'expired' | undefined;
+  /** Someone edited `server` in the file during the trial: that is used. */
+  private edited = false;
+
   private create(
     config: OfficeConfig,
     refused: RefusedSettings | undefined
   ): OfficeApp {
     this.config = config;
     this.refused = refused;
+    this.endTrial();
+    const proposal = proposalFor(this.home, config.global?.server);
+    this.trial = proposal === undefined ? undefined : { proposal };
+    // Edited in the file since, so it isn't what a client proposed any more
+    if (proposal === undefined && refused === undefined) {
+      forgetProposal(this.home);
+    }
     const { openLog, ...options } = this.options;
     openLog?.(config);
     return createOffice(config, {
       ...options,
       daemon: this,
       refused,
-      running: global => saveLastSettings(this.home, global),
+      serverUndone: this.undoing === 'expired' && !this.edited,
+      serverOnTrial: this.trial !== undefined,
+      // Until they are kept, the ones before are what to go back to
+      running: global =>
+        saveLastSettings(
+          this.home,
+          this.trial === undefined
+            ? global
+            : { ...global, server: serverBefore(this.trial.proposal) }
+        ),
     });
   }
 
@@ -88,6 +132,7 @@ export class Daemon implements DaemonInterface {
   private async startApp(): Promise<void> {
     try {
       await this.app.start();
+      this.beginTrial();
     } catch (error) {
       // What did start would be in the way of the next one
       await this.app.stop().catch((cause: unknown) => {
@@ -111,6 +156,88 @@ export class Daemon implements DaemonInterface {
       if (previous === undefined) throw error;
       return previous;
     }
+  }
+
+  private beginTrial(): void {
+    if (this.trial === undefined) return;
+    const ms = this.options.trialMs ?? TRIAL_MS;
+    this.trial.until = new Date(Date.now() + ms).toISOString();
+    this.trial.timer = setTimeout(() => this.undoTrial('expired'), ms);
+    Logger.info('Daemon: New server settings are on trial', {
+      until: this.trial.until,
+    });
+  }
+
+  private endTrial(): void {
+    clearTimeout(this.trial?.timer);
+    this.trial = undefined;
+  }
+
+  serverTrial(): string | undefined {
+    return this.trial?.until;
+  }
+
+  /** A client got through with the new server settings: they stay. */
+  keepServer(): void {
+    if (this.trial?.until === undefined || this.undoing !== undefined) {
+      throw new ConflictError('No new server settings are on trial');
+    }
+    this.endTrial();
+    forgetProposal(this.home);
+    saveLastSettings(this.home, this.config.global);
+    Logger.info('Daemon: Kept the new server settings');
+    this.emitTrial({ state: 'kept' });
+  }
+
+  undoServer(): void {
+    if (this.trial?.until === undefined || this.undoing !== undefined) {
+      throw new ConflictError('No new server settings are on trial');
+    }
+    this.undoTrial('asked');
+  }
+
+  /** Put the previous server settings back in the file and restart with them. */
+  private undoTrial(reason: 'asked' | 'expired'): void {
+    // A restart that is past waiting starts a trial of its own
+    if (
+      this.trial === undefined ||
+      this.stopping ||
+      this.restarting?.phase === 'stopping'
+    ) {
+      return;
+    }
+    const { proposal, timer } = this.trial;
+    clearTimeout(timer);
+    this.undoing = reason;
+    this.edited = false;
+    Logger.warn('Daemon: Going back to the previous server settings', {
+      reason,
+    });
+    try {
+      this.edited = !restoreServer(this.config.paths.configFile, proposal);
+      forgetProposal(this.home);
+    } catch (error) {
+      // It doesn't load: the restart then takes the last settings instead.
+      // The proposal stays, so once the file loads it is a trial again
+      Logger.warn('Daemon: Could not put the server settings back', {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+    this.emitTrial({ state: 'undone', reason });
+    if (this.restarting !== undefined) {
+      this.restarting.cancelled = false;
+      this.restarting.when = 'now';
+      this.restarting.hurry();
+    } else this.beginRestart('now');
+  }
+
+  private emitTrial(data: EventDataMap['server.trial']): void {
+    emitSafely(this.app.events, {
+      type: 'server.trial',
+      actor:
+        data.state === 'undone' && data.reason === 'expired' ? 'system' : 'api',
+      data,
+    });
   }
 
   /** For the event of a start: what it could not use, if anything. */
@@ -137,7 +264,7 @@ export class Daemon implements DaemonInterface {
       await this.app.events.emit({
         type: 'office.started',
         actor: 'system',
-        data: this.refusal(),
+        data: { ...this.refusal(), trial_until: this.trial?.until },
       });
       Logger.info('Daemon: office started');
       this.checkBackends();
@@ -177,6 +304,10 @@ export class Daemon implements DaemonInterface {
     // Refused up front while the office runs; read again once it is quiet,
     // so what is saved meanwhile is what starts
     loadOfficeConfig({ home: this.home });
+    this.beginRestart(when);
+  }
+
+  private beginRestart(when: 'quiet' | 'now'): void {
     let hurry!: () => void;
     const hurried = new Promise<void>(resolve => (hurry = resolve));
     if (when === 'now') hurry();
@@ -221,6 +352,19 @@ export class Daemon implements DaemonInterface {
       try {
         config = loadOfficeConfig({ home: this.home });
       } catch (error) {
+        // Clients may be shut out: undoing a trial can't be called off
+        if (this.undoing !== undefined && this.trial !== undefined) {
+          const { proposal } = this.trial;
+          const previous = previousConfig(this.home, error);
+          state.phase = 'stopping';
+          await this.replace(
+            old,
+            // Another file is wrong too: go on with what runs, but for `server`
+            previous?.config ?? this.withServer(serverBefore(proposal)),
+            previous?.refused
+          );
+          return;
+        }
         await this.callOff(old, {
           reason: 'invalid_settings',
           error: error instanceof Error ? error.message : String(error),
@@ -235,16 +379,37 @@ export class Daemon implements DaemonInterface {
       });
       old.accept();
       this.restarting = undefined;
+      this.undoing = undefined;
       return;
     }
+    await this.replace(old, config);
+  }
+
+  /** What runs now, with other `server` settings; reads no file. */
+  private withServer(server: OfficeConfig['global']['server']): OfficeConfig {
+    const global = { ...this.config.global, server };
+    return {
+      ...this.config,
+      global,
+      server: serverSettings(global, this.home),
+    };
+  }
+
+  /** Stop `old` and start an office with `config` in its place. */
+  private async replace(
+    old: OfficeApp,
+    config: OfficeConfig,
+    refused?: RefusedSettings
+  ): Promise<void> {
+    clearTimeout(this.trial?.timer);
     try {
       await old.stop();
-      this.app = this.createOrGoBack(config);
+      this.app = this.createOrGoBack(config, refused);
       await this.startApp();
       await this.app.events.emit({
         type: 'office.restarted',
         actor: 'system',
-        data: this.refusal(),
+        data: { ...this.refusal(), trial_until: this.trial?.until },
       });
       Logger.info('Daemon: Restarted');
       this.checkBackends();
@@ -258,6 +423,7 @@ export class Daemon implements DaemonInterface {
       process.exit(1);
     } finally {
       this.restarting = undefined;
+      this.undoing = undefined;
     }
   }
 
@@ -305,6 +471,7 @@ export class Daemon implements DaemonInterface {
   public async stop(): Promise<void> {
     Logger.info('Daemon: Stopping...');
     this.stopping = true;
+    clearTimeout(this.trial?.timer);
     // Callers (signal handlers, POST /office/stop) fire and forget this, so it
     // must never reject: always remove the PID file and exit.
     let exitCode = 0;

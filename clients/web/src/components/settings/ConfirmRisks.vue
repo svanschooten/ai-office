@@ -1,5 +1,6 @@
 <script setup lang="ts">
-/** What a change of the settings lets workers do, to agree to before it is saved. */
+/** What a change of the settings lets workers or others do, to agree to before it is saved. */
+import { computed } from 'vue';
 import {
   DialogContent,
   DialogDescription,
@@ -9,7 +10,9 @@ import {
   DialogTitle,
 } from 'reka-ui';
 
-defineProps<{ risks: readonly { path: string; message: string }[] }>();
+const props = defineProps<{ risks: readonly { path: string; message: string }[] }>();
+/** The server's settings are about others, the rest about workers. */
+const server = computed(() => props.risks.some(r => r.path.startsWith('server.')));
 const emit = defineEmits<{ agree: []; cancel: [] }>();
 </script>
 
@@ -18,7 +21,7 @@ const emit = defineEmits<{ agree: []; cancel: [] }>();
     <DialogPortal>
       <DialogOverlay class="overlay" />
       <DialogContent class="dialog">
-        <DialogTitle as="h2">Give workers more reach?</DialogTitle>
+        <DialogTitle as="h2">{{ server ? 'Open the office further?' : 'Give workers more reach?' }}</DialogTitle>
         <DialogDescription class="muted">
           Nothing is saved until you agree to all of this.
         </DialogDescription>

@@ -1,7 +1,6 @@
 <script setup lang="ts">
 /** The benches: what the checks found of each project's handed-in work. */
 import type { Project } from '@ai-office/contract';
-import { ArrowRight } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import { useTasksOf } from '@/api/queries';
 import ErrorNote from '@/components/ErrorNote.vue';
@@ -11,6 +10,7 @@ import StateBadge from '@/components/StateBadge.vue';
 import { projectLook, TASK_COLUMNS } from '@/lib/states';
 import { personById, projectFloorId, projectsOf, type Building } from '../model';
 import { checkedOf, failingOf, verdictOf, type Verdict } from '../signs';
+import ProjectLink from './ProjectLink.vue';
 import ProjectLines from './ProjectLines.vue';
 
 const props = defineProps<{ building: Building; /** The project whose bench was clicked. */ first?: string | undefined }>();
@@ -66,7 +66,7 @@ const nameOf = (owner: string) => personById(props.building, owner)?.person.name
       </ul>
       <div class="row">
         <button type="button" class="button small" @click="emit('go', projectFloorId(project.id))">To its floor</button>
-        <RouterLink :to="`/projects/${project.id}`" class="button small">Project page<ArrowRight aria-hidden="true" /></RouterLink>
+        <ProjectLink :id="project.id" />
       </div>
     </template>
   </ProjectLines>
