@@ -144,12 +144,20 @@ export function verdictOf(tasks: readonly Task[]): Verdict {
 }
 
 /** The benches: one per project. When not all fit, those with something that fails stay, then those with checks. */
-export function benchesOf(projects: readonly Project[], tasks: ReadonlyMap<string, readonly Task[]>): Hung[] {
-  const benches = projects.map((project): Hung => ({
-    opens: `benches:${project.id}`,
-    name: projectName(project),
-    frame: `test-${verdictOf(tasks.get(project.id) ?? [])}`,
-  }));
+export function benchesOf(
+  projects: readonly Project[],
+  tasks: ReadonlyMap<string, readonly Task[]>,
+  /** Of those whose tasks can't be read: not the same as nothing checked. */
+  errors: ReadonlyMap<string, unknown> = new Map()
+): Hung[] {
+  const benches = projects.map((project): Hung => {
+    const unread = errors.has(project.id);
+    return {
+      opens: `benches:${project.id}`,
+      name: unread ? `${projectName(project)}: its tasks can't be loaded` : projectName(project),
+      frame: `test-${unread ? 'unsure' : verdictOf(tasks.get(project.id) ?? [])}`,
+    };
+  });
   return fitting('benches', benches, b => (b.frame === 'test-failed' ? 2 : b.frame === 'test-none' ? 0 : 1));
 }
 

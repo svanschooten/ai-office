@@ -88,7 +88,7 @@ In accounting ten meters fit on the wall; with more projects, those near or past
 
 HR has 24 drawers, by name; with more positions, those someone holds stay, and the panel lists them all. The pinboard shows up to six cards. Staff requests also stay in the tray, as HR takes the `admin` scope and deciding on them only `approve`.
 
-The test lab has 12 benches, one per project. A bench's screen has a cross while a task that isn't done fails a check it must pass; else it goes by the last task that was checked: a check mark, or an exclamation mark when some of its checks failed or didn't run. With more projects, those with something that fails stay, then those with checks.
+The test lab has 12 benches, one per project. A bench's screen has a cross while a task that isn't done fails a check it must pass; else it goes by the last task that was checked: a check mark, or an exclamation mark when some of its checks failed or didn't run, or the project's tasks can't be loaded. With more projects, those with something that fails stay, then those with checks.
 
 The archive has room for 18 boxes, those of the projects archived last; the panel lists them all. Its floor is open to whoever may read; only the cabinets take the `admin` scope.
 

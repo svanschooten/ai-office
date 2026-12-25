@@ -129,12 +129,22 @@ export function useTasks(id: MaybeRefOrGetter<string>, enabled: MaybeRefOrGetter
   return useQuery(computed(() => ({ ...tasksOf(toValue(id)), enabled: toValue(enabled) })));
 }
 
-/** The tasks of several projects, by project; those not read yet are left out. */
+/** The tasks of several projects, by project, and why those of some can't be read; those not read yet are in neither. */
 export function useTasksOf(projects: MaybeRefOrGetter<readonly string[]>) {
   const queries = useQueries({ queries: computed(() => toValue(projects).map(tasksOf)) });
-  return computed(
+  const tasks = computed(
     () => new Map(toValue(projects).flatMap((id, i) => (queries.value[i]?.data ? [[id, queries.value[i].data] as const] : [])))
   );
+  const errors = computed(
+    () =>
+      new Map<string, unknown>(
+        toValue(projects).flatMap((id, i) => {
+          const { data, error } = queries.value[i] ?? {};
+          return !data && error ? [[id, error] as const] : [];
+        })
+      )
+  );
+  return { tasks, errors };
 }
 
 export function useThreads(id: MaybeRefOrGetter<string>) {

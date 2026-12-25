@@ -131,8 +131,8 @@ const usages = useUsages(() => metered.value.map(p => p.id));
 const meters = computed(() => metersOf(metered.value, usages.value));
 /** Likewise, for the benches. */
 const tested = computed(() => (floor.value?.kind === 'lab' ? projectsOf(building.value!) : []));
-const boards = useTasksOf(() => tested.value.map(p => p.id));
-const benches = computed(() => benchesOf(tested.value, boards.value));
+const { tasks: boards, errors: unreadable } = useTasksOf(() => tested.value.map(p => p.id));
+const benches = computed(() => benchesOf(tested.value, boards.value, unreadable.value));
 /** Asked for only where they are filed, which takes the `admin` scope. */
 const positions = usePositions(() => floor.value?.kind === 'hr');
 const drawers = computed(() =>
