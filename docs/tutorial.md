@@ -40,13 +40,17 @@ The doctor lists models that are asked for but not offered. Everything uses one 
 
   Do the same for `project-manager`, which every team has, and for other positions you expect to hire.
 
-- **The CEO:** copy `positions/ceo.yaml` of the installed package to `~/.ai-office/positions/ceo.yaml`, change `backend` and `model`, and restart.
+- **The CEO:** it uses the new model from its next turn on.
 
   ```bash
-  cp "$(npm root -g)/ai-office/positions/ceo.yaml" ~/.ai-office/positions/
+  ai-office ceo update --backend lmstudio --model <model>
   ```
 
-Hosted models work the same way: [add a backend](../SCHEMAS.md#backends) with the name of the variable that holds its key.
+For a hosted model, connect the provider with an API key. `--ceo` moves the CEO, and new hires, to it:
+
+```bash
+ai-office backend connect anthropic --api-key - --ceo
+```
 
 ## 3. Submit the project
 
@@ -67,6 +71,18 @@ The CEO analyses the task, writes `.ai-office/project.md` and proposes a team. F
 ```bash
 ai-office inbox
 ```
+
+The CEO may have questions about the project. Answer them first, and the project manager starts with your answers:
+
+```bash
+ai-office project questions
+```
+
+```bash
+ai-office project answer 1 "For our own website."
+```
+
+Then approve the team:
 
 ```bash
 ai-office approve team

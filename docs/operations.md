@@ -24,6 +24,35 @@ A change to a setting that is read at startup can be wrong in a way that only sh
 - Only `config.yaml` is covered. If `backends.yaml` or the CEO's position doesn't load, the daemon doesn't start.
 - The previous settings may be less strict than the new ones, for instance without TLS. Look at the notice after you tightened something.
 
+## Upgrading
+
+```bash
+ai-office stop
+```
+
+```bash
+cp -a ~/.ai-office ~/.ai-office-backup
+```
+
+```bash
+npm install -g ai-office@latest
+```
+
+```bash
+ai-office start
+```
+
+```bash
+ai-office office doctor
+```
+
+The first start brings the database up to date. An older version can't open it after that: to go back, install that version and put the copy back in place. The [changelog](../CHANGELOG.md) says what each version asks of you.
+
+- The copy holds your API keys and tokens. Keep it as private as the original, and delete it when you no longer need it.
+- Installed from the source: `git pull`, `npm ci`, `npm run build`, then `npm install -g ./packages/cli`. Also build the [web UI](../clients/web/README.md#running-it) again.
+- With a [service](#as-a-service), stop and start that instead, and install its unit again if Node.js or the program moved.
+- From 0.1.0, start 0.2.1 once first.
+
 ## Logs
 
 The daemon writes one file per day, `office-<date>.log`, in `log_directory` (default `~/.ai-office/log`).

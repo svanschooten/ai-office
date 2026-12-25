@@ -7,13 +7,14 @@ The office in a browser: what waits for you, your projects and their teams, and 
 | Inbox | Decisions (team proposals, plans, staff requests) and questions from the office, to answer or dismiss |
 | Projects | Every project; create one with a description and a folder |
 | Project | Its brief, team proposal or plan to approve, task board, message threads (write to its project manager or the CEO) and team |
-| Workers | Everyone hired, their state, and pause, resume or terminate |
+| Workers | Everyone hired, their state, and pause, resume, terminate or change the model |
 | Lessons | What earlier reviews taught: the drafts that wait, to change, approve or reject, and the lessons of the office and of each project, to add, edit, make one of several or remove |
-| Building (preview, desktop) | The office building of [design/GAME.md](../../design/GAME.md): the whole building, an elevator with a floor per project, the workers at their desks by state, chat with them, and panels for the tasks, the plan and the messages; a lobby with the directory, the mail room and what happened while you were away, and a penthouse with the CEO and your tray; placeholder art |
+| Building (preview, desktop) | The office building of [design/GAME.md](../../design/GAME.md): the whole building, an elevator with a floor per project, the workers at their desks by state, chat with them, and panels for the tasks, the plan and the messages; a lobby with the directory, the mail room and what happened while you were away, a penthouse with the CEO and your tray, and floors for accounting, HR, the library, the test lab, breaks, the archive and the engine room |
+| Benchmarks | Your own benchmark results beside the published ones |
 | Activity | The office's events as they happen |
 | Usage | Tokens and cost by project and model, and budgets |
 | Audit | The hash-chained event log and its verification |
-| Settings (admin) | Backends (add, change, test, models, remove, connect Anthropic or OpenAI), the CEO's model, position templates as a form or as YAML, message templates with a preview, the search service behind `web_search`, and `config.yaml` as a form with a safe restart |
+| Settings (admin) | Backends (add, change, test, models, remove, connect Anthropic or OpenAI), the CEO's model, position templates as a form or as YAML, message templates with a preview, the search service behind `web_search`, `config.yaml` as a form with a safe restart, the names of workers, and the health and log of the office |
 
 The theme switch in the top bar picks **Cyber** or **Retro**, and light, dark or the system's mode; the browser remembers it.
 
@@ -85,4 +86,4 @@ CI runs these when `clients/web`, the contract or the design tokens change.
 - `src/lib/states.ts`: how each worker, project and task state reads: label, tone and icon. A state never relies on color alone.
 - `server/serve.mjs`: the static files and the API pass-through, with no dependencies; it sets a strict Content Security Policy.
 
-Not yet: editing a team proposal's slots before approving it (`ai-office approve team` does), browsing for a project's folder, positions and backends.
+Not yet: editing a team proposal's slots before approving it (`ai-office approve team` does) and browsing for a project's folder.

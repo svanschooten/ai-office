@@ -20,7 +20,13 @@ Workers have names, not IDs. They rest when idle. They ask questions when stuck.
 
 You need Node.js 22.22 or later (22.x), a model backend ([LM Studio](https://lmstudio.ai) is set up by default) and, for workers that run code, Docker or Podman.
 
-Install from the source (or `npm install -g ai-office`, once the release is published):
+Install it:
+
+```bash
+npm install -g ai-office
+```
+
+Or from the source, which the [web UI](#web-ui) needs for now:
 
 ```bash
 git clone https://github.com/svanschooten/ai-office.git
@@ -29,6 +35,8 @@ npm ci
 npm run build
 npm install -g ./packages/cli
 ```
+
+Coming from an earlier version? See [upgrading](docs/operations.md#upgrading).
 
 Start the office. It creates `~/.ai-office/` with its configuration:
 
@@ -151,9 +159,10 @@ After moving a project's folder, pause the project if it is under way and send `
 
 ## Web UI
 
-A browser UI for the office: your inbox and decisions (team proposals, plans, staff requests), projects with their board and messages, workers, live activity, usage and the audit log, in the four themes of [the design language](design/DESIGN.md). It lives in [`clients/web`](clients/web) and talks to the daemon through the API only.
+A browser UI for the office: your inbox and decisions (team proposals, plans, staff requests), projects with their board and messages, workers, live activity, usage and the audit log, in the four themes of [the design language](design/DESIGN.md). It also has a preview of the office as a building, with a floor per project. It lives in [`clients/web`](clients/web) and talks to the daemon through the API only. It is not on npm yet: run it from a clone of this repository, of the same version as your office.
 
 ```bash
+npm ci
 npm run build:web
 npm run start:web   # http://127.0.0.1:5310, passing the API to the daemon
 ```
@@ -162,7 +171,7 @@ Sign in with a token: `ai-office token create --name web --scopes read,interact,
 
 ## Coding Assistants
 
-Claude Code, and other assistants that read skills, can hand work to the office and follow it for you: install the [skill](skills/ai-office/SKILL.md) and ask for it in your own words. Teams, plans and budgets stay your decision.
+Claude Code, and other assistants that read skills, can hand work to the office and follow it for you: install the [skill](skills/ai-office/SKILL.md) from a clone of this repository and ask for it in your own words. Teams, plans and budgets stay your decision.
 
 ```bash
 mkdir -p ~/.claude/skills
@@ -287,6 +296,7 @@ tools:
 - **Sandboxed Execution**: code and commands run in a disposable container that only sees the project folder
 - **One Database**: projects, workers, messages and history in `office.db`
 - **Checks on Hand-In**: your own commands, such as the tests, run before a task is reviewed, and a failure goes straight back to the worker
+- **Playbooks and Lessons**: how a kind of work is done, and advice from work that was sent back, which no worker gets until you approve it
 - **Audit Log**: every change as an event in a hash-chained log
 - **API and Live Events**: REST, server-sent events and WebSocket, for scripts and frontends
 - **Multi-Backend**: Ollama, OpenAI, Anthropic and OpenAI-compatible APIs
@@ -305,7 +315,7 @@ tools:
 
 ## Project Status
 
-Version 0.2.0 is the first complete release: the daemon, the CLI, the API and the [web UI](clients/web/README.md), which runs from the source. See the [changelog](CHANGELOG.md), and the [roadmap](docs/roadmap.md) for what comes next. The work plan it followed, `tickets/`, is in the git history.
+Version 0.3.0 has the daemon, the CLI and the API on npm, and the [web UI](clients/web/README.md), which runs from the source. See the [changelog](CHANGELOG.md) for what is new, and the [roadmap](docs/roadmap.md) for what comes next.
 
 ## License
 
