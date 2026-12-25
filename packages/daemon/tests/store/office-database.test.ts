@@ -10,6 +10,7 @@ import type { Project } from '@ai-office/core/types';
 const project = (over: Partial<Project> = {}): Project => ({
   id: 'p1',
   name: 'Site',
+  namedByUser: true,
   description: 'Build a site',
   status: 'proposed',
   rootDirectory: '/work/site',

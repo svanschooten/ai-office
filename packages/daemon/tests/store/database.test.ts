@@ -169,6 +169,36 @@ describe('Database migrations', () => {
     await db.close();
   });
 
+  it('takes a name that no analysis gave for the one of the user', async () => {
+    const db = await Database.open(
+      tmpFile(),
+      MIGRATIONS.filter(m => m.version < 23)
+    );
+    for (const [id, name, analysis] of [
+      ['ceo', 'Shop', '{"formal_name":"Shop"}'],
+      ['user', 'Mine', '{"formal_name":"Shop"}'],
+      ['before', 'Mine', null],
+      ['unnamed', null, null],
+      ['empty', '', '{"formal_name":"Shop"}'],
+      ['broken', 'Mine', '{'],
+    ] as const) {
+      await db.execute({
+        sql: `INSERT INTO projects (id, name, description, status, root_directory, analysis, created_at, updated_at)
+          VALUES (?, ?, 'd', 'proposed', '/x', ?, 'now', 'now')`,
+        args: [id, name, analysis],
+      });
+    }
+    await db.migrate();
+    const projects = await new ProjectRepository(db).list();
+    expect(
+      projects
+        .filter(p => p.namedByUser)
+        .map(p => p.id)
+        .sort()
+    ).toEqual(['before', 'broken', 'user']);
+    await db.close();
+  });
+
   it('refuses a database from a newer build', async () => {
     const db = await Database.open(tmpFile());
     await db.execute('PRAGMA user_version = 999');

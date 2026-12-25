@@ -110,6 +110,8 @@ export type PauseReason =
 export interface Project {
   id: ProjectId;
   name?: string | undefined;
+  /** The user gave it its name: a new analysis leaves that. */
+  namedByUser?: boolean | undefined;
   description: string;
   rootDirectory: string;
   details?: string | undefined;

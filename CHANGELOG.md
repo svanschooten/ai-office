@@ -62,6 +62,7 @@
 
 ### Fixed
 
+- A project keeps the name you gave it when it is analysed again, as after you reject a team. Before, the CEO's name replaced it. A name the CEO gave may still change.
 - When the first analysis of a project failed and a later one worked, the project did not know its team: `GET /projects/{id}/team` answered that there was none, and cancelling the project left the proposed team open.
 - After a restart of the office a new worker could get the name of one you already had.
 - A sandbox image that starts with `-`, in the settings, a position or a check, is refused: Docker and Podman would have taken it for an option, such as a folder to mount.
