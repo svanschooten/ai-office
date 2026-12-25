@@ -32,10 +32,10 @@ const spoken = (bar: Bar) =>
         <span class="metric-title muted">{{ bar.title }}</span>
         <div v-if="bar.length > 0" class="bar" :style="{ '--length': bar.length }">
           <div
-            v-for="part in bar.parts.filter(p => p.value > 0)"
+            v-for="part in bar.parts.filter(p => p.part > 0)"
             :key="part.test"
             class="part"
-            :style="{ flexGrow: part.value }"
+            :style="{ width: `${part.part * 100}%` }"
           >
             <i :class="part.test" />
             <span class="tip"><strong>{{ part.label }}</strong> {{ part.name }}</span>
@@ -61,7 +61,7 @@ const spoken = (bar: Bar) =>
 .release-notes { background: var(--notes); }
 .website { background: var(--website); }
 
-.legend { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); margin: 0 0 var(--space-3); padding: 0; list-style: none; }
+.legend { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); margin: var(--space-2) 0 var(--space-3); padding: 0; list-style: none; }
 .legend li { display: flex; align-items: center; gap: 6px; }
 .legend i { width: 12px; height: 12px; border-radius: 3px; }
 
@@ -70,12 +70,12 @@ const spoken = (bar: Bar) =>
 .name { min-width: 0; overflow-wrap: anywhere; }
 .metric { display: flex; align-items: center; gap: 6px; min-height: 28px; border-left: 1px solid var(--border-strong); }
 .metric-title { display: none; }
-.bar { display: flex; gap: 2px; width: calc((100% - 82px) * var(--length)); height: 16px; }
+.bar { display: flex; gap: min(2px, 2%); width: calc((100% - 82px) * var(--length)); height: 16px; }
 .total { white-space: nowrap; }
 .total.muted { padding-left: 6px; }
 
 /* The pointer finds a part more easily than it is high */
-.part { position: relative; flex-basis: 0; min-width: 1px; margin: -6px 0; padding: 6px 0; }
+.part { position: relative; margin: -6px 0; padding: 6px 0; }
 .part i { display: block; height: 16px; }
 .part:last-child i { border-radius: 0 4px 4px 0; }
 .part:hover i { filter: brightness(1.15); }

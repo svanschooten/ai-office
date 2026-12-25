@@ -62,7 +62,7 @@ export interface Bar {
   total: string;
   /** Its length, as a part of the longest there can be. */
   length: number;
-  parts: { test: BenchmarkTest['test']; name: string; value: number; label: string }[];
+  parts: { test: BenchmarkTest['test']; name: string; /** Of the bar. */ part: number; label: string }[];
 }
 
 const sum = (values: readonly number[]) => values.reduce((a, b) => a + b, 0);
@@ -79,10 +79,14 @@ export function chartOf(results: readonly Benchmark[]): { result: Benchmark; bar
   return [...results]
     .sort((a, b) => passed(b) - passed(a))
     .map(result => {
-      const parts = (value: (t: BenchmarkTest) => number, label: (t: BenchmarkTest) => string) =>
-        TESTS.flatMap(({ id, name }) =>
-          result.tests.filter(t => t.test === id).map(t => ({ test: id, name, value: value(t), label: label(t) }))
+      const parts = (value: (t: BenchmarkTest) => number, label: (t: BenchmarkTest) => string) => {
+        const whole = sum(result.tests.map(value)) || 1;
+        return TESTS.flatMap(({ id, name }) =>
+          result.tests
+            .filter(t => t.test === id)
+            .map(t => ({ test: id, name, part: value(t) / whole, label: label(t) }))
         );
+      };
       const total = spent(result);
       return {
         result,
