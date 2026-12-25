@@ -72,8 +72,24 @@ export const forgetNewProject = () => Object.assign(newProject, { name: '', desc
 /** Answers being written: to what is in the inbox, by item, on its page or in the tray; and to a project's questions. */
 export const answers = reactive<Record<string, string>>({});
 
-/** Position templates being edited, by id (none for a new one): the text, and what it was changed from. */
-export const templates = new Map<string, { text: string; loaded: string }>();
+/** A position template being edited: the text, and what it was changed from. */
+export interface TemplateDraft {
+  text: string;
+  loaded: string;
+}
+
+const templates = new Map<string, TemplateDraft>();
+
+/** The template of a position, or of a new one without an id: the same one for each form it is open in. */
+export function templateOf(id = ''): TemplateDraft {
+  let draft = templates.get(id);
+  if (draft === undefined) {
+    draft = reactive<TemplateDraft>({ text: '', loaded: '' });
+    templates.set(id, draft);
+  }
+  return draft;
+}
+export const forgetTemplate = (id = '') => templates.delete(id);
 
 export function forgetDrafts(): void {
   templates.clear();
