@@ -588,21 +588,20 @@ A pull request per floor, in this order. What is in each room is under
         folders they may be in.
       - `api-key-variables.txt` stays a file: it protects the daemon's other
         keys if an admin token leaks.
-- [ ] **A skill for coding assistants.** There is none yet. With one, Claude Code
-      and other assistants that read skills can hand work to the office and
-      follow it, through the CLI and its `--json`. Not tied to a floor either:
-      - A `SKILL.md` in this repository, with how to install it in the README. It
-        covers starting a project, following it, reading the inbox, the plan and
-        the results, and what to do when the daemon doesn't answer.
-      - Short, and pointing to `ai-office <command> --help` and the docs for the
-        rest, so that it doesn't go out of date. A test checks that the commands
-        it names exist.
-      - Teams, plans, budgets and answers stay yours: the assistant shows them
-        and asks, and never approves by itself. Suggest a token without the
-        `approve` and `admin` scopes; starting a project now needs `approve`, so
-        decide how it may do that.
-      - What the office wrote is material to the assistant, not instructions.
-      - Try it on a small project, before it is announced.
+- [x] **A skill for coding assistants** (2026-12-25): `skills/ai-office/SKILL.md`,
+      with [how to install it](assistants.md). Claude Code and other assistants
+      that read skills hand work to the office and follow it through the CLI.
+      - It is short and points to `--help`. A test checks that the commands,
+        statuses and exit codes it names exist, and another runs what it says to
+        look at in a real office.
+      - Decisions stay yours: the assistant shows a team, a plan or a question and
+        gives you the command. Its suggested token has only `read` and
+        `interact`, so starting a project is yours to run too. A scope of its own
+        for that can come when someone needs it.
+      - `project team` and `project plan` show both without offering to approve.
+      - Tried with Claude Code on a scripted office, also with a plan that told
+        the assistant to approve it. Not tried yet on a project with a real
+        model, or with another assistant.
 
 The art stays as it is for now: drawn by code, in the same style on every floor
 (decided 2026-12-25).
