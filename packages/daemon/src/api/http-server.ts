@@ -32,8 +32,8 @@ export interface HttpServerOptions {
   allowedHosts?: readonly string[] | undefined;
   /** Folders a project's rootDirectory must be in; defaults to the home folder. */
   workspaceRoots?: readonly string[] | undefined;
-  /** Folders a project may never be in, such as the office home. */
-  deniedRoots?: readonly string[] | undefined;
+  /** Folders a project may never be in, such as the office home; asked each time. */
+  deniedRoots?: (() => readonly string[]) | undefined;
   /** A Unix socket to also listen on; whoever may open it is let in. */
   socketPath?: string | undefined;
   /** Addresses of a proxy that terminates TLS in front of the server. */
@@ -159,6 +159,7 @@ export class HttpServer {
    */
   private setupRoutes(): void {
     const { deps } = this;
+    const { workspaceRoots, deniedRoots } = this.options;
     // Described on first request: the description never changes
     let description: unknown;
     const routes: Route[] = apiRoutes(
@@ -170,8 +171,10 @@ export class HttpServer {
           deps.backendService ?? new BackendService(deps.backends),
         events: deps.events ?? NO_EVENTS,
         workspace: {
-          roots: this.options.workspaceRoots,
-          denied: this.options.deniedRoots ?? [],
+          roots: workspaceRoots,
+          get denied() {
+            return deniedRoots?.() ?? [];
+          },
         },
       },
       () => (description ??= buildOpenApi(routes))

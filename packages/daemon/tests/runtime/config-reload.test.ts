@@ -499,6 +499,24 @@ execution:
         expect((await patch(body)).status).toBe(200);
       });
 
+      it('asks before workers can run code again', async () => {
+        const run = (runner: string) => ({ execution: { runner } });
+        expect((await patch(run('disabled'))).status).toBe(200);
+        for (const runner of ['auto', 'docker', 'bwrap']) {
+          const refused = await patch(run(runner));
+          expect(refused.status).toBe(409);
+          const [risk] = (await refused.json()).error.details;
+          expect(risk.path).toBe('execution.runner');
+          expect(risk.message).toContain('can run code');
+          expect(risk.message.includes('no memory')).toBe(runner === 'bwrap');
+        }
+        expect((await confirm(run('auto'), 'execution.runner')).status).toBe(
+          200
+        );
+        // From one that runs code to another is no more reach
+        expect((await patch(run('podman'))).status).toBe(200);
+      });
+
       it('asks nothing when they get less', async () => {
         const body = {
           execution: { runner: 'disabled', memory_mb: 256 },
@@ -609,6 +627,14 @@ execution:
         expect(await status(logs)).toBe(200);
         // Made at once, so it is known to work before the restart
         expect(fs.readdirSync(logs)).toEqual([]);
+        // A project can't take it in before the restart either
+        const taken = await api('/api/v1/projects', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ description: 'x', rootDirectory: dir }),
+        });
+        expect(taken.status).toBe(400);
+        expect(JSON.stringify(await taken.json())).toContain('data folder');
         expect(await status('/proc/nowhere/log')).toBe(400);
         fs.writeFileSync(path.join(logs, 'office-2026-01-01.log'), '');
         expect(await status('~/.ai-office/log')).toBe(200);

@@ -42,7 +42,8 @@ async function callOff() {
   <div v-else-if="live.refused" class="restarting note tone-warn row" role="alert">
     <span class="grow">
       The office can't start with the new
-      {{ live.refused.settings.join(', ') }} settings, so it went back to the
+      <template v-if="live.refused.settings.length > 0">{{ live.refused.settings.join(', ') }}</template>
+      settings, so it went back to the
       previous ones: {{ live.refused.error }}
     </span>
     <button class="button small ghost" type="button" @click="dismissRefused">

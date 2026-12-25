@@ -113,6 +113,15 @@ describe('NameAllocator', () => {
     expect(allocator.allocate()).toBe('Carol');
   });
 
+  it('skips the names of workers from before', () => {
+    mockFs.existsSync.mockReturnValue(true);
+    mockFs.readFileSync.mockReturnValue('Alice\nBob');
+    const allocator = new NameAllocator(testNamesPath);
+    allocator.reserve(['Alice', 'Worker-1']);
+    expect(allocator.allocate()).toBe('Bob');
+    expect(allocator.allocate()).toBe('Worker-2');
+  });
+
   it('should release names back to the pool', () => {
     const testNames = 'Alice\nBob';
     mockFs.existsSync.mockReturnValue(true);

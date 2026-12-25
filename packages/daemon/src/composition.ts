@@ -635,8 +635,13 @@ export function createOffice(
       host: server.host,
       allowedHosts: server.allowedHosts,
       workspaceRoots: server.workspaceRoots,
-      // A project around the log would have its workers read all of it
-      deniedRoots: [...deniedRoots, paths.logsDir],
+      // A project around the log would have its workers read all of it: the
+      // one written now, and the one that waits for a restart
+      deniedRoots: () => [
+        ...deniedRoots,
+        paths.logsDir,
+        resolvePath(reloader.settings().settings.log_directory, paths.home),
+      ],
       socketPath: server.socketPath,
       trustedProxy: server.trustedProxy,
       forwardedBy: server.forwardedBy,

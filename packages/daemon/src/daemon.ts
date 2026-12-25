@@ -232,6 +232,13 @@ export class Daemon implements DaemonInterface {
     });
   }
 
+  /** For the event of a start: what it could not use, if anything. */
+  private refusal(): { refused?: string[]; error?: string } {
+    return this.refused === undefined
+      ? {}
+      : { refused: this.refused.keys, error: this.refused.error };
+  }
+
   /** The office running now; another one after a restart. */
   get office(): OfficeApp {
     return this.app;
@@ -246,6 +253,11 @@ export class Daemon implements DaemonInterface {
 
     try {
       await this.startApp();
+      await this.app.events.emit({
+        type: 'office.started',
+        actor: 'system',
+        data: this.refusal(),
+      });
       Logger.info('Daemon: office started');
       this.checkBackends();
     } catch (error) {
@@ -376,10 +388,7 @@ export class Daemon implements DaemonInterface {
       await this.app.events.emit({
         type: 'office.restarted',
         actor: 'system',
-        data:
-          this.refused === undefined
-            ? { trial_until: this.trial?.until }
-            : { refused: this.refused.keys, error: this.refused.error },
+        data: { ...this.refusal(), trial_until: this.trial?.until },
       });
       Logger.info('Daemon: Restarted');
       this.checkBackends();

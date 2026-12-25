@@ -441,6 +441,11 @@ describe('Daemon', () => {
           keys: ['log_directory'],
           error: 'EACCES',
         });
+        expect(app.events.emit).toHaveBeenCalledWith({
+          type: 'office.started',
+          actor: 'system',
+          data: { refused: ['log_directory'], error: 'EACCES' },
+        });
       });
 
       it('starts with a file that still has the data_directory of before', async () => {

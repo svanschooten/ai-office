@@ -117,8 +117,8 @@ PATCH /api/v1/settings          ← partial settings; null removes a key
 - The path in `names_file` is not editable through the API: `GET` and
   `PUT /settings/names` edit the names themselves.
 - **What gives agents or others more reach needs a yes.** A server address
-  others reach, more proxies, origins or names it trusts, the sandbox's network, images,
-  `bwrap` runner and variables, `web.allow_private`, and `workspace_roots`
+  others reach, more proxies, origins or names it trusts, the sandbox's
+  network, images, `bwrap` runner and variables, turning it on again, `web.allow_private`, and `workspace_roots`
   outside the ones there were: without `?confirm=` naming each, the daemon
   answers `409 confirmation_required`, and `details` says what each does. It
   decides, not the client, so every client asks. `config.updated` records
