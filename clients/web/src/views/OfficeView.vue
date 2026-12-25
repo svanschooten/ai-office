@@ -4,6 +4,7 @@
  * building drawn by the game, and who is there. The address says which floor:
  * `/office?floor=penthouse`.
  */
+import type { WebSearch } from '@ai-office/contract';
 import { MousePointerClick, Move, Mouse, Users, X } from '@lucide/vue';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
@@ -142,6 +143,8 @@ const crates = computed(() => (floor.value?.kind === 'archive' ? cratesOf(archiv
 const inEngine = computed(() => floor.value?.kind === 'engine');
 const backends = useBackends(inEngine);
 const webSearch = useWebSearch(inEngine);
+/** A service without its key finds nothing either. */
+const canSearch = ({ service, key_source }: WebSearch) => service !== null && key_source !== 'none';
 const racks = computed(() => (inEngine.value ? racksOf(backends.data.value ?? [], status.data.value) : []));
 /** The floors whose things show something of the office. */
 const SHOWS: readonly RoomKind[] = ['lobby', 'penthouse', 'accounting', 'hr', 'archive', 'engine'];
@@ -158,7 +161,7 @@ const signs = computed<Signs | undefined>(() => {
     drawers: drawers.value,
     crates: crates.value,
     racks: racks.value,
-    unready: inEngine.value && webSearch.data.value !== undefined && webSearch.data.value.service === null,
+    unready: inEngine.value && webSearch.data.value !== undefined && !canSearch(webSearch.data.value),
     requests: building.value.waiting.filter(w => w.kind === 'staff').length,
   };
 });

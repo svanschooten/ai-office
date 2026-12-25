@@ -95,11 +95,14 @@ export const forgetTemplate = (id = '') => templates.delete(id);
 export const settingsDraft = {
   draft: ref<Record<string, unknown>>({}),
   saved: ref<Record<string, unknown>>({}),
+  /** What was typed in a field and doesn't parse yet, by its path. */
+  texts: reactive(new Map<string, string>()),
 };
 
 export function forgetDrafts(): void {
   settingsDraft.draft.value = {};
   settingsDraft.saved.value = {};
+  settingsDraft.texts.clear();
   templates.clear();
   for (const id of Object.keys(answers)) delete answers[id];
   forgetNewProject();

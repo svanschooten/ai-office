@@ -106,7 +106,7 @@ watch(
 );
 
 const { busy, error, run } = useAction();
-const textErrors = reactive(new Set<string>());
+const textErrors = reactive(new Map<string, string>());
 provide(TEXT_ERRORS, textErrors);
 
 const changed = computed(() => text.value !== loaded.value);

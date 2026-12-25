@@ -6,7 +6,7 @@
  */
 import { ApiRequestError } from '@ai-office/contract';
 import { RotateCw, Save, Undo2 } from '@lucide/vue';
-import { computed, provide, reactive, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onUnmounted, provide, ref, watch } from 'vue';
 import { api } from '@/api/client';
 import { keys } from '@/api/keys';
 import { useSettings, useSettingsSchema } from '@/api/settings';
@@ -30,7 +30,7 @@ const settings = useSettings();
 const schema = useSettingsSchema();
 
 // What is typed outlasts the form, which goes with its page or panel
-const { draft, saved } = settingsDraft;
+const { draft, saved, texts: textErrors } = settingsDraft;
 
 const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 
@@ -47,8 +47,10 @@ watch(
     // The draft is never kept as it was: saving it would put back the
     // values that changed elsewhere, past If-Match
     const mine = patch.value;
-    if (mine !== undefined && JSON.stringify(prune(next)) !== JSON.stringify(prune(saved.value))) {
-      rebased.value = true;
+    if (JSON.stringify(prune(next)) !== JSON.stringify(prune(saved.value))) {
+      if (mine !== undefined) rebased.value = true;
+      // It was typed over what is no longer there
+      textErrors.clear();
     }
     draft.value = (
       mine === undefined ? clone(next) : applyMergePatch(clone(next), clone(mine))
@@ -58,8 +60,11 @@ watch(
   { immediate: true }
 );
 
-const textErrors = reactive(new Set<string>());
 provide(TEXT_ERRORS, textErrors);
+// Each field takes its own out as it goes, as a removed row must; here all go
+let unfinished: [string, string][] = [];
+onBeforeUnmount(() => (unfinished = [...textErrors]));
+onUnmounted(() => unfinished.forEach(([path, text]) => textErrors.set(path, text)));
 const changes = computed(() => changedPaths(patch.value));
 
 const view = computed(() => settings.data.value?.view);
@@ -171,11 +176,11 @@ function discard() {
             <br />The settings changed elsewhere meanwhile; your changes are kept on top.
           </template>
           <template v-if="textErrors.size">
-            <br /><span class="tone-danger">Not valid yet: {{ [...textErrors].join(', ') }}.</span>
+            <br /><span class="tone-danger">Not valid yet: {{ [...textErrors.keys()].join(', ') }}.</span>
           </template>
         </span>
         <ErrorNote :error="error" />
-        <button class="button ghost" type="button" :disabled="!changes.length" @click="discard">
+        <button class="button ghost" type="button" :disabled="!changes.length && textErrors.size === 0" @click="discard">
           <Undo2 aria-hidden="true" />Discard
         </button>
         <button class="button primary" type="submit" :disabled="!changes.length || busy || textErrors.size > 0">

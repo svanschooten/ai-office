@@ -1255,7 +1255,7 @@ describe('OfficeView', () => {
   });
 
   describe('the engine room', () => {
-    const search = (service: 'brave' | null) => ({ service, key_source: 'none', services: [] }) as unknown as WebSearch;
+    const search = (service: 'brave' | null, key_source = 'none') => ({ service, key_source, services: [] }) as unknown as WebSearch;
     beforeEach(() => {
       backends.value = [{ id: 'claude', type: 'anthropic' }, { id: 'local', type: 'ollama' }] as Backend[];
       webSearch.value = search(null);
@@ -1285,7 +1285,11 @@ describe('OfficeView', () => {
       await flushPromises();
       expect(view.get('.opened tr[aria-current]').text()).toContain('local');
       expect(view.get('.opened tr[aria-current]').text()).toContain('Resume');
+      // Its key is missing
       webSearch.value = search('brave');
+      await flushPromises();
+      expect(game.shown).toMatchObject({ signs: { unready: true } });
+      webSearch.value = search('brave', 'secret');
       await flushPromises();
       expect(game.shown).toMatchObject({ signs: { unready: false } });
       view.unmount();
@@ -1309,6 +1313,28 @@ describe('OfficeView', () => {
       view.unmount();
     });
 
+    it('keeps text that does not parse yet, until you discard it or sign out', async () => {
+      settings.value = { view: { ...(settings.value!.view as object), settings: { extra: { a: 1 } } }, etag: '1' };
+      settingsSchema.value = { settings: { type: 'object', properties: { extra: { type: 'array', items: { type: 'array' } } } }, definitions: {} };
+      const { view } = await open('/office?floor=engine');
+      const reopened = async () => {
+        if (view.find('.opened').exists()) await view.get('.opened .close').trigger('click');
+        running()[0]!.options.onOpen('control');
+        await flushPromises();
+        return view.get<HTMLTextAreaElement>('.opened form textarea');
+      };
+      await (await reopened()).setValue('{"a":');
+      expect((await reopened()).element.value).toBe('{"a":');
+      expect(view.get('.opened form').text()).toContain('Not valid yet: extra');
+      expect(view.get('.opened form [type=submit]').attributes('disabled')).toBeDefined();
+      await view.findAll('.opened form button').find(b => b.text() === 'Discard')!.trigger('click');
+      expect(JSON.parse((await reopened()).element.value)).toEqual({ a: 1 });
+      await view.get('.opened form textarea').setValue('{"a":');
+      forgetDrafts();
+      expect(JSON.parse((await reopened()).element.value)).toEqual({ a: 1 });
+      view.unmount();
+    });
+
     it('checks the office when asked, shows its log and restarts it', async () => {
       api.getOfficeDoctor.mockReset().mockResolvedValue({ checks: [{ name: 'sandbox', status: 'warn', message: 'No runner' }] });
       api.getOfficeLogs.mockReset().mockResolvedValue({ lines: ['one', 'two'], cursor: 'c' });
@@ -1327,6 +1353,14 @@ describe('OfficeView', () => {
       expect(view.get('.opened .checks').text()).toContain('Warningsandbox: No runner');
       await press('Restart when idle');
       expect(api.postOfficeRestart).toHaveBeenCalledWith({ when: 'quiet' });
+      // This one breaks work off, so it asks
+      await press('Restart now');
+      expect(api.postOfficeRestart).toHaveBeenCalledTimes(1);
+      const dialog = document.querySelector('.dialog')!;
+      expect(dialog.textContent).toContain('Restart the office now?');
+      dialog.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+      await flushPromises();
+      expect(api.postOfficeRestart).toHaveBeenLastCalledWith({ when: 'now' });
       view.unmount();
     });
   });
