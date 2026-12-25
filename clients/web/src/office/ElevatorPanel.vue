@@ -3,7 +3,8 @@
 import { Building2, Lock, Maximize, Users } from '@lucide/vue';
 import { computed, nextTick, ref, watch } from 'vue';
 import ViewOptions from './ViewOptions.vue';
-import { goesTo, type Building, type Floor, type Part } from './model';
+import { goesTo, type Building, type Floor } from './model';
+import type { Part } from './rooms';
 
 const props = defineProps<{
   building: Building;

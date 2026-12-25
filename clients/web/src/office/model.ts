@@ -6,22 +6,7 @@
 import type { CeoState, InboxItem, Project, SnapshotWorker, StaffRequest, Task } from '@ai-office/contract';
 import { senderOf, withoutDecisions } from '@/lib/inbox';
 import { meets } from './behaviour';
-
-export type RoomKind =
-  | 'roof'
-  | 'penthouse'
-  | 'accounting'
-  | 'hr'
-  | 'library'
-  | 'project'
-  | 'lab'
-  | 'lounge'
-  | 'lobby'
-  | 'archive'
-  | 'engine';
-
-/** The parts the elevator panel separates: above, the projects, below them, and the basement. */
-export type Part = 'top' | 'projects' | 'bottom' | 'basement';
+import { ROOMS, type Part, type Room, type RoomKind } from './rooms';
 
 /**
  * `open`: it can be visited. `locked`: the token lacks the scope it needs.
@@ -92,28 +77,6 @@ export interface OfficeData {
   /** Those of them who go to the roof, not to the lounge. */
   outside?: ReadonlySet<string> | undefined;
 }
-
-interface Room {
-  kind: RoomKind;
-  part: Part;
-  name: string;
-  /** Its use needs the `admin` scope. */
-  admin?: boolean;
-}
-
-/** The floors that are always there, from the roof down; the projects go between. */
-const ROOMS: readonly Room[] = [
-  { kind: 'roof', part: 'top', name: 'Roof terrace' },
-  { kind: 'penthouse', part: 'top', name: 'Penthouse' },
-  { kind: 'accounting', part: 'top', name: 'Accounting' },
-  { kind: 'hr', part: 'top', name: 'HR', admin: true },
-  { kind: 'library', part: 'top', name: 'Library' },
-  { kind: 'lab', part: 'bottom', name: 'Test lab' },
-  { kind: 'lounge', part: 'bottom', name: 'Lounge' },
-  { kind: 'lobby', part: 'bottom', name: 'Lobby' },
-  { kind: 'archive', part: 'basement', name: 'Archive' },
-  { kind: 'engine', part: 'basement', name: 'Engine room', admin: true },
-];
 
 export const projectName = (project: Project): string => project.name ?? project.id;
 
