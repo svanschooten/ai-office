@@ -3,7 +3,7 @@
  * event makes it stale (keys.ts), so none of them polls.
  */
 import { allPages, ApiRequestError, type Position } from '@ai-office/contract';
-import { keepPreviousData, useQuery } from '@tanstack/vue-query';
+import { keepPreviousData, useQueries, useQuery } from '@tanstack/vue-query';
 import { computed, toValue, type MaybeRefOrGetter } from 'vue';
 import { api } from './client';
 import { keys } from './keys';
@@ -289,10 +289,19 @@ export function useLessonProposals() {
   });
 }
 
+const usageOf = (project: string | undefined) => ({
+  queryKey: keys.usageOf(project),
+  queryFn: ({ signal }: { signal: AbortSignal }) => api.getUsage({ project }, { signal }),
+});
+
 export function useUsage(project: MaybeRefOrGetter<string | undefined>) {
-  return useQuery({
-    queryKey: computed(() => [...keys.usage, toValue(project) ?? '']),
-    queryFn: ({ signal }) =>
-      api.getUsage({ project: toValue(project) }, { signal }),
-  });
+  return useQuery(computed(() => usageOf(toValue(project))));
+}
+
+/** What each of these projects used, by its id: only those that are known. */
+export function useUsages(projects: MaybeRefOrGetter<readonly string[]>) {
+  const queries = useQueries({ queries: computed(() => toValue(projects).map(usageOf)) });
+  return computed(
+    () => new Map(toValue(projects).flatMap((id, i) => (queries.value[i]?.data ? [[id, queries.value[i].data] as const] : [])))
+  );
 }

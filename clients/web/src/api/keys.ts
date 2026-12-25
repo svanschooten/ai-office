@@ -34,6 +34,8 @@ export const keys = {
   lessonsOf: (project: string | undefined) => ['lessons', 'list', project ?? ''] as const,
   lessonProposals: ['lessons', 'proposals'] as const,
   usage: ['usage'] as const,
+  /** One project's, or the whole office's. */
+  usageOf: (project: string | undefined) => ['usage', project ?? ''] as const,
   audit: ['audit'] as const,
   // What the settings pages show; `config` is the root of all of them
   backends: ['config', 'backends'] as const,
@@ -103,6 +105,8 @@ export function staleAfter(event: ApiEvent): Stale[] {
         only(keys.status),
         // Its proposals went with it
         ...(what === 'deleted' ? [all(keys.lessons)] : []),
+        // Its budget, perhaps
+        ...(what === 'updated' && id !== undefined ? [only(keys.usageOf(id))] : []),
       ];
     case 'lesson':
       return [all(keys.lessons), only(keys.inbox)];
@@ -152,9 +156,10 @@ export function staleAfter(event: ApiEvent): Stale[] {
           : [only(keys.chat(event.worker_id)), ...(what === 'finished' ? [all(keys.history(event.worker_id))] : [])]),
       ];
     case 'llm':
-      return [all(keys.usage)];
+      return id === undefined ? [all(keys.usage)] : [only(keys.usageOf(undefined)), only(keys.usageOf(id))];
     case 'budget':
-      return [all(keys.usage), ...ofProject(p => [only(keys.project(p))])];
+      // The snapshot's project says whether the office warned
+      return [all(keys.usage), only(keys.snapshot), ...ofProject(p => [only(keys.project(p))])];
     case 'backend':
       return [only(keys.status), only(keys.backends)];
     case 'position':
@@ -165,8 +170,9 @@ export function staleAfter(event: ApiEvent): Stale[] {
       return [
         only(keys.positions),
         all(['config']),
-        // Their limit may be another
+        // Their limit may be another, and that of projects without a budget
         all(keys.lessons),
+        all(keys.usage),
         ...((event.data as { file?: string } | undefined)?.file === 'ceo.yaml'
           ? [only(keys.snapshot), only(keys.status)]
           : []),

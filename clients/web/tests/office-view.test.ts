@@ -1,4 +1,4 @@
-import type { ApiEvent, InboxItem, Message, OfficeStatus, Snapshot, StaffRequest, Task, Thread } from '@ai-office/contract';
+import type { ApiEvent, InboxItem, Message, OfficeStatus, Snapshot, StaffRequest, Task, Thread, Usage } from '@ai-office/contract';
 import { ApiRequestError } from '@ai-office/contract';
 import { VueQueryPlugin } from '@tanstack/vue-query';
 import { flushPromises, mount } from '@vue/test-utils';
@@ -52,6 +52,8 @@ const api = vi.hoisted(() => ({
   getEvents: vi.fn(),
   postProjects: vi.fn(),
   postProjectsByIdCancel: vi.fn(),
+  postProjectsByIdResume: vi.fn(),
+  putProjectsByIdBudget: vi.fn(),
 }));
 const stream = vi.hoisted(() => ({ heard: new Set<(event: unknown) => void>(), recentEvents: { value: [] as unknown[] } }));
 const live = reactive<{ known: boolean; status: string; seq?: number }>({ known: true, status: 'live' });
@@ -68,6 +70,7 @@ const happens = async (event: Partial<ApiEvent>) => {
   await flushPromises();
 };
 const staff = ref<StaffRequest[]>([]);
+const usages = ref(new Map<string, Usage>());
 const mail = { all: ref<Message[]>([]), open: ref<Message[]>([]), dead: ref<Message[]>([]), ceo: ref<Message[]>([]) };
 const arrivals = ref<ApiEvent[]>([]);
 const none = () => ({ data: ref([]), error: ref(null) });
@@ -101,6 +104,9 @@ vi.mock('@/api/queries', () => ({
   usePlan: () => ({ data: ref({ plan: 'First the port.' }), error: ref(null) }),
   useThreads: () => ({ data: threads, error: ref(null) }),
   useThread: none,
+  useUsage: () => ({ data: ref(undefined), error: ref(null) }),
+  // Only what is asked for
+  useUsages: (ids: () => string[]) => computed(() => new Map([...usages.value].filter(([id]) => ids().includes(id)))),
 }));
 vi.mock('@/api/client', () => ({ may: () => true, describeError: String, api }));
 
@@ -1153,6 +1159,99 @@ describe('OfficeView', () => {
       const { view } = await open();
       expect(view.find('.away').exists()).toBe(false);
       expect(mark().seq).toBe(2);
+      view.unmount();
+    });
+  });
+
+  describe('accounting', () => {
+    const used = (n: number, limit?: number) =>
+      ({
+        totals: { calls: 1, requests: 1, inputTokens: n, outputTokens: 0, cachedTokens: 0, cost: 0.5 },
+        groups: [],
+        budget: { limit: { tokens: limit }, spent: limit === undefined ? [] : [{ scope: 'project tokens', limit, used: n }] },
+      }) as unknown as Usage;
+    const two = () => ({
+      ...snapshot(),
+      projects: [
+        { id: 'p1', name: 'Atlas', status: 'paused', pauseReason: 'budget', budget: { tokens: 100 }, createdAt: '2026-01-02' },
+        { id: 'p2', name: 'Beacon', status: 'executing', createdAt: '2026-01-01' },
+      ],
+    });
+    beforeEach(() => {
+      office.value = two() as unknown as Snapshot;
+      usages.value = new Map([['p1', used(100, 100)], ['p2', used(5)]]);
+    });
+    afterEach(() => (usages.value = new Map()));
+
+    it('hangs a meter per project, names the one pointed at, and opens it', async () => {
+      const { view } = await open('/office?floor=accounting');
+      const game = running()[0]!;
+      expect(game.shown).toMatchObject({
+        map: 'accounting',
+        signs: { meters: [{ project: 'p1', frame: 'meter-full' }, { project: 'p2', frame: 'meter' }] },
+      });
+      game.options.onLabels([{ id: 'meters:p1', x: 10, y: 10 }, { id: 'meters:p2', x: 20, y: 10 }]);
+      game.options.onPoint('meters:p2');
+      await flushPromises();
+      expect(view.get('.labels').text()).toBe('Beacon');
+
+      game.options.onOpen('meters:p1');
+      await flushPromises();
+      expect(view.get('.opened [aria-expanded="true"]').text()).toContain('100% of 100 tokens');
+      game.options.onOpen('meters:p2');
+      await flushPromises();
+      expect(view.get('.opened [aria-expanded="true"]').text()).toContain('5 tokens, no budget');
+      view.unmount();
+    });
+
+    it('raises a budget that ran out, and resumes the project', async () => {
+      const { view } = await open('/office?floor=accounting');
+      running()[0]!.options.onOpen('meters:p1');
+      await flushPromises();
+      const tokens = view.findAll('.budget-form input')[1]!;
+      const submit = () => view.get('.budget-form button[type=submit]');
+      expect(submit().attributes('disabled')).toBeDefined();
+      for (const [text, says] of [['', 'not taken away'], ['0', 'above 0'], ['1.5', 'whole number']] as const) {
+        await tokens.setValue(text);
+        expect(view.get('.budget-form [role=alert]').text()).toContain(says);
+        expect(submit().attributes('disabled')).toBeDefined();
+      }
+      await tokens.setValue('200');
+      await view.get('.budget-form').trigger('submit');
+      await flushPromises();
+      // Only what changed
+      expect(api.putProjectsByIdBudget.mock.calls).toEqual([['p1', { tokens: 200 }]]);
+      await view.findAll('.opened button').find(b => b.text() === 'Resume')!.trigger('click');
+      await flushPromises();
+      expect(api.postProjectsByIdResume).toHaveBeenCalledWith('p1');
+      view.unmount();
+    });
+
+    it('says which limit a worker has from its template', async () => {
+      const worker = (workerId: string, limit: number) => ({ scope: 'worker tokens', workerId, limit, used: 1 });
+      const hint = async (...spent: object[]) => {
+        usages.value = new Map([['p1', { ...used(1), budget: { limit: {}, spent } } as unknown as Usage]]);
+        const { view } = await open('/office?floor=accounting');
+        running()[0]!.options.onOpen('meters:p1');
+        await flushPromises();
+        const [, tokens, each] = view.findAll('.budget-form input').map(i => i.attributes('placeholder'));
+        view.unmount();
+        expect(tokens).toBe('No limit');
+        return each;
+      };
+      expect(await hint()).toBe('By template, if any');
+      expect(await hint(worker('w1', 50000), worker('w2', 50000))).toBe('50000 by template');
+      expect(await hint(worker('w1', 50000), worker('w2', 9000))).toBe('9000 to 50000 by template');
+    });
+
+    it('opens the ledger, and asks for no usage on other floors', async () => {
+      const { view, router } = await open('/office?floor=accounting');
+      running()[0]!.options.onOpen('ledger');
+      await flushPromises();
+      expect(view.get('.opened').text()).toContain('By model');
+      await router.push('/office?floor=lobby');
+      await flushPromises();
+      expect(running()[0]!.shown).toMatchObject({ map: 'lobby', signs: { meters: [] } });
       view.unmount();
     });
   });

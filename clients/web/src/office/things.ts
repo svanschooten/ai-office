@@ -1,7 +1,9 @@
 /** The things on a floor that open a panel, by the `opens` of its map. */
 import {
   DoorOpen,
+  BookOpenText,
   DraftingCompass,
+  Gauge,
   Inbox,
   Mail,
   Mails,
@@ -40,6 +42,8 @@ export const THINGS = {
   door: { name: 'Front door', about: 'Start a new project', icon: DoorOpen, on: 'lobby', narrow: true, needs: 'interact' },
   tray: { name: 'Your tray', about: 'What waits for you', icon: Inbox, on: 'penthouse', narrow: true },
   blueprint: { name: 'Blueprint', about: 'Start a new project', icon: DraftingCompass, on: 'penthouse', narrow: true, needs: 'interact' },
+  meters: { name: 'Meters', about: 'What each project used, and may use', icon: Gauge, on: 'accounting' },
+  ledger: { name: 'Ledger', about: 'All usage and cost', icon: BookOpenText, on: 'accounting' },
 } as const satisfies Record<string, Thing>;
 export type ThingId = keyof typeof THINGS;
 
@@ -47,7 +51,7 @@ export const thing = (id: ThingId): Thing => THINGS[id];
 export const isThing = (id: string): id is ThingId => Object.hasOwn(THINGS, id);
 
 /** What is open beside or over the floor. */
-export type Opened = { kind: 'person'; id: string; /** To write with them. */ chat?: true } | { kind: 'thing'; id: ThingId } | { kind: 'message'; id: string };
+export type Opened = { kind: 'person'; id: string; /** To write with them. */ chat?: true } | { kind: 'thing'; id: ThingId; /** The project whose meter it is. */ project?: string } | { kind: 'message'; id: string };
 
 /** A thing on a floor to go to, or a message to read there. */
 export interface Target {
