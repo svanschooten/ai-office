@@ -599,6 +599,7 @@ export function createOffice(
       secrets: config.secrets,
       keyVariablesFile: paths.keyVariablesFile,
       tasks: ceo.board,
+      workers: database.workers,
       messages: database.messages,
       messageBus,
       eventLog: database.events,

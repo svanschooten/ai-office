@@ -427,6 +427,29 @@ export const PlaybookDetailResource = z
   })
   .meta({ id: 'PlaybookDetail' });
 
+const notesFields = {
+  /** The name of the file, made from its worker's id. */
+  id: z.string(),
+  /** Whose they are, also when they left; absent when the office no longer knows. */
+  worker: z
+    .object({ id: z.string(), name: z.string(), position: z.string() })
+    .optional(),
+  updatedAt: z.string(),
+  bytes: z.number(),
+};
+
+export const NotesResource = z.object(notesFields).meta({ id: 'Notes' });
+
+export const NotesDetailResource = z
+  .object({
+    ...notesFields,
+    /** Each note under the time it was written. */
+    markdown: z.string(),
+    /** Only the last notes: there are too many to send. */
+    truncated: z.boolean(),
+  })
+  .meta({ id: 'NotesDetail' });
+
 const LessonRef = z.object({ id: z.string(), text: z.string() });
 
 export const LessonProposalResource = z

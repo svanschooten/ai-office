@@ -53,6 +53,7 @@ export function testApiDeps(
     keyVariablesFile: '/nonexistent/api-key-variables.txt',
     shutdownSeconds: () => 0,
     tasks: unused('tasks'),
+    workers: unused('workers'),
     messages: unused('messages'),
     messageBus: unused('messageBus'),
     eventLog: unused('eventLog'),
