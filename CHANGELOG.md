@@ -35,6 +35,7 @@
 
 ### Fixed
 
+- On OpenAI's own models a worker that opened files one at a time forgot the first ones while it read the rest, so it read them again and again until its turn ended, without handing anything in. What it looks up now stays for 20 more lookups, or about 75,000 tokens of them if that is less, and is then cleared in batches of about 25,000 tokens. Between two batches the prompt only grows, so more of it is read from OpenAI's cache, which costs less. Local models keep the last two steps, as before.
 - A worker whose command had to wait for another sandbox of the project was shown as working and kept one of the office's 8 turns (`scheduler.max_parallel_turns`), so a few of them could hold up every project. It is now shown as waiting for a sandbox, and others get its turn, and its place on its backend, until its command has run.
 - A worker could write position templates, playbooks and checks in a subfolder (`sub/.ai-office/`), and they counted, with their tools and network, once that folder was made a project. Its file tools now refuse that. A folder that already holds such files, also from a repository you cloned, becomes a project's only after you agree: the web UI and `ai-office project create` list them and ask, and the API answers `confirmation_required` until you send `acceptOfficeFiles`.
 - `PUT /positions/{id}` with an invalid template says what is wrong, field by field, as `POST /positions` now does too, instead of answering with an internal error.
