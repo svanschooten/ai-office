@@ -1,6 +1,6 @@
 # The office building (gamified client)
 
-**Status:** proposal, 2026-12-10. The [build plan](#build-plan) up to wave 1 is built: the building, its elevator, the project floors with everyone at their desk, panels behind the things in the room, chat with a worker, people who walk, meet and take breaks, the lobby and the penthouse (2026-12-16). See [The building so far](#the-building-so-far).
+**Status:** built, as a preview. Proposed 2026-12-10; every floor and the day and night cycle are there since 2026-12-25. What is still to come is in [phase 8 of the roadmap](../docs/roadmap.md#phase-8-the-other-floors). See [The building so far](#the-building-so-far).
 
 An isometric pixel-art office building. You watch the workers walk, chat and work, and you run your projects by clicking the things in the rooms. It is a calm thing to leave open, and a lightly gamified project management tool.
 
@@ -10,7 +10,7 @@ An isometric pixel-art office building. You watch the workers walk, chat and wor
 - Pixel-art sprites, colored by the app's themes: Cyber is a neon office, Retro an 80s one.
 - Only the management actions the office has today.
 - Desktop only. A phone keeps the existing pages.
-- Every floor below is in the design. They are built in waves, after the building, the elevator and one floor work.
+- Every floor below is in the design. They were built in waves, after the building, the elevator and one floor worked.
 
 ## Principles
 
@@ -248,7 +248,7 @@ The art drawn by code stays for now (decided 2026-12-25). Should bought art repl
 | [Meru Stack office characters](https://merustack.itch.io/office-characters), name your price | 12 characters, 8 directions, walk, drink, Aseprite JSON | Sit and type | No redistributing the assets |
 | [ThirdAngle office pack](https://thirdangle.itch.io/office-pack), $4.99 | Furniture on a 64×32 grid | Characters | No redistributing the sprites |
 
-The repository is private today, so bought sprites can be committed to it. Before making it public, they would have to move out of it unless the author permits. The code therefore finds art by name from one manifest, with plain placeholder blocks when a file is missing.
+The repository is public, so bought sprites can't be committed to it unless their author permits that. They would have to stay outside it, and the code would then find art by name from one manifest, with plain placeholder blocks when a file is missing. That manifest is not built yet.
 
 ## What the daemon should add
 
@@ -270,7 +270,7 @@ One pull request per step.
 | 5 | Worker chat and actions | Message, pause, resume, terminate, reload from a desk | M, done |
 | 6 | Life | Walking, lounge, event reactions; reduced motion respected | M, done |
 | 7 | Lobby and penthouse | Directory, arrivals, while-you-were-away; CEO, tray, blueprint | M, done |
-| — | Wave 2, 3, 4 | A pull request per floor, in the order of [phase 8 of the roadmap](../docs/roadmap.md#phase-8-the-other-floors) | M each |
+| — | Wave 2, 3, 4 | A pull request per floor, in the order of [phase 8 of the roadmap](../docs/roadmap.md#phase-8-the-other-floors) | M each, done |
 
 After step 5, use it for a week before adding more.
 
@@ -350,7 +350,3 @@ node design/sheets/render.mjs office
 ```
 
 It writes `design/concepts/<view>-<style>-<mode>.png`, with the same Chromium as the design sheets.
-
-## Still open
-
-1. **Art:** which pack, or drawn ourselves; chosen later.
