@@ -13,7 +13,7 @@ export type RunnerKind = 'docker' | 'podman' | 'bwrap';
 export const SANDBOX_WORKSPACE = '/workspace';
 
 /** PATH inside the sandbox. The daemon's PATH is never passed on. */
-export const SANDBOX_PATH =
+const SANDBOX_PATH =
   '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin';
 
 export interface RunRequest {

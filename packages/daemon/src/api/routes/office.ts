@@ -14,7 +14,7 @@ import {
 } from '../schemas/resources';
 import type { ApiDeps } from './deps';
 
-export const HealthResource = z.object({ status: z.literal('ok') });
+const HealthResource = z.object({ status: z.literal('ok') });
 
 export function officeRoutes(deps: ApiDeps, describe: () => unknown): Route[] {
   const { ceo, daemon } = deps;

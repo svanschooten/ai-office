@@ -20,17 +20,6 @@ export function renderTemplate(
   );
 }
 
-/**
- * Utility for rendering Mustache templates WITH HTML escaping.
- * Use this if you are generating HTML content.
- */
-export function renderHtmlTemplate(
-  template: string,
-  view: Record<string, unknown>
-): string {
-  return Mustache.render(template, view);
-}
-
 type Token = [string, string, number, number, Token[]?, ...unknown[]];
 
 /** The variable names a Mustache template reads, outside of lists. */

@@ -5,7 +5,7 @@ import type {
   ExecutionRunner,
 } from '../../runtime/execution/types';
 
-export const LANGUAGES = {
+const LANGUAGES = {
   javascript: { cmd: 'node', args: ['-'] },
   python: { cmd: 'python3', args: ['-'] },
   bash: { cmd: 'bash', args: ['-s'] },

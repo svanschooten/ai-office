@@ -42,7 +42,7 @@ export const DEFAULT_FORBIDDEN_PATHS = [
  * Readable, but written only by the office's own tools: each worker's notes
  * (`.ai-office/notes/<worker>.md`) only grow, through its `write_note`.
  */
-export const OFFICE_WRITTEN_PATHS = atAnyDepth(['.ai-office/notes/']);
+const OFFICE_WRITTEN_PATHS = atAnyDepth(['.ai-office/notes/']);
 
 export const DEFAULT_MAX_FILE_BYTES = 10 * 1024 * 1024;
 

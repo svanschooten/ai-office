@@ -19,11 +19,6 @@ export type Id = string;
 export type TeamId = string;
 
 /**
- * Represents a position identifier
- */
-export type PositionId = string;
-
-/**
  * Represents a project identifier
  */
 export type ProjectId = string;
@@ -175,23 +170,3 @@ export interface InboxItem {
  * doesn't work. `restart`: settings wait for one.
  */
 export type InboxAction = 'connect_provider' | 'connect_search' | 'restart';
-
-/**
- * Generic result type for operations that can succeed or fail
- */
-export type Result<T, E = Error> =
-  { success: true; data: T } | { success: false; error: E };
-
-/**
- * Utility function to create a successful result
- */
-export function success<T>(data: T): Result<T, never> {
-  return { success: true, data };
-}
-
-/**
- * Utility function to create a failed result
- */
-export function failure<E>(error: E): Result<never, E> {
-  return { success: false, error };
-}

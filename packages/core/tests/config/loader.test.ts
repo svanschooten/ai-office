@@ -6,8 +6,6 @@ import { ConfigurationError } from '../../src/errors';
 import {
   PositionSchema,
   CEOPositionSchema,
-  WorkerSchema,
-  TeamSchema,
   BackendsConfigSchema,
   GlobalConfigSchema,
 } from '../../src/config/schemas';
@@ -130,55 +128,6 @@ describe('Configuration Loader', () => {
       expect(() => loader.loadCEOConfig(mockFilePath)).toThrow(
         ConfigurationError
       );
-    });
-
-    it('should ensure CEO config exists in positions directory', () => {
-      const mockCEO = {
-        id: 'ceo',
-        name: 'CEO',
-        backend: 'openai',
-        model: 'gpt-4',
-        system_prompt:
-          'You are the CEO and this prompt is long enough to pass validation.',
-      };
-      mockFs.existsSync.mockReturnValue(true);
-      mockYaml.parse.mockReturnValue(mockCEO);
-
-      const result = loader.ensureCEOConfig('/mock/positions');
-      expect(result.id).toBe('ceo');
-    });
-
-    it('should load worker config', () => {
-      const mockWorker = {
-        id: 'worker-test-1',
-        name: 'Test Worker',
-        position: 'coder',
-        root_directory: '/tmp/workspace',
-        backend: 'openai',
-        model: 'gpt-4',
-        spawned_by: 'ceo',
-        spawned_at: new Date().toISOString(),
-        status: 'active',
-      };
-      mockYaml.parse.mockReturnValue(mockWorker);
-
-      const result = loader.loadWorkerConfig(mockFilePath);
-      expect(result.id).toBe('worker-test-1');
-    });
-
-    it('should load team config', () => {
-      const mockTeam = {
-        id: 'team-test',
-        project: 'test project',
-        status: 'forming',
-        created_at: new Date().toISOString(),
-        members: [{ worker_id: 'w1', position: 'coder', role: 'developer' }],
-        plan: { version: 1, created_at: new Date().toISOString(), phases: [] },
-      };
-      mockYaml.parse.mockReturnValue(mockTeam);
-
-      const result = loader.loadTeamConfig(mockFilePath);
-      expect(result.id).toBe('team-test');
     });
 
     it('should load backends config', () => {

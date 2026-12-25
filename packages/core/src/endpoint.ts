@@ -16,7 +16,7 @@ export interface Endpoint {
   trial?: boolean | undefined;
 }
 
-export function endpointFile(home: string): string {
+function endpointFile(home: string): string {
   return path.join(home, 'endpoint.json');
 }
 

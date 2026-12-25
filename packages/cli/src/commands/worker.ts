@@ -53,7 +53,7 @@ const ROLES: Record<string, string> = {
 };
 
 /** A worker's history as markdown: one section per thread, oldest first. */
-export function formatHistory(
+function formatHistory(
   worker: HistoryWorker,
   entries: readonly HistoryEntry[]
 ): string {

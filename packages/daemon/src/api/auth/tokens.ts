@@ -10,7 +10,7 @@ import { Logger } from '@ai-office/core/logger';
 import { readCredentials, writeCredentials } from '@ai-office/core/credentials';
 import type { ApiTokenRepository } from '../../store/repositories/api-tokens';
 
-export const TOKEN_PREFIX = 'aio_';
+const TOKEN_PREFIX = 'aio_';
 
 /** How often a token's last use is written down. */
 const USE_RESOLUTION_MS = 60_000;

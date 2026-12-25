@@ -16,7 +16,7 @@ import {
 import { InvalidTransition } from '@ai-office/core/lifecycle';
 
 /** Every error code the API answers with, and its status. */
-export const ERROR_CODES = {
+const ERROR_CODES = {
   validation_error: 400,
   unauthorized: 401,
   forbidden: 403,
