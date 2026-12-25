@@ -88,6 +88,8 @@ export function chartOf(results: readonly Benchmark[]): { result: Benchmark; bar
         );
       };
       const total = spent(result);
+      // Of fewer tests it is less, not better
+      const star = result.tests.length < TESTS.length ? ' *' : '';
       return {
         result,
         bars: [
@@ -102,14 +104,14 @@ export function chartOf(results: readonly Benchmark[]): { result: Benchmark; bar
           {
             title: 'Time',
             about: 'of one round',
-            total: duration(time(result)),
+            total: `${duration(time(result))}${star}`,
             length: time(result) / longest,
             parts: parts(t => t.seconds, t => duration(t.seconds)),
           },
           {
             title: 'Cost',
             about: 'of one round',
-            total: total === undefined ? 'no price' : cost(total),
+            total: total === undefined ? 'no price' : `${cost(total)}${star}`,
             length: (total ?? 0) / dearest,
             parts: total === undefined ? [] : parts(t => t.cost!, t => cost(t.cost)),
           },

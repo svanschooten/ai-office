@@ -7,6 +7,8 @@ import { chartOf, ranOn, TESTS, type Bar } from '@/lib/benchmarks';
 const props = defineProps<{ results: readonly Benchmark[] }>();
 const rows = computed(() => chartOf(props.results));
 
+const partial = computed(() => props.results.some(result => result.tests.length < TESTS.length));
+
 const spoken = (bar: Bar) =>
   [`${bar.title}: ${bar.total}`, ...bar.parts.map(part => `${part.name} ${part.label}`)].join(', ');
 </script>
@@ -44,6 +46,7 @@ const spoken = (bar: Bar) =>
         <span class="total" :class="{ muted: bar.parts.length === 0 }">{{ bar.total }}</span>
       </div>
     </div>
+    <p v-if="partial" class="muted">* Did not do every test, so its time and cost are of fewer.</p>
   </div>
 </template>
 

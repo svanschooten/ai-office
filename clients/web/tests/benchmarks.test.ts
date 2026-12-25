@@ -110,7 +110,8 @@ describe('the benchmarks page', () => {
     const bars = view.findAll('.chart [role=img]').map(bar => bar.attributes('aria-label'));
     expect(bars).toHaveLength(6);
     expect(bars[0]).toBe('Checks passed: 1.75 of 2, Haiku 15 of 15 checks, Website 9 of 12 checks');
-    expect(bars[2]).toMatch(/^Cost: \$0\.75/);
+    expect(bars[2]).toMatch(/^Cost: \$0\.7500 \*,/);
+    expect(view.get('.chart').text()).toContain('* Did not do every test');
     expect(bars[3]).toBe('Checks passed: 0.33 of 1, Haiku 5 of 15 checks');
     expect(bars[5]).toBe('Cost: no price');
   });
