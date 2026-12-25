@@ -6,7 +6,7 @@ import { comparisonPage } from './report';
 import { answerQuestions } from './run-project';
 import { BENCHMARK } from './tests';
 
-const project = (key: string) => BENCHMARK.find(p => p.key === key)!;
+const project = (test: string) => BENCHMARK.find(p => p.test === test)!;
 
 describe('the checks of the benchmark', () => {
   let root: string;
@@ -138,7 +138,6 @@ it('keeps what people typed from breaking the page', () => {
     results: [
       {
         test: 'haiku',
-        project: 'haiku',
         round: 1,
         ended: 'completed',
         checks: { passed: 5, total: 5, failed: [] },

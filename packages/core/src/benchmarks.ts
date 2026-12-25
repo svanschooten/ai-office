@@ -16,7 +16,14 @@ import { getAIOfficeHome } from './paths';
  */
 export const BENCHMARK_VERSION = 1;
 
-export const BENCHMARK_TESTS = ['haiku', 'everything', 'website'] as const;
+export const BENCHMARK_TESTS = [
+  'haiku',
+  'library',
+  'announcement',
+  'hours',
+  'release-notes',
+  'website',
+] as const;
 export type BenchmarkTest = (typeof BENCHMARK_TESTS)[number];
 
 /** How a project ended: `stopped` when it failed, or the office gave up. */
@@ -37,8 +44,6 @@ const Line = z
 
 const BenchmarkRunSchema = z.strictObject({
   test: z.enum(BENCHMARK_TESTS),
-  /** The project within the test; the same as the test when it has one. */
-  project: z.string().regex(/^[a-z][a-z-]*$/),
   round: z.number().int().min(1),
   ended: z.enum(BENCHMARK_ENDS),
   checks: z.strictObject({
@@ -106,14 +111,11 @@ export interface BenchmarkEntry {
 export interface BenchmarkSummary {
   test: BenchmarkTest;
   rounds: number;
-  /** Projects completed, of those that ran. */
+  /** Rounds in which the project was completed. */
   completed: number;
-  projects: number;
   checksPassed: number;
   checksTotal: number;
-  /**
-   * What a round takes: of each project the median over its rounds, added up.
-   */
+  /** The median of its rounds, as are the tokens and the cost. */
   seconds: number;
   inputTokens: number;
   cachedTokens: number;
@@ -199,29 +201,25 @@ export function summarizeBenchmark(
   return BENCHMARK_TESTS.flatMap(test => {
     const runs = result.results.filter(run => run.test === test);
     if (runs.length === 0) return [];
-    const projects = [...new Set(runs.map(run => run.project))].map(key =>
-      runs.filter(run => run.project === key)
-    );
-    const round = (value: (run: BenchmarkRun) => number) =>
-      projects.reduce((sum, rounds) => sum + median(rounds.map(value)), 0);
+    const middle = (value: (run: BenchmarkRun) => number) =>
+      median(runs.map(value));
     const total = (value: (run: BenchmarkRun) => number) =>
       runs.reduce((sum, run) => sum + value(run), 0);
     const timed = runs.filter(run => (run.modelSeconds ?? 0) > 0);
     const modelSeconds = timed.reduce((sum, r) => sum + r.modelSeconds!, 0);
     return {
       test,
-      rounds: Math.max(...projects.map(rounds => rounds.length)),
+      rounds: runs.length,
       completed: runs.filter(run => run.ended === 'completed').length,
-      projects: runs.length,
       checksPassed: total(run => run.checks.passed),
       checksTotal: total(run => run.checks.total),
-      seconds: Math.round(round(run => run.seconds)),
-      inputTokens: Math.round(round(run => run.tokens.input)),
-      cachedTokens: Math.round(round(run => run.tokens.cached)),
-      outputTokens: Math.round(round(run => run.tokens.output)),
+      seconds: Math.round(middle(run => run.seconds)),
+      inputTokens: Math.round(middle(run => run.tokens.input)),
+      cachedTokens: Math.round(middle(run => run.tokens.cached)),
+      outputTokens: Math.round(middle(run => run.tokens.output)),
       // Of some runs only, it would look cheaper than it is
       ...(runs.every(run => run.cost !== undefined)
-        ? { cost: round(run => run.cost!) }
+        ? { cost: middle(run => run.cost!) }
         : {}),
       ...(modelSeconds > 0
         ? {

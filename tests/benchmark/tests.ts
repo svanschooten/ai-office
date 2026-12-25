@@ -1,5 +1,5 @@
 /**
- * The benchmark's three tests: the projects a team gets, the settings of its
+ * The benchmark's tests: the project a team gets in each, the settings of its
  * office and what its work is checked for. A change to any of it, or to the
  * projects of `tests/eval/projects.ts`, can change results: raise
  * `BENCHMARK_VERSION` with it.
@@ -13,7 +13,6 @@ import type { SandboxRun } from './sandbox';
 
 export interface BenchmarkProject {
   test: BenchmarkTest;
-  key: string;
   name: string;
   description: string;
   seed?: Record<string, string | Uint8Array>;
@@ -85,7 +84,6 @@ function haikus(root: string): { file: string; lines: string[] }[] {
 
 const HAIKU: BenchmarkProject = {
   test: 'haiku',
-  key: 'haiku',
   name: 'Haiku',
   description: 'Write me a haiku about a dragon being perplexed by math.',
   answer: ANSWER,
@@ -110,9 +108,17 @@ const HAIKU: BenchmarkProject = {
   text: root => haikus(root)[0]?.lines.join('\n').slice(0, 600),
 };
 
-const EVERYTHING: BenchmarkProject[] = PROJECTS.map(project => ({
+/** The projects of the evals, by their key there. */
+const EVALS: Record<string, BenchmarkTest> = {
+  library: 'library',
+  document: 'announcement',
+  mixed: 'hours',
+  checked: 'release-notes',
+};
+
+const SMALL: BenchmarkProject[] = PROJECTS.map(({ key, ...project }) => ({
   ...project,
-  test: 'everything',
+  test: EVALS[key]!,
   answer: ANSWER,
   minutes: 60,
   config: {},
@@ -154,7 +160,6 @@ interface Seen {
 
 const SITE: BenchmarkProject = {
   test: 'website',
-  key: 'website',
   name: 'Website',
   description: `Make a small one-page website about AI.Office, in English, for the general public. Keep it small.
 
@@ -268,4 +273,4 @@ One task per step and worker. Only tasks that hand in the page name the check \`
   },
 };
 
-export const BENCHMARK: BenchmarkProject[] = [HAIKU, ...EVERYTHING, SITE];
+export const BENCHMARK: BenchmarkProject[] = [HAIKU, ...SMALL, SITE];

@@ -13,7 +13,6 @@ import {
 
 const run = (over: Partial<BenchmarkRun> = {}): BenchmarkRun => ({
   test: 'haiku',
-  project: 'haiku',
   round: 1,
   ended: 'completed',
   checks: { passed: 5, total: 5, failed: [] },
@@ -112,10 +111,10 @@ describe('benchmark results', () => {
     ).toBe(false);
   });
 
-  it('sums up a test: a round is the median of each project, added up', () => {
-    const library = { test: 'everything', project: 'library' } as const;
-    const mixed = { test: 'everything', project: 'mixed' } as const;
-    const [everything, ...rest] = summarizeBenchmark(
+  it('sums up each test, with the median of its rounds', () => {
+    const library = { test: 'library' } as const;
+    const hours = { test: 'hours' } as const;
+    const [first, second, ...rest] = summarizeBenchmark(
       result({
         results: [
           run({ ...library, seconds: 100, cost: 0.1 }),
@@ -128,27 +127,28 @@ describe('benchmark results', () => {
             ended: 'out_of_time',
             checks: { passed: 2, total: 5, failed: ['a', 'b', 'c'] },
           }),
-          run({ ...mixed, seconds: 10, cost: 0.01 }),
-          run({ ...mixed, round: 2, seconds: 20, cost: 0.03 }),
+          run({ ...hours, seconds: 10, cost: 0.01 }),
+          run({ ...hours, round: 2, seconds: 20, cost: 0.03 }),
         ],
       })
     );
 
     expect(rest).toEqual([]);
-    expect(everything).toMatchObject({
-      test: 'everything',
+    expect(first).toMatchObject({
+      test: 'library',
       rounds: 3,
-      completed: 4,
-      projects: 5,
-      checksPassed: 22,
-      checksTotal: 25,
-      seconds: 215,
-      inputTokens: 2000,
+      completed: 2,
+      checksPassed: 12,
+      checksTotal: 15,
+      seconds: 200,
+      cost: 0.2,
+      inputTokens: 1000,
       tokensPerSecond: 20,
-      toolCalls: 50,
-      toolCallsFailed: 5,
+      toolCalls: 30,
+      toolCallsFailed: 3,
     });
-    expect(everything!.cost).toBeCloseTo(0.22);
+    expect(second).toMatchObject({ test: 'hours', rounds: 2, seconds: 15 });
+    expect(second!.cost).toBeCloseTo(0.02);
   });
 
   it('gives no cost or speed that only some runs have', () => {

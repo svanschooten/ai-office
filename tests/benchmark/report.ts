@@ -1,5 +1,6 @@
 /** The benchmark's results for people: one run's report, and the comparison. */
 import {
+  BENCHMARK_TESTS,
   BENCHMARK_VERSION,
   type BenchmarkResult,
   type BenchmarkRun,
@@ -9,7 +10,10 @@ import {
 
 export const TEST_NAMES: Record<BenchmarkSummary['test'], string> = {
   haiku: 'Haiku',
-  everything: 'Everything',
+  library: 'Code library',
+  announcement: 'Announcement',
+  hours: 'Script and report',
+  'release-notes': 'Release notes',
   website: 'Website',
 };
 
@@ -62,7 +66,7 @@ const COLUMNS = [
 
 function summaryCells(s: BenchmarkSummary): string[] {
   return [
-    `${s.completed} of ${s.projects}`,
+    `${s.completed} of ${s.rounds}`,
     `${s.checksPassed} of ${s.checksTotal}`,
     duration(s.seconds),
     `${thousands(s.inputTokens)} (${thousands(s.cachedTokens)})`,
@@ -108,12 +112,12 @@ export function runReport(
       ])
     ),
     '',
-    '## Per project',
+    '## Per round',
     '',
     ...table(
-      ['Project', 'Round', 'Completed', 'Checks', 'Not passed', 'Time', 'Cost'],
+      ['Test', 'Round', 'Completed', 'Checks', 'Not passed', 'Time', 'Cost'],
       result.results.map(run => [
-        run.project,
+        TEST_NAMES[run.test],
         String(run.round),
         ENDS[run.ended],
         `${run.checks.passed} of ${run.checks.total}`,
@@ -155,7 +159,7 @@ export function comparisonPage(results: BenchmarkResult[]): string {
     b.startedAt.localeCompare(a.startedAt)
   );
   const section = (chosen: BenchmarkResult[]): string[] =>
-    (['haiku', 'everything', 'website'] as const).flatMap(test => {
+    BENCHMARK_TESTS.flatMap(test => {
       const rows = chosen.flatMap(result =>
         summarizeBenchmark(result)
           .filter(summary => summary.test === test)
@@ -188,13 +192,16 @@ export function comparisonPage(results: BenchmarkResult[]): string {
     '',
     '# Benchmark results',
     '',
-    'How well a team of AI workers does with one model, on the same three tests: [run the benchmark](testing.md#benchmark) on yours, and [share the result](testing.md#share-a-result).',
+    'How well a team of AI workers does with one model, on the same six tests: [run the benchmark](testing.md#benchmark) on yours, and [share the result](testing.md#share-a-result).',
     '',
     '- **Haiku**: a haiku about a dragon and math, the smallest project there is.',
-    '- **Everything**: four small projects, with code, documents and a report.',
+    '- **Code library**: a small JavaScript library, with its own tests.',
+    '- **Announcement**: a short text for colleagues about an office move.',
+    '- **Script and report**: a script that adds up hours, and a report on what it says.',
+    '- **Release notes**: a text that has to pass a check of the project.',
     '- **Website**: a one-page website, made by a team of six.',
     '',
-    'There is no single score. A round is every project of a test once; time, tokens and cost are of one round, the median when there were more. Speed is the tokens the model wrote per second of its own time. Cost is estimated from the prices when it ran. Results come from whoever ran them and are not checked. A model does not do the same twice, so a small difference over a few rounds says little.',
+    'There is no single score. Time, tokens and cost are of one round, the median when there were more. Speed is the tokens the model wrote per second of its own time. Cost is estimated from the prices when it ran. Results come from whoever ran them and are not checked. A model does not do the same twice, so a small difference over a few rounds says little.',
     '',
     `## Version ${BENCHMARK_VERSION} of the tests`,
     '',
