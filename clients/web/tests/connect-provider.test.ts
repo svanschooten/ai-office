@@ -13,8 +13,9 @@ vi.mock('@/api/settings', () => ({
 }));
 
 const connect = vi.fn();
+const patchCeo = vi.fn();
 vi.mock('@/api/client', () => ({
-  api: { postProvidersByIdConnect: connect },
+  api: { postProvidersByIdConnect: connect, patchCeo },
   describeError: (error: unknown) => String(error),
 }));
 
@@ -154,5 +155,90 @@ describe('ConnectProvider', () => {
     backends.value = [backend({ url: 'http://10.0.0.9:1234/v1' })];
     await flushPromises();
     expect(address()).toBe('http://10.0.0.5:1234/v1');
+  });
+
+  it('says that it is saved but does not answer, and what to check', async () => {
+    const { submit, view } = await dialog();
+    await submit();
+    expect(view.get('[role=alert]').text().replace(/\s+/g, ' ')).toBe(
+      'lmstudio is saved, but it does not answer: fetch failed. Check that the server runs and the address and connect again.'
+    );
+  });
+
+  describe('a hosted provider', () => {
+    const hosted = (change: Partial<Provider> = {}): Provider => ({
+      ...local('anthropic', 'anthropic'),
+      name: 'Anthropic',
+      kind: 'hosted',
+      env: 'ANTHROPIC_API_KEY',
+      keys_url: 'https://keys.example',
+      models: [{ id: 'good' }] as Provider['models'],
+      ...change,
+    });
+    const choices = (view: Awaited<ReturnType<typeof dialog>>['view']) =>
+      view.findAll('.segmented button').map(b => `${b.text()}${b.attributes('aria-pressed') === 'true' ? ' *' : ''}`);
+
+    it('takes a key, and leads to where one is made', async () => {
+      providers.value = [hosted()];
+      const { submit, view } = await dialog();
+      expect(view.find('input[type=url]').exists()).toBe(false);
+      expect(view.get('a').attributes('href')).toBe('https://keys.example');
+      expect(choices(view)).toEqual(['Paste a key *', 'Use a variable of the daemon']);
+      await view.get('input[type=password]').setValue(' secret ');
+      expect(await submit()).toEqual(['anthropic', { backend_id: 'anthropic', api_key: 'secret' }]);
+      expect(view.get<HTMLInputElement>('input[type=password]').element.value).toBe('');
+    });
+
+    it('starts from the variable when the daemon has it', async () => {
+      providers.value = [hosted({ env_set: true })];
+      const { submit, view } = await dialog();
+      expect(choices(view)).toEqual(['Paste a key', 'Use a variable of the daemon *']);
+      expect((await submit())?.[1]).toEqual({ backend_id: 'anthropic', api_key_env: 'ANTHROPIC_API_KEY' });
+    });
+
+    describe('that answers', () => {
+      beforeEach(() => {
+        providers.value = [hosted({ env_set: true })];
+        patchCeo.mockReset().mockResolvedValue({});
+        connect.mockResolvedValue({
+          backend: backend({ id: 'anthropic' }),
+          created: true,
+          test: { ok: true, latencyMs: 12 },
+          models: [{ id: 'good', name: 'Good one' }, { id: 'other', name: 'other' }],
+        });
+      });
+
+      it('has the CEO move to one of its models, and stays open when that fails', async () => {
+        const { submit, view } = await dialog();
+        await submit();
+        expect(view.text()).toContain('anthropic is set up and answers in 12 ms, with 2 models.');
+        expect(view.findAll('option').map(o => o.text())).toEqual(['Good one (good) — recommended', 'other']);
+        await view.get('select').setValue('other');
+        patchCeo.mockRejectedValueOnce(new Error('No such model'));
+        await submit();
+        expect(patchCeo).toHaveBeenCalledWith({ backend: 'anthropic', model: 'other' });
+        expect(view.text()).toContain('No such model');
+        expect(view.emitted('update:open')).toBeUndefined();
+        await submit();
+        expect(view.emitted('update:open')).toEqual([[false]]);
+      });
+
+      it('leaves the CEO where it is when asked to', async () => {
+        const { submit, view } = await dialog();
+        await submit();
+        await view.get('input[type=checkbox]').setValue(false);
+        await submit();
+        expect(patchCeo).not.toHaveBeenCalled();
+        expect(view.emitted('update:open')).toEqual([[false]]);
+      });
+
+      it('starts over when it is opened again', async () => {
+        const { submit, view } = await dialog();
+        await submit();
+        await view.setProps({ open: false });
+        await view.setProps({ open: true });
+        expect(view.find('[role=radiogroup]').exists()).toBe(true);
+      });
+    });
   });
 });
