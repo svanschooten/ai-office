@@ -125,58 +125,78 @@ Status: {{status}}
   ) {}
 
   public async handleAnalyzeProject(projectId: ProjectId): Promise<void> {
+    await this.analyse(projectId, {
+      prompt: async project => project.description,
+      // The user's own name for it stays
+      name: (project, analysis) => projectName(project, analysis),
+      write: (project, analysis) =>
+        this.createProjectDocument(project, analysis),
+    });
+  }
+
+  /** Have the project analysed and its team proposed, or fail it. */
+  private async analyse(
+    projectId: ProjectId,
+    how: {
+      prompt: (project: Project) => Promise<string>;
+      name: (project: Project, analysis: ProjectAnalysis) => string | undefined;
+      /** Write the project document. */
+      write: (project: Project, analysis: ProjectAnalysis) => Promise<unknown>;
+    }
+  ): Promise<void> {
     const project = this.office.getProject(projectId);
-    const mastraAgent = this.getMastraAgent();
-    if (!project || !mastraAgent) return;
+    if (!project || !this.getMastraAgent()) return;
     if (!this.stillAnalyzing(project)) return;
 
     try {
       const analysis = await this.generateAnalysis(
-        project.description,
+        await how.prompt(project),
         projectId
       );
       if (!this.stillAnalyzing(project)) return;
 
-      if (!project.name) {
-        project.name = analysis.formal_name;
-      }
+      project.name = how.name(project, analysis);
       project.details = analysis.details;
       takeQuestions(project, analysis);
-
-      const teamId = `team-${projectId}`;
-      project.teamId = teamId;
-
-      await this.office.saveAnalysis(projectId, analysis);
-      await this.office.saveTeam(teamId, {
-        projectId,
-        analysis,
-        status: 'proposed',
-        proposal: this.proposalFor(project, analysis),
-      });
-      await this.office.lifecycle.project(project, 'analyzed', 'ceo');
-      await this.events.emit({
-        type: 'project.analyzed',
-        actor: 'ceo',
-        projectId,
-        data: {
-          teamId,
-          positions: analysis.team_composition.map(m => m.position_id),
-        },
-      });
-
-      await this.createProjectDocument(project, analysis);
-
+      await this.proposeTeam(project, analysis);
+      await how.write(project, analysis);
       await this.persistProject(projectId);
-
       await this.enforceBudget(projectId);
 
       Logger.info(
-        `CEO has proposed a team for project ${projectId}. Please approve team ${teamId}.`
+        `CEO has proposed a team for project ${projectId}. Please approve team ${project.teamId}.`
       );
     } catch (error) {
       await this.analysisFailed(project, error);
       throw error;
     }
+  }
+
+  private async proposeTeam(
+    project: Project,
+    analysis: ProjectAnalysis
+  ): Promise<void> {
+    const projectId = project.id;
+    const teamId = `team-${projectId}`;
+    project.teamId = teamId;
+
+    await this.office.saveAnalysis(projectId, analysis);
+    await this.office.saveTeam(teamId, {
+      projectId,
+      analysis,
+      status: 'proposed',
+      proposal: this.proposalFor(project, analysis),
+    });
+    await this.office.lifecycle.project(project, 'analyzed', 'ceo');
+    await this.events.emit({
+      type: 'project.analyzed',
+      actor: 'ceo',
+      projectId,
+      data: {
+        teamId,
+        positions: analysis.team_composition.map(m => m.position_id),
+      },
+    });
   }
 
   /**
@@ -222,17 +242,23 @@ Status: {{status}}
     /** Why the user turned the last proposal down. */
     rejection?: string
   ): Promise<void> {
-    const project = this.office.getProject(projectId);
-    const mastraAgent = this.getMastraAgent();
-    if (!project || !mastraAgent) return;
-    if (!this.stillAnalyzing(project)) return;
+    await this.analyse(projectId, {
+      prompt: project => this.reEvaluationPrompt(project, rejection),
+      name: (project, analysis) => analysis.formal_name || project.name,
+      write: (project, analysis) =>
+        this.updateProjectDocument(project, analysis),
+    });
+  }
 
-    try {
-      const content =
-        (await new ProjectDocument(project.rootDirectory).read()) ??
-        `${project.description}\n\n${answersBrief(project)}`.trim();
+  private async reEvaluationPrompt(
+    project: Project,
+    rejection: string | undefined
+  ): Promise<string> {
+    const content =
+      (await new ProjectDocument(project.rootDirectory).read()) ??
+      `${project.description}\n\n${answersBrief(project)}`.trim();
 
-      const prompt = `
+    return `
 Re-evaluate the following project based on the current state of the project document.
 Pay special attention to what the user answered: under the questions in the "Questions" section, and in the "Answers" section. Don't ask again what is answered or dismissed there, nor call it ambiguous.
 
@@ -245,43 +271,6 @@ ${
     ? ''
     : `\nThe user rejected your previous team proposal. Make a new one that meets this: ${rejection}\n`
 }`;
-      const analysis = await this.generateAnalysis(prompt, projectId);
-      if (!this.stillAnalyzing(project)) return;
-
-      project.name = analysis.formal_name || project.name;
-      project.details = analysis.details;
-      takeQuestions(project, analysis);
-
-      await this.office.saveAnalysis(projectId, analysis);
-      const teamId = `team-${projectId}`;
-      await this.office.saveTeam(teamId, {
-        projectId,
-        analysis,
-        status: 'proposed',
-        proposal: this.proposalFor(project, analysis),
-      });
-      await this.office.lifecycle.project(project, 'analyzed', 'ceo');
-      await this.events.emit({
-        type: 'project.analyzed',
-        actor: 'ceo',
-        projectId,
-        data: {
-          teamId,
-          positions: analysis.team_composition.map(m => m.position_id),
-        },
-      });
-
-      await this.updateProjectDocument(project, analysis);
-
-      await this.persistProject(projectId);
-
-      await this.enforceBudget(projectId);
-
-      Logger.info(`Project ${projectId} re-evaluation complete`);
-    } catch (error) {
-      await this.analysisFailed(project, error);
-      throw error;
-    }
   }
 
   public async generateAnalysis(
@@ -562,32 +551,55 @@ ${
   ): Promise<void> {
     const project = this.awaitingPlan(projectId);
     await this.planShown(project, shown);
-    // Recorded once it has happened: a refused transition records nothing
-    await this.office.lifecycle.project(project, 'reject_plan', 'user');
-    await this.events.emit({
+    await this.planAnswered(project, {
       type: 'project.plan_rejected',
-      actor: 'user',
-      projectId,
       data: { reason },
     });
-    await new ProjectDocument(project.rootDirectory).update(doc =>
-      doc.setStatus(project.status)
-    );
     const lead = this.leadOf(projectId);
     if (lead === undefined) {
       Logger.warn(`Project ${projectId} has no project manager to replan`);
       return;
     }
-    await this.messageBus.publish({
-      id: newId(),
+    await this.delegate(projectId, lead.id, {
       from: 'user',
-      to: `worker:${lead.id}` as Address,
-      intent: 'delegate',
       subject: 'Revise the plan',
       markdown: `The user did not approve the plan in the project document:\n\n${reason}\n\nRevise the Plan section, then submit it again with submit_plan.`,
+    });
+  }
+
+  /** Move the project on by the user's answer to its plan, and record it. */
+  private async planAnswered(
+    project: Project,
+    answer:
+      | { type: 'project.plan_approved'; data: Record<string, never> }
+      | { type: 'project.plan_rejected'; data: { reason: string } }
+  ): Promise<void> {
+    // Recorded once it has happened: a refused transition records nothing
+    await this.office.lifecycle.project(
+      project,
+      answer.type === 'project.plan_approved' ? 'approve_plan' : 'reject_plan',
+      'user'
+    );
+    await this.events.emit({ actor: 'user', projectId: project.id, ...answer });
+    await new ProjectDocument(project.rootDirectory).update(doc =>
+      doc.setStatus(project.status)
+    );
+  }
+
+  /** Give the lead manager its next work on the project. */
+  private async delegate(
+    projectId: ProjectId,
+    leadId: string,
+    message: { from: Address; subject: string; markdown: string }
+  ): Promise<void> {
+    await this.messageBus.publish({
+      id: newId(),
+      to: `worker:${leadId}` as Address,
+      intent: 'delegate',
       projectId,
       priority: MessagePriority.HIGH,
       createdAt: new Date().toISOString(),
+      ...message,
     });
   }
 
@@ -618,18 +630,10 @@ ${
     Logger.info('Approving project plan', { projectId });
 
     await beforeStart?.(project);
-    // Recorded once it has happened: a refused transition records nothing
-    await this.office.lifecycle.project(project, 'approve_plan', 'user');
-    await this.events.emit({
+    await this.planAnswered(project, {
       type: 'project.plan_approved',
-      actor: 'user',
-      projectId,
       data: {},
     });
-
-    await new ProjectDocument(project.rootDirectory).update(doc =>
-      doc.setStatus(project.status)
-    );
 
     await this.startExecution(projectId);
 
@@ -647,11 +651,8 @@ ${
       Logger.warn(`Project ${projectId} has no project manager to start`);
       return;
     }
-    await this.messageBus.publish({
-      id: newId(),
+    await this.delegate(projectId, lead.id, {
       from: 'ceo',
-      to: `worker:${lead.id}` as Address,
-      intent: 'delegate',
       subject: 'Start Execution',
       markdown:
         renderExecutionKickoff(
@@ -668,9 +669,6 @@ ${
           this.templates,
           team.find(w => w.getConfig().id === lead.id)?.getPosition().messages
         ) + (await this.checksBrief(projectId)),
-      projectId,
-      priority: MessagePriority.HIGH,
-      createdAt: new Date().toISOString(),
     });
   }
 
