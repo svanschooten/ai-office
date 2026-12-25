@@ -1,9 +1,10 @@
 /**
- * What the things on the floors without a team show of the office: how full
+ * What the things on the floors show of the office: how full
  * the tray is, whether a lamp is on. Pure.
  */
 import type { Backend, Notes, OfficeStatus, Playbook, Position, Project, Task, Usage } from '@ai-office/contract';
 import { faultOf } from '@/lib/backends';
+import { ENDED } from '@/lib/states';
 import { projectLevel, shareOf, tightest, type Level } from '@/lib/budget';
 import { projectName, type Person } from './model';
 
@@ -38,6 +39,8 @@ export interface Signs {
   unready?: boolean;
   /** Open staff requests: cards on the pinboard. */
   requests?: number;
+  /** The sign of a project's floor, by its frame. */
+  sign?: string;
 }
 
 /** Something in a row on a wall. */
@@ -150,6 +153,14 @@ export const bindersOf = (
       frame: 'binder',
     }));
 
+export const SIGN_FRAMES = ['go', 'paused', 'off'].flatMap(state => ['none', 'ok', 'near', 'full'].map(level => `sign-${state}-${level}`));
+
+/** The sign of a project's floor: whether it goes on, and a bar for its budget. */
+export function signOf(project: Pick<Project, 'status' | 'budget'>, usage: Usage | undefined): string {
+  const state = project.status === 'paused' ? 'paused' : ['draft', 'archived', ...ENDED].includes(project.status) ? 'off' : 'go';
+  return `sign-${state}-${projectLevel(usage, project)}`;
+}
+
 export type Verdict = 'none' | 'passed' | 'unsure' | 'failed';
 export const BENCH_FRAMES = ['test-none', 'test-passed', 'test-unsure', 'test-failed'];
 
@@ -212,7 +223,7 @@ const CARDS = 6;
 
 /** The frame of each thing that changes, by the frame its map names. */
 export function framesOf(signs: Signs | undefined): ReadonlyMap<string, string> {
-  const { tray = 0, thinking = false, note = false, undeliverable = 0, requests = 0, unready = false, proposals = 0 } = signs ?? {};
+  const { tray = 0, thinking = false, note = false, undeliverable = 0, requests = 0, unready = false, proposals = 0, sign = 'sign-go-none' } = signs ?? {};
   return new Map([
     ['tray', tray === 0 ? 'tray' : `tray-${tray === 1 ? 1 : tray < 5 ? 2 : 3}`],
     ['pinboard', requests === 0 ? 'pinboard' : `pinboard-${Math.min(requests, CARDS)}`],
@@ -220,6 +231,7 @@ export function framesOf(signs: Signs | undefined): ReadonlyMap<string, string> 
     ['bench', unready ? 'bench-note' : 'bench'],
     ['lamp', thinking ? 'lamp-on' : 'lamp'],
     ['reception', note ? 'reception-note' : 'reception'],
+    ['sign-go-none', sign],
     ['bin', undeliverable > 0 ? 'bin-full' : 'bin'],
   ]);
 }

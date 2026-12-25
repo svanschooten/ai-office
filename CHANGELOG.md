@@ -5,9 +5,12 @@
 ### Added
 
 - When the office can't start with changed settings, such as a port that is taken or a `config.yaml` that doesn't load, it goes back to the ones it last ran with and says why: in your inbox, in the web UI, and after `ai-office office restart` or `start`. Your change stays in the file to correct. Before, the daemon stopped.
+- A sign on each project's floor of the building, by the elevator: whether the project goes on, is paused or has ended, over a bar for how much of its budget is gone. A click pauses or resumes it, shows what it used and changes its budget, with the `approve` scope.
 - View options for the building, under its elevator: *Theatre* folds the app's menu away, and *Fullscreen* shows only the building.
 - The roof terrace of the building, the last of its floors: one in three workers who have had nothing to do for a minute takes a break there, others each day. From outside you see them on the roof.
 - The theme can follow the clock: light from 7:00 to 19:00, dark otherwise.
+- A skill for Claude Code and other coding assistants, in `skills/ai-office`: with it they hand a project to the office, say how it is going, and show you what waits for you. Teams, plans and budgets stay your decision. [How to install it, and which token to give it](docs/assistants.md).
+- `ai-office project team` and `project plan` show the team and the plan of a project, with the `read` scope. Before, only `approve` and `reject` showed them.
 - The library of the building: a book per playbook, for the `admin` scope, a binder per project with the notes its workers wrote down, and the lessons, with paper in the tray while a draft waits for you.
 - `GET /projects/{id}/notes` and `/projects/{id}/notes/{notes}`: what a project's workers saved with `write_note`, also those who left.
 - The test lab of the building: a bench per project whose screen says how the checks on its handed-in work went, which opens the results per task, and a board with the benchmarks.
@@ -54,6 +57,7 @@
 
 - `log_directory` applies after `ai-office office restart`; before, the restart said it did while the log went on in the old folder. `logging.retention_days` applies as you save it.
 - When a settings file isn't valid YAML, the notice and the log say what is wrong and on which line, but no longer quote that line: it could hold a secret, and the inbox shows notices to every token with the `read` scope.
+- *New project* and, for a project, *Pause*, *Resume* and *Archive* no longer show in the web UI for a token without the `approve` scope, which the API refused them.
 - The usage page showed a cost budget as a number of tokens; it now shows dollars.
 - On OpenAI's own models a worker that opened files one at a time forgot the first ones while it read the rest, so it read them again and again until its turn ended, without handing anything in. What it looks up now stays for 20 more lookups, or about 75,000 tokens of them if that is less, and is then cleared in batches of about 25,000 tokens. Between two batches the prompt only grows, so more of it is read from OpenAI's cache, which costs less. Local models keep the last two steps, as before.
 - A worker whose command had to wait for another sandbox of the project was shown as working and kept one of the office's 8 turns (`scheduler.max_parallel_turns`), so a few of them could hold up every project. It is now shown as waiting for a sandbox, and others get its turn, and its place on its backend, until its command has run.

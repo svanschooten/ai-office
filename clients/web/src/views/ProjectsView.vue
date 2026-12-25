@@ -52,7 +52,7 @@ async function created(id: string) {
         <input v-model="showClosed" type="checkbox" /> Show cancelled and archived
         <span v-if="hidden" class="mono">({{ hidden }})</span>
       </label>
-      <DialogRoot v-if="may('interact')" v-model:open="open">
+      <DialogRoot v-if="may('approve')" v-model:open="open">
         <DialogTrigger class="button primary"><Plus aria-hidden="true" />New project</DialogTrigger>
         <DialogPortal>
           <DialogOverlay class="overlay" />
@@ -72,7 +72,7 @@ async function created(id: string) {
 
     <ErrorNote :error="projects.error.value" />
     <p v-if="projects.data.value && shown.length === 0" class="empty">
-      No projects yet. Start one with <b>New project</b>.
+      No projects yet.<template v-if="may('approve')"> Start one with <b>New project</b>.</template>
     </p>
 
     <div class="grid-cards">

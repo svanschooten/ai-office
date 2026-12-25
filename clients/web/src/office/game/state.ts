@@ -30,7 +30,7 @@ export interface FloorView {
   meeting: boolean;
   /** What its whiteboard and boxes show: nothing on floors without them, or while it isn't known. */
   work: Work | undefined;
-  /** What its things show, on the floors without a team. */
+  /** What its things show, on the floors where they do. */
   signs: Signs | undefined;
   /** Its lights are out. */
   dark: boolean;

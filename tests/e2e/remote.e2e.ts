@@ -243,8 +243,10 @@ describe('the CLI against a remote office', () => {
         { question: 'The tone is not given', dismissed: true },
       ],
     });
+    expect((await cli('project', 'team', done)).slots).not.toHaveLength(0);
     await cli('approve', 'team', done);
     await office.status(done, 'awaiting_plan_approval');
+    expect((await cli('project', 'plan', done)).empty).toBe(false);
     await cli('reject', 'plan', done, '--reason', 'Shorter');
     await office.status(done, 'awaiting_plan_approval', 2);
     await cli('approve', 'plan', done);

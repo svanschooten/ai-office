@@ -89,7 +89,7 @@ export function happenedIn(events: readonly ApiEvent[], projects: readonly Proje
     ),
     ...inState('failed').map((id): Happened => ({ kind: 'failed', text: `${nameOf(id)} failed`, ...floor(id, 'whiteboard') })),
     ...[...budgets].map(
-      (id): Happened => ({ kind: 'failed', text: id === '' ? 'A budget is used up' : `${nameOf(id)} used up its budget`, ...floor(id, undefined) })
+      (id): Happened => ({ kind: 'failed', text: id === '' ? 'A budget is used up' : `${nameOf(id)} used up its budget`, ...floor(id, 'sign') })
     ),
     ...[...out].map(([backend, reason]): Happened => ({ kind: 'failed', text: `${backend} can’t be used${reason === '' ? '' : `: ${reason}`}` })),
     ...(undelivered.length === 0

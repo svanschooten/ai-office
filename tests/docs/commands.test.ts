@@ -4,6 +4,9 @@
  */
 import * as fs from 'fs';
 import { Command } from 'commander';
+import * as yaml from 'yaml';
+import { ACTIVE_PROJECT_STATES } from '@ai-office/core/lifecycle/project';
+import { EXIT } from '@ai-office/cli/errors';
 import { buildCli } from '@ai-office/cli/program';
 import { inlineCommands, shellCommands, words } from './commands';
 
@@ -11,6 +14,7 @@ const DOCUMENTS = [
   'README.md',
   'ARCHITECTURE.md',
   'SCHEMAS.md',
+  'skills/ai-office/SKILL.md',
   ...fs
     .readdirSync('docs')
     // Generated from the commands themselves
@@ -81,6 +85,37 @@ function problem(line: string): string | undefined {
   }
   return undefined;
 }
+
+describe('the skill for assistants', () => {
+  const file = 'skills/ai-office/SKILL.md';
+  const text = fs.readFileSync(file, 'utf8');
+
+  it('starts with the fields assistants find it by', () => {
+    const [, head = ''] = /^---\n([\s\S]*?)\n---\n/.exec(text) ?? [];
+    const fields = yaml.parse(head) as { name: string; description: string };
+    // The name is that of its folder
+    expect(fields.name).toBe('ai-office');
+    expect(fields.description.length).toBeGreaterThan(50);
+    expect(fields.description.length).toBeLessThanOrEqual(1024);
+  });
+
+  it('names every status and exit code there is, and stays short', () => {
+    const ends = ['paused', 'completed', 'failed', 'cancelled'];
+    const missing = [...ACTIVE_PROJECT_STATES, ...ends].filter(
+      s => !text.includes(`\`${s}\``)
+    );
+    expect(missing).toEqual([]);
+    for (const code of Object.values(EXIT)) {
+      if (code !== EXIT.ok) expect(text).toContain(`\n| ${code} |`);
+    }
+    expect(text.split(/\s+/).length).toBeLessThan(1300);
+  });
+
+  it('shows no command that decides with --yes', () => {
+    const commands = [...shellCommands(file), ...inlineCommands(file)];
+    expect(commands.filter(c => /--yes|(^|\s)-y(\s|$)/.test(c))).toEqual([]);
+  });
+});
 
 describe('the commands in the documents', () => {
   it('finds a wrong one', () => {
