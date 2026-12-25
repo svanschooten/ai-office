@@ -1,4 +1,4 @@
-import type { Backend, CeoState, InboxItem, OfficeStatus, Position, Project, SnapshotWorker, StaffRequest, Usage } from '@ai-office/contract';
+import type { Backend, CeoState, InboxItem, OfficeStatus, Position, Project, SnapshotWorker, StaffRequest, Task, Usage } from '@ai-office/contract';
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -16,7 +16,7 @@ import {
   type Place,
 } from '@/office/seats';
 import { Wheel } from '@/office/wheel';
-import { archivedOf, cratesOf, DRAWER_FRAMES, drawersOf, framesOf, hungOn, METER_FRAMES, metersOf, RACK_FRAMES, racksOf, ROWS } from '@/office/signs';
+import { archivedOf, BENCH_FRAMES, benchesOf, checkedOf, cratesOf, DRAWER_FRAMES, drawersOf, framesOf, hungOn, METER_FRAMES, metersOf, RACK_FRAMES, racksOf, ROWS, verdictOf } from '@/office/signs';
 import { THINGS } from '@/office/things';
 import { STOREY, WINDOWS, stack, storeyOf } from '@/office/stack';
 
@@ -101,7 +101,7 @@ describe('the building', () => {
     const access = (admin: boolean) =>
       Object.fromEntries(build({}, admin).floors.map(f => [f.kind, f.access]));
     expect(access(false)).toMatchObject({ hr: 'locked', archive: 'open', engine: 'locked', lobby: 'open' });
-    expect(access(true)).toMatchObject({ library: 'page', lab: 'page', engine: 'open' });
+    expect(access(true)).toMatchObject({ library: 'page', lab: 'open', engine: 'open' });
     expect(access(true)).toMatchObject({ hr: 'open', archive: 'open', lobby: 'open' });
   });
 });
@@ -116,7 +116,7 @@ describe('the elevator', () => {
     expect(next('hr', true)).toBe('accounting');
     expect(next('accounting', true)).toBe('penthouse');
     expect(next('project-a', true)).toBe('project-b');
-    expect(next('project-a', false)).toBe('lounge');
+    expect(next('project-a', false)).toBe('lab');
   });
 
   it('stops at the ends, and starts in the lobby', () => {
@@ -319,6 +319,44 @@ describe('the boxes in the archive', () => {
   });
 });
 
+describe('the benches', () => {
+  const task = (at: number, outcome: 'passed' | 'failed' | 'not_run', fields: Partial<Task> = {}, required = true) =>
+    ({
+      id: `T${at}`,
+      status: 'review',
+      checkRun: { at: `2026-01-0${at}`, bounces: 0, results: [{ id: 'tests', command: 'npm test', required, outcome }] },
+      ...fields,
+    }) as unknown as Task;
+
+  it('say how the last checks went, unless a task still fails', () => {
+    expect(verdictOf([{ status: 'todo' } as Task])).toBe('none');
+    expect(verdictOf([task(1, 'not_run'), task(2, 'passed')])).toBe('passed');
+    expect(verdictOf([task(1, 'passed'), task(2, 'not_run')])).toBe('unsure');
+    expect(verdictOf([task(1, 'failed', {}, false)])).toBe('unsure');
+    expect(verdictOf([task(1, 'failed'), task(2, 'passed')])).toBe('failed');
+    expect(verdictOf([task(1, 'failed', { status: 'cancelled' }), task(2, 'passed')])).toBe('passed');
+    expect(checkedOf([task(1, 'passed'), task(2, 'passed')]).map(t => t.id)).toEqual(['T2', 'T1']);
+  });
+
+  it('keep those with something that fails when not all fit, then those with checks', () => {
+    const projects = Array.from({ length: 15 }, (_, i) => project(`p${i}`, 1));
+    const tasks = new Map([['p14', [task(1, 'failed')]], ['p13', [task(1, 'passed')]]]);
+    const benches = benchesOf(projects, tasks);
+    expect(benches).toHaveLength(ROWS.benches.most);
+    expect(benches.slice(-2)).toMatchObject([
+      { opens: 'benches:p13', frame: 'test-passed' },
+      { opens: 'benches:p14', frame: 'test-failed' },
+    ]);
+    const passed = new Map(projects.map((p, i) => [p.id, [task(1, i === 14 ? 'failed' : 'passed')]]));
+    expect(benchesOf(projects, passed).at(-1)).toMatchObject({ opens: 'benches:p14' });
+  });
+
+  it("don't look unchecked when the tasks can't be loaded", () => {
+    const benches = benchesOf([project('p1', 1), project('p2', 2)], new Map(), new Map([['p1', new Error('down')]]));
+    expect(benches).toMatchObject([{ frame: 'test-unsure', name: expect.stringContaining("can't be loaded") }, { frame: 'test-none' }]);
+  });
+});
+
 describe('the racks', () => {
   const backend = (id: string) => ({ id }) as Backend;
   const status = (backends: Record<string, number>, ...down: string[]) =>
@@ -402,7 +440,7 @@ describe('the art', () => {
   });
 
   it('opens only what there is a panel for', () => {
-    for (const floor of ['project', 'lobby', 'penthouse', 'accounting', 'hr', 'archive', 'engine']) {
+    for (const floor of ['project', 'lobby', 'penthouse', 'accounting', 'hr', 'archive', 'engine', 'lab']) {
       const opens = objects(floor).flatMap(o => o.properties.filter(p => p.name === 'opens').map(p => p.value));
       const things = Object.entries(THINGS).filter(([, t]) => t.on === floor);
       expect([...new Set(opens)].sort()).toEqual(things.map(([id]) => id).sort());
@@ -418,7 +456,7 @@ describe('the art', () => {
     for (const [name, look] of looks) expect(frames[look]?.footprint).toEqual(frames[name]!.footprint);
     expect(new Set(looks.map(([, look]) => look)).size).toBe(19);
     expect(framesOf(undefined)).toEqual(framesOf({ tray: 0, thinking: false, note: false, undeliverable: 0, plaques: 0 }));
-    expect(Object.keys(frames)).toEqual(expect.arrayContaining(['plaque', 'crate', ...METER_FRAMES, ...DRAWER_FRAMES, ...RACK_FRAMES]));
+    expect(Object.keys(frames)).toEqual(expect.arrayContaining(['plaque', 'crate', ...METER_FRAMES, ...DRAWER_FRAMES, ...RACK_FRAMES, ...BENCH_FRAMES]));
   });
 
   it('has every pose, marker and part that a state asks for', () => {

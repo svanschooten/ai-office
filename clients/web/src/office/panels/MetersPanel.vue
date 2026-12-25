@@ -14,12 +14,13 @@ import { useAction } from '@/lib/action';
 import { amount, projectLevel, shareOf, tightest, TONES } from '@/lib/budget';
 import { cost, tokens } from '@/lib/format';
 import { projectLook } from '@/lib/states';
-import { personById, projectFloorId, projectName, type Building } from '../model';
+import { personById, projectFloorId, projectsOf, type Building } from '../model';
+import ProjectLines from './ProjectLines.vue';
 
 const props = defineProps<{ building: Building; /** The project whose meter was clicked. */ first?: string | undefined }>();
 const emit = defineEmits<{ go: [floor: string] }>();
 
-const projects = computed(() => props.building.floors.flatMap(f => (f.project === undefined ? [] : [f.project])));
+const projects = computed(() => projectsOf(props.building));
 const usages = useUsages(() => projects.value.map(p => p.id));
 const lines = computed(() =>
   projects.value.map(project => {
@@ -35,6 +36,8 @@ const lines = computed(() =>
     return { project, usage, level, used };
   })
 );
+
+const lineOf = ({ id }: Project) => lines.value.find(l => l.project.id === id)!;
 
 const chosen = ref(props.first);
 watch(() => props.first, id => (chosen.value = id));
@@ -61,45 +64,33 @@ const resume = ({ id }: Project) =>
 
 <template>
   <p v-if="lines.length === 0" class="empty">There is no project to meter yet.</p>
-  <ul v-else class="lines">
-    <li v-for="{ project, level, used } in lines" :key="project.id">
-      <button type="button" class="line" :aria-expanded="chosen === project.id" @click="chosen = chosen === project.id ? undefined : project.id">
-        <b>{{ projectName(project) }}</b>
-        <StateBadge :look="projectLook(project.status)" />
-        <span class="used" :class="[level === 'none' ? 'muted' : 'badge', `tone-${TONES[level]}`]">{{ used }}</span>
-      </button>
-      <div v-if="open?.project.id === project.id" class="open stack-3">
-        <div v-if="ranOut(project)" class="note tone-paused">
-          <Pause aria-hidden="true" />
-          <span class="grow">Paused because its budget ran out. Raise the limit, then resume it.</span>
-          <button v-if="may('interact')" type="button" class="button small" :disabled="busy" @click="resume(project)"><Play aria-hidden="true" />Resume</button>
-        </div>
-        <ErrorNote :error="error" />
-        <SpendMeters v-if="open.usage?.budget" :spent="open.usage.budget.spent" :name-of="nameOf" />
-        <dl class="facts">
-          <div v-for="[label, value] in facts" :key="label"><dt class="label">{{ label }}</dt><dd class="mono">{{ value }}</dd></div>
-        </dl>
-        <BudgetForm :project="project" :limit="open.usage?.budget?.limit" :spent="open.usage?.budget?.spent" />
-        <div class="row">
-          <button type="button" class="button small" @click="emit('go', projectFloorId(project.id))">To its floor</button>
-          <RouterLink :to="`/projects/${project.id}`" class="button small">Project page<ArrowRight aria-hidden="true" /></RouterLink>
-        </div>
+  <ProjectLines v-else v-model="chosen" :projects="projects">
+    <template #line="{ project }">
+      <StateBadge :look="projectLook(project.status)" />
+      <span class="used" :class="[lineOf(project).level === 'none' ? 'muted' : 'badge', `tone-${TONES[lineOf(project).level]}`]">{{ lineOf(project).used }}</span>
+    </template>
+    <template v-if="open" #default="{ project }">
+      <div v-if="ranOut(project)" class="note tone-paused">
+        <Pause aria-hidden="true" />
+        <span class="grow">Paused because its budget ran out. Raise the limit, then resume it.</span>
+        <button v-if="may('interact')" type="button" class="button small" :disabled="busy" @click="resume(project)"><Play aria-hidden="true" />Resume</button>
       </div>
-    </li>
-  </ul>
+      <ErrorNote :error="error" />
+      <SpendMeters v-if="open.usage?.budget" :spent="open.usage.budget.spent" :name-of="nameOf" />
+      <dl class="facts">
+        <div v-for="[label, value] in facts" :key="label"><dt class="label">{{ label }}</dt><dd class="mono">{{ value }}</dd></div>
+      </dl>
+      <BudgetForm :project="project" :limit="open.usage?.budget?.limit" :spent="open.usage?.budget?.spent" />
+      <div class="row">
+        <button type="button" class="button small" @click="emit('go', projectFloorId(project.id))">To its floor</button>
+        <RouterLink :to="`/projects/${project.id}`" class="button small">Project page<ArrowRight aria-hidden="true" /></RouterLink>
+      </div>
+    </template>
+  </ProjectLines>
 </template>
 
 <style scoped>
-.lines { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-.line {
-  width: 100%; display: flex; align-items: center; gap: 10px; padding: 7px 10px; cursor: pointer; text-align: left;
-  background: none; color: var(--text); border: 1px solid var(--border); border-radius: var(--radius); font: 400 13px/18px var(--font-ui);
-}
-.line:hover { border-color: var(--border-strong); }
-.line[aria-expanded='true'] { border-color: var(--accent-fg); }
-.line b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .used { margin-left: auto; white-space: nowrap; }
-.open { padding: var(--space-3); }
 .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: var(--space-3); margin: 0; }
 .facts dd { margin: 0; }
 </style>

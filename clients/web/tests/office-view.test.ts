@@ -39,6 +39,8 @@ vi.mock('@/office/game', () => ({
 const office = ref<Snapshot | undefined>();
 const status = ref<OfficeStatus | undefined>();
 const tasks = ref<Task[] | undefined>([]);
+/** Why no tasks can be read, if they can't. */
+const unread = ref<string | undefined>();
 const threads = ref<Thread[] | undefined>([]);
 const inbox = ref<InboxItem[]>([]);
 const chat = ref<Sources>({ sent: [], received: [], toCeo: [], fromCeo: [] });
@@ -114,6 +116,11 @@ vi.mock('@/api/queries', () => ({
   useProject: () => ({ data: ref({ project: office.value?.projects[0], etag: '1' }), error: ref(null) }),
   useAnswers: () => ({ data: ref({ questions: [{ question: 'Which port?', kind: 'question' }], notes: '' }), error: ref(null) }),
   usePlan: () => ({ data: ref({ plan: 'First the port.' }), error: ref(null) }),
+  useTasksOf: (ids: () => string[]) => ({
+    tasks: computed(() => new Map(ids().flatMap(id => (tasks.value && !unread.value ? [[id, tasks.value.filter(t => t.projectId === id)]] : [])))),
+    errors: computed(() => new Map(unread.value ? ids().map(id => [id, unread.value]) : [])),
+  }),
+  useBenchmarks: () => ({ data: ref({ results: [], invalid: [], currentVersion: 1 }), error: ref(null) }),
   useThreads: () => ({ data: threads, error: ref(null) }),
   useThread: none,
   useUsage: () => ({ data: ref(undefined), error: ref(null) }),
@@ -270,7 +277,7 @@ describe('OfficeView', () => {
     expect(view.get('[aria-current]').text()).toContain('Atlas');
 
     await press('PageDown');
-    expect(at()).toBe('lounge');
+    expect(at()).toBe('lab');
     await press('Escape');
     expect(at()).toBeUndefined();
     expect(game!.shown.kind).toBe('building');
@@ -826,7 +833,7 @@ describe('OfficeView', () => {
     expect(at()).toBe('project-p1');
     Object.defineProperty(side, 'scrollHeight', { value: 100 });
     expect(await page()).toBe(true);
-    expect(at()).toBe('lounge');
+    expect(at()).toBe('lab');
     view.unmount();
   });
 
@@ -1250,6 +1257,58 @@ describe('OfficeView', () => {
       await flushPromises();
       expect(view.get('.opened h2').text()).toBe('Pinboard');
       expect(view.get('.opened').text()).toContain('Nobody tests');
+      view.unmount();
+    });
+  });
+
+  describe('the test lab', () => {
+    afterEach(() => {
+      tasks.value = [];
+      unread.value = undefined;
+    });
+
+    it("says when a project's tasks can't be loaded", async () => {
+      unread.value = 'The office is down';
+      const { view } = await open('/office?floor=lab');
+      expect(running()[0]!.shown).toMatchObject({ signs: { benches: [{ frame: 'test-unsure' }] } });
+      running()[0]!.options.onOpen('benches:p1');
+      await flushPromises();
+      expect(view.get('.opened [aria-expanded="true"]').text()).toContain("Can't be loaded");
+      expect(view.get('.opened [role=alert]').text()).toBe('The office is down');
+      expect(view.get('.opened').text()).not.toContain('No task of this project was checked');
+      view.unmount();
+    });
+
+    it('has a bench per project, which opens what its checks found', async () => {
+      tasks.value = [
+        { id: 'T1', projectId: 'p1', title: 'Write the parser', owner: 'w1', status: 'in_progress', checkRun: { at: '2026-01-02', bounces: 1, results: [{ id: 'tests', command: 'npm test', required: true, outcome: 'failed', exitCode: 1, output: 'boom' }] } },
+        { id: 'T2', projectId: 'p1', title: 'Unchecked', status: 'todo' },
+      ] as unknown as Task[];
+      const { view, router } = await open('/office?floor=lab');
+      const game = running()[0]!;
+      expect(game.shown).toMatchObject({ map: 'lab', signs: { benches: [{ opens: 'benches:p1', frame: 'test-failed' }] } });
+      game.options.onOpen('benches:p1');
+      await flushPromises();
+      const panel = view.get('.opened');
+      expect(panel.get('[aria-expanded="true"]').text()).toContain('1 task fails');
+      expect(panel.text()).toContain('Write the parser');
+      expect(panel.text()).toContain('Checks: 1 failed');
+      expect(panel.text()).not.toContain('Unchecked');
+      await panel.findAll('button').find(b => b.text() === 'To its floor')!.trigger('click');
+      await flushPromises();
+      expect(router.currentRoute.value.query['floor']).toBe('project-p1');
+      view.unmount();
+    });
+
+    it('says how to have work checked, and has the benchmarks on its board', async () => {
+      const { view } = await open('/office?floor=lab');
+      running()[0]!.options.onOpen('benches:p1');
+      await flushPromises();
+      expect(view.get('.opened').text()).toContain('Nothing checked yet');
+      expect(view.get('.opened').text()).toContain('.ai-office/checks.yaml');
+      running()[0]!.options.onOpen('scoreboard');
+      await flushPromises();
+      expect(view.get('.opened').text()).toContain('Test a model yourself');
       view.unmount();
     });
   });

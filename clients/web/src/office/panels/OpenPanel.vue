@@ -12,6 +12,7 @@ import type { Project } from '@ai-office/contract';
 import AuditLog from '@/components/AuditLog.vue';
 import InboxList from '@/components/InboxList.vue';
 import NewProjectForm from '@/components/NewProjectForm.vue';
+import BenchmarkResults from '@/components/benchmarks/BenchmarkResults.vue';
 import BackendsPanel from '@/components/settings/BackendsPanel.vue';
 import ToolsPanel from '@/components/settings/ToolsPanel.vue';
 import UsageLedger from '@/components/UsageLedger.vue';
@@ -20,6 +21,7 @@ import type { Away } from '../away';
 import { projectFloorId, type Building, type Person } from '../model';
 import { thing, type Opened, type Target } from '../things';
 import AwayPanel from './AwayPanel.vue';
+import BenchesPanel from './BenchesPanel.vue';
 import BoardPanel from './BoardPanel.vue';
 import ControlPanel from './ControlPanel.vue';
 import CratesPanel from './CratesPanel.vue';
@@ -107,6 +109,8 @@ onBeforeUnmount(() => {
       <BackendsPanel v-else-if="opened.id === 'racks'" :marked="opened.which" />
       <ControlPanel v-else-if="opened.id === 'control'" />
       <ToolsPanel v-else-if="opened.id === 'tools'" />
+      <BenchesPanel v-else-if="opened.id === 'benches'" :building="building" :first="opened.which" @go="emit('goto', { floor: $event })" />
+      <BenchmarkResults v-else-if="opened.id === 'scoreboard'" />
       <CratesPanel v-else-if="opened.id === 'crates'" :projects="archived" :first="opened.which" />
       <template v-else-if="opened.id === 'cabinets'">
         <AuditLog v-if="may('admin')" />
