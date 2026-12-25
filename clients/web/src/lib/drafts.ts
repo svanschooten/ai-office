@@ -72,7 +72,11 @@ export const forgetNewProject = () => Object.assign(newProject, { name: '', desc
 /** Answers being written: to what is in the inbox, by item, on its page or in the tray; and to a project's questions. */
 export const answers = reactive<Record<string, string>>({});
 
+/** Position templates being edited, by id (none for a new one): the text, and what it was changed from. */
+export const templates = new Map<string, { text: string; loaded: string }>();
+
 export function forgetDrafts(): void {
+  templates.clear();
   for (const id of Object.keys(answers)) delete answers[id];
   forgetNewProject();
   drafts.clear();

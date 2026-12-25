@@ -30,6 +30,7 @@ vi.mock('@/api/client', () => ({
 }));
 vi.mock('@tanstack/vue-query', () => ({ useQueryClient: () => ({ invalidateQueries: vi.fn() }) }));
 
+const { forgetDrafts } = await import('@/lib/drafts');
 const { default: PositionEditor } = await import('@/components/settings/PositionEditor.vue');
 
 const YAML = `# Mine
@@ -65,6 +66,7 @@ async function open(yaml = YAML) {
 
 describe('PositionEditor', () => {
   beforeEach(() => {
+    forgetDrafts();
     schema.value = {
       settings: {},
       position: spec.components.schemas['PositionTemplate'],

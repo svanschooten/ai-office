@@ -85,6 +85,8 @@ The engine room opens the backend, template and settings pages proposed in [SETT
 
 In accounting ten meters fit on the wall; with more projects, those near or past their budget stay. A meter goes by the limit that runs out first, with more lamps lit the more is used, so color isn't all that tells them apart. Its project's name shows while you point at it. The panel lists every project.
 
+HR has 24 drawers, by name; with more positions, those someone holds stay, and the panel lists them all. The pinboard shows up to six cards. Staff requests also stay in the tray, as HR takes the `admin` scope and deciding on them only `approve`.
+
 A tool that needs something of the user, such as a key, is set up in the settings under Tools, and a notice about it in the tray leads there.
 
 ### Waves

@@ -4,6 +4,8 @@
 
 ### Added
 
+- The HR floor of the building, for the `admin` scope: a drawer per position opens its template to edit and shows who holds it, and is ajar while someone does. The pinboard has a card per staff request, to approve or reject there.
+- A position template you are editing in the web UI is kept when you leave it for another page or close its drawer, until you save or discard it, reload the page or sign out.
 - The accounting floor of the building: a meter per project on the wall shows how much of its budget is used, amber when it runs low and red when it is gone. A click opens what the project used and lets you change its budget, and resume it when that ran out. The ledger shows all usage and cost.
 - Change a project's budget in the web UI, on its page and in the building, with the `approve` scope. Before, that took `ai-office project budget` or the API. A limit can be changed, but not taken away.
 - Change the backend and model of a worker in the web UI: *Change model* on its card, also in the building, picks them from a list, from its next turn on. It needs the `admin` scope. *Reload* and `ai-office worker reload` now say that the model stays as it is.

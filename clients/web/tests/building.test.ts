@@ -1,4 +1,4 @@
-import type { CeoState, InboxItem, Project, SnapshotWorker, StaffRequest, Usage } from '@ai-office/contract';
+import type { CeoState, InboxItem, Position, Project, SnapshotWorker, StaffRequest, Usage } from '@ai-office/contract';
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -16,7 +16,7 @@ import {
   type Place,
 } from '@/office/seats';
 import { Wheel } from '@/office/wheel';
-import { framesOf, hungOn, METER_FRAMES, metersOf, ROWS } from '@/office/signs';
+import { DRAWER_FRAMES, drawersOf, framesOf, hungOn, METER_FRAMES, metersOf, ROWS } from '@/office/signs';
 import { THINGS } from '@/office/things';
 import { STOREY, WINDOWS, stack, storeyOf } from '@/office/stack';
 
@@ -92,6 +92,8 @@ describe('the building', () => {
     expect(texts('project-b')).toEqual(['B: plan to approve', '2 × tester requested']);
     expect(floorById(building, 'project-a')?.waiting.map(w => w.from)).toEqual([undefined, 'w1']);
     expect(texts('penthouse')).toHaveLength(5);
+    // Also on the pinboard
+    expect(texts('hr')).toEqual(['2 × tester requested']);
     expect(texts('penthouse')!.every(t => t.length < 100)).toBe(true);
   });
 
@@ -100,7 +102,7 @@ describe('the building', () => {
       Object.fromEntries(build({}, admin).floors.map(f => [f.kind, f.access]));
     expect(access(false)).toMatchObject({ hr: 'locked', archive: 'locked', engine: 'locked', lobby: 'open' });
     expect(access(true)).toMatchObject({ library: 'page', engine: 'page' });
-    expect(access(true)).toMatchObject({ hr: 'soon', archive: 'soon', lobby: 'open' });
+    expect(access(true)).toMatchObject({ hr: 'open', archive: 'soon', lobby: 'open' });
   });
 });
 
@@ -109,8 +111,9 @@ describe('the elevator', () => {
   const next = (from: string | undefined, up: boolean) => nextFloor(building, from, up)?.id;
 
   it('passes the floors that can not be visited', () => {
-    // Past HR and the library
-    expect(next('project-b', true)).toBe('accounting');
+    // Past the library
+    expect(next('project-b', true)).toBe('hr');
+    expect(next('hr', true)).toBe('accounting');
     expect(next('accounting', true)).toBe('penthouse');
     expect(next('project-a', true)).toBe('project-b');
     expect(next('project-a', false)).toBe('lounge');
@@ -294,6 +297,28 @@ describe('the meters', () => {
   });
 });
 
+describe('the drawers', () => {
+  const position = (id: string, name: string) => ({ id, name }) as Position;
+  const person = (id: string, more: Partial<Person>) => ({ id, name: id, role: 'worker', status: 'idle', ...more }) as Person;
+
+  it('are filed by name, and ajar while someone holds the position', () => {
+    const positions = [position('tester', 'QA Engineer'), position('ceo', 'Chief Executive Officer'), position('coder', 'Developer')];
+    const people = [person('w1', { position: 'coder' }), person('ceo', { role: 'ceo', position: undefined })];
+    expect(drawersOf(positions, people)).toEqual([
+      { opens: 'drawers:ceo', name: 'Chief Executive Officer', frame: 'drawer-held' },
+      { opens: 'drawers:coder', name: 'Developer', frame: 'drawer-held' },
+      { opens: 'drawers:tester', name: 'QA Engineer', frame: 'drawer' },
+    ]);
+  });
+
+  it('keep those that are held when not all fit', () => {
+    const positions = Array.from({ length: 30 }, (_, i) => position(`p${i}`, `P${String(i).padStart(2, '0')}`));
+    const drawers = drawersOf(positions, [person('w1', { position: 'p29' })]);
+    expect(drawers).toHaveLength(ROWS.drawers.most);
+    expect(drawers.at(-1)).toMatchObject({ opens: 'drawers:p29' });
+  });
+});
+
 describe('the art', () => {
   const read = (file: string) =>
     JSON.parse(fs.readFileSync(path.join(import.meta.dirname, '../public/office', file), 'utf8'));
@@ -334,7 +359,7 @@ describe('the art', () => {
   });
 
   it('opens only what there is a panel for', () => {
-    for (const floor of ['project', 'lobby', 'penthouse', 'accounting']) {
+    for (const floor of ['project', 'lobby', 'penthouse', 'accounting', 'hr']) {
       const opens = objects(floor).flatMap(o => o.properties.filter(p => p.name === 'opens').map(p => p.value));
       const things = Object.entries(THINGS).filter(([, t]) => t.on === floor);
       expect([...new Set(opens)].sort()).toEqual(things.map(([id]) => id).sort());
@@ -343,14 +368,14 @@ describe('the art', () => {
 
   it('has every look of the things that change', () => {
     const { frames } = read('sprites/furniture.json') as { frames: Record<string, { footprint: unknown }> };
-    const looks = [0, 1, 4, 5].flatMap(n => [
-      ...framesOf({ tray: n, thinking: n > 0, note: n > 0, undeliverable: n, plaques: 0 }),
+    const looks = [0, 1, 2, 3, 4, 5, 6, 9].flatMap(n => [
+      ...framesOf({ tray: n, thinking: n > 0, note: n > 0, undeliverable: n, plaques: 0, requests: n }),
     ]);
     // One is drawn in the place of the other
     for (const [name, look] of looks) expect(frames[look]?.footprint).toEqual(frames[name]!.footprint);
-    expect(new Set(looks.map(([, look]) => look)).size).toBe(10);
+    expect(new Set(looks.map(([, look]) => look)).size).toBe(17);
     expect(framesOf(undefined)).toEqual(framesOf({ tray: 0, thinking: false, note: false, undeliverable: 0, plaques: 0 }));
-    expect(Object.keys(frames)).toEqual(expect.arrayContaining(['plaque', ...METER_FRAMES]));
+    expect(Object.keys(frames)).toEqual(expect.arrayContaining(['plaque', ...METER_FRAMES, ...DRAWER_FRAMES]));
   });
 
   it('has every pose, marker and part that a state asks for', () => {

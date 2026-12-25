@@ -14,6 +14,7 @@ import { useSnapshot } from '@/api/queries';
 import { usePositionDetail, useSettingsSchema } from '@/api/settings';
 import ErrorNote from '@/components/ErrorNote.vue';
 import { useAction } from '@/lib/action';
+import { templates } from '@/lib/drafts';
 import { bare, editsOf, editTemplate, readTemplate, same, type Fields } from '@/lib/position-yaml';
 import { fieldKind, shownFields, TEXT_ERRORS } from '@/lib/settings-form';
 import SettingField from './SettingField.vue';
@@ -23,8 +24,18 @@ const emit = defineEmits<{ created: [id: string] }>();
 
 const detail = usePositionDetail(() => props.id);
 const snapshot = useSnapshot();
-const text = ref('');
-const loaded = ref('');
+// What is typed outlasts the form, which goes with its page or panel
+const kept = templates.get(props.id ?? '');
+const text = ref(kept?.text ?? '');
+const loaded = ref(kept?.loaded ?? '');
+watch(
+  [text, loaded],
+  ([now, from]) => {
+    if (now === from) templates.delete(props.id ?? '');
+    else templates.set(props.id ?? '', { text: now, loaded: from });
+  },
+  { flush: 'sync' }
+);
 
 const STARTER = `id: reviewer
 name: Reviewer
@@ -40,7 +51,7 @@ watch(
   () => detail.data.value?.position.yaml,
   yaml => {
     if (props.id === undefined) {
-      text.value = loaded.value = STARTER;
+      if (kept === undefined) text.value = loaded.value = STARTER;
     } else if (yaml !== undefined && (text.value === loaded.value || text.value === '')) {
       // Taken over unless you are editing: the file changed elsewhere
       text.value = loaded.value = yaml;
@@ -140,7 +151,10 @@ async function save() {
     const ok = await run(async () => {
       created = (await checked(() => api.postPositions({ yaml: text.value }))).id;
     }, [keys.positions]);
-    if (ok) emit('created', created);
+    if (ok) {
+      loaded.value = text.value;
+      emit('created', created);
+    }
     return;
   }
   const id = props.id;

@@ -3,6 +3,7 @@ import {
   DoorOpen,
   BookOpenText,
   DraftingCompass,
+  FileUser,
   Gauge,
   Inbox,
   Mail,
@@ -10,6 +11,7 @@ import {
   Medal,
   NotebookPen,
   Package,
+  Pin,
   Presentation,
   ScrollText,
   SquareMenu,
@@ -44,6 +46,8 @@ export const THINGS = {
   blueprint: { name: 'Blueprint', about: 'Start a new project', icon: DraftingCompass, on: 'penthouse', narrow: true, needs: 'interact' },
   meters: { name: 'Meters', about: 'What each project used, and may use', icon: Gauge, on: 'accounting' },
   ledger: { name: 'Ledger', about: 'All usage and cost', icon: BookOpenText, on: 'accounting' },
+  drawers: { name: 'Drawers', about: 'The positions: their templates and who holds them', icon: FileUser, on: 'hr' },
+  pinboard: { name: 'Pinboard', about: 'The staff asked for', icon: Pin, on: 'hr', narrow: true },
 } as const satisfies Record<string, Thing>;
 export type ThingId = keyof typeof THINGS;
 
@@ -51,11 +55,12 @@ export const thing = (id: ThingId): Thing => THINGS[id];
 export const isThing = (id: string): id is ThingId => Object.hasOwn(THINGS, id);
 
 /** What is open beside or over the floor. */
-export type Opened = { kind: 'person'; id: string; /** To write with them. */ chat?: true } | { kind: 'thing'; id: ThingId; /** The project whose meter it is. */ project?: string } | { kind: 'message'; id: string };
+export type Opened = { kind: 'person'; id: string; /** To write with them. */ chat?: true } | { kind: 'thing'; id: ThingId; /** Which of them: a project's meter, a position's drawer. */ which?: string } | { kind: 'message'; id: string };
 
-/** A thing on a floor to go to, or a message to read there. */
+/** A thing or someone on a floor to go to, or a message to read there. */
 export interface Target {
   floor: string;
   thing?: ThingId;
   message?: string;
+  person?: string;
 }

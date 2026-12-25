@@ -252,7 +252,7 @@ export function usePendingStaff(project?: MaybeRefOrGetter<string | undefined>) 
 }
 
 /** Each position's role, by id. */
-export function usePositions() {
+export function usePositions(enabled: MaybeRefOrGetter<boolean> = true) {
   return useQuery({
     queryKey: keys.positions,
     queryFn: ({ signal }) =>
@@ -260,6 +260,7 @@ export function usePositions() {
     select: (positions: Position[]) =>
       new Map(positions.map(p => [p.id, p])),
     staleTime: 5 * 60_000,
+    enabled: () => toValue(enabled),
   });
 }
 

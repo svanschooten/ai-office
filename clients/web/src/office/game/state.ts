@@ -22,7 +22,7 @@ export interface BuildingView {
 export interface FloorView {
   kind: 'floor';
   id: string;
-  map: 'project' | 'lounge' | 'lobby' | 'penthouse' | 'accounting';
+  map: 'project' | 'lounge' | 'lobby' | 'penthouse' | 'accounting' | 'hr';
   people: readonly Person[];
   /** Who works here and is elsewhere: their desks stay theirs. */
   away: readonly Person[];
@@ -30,7 +30,7 @@ export interface FloorView {
   meeting: boolean;
   /** What its whiteboard and boxes show: nothing on floors without them, or while it isn't known. */
   work: Work | undefined;
-  /** What its things show, in the lobby, the penthouse and accounting. */
+  /** What its things show, on the floors without a team. */
   signs: Signs | undefined;
   /** Its lights are out. */
   dark: boolean;

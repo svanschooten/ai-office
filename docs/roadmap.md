@@ -550,7 +550,8 @@ A pull request per floor, in this order. What is in each room is under
 - [x] **Accounting:** a meter per project, which opens what it used and its
       budget, and the ledger. The budget can also be changed on the project's
       page (2026-12-25).
-- [ ] **HR:** a drawer per position, and the staff requests.
+- [x] **HR:** a drawer per position, with its template and who holds it, and a
+      pinboard with the staff requests (2026-12-25).
 - [ ] **Archive:** the audit log and its verification, and archived projects.
 - [ ] **Engine room:** a rack per backend, and the control panel, which open the
       pages of phase 6. Until then the floor opens the settings. The tools that

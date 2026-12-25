@@ -66,7 +66,7 @@ const SORT = 80;
 /** Between those who come out of the elevator together, in milliseconds. */
 const APART = 800;
 /** Furniture that hangs on a wall or is in it. */
-const ON_WALL: ReadonlySet<string> = new Set(['whiteboard', 'elevator', 'entrance', 'directory']);
+const ON_WALL: ReadonlySet<string> = new Set(['whiteboard', 'elevator', 'entrance', 'directory', 'cabinet', 'pinboard']);
 /** How near to the elevator its doors open, in tiles. */
 const DOORS = 1.3;
 
@@ -143,7 +143,7 @@ export class FloorScene extends Phaser.Scene {
   private entrance: Point | undefined;
   /** Things that show something of the office, by the frame their map names. */
   private changing = new Map<string, Phaser.GameObjects.Image>();
-  /** Where things hang in rows, one per project. */
+  /** Where things hang in rows. */
   private wall: { at: Point; opens: string; row: Row } | undefined;
   private hung: Phaser.GameObjects.Image[] = [];
   /** What hangs there, to tell whether that changed. */
