@@ -1,4 +1,4 @@
-import type { CeoState, InboxItem, Project, SnapshotWorker, StaffRequest } from '@ai-office/contract';
+import type { CeoState, InboxItem, Project, SnapshotWorker, StaffRequest, Usage } from '@ai-office/contract';
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -16,7 +16,7 @@ import {
   type Place,
 } from '@/office/seats';
 import { Wheel } from '@/office/wheel';
-import { framesOf } from '@/office/signs';
+import { framesOf, hungOn, METER_FRAMES, metersOf, ROWS } from '@/office/signs';
 import { THINGS } from '@/office/things';
 import { STOREY, WINDOWS, stack, storeyOf } from '@/office/stack';
 
@@ -109,7 +109,9 @@ describe('the elevator', () => {
   const next = (from: string | undefined, up: boolean) => nextFloor(building, from, up)?.id;
 
   it('passes the floors that can not be visited', () => {
-    expect(next('project-b', true)).toBe('penthouse');
+    // Past HR and the library
+    expect(next('project-b', true)).toBe('accounting');
+    expect(next('accounting', true)).toBe('penthouse');
     expect(next('project-a', true)).toBe('project-b');
     expect(next('project-a', false)).toBe('lounge');
   });
@@ -262,6 +264,36 @@ describe('the stack', () => {
   });
 });
 
+describe('the meters', () => {
+  const used = (share: number | undefined) =>
+    ({ budget: { limit: {}, spent: share === undefined ? [] : [{ scope: 'project tokens', used: share * 100, limit: 100 }] } }) as unknown as Usage;
+  const frames = (share: number | undefined, more: Partial<Project> = {}) =>
+    metersOf([{ ...project('a', 1), ...more }], new Map([['a', used(share)]])).map(m => m.frame);
+
+  it('light up with the budget used, amber when it is near and red when it is gone', () => {
+    expect([undefined, 0, 0.3, 0.5, 0.79, 0.8, 1, 3].flatMap(s => frames(s))).toEqual([
+      'meter', 'meter-ok-0', 'meter-ok-1', 'meter-ok-2', 'meter-ok-3', 'meter-near', 'meter-full', 'meter-full',
+    ]);
+    // The office may warn sooner
+    expect(frames(0.5, { budget: { tokens: 100, warned: true } })).toEqual(['meter-near']);
+    // Not known yet
+    expect(metersOf([project('a', 1)], new Map()).map(m => m.frame)).toEqual(['meter']);
+  });
+
+  it('go by the limit that runs out first', () => {
+    const usage = { budget: { limit: {}, spent: [{ scope: 'project tokens', used: 1, limit: 100 }, { scope: 'worker tokens', used: 100, limit: 100 }] } };
+    expect(metersOf([project('a', 1)], new Map([['a', usage as unknown as Usage]]))[0]?.level).toBe('full');
+  });
+
+  it('keep those that run out when not all fit, in the order of the floors', () => {
+    const projects = Array.from({ length: 14 }, (_, i) => project(`p${i}`, 1));
+    const meters = metersOf(projects, new Map([['p12', used(1)], ['p3', used(0.9)]]));
+    expect(meters).toHaveLength(ROWS.meters.most);
+    expect(meters.map(m => m.project)).toEqual(['p0', 'p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7', 'p8', 'p12']);
+    expect(hungOn('meters', { tray: 0, thinking: false, note: false, undeliverable: 0, plaques: 3, meters })[9]).toEqual({ frame: 'meter-full', opens: 'meters:p12' });
+  });
+});
+
 describe('the art', () => {
   const read = (file: string) =>
     JSON.parse(fs.readFileSync(path.join(import.meta.dirname, '../public/office', file), 'utf8'));
@@ -302,7 +334,7 @@ describe('the art', () => {
   });
 
   it('opens only what there is a panel for', () => {
-    for (const floor of ['project', 'lobby', 'penthouse']) {
+    for (const floor of ['project', 'lobby', 'penthouse', 'accounting']) {
       const opens = objects(floor).flatMap(o => o.properties.filter(p => p.name === 'opens').map(p => p.value));
       const things = Object.entries(THINGS).filter(([, t]) => t.on === floor);
       expect([...new Set(opens)].sort()).toEqual(things.map(([id]) => id).sort());
@@ -318,7 +350,7 @@ describe('the art', () => {
     for (const [name, look] of looks) expect(frames[look]?.footprint).toEqual(frames[name]!.footprint);
     expect(new Set(looks.map(([, look]) => look)).size).toBe(10);
     expect(framesOf(undefined)).toEqual(framesOf({ tray: 0, thinking: false, note: false, undeliverable: 0, plaques: 0 }));
-    expect(Object.keys(frames)).toContain('plaque');
+    expect(Object.keys(frames)).toEqual(expect.arrayContaining(['plaque', ...METER_FRAMES]));
   });
 
   it('has every pose, marker and part that a state asks for', () => {

@@ -9,8 +9,8 @@
  *                                      `anchor` is the back corner of its base
  *   chars/worker.png + .json           Aseprite export (hash, frame tags)
  *   maps/*.tmj                         a project floor with 10, 16 or 22 desks,
- *                                      the lounge, the lobby and the penthouse,
- *                                      as Tiled saves them
+ *                                      the lounge, the lobby, the penthouse and
+ *                                      accounting, as Tiled saves them
  *
  * Run from clients/web:  node --experimental-strip-types scripts/office-art.ts
  */
@@ -513,6 +513,52 @@ const FURNITURE: Piece[] = [
       poly(img, [w(0.06, -15), w(0.4, -15), w(0.4, -3), w(0.06, -3)], M('lamp', 1));
       line(img, w(0.12, -7), w(0.34, -7), M('wood', 0));
       line(img, w(0.15, -11), w(0.31, -11), M('wood', 0));
+    },
+  },
+  // How much of its budget a project used: more lamps are lit, and past the
+  // limit there is a mark on it. Hung as the plaque is
+  ...([['meter', 0, 'metal', 1], ['meter-ok-0', 1, 'lamp', 0], ['meter-ok-1', 2, 'lamp', 0], ['meter-ok-2', 3, 'lamp', 0], ['meter-ok-3', 4, 'lamp', 0], ['meter-near', 5, 'lamp', 1], ['meter-full', 6, 'alert', 2]] as const).map(
+    ([name, lit, material, shade]): Piece => ({
+      name,
+      footprint: { w: 1, d: 0 },
+      draw: (img, P) => {
+        const panel = (t0: number, t1: number, z0: number, z1: number, c: Rgb) => {
+          const w = (t: number, z: number) => P(t, 0.02, z);
+          poly(img, [w(t0, z0), w(t1, z0), w(t1, z1), w(t0, z1)], c);
+        };
+        panel(0, 1, -26, 0, M('metal', 2));
+        panel(0.06, 0.94, -23, -3, INK);
+        for (let k = 0; k < 6; k++) {
+          const t = 0.13 + k * 0.126;
+          panel(t, t + 0.09, -20, -13 + k, k < lit ? M(material, shade) : M('metal', 0));
+        }
+        if (lit === 6) panel(0.12, 0.88, -7, -5, M('alert', 3));
+      },
+    })
+  ),
+  {
+    // A desk with the open ledger, and an adding machine with its paper
+    name: 'ledger',
+    footprint: { w: 2, d: 0.9 },
+    draw: (img, P) => {
+      for (const [lx, ly] of [[0.08, 0.1], [1.84, 0.1], [0.08, 0.78], [1.84, 0.78]] as const) box(img, P, lx, ly, 0, 0.08, 0.08, 15, { top: 'metal' });
+      box(img, P, 0.05, 0.05, 0, 1.9, 0.06, 13, { top: 'wood' });
+      box(img, P, 0, 0, 15, 2, 0.9, 3, { top: 'deskTop', left: 'wood', right: 'wood', edge: true });
+      box(img, P, 0.12, 0.14, 18, 1.02, 0.64, 2, { top: 'wood' });
+      const page = (x: number, y: number) => P(x, y, 21);
+      for (const x of [0.16, 0.65]) {
+        poly(img, [page(x, 0.18), page(x + 0.45, 0.18), page(x + 0.45, 0.74), page(x, 0.74)], M('note', 1));
+        for (const y of [0.28, 0.38, 0.48, 0.58]) line(img, page(x + 0.07, y), page(x + 0.38, y), INK);
+      }
+      line(img, page(0.63, 0.18), page(0.63, 0.74), INK);
+      box(img, P, 1.35, 0.3, 18, 0.45, 0.45, 6, { top: 'metal', edge: true });
+      for (let k = 0; k < 9; k++) {
+        const [x, y] = P(1.44 + (k % 3) * 0.12, 0.42 + Math.floor(k / 3) * 0.12, 24);
+        rect(img, x - 1, y - 1, 2, 2, k === 8 ? M('alert', 2) : M('note', 1));
+      }
+      const roll = (x: number, z: number) => P(x, 0.32, z);
+      poly(img, [roll(1.42, 24), roll(1.7, 24), roll(1.7, 36), roll(1.42, 36)], M('note', 1));
+      for (const z of [27, 30, 33]) line(img, roll(1.47, z), roll(1.62, z), INK);
     },
   },
   // With a card on it when there is something to read
@@ -1201,6 +1247,25 @@ const PLANS: Plan[] = [
       point('sofa', 'furniture', 0.6, 6, [prop('sprite', 'sofa-se')]),
       point('low table', 'furniture', 2.2, 6.6, [prop('sprite', 'low-table')]),
       point('plant', 'furniture', 0.2, 0.3, [prop('sprite', 'plant')]),
+      point('plant', 'furniture', 11.1, 0.2, [prop('sprite', 'plant')]),
+      point('plant', 'furniture', 11.1, 8.1, [prop('sprite', 'plant')]),
+      ...ELEVATOR,
+    ],
+  },
+  {
+    file: 'maps/accounting.tmj',
+    rows: 9,
+    rug: carpet(3, 3, 7, 6),
+    aisle: () => false,
+    // The meters have the wall on the right
+    windows: { right: [10], left: [2, 4, 6] },
+    objects: () => [
+      point('meters', 'meters', 1.1, 0, [prop('opens', 'meters')]),
+      point('ledger', 'furniture', 4.4, 4, [prop('sprite', 'ledger'), prop('opens', 'ledger')]),
+      point('seat', 'seat', 4.4 + SEAT.x, 4 + SEAT.y, [prop('sprite', 'chair'), prop('facing', 'ne')]),
+      point('sofa', 'furniture', 0.6, 6, [prop('sprite', 'sofa-se')]),
+      point('low table', 'furniture', 2.2, 6.6, [prop('sprite', 'low-table')]),
+      point('plant', 'furniture', 0.2, 0.9, [prop('sprite', 'plant')]),
       point('plant', 'furniture', 11.1, 0.2, [prop('sprite', 'plant')]),
       point('plant', 'furniture', 11.1, 8.1, [prop('sprite', 'plant')]),
       ...ELEVATOR,

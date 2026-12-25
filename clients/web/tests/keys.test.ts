@@ -69,6 +69,16 @@ describe('staleAfter', () => {
     ]);
   });
 
+  it('refreshes what one project used after its model call, not that of every project', () => {
+    expect(keysOf('llm.call', 'p1')).toEqual([
+      { key: keys.usageOf(undefined), exact: true },
+      { key: keys.usageOf('p1'), exact: true },
+    ]);
+    expect(keysOf('llm.call')).toEqual([{ key: keys.usage, exact: false }]);
+    expect(keysOf('project.updated', 'p1')).toContainEqual({ key: keys.usageOf('p1'), exact: true });
+    expect(keysOf('config.updated')).toContainEqual({ key: keys.usage, exact: false });
+  });
+
   it('leaves the snapshot alone when a turn starts, and refreshes it when it ends', () => {
     expect(keysOf('turn.started')).toEqual([{ key: keys.status, exact: true }]);
     expect(keysOf('turn.finished')).toContainEqual({ key: keys.snapshot, exact: true });

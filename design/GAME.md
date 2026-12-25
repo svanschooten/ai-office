@@ -83,6 +83,8 @@ The lobby's lights go out when the daemon can't be reached, and come back on wit
 
 The engine room opens the backend, template and settings pages proposed in [SETTINGS.md](SETTINGS.md). Those pages come first as ordinary admin pages; the room is a way into them. Until it is there, the floor itself opens the settings.
 
+In accounting ten meters fit on the wall; with more projects, those near or past their budget stay. A meter goes by the limit that runs out first, with more lamps lit the more is used, so color isn't all that tells them apart. Its project's name shows while you point at it. The panel lists every project.
+
 A tool that needs something of the user, such as a key, is set up in the settings under Tools, and a notice about it in the tray leads there.
 
 ### Waves
@@ -200,7 +202,7 @@ clients/web/src/office/
   seats.ts        who sits where, remembered per browser          (pure)
   poses.ts        someone's state → pose and marker               (pure)
   things.ts       the objects that open a panel
-  signs.ts        what the tray, the lamp, the bin… show          (pure)
+  signs.ts        what the tray, the lamp, the meters… show       (pure)
   away.ts         what happened while the user was away
   behaviour.ts    who has a break, what an event looks like       (pure)
   path.ts         ways across a floor, around its furniture       (pure)

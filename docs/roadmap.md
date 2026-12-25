@@ -546,7 +546,9 @@ task. Keep it so when the form comes.
 A pull request per floor, in this order. What is in each room is under
 [Floors](../design/GAME.md#floors).
 
-- [ ] **Accounting:** a meter per project, and the ledger.
+- [x] **Accounting:** a meter per project, which opens what it used and its
+      budget, and the ledger. The budget can also be changed on the project's
+      page (2026-12-25).
 - [ ] **HR:** a drawer per position, and the staff requests.
 - [ ] **Archive:** the audit log and its verification, and archived projects.
 - [ ] **Engine room:** a rack per backend, and the control panel, which open the

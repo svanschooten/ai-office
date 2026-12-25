@@ -11,6 +11,7 @@ import { workerLook } from '@/lib/states';
 import type { Project } from '@ai-office/contract';
 import InboxList from '@/components/InboxList.vue';
 import NewProjectForm from '@/components/NewProjectForm.vue';
+import UsageLedger from '@/components/UsageLedger.vue';
 import { may } from '@/api/client';
 import type { Away } from '../away';
 import { projectFloorId, type Building, type Person } from '../model';
@@ -20,6 +21,7 @@ import BoardPanel from './BoardPanel.vue';
 import DirectoryPanel from './DirectoryPanel.vue';
 import DonePanel from './DonePanel.vue';
 import MailPanel from './MailPanel.vue';
+import MetersPanel from './MetersPanel.vue';
 import MessagePanel from './MessagePanel.vue';
 import PersonPanel from './PersonPanel.vue';
 import PlaquesPanel from './PlaquesPanel.vue';
@@ -89,6 +91,8 @@ onBeforeUnmount(() => {
       <AwayPanel v-else-if="opened.id === 'note'" :away="away" :waiting="building.waiting" @goto="emit('goto', $event)" />
       <DirectoryPanel v-else-if="opened.id === 'directory'" :building="building" @go="emit('goto', { floor: $event })" />
       <MailPanel v-else-if="opened.id === 'mail'" @open="emit('goto', { floor: 'lobby', message: $event })" />
+      <MetersPanel v-else-if="opened.id === 'meters'" :building="building" :first="opened.project" @go="emit('goto', { floor: $event })" />
+      <UsageLedger v-else-if="opened.id === 'ledger'" />
       <PlaquesPanel v-else-if="opened.id === 'plaques'" :projects="completed" @go="emit('goto', { floor: $event })" />
       <InboxList v-else-if="opened.id === 'tray'" inside @decide="emit('goto', { floor: projectFloorId($event), thing: 'plan' })" />
       <template v-else-if="may('interact')">

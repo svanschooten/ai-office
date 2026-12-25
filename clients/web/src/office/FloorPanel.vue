@@ -26,11 +26,13 @@ const emit = defineEmits<{ open: [what: Opened | undefined]; goto: [target: Targ
 const ABOUT: Partial<Record<RoomKind, string>> = {
   penthouse: 'The CEO works here. What waits for you lands in your tray.',
   lounge: 'Workers come here when they have had nothing to do for a minute, and leave when there is work.',
+  accounting: 'A meter per project shows how much of its budget is used.',
   lobby: 'Whoever is hired comes in here, and whoever leaves goes out.',
 };
 const NOBODY: Partial<Record<RoomKind, string>> = {
   project: 'Nobody is here now.',
   lobby: 'Nobody stays here: people only come and go.',
+  accounting: 'Nobody works here: the office keeps its own books.',
   penthouse: "Your token doesn't show the CEO.",
 };
 

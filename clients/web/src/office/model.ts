@@ -111,7 +111,7 @@ interface Room {
 const ROOMS: readonly Room[] = [
   { kind: 'roof', part: 'top', name: 'Roof terrace', soon: true },
   { kind: 'penthouse', part: 'top', name: 'Penthouse' },
-  { kind: 'accounting', part: 'top', name: 'Accounting', soon: true },
+  { kind: 'accounting', part: 'top', name: 'Accounting' },
   { kind: 'hr', part: 'top', name: 'HR', soon: true, admin: true },
   { kind: 'library', part: 'top', name: 'Library', page: '/lessons' },
   { kind: 'lab', part: 'bottom', name: 'Test lab', soon: true },
