@@ -1,57 +1,21 @@
 <script setup lang="ts">
-import {
-  Archive,
-  ArrowLeft,
-  FolderOpen,
-  SquareKanban,
-  LayoutDashboard,
-  MessageSquare,
-  Pause,
-  Users,
-} from '@lucide/vue';
+import { ArrowLeft, LayoutDashboard, MessageSquare, SquareKanban, Users } from '@lucide/vue';
 import { TabsContent, TabsList, TabsRoot, TabsTrigger } from 'reka-ui';
-import { computed, ref } from 'vue';
-import { api, may } from '@/api/client';
-import { usePendingStaff, useProject, useSnapshot, useUsage } from '@/api/queries';
-import ActionDialog from '@/components/ActionDialog.vue';
+import { computed } from 'vue';
+import { useProject, useSnapshot } from '@/api/queries';
 import ErrorNote from '@/components/ErrorNote.vue';
-import MarkdownText from '@/components/MarkdownText.vue';
-import RelTime from '@/components/RelTime.vue';
-import SpendMeters from '@/components/SpendMeters.vue';
-import StaffRequestCard from '@/components/StaffRequestCard.vue';
-import StateBadge from '@/components/StateBadge.vue';
 import WorkerCard from '@/components/WorkerCard.vue';
-import BudgetForm from '@/components/project/BudgetForm.vue';
-import CancelProject from '@/components/project/CancelProject.vue';
-import ProjectPause from '@/components/project/ProjectPause.vue';
-import PlanPanel from '@/components/project/PlanPanel.vue';
+import ProjectHeader from '@/components/project/ProjectHeader.vue';
 import ProjectMessages from '@/components/project/ProjectMessages.vue';
-import ProjectQuestions from '@/components/project/ProjectQuestions.vue';
+import ProjectOverview from '@/components/project/ProjectOverview.vue';
 import TaskBoard from '@/components/project/TaskBoard.vue';
-import TeamProposalPanel from '@/components/project/TeamProposalPanel.vue';
-import { cost, tokens } from '@/lib/format';
-import { ENDED, pausedBecause, PLANNED, projectLook } from '@/lib/states';
 
 const props = defineProps<{ id: string }>();
 
 const query = useProject(() => props.id);
 const project = computed(() => query.data.value?.project);
-const staff = usePendingStaff(() => props.id);
 const snapshot = useSnapshot();
-const usage = useUsage(() => props.id);
-
-const team = computed(
-  () => snapshot.data.value?.workers.filter(w => w.projectId === props.id) ?? []
-);
-
-const nameOf = (worker: string) => team.value.find(w => w.id === worker)?.name;
-
-const showPlan = computed(
-  () => project.value !== undefined && PLANNED.includes(project.value.status)
-);
-
-const pauseError = ref<unknown>(null);
-const archive = () => api.postProjectsByIdArchive(props.id);
+const team = computed(() => snapshot.data.value?.workers.filter(w => w.projectId === props.id) ?? []);
 </script>
 
 <template>
@@ -60,34 +24,7 @@ const archive = () => api.postProjectsByIdArchive(props.id);
     <ErrorNote :error="query.error.value" />
 
     <template v-if="project">
-      <div class="page-head">
-        <div class="grow">
-          <h1>{{ project.name ?? 'Unnamed project' }}</h1>
-          <p class="sub row">
-            <span class="mono">{{ project.id }}</span>
-            <FolderOpen aria-hidden="true" class="inline-icon" />
-            <span class="mono">{{ project.rootDirectory }}</span>
-          </p>
-        </div>
-        <StateBadge :look="projectLook(project.status)" :state="project.status" solid />
-        <ProjectPause :project="project" @failed="pauseError = $event" />
-        <ActionDialog
-          v-if="may('approve') && ENDED.includes(project.status)"
-          label="Archive"
-          :title="`Archive ${project.name ?? project.id}?`"
-          description="Its team is let go and it leaves the list. Its files stay where they are."
-          variant="danger"
-          :action="archive"
-        >
-          <template #icon><Archive aria-hidden="true" /></template>
-        </ActionDialog>
-        <CancelProject :project="project" />
-      </div>
-      <ErrorNote :error="pauseError" />
-      <div v-if="pausedBecause(project)" class="note tone-paused">
-        <Pause aria-hidden="true" />
-        <span>Paused because {{ pausedBecause(project) }}.</span>
-      </div>
+      <ProjectHeader :project="project" />
 
       <TabsRoot default-value="overview" class="tabs">
         <TabsList class="tabs-list" aria-label="Project">
@@ -100,45 +37,7 @@ const archive = () => api.postProjectsByIdArchive(props.id);
         </TabsList>
 
         <TabsContent value="overview" class="tab-panel">
-          <div class="two-col">
-            <div class="stack-3">
-              <TeamProposalPanel v-if="project.status === 'proposed'" :project-id="id" />
-              <StaffRequestCard v-for="request in staff.data.value ?? []" :key="request.id" :request="request" />
-              <PlanPanel
-                v-if="showPlan"
-                :project-id="id"
-                :awaiting="project.status === 'awaiting_plan_approval'"
-                :etag="query.data.value?.etag"
-              />
-              <section class="panel stack">
-                <h2>Brief</h2>
-                <MarkdownText :source="project.description" />
-                <MarkdownText v-if="project.details" :source="project.details" />
-              </section>
-              <ProjectQuestions :project="project" />
-            </div>
-            <aside class="stack-3">
-              <section class="panel stack">
-                <h2>Facts</h2>
-                <dl class="facts">
-                  <dt>Created</dt><dd><RelTime :at="project.createdAt" /></dd>
-                  <dt>Updated</dt><dd><RelTime :at="project.updatedAt" /></dd>
-                  <dt>Workers</dt><dd class="mono">{{ team.length }}</dd>
-                </dl>
-              </section>
-              <section class="panel stack">
-                <h2>Spend</h2>
-                <dl v-if="usage.data.value" class="facts">
-                  <dt>Tokens in</dt><dd class="mono">{{ tokens(usage.data.value.totals.inputTokens) }}</dd>
-                  <dt>Tokens out</dt><dd class="mono">{{ tokens(usage.data.value.totals.outputTokens) }}</dd>
-                  <dt>Cost</dt><dd class="mono">{{ cost(usage.data.value.totals.cost) }}</dd>
-                </dl>
-                <SpendMeters v-if="usage.data.value?.budget" :spent="usage.data.value.budget.spent" :name-of="nameOf" />
-                <BudgetForm :project="project" :limit="usage.data.value?.budget?.limit" :spent="usage.data.value?.budget?.spent" />
-                <ErrorNote :error="usage.error.value" />
-              </section>
-            </aside>
-          </div>
+          <ProjectOverview :project="project" :etag="query.data.value?.etag" :team="team" />
         </TabsContent>
 
         <TabsContent value="board" class="tab-panel">
@@ -163,9 +62,4 @@ const archive = () => api.postProjectsByIdArchive(props.id);
 <style scoped>
 .back { display: inline-flex; align-items: center; gap: 4px; text-decoration: none; font-size: 12px; }
 .back svg { width: 14px; height: 14px; }
-.inline-icon { width: 14px; height: 14px; }
-.sub.row { gap: 6px; font-size: 12px; }
-.facts { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; }
-.facts dt { color: var(--text-muted); }
-.facts dd { margin: 0; text-align: right; }
 </style>

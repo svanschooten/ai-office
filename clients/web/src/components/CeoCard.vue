@@ -26,7 +26,7 @@ const look = computed(() => workerLook(props.ceo.status));
         {{ ceo.queueDepth }} queued
       </span>
     </div>
-    <dl class="facts">
+    <dl class="fact-list">
       <dt>Teams</dt>
       <dd>{{ teams }}</dd>
       <dt>Model</dt>
@@ -51,7 +51,4 @@ const look = computed(() => workerLook(props.ceo.status));
 [data-style='retro'] .avatar { border-radius: var(--radius); }
 .who b { font-size: 15px; display: block; }
 .id { font-size: 11px; line-height: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 10px; margin: 0; font-size: 12px; }
-.facts dt { color: var(--text-muted); }
-.facts dd { margin: 0; overflow-wrap: anywhere; }
 </style>

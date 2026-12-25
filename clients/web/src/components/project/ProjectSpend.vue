@@ -27,13 +27,8 @@ const facts = computed(() => {
 
 <template>
   <SpendMeters v-if="usage?.budget" :spent="usage.budget.spent" :name-of="nameOf" />
-  <dl v-if="facts.length > 0" class="facts">
+  <dl v-if="facts.length > 0" class="fact-tiles">
     <div v-for="[label, value] in facts" :key="label"><dt class="label">{{ label }}</dt><dd class="mono">{{ value }}</dd></div>
   </dl>
   <BudgetForm :project="project" :limit="usage?.budget?.limit" :spent="usage?.budget?.spent" />
 </template>
-
-<style scoped>
-.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: var(--space-3); margin: 0; }
-.facts dd { margin: 0; }
-</style>
