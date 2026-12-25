@@ -522,9 +522,10 @@ task. Keep it so when the form comes.
       in `requests.ts` and reloading one in `reload-worker.ts`. The 29 methods
       that only passed a call on are gone: the API uses the CEO's `projects`,
       `hiring`, `proposals` and `inbox` (2026-12-25).
-- [ ] **Complex functions.** `execute` in `webTools.ts` (cyclomatic complexity
-      42), the handler in `api/routes/providers.ts` (39), `listInbox` (38) and
-      `classifyModelError` (29).
+- [x] **Complex functions.** Connecting a provider, `listInbox` and
+      `classifyModelError` had a cyclomatic complexity of 30 to 40 and are now
+      below 15: smaller functions, and a table of rules for the errors.
+      `execute` in `webTools.ts` was split earlier (2026-12-25).
 - [ ] **Web UI, before the new floors.** `seat` in `office/game/floor-scene.ts`
       (44), and the large templates of `FloorPanel`, `InboxList`,
       `ConnectProvider` and `ProjectView`. A new floor should be a map, its

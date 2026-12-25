@@ -9,153 +9,116 @@ import { Logger } from '@ai-office/core/logger';
 import { replySubject } from '@ai-office/core/message';
 import { openQuestions } from '@ai-office/core/project-questions';
 import type { InboxService } from '@ai-office/core/services';
-import type { InboxItem } from '@ai-office/core/types';
+import type { InboxMessage } from '@ai-office/core/message-bus';
+import type { InboxItem, Project } from '@ai-office/core/types';
 import { closedMessage } from '../../runtime/user-notices';
 import type { CeoContext } from './context';
+
+/** The sender of what the office itself asks. */
+const FROM_CEO = { senderId: 'ceo', senderName: 'CEO' };
 
 export class OfficeInbox implements InboxService {
   constructor(private readonly ctx: CeoContext) {}
 
-  /**
-   * List incoming questions
-   */
+  /** Everything that waits for the user. */
   async listInbox(): Promise<InboxItem[]> {
-    const { office } = this.ctx;
-    const questionsMap = new Map<string, InboxItem>();
+    const items = [
+      ...(await this.messages()),
+      ...(await this.waitingWorkers()),
+      ...this.teamProposals(),
+      ...(await this.staffRequests()),
+      ...this.stoppedProjects(),
+    ];
+    return Array.from(new Map(items.map(item => [item.id, item])).values());
+  }
 
-    // 1. Message Bus Inbox
-    const busInbox = await office.getDatabase().getInbox();
-    for (const msg of busInbox) {
-      if (msg.status === 'awaiting_user') {
-        // A worker's question for the user
-        questionsMap.set(msg.id, {
-          id: msg.id,
-          senderId: msg.from,
-          senderName: (msg.metadata?.workerName as string) || msg.from,
-          text: msg.markdown,
-          projectId: msg.projectId,
-          createdAt: msg.receivedAt,
-        });
-      } else if (msg.status === 'pending' && msg.intent === 'escalation') {
-        questionsMap.set(msg.id, {
-          id: msg.id,
-          senderId: msg.from,
-          senderName: (msg.metadata?.workerName as string) || msg.from,
-          text: `${msg.subject}\n\n${msg.markdown}`,
-          projectId: msg.projectId,
-          fields: msg.metadata?.['fields'] as
-            Record<string, unknown> | undefined,
-          createdAt: msg.receivedAt,
-        });
-      } else if (msg.status === 'pending') {
-        questionsMap.set(msg.id, {
-          id: msg.id,
-          senderId: msg.from,
-          senderName: (msg.metadata?.workerName as string) || msg.from,
-          text: `[${msg.intent}] ${msg.subject}\n\n${msg.markdown}`,
-          projectId: msg.projectId,
-          action:
-            msg.metadata?.['connectProvider'] !== undefined
-              ? 'connect_provider'
-              : msg.metadata?.['webSearch'] !== undefined
-                ? 'connect_search'
-                : msg.metadata?.['restartSettings'] !== undefined
-                  ? 'restart'
-                  : undefined,
-          createdAt: msg.receivedAt,
-        });
-      }
-    }
+  /** Questions, escalations and notices sent to the user. */
+  private async messages(): Promise<InboxItem[]> {
+    const messages = await this.ctx.office.getDatabase().getInbox();
+    return messages
+      .filter(m => m.status === 'awaiting_user' || m.status === 'pending')
+      .map(messageItem);
+  }
 
-    // 2. Worker state (awaiting input)
-    for (const [workerId, worker] of office.getActiveWorkers().entries()) {
-      if (await worker.isAwaitingInput()) {
-        const questionText = await worker.getLastQuestion();
-        const config = worker.getConfig();
-        const id = `q-worker-status-${workerId}`;
-        const question: InboxItem = {
-          id,
-          senderId: workerId,
-          senderName: config.name,
-          text: questionText || 'Awaiting input...',
-          createdAt: new Date().toISOString(),
-        };
-
-        if (config.current_project) {
-          question.projectId = config.current_project;
-        }
-
-        questionsMap.set(id, question);
-      }
-    }
-
-    // 3. Team proposals awaiting approval
-    for (const [teamId, teamInfo] of office.listTeams()) {
-      if (teamInfo.status === 'proposed') {
-        const id = `q-approval-${teamId}`;
-        const project = office.getProject(teamInfo.projectId);
-        const open = project === undefined ? 0 : openQuestions(project).length;
-        questionsMap.set(id, {
-          id,
-          senderId: 'ceo',
-          senderName: 'CEO',
-          text: `Team proposal ${teamId} for project ${teamInfo.projectId} requires approval${open === 0 ? '' : `. It has ${open} open question${open === 1 ? '' : 's'}: see 'ai-office project questions ${teamInfo.projectId}'`}`,
-          projectId: teamInfo.projectId,
-          createdAt: new Date().toISOString(),
-        });
-      }
-    }
-
-    // Staff proposed for a running team
-    for (const request of await this.ctx.oversight.openRequests()) {
-      questionsMap.set(request.id, {
-        id: request.id,
-        senderId: 'ceo',
-        senderName: 'CEO',
-        text: `${request.replaces === undefined ? 'Staff request' : 'Replacement'}: ${request.count} x ${request.positionId} for project ${request.projectId}. ${request.reason}. Run 'ai-office approve staff ${request.id}' or 'ai-office reject staff ${request.id}'.`,
-        projectId: request.projectId,
-        createdAt: request.createdAt,
+  /** Workers whose state says they wait for input. */
+  private async waitingWorkers(): Promise<InboxItem[]> {
+    const items: InboxItem[] = [];
+    for (const [workerId, worker] of this.ctx.office.getActiveWorkers()) {
+      if (!(await worker.isAwaitingInput())) continue;
+      const question = await worker.getLastQuestion();
+      const { name, current_project } = worker.getConfig();
+      items.push({
+        id: `q-worker-status-${workerId}`,
+        senderId: workerId,
+        senderName: name,
+        text: question || 'Awaiting input...',
+        createdAt: new Date().toISOString(),
+        ...(current_project ? { projectId: current_project } : {}),
       });
     }
+    return items;
+  }
 
-    // 4. Resumption prompts for paused or interrupted projects
-    for (const project of office.listProjects()) {
-      const isInterrupted =
-        TEAM_PROJECT_STATES.includes(project.status) &&
-        this.ctx.currentProjectId !== project.id &&
-        !Array.from(office.getActiveWorkers().values()).some(
-          w => w.getConfig().current_project === project.id
-        );
+  /** Teams that wait for approval. */
+  private teamProposals(): InboxItem[] {
+    const { office } = this.ctx;
+    return Array.from(office.listTeams())
+      .filter(([, team]) => team.status === 'proposed')
+      .map(([teamId, { projectId }]) => {
+        const project = office.getProject(projectId);
+        const open = project === undefined ? 0 : openQuestions(project).length;
+        const questions =
+          open === 0
+            ? ''
+            : `. It has ${open} open question${open === 1 ? '' : 's'}: see 'ai-office project questions ${projectId}'`;
+        return {
+          id: `q-approval-${teamId}`,
+          ...FROM_CEO,
+          text: `Team proposal ${teamId} for project ${projectId} requires approval${questions}`,
+          projectId,
+          createdAt: new Date().toISOString(),
+        };
+      });
+  }
 
-      // One held back has its own notice, and can't be resumed
-      if (this.ctx.reachesOffice(project)) continue;
+  /** Staff proposed for a running team. */
+  private async staffRequests(): Promise<InboxItem[]> {
+    const requests = await this.ctx.oversight.openRequests();
+    return requests.map(request => ({
+      id: request.id,
+      ...FROM_CEO,
+      text: `${request.replaces === undefined ? 'Staff request' : 'Replacement'}: ${request.count} x ${request.positionId} for project ${request.projectId}. ${request.reason}. Run 'ai-office approve staff ${request.id}' or 'ai-office reject staff ${request.id}'.`,
+      projectId: request.projectId,
+      createdAt: request.createdAt,
+    }));
+  }
 
-      if (project.status === 'paused' || isInterrupted) {
-        const id = `resume-${project.id}`;
-        let reason =
-          project.status === 'paused' ? 'is paused' : 'was interrupted';
-        let action = `Run 'ai-office project resume ${project.id}' to continue.`;
-        if (project.pauseReason === 'recovered_after_crash') {
-          reason = 'was paused after a crash';
-        }
-
-        if (project.status === 'awaiting_plan_approval') {
-          reason = 'is awaiting plan approval';
-          action = `Run 'ai-office approve plan ${project.id}' to approve the plan and start execution.`;
-        }
-
-        questionsMap.set(id, {
-          id,
-          senderId: 'ceo',
-          senderName: 'CEO',
-          text: `Project '${project.name || project.id}' ${reason}. ${action}`,
+  /** Projects that are paused, or that nobody works on any more. */
+  private stoppedProjects(): InboxItem[] {
+    return (
+      this.ctx.office
+        .listProjects()
+        // One held back has its own notice, and can't be resumed
+        .filter(project => !this.ctx.reachesOffice(project))
+        .filter(p => p.status === 'paused' || this.isInterrupted(p))
+        .map(project => ({
+          id: `resume-${project.id}`,
+          ...FROM_CEO,
+          text: `Project '${project.name || project.id}' ${howToGoOn(project)}`,
           projectId: project.id,
           createdAt: project.updatedAt,
-        });
-      }
-    }
+        }))
+    );
+  }
 
-    return Array.from(questionsMap.values());
+  /** Whether a project should have a team at work, and has none. */
+  private isInterrupted(project: Project): boolean {
+    const workers = Array.from(this.ctx.office.getActiveWorkers().values());
+    return (
+      TEAM_PROJECT_STATES.includes(project.status) &&
+      this.ctx.currentProjectId !== project.id &&
+      !workers.some(w => w.getConfig().current_project === project.id)
+    );
   }
 
   /**
@@ -266,4 +229,51 @@ export class OfficeInbox implements InboxService {
 
     throw new NotFoundError('Inbox item', messageId);
   }
+}
+
+/** A message to the user, as an item of the inbox. */
+function messageItem(message: InboxMessage): InboxItem {
+  const { metadata } = message;
+  const item = {
+    id: message.id,
+    senderId: message.from,
+    senderName: (metadata?.workerName as string) || message.from,
+    projectId: message.projectId,
+    createdAt: message.receivedAt,
+  };
+  const text = `${message.subject}\n\n${message.markdown}`;
+  // A worker's question for the user
+  if (message.status === 'awaiting_user') {
+    return { ...item, text: message.markdown };
+  }
+  if (message.intent === 'escalation') {
+    const fields = metadata?.['fields'] as Record<string, unknown> | undefined;
+    return { ...item, text, fields };
+  }
+  return {
+    ...item,
+    text: `[${message.intent}] ${text}`,
+    action: ACTIONS.find(([key]) => metadata?.[key] !== undefined)?.[1],
+  };
+}
+
+/** What a notice lets the user do, by the metadata that says so. */
+const ACTIONS: readonly (readonly [string, InboxItem['action']])[] = [
+  ['connectProvider', 'connect_provider'],
+  ['webSearch', 'connect_search'],
+  ['restartSettings', 'restart'],
+];
+
+/** Why a project stands still, and the command that sets it going. */
+function howToGoOn({ id, status, pauseReason }: Project): string {
+  if (status === 'awaiting_plan_approval') {
+    return `is awaiting plan approval. Run 'ai-office approve plan ${id}' to approve the plan and start execution.`;
+  }
+  const reason =
+    pauseReason === 'recovered_after_crash'
+      ? 'was paused after a crash'
+      : status === 'paused'
+        ? 'is paused'
+        : 'was interrupted';
+  return `${reason}. Run 'ai-office project resume ${id}' to continue.`;
 }
