@@ -565,15 +565,10 @@ A pull request per floor, in this order. What is in each room is under
 - [x] **Roof terrace,** where one in three takes their break, and the day and night
       cycle, as a fourth choice of the theme switch (2026-12-25).
 - [ ] **Floor sign** on a project's floor: pause, resume and budget.
-- [ ] **View options** for the building, chosen from buttons on the view and
-      remembered per browser. Not tied to a floor, so it can come at any time:
-      - **Normal:** as now, with the app's menu beside it.
-      - **Theatre:** the app's menu folds away, so the building gets its room.
-        The elevator and the panels stay.
-      - **Fullscreen:** only the building view, on the whole screen, with its
-        elevator and panels. The browser leaves fullscreen on `Esc`, which now
-        closes a panel or the floor: decide what goes first. Opening the page
-        can't start fullscreen by itself, so that choice is not remembered.
+- [x] **View options** for the building, under the elevator: normal, theatre
+      (the app's menu folds away; remembered per browser) and fullscreen. `Esc`
+      closes a panel, then the floor, then fullscreen, where the browser allows
+      it; else it leaves fullscreen at once (2026-12-25).
 - [x] **A model picker for workers.** *Change model* on a worker's card, also in
       its panel in the building, chooses its backend and model from its next
       turn on, with the `admin` scope. *Reload* now says that the model stays as

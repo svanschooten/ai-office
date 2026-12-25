@@ -171,6 +171,7 @@ vi.mock('@/api/settings', async original => ({
 
 const { default: OfficeView } = await import('@/views/OfficeView.vue');
 const { forgetDrafts } = await import('@/lib/drafts');
+const { room, shell } = await import('@/office/view-options');
 
 const snapshot = () =>
   ({
@@ -759,6 +760,91 @@ describe('OfficeView', () => {
       view.unmount();
       vi.useRealTimers();
       stream.recentEvents.value = [];
+    });
+  });
+
+  describe('the view options', () => {
+    const full = { element: null as Element | null };
+    const change = (to: Element | null) => {
+      full.element = to;
+      document.dispatchEvent(new Event('fullscreenchange'));
+      return Promise.resolve();
+    };
+    const lock = vi.fn(() => Promise.resolve());
+    const exit = vi.fn(() => change(null));
+    beforeEach(() => {
+      full.element = null;
+      Object.defineProperties(document, {
+        fullscreenEnabled: { value: true, configurable: true },
+        fullscreenElement: { get: () => full.element, configurable: true },
+        exitFullscreen: { value: exit, configurable: true },
+      });
+      document.documentElement.requestFullscreen = () => change(document.documentElement);
+      Object.defineProperty(navigator, 'keyboard', { value: { lock, unlock: vi.fn() }, configurable: true });
+      [lock, exit].forEach(f => f.mockClear());
+    });
+    const choose = async (view: Awaited<ReturnType<typeof open>>['view'], name: string) => {
+      await view.findAll('[aria-label="View"] button').find(b => b.text() === name)!.trigger('click');
+      await flushPromises();
+    };
+
+    it('remember theatre, and hold only while the building is shown', async () => {
+      const { view } = await open();
+      expect(room.value).toBe('normal');
+      await choose(view, 'Theatre');
+      expect([room.value, localStorage.getItem('aio.office.view')]).toEqual(['theatre', 'theatre']);
+      // Too narrow for the building: the menu is needed
+      await resize(false);
+      expect(room.value).toBe('normal');
+      await resize(true);
+      expect(room.value).toBe('theatre');
+      shell.menu = true;
+      await press('Escape');
+      expect(shell.menu).toBe(false);
+      view.unmount();
+      expect(room.value).toBe('normal');
+      const again = await open();
+      expect(room.value).toBe('theatre');
+      await choose(again.view, 'Normal');
+      expect([room.value, localStorage.getItem('aio.office.view')]).toEqual(['normal', null]);
+      again.view.unmount();
+    });
+
+    it('go to fullscreen, where Esc closes what is open first', async () => {
+      const { view, router } = await open('/office?floor=project-p1');
+      await choose(view, 'Theatre');
+      await choose(view, 'Fullscreen');
+      expect(room.value).toBe('fullscreen');
+      expect(lock).toHaveBeenCalledWith(['Escape']);
+      expect(localStorage.getItem('aio.office.view')).toBe('theatre');
+      running()[0]!.options.onPerson('w1');
+      await flushPromises();
+      await press('Escape');
+      expect(view.find('.opened').exists()).toBe(false);
+      await press('Escape');
+      expect(router.currentRoute.value.query['floor']).toBeUndefined();
+      expect(room.value).toBe('fullscreen');
+      await press('Escape');
+      // Back to the view before it
+      expect(room.value).toBe('theatre');
+      await choose(view, 'Normal');
+      view.unmount();
+    });
+
+    it('leave fullscreen with the page, and do without where there is none', async () => {
+      const { view } = await open();
+      await choose(view, 'Fullscreen');
+      view.unmount();
+      expect(exit).toHaveBeenCalledOnce();
+      document.documentElement.requestFullscreen = () => Promise.reject(new Error('no'));
+      const second = await open();
+      await choose(second.view, 'Fullscreen');
+      expect(room.value).toBe('normal');
+      second.view.unmount();
+      Object.defineProperty(document, 'fullscreenEnabled', { value: false, configurable: true });
+      const third = await open();
+      expect(third.view.findAll('[aria-label="View"] button').map(b => b.text())).toEqual(['Normal', 'Theatre']);
+      third.view.unmount();
     });
   });
 
