@@ -14,4 +14,13 @@ export interface DaemonInterface {
    * again. Throws a ConflictError when none waits.
    */
   cancelRestart?(): void;
+  /**
+   * Until when the new `server` settings are on trial (ISO time); undefined
+   * when none are. Then the old ones come back, unless `keepServer` is called.
+   */
+  serverTrial?(): string | undefined;
+  /** Throws a ConflictError when nothing is on trial, as `undoServer` does. */
+  keepServer?(): void;
+  /** Put the old settings back at once, and restart with them. */
+  undoServer?(): void;
 }

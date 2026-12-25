@@ -423,7 +423,7 @@ execution:
 
       const unknown = await patch({ scheduler: { max_paralel_turns: 2 } });
       const invalid = await patch({ max_total_workers: 'many' });
-      const server = await patch({ server: { host: '0.0.0.0' } });
+      const server = await patch({ server: { port: 0 } });
       const old = await patch({ data_directory: home });
       const image = await patch({ execution: { image: '--privileged' } });
 
@@ -514,6 +514,76 @@ execution:
             'workspace_roots'
           );
           expect(refused.status).toBe(400);
+        }
+      });
+    });
+
+    describe('of the server', () => {
+      const trial = () => path.join(home, 'server-trial.json');
+      afterEach(() => vi.unstubAllEnvs());
+
+      it('are proposed, to be tried after a restart', async () => {
+        const answer = await patch({ server: { port: 5400 } });
+        expect(answer.status).toBe(200);
+        const view = await answer.json();
+        expect(view.restart.keys).toEqual(['server']);
+        expect(view.serverTrial).toBeUndefined();
+        expect(JSON.parse(fs.readFileSync(trial(), 'utf8'))).toMatchObject({
+          proposed: { port: 5400 },
+        });
+        expect((await patch({ server: { port: null } })).status).toBe(200);
+        expect(fs.existsSync(trial())).toBe(false);
+      });
+
+      it.each([
+        ['host without encryption', { host: '0.0.0.0' }],
+        ['tls without its files', { tls: { cert: 'no.pem', key: 'no.key' } }],
+        ['trusted_proxy that is no address', { trusted_proxy: 'proxy' }],
+        // The daemon removes the socket it finds there
+        ['socket elsewhere', { socket: '/run/docker.sock' }],
+      ])('refuse a %s', async (_what, server) => {
+        const before = fs.readFileSync(config.paths.configFile, 'utf8');
+        expect((await patch({ server })).status).toBe(400);
+        expect(fs.readFileSync(config.paths.configFile, 'utf8')).toBe(before);
+        expect(fs.existsSync(trial())).toBe(false);
+      });
+
+      it('refuse a port that AI_OFFICE_PORT overrides', async () => {
+        vi.stubEnv('AI_OFFICE_PORT', '5999');
+        const answer = await patch({ server: { port: 5400 } });
+        expect(answer.status).toBe(400);
+        expect(await answer.text()).toContain('AI_OFFICE_PORT=5999');
+      });
+
+      it('ask first when they let others in', async () => {
+        const answer = await patch({
+          server: {
+            host: '0.0.0.0',
+            tls: 'self-signed',
+            trusted_proxy: '10.0.0.2',
+            cors_origins: ['https://app.example'],
+            allowed_hosts: ['office.example'],
+            socket: true,
+          },
+        });
+        expect(answer.status).toBe(409);
+        const { error } = await answer.json();
+        expect(error.details.map((d: any) => d.path)).toEqual([
+          'server.host',
+          'server.trusted_proxy',
+          'server.cors_origins',
+          'server.allowed_hosts',
+          'server.socket',
+        ]);
+        expect(fs.existsSync(trial())).toBe(false);
+      });
+
+      it('have nothing to keep or undo without a trial', async () => {
+        for (const what of ['keep', 'undo']) {
+          const answer = await api(`/api/v1/settings/server/${what}`, {
+            method: 'POST',
+          });
+          expect(answer.status).toBe(409);
         }
       });
     });

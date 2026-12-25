@@ -185,7 +185,15 @@ export interface EventDataMap {
   'office.restarted': {
     refused?: string[] | undefined;
     error?: string | undefined;
+    /** New `server` settings are on trial until then. */
+    trial_until?: string | undefined;
   };
+  /**
+   * New `server` settings that were on trial are kept, or the ones before
+   * come back: `asked` by a client, or `expired` as none said they work.
+   */
+  'server.trial':
+    { state: 'kept' } | { state: 'undone'; reason: 'asked' | 'expired' };
   /**
    * Called off before the office stopped, so it gives out turns again:
    * `asked` by a client, or `invalid_settings` when the settings saved
@@ -343,6 +351,7 @@ export const EVENT_TYPES = [
   'office.restarting',
   'office.restarted',
   'office.restart_cancelled',
+  'server.trial',
   'config.updated',
   'api.mutation',
 ] as const satisfies readonly EventType[];

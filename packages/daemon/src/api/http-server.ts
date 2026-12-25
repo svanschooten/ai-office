@@ -6,7 +6,12 @@ import { Logger } from '@ai-office/core/logger';
 import { EventSink, NO_EVENTS } from '@ai-office/core/events';
 import { BackendService } from '../runtime/backends/backend-service';
 import { ApiError, errorBody, toApiError } from './errors';
-import { hostGuard, hostHeaderName, isLoopbackAddress } from './guards';
+import {
+  hostGuard,
+  hostHeaderName,
+  isLoopbackAddress,
+  proxyMatcher,
+} from './guards';
 import { buildOpenApi } from './openapi';
 import { Audit, mountRoutes, Route } from './route';
 import { apiRoutes, ApiDeps } from './routes';
@@ -102,7 +107,7 @@ export class HttpServer {
     const forwarders = this.options.forwardedBy ?? proxies;
     if (forwarders.length > 0) this.app.set('trust proxy', [...forwarders]);
     this.app.disable('x-powered-by');
-    const trusts = matcher(proxies);
+    const trusts = proxyMatcher(proxies);
     this.app.use(securityHeaders(trusts));
     if (proxies.length > 0) {
       this.app.use((req, res, next) =>
@@ -288,14 +293,4 @@ function closeServer(server: http.Server, graceMs: number): Promise<void> {
     });
     server.closeIdleConnections();
   });
-}
-
-/** Whether an address is one of `proxies`, the way `trust proxy` reads them. */
-function matcher(
-  proxies: readonly string[]
-): (address: string, hop: number) => boolean {
-  if (proxies.length === 0) return () => false;
-  return express()
-    .set('trust proxy', [...proxies])
-    .get('trust proxy fn') as (address: string, hop: number) => boolean;
 }

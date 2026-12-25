@@ -187,6 +187,8 @@ export function staleAfter(event: ApiEvent): Stale[] {
           ? [only(keys.snapshot), only(keys.status)]
           : []),
       ];
+    case 'server':
+      return [only(keys.settings)];
     case 'office':
       // Restarted with the settings as saved
       return what === 'restarted'

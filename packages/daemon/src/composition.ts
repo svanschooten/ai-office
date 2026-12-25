@@ -49,6 +49,7 @@ import { liveSettingsOf } from './agents/worker/spawner';
 import type { ExecutionService } from './runtime/execution/service';
 import { officeId } from './runtime/execution/office-id';
 import { HttpServer } from './api/http-server';
+import { checkServer, serverRisks } from './api/server-settings';
 import { Authenticator } from './api/auth/authenticator';
 import { TokenService } from './api/auth/tokens';
 import { credentialsFile } from '@ai-office/core/credentials';
@@ -89,6 +90,8 @@ export interface CreateOfficeOptions {
   running?: (global: OfficeConfig['global']) => void;
   /** Set when `config` isn't what is saved, as the office can't start with that. */
   refused?: RefusedSettings | undefined;
+  /** The office went back from new `server` settings, as nobody kept them. */
+  serverUndone?: boolean | undefined;
 }
 
 /** `logging` in config.yaml. */
@@ -389,6 +392,9 @@ export function createOffice(
     useNames: names => ceo.useNames(names),
     global,
     saved: options.refused?.saved,
+    serverTrial: () => options.daemon?.serverTrial?.(),
+    checkServer: (was, is) => checkServer(was, is, paths.home),
+    serverRisks,
     backends: config.backends,
     events,
     notify: notifyOnce,
@@ -657,11 +663,20 @@ export function createOffice(
       // What runs now is what is saved: a pending restart is done
       await closeNotices('restartSettings');
       await closeNotices('refusedSettings');
+      await closeNotices('serverUndone');
       // The CLI's token is there before anything can call
       await auth.tokens.bootstrap(credentialsFile(paths.home));
       watchFiles();
       await serve();
       options.running?.(global);
+      if (options.serverUndone === true) {
+        await notifyUser(database.messages, {
+          subject: 'New server settings undone',
+          markdown:
+            'Nobody said that the new `server` settings work, so the previous ones are back, also in `config.yaml`.\n\nTo try again, change them and restart. Then sign in and press **Keep** within two minutes, or run `ai-office office keep`.',
+          metadata: { serverUndone: true },
+        });
+      }
       if (options.refused !== undefined) {
         await notifyUser(
           database.messages,

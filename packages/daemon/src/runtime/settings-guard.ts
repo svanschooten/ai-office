@@ -1,7 +1,8 @@
 /**
  * What a client's change to the settings is checked for beyond the schema:
  * folders it may not use, and what gives workers more reach, which the user
- * has to agree to (ADR-027).
+ * has to agree to (ADR-027). For the server's settings that is done in
+ * `api/server-settings.ts`.
  */
 import * as fs from 'fs';
 import * as os from 'os';

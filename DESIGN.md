@@ -1438,13 +1438,17 @@ before the office does anything. The full proposal is in
 - The files stay the source of truth. The API writes the same files, through
   the same schema checks and the same apply step as the file watcher, and
   keeps comments and key order.
-- `GET` and `PATCH /settings` manage `config.yaml`. `server`
-  stays file-only, as a mistake there can keep every client out. An `admin`
-  may change the rest (changed 2026-12-25): what gives agents more reach is
-  refused until the request names what the user agreed to (`?confirm=`), for
+- `GET` and `PATCH /settings` manage `config.yaml`. An `admin`
+  may change all of it (changed 2026-12-25): what gives agents or others more
+  reach is refused until the request names what the user agreed to (`?confirm=`), for
   every client alike. Paths can't be used to reach other files: names are
   edited as a list, a log folder must be new, empty or the office's, and an
   embedding model folder must be in the home's `models/`.
+- New `server` settings from a client are on trial for two minutes after the
+  restart, as a mistake there can keep every client out: without a *keep* from
+  one that got through, the previous ones come back, also in the file. Edits
+  of the file itself are not on trial, since whoever makes them can correct
+  them, and a server that restarts unattended must not go back by itself.
 - A change applies between turns. A setting is reported as applied only if
   the running office follows it; the others are saved and marked as needing a
   restart.

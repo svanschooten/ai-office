@@ -433,7 +433,11 @@ describe('the CLI against a remote office', () => {
       '--use'
     );
     // Back on the same port, with the same token and fingerprint
+    await office
+      .api()
+      .patchSettings({ server: { request_timeout_seconds: 31 } });
     await cli('office', 'restart', '--now');
+    await cli('office', 'keep');
     await cli('office', 'status');
     await cli('stop');
     await local('start');

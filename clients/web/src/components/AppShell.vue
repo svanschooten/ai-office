@@ -23,6 +23,7 @@ import { withoutDecisions } from '@/lib/inbox';
 import { AWAITS_USER } from '@/lib/states';
 import { room, shell } from '@/office/view-options';
 import RestartBanner from './settings/RestartBanner.vue';
+import TrialBanner from './settings/TrialBanner.vue';
 import ThemeSwitch from './ThemeSwitch.vue';
 
 const status = useStatus();
@@ -146,6 +147,7 @@ async function leave() {
       </header>
       <div class="notices">
         <RestartBanner />
+        <TrialBanner />
         <!-- The top bar says so, but is not there in fullscreen -->
         <p v-if="room === 'fullscreen' && live.status === 'offline'" class="note tone-danger offline" role="status">
           <WifiOff aria-hidden="true" /><span>Offline: the event stream is lost; trying again.</span>

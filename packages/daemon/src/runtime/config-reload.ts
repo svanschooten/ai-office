@@ -39,7 +39,13 @@ import {
 } from '@ai-office/core/errors';
 import { localModels, modelsFolder } from '@ai-office/core/config/local-models';
 import { readNames } from '@ai-office/core/names';
-import { checkFolders, prepareLogFolder, risksOf } from './settings-guard';
+import {
+  checkFolders,
+  prepareLogFolder,
+  risksOf,
+  type Risk,
+} from './settings-guard';
+import { proposeServer, type ServerSettings } from './server-trial';
 import { canonicalJson, EventSink } from '@ai-office/core/events';
 import { Logger } from '@ai-office/core/logger';
 import { watchFolder } from '@ai-office/core/config/watch';
@@ -67,6 +73,8 @@ export interface SettingsView {
   fileOnly: string[];
   /** Models in the home's `models/`, to choose as `embedding_model`. */
   localModels: string[];
+  /** Set while new `server` settings are on trial: until when. */
+  serverTrial?: { until: string } | undefined;
 }
 
 export interface ConfigReloadDeps {
@@ -85,6 +93,12 @@ export interface ConfigReloadDeps {
   global: GlobalConfig;
   /** `config.yaml` as saved, when the office could not start with it. */
   saved?: GlobalConfig | undefined;
+  /** Until when new `server` settings are on trial, if they are. */
+  serverTrial?: () => string | undefined;
+  /** Throws on `server` settings that can't work. */
+  checkServer: (was: ServerSettings, is: ServerSettings) => void;
+  /** What new `server` settings open further. */
+  serverRisks: (was: ServerSettings, is: ServerSettings) => Risk[];
   backends: BackendsStore;
   /** Push the changed config into what copied it. */
   apply: (global: GlobalConfig) => void;
@@ -150,7 +164,9 @@ export class ConfigReloader {
         canonicalJson(saved[key] ?? null) !==
         canonicalJson(running[key] ?? null)
     );
+    const until = this.deps.serverTrial?.();
     return {
+      ...(until === undefined ? {} : { serverTrial: { until } }),
       settings: redactSettings(this.saved),
       restart: { needed: keys.length > 0, keys },
       restartOnly: [...RESTART_SETTINGS],
@@ -181,7 +197,7 @@ export class ConfigReloader {
    * Merge a change into `config.yaml` (an object merges, `null` removes a
    * key, anything else replaces it), save it and apply it. The file keeps
    * its comments. Nothing is written unless the result is valid, and
-   * `confirmed` names each setting in it that gives workers more reach.
+   * `confirmed` names each setting in it that opens the office further.
    */
   update(
     patch: Record<string, unknown>,
@@ -248,16 +264,37 @@ export class ConfigReloader {
       home: this.deps.home,
       projects: this.deps.projectRoots(),
     });
-    const risks = risksOf(was, result.data, this.deps.home);
+    const serverChanged =
+      canonicalJson(was.server) !== canonicalJson(result.data.server);
+    if (serverChanged) {
+      if (this.deps.serverTrial?.() !== undefined) {
+        throw new ConflictError(
+          'New server settings are on trial. Keep or undo those first.'
+        );
+      }
+      this.deps.checkServer(was.server, result.data.server);
+    }
+    const risks = [
+      ...risksOf(was, result.data, this.deps.home),
+      ...this.deps.serverRisks(was.server, result.data.server),
+    ];
     if (risks.some(risk => !confirmed.includes(risk.path))) {
       throw new ConfirmationRequiredError(
-        'This gives workers more reach. Read what it does, then confirm it.',
+        'This opens the office further. Read what it does, then confirm it.',
         risks
       );
     }
     const next = doc.toString();
     if (next !== source) {
       prepareLogFolder(was, result.data, this.deps.home);
+      if (serverChanged) {
+        proposeServer(this.deps.home, {
+          running: this.deps.global.server,
+          was: was.server,
+          written: (written as Record<string, unknown> | null)?.['server'],
+          next: result.data.server,
+        });
+      }
       writeFileAtomic(file, next, modeOf(file));
       this.reloadGlobal();
       this.reloaded({
