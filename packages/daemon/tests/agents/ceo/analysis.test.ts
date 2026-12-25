@@ -230,6 +230,8 @@ describe("the CEO's project analysis", () => {
     ]);
     await ceo.projects.updateProject(id, { name: 'Mine' });
     expect(await again('Shop')).toEqual(['Mine', '# Project: Mine']);
+    // Also after the CEO came up with the same one
+    expect(await again('Mine')).toEqual(['Mine', '# Project: Mine']);
     expect(await again('Mine too')).toEqual(['Mine', '# Project: Mine']);
   });
 

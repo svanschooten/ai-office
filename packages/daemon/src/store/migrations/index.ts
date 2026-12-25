@@ -20,6 +20,7 @@ import { migration019 } from './019-playbook-versions';
 import { migration020 } from './020-lesson-proposals';
 import { migration021 } from './021-task-loop-counts';
 import { migration022 } from './022-project-ambiguities';
+import { migration023 } from './023-project-named-by-user';
 
 /** A numbered schema change. Never edit one that has shipped; add a new one. */
 export interface Migration {
@@ -52,4 +53,5 @@ export const MIGRATIONS: readonly Migration[] = [
   migration020,
   migration021,
   migration022,
+  migration023,
 ];

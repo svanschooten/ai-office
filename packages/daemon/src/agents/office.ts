@@ -294,6 +294,7 @@ export class Office {
       await this.moveFolder(project, rootDirectory);
     }
     Object.assign(project, update);
+    if (update.name !== undefined) project.namedByUser = update.name !== '';
     project.updatedAt = new Date().toISOString();
 
     await this.database.projects.save(project);

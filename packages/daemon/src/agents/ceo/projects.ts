@@ -92,6 +92,7 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
     const project: Project = {
       id: projectId,
       name: params.name,
+      namedByUser: nonEmpty(params.name) !== undefined,
       description: params.description,
       rootDirectory: params.rootDirectory,
       status: 'analyzing',

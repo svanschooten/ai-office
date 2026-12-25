@@ -152,7 +152,7 @@ Status: {{status}}
       );
       if (!this.stillAnalyzing(project)) return;
 
-      if (!this.namedByUser(project)) {
+      if (project.namedByUser !== true) {
         project.name = analysis.formal_name || project.name;
       }
       project.details = analysis.details;
@@ -169,15 +169,6 @@ Status: {{status}}
       await this.analysisFailed(project, error);
       throw error;
     }
-  }
-
-  /** A name that isn't the one of the last analysis is the user's own. */
-  private namedByUser({ id, name }: Project): boolean {
-    return (
-      name !== undefined &&
-      name !== '' &&
-      name !== this.office.getAnalysis(id)?.formal_name
-    );
   }
 
   private async proposeTeam(
