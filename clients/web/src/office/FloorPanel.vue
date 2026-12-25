@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** Beside the building: who is on the floor shown, or in the whole office, and what waits for the user. */
-import { ArrowRight, NotebookPen } from '@lucide/vue';
+import { NotebookPen } from '@lucide/vue';
 import { computed } from 'vue';
 import StateBadge from '@/components/StateBadge.vue';
 import CancelProject from '@/components/project/CancelProject.vue';
@@ -9,6 +9,7 @@ import FloorPeople from './FloorPeople.vue';
 import FloorThings from './FloorThings.vue';
 import FloorWaiting from './FloorWaiting.vue';
 import { byState, type Building, type Floor, type Person } from './model';
+import ProjectLink from './panels/ProjectLink.vue';
 import { aboutRoom } from './rooms';
 import type { Opened, Target } from './things';
 
@@ -63,9 +64,7 @@ const withProject = (who: readonly Person[]) =>
     </header>
     <p v-if="room?.about" class="muted">{{ room.about }}</p>
     <div v-if="floor?.project" class="row">
-      <RouterLink :to="`/projects/${floor.project.id}`" class="button small">
-        Project page<ArrowRight aria-hidden="true" />
-      </RouterLink>
+      <ProjectLink :id="floor.project.id" />
       <CancelProject :key="floor.project.id" :project="floor.project" small />
     </div>
 
