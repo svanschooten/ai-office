@@ -22,7 +22,7 @@ export interface BuildingView {
 export interface FloorView {
   kind: 'floor';
   id: string;
-  map: 'project' | 'lounge' | 'lobby' | 'penthouse';
+  map: 'project' | 'lounge' | 'lobby' | 'penthouse' | 'accounting' | 'hr';
   people: readonly Person[];
   /** Who works here and is elsewhere: their desks stay theirs. */
   away: readonly Person[];
@@ -30,7 +30,7 @@ export interface FloorView {
   meeting: boolean;
   /** What its whiteboard and boxes show: nothing on floors without them, or while it isn't known. */
   work: Work | undefined;
-  /** What its things show, in the lobby and the penthouse. */
+  /** What its things show, on the floors without a team. */
   signs: Signs | undefined;
   /** Its lights are out. */
   dark: boolean;
@@ -55,7 +55,7 @@ export interface Reports {
   /** The building or the floor was drawn or moved: where the labels of its floors or people go. */
   onLabels: (places: LabelPlace[]) => void;
   onPerson: (id: string) => void;
-  /** The pointer is over a person, or over none. */
+  /** The pointer is over a person, or over something on the wall, by what that opens; or over none. */
   onPoint: (id: string | undefined) => void;
   /** An object was clicked: what it opens, as its map says. */
   onOpen: (opens: string) => void;

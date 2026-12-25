@@ -19,9 +19,11 @@ import ActionDialog from '@/components/ActionDialog.vue';
 import ErrorNote from '@/components/ErrorNote.vue';
 import MarkdownText from '@/components/MarkdownText.vue';
 import RelTime from '@/components/RelTime.vue';
+import SpendMeters from '@/components/SpendMeters.vue';
 import StaffRequestCard from '@/components/StaffRequestCard.vue';
 import StateBadge from '@/components/StateBadge.vue';
 import WorkerCard from '@/components/WorkerCard.vue';
+import BudgetForm from '@/components/project/BudgetForm.vue';
 import CancelProject from '@/components/project/CancelProject.vue';
 import PlanPanel from '@/components/project/PlanPanel.vue';
 import ProjectMessages from '@/components/project/ProjectMessages.vue';
@@ -43,6 +45,8 @@ const usage = useUsage(() => props.id);
 const team = computed(
   () => snapshot.data.value?.workers.filter(w => w.projectId === props.id) ?? []
 );
+
+const nameOf = (worker: string) => team.value.find(w => w.id === worker)?.name;
 
 const showPlan = computed(
   () => project.value !== undefined && PLANNED.includes(project.value.status)
@@ -155,13 +159,9 @@ const canPause = computed(
                   <dt>Tokens in</dt><dd class="mono">{{ tokens(usage.data.value.totals.inputTokens) }}</dd>
                   <dt>Tokens out</dt><dd class="mono">{{ tokens(usage.data.value.totals.outputTokens) }}</dd>
                   <dt>Cost</dt><dd class="mono">{{ cost(usage.data.value.totals.cost) }}</dd>
-                  <template v-if="project.budget?.tokens">
-                    <dt>Token budget</dt><dd class="mono">{{ tokens(project.budget.tokens) }}</dd>
-                  </template>
-                  <template v-if="project.budget?.cost">
-                    <dt>Cost budget</dt><dd class="mono">{{ cost(project.budget.cost) }}</dd>
-                  </template>
                 </dl>
+                <SpendMeters v-if="usage.data.value?.budget" :spent="usage.data.value.budget.spent" :name-of="nameOf" />
+                <BudgetForm :project="project" :limit="usage.data.value?.budget?.limit" :spent="usage.data.value?.budget?.spent" />
                 <ErrorNote :error="usage.error.value" />
               </section>
             </aside>

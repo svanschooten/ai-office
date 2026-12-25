@@ -111,8 +111,8 @@ interface Room {
 const ROOMS: readonly Room[] = [
   { kind: 'roof', part: 'top', name: 'Roof terrace', soon: true },
   { kind: 'penthouse', part: 'top', name: 'Penthouse' },
-  { kind: 'accounting', part: 'top', name: 'Accounting', soon: true },
-  { kind: 'hr', part: 'top', name: 'HR', soon: true, admin: true },
+  { kind: 'accounting', part: 'top', name: 'Accounting' },
+  { kind: 'hr', part: 'top', name: 'HR', admin: true },
   { kind: 'library', part: 'top', name: 'Library', page: '/lessons' },
   { kind: 'lab', part: 'bottom', name: 'Test lab', soon: true },
   { kind: 'lounge', part: 'bottom', name: 'Lounge' },
@@ -231,8 +231,8 @@ export function buildingOf(data: OfficeData, { admin }: { admin: boolean }): Bui
     project: undefined,
     people: room.kind === 'penthouse' ? ceo : room.kind === 'lounge' ? lounge : [],
     away: [],
-    // Your tray stands in the penthouse
-    waiting: room.kind === 'penthouse' ? waiting : [],
+    // Your tray stands in the penthouse; staff requests also hang in HR
+    waiting: room.kind === 'penthouse' ? waiting : room.kind === 'hr' && admin ? waiting.filter(w => w.kind === 'staff') : [],
   });
   const floors = [
     ...ROOMS.filter(r => r.part === 'top').map(roomFloor),
