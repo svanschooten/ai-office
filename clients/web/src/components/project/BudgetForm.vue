@@ -6,12 +6,15 @@ import { api, may } from '@/api/client';
 import { keys } from '@/api/keys';
 import ErrorNote from '@/components/ErrorNote.vue';
 import { useAction } from '@/lib/action';
+import type { Spend } from '@/lib/budget';
 import { ENDED } from '@/lib/states';
 
 const props = defineProps<{
   project: Pick<Project, 'id' | 'status' | 'budget'>;
   /** What applies now, with the office's own limits for those it lacks. */
   limit?: ProjectBudget | undefined;
+  /** What counts against its limits, those its workers have from their templates too. */
+  spent?: readonly Spend[] | undefined;
 }>();
 
 type Field = 'cost' | 'tokens' | 'workerTokens';
@@ -25,9 +28,18 @@ const FIELDS: ReadonlyArray<{ id: Field; label: string; step: string }> = [
 const typed = ref<Partial<Record<Field, string>>>({});
 const textOf = (id: Field) => typed.value[id] ?? String(props.project.budget?.[id] ?? '');
 const hintOf = (id: Field) => {
+  if (id === 'workerTokens') return workerHint.value;
   const limit = props.limit?.[id];
   return props.project.budget?.[id] === undefined && limit !== undefined ? `${limit} by default` : 'No limit';
 };
+/** Without one of the project's, each worker's template may set it; known once a worker used something. */
+const workerHint = computed(() => {
+  // With one of the project's, that is what counts
+  if (props.project.budget?.workerTokens !== undefined) return 'By template, if any';
+  const limits = [...new Set((props.spent ?? []).filter(s => s.workerId !== undefined).map(s => s.limit))].sort((a, b) => a - b);
+  if (limits.length === 0) return 'By template, if any';
+  return `${limits.length === 1 ? limits[0] : `${limits[0]} to ${limits.at(-1)}`} by template`;
+});
 const changed = computed(() => FIELDS.filter(({ id }) => textOf(id).trim() !== String(props.project.budget?.[id] ?? '')));
 const problem = computed(() => {
   for (const { id, label } of changed.value) {

@@ -65,6 +65,8 @@ describe('staleAfter', () => {
   it("refreshes a project's record, not its board or messages, on a budget event", () => {
     expect(keysOf('budget.warning', 'p1')).toEqual([
       { key: keys.usage, exact: false },
+      // Its project says whether the office warned
+      { key: keys.snapshot, exact: true },
       { key: keys.project('p1'), exact: true },
     ]);
   });

@@ -79,7 +79,7 @@ const resume = ({ id }: Project) =>
         <dl class="facts">
           <div v-for="[label, value] in facts" :key="label"><dt class="label">{{ label }}</dt><dd class="mono">{{ value }}</dd></div>
         </dl>
-        <BudgetForm :project="project" :limit="open.usage?.budget?.limit" />
+        <BudgetForm :project="project" :limit="open.usage?.budget?.limit" :spent="open.usage?.budget?.spent" />
         <div class="row">
           <button type="button" class="button small" @click="emit('go', projectFloorId(project.id))">To its floor</button>
           <RouterLink :to="`/projects/${project.id}`" class="button small">Project page<ArrowRight aria-hidden="true" /></RouterLink>

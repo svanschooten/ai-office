@@ -161,7 +161,7 @@ const canPause = computed(
                   <dt>Cost</dt><dd class="mono">{{ cost(usage.data.value.totals.cost) }}</dd>
                 </dl>
                 <SpendMeters v-if="usage.data.value?.budget" :spent="usage.data.value.budget.spent" :name-of="nameOf" />
-                <BudgetForm :project="project" :limit="usage.data.value?.budget?.limit" />
+                <BudgetForm :project="project" :limit="usage.data.value?.budget?.limit" :spent="usage.data.value?.budget?.spent" />
                 <ErrorNote :error="usage.error.value" />
               </section>
             </aside>

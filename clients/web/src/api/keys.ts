@@ -158,7 +158,8 @@ export function staleAfter(event: ApiEvent): Stale[] {
     case 'llm':
       return id === undefined ? [all(keys.usage)] : [only(keys.usageOf(undefined)), only(keys.usageOf(id))];
     case 'budget':
-      return [all(keys.usage), ...ofProject(p => [only(keys.project(p))])];
+      // The snapshot's project says whether the office warned
+      return [all(keys.usage), only(keys.snapshot), ...ofProject(p => [only(keys.project(p))])];
     case 'backend':
       return [only(keys.status), only(keys.backends)];
     case 'position':
