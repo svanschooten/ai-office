@@ -195,17 +195,18 @@
             <div class="shot room-shot">
               <div class="clip"><picture>
                 <source media="(prefers-color-scheme: dark)" srcset="img/floor-cyber-dark.webp">
-                <img data-pic="floor" src="img/floor-cyber-light.webp" width="760" height="809" loading="lazy" alt="A team at their desks, a project manager at the whiteboard, a meeting table and a post box.">
+                <img data-pic="floor" src="img/floor-cyber-light.webp" width="760" height="809" loading="lazy" alt="A team at their desks, a project manager at the whiteboard, a meeting table, a post box and a sign by the elevator.">
               </picture></div>
               <span class="pin" id="pin-desks" aria-hidden="true">1</span>
               <span class="pin" id="pin-board" aria-hidden="true">2</span>
               <span class="pin" id="pin-post" aria-hidden="true">3</span>
               <span class="pin up" id="pin-box" aria-hidden="true">4</span>
               <span class="pin" id="pin-table" aria-hidden="true">5</span>
+              <span class="pin" id="pin-sign" aria-hidden="true">6</span>
             </div>
             <div class="floor-text">
               <div><h3>Project floor</h3><p class="stands">One project and its team</p></div>
-              <p>Each project has a floor. Workers type at their <a class="t" href="#pin-desks"><span class="n">desks<b aria-hidden="true">1</b></span></a> or raise a hand when they are waiting. The <a class="t" href="#pin-board"><span class="n">whiteboard<b aria-hidden="true">2</b></span></a> holds the plan and the tasks, the <a class="t" href="#pin-post">post <span class="n">box<b aria-hidden="true">3</b></span></a> holds the team's messages, and <a class="t" href="#pin-box">a <span class="n">box<b aria-hidden="true">4</b></span></a> is stacked for each finished task. While a plan is being made or waits for you, free team members gather at the <a class="t" href="#pin-table">meeting <span class="n">table<b aria-hidden="true">5</b></span></a>.</p>
+              <p>Each project has a floor. Workers type at their <a class="t" href="#pin-desks"><span class="n">desks<b aria-hidden="true">1</b></span></a> or raise a hand when they are waiting. The <a class="t" href="#pin-board"><span class="n">whiteboard<b aria-hidden="true">2</b></span></a> holds the plan and the tasks, the <a class="t" href="#pin-post">post <span class="n">box<b aria-hidden="true">3</b></span></a> holds the team's messages, and <a class="t" href="#pin-box">a <span class="n">box<b aria-hidden="true">4</b></span></a> is stacked for each finished task. While a plan is being made or waits for you, free team members gather at the <a class="t" href="#pin-table">meeting <span class="n">table<b aria-hidden="true">5</b></span></a>. The <a class="t" href="#pin-sign"><span class="n">sign<b aria-hidden="true">6</b></span></a> by the elevator shows how much of the budget is used. Click it to pause the project or change its budget.</p>
             </div>
           </article>
 
@@ -547,7 +548,7 @@ tools:
           <ul>
             <li>Node.js 22.22 or a later 22.x version</li>
             <li>An AI model. LM Studio, which runs models on a computer of your own, is set up by default. Anthropic, OpenAI and others work too.</li>
-            <li>Git, to download the code</li>
+            <li>Git, for your projects and to download the web interface</li>
             <li>Docker or Podman, only if workers are to run code</li>
           </ul>
           <p class="aside"><strong>Windows (WSL) users:</strong> keep your project on the Linux side, not under <code>/mnt/c</code>. On a Windows drive the sandbox can't protect files such as <code>.env</code> or <code>.git</code>.</p>
@@ -557,11 +558,7 @@ tools:
           <h3>Step 1: Install</h3>
           <div class="code">
             <div class="code-head"><span class="code-label" id="code-2">Install</span></div>
-            <pre role="group" aria-label="Code: Install"><code>git clone https://github.com/svanschooten/ai-office.git
-cd ai-office
-npm ci
-npm run build
-npm install -g ./packages/cli</code></pre>
+            <pre role="group" aria-label="Code: Install"><code>npm install -g ai-office</code></pre>
           </div>
           </div>
           <div>
@@ -578,7 +575,11 @@ npm install -g ./packages/cli</code></pre>
             <div class="code-head"><span class="code-label" id="code-4">Test the connection</span></div>
             <pre role="group" aria-label="Code: Test the connection"><code>ai-office backend test lmstudio</code></pre>
           </div>
-          <p>For another service, such as Anthropic or OpenAI, choose <strong>Connect a provider</strong> in the settings of the web interface.</p>
+          <p>For another service, such as Anthropic or OpenAI, use an API key. Paste it when the command waits, then press Enter and Ctrl+D:</p>
+          <div class="code">
+            <div class="code-head"><span class="code-label" id="code-9">Connect Anthropic</span></div>
+            <pre role="group" aria-label="Code: Connect Anthropic"><code>ai-office backend connect anthropic --api-key - --ceo</code></pre>
+          </div>
           <p>The small default model is only a starting point. Choose larger models for real work.</p>
           </div>
           <div>
@@ -608,8 +609,26 @@ ai-office approve plan</code></pre>
           </div>
           </div>
           <div>
+          <h3>Optional: open the web interface</h3>
+          <p>For now, it runs from the source code. Run this outside your project folder:</p>
+          <div class="code">
+            <div class="code-head"><span class="code-label" id="code-10">Start the web interface</span></div>
+            <pre role="group" aria-label="Code: Start the web interface"><code>git clone https://github.com/svanschooten/ai-office.git
+cd ai-office
+npm ci
+npm run build:web
+npm run start:web</code></pre>
+          </div>
+          <p>In a second terminal, make a token to sign in with:</p>
+          <div class="code">
+            <div class="code-head"><span class="code-label" id="code-11">Make a token</span></div>
+            <pre role="group" aria-label="Code: Make a token"><code>ai-office token create --name web --scopes read,interact,approve,admin</code></pre>
+          </div>
+          <p>Then open <code>http://127.0.0.1:5310</code> and sign in. Keep the token to yourself: it can change everything in your office.</p>
+          </div>
+          <div>
           <h3>Optional: use your coding assistant</h3>
-          <p>Claude Code, and other assistants that read skills, can hand work to the office, follow it and show you what waits for you. You still approve the team and the plan yourself. Run this in the <code>ai-office</code> folder from step 1 to install the skill for Claude Code:</p>
+          <p>Claude Code, and other assistants that read skills, can hand work to the office, follow it and show you what waits for you. You still approve the team and the plan yourself. To install the skill for Claude Code, run this in the <code>ai-office</code> folder you downloaded for the web interface:</p>
           <div class="code">
             <div class="code-head"><span class="code-label" id="code-8">Install the skill</span></div>
             <pre role="group" aria-label="Code: Install the skill"><code>mkdir -p ~/.claude/skills
