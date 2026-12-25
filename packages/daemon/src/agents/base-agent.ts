@@ -729,7 +729,7 @@ class CallDeadline {
 }
 
 /** A model call that outlasted `model_calls.timeout_seconds`. */
-export class ModelCallTimeoutError extends Error {
+class ModelCallTimeoutError extends Error {
   constructor(ms: number, cause?: unknown) {
     super(
       `The model call took longer than ${Math.round(ms / 1000)} s (model_calls.timeout_seconds)`,

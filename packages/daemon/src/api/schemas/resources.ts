@@ -34,7 +34,7 @@ const PROJECT_STATES = [
 
 const Fields = z.record(z.string(), z.unknown());
 
-export const Budget = z
+const Budget = z
   .object({
     tokens: z.number().optional(),
     cost: z.number().optional(),
@@ -266,7 +266,7 @@ export const HistoryEntryResource = z
   .meta({ id: 'HistoryEntry' });
 
 /** What the CEO is doing; it is not a hired worker. */
-export const CeoStateResource = z
+const CeoStateResource = z
   .object({
     name: z.string(),
     backend: z.string(),

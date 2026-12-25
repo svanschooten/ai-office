@@ -22,7 +22,7 @@ import { ChangeSource, EventStreams, StreamOptions } from './stream/hub';
 import { handleUpgrades } from './stream/upgrade';
 
 /** Where every route lives. */
-export const API_PREFIX = '/api/v1';
+const API_PREFIX = '/api/v1';
 
 export interface HttpServerOptions {
   port?: number | undefined;

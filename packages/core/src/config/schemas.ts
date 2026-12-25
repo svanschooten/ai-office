@@ -695,66 +695,6 @@ export const WorkerSchema = z.object({
   workstream: z.string().optional(),
 });
 
-// Team member schema
-const TeamMemberSchema = z.object({
-  worker_id: z.string(),
-  position: z.string(),
-  role: z.string().max(50),
-  responsibilities: z.array(z.string()).optional(),
-});
-
-// Team phase schema
-const TeamPhaseSchema = z.object({
-  id: z.string(),
-  name: z.string(),
-  description: z.string(),
-  assigned_to: z.string(), // Worker ID
-  status: z.enum(['pending', 'executing', 'completed', 'blocked']),
-  dependencies: z.array(z.string()).optional(),
-  estimated_duration: z.string().optional(), // Human-readable duration estimate
-});
-
-// Team plan schema
-const TeamPlanSchema = z.object({
-  version: z.number().int(),
-  created_at: z.string().datetime(),
-  approved_at: z.string().datetime().optional(),
-  phases: z.array(TeamPhaseSchema),
-});
-
-// Team approval schema
-const TeamApprovalSchema = z.object({
-  requested_at: z.string().datetime(),
-  approved_at: z.string().datetime().optional(),
-  approved_by: z.enum(['user']).optional(),
-});
-
-// Team configuration schema
-export const TeamSchema = z.object({
-  id: z.string().regex(/^team-[a-z0-9-]+$/),
-  name: z.string().optional(),
-  project: z.string(),
-  status: z.enum([
-    'forming',
-    'planning',
-    'awaiting_approval',
-    'executing',
-    'completed',
-    'terminated',
-  ]),
-  created_at: z.string().datetime(),
-  approved_at: z.string().datetime().optional(),
-  started_at: z.string().datetime().optional(),
-  members: z.array(TeamMemberSchema).min(1),
-  plan: TeamPlanSchema,
-  approvals: z
-    .object({
-      team_composition: TeamApprovalSchema.optional(),
-      plan_execution: TeamApprovalSchema.optional(),
-    })
-    .optional(),
-});
-
 // Global configuration schema
 export const GlobalConfigSchema = z.object({
   names_file: z

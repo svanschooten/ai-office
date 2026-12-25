@@ -42,7 +42,7 @@ export interface ConversationContextOptions {
 }
 
 export const DEFAULT_MAX_SUMMARY_CHARS = 4000;
-export const DEFAULT_MAX_ENTRY_CHARS = 8000;
+const DEFAULT_MAX_ENTRY_CHARS = 8000;
 
 /** How many of the other threads' latest work a prompt mentions. */
 const OTHER_THREADS = 2;

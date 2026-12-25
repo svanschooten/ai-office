@@ -99,7 +99,7 @@ export interface LoadOptions {
 }
 
 /** The paths of an office home folder. */
-export function officePaths(home: string, global?: GlobalConfig): OfficePaths {
+function officePaths(home: string, global?: GlobalConfig): OfficePaths {
   const configDir = getConfigDir(home);
   return {
     home,
@@ -254,7 +254,6 @@ export {
   type PositionCatalog,
   type PositionConfig,
   type Template,
-  type TemplateLevel,
 } from './positions';
 export { TemplateRegistry } from './template-registry';
 export { PlaybookRegistry, type Playbook } from './playbooks';

@@ -10,9 +10,9 @@ export interface DocChunk {
 }
 
 /** About what the default embedding model reads. */
-export const MAX_CHUNK_CHARS = 1000;
+const MAX_CHUNK_CHARS = 1000;
 /** Repeated between the parts of a split section, so no sentence is lost. */
-export const CHUNK_OVERLAP_CHARS = 150;
+const CHUNK_OVERLAP_CHARS = 150;
 
 const HEADING = /^(#{1,6})\s+(.*?)\s*#*\s*$/;
 const FENCE = /^\s*(```|~~~)/;

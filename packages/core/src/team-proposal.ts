@@ -52,7 +52,7 @@ const budget = z
   .strict()
   .refine(b => Object.keys(b).length > 0, 'names no limit');
 
-export const ProposalOperationSchema = z.discriminatedUnion('op', [
+const ProposalOperationSchema = z.discriminatedUnion('op', [
   z
     .object({
       op: z.literal('set_template'),

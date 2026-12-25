@@ -51,15 +51,6 @@ export class NotFoundError extends AIOfficeError {
 }
 
 /**
- * Error thrown when an operation is not permitted
- */
-export class PermissionError extends AIOfficeError {
-  constructor(operation: string) {
-    super(`Operation '${operation}' is not permitted`, 'PERMISSION_DENIED');
-  }
-}
-
-/**
  * Error thrown when a validation fails
  */
 export class ValidationError extends AIOfficeError {
