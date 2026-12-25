@@ -38,6 +38,7 @@ import { TurnInterrupted } from '../../runtime/interrupts';
 import {
   ConversationContext,
   DEFAULT_MAX_SUMMARY_CHARS,
+  type ContextMessage,
 } from '../../runtime/conversation-context';
 import { type EventSink } from '@ai-office/core/events';
 import type { ModelResolver } from '../../runtime/backends/backend-service';
@@ -53,6 +54,7 @@ import { TurnNotes } from '../turn-notes';
 import type { MessageRenderer } from '@ai-office/core/message-templates';
 import { builtinMessageTemplates } from '@ai-office/core/config/message-templates';
 import type { TaskBoard } from '@ai-office/core/tasks';
+import { nonEmpty } from '@ai-office/core/text';
 import { TurnLedger } from './turn-ledger';
 import {
   createMessagingTools,
@@ -312,7 +314,7 @@ export class WorkerInstance extends BaseAgent {
       );
     }
 
-    if (this.config.current_project) {
+    if (nonEmpty(this.config.current_project) !== undefined) {
       this.messageBus.register(
         `project:${this.config.current_project}` as Address,
         this.messageHandler
@@ -767,8 +769,7 @@ export class WorkerInstance extends BaseAgent {
       // A request gets the result as its reply, unless the model replied or
       // the task waits for answers to its own questions
       if (
-        task !== undefined &&
-        task.intent === 'request' &&
+        task?.intent === 'request' &&
         state.asked.length === 0 &&
         !state.responded.has(task.id)
       ) {
@@ -836,9 +837,9 @@ export class WorkerInstance extends BaseAgent {
   private async work(
     turn: Turn,
     state: TurnState,
-    messages: any[],
+    messages: ContextMessage[],
     steps: number,
-    shorter: () => Promise<any[]>
+    shorter: () => Promise<ContextMessage[]>
   ) {
     const urgent: string[] = [];
     const take = async (): Promise<string | undefined> => {
@@ -961,8 +962,8 @@ export class WorkerInstance extends BaseAgent {
         ...input,
         ...(answer.text.trim() === ''
           ? []
-          : [{ role: 'assistant', content: answer.text }]),
-        { role: 'user', content: note },
+          : [{ role: 'assistant' as const, content: answer.text }]),
+        { role: 'user' as const, content: note },
       ];
     }
   }
@@ -1159,7 +1160,7 @@ export class WorkerInstance extends BaseAgent {
    * done.
    */
   private async generate(
-    messages: any[],
+    messages: ContextMessage[],
     steps: number,
     projectId: string | undefined = this.config.current_project,
     urgent: () => Promise<string | undefined> = async () => undefined,
@@ -1185,7 +1186,7 @@ export class WorkerInstance extends BaseAgent {
             : [
                 ...messages,
                 {
-                  role: 'user',
+                  role: 'user' as const,
                   content: `Your previous answer could not be used: ${feedback}. Please answer again.`,
                 },
               ],
@@ -1363,7 +1364,7 @@ export class WorkerInstance extends BaseAgent {
       );
     }
 
-    if (this.config.current_project) {
+    if (nonEmpty(this.config.current_project) !== undefined) {
       this.messageBus.unregister(
         `project:${this.config.current_project}` as Address,
         this.messageHandler

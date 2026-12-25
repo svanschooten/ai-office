@@ -6,12 +6,11 @@ import type {
 import { Logger } from '@ai-office/core/logger';
 
 /** A message as the model sees it. */
-export interface ContextMessage {
-  role: 'user' | 'assistant';
+export type ContextMessage = ({ role: 'user' } | { role: 'assistant' }) & {
   content: string;
   /** Provider hints, such as a prompt-cache breakpoint. */
-  providerOptions?: Record<string, Record<string, JSONValue>> | undefined;
-}
+  providerOptions?: Record<string, Record<string, JSONValue>>;
+};
 
 type JSONValue =
   null | string | number | boolean | JSONValue[] | { [key: string]: JSONValue };

@@ -72,9 +72,9 @@ export function completionNotes(
       task,
       missed: ofProject.filter(
         id =>
-          !task.checkRun?.results.some(
+          task.checkRun?.results.some(
             r => r.id === id && r.outcome === 'passed'
-          )
+          ) !== true
       ),
     }))
     .filter(({ missed }) => missed.length > 0)

@@ -17,6 +17,7 @@ import type { PositionCatalog } from '@ai-office/core/config/positions';
 import { pinPlaybooks, type PlaybookCatalog } from './playbook-pins';
 import { Logger } from '@ai-office/core/logger';
 import type { PositionRole } from '@ai-office/core/roles';
+import { nonEmpty } from '@ai-office/core/text';
 import { ExecutionService } from '../../runtime/execution/service';
 
 type GlobalConfig = z.infer<typeof GlobalConfigSchema>;
@@ -138,17 +139,18 @@ export class WorkerSpawner {
      * Create worker configuration
      */
     const workerConfig: WorkerConfig = {
-      id: workerId as any, // TODO: Ensure worker ID matches Zod schema regex
+      id: workerId,
       name,
       position: position.id,
       team: options.team,
       root_directory: options.rootDirectory,
       backend:
-        options.backend ||
-        position.default_backend ||
-        this.globalConfig.default_backend ||
+        nonEmpty(options.backend) ??
+        nonEmpty(position.default_backend) ??
+        nonEmpty(this.globalConfig.default_backend) ??
         'ollama',
-      model: options.model || position.default_model || 'llama3',
+      model:
+        nonEmpty(options.model) ?? nonEmpty(position.default_model) ?? 'llama3',
       brave_mode: position.default_brave_mode || false,
       spawned_by: 'ceo',
       spawned_at: new Date().toISOString(),

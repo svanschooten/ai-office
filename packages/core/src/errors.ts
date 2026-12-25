@@ -16,9 +16,7 @@ export class AIOfficeError extends Error {
     this.name = this.constructor.name;
 
     // Ensure proper stack trace
-    if ((Error as any).captureStackTrace) {
-      (Error as any).captureStackTrace(this, this.constructor);
-    }
+    Error.captureStackTrace(this, this.constructor);
   }
 }
 
