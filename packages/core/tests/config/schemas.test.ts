@@ -252,7 +252,6 @@ describe('Configuration Schemas', () => {
       const validGlobalConfig = {
         names_file: './config/names.txt',
         name_collision_strategy: 'numerical_suffix' as const,
-        data_directory: '~/.ai-office',
         log_directory: '~/.ai-office/log',
         default_backend: 'openai',
         max_concurrent_teams: 3,

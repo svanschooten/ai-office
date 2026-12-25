@@ -77,7 +77,7 @@ export interface ApiDeps {
   /** Behind `/message-templates`. */
   messageTemplates: MessageTemplates;
   /** Behind `/settings`. */
-  settings: Pick<ConfigReloader, 'settings' | 'update'>;
+  settings: Pick<ConfigReloader, 'settings' | 'update' | 'names' | 'setNames'>;
   /** Behind `/web-search`: tests a key. */
   webSearch: WebSearcher;
   /** Keeps the keys given to `/web-search`. */

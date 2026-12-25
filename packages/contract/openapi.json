@@ -8297,6 +8297,15 @@
         ],
         "parameters": [
           {
+            "name": "confirm",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "What the user agreed to of the settings that give workers more reach, with commas between them, such as `execution.network,web.allow_private`. Without it such a change is refused with `confirmation_required`, whose `details` say what each one does.",
+              "type": "string"
+            }
+          },
+          {
             "name": "If-Match",
             "in": "header",
             "required": false,
@@ -8332,16 +8341,15 @@
                       }
                     ]
                   },
-                  "data_directory": {
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  },
                   "log_directory": {
-                    "type": [
-                      "string",
-                      "null"
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      {
+                        "type": "null"
+                      }
                     ]
                   },
                   "default_backend": {
@@ -8464,7 +8472,7 @@
                             "anyOf": [
                               {
                                 "type": "string",
-                                "minLength": 1
+                                "pattern": "^[A-Za-z0-9][\\w.\\-/:@]*$"
                               },
                               {
                                 "type": "null"
@@ -8475,7 +8483,7 @@
                             "anyOf": [
                               {
                                 "type": "string",
-                                "minLength": 1
+                                "pattern": "^[A-Za-z0-9][\\w.\\-/:@]*$"
                               },
                               {
                                 "type": "null"
@@ -9479,6 +9487,151 @@
         }
       }
     },
+    "/settings/names": {
+      "get": {
+        "operationId": "getSettingsNames",
+        "summary": "The names new workers get, in this order",
+        "tags": [
+          "settings"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "admin"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "admin"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkerNames"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "putSettingsNames",
+        "summary": "Replace the names new workers get; workers keep theirs",
+        "tags": [
+          "settings"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "admin"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "admin"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "names": {
+                    "minItems": 1,
+                    "maxItems": 1000,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 60,
+                      "pattern": "^[^\\p{C}\\p{Zl}\\p{Zp}]+$"
+                    }
+                  }
+                },
+                "required": [
+                  "names"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkerNames"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "The resource has changed since it was read",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/web-search": {
       "get": {
         "operationId": "getWebSearch",
@@ -10278,6 +10431,7 @@
               "budget.exceeded",
               "budget.warning",
               "position.updated",
+              "office.started",
               "office.restarting",
               "office.restarted",
               "office.restart_cancelled",
@@ -10641,6 +10795,7 @@
               "budget.exceeded",
               "budget.warning",
               "position.updated",
+              "office.started",
               "office.restarting",
               "office.restarted",
               "office.restart_cancelled",
@@ -11816,12 +11971,12 @@
               "image": {
                 "description": "The container image their code and commands run in; the office's when unset",
                 "type": "string",
-                "minLength": 1
+                "pattern": "^[A-Za-z0-9][\\w.\\-/:@]*$"
               },
               "browser_image": {
                 "description": "What take_screenshot runs in, an image with Node.js and Chromium; the office's when unset",
                 "type": "string",
-                "minLength": 1
+                "pattern": "^[A-Za-z0-9][\\w.\\-/:@]*$"
               }
             },
             "additionalProperties": false
@@ -11859,7 +12014,7 @@
                 "image": {
                   "description": "Container image, instead of the position's or the office's",
                   "type": "string",
-                  "minLength": 1
+                  "pattern": "^[A-Za-z0-9][\\w.\\-/:@]*$"
                 }
               },
               "required": [
@@ -12288,6 +12443,8 @@
             "properties": {
               "names_file": {
                 "default": "~/.ai-office/config/names.txt",
+                "description": "The file with the names of workers, one per line.",
+                "x-hidden": true,
                 "type": "string"
               },
               "name_collision_strategy": {
@@ -12298,13 +12455,11 @@
                   "random_suffix"
                 ]
               },
-              "data_directory": {
-                "default": "~/.ai-office",
-                "type": "string"
-              },
               "log_directory": {
                 "default": "~/.ai-office/log",
-                "type": "string"
+                "description": "Where the daemon writes its log. A client can name a new or empty folder, or one with only the office's logs, and not one in a project.",
+                "type": "string",
+                "minLength": 1
               },
               "default_backend": {
                 "description": "Used when neither a hire nor its position names a backend.",
@@ -12313,7 +12468,7 @@
               },
               "embedding_model": {
                 "default": "Xenova/all-MiniLM-L6-v2",
-                "description": "Finds documents for wiki search. The daemon downloads the model from Hugging Face and loads it outside the sandbox, so only choose one you trust. hash needs no model and matches words only. A folder on the daemon's machine can only be set in config.yaml. After the restart all documents are indexed again, and until then search finds less.",
+                "description": "Finds documents for wiki search. The daemon downloads the model from Hugging Face and loads it outside the sandbox, so only choose one you trust. hash needs no model and matches words only. To use one of your own, put its folder in `~/.ai-office/models/`. After the restart all documents are indexed again, and until then search finds less.",
                 "examples": [
                   "Xenova/all-MiniLM-L6-v2",
                   "hash"
@@ -12358,6 +12513,7 @@
                 "properties": {
                   "runner": {
                     "default": "auto",
+                    "description": "What runs the code of workers: auto takes Docker, else Podman. disabled runs none.",
                     "type": "string",
                     "enum": [
                       "auto",
@@ -12369,6 +12525,7 @@
                   },
                   "network": {
                     "default": "none",
+                    "description": "egress lets that code reach the internet and your local network. A position can say otherwise.",
                     "type": "string",
                     "enum": [
                       "none",
@@ -12377,13 +12534,15 @@
                   },
                   "image": {
                     "default": "node:22-bookworm",
+                    "description": "The container image it runs in.",
                     "type": "string",
-                    "minLength": 1
+                    "pattern": "^[A-Za-z0-9][\\w.\\-/:@]*$"
                   },
                   "browser_image": {
                     "default": "mcr.microsoft.com/playwright:v1.66.1-noble",
+                    "description": "What take_screenshot runs in: an image with Node.js and Chromium.",
                     "type": "string",
-                    "minLength": 1
+                    "pattern": "^[A-Za-z0-9][\\w.\\-/:@]*$"
                   },
                   "memory_mb": {
                     "default": 512,
@@ -12410,6 +12569,7 @@
                   },
                   "env": {
                     "default": {},
+                    "description": "Variables that code gets, as JSON. The values saved are shown as [hidden]; leave those as they are to keep them.",
                     "type": "object",
                     "propertyNames": {
                       "type": "string",
@@ -12438,6 +12598,7 @@
                 "properties": {
                   "allow_private": {
                     "default": false,
+                    "description": "Lets workers open pages on this machine and your local network.",
                     "type": "boolean"
                   },
                   "denylist": {
@@ -12885,6 +13046,7 @@
                 "additionalProperties": false
               },
               "workspace_roots": {
+                "description": "Folders on the daemon's machine that a new project must be in; your home folder when unset. Projects you already have stay where they are.",
                 "minItems": 1,
                 "type": "array",
                 "items": {
@@ -12961,7 +13123,6 @@
             "required": [
               "names_file",
               "name_collision_strategy",
-              "data_directory",
               "log_directory",
               "embedding_model",
               "max_concurrent_teams",
@@ -13011,13 +13172,20 @@
             "items": {
               "type": "string"
             }
+          },
+          "localModels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
           "settings",
           "restart",
           "restartOnly",
-          "fileOnly"
+          "fileOnly",
+          "localModels"
         ],
         "additionalProperties": false
       },
@@ -13854,6 +14022,21 @@
           "backend",
           "model",
           "waitReason"
+        ],
+        "additionalProperties": false
+      },
+      "WorkerNames": {
+        "type": "object",
+        "properties": {
+          "names": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "names"
         ],
         "additionalProperties": false
       }

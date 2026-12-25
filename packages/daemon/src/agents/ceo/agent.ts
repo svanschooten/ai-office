@@ -349,9 +349,11 @@ export class CEOWorker extends BaseAgent {
       backend: this.config.backend,
       model: this.config.model,
     });
-    Logger.debug('CEO initialization details', {
-      dataDirectory: this.globalConfig.data_directory,
-    });
+  }
+
+  /** The names the next workers get. */
+  useNames(names: readonly string[]): void {
+    this.context.nameAllocator.replace(names);
   }
 
   /**

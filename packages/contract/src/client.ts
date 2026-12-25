@@ -220,6 +220,7 @@ export type ApiEvent = {
     | 'budget.exceeded'
     | 'budget.warning'
     | 'position.updated'
+    | 'office.started'
     | 'office.restarting'
     | 'office.restarted'
     | 'office.restart_cancelled'
@@ -359,6 +360,7 @@ export type LogEntry = {
     | 'budget.exceeded'
     | 'budget.warning'
     | 'position.updated'
+    | 'office.started'
     | 'office.restarting'
     | 'office.restarted'
     | 'office.restart_cancelled'
@@ -820,13 +822,14 @@ export type Report = {
 
 export type Settings = {
   settings: {
+    /** The file with the names of workers, one per line. */
     names_file: string;
     name_collision_strategy: 'numerical_suffix' | 'random_suffix';
-    data_directory: string;
+    /** Where the daemon writes its log. A client can name a new or empty folder, or one with only the office's logs, and not one in a project. */
     log_directory: string;
     /** Used when neither a hire nor its position names a backend. */
     default_backend?: string | undefined;
-    /** Finds documents for wiki search. The daemon downloads the model from Hugging Face and loads it outside the sandbox, so only choose one you trust. hash needs no model and matches words only. A folder on the daemon's machine can only be set in config.yaml. After the restart all documents are indexed again, and until then search finds less. */
+    /** Finds documents for wiki search. The daemon downloads the model from Hugging Face and loads it outside the sandbox, so only choose one you trust. hash needs no model and matches words only. To use one of your own, put its folder in `~/.ai-office/models/`. After the restart all documents are indexed again, and until then search finds less. */
     embedding_model: string;
     default_position_variables?:
       Record<string, Record<string, string>> | undefined;
@@ -834,17 +837,23 @@ export type Settings = {
     max_workers_per_team: number;
     max_total_workers: number;
     execution: {
+      /** What runs the code of workers: auto takes Docker, else Podman. disabled runs none. */
       runner: 'auto' | 'docker' | 'podman' | 'bwrap' | 'disabled';
+      /** egress lets that code reach the internet and your local network. A position can say otherwise. */
       network: 'none' | 'egress';
+      /** The container image it runs in. */
       image: string;
+      /** What take_screenshot runs in: an image with Node.js and Chromium. */
       browser_image: string;
       memory_mb: number;
       cpus: number;
       pids: number;
       max_output_bytes: number;
+      /** Variables that code gets, as JSON. The values saved are shown as [hidden]; leave those as they are to keep them. */
       env: Record<string, string>;
     };
     web: {
+      /** Lets workers open pages on this machine and your local network. */
       allow_private: boolean;
       denylist: Array<string>;
       allowlist: Array<string>;
@@ -934,6 +943,7 @@ export type Settings = {
       max_summary_chars: number;
       max_entry_chars: number;
     };
+    /** Folders on the daemon's machine that a new project must be in; your home folder when unset. Projects you already have stay where they are. */
     workspace_roots?: Array<string> | undefined;
     features?:
       | {
@@ -957,6 +967,7 @@ export type Settings = {
   };
   restartOnly: Array<string>;
   fileOnly: Array<string>;
+  localModels: Array<string>;
 };
 
 export type Snapshot = {
@@ -1186,6 +1197,10 @@ export type Worker = {
   model: string;
   status?: string | undefined;
   waitReason: string | null;
+};
+
+export type WorkerNames = {
+  names: Array<string>;
 };
 
 export type GetHealthResponse = {
@@ -1968,7 +1983,6 @@ export type PatchSettingsBody = {
   names_file?: string | null | undefined;
   name_collision_strategy?:
     'numerical_suffix' | 'random_suffix' | null | undefined;
-  data_directory?: string | null | undefined;
   log_directory?: string | null | undefined;
   default_backend?: string | null | undefined;
   embedding_model?: string | null | undefined;
@@ -2143,7 +2157,20 @@ export type PatchSettingsBody = {
     | undefined;
 };
 
+export type PatchSettingsQuery = {
+  /** What the user agreed to of the settings that give workers more reach, with commas between them, such as `execution.network,web.allow_private`. Without it such a change is refused with `confirmation_required`, whose `details` say what each one does. */
+  confirm?: string | undefined;
+};
+
 export type PatchSettingsResponse = Settings;
+
+export type GetSettingsNamesResponse = WorkerNames;
+
+export type PutSettingsNamesBody = {
+  names: Array<string>;
+};
+
+export type PutSettingsNamesResponse = WorkerNames;
 
 export type GetWebSearchResponse = WebSearch;
 
@@ -3339,12 +3366,36 @@ export abstract class ApiClient extends ApiTransport {
   /** Change settings in config.yaml; most apply at once */
   patchSettings(
     body: PatchSettingsBody,
+    query: PatchSettingsQuery = {},
     options: RequestOptions = {}
   ): Promise<PatchSettingsResponse> {
     return this.request('PATCH', `/settings`, {
       body,
+      query,
       ...options,
       route: '/settings',
+    });
+  }
+
+  /** The names new workers get, in this order */
+  getSettingsNames(
+    options: RequestOptions = {}
+  ): Promise<GetSettingsNamesResponse> {
+    return this.request('GET', `/settings/names`, {
+      ...options,
+      route: '/settings/names',
+    });
+  }
+
+  /** Replace the names new workers get; workers keep theirs */
+  putSettingsNames(
+    body: PutSettingsNamesBody,
+    options: RequestOptions = {}
+  ): Promise<PutSettingsNamesResponse> {
+    return this.request('PUT', `/settings/names`, {
+      body,
+      ...options,
+      route: '/settings/names',
     });
   }
 

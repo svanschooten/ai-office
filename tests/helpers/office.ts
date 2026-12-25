@@ -61,7 +61,7 @@ export function createTestCEO(
       model: 'gpt-4',
       system_prompt: 'You are the CEO of AI.Office. '.repeat(3),
     } as CEODeps['config'],
-    globalConfig: { data_directory: '/tmp' } as CEODeps['globalConfig'],
+    globalConfig: {} as CEODeps['globalConfig'],
     positions: positionsOf(),
     messageBus: office.getMessageBus(),
     models: stubModels,

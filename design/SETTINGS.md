@@ -49,7 +49,7 @@ Details:
    `backend remove`. Removing one by hand leaves workers, the CEO or templates
    pointing at an id that no longer exists.
 3. **Settings that need a restart.** `server`, `workspace_roots`,
-   `data_directory`, `log_directory`, `names_file`, `embedding_model` and
+   `log_directory`, `names_file`, `embedding_model` and
    `execution` are read once at startup. Changing one only produces an inbox
    notice, and nothing restarts the office safely. `turns`, `context`, `web`
    and `default_position_variables` don't reach what is already running
@@ -107,12 +107,20 @@ PATCH /api/v1/settings          ← partial settings; null removes a key
   should move to the same approach.
 - The file watcher sees the API's own write. It compares the result with
   what is running, finds nothing changed, and does nothing.
-- A small set of settings is not editable through the API at all, because
-  they decide what the office exposes, what its agents can reach and which
-  files of the machine it uses: `server`, `workspace_roots`, `execution` (the
-  sandbox of agents' commands, its network included), `web.allow_private`
-  (agents' access to private addresses), `names_file`, `data_directory` and
-  `log_directory`. They stay file-only. A client shows them read-only.
+- `server` is not editable through the API, as a mistake there can keep every
+  client out; a client shows it read-only. The path in `names_file` isn't
+  either: `GET` and `PUT /settings/names` edit the names themselves.
+- **What gives agents more reach needs a yes.** The sandbox's network, images,
+  `bwrap` runner and variables, turning it on again, `web.allow_private`, and `workspace_roots`
+  outside the ones there were: without `?confirm=` naming each, the daemon
+  answers `409 confirmation_required`, and `details` says what each does. It
+  decides, not the client, so every client asks. `config.updated` records
+  what was agreed to, without values.
+- **Paths can't reach other files.** `log_directory` must be new, empty or
+  hold only the office's logs, and not be in a project; it is made on saving.
+  `embedding_model` takes a folder only from the home's `models/`, where no
+  project can be. `data_directory` did nothing and is gone; files that have it
+  still load.
 
 ## Backends
 
@@ -331,9 +339,8 @@ Steps 1–5 are daemon and CLI only, and each updates `docs/api.md`,
 
 ## Still open
 
-1. Should the file-only settings ever be editable from a client? They widen
-   what the daemon exposes or its agents can reach, so this proposal says
-   no.
+1. ~~Should the file-only settings ever be editable from a client?~~ Yes, by
+   an `admin`, with a confirmation (above); `server` follows, on trial.
 2. ~~Should a pasted key go into `~/.ai-office/environment` instead of
    `backends.yaml`?~~ Neither: it goes into `secrets.yaml`, `0600`, read when
    used (see "Where keys are kept").

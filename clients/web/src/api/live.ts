@@ -8,6 +8,7 @@ import type { QueryClient } from '@tanstack/vue-query';
 import { reactive, readonly, shallowRef } from 'vue';
 import { api, isUnauthorized, signedOut } from './client';
 import { keys, staleAfter, type Stale } from './keys';
+import { remember, remembered } from '@/lib/storage';
 
 /** The events the activity view can show without asking. */
 const KEEP = 300;
@@ -29,7 +30,7 @@ interface LiveState {
   /** A restart was asked for and has not finished. */
   restarting: 'quiet' | 'now' | undefined;
   /** The last restart could not use these saved settings. */
-  refused: { settings: string[]; error: string } | undefined;
+  refused: { seq: number; settings: string[]; error: string } | undefined;
 }
 
 const state = reactive<LiveState>({
@@ -41,6 +42,11 @@ const state = reactive<LiveState>({
   refused: undefined,
 });
 
+/** The restart whose refused settings the user has read about. */
+const READ_REFUSED = 'ai-office.read-refused';
+
+const isStart = ({ type }: ApiEvent) => type === 'office.started' || type === 'office.restarted';
+
 /** Note what a restart event says about the office. */
 function restartState(event: ApiEvent) {
   if (event.type === 'office.restarting') {
@@ -48,19 +54,24 @@ function restartState(event: ApiEvent) {
     state.restarting = when === 'now' ? 'now' : 'quiet';
     state.refused = undefined;
   } else if (
-    event.type === 'office.restarted' ||
+    isStart(event) ||
     event.type === 'office.restart_cancelled'
   ) {
     state.restarting = undefined;
     const data = event.data as { refused?: string[]; error?: string } | undefined;
-    if (event.type === 'office.restarted' && data?.error !== undefined) {
-      state.refused = { settings: data.refused ?? [], error: data.error };
+    if (isStart(event)) {
+      const read = remembered(READ_REFUSED) === String(event.seq);
+      state.refused =
+        data?.error === undefined || read
+          ? undefined
+          : { seq: event.seq, settings: data.refused ?? [], error: data.error };
     }
   }
 }
 
 /** The user has read what `refused` says. */
 export function dismissRefused(): void {
+  remember(READ_REFUSED, state.refused === undefined ? null : String(state.refused.seq));
   state.refused = undefined;
 }
 
@@ -160,6 +171,9 @@ async function follow(client: QueryClient, signal: AbortSignal) {
         const { items } = await api.getEvents({ last: 100 });
         recentEvents.value = [];
         keep(items);
+        // A restart signs the user out: it is over when they are back
+        const started = items.filter(isStart).at(-1);
+        if (started !== undefined) restartState(started);
         state.known = true;
         since = snapshot.seq;
         state.seq = since;

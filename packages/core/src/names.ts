@@ -12,6 +12,25 @@ import { ConfigurationError } from './errors';
  */
 export type NameCollisionStrategy = 'numerical_suffix' | 'random_suffix';
 
+/** The names in a file, one per line. */
+export function readNames(filePath: string): string[] {
+  try {
+    if (!fs.existsSync(filePath)) {
+      throw new ConfigurationError(`Names file not found: ${filePath}`);
+    }
+    return fs
+      .readFileSync(filePath, 'utf8')
+      .split('\n')
+      .map(name => name.trim())
+      .filter(name => name.length > 0);
+  } catch (error) {
+    if (error instanceof ConfigurationError) throw error;
+    throw new ConfigurationError(
+      `Failed to load names from ${filePath}: ${error instanceof Error ? error.message : String(error)}`
+    );
+  }
+}
+
 /**
  * Name allocator class
  */
@@ -33,28 +52,21 @@ export class NameAllocator {
    * @param filePath Path to the names file
    */
   private loadNames(filePath: string): void {
-    try {
-      if (!fs.existsSync(filePath)) {
-        throw new ConfigurationError(`Names file not found: ${filePath}`);
-      }
-
-      const content = fs.readFileSync(filePath, 'utf8');
-      this.names = content
-        .split('\n')
-        .map(name => name.trim())
-        .filter(name => name.length > 0);
-
-      if (this.names.length === 0) {
-        throw new ConfigurationError(`Names file is empty: ${filePath}`);
-      }
-    } catch (error) {
-      if (error instanceof ConfigurationError) {
-        throw error;
-      }
-      throw new ConfigurationError(
-        `Failed to load names from ${filePath}: ${error instanceof Error ? error.message : String(error)}`
-      );
+    this.names = readNames(filePath);
+    if (this.names.length === 0) {
+      throw new ConfigurationError(`Names file is empty: ${filePath}`);
     }
+  }
+
+  /** Don't hand out these: workers from before the daemon started have them. */
+  reserve(names: Iterable<string>): void {
+    for (const name of names) this.allocatedNames.add(name);
+  }
+
+  /** Draw from these names from now on; names in use are skipped. */
+  replace(names: readonly string[]): void {
+    this.names = [...names];
+    this.currentIndex = 0;
   }
 
   /**
@@ -66,7 +78,7 @@ export class NameAllocator {
     /**
      * Try to get a name from the predefined list
      */
-    if (this.currentIndex < this.names.length) {
+    while (this.currentIndex < this.names.length) {
       const name = this.names[this.currentIndex];
       this.currentIndex++;
 

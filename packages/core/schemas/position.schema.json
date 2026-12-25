@@ -380,12 +380,12 @@
         "image": {
           "description": "The container image their code and commands run in; the office's when unset",
           "type": "string",
-          "minLength": 1
+          "pattern": "^[A-Za-z0-9][\\w.\\-/:@]*$"
         },
         "browser_image": {
           "description": "What take_screenshot runs in, an image with Node.js and Chromium; the office's when unset",
           "type": "string",
-          "minLength": 1
+          "pattern": "^[A-Za-z0-9][\\w.\\-/:@]*$"
         }
       }
     },
@@ -422,7 +422,7 @@
           "image": {
             "description": "Container image, instead of the position's or the office's",
             "type": "string",
-            "minLength": 1
+            "pattern": "^[A-Za-z0-9][\\w.\\-/:@]*$"
           }
         },
         "required": ["id", "command"],

@@ -355,6 +355,7 @@ const BODIES: Record<string, Record<string, unknown>> = {
   'post /office/restart': { when: 'quiet' },
   'patch /workers/:id': { model: 'm' },
   'patch /settings': { max_total_workers: 3 },
+  'put /settings/names': { names: ['Ann'] },
   'post /web-search/connect': { service: 'tavily', api_key_env: 'X' },
 };
 

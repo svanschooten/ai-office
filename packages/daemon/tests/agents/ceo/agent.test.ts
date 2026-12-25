@@ -61,11 +61,8 @@ describe('CEOWorker', () => {
   };
 
   // Worker databases go here; removed after the suite
-  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-data-'));
-  afterAll(() => fs.rmSync(dataDir, { recursive: true, force: true }));
 
   const mockGlobalConfig = {
-    data_directory: dataDir,
     names_file: './config/names.txt',
     name_collision_strategy: 'numerical_suffix' as const,
     max_concurrent_teams: 3,

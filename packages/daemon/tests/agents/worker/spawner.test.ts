@@ -2,7 +2,11 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { WorkerSpawner } from '../../../src/agents/worker/spawner';
 import { DefaultMessageBus } from '@ai-office/core/message-bus';
 import { OfficeDatabase } from '../../../src/store/office-database';
-import { positionsOf, stubEmbedder, stubModels } from '../../../../../tests/helpers/office';
+import {
+  positionsOf,
+  stubEmbedder,
+  stubModels,
+} from '../../../../../tests/helpers/office';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -12,7 +16,6 @@ describe('WorkerSpawner', () => {
     path.join(fs.realpathSync(os.tmpdir()), 'ai-office-spawner-')
   );
   const globalConfig = {
-    data_directory: testDataDir,
     default_backend: 'ollama',
   };
 

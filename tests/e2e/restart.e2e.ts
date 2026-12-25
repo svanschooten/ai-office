@@ -31,7 +31,6 @@ describe('a restart', () => {
     ['server', { server: { host: '192.0.2.1', tls: 'self-signed' } }],
     ['server', { server: { tls: { cert: 'no.pem', key: 'no.key' } } }],
     ['names_file', { names_file: 'gone.txt' }],
-    ['data_directory', { data_directory: '~/.ai-office/office.db/data' }],
     ['log_directory', { log_directory: '~/.ai-office/office.db/logs' }],
   ])('goes back when it cannot start with a new %s', async (key, change) => {
     save(change);

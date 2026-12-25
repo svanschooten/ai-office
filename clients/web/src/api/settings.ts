@@ -86,6 +86,18 @@ export function useCeoModel() {
   });
 }
 
+/** The names new workers get. */
+export function useNames() {
+  return useQuery({
+    queryKey: keys.names,
+    queryFn: async ({ signal }) => {
+      let etag: string | undefined;
+      const { names } = await api.getSettingsNames({ signal, onVersion: tag => (etag = tag) });
+      return { names, etag };
+    },
+  });
+}
+
 export function useSettings() {
   return useQuery({
     queryKey: keys.settings,

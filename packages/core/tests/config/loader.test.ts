@@ -195,12 +195,12 @@ describe('Configuration Loader', () => {
 
     it('should load global config', () => {
       const mockGlobal = {
-        data_directory: '/tmp/ai-office',
+        names_file: '/tmp/names.txt',
       };
       mockYaml.parse.mockReturnValue(mockGlobal);
 
       const result = loader.loadGlobalConfig(mockFilePath);
-      expect(result.data_directory).toBe('/tmp/ai-office');
+      expect(result.names_file).toBe('/tmp/names.txt');
     });
   });
 });

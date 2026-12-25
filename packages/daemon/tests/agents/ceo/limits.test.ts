@@ -38,7 +38,6 @@ describe('office limits', () => {
     ceo = createTestCEO(office, {
       positions: positionsOf(coder as any, manager as any),
       globalConfig: {
-        data_directory: root,
         name_collision_strategy: 'numerical_suffix',
         ...limits,
       } as unknown as CEODeps['globalConfig'],

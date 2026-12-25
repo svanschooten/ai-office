@@ -55,6 +55,19 @@ describe('ContainerRunner arguments', () => {
     expect(valueAfter(args, '--workdir')).toBe('/workspace/src');
   });
 
+  it('takes no option for an image', async () => {
+    const request = {
+      cmd: 'node',
+      args: ['alpine'],
+      image: '--volume=/:/host',
+      workspace,
+      timeoutMs: 1000,
+    };
+    await expect(runner.buildArgs(request, 'x')).rejects.toThrow(
+      'Not an image'
+    );
+  });
+
   it('locks the container down', () => {
     expect(valueAfter(args, '--network')).toBe('none');
     expect(args).toContain('--read-only');

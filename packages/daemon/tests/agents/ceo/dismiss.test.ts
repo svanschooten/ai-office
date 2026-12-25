@@ -27,7 +27,6 @@ describe('CEOWorker Dismiss', () => {
 
     agent = createTestCEO(office, {
       globalConfig: {
-        data_directory: path.join(tmpDir, '.ai-office'),
         logging: { level: 'info' },
       } as any,
     });

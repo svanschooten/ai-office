@@ -573,9 +573,9 @@ A pull request per floor, in this order. What is in each room is under
       it is, also in the CLI (2026-12-24).
 - [ ] **Every setting from the clients.** All configuration should be possible
       in the UI, and an admin may change it (decided 2026-12-23; changes
-      ADR-027). Only the files can now change `server`, `workspace_roots`,
-      `execution`, `web.allow_private`, `names_file`, `data_directory` and
-      `log_directory`. Not tied to a floor either:
+      ADR-027). Since 2026-12-25 only `server` is left to the files; the rest is
+      in the web UI, with the names of workers and a folder for embedding
+      models of your own. Not tied to a floor either:
       - Only with the `admin` scope, never by an agent, and in the event log.
       - What opens the office further, or lets agents reach more, says so and
         asks to confirm: the sandbox's network and image, private addresses,
