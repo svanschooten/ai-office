@@ -75,7 +75,7 @@ describe('worker prompt context', () => {
       return { text: 'Done with this step.' };
     }) as any);
     const summarize = vi
-      .spyOn(worker as any, 'summarize')
+      .spyOn((worker as any).summarizer, 'summarize')
       .mockResolvedValue('Summary: steps so far are done.');
 
     // As the CEO sends work: each task its own message thread, one project
@@ -219,7 +219,7 @@ describe('worker prompt context', () => {
       steps: [],
     } as any);
     const record = vi.spyOn(worker as any, 'record');
-    await (worker as any).summarize(undefined, []);
+    await (worker as any).summarizer.summarize(undefined, []);
     expect(record).toHaveBeenCalledWith(
       expect.objectContaining({
         type: 'llm.call',
@@ -241,7 +241,7 @@ describe('worker prompt context', () => {
     const { Agent } = await import('@mastra/core/agent');
     vi.spyOn(Agent.prototype, 'generate').mockImplementation(generate);
 
-    const text = await (worker as any).summarize(undefined, [
+    const text = await (worker as any).summarizer.summarize(undefined, [
       {
         seq: 1,
         workerId: 'w1',
@@ -279,7 +279,10 @@ describe('worker prompt context', () => {
           limiters: new BackendLimiters(() => ({ max_tokens_per_call: 500 })),
         }),
       });
-      return (worker as any).summarize('T1 is done.', []) as Promise<string>;
+      return (worker as any).summarizer.summarize(
+        'T1 is done.',
+        []
+      ) as Promise<string>;
     };
     afterEach(() => backend.close());
 

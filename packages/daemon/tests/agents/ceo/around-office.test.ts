@@ -128,7 +128,7 @@ describe("a project that reaches the office's folder", () => {
     const again = await boot();
     expect(await notices(again)).toHaveLength(HELD.length);
     // No prompt to resume what can't be
-    const resumable = (await again.ceo.listInbox())
+    const resumable = (await again.ceo.inbox.listInbox())
       .filter(item => item.id.startsWith('resume-'))
       .map(item => item.projectId);
     expect(resumable).not.toContain('executing');
@@ -139,13 +139,15 @@ describe("a project that reaches the office's folder", () => {
     const app = await withOldProjects();
 
     for (const id of ['executing', 'planning', 'proposed', 'paused']) {
-      await expect(app.ceo.resumeProject(id)).rejects.toThrow('is held back');
+      await expect(app.ceo.projects.resumeProject(id)).rejects.toThrow(
+        'is held back'
+      );
       expect(status(app, id)).toBe('paused');
     }
-    await expect(app.ceo.resumeProject('failed')).rejects.toThrow(
+    await expect(app.ceo.projects.resumeProject('failed')).rejects.toThrow(
       'is held back'
     );
-    await expect(app.ceo.reEvaluateProject('failed')).rejects.toThrow(
+    await expect(app.ceo.projects.reEvaluateProject('failed')).rejects.toThrow(
       'is held back'
     );
     expect(status(app, 'failed')).toBe('failed');
@@ -160,7 +162,7 @@ describe("a project that reaches the office's folder", () => {
       analysis: { team_composition: [{ position_id: 'coder', count: 1 }] },
     } as Parameters<typeof app.office.saveTeam>[1]);
 
-    await expect(app.ceo.approveTeam('team-proposed')).rejects.toThrow(
+    await expect(app.ceo.hiring.approveTeam('team-proposed')).rejects.toThrow(
       'is held back'
     );
     const events = await app.office.getDatabase().events.list();
@@ -250,7 +252,9 @@ describe("a project that reaches the office's folder", () => {
       const again = await boot();
       fs.chmodSync(locked, 0o000);
       try {
-        await expect(again.ceo.listInbox()).resolves.toBeInstanceOf(Array);
+        await expect(again.ceo.inbox.listInbox()).resolves.toBeInstanceOf(
+          Array
+        );
       } finally {
         fs.chmodSync(locked, 0o700);
       }
@@ -276,7 +280,7 @@ describe("a project that reaches the office's folder", () => {
       lead: false,
     });
 
-    await expect(app.ceo.approveStaff('staff-1')).rejects.toThrow(
+    await expect(app.ceo.hiring.approveStaff('staff-1')).rejects.toThrow(
       'is held back'
     );
     expect((await database.staffRequests.get('staff-1'))?.status).toBe(
@@ -301,9 +305,9 @@ describe("a project that reaches the office's folder", () => {
   it('can be read, archived and deleted', async () => {
     const app = await withOldProjects();
 
-    expect(app.ceo.getProject('paused')).toBeDefined();
-    await app.ceo.archiveProject('completed');
-    await app.ceo.deleteProject('paused');
+    expect(app.ceo.projects.getProject('paused')).toBeDefined();
+    await app.ceo.projects.archiveProject('completed');
+    await app.ceo.projects.deleteProject('paused');
 
     expect(status(app, 'completed')).toBe('archived');
     expect(status(app, 'paused')).toBeUndefined();
@@ -316,16 +320,16 @@ describe("a project that reaches the office's folder", () => {
     const app = await withOldProjects();
 
     // Another folder that reaches it is no way out
-    await app.ceo.updateProject('executing', {
+    await app.ceo.projects.updateProject('executing', {
       rootDirectory: folder('office/another'),
     });
     expect(await open(app)).toContain('executing');
 
-    await app.ceo.updateProject('executing', {
+    await app.ceo.projects.updateProject('executing', {
       rootDirectory: folder('moved'),
     });
     expect(await open(app)).not.toContain('executing');
-    await app.ceo.resumeProject('executing');
+    await app.ceo.projects.resumeProject('executing');
     expect(status(app, 'executing')).toBe('executing');
   });
 });

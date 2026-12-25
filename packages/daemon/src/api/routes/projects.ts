@@ -93,17 +93,17 @@ export function projectRoutes(deps: ApiDeps): Route[] {
   const project: Versioned<IdOnly> = {
     schema: ProjectResource,
     key: ({ id }) => `project:${id}`,
-    load: ({ id }) => ceo.getProject(id),
+    load: ({ id }) => ceo.projects.getProject(id),
   };
   const team: Versioned<IdOnly> = {
     schema: TeamResource,
     key: ({ id }) => `team:${id}`,
-    load: ({ id }) => ceo.getProjectTeam(id),
+    load: ({ id }) => ceo.projects.getProjectTeam(id),
   };
   const proposal: Versioned<IdOnly> = {
     schema: TeamProposalResource,
     key: ({ id }) => `proposal:${id}`,
-    load: ({ id }) => ceo.getTeamProposal(id),
+    load: ({ id }) => ceo.proposals.getTeamProposal(id),
   };
 
   const safeRoot = (rootDirectory: string): string => {
@@ -155,7 +155,7 @@ export function projectRoutes(deps: ApiDeps): Route[] {
       response: pageOf(ProjectResource),
       handler: ({ query, principal }) => {
         const { projects } = principal;
-        const visible = ceo
+        const visible = ceo.projects
           .listProjects()
           .filter(p => projects === undefined || projects.includes(p.id));
         return paginate(visible, query, byAge);
@@ -171,7 +171,7 @@ export function projectRoutes(deps: ApiDeps): Route[] {
       status: 201,
       response: z.object({ projectId: z.string(), projectUrl: z.string() }),
       handler: ({ body }) =>
-        ceo.submitProject({
+        ceo.projects.submitProject({
           description: body.description,
           name: body.name,
           rootDirectory: safeRoot(body.rootDirectory),
@@ -221,7 +221,9 @@ export function projectRoutes(deps: ApiDeps): Route[] {
         if (body.rootDirectory !== undefined) {
           update.rootDirectory = safeRoot(body.rootDirectory);
         }
-        return ceo.updateProject(params.id, update, { acceptOfficeFiles });
+        return ceo.projects.updateProject(params.id, update, {
+          acceptOfficeFiles,
+        });
       },
     }),
     route({
@@ -236,7 +238,7 @@ export function projectRoutes(deps: ApiDeps): Route[] {
       version: project,
       handler: async ({ params }) => {
         requireProject(deps, params.id);
-        await ceo.deleteProject(params.id);
+        await ceo.projects.deleteProject(params.id);
         return done;
       },
     }),
@@ -253,7 +255,7 @@ export function projectRoutes(deps: ApiDeps): Route[] {
       version: project,
       handler: ({ params, body }) => {
         requireProject(deps, params.id);
-        return ceo.setProjectBudget(params.id, body);
+        return ceo.projects.setProjectBudget(params.id, body);
       },
     }),
     route({
@@ -268,7 +270,7 @@ export function projectRoutes(deps: ApiDeps): Route[] {
       version: project,
       handler: ({ params }) => {
         requireProject(deps, params.id);
-        return ceo.pauseProject(params.id);
+        return ceo.projects.pauseProject(params.id);
       },
     }),
     route({
@@ -284,7 +286,7 @@ export function projectRoutes(deps: ApiDeps): Route[] {
       version: project,
       handler: ({ params }) => {
         requireProject(deps, params.id);
-        return ceo.cancelProject(params.id);
+        return ceo.projects.cancelProject(params.id);
       },
     }),
     route({
@@ -299,12 +301,12 @@ export function projectRoutes(deps: ApiDeps): Route[] {
       version: project,
       handler: ({ params }) => {
         requireProject(deps, params.id);
-        return ceo.archiveProject(params.id);
+        return ceo.projects.archiveProject(params.id);
       },
     }),
-    command('resume', 'Resume a project', id => ceo.resumeProject(id)),
+    command('resume', 'Resume a project', id => ceo.projects.resumeProject(id)),
     command('re-evaluate', 'Analyse a project again', id =>
-      ceo.reEvaluateProject(id)
+      ceo.projects.reEvaluateProject(id)
     ),
     route({
       method: 'post',
@@ -319,7 +321,11 @@ export function projectRoutes(deps: ApiDeps): Route[] {
       version: project,
       handler: async ({ params, body }) => {
         requireProject(deps, params.id);
-        await ceo.approveProjectPlan(params.id, body.budget, body.plan);
+        await ceo.projects.approveProjectPlan(
+          params.id,
+          body.budget,
+          body.plan
+        );
         return done;
       },
     }),
@@ -374,7 +380,11 @@ export function projectRoutes(deps: ApiDeps): Route[] {
       handler: async ({ params, body }) => {
         requireProject(deps, params.id);
         return answersOf(
-          await ceo.answerQuestion(params.id, body.question, body.answer)
+          await ceo.projects.answerQuestion(
+            params.id,
+            body.question,
+            body.answer
+          )
         );
       },
     }),
@@ -393,7 +403,9 @@ export function projectRoutes(deps: ApiDeps): Route[] {
       response: AnswersResource,
       handler: async ({ params, body }) => {
         requireProject(deps, params.id);
-        return answersOf(await ceo.dismissAmbiguity(params.id, body.ambiguity));
+        return answersOf(
+          await ceo.projects.dismissAmbiguity(params.id, body.ambiguity)
+        );
       },
     }),
     route({
@@ -409,7 +421,7 @@ export function projectRoutes(deps: ApiDeps): Route[] {
       version: project,
       handler: async ({ params, body }) => {
         requireProject(deps, params.id);
-        await ceo.rejectProjectPlan(params.id, body.reason, body.plan);
+        await ceo.projects.rejectProjectPlan(params.id, body.reason, body.plan);
         return done;
       },
     }),
@@ -440,7 +452,7 @@ export function projectRoutes(deps: ApiDeps): Route[] {
       version: team,
       handler: ({ params }) => {
         requireProject(deps, params.id);
-        const found = ceo.getProjectTeam(params.id);
+        const found = ceo.projects.getProjectTeam(params.id);
         if (found === undefined) throw new NotFoundError('Team', params.id);
         return found;
       },
@@ -458,7 +470,7 @@ export function projectRoutes(deps: ApiDeps): Route[] {
       version: team,
       handler: ({ params, body }) => {
         requireProject(deps, params.id);
-        return ceo.updateProjectTeam(params.id, body);
+        return ceo.projects.updateProjectTeam(params.id, body);
       },
     }),
 
@@ -472,7 +484,7 @@ export function projectRoutes(deps: ApiDeps): Route[] {
       params: IdParams,
       response: TeamProposalResource,
       version: proposal,
-      handler: ({ params }) => ceo.getTeamProposal(params.id),
+      handler: ({ params }) => ceo.proposals.getTeamProposal(params.id),
     }),
     route({
       method: 'patch',
@@ -499,7 +511,7 @@ export function projectRoutes(deps: ApiDeps): Route[] {
             'A custom template needs a token with scope "admin"'
           );
         }
-        return ceo.changeTeamProposal(params.id, body.operations, {
+        return ceo.proposals.changeTeamProposal(params.id, body.operations, {
           dryRun: body.dry_run,
         });
       },
@@ -516,7 +528,9 @@ export function projectRoutes(deps: ApiDeps): Route[] {
       response: Success,
       version: proposal,
       handler: async ({ params, body }) => {
-        await ceo.approveTeamProposal(params.id, { budget: body.budget });
+        await ceo.proposals.approveTeamProposal(params.id, {
+          budget: body.budget,
+        });
         return done;
       },
     }),
@@ -533,11 +547,11 @@ export function projectRoutes(deps: ApiDeps): Route[] {
       version: proposal,
       handler: async ({ params, body }) => {
         if (body.reason !== undefined) {
-          await ceo.rejectTeamProposal(params.id, body.reason);
+          await ceo.proposals.rejectTeamProposal(params.id, body.reason);
           return done;
         }
         const teamId = requireProject(deps, params.id).teamId;
-        await ceo.rejectTeam(teamId ?? `team-${params.id}`);
+        await ceo.hiring.rejectTeam(teamId ?? `team-${params.id}`);
         return done;
       },
     }),
@@ -642,8 +656,8 @@ export function projectRoutes(deps: ApiDeps): Route[] {
         response: Success,
         handler: async ({ params }) => {
           await (decision === 'approve'
-            ? ceo.approveStaff(params.id)
-            : ceo.rejectStaff(params.id));
+            ? ceo.hiring.approveStaff(params.id)
+            : ceo.hiring.rejectStaff(params.id));
           return done;
         },
       })

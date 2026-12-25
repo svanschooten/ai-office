@@ -86,7 +86,7 @@ describe('team proposals', { timeout: 20_000 }, () => {
     // Beside the office's home: a project may not be inside it
     root = `${home}-site`;
     fs.mkdirSync(root);
-    ({ projectId } = await app.ceo.submitProject({
+    ({ projectId } = await app.ceo.projects.submitProject({
       description: 'Build a site',
       rootDirectory: root,
     }));

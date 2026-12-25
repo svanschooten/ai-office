@@ -93,7 +93,7 @@ describe('a team led by a project manager', { timeout: 20_000 }, () => {
     // Beside the office's home: a project may not be inside it
     const root = `${home}-site`;
     fs.mkdirSync(root, { recursive: true });
-    const { projectId } = await app.ceo.submitProject({
+    const { projectId } = await app.ceo.projects.submitProject({
       description: 'Build a site',
       rootDirectory: root,
     });
@@ -105,7 +105,7 @@ describe('a team led by a project manager', { timeout: 20_000 }, () => {
   const workers = () => Array.from(app.office.getActiveWorkers().values());
   const byPosition = (id: string) =>
     workers().find(w => w.getPosition().id === id)!;
-  const inbox = async () => (await app.ceo.listInbox()).map(i => i.text);
+  const inbox = async () => (await app.ceo.inbox.listInbox()).map(i => i.text);
 
   it('analyses, plans, executes and completes without a timer', async () => {
     const projectId = await submit();
@@ -138,9 +138,9 @@ describe('a team led by a project manager', { timeout: 20_000 }, () => {
       [/T1 \[done\]/, tool('project_complete', { summary: 'The page is up' })]
     );
 
-    await app.ceo.approveTeam(`team-${projectId}`);
+    await app.ceo.hiring.approveTeam(`team-${projectId}`);
     await eventually(() => status(projectId, 'awaiting_plan_approval'));
-    await app.ceo.approveProjectPlan(projectId);
+    await app.ceo.projects.approveProjectPlan(projectId);
     await eventually(() => status(projectId, 'completed'));
 
     expect(
@@ -166,14 +166,14 @@ describe('a team led by a project manager', { timeout: 20_000 }, () => {
       /Plan the project now/,
       tool('submit_plan', { planSummary: 'One page' }),
     ]);
-    await app.ceo.approveTeam(`team-${projectId}`);
+    await app.ceo.hiring.approveTeam(`team-${projectId}`);
     await eventually(() => status(projectId, 'awaiting_plan_approval'));
     script.push(
       [/EXECUTION phase/, tool('project_complete', { summary: 'Nothing' })],
       [/No task on the board is done/, { text: 'understood' }]
     );
 
-    await app.ceo.approveProjectPlan(projectId);
+    await app.ceo.projects.approveProjectPlan(projectId);
     await eventually(() =>
       expect(
         backend.requests.some(r =>
@@ -190,7 +190,7 @@ describe('a team led by a project manager', { timeout: 20_000 }, () => {
       /Plan the project now/,
       tool('submit_plan', { planSummary: 'One page' }),
     ]);
-    await app.ceo.approveTeam(`team-${projectId}`);
+    await app.ceo.hiring.approveTeam(`team-${projectId}`);
     await eventually(() => status(projectId, 'awaiting_plan_approval'));
     // Only now is the worker's name known
     const coder = byPosition('coder').getConfig();
@@ -217,7 +217,7 @@ describe('a team led by a project manager', { timeout: 20_000 }, () => {
       [/T1 \[done\]/, tool('project_complete', { summary: 'The page is up' })]
     );
 
-    await app.ceo.approveProjectPlan(projectId);
+    await app.ceo.projects.approveProjectPlan(projectId);
     await eventually(() => status(projectId, 'completed'));
 
     const server = (app.api as any).server;
@@ -280,7 +280,7 @@ describe('a team led by a project manager', { timeout: 20_000 }, () => {
       /Plan the project now/,
       tool('submit_plan', { planSummary: 'One page' }),
     ]);
-    await app.ceo.approveTeam(`team-${projectId}`);
+    await app.ceo.hiring.approveTeam(`team-${projectId}`);
     await eventually(() => status(projectId, 'awaiting_plan_approval'));
     script.push(
       [
@@ -301,7 +301,7 @@ describe('a team led by a project manager', { timeout: 20_000 }, () => {
       ]
     );
 
-    await app.ceo.approveProjectPlan(projectId);
+    await app.ceo.projects.approveProjectPlan(projectId);
     await eventually(async () =>
       expect(await app.ceo.board.list(projectId)).toMatchObject([
         { id: 'T1', status: 'cancelled' },
@@ -317,7 +317,7 @@ describe('a team led by a project manager', { timeout: 20_000 }, () => {
       /Plan the project now/,
       tool('submit_plan', { planSummary: 'One page' }),
     ]);
-    await app.ceo.approveTeam(`team-${projectId}`);
+    await app.ceo.hiring.approveTeam(`team-${projectId}`);
     await eventually(() => status(projectId, 'awaiting_plan_approval'));
     const coder = byPosition('coder').getConfig();
     script.push(
@@ -351,7 +351,7 @@ describe('a team led by a project manager', { timeout: 20_000 }, () => {
       [/T1 \[done\]/, tool('project_complete', { summary: 'The page is up' })]
     );
 
-    await app.ceo.approveProjectPlan(projectId);
+    await app.ceo.projects.approveProjectPlan(projectId);
     await eventually(() => status(projectId, 'completed'));
     // Every step of the script was taken: the refusal, the read, the accept
     expect(script).toEqual([]);
@@ -363,7 +363,7 @@ describe('a team led by a project manager', { timeout: 20_000 }, () => {
       /Plan the project now/,
       tool('submit_plan', { planSummary: 'One page' }),
     ]);
-    await app.ceo.approveTeam(`team-${projectId}`);
+    await app.ceo.hiring.approveTeam(`team-${projectId}`);
     await eventually(() => status(projectId, 'awaiting_plan_approval'));
     const coder = byPosition('coder').getConfig();
     script.push(
@@ -424,7 +424,7 @@ describe('a team led by a project manager', { timeout: 20_000 }, () => {
       [/T1 \[done\]/, tool('project_complete', { summary: 'The page is up' })]
     );
 
-    await app.ceo.approveProjectPlan(projectId);
+    await app.ceo.projects.approveProjectPlan(projectId);
     await eventually(() => status(projectId, 'completed'));
     expect(script).toEqual([]);
   });
@@ -435,7 +435,7 @@ describe('a team led by a project manager', { timeout: 20_000 }, () => {
       /Plan the project now/,
       tool('submit_plan', { planSummary: 'One page' }),
     ]);
-    await app.ceo.approveTeam(`team-${projectId}`);
+    await app.ceo.hiring.approveTeam(`team-${projectId}`);
     await eventually(() => status(projectId, 'awaiting_plan_approval'));
     const coder = byPosition('coder').getConfig();
     script.push(
@@ -464,7 +464,7 @@ describe('a team led by a project manager', { timeout: 20_000 }, () => {
       [/T1 \[done\]/, tool('project_complete', { summary: 'The page is up' })]
     );
 
-    await app.ceo.approveProjectPlan(projectId);
+    await app.ceo.projects.approveProjectPlan(projectId);
     await eventually(() => status(projectId, 'completed'));
     expect(script).toEqual([]);
   });
@@ -477,7 +477,7 @@ describe('a team led by a project manager', { timeout: 20_000 }, () => {
         /Plan the project now/,
         tool('submit_plan', { planSummary: 'One page' }),
       ]);
-      await app.ceo.approveTeam(`team-${projectId}`);
+      await app.ceo.hiring.approveTeam(`team-${projectId}`);
       await eventually(() => status(projectId, 'awaiting_plan_approval'));
       const coder = byPosition('coder').getConfig();
       script.push(
@@ -506,7 +506,7 @@ describe('a team led by a project manager', { timeout: 20_000 }, () => {
         ],
         ...then
       );
-      await app.ceo.approveProjectPlan(projectId);
+      await app.ceo.projects.approveProjectPlan(projectId);
       return projectId;
     };
     const REMINDER = /saying so doesn't complete it/;
@@ -538,12 +538,12 @@ describe('a team led by a project manager', { timeout: 20_000 }, () => {
 
   it('drafts lessons from what was sent back, for a project that opted in', async () => {
     const projectId = await submit();
-    await app.ceo.updateProject(projectId, { draftLessons: true });
+    await app.ceo.projects.updateProject(projectId, { draftLessons: true });
     script.push([
       /Plan the project now/,
       tool('submit_plan', { planSummary: 'One page' }),
     ]);
-    await app.ceo.approveTeam(`team-${projectId}`);
+    await app.ceo.hiring.approveTeam(`team-${projectId}`);
     await eventually(() => status(projectId, 'awaiting_plan_approval'));
     const coder = byPosition('coder').getConfig();
     script.push(
@@ -610,7 +610,7 @@ describe('a team led by a project manager', { timeout: 20_000 }, () => {
       ]
     );
 
-    await app.ceo.approveProjectPlan(projectId);
+    await app.ceo.projects.approveProjectPlan(projectId);
     await eventually(async () =>
       expect(await inbox()).toContainEqual(
         expect.stringContaining('A lesson drafted from Site')
@@ -628,7 +628,7 @@ describe('a team led by a project manager', { timeout: 20_000 }, () => {
       /Plan the project now/,
       tool('submit_plan', { planSummary: 'One page' }),
     ]);
-    await app.ceo.approveTeam(`team-${projectId}`);
+    await app.ceo.hiring.approveTeam(`team-${projectId}`);
     await eventually(() => status(projectId, 'awaiting_plan_approval'));
     const coder = byPosition('coder').getConfig();
     script.push(
@@ -657,7 +657,7 @@ describe('a team led by a project manager', { timeout: 20_000 }, () => {
       [/T1 \[done\]/, tool('project_complete', { summary: 'The page is up' })]
     );
 
-    await app.ceo.approveProjectPlan(projectId);
+    await app.ceo.projects.approveProjectPlan(projectId);
     await eventually(() => status(projectId, 'completed'));
     expect(script).toEqual([]);
   });
@@ -694,7 +694,7 @@ describe('a team led by a project manager', { timeout: 20_000 }, () => {
       ],
       [/T1 \[done\]/, tool('project_complete', { summary: 'shipped' })]
     );
-    await app.ceo.approveTeam(`team-${projectId}`);
+    await app.ceo.hiring.approveTeam(`team-${projectId}`);
     await eventually(() => status(projectId, 'awaiting_plan_approval'));
 
     const server = (app.api as any).server;
@@ -760,7 +760,7 @@ describe('a team led by a project manager', { timeout: 20_000 }, () => {
         tool('escalate', { title: 'Which colour?', details: 'Red or blue' }),
       ]
     );
-    await app.ceo.approveTeam(`team-${projectId}`);
+    await app.ceo.hiring.approveTeam(`team-${projectId}`);
 
     await eventually(async () => {
       const events = await app.office
@@ -769,7 +769,7 @@ describe('a team led by a project manager', { timeout: 20_000 }, () => {
       expect(JSON.stringify(events)).toContain('Read the brief');
     });
     await eventually(async () => {
-      const item = (await app.ceo.listInbox()).find(i =>
+      const item = (await app.ceo.inbox.listInbox()).find(i =>
         i.text.includes('Which colour?')
       );
       expect(item).toMatchObject({ projectId });
@@ -779,21 +779,21 @@ describe('a team led by a project manager', { timeout: 20_000 }, () => {
 
   it('pauses a project that loses its manager until a replacement is approved', async () => {
     const projectId = await submit();
-    await app.ceo.approveTeam(`team-${projectId}`);
+    await app.ceo.hiring.approveTeam(`team-${projectId}`);
     const lead = byPosition('project-manager');
 
     await lead.terminate();
 
     status(projectId, 'paused');
-    await expect(app.ceo.resumeProject(projectId)).rejects.toThrow(
+    await expect(app.ceo.projects.resumeProject(projectId)).rejects.toThrow(
       /replacement/
     );
-    const proposal = (await app.ceo.listInbox()).find(i =>
+    const proposal = (await app.ceo.inbox.listInbox()).find(i =>
       i.id.startsWith('staff-')
     )!;
     expect(proposal.text).toContain('Replacement: 1 x project-manager');
 
-    await app.ceo.approveStaff(proposal.id);
+    await app.ceo.hiring.approveStaff(proposal.id);
 
     status(projectId, 'planning');
     const replacement = byPosition('project-manager');
@@ -804,14 +804,14 @@ describe('a team led by a project manager', { timeout: 20_000 }, () => {
         backend.requests.some(r => r.messages.includes('Take over the project'))
       ).toBe(true)
     );
-    await expect(app.ceo.approveStaff(proposal.id)).rejects.toThrow(
+    await expect(app.ceo.hiring.approveStaff(proposal.id)).rejects.toThrow(
       /answered|approved/
     );
   });
 
   it('keeps the manager when its replacement would pass a hiring limit', async () => {
     const projectId = await submit();
-    await app.ceo.approveTeam(`team-${projectId}`);
+    await app.ceo.hiring.approveTeam(`team-${projectId}`);
     const lead = byPosition('project-manager');
     await app.ceo.managerLost(lead.getConfig().id, 'it gave up');
     const [request] = await app.office
@@ -822,7 +822,7 @@ describe('a team led by a project manager', { timeout: 20_000 }, () => {
     ).globalConfig;
 
     limits.max_total_workers = 1;
-    await expect(app.ceo.approveStaff(request!.id)).rejects.toThrow(
+    await expect(app.ceo.hiring.approveStaff(request!.id)).rejects.toThrow(
       /max_total_workers/
     );
     expect(lead.isRunning()).toBe(true);
@@ -830,13 +830,13 @@ describe('a team led by a project manager', { timeout: 20_000 }, () => {
 
     // The manager it replaces doesn't count
     limits.max_total_workers = 2;
-    await app.ceo.approveStaff(request!.id);
+    await app.ceo.hiring.approveStaff(request!.id);
     expect(byPosition('project-manager')).not.toBe(lead);
   });
 
   it('does not replace a manager whose model calls failed', async () => {
     const projectId = await submit();
-    await app.ceo.approveTeam(`team-${projectId}`);
+    await app.ceo.hiring.approveTeam(`team-${projectId}`);
     const lead = byPosition('project-manager');
     const failed = (cause: DeadMessageCause) =>
       app.events.emit({
@@ -867,15 +867,15 @@ describe('a team led by a project manager', { timeout: 20_000 }, () => {
 
   it('proposes again after a replacement is rejected', async () => {
     const projectId = await submit();
-    await app.ceo.approveTeam(`team-${projectId}`);
+    await app.ceo.hiring.approveTeam(`team-${projectId}`);
     await byPosition('project-manager').terminate();
     const open = () =>
       app.office.getDatabase().staffRequests.list({ status: 'proposed' });
     const [first] = await open();
 
-    await app.ceo.rejectStaff(first!.id);
+    await app.ceo.hiring.rejectStaff(first!.id);
     status(projectId, 'paused');
-    await expect(app.ceo.resumeProject(projectId)).rejects.toThrow(
+    await expect(app.ceo.projects.resumeProject(projectId)).rejects.toThrow(
       /no project manager/
     );
 
@@ -893,7 +893,7 @@ describe('a team led by a project manager', { timeout: 20_000 }, () => {
         reason: 'Someone must test',
       }),
     ]);
-    await app.ceo.approveTeam(`team-${projectId}`);
+    await app.ceo.hiring.approveTeam(`team-${projectId}`);
     let id = '';
     await eventually(async () => {
       const [request] = await app.office
@@ -903,7 +903,7 @@ describe('a team led by a project manager', { timeout: 20_000 }, () => {
       id = request!.id;
     });
 
-    await app.ceo.approveStaff(id);
+    await app.ceo.hiring.approveStaff(id);
 
     expect(byPosition('tester').getConfig().current_project).toBe(projectId);
     status(projectId, 'planning');
@@ -924,13 +924,15 @@ execution:
       slots: { template_id: string; network?: string | undefined }[];
     }) => proposal.slots.filter(s => s.network).map(s => s.template_id);
 
-    const dry = await app.ceo.changeTeamProposal(projectId, add, {
+    const dry = await app.ceo.proposals.changeTeamProposal(projectId, add, {
       dryRun: true,
     });
     expect(open(dry)).toEqual(['fetcher']);
-    const changed = await app.ceo.changeTeamProposal(projectId, add);
+    const changed = await app.ceo.proposals.changeTeamProposal(projectId, add);
     expect(open(changed)).toEqual(['fetcher']);
-    expect(open(await app.ceo.getTeamProposal(projectId))).toEqual(['fetcher']);
+    expect(open(await app.ceo.proposals.getTeamProposal(projectId))).toEqual([
+      'fetcher',
+    ]);
     // Said when shown, not kept
     expect(
       open(app.office.getTeam(`team-${projectId}`)!.proposal as never)
@@ -941,11 +943,11 @@ execution:
     const projectId = await submit();
     const team = app.office.getTeam(`team-${projectId}`)!;
     team.analysis.workstreams = ['web', 'data'];
-    await app.ceo.changeTeamProposal(projectId, [
+    await app.ceo.proposals.changeTeamProposal(projectId, [
       { op: 'set_pm_count', count: 3 },
       { op: 'add_slot', template_id: 'coder' },
     ]);
-    await app.ceo.approveTeam(`team-${projectId}`);
+    await app.ceo.hiring.approveTeam(`team-${projectId}`);
 
     // The lead keeps the first: its workers have no workstream
     expect(app.office.getTeam(`team-${projectId}`)?.workstreams).toMatchObject([

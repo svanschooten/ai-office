@@ -1119,7 +1119,7 @@ do. Nothing tells the model which text is data.
     theirs in the summary.
   - Not marked yet: what the CEO reads from workers, task notes included.
 - The line in the prompt is in the shared instructions every worker gets
-  (`agents/worker/instance.ts`). It names the office (the CEO and the
+  (`agents/worker/prompt.ts`). It names the office (the CEO and the
   project manager), the task, the user and the user's answers in the
   project document as where instructions come from. The CEO reads no files
   or web pages and gets no such line.

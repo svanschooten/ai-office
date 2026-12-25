@@ -16,7 +16,7 @@ export const BudgetBody = z
 
 /** The project, or a 404. */
 export function requireProject(deps: ApiDeps, id: string): Project {
-  const project = deps.ceo.getProject(id);
+  const project = deps.ceo.projects.getProject(id);
   if (project === undefined) throw new NotFoundError('Project', id);
   return project;
 }

@@ -34,10 +34,9 @@ the others.
   (#144).
 - **Decided:** the web UI and the daemon are hosted separately; the daemon
   is for local development.
-- **Still large:** `agents/worker/instance.ts` (2,044 lines),
-  `ceo/agent.ts` (1,168), `ceo/projects.ts` (1,020) and
-  `runtime/turn-runner.ts` (922), as of 2026-12-24. Phase 7 splits the first
-  two.
+- **Still large:** `agents/worker/instance.ts` (1,466 lines),
+  `ceo/projects.ts` (1,104) and `runtime/turn-runner.ts` (922), as of
+  2026-12-25. Phase 7 split the first, and `ceo/agent.ts` (now 772).
 
 ## Ideas taken from ECC
 
@@ -512,16 +511,17 @@ task. Keep it so when the form comes.
 
 ### Cleanup
 
-- [ ] **Worker.** Split `agents/worker/instance.ts`. Candidates: moving to
-      another model, template or settings; what happens to a turn that ends with
-      nothing handed in; and the prompt's helpers. `runTurn` and `work` are the
-      core that stays.
+- [x] **Worker.** `agents/worker/instance.ts` went from 2,081 to 1,466 lines and
+      keeps its turns and its state. What changes between turns, what a turn
+      leaves undone, summaries, the prompt and the limits of a turn have their
+      own files beside it (2026-12-25).
 - [x] **Task board.** `runtime/task-board.ts` went from 1,474 to 730 lines: it
       keeps the moves of a task. Its rules, counts, team, checks, reviews and
       messages are in `runtime/tasks/` (2026-12-25).
-- [ ] **CEO.** Split `ceo/agent.ts`: answering workers apart from starting and
-      stopping. Some 30 methods only pass a call on to projects, hiring or the
-      inbox; let callers use those directly where they can.
+- [x] **CEO.** `ceo/agent.ts` went from 1,180 to 780 lines. Answering workers is
+      in `requests.ts` and reloading one in `reload-worker.ts`. The 29 methods
+      that only passed a call on are gone: the API uses the CEO's `projects`,
+      `hiring`, `proposals` and `inbox` (2026-12-25).
 - [x] **Complex functions.** Connecting a provider, `listInbox` and
       `classifyModelError` had a cyclomatic complexity of 30 to 40 and are now
       below 15: smaller functions, and a table of rules for the errors.

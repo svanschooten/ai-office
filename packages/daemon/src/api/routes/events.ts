@@ -288,7 +288,7 @@ export function eventRoutes(deps: ApiDeps): Route[] {
         const depth = (address: string) => depths.get(address) ?? 0;
         return {
           seq,
-          projects: deps.ceo.listProjects().filter(p => visible(p.id)),
+          projects: deps.ceo.projects.listProjects().filter(p => visible(p.id)),
           workers: workers.map(w => ({
             ...w,
             queueDepth: depth(`worker:${w.id}`) + depth(`worker:${w.name}`),
