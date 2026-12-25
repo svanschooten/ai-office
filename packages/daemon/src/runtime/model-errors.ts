@@ -110,6 +110,7 @@ const MODEL_TEXT = /model[ _]not[ _]found|unknown model|no such model/i;
 const TOOLS_TEXT =
   /does not support tools|tools? (?:is |are )?not supported|tool choice requires|tools param requires/i;
 const AUTH_TEXT = /api[ _-]?key|unauthorized|authentication/i;
+const RATE_TEXT = /rate[ _-]?limit/i;
 
 /** What is known about an error and the errors that caused it. */
 interface Facts {
@@ -159,6 +160,93 @@ export function refusesTools(error: unknown): boolean {
   return TOOLS_TEXT.test(gather(error).text);
 }
 
+/** What a rule looks at. */
+interface Evidence extends Facts {
+  status: number | undefined;
+}
+
+interface Rule {
+  kind: ModelErrorKind;
+  reason: ModelErrorReason;
+  when: (evidence: Evidence) => boolean;
+}
+
+const hasStatus =
+  (...wanted: number[]) =>
+  ({ status }: Evidence) =>
+    status !== undefined && wanted.includes(status);
+
+/** What an error is: the first rule that fits decides. */
+const RULES: readonly Rule[] = [
+  {
+    kind: 'invalid_output',
+    reason: 'output',
+    when: ({ codes }) => codes.some(c => c.startsWith('STRUCTURED_OUTPUT')),
+  },
+  // Backends send these with all sorts of statuses, so the text goes first
+  {
+    kind: 'fatal',
+    reason: 'quota',
+    when: ({ codes, text }) =>
+      codes.includes('insufficient_quota') || QUOTA_TEXT.test(text),
+  },
+  {
+    kind: 'fatal',
+    reason: 'context_too_long',
+    when: ({ codes, text }) =>
+      codes.includes('context_length_exceeded') || CONTEXT_TEXT.test(text),
+  },
+  // The backend answered
+  { kind: 'fatal', reason: 'auth', when: hasStatus(401, 403) },
+  { kind: 'fatal', reason: 'quota', when: hasStatus(402) },
+  {
+    kind: 'fatal',
+    reason: 'model_not_found',
+    when: ({ status, text }) =>
+      status === 404 || (status !== undefined && MODEL_TEXT.test(text)),
+  },
+  { kind: 'fatal', reason: 'context_too_long', when: hasStatus(413) },
+  { kind: 'rate_limited', reason: 'rate_limit', when: hasStatus(429) },
+  { kind: 'transient', reason: 'server', when: hasStatus(408, 409) },
+  {
+    kind: 'transient',
+    reason: 'server',
+    when: ({ status }) => status !== undefined && status >= 500,
+  },
+  {
+    kind: 'fatal',
+    reason: 'bad_request',
+    when: ({ status }) => status !== undefined && status >= 400,
+  },
+  // It did not, or not with an error status
+  {
+    kind: 'transient',
+    reason: 'network',
+    when: ({ codes, names, text }) =>
+      codes.some(c => NETWORK_CODES.has(c)) ||
+      names.includes('TimeoutError') ||
+      NETWORK_TEXT.test(text),
+  },
+  {
+    kind: 'fatal',
+    reason: 'model_not_found',
+    when: ({ text }) => MODEL_TEXT.test(text),
+  },
+  // The client refuses before any request when there is no key
+  {
+    kind: 'fatal',
+    reason: 'auth',
+    when: ({ names, text }) =>
+      names.some(n => n.includes('LoadAPIKey')) || AUTH_TEXT.test(text),
+  },
+  {
+    kind: 'rate_limited',
+    reason: 'rate_limit',
+    when: ({ text }) => RATE_TEXT.test(text),
+  },
+  { kind: 'transient', reason: 'server', when: ({ retryable }) => retryable },
+];
+
 /**
  * Classify an error from a model call. Returns undefined for an error that
  * isn't the model's or the backend's (a bug, say).
@@ -168,58 +256,16 @@ export function classifyModelError(
   now = Date.now()
 ): ModelFailure | undefined {
   if (error instanceof ModelCallError) return error.failure;
-  const { codes, names, text, retryable } = gather(error);
   const { status, headers } = errorReport(error);
-  const message =
-    error instanceof Error ? error.message : String(error ?? 'unknown error');
-  const failure = (
-    kind: ModelErrorKind,
-    reason: ModelErrorReason
-  ): ModelFailure => ({
-    kind,
-    reason,
-    message,
+  const evidence = { ...gather(error), status };
+  const rule = RULES.find(({ when }) => when(evidence));
+  if (rule === undefined) return undefined;
+  return {
+    kind: rule.kind,
+    reason: rule.reason,
+    message:
+      error instanceof Error ? error.message : String(error ?? 'unknown error'),
     status,
     retryAfterMs: retryAfterMs(headers ?? {}, now),
-  });
-
-  if (codes.some(c => c.startsWith('STRUCTURED_OUTPUT'))) {
-    return failure('invalid_output', 'output');
-  }
-  if (codes.includes('insufficient_quota') || QUOTA_TEXT.test(text)) {
-    return failure('fatal', 'quota');
-  }
-  if (codes.includes('context_length_exceeded') || CONTEXT_TEXT.test(text)) {
-    return failure('fatal', 'context_too_long');
-  }
-  if (status !== undefined) {
-    if (status === 401 || status === 403) return failure('fatal', 'auth');
-    if (status === 402) return failure('fatal', 'quota');
-    if (status === 404 || MODEL_TEXT.test(text)) {
-      return failure('fatal', 'model_not_found');
-    }
-    if (status === 413) return failure('fatal', 'context_too_long');
-    if (status === 429) return failure('rate_limited', 'rate_limit');
-    if (status === 408 || status === 409 || status >= 500) {
-      return failure('transient', 'server');
-    }
-    if (status >= 400) return failure('fatal', 'bad_request');
-  }
-  if (
-    codes.some(c => NETWORK_CODES.has(c)) ||
-    names.includes('TimeoutError') ||
-    NETWORK_TEXT.test(text)
-  ) {
-    return failure('transient', 'network');
-  }
-  if (MODEL_TEXT.test(text)) return failure('fatal', 'model_not_found');
-  // The client refuses before any request when there is no key
-  if (names.some(n => n.includes('LoadAPIKey')) || AUTH_TEXT.test(text)) {
-    return failure('fatal', 'auth');
-  }
-  if (/rate[ _-]?limit/i.test(text)) {
-    return failure('rate_limited', 'rate_limit');
-  }
-  if (retryable) return failure('transient', 'server');
-  return undefined;
+  };
 }
