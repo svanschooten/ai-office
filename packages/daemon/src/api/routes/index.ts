@@ -9,6 +9,7 @@ import { eventRoutes } from './events';
 import { lessonRoutes } from './lessons';
 import { messageRoutes } from './messages';
 import { messageTemplateRoutes } from './message-templates';
+import { noteRoutes } from './notes';
 import { officeRoutes } from './office';
 import { playbookRoutes } from './playbooks';
 import { positionRoutes } from './positions';
@@ -29,6 +30,7 @@ export function apiRoutes(
     ...authRoutes(deps),
     ...eventRoutes(deps),
     ...projectRoutes(deps),
+    ...noteRoutes(deps),
     ...ceoRoutes(deps),
     ...workerRoutes(deps),
     ...messageRoutes(deps),

@@ -25,6 +25,7 @@ import type {
   StoredMessage,
 } from '@ai-office/core/message';
 import type { AskedQuestion } from '../../runtime/turn-runner';
+import { notesPath } from '../../runtime/worker-notes';
 import {
   decideNote,
   howToDecide,
@@ -453,16 +454,6 @@ function userQuestionTool(ctx: MessagingToolsContext) {
       };
     },
   });
-}
-
-/** Where a worker's notes live: one file per worker, by its unique id. */
-export function notesPath(workerId: string): string {
-  const slug =
-    workerId
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '') || 'worker';
-  return `.ai-office/notes/${slug}.md`;
 }
 
 /** `text` on one line, cut to `max` characters. */

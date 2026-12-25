@@ -13,6 +13,7 @@ import AuditLog from '@/components/AuditLog.vue';
 import InboxList from '@/components/InboxList.vue';
 import NewProjectForm from '@/components/NewProjectForm.vue';
 import BenchmarkResults from '@/components/benchmarks/BenchmarkResults.vue';
+import LessonBook from '@/components/lessons/LessonBook.vue';
 import BackendsPanel from '@/components/settings/BackendsPanel.vue';
 import ToolsPanel from '@/components/settings/ToolsPanel.vue';
 import UsageLedger from '@/components/UsageLedger.vue';
@@ -31,9 +32,11 @@ import DonePanel from './DonePanel.vue';
 import MailPanel from './MailPanel.vue';
 import MetersPanel from './MetersPanel.vue';
 import MessagePanel from './MessagePanel.vue';
+import NotesPanel from './NotesPanel.vue';
 import PersonPanel from './PersonPanel.vue';
 import PinboardPanel from './PinboardPanel.vue';
 import PlaquesPanel from './PlaquesPanel.vue';
+import PlaybooksPanel from './PlaybooksPanel.vue';
 
 const props = defineProps<{
   opened: Opened;
@@ -62,6 +65,9 @@ const completed = computed(() =>
     .flatMap(f => (f.project?.status === 'completed' ? [f.project] : []))
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
 );
+
+/** Whose lessons are shown beside the office's. */
+const lessonsOf = ref('');
 
 // The keyboard follows into the panel, to the part that PgUp and PgDn scroll,
 // and back to where it was
@@ -109,6 +115,9 @@ onBeforeUnmount(() => {
       <BackendsPanel v-else-if="opened.id === 'racks'" :marked="opened.which" />
       <ControlPanel v-else-if="opened.id === 'control'" />
       <ToolsPanel v-else-if="opened.id === 'tools'" />
+      <PlaybooksPanel v-else-if="opened.id === 'playbooks'" :first="opened.which" />
+      <NotesPanel v-else-if="opened.id === 'notes'" :building="building" :first="opened.which" />
+      <LessonBook v-else-if="opened.id === 'lessons'" v-model:project="lessonsOf" />
       <BenchesPanel v-else-if="opened.id === 'benches'" :building="building" :first="opened.which" @go="emit('goto', { floor: $event })" />
       <BenchmarkResults v-else-if="opened.id === 'scoreboard'" />
       <CratesPanel v-else-if="opened.id === 'crates'" :projects="archived" :first="opened.which" />

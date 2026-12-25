@@ -10,8 +10,8 @@
  *   chars/worker.png + .json           Aseprite export (hash, frame tags)
  *   maps/*.tmj                         a project floor with 10, 16 or 22 desks,
  *                                      the lounge, the lobby, the penthouse,
- *                                      accounting, HR, the archive, the engine room
- *                                      and the test lab, as Tiled saves them
+ *                                      accounting, HR, the archive, the engine room,
+ *                                      the test lab and the library, as Tiled saves them
  *
  * Run from clients/web:  node --experimental-strip-types scripts/office-art.ts
  */
@@ -616,6 +616,52 @@ const FURNITURE: Piece[] = [
       line(img, f(0.4, 4), f(0.62, 4), INK);
     },
   },
+  // A playbook each, and a binder per project with notes; placed on the shelves
+  ...(['screen', 'alert', 'leaf', 'paper'] as const).map(
+    (cover, i): Piece => ({
+      name: cover === 'paper' ? 'binder' : `book-${i}`,
+      footprint: { w: 0.35, d: 0.5 },
+      draw: (img, P) => {
+        const high = cover === 'paper' ? 18 : 17 - i;
+        box(img, P, 0.04, 0.06, 0, 0.28, 0.36, high, { top: 'paper', left: cover, right: cover });
+        const f = (t: number, z: number) => P(t, 0.42, z);
+        if (cover === 'paper') {
+          // A label, and the ring to pull it out by
+          poly(img, [f(0.09, 9), f(0.27, 9), f(0.27, 15), f(0.09, 15)], M('screen', 1));
+          const [x, y] = f(0.18, 4);
+          rect(img, x - 1, y - 1, 3, 3, INK);
+        } else for (const z of [4, high - 4]) line(img, f(0.05, z), f(0.31, z), M(cover, 3));
+      },
+    })
+  ),
+  // The lessons, against the back-left wall: a low case of books, and a tray
+  // on it with paper while a draft waits
+  ...[false, true].map(
+    (waits): Piece => ({
+      name: waits ? 'lessons-new' : 'lessons',
+      footprint: { w: 0.6, d: 2.6 },
+      draw: (img, P) => {
+        box(img, P, 0, 0, 0, 0.6, 2.6, 36, { top: 'wood', edge: true });
+        const f = (t: number, z: number) => P(0.6, t, z);
+        for (const [row, z] of [3, 19].entries()) {
+          poly(img, [f(0.1, z), f(2.5, z), f(2.5, z + 14), f(0.1, z + 14)], INK);
+          for (let k = 0; k < 11; k++) {
+            // A gap here and there
+            if ((k + row * 4) % 9 === 6) continue;
+            const t = 0.14 + k * 0.21;
+            const h = 9 + ((k * 7 + row * 3) % 4);
+            poly(img, [f(t, z + 1), f(t + 0.17, z + 1), f(t + 0.17, z + h), f(t, z + h)], M((['lamp', 'leaf', 'note', 'paper'] as const)[(k * 3 + row) % 4]!, 1));
+          }
+        }
+        box(img, P, 0.1, 0.8, 36, 0.4, 1, 4, { top: 'metal', edge: true });
+        const s = (x: number, y: number, z: number) => P(x, y, z);
+        poly(img, [s(0.14, 0.86, 40), s(0.46, 0.86, 40), s(0.46, 1.74, 40), s(0.14, 1.74, 40)], INK);
+        if (!waits) return;
+        box(img, P, 0.15, 0.9, 40, 0.3, 0.78, 5, { top: 'paper' });
+        for (const x of [0.22, 0.3, 0.38]) line(img, s(x, 1, 45), s(x, 1.55, 45), INK);
+      },
+    })
+  ),
   {
     // For the audit log, against the back-left wall
     name: 'files',
@@ -1590,6 +1636,28 @@ const PLANS: Plan[] = [
     objects: () => [
       point('benches', 'benches', 1.2, 1, [prop('opens', 'benches')]),
       point('scoreboard', 'furniture', 0, 2.8, [prop('sprite', 'scoreboard'), prop('opens', 'scoreboard')]),
+      point('plant', 'furniture', 11.1, 0.2, [prop('sprite', 'plant')]),
+      point('plant', 'furniture', 11.1, 8.1, [prop('sprite', 'plant')]),
+      ...ELEVATOR,
+    ],
+  },
+  {
+    file: 'maps/library.tmj',
+    rows: 9,
+    rug: carpet(2, 4, 8, 7),
+    aisle: () => false,
+    windows: { right: [10], left: [1, 7] },
+    objects: () => [
+      ...Array.from({ length: 6 }, (_, i) =>
+        point(`shelves ${i + 1}`, 'furniture', 0.7 + i * 1.05 + (i < 3 ? 0 : 0.3), 0, [prop('sprite', 'shelves'), prop('opens', i < 3 ? 'playbooks' : 'notes')])
+      ),
+      point('playbooks', 'playbooks', 0.7, 0, [prop('opens', 'playbooks')]),
+      point('notes', 'notes', 4.15, 0, [prop('opens', 'notes')]),
+      point('lessons', 'furniture', 0, 2.8, [prop('sprite', 'lessons'), prop('opens', 'lessons')]),
+      point('desk', 'furniture', 4.6, 4.6, [prop('sprite', 'desk')]),
+      point('seat', 'seat', 4.6 + SEAT.x, 4.6 + SEAT.y, [prop('sprite', 'chair'), prop('facing', 'ne')]),
+      point('sofa', 'furniture', 0.6, 6, [prop('sprite', 'sofa-se')]),
+      point('low table', 'furniture', 2.2, 6.6, [prop('sprite', 'low-table')]),
       point('plant', 'furniture', 11.1, 0.2, [prop('sprite', 'plant')]),
       point('plant', 'furniture', 11.1, 8.1, [prop('sprite', 'plant')]),
       ...ELEVATOR,

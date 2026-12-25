@@ -29,6 +29,7 @@ import type { Scheduler } from '../../runtime/scheduler';
 import type { EventRepository } from '../../store/repositories/events';
 import type { MessageTemplates } from '@ai-office/core/config/message-templates';
 import type { MessageRepository } from '../../store/repositories/messages';
+import type { WorkerRepository } from '../../store/repositories/workers';
 import type { Authenticator } from '../auth/authenticator';
 import type { DaemonInterface } from '../types';
 import type { WorkspaceRoots } from '../guards';
@@ -89,6 +90,8 @@ export interface ApiDeps {
   tasks: Pick<TaskBoard, 'list'> & {
     cancel(projectId: string, taskId: string): Promise<Task>;
   };
+  /** Behind `/projects/:id/notes`: who wrote them, also who left. */
+  workers: Pick<WorkerRepository, 'list'>;
   /** Behind `/messages` and `/projects/:id/messages`. */
   messages: Pick<
     MessageRepository,

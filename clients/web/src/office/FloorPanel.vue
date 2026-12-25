@@ -20,6 +20,8 @@ const props = defineProps<{
   note: boolean;
   /** Messages that could not be delivered and were not looked at. */
   undeliverable: number;
+  /** Drafted lessons that wait for the user. */
+  proposals: number;
 }>();
 const emit = defineEmits<{ open: [what: Opened | undefined]; goto: [target: Target]; point: [id: string | undefined] }>();
 
@@ -29,6 +31,7 @@ const ABOUT: Partial<Record<RoomKind, string>> = {
   hr: 'A drawer per position holds its template; it is ajar while someone holds the position. Teams ask for more staff on the pinboard.',
   archive: 'A box per archived project, and the cabinets with everything the office recorded.',
   engine: 'A rack per backend: its lights are on while it works, and red when it is not used. A card on the workbench means that a tool needs setting up.',
+  library: 'The playbooks, a binder per project with what its workers wrote down, and the lessons: a paper in the tray there is a draft that waits for you.',
   lab: 'A bench per project: work that is handed in is checked here, if the project has checks. The board compares models.',
   accounting: 'A meter per project shows how much of its budget is used.',
   lobby: 'Whoever is hired comes in here, and whoever leaves goes out.',
@@ -39,6 +42,7 @@ const NOBODY: Partial<Record<RoomKind, string>> = {
   hr: 'Nobody works here: you hire, on what the CEO and the teams propose.',
   archive: 'Nobody works here: what comes in stays as it is.',
   engine: 'Nobody works here: the machines do.',
+  library: 'Nobody works here: workers get what they need to read with their work.',
   lab: 'Nobody works here: the checks run by themselves.',
   accounting: 'Nobody works here: the office keeps its own books.',
   penthouse: "Your token doesn't show the CEO.",
@@ -49,7 +53,7 @@ const isOpen = (kind: Opened['kind'], id: string) => props.opened?.kind === kind
 const toggle = (what: Opened) => emit('open', isOpen(what.kind, what.id) ? undefined : what);
 const things = computed(() =>
   (Object.keys(THINGS) as ThingId[])
-    .map(id => ({ id, ...thing(id), count: id === 'mail' ? props.undeliverable : id === 'tray' || id === 'pinboard' ? waiting.value.length : 0 }))
+    .map(id => ({ id, ...thing(id), count: id === 'mail' ? props.undeliverable : id === 'lessons' ? props.proposals : id === 'tray' || id === 'pinboard' ? waiting.value.length : 0 }))
     .filter(t => t.on === props.floor?.kind && (t.needs === undefined || may(t.needs)))
 );
 

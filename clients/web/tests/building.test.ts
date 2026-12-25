@@ -1,4 +1,4 @@
-import type { Backend, CeoState, InboxItem, OfficeStatus, Position, Project, SnapshotWorker, StaffRequest, Task, Usage } from '@ai-office/contract';
+import type { Backend, CeoState, InboxItem, Notes, OfficeStatus, Playbook, Position, Project, SnapshotWorker, StaffRequest, Task, Usage } from '@ai-office/contract';
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -16,7 +16,7 @@ import {
   type Place,
 } from '@/office/seats';
 import { Wheel } from '@/office/wheel';
-import { archivedOf, BENCH_FRAMES, benchesOf, checkedOf, cratesOf, DRAWER_FRAMES, drawersOf, framesOf, hungOn, METER_FRAMES, metersOf, RACK_FRAMES, racksOf, ROWS, verdictOf } from '@/office/signs';
+import { archivedOf, BENCH_FRAMES, benchesOf, bindersOf, BOOK_FRAMES, booksOf, checkedOf, cratesOf, DRAWER_FRAMES, drawersOf, framesOf, hungOn, METER_FRAMES, metersOf, RACK_FRAMES, racksOf, ROWS, verdictOf } from '@/office/signs';
 import { THINGS } from '@/office/things';
 import { STOREY, WINDOWS, stack, storeyOf } from '@/office/stack';
 
@@ -101,7 +101,7 @@ describe('the building', () => {
     const access = (admin: boolean) =>
       Object.fromEntries(build({}, admin).floors.map(f => [f.kind, f.access]));
     expect(access(false)).toMatchObject({ hr: 'locked', archive: 'open', engine: 'locked', lobby: 'open' });
-    expect(access(true)).toMatchObject({ library: 'page', lab: 'open', engine: 'open' });
+    expect(access(true)).toMatchObject({ library: 'open', lab: 'open', engine: 'open' });
     expect(access(true)).toMatchObject({ hr: 'open', archive: 'open', lobby: 'open' });
   });
 });
@@ -111,8 +111,7 @@ describe('the elevator', () => {
   const next = (from: string | undefined, up: boolean) => nextFloor(building, from, up)?.id;
 
   it('passes the floors that can not be visited', () => {
-    // Past the library
-    expect(next('project-b', true)).toBe('hr');
+    expect(next('project-b', true)).toBe('library');
     expect(next('hr', true)).toBe('accounting');
     expect(next('accounting', true)).toBe('penthouse');
     expect(next('project-a', true)).toBe('project-b');
@@ -357,6 +356,21 @@ describe('the benches', () => {
   });
 });
 
+describe('the shelves of the library', () => {
+  it('have a book per playbook, and a binder per project with notes, as far as they fit', () => {
+    const playbooks = Array.from({ length: 30 }, (_, i) => ({ id: `b${i}`, title: `Book ${i}` }) as Playbook);
+    expect(booksOf(playbooks)).toHaveLength(ROWS.playbooks.most);
+    expect(booksOf(playbooks)[4]).toEqual({ opens: 'playbooks:b4', name: 'Book 4', frame: 'book-1' });
+
+    const projects = [project('a', 1), project('b', 1), project('c', 1)];
+    const notes = new Map([['a', []], ['b', [{ id: 'w1' } as Notes]]]);
+    expect(bindersOf(projects, notes).map(b => b.opens)).toEqual(['notes:b']);
+    // Not the same as no notes
+    const binders = bindersOf(projects, notes, new Map([['c', new Error('down')]]));
+    expect(binders).toMatchObject([{ opens: 'notes:b' }, { opens: 'notes:c', name: expect.stringContaining("can't be loaded") }]);
+  });
+});
+
 describe('the racks', () => {
   const backend = (id: string) => ({ id }) as Backend;
   const status = (backends: Record<string, number>, ...down: string[]) =>
@@ -440,7 +454,7 @@ describe('the art', () => {
   });
 
   it('opens only what there is a panel for', () => {
-    for (const floor of ['project', 'lobby', 'penthouse', 'accounting', 'hr', 'archive', 'engine', 'lab']) {
+    for (const floor of ['project', 'lobby', 'penthouse', 'accounting', 'hr', 'archive', 'engine', 'lab', 'library']) {
       const opens = objects(floor).flatMap(o => o.properties.filter(p => p.name === 'opens').map(p => p.value));
       const things = Object.entries(THINGS).filter(([, t]) => t.on === floor);
       expect([...new Set(opens)].sort()).toEqual(things.map(([id]) => id).sort());
@@ -450,13 +464,13 @@ describe('the art', () => {
   it('has every look of the things that change', () => {
     const { frames } = read('sprites/furniture.json') as { frames: Record<string, { footprint: unknown }> };
     const looks = [0, 1, 2, 3, 4, 5, 6, 9].flatMap(n => [
-      ...framesOf({ tray: n, thinking: n > 0, note: n > 0, undeliverable: n, plaques: 0, requests: n, unready: n > 0 }),
+      ...framesOf({ tray: n, thinking: n > 0, note: n > 0, undeliverable: n, plaques: 0, requests: n, unready: n > 0, proposals: n }),
     ]);
     // One is drawn in the place of the other
     for (const [name, look] of looks) expect(frames[look]?.footprint).toEqual(frames[name]!.footprint);
-    expect(new Set(looks.map(([, look]) => look)).size).toBe(19);
+    expect(new Set(looks.map(([, look]) => look)).size).toBe(21);
     expect(framesOf(undefined)).toEqual(framesOf({ tray: 0, thinking: false, note: false, undeliverable: 0, plaques: 0 }));
-    expect(Object.keys(frames)).toEqual(expect.arrayContaining(['plaque', 'crate', ...METER_FRAMES, ...DRAWER_FRAMES, ...RACK_FRAMES, ...BENCH_FRAMES]));
+    expect(Object.keys(frames)).toEqual(expect.arrayContaining(['plaque', 'crate', ...METER_FRAMES, ...DRAWER_FRAMES, ...RACK_FRAMES, ...BENCH_FRAMES, ...BOOK_FRAMES]));
   });
 
   it('has every pose, marker and part that a state asks for', () => {

@@ -46,7 +46,7 @@ One floor is on screen at a time. An elevator panel at the side lists the floors
 └──────────────────────────────┘
 ```
 
-A floor your token may not use shows a locked elevator button. A floor that is designed but not built yet is under scaffolding, and its button is dimmed. The library has no room yet either, but its button opens the lessons page.
+A floor your token may not use shows a locked elevator button. A floor that is designed but not built yet is under scaffolding, and its button is dimmed.
 
 ### Floors
 
@@ -60,8 +60,9 @@ A floor your token may not use shows a locked elevator button. A floor that is d
 | | | Ledger | All usage and cost | `read` |
 | **HR** | Filing drawers, one per position; a pinboard of open requests | Drawer | The position template and who holds it | `admin` |
 | | | Pinboard | Staff requests | `approve` |
-| **Library** | Shelves of project notes and playbooks | Shelf | Read them | `read`; needs API routes |
-| | A shelf of lessons, with a tray for the proposals | Lessons shelf | The lessons page: read, approve, edit, remove | `read`, `approve` to change; until the room is there, the floor itself opens it |
+| **Library** | Shelves with a book per playbook | Book | Read the playbook | `admin` |
+| | Shelves with a binder per project whose workers wrote something down | Binder | Read their notes | `read` |
+| | A shelf of lessons, with a tray for the proposals | Lessons shelf | The lessons page: read, approve, edit, remove | `read`, `approve` to change |
 | **Project** | Whiteboard with notes and lines | Whiteboard | Description, status, plan, task board | `read` |
 | | Post box | Post box | The project's message board | `read` |
 | | Workers at desks, in a cluster per workstream; the manager by the board | Worker | Chat, state, history, pause, resume, terminate, reload | `approve` |
@@ -87,6 +88,8 @@ The engine room opens the backends, tools, settings and health of the settings p
 In accounting ten meters fit on the wall; with more projects, those near or past their budget stay. A meter goes by the limit that runs out first, with more lamps lit the more is used, so color isn't all that tells them apart. Its project's name shows while you point at it. The panel lists every project.
 
 HR has 24 drawers, by name; with more positions, those someone holds stay, and the panel lists them all. The pinboard shows up to six cards. Staff requests also stay in the tray, as HR takes the `admin` scope and deciding on them only `approve`.
+
+The library has room for 27 playbooks and 27 binders; the panels list them all. A project without notes has no binder; one whose notes can't be loaded does, and the panel says why. The tray on the lessons shelf has paper in it while a draft waits for you.
 
 The test lab has 12 benches, one per project. A bench's screen has a cross while a task that isn't done fails a check it must pass; else it goes by the last task that was checked: a check mark, or an exclamation mark when some of its checks failed or didn't run, or the project's tasks can't be loaded. With more projects, those with something that fails stay, then those with checks.
 

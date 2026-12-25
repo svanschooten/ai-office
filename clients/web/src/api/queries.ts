@@ -4,7 +4,7 @@
  */
 import { allPages, ApiRequestError, type Position } from '@ai-office/contract';
 import { keepPreviousData, useQueries, useQuery } from '@tanstack/vue-query';
-import { computed, toValue, type MaybeRefOrGetter } from 'vue';
+import { computed, toValue, type MaybeRefOrGetter, type Ref } from 'vue';
 import { api } from './client';
 import { keys } from './keys';
 
@@ -129,10 +129,9 @@ export function useTasks(id: MaybeRefOrGetter<string>, enabled: MaybeRefOrGetter
   return useQuery(computed(() => ({ ...tasksOf(toValue(id)), enabled: toValue(enabled) })));
 }
 
-/** The tasks of several projects, by project, and why those of some can't be read; those not read yet are in neither. */
-export function useTasksOf(projects: MaybeRefOrGetter<readonly string[]>) {
-  const queries = useQueries({ queries: computed(() => toValue(projects).map(tasksOf)) });
-  const tasks = computed(
+/** What a query per project found, by project, and why those that found nothing failed. */
+function byProject<T>(projects: MaybeRefOrGetter<readonly string[]>, queries: Readonly<Ref<ReadonlyArray<{ data: T | undefined; error: unknown }>>>) {
+  const found = computed(
     () => new Map(toValue(projects).flatMap((id, i) => (queries.value[i]?.data ? [[id, queries.value[i].data] as const] : [])))
   );
   const errors = computed(
@@ -144,7 +143,42 @@ export function useTasksOf(projects: MaybeRefOrGetter<readonly string[]>) {
         })
       )
   );
+  return { found, errors };
+}
+
+/** The tasks of several projects, by project, and why those of some can't be read; those not read yet are in neither. */
+export function useTasksOf(projects: MaybeRefOrGetter<readonly string[]>) {
+  const queries = useQueries({ queries: computed(() => toValue(projects).map(tasksOf)) });
+  const { found: tasks, errors } = byProject(projects, queries);
   return { tasks, errors };
+}
+
+/** The notes kept in several projects, by project, the last written first, and why those of some can't be read; those not read yet are in neither. */
+export function useNotesOf(projects: MaybeRefOrGetter<readonly string[]>) {
+  const queries = useQueries({
+    queries: computed(() =>
+      toValue(projects).map(project => ({
+        queryKey: keys.notes(project),
+        queryFn: async ({ signal }: { signal: AbortSignal }) => {
+          const notes = await capped(query => api.getProjectsByIdNotes(project, query, { signal }));
+          return notes.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+        },
+        staleTime: 0,
+      }))
+    ),
+  });
+  const { found: notes, errors } = byProject(projects, queries);
+  return { notes, errors };
+}
+
+/** One worker's notes, with their text. */
+export function useNotes(project: MaybeRefOrGetter<string | undefined>, notes: MaybeRefOrGetter<string | undefined>) {
+  return useQuery({
+    queryKey: computed(() => keys.notesText(toValue(project) ?? '', toValue(notes) ?? '')),
+    queryFn: ({ signal }) => api.getProjectsByIdNotesByNotes(toValue(project)!, toValue(notes)!, { signal }),
+    enabled: () => toValue(project) !== undefined && toValue(notes) !== undefined,
+    staleTime: 0,
+  });
 }
 
 export function useThreads(id: MaybeRefOrGetter<string>) {
@@ -296,10 +330,11 @@ export function useLessons(project: MaybeRefOrGetter<string | undefined>) {
 }
 
 /** Lessons drafted from reviews that wait for the user, oldest first. */
-export function useLessonProposals() {
+export function useLessonProposals(enabled: MaybeRefOrGetter<boolean> = true) {
   return useQuery({
     queryKey: keys.lessonProposals,
     queryFn: ({ signal }) => capped(query => api.getLessonsProposals(query, { signal })),
+    enabled: () => toValue(enabled),
   });
 }
 

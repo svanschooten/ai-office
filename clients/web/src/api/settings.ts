@@ -120,10 +120,20 @@ export function useSettingsSchema() {
   });
 }
 
-export function usePlaybooks() {
+export function usePlaybooks(enabled: MaybeRefOrGetter<boolean> = true) {
   return useQuery({
     queryKey: keys.playbooks,
     queryFn: ({ signal }) => allPages(query => api.getPlaybooks(query, { signal })),
+    enabled: () => toValue(enabled),
+  });
+}
+
+/** A playbook, with the text a worker reads. */
+export function usePlaybook(id: MaybeRefOrGetter<string | undefined>) {
+  return useQuery({
+    queryKey: computed(() => keys.playbook(toValue(id) ?? '')),
+    queryFn: ({ signal }) => api.getPlaybooksById(toValue(id)!, {}, { signal }),
+    enabled: () => toValue(id) !== undefined,
   });
 }
 

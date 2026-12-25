@@ -16,6 +16,9 @@ export const keys = {
   team: (id: string) => ['projects', id, 'team'] as const,
   proposal: (id: string) => ['projects', id, 'proposal'] as const,
   tasks: (id: string) => ['projects', id, 'tasks'] as const,
+  /** Files, that no event tells of. */
+  notes: (id: string) => ['projects', id, 'notes'] as const,
+  notesText: (id: string, notes: string) => ['projects', id, 'notes', notes] as const,
   threads: (id: string) => ['projects', id, 'threads'] as const,
   thread: (id: string, thread: string) =>
     ['projects', id, 'threads', thread] as const,
@@ -56,6 +59,7 @@ export const keys = {
   settingsSchema: ['settings-schema'] as const,
   positionDetail: (id: string) => ['config', 'positions', id] as const,
   playbooks: ['config', 'playbooks'] as const,
+  playbook: (id: string) => ['config', 'playbooks', id] as const,
   messageTemplates: ['config', 'messages'] as const,
   messageTemplate: (id: string) => ['config', 'messages', id] as const,
 };

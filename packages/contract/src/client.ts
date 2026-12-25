@@ -431,6 +431,34 @@ export type Model = {
   capabilities?: Array<string> | undefined;
 };
 
+export type Notes = {
+  id: string;
+  worker?:
+    | {
+        id: string;
+        name: string;
+        position: string;
+      }
+    | undefined;
+  updatedAt: string;
+  bytes: number;
+};
+
+export type NotesDetail = {
+  id: string;
+  worker?:
+    | {
+        id: string;
+        name: string;
+        position: string;
+      }
+    | undefined;
+  updatedAt: string;
+  bytes: number;
+  markdown: string;
+  truncated: boolean;
+};
+
 export type OfficeStatus = {
   isActive: boolean;
   currentProjectId: string | null;
@@ -1505,6 +1533,18 @@ export type GetStaffRequestsByIdResponse = StaffRequest;
 export type PostStaffRequestsByIdApproveResponse = Success;
 
 export type PostStaffRequestsByIdRejectResponse = Success;
+
+export type GetProjectsByIdNotesQuery = {
+  cursor?: string | undefined;
+  limit?: number | undefined;
+};
+
+export type GetProjectsByIdNotesResponse = {
+  items: Array<Notes>;
+  nextCursor?: string | undefined;
+};
+
+export type GetProjectsByIdNotesByNotesResponse = NotesDetail;
 
 export type GetCeoResponse = CeoModel;
 
@@ -2709,6 +2749,32 @@ export abstract class ApiClient extends ApiTransport {
       'POST',
       `/staff-requests/${encodeURIComponent(id)}/reject`,
       { ...options, route: '/staff-requests/{id}/reject' }
+    );
+  }
+
+  /** The notes the project's workers keep for later, one file each */
+  getProjectsByIdNotes(
+    id: string,
+    query: GetProjectsByIdNotesQuery = {},
+    options: RequestOptions = {}
+  ): Promise<GetProjectsByIdNotesResponse> {
+    return this.request('GET', `/projects/${encodeURIComponent(id)}/notes`, {
+      query,
+      ...options,
+      route: '/projects/{id}/notes',
+    });
+  }
+
+  /** The notes of one worker, with their text */
+  getProjectsByIdNotesByNotes(
+    id: string,
+    notes: string,
+    options: RequestOptions = {}
+  ): Promise<GetProjectsByIdNotesByNotesResponse> {
+    return this.request(
+      'GET',
+      `/projects/${encodeURIComponent(id)}/notes/${encodeURIComponent(notes)}`,
+      { ...options, route: '/projects/{id}/notes/{notes}' }
     );
   }
 

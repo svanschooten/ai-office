@@ -2,7 +2,7 @@
  * What the things on the floors without a team show of the office: how full
  * the tray is, whether a lamp is on. Pure.
  */
-import type { Backend, OfficeStatus, Position, Project, Task, Usage } from '@ai-office/contract';
+import type { Backend, Notes, OfficeStatus, Playbook, Position, Project, Task, Usage } from '@ai-office/contract';
 import { faultOf } from '@/lib/backends';
 import { projectLevel, shareOf, tightest, type Level } from '@/lib/budget';
 import { projectName, type Person } from './model';
@@ -26,6 +26,12 @@ export interface Signs {
   crates?: readonly Hung[];
   /** One per project, in the test lab. */
   benches?: readonly Hung[];
+  /** One per playbook, on the shelves of the library. */
+  playbooks?: readonly Hung[];
+  /** One per project whose workers wrote something down, beside them. */
+  notes?: readonly Hung[];
+  /** Drafted lessons that wait for the user: paper in the tray on their shelf. */
+  proposals?: number;
   /** One per backend, in the engine room. */
   racks?: readonly Hung[];
   /** A tool still needs setting up: a card on the workbench. */
@@ -50,13 +56,16 @@ export interface Meter extends Hung {
 }
 
 /** What hangs on a wall or stands in rows: distances in tiles along the wall and from it, and in pixels up and down. */
-export const ROWS: Record<'plaques' | 'meters' | 'drawers' | 'crates' | 'racks' | 'benches', { across: number; apart: number; high: number; drop: number; deep?: number; most: number }> = {
+export const ROWS: Record<'plaques' | 'meters' | 'drawers' | 'crates' | 'racks' | 'benches' | 'playbooks' | 'notes', { across: number; apart: number; high: number; drop: number; deep?: number; most: number }> = {
   plaques: { across: 5, apart: 0.72, high: 74, drop: 24, most: 10 },
   meters: { across: 5, apart: 1.35, high: 82, drop: 38, most: 10 },
   // Six cabinets of four
   drawers: { across: 6, apart: 1.05, high: 70, drop: 17, most: 24 },
   // Three shelves of six
   crates: { across: 6, apart: 1.05, high: 53, drop: 24, most: 18 },
+  // Three shelves of nine each
+  playbooks: { across: 9, apart: 0.35, high: 53, drop: 24, most: 27 },
+  notes: { across: 9, apart: 0.35, high: 53, drop: 24, most: 27 },
   racks: { across: 6, apart: 1.15, high: 3, drop: 0, most: 6 },
   // Three rows of four, on the floor
   benches: { across: 4, apart: 1.95, high: 0, drop: 0, deep: 2.9, most: 12 },
@@ -120,6 +129,27 @@ export const cratesOf = (projects: readonly Project[]): Hung[] =>
     .slice(0, ROWS.crates.most)
     .map(project => ({ opens: `crates:${project.id}`, name: projectName(project), frame: 'crate' }));
 
+export const BOOK_FRAMES = ['book-0', 'book-1', 'book-2', 'binder'];
+
+/** The playbooks: books of a few colors, as far as they fit. */
+export const booksOf = (playbooks: readonly Playbook[]): Hung[] =>
+  playbooks.slice(0, ROWS.playbooks.most).map(({ id, title }, i) => ({ opens: `playbooks:${id}`, name: title, frame: `book-${i % 3}` }));
+
+/** A binder per project with notes, or whose notes can't be read, as far as they fit. */
+export const bindersOf = (
+  projects: readonly Project[],
+  notes: ReadonlyMap<string, readonly Notes[]>,
+  errors: ReadonlyMap<string, unknown> = new Map()
+): Hung[] =>
+  projects
+    .filter(p => errors.has(p.id) || (notes.get(p.id) ?? []).length > 0)
+    .slice(0, ROWS.notes.most)
+    .map(project => ({
+      opens: `notes:${project.id}`,
+      name: errors.has(project.id) ? `${projectName(project)}: its notes can't be loaded` : projectName(project),
+      frame: 'binder',
+    }));
+
 export type Verdict = 'none' | 'passed' | 'unsure' | 'failed';
 export const BENCH_FRAMES = ['test-none', 'test-passed', 'test-unsure', 'test-failed'];
 
@@ -182,10 +212,11 @@ const CARDS = 6;
 
 /** The frame of each thing that changes, by the frame its map names. */
 export function framesOf(signs: Signs | undefined): ReadonlyMap<string, string> {
-  const { tray = 0, thinking = false, note = false, undeliverable = 0, requests = 0, unready = false } = signs ?? {};
+  const { tray = 0, thinking = false, note = false, undeliverable = 0, requests = 0, unready = false, proposals = 0 } = signs ?? {};
   return new Map([
     ['tray', tray === 0 ? 'tray' : `tray-${tray === 1 ? 1 : tray < 5 ? 2 : 3}`],
     ['pinboard', requests === 0 ? 'pinboard' : `pinboard-${Math.min(requests, CARDS)}`],
+    ['lessons', proposals > 0 ? 'lessons-new' : 'lessons'],
     ['bench', unready ? 'bench-note' : 'bench'],
     ['lamp', thinking ? 'lamp-on' : 'lamp'],
     ['reception', note ? 'reception-note' : 'reception'],

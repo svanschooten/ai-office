@@ -85,6 +85,8 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 | `GET /staff-requests/{id}` | Staff proposed for a running team | `read` |  |
 | `POST /staff-requests/{id}/approve` | Approve staff proposed for a running team | `approve` |  |
 | `POST /staff-requests/{id}/reject` | Reject staff proposed for a running team | `approve` |  |
+| `GET /projects/{id}/notes` | The notes the project's workers keep for later, one file each | `read` | `?cursor?` `?limit?` |
+| `GET /projects/{id}/notes/{notes}` | The notes of one worker, with their text | `read` |  |
 
 ## ceo
 
