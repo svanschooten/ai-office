@@ -10,7 +10,8 @@
  *   chars/worker.png + .json           Aseprite export (hash, frame tags)
  *   maps/*.tmj                         a project floor with 10, 16 or 22 desks,
  *                                      the lounge, the lobby, the penthouse,
- *                                      accounting, HR and the archive, as Tiled saves them
+ *                                      accounting, HR, the archive and the engine
+ *                                      room, as Tiled saves them
  *
  * Run from clients/web:  node --experimental-strip-types scripts/office-art.ts
  */
@@ -631,6 +632,104 @@ const FURNITURE: Piece[] = [
       }
     },
   },
+  {
+    // Where a rack stands or can stand, against the back-right wall
+    name: 'plinth',
+    footprint: { w: 1.05, d: 0.75 },
+    draw: (img, P) => box(img, P, 0, 0, 0, 1.05, 0.75, 3, { top: 'pot', edge: true }),
+  },
+  // One per backend: its lights are on while it works; one that isn't used
+  // is dark, with a red panel that says so
+  ...(['rack', 'rack-busy', 'rack-down'] as const).map(
+    (name): Piece => ({
+      name,
+      footprint: { w: 1.05, d: 0.75 },
+      draw: (img, P) => {
+        box(img, P, 0.05, 0.05, 0, 0.95, 0.6, 72, { top: 'metal', edge: true });
+        const f = (t: number, z: number) => P(t, 0.65, z);
+        const panel = (a: number, b: number, z0: number, z1: number, c: Rgb) => poly(img, [f(a, z0), f(b, z0), f(b, z1), f(a, z1)], c);
+        panel(0.11, 0.94, 3, 69, INK);
+        for (let k = 0; k < 6; k++) {
+          const z = 5 + k * 10.5;
+          panel(0.15, 0.9, z, z + 8, M('metal', name === 'rack-down' ? 0 : 1));
+          line(img, f(0.15, z + 8), f(0.9, z + 8), M('metal', name === 'rack-down' ? 1 : 3));
+          if (name === 'rack-down') continue;
+          // Its drives, and the lights beside them
+          for (const t of [0.2, 0.28, 0.36, 0.44]) line(img, f(t, z + 2), f(t, z + 6), INK);
+          const lit = name === 'rack-busy' ? 3 : 1;
+          for (let i = 0; i < 3; i++) {
+            const [x, y] = f(0.58 + i * 0.11, z + 5);
+            rect(img, x, y, 2, 2, i < lit ? M('lamp', name === 'rack-busy' ? 0 : 3) : M('metal', 0));
+          }
+        }
+        if (name !== 'rack-down') return;
+        panel(0.24, 0.81, 28, 56, M('alert', 2));
+        panel(0.48, 0.57, 38, 52, M('paper', 3));
+        panel(0.48, 0.57, 32, 35, M('paper', 3));
+      },
+    })
+  ),
+  {
+    // The office's own: a sloping desk of switches before two screens
+    name: 'console',
+    footprint: { w: 2.6, d: 1.1 },
+    draw: (img, P) => {
+      box(img, P, 0, 0, 0, 2.6, 0.35, 44, { top: 'metal', edge: true });
+      const f = (t: number, z: number) => P(t, 0.35, z);
+      for (const [k, t] of [0.12, 1.36].entries()) {
+        poly(img, [f(t, 25), f(t + 1.12, 25), f(t + 1.12, 41), f(t, 41)], INK);
+        poly(img, [f(t + 0.04, 26), f(t + 1.08, 26), f(t + 1.08, 40), f(t + 0.04, 40)], M('screen', 0));
+        // A graph on one, bars on the other
+        if (k === 0) [[0.1, 29], [0.35, 34], [0.55, 31], [0.8, 37], [1.02, 35]].forEach(([x, z], i, all) => i > 0 && line(img, f(t + all[i - 1]![0]!, all[i - 1]![1]!), f(t + x!, z!), M('screen', 3)));
+        else for (const [i, z] of [31, 36, 33, 38, 30].entries()) poly(img, [f(t + 0.12 + i * 0.19, 27), f(t + 0.23 + i * 0.19, 27), f(t + 0.23 + i * 0.19, z), f(t + 0.12 + i * 0.19, z)], M('screen', 3));
+      }
+      box(img, P, 0, 0.35, 0, 2.6, 0.75, 14, { top: 'metal' });
+      const b = (x: number, y: number) => P(x, y, 22 - (y - 0.35) * 10.6);
+      poly(img, [P(2.6, 0.35, 14), P(2.6, 1.1, 14), b(2.6, 0.35)], M('metal', 0));
+      poly(img, [b(0, 0.35), b(2.6, 0.35), b(2.6, 1.1), b(0, 1.1)], M('metal', 2));
+      line(img, b(0, 1.1), b(2.6, 1.1), M('metal', 3));
+      for (let i = 0; i < 9; i++) {
+        for (let j = 0; j < 2; j++) {
+          const [x, y] = b(0.25 + i * 0.26, 0.55 + j * 0.28);
+          rect(img, x - 2, y - 1, 4, 2, (i * 2 + j) % 7 === 3 ? M('alert', 2) : (i + j) % 3 === 0 ? M('lamp', 1) : M('paper', 2));
+        }
+      }
+    },
+  },
+  // For the tools, against the back-left wall; with a card when one needs setting up
+  ...[false, true].map(
+    (note): Piece => ({
+      name: note ? 'bench-note' : 'bench',
+      footprint: { w: 0.9, d: 2.4 },
+      draw: (img, P) => {
+        const w = (t: number, z: number) => P(0.03, t, z);
+        poly(img, [w(0.1, 32), w(2.3, 32), w(2.3, 74), w(0.1, 74)], M('wood', 0));
+        poly(img, [w(0.16, 34), w(2.24, 34), w(2.24, 72), w(0.16, 72)], M('wood', 2));
+        const thick = (t0: number, z0: number, t1: number, z1: number, c: Rgb) => {
+          for (const d of [0, 0.04, 0.08]) line(img, w(t0 + d, z0), w(t1 + d, z1), c);
+        };
+        // A hammer, a wrench, a screwdriver and a saw
+        thick(0.45, 40, 0.45, 60, M('metal', 0));
+        poly(img, [w(0.28, 59), w(0.72, 59), w(0.72, 66), w(0.28, 66)], M('metal', 1));
+        thick(0.98, 40, 0.98, 62, M('metal', 3));
+        for (const t of [0.88, 1.08]) thick(t, 61, t, 67, M('metal', 3));
+        thick(1.4, 40, 1.4, 50, M('alert', 2));
+        line(img, w(1.44, 50), w(1.44, 66), M('metal', 3));
+        poly(img, [w(1.7, 42), w(1.84, 42), w(2.1, 66), w(1.7, 66)], M('metal', 3));
+        for (const [x, y] of [[0.05, 0.05], [0.75, 0.05], [0.05, 2.25], [0.75, 2.25]] as const) box(img, P, x, y, 0, 0.1, 0.1, 15, { top: 'wood' });
+        box(img, P, 0, 0, 15, 0.9, 2.4, 3, { top: 'deskTop', left: 'wood', right: 'wood', edge: true });
+        // A toolbox
+        box(img, P, 0.25, 0.3, 18, 0.35, 0.7, 8, { top: 'alert', edge: true });
+        if (!note) return;
+        const c = (x: number, y: number) => P(x, y, 18);
+        const card = (x: number, y: number, z: number) => P(x, y, 18 + z);
+        poly(img, [c(0.3, 1.4), c(0.72, 1.4), c(0.72, 2.05), c(0.3, 2.05)], INK);
+        poly(img, [card(0.5, 1.35, 0), card(0.5, 2.05, 0), card(0.5, 2.05, 15), card(0.5, 1.35, 15)], INK);
+        poly(img, [card(0.5, 1.4, 1), card(0.5, 2, 1), card(0.5, 2, 14), card(0.5, 1.4, 14)], M('note', 1));
+        for (const z of [4, 7, 10]) line(img, card(0.5, 1.5, z), card(0.5, 1.9, z), INK);
+      },
+    })
+  ),
   // Staff requests, on the back-left wall
   ...[0, 1, 2, 3, 4, 5, 6].map(
     (cards): Piece => ({
@@ -1398,6 +1497,23 @@ const PLANS: Plan[] = [
       point('desk', 'furniture', 4.6, 4.6, [prop('sprite', 'desk')]),
       point('seat', 'seat', 4.6 + SEAT.x, 4.6 + SEAT.y, [prop('sprite', 'chair'), prop('facing', 'ne')]),
       point('plant', 'furniture', 11.1, 0.2, [prop('sprite', 'plant')]),
+      ...ELEVATOR,
+    ],
+  },
+  {
+    file: 'maps/engine.tmj',
+    rows: 9,
+    rug: carpet(3, 4, 8, 7),
+    aisle: () => false,
+    // In the basement
+    windows: { right: [], left: [] },
+    objects: () => [
+      ...Array.from({ length: 6 }, (_, i) =>
+        point(`plinth ${i + 1}`, 'furniture', 0.9 + i * 1.15, 0, [prop('sprite', 'plinth'), prop('opens', 'racks')])
+      ),
+      point('racks', 'racks', 0.9, 0, [prop('opens', 'racks')]),
+      point('console', 'furniture', 4.4, 4.2, [prop('sprite', 'console'), prop('opens', 'control')]),
+      point('workbench', 'furniture', 0, 3.4, [prop('sprite', 'bench'), prop('opens', 'tools')]),
       ...ELEVATOR,
     ],
   },

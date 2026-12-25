@@ -270,12 +270,12 @@ Accounts:
 
 ## Web UI
 
-Built: **Settings** in the web client (admin only), with three tabs. The
+Built: **Settings** in the web client (admin only), with five tabs. The
 settings form is generated from the `Settings` schema in the daemon's own
 `/openapi.json`, so it follows the daemon it talks to.
 
 The pages are ordinary admin pages first, and the engine room of the
-[office building](GAME.md) later opens the same panels:
+[office building](GAME.md) opens the same panels:
 
 - **Backends:** a list with state (available, paused, failing), a form to add
   or change one, Test, Models, Resume, Remove (with the `409` explained), and
@@ -285,6 +285,9 @@ The pages are ordinary admin pages first, and the engine room of the
 - **Settings:** grouped forms for the settings the API can change, read-only
   values for the file-only ones, and a banner with a Restart button when a
   startup setting is pending.
+- **Tools:** what `web_search` needs.
+- **Health:** the checks of `office doctor`, run when asked, the end of the
+  daemon's log, and Restart.
 - **First run:** when the office has no backend that answers, the inbox opens
   on "Connect a provider".
 

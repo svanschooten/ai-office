@@ -1,4 +1,4 @@
-import type { CeoState, InboxItem, Position, Project, SnapshotWorker, StaffRequest, Usage } from '@ai-office/contract';
+import type { Backend, CeoState, InboxItem, OfficeStatus, Position, Project, SnapshotWorker, StaffRequest, Usage } from '@ai-office/contract';
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -16,7 +16,7 @@ import {
   type Place,
 } from '@/office/seats';
 import { Wheel } from '@/office/wheel';
-import { archivedOf, cratesOf, DRAWER_FRAMES, drawersOf, framesOf, hungOn, METER_FRAMES, metersOf, ROWS } from '@/office/signs';
+import { archivedOf, cratesOf, DRAWER_FRAMES, drawersOf, framesOf, hungOn, METER_FRAMES, metersOf, RACK_FRAMES, racksOf, ROWS } from '@/office/signs';
 import { THINGS } from '@/office/things';
 import { STOREY, WINDOWS, stack, storeyOf } from '@/office/stack';
 
@@ -101,7 +101,7 @@ describe('the building', () => {
     const access = (admin: boolean) =>
       Object.fromEntries(build({}, admin).floors.map(f => [f.kind, f.access]));
     expect(access(false)).toMatchObject({ hr: 'locked', archive: 'open', engine: 'locked', lobby: 'open' });
-    expect(access(true)).toMatchObject({ library: 'page', engine: 'page' });
+    expect(access(true)).toMatchObject({ library: 'page', engine: 'open' });
     expect(access(true)).toMatchObject({ hr: 'open', archive: 'open', lobby: 'open' });
   });
 });
@@ -122,7 +122,8 @@ describe('the elevator', () => {
   it('stops at the ends, and starts in the lobby', () => {
     expect(next('penthouse', true)).toBeUndefined();
     expect(next('lobby', false)).toBe('archive');
-    expect(next('archive', false)).toBeUndefined();
+    expect(next('archive', false)).toBe('engine');
+    expect(next('engine', false)).toBeUndefined();
     expect(next(undefined, true)).toBe('lobby');
   });
 });
@@ -318,6 +319,27 @@ describe('the boxes in the archive', () => {
   });
 });
 
+describe('the racks', () => {
+  const backend = (id: string) => ({ id }) as Backend;
+  const status = (backends: Record<string, number>, ...down: string[]) =>
+    ({ scheduler: { backends, faults: down.map(id => ({ backend: id, failure: { reason: 'key refused' } })) } }) as unknown as OfficeStatus;
+
+  it('show which backend works, and which is not used and why', () => {
+    expect(racksOf([backend('a'), backend('b'), backend('c')], status({ a: 0, b: 2 }, 'c'))).toEqual([
+      { opens: 'racks:a', name: 'a', frame: 'rack' },
+      { opens: 'racks:b', name: 'b', frame: 'rack-busy' },
+      { opens: 'racks:c', name: 'c: key refused', frame: 'rack-down' },
+    ]);
+    expect(racksOf([backend('a')], undefined)).toMatchObject([{ frame: 'rack' }]);
+  });
+
+  it('keep those that are not used when not all fit', () => {
+    const racks = racksOf(Array.from({ length: 9 }, (_, i) => backend(`b${i}`)), status({}, 'b8'));
+    expect(racks).toHaveLength(ROWS.racks.most);
+    expect(racks.at(-1)).toMatchObject({ opens: 'racks:b8' });
+  });
+});
+
 describe('the drawers', () => {
   const position = (id: string, name: string) => ({ id, name }) as Position;
   const person = (id: string, more: Partial<Person>) => ({ id, name: id, role: 'worker', status: 'idle', ...more }) as Person;
@@ -380,7 +402,7 @@ describe('the art', () => {
   });
 
   it('opens only what there is a panel for', () => {
-    for (const floor of ['project', 'lobby', 'penthouse', 'accounting', 'hr', 'archive']) {
+    for (const floor of ['project', 'lobby', 'penthouse', 'accounting', 'hr', 'archive', 'engine']) {
       const opens = objects(floor).flatMap(o => o.properties.filter(p => p.name === 'opens').map(p => p.value));
       const things = Object.entries(THINGS).filter(([, t]) => t.on === floor);
       expect([...new Set(opens)].sort()).toEqual(things.map(([id]) => id).sort());
@@ -390,13 +412,13 @@ describe('the art', () => {
   it('has every look of the things that change', () => {
     const { frames } = read('sprites/furniture.json') as { frames: Record<string, { footprint: unknown }> };
     const looks = [0, 1, 2, 3, 4, 5, 6, 9].flatMap(n => [
-      ...framesOf({ tray: n, thinking: n > 0, note: n > 0, undeliverable: n, plaques: 0, requests: n }),
+      ...framesOf({ tray: n, thinking: n > 0, note: n > 0, undeliverable: n, plaques: 0, requests: n, unready: n > 0 }),
     ]);
     // One is drawn in the place of the other
     for (const [name, look] of looks) expect(frames[look]?.footprint).toEqual(frames[name]!.footprint);
-    expect(new Set(looks.map(([, look]) => look)).size).toBe(17);
+    expect(new Set(looks.map(([, look]) => look)).size).toBe(19);
     expect(framesOf(undefined)).toEqual(framesOf({ tray: 0, thinking: false, note: false, undeliverable: 0, plaques: 0 }));
-    expect(Object.keys(frames)).toEqual(expect.arrayContaining(['plaque', 'crate', ...METER_FRAMES, ...DRAWER_FRAMES]));
+    expect(Object.keys(frames)).toEqual(expect.arrayContaining(['plaque', 'crate', ...METER_FRAMES, ...DRAWER_FRAMES, ...RACK_FRAMES]));
   });
 
   it('has every pose, marker and part that a state asks for', () => {

@@ -12,6 +12,8 @@ import type { Project } from '@ai-office/contract';
 import AuditLog from '@/components/AuditLog.vue';
 import InboxList from '@/components/InboxList.vue';
 import NewProjectForm from '@/components/NewProjectForm.vue';
+import BackendsPanel from '@/components/settings/BackendsPanel.vue';
+import ToolsPanel from '@/components/settings/ToolsPanel.vue';
 import UsageLedger from '@/components/UsageLedger.vue';
 import { may } from '@/api/client';
 import type { Away } from '../away';
@@ -19,6 +21,7 @@ import { projectFloorId, type Building, type Person } from '../model';
 import { thing, type Opened, type Target } from '../things';
 import AwayPanel from './AwayPanel.vue';
 import BoardPanel from './BoardPanel.vue';
+import ControlPanel from './ControlPanel.vue';
 import CratesPanel from './CratesPanel.vue';
 import DirectoryPanel from './DirectoryPanel.vue';
 import DrawersPanel from './DrawersPanel.vue';
@@ -101,6 +104,9 @@ onBeforeUnmount(() => {
       <UsageLedger v-else-if="opened.id === 'ledger'" />
       <DrawersPanel v-else-if="opened.id === 'drawers'" :building="building" :first="opened.which" @goto="emit('goto', $event)" />
       <PinboardPanel v-else-if="opened.id === 'pinboard'" />
+      <BackendsPanel v-else-if="opened.id === 'racks'" :marked="opened.which" />
+      <ControlPanel v-else-if="opened.id === 'control'" />
+      <ToolsPanel v-else-if="opened.id === 'tools'" />
       <CratesPanel v-else-if="opened.id === 'crates'" :projects="archived" :first="opened.which" />
       <template v-else-if="opened.id === 'cabinets'">
         <AuditLog v-if="may('admin')" />

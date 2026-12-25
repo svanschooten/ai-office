@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Backend, BackendTest } from '@ai-office/contract';
 import { Activity, List, Pencil, PlugZap, Plus, Play, Trash2 } from '@lucide/vue';
-import { computed, reactive, ref, watch } from 'vue';
+import { computed, nextTick, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { api, describeError } from '@/api/client';
 import { keys } from '@/api/keys';
@@ -16,6 +16,8 @@ import BackendForm from './BackendForm.vue';
 import ConnectProvider from './ConnectProvider.vue';
 import RemoveBackend from './RemoveBackend.vue';
 import SettingsDialog from './SettingsDialog.vue';
+
+const props = defineProps<{ /** The one whose rack was clicked. */ marked?: string | undefined }>();
 
 const backends = useBackends();
 const status = useStatus();
@@ -38,6 +40,16 @@ watch(
     if (value === undefined) return;
     connecting.value = true;
     void router.replace({ query: {} });
+  },
+  { immediate: true }
+);
+
+const rows = ref<HTMLElement | null>(null);
+watch(
+  [() => props.marked, () => backends.data.value !== undefined],
+  async () => {
+    await nextTick();
+    rows.value?.querySelector('[aria-current="true"]')?.scrollIntoView?.({ block: 'nearest' });
   },
   { immediate: true }
 );
@@ -113,7 +125,7 @@ function moveCeo() {
 </script>
 
 <template>
-  <div class="stack-3 tab-panel">
+  <div class="stack-3 tab-panel backends">
     <div class="row">
       <p class="muted grow">
         Where the office's models run. Each call goes to the backend its agent
@@ -140,24 +152,25 @@ function moveCeo() {
         <thead>
           <tr>
             <th>Backend</th>
-            <th>URL</th>
+            <th class="roomy">URL</th>
             <th>Key</th>
-            <th>Limits</th>
+            <th class="roomy">Limits</th>
             <th>State</th>
             <th><span class="sr-only">Actions</span></th>
           </tr>
         </thead>
-        <tbody>
-          <tr v-for="b in backends.data.value" :key="b.id">
+        <tbody ref="rows">
+          <tr v-for="b in backends.data.value" :key="b.id" :aria-current="b.id === marked ? 'true' : undefined">
             <td>
               <b class="mono">{{ b.id }}</b>
               <div class="muted small">{{ b.type }}</div>
+              <div v-if="b.url" class="mono small url">{{ b.url }}</div>
             </td>
-            <td class="mono small">{{ b.url ?? 'default' }}</td>
+            <td class="mono small roomy">{{ b.url ?? 'default' }}</td>
             <td>
               <span class="badge" :class="`tone-${keyLabel(b).tone}`">{{ keyLabel(b).text }}</span>
             </td>
-            <td class="small">{{ limitsText(b) || '—' }}</td>
+            <td class="small roomy">{{ limitsText(b) || '—' }}</td>
             <td class="small">
               <span v-if="faultOf(status.data.value, b.id)" class="badge tone-danger" :title="faultOf(status.data.value, b.id)?.failure.message">
                 {{ faultOf(status.data.value, b.id)?.failure.reason }}
@@ -228,6 +241,15 @@ function moveCeo() {
 
 <style scoped>
 .small { font-size: 12px; }
+.backends { container-type: inline-size; }
+.backends > * { min-width: 0; }
+/* In the engine room's panel: the address under the name, and the limits in the form alone */
+.url { display: none; overflow-wrap: anywhere; }
+@container (max-width: 880px) {
+  .roomy { display: none; }
+  .url { display: block; }
+}
+tr[aria-current='true'] { background: color-mix(in srgb, var(--accent-fill) 14%, transparent); }
 .nowrap { flex-wrap: nowrap; gap: 2px; justify-content: flex-end; }
 .ceo { align-items: flex-start; }
 .narrow { width: auto; min-width: 160px; }

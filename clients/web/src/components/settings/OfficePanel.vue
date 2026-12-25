@@ -9,10 +9,10 @@ import { RotateCw, Save, Undo2 } from '@lucide/vue';
 import { computed, provide, reactive, ref, watch } from 'vue';
 import { api } from '@/api/client';
 import { keys } from '@/api/keys';
-import { live, restartAsked } from '@/api/live';
 import { useSettings, useSettingsSchema } from '@/api/settings';
 import ErrorNote from '@/components/ErrorNote.vue';
 import { useAction } from '@/lib/action';
+import { settingsDraft } from '@/lib/drafts';
 import {
   applyMergePatch,
   changedPaths,
@@ -23,13 +23,14 @@ import {
   TEXT_ERRORS,
   type JsonSchema,
 } from '@/lib/settings-form';
+import RestartButtons from './RestartButtons.vue';
 import SettingField from './SettingField.vue';
 
 const settings = useSettings();
 const schema = useSettingsSchema();
 
-const draft = ref<Record<string, unknown>>({});
-const saved = ref<Record<string, unknown>>({});
+// What is typed outlasts the form, which goes with its page or panel
+const { draft, saved } = settingsDraft;
 
 const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 
@@ -104,14 +105,6 @@ function discard() {
   rebased.value = false;
   draft.value = clone(saved.value);
 }
-
-const restarting = useAction();
-function restart(when: 'quiet' | 'now') {
-  void restarting.run(async () => {
-    await api.postOfficeRestart({ when });
-    restartAsked(when);
-  });
-}
 </script>
 
 <template>
@@ -126,17 +119,8 @@ function restart(when: 'quiet' | 'now') {
         {{ view.restart.keys.map(humanize).join(', ') }}. These are read when the
         office starts.
       </div>
-      <template v-if="!live.restarting">
-        <button class="button small" type="button" :disabled="restarting.busy.value" @click="restart('quiet')">
-          Restart when idle
-        </button>
-        <button class="button small danger" type="button" :disabled="restarting.busy.value" @click="restart('now')">
-          Restart now
-        </button>
-      </template>
-      <span v-else class="muted">Restarting…</span>
+      <RestartButtons />
     </div>
-    <ErrorNote :error="restarting.error.value" />
 
     <p class="muted">
       Saved to <code>~/.ai-office/config/config.yaml</code>, comments kept. Most

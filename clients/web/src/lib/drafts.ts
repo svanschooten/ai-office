@@ -3,7 +3,7 @@
  * the form they are written in, which goes when a panel closes or the floor
  * changes, until the page is left or the user signs out.
  */
-import { reactive } from 'vue';
+import { reactive, ref } from 'vue';
 
 export interface Draft {
   subject: string;
@@ -91,7 +91,15 @@ export function templateOf(id = ''): TemplateDraft {
 }
 export const forgetTemplate = (id = '') => templates.delete(id);
 
+/** The office's settings being edited, and what they were changed from. */
+export const settingsDraft = {
+  draft: ref<Record<string, unknown>>({}),
+  saved: ref<Record<string, unknown>>({}),
+};
+
 export function forgetDrafts(): void {
+  settingsDraft.draft.value = {};
+  settingsDraft.saved.value = {};
   templates.clear();
   for (const id of Object.keys(answers)) delete answers[id];
   forgetNewProject();

@@ -4,6 +4,9 @@
 
 ### Added
 
+- The engine room of the building, for the `admin` scope: a rack per backend, lit while it works and red when it is not used, opens the backends; the control panel has the office's settings, health and log; and the workbench has the tools that need setting up, with a card on it while one does.
+- **Settings > Health** in the web UI: what `office doctor` finds, when you ask for it, the end of the daemon's log, and restarting the office, also when no setting waits for it.
+- Office settings you are editing in the web UI are kept when you leave the form, until you save or discard them, reload the page or sign out.
 - The archive floor of the building: a box per archived project opens what it was, how much of it was done and what it cost, and the cabinets hold the audit log and its verification, for the `admin` scope. **Verify again** also refreshes the events, there and on the Audit page.
 - The HR floor of the building, for the `admin` scope: a drawer per position opens its template to edit and shows who holds it, and is ajar while someone does. The pinboard has a card per staff request, to approve or reject there.
 - A position template you are editing in the web UI is kept when you leave it for another page or close its drawer, until you save or discard it, reload the page or sign out. When its file changed meanwhile, the form says so and asks before it saves yours over it.

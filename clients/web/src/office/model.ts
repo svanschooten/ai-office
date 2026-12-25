@@ -118,7 +118,7 @@ const ROOMS: readonly Room[] = [
   { kind: 'lounge', part: 'bottom', name: 'Lounge' },
   { kind: 'lobby', part: 'bottom', name: 'Lobby' },
   { kind: 'archive', part: 'basement', name: 'Archive' },
-  { kind: 'engine', part: 'basement', name: 'Engine room', page: '/settings', admin: true },
+  { kind: 'engine', part: 'basement', name: 'Engine room', admin: true },
 ];
 
 export const projectName = (project: Project): string => project.name ?? project.id;
