@@ -102,18 +102,19 @@ export const serverBefore = ({ before }: Proposal): ServerSettings =>
 
 /**
  * Put `server` in `config.yaml` back as it was, unless someone has edited it
- * there since. The rest of the file stays.
+ * there since: then it returns false. The rest of the file stays.
  */
-export function restoreServer(configFile: string, proposal: Proposal): void {
+export function restoreServer(configFile: string, proposal: Proposal): boolean {
   const doc = parseYamlDocument(
     readYamlSource(configFile),
     path.basename(configFile)
   );
   const data = documentData(doc) as Record<string, unknown> | null;
   const now = ServerConfigSchema.safeParse(data?.['server'] ?? {});
-  if (!now.success || !same(now.data, proposal.proposed)) return;
+  if (!now.success || !same(now.data, proposal.proposed)) return false;
   if (proposal.before === undefined) doc.delete('server');
   else replaceInDocument(doc, proposal.before, ['server']);
   const mode = fs.statSync(configFile).mode & 0o777;
   writeFileAtomic(configFile, doc.toString(), mode);
+  return true;
 }

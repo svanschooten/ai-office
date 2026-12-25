@@ -92,6 +92,8 @@ export interface CreateOfficeOptions {
   refused?: RefusedSettings | undefined;
   /** The office went back from new `server` settings, as nobody kept them. */
   serverUndone?: boolean | undefined;
+  /** New `server` settings are on trial from this start. */
+  serverOnTrial?: boolean | undefined;
 }
 
 /** `logging` in config.yaml. */
@@ -168,6 +170,7 @@ export function createOffice(
       fingerprint: tls?.fingerprint,
       pid: process.pid,
       warning: options.refused?.error,
+      trial: options.serverOnTrial === true ? true : undefined,
     });
   };
   // The config folder too: it may be a link to elsewhere

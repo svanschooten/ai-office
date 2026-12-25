@@ -180,6 +180,8 @@ export interface EventDataMap {
   'office.started': {
     refused?: string[] | undefined;
     error?: string | undefined;
+    /** New `server` settings are on trial until then. */
+    trial_until?: string | undefined;
   };
   /**
    * No new turns start; the office restarts once they are done (`quiet`) or

@@ -52,7 +52,8 @@ describe('new server settings', () => {
   it('are still on trial after a stop, and stay once kept', async () => {
     await change();
     await office.stop();
-    await office.start();
+    const started = (await office.start()) as { serverTrial?: boolean };
+    expect(started.serverTrial).toBe(true);
     expect((await office.api().getSettings()).serverTrial).toBeDefined();
 
     await office.cli('office', 'keep');

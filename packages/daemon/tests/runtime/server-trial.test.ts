@@ -57,7 +57,7 @@ describe('new server settings', () => {
     const proposal = proposalFor(home, server({ port: 5500 }))!;
     expect(proposalFor(home, server({ port: 5600 }))).toBeUndefined();
     fs.writeFileSync(file, 'server:\n  port: 5600\n');
-    restoreServer(file, proposal);
+    expect(restoreServer(file, proposal)).toBe(false);
     expect(fs.readFileSync(file, 'utf8')).toBe('server:\n  port: 5600\n');
   });
 

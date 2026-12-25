@@ -1,6 +1,10 @@
 import * as fs from 'fs';
 import { Logger } from '@ai-office/core/logger';
-import { loadOfficeConfig, type OfficeConfig } from '@ai-office/core/config';
+import {
+  loadOfficeConfig,
+  serverSettings,
+  type OfficeConfig,
+} from '@ai-office/core/config';
 import { ConflictError } from '@ai-office/core/errors';
 import type { EventDataMap } from '@ai-office/core/events';
 import { createOffice, CreateOfficeOptions, OfficeApp } from './composition';
@@ -75,6 +79,8 @@ export class Daemon implements DaemonInterface {
     | undefined;
   /** Set while it restarts to undo a trial: why. */
   private undoing: 'asked' | 'expired' | undefined;
+  /** Someone edited `server` in the file during the trial: that is used. */
+  private edited = false;
 
   private create(
     config: OfficeConfig,
@@ -95,7 +101,8 @@ export class Daemon implements DaemonInterface {
       ...options,
       daemon: this,
       refused,
-      serverUndone: this.undoing === 'expired',
+      serverUndone: this.undoing === 'expired' && !this.edited,
+      serverOnTrial: this.trial !== undefined,
       // Until they are kept, the ones before are what to go back to
       running: global =>
         saveLastSettings(
@@ -202,11 +209,12 @@ export class Daemon implements DaemonInterface {
     const { proposal, timer } = this.trial;
     clearTimeout(timer);
     this.undoing = reason;
+    this.edited = false;
     Logger.warn('Daemon: Going back to the previous server settings', {
       reason,
     });
     try {
-      restoreServer(this.config.paths.configFile, proposal);
+      this.edited = !restoreServer(this.config.paths.configFile, proposal);
       forgetProposal(this.home);
     } catch (error) {
       // It doesn't load: the restart then takes the last settings instead.
@@ -256,7 +264,7 @@ export class Daemon implements DaemonInterface {
       await this.app.events.emit({
         type: 'office.started',
         actor: 'system',
-        data: this.refusal(),
+        data: { ...this.refusal(), trial_until: this.trial?.until },
       });
       Logger.info('Daemon: office started');
       this.checkBackends();
@@ -345,13 +353,16 @@ export class Daemon implements DaemonInterface {
         config = loadOfficeConfig({ home: this.home });
       } catch (error) {
         // Clients may be shut out: undoing a trial can't be called off
-        const previous =
-          this.undoing === undefined
-            ? undefined
-            : previousConfig(this.home, error);
-        if (previous !== undefined) {
+        if (this.undoing !== undefined && this.trial !== undefined) {
+          const { proposal } = this.trial;
+          const previous = previousConfig(this.home, error);
           state.phase = 'stopping';
-          await this.replace(old, previous.config, previous.refused);
+          await this.replace(
+            old,
+            // Another file is wrong too: go on with what runs, but for `server`
+            previous?.config ?? this.withServer(serverBefore(proposal)),
+            previous?.refused
+          );
           return;
         }
         await this.callOff(old, {
@@ -372,6 +383,16 @@ export class Daemon implements DaemonInterface {
       return;
     }
     await this.replace(old, config);
+  }
+
+  /** What runs now, with other `server` settings; reads no file. */
+  private withServer(server: OfficeConfig['global']['server']): OfficeConfig {
+    const global = { ...this.config.global, server };
+    return {
+      ...this.config,
+      global,
+      server: serverSettings(global, this.home),
+    };
   }
 
   /** Stop `old` and start an office with `config` in its place. */

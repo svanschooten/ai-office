@@ -112,6 +112,7 @@ async function startDaemon(
       state: outcome,
       url: endpoint?.url,
       warning: endpoint?.warning,
+      serverTrial: endpoint?.trial,
       fingerprint: endpoint?.fingerprint,
       context: current ?? LOCAL_CONTEXT,
       logs,
@@ -126,6 +127,13 @@ async function startDaemon(
               `It can't start with the saved settings, so it runs with the previous ones: ${endpoint.warning}`
             ),
           ]),
+      ...(endpoint?.trial === true
+        ? [
+            chalk.yellow(
+              'The new server settings are on trial for two minutes; then the previous ones come back. If you can reach the office, keep them: ai-office office keep'
+            ),
+          ]
+        : []),
       ...(endpoint?.fingerprint === undefined
         ? []
         : [`Certificate fingerprint: ${endpoint.fingerprint}`]),
