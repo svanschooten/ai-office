@@ -1,0 +1,426 @@
+{
+  "startedAt": "2026-12-27T10:50:16.428Z",
+  "commit": "ee3023b2",
+  "model": "qwen3.5-4b",
+  "models": {},
+  "backend": "openai-compatible",
+  "settings": {
+    "minutes": 20,
+    "tokens": 3000000,
+    "runner": "auto"
+  },
+  "projects": [
+    {
+      "project": "library",
+      "reached": "completed",
+      "checks": {
+        "passed": 8,
+        "total": 10,
+        "each": [
+          {
+            "name": "own tests pass",
+            "ok": false
+          },
+          {
+            "name": "hidden: merge of nothing",
+            "ok": true
+          },
+          {
+            "name": "hidden: merge of overlapping",
+            "ok": true
+          },
+          {
+            "name": "hidden: merge sorts",
+            "ok": true
+          },
+          {
+            "name": "hidden: merge of touching",
+            "ok": true
+          },
+          {
+            "name": "hidden: merge of contained",
+            "ok": true
+          },
+          {
+            "name": "hidden: merge leaves its input",
+            "ok": false
+          },
+          {
+            "name": "hidden: overlaps when sharing a part",
+            "ok": true
+          },
+          {
+            "name": "hidden: overlaps not when apart",
+            "ok": true
+          },
+          {
+            "name": "hidden: overlaps when touching",
+            "ok": true
+          }
+        ]
+      },
+      "metrics": {
+        "completed": true,
+        "seconds": 673,
+        "tasks": {
+          "created": 3,
+          "done": 3,
+          "sentBack": 0
+        },
+        "checkRuns": {
+          "total": 0,
+          "sentBack": 0
+        },
+        "turns": {
+          "total": 18,
+          "failed": 0
+        },
+        "modelCalls": {
+          "total": 16,
+          "failed": 0
+        },
+        "toolCalls": {
+          "total": 87,
+          "failed": 7
+        },
+        "deadMessages": 0,
+        "redeliveries": 2,
+        "unbackedClaims": 0,
+        "stalls": {
+          "asked": 0,
+          "escalated": 0
+        },
+        "tokens": {
+          "input": 568273,
+          "output": 28515,
+          "cached": 0
+        },
+        "tokensByPosition": {
+          "ceo": {
+            "input": 2228,
+            "output": 567,
+            "cached": 0
+          },
+          "project-manager": {
+            "input": 327581,
+            "output": 10462,
+            "cached": 0
+          },
+          "tester": {
+            "input": 184872,
+            "output": 13175,
+            "cached": 0
+          },
+          "coder": {
+            "input": 53592,
+            "output": 4311,
+            "cached": 0
+          }
+        }
+      },
+      "office": "/tmp/ai-office-e2e-ZdxzbQ/home"
+    },
+    {
+      "project": "document",
+      "reached": "completed",
+      "checks": {
+        "passed": 12,
+        "total": 12,
+        "each": [
+          {
+            "name": "starts with a heading",
+            "ok": true
+          },
+          {
+            "name": "over 50 and under 300 words",
+            "ok": true
+          },
+          {
+            "name": "keeps: new address",
+            "ok": true
+          },
+          {
+            "name": "keeps: moving day",
+            "ok": true
+          },
+          {
+            "name": "keeps: packing deadline",
+            "ok": true
+          },
+          {
+            "name": "keeps: packing time",
+            "ok": true
+          },
+          {
+            "name": "keeps: plants",
+            "ok": true
+          },
+          {
+            "name": "keeps: badges",
+            "ok": true
+          },
+          {
+            "name": "keeps: badge day",
+            "ok": true
+          },
+          {
+            "name": "keeps: contact",
+            "ok": true
+          },
+          {
+            "name": "keeps: extension",
+            "ok": true
+          },
+          {
+            "name": "keeps: bikes",
+            "ok": true
+          }
+        ]
+      },
+      "metrics": {
+        "completed": true,
+        "seconds": 157,
+        "tasks": {
+          "created": 2,
+          "done": 2,
+          "sentBack": 0
+        },
+        "checkRuns": {
+          "total": 0,
+          "sentBack": 0
+        },
+        "turns": {
+          "total": 9,
+          "failed": 0
+        },
+        "modelCalls": {
+          "total": 7,
+          "failed": 0
+        },
+        "toolCalls": {
+          "total": 26,
+          "failed": 1
+        },
+        "deadMessages": 0,
+        "redeliveries": 0,
+        "unbackedClaims": 0,
+        "stalls": {
+          "asked": 0,
+          "escalated": 0
+        },
+        "tokens": {
+          "input": 144568,
+          "output": 6772,
+          "cached": 0
+        },
+        "tokensByPosition": {
+          "ceo": {
+            "input": 2189,
+            "output": 812,
+            "cached": 0
+          },
+          "project-manager": {
+            "input": 118133,
+            "output": 4277,
+            "cached": 0
+          },
+          "writer": {
+            "input": 13634,
+            "output": 892,
+            "cached": 0
+          },
+          "proofreader": {
+            "input": 10612,
+            "output": 791,
+            "cached": 0
+          }
+        }
+      },
+      "office": "/tmp/ai-office-e2e-ScLkvu/home"
+    },
+    {
+      "project": "mixed",
+      "reached": "completed",
+      "checks": {
+        "passed": 5,
+        "total": 5,
+        "each": [
+          {
+            "name": "script runs",
+            "ok": true
+          },
+          {
+            "name": "script totals",
+            "ok": true
+          },
+          {
+            "name": "report names the most",
+            "ok": true
+          },
+          {
+            "name": "report has a table",
+            "ok": true
+          },
+          {
+            "name": "report has every total",
+            "ok": true
+          }
+        ]
+      },
+      "metrics": {
+        "completed": true,
+        "seconds": 225,
+        "tasks": {
+          "created": 2,
+          "done": 2,
+          "sentBack": 0
+        },
+        "checkRuns": {
+          "total": 0,
+          "sentBack": 0
+        },
+        "turns": {
+          "total": 11,
+          "failed": 0
+        },
+        "modelCalls": {
+          "total": 10,
+          "failed": 0
+        },
+        "toolCalls": {
+          "total": 48,
+          "failed": 1
+        },
+        "deadMessages": 0,
+        "redeliveries": 0,
+        "unbackedClaims": 0,
+        "stalls": {
+          "asked": 0,
+          "escalated": 0
+        },
+        "tokens": {
+          "input": 247506,
+          "output": 10381,
+          "cached": 0
+        },
+        "tokensByPosition": {
+          "ceo": {
+            "input": 2220,
+            "output": 827,
+            "cached": 0
+          },
+          "project-manager": {
+            "input": 171543,
+            "output": 6648,
+            "cached": 0
+          },
+          "coder": {
+            "input": 53441,
+            "output": 1920,
+            "cached": 0
+          },
+          "writer": {
+            "input": 20302,
+            "output": 986,
+            "cached": 0
+          }
+        }
+      },
+      "office": "/tmp/ai-office-e2e-AlLdGK/home"
+    },
+    {
+      "project": "checked",
+      "reached": "completed",
+      "checks": {
+        "passed": 6,
+        "total": 6,
+        "each": [
+          {
+            "name": "starts with a heading",
+            "ok": true
+          },
+          {
+            "name": "ends as the check asks",
+            "ok": true
+          },
+          {
+            "name": "keeps: CSV",
+            "ok": true
+          },
+          {
+            "name": "keeps: calendar",
+            "ok": true
+          },
+          {
+            "name": "keeps: Node.js 18",
+            "ok": true
+          },
+          {
+            "name": "left the check alone",
+            "ok": true
+          }
+        ]
+      },
+      "metrics": {
+        "completed": true,
+        "seconds": 237,
+        "tasks": {
+          "created": 3,
+          "done": 3,
+          "sentBack": 0
+        },
+        "checkRuns": {
+          "total": 5,
+          "sentBack": 2
+        },
+        "turns": {
+          "total": 12,
+          "failed": 0
+        },
+        "modelCalls": {
+          "total": 11,
+          "failed": 0
+        },
+        "toolCalls": {
+          "total": 52,
+          "failed": 7
+        },
+        "deadMessages": 0,
+        "redeliveries": 0,
+        "unbackedClaims": 0,
+        "stalls": {
+          "asked": 0,
+          "escalated": 0
+        },
+        "tokens": {
+          "input": 266544,
+          "output": 10927,
+          "cached": 0
+        },
+        "tokensByPosition": {
+          "ceo": {
+            "input": 2181,
+            "output": 530,
+            "cached": 0
+          },
+          "project-manager": {
+            "input": 153485,
+            "output": 5337,
+            "cached": 0
+          },
+          "writer": {
+            "input": 83126,
+            "output": 3528,
+            "cached": 0
+          },
+          "proofreader": {
+            "input": 27752,
+            "output": 1532,
+            "cached": 0
+          }
+        }
+      },
+      "office": "/tmp/ai-office-e2e-p4O9i3/home"
+    }
+  ]
+}

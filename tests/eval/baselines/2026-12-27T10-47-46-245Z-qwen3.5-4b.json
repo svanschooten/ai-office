@@ -1,0 +1,104 @@
+{
+  "startedAt": "2026-12-27T10:47:46.245Z",
+  "commit": "ee3023b2",
+  "model": "qwen3.5-4b",
+  "models": {},
+  "backend": "openai-compatible",
+  "settings": {
+    "minutes": 20,
+    "tokens": 3000000,
+    "runner": "auto"
+  },
+  "projects": [
+    {
+      "project": "mixed",
+      "reached": "completed",
+      "checks": {
+        "passed": 5,
+        "total": 5,
+        "each": [
+          {
+            "name": "script runs",
+            "ok": true
+          },
+          {
+            "name": "script totals",
+            "ok": true
+          },
+          {
+            "name": "report names the most",
+            "ok": true
+          },
+          {
+            "name": "report has a table",
+            "ok": true
+          },
+          {
+            "name": "report has every total",
+            "ok": true
+          }
+        ]
+      },
+      "metrics": {
+        "completed": true,
+        "seconds": 138,
+        "tasks": {
+          "created": 2,
+          "done": 2,
+          "sentBack": 0
+        },
+        "checkRuns": {
+          "total": 0,
+          "sentBack": 0
+        },
+        "turns": {
+          "total": 8,
+          "failed": 0
+        },
+        "modelCalls": {
+          "total": 7,
+          "failed": 0
+        },
+        "toolCalls": {
+          "total": 27,
+          "failed": 1
+        },
+        "deadMessages": 0,
+        "redeliveries": 0,
+        "unbackedClaims": 0,
+        "stalls": {
+          "asked": 0,
+          "escalated": 0
+        },
+        "tokens": {
+          "input": 141652,
+          "output": 6294,
+          "cached": 0
+        },
+        "tokensByPosition": {
+          "ceo": {
+            "input": 2220,
+            "output": 606,
+            "cached": 0
+          },
+          "project-manager": {
+            "input": 86250,
+            "output": 3562,
+            "cached": 0
+          },
+          "writer": {
+            "input": 23492,
+            "output": 977,
+            "cached": 0
+          },
+          "coder": {
+            "input": 29690,
+            "output": 1149,
+            "cached": 0
+          }
+        }
+      },
+      "office": "/tmp/ai-office-e2e-7Z80C4/home"
+    }
+  ]
+}
