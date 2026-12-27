@@ -35,6 +35,25 @@ Run files of `npm run eval` (see [docs/testing.md](../../../docs/testing.md#eval
 | `2026-12-27T10-31-12-763Z-qwen3.5-4b.json`      | `1de0ca1e`: 0.3.0 before the npm rename (#358)                                     | `qwen3.5-4b` in LM Studio, 64k context, 2 parallel slots      | `_MINUTES=20`, `_TOKENS=3000000`, sandbox `auto` | `library` only: 9/10, completed                                             |
 | `2026-12-27T10-47-46-245Z-qwen3.5-4b.json`      | `ee3023b2`: 0.3.0 with the npm rename (#358)                                       | `qwen3.5-4b` in LM Studio, 64k context, 2 parallel slots      | `_MINUTES=20`, `_TOKENS=3000000`, sandbox `auto` | `mixed` only: 5/5, completed                                                |
 | `2026-12-27T10-50-16-428Z-qwen3.5-4b.json`      | `ee3023b2`: 0.3.0 with the npm rename (#358)                                       | `qwen3.5-4b` in LM Studio, 64k context, 2 parallel slots      | `_MINUTES=20`, `_TOKENS=3000000`, sandbox `auto` | 31/33 checks, all 4 projects completed                                      |
+| `2026-12-27T12-49-23-922Z-qwen3.5-4b.json`      | `c42ee8d6` (local): with #362 and the outcome of the last command                  | `qwen3.5-4b` in LM Studio, 64k context, 2 parallel slots      | `_MINUTES=20`, `_TOKENS=3000000`, sandbox `auto` | `library` only: 9/10, completed                                             |
+| `2026-12-27T12-57-50-638Z-qwen3.5-4b.json`      | `c42ee8d6` (local): with #362 and the outcome of the last command                  | `qwen3.5-4b` in LM Studio, 64k context, 2 parallel slots      | `_MINUTES=20`, `_TOKENS=3000000`, sandbox `auto` | `library` only: 9/10, completed                                             |
+| `2026-12-27T13-13-04-267Z-qwen3.5-4b.json`      | `c42ee8d6` (local): with #362 and the outcome of the last command                  | `qwen3.5-4b` in LM Studio, 64k context, 2 parallel slots      | `_MINUTES=20`, `_TOKENS=3000000`, sandbox `auto` | `library` only: 9/10, not completed                                         |
+| `2026-12-27T13-34-08-285Z-qwen3.5-4b.json`      | `c42ee8d6` (local): with #362 and the outcome of the last command                  | `qwen3.5-4b` in LM Studio, 64k context, 2 parallel slots      | `_MINUTES=20`, `_TOKENS=3000000`, sandbox `auto` | `library` only: 9/10, completed                                             |
+
+## 2026-12-27, with the outcome of the last command
+
+For 0.3.1, `library` four times: a worker's command also runs when it is given as a whole line (#362), and the worker and its manager hear how the last command of a task ended.
+
+| `library` | Result                   | Tasks done | Sent back |
+| --------- | ------------------------ | ---------- | --------- |
+| 1         | 9/10, 8m 11s, 644k       | 6/6        | 0         |
+| 2         | 9/10, 15m 00s, 850k      | 5/5        | 2         |
+| 3         | 9/10, out of time, 1119k | 3/4        | 0         |
+| 4         | 9/10, 14m 22s, 809k      | 4/4        | 1         |
+
+- **No project was completed with failing tests,** against 2 of 6 earlier that day. Its own tests failed only in run 3, which ended with the task for them still open. That is few runs, so a hint and not proof.
+- **The manager got the outcome with each hand-in after a command.** It isn't bound by it: in run 2 it accepted a task whose last command had failed, with files written after it. Those tests do pass.
+- **It sent work back 3 times,** against none in the 6 runs before. That takes time: these runs took longer than those, and one ran out of it.
 
 ## 2026-12-27, release 0.3.0
 
