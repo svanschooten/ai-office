@@ -10,6 +10,8 @@
  * copied it into later answers instead of calling the tools.
  */
 import type { AnswerMetadata } from '../../runtime/conversation-context';
+import type { TaskRun } from '@svanschooten/ai-office-core/tasks';
+import { outcomeOf } from '../../runtime/tasks/runs';
 import { LOOKUP_TOOLS } from '../lookup-filter';
 
 /**
@@ -57,9 +59,14 @@ const SAID: readonly string[] = ['message', 'response', 'question', 'reason'];
 
 /**
  * A call, in plain words with the arguments that tell it apart:
- * `task_update with task_id T1, status done`.
+ * `task_update with task_id T1, status done`. One that ran a program says how
+ * that ended: a turn that is cut off right after it never saw it.
  */
-export function describeAction(toolId: string, args: unknown): string {
+export function describeAction(
+  toolId: string,
+  args: unknown,
+  result?: unknown
+): string {
   const shown = SHOWN.flatMap(name => {
     const value = field(args, name);
     if (value === undefined) return [];
@@ -67,7 +74,32 @@ export function describeAction(toolId: string, args: unknown): string {
     if (text.length > MAX_VALUE) text = `${text.slice(0, MAX_VALUE - 1)}…`;
     return [`${name} ${SAID.includes(name) ? `"${text}"` : text}`];
   });
-  return shown.length === 0 ? toolId : `${toolId} with ${shown.join(', ')}`;
+  const run = runOf(toolId, args, result);
+  return (
+    (shown.length === 0 ? toolId : `${toolId} with ${shown.join(', ')}`) +
+    (run === undefined ? '' : `, which ${outcomeOf(run)}`)
+  );
+}
+
+/** The program a call ran and how it ended, if it ran one. */
+export function runOf(
+  toolId: string,
+  args: unknown,
+  result: unknown
+): Pick<TaskRun, 'command' | 'exitCode' | 'timedOut'> | undefined {
+  if (toolId !== 'execute_command' && toolId !== 'execute_code') {
+    return undefined;
+  }
+  if (typeof result !== 'object' || result === null) return undefined;
+  const { exitCode, timedOut } = result as Record<string, unknown>;
+  if (typeof exitCode !== 'number' && exitCode !== null) return undefined;
+  const command =
+    toolId === 'execute_command'
+      ? [field(args, 'command'), field(args, 'args')]
+          .filter(part => part !== undefined)
+          .join(' ')
+      : `a ${field(args, 'language') ?? ''} script`;
+  return { command, exitCode, timedOut: timedOut === true };
 }
 
 /** The metadata to keep with an answer: none when the turn did nothing. */

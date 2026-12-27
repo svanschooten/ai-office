@@ -16,7 +16,7 @@ function context(overrides: Partial<ToolWrapperContext> = {}) {
     started: vi.fn(),
     track: <T>(run: Promise<T>) => run,
     recordCall: vi.fn(),
-    succeeded: vi.fn(),
+    succeeded: vi.fn(async () => undefined),
     ...overrides,
   } satisfies ToolWrapperContext;
 }
@@ -89,10 +89,11 @@ describe('wrapTools', () => {
     expect(ctx.recordCall).toHaveBeenCalledWith(
       expect.objectContaining({ tool: 'write_file', ok: true })
     );
-    expect(ctx.succeeded).toHaveBeenCalledWith('write_file', {
-      path: 'a.txt',
-      content: 'x',
-    });
+    expect(ctx.succeeded).toHaveBeenCalledWith(
+      'write_file',
+      { path: 'a.txt', content: 'x' },
+      'written'
+    );
   });
 
   it('logs a failure with the allowed fields only, and rethrows it', async () => {

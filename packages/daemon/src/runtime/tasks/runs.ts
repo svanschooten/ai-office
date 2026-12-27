@@ -1,0 +1,39 @@
+/**
+ * How the last command run for a task ended. A turn can be cut off right after
+ * it, so its owner doesn't see it, and a small model then says that all tests
+ * pass; the manager, who can't run code, has only its word.
+ */
+import type { TaskRun } from '@svanschooten/ai-office-core/tasks';
+import { wrapExternal } from '@svanschooten/ai-office-core/external-content';
+
+/** Longest a command is shown. */
+const MAX_COMMAND = 200;
+
+/** How a program ended, in words. */
+export function outcomeOf({
+  exitCode,
+  timedOut,
+}: Pick<TaskRun, 'exitCode' | 'timedOut'>): string {
+  if (timedOut) return 'stopped at its time limit';
+  if (exitCode === null) return 'stopped before it ended';
+  return `${exitCode === 0 ? 'succeeded' : 'failed'} (exit code ${exitCode})`;
+}
+
+/**
+ * Said with a task that is handed in, blocked or gone on with; nothing when no
+ * command ran for it. The command is a worker's own text: material (ADR-024).
+ */
+export function lastRunLine(run: TaskRun | undefined): string {
+  if (run === undefined) return '';
+  const flat = run.command.replace(/\s+/g, ' ').trim();
+  const command =
+    flat.length > MAX_COMMAND ? `${flat.slice(0, MAX_COMMAND - 1)}…` : flat;
+  const good = run.exitCode === 0 && !run.timedOut;
+  return (
+    `\n\nThe last command run for this task ${outcomeOf(run)}: ${wrapExternal(command, 'worker', run.by)}` +
+    (run.changedSince ? ' Files were written after it.' : '') +
+    (good
+      ? ''
+      : ' If the definition of done needs it to succeed, the task is not finished, whatever its summary says.')
+  );
+}

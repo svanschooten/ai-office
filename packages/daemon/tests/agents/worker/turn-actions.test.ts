@@ -3,6 +3,7 @@ import {
   answerMetadata,
   describeAction,
   isAction,
+  runOf,
 } from '../../../src/agents/worker/turn-actions';
 
 describe('turn actions', () => {
@@ -52,6 +53,36 @@ describe('turn actions', () => {
     expect(describeAction('project_complete', { summary: 'All done' })).toBe(
       'project_complete'
     );
+  });
+
+  it('says how a program ended', () => {
+    const args = { command: 'node --test', args: ['a.test.js'] };
+    const ended = (exitCode: number | null, timedOut = false) =>
+      describeAction('execute_command', args, { exitCode, timedOut });
+    const ran = 'execute_command with command node --test, args a.test.js';
+    expect(ended(0)).toBe(`${ran}, which succeeded (exit code 0)`);
+    expect(ended(1)).toBe(`${ran}, which failed (exit code 1)`);
+    expect(ended(null)).toBe(`${ran}, which stopped before it ended`);
+    expect(ended(null, true)).toBe(`${ran}, which stopped at its time limit`);
+    expect(describeAction('execute_code', {}, { exitCode: 1 })).toBe(
+      'execute_code, which failed (exit code 1)'
+    );
+    // Only of tools that run one
+    expect(describeAction('write_file', { path: 'a' }, { exitCode: 1 })).toBe(
+      'write_file with path a'
+    );
+  });
+
+  it('tells the program a call ran', () => {
+    const result = { stdout: '', exitCode: 1, timedOut: false };
+    expect(
+      runOf('execute_command', { command: 'node', args: ['a.js'] }, result)
+    ).toEqual({ command: 'node a.js', exitCode: 1, timedOut: false });
+    expect(
+      runOf('execute_code', { language: 'python', code: 'x' }, result)
+    ).toMatchObject({ command: 'a python script' });
+    expect(runOf('read_file', { path: 'a' }, result)).toBeUndefined();
+    expect(runOf('execute_command', {}, 'text')).toBeUndefined();
   });
 
   it('keeps what the turn did as metadata, and nothing when it did nothing', () => {

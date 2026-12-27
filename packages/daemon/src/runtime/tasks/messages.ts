@@ -86,7 +86,8 @@ export class TaskMessages {
     task: Task,
     workerId: string,
     id: string,
-    cutShort: boolean
+    cutShort: boolean,
+    lastRun = ''
   ): Promise<void> {
     await this.deps.messageBus.publish({
       id,
@@ -95,7 +96,7 @@ export class TaskMessages {
       intent: 'delegate',
       lane: 'task',
       subject: `Task ${task.id} (continued): ${task.title}`,
-      markdown: `Task ${task.id} is not finished: ${task.title}\n\nDefinition of done: ${task.definitionOfDone}\n\n${cutShort ? CUT_SHORT : ''}Finish it and hand it in with task_submit, or say what stops you with task_block.${failures(task)}`,
+      markdown: `Task ${task.id} is not finished: ${task.title}\n\nDefinition of done: ${task.definitionOfDone}\n\n${cutShort ? CUT_SHORT : ''}Finish it and hand it in with task_submit, or say what stops you with task_block.${lastRun}${failures(task)}`,
       projectId: task.projectId,
       metadata: { projectId: task.projectId, taskId: task.id },
       createdAt: new Date().toISOString(),

@@ -7,6 +7,18 @@ import type { CheckRun } from './checks';
 import { wrapExternal } from './external-content';
 import type { ProjectId } from './types';
 
+/** The last command a worker ran for a task, and how it ended. */
+export interface TaskRun {
+  command: string;
+  /** `null` when it was stopped before it ended. */
+  exitCode: number | null;
+  timedOut: boolean;
+  /** Who ran it, as an address. */
+  by: string;
+  /** Whether a file was written for the task after it. */
+  changedSince: boolean;
+}
+
 export const TASK_STATUSES = [
   'todo',
   'ready',
@@ -127,6 +139,11 @@ export interface TaskBoard {
   carryOn(actor: TaskActor, taskId: string, cutShort?: boolean): Promise<void>;
   /** A worker wrote a file: it counts for its open tasks. */
   noteWrite(actor: TaskActor, file: string): Promise<void>;
+  /** A worker ran a command: it counts for its open tasks. */
+  noteRun(
+    actor: TaskActor,
+    run: Pick<TaskRun, 'command' | 'exitCode' | 'timedOut'>
+  ): Promise<void>;
   /** The files written for a task, as far as this run of the office saw. */
   writtenFor(projectId: ProjectId, taskId: string): readonly string[];
   // Ask these two only after the project's tasks were read (`list`, a change)

@@ -100,8 +100,10 @@ describe('execute_command', () => {
       { runner, workspace: '/p', timeoutMs: 1 },
       ['ls']
     );
-    const result = await tool.execute({ command: 'whoami' });
-    expect(result.stderr).toContain('Command whoami is not allowed');
+    // An error, as nothing ran: it has no outcome
+    await expect(tool.execute({ command: 'whoami' })).rejects.toThrow(
+      'Command whoami is not allowed'
+    );
     expect(run).not.toHaveBeenCalled();
   });
 
@@ -112,12 +114,16 @@ describe('execute_command', () => {
       { runner, workspace: '/p', timeoutMs: 1 },
       ['node', 'ls']
     );
-    const { stderr, exitCode } = await tool.execute(input);
+    let refused = '';
+    try {
+      await tool.execute(input);
+    } catch (error) {
+      refused = String(error);
+    }
     const request = run.mock.calls[0]?.[0];
     return {
       ran: request && [request.cmd, ...(request.args ?? [])],
-      stderr,
-      exitCode,
+      refused,
     };
   }
 
@@ -158,10 +164,9 @@ describe('execute_command', () => {
   ])(
     'still refuses a line that starts with another command: %j',
     async line => {
-      const { ran, stderr, exitCode } = await given({ command: line });
+      const { ran, refused } = await given({ command: line });
       expect(ran).toBeUndefined();
-      expect(exitCode).toBe(1);
-      expect(stderr).toContain('is not allowed. Allowed commands: node, ls');
+      expect(refused).toContain('is not allowed. Allowed commands: node, ls');
     }
   );
 
@@ -178,11 +183,10 @@ describe('execute_command', () => {
     'node a.js\nwhoami',
     'node "a.js',
   ])('runs nothing of a line that needs a shell: %j', async line => {
-    const { ran, stderr, exitCode } = await given({ command: line });
+    const { ran, refused } = await given({ command: line });
     expect(ran).toBeUndefined();
-    expect(exitCode).toBe(1);
-    expect(stderr).toContain('no shell');
-    expect(stderr).toContain('args');
+    expect(refused).toContain('no shell');
+    expect(refused).toContain('args');
   });
 });
 

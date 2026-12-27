@@ -61,6 +61,12 @@
     "node": ">=22.22.2 <23"
   },
   "overrides": {
-    "@huggingface/transformers": "^4.3.2"
+    "@huggingface/transformers": "^4.3.2",
+    "editorconfig": {
+      "minimatch": "^11.0.8"
+    },
+    "js-beautify": {
+      "glob": "^14.0.6"
+    }
   }
 }

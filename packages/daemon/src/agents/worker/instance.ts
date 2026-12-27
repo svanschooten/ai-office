@@ -64,14 +64,19 @@ import { phaseTools } from './phase-tools';
 import { TurnNotes } from '../turn-notes';
 import type { MessageRenderer } from '@svanschooten/ai-office-core/message-templates';
 import { builtinMessageTemplates } from '@svanschooten/ai-office-core/config/message-templates';
-import type { TaskBoard } from '@svanschooten/ai-office-core/tasks';
+import type { TaskActor, TaskBoard } from '@svanschooten/ai-office-core/tasks';
 import { nonEmpty } from '@svanschooten/ai-office-core/text';
 import { TurnLedger } from './turn-ledger';
 import {
   createMessagingTools,
   type MessagingToolsContext,
 } from './messaging-tools';
-import { answerMetadata, describeAction, isAction } from './turn-actions';
+import {
+  answerMetadata,
+  describeAction,
+  isAction,
+  runOf,
+} from './turn-actions';
 import { newMarkId } from '@svanschooten/ai-office-core/external-content';
 import type { Playbook } from '@svanschooten/ai-office-core/config/playbooks';
 import { createReadPlaybookTool } from './playbook-tools';
@@ -432,10 +437,16 @@ export class WorkerInstance extends BaseAgent {
           this.runningTools.delete(run)
         );
       },
-      succeeded: (toolId, args) => {
+      succeeded: async (toolId, args, result) => {
         this.currentTurn?.ran.add(toolId);
         if (isAction(toolId, args)) {
-          this.currentTurn?.actions.push(describeAction(toolId, args));
+          this.currentTurn?.actions.push(describeAction(toolId, args, result));
+        }
+        const run = runOf(toolId, args, result);
+        if (run !== undefined) {
+          await this.tellBoard('a command', (board, actor) =>
+            board.noteRun(actor, run)
+          );
         }
       },
       recordCall: data =>
@@ -461,16 +472,23 @@ export class WorkerInstance extends BaseAgent {
     if (toolId === 'read_file') ledger.read(file);
     if (toolId !== 'write_file') return;
     if (rewrite) ledger.wrote(file);
+    await this.tellBoard('a write', (board, actor) =>
+      board.noteWrite(actor, TurnLedger.key(file))
+    );
+  }
+
+  /** Note something on the board for the task this worker is on. */
+  private async tellBoard(
+    what: string,
+    note: (board: TaskBoard, actor: TaskActor) => Promise<void>
+  ): Promise<void> {
     const projectId = this.config.current_project;
     if (this.board === undefined || projectId === undefined) return;
     try {
-      await this.board.noteWrite(
-        { workerId: this.config.id, projectId },
-        TurnLedger.key(file)
-      );
+      await note(this.board, { workerId: this.config.id, projectId });
     } catch (error) {
-      // Only a review hint depends on it
-      Logger.warn(`Worker ${this.config.name}: could not note a write`, {
+      // Only a hint for a review depends on it
+      Logger.warn(`Worker ${this.config.name}: could not note ${what}`, {
         error: errorMessage(error),
       });
     }

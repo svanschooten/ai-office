@@ -1,8 +1,8 @@
 # Roadmap
 
-As of 2026-12-27. Phases 0 to 8 are done, and the evals ran on the code of
-release 0.3.0: what is left is the release itself. Every item below ships as its
-own pull request.
+As of 2026-12-27. All phases are done, and 0.3.0 is released. What is left is
+to set up npm right before the next release (phase 9). Every item below ships as
+its own pull request.
 
 ```mermaid
 flowchart LR
@@ -634,18 +634,18 @@ The art stays as it is for now: drawn by code, in the same style on every floor
       `-daemon` beside it. The `@ai-office` scope is taken, and `ai-office` is
       too close to another package. The product and the command keep their name
       (decided 2026-12-27).
-- [ ] Publish 0.3.0 to npm by hand, from a clean and built checkout of master:
-      `npm login`, then `.github/scripts/publish.sh`. The first version of a
-      package can't come from GitHub. Yours to do.
-- [ ] Tag it and create the GitHub release. The workflow it starts skips what is
-      on npm already. Yours to do or to approve.
+- [x] Publish 0.3.0 to npm by hand (2026-12-27): the first version of a package
+      can't come from GitHub.
+- [x] Tag it and create the
+      [GitHub release](https://github.com/svanschooten/ai-office/releases/tag/v0.3.0)
+      (2026-12-27).
 - [ ] Right before the next release: set up
       [trusted publishing](https://docs.npmjs.com/trusted-publishers) for each
       of the four packages, with the workflow `npm-publish.yml` and `npm publish`
       allowed. It lapses when nothing is published within 2 days. Yours to do.
-- [ ] **Update the [website](https://svanschooten.github.io/ai-office/)** once the
-      release is out: merge #356, which publishes it. It installs from npm,
-      says how to open the web UI, and shows the sign on a project's floor.
+- [x] **Update the [website](https://svanschooten.github.io/ai-office/)** once the
+      release is out (#356, 2026-12-27). It installs from npm, says how to open
+      the web UI, and shows the sign on a project's floor.
 
 ## Optional, for later
 
