@@ -6,7 +6,7 @@
 
 - A worker's command runs also when the model gives the whole line as the command, such as `node --test a.test.js`; only the commands its position allows, as before. In the evals of 0.3.0, half of the commands of `qwen3.5-4b` were refused, mostly for this.
 
-## 0.3.0 (2026-12-25)
+## 0.3.0 (2026-12-27)
 
 An office that checks its work and learns from it, and that you can run from the browser.
 

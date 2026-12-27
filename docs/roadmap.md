@@ -1,9 +1,8 @@
 # Roadmap
 
-As of 2026-12-25. Phases 0 to 8 are done, but for one eval run in phase 7.
-`master` is ready for release 0.3.0: what is left is that run, which can be the
-one of phase 9, and the release itself. Every item below ships as its own pull
-request.
+As of 2026-12-27. Phases 0 to 8 are done, and the evals ran on the code of
+release 0.3.0: what is left is the release itself. Every item below ships as its
+own pull request.
 
 ```mermaid
 flowchart LR
@@ -557,8 +556,9 @@ task. Keep it so when the form comes.
 - [x] **Lint.** The 58 warnings left are fixed and the budget is 0. One rule is
       off in one file: `no-console` in `logger.ts`, which prints to the console
       as its job.
-- [ ] An eval run compared with the latest baselines, as the worker's turns were
-      taken apart.
+- [x] An eval run compared with the latest baselines, as the worker's turns were
+      taken apart (2026-12-27): no worse, and `library` was completed in 4 of 4
+      runs. See [tests/eval/baselines](../tests/eval/baselines/README.md).
 
 ## Phase 8: The other floors
 
@@ -626,7 +626,8 @@ The art stays as it is for now: drawn by code, in the same style on every floor
 - [x] Try the upgrade (2026-12-25): an office of 0.2.1 started with its projects,
       workers, token and settings, and finished a project it had begun before.
       That one of 0.1.0 is refused with word of what to do is covered by tests.
-- [ ] Run all evals once more on the code to be released.
+- [x] Run all evals once more on the code to be released (2026-12-27): all four
+      projects completed.
 - [x] Set the version of every package to 0.3.0, date the changelog, and go
       through the README and the docs (2026-12-25).
 - [x] A name on npm: `@svanschooten/ai-office`, with `-core`, `-contract` and
