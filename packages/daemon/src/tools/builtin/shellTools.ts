@@ -5,6 +5,35 @@ import {
   RunOutputSchema,
   sandboxRequest,
 } from './codeTools';
+import { commandWords } from '../command-line';
+
+/**
+ * The program to run and its arguments. Small models often give the whole line
+ * as the command, `node --test a.test.js`, at times with the arguments in
+ * `args` as well: that is taken apart, when its first word is allowed.
+ */
+function programAndArgs(
+  command: string,
+  args: string[],
+  allowed: string[]
+): { cmd: string; args: string[] } | { refused: string } {
+  if (allowed.includes(command)) return { cmd: command, args };
+  const words = commandWords(command);
+  const [cmd = '', ...rest] = words ?? command.trim().split(/\s+/);
+  if (!allowed.includes(cmd)) {
+    return {
+      refused: `Command ${command} is not allowed. Allowed commands: ${allowed.join(', ')}`,
+    };
+  }
+  if (words === undefined) {
+    return {
+      refused: `Nothing ran: there is no shell here, so no pipes, redirects, variables or several commands in one. Give one program as command, such as ${cmd}, and each of its arguments in args.`,
+    };
+  }
+  const twice =
+    args.length > 0 && args.every((arg, i) => arg === rest.at(i - args.length));
+  return { cmd, args: twice ? rest : [...rest, ...args] };
+}
 
 /**
  * Creates a tool that runs a command in an isolated sandbox. The allowlist
@@ -18,8 +47,13 @@ export const createExecuteCommandTool = (
   const inputSchema = z.object({
     command: z
       .string()
-      .describe('The base command to execute (e.g., "ls", "git")'),
-    args: z.array(z.string()).optional().describe('Arguments for the command'),
+      .describe(
+        'The program to run, without its arguments (e.g., "ls", "git")'
+      ),
+    args: z
+      .array(z.string())
+      .optional()
+      .describe('Its arguments, one per item (e.g., ["--test", "a.test.js"])'),
     cwd: z
       .string()
       .optional()
@@ -35,18 +69,18 @@ export const createExecuteCommandTool = (
       { command, args = [], cwd }: z.infer<typeof inputSchema>,
       context?: { abortSignal?: AbortSignal | undefined }
     ) => {
-      if (!allowedCommands.includes(command)) {
+      const asked = programAndArgs(command, args, allowedCommands);
+      if ('refused' in asked) {
         return {
           stdout: '',
-          stderr: `Command ${command} is not allowed. Allowed commands: ${allowedCommands.join(', ')}`,
+          stderr: asked.refused,
           exitCode: 1,
           truncated: false,
           timedOut: false,
         };
       }
       return options.runner.run({
-        cmd: command,
-        args,
+        ...asked,
         ...sandboxRequest(options, context?.abortSignal),
         ...(cwd === undefined ? {} : { cwd }),
       });

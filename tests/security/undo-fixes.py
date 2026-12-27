@@ -63,7 +63,7 @@ P='packages/core/src/position-tools.ts'
 m('011 every tool', P, "  const requested = allowed ?? [];", "  const requested: readonly string[] = [...(allowed ?? []), 'execute_code', 'execute_command', 'web_browse'];")
 m('011 unknown tool accepted', P, "  if (unknown.length > 0) throw new UnknownToolError(unknown);", "")
 m('011 foreign role tool', P, "    if (foreign.length > 0) {", "    if (false) {")
-m('012 command allowlist', 'packages/daemon/src/tools/builtin/shellTools.ts', "if (!allowedCommands.includes(command)) {", "if (false) {")
+m('012 command allowlist', 'packages/daemon/src/tools/builtin/shellTools.ts', "if (!allowed.includes(cmd)) {", "if (false) {")
 m('012 daemon env inherited', 'packages/daemon/src/runtime/execution/process.ts', "      env: options.env,", "      env: { ...process.env, ...options.env },")
 C='packages/daemon/src/runtime/execution/container-runner.ts'
 m('012 network on', C, "network === 'egress' ? 'bridge' : 'none'", "'bridge'")
