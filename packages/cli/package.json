@@ -15,7 +15,7 @@
   "files": [
     "dist/"
   ],
-  "version": "0.3.0",
+  "version": "0.3.1",
   "license": "MIT",
   "author": "AI.Office Team",
   "engines": {
@@ -27,9 +27,9 @@
     "commander": "^15.1.0",
     "undici": "^8.14.1",
     "yaml": "^2.5.0",
-    "@svanschooten/ai-office-core": "0.3.0",
-    "@svanschooten/ai-office-contract": "0.3.0",
-    "@svanschooten/ai-office-daemon": "0.3.0"
+    "@svanschooten/ai-office-core": "0.3.1",
+    "@svanschooten/ai-office-contract": "0.3.1",
+    "@svanschooten/ai-office-daemon": "0.3.1"
   },
   "repository": {
     "type": "git",
